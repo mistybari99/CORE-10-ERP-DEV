@@ -10,6 +10,12 @@ test('clean independent build outputs have identical manifests and executable JS
   for(const dir of ['first','second']) execFileSync('node',['tools/build.mjs',join(base,dir)],{stdio:'pipe'});
   const m=async dir=>JSON.parse(await readFile(join(base,dir,'manifest.json'),'utf8'));
   assert.deepEqual(await m('first'),await m('second'));
+  const {createSubjectVerifier}=await import(join(base,'first','src','verified-subject.js'));
+  assert.equal(typeof createSubjectVerifier,'function');
+  const manifest=await m('first');
+  assert.ok(manifest['node_modules/jose/LICENSE.md']);
+  assert.ok(manifest['node_modules/jose/package.json']);
+  assert.ok(manifest['node_modules/jose/dist/webapi/jwt/verify.js']);
   const {createApp}=await import(join(base,'first','src','server.js'));
   const server=createApp();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>new Promise(resolve=>server.close(resolve)));
