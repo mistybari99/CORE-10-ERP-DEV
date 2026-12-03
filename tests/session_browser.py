@@ -30,6 +30,13 @@ def exercise_session_shell(directory, node, credentials):
         # Relay bytes to either the shipped application or the real provider.
         # Never add an Authorization header; only the browser SDK supplies it.
         def forward(self):
+            app_reads = {"/", "/styles.css", "/shell.js", "/provider-fetch.js", "/auth-client.js", "/locales.json", "/api/v1/session"}
+            provider_posts = {"/auth/v1/token?grant_type=password", "/auth/v1/token?grant_type=refresh_token",
+                              "/auth/v1/logout?scope=local"}
+            if not ((self.command == "GET" and self.path in app_reads) or
+                    (self.command == "POST" and self.path in provider_posts)):
+                self.send_error(404)
+                return
             provider = self.path.startswith("/auth/v1/")
             path = self.path.removeprefix("/auth/v1") if provider else self.path
             conn = PrivateConnection("provider.sock" if provider else "shell.sock")
@@ -69,6 +76,10 @@ def exercise_session_shell(directory, node, credentials):
                 expect(status).to_contain_text("No workspace available")
                 expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
                 page.get_by_label("Email").fill(credentials["email"])
+                page.get_by_label("Password").fill("incorrect-synthetic-password")
+                page.get_by_role("button", name="Sign in", exact=True).click()
+                expect(status).to_contain_text("Sign-in failed")
+                assert page.locator("input[name=password]").input_value() == ""
                 page.get_by_label("Password").fill(credentials["password"])
                 with page.expect_response(lambda r: r.url.endswith("/api/v1/session")) as checked:
                     page.get_by_role("button", name="Sign in", exact=True).click()
