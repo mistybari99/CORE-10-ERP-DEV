@@ -182,6 +182,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True, help="New private local evidence directory")
     args = parser.parse_args()
     result, sha = run(ROOT, args.commit, args.output)
-    readback(ROOT, args.commit, args.output, sha)
-    print(json.dumps({"result": result, "execution_sha256": sha}))
+    receipt = readback(ROOT, args.commit, args.output, sha)
+    fields = ("kind", "test_id", "result", "native_aud_receipt_issued", "release_or_owner_acceptance")
+    summary = {field: receipt[field] for field in fields}
+    print(json.dumps({**summary, "execution_sha256": sha}))
     raise SystemExit(0 if result == "PASS" else 1)

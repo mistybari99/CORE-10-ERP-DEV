@@ -2,6 +2,8 @@
 import json
 import sys
 import subprocess
+import hashlib
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -17,6 +19,16 @@ for stale in (parent, "HEAD", head[:7]):
         pass
     else:
         raise AssertionError("moving, abbreviated or stale source was accepted")
+with TemporaryDirectory(prefix="core10-registered-evidence-") as tmp:
+    destination = Path(tmp) / "evidence"
+    stdout = subprocess.check_output([sys.executable, "tools/fixture_evidence.py", "--commit", head,
+                                      "--output", str(destination)], cwd=root, text=True)
+    execution_bytes = (destination / "execution.json").read_bytes()
+    assert json.loads(stdout) == {
+        "kind": "engineering_fixture_execution.v1", "test_id": "S05C-0157", "result": "PASS",
+        "native_aud_receipt_issued": False, "release_or_owner_acceptance": False,
+        "execution_sha256": hashlib.sha256(execution_bytes).hexdigest(),
+    }, "CLI must identify its factual engineering result and acceptance boundary"
 oracle = registered_oracle(root)
 fixture = (root / "tests/evidence_facts.sql").read_text()
 with Cluster() as cluster:
