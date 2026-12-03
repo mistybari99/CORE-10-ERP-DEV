@@ -16,8 +16,13 @@ for (const name of await readdir(join(root,'web'))) await copyFile(join(root,'we
 await writeFile(join(output,'package.json'),'{"private":true,"type":"module"}\n');
 // Keep the server-only dependency outside the public web directory. Copy the
 // published runtime and its license, excluding development types and tooling.
-const runtimeFiles=['node_modules/jose/package.json','node_modules/jose/LICENSE.md'];
-for await (const path of glob('node_modules/jose/dist/webapi/**/*.js',{cwd:root})) runtimeFiles.push(path);
+const runtimeFiles=[
+  'node_modules/jose/package.json','node_modules/jose/LICENSE.md',
+  'node_modules/postgres/package.json','node_modules/postgres/UNLICENSE',
+];
+for (const pattern of ['node_modules/jose/dist/webapi/**/*.js','node_modules/postgres/src/*.js']) {
+  for await (const path of glob(pattern,{cwd:root})) runtimeFiles.push(path);
+}
 for (const path of runtimeFiles) {
   await mkdir(dirname(join(output,path)),{recursive:true});
   await copyFile(join(root,path),join(output,path));
