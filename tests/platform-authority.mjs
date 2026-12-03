@@ -46,19 +46,18 @@ if(mode!=='seed') {
 }
 const pin={domain,capabilityKey:capability,scopeRegistrarCapabilityKey:bindings['sas.activation_scope_registry'].capability_key,independentReviewerCapabilityKey:bindings['sas.platform_activation_review'].capability_key,ownerPrincipalId:owner,policyVersions:[policy],keys:keys.map(k=>({principalId:k.principalId,publicKey:createPublicKey(k.pem)}))};
 const resolve=createPlatformAuthorityVerifier(sql,subjectVerifier,pin,async()=>proof);
-function signed(principalId,message) {
- const key=signers.get(principalId);
+function signed(principalId,message,key=signers.get(principalId)) {
  return {principalId,keyId:pubId(key.publicKey),signature:sign(null,Buffer.from(message,'hex'),key.privateKey).toString('base64url')};
 }
 function signedDigest(message,attestation){return semanticHash({message,attestation});}
-async function insertRoot(n,who,event,prior,when,until=7,db=sql) {
+async function insertRoot(n,who,event,prior,when,until=7,db=sql,rootKey=signers.get(who),mandateSigner=owner) {
  const row={id:uid(n),root_principal_id:who,independent_witness_principal_id:witness,policy_version_key:policy,event_kind:event,
   previous_root_record_id:prior?.id??null,effective_at:at(when),valid_until:until===null?null:at(until)};
- const rootKeyId=pubId(signers.get(who).publicKey);
+ const rootKeyId=pubId(rootKey.publicKey);
  const purposes=Object.keys(bindings);
  const facts={record:row,rootKeyId,priorCeremonyDigest:prior?.ceremony_evidence_digest??null,capabilitySet:purposes.map(p=>bindings[p])};
  const mandate=digest('owner-mandate',facts);
- const ownerSignature=signed(owner,mandate);
+ const ownerSignature=signed(mandateSigner,mandate,signers.get(owner));
  const owner_authorization_digest=signedDigest(mandate,ownerSignature);
  const ceremony=digest('independent-ceremony',{...facts,owner_authorization_digest});
  const witnessSignature=signed(witness,ceremony);
@@ -67,11 +66,11 @@ async function insertRoot(n,who,event,prior,when,until=7,db=sql) {
  proof.ceremonies[row.id]={purposes,rootKeyId,ownerSignature,witnessSignature};proof.headId=row.id;proof.headDigest=ceremony_evidence_digest;
  return {...row,ceremony_evidence_digest};
 }
-async function insertGrant(n,event,when,until,opts={},purpose='ProvisionTenant',db=sql,issuedAt=at(when)) {
+async function insertGrant(n,event,when,until,opts={},purpose='ProvisionTenant',db=sql,issuedAt=at(when),signingKey=signers.get(event.root_principal_id)) {
  const row={id:uid(n),principal_id:executor,capability_key:capability,scope_kind:'PLATFORM',tenant_id:null,valid_from:at(when),valid_to:at(until),
     state:'ACTIVE',root_trust_record_id:event.id,...opts};
  const msg=digest('restricted-grant',{record:row,issuedAt,ceremony_evidence_digest:event.ceremony_evidence_digest,binding:bindings[purpose]});
- const signature=signed(event.root_principal_id,msg);
+ const signature=signed(event.root_principal_id,msg,signingKey);
  const authority_evidence_digest=signedDigest(msg,signature);
  await db`INSERT INTO sas.platform_authority_grant ${db({...row,valid_from:timestamp(row.valid_from),valid_to:timestamp(row.valid_to),authority_evidence_digest})}`;
  proof.grants[row.id]={issuedAt,signature};
@@ -95,6 +94,37 @@ try {
  } else {
    assert.equal(await resolve(auth),null);
    for(const n of [600,601,602,603,604])await sql`INSERT INTO iam.principal VALUES(${uid(n)},1,now(),now(),${'test-platform-'+n},'ACTIVE')`;
+   // 461's non-self-issuance applies to principals across the entire signed
+   // lineage, including independent public keys pinned to one Owner principal.
+   const otherOwnerKey=generateKeyPairSync('ed25519');
+   assert.notEqual(pubId(otherOwnerKey.publicKey),pubId(signers.get(owner).publicKey));
+   const collisionPin={...pin,keys:[...pin.keys,{principalId:owner,publicKey:otherOwnerKey.publicKey}]};
+   const initial=structuredClone(proof);
+   const alternateSpelling='00000000-0000-4000-8000-00000000ac00';
+   const collisions={};
+   for(const variant of ['same key','different keys','prior event','UUID casing']){
+     const marker=new Error('roll back signed collision fixture');
+     await assert.rejects(sql.begin(async tx=>{
+       const rootKey=variant==='same key'?signers.get(owner):otherOwnerKey;
+       let who=owner, mandateSigner=owner, configuredPin=collisionPin;
+       if(variant==='UUID casing'){
+         who=alternateSpelling;mandateSigner=who.toUpperCase();
+         await tx`INSERT INTO iam.principal VALUES(${who},1,now(),now(),'test-case-alias','ACTIVE')`;
+         configuredPin={...pin,ownerPrincipalId:mandateSigner,keys:[...pin.keys.filter(k=>k.principalId!==owner),
+           {principalId:mandateSigner,publicKey:signers.get(owner).publicKey},{principalId:who,publicKey:rootKey.publicKey}]};
+       }
+       const bad=await insertRoot(690,who,'ESTABLISH',null,-8,variant==='prior event'?-5:7,tx,rootKey,mandateSigner);
+       const target=variant==='prior event'?await insertRoot(691,root,'ROTATE',bad,-4,7,tx):bad;
+       const grantKey=variant==='prior event'?signers.get(root):rootKey;
+       await insertGrant(692,target,-3,4,{},'ProvisionTenant',tx,at(-3),grantKey);
+       const lookup=createPlatformAuthorityVerifier(tx,subjectVerifier,configuredPin,async()=>proof);
+       collisions[variant]=(await lookup(auth))?.grant_id??null;
+       throw marker;
+     }),err=>err===marker);
+     proof=structuredClone(initial);
+   }
+   assert.deepEqual(collisions,{'same key':null,'different keys':null,'prior event':null,'UUID casing':null});
+   console.log('RV-14 same principal rejected with one or two pinned keys and in a prior ceremony');
    const genesis=await insertRoot(640,root,'ESTABLISH',null,-8);
    const g1=await insertGrant(650,genesis,-7,5);
    let fact=await resolve(auth); assert.equal(fact?.actor_id,executor);assert.equal(fact?.grant_id,g1.id);assert.equal(fact?.root_record_id,genesis.id);
