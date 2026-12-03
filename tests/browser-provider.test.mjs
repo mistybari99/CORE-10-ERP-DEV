@@ -42,3 +42,19 @@ test('the browser SDK transport stops redirects and refuses out-of-provider dest
   assert.equal(first,1);
   assert.equal(followed,0);
 });
+
+test('the browser receives the same canonical absolute endpoint verified by the server', async t => {
+  const { publicKey } = await generateKeyPair('ES256');
+  const issuer = 'https://source.example.invalid/auth/v1';
+  const trust = { issuer, audience: 'authenticated', algorithm: 'ES256', publicKeys: { keys: [await exportJWK(publicKey)] } };
+  const auth = { getUser() { throw new Error('config test does not contact a provider'); } };
+  for (const spelling of ['https:source.example.invalid/auth/v1', 'https:/source.example.invalid/auth/v1', '/auth/v1']) {
+    const server = createApp({trust, sql: {}, auth, browserAuth: {url: spelling}});
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const html = await (await fetch('http://127.0.0.1:' + server.address().port)).text();
+    const publicEndpoint = decodeURIComponent(html.match(/<meta name="core10-auth" content="([^"]+)"/)[1]);
+    const shell = 'https://erp.example.invalid/';
+    assert.equal(new URL(publicEndpoint, shell).href, spelling === '/auth/v1' ? shell + 'auth/v1' : issuer);
+  }
+});
