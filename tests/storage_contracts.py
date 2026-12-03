@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
-from threading import Barrier
+from select import select
+import subprocess
+import time
 from uuid import UUID
 
 from migrate import migration_sql
@@ -232,14 +234,72 @@ def upgrade(psql, migration, fixtures):
     return probe(psql, 'b01_legacy'), leap_holds
 
 
-def contention(psql, db):
-    # Competing intervals have different starts, so only the effective-time constraint can deny one.
-    barrier = Barrier(2)
-    def contender(day):
-        barrier.wait()
-        insert = root_insert(f'2026-01-{day}Z', tenant="(SELECT max(id::text)::uuid FROM sas.tenant)")
-        sql = f"""DO $test$ BEGIN {insert}; EXCEPTION WHEN exclusion_violation THEN NULL; END $test$;"""
-        psql(sql, db=db)
-    with ThreadPoolExecutor(2) as pool:
-        list(pool.map(contender, ['10', '11']))
-    assert psql("SELECT count(*) FROM iam.scope_registry WHERE tenant_id=(SELECT max(id::text)::uuid FROM sas.tenant)", db=db) == '1'
+
+def contention(psql, psql_args, env, db):
+    # Each schedule starts with the same tenant and no root. Different starts
+    # compete on the time exclusion constraint, not the unique start index.
+    tenant = psql('SELECT max(id::text) FROM sas.tenant', db=db)
+    results = []
+    for first_day, second_day, finish in [(10, 11, 'COMMIT'), (11, 10, 'COMMIT'), (10, 11, 'ROLLBACK')]:
+        trial_db = db if finish == 'ROLLBACK' else f'{db}_first_{first_day}'
+        if trial_db != db:
+            psql(f'CREATE DATABASE {trial_db} TEMPLATE {db}')
+        args = psql_args(trial_db)
+        first_id, second_id = str(UUID(int=first_day)), str(UUID(int=second_day))
+
+        def insert(day, row_id):
+            return f"""INSERT INTO iam.scope_registry(id,tenant_id,scope_kind,valid_from)
+                VALUES ('{row_id}','{tenant}','TENANT','2026-01-{day}T00:00Z')"""
+
+        with ThreadPoolExecutor(1) as pool, subprocess.Popen(
+            args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env
+        ) as holder:
+            try:
+                holder.stdin.write("SET idle_in_transaction_session_timeout='20s'; BEGIN; "
+                                   + insert(first_day, first_id) + " RETURNING id||' '||pg_backend_pid();\n")
+                holder.stdin.flush()
+                assert select([holder.stdout], [], [], 8)[0], 'first root insert timed out'
+                line = holder.stdout.readline().split()
+                assert line and line[0] == first_id, ('first root insert failed', line)
+                first_pid = int(line[1])
+
+                sql = ("SET application_name='b01_root_waiter'; SET statement_timeout='15s'; "
+                       + insert(second_day, second_id) + ' RETURNING id;')
+                waiter = pool.submit(subprocess.run, [*args, '-v', 'VERBOSITY=verbose'], input=sql,
+                                     capture_output=True, text=True, env=env, timeout=20)
+                deadline = time.monotonic() + 8
+                while True:
+                    waiting_pid = psql(f"""SELECT pid FROM pg_stat_activity WHERE datname=current_database()
+                        AND application_name='b01_root_waiter' AND wait_event_type='Lock'
+                        AND pg_blocking_pids(pid)=ARRAY[{first_pid}]""", db=trial_db)
+                    if waiting_pid:
+                        break
+                    if waiter.done():
+                        raise AssertionError(('second insert never waited', waiter.result()))
+                    assert time.monotonic() < deadline, 'second insert did not block on the first'
+                    time.sleep(0.02)
+
+                _, first_error = holder.communicate(finish + ';\n', timeout=8)
+                assert holder.returncode == 0, first_error
+                second = waiter.result(timeout=20)
+            finally:
+                if holder.poll() is None:
+                    holder.communicate('ROLLBACK;\n', timeout=8)
+
+        if finish == 'COMMIT':
+            assert second.returncode == 3 and '23P01:' in second.stderr and (
+                'violates exclusion constraint "tenant_root_no_overlap"' in second.stderr
+            ), (second.returncode, second.stdout, second.stderr)
+            winner = first_id
+        else:
+            assert second.returncode == 0 and second.stdout.strip() == second_id, (second.stdout, second.stderr)
+            winner = second_id
+        # Check all roots of the tenant, plus effectiveness at the overlap.
+        stored = psql(f"""SELECT id||'|'||(tstzrange(valid_from,valid_to,'[)') @>
+            '2026-01-12T00:00Z'::timestamptz)::text FROM iam.scope_registry
+            WHERE tenant_id='{tenant}' ORDER BY id""", db=trial_db).splitlines()
+        assert stored == [winner + '|true'], stored
+        results.append(dict(first_day=first_day, second_day=second_day, holder_pid=first_pid,
+                            waiter_pid=int(waiting_pid), first_terminal=finish, second_exit=second.returncode,
+                            second_diagnostic=second.stderr.strip(), stored_root=winner))
+    return results
