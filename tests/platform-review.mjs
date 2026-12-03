@@ -1,10 +1,10 @@
 // Isolated PostgreSQL and in-memory Ed25519 identities. The expected proof
 // preimages below are constructed independently of the verification code.
 import assert from 'node:assert/strict';
-import { createHash, createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, createPublicKey, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import postgres from 'postgres';
 import { semanticHash } from '../src/contract.ts';
 import { createOwnedBootstrapReviewVerifier } from '../src/platform-review.ts';
@@ -36,9 +36,16 @@ let checkpoint, proof, publicKeys;
 const jwk=await generateKeyPair('ES256');
 const idTrust={issuer:'urn:review:fixture:issuer',audience:'urn:review:fixture:erp',algorithm:'ES256',
   publicKeys:{keys:[await exportJWK(jwk.publicKey)]}};
-async function auth(id) {
-  return 'Bearer '+await new SignJWT({sub:'synthetic-'+id}).setIssuer(idTrust.issuer).setAudience(idTrust.audience)
-      .setExpirationTime('5m').setProtectedHeader({alg:'ES256'}).sign(jwk.privateKey);
+const sessions=new Map();
+const provider={async getUser(token) {
+  const {sub,session_id}=decodeJwt(token);
+  return sessions.get(session_id)===sub ? {data:{user:{id:sub,is_anonymous:false}},error:null}
+    : {data:{user:null},error:{status:401,code:'session_not_found'}};
+}};
+async function auth(id,expiry='5m') {
+  const session_id=randomUUID();sessions.set(session_id,id);
+  return 'Bearer '+await new SignJWT({sub:id,session_id}).setIssuer(idTrust.issuer).setAudience(idTrust.audience)
+      .setExpirationTime(expiry).setProtectedHeader({alg:'ES256'}).sign(jwk.privateKey);
 }
 const rawSign=(id,message)=>sign(null,Buffer.from(message,'hex'),sigKeys.get(id).privateKey).toString('base64url');
 const keyId=id=>createHash('sha256').update(sigKeys.get(id).publicKey.export({format:'der',type:'spki'})).digest('hex');
@@ -50,7 +57,7 @@ const storageDigest=(message,attestation)=>semanticHash({message,attestation});
 async function seed() {
   for (const id of new Set([platformOwner,root,witness,owner,registrar,reviewer,executor,producer])) {
     sigKeys.set(id,generateKeyPairSync('ed25519'));
-    await sql`INSERT INTO iam.principal VALUES(${id},1,now(),now(),${'synthetic-'+id},'ACTIVE')`;
+    await sql`INSERT INTO iam.principal VALUES(${id},1,now(),now(),${id},'ACTIVE')`;
   }
   publicKeys=[...sigKeys].map(([principalId,k])=>({principalId,pem:k.publicKey.export({type:'spki',format:'pem'})}));
   const r={id:uid(820),root_principal_id:root,independent_witness_principal_id:witness,policy_version_key:policy,
@@ -106,7 +113,7 @@ try {
     independentReviewerCapabilityKey:bindings[reviewing].capability_key,ownerPrincipalId:platformOwner,policyVersions:[policy],
     keys:publicKeys.map(k=>({principalId:k.principalId,publicKey:createPublicKey(k.pem)}))};
   const sources={readCurrentAuthority:async()=>checkpoint,readCurrentReview:async id=>id===activation_review_id?proof:null};
-  const build=(p=pin,s=sources)=>createOwnedBootstrapReviewVerifier(trust,p,s,idTrust);
+  const build=(p=pin,s=sources)=>createOwnedBootstrapReviewVerifier(trust,p,s,idTrust,provider);
   const verify=build(), token=await auth(executor);
   const inspect=(input=wire,authorization=token,checker=verify)=>checker(sql,authorization,input);
   const outcome=await inspect();
@@ -120,9 +127,19 @@ try {
   assert.equal((await inspect()).proof_manifest_digest,outcome.proof_manifest_digest);
   assert.equal(await inspect(wire,await auth(reviewer)),null);
   assert.equal(await inspect(wire,'Bearer unverified'),null);
+  const loggedOut=await auth(executor);
+  const identity=decodeJwt(loggedOut.slice(7));assert.ok(identity.exp>Date.now()/1000);
+  assert.equal((await inspect(wire,loggedOut))?.actor_id,executor);
+  sessions.delete(identity.session_id);
+  assert.equal(await inspect(wire,loggedOut),null);
+  const during=await auth(executor);
+  const withdrawn=build(pin,{...sources,readCurrentReview:async id=>{
+    sessions.delete(decodeJwt(during.slice(7)).session_id);return sources.readCurrentReview(id);
+  }});
+  assert.equal(await inspect(wire,during,withdrawn),null);
+
   const exp=Math.floor(Date.now()/1000)+2;
-  const shortToken='Bearer '+await new SignJWT({sub:'synthetic-'+executor}).setIssuer(idTrust.issuer)
-    .setAudience(idTrust.audience).setExpirationTime(exp).setProtectedHeader({alg:'ES256'}).sign(jwk.privateKey);
+  const shortToken=await auth(executor,exp);
   let waited=false;
   const delayed=build(pin,{...sources,readCurrentReview:async id=>{
     await new Promise(resolve=>setTimeout(resolve,Math.max(0,exp*1000-Date.now())+20));
@@ -205,7 +222,7 @@ try {
           'decided_at',${date(at(start))}::timestamptz,'expires_at',${date(at(end))}::timestamptz))).*
         FROM sas.platform_activation_review AS r WHERE r.id=${activation_review_id}`;
       const [actual]=await tx`SELECT sas.owned_review_basis(${uid(880)},${pin.scopeId},${pin.scopeKey},
-        ${'synthetic-'+executor},${trust.scopeRegistrarCapabilityKey},${trust.independentReviewerCapabilityKey},
+        ${executor},${trust.scopeRegistrarCapabilityKey},${trust.independentReviewerCapabilityKey},
         ${trust.capabilityKey},${owner},${platformOwner},${producer}) AS basis`;
       assert.equal(actual.basis,null);throw new Error('rollback-fixture');
     }),/rollback-fixture/);
