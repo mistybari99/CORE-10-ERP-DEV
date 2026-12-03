@@ -7,7 +7,8 @@ import hashlib, json, os, shutil, subprocess, sys, time
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'tools'))
 from migrate import migration_sql
-from storage_contracts import probe, upgrade, contention
+from grant_facts import concurrent_membership_identity, concurrent_reparent
+from storage_contracts import probe, upgrade, contention, migration_through
 
 image = 'postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7'
 docker=['docker','--host=unix:///var/run/docker.sock']
@@ -62,9 +63,25 @@ def run_suite(socket_dir):
         psql(r'\set seed_membership true' + '\n' + membership)
         fixture_env = {'PATH': os.environ['PATH'], 'PGPASSFILE': os.devnull}
         subprocess.run(['node', str(root/'tests/root-scope-backend.mjs'), str(socket_dir)], check=True, env=fixture_env)
+        grants = (root/'tests/grant_facts.sql').read_text()
+        psql(r'\set seed_grants true' + '\n' + grants)
         fresh_contracts = probe(psql, "postgres")
         upgraded_contracts, leap_holds = upgrade(psql, migration, fixtures)
         psql(r'\set seed_membership true' + '\n' + membership, db='b01_from_six')
+        psql('CREATE DATABASE b02_grant_upgrade')
+        grant_db = 'b02_grant_upgrade'
+        psql(migration_through(8), db=grant_db)
+        psql(fixtures, db=grant_db)
+        psql(r'\set seed_membership true' + '\n' + membership, db=grant_db)
+        previous_ledger = psql(ledger, db=grant_db)
+        original_membership = psql('SELECT to_jsonb(m) FROM iam.membership m', db=grant_db)
+        psql(migration, db=grant_db)
+        psql(migration, db=grant_db)
+        assert psql(ledger, db=grant_db).splitlines()[:8] == previous_ledger.splitlines()
+        assert psql('SELECT to_jsonb(m) FROM iam.membership m', db=grant_db) == original_membership
+        psql(r'\set seed_grants true' + '\n' + grants, db=grant_db)
+        graph_race = concurrent_reparent(psql, psql_args, env, grant_db)
+        identity_race = concurrent_membership_identity(psql, psql_args, env, grant_db)
         root_contention = contention(psql, psql_args, env, "b01_legacy")
         ack="""INSERT INTO int.inbox(id,tenant_id,version,created_at,updated_at,consumer_key,event_id,processed_at)
           SELECT gen_random_uuid(),tenant_id,1,now(),now(),'fixture-reader',event_id,now() FROM int.outbox
@@ -82,8 +99,9 @@ def run_suite(socket_dir):
         assert psql(acl)=='f' and psql(acl,db='b01_restore')=='f'
         assert psql("SELECT relforcerowsecurity FROM pg_class WHERE oid='ops.command_receipt'::regclass;",db='b01_restore')=='t'
         psql(r'\set seed_membership false' + '\n' + membership, db='b01_restore')
+        psql(r'\set seed_grants false' + '\n' + grants, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(root_scope_backend='verified on private Unix socket', membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(root_scope_backend="verified on private Unix socket", grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':
