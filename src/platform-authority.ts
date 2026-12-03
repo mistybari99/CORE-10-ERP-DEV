@@ -5,7 +5,11 @@ import type postgres from 'postgres';
 import { isUuid, semanticHash } from './contract.ts';
 
 interface Attestation { principalId: string; keyId: string; signature: string }
-export type PlatformPurpose = 'ProvisionTenant' | 'sas.activation_scope_registry' | 'sas.platform_activation_review';
+export const heldActivationRead = 'NAV-39/AVAILABILITY/TransitionActivationLane@0.15-e15-design' as const;
+export type OwnedPurpose = 'sas.owned_portfolio.registrar' | 'sas.owned_portfolio.reviewer'
+  | 'sas.owned_portfolio_membership.registrar' | 'sas.owned_portfolio_membership.reviewer';
+export type PlatformPurpose = 'ProvisionTenant' | 'sas.activation_scope_registry' | 'sas.platform_activation_review'
+  | OwnedPurpose | typeof heldActivationRead;
 interface Ceremony { purposes: PlatformPurpose[]; rootKeyId: string; ownerSignature: Attestation; witnessSignature: Attestation }
 export interface PlatformAuthorityCheckpoint {
   validFrom: string;
@@ -20,6 +24,8 @@ export interface ProvisioningTrust {
   capabilityKey: string;
   scopeRegistrarCapabilityKey?: string;
   independentReviewerCapabilityKey?: string;
+  ownedCapabilities?: Partial<Record<OwnedPurpose,string>>;
+  heldActivationStatus?: {capabilityKey: string; registeredScopeId: string};
   ownerPrincipalId: string;
   policyVersions: readonly string[];
   keys: readonly { principalId: string; publicKey: KeyObject }[];
@@ -81,17 +87,37 @@ export function createPlatformProofVerifier(trust: ProvisioningTrust) {
       || !trust.policyVersions.length || trust.policyVersions.some(v => !v?.trim())) {
     throw new TypeError('incomplete_platform_trust');
   }
-  const bindings = new Map<PlatformPurpose, {action:string;action_version:string;scope_kind:'PLATFORM';capability_key:string}>();
-  function register(action: PlatformPurpose, action_version: string, key: string | undefined) {
+  const bindings = new Map<PlatformPurpose, {
+    action: PlatformPurpose; action_version: string; scope_kind: 'PLATFORM'|'TENANT'; capability_key: string;
+    registered_scope_id?: string
+  }>();
+  function register(action: PlatformPurpose, action_version: string, key: string | undefined,
+                    scopeKind: 'PLATFORM'|'TENANT' = 'PLATFORM', registeredScopeId?: string) {
     if (key === undefined) return;
     if (!key.trim() || [...bindings.values()].some(b => b.capability_key === key)) {
       throw new TypeError('ambiguous_platform_capability');
     }
-    bindings.set(action,{action,action_version,scope_kind:'PLATFORM',capability_key:key});
+    const binding = {action,action_version,scope_kind:scopeKind,capability_key:key};
+    if (registeredScopeId === undefined) bindings.set(action,binding);
+    else {
+      if (!isUuid(registeredScopeId)) throw new TypeError('invalid_registered_scope');
+      bindings.set(action,{...binding,registered_scope_id:registeredScopeId.toLowerCase()});
+    }
   }
   register('ProvisionTenant','0.4-semantic-audit-candidate',capabilityKey);
   register('sas.activation_scope_registry','07E15',trust.scopeRegistrarCapabilityKey);
   register('sas.platform_activation_review','07E15',trust.independentReviewerCapabilityKey);
+  for (const purpose of ['sas.owned_portfolio.registrar','sas.owned_portfolio.reviewer'] as const) {
+    register(purpose,'07E15',trust.ownedCapabilities?.[purpose]);
+  }
+  for (const purpose of ['sas.owned_portfolio_membership.registrar','sas.owned_portfolio_membership.reviewer'] as const) {
+    register(purpose,'07E15',trust.ownedCapabilities?.[purpose],'TENANT');
+  }
+  if (trust.heldActivationStatus) {
+    if (!isUuid(trust.heldActivationStatus.registeredScopeId)) throw new TypeError('invalid_registered_scope');
+    register(heldActivationRead,'0.15-e15-design',trust.heldActivationStatus.capabilityKey,
+             'PLATFORM',trust.heldActivationStatus.registeredScopeId);
+  }
   const policyVersions = new Set(trust.policyVersions);
   const keys = new Map<string, { principalId: string; publicKey: KeyObject }>();
   for (const {principalId, publicKey} of trust.keys) {
@@ -165,13 +191,15 @@ export function createPlatformProofVerifier(trust: ProvisioningTrust) {
   // process. It grants no admission or independent review. Writers must lock
   // and revalidate current identity, grants, lane, proof and review at commit.
   function verifyGrantSignature(purpose: PlatformPurpose, head: RootEvidence, grantEvidence: GrantEvidence,
-                                proof: PlatformAuthorityCheckpoint, observedAt: string): boolean {
+                                proof: PlatformAuthorityCheckpoint, observedAt: string, tenantId?: string): boolean {
     const {record,authority_evidence_digest} = grantEvidence;
     const binding = bindings.get(purpose);
     const certified = verifiedHeads.get(head);
     const grant = proof.grants[record.id];
     if (!binding || certified?.checkpoint !== proof || certified.observedAt !== observedAt || !certified.purposes.has(purpose) || !grant || record.capability_key !== binding.capability_key
-        || record.scope_kind !== 'PLATFORM' || record.tenant_id !== null || record.root_trust_record_id !== head.record.id
+        || record.scope_kind !== binding.scope_kind || record.root_trust_record_id !== head.record.id
+        || (binding.scope_kind === 'PLATFORM' ? record.tenant_id !== null || tenantId !== undefined
+             : typeof tenantId !== 'string' || !isUuid(tenantId) || record.tenant_id !== tenantId.toLowerCase())
         || record.principal_id === head.record.root_principal_id || grant.signature.keyId !== certified.rootKeyId
         || micros(grant.issuedAt) < micros(head.record.effective_at) || micros(grant.issuedAt) > micros(observedAt)
         || (head.record.valid_until !== null && micros(grant.issuedAt) >= micros(head.record.valid_until))) return false;
