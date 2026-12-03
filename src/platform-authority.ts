@@ -2,6 +2,7 @@
 // key generation, command execution, implicit grant or fallback trust source.
 import { createHash, verify, type KeyObject } from 'node:crypto';
 import type postgres from 'postgres';
+import { decodeJwt } from 'jose';
 import { isUuid, semanticHash } from './contract.ts';
 
 interface Attestation { principalId: string; keyId: string; signature: string }
@@ -182,8 +183,26 @@ export function createPlatformProofVerifier(trust: ProvisioningTrust) {
   return {verifyHead,verifyGrantSignature};
 }
 
+// A caller-owned transaction can retain a snapshot older than a committed
+// withdrawal. Read each observation in its own short, bounded transaction.
+export async function readPlatformSnapshot<T>(
+  pool: postgres.Sql, signal: AbortSignal, read: (tx: postgres.TransactionSql) => Promise<T>,
+): Promise<T> {
+  if (typeof pool.reserve !== 'function' || signal.aborted) throw new Error('fresh_platform_connection_required');
+  const observation = await pool.begin('isolation level read committed read only', async tx => {
+    signal.throwIfAborted();
+    await tx`SET LOCAL statement_timeout = '5s'`.signal(signal);
+    return {value:await read(tx)};
+  }).signal(signal);
+  return observation.value;
+}
+
+export function authoritySnapshotBinding({actor_id,history,grants}: Snapshot) {
+  return {actor_id,history,grants};
+}
+
 export function createPlatformAuthorityVerifier(
-  sql: postgres.ISql,
+  sql: postgres.Sql,
   verifySubject: (authorization: string | undefined) => Promise<string | null>,
   trust: ProvisioningTrust,
   readCurrentProof: (signal?: AbortSignal) => Promise<PlatformAuthorityCheckpoint | null>,
@@ -209,12 +228,22 @@ export function createPlatformAuthorityVerifier(
       if (!subject) return null;
       const checkpoint = structuredClone(await bounded(readCurrentProof(controller.signal)));
       if (!checkpoint) return null;
-      const query = sql<{ facts: Snapshot | null }[]>`
-        SELECT sas.provisioning_authority_evidence(${subject}::text,${capabilityKey}::text) AS facts
-      `;
-      const rows = await bounded(query.signal(controller.signal));
-      const facts = rows[0]?.facts;
-      if (!facts || facts.grants.length !== 1) return null;
+      const read = () => readPlatformSnapshot(sql,controller.signal,async tx => {
+        const rows = await tx<{ facts: Snapshot | null }[]>`
+          SELECT sas.provisioning_authority_evidence(${subject}::text,${capabilityKey}::text) AS facts
+        `.signal(controller.signal);
+        return rows[0]?.facts;
+      });
+      const first = await bounded(read());
+      if (!first || first.grants.length !== 1) return null;
+      if (await bounded(verifySubject(authorization)) !== subject || performance.now() >= expires) return null;
+      // This bearer has already been authenticated twice. Its signed expiration
+      // still bounds the last native observation and the time we return it.
+      const expiry = decodeJwt(authorization!.replace(/^Bearer +/i,'')).exp;
+      if (typeof expiry !== 'number' || !Number.isSafeInteger(expiry) || Date.now() >= expiry * 1000) return null;
+      const facts = await bounded(read());
+      if (!facts || micros(facts.observed_at) < micros(first.observed_at)
+          || semanticHash(authoritySnapshotBinding(first)) !== semanticHash(authoritySnapshotBinding(facts))) return null;
       const head = verifier.verifyHead(facts.history, checkpoint, facts.observed_at);
       if (!head) return null;
       const grant = facts.grants[0];
@@ -223,9 +252,9 @@ export function createPlatformAuthorityVerifier(
           || micros(record.valid_from) < micros(head.record.effective_at) || micros(record.valid_from) > micros(facts.observed_at)
           || micros(facts.observed_at) >= micros(record.valid_to)
           || !verifier.verifyGrantSignature('ProvisionTenant',head,grant,checkpoint,facts.observed_at)) return null;
-      if (await bounded(verifySubject(authorization)) !== subject || performance.now() >= expires) return null;
-      const current = BigInt(Date.now()) * 1000n;
-      if (current >= micros(checkpoint.validUntil) || current >= micros(record.valid_to)
+      const clock = BigInt(Date.now()) * 1000n;
+      const current = clock > micros(facts.observed_at) ? clock : micros(facts.observed_at);
+      if (performance.now() >= expires || current >= BigInt(expiry) * 1000000n || current >= micros(checkpoint.validUntil) || current >= micros(record.valid_to)
           || (head.record.valid_until !== null && current >= micros(head.record.valid_until))) return null;
       return {actor_id:facts.actor_id,root_record_id:head.record.id,grant_id:record.id,observed_at:facts.observed_at};
     } catch {

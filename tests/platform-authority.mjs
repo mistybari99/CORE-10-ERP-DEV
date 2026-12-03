@@ -13,6 +13,16 @@ import {createPlatformAuthorityVerifier,createPlatformProofVerifier} from '../sr
 
 const [, , socket, database, mode, publicFile] = process.argv;
 const sql=postgres({path:join(socket,'.s.PGSQL.5432'),database,username:'postgres',password:'',ssl:false,max:1,onnotice:()=>{}});
+// A distinct committed fixture lets the production verifier use its own pool
+// without weakening its rejection of caller-owned PostgreSQL snapshots.
+let variantNumber=0;
+async function withVariant(run) {
+  const name='authority_variant_'+process.pid+'_'+(++variantNumber);
+  await sql`CREATE DATABASE ${sql(name)} TEMPLATE ${sql(database)}`;
+  const variant=postgres({path:join(socket,'.s.PGSQL.5432'),database:name,username:'postgres',password:'',ssl:false,max:1,onnotice:()=>{}});
+  try {return await run(variant);}
+  finally {await variant.end();await sql`DROP DATABASE ${sql(name)}`;}
+}
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const owner=uid(600), root=uid(601), rotated=uid(602), witness=uid(603), executor=uid(604);
 const domain='isolated.synthetic.core10', capability='fixture.platform.provision', policy='approved.fixture.v1';
@@ -126,8 +136,7 @@ try {
    const alternateSpelling='00000000-0000-4000-8000-00000000ac00';
    const collisions={};
    for(const variant of ['same key','different keys','prior event','UUID casing']){
-     const marker=new Error('roll back signed collision fixture');
-     await assert.rejects(sql.begin(async tx=>{
+     await withVariant(async tx=>{
        const rootKey=variant==='same key'?signers.get(owner):otherOwnerKey;
        let who=owner, mandateSigner=owner, configuredPin=collisionPin;
        if(variant==='UUID casing'){
@@ -142,8 +151,7 @@ try {
        await insertGrant(692,target,-3,4,{},'ProvisionTenant',tx,at(-3),grantKey);
        const lookup=createPlatformAuthorityVerifier(tx,subjectVerifier,configuredPin,async()=>proof);
        collisions[variant]=(await lookup(auth))?.grant_id??null;
-       throw marker;
-     }),err=>err===marker);
+     });
      proof=structuredClone(initial);
    }
    assert.deepEqual(collisions,{'same key':null,'different keys':null,'prior event':null,'UUID casing':null});
@@ -176,8 +184,7 @@ try {
    ]){proof=structuredClone(current);damage(proof);assert.equal(await resolve(auth),null);}
    proof=structuredClone(current);
    for(const scenario of ['overlap','second genesis','expired head','self-issued grant','grant before trust']){
-     const marker=new Error('roll back synthetic branch');
-     await assert.rejects(sql.begin(async tx=>{
+     await withVariant(async tx=>{
        const txRead=createPlatformAuthorityVerifier(tx,subjectVerifier,pin,async()=>proof);
        let target=genesis, subject=auth, start=-3;
        if(scenario==='overlap')target=await insertRoot(680,rotated,'ROTATE',genesis,-4,7,tx);
@@ -189,8 +196,8 @@ try {
        let opts={};
        if(scenario==='self-issued grant'){opts={principal_id:root};subject=await bearer('test-platform-601');}
        await insertGrant(681,target,start,5,opts,'ProvisionTenant',tx,scenario==='grant before trust'?at(-7):at(start));
-       assert.equal(await txRead(subject),null,scenario);throw marker;
-     }),e=>e===marker);
+       assert.equal(await txRead(subject),null,scenario);
+     });
      proof=structuredClone(current);
    }
    assert.equal(await createPlatformAuthorityVerifier(sql,subjectVerifier,{...pin,domain:'other.deployment'},async()=>proof)(auth),null);
