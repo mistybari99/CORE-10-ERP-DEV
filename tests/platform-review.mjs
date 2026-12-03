@@ -32,12 +32,15 @@ const sigKeys=new Map();
 const baseMicros=BigInt(Math.floor(Date.now()/1000))*1000000n;
 const at = days=>String(baseMicros+BigInt(days)*86400000000n);
 const date = micros=>new Date(Number(BigInt(micros)/1000n)).toISOString();
-let checkpoint, proof, publicKeys;
+let checkpoint, proof, publicKeys, reviewDeadline, providerCalls=0;
 const jwk=await generateKeyPair('ES256');
 const idTrust={issuer:'urn:review:fixture:issuer',audience:'urn:review:fixture:erp',algorithm:'ES256',
   publicKeys:{keys:[await exportJWK(jwk.publicKey)]}};
 const sessions=new Map();
 const provider={async getUser(token) {
+  if (mode==='late-expiry' && ++providerCalls===2) {
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,reviewDeadline-Date.now())+30));
+  }
   const {sub,session_id}=decodeJwt(token);
   return sessions.get(session_id)===sub ? {data:{user:{id:sub,is_anonymous:false}},error:null}
     : {data:{user:null},error:{status:401,code:'session_not_found'}};
@@ -86,6 +89,9 @@ async function seed() {
   const review={id:activation_review_id,scope_ref:scope.id,lane_key:'OWNED_OPERATION',transition:'AUTHORIZE',
     request_digest:requestDigest,release_manifest_hash:pin.releaseHash,migration_version:pin.migrationVersion,
     reviewer_principal_id:reviewer,authority_grant_id:uid(831),decision:'APPROVED',decided_at:at(-1),expires_at:at(1)};
+  if (mode==='late-expiry') {
+    reviewDeadline=Date.now()+1800;review.expires_at=String(BigInt(reviewDeadline)*1000n);
+  }
   const registration=reviewMessage('registered-scope',{scope,registrar_id:registrar,root_id:r.id});
   const setupManifest={fixture:'synthetic-owned',initial_grant:{action:'SwitchContext',scope:'new-tenant-root',delegation:false,valid_to:review.expires_at}};
   const context={review_id:review.id,scope_id:scope.id,scope_key:scope.scope_key,lane:review.lane_key,transition:review.transition,
@@ -117,7 +123,7 @@ try {
   const verify=build(), token=await auth(executor);
   const inspect=(input=wire,authorization=token,checker=verify)=>checker(sql,authorization,input);
   const outcome=await inspect();
-  if (['missing-kind','foreign-kind','self-mandate'].includes(mode)) {
+  if (['missing-kind','foreign-kind','self-mandate','late-expiry'].includes(mode)) {
     assert.equal(outcome,null);console.log(mode,'fully signed unsupported evidence held');
   } else {
   assert.equal(outcome?.review_id,activation_review_id);
