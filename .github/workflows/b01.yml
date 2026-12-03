@@ -1,17 +1,60 @@
 name: B01 isolated verification
 on:
   workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Full SHA of the independently reviewed CI configuration
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
   verify:
-    runs-on: [self-hosted, linux, core10-b01-isolated]
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      PRODUCT_SHA: 2f3ec7e09678f16d6b5f50bb5db7ce7baf5c8d78
     steps:
+      - name: Check dispatch and runner identity
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/review/b01-ci-ubuntu-2404
+          test "$GITHUB_SHA" = "$REVIEWED_SHA"
+          test "$WORKFLOW_SHA" = "$REVIEWED_SHA"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_ARCH" = X64
+          printf 'Runner %s, %s/%s, image %s %s, job %s, attempt %s\n' \
+            "$RUNNER_NAME" "$RUNNER_OS" "$RUNNER_ARCH" "$ImageOS" "$ImageVersion" "$GITHUB_JOB" "$GITHUB_RUN_ATTEMPT"
       - name: Check out the dispatched commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Confirm accepted product tree
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = 7a0f2c052cc4ed33dd56cac1778ff099c04f83b4
+          git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
+          git diff --exit-code "$PRODUCT_SHA" HEAD -- . ':(exclude).github/workflows/b01.yml' \
+            ':(exclude).github/ci/b01-tools.sh' ':(exclude).github/ci/b01-browser.lock'
+          git log -1 --format='Reviewed commit %H tree %T'
+          git log -1 --format='Accepted product %H tree %T' "$PRODUCT_SHA"
+      - name: Install pinned CI toolchain
+        run: bash .github/ci/b01-tools.sh
+      - name: Preload immutable test images on this VM
+        run: |
+          for image in \
+            postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 \
+            ghcr.io/gitleaks/gitleaks@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4
+          do
+            docker --host=unix:///var/run/docker.sock pull "$image"
+            docker --host=unix:///var/run/docker.sock image inspect --format '{{json .RepoDigests}}' "$image"
+          done
+          docker --host=unix:///var/run/docker.sock version
       - name: Install pinned development tools
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify B01

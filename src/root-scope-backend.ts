@@ -1,0 +1,42 @@
+import type postgres from 'postgres';
+import type { VerifiedSession } from './contract.ts';
+import { createSubjectVerifier, type SubjectTrust } from './verified-subject.ts';
+
+type RootIdentity = VerifiedSession & { scope_id: string };
+interface RootRow {
+  principal_id: string;
+  tenant_id: string;
+  scope_id: string;
+}
+
+// Trust and connection are supplied by the server. No input selects a host,
+// credential or database role. A matched membership authorizes no action.
+export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql) {
+  return {
+    verifySubject: createSubjectVerifier(trust),
+    async resolveRootMembership(subject: string, tenantId: string, scopeId: string): Promise<RootIdentity | null> {
+      try {
+        const rows = await sql<RootRow[]>`
+          WITH target(tenant_id, scope_id) AS (VALUES (${tenantId}::uuid, ${scopeId}::uuid))
+          SELECT membership.principal_id, target.tenant_id, target.scope_id
+          FROM target
+          CROSS JOIN LATERAL iam.current_root_membership(
+            ${subject}::text, target.tenant_id, target.scope_id
+          ) AS membership
+        `;
+        if (rows.length !== 1) return null;
+        const [row] = rows;
+        return {
+          actor_id: row.principal_id,
+          scope_id: row.scope_id,
+          scope: {
+            tenant_id: row.tenant_id, legal_entity_id: null,
+            business_id: null, site_id: null, location_id: null,
+          },
+        };
+      } catch {
+        throw new Error('membership_lookup_unavailable');
+      }
+    },
+  };
+}

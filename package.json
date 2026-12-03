@@ -19,5 +19,9 @@
   "devDependencies": {
     "@types/node": "24.19.4",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "jose": "6.2.19",
+    "postgres": "4.2.0"
   }
 }

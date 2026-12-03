@@ -1,7 +1,11 @@
+import type postgres from 'postgres';
+import type { SubjectTrust } from './verified-subject.ts';
+import { createRootScopeBackend } from './root-scope-backend.ts';
+import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { decideAdmission, validateEnvelope, type VerifiedSession } from './contract.ts';
+import { matchesResolveScopeRoot, parseResolveScope, ScopeMismatch, type ResolveScopeBackend } from './resolve-scope.ts';
 
 const resources = new Map([
   ['/', ['index.html','text/html; charset=utf-8']], ['/styles.css',['styles.css','text/css']],
@@ -11,22 +15,61 @@ const denied = {code:'scope_denied', effect_refs:[]};
 function json(res: ServerResponse, status: number, value: unknown) {
   res.writeHead(status, {'Content-Type':'application/json'}).end(JSON.stringify(value));
 }
-async function command(req: IncomingMessage, res: ServerResponse, session: VerifiedSession | null) {
-  if (!session) return json(res,403,denied);
-  if (req.headers['content-type']?.split(';')[0] !== 'application/json') return json(res,415,{code:'invalid_format'});
+// CFG-06-ResolveScope uses transient read responses. This ID names only the
+// response; it is neither a stored command receipt nor a client correlation ID.
+function scopeFailure(res: ServerResponse, status: 'REJECTED' | 'RETRYABLE_FAILURE') {
+  const retry = status === 'RETRYABLE_FAILURE';
+  return json(res, retry ? 503 : 403, {
+    envelope: {
+      receipt_id: randomUUID(), status,
+      error_code: retry ? 'unavailable' : 'scope_denied',
+      safe_next_action: retry ? 'Retry the request.' : 'Select an authorized workspace.',
+      effect_refs: []
+    }
+  });
+}
+async function resolveScope(req: IncomingMessage, res: ServerResponse, backend?: ResolveScopeBackend) {
+  const authorization = req.headers.authorization;
+  if (!backend || !authorization) return json(res,403,denied);
+  const subject = await backend.verifySubject(authorization);
+  if (!subject) return json(res,403,denied);
+  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json')
+    return json(res,415,{code:'invalid_format',effect_refs:[]});
   const parts: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 65536) return json(res,413,{code:'request_too_large'});
+    if (size > 4 * 1024 * 1024) return json(res,413,{code:'request_too_large',effect_refs:[]});
     parts.push(chunk);
   }
+  let request;
   try {
-    const result = decideAdmission(validateEnvelope(JSON.parse(Buffer.concat(parts).toString('utf8'))),session);
-    json(res,403,result);
-  } catch { json(res,400,{code:'invalid_envelope',effect_refs:[]}); }
+    const body = new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts));
+    request = parseResolveScope(JSON.parse(body));
+  } catch (error) {
+    if (error instanceof ScopeMismatch) return scopeFailure(res,'REJECTED');
+    return json(res,400,{code:'invalid_envelope',effect_refs:[]});
+  }
+  const {tenant_id,scope_id} = request.envelope;
+  let current;
+  try {
+    current = await backend.resolveRootMembership(subject,tenant_id,scope_id);
+  } catch {
+    return scopeFailure(res,'RETRYABLE_FAILURE');
+  }
+  if (!matchesResolveScopeRoot(request,current)) return scopeFailure(res,'REJECTED');
+  // Scope identity alone cannot supply a grant, policy version or record decision.
+  return scopeFailure(res,'REJECTED');
 }
-export function createApp() {
+interface LocalRootConnection {
+  trust: SubjectTrust;
+  sql: postgres.ISql;
+}
+
+export function createApp(authority?: ResolveScopeBackend | LocalRootConnection) {
+  const backend = authority === undefined || 'verifySubject' in authority
+    ? authority
+    : createRootScopeBackend(authority.trust, authority.sql);
   return createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -34,7 +77,8 @@ export function createApp() {
     const path = req.url?.split('?')[0] ?? '';
     try {
       if (path === '/api/v1/session' && req.method === 'GET') return json(res,200,{authenticated:false,workspace:null,admitted_actions:[]});
-      if (path === '/api/v1/commands' && req.method === 'POST') return await command(req,res,null);
+      if (path === '/api/v1/commands/ResolveScope' && req.method === 'POST') return await resolveScope(req,res,backend);
+      if (path === '/api/v1/commands' && req.method === 'POST') return json(res,403,denied);
       if (/^\/(api\/v1\/|central(?:\/|$)|business(?:\/|$)|staff(?:\/|$))/.test(path)) return json(res,403,denied);
       const file = resources.get(path);
       if (!file) return json(res,404,{code:'not_found'});

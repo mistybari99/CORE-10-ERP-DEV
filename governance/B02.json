@@ -1,0 +1,145 @@
+{
+  "package_id": "B02",
+  "status": "IN_PROGRESS",
+  "goal": "GP-CORE10-CONTINUOUS-B02-B12-20261203",
+  "amendment": "CR-FAST-BUILD-PIPELINE-20261204-01",
+  "baseline_sha256": "21c49eb90d5aa1429613a0d4318b2ae1d33b964a0fc6bddd2e0434aaa7c174d6",
+  "selected_root_sha256": "8f0e3d24c3e3dc5ad2e861f62dc806a12f127ae40e4d1033f252fe88a7f7012c",
+  "handover_sha256": "a5fc3760e48daab7a69b7c4b2188243049e110455884518d989f2f5536fc7244",
+  "authority": "Sentinel_2ab5a9a851d88191bfaa6d14d43a567c",
+  "appointment_document_id": "1f_Q-bPyYy59Y2Hj03wilsDjtZGoGH79NtvklYq-kIfc",
+  "owner_actual_session": "6b113eb4-4758-83ee-8105-0ad8ae9a60f2",
+  "integration_base": "68282d7e98d4ea3937ea5decc0465ddf07c73252",
+  "canonical_product": "2f3ec7e09678f16d6b5f50bb5db7ce7baf5c8d78",
+  "repository_id": 1482333914,
+  "canonical_branch": "ccr-8b686ba2-vitt45",
+  "isolated_work_branch": "build/b02-integration",
+  "dependency_receipts": {
+    "B01": "https://drive.google.com/file/d/1JQtx4bNSzuW7JII-Wo6DuUV_tBtiW5kL/view",
+    "activation": "https://drive.google.com/file/d/1qWoDKCx4G0E85cQ1lvSXXCxoT8Y-hE4E/view"
+  },
+  "selected_sources": {
+    "CURRENT_SELECTION.json": "8f0e3d24c3e3dc5ad2e861f62dc806a12f127ae40e4d1033f252fe88a7f7012c",
+    "master/current/01_TABLE_DESIGN_CANDIDATE.json": "cae3bc348528236a83b7a6cad4d3fbacf11c4e95c7bad7c39cdeccb5970e49df",
+    "master/current/02_COMMAND_DESIGN_CANDIDATE.json": "e2870d327e21eb36c239ed6eddb948ea5ccb1ff844522f4bda01b765cd4c5897",
+    "master/acceptance/06_SOURCE_SPECIFIC_ACCEPTANCE_REGISTRY.json": "ebf7dfbb03182a2c4e870a08c456eb5082208390b900c4ce5c4f3e2d8c2188dd",
+    "master/engineering/04_CURRENT_BUILD_DAG_AND_AUTHORIZATION.json": "7577c99d6c50ec285b15413511838bd8d322f1a2f17fe65df0ce6ced9ea77042",
+    "master/configuration/07E36R/03_ALL_217_SOURCE_SPECIFIC_ACCEPTANCE.json": "29ac4623895ca7038973a0804b964d1298901d9d9da40f65daa78a582db88182",
+    "master/integration/BLC02F/CP0023/04_G01_G05_NATIVE_INTEGRATION.json": "6c956fa40bc66a70f4a6cb1a4d2ccf5d7e9557488f5db48f98c064d9a1438990"
+  },
+  "original_dag": {
+    "pointer": "master/engineering/04_CURRENT_BUILD_DAG_AND_AUTHORIZATION.json#B02",
+    "base_actions": 58,
+    "tables": 82,
+    "acceptance_refs": 241,
+    "workflow_refs": [
+      "WF-SETUP",
+      "WF-DELEGATE",
+      "WF-COUNT",
+      "WF-SITE-PAUSE",
+      "WF-CLOSE",
+      "WF-GROUP",
+      "WF-CONTINUITY",
+      "WF-VERIFY",
+      "WF-OPS-GUIDE",
+      "WF-QUALITY",
+      "WF-PROFILE-COMPOSITION"
+    ],
+    "exit_gate": "Owner direct vs staff delegated, revocation, cross-tenant read/write negative, profile activation preview, support expiry, tenant suspension, quota guard; no implicit IMG inheritance.; certify own empire independent of commercial billing and full independent tenant lifecycle on synthetic data."
+  },
+  "task_id": "B02-IAM-WAVE-01",
+  "authorization_receipt": "CR-B01-MOBILE-AUTH-COMPLETED-05",
+  "shared_contract_owner": "sole Lead",
+  "reviewer_actual_session": "/root/b02_review",
+  "qa_actual_session": "/root/b02_qa",
+  "source_requirement_ids": [
+    "ENG-F01",
+    "CFG-06-ResolveScope",
+    "C10-DETAIL-GOV-001-signed-actor-resolution"
+  ],
+  "acceptance_ids": [
+    "S05C-0002",
+    "S05C-0003",
+    "S05C-0004",
+    "S05C-0005"
+  ],
+  "tasks": {
+    "B02-IAM-MEMBERSHIP": {
+      "owner": "/root/membership_builder",
+      "write_set": [
+        "migrations/008_membership.sql",
+        "tests/membership.*",
+        "tests/postgres.py",
+        "tests/storage_contracts.py"
+      ],
+      "status": "INTEGRATED_LOCAL_COMPONENT_PASS",
+      "scope": "Exact subject and current tenant-root membership only. No action grant.",
+      "candidate_commit": "8f8d6318207165f3e2e95ac1dd4900d0074a169a",
+      "qa_receipt_sha256": [
+        "24e9876a5c18f3a71ed01616610d973e9d4ca5dadbf28f9851cba6307cae3013",
+        "e7648e15d411ef75aa1f20b94f499bbd77dc295270f14d10df35d01e4d9016f9"
+      ]
+    },
+    "B02-IAM-RESOLVE-CONTRACT": {
+      "owner": "/root/scope_builder",
+      "write_set": [
+        "src/resolve-scope.ts",
+        "src/server.ts",
+        "src/contract.ts",
+        "tests/resolve-scope.test.mjs"
+      ],
+      "status": "INTEGRATED_LOCAL_COMPONENT_PASS",
+      "scope": "Closed selected wire request; if applicable authority is missing the result stays denied or held.",
+      "candidate_commit": "c5c810047f6ac69d6fa3912b7f1e3fee592b2e2c",
+      "qa_receipt_sha256": [
+        "2085a1d4100c00a5004925d44ea27841cc8942c4f769e54c278c75e854005b82"
+      ],
+      "prior_review_hold": "7c45e4fe5b34561d4ed2fdc088f0c4064dbdfb3e"
+    },
+    "B02-IAM-SIGNED-SUBJECT": {
+      "owner": "/root/subject_builder",
+      "write_set": [
+        "src/verified-subject.ts",
+        "tests/verified-subject.test.mjs",
+        "package.json",
+        "package-lock.json",
+        "tools/build.mjs",
+        "tests/build.test.mjs"
+      ],
+      "status": "INTEGRATED_LOCAL_COMPONENT_PASS",
+      "scope": "Server-owned public verification keys and exact signed subject. Never derives role, scope, action, or entitlement from presentation claims.",
+      "candidate_commit": "045a608c3bc5eb73d697dc73a2766d752adbc385",
+      "qa_receipt_sha256": [
+        "8eebd48d24f7b289be40dfe5ba19390d7e4310018ed64476745bc43868bd6f02"
+      ]
+    }
+  },
+  "test_plan": [
+    "Failing targeted tests first",
+    "Private disposable PostgreSQL fresh, populated upgrade, restore and restricted role checks",
+    "Signed synthetic identity and typed HTTP request variants",
+    "Independent frozen-diff review and independent acceptance checks",
+    "Affected integrated project commands before admission"
+  ],
+  "rollback_or_recovery": "Revert the affected application change on the isolated branch or disable its entry point. Preserve prior migrations, evidence, and audit data. Reconcile accepted SHA and reviewed candidates before continuing.",
+  "held": [
+    "All business writers until their exact dependencies pass",
+    "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
+    "Downstream B03–B12 package gates"
+  ],
+  "next_ready_task": "Integrate the reviewed local database adapter, effective grant facts and legal entity scope. Only enable business actions when all selected prerequisites are verified.",
+  "package_exit": false,
+  "tested_integration": "3518d2508fec351f1366f4e9ce79367237180e9b",
+  "completed_local_commands": [
+    "npm ci --ignore-scripts --no-audit --no-fund",
+    "python3 tools/verify.py"
+  ],
+  "pending": [
+    "PostgreSQL-backed root session adapter",
+    "Native effective grant facts and remaining policy prerequisites",
+    "Legal-entity scope storage and setup",
+    "Real GoTrue issuer and session revocation qualification",
+    "Manual reviewed CI and remote integration of B02 candidate",
+    "Remaining B02 DAG and exit"
+  ]
+}

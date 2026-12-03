@@ -49,7 +49,7 @@ function canonical(value: unknown, depth: number): string {
 export function semanticHash(payload: unknown): string {
   return createHash('sha256').update(canonical(payload, 0)).digest('hex');
 }
-const uuid = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
+export const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
 function instant(v: unknown): boolean {
   if (typeof v !== 'string') return false;
   const m = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(v);
@@ -64,12 +64,12 @@ const keys = new Set([...requiredIds,...dimensions,...labels,'acting_for','paylo
   'expected_version','occurred_at','submitted_at','evidence_refs']);
 export function validateEnvelope(v: unknown): CommandEnvelope {
   if (!object(v) || Object.keys(v).length !== keys.size || !Object.keys(v).every(k=>keys.has(k))) return invalid();
-  if (v.contract_version !== contractVersion || !requiredIds.every(k=>uuid(v[k]))) return invalid();
-  if (![...dimensions,'acting_for'].every(k=>v[k] === null || uuid(v[k]))) return invalid();
+  if (v.contract_version !== contractVersion || !requiredIds.every(k=>isUuid(v[k]))) return invalid();
+  if (![...dimensions,'acting_for'].every(k=>v[k] === null || isUuid(v[k]))) return invalid();
   if (!labels.every(k=>typeof v[k] === 'string' && /^[A-Za-z0-9_.:/-]{1,160}$/.test(v[k]))) return invalid();
   if (typeof v.expected_version !== 'number' || !Number.isSafeInteger(v.expected_version) || v.expected_version < 0) return invalid();
   if (!instant(v.occurred_at) || !instant(v.submitted_at)) return invalid();
-  if (!Array.isArray(v.evidence_refs) || !v.evidence_refs.every(uuid) || new Set(v.evidence_refs).size !== v.evidence_refs.length) return invalid();
+  if (!Array.isArray(v.evidence_refs) || !v.evidence_refs.every(isUuid) || new Set(v.evidence_refs).size !== v.evidence_refs.length) return invalid();
   if (!object(v.payload) || semanticHash(v.payload) !== v.payload_hash) return invalid();
   return v as unknown as CommandEnvelope;
 }
