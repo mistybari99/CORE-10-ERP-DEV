@@ -59,6 +59,25 @@ BEGIN
         THEN RAISE EXCEPTION 'Legal entity must use forced RLS'; END IF;
 END $$;
 
+DO $$
+DECLARE
+    tenant uuid := pg_temp.fid(3);
+    entity uuid := pg_temp.fid(1001);
+BEGIN
+    IF org.current_entity_scope(tenant, entity) IS DISTINCT FROM pg_temp.fid(1012)
+       OR org.current_entity_scope(pg_temp.fid(4), entity) IS NOT NULL
+       OR org.current_entity_scope(tenant, pg_temp.fid(1003)) IS NOT NULL THEN
+        RAISE EXCEPTION 'Current entity scope lookup lost its exact tenant or effective interval';
+    END IF;
+    UPDATE org.legal_entity SET effective_from=statement_timestamp()+interval '1 day' WHERE id=entity;
+    IF org.current_entity_scope(tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Future entity resolved'; END IF;
+    UPDATE org.legal_entity SET effective_from='2026-01-01Z', state='INACTIVE' WHERE id=entity;
+    IF org.current_entity_scope(tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Inactive entity resolved'; END IF;
+    UPDATE org.legal_entity SET state='ACTIVE' WHERE id=entity;
+    UPDATE sas.tenant SET state='SUSPENDED' WHERE id=tenant;
+    IF org.current_entity_scope(tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Suspended tenant resolved'; END IF;
+END $$;
+
 SELECT pg_temp.entity(1020, 3, 'legal-a', 'BD', 'registered-1');
 SELECT pg_temp.entity(1021, 3, 'legal-b', 'OTHER-SYNTHETIC', 'registered-1');
 SELECT pg_temp.entity(1022, 4, 'legal-a', 'BD', 'registered-1');
@@ -85,6 +104,11 @@ SELECT pg_temp.expect_denial($q$INSERT INTO iam.scope_registry(id,tenant_id,scop
     VALUES (pg_temp.fid(1031),pg_temp.fid(3),'TENANT','2026-03-01Z')$q$,'23P01');
 
 CREATE ROLE b02_legal_fixture_reader NOLOGIN NOSUPERUSER NOBYPASSRLS;
+DO $$ BEGIN
+    IF has_function_privilege('b02_legal_fixture_reader', 'org.current_entity_scope(uuid,uuid)', 'EXECUTE') THEN
+        RAISE EXCEPTION 'Private scope lookup exposed';
+    END IF;
+END $$;
 SET LOCAL ROLE b02_legal_fixture_reader;
 DO $$
 BEGIN
