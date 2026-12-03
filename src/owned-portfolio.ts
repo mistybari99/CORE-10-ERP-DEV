@@ -52,7 +52,10 @@ export function createOwnedMembershipLookup(trust:ProvisioningTrust,sources:Owne
     const raw=Buffer.from(attestation.signature,'base64url');
     return raw.toString('base64url')===attestation.signature && verify(null,Buffer.from(digest,'hex'),key.publicKey,raw);
   }
-  return async function lookup(db:postgres.ISql,pin:Readonly<OwnedMembershipPin>):Promise<VerifiedOwnedMembership|null> {
+  return async function lookup(pool:postgres.Sql,pin:Readonly<OwnedMembershipPin>):Promise<VerifiedOwnedMembership|null> {
+    // A TransactionSql or reserved connection may already carry a snapshot
+    // predating a committed suspension. Only a pool can own this read.
+    if (typeof pool?.begin!=='function' || typeof pool.reserve!=='function') return null;
     const controller=new AbortController();
     const expires=performance.now()+5000;
     let timer:ReturnType<typeof setTimeout>|undefined;
@@ -69,10 +72,14 @@ export function createOwnedMembershipLookup(trust:ProvisioningTrust,sources:Owne
       if (!proof || !isUuid(proof.portfolio.reviewerGrantId)) return null;
       const checkpoint=structuredClone(await bounded(sources.readCurrentAuthority(controller.signal)));
       if (!checkpoint) return null;
-      const query=db<{basis:Basis|null}[]>`
-        SELECT sas.owned_membership_basis(${ids.tenant_id},${ids.portfolio_id},${ids.membership_id},
-                                         ${proof.portfolio.reviewerGrantId}) AS basis`;
-      const [result]=await bounded(query.signal(controller.signal));
+      // Load detached evidence first. Open a short source transaction only
+      // once it is ready, explicitly overriding any session-default isolation.
+      const [result]=await bounded(pool.begin('isolation level read committed read only', tx=>{
+        const query=tx<{basis:Basis|null}[]>`
+          SELECT sas.owned_membership_basis(${ids.tenant_id},${ids.portfolio_id},${ids.membership_id},
+                                           ${proof.portfolio.reviewerGrantId}) AS basis`;
+        return query.signal(controller.signal);
+      }));
       const basis=result?.basis;
       if (!basis || basis.membership.tenant_id!==ids.tenant_id || basis.membership.id!==ids.membership_id
           || basis.portfolio.id!==ids.portfolio_id || basis.membership.portfolio_id!==ids.portfolio_id) return null;

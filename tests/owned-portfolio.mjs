@@ -139,7 +139,11 @@ try {
      "UPDATE sas.platform_authority_grant SET state='REVOKED' WHERE id='"+id(912)+"'",
      "UPDATE iam.principal SET state='SUSPENDED' WHERE id='"+actors[1]+"'",
      "UPDATE sas.tenant SET state='SUSPENDED' WHERE id='"+tenant+"'",
-  ])await inRollback(async tx=>{await tx.unsafe(cmd);assert.equal(await lookup(tx),null);});
+  ])await inRollback(async tx=>{
+    await tx.unsafe(cmd);
+    const [r]=await tx`SELECT sas.owned_membership_basis(${tenant},${pin.portfolio_id},${pin.membership_id},${id(911)}) AS basis`;
+    assert.ok(!r.basis || !r.basis.membership_registrar || !r.basis.portfolio_reviewer);
+  });
   await assert.rejects(sql`UPDATE sas.owned_portfolio SET portfolio_key='other'`,{code:'23514'});
   await assert.rejects(sql`UPDATE sas.owned_portfolio_membership SET ownership_evidence_digest=repeat('f',64)`,{code:'23514'});
   await assert.rejects(sql`DELETE FROM sas.owned_portfolio_membership`,{code:'23514'});
@@ -191,5 +195,28 @@ try {
   });
   assert.equal((await sql`SELECT count(*) n FROM sas.tenant_class_history`)[0].n,'0');
   assert.ok(await lookup());
+  const observer=postgres({path:join(socket,'.s.PGSQL.5432'),database,username:'postgres',ssl:false,max:1,onnotice:()=>{}});
+  try {
+    for(const isolation of ['repeatable read','serializable']){
+      await observer.begin('isolation level '+isolation+' read only',async stale=>{
+        const [current]=await stale`SELECT state FROM iam.principal WHERE id=${actors[1]}`;
+        assert.equal(current.state,'ACTIVE');
+        await sql`UPDATE iam.principal SET state='SUSPENDED' WHERE id=${actors[1]}`;
+        const [historic]=await stale`SELECT state FROM iam.principal WHERE id=${actors[1]}`;
+        assert.equal(historic.state,'ACTIVE','genuine preceding PostgreSQL snapshot remains in use');
+        assert.equal(await lookup(stale),null,'a historical transaction cannot emit current custody');
+        assert.equal(await lookup(),null,'fresh lookup observes committed suspension');
+      });
+      await sql`UPDATE iam.principal SET state='ACTIVE' WHERE id=${actors[1]}`;
+      assert.ok(await lookup());
+    }
+  } finally {await observer.end();}
+  if(database==='clean' || database==='restored'){
+    // Each terminal change is committed on a disposable database. Its old
+    // view stays readable only as history; the independent fresh lookup denies.
+    if(database==='clean') await sql`UPDATE sas.owned_portfolio SET state='RETIRED'`;
+    else await sql`UPDATE sas.owned_portfolio_membership SET state='ENDED',effective_to=now()`;
+    assert.equal(await lookup(),null);
+  }
   console.log('PASS '+database+' real signed portfolio and exact issued tenant membership; documentary bytes, distinct grants and signers, scope, clock, revocation, retention, overlaps, tenant isolation, POL hold; no ERP authority.');
 } finally {await sql.end();}
