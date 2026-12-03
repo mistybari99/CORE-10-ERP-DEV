@@ -57,6 +57,11 @@ FOR EACH ROW WHEN (
     IS DISTINCT FROM (NEW.id,NEW.version,NEW.created_at,NEW.profile_key,NEW.definition)
 ) EXECUTE FUNCTION iam.reject_subject_reassignment();
 
+-- A referenced release cannot be recreated under its former ID, even if its
+-- only durable consumer so far is an evidence bundle outside the FK graph.
+CREATE TRIGGER profile_version_retained BEFORE DELETE ON pro.profile_version
+FOR EACH ROW EXECUTE FUNCTION iam.reject_subject_reassignment();
+
 CREATE TABLE org.business (
     id uuid PRIMARY KEY,
     tenant_id uuid NOT NULL REFERENCES sas.tenant (id) ON DELETE RESTRICT,
