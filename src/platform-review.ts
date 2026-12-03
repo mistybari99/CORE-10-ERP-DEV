@@ -2,6 +2,8 @@
 // bootstrap writer must also check effective lane policy, portfolio and IAM facts.
 import { verify, type KeyObject } from 'node:crypto';
 import type postgres from 'postgres';
+import { decodeJwt } from 'jose';
+import { createSubjectVerifier, type SubjectTrust } from './verified-subject.ts';
 import { isUuid, semanticHash } from './contract.ts';
 import { parseProvisionTenant, provisionTenantVersion } from './provision-tenant.ts';
 import { createPlatformProofVerifier, type GrantEvidence, type PlatformAuthorityCheckpoint,
@@ -24,6 +26,7 @@ interface Basis {
 }
 export interface OwnedReviewPin {
   scopeId: string; scopeKey: string; releaseHash: string; migrationVersion: string; producerId: string;
+  qualificationTestType: string; sourceTimeoutMs?: number;
 }
 export interface OwnedReviewProof {
   // A restricted, current source returns only an approved, unrevoked bundle.
@@ -34,9 +37,11 @@ export interface OwnedReviewProof {
   producerSignature: string; reviewerSignature: string;
 }
 export interface OwnedReviewSources {
-  readCurrentAuthority(): Promise<PlatformAuthorityCheckpoint | null>;
-  readCurrentReview(reviewId: string): Promise<OwnedReviewProof | null>;
+  readCurrentAuthority(signal: AbortSignal): Promise<PlatformAuthorityCheckpoint | null>;
+  readCurrentReview(reviewId: string, signal: AbortSignal): Promise<OwnedReviewProof | null>;
 }
+const object = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 const digest = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 function verifySignature(key: KeyObject | undefined, message: string, signature: string): boolean {
@@ -47,12 +52,14 @@ function verifySignature(key: KeyObject | undefined, message: string, signature:
 
 export function createOwnedBootstrapReviewVerifier(
   trust: ProvisioningTrust, pin: OwnedReviewPin, sources: OwnedReviewSources,
-  verifySubject: (authorization: string | undefined) => Promise<string | null>,
+  subjectTrust: SubjectTrust,
 ) {
   const crypto = createPlatformProofVerifier(trust);
+  const verifySubject = createSubjectVerifier(subjectTrust);
   const {domain, ownerPrincipalId, capabilityKey, scopeRegistrarCapabilityKey, independentReviewerCapabilityKey} = trust;
-  const {scopeId, scopeKey, releaseHash, migrationVersion, producerId} = pin;
+  const {scopeId, scopeKey, releaseHash, migrationVersion, producerId, qualificationTestType, sourceTimeoutMs=3000} = pin;
   if (!scopeRegistrarCapabilityKey || !independentReviewerCapabilityKey || !isUuid(scopeId)
+      || !qualificationTestType?.trim() || !Number.isSafeInteger(sourceTimeoutMs) || sourceTimeoutMs < 1 || sourceTimeoutMs > 2147483647
       || !isUuid(producerId) || !scopeKey.trim() || !migrationVersion.trim() || !digest(releaseHash)) {
     throw new TypeError('incomplete_owned_review_binding');
   }
@@ -66,34 +73,57 @@ export function createOwnedBootstrapReviewVerifier(
     protocol:'core10.owned-review.v1',domain,action:'ProvisionTenant',version:provisionTenantVersion,purpose,facts,
   });
 
-  // Pass an open READ COMMITTED transaction. The table locks include inserts
-  // (a new root or a competing grant) and remain held by this transaction.
-  return async (tx: postgres.TransactionSql, authorization: string | undefined, wire: unknown) => {
+  // The callback may be an unavailable detached source. It never holds a DB
+  // session. Give cooperative readers cancellation and return on the deadline
+  // even if a reader ignores its signal.
+  async function readEvidence(reviewId: string) {
+    const controller = new AbortController();
+    let timer: NodeJS.Timeout;
+    const timeout = new Promise<null>(resolve=>{
+      timer=setTimeout(()=>{controller.abort();resolve(null);},sourceTimeoutMs);
+    });
+    try {
+      return await Promise.race([timeout, Promise.all([
+        sources.readCurrentAuthority(controller.signal),sources.readCurrentReview(reviewId,controller.signal),
+      ])]);
+    } finally {
+      clearTimeout(timer!);
+      controller.abort();
+    }
+  }
+
+  return async (sql: postgres.Sql, authorization: string | undefined, wire: unknown) => {
     try {
       const {payload,reviewRequestDigest} = parseProvisionTenant(wire);
       if (payload.tenant_class !== 'OWNED_EMPIRE') return null;
       const actor = await verifySubject(authorization);
-      if (!actor) return null;
-      await tx`LOCK TABLE sas.platform_root_trust_record,sas.platform_authority_grant,
-        sas.activation_scope_registry,sas.platform_activation_review,iam.principal IN SHARE MODE`;
-      const [context] = await tx`SELECT current_setting('transaction_isolation') AS isolation`;
-      if (context.isolation !== 'read committed') return null;
-      const [checkpoint,proof] = await Promise.all([
-        sources.readCurrentAuthority(),sources.readCurrentReview(payload.activation_review_id),
-      ]);
-      // Lock contention or proof retrieval may outlive the credential.
-      if (await verifySubject(authorization) !== actor) return null;
+      if (!actor || !authorization) return null;
+      // The exact token was verified by the pinned local issuer above. Carry its
+      // signed expiry into the DB observation in case pool/SQL acquisition waits.
+      const expiresAt = decodeJwt(authorization.replace(/^Bearer +/i,'')).exp;
+      if (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)) return null;
+      const evidence = await readEvidence(payload.activation_review_id);
+      if (!evidence) return null;
+      const [checkpoint,proof] = structuredClone(evidence);
       if (!checkpoint || !proof || proof.qualification?.kind !== 'OWNED_OPERATION' ||
-          proof.qualification.result !== 'PASS' || !Object.keys(proof.qualification.evidence).length ||
-          !Object.keys(proof.setupManifest).length) return null;
+          proof.qualification.result !== 'PASS' || !object(proof.qualification.evidence) ||
+          proof.qualification.evidence.test_type !== qualificationTestType ||
+          !object(proof.setupManifest) || !Object.keys(proof.setupManifest).length) return null;
 
-      const [{basis}] = await tx<{basis: Basis | null}[]>`SELECT sas.owned_review_basis(
-        ${payload.activation_review_id}::uuid,${scopeId}::uuid,${scopeKey},${actor},${scopeRegistrarCapabilityKey},
-        ${independentReviewerCapabilityKey},${capabilityKey},${payload.owner_principal_id}::uuid,
-        ${ownerPrincipalId}::uuid,${producerId}::uuid) AS basis`;
+      // This component observes a single MVCC snapshot and writes no facts.
+      // Finish its own short read-only transaction before any signature work.
+      const rows = await sql.begin('read only isolation level read committed', async tx=>{
+        await tx`SET LOCAL statement_timeout='3s'`;
+        return await tx<{basis: Basis | null}[]>`SELECT sas.owned_review_basis(
+          ${payload.activation_review_id}::uuid,${scopeId}::uuid,${scopeKey},${actor},${scopeRegistrarCapabilityKey},
+          ${independentReviewerCapabilityKey},${capabilityKey},${payload.owner_principal_id}::uuid,
+          ${ownerPrincipalId}::uuid,${producerId}::uuid) AS basis
+          WHERE extract(epoch FROM statement_timestamp()) < ${String(expiresAt)}::numeric`;
+      });
+      const basis = rows[0]?.basis;
       if (!basis?.registrar || !basis.reviewer || !basis.executor) return null;
       const {scope,review,registrar,reviewer,executor} = basis;
-      if (review.request_digest !== reviewRequestDigest || review.release_manifest_hash !== releaseHash ||
+      if (registrar.actor_id === ownerPrincipalId.toLowerCase() || review.request_digest !== reviewRequestDigest || review.release_manifest_hash !== releaseHash ||
           review.migration_version !== migrationVersion || review.reviewer_principal_id !== reviewer.actor_id ||
           [executor.actor_id,registrar.actor_id,producerId.toLowerCase(),payload.owner_principal_id.toLowerCase(),ownerPrincipalId.toLowerCase()]
             .includes(reviewer.actor_id)) return null;
@@ -131,6 +161,7 @@ export function createOwnedBootstrapReviewVerifier(
         owner_consent:proof.ownerConsent,mandate,lane_mandate:proof.laneMandate,qualification,producer_signature:proof.producerSignature});
       if (manifest !== review.proof_manifest_digest || !verifySignature(keys.get(reviewer.actor_id),
           message('independent-review',{review,binding,manifest}),proof.reviewerSignature)) return null;
+      if (await verifySubject(authorization) !== actor) return null;
       return {review_id:review.id,scope_id:scope.id,root_record_id:head.record.id,actor_id:executor.actor_id,
         grant_id:executorGrant,request_digest:reviewRequestDigest,setup_manifest_digest:binding.setup_digest,
         proof_manifest_digest:manifest,observed_at:executor.observed_at};

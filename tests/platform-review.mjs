@@ -7,7 +7,6 @@ import { join } from 'node:path';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import postgres from 'postgres';
 import { semanticHash } from '../src/contract.ts';
-import { createSubjectVerifier } from '../src/verified-subject.ts';
 import { createOwnedBootstrapReviewVerifier } from '../src/platform-review.ts';
 
 const [, , socket, database, mode, archive] = process.argv;
@@ -37,7 +36,6 @@ let checkpoint, proof, publicKeys;
 const jwk=await generateKeyPair('ES256');
 const idTrust={issuer:'urn:review:fixture:issuer',audience:'urn:review:fixture:erp',algorithm:'ES256',
   publicKeys:{keys:[await exportJWK(jwk.publicKey)]}};
-const subject=createSubjectVerifier(idTrust);
 async function auth(id) {
   return 'Bearer '+await new SignJWT({sub:'synthetic-'+id}).setIssuer(idTrust.issuer).setAudience(idTrust.audience)
       .setExpirationTime('5m').setProtectedHeader({alg:'ES256'}).sign(jwk.privateKey);
@@ -108,9 +106,9 @@ try {
     independentReviewerCapabilityKey:bindings[reviewing].capability_key,ownerPrincipalId:platformOwner,policyVersions:[policy],
     keys:publicKeys.map(k=>({principalId:k.principalId,publicKey:createPublicKey(k.pem)}))};
   const sources={readCurrentAuthority:async()=>checkpoint,readCurrentReview:async id=>id===activation_review_id?proof:null};
-  const build=(p=pin,s=sources)=>createOwnedBootstrapReviewVerifier(trust,p,s,subject);
+  const build=(p=pin,s=sources)=>createOwnedBootstrapReviewVerifier(trust,p,s,idTrust);
   const verify=build(), token=await auth(executor);
-  const inspect=(input=wire,authorization=token,checker=verify)=>sql.begin(tx=>checker(tx,authorization,input));
+  const inspect=(input=wire,authorization=token,checker=verify)=>checker(sql,authorization,input);
   const outcome=await inspect();
   if (['missing-kind','foreign-kind','self-mandate'].includes(mode)) {
     assert.equal(outcome,null);console.log(mode,'fully signed unsupported evidence held');
@@ -171,10 +169,13 @@ try {
   }
   checkpoint=structuredClone(originalRoot);checkpoint.validUntil=at(-1);assert.equal(await inspect(),null);
   checkpoint=originalRoot;
-  assert.equal(await sql.begin('isolation level repeatable read',tx=>verify(tx,token,wire)),null);
   async function deniedInTransaction(update) {
     await assert.rejects(sql.begin(async tx=>{
-      await update(tx);assert.equal(await verify(tx,token,wire),null);throw new Error('rollback-fixture');
+      await update(tx);
+      // A real savepoint inside this test-only outer rollback lets the reader
+      // observe this fixture's provisional state without retaining a revoked row.
+      const connection={begin:(_options,check)=>tx.savepoint(check)};
+      assert.equal(await verify(connection,token,wire),null);throw new Error('rollback-fixture');
     }),/rollback-fixture/);
   }
   await deniedInTransaction(tx=>tx`UPDATE sas.platform_activation_review SET decision='REVOKED'`);
@@ -209,18 +210,28 @@ try {
       assert.equal(actual.basis,null);throw new Error('rollback-fixture');
     }),/rollback-fixture/);
   }
-  // The verifier has returned while the caller's transaction still owns the
-  // locks. A concurrent revoker must serialize before or after this observation.
-  await sql.begin(async tx=>{
-    assert.equal((await verify(tx,token,wire)).review_id,activation_review_id);
-    await assert.rejects(sql.begin(async other=>{
-      await other`SET LOCAL lock_timeout='150ms'`;
-      await other`UPDATE sas.platform_activation_review SET decision='REVOKED'`;
-    }),{code:'55P03'});
-  });
+  // A noncooperative reader never settles. No SQL connection is borrowed;
+  // the deadline aborts cooperative work and a later normal check succeeds.
+  let started, aborted=false;
+  const startedReading=new Promise(resolve=>{started=resolve;});
+  const hung=build({...pin,sourceTimeoutMs:350},{...sources,readCurrentReview:async(_id,signal)=>{
+    signal.addEventListener('abort',()=>{aborted=true;},{once:true});started();
+    await new Promise(()=>{});
+  }});
+  const abandoned=inspect(wire,token,hung);
+  await startedReading;
+  const idle=await sql`SELECT count(*)::int AS n FROM pg_stat_activity
+    WHERE datname=current_database() AND state='idle in transaction'`;
+  assert.equal(idle[0].n,0);
+  if(mode==='restore') {
+    await sql.begin(async tx=>{await tx`SET LOCAL lock_timeout='250ms'`;
+      await tx`UPDATE sas.platform_activation_review SET decision='REVOKED'`;});
+  }
+  assert.equal(await abandoned,null);assert.equal(aborted,true);
+  if(mode!=='restore') assert.equal((await inspect())?.review_id,activation_review_id);
   if (mode!=='restore') await writeFile(archive,JSON.stringify({checkpoint,proof,publicKeys}),{mode:0o600});
   else {
-    await sql`UPDATE sas.platform_activation_review SET decision='REVOKED'`;assert.equal(await inspect(),null);
+    assert.equal(await inspect(),null);
     await assert.rejects(sql`UPDATE sas.platform_activation_review SET decision='APPROVED'`,{code:'23514'});
   }
   assert.equal((await sql`SELECT count(*)::int AS n FROM ops.command_receipt`)[0].n,0);
