@@ -61,13 +61,13 @@ BEGIN
     UPDATE iam.authority_grant SET amount_cap=NULL WHERE id=root_id;
     INSERT INTO iam.authority_grant
         (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,effect)
-        VALUES (pg_temp.fid(902),pg_temp.fid(3),1,t,t,pg_temp.fid(801),'ResolveScope',pg_temp.fid(5),t,'DENY');
+        VALUES (pg_temp.fid(902),pg_temp.fid(3),1,t,t,pg_temp.fid(801),'ResolveScope',pg_temp.fid(5),t-interval '1 microsecond','DENY');
     PERFORM pg_temp.expect_fact('DENY_FACT');
     UPDATE iam.authority_grant SET revoked_at=t WHERE id=pg_temp.fid(902);
     PERFORM pg_temp.expect_fact('ROOT_ALLOW_FACT');
     INSERT INTO iam.principal VALUES (pg_temp.fid(903),1,t,t,'synthetic-child','ACTIVE');
     INSERT INTO iam.membership VALUES (pg_temp.fid(903),pg_temp.fid(3),1,t,t,pg_temp.fid(903),
-                                      pg_temp.fid(5),t,NULL,'ACTIVE');
+                                      pg_temp.fid(5),t-interval '1 hour',NULL,'ACTIVE');
     INSERT INTO iam.authority_grant
         (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,
          valid_from,valid_to,effect)

@@ -30,6 +30,29 @@ ALTER TABLE iam.authority_grant ENABLE ROW LEVEL SECURITY;
 ALTER TABLE iam.authority_grant FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON iam.authority_grant FROM PUBLIC;
 
+-- A membership describes a particular tenant, principal and scope. Revoke/expire and
+-- create a new membership when that association changes. Reusing its ID would also
+-- reassign grants concurrently created against the original association. An existing
+-- grant similarly retains its recipient, target scope and action. No duplicate
+-- subject/scope witness is needed on the grant or its command payload.
+CREATE FUNCTION iam.reject_identity_retarget() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog AS $function$
+BEGIN
+    RAISE EXCEPTION '% identity is immutable', TG_TABLE_NAME USING ERRCODE='23514';
+END $function$;
+REVOKE ALL ON FUNCTION iam.reject_identity_retarget() FROM PUBLIC;
+
+CREATE TRIGGER b02_stable_membership_identity
+    AFTER UPDATE OF id, tenant_id, principal_id, scope_id ON iam.membership
+    FOR EACH ROW WHEN ((OLD.id, OLD.tenant_id, OLD.principal_id, OLD.scope_id)
+             IS DISTINCT FROM (NEW.id, NEW.tenant_id, NEW.principal_id, NEW.scope_id))
+    EXECUTE FUNCTION iam.reject_identity_retarget();
+CREATE TRIGGER b02_stable_grant_identity
+    AFTER UPDATE OF id, tenant_id, membership_id, scope_id, action_key ON iam.authority_grant
+    FOR EACH ROW WHEN ((OLD.id, OLD.tenant_id, OLD.membership_id, OLD.scope_id, OLD.action_key)
+             IS DISTINCT FROM (NEW.id, NEW.tenant_id, NEW.membership_id, NEW.scope_id, NEW.action_key))
+    EXECUTE FUNCTION iam.reject_identity_retarget();
+
 -- Cross-row invariants must survive concurrent reparenting or narrowing of a parent.
 -- PostgreSQL SSI detects write skew between checks in separate graph transactions.
 CREATE FUNCTION iam.check_grant_edges() RETURNS trigger

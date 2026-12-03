@@ -51,7 +51,7 @@ def concurrent_membership_identity(psql, psql_args, env, db):
         psql(f"""
             INSERT INTO iam.principal VALUES ('{original}',1,now(),now(),'{subject}','ACTIVE');
             INSERT INTO iam.membership
-                SELECT '{original}',tenant_id,1,now(),now(),'{original}',id,valid_from,NULL,'ACTIVE'
+                SELECT '{original}',tenant_id,1,now(),now(),'{original}',id,now(),NULL,'ACTIVE'
                 FROM iam.scope_registry WHERE scope_kind='TENANT' ORDER BY id LIMIT 1;
         """, db=db)
         with subprocess.Popen([*psql_args(db), '-v', 'VERBOSITY=verbose'],
