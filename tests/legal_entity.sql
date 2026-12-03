@@ -81,6 +81,43 @@ END $$;
 SELECT pg_temp.entity(1020, 3, 'legal-a', 'BD', 'registered-1');
 SELECT pg_temp.entity(1021, 3, 'legal-b', 'OTHER-SYNTHETIC', 'registered-1');
 SELECT pg_temp.entity(1022, 4, 'legal-a', 'BD', 'registered-1');
+-- The persisted receipt, membership and grant already point at the original
+-- root. Assigning another subject to that same UUID would reinterpret all three.
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT FROM iam.scope_registry s
+        JOIN ops.command_receipt r ON (r.tenant_id,r.scope_id)=(s.tenant_id,s.id)
+        JOIN iam.membership m ON (m.tenant_id,m.scope_id)=(s.tenant_id,s.id)
+        JOIN iam.authority_grant g ON (g.tenant_id,g.scope_id)=(s.tenant_id,s.id)
+        WHERE s.id=pg_temp.fid(5) AND s.scope_kind='TENANT' AND s.entity_id IS NULL
+          AND r.id=pg_temp.fid(7) AND m.id=pg_temp.fid(801) AND g.id=pg_temp.fid(901)
+    ) THEN RAISE EXCEPTION 'Historical root references lost'; END IF;
+END $$;
+SELECT pg_temp.expect_denial($q$UPDATE iam.scope_registry SET scope_kind='ENTITY', entity_id=pg_temp.fid(1020)
+    WHERE id=pg_temp.fid(5)$q$,'23514');
+INSERT INTO iam.membership (id,tenant_id,version,created_at,updated_at,principal_id,scope_id,valid_from,state)
+    VALUES (pg_temp.fid(1041),pg_temp.fid(3),1,now(),now(),pg_temp.fid(1),pg_temp.fid(1011),'2026-01-01Z','ACTIVE');
+SELECT pg_temp.expect_denial($q$UPDATE iam.scope_registry SET entity_id=pg_temp.fid(1020)
+    WHERE id=pg_temp.fid(1011)$q$,'23514');
+-- Also guard identities before references have been issued. Lifecycle changes
+-- retain the identity, and the next scope interval gets a fresh UUID.
+SELECT pg_temp.expect_denial($q$UPDATE iam.scope_registry SET id=pg_temp.fid(1051) WHERE id=pg_temp.fid(1012)$q$,'23514');
+SELECT pg_temp.expect_denial($q$UPDATE iam.scope_registry SET tenant_id=pg_temp.fid(4),entity_id=pg_temp.fid(1003)
+    WHERE id=pg_temp.fid(1012)$q$,'23514');
+SELECT pg_temp.expect_denial($q$UPDATE org.legal_entity SET id=pg_temp.fid(1050) WHERE id=pg_temp.fid(1020)$q$,'23514');
+SELECT pg_temp.expect_denial($q$UPDATE org.legal_entity SET tenant_id=pg_temp.fid(4) WHERE id=pg_temp.fid(1021)$q$,'23514');
+SELECT pg_temp.expect_denial($q$UPDATE org.legal_entity SET setup_key='different-setup' WHERE id=pg_temp.fid(1020)$q$,'23514');
+UPDATE iam.scope_registry SET valid_to='2027-02-01Z',entity_id=entity_id WHERE id=pg_temp.fid(1012);
+SELECT pg_temp.entity_scope(1052,3,1001,'2027-02-01Z',NULL);
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT FROM iam.membership m JOIN iam.scope_registry s ON (s.tenant_id,s.id)=(m.tenant_id,m.scope_id)
+        WHERE m.id=pg_temp.fid(1041) AND s.scope_kind='ENTITY' AND s.entity_id=pg_temp.fid(1001)
+    ) OR NOT EXISTS (
+        SELECT FROM iam.scope_registry WHERE id=pg_temp.fid(1052) AND valid_from='2027-02-01Z'
+          AND entity_id=pg_temp.fid(1001) AND valid_to IS NULL
+    ) THEN RAISE EXCEPTION 'Entity identity or interval succession lost'; END IF;
+END $$;
 SELECT pg_temp.expect_denial($q$SELECT pg_temp.entity(1023,3,'legal-c','BD','registered-1')$q$,'23505');
 SELECT pg_temp.expect_denial($q$SELECT pg_temp.entity(1023,3,'legal-1','BD',NULL)$q$,'23505');
 SELECT pg_temp.expect_denial($q$SELECT pg_temp.entity(1023,3000,'new','BD',NULL)$q$,'23503');
