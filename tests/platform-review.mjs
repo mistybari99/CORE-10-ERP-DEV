@@ -117,6 +117,17 @@ try {
   assert.equal((await inspect()).proof_manifest_digest,outcome.proof_manifest_digest);
   assert.equal(await inspect(wire,await auth(reviewer)),null);
   assert.equal(await inspect(wire,'Bearer unverified'),null);
+  const exp=Math.floor(Date.now()/1000)+2;
+  const shortToken='Bearer '+await new SignJWT({sub:'synthetic-'+executor}).setIssuer(idTrust.issuer)
+    .setAudience(idTrust.audience).setExpirationTime(exp).setProtectedHeader({alg:'ES256'}).sign(jwk.privateKey);
+  let waited=false;
+  const delayed=build(pin,{...sources,readCurrentReview:async id=>{
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,exp*1000-Date.now())+20));
+    waited=true;return sources.readCurrentReview(id);
+  }});
+  assert.equal(await inspect(wire,shortToken,delayed),null);
+  assert.equal(waited,true);
+
   for (const changes of [{tenant_name:'Synthetic'}, {owner_principal_id:producer},{tenant_class:'INDEPENDENT'},
       {setup_key:'changed'},{plan_version_id:uid(998)}, {activation_review_id:uid(999)}]) {
     const changed={...wire.payload,...changes};
