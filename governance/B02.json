@@ -112,6 +112,78 @@
       "qa_receipt_sha256": [
         "8eebd48d24f7b289be40dfe5ba19390d7e4310018ed64476745bc43868bd6f02"
       ]
+    },
+    "B02-IAM-LOCAL-ADAPTER": {
+      "owner": "subject_builder",
+      "candidate_commit": "db5d3adb9180c4252a940597315c64ccf00bd13c",
+      "scope": "Private SQL lookup, server-configured subject verifier",
+      "review_receipt_sha256": "fd41d56dd428aad01f8777417f815823fa27db8405a29b94f87d4cc0fa066a95",
+      "qa_receipt_sha256": "f47f3fb1c3a156ed020785e4f170f0335d7df259a2cc14fb91fc42048f497406",
+      "status": "MERGED_SCOPED_COMPONENT"
+    },
+    "B02-IAM-GRANT-FACTS": {
+      "owner": "membership_builder",
+      "candidate_commit": "ba2114f08663cdc45fbb831aa110f83230f43010",
+      "scope": "Immutable grant recipients and scope, bounded private facts",
+      "review_receipt_sha256": "3fb21f7de2dcbd932edd371ebdbcf4b0ee63b6cb2b972cc6acbc9bb63aa197c0",
+      "qa_receipt_sha256": "3ebe1e47c64d9d679cdee6571b81731b515b145a172d21407d15541587756684",
+      "status": "MERGED_SCOPED_COMPONENT"
+    },
+    "B02-ORG-LEGAL-ENTITY": {
+      "owner": "org_builder",
+      "candidate_commit": "9eb2fbf6d496da5f972c06707c5a77c6a5f0f7c9",
+      "scope": "Legal entity and stable effective scope",
+      "review_receipt_sha256": "9b20c33565f340eb1f968d584b0e8efb028c7d6205b9cd905feb6bb9951cff2f",
+      "qa_receipt_sha256": "9da741c61f841a24a9e583491ff998e0f5c3ca4123fb6b289d6d4cfed433c0d1",
+      "status": "MERGED_SCOPED_COMPONENT"
+    },
+    "B02-IAM-HTTP-COMPOSITION": {
+      "owner": "Lead",
+      "candidate_commit": "d72b108a4464997497e82ef5d8e3e110d3028dd9",
+      "scope": "HTTP request resolves current membership without conferring authority",
+      "review_receipt_sha256": "8e45322d37f343af40b2889f44d0c6375783a880698808d9374e62a510fc2510",
+      "qa_receipt_sha256": "47825b9fa7f4a1178362b72500447ad55063aa21320a10a9385eaa885532ad00",
+      "status": "MERGED_SCOPED_COMPONENT"
+    },
+    "B02-AUD-DOCUMENTARY-FACTS": {
+      "owner": "membership_builder",
+      "candidate_commit": "82dac1fa90826ae202a149e787046dad8026bc78",
+      "scope": "Typed, quarantined source evidence; OPEN or NOT_RUN",
+      "review_receipt_sha256": "a04b3591ead6c5aee0bf96756e55fed4e5b4aa0fec47a57bc7842aa9f7233281",
+      "qa_receipt_sha256": "5422cb1705598b6f42f8916426f90db55b0b554eff69b0726b9561ce5f465e80",
+      "status": "VERIFIED_LOCAL_COMPONENT_ONLY"
+    },
+    "B02-ORG-BUSINESS-SCOPE": {
+      "owner": "org_builder",
+      "candidate_commit": "1a40bd487e930498990e64bf19b7bc383ee555db",
+      "scope": "Provisioning profile and legal-entity association with historical boundaries",
+      "review_receipt_sha256": "5e478b0f2bd5d25c55e6f2dc942b659f863cb0b5a9e2bc3dce51fe3976ed826c",
+      "qa_receipt_sha256": "b29b1dc24197e405570f884a60885c74204f7b7c71af3709017aded4a31e2d26",
+      "status": "VERIFIED_LOCAL_COMPONENT_ONLY"
+    },
+    "B02-POL-CAPABILITY-FACTS": {
+      "owner": "subject_builder",
+      "candidate_commit": "dd2c020e90b59a074c093bcecd865b42b69b1134",
+      "scope": "Policy and capability storage closed pending certification and producer-specific independent review",
+      "review_receipt_sha256": "a10c2edb6e89246b254b9fb18dfca41f0ee11dd3fd85dd6dab7c99fa14c58610",
+      "qa_receipt_sha256": "5422cb1705598b6f42f8916426f90db55b0b554eff69b0726b9561ce5f465e80",
+      "status": "VERIFIED_LOCAL_COMPONENT_ONLY"
+    },
+    "B02-IAM-AUTHORITY-REVISION": {
+      "owner": "b02_source_trace",
+      "candidate_commit": "4e26891e51f86b245e22d72cfda592e0a109fe7b",
+      "scope": "Refuses canonical epochs from unproved transitions; historic replay grants no authority",
+      "review_receipt_sha256": "ecbd6b385fe6ddcf2e6bccb86f4e06e811f449aa28eac7b3b17e2d93ee7c07f6",
+      "qa_receipt_sha256": "d24b5ecd787df8687ab3d561d4d58e60dcd66a76ca53b918d8880939f56f34d6",
+      "status": "VERIFIED_LOCAL_COMPONENT_ONLY"
+    },
+    "B02-IAM-PROVIDER-SESSION": {
+      "owner": "Lead with org_builder fixture",
+      "candidate_commit": "b78c15a506d753fbf729d42e55d2697b45691966",
+      "scope": "GoTrue-issued active synthetic session; logout denial and bounded outage handling",
+      "review_receipt_sha256": "16d452dbb73ae9857d279796a0967a99eecd8bd8f48c43cfe03a4ddd0b007411",
+      "qa_receipt_sha256": "f77aa630bcab70b974ea9a504e2f96b0d09fc415f0eb5c2343b36d2fe11a106c",
+      "status": "VERIFIED_LOCAL_COMPONENT_ONLY"
     }
   },
   "test_plan": [
@@ -127,19 +199,28 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03–B12 package gates"
   ],
-  "next_ready_task": "Integrate the reviewed local database adapter, effective grant facts and legal entity scope. Only enable business actions when all selected prerequisites are verified.",
+  "next_ready_task": "Finish the provider-backed session shell and source-bound synthetic owned provisioning. Keep unproved canonical transitions and downstream package exits held.",
   "package_exit": false,
-  "tested_integration": "3518d2508fec351f1366f4e9ce79367237180e9b",
+  "tested_integration": "87e09076fc493dfa0bf20a2bd6ce24f8f4c768cd",
   "completed_local_commands": [
     "npm ci --ignore-scripts --no-audit --no-fund",
     "python3 tools/verify.py"
   ],
   "pending": [
-    "PostgreSQL-backed root session adapter",
-    "Native effective grant facts and remaining policy prerequisites",
-    "Legal-entity scope storage and setup",
-    "Real GoTrue issuer and session revocation qualification",
-    "Manual reviewed CI and remote integration of B02 candidate",
-    "Remaining B02 DAG and exit"
-  ]
+    "Ordinary signed-in application shell and exact current principal association",
+    "Positive action-specific authority, scoped bootstrap and actual native transitions, proof and independent approval",
+    "Remaining B02 DAG workflows, applicable variants and package exit"
+  ],
+  "last_mainline_checkpoint": {
+    "event": "CR-B02-AUTHORITY-CI-MERGE-02",
+    "merge_commit": "d89f78d3af8a86235b2bc3af64a4db483cb551e1",
+    "product_commit": "514bd7bc6b9d45684f49eda4f8bcfe9ce3ec1c43",
+    "tree": "fdc8e9d3b80cd2a3ad92efa26c0ec4f36d1e1d59",
+    "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/1",
+    "ci_config": "b48467b2c0b6afdaf655547c37bdc6d554c7ced5",
+    "ci_job": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/47218589628/job/144654519916",
+    "source_receipt": "https://drive.google.com/file/d/1NeAxCYqt0BgEYD9wXsIxnXip4y9Dhbwp/view",
+    "merge_receipt": "https://drive.google.com/file/d/1KevZqD6pcmngHifz5g8DRAaGuDa2Upl1/view",
+    "hosted_baseline": "B01"
+  }
 }
