@@ -1,3 +1,6 @@
+import type postgres from 'postgres';
+import type { SubjectTrust } from './verified-subject.ts';
+import { createRootScopeBackend } from './root-scope-backend.ts';
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -58,7 +61,15 @@ async function resolveScope(req: IncomingMessage, res: ServerResponse, backend?:
   // Scope identity alone cannot supply a grant, policy version or record decision.
   return scopeFailure(res,'REJECTED');
 }
-export function createApp(backend?: ResolveScopeBackend) {
+interface LocalRootConnection {
+  trust: SubjectTrust;
+  sql: postgres.ISql;
+}
+
+export function createApp(authority?: ResolveScopeBackend | LocalRootConnection) {
+  const backend = authority && 'sql' in authority
+    ? createRootScopeBackend(authority.trust, authority.sql)
+    : authority;
   return createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
