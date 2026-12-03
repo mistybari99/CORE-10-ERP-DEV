@@ -5,6 +5,25 @@ CREATE FUNCTION pg_temp.policy_id(n integer) RETURNS uuid LANGUAGE sql IMMUTABLE
     SELECT ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid
 $$;
 
+-- Isolate POL's own certification requirement from AUD's currently pending-only
+-- model. LIKE copies the local checks without inventing a PASS or modifying AUD.
+CREATE TEMP TABLE capability_shape (LIKE pol.capability INCLUDING ALL) ON COMMIT DROP;
+DO $certification$
+DECLARE refused_by text;
+BEGIN
+    BEGIN
+        INSERT INTO capability_shape (id,version,created_at,updated_at,action_key,handler_key,
+            schema_version,proof_ref,state,proof_ref_kind,proof_tenant_id)
+        VALUES (pg_temp.policy_id(94),1,'2026-01-01Z','2026-01-01Z','ResolveScope','fixture.handler',
+            'fixture.v1',pg_temp.policy_id(815),'REGISTERED','aud.evidence_receipt',pg_temp.policy_id(3));
+        RAISE EXCEPTION 'Missing POL certification hold independent of AUD status';
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS refused_by = CONSTRAINT_NAME;
+        IF refused_by <> 'capability_platform_attestation_dependency' THEN RAISE; END IF;
+    END;
+END
+$certification$;
+
 DO $test$
 DECLARE
     scope uuid := pg_temp.policy_id(5);
