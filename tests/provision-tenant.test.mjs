@@ -42,6 +42,24 @@ test('platform bootstrap separates native version, canonical payload hash and re
   ]) assert.notEqual(parseProvisionTenant(request(changed)).reviewRequestDigest,reviewHash);
 });
 
+test('canonical hashes preserve submitted strings and cover the exact review field set', () => {
+  const original=request();
+  // Typed identity lookup may normalize UUID spelling later. The existing
+  // canonical JSON algorithm does not rewrite case, spaces or Unicode.
+  const upper=request({owner_principal_id:id(1).toUpperCase()});
+  const spaced=request({tenant_name:' '+original.payload.tenant_name+' '});
+  const caseKey=request({setup_key:original.payload.setup_key.toUpperCase()});
+  for(const wire of [upper,spaced,caseKey]) {
+    const result=parseProvisionTenant(wire);
+    assert.deepEqual(result.payload,wire.payload);
+    assert.notEqual(result.envelope.payload_hash,fullHash);
+    assert.notEqual(result.reviewRequestDigest,reviewHash);
+  }
+  const reviewCase=request({activation_review_id:id(3).toUpperCase()});
+  assert.notEqual(parseProvisionTenant(reviewCase).envelope.payload_hash,fullHash);
+  assert.equal(parseProvisionTenant(reviewCase).reviewRequestDigest,reviewHash);
+});
+
 test('accepts each selected channel, bounded Unicode name and optional origin and evidence', () => {
   for (const channel of ['WEB','PWA','POS','PAPER','API','DEVICE','SYSTEM']) {
     const wire=request({tenant_name:'🚀'.repeat(4000),setup_key:'a'.repeat(160),tenant_class:'INDEPENDENT'},
@@ -94,6 +112,8 @@ test('checked input cannot change while an authoritative caller looks up its rev
   const result=parseProvisionTenant(wire);
   wire.payload.tenant_name='Different';
   wire.envelope.evidence_ids.push(id(8));
+  assert.throws(() => {result.payload.setup_key='mutated';},TypeError);
+  assert.throws(() => result.envelope.evidence_ids.push(id(9)),TypeError);
   assert.equal(result.payload.tenant_name,'Synthetic বাংলা 🚀');
   assert.deepEqual(result.envelope.evidence_ids,[id(1)]);
   assert.equal(result.reviewRequestDigest,reviewHash);
