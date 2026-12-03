@@ -19,12 +19,15 @@ export async function checkAuthorityFreshness({sql,pin,proof,auth,issuer,trust,s
   }
 
   currentSubject='test-platform-604';
-  const changedDuringQuery=(strings,...args)=>{
-    const query=sql(strings,...args);
-    const result=query.then(rows=>{currentSubject=null;return rows;});
-    result.signal=signal=>{query.signal(signal);return result;};
-    return result;
-  };
+  // Wrap the real pool and delay delivery after the actual native read.
+  const afterRead = fn => new Proxy(sql,{get(pool,key) {
+    if (key !== 'begin') return pool[key];
+    return (...args)=>{
+      const tx=pool.begin(...args);
+      return {signal:signal=>tx.signal(signal).then(async rows=>{await fn();return rows;})};
+    };
+  }});
+  const changedDuringQuery=afterRead(()=>{currentSubject=null;});
   const lookup=createPlatformAuthorityVerifier(changedDuringQuery,check,pin,async()=>proof);
   findings['revoked during database read']=(await lookup(auth))?.grant_id??null;
 
@@ -37,10 +40,19 @@ export async function checkAuthorityFreshness({sql,pin,proof,auth,issuer,trust,s
   });
   findings['signed credential expired during proof']=(await expiry('Bearer '+short))?.grant_id??null;
 
+  let observations=0;
+  const lastExpiry=Math.floor(Date.now()/1000)+2;
+  const expiresAtLastRead=await new SignJWT({sub:'test-platform-604'}).setIssuer(trust.issuer).setAudience(trust.audience)
+    .setExpirationTime(lastExpiry).setProtectedHeader({alg:'ES256'}).sign(issuer.privateKey);
+  const slowFinal=afterRead(async()=>{if(++observations===2)await delay(Math.max(0,lastExpiry*1000+5-Date.now()));});
+  const finalRead=createPlatformAuthorityVerifier(slowFinal,subjectVerifier,pin,async()=>proof);
+  assert.equal(await finalRead('Bearer '+expiresAtLastRead),null);
+  assert.equal(observations,2);
+
   let release;
   let calls=0;
   let readCount=0;
-  const counted=(strings,...values)=>{readCount++;return sql(strings,...values);};
+  const counted=afterRead(()=>{readCount++;});
   const stalled=createPlatformAuthorityVerifier(counted,subjectVerifier,pin,()=>{
     if (++calls===1) return new Promise(resolve=>{release=resolve;});
     return Promise.resolve(proof);
