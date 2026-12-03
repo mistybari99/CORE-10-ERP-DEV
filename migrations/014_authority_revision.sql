@@ -2,7 +2,7 @@
 -- The composite FKs keep the observation and the specific revoked grant stable
 -- for as long as any revision refers to them, including across concurrent edits.
 ALTER TABLE ops.occurrence ADD CONSTRAINT occurrence_revision_evidence_key
-    UNIQUE (tenant_id,id,actor_id,occurred_at,payload_hash);
+    UNIQUE (tenant_id,id,actor_id,occurred_at,payload_hash,origin_namespace,origin_id);
 ALTER TABLE iam.authority_grant ADD CONSTRAINT grant_revision_evidence_key
     UNIQUE (tenant_id,scope_id,id,revoked_at);
 
@@ -17,6 +17,8 @@ CREATE TABLE iam.authority_revision (
     change_kind text NOT NULL CHECK (change_kind IN ('GRANT','REVOKE','DELEGATE','EXPIRE','RESTRICT')),
     actor_id uuid NOT NULL,
     occurrence_hash char(64) NOT NULL,
+    origin_namespace text NOT NULL,
+    origin_id text NOT NULL,
     grant_revoked_at timestamptz,
     UNIQUE (tenant_id,id),
     CONSTRAINT authority_revision_epoch_key UNIQUE (tenant_id,scope_id,epoch),
@@ -24,8 +26,8 @@ CREATE TABLE iam.authority_revision (
     CHECK (change_kind <> 'REVOKE' OR revoked_grant_id IS NOT NULL),
     CHECK ((revoked_grant_id IS NULL) = (grant_revoked_at IS NULL)),
     FOREIGN KEY (tenant_id,scope_id) REFERENCES iam.scope_registry(tenant_id,id) ON DELETE RESTRICT,
-    FOREIGN KEY (tenant_id,occurrence_id,actor_id,occurred_at,occurrence_hash)
-        REFERENCES ops.occurrence(tenant_id,id,actor_id,occurred_at,payload_hash) ON DELETE RESTRICT,
+    FOREIGN KEY (tenant_id,occurrence_id,actor_id,occurred_at,occurrence_hash,origin_namespace,origin_id)
+        REFERENCES ops.occurrence(tenant_id,id,actor_id,occurred_at,payload_hash,origin_namespace,origin_id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id,scope_id,revoked_grant_id,grant_revoked_at)
         REFERENCES iam.authority_grant(tenant_id,scope_id,id,revoked_at) ON DELETE RESTRICT
 );
@@ -48,7 +50,8 @@ BEGIN
     SELECT coalesce(max(r.epoch),0)+1 INTO NEW.epoch FROM iam.authority_revision AS r
         WHERE r.tenant_id=NEW.tenant_id AND r.scope_id=NEW.scope_id;
     NEW.id:=gen_random_uuid();
-    SELECT actor_id,occurred_at,payload_hash INTO NEW.actor_id,NEW.occurred_at,NEW.occurrence_hash
+    SELECT actor_id,occurred_at,payload_hash,origin_namespace,origin_id
+        INTO NEW.actor_id,NEW.occurred_at,NEW.occurrence_hash,NEW.origin_namespace,NEW.origin_id
         FROM ops.occurrence WHERE tenant_id=NEW.tenant_id AND id=NEW.occurrence_id;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'authority revision occurrence missing' USING ERRCODE='23503';
