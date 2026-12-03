@@ -85,10 +85,15 @@ test('HTTP authenticates before parsing, keeps default shell locked and grants n
   const locked=await serve(t);
   let subject='existing-subject';
   let current=session;
+  let unavailable=false;
   const lookups=[];
   const local=await serve(t,{
     verifySubject:async authorization=>authorization==='Bearer fixture' ? subject : null,
-    resolveRootMembership:async (...args)=>{lookups.push(args); return current;}
+    resolveRootMembership:async (...args)=>{
+      lookups.push(args);
+      if (unavailable) throw new Error('private database unavailable');
+      return current;
+    }
   });
   const post=(url,body,headers={})=>fetch(url,{method:'POST',body,headers:{'Content-Type':'application/json',Authorization:'Bearer fixture',...headers}});
   async function denied(response) {
@@ -103,13 +108,39 @@ test('HTTP authenticates before parsing, keeps default shell locked and grants n
     assert.deepEqual(await response.json(),{code:'invalid_envelope',effect_refs:[]});
   }
   assert.equal(lookups.length,0);
+  const receiptIds = new Set();
+  async function rejected(r, status='REJECTED') {
+    const response=await post(local,JSON.stringify(r));
+    assert.equal(response.status,status==='REJECTED' ? 403 : 503);
+    assert.equal(response.headers.get('Cache-Control'),'no-store');
+    const body=await response.json();
+    assert.deepEqual(Object.keys(body),['envelope']);
+    const {receipt_id,...fields}=body.envelope;
+    assert.match(receipt_id,/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    assert.notEqual(receipt_id,r.envelope.command_id);
+    assert.notEqual(receipt_id,r.envelope.correlation_id);
+    assert(!receiptIds.has(receipt_id));
+    receiptIds.add(receipt_id);
+    assert.deepEqual(fields,{
+      status,
+      error_code: status==='REJECTED' ? 'scope_denied' : 'unavailable',
+      safe_next_action: status==='REJECTED' ? 'Select an authorized workspace.' : 'Retry the request.',
+      effect_refs:[]
+    });
+  }
   for(const r of [request(), request({action_key:'UnregisteredAction'}), request({}, {tenant_id:id(99)})])
-    await denied(await post(local,JSON.stringify(r)));
+    await rejected(r);
   assert.deepEqual(lookups,[['existing-subject',id(3),id(2)],['existing-subject',id(3),id(2)],['existing-subject',id(99),id(2)]]);
+  current={...session,scope_id:id(99)};
+  await rejected(request());
   current=null;
-  await denied(await post(local,JSON.stringify(request())));
-  assert.equal(lookups.length,4);
+  await rejected(request());
+  await rejected(request({scope_id:id(99)}));
+  assert.equal(lookups.length,5);
+  unavailable=true;
+  await rejected(request(),'RETRYABLE_FAILURE');
+  assert.equal(lookups.length,6);
   subject=null;
   await denied(await post(local,'{'));
-  assert.equal(lookups.length,4);
+  assert.equal(lookups.length,6);
 });

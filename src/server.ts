@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -10,6 +11,19 @@ const resources = new Map([
 const denied = {code:'scope_denied', effect_refs:[]};
 function json(res: ServerResponse, status: number, value: unknown) {
   res.writeHead(status, {'Content-Type':'application/json'}).end(JSON.stringify(value));
+}
+// CFG-06-ResolveScope uses transient read responses. This ID names only the
+// response; it is neither a stored command receipt nor a client correlation ID.
+function scopeFailure(res: ServerResponse, status: 'REJECTED' | 'RETRYABLE_FAILURE') {
+  const retry = status === 'RETRYABLE_FAILURE';
+  return json(res, retry ? 503 : 403, {
+    envelope: {
+      receipt_id: randomUUID(), status,
+      error_code: retry ? 'unavailable' : 'scope_denied',
+      safe_next_action: retry ? 'Retry the request.' : 'Select an authorized workspace.',
+      effect_refs: []
+    }
+  });
 }
 async function resolveScope(req: IncomingMessage, res: ServerResponse, backend?: ResolveScopeBackend) {
   const authorization = req.headers.authorization;
@@ -30,14 +44,19 @@ async function resolveScope(req: IncomingMessage, res: ServerResponse, backend?:
     const body = new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts));
     request = parseResolveScope(JSON.parse(body));
   } catch (error) {
-    if (error instanceof ScopeMismatch) return json(res,403,denied);
+    if (error instanceof ScopeMismatch) return scopeFailure(res,'REJECTED');
     return json(res,400,{code:'invalid_envelope',effect_refs:[]});
   }
   const {tenant_id,scope_id} = request.envelope;
-  const current = await backend.resolveRootMembership(subject,tenant_id,scope_id);
-  if (!matchesResolveScopeRoot(request,current)) return json(res,403,denied);
+  let current;
+  try {
+    current = await backend.resolveRootMembership(subject,tenant_id,scope_id);
+  } catch {
+    return scopeFailure(res,'RETRYABLE_FAILURE');
+  }
+  if (!matchesResolveScopeRoot(request,current)) return scopeFailure(res,'REJECTED');
   // Scope identity alone cannot supply a grant, policy version or record decision.
-  return json(res,403,denied);
+  return scopeFailure(res,'REJECTED');
 }
 export function createApp(backend?: ResolveScopeBackend) {
   return createServer(async (req,res) => {
