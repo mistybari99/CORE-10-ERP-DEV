@@ -10,7 +10,7 @@ import time
 from playwright.sync_api import sync_playwright, expect
 
 
-def exercise_session_shell(directory, node):
+def exercise_session_shell(directory, node, credentials):
     endpoint = directory / "shell.sock"
     deadline = time.monotonic() + 25
     while not endpoint.is_socket():
@@ -24,18 +24,20 @@ def exercise_session_shell(directory, node):
         def connect(self):
             self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             self.sock.settimeout(6)
-            self.sock.connect(str(endpoint))
+            self.sock.connect(str(directory / self.host))
 
     class Relay(BaseHTTPRequestHandler):
-        # No substitution of response data; the real application serves every
-        # shell resource and the provider-verified session from its private socket.
-        def do_GET(self):
-            if self.path not in ("/", "/styles.css", "/shell.js", "/locales.json", "/api/v1/session"):
-                self.send_error(404)
-                return
-            conn = PrivateConnection("localhost")
+        # Relay bytes to either the shipped application or the real provider.
+        # Never add an Authorization header; only the browser SDK supplies it.
+        def forward(self):
+            provider = self.path.startswith("/auth/v1/")
+            path = self.path.removeprefix("/auth/v1") if provider else self.path
+            conn = PrivateConnection("provider.sock" if provider else "shell.sock")
             try:
-                conn.request("GET", self.path)
+                headers = {k: self.headers[k] for k in ("Authorization", "Content-Type", "apikey", "X-Supabase-Api-Version")
+                           if k in self.headers}
+                body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                conn.request(self.command, path, body=body, headers=headers)
                 response = conn.getresponse()
                 body = response.read()
                 self.send_response(response.status)
@@ -48,6 +50,9 @@ def exercise_session_shell(directory, node):
             finally:
                 conn.close()
 
+        do_GET = forward
+        do_POST = forward
+
         def log_message(self, *args):
             pass
 
@@ -58,8 +63,13 @@ def exercise_session_shell(directory, node):
             with sync_playwright() as engine:
                 browser = engine.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH", "/usr/bin/chromium"))
                 page = browser.new_page(viewport={"width": 390, "height": 740}, locale="en-US")
+                page.goto(f"http://127.0.0.1:{relay.server_port}")
+                status = page.get_by_role("status")
+                expect(status).to_contain_text("No workspace available")
+                page.get_by_label("Email").fill(credentials["email"])
+                page.get_by_label("Password").fill(credentials["password"])
                 with page.expect_response(lambda r: r.url.endswith("/api/v1/session")) as checked:
-                    page.goto(f"http://127.0.0.1:{relay.server_port}")
+                    page.get_by_role("button", name="Sign in", exact=True).click()
                 result = checked.value
                 assert result.status == 200 and result.headers["cache-control"] == "no-store"
                 assert result.json() == {"authenticated": True, "workspace": None, "admitted_actions": []}
@@ -71,7 +81,10 @@ def exercise_session_shell(directory, node):
                     selector.select_option(lang)
                     expect(status).to_contain_text(title)
                     expect(status).to_contain_text(empty)
-                assert page.evaluate("Object.keys(localStorage).every(k => k === 'core10.language') && document.cookie === ''")
+                page.reload()
+                expect(status).to_contain_text("Signed in")
+                assert page.evaluate("document.cookie === '' && !location.search && !location.hash")
+                expect(page.get_by_label("Password")).not_to_be_visible()
                 # A failed recheck clears the prior positive message. The retry
                 # goes back to the live endpoint; it cannot reuse the old result.
                 page.route("**/api/v1/session", lambda route: route.abort())
@@ -81,6 +94,9 @@ def exercise_session_shell(directory, node):
                 page.unroute("**/api/v1/session")
                 page.get_by_role("button", name="Try again").click()
                 expect(status).to_contain_text("Signed in")
+                page.get_by_role("button", name="Sign out").click()
+                expect(status).to_contain_text("No workspace available")
+                expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
                 browser.close()
         finally:
             relay.shutdown()

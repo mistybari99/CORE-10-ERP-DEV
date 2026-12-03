@@ -73,11 +73,15 @@ def verify_provider(root, docker, cid, socket_dir, psql):
             for path in ("src", "web", "node_modules", "package.json", "tests/provider-session.mjs"):
                 mounts.extend(["--mount", f"type=bind,src={root/path},dst=/project/{path},readonly"])
             with TemporaryDirectory(prefix="core10-session-browser-") as tmp:
-                args = [*docker, "run", "--rm", *shared, *mounts,
+                credentials = {"email": "qa-" + secrets.token_hex(12) + "@example.test", "password": secrets.token_hex(32)}
+                args = [*docker, "run", "--rm", "-i", *shared, *mounts,
                         "--mount", f"type=bind,src={tmp},dst=/session-browser",
                         "-w", "/project", NODE_IMAGE, "node", "tests/provider-session.mjs"]
-                with subprocess.Popen(args, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as result:
-                    browser_passed = exercise_session_shell(Path(tmp), result)
+                with subprocess.Popen(args, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as result:
+                    result.stdin.write(json.dumps(credentials))
+                    result.stdin.close()
+                    result.stdin = None
+                    browser_passed = exercise_session_shell(Path(tmp), result, credentials)
                     stdout, stderr = result.communicate(timeout=12)
             if result.returncode:
                 # The test supplies a named stage; never print SDK/HTTP payloads.

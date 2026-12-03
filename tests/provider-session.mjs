@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { chmod, stat } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { createServer as socketServer, connect } from 'node:net';
 import { AuthClient, isAuthSessionMissingError } from '@supabase/auth-js';
 import { decodeJwt, jwtVerify, createLocalJWKSet } from 'jose';
 import postgres from 'postgres';
@@ -27,7 +28,10 @@ try {
   const keys = await (await fetch(origin + '/.well-known/jwks.json')).json();
   const trust = { issuer: origin, audience: 'authenticated', algorithm: 'ES256', publicKeys: keys };
   stage = 'signup';
-  const credentials = { email: 'qa-' + randomUUID() + '@example.test', password: randomBytes(32).toString('hex') };
+  // Created for this run by the test driver; both ordinary clients sign in separately.
+  let input = '';
+  for await (const chunk of process.stdin) input += chunk;
+  const credentials = JSON.parse(input);
   assert.ok((await client.signUp(credentials)).error === null);
   stage = 'signin';
   const session = await client.signInWithPassword(credentials);
@@ -60,14 +64,20 @@ try {
         assert.deepEqual(body, status === 200 ? { authenticated: expected, workspace: null, admitted_actions: [] } : { code: 'unavailable' });
       }
       async function sessionInChromium() {
-        const browserApp = createApp({ trust, sql: tx, auth });
-        // The fixture transport supplies the existing synthetic session only at
-        // this private socket. The browser never receives its bearer or a mock response.
-        browserApp.prependListener('request', req => {
-          if (req.method === 'GET' && req.url === '/api/v1/session') req.headers.authorization = authorization;
+        const browserApp = createApp({ trust, sql: tx, auth, browserAuth: { url: '/auth/v1' } });
+        // Transparent transport between the host browser and the isolated GoTrue
+        // TCP listener. The browser's official client owns its own session.
+        const providerSocket = socketServer(downstream => {
+          const upstream = connect(9999, '127.0.0.1');
+          downstream.on('error', () => upstream.destroy());
+          upstream.on('error', () => downstream.destroy());
+          downstream.pipe(upstream).pipe(downstream);
+          downstream.on('close', () => upstream.destroy());
         });
+        await new Promise((resolve, reject) => providerSocket.once('error', reject).listen('/session-browser/provider.sock', resolve));
         await new Promise((resolve, reject) => browserApp.once('error', reject).listen('/session-browser/shell.sock', resolve));
         try {
+          await chmod('/session-browser/provider.sock', 0o666);
           await chmod('/session-browser/shell.sock', 0o666); // Host directory is private (0700).
           const deadline = Date.now() + 30000;
           while (!(await stat('/session-browser/done').catch(() => null))) {
@@ -76,6 +86,7 @@ try {
           }
         } finally {
           await new Promise(resolve => browserApp.close(resolve));
+          await new Promise(resolve => providerSocket.close(resolve));
         }
       }
       async function post(bearer) {
