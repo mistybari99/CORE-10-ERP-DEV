@@ -186,19 +186,33 @@ export function createPlatformAuthorityVerifier(
   sql: postgres.ISql,
   verifySubject: (authorization: string | undefined) => Promise<string | null>,
   trust: ProvisioningTrust,
-  readCurrentProof: () => Promise<PlatformAuthorityCheckpoint | null>,
+  readCurrentProof: (signal?: AbortSignal) => Promise<PlatformAuthorityCheckpoint | null>,
 ) {
   const capabilityKey = trust.capabilityKey;
   const verifier = createPlatformProofVerifier(trust);
   return async (authorization: string | undefined): Promise<ProvisioningAuthorityFact | null> => {
+    // One end-to-end budget, including sources that ignore cancellation. Await
+    // each step against it so a late checkpoint never starts a database lookup.
+    const timeoutMs = 5000;
+    const expires = performance.now() + timeoutMs;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error('platform_read_timeout'));
+      }, timeoutMs);
+    });
+    const bounded = <T>(work: PromiseLike<T>) => Promise.race([work,deadline]);
     try {
-      const subject = await verifySubject(authorization);
+      const subject = await bounded(verifySubject(authorization));
       if (!subject) return null;
-      const checkpoint = structuredClone(await readCurrentProof());
+      const checkpoint = structuredClone(await bounded(readCurrentProof(controller.signal)));
       if (!checkpoint) return null;
-      const rows = await sql<{ facts: Snapshot | null }[]>`
+      const query = sql<{ facts: Snapshot | null }[]>`
         SELECT sas.provisioning_authority_evidence(${subject}::text,${capabilityKey}::text) AS facts
       `;
+      const rows = await bounded(query.signal(controller.signal));
       const facts = rows[0]?.facts;
       if (!facts || facts.grants.length !== 1) return null;
       const head = verifier.verifyHead(facts.history, checkpoint, facts.observed_at);
@@ -209,10 +223,16 @@ export function createPlatformAuthorityVerifier(
           || micros(record.valid_from) < micros(head.record.effective_at) || micros(record.valid_from) > micros(facts.observed_at)
           || micros(facts.observed_at) >= micros(record.valid_to)
           || !verifier.verifyGrantSignature('ProvisionTenant',head,grant,checkpoint,facts.observed_at)) return null;
+      if (await bounded(verifySubject(authorization)) !== subject || performance.now() >= expires) return null;
+      const current = BigInt(Date.now()) * 1000n;
+      if (current >= micros(checkpoint.validUntil) || current >= micros(record.valid_to)
+          || (head.record.valid_until !== null && current >= micros(head.record.valid_until))) return null;
       return {actor_id:facts.actor_id,root_record_id:head.record.id,grant_id:record.id,observed_at:facts.observed_at};
     } catch {
       // Missing configured evidence, a provider failure or an unreadable snapshot cannot issue a fact.
       return null;
+    } finally {
+      clearTimeout(timer);
     }
   };
 }
