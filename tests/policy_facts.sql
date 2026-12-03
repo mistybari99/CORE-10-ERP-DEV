@@ -17,6 +17,10 @@ DECLARE
             'handler_key','fixture.handler','rule_definition_id',registered,'proof_id',proof));
     malformed jsonb;
     relation regclass;
+    evidence aud.evidence_receipt%ROWTYPE;
+    artifact ops.evidence_artifact%ROWTYPE;
+    tenant uuid;
+    family_record record;
 BEGIN
     FOREACH relation IN ARRAY ARRAY['pol.capability'::regclass,'pol.registered_definition'::regclass,
                                     'pol.policy_version'::regclass] LOOP
@@ -46,6 +50,35 @@ BEGIN
         IF pol.valid_policy_definition(malformed) IS NOT FALSE THEN
             RAISE EXCEPTION 'Malformed typed policy definition accepted: %',malformed;
         END IF;
+    END LOOP;
+    SELECT * INTO STRICT evidence FROM aud.evidence_receipt WHERE id=pg_temp.policy_id(815);
+    SELECT * INTO STRICT artifact FROM ops.evidence_artifact WHERE id=evidence.artifact_ref AND tenant_id=evidence.tenant_id;
+    IF evidence.result NOT IN ('OPEN','NOT_RUN') OR artifact.state <> 'QUARANTINED' OR evidence.artifact_hash <> artifact.content_hash
+        THEN RAISE EXCEPTION 'Original documentary fixture is not the pending 011 receipt'; END IF;
+    FOR tenant IN SELECT v FROM (VALUES (evidence.tenant_id),(pg_temp.policy_id(4))) AS cases(v) LOOP
+        BEGIN
+            INSERT INTO pol.capability (id,version,created_at,updated_at,action_key,handler_key,
+                schema_version,proof_ref,state,proof_ref_kind,proof_tenant_id)
+            VALUES (pg_temp.policy_id(94),1,now(),now(),'ResolveScope','fixture.handler','fixture.v1',
+                evidence.id,'REGISTERED','aud.evidence_receipt',tenant);
+            RAISE EXCEPTION 'Pending or wrong-tenant evidence certified a handler';
+        EXCEPTION WHEN foreign_key_violation THEN NULL;
+        END;
+    END LOOP;
+    FOR family_record IN SELECT * FROM (VALUES
+        ('APPROVAL','fixture.generic',true),('version_ref','fixture.generic',true),
+        ('COMPETENCY_POLICY','1-fmc-practical-qualification-design',true),
+        ('COMPETENCY_POLICY','0.2-d07-design-competency_policy-duty_designation',true),
+        ('COMPETENCY_POLICY','0.1-cp0024-r2-design-competency_policy-duty_designation',true),
+        ('PUR_ACCEPTANCE_METHOD','0.1-cp0024-r2-design-pur_acceptance_method',true),
+        ('TRADE_SCAN_SCHEME','0.1-cp0024-r2-design-trade_scan_scheme',true),
+        ('TRADE_MEASUREMENT_METHOD','0.1-cp0024-r2-design-trade_measurement_method',true),
+        ('CAMPAIGN_ATTRIBUTION_METHOD','0.1-cp0024-r2-design-campaign_attribution_method',true),
+        ('COMPETENCY_POLICY','0.1-cp0024-r2-design-trade_scan_scheme',false),
+        ('UNKNOWN','fixture.generic',false),('APPROVAL','invalid version',false)
+    ) AS cases(family, schema_key, expected) LOOP
+        IF pol.valid_definition_family(family_record.family,family_record.schema_key) IS DISTINCT FROM family_record.expected
+            THEN RAISE EXCEPTION 'Wrong structural result for family/schema %',family_record; END IF;
     END LOOP;
     -- Installed tenant/scope and syntactically valid policy bytes cannot create
     -- a reference to a registered and independently approved definition.
@@ -86,7 +119,7 @@ BEGIN
         INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,
             schema_version,definition_artifact_id,definition_hash,approval_id,effective_from)
         VALUES (registered,pg_temp.policy_id(3),'APPROVAL','fixture.1',scope,'fixture.v1',
-            proof,repeat('a',64),pg_temp.policy_id(93),'2026-12-06 18:00Z');
+            artifact.id,artifact.content_hash,pg_temp.policy_id(93),'2026-12-06 18:00Z');
         RAISE EXCEPTION 'Unproven approval created a registered definition';
     EXCEPTION WHEN check_violation THEN
         IF SQLERRM NOT LIKE '%definition_review_dependency%' THEN RAISE; END IF;
