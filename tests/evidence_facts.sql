@@ -182,7 +182,7 @@ BEGIN;
 DO $retention$
 DECLARE
  problems text[]:=ARRAY[]::text[];
- i integer; field text; command text; touched bigint;
+ i integer; field text; command text; touched bigint; fact_count bigint;
 BEGIN
  FOREACH i IN ARRAY ARRAY[821,831,841] LOOP
   FOREACH field IN ARRAY ARRAY['occurred_at','submitted_at'] LOOP
@@ -210,6 +210,15 @@ BEGIN
             WHEN SQLSTATE 'P0199' THEN problems:=array_append(problems,command); END;
  END LOOP;
  IF cardinality(problems)>0 THEN RAISE EXCEPTION 'evidence history changed: %',problems; END IF;
+ -- Both origin times are captured separately from the no-effect receipt's time.
+ SELECT count(*) INTO fact_count FROM (
+    SELECT occurrence_id,origin_occurred_at,origin_submitted_at,recorded_at FROM ops.evidence_intent WHERE id=pg_temp.eid(811)
+    UNION ALL SELECT occurrence_id,origin_occurred_at,origin_submitted_at,recorded_at FROM ops.artifact_provenance WHERE id=pg_temp.eid(813)
+    UNION ALL SELECT occurrence_id,origin_occurred_at,origin_submitted_at,recorded_at FROM aud.evidence_receipt WHERE id=pg_temp.eid(815)
+ ) f JOIN ops.occurrence o ON o.id=f.occurrence_id
+ WHERE (f.origin_occurred_at,f.origin_submitted_at)=(o.occurred_at,o.submitted_at)
+   AND f.origin_occurred_at<f.origin_submitted_at AND f.origin_submitted_at<f.recorded_at;
+ IF fact_count<>3 THEN RAISE EXCEPTION 'original times not preserved separately for all three native producers'; END IF;
  -- Source timestamps remain editable on an occurrence without linked evidence.
  UPDATE ops.occurrence SET occurred_at=occurred_at+interval '1 hour', submitted_at=submitted_at+interval '2 hours'
  WHERE id=pg_temp.eid(6);

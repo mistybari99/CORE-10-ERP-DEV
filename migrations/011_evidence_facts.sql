@@ -28,7 +28,10 @@ ALTER TABLE ops.command_receipt ADD COLUMN native_evidence_result text GENERATED
  (ops.evidence_result_hash(action_key,contract_version,state,result_projection)) STORED;
 ALTER TABLE ops.command_receipt ADD UNIQUE
  (tenant_id,id,scope_id,occurrence_id,actor_id,payload_hash,native_evidence_result,created_at);
-ALTER TABLE ops.occurrence ADD UNIQUE (tenant_id,id,actor_id,payload_hash,origin_namespace,origin_id);
+-- Only occurrences linked to these immutable facts retain their original event
+-- and submission times; unrelated source rows keep their normal lifecycle.
+ALTER TABLE ops.occurrence ADD UNIQUE
+ (tenant_id,id,actor_id,payload_hash,origin_namespace,origin_id,occurred_at,submitted_at);
 
 CREATE TABLE ops.evidence_intent (
  id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES sas.tenant(id) ON DELETE RESTRICT,
@@ -50,7 +53,8 @@ CREATE TABLE ops.evidence_intent (
    'warranty_ref','weekly_off_ref','APPROVAL','PUR_ACCEPTANCE_METHOD','COMPETENCY_POLICY',
    'TRADE_SCAN_SCHEME','TRADE_MEASUREMENT_METHOD','CAMPAIGN_ATTRIBUTION_METHOD')),
  source_receipt_id uuid NOT NULL, occurrence_id uuid NOT NULL, origin_actor_id uuid NOT NULL,
- origin_namespace text NOT NULL, origin_id text NOT NULL, recorded_at timestamptz NOT NULL,
+ origin_namespace text NOT NULL, origin_id text NOT NULL,
+ origin_occurred_at timestamptz NOT NULL, origin_submitted_at timestamptz NOT NULL, recorded_at timestamptz NOT NULL,
  source_payload jsonb NOT NULL, source_hash text GENERATED ALWAYS AS (ops.flat_evidence_hash(source_payload)) STORED NOT NULL,
  source_result text NOT NULL,
  CHECK(isfinite(expires_at) AND expires_at>recorded_at),
@@ -59,8 +63,8 @@ CREATE TABLE ops.evidence_intent (
  FOREIGN KEY(tenant_id,scope_id) REFERENCES iam.scope_registry(tenant_id,id) ON DELETE RESTRICT,
  FOREIGN KEY(tenant_id,source_receipt_id,scope_id,occurrence_id,origin_actor_id,source_hash,source_result,recorded_at)
  REFERENCES ops.command_receipt(tenant_id,id,scope_id,occurrence_id,actor_id,payload_hash,native_evidence_result,created_at) ON DELETE RESTRICT,
- FOREIGN KEY(tenant_id,occurrence_id,origin_actor_id,source_hash,origin_namespace,origin_id)
- REFERENCES ops.occurrence(tenant_id,id,actor_id,payload_hash,origin_namespace,origin_id) ON DELETE RESTRICT
+ FOREIGN KEY(tenant_id,occurrence_id,origin_actor_id,source_hash,origin_namespace,origin_id,origin_occurred_at,origin_submitted_at)
+ REFERENCES ops.occurrence(tenant_id,id,actor_id,payload_hash,origin_namespace,origin_id,occurred_at,submitted_at) ON DELETE RESTRICT
 );
 
 CREATE TABLE ops.evidence_artifact (
@@ -88,6 +92,7 @@ CREATE TABLE ops.artifact_provenance (
  CHECK((kind,subject_kind) IN (('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),
        ('CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'),('CAPABILITY_TEST_PLAN','CAPABILITY_BLUEPRINT'))),
  occurrence_id uuid NOT NULL, origin_actor_id uuid NOT NULL, origin_namespace text NOT NULL, origin_id text NOT NULL,
+ origin_occurred_at timestamptz NOT NULL, origin_submitted_at timestamptz NOT NULL,
  recorded_at timestamptz NOT NULL, source_payload jsonb NOT NULL,
  source_hash text GENERATED ALWAYS AS (ops.flat_evidence_hash(source_payload)) STORED NOT NULL, source_result text NOT NULL,
  UNIQUE(tenant_id,id), UNIQUE(tenant_id,artifact_id), UNIQUE(tenant_id,producer_receipt_id),
@@ -96,8 +101,8 @@ CREATE TABLE ops.artifact_provenance (
  FOREIGN KEY(tenant_id,scope_id,subject_ref,intent_kind) REFERENCES ops.evidence_intent(tenant_id,scope_id,id,intent_kind) ON DELETE RESTRICT,
  FOREIGN KEY(tenant_id,producer_receipt_id,scope_id,occurrence_id,origin_actor_id,source_hash,source_result,recorded_at)
  REFERENCES ops.command_receipt(tenant_id,id,scope_id,occurrence_id,actor_id,payload_hash,native_evidence_result,created_at) ON DELETE RESTRICT,
- FOREIGN KEY(tenant_id,occurrence_id,origin_actor_id,source_hash,origin_namespace,origin_id)
- REFERENCES ops.occurrence(tenant_id,id,actor_id,payload_hash,origin_namespace,origin_id) ON DELETE RESTRICT
+ FOREIGN KEY(tenant_id,occurrence_id,origin_actor_id,source_hash,origin_namespace,origin_id,origin_occurred_at,origin_submitted_at)
+ REFERENCES ops.occurrence(tenant_id,id,actor_id,payload_hash,origin_namespace,origin_id,occurred_at,submitted_at) ON DELETE RESTRICT
 );
 CREATE TABLE ops.artifact_typed_subject (
  id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES sas.tenant(id) ON DELETE RESTRICT, provenance_id uuid NOT NULL,
@@ -128,6 +133,7 @@ CREATE TABLE aud.evidence_receipt (
  subject_ref_kind text NOT NULL CHECK(subject_ref_kind='ops.evidence_artifact'),
  CHECK(subject_ref=artifact_ref), scope_id uuid NOT NULL, source_receipt_id uuid NOT NULL,
  occurrence_id uuid NOT NULL, origin_actor_id uuid NOT NULL, origin_namespace text NOT NULL, origin_id text NOT NULL,
+ origin_occurred_at timestamptz NOT NULL, origin_submitted_at timestamptz NOT NULL,
  recorded_at timestamptz NOT NULL, source_payload jsonb NOT NULL,
  source_hash text GENERATED ALWAYS AS (ops.flat_evidence_hash(source_payload)) STORED NOT NULL, source_result text NOT NULL,
  UNIQUE(tenant_id,id), UNIQUE(tenant_id,id,result), UNIQUE(tenant_id,source_receipt_id),
@@ -137,8 +143,8 @@ CREATE TABLE aud.evidence_receipt (
  REFERENCES ops.artifact_provenance(tenant_id,artifact_id,scope_id,content_hash) ON DELETE RESTRICT,
  FOREIGN KEY(tenant_id,source_receipt_id,scope_id,occurrence_id,origin_actor_id,source_hash,source_result,recorded_at)
  REFERENCES ops.command_receipt(tenant_id,id,scope_id,occurrence_id,actor_id,payload_hash,native_evidence_result,created_at) ON DELETE RESTRICT,
- FOREIGN KEY(tenant_id,occurrence_id,origin_actor_id,source_hash,origin_namespace,origin_id)
- REFERENCES ops.occurrence(tenant_id,id,actor_id,payload_hash,origin_namespace,origin_id) ON DELETE RESTRICT
+ FOREIGN KEY(tenant_id,occurrence_id,origin_actor_id,source_hash,origin_namespace,origin_id,origin_occurred_at,origin_submitted_at)
+ REFERENCES ops.occurrence(tenant_id,id,actor_id,payload_hash,origin_namespace,origin_id,occurred_at,submitted_at) ON DELETE RESTRICT
 );
 CREATE INDEX evidence_receipt_artifact_fk ON aud.evidence_receipt(tenant_id,artifact_ref);
 
@@ -213,6 +219,7 @@ BEGIN
     OR (r.result_hash IS NOT NULL AND r.result_hash IS DISTINCT FROM ops.flat_evidence_hash(result))
  THEN RAISE EXCEPTION 'evidence source request or result mismatch' USING ERRCODE='23514'; END IF;
  NEW.occurrence_id:=o.id; NEW.origin_actor_id:=o.actor_id; NEW.origin_namespace:=o.origin_namespace; NEW.origin_id:=o.origin_id;
+ NEW.origin_occurred_at:=o.occurred_at; NEW.origin_submitted_at:=o.submitted_at;
  NEW.recorded_at:=r.created_at; NEW.source_result:=r.native_evidence_result;
  RETURN NEW;
 END $function$;
@@ -234,5 +241,6 @@ BEGIN
   EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY',t);
   EXECUTE format('REVOKE ALL ON %s FROM PUBLIC',t);
   EXECUTE format('CREATE TRIGGER immutable_evidence BEFORE UPDATE OR DELETE ON %s FOR EACH ROW EXECUTE FUNCTION iam.reject_identity_retarget()',t);
+  EXECUTE format('CREATE TRIGGER preserve_evidence_history BEFORE TRUNCATE ON %s FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget()',t);
  END LOOP;
 END $privacy$;
