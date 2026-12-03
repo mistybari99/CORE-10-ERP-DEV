@@ -115,7 +115,7 @@ export function createOwnedBootstrapReviewVerifier(
 
       // This component observes a single MVCC snapshot and writes no facts.
       // Finish its own short read-only transaction before any signature work.
-      const rows = await sql.begin('read only isolation level read committed', async tx=>{
+      const readBasis = () => sql.begin('read only isolation level read committed', async tx=>{
         await tx`SET LOCAL statement_timeout='3s'`;
         return await tx<{basis: Basis | null}[]>`SELECT sas.owned_review_basis(
           ${payload.activation_review_id}::uuid,${scopeId}::uuid,${scopeKey},${actor},${scopeRegistrarCapabilityKey},
@@ -123,7 +123,7 @@ export function createOwnedBootstrapReviewVerifier(
           ${ownerPrincipalId}::uuid,${producerId}::uuid) AS basis
           WHERE extract(epoch FROM statement_timestamp()) < ${String(expiresAt)}::numeric`;
       });
-      const basis = rows[0]?.basis;
+      const basis = (await readBasis())[0]?.basis;
       if (!basis?.registrar || !basis.reviewer || !basis.executor) return null;
       const {scope,review,registrar,reviewer,executor} = basis;
       if (registrar.actor_id === ownerPrincipalId.toLowerCase() || review.request_digest !== reviewRequestDigest || review.release_manifest_hash !== releaseHash ||
@@ -165,9 +165,24 @@ export function createOwnedBootstrapReviewVerifier(
       if (manifest !== review.proof_manifest_digest || !verifySignature(keys.get(reviewer.actor_id),
           message('independent-review',{review,binding,manifest}),proof.reviewerSignature)) return null;
       if (await verifySubject(authorization) !== actor) return null;
+      // The current provider check is outside both transactions. Re-read the
+      // native rows after it returns. Expiry, revocation or a new lineage head
+      // can remove a row or grant. Matching only stable IDs would miss this.
+      const current = (await readBasis())[0]?.basis;
+      if (!current?.registrar || !current.reviewer || !current.executor) return null;
+      const projection = (b: Basis) => ({
+        scope:b.scope,review:b.review,root_history:b.executor.history,
+        authorities:[b.registrar,b.reviewer,b.executor].map(({actor_id,grants})=>({actor_id,grants})),
+      });
+      if (semanticHash(projection(current)) !== semanticHash(projection(basis))) return null;
+      const end = BigInt(current.executor.observed_at) > BigInt(Date.now())*1000n
+        ? BigInt(current.executor.observed_at) : BigInt(Date.now())*1000n;
+      const validity = [review.expires_at,checkpoint.validUntil,head.record.valid_until,
+        ...[registrar,reviewer,executor].map(s=>s.grants[0].record.valid_to)];
+      if (validity.some(until=>until !== null && end >= BigInt(until)) || Date.now()/1000 >= expiresAt) return null;
       return {review_id:review.id,scope_id:scope.id,root_record_id:head.record.id,actor_id:executor.actor_id,
         grant_id:executorGrant,request_digest:reviewRequestDigest,setup_manifest_digest:binding.setup_digest,
-        proof_manifest_digest:manifest,observed_at:executor.observed_at};
+        proof_manifest_digest:manifest,observed_at:current.executor.observed_at};
     } catch {
       return null;
     }
