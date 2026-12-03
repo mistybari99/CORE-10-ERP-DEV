@@ -60,7 +60,8 @@ def run_suite(socket_dir):
         assert psql("SELECT count(*) FROM ops.command_receipt;",db='b01_clean')=='0'
         membership = (root/'tests/membership.sql').read_text()
         psql(r'\set seed_membership true' + '\n' + membership)
-        subprocess.run(['node', str(root/'tests/root-scope-backend.mjs'), str(socket_dir)], check=True, env=env)
+        fixture_env = {'PATH': os.environ['PATH'], 'PGPASSFILE': os.devnull}
+        subprocess.run(['node', str(root/'tests/root-scope-backend.mjs'), str(socket_dir)], check=True, env=fixture_env)
         fresh_contracts = probe(psql, "postgres")
         upgraded_contracts, leap_holds = upgrade(psql, migration, fixtures)
         psql(r'\set seed_membership true' + '\n' + membership, db='b01_from_six')

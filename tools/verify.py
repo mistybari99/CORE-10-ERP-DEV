@@ -1,6 +1,6 @@
 """Reproduce B01 from its pinned toolchain. Stop at the first failed check."""
 from pathlib import Path
-import subprocess, sys
+import json, subprocess, sys
 root=Path(__file__).resolve().parents[1]
 def version(args):
     return subprocess.check_output(args,text=True,cwd=root).strip()
@@ -11,4 +11,11 @@ for command in [
     [sys.executable,'tests/browser.py'],[sys.executable,'tools/scan.py','--self-test'],
     [sys.executable,'tools/scan.py','--commit','HEAD']]:
     print('Running '+' '.join(command),flush=True)
-    subprocess.run(command,cwd=root,check=True)
+    if command[1:] == ['tests/postgres.py']:
+        result = subprocess.run(command, cwd=root, stdout=subprocess.PIPE, text=True)
+        print(result.stdout, end='', flush=True)
+        result.check_returncode()
+        if not isinstance(json.loads(result.stdout), dict):
+            raise ValueError('PostgreSQL must emit one JSON receipt object')
+    else:
+        subprocess.run(command,cwd=root,check=True)

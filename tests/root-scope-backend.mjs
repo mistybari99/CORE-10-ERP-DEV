@@ -60,7 +60,7 @@ try {
     return createRootScopeBackend(config, tx).resolveRootMembership(subject, id(3), id(5));
   }), { message: 'membership_lookup_unavailable' });
   assert.deepEqual(await effects(), before);
-  console.log('Signed subject, current root, wrong scope, revocation, denied role and unchanged effects verified');
+  console.error('Signed subject, current root, wrong scope, revocation, denied role and unchanged effects verified');
 } finally {
   await sql.end();
 }
