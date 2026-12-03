@@ -72,8 +72,13 @@
         "tests/postgres.py",
         "tests/storage_contracts.py"
       ],
-      "status": "IN_REVIEW",
-      "scope": "Exact subject and current tenant-root membership only. No action grant."
+      "status": "INTEGRATED_LOCAL_COMPONENT_PASS",
+      "scope": "Exact subject and current tenant-root membership only. No action grant.",
+      "candidate_commit": "8f8d6318207165f3e2e95ac1dd4900d0074a169a",
+      "qa_receipt_sha256": [
+        "24e9876a5c18f3a71ed01616610d973e9d4ca5dadbf28f9851cba6307cae3013",
+        "e7648e15d411ef75aa1f20b94f499bbd77dc295270f14d10df35d01e4d9016f9"
+      ]
     },
     "B02-IAM-RESOLVE-CONTRACT": {
       "owner": "/root/scope_builder",
@@ -83,8 +88,13 @@
         "src/contract.ts",
         "tests/resolve-scope.test.mjs"
       ],
-      "status": "IN_PROGRESS",
-      "scope": "Closed selected wire request; if applicable authority is missing the result stays denied or held."
+      "status": "INTEGRATED_LOCAL_COMPONENT_PASS",
+      "scope": "Closed selected wire request; if applicable authority is missing the result stays denied or held.",
+      "candidate_commit": "c5c810047f6ac69d6fa3912b7f1e3fee592b2e2c",
+      "qa_receipt_sha256": [
+        "2085a1d4100c00a5004925d44ea27841cc8942c4f769e54c278c75e854005b82"
+      ],
+      "prior_review_hold": "7c45e4fe5b34561d4ed2fdc088f0c4064dbdfb3e"
     },
     "B02-IAM-SIGNED-SUBJECT": {
       "owner": "/root/subject_builder",
@@ -96,8 +106,12 @@
         "tools/build.mjs",
         "tests/build.test.mjs"
       ],
-      "status": "IN_PROGRESS",
-      "scope": "Server-owned public verification keys and exact signed subject. Never derives role, scope, action, or entitlement from presentation claims."
+      "status": "INTEGRATED_LOCAL_COMPONENT_PASS",
+      "scope": "Server-owned public verification keys and exact signed subject. Never derives role, scope, action, or entitlement from presentation claims.",
+      "candidate_commit": "045a608c3bc5eb73d697dc73a2766d752adbc385",
+      "qa_receipt_sha256": [
+        "8eebd48d24f7b289be40dfe5ba19390d7e4310018ed64476745bc43868bd6f02"
+      ]
     }
   },
   "test_plan": [
@@ -113,6 +127,19 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03–B12 package gates"
   ],
-  "next_ready_task": "Integrate verified subject, private membership and closed request transport. Complete remaining grant and policy evidence before claiming ResolveScope exit.",
-  "package_exit": false
+  "next_ready_task": "Integrate the reviewed local database adapter, effective grant facts and legal entity scope. Only enable business actions when all selected prerequisites are verified.",
+  "package_exit": false,
+  "tested_integration": "3518d2508fec351f1366f4e9ce79367237180e9b",
+  "completed_local_commands": [
+    "npm ci --ignore-scripts --no-audit --no-fund",
+    "python3 tools/verify.py"
+  ],
+  "pending": [
+    "PostgreSQL-backed root session adapter",
+    "Native effective grant facts and remaining policy prerequisites",
+    "Legal-entity scope storage and setup",
+    "Real GoTrue issuer and session revocation qualification",
+    "Manual reviewed CI and remote integration of B02 candidate",
+    "Remaining B02 DAG and exit"
+  ]
 }
