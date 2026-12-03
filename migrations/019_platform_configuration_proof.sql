@@ -204,12 +204,14 @@ DECLARE
     seen text[] := ARRAY[]::text[];
     leaves text[] := ARRAY[]::text[];
     entitlement_ids uuid[] := ARRAY[]::uuid[];
+    member_ids uuid[] := ARRAY[]::uuid[];
     hex_pattern CONSTANT text := '^[0-9a-f]{64}$';
     uuid_pattern CONSTANT text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 BEGIN
     SELECT array_agg(source_kind ORDER BY source_kind COLLATE "C") INTO expected
         FROM sas.owned_config_source_spec(p_dispatch);
-    IF expected IS NULL OR cardinality(p_members)=0 OR cardinality(p_expected_entitlements) > 1000
+    IF expected IS NULL OR array_ndims(p_members) IS DISTINCT FROM 1
+       OR coalesce(array_ndims(p_expected_entitlements),1)<>1 OR cardinality(p_expected_entitlements) > 1000
        OR EXISTS (SELECT FROM unnest(p_expected_entitlements) AS e(id) GROUP BY id HAVING id IS NULL OR count(*)>1)
     THEN RETURN NULL; END IF;
     IF p_dispatch='CFG-46-ProvisionTenant' AND cardinality(p_expected_entitlements)=0 THEN
@@ -217,7 +219,7 @@ BEGIN
     END IF;
     FOREACH m IN ARRAY p_members LOOP
         ordinal := ordinal + 1;
-        IF m.receipt_id IS DISTINCT FROM p_receipt OR m.dispatch_key IS DISTINCT FROM p_dispatch
+        IF m.id IS NULL OR m.id=ANY(member_ids) OR m.receipt_id IS DISTINCT FROM p_receipt OR m.dispatch_key IS DISTINCT FROM p_dispatch
            OR m.member_ordinal IS DISTINCT FROM ordinal OR m.role IS DISTINCT FROM 'VERSION_OR_VERIFIED_BASIS'
            OR m.source_kind IS NULL OR NOT m.source_kind=ANY(expected)
            OR (m.projection_schema_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$') IS NOT TRUE
@@ -228,6 +230,7 @@ BEGIN
            OR num_nonnulls(m.sas_entitlement_id,m.sas_owned_portfolio_membership_id,m.sas_tenant_class_history_id,
                 m.sas_activation_policy_version_id,m.sas_activation_scope_registry_id,m.sas_platform_activation_review_id) <> 1
         THEN RETURN NULL; END IF;
+        member_ids := array_append(member_ids,m.id);
         source_id := CASE m.source_kind
             WHEN 'sas.entitlement' THEN m.sas_entitlement_id
             WHEN 'sas.owned_portfolio_membership' THEN m.sas_owned_portfolio_membership_id
@@ -280,7 +283,7 @@ LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE SECURITY INVOKER SET search_path=pg_
         coalesce((SELECT string_agg(to_json(id::text)::text,',' ORDER BY pos)
                   FROM unnest(p_entitlements) WITH ORDINALITY ids(id,pos)),'') ||
         '],"tenant_id":' || to_json(p_tenant::text)::text || '}','UTF8')),'hex')
-    WHERE cardinality(p_entitlements)<=1000
+    WHERE coalesce(array_ndims(p_entitlements),1)=1 AND cardinality(p_entitlements)<=1000
       AND NOT EXISTS (SELECT FROM unnest(p_entitlements) AS x(id) GROUP BY id HAVING id IS NULL OR count(*)>1)
 $$;
 REVOKE ALL ON FUNCTION sas.owned_config_result_digest(uuid,uuid[]) FROM PUBLIC;
