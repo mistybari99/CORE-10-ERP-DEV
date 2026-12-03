@@ -1,7 +1,9 @@
 """Exercise the B02 evidence migrations over populated, tenant-bound history."""
 import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
 
 from storage_contracts import migration_through
 
@@ -14,6 +16,7 @@ FIXTURES = {
     13: ('policy_facts', None),
     14: ('authority_revision', None),
     15: ('principal_identity', None),
+    16: ('platform-authority', None),
 }
 
 BASE_TABLES = ['sas.plan_version', 'sas.tenant', 'iam.principal', 'iam.scope_registry',
@@ -25,6 +28,7 @@ ADDED_TABLES = {
     12: ['pro.profile_version', 'org.business', 'org.business_entity'],
     13: ['pol.capability', 'pol.policy_version', 'pol.registered_definition'],
     14: ['iam.authority_revision'],
+    16: ['sas.platform_root_trust_record', 'sas.platform_authority_grant'],
 }
 
 def snapshot(psql, db, tables):
@@ -33,8 +37,19 @@ def snapshot(psql, db, tables):
              for name in tables]
     return json.loads(psql('SELECT jsonb_build_object(' + ','.join(parts) + ')', db=db))
 
-def verify_authority_chain(psql, dump_database):
+def verify_authority_chain(psql, dump_database, socket_dir):
     tests = Path(__file__).resolve().parent
+    # The isolated fixture stores public verification evidence across restore.
+    # Its signing keys stay in the native Node fixture process.
+    def signed_authority(db, mode, checkpoint):
+        effects = ['sas.tenant', 'iam.membership', 'iam.authority_grant', 'ops.occurrence',
+                   'ops.command_receipt', 'int.outbox', 'int.inbox']
+        before = snapshot(psql, db, effects)
+        subprocess.run(['node', str(tests / 'platform-authority.mjs'), str(socket_dir),
+                        db, mode, str(checkpoint)], stdout=subprocess.PIPE, text=True, check=True,
+                       env={'PATH': os.environ['PATH'], 'PGPASSFILE': os.devnull})
+        assert snapshot(psql, db, effects) == before
+
     def exercise(db, version, seed):
         file, variable = FIXTURES[version]
         flags = f"\\set {variable} {'true' if seed else 'false'}\n" if variable else ''
@@ -59,6 +74,8 @@ def verify_authority_chain(psql, dump_database):
                         assert all(new[key] == value for key, value in old.items()), (name, old['id'])
             exercise(db, version, True)
             tables.extend(ADDED_TABLES.get(version, []))
+            if version == 16:
+                signed_authority(db, 'seed', socket_dir.parent / (db + '-public-proof.json'))
     before = snapshot(psql, upgrade, tables)
     ledger = 'SELECT sequence,name,sha256,applied_at FROM foundation.migration ORDER BY sequence'
     ledger_before = psql(ledger, db=upgrade)
@@ -68,8 +85,16 @@ def verify_authority_chain(psql, dump_database):
     psql(dump_database(upgrade), db=restored)
     for version in FIXTURES:
         exercise(restored, version, False)
+    checkpoint = socket_dir.parent / (upgrade + '-public-proof.json')
+    signed_authority(restored, 'restore', checkpoint)
     assert snapshot(psql, restored, tables) == before
     assert psql(ledger, db=restored) == psql(ledger, db=upgrade) == ledger_before
+    stale = 'b02_authority_stale'
+    psql('CREATE DATABASE ' + stale)
+    psql(migration_through(latest), db=stale)
+    psql((tests / 'fixtures.sql').read_text(), db=stale)
+    signed_authority(stale, 'stale', checkpoint)
     return {'fresh': True, 'upgraded_from_010_through': latest, 'populated_restore': True,
+            'signed_platform_grant': ['fresh', 'populated upgrade', 'restore', 'stale snapshot rejected'],
             'tables_preserved': len(tables),
             'restore_sha256': hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest()}
