@@ -15,7 +15,14 @@ env = {k:v for k,v in os.environ.items() if k not in ('DOCKER_HOST','DOCKER_CONT
 def invoke(args, **kwargs):
     return subprocess.run(args,check=True,capture_output=True,text=True,env=env,**kwargs)
 def suite():
-    cid=invoke([*docker,'run','--pull=never','--rm','-d','--network','none','--tmpfs','/var/lib/postgresql/data','-e','POSTGRES_HOST_AUTH_METHOD=trust',image,'-c',"listen_addresses="]).stdout.strip()
+    # A private parent restricts access to the bind-mounted Unix sockets.
+    with TemporaryDirectory(prefix='core10-pg-') as tmp:
+        socket_dir = Path(tmp) / 'socket'
+        socket_dir.mkdir()
+        return run_suite(socket_dir)
+
+def run_suite(socket_dir):
+    cid=invoke([*docker,'run','--pull=never','--rm','-d','--network','none','--mount',f'type=bind,src={socket_dir},dst=/var/run/postgresql','--tmpfs','/var/lib/postgresql/data','-e','POSTGRES_HOST_AUTH_METHOD=trust',image,'-c',"listen_addresses="]).stdout.strip()
     def psql_args(db):
         return [*docker,'exec','-i',cid,'psql','-XAtq','-v','ON_ERROR_STOP=1','-U','postgres','-d',db]
     def psql(sql,db='postgres',failure=None):
@@ -53,6 +60,7 @@ def suite():
         assert psql("SELECT count(*) FROM ops.command_receipt;",db='b01_clean')=='0'
         membership = (root/'tests/membership.sql').read_text()
         psql(r'\set seed_membership true' + '\n' + membership)
+        subprocess.run(['node', str(root/'tests/root-scope-backend.mjs'), str(socket_dir)], check=True, env=env)
         fresh_contracts = probe(psql, "postgres")
         upgraded_contracts, leap_holds = upgrade(psql, migration, fixtures)
         psql(r'\set seed_membership true' + '\n' + membership, db='b01_from_six')
@@ -74,7 +82,7 @@ def suite():
         assert psql("SELECT relforcerowsecurity FROM pg_class WHERE oid='ops.command_receipt'::regclass;",db='b01_restore')=='t'
         psql(r'\set seed_membership false' + '\n' + membership, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(root_scope_backend='verified on private Unix socket', membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':
