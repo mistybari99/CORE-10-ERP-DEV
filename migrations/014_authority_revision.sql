@@ -38,80 +38,32 @@ ALTER TABLE iam.authority_revision ENABLE ROW LEVEL SECURITY;
 ALTER TABLE iam.authority_revision FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON iam.authority_revision FROM PUBLIC;
 
-CREATE FUNCTION iam.derive_authority_revision() RETURNS trigger
-LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog SET row_security=off AS $function$
+-- A CAPTURED occurrence or revoked_at flag cannot prove the actor, scope and
+-- exact native mutation for any authority change kind. Migration 006 also
+-- excludes COMMITTED receipts. A future migration must bind the selected native
+-- transaction, acquire relevant ancestor/scope locks, and allocate its epoch
+-- there before enabling canonical inserts. No historical epoch establishes access.
+CREATE FUNCTION iam.hold_authority_revision_insert() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $function$
 BEGIN
-    -- The scope row exists even before its first revision. Lock it until commit.
-    -- Consequential writers must validate against the same relevant scope locks.
-    PERFORM 1 FROM iam.scope_registry WHERE tenant_id=NEW.tenant_id AND id=NEW.scope_id FOR NO KEY UPDATE;
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'authority revision scope missing' USING ERRCODE='23503';
-    END IF;
-    SELECT coalesce(max(r.epoch),0)+1 INTO NEW.epoch FROM iam.authority_revision AS r
-        WHERE r.tenant_id=NEW.tenant_id AND r.scope_id=NEW.scope_id;
-    NEW.id:=gen_random_uuid();
-    SELECT actor_id,occurred_at,payload_hash,origin_namespace,origin_id
-        INTO NEW.actor_id,NEW.occurred_at,NEW.occurrence_hash,NEW.origin_namespace,NEW.origin_id
-        FROM ops.occurrence WHERE tenant_id=NEW.tenant_id AND id=NEW.occurrence_id;
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'authority revision occurrence missing' USING ERRCODE='23503';
-    END IF;
-    NEW.grant_revoked_at:=NULL;
-    IF NEW.revoked_grant_id IS NOT NULL THEN
-        SELECT revoked_at INTO NEW.grant_revoked_at FROM iam.authority_grant
-            WHERE tenant_id=NEW.tenant_id AND scope_id=NEW.scope_id AND id=NEW.revoked_grant_id;
-        IF NOT FOUND THEN
-            RAISE EXCEPTION 'revoked grant outside scope' USING ERRCODE='23503';
-        END IF;
-        IF NEW.grant_revoked_at IS NULL THEN
-            RAISE EXCEPTION 'grant has no recorded revocation' USING ERRCODE='23514';
-        END IF;
-    END IF;
-    IF NEW.change_kind='REVOKE' THEN
-        IF NEW.revoked_grant_id IS NULL THEN
-            RAISE EXCEPTION 'revocation requires its grant' USING ERRCODE='23514';
-        END IF;
-        -- Migration 006 cannot persist a COMMITTED native RevokeAuthority
-        -- receipt. Neither an intake occurrence nor an observed revoked_at
-        -- proves that this actor committed that transition. Lift this only
-        -- with the atomic native writer and its tested exact receipt binding.
-        RAISE EXCEPTION 'native RevokeAuthority commit unavailable' USING ERRCODE='55000';
-    END IF;
-    RETURN NEW;
+    RAISE EXCEPTION 'verified native authority transition unavailable' USING ERRCODE='55000';
 END $function$;
-REVOKE ALL ON FUNCTION iam.derive_authority_revision() FROM PUBLIC;
-CREATE TRIGGER derive_authority_revision BEFORE INSERT ON iam.authority_revision
-    FOR EACH ROW EXECUTE FUNCTION iam.derive_authority_revision();
+REVOKE ALL ON FUNCTION iam.hold_authority_revision_insert() FROM PUBLIC;
+CREATE TRIGGER hold_authority_revision_insert BEFORE INSERT ON iam.authority_revision
+    FOR EACH ROW EXECUTE FUNCTION iam.hold_authority_revision_insert();
 CREATE TRIGGER preserve_authority_revision BEFORE UPDATE OR DELETE OR TRUNCATE ON iam.authority_revision
     FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
 
--- The native writer calls this private primitive in the same transaction as its
--- already-authorized change. A revision is audit evidence, never a permission.
-CREATE FUNCTION iam.record_authority_revision(p_tenant uuid,p_scope uuid,p_occurrence uuid,
-                                             p_kind text,p_revoked_grant uuid)
-RETURNS iam.authority_revision
-LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog SET row_security=off AS $function$
-DECLARE
-    recorded iam.authority_revision;
-    failed_constraint text;
-BEGIN
-    INSERT INTO iam.authority_revision (tenant_id,scope_id,occurrence_id,change_kind,revoked_grant_id)
-    VALUES (p_tenant,p_scope,p_occurrence,p_kind,p_revoked_grant)
-    ON CONFLICT (tenant_id,scope_id,occurrence_id) DO NOTHING RETURNING * INTO recorded;
-    IF FOUND THEN RETURN recorded; END IF;
-
-    SELECT r.* INTO STRICT recorded FROM iam.authority_revision AS r
-        WHERE r.tenant_id=p_tenant AND r.scope_id=p_scope AND r.occurrence_id=p_occurrence;
-    IF (recorded.change_kind,recorded.revoked_grant_id) IS DISTINCT FROM (p_kind,p_revoked_grant) THEN
-        RAISE EXCEPTION 'authority revision occurrence conflict' USING ERRCODE='23514';
-    END IF;
-    RETURN recorded;
-EXCEPTION WHEN unique_violation THEN
-    GET STACKED DIAGNOSTICS failed_constraint=CONSTRAINT_NAME;
-    IF failed_constraint='authority_revision_epoch_key' THEN
-        -- A fixed transaction snapshot can predate another committed scope epoch.
-        RAISE EXCEPTION 'retry authority revision transaction' USING ERRCODE='40001';
-    END IF;
-    RAISE;
-END $function$;
-REVOKE ALL ON FUNCTION iam.record_authority_revision(uuid,uuid,uuid,text,uuid) FROM PUBLIC;
+-- Exact readback for independently authenticated historical rows only. Empty
+-- readback carries no decision. RLS and caller privileges apply. There is no
+-- tenant-facing route or ability to manufacture a history row through replay.
+CREATE FUNCTION iam.replay_authority_revision(p_tenant uuid,p_scope uuid,p_occurrence uuid,
+                                             p_actor uuid,p_kind text,p_revoked_grant uuid)
+RETURNS SETOF iam.authority_revision
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $function$
+    SELECT r.* FROM iam.authority_revision AS r
+    WHERE r.tenant_id=p_tenant AND r.scope_id=p_scope AND r.occurrence_id=p_occurrence
+      AND r.actor_id=p_actor AND r.change_kind=p_kind
+      AND r.revoked_grant_id IS NOT DISTINCT FROM p_revoked_grant
+$function$;
+REVOKE ALL ON FUNCTION iam.replay_authority_revision(uuid,uuid,uuid,uuid,text,uuid) FROM PUBLIC;
