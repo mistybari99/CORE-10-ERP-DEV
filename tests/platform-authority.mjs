@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {generateKeyPair, exportJWK, SignJWT} from 'jose';
 import postgres from 'postgres';
 import {semanticHash} from '../src/contract.ts';
+import {checkAuthorityFreshness} from './platform-authority-freshness.mjs';
 import {createSubjectVerifier} from '../src/verified-subject.ts';
 import {createPlatformAuthorityVerifier,createPlatformProofVerifier} from '../src/platform-authority.ts';
 
@@ -127,6 +128,7 @@ try {
    console.log('RV-14 same principal rejected with one or two pinned keys and in a prior ceremony');
    const genesis=await insertRoot(640,root,'ESTABLISH',null,-8);
    const g1=await insertGrant(650,genesis,-7,5);
+   await checkAuthorityFreshness({sql,pin,proof,auth,issuer,trust,subjectVerifier,expectedId:g1.id});
    let fact=await resolve(auth); assert.equal(fact?.actor_id,executor);assert.equal(fact?.grant_id,g1.id);assert.equal(fact?.root_record_id,genesis.id);
    assert.equal((await resolve(auth))?.grant_id,g1.id);
    const crypto=createPlatformProofVerifier(pin);
