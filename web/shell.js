@@ -1,3 +1,5 @@
+import { createProviderFetch } from './provider-fetch.js';
+
 const selector = document.querySelector('#language');
 const retry = document.querySelector('#retry');
 const status = document.querySelector('#state');
@@ -52,7 +54,7 @@ async function checkAccess() {
     if (provider && !auth) {
       const url = new URL(decodeURIComponent(provider.content), location.origin).href;
       auth = new globalThis.supabase.AuthClient({
-        url, storageKey: 'core10.auth.' + url, persistSession: true,
+        url, fetch: createProviderFetch(url), storageKey: 'core10.auth.' + url, persistSession: true,
         autoRefreshToken: false, detectSessionInUrl: false, flowType: 'pkce',
         headers: provider.dataset.key ? { apikey: provider.dataset.key } : {},
       });

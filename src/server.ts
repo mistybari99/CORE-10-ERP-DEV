@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { matchesResolveScopeRoot, parseResolveScope, ScopeMismatch, type ResolveScopeBackend } from './resolve-scope.ts';
 
 const resources = new Map([
+  ['/provider-fetch.js', ['provider-fetch.js','text/javascript; charset=utf-8']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/styles.css',['styles.css','text/css']],
   ['/shell.js',['shell.js','text/javascript']], ['/locales.json',['locales.json','application/json']]
 ]);
@@ -75,7 +76,7 @@ interface LocalRootConnection {
 
 // Only the server chooses this public provider endpoint. The contained bearer
 // is always verified against the independent server trust before ERP lookup.
-function browserProvider(config?: LocalRootConnection['browserAuth']) {
+function browserProvider(config: LocalRootConnection['browserAuth'], issuer: string) {
   if (!config) return;
   const localPath = config.url === '/auth/v1';
   const url = localPath ? undefined : new URL(config.url);
@@ -83,6 +84,9 @@ function browserProvider(config?: LocalRootConnection['browserAuth']) {
       (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1','localhost','[::1]'].includes(url.hostname))))) {
     throw new TypeError('Invalid public authentication endpoint');
   }
+  // A first-party /auth/v1 gateway is explicit. A directly contacted provider
+  // must match the exact trusted issuer URL, including its API path.
+  if (url && url.href !== new URL(issuer).href) throw new TypeError('Browser endpoint must match the trusted issuer');
   if (config.publishableKey !== undefined && !/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publishableKey)) {
     throw new TypeError('Expected a publishable browser key');
   }
@@ -91,7 +95,7 @@ function browserProvider(config?: LocalRootConnection['browserAuth']) {
 
 export function createApp(authority?: ResolveScopeBackend | LocalRootConnection) {
   const provider = authority && !('verifySubject' in authority) && authority.auth
-    ? browserProvider(authority.browserAuth) : undefined;
+    ? browserProvider(authority.browserAuth, authority.trust.issuer) : undefined;
   let backend: ResolveScopeBackend | undefined;
   let hasRegisteredSession: ((authorization: string) => Promise<boolean>) | undefined;
   if (authority && !('verifySubject' in authority)) {
