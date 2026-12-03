@@ -7,6 +7,7 @@ import hashlib, json, os, shutil, subprocess, sys, time
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'tools'))
 from migrate import migration_sql
+from storage_contracts import probe, upgrade, contention
 
 image = 'postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7'
 docker=['docker','--host=unix:///var/run/docker.sock']
@@ -48,6 +49,9 @@ def suite():
         fixtures=(root/'tests/fixtures.sql').read_text()
         psql(fixtures+(root/'tests/database.sql').read_text()+(root/'tests/retry.sql').read_text()+(root/'tests/outbox.sql').read_text())
         assert psql("SELECT count(*) FROM ops.command_receipt;",db='b01_clean')=='0'
+        fresh_contracts = probe(psql, "postgres")
+        upgraded_contracts = upgrade(psql, migration, fixtures)
+        contention(psql, "b01_legacy")
         ack="""INSERT INTO int.inbox(id,tenant_id,version,created_at,updated_at,consumer_key,event_id,processed_at)
           SELECT gen_random_uuid(),tenant_id,1,now(),now(),'fixture-reader',event_id,now() FROM int.outbox
           ON CONFLICT (tenant_id,consumer_key,event_id) DO NOTHING RETURNING id;"""
@@ -63,7 +67,8 @@ def suite():
         acl="SELECT has_function_privilege('b01_untrusted','ops.replay_receipt(uuid,uuid,uuid,text,text,text,text,uuid)','EXECUTE');"
         assert psql(acl)=='f' and psql(acl,db='b01_restore')=='f'
         assert psql("SELECT relforcerowsecurity FROM pg_class WHERE oid='ops.command_receipt'::regclass;",db='b01_restore')=='t'
-        return dict(postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        restored_contracts = probe(psql, "b01_restore")
+        return dict(storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':

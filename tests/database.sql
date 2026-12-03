@@ -27,11 +27,11 @@ BEGIN
     RAISE EXCEPTION 'unadmitted approval dependency accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
   BEGIN
-    UPDATE ops.command_receipt SET state='COMMITTED' WHERE id=pg_temp.fid(7);
+    UPDATE ops.command_receipt SET correlation_id=pg_temp.fid(80) WHERE id=pg_temp.fid(7);
     INSERT INTO int.canonical_event SELECT * FROM int.canonical_event;
     RAISE EXCEPTION 'duplicate event accepted';
   EXCEPTION WHEN unique_violation THEN NULL; END;
-  IF (SELECT state FROM ops.command_receipt WHERE id=pg_temp.fid(7)) <> 'CAPTURED' THEN
+  IF (SELECT correlation_id FROM ops.command_receipt WHERE id=pg_temp.fid(7)) IS DISTINCT FROM pg_temp.fid(8) THEN
     RAISE EXCEPTION 'split transaction after error';
   END IF;
 END
