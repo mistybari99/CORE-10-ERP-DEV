@@ -78,8 +78,11 @@ export function createOwnedBootstrapReviewVerifier(
         sas.activation_scope_registry,sas.platform_activation_review,iam.principal IN SHARE MODE`;
       const [context] = await tx`SELECT current_setting('transaction_isolation') AS isolation`;
       if (context.isolation !== 'read committed') return null;
-      const checkpoint = await sources.readCurrentAuthority();
-      const proof = await sources.readCurrentReview(payload.activation_review_id);
+      const [checkpoint,proof] = await Promise.all([
+        sources.readCurrentAuthority(),sources.readCurrentReview(payload.activation_review_id),
+      ]);
+      // Lock contention or proof retrieval may outlive the credential.
+      if (await verifySubject(authorization) !== actor) return null;
       if (!checkpoint || !proof || proof.qualification?.kind !== 'OWNED_OPERATION' ||
           proof.qualification.result !== 'PASS' || !Object.keys(proof.qualification.evidence).length ||
           !Object.keys(proof.setupManifest).length) return null;
