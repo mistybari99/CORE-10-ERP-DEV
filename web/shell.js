@@ -2,15 +2,32 @@ const selector = document.querySelector('#language');
 const retry = document.querySelector('#retry');
 const status = document.querySelector('#state');
 let stage = 'loading';
-const catalogs = await fetch('/locales.json').then(r => {
-  if (!r.ok) throw new Error('locale_unavailable');
-  return r.json();
-});
+let catalogs = null;
 let mode = 'en';
-try {
-  const saved = localStorage.getItem('core10.language');
-  if (Object.hasOwn(catalogs,saved)) mode=saved;
-} catch { /* A private browser can disable local storage. */ }
+async function initialize() {
+  try {
+    const response = await fetch('/locales.json');
+    if (!response.ok) throw new Error('locale_unavailable');
+    const data = await response.json();
+    for (const id of ['en','bn','en-bn']) {
+      if (!data[id] || typeof data[id].heading !== 'string') throw new Error('locale_unavailable');
+    }
+    catalogs = data;
+    try {
+      const saved = localStorage.getItem('core10.language');
+      if (Object.hasOwn(catalogs,saved)) mode=saved;
+    } catch { /* Language selection still works for this document. */ }
+    selector.disabled=false;
+    await checkAccess();
+  } catch {
+    catalogs=null;
+    selector.disabled=true;
+    status.textContent='Language resources unavailable';
+    document.querySelector('#explanation').textContent='Try again to load the workspace.';
+    retry.textContent='Try again';
+    retry.hidden=false;
+  }
+}
 function render() {
   const strings=catalogs[mode];
   document.documentElement.lang=strings.lang;
@@ -38,5 +55,5 @@ selector.addEventListener('change',()=>{
   try { localStorage.setItem('core10.language',mode); } catch { /* Keep the current document usable. */ }
   render();
 });
-retry.addEventListener('click',checkAccess);
-await checkAccess();
+retry.addEventListener('click',()=>catalogs ? checkAccess() : initialize());
+await initialize();

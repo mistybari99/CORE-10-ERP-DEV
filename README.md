@@ -4,7 +4,7 @@ This branch builds the local workspace shell and the first private relational co
 
 ## Run locally
 
-Use Node 24.22.3, npm 11.19.1, Python 3.12 with Playwright 1.62.0, and Chromium (verified on 156.0.8078.79). Run `npm ci --ignore-scripts --no-audit --no-fund`, then `npm start`. The application binds to 127.0.0.1. Select বাংলা, Eng-Bng or English in the header. The shell checks session access on load. A failed check exposes a retry.
+Use Node 24.22.3, npm 11.19.1, Python 3.12 with Playwright 1.62.0, and Chromium (verified on 156.0.8078.79). Run `npm ci --ignore-scripts --no-audit --no-fund`, then `npm start`. The application binds to 127.0.0.1. Generate the standalone static and JavaScript distribution in an empty directory with `node tools/build.mjs <directory>`. Its manifest pins every emitted byte. Select বাংলা, Eng-Bng or English in the header. The shell checks session access on load. A failed check exposes a retry.
 
 Use the local Docker socket for the integration suite. Preload these immutable free-tool images:
 

@@ -30,6 +30,12 @@ with sync_playwright() as engine:
         expect(page.get_by_role('status')).to_contain_text('No workspace available')
         if os.environ.get('B01_SCREENSHOTS') and width in (390,1280):
             page.screenshot(path=os.path.join(os.environ['B01_SCREENSHOTS'],f'shell-{width}.png'))
+        page.route('**/locales.json',lambda route:route.abort())
+        page.reload()
+        expect(page.get_by_role('status')).to_contain_text('Language resources unavailable',timeout=3000)
+        page.unroute('**/locales.json')
+        page.get_by_role('button',name='Try again').click()
+        expect(page.get_by_role('status')).to_contain_text('No workspace available')
         page.close()
     browser.close()
 print("Chromium: three widths, three locales with reload, keyboard focus and protected route")
