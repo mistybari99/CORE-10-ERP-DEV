@@ -90,7 +90,7 @@ function browserProvider(config: LocalRootConnection['browserAuth'], issuer: str
   if (config.publishableKey !== undefined && !/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publishableKey)) {
     throw new TypeError('Expected a publishable browser key');
   }
-  return { origin: url?.origin, url: config.url, key: config.publishableKey ?? '' };
+  return { origin: url?.origin, url: url?.href ?? '/auth/v1', key: config.publishableKey ?? '' };
 }
 
 export function createApp(authority?: ResolveScopeBackend | LocalRootConnection) {
