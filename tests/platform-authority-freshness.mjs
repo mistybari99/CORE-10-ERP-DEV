@@ -19,10 +19,11 @@ export async function checkAuthorityFreshness({sql,pin,proof,auth,issuer,trust,s
   }
 
   currentSubject='test-platform-604';
-  const changedDuringQuery=async(strings,...args)=>{
-    const rows=await sql(strings,...args);
-    currentSubject=null;
-    return rows;
+  const changedDuringQuery=(strings,...args)=>{
+    const query=sql(strings,...args);
+    const result=query.then(rows=>{currentSubject=null;return rows;});
+    result.signal=signal=>{query.signal(signal);return result;};
+    return result;
   };
   const lookup=createPlatformAuthorityVerifier(changedDuringQuery,check,pin,async()=>proof);
   findings['revoked during database read']=(await lookup(auth))?.grant_id??null;
