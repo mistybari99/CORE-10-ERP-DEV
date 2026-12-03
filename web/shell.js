@@ -1,6 +1,12 @@
+import { createProviderFetch } from './provider-fetch.js';
+
 const selector = document.querySelector('#language');
 const retry = document.querySelector('#retry');
 const status = document.querySelector('#state');
+const signIn = document.querySelector('#sign-in');
+const signOut = document.querySelector('#sign-out');
+let auth = null;
+let providerSignedIn = false;
 let stage = 'loading';
 let catalogs = null;
 let mode = 'en';
@@ -36,17 +42,35 @@ function render() {
   for (const node of document.querySelectorAll('[data-key]')) node.textContent=strings[node.dataset.key];
   status.textContent=strings[stage];
   document.querySelector('#explanation').textContent=strings[stage+'Detail'];
-  retry.hidden=stage!=='error';
-  retry.textContent=strings.retry;
+  signIn.hidden=!auth || providerSignedIn || stage==='loading';
+  signOut.hidden=!auth || !providerSignedIn || stage==='loading';
+  retry.hidden=stage!=='error' && stage!=='signedIn';
+  retry.textContent=stage==='signedIn' ? strings.recheck : strings.retry;
 }
 async function checkAccess() {
   stage='loading'; render();
   try {
-    const response=await fetch('/api/v1/session',{cache:'no-store'});
+    const provider = document.querySelector('meta[name="core10-auth"]');
+    if (provider && !auth) {
+      const url = new URL(decodeURIComponent(provider.content), location.origin).href;
+      auth = new globalThis.supabase.AuthClient({
+        url, fetch: createProviderFetch(url), storageKey: 'core10.auth.' + url, persistSession: true,
+        autoRefreshToken: false, detectSessionInUrl: false, flowType: 'pkce',
+        headers: provider.dataset.key ? { apikey: provider.dataset.key } : {},
+      });
+    }
+    const current = auth ? await auth.getSession() : null;
+    if (current?.error) throw new Error('provider_unavailable');
+    const token = current?.data.session?.access_token;
+    providerSignedIn = Boolean(token);
+    // This bearer belongs to the official client and is sent only to the local
+    // session endpoint. A response without current server verification stays closed.
+    const response=await fetch('/api/v1/session',{cache:'no-store',redirect:'error',
+      headers: token ? { Authorization: 'Bearer ' + token } : {} });
     const session=await response.json();
-    if (!response.ok || session.authenticated !== false || session.workspace !== null ||
+    if (!response.ok || typeof session?.authenticated !== 'boolean' || session.workspace !== null ||
         !Array.isArray(session.admitted_actions) || session.admitted_actions.length) throw new Error('unrecognized_session');
-    stage='closed';
+    stage=session.authenticated ? 'signedIn' : 'closed';
   } catch { stage='error'; }
   render();
 }
@@ -54,6 +78,29 @@ selector.addEventListener('change',()=>{
   mode=selector.value;
   try { localStorage.setItem('core10.language',mode); } catch { /* Keep the current document usable. */ }
   render();
+});
+signIn.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if (!auth || stage==='loading') return;
+  const email=signIn.elements.email.value;
+  const password=signIn.elements.password.value;
+  signIn.elements.password.value='';
+  stage='loading'; render();
+  try {
+    const result=await auth.signInWithPassword({email,password});
+    if (result.error) throw new Error('signin_failed');
+    signIn.elements.email.value='';
+    await checkAccess();
+  } catch { stage='signinError'; render(); }
+});
+signOut.addEventListener('click',async ()=>{
+  if (!auth || stage==='loading') return;
+  stage='loading'; render();
+  try {
+    const result=await auth.signOut({scope:'local'});
+    if (result.error) throw new Error('signout_failed');
+    await checkAccess();
+  } catch { stage='error'; render(); }
 });
 retry.addEventListener('click',()=>catalogs ? checkAccess() : initialize());
 await initialize();

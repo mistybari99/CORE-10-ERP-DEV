@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { matchesResolveScopeRoot, parseResolveScope, ScopeMismatch, type ResolveScopeBackend } from './resolve-scope.ts';
 
 const resources = new Map([
+  ['/provider-fetch.js', ['provider-fetch.js','text/javascript; charset=utf-8']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/styles.css',['styles.css','text/css']],
   ['/shell.js',['shell.js','text/javascript']], ['/locales.json',['locales.json','application/json']]
 ]);
@@ -70,26 +71,72 @@ interface LocalRootConnection {
   trust: SubjectTrust;
   sql: postgres.ISql;
   auth?: ProviderSessionClient;
+  browserAuth?: { url: string; publishableKey?: string };
+}
+
+// Only the server chooses this public provider endpoint. The contained bearer
+// is always verified against the independent server trust before ERP lookup.
+function browserProvider(config: LocalRootConnection['browserAuth'], issuer: string) {
+  if (!config) return;
+  const localPath = config.url === '/auth/v1';
+  const url = localPath ? undefined : new URL(config.url);
+  if (url && (url.username || url.password || url.search || url.hash ||
+      (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1','localhost','[::1]'].includes(url.hostname))))) {
+    throw new TypeError('Invalid public authentication endpoint');
+  }
+  // A first-party /auth/v1 gateway is explicit. A directly contacted provider
+  // must match the exact trusted issuer URL, including its API path.
+  if (url && url.href !== new URL(issuer).href) throw new TypeError('Browser endpoint must match the trusted issuer');
+  if (config.publishableKey !== undefined && !/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publishableKey)) {
+    throw new TypeError('Expected a publishable browser key');
+  }
+  return { origin: url?.origin, url: config.url, key: config.publishableKey ?? '' };
 }
 
 export function createApp(authority?: ResolveScopeBackend | LocalRootConnection) {
-  const backend = authority === undefined || 'verifySubject' in authority
-    ? authority
-    : createRootScopeBackend(authority.trust, authority.sql, authority.auth);
+  const provider = authority && !('verifySubject' in authority) && authority.auth
+    ? browserProvider(authority.browserAuth, authority.trust.issuer) : undefined;
+  let backend: ResolveScopeBackend | undefined;
+  let hasRegisteredSession: ((authorization: string) => Promise<boolean>) | undefined;
+  if (authority && !('verifySubject' in authority)) {
+    const native = createRootScopeBackend(authority.trust, authority.sql, authority.auth);
+    backend = native;
+    hasRegisteredSession = native.hasRegisteredSession;
+  } else {
+    backend = authority;
+  }
   return createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" +
+      (provider?.origin ? "; connect-src 'self' " + provider.origin : ''));
     const path = req.url?.split('?')[0] ?? '';
     try {
-      if (path === '/api/v1/session' && req.method === 'GET') return json(res,200,{authenticated:false,workspace:null,admitted_actions:[]});
+      if (path === '/api/v1/session' && req.method === 'GET') {
+        let authenticated = false;
+        if (hasRegisteredSession && req.headers.authorization) {
+          try { authenticated = await hasRegisteredSession(req.headers.authorization); }
+          catch { return json(res,503,{code:'unavailable'}); }
+        }
+        return json(res,200,{authenticated,workspace:null,admitted_actions:[]});
+      }
       if (path === '/api/v1/commands/ResolveScope' && req.method === 'POST') return await resolveScope(req,res,backend);
       if (path === '/api/v1/commands' && req.method === 'POST') return json(res,403,denied);
       if (/^\/(api\/v1\/|central(?:\/|$)|business(?:\/|$)|staff(?:\/|$))/.test(path)) return json(res,403,denied);
+      if (provider && path === '/auth-client.js' && (req.method === 'GET' || req.method === 'HEAD')) {
+        const bundle = new URL('../node_modules/@supabase/supabase-js/dist/umd/supabase.js', import.meta.url);
+        const content = req.method === 'HEAD' ? undefined : await readFile(bundle);
+        return res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8'}).end(content);
+      }
       const file = resources.get(path);
       if (!file) return json(res,404,{code:'not_found'});
       if (req.method !== 'GET' && req.method !== 'HEAD') {res.setHeader('Allow','GET, HEAD');return json(res,405,{code:'method_not_allowed'});}
-      const content=await readFile(new URL('../web/'+file[0],import.meta.url));
+      let content: Buffer | string = await readFile(new URL('../web/'+file[0],import.meta.url));
+      if (provider && path === '/') {
+        const config = '<meta name="core10-auth" content="' + encodeURIComponent(provider.url) +
+          '" data-key="' + provider.key + '"><script src="/auth-client.js" defer></script>';
+        content = content.toString('utf8').replace('<script type="module"', config + '<script type="module"');
+      }
       res.writeHead(200,{'Content-Type':file[1]}).end(req.method === 'HEAD' ? undefined : content);
     } catch { if (!res.headersSent) json(res,500,{code:'unavailable'}); else res.end(); }
   });

@@ -17,6 +17,7 @@ await writeFile(join(output,'package.json'),'{"private":true,"type":"module"}\n'
 // Keep the server-only dependency outside the public web directory. Copy the
 // published runtime and its license, excluding development types and tooling.
 const runtimeFiles=[
+  'node_modules/@supabase/supabase-js/dist/umd/supabase.js','node_modules/@supabase/supabase-js/LICENSE',
   'node_modules/jose/package.json','node_modules/jose/LICENSE.md',
   'node_modules/postgres/package.json','node_modules/postgres/UNLICENSE',
 ];

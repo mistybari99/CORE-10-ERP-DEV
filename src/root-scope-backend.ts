@@ -12,8 +12,19 @@ interface RootRow {
 // Trust and connection are supplied by the server. No input selects a host,
 // credential or database role. A matched membership authorizes no action.
 export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql, auth?: ProviderSessionClient) {
+  const verifySubject = createSubjectVerifier(trust, auth);
   return {
-    verifySubject: createSubjectVerifier(trust, auth),
+    verifySubject,
+    async hasRegisteredSession(authorization: string): Promise<boolean> {
+      if (!auth) return false;
+      const subject = await verifySubject(authorization);
+      if (!subject) return false;
+      const [row] = await sql<{ registered: boolean }[]>`
+        SELECT count(*) = 1 AS registered FROM iam.principal
+        WHERE auth_subject = ${subject} AND state = 'ACTIVE'
+      `;
+      return row?.registered === true;
+    },
     async resolveRootMembership(subject: string, tenantId: string, scopeId: string): Promise<RootIdentity | null> {
       try {
         const rows = await sql<RootRow[]>`

@@ -13,6 +13,7 @@ FIXTURES = {
     12: ('business_scope', 'seed_business_scope'),
     13: ('policy_facts', None),
     14: ('authority_revision', None),
+    15: ('principal_identity', None),
 }
 
 BASE_TABLES = ['sas.plan_version', 'sas.tenant', 'iam.principal', 'iam.scope_registry',
@@ -41,7 +42,8 @@ def verify_authority_chain(psql, dump_database):
     upgrade = 'b02_evidence_upgrade'
     fresh = 'b02_evidence_fresh'
     restored = 'b02_evidence_restore'
-    for db, initial_version in [(fresh, 14), (upgrade, 10)]:
+    latest = max(FIXTURES)
+    for db, initial_version in [(fresh, latest), (upgrade, 10)]:
         psql('CREATE DATABASE '+db)
         psql(migration_through(initial_version), db=db)
         psql((tests/'fixtures.sql').read_text(), db=db)
@@ -60,7 +62,7 @@ def verify_authority_chain(psql, dump_database):
     before = snapshot(psql, upgrade, tables)
     ledger = 'SELECT sequence,name,sha256,applied_at FROM foundation.migration ORDER BY sequence'
     ledger_before = psql(ledger, db=upgrade)
-    psql(migration_through(14), db=upgrade)
+    psql(migration_through(latest), db=upgrade)
     assert snapshot(psql, upgrade, tables) == before
     psql('CREATE DATABASE '+restored)
     psql(dump_database(upgrade), db=restored)
@@ -68,6 +70,6 @@ def verify_authority_chain(psql, dump_database):
         exercise(restored, version, False)
     assert snapshot(psql, restored, tables) == before
     assert psql(ledger, db=restored) == psql(ledger, db=upgrade) == ledger_before
-    return {'fresh': True, 'populated_010_through_014': True, 'populated_restore': True,
+    return {'fresh': True, 'upgraded_from_010_through': latest, 'populated_restore': True,
             'tables_preserved': len(tables),
             'restore_sha256': hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest()}

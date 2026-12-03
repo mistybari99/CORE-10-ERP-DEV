@@ -16,3 +16,20 @@ test('public shell, closed server routes and private cache policy',async t=>{
   const home=await fetch(base+'/');assert.match(await home.text(),/<html/);
   assert.match(home.headers.get('Content-Security-Policy'),/default-src 'self'/);
 });
+
+test('scope test adapters and forwarded identity headers cannot create an ERP session', async t => {
+  const scopeBackend = {
+    verifySubject: async () => 'synthetic-subject',
+    resolveRootMembership: async () => null,
+    hasRegisteredSession: async () => true,
+  };
+  const server = createApp(scopeBackend);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/v1/session', {
+    headers: { Authorization: 'Bearer synthetic-test', 'X-Authenticated-User': 'synthetic-subject', 'X-Role': 'Owner' },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await response.json(), { authenticated: false, workspace: null, admitted_actions: [] });
+});
