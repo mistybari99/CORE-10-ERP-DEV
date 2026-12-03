@@ -191,5 +191,21 @@ try {
   });
   assert.equal((await sql`SELECT count(*) n FROM sas.tenant_class_history`)[0].n,'0');
   assert.ok(await lookup());
+  const observer=postgres({path:join(socket,'.s.PGSQL.5432'),database,username:'postgres',ssl:false,max:1,onnotice:()=>{}});
+  try {
+    for(const isolation of ['repeatable read','serializable']){
+      await observer.begin('isolation level '+isolation+' read only',async stale=>{
+        const [current]=await stale`SELECT state FROM iam.principal WHERE id=${actors[1]}`;
+        assert.equal(current.state,'ACTIVE');
+        await sql`UPDATE iam.principal SET state='SUSPENDED' WHERE id=${actors[1]}`;
+        const [historic]=await stale`SELECT state FROM iam.principal WHERE id=${actors[1]}`;
+        assert.equal(historic.state,'ACTIVE','genuine preceding PostgreSQL snapshot remains in use');
+        assert.equal(await lookup(stale),null,'a historical transaction cannot emit current custody');
+        assert.equal(await lookup(),null,'fresh lookup observes committed suspension');
+      });
+      await sql`UPDATE iam.principal SET state='ACTIVE' WHERE id=${actors[1]}`;
+      assert.ok(await lookup());
+    }
+  } finally {await observer.end();}
   console.log('PASS '+database+' real signed portfolio and exact issued tenant membership; documentary bytes, distinct grants and signers, scope, clock, revocation, retention, overlaps, tenant isolation, POL hold; no ERP authority.');
 } finally {await sql.end();}
