@@ -38,6 +38,10 @@ BEGIN
     IF pol.valid_policy_definition(body) IS NOT TRUE THEN
         RAISE EXCEPTION 'Selected typed POLICY shape rejected';
     END IF;
+    IF pol.policy_start_matches('2026-12-07T17:59:00+23:59','2026-12-06 18:00Z') IS NOT TRUE
+        OR pol.policy_start_matches('2017-01-01T00:59:60+01:00','2017-01-01 00:00Z') IS NOT TRUE
+        OR pol.policy_start_matches('2017-01-02T00:59:60+01:00','2017-01-02 00:00Z') IS NOT FALSE
+        THEN RAISE EXCEPTION 'Source date-time instant was misclassified'; END IF;
     FOR malformed IN SELECT v FROM (VALUES
         (body || '{"unknown":true}'), (body - 'schema_version'),
         (body || '{"family":"UNKNOWN"}'), (body || '{"artifact_hash":false}'),
@@ -55,11 +59,19 @@ BEGIN
     SELECT * INTO STRICT artifact FROM ops.evidence_artifact WHERE id=evidence.artifact_ref AND tenant_id=evidence.tenant_id;
     IF evidence.result NOT IN ('OPEN','NOT_RUN') OR artifact.state <> 'QUARANTINED' OR evidence.artifact_hash <> artifact.content_hash
         THEN RAISE EXCEPTION 'Original documentary fixture is not the pending 011 receipt'; END IF;
+    BEGIN
+        INSERT INTO pol.capability (id,version,created_at,updated_at,action_key,handler_key,
+            schema_version,proof_ref,state,proof_ref_kind,proof_tenant_id)
+        VALUES (pg_temp.policy_id(94),1,'2026-01-01Z','2026-01-01Z','ResolveScope','fixture.handler','fixture.v1',
+            artifact.id,'REGISTERED','ops.evidence_artifact',artifact.tenant_id);
+        RAISE EXCEPTION 'Quarantined artifact was treated as handler proof';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
     FOR tenant IN SELECT v FROM (VALUES (evidence.tenant_id),(pg_temp.policy_id(4))) AS cases(v) LOOP
         BEGIN
             INSERT INTO pol.capability (id,version,created_at,updated_at,action_key,handler_key,
                 schema_version,proof_ref,state,proof_ref_kind,proof_tenant_id)
-            VALUES (pg_temp.policy_id(94),1,now(),now(),'ResolveScope','fixture.handler','fixture.v1',
+            VALUES (pg_temp.policy_id(94),1,'2026-01-01Z','2026-01-01Z','ResolveScope','fixture.handler','fixture.v1',
                 evidence.id,'REGISTERED','aud.evidence_receipt',tenant);
             RAISE EXCEPTION 'Pending or wrong-tenant evidence certified a handler';
         EXCEPTION WHEN foreign_key_violation THEN NULL;
@@ -85,7 +97,7 @@ BEGIN
     BEGIN
         INSERT INTO pol.policy_version (id,tenant_id,version,created_at,updated_at,
             scope_id,policy_kind,definition,effective_from,proof_ref,proof_ref_kind)
-        VALUES (pg_temp.policy_id(96),pg_temp.policy_id(3),1,now(),now(),scope,'fixture.policy',body,
+        VALUES (pg_temp.policy_id(96),pg_temp.policy_id(3),1,'2026-01-01Z','2026-01-01Z',scope,'fixture.policy',body,
             '2026-12-06 18:00Z',proof,'aud.evidence_receipt');
         RAISE EXCEPTION 'Publication with unproven sources was accepted';
     EXCEPTION WHEN foreign_key_violation THEN NULL;
@@ -93,7 +105,7 @@ BEGIN
     BEGIN
         INSERT INTO pol.policy_version (id,tenant_id,version,created_at,updated_at,
             scope_id,policy_kind,definition,effective_from,proof_ref,proof_ref_kind)
-        VALUES (pg_temp.policy_id(96),pg_temp.policy_id(3),1,now(),now(),scope,'different.kind',body,
+        VALUES (pg_temp.policy_id(96),pg_temp.policy_id(3),1,'2026-01-01Z','2026-01-01Z',scope,'different.kind',body,
             '2026-12-06 18:00Z',proof,'aud.evidence_receipt');
         RAISE EXCEPTION 'Mismatching embedded kind was accepted';
     EXCEPTION WHEN check_violation THEN NULL;
@@ -101,7 +113,7 @@ BEGIN
     BEGIN
         INSERT INTO pol.policy_version (id,tenant_id,version,created_at,updated_at,
             scope_id,policy_kind,definition,effective_from,proof_ref,proof_ref_kind)
-        VALUES (pg_temp.policy_id(96),pg_temp.policy_id(3),1,now(),now(),scope,'fixture.policy',body,
+        VALUES (pg_temp.policy_id(96),pg_temp.policy_id(3),1,'2026-01-01Z','2026-01-01Z',scope,'fixture.policy',body,
             '2026-12-06 18:01Z',proof,'aud.evidence_receipt');
         RAISE EXCEPTION 'Mismatching effective instant was accepted';
     EXCEPTION WHEN check_violation THEN NULL;
@@ -110,7 +122,7 @@ BEGIN
         -- A foreign tenant and an unresolved receipt cannot support this descriptor.
         INSERT INTO pol.capability (id,version,created_at,updated_at,action_key,handler_key,
             schema_version,proof_ref,state,proof_ref_kind,proof_tenant_id)
-        VALUES (pg_temp.policy_id(94),1,now(),now(),'ResolveScope','fixture.handler','fixture.v1',
+        VALUES (pg_temp.policy_id(94),1,'2026-01-01Z','2026-01-01Z','ResolveScope','fixture.handler','fixture.v1',
             proof,'REGISTERED','aud.evidence_receipt',pg_temp.policy_id(4));
         RAISE EXCEPTION 'Capability with missing proof was accepted';
     EXCEPTION WHEN foreign_key_violation THEN NULL;
@@ -135,7 +147,7 @@ CREATE FUNCTION pg_temp.policy_shape(n integer, tenant_number integer, scope_num
         kind text, starts timestamptz, ends timestamptz) RETURNS void LANGUAGE sql AS $$
     INSERT INTO policy_shape (id,tenant_id,version,created_at,updated_at,scope_id,policy_kind,
             definition,effective_from,effective_to,proof_ref,proof_ref_kind)
-    SELECT pg_temp.policy_id(n),pg_temp.policy_id(tenant_number),n,now(),now(),pg_temp.policy_id(scope_number),kind,
+    SELECT pg_temp.policy_id(n),pg_temp.policy_id(tenant_number),n,'2026-01-01Z','2026-01-01Z',pg_temp.policy_id(scope_number),kind,
         jsonb_build_object('family','POLICY','schema_version','fixture.v1','artifact_hash',repeat('b',64),
             'effective_from',to_char(starts AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
             'parameters',jsonb_build_object('policy_kind',kind,'scope_id',pg_temp.policy_id(scope_number),
@@ -159,7 +171,27 @@ BEGIN
         RAISE EXCEPTION 'Empty policy interval accepted';
     EXCEPTION WHEN check_violation THEN NULL;
     END;
+    BEGIN
+        PERFORM pg_temp.policy_shape(107,3,5,'past','2025-01-01Z','2025-06-01Z');
+        RAISE EXCEPTION 'Backdated new publication accepted';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
     IF (SELECT count(*) FROM policy_shape) <> 5 THEN RAISE EXCEPTION 'Policy interval control'; END IF;
 END
 $intervals$;
+CREATE ROLE b02_policy_facts_observer NOLOGIN;
+SET LOCAL ROLE b02_policy_facts_observer;
+DO $denied$
+BEGIN
+    BEGIN
+        PERFORM FROM pol.capability;
+        RAISE EXCEPTION 'Untrusted observer read certification data';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+        DELETE FROM pol.policy_version;
+        RAISE EXCEPTION 'Untrusted observer gained a policy writer';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END
+$denied$;
+RESET ROLE;
 ROLLBACK;
