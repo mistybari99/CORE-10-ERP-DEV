@@ -77,7 +77,10 @@ CREATE TABLE org.business (
 );
 CREATE INDEX business_profile_version ON org.business (tenant_id,profile_version_id);
 CREATE TRIGGER business_identity_immutable BEFORE UPDATE ON org.business
-FOR EACH ROW WHEN ((OLD.id,OLD.tenant_id,OLD.setup_key) IS DISTINCT FROM (NEW.id,NEW.tenant_id,NEW.setup_key))
+FOR EACH ROW WHEN (
+    (OLD.id,OLD.tenant_id,OLD.setup_key,OLD.profile_version_id)
+    IS DISTINCT FROM (NEW.id,NEW.tenant_id,NEW.setup_key,NEW.profile_version_id)
+)
 EXECUTE FUNCTION iam.reject_subject_reassignment();
 
 CREATE TABLE org.business_entity (
