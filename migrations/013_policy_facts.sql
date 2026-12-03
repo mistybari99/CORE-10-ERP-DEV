@@ -18,6 +18,10 @@ CREATE TABLE pol.capability (
     -- A document alone cannot certify a handler. The immutable scoped receipt
     -- must have a PASS, before any release, handler or platform review checks.
     required_result text GENERATED ALWAYS AS ('PASS'::text) STORED,
+    -- No platform-reviewed attestation yet binds this handler and schema to
+    -- the tested release and environment. A generic AUD PASS cannot supply it.
+    -- Replace this local hold only alongside that native certification path.
+    CONSTRAINT capability_platform_attestation_dependency CHECK (false),
     UNIQUE (action_key, schema_version),
     FOREIGN KEY (proof_tenant_id, proof_ref, required_result)
         REFERENCES aud.evidence_receipt (tenant_id, id, result) ON DELETE RESTRICT
@@ -159,6 +163,10 @@ CREATE TABLE pol.policy_version (
        AND pol.policy_start_matches(definition->>'effective_from',effective_from)),
     CHECK (effective_to IS NULL OR effective_to > effective_from),
     CHECK (effective_from >= created_at),
+    -- Definition registration has a different authority from publishing that
+    -- definition for this target. Keep the latter closed until its exact
+    -- independent review, typed handler and scoped proof can be bound here.
+    CONSTRAINT policy_version_publication_proof_dependency CHECK (false),
     EXCLUDE USING gist (
         iam.tenant_identity_range(tenant_id, tenant_id, '[]') WITH &&,
         iam.tenant_identity_range(scope_id, scope_id, '[]') WITH &&,

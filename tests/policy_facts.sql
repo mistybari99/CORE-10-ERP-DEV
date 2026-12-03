@@ -127,7 +127,9 @@ BEGIN
         VALUES (pg_temp.policy_id(96),pg_temp.policy_id(3),1,'2026-01-01Z','2026-01-01Z',scope,'fixture.policy',body,
             '2026-12-06 18:00Z',proof,'aud.evidence_receipt');
         RAISE EXCEPTION 'Publication with unproven sources was accepted';
-    EXCEPTION WHEN foreign_key_violation THEN NULL;
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS refused_by = CONSTRAINT_NAME;
+        IF refused_by <> 'policy_version_publication_proof_dependency' THEN RAISE; END IF;
     END;
     BEGIN
         INSERT INTO pol.policy_version (id,tenant_id,version,created_at,updated_at,
@@ -135,7 +137,11 @@ BEGIN
         VALUES (pg_temp.policy_id(96),pg_temp.policy_id(3),1,'2026-01-01Z','2026-01-01Z',scope,'different.kind',body,
             '2026-12-06 18:00Z',proof,'aud.evidence_receipt');
         RAISE EXCEPTION 'Mismatching embedded kind was accepted';
-    EXCEPTION WHEN check_violation THEN NULL;
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS refused_by = CONSTRAINT_NAME;
+        IF refused_by = 'policy_version_publication_proof_dependency' THEN
+            RAISE EXCEPTION 'Data mismatch was not caught by the structural check';
+        END IF;
     END;
     BEGIN
         INSERT INTO pol.policy_version (id,tenant_id,version,created_at,updated_at,
@@ -143,7 +149,11 @@ BEGIN
         VALUES (pg_temp.policy_id(96),pg_temp.policy_id(3),1,'2026-01-01Z','2026-01-01Z',scope,'fixture.policy',body,
             '2026-12-06 18:01Z',proof,'aud.evidence_receipt');
         RAISE EXCEPTION 'Mismatching effective instant was accepted';
-    EXCEPTION WHEN check_violation THEN NULL;
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS refused_by = CONSTRAINT_NAME;
+        IF refused_by = 'policy_version_publication_proof_dependency' THEN
+            RAISE EXCEPTION 'Data mismatch was not caught by the structural check';
+        END IF;
     END;
     BEGIN
         -- A foreign tenant and an unresolved receipt cannot support this descriptor.
@@ -193,13 +203,13 @@ BEGIN
         RAISE EXCEPTION 'Missing POL publication proof hold independent of definition registration';
     EXCEPTION WHEN check_violation THEN
         GET STACKED DIAGNOSTICS refused_by = CONSTRAINT_NAME;
-        IF refused_by <> 'zz_policy_publication_review_dependency' THEN RAISE; END IF;
+        IF refused_by <> 'policy_version_publication_proof_dependency' THEN RAISE; END IF;
     END;
 END
 $publication$;
 -- Inspect the independent temporal constraints in the temporary shape after
 -- proving the publication hold. The native POL tables retain all constraints.
-ALTER TABLE pg_temp.policy_shape DROP CONSTRAINT zz_policy_publication_review_dependency;
+ALTER TABLE pg_temp.policy_shape DROP CONSTRAINT policy_version_publication_proof_dependency;
 DO $intervals$
 BEGIN
     PERFORM pg_temp.policy_shape(100,3,5,'fixture.A','2030-01-01Z','2031-01-01Z');
