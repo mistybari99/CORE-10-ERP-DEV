@@ -65,7 +65,16 @@ END $test$;
 SELECT pg_temp.bad_definition(definition) FROM pro.profile_version WHERE id=pg_temp.fid(1201);
 SELECT pg_temp.denied($q$DELETE FROM pro.profile_version WHERE id=pg_temp.fid(1202)$q$,'23514');
 SELECT pg_temp.denied($q$UPDATE pro.profile_version SET definition=jsonb_set(definition,'{parameters,required_methods}','[]') WHERE id=pg_temp.fid(1201)$q$,'23514');
-SELECT pg_temp.denied($q$UPDATE org.business SET profile_version_id=pg_temp.fid(1290) WHERE id=pg_temp.fid(1210)$q$,'23503');
+-- ProvisionBusiness records the selected version. ActivateProfile creates separate
+-- qualified assignments; a second valid platform version cannot rewrite setup.
+SELECT pg_temp.denied($q$UPDATE org.business SET profile_version_id=pg_temp.fid(1202) WHERE id=pg_temp.fid(1210)$q$,'23514');
+SELECT pg_temp.denied($q$INSERT INTO org.business(id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key)
+    VALUES(pg_temp.fid(1219),pg_temp.fid(3),1,now(),now(),'No profile',pg_temp.fid(1290),'ACTIVE','missing-profile')$q$,'23503');
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM org.business WHERE id=pg_temp.fid(1210) AND profile_version_id=pg_temp.fid(1201)) THEN
+        RAISE EXCEPTION 'Original business provisioning profile lost';
+    END IF;
+END $$;
 SELECT pg_temp.denied($q$UPDATE org.business SET setup_key='another' WHERE id=pg_temp.fid(1210)$q$,'23514');
 SELECT pg_temp.denied($q$SELECT pg_temp.associate(1229,3,1210,1002,'2026-01-30Z','2026-02-02Z')$q$,'23P01');
 SELECT pg_temp.denied($q$SELECT pg_temp.associate(1229,4,1212,1001,'2025-01-01Z','2025-02-01Z')$q$,'23503');
