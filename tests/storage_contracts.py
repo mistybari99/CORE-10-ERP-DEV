@@ -226,12 +226,19 @@ def upgrade(psql, migration, fixtures):
     assert row_snapshot(psql, db) == original
     seventh_ledger = json.loads(psql(ledger, db=db))
     assert seventh_ledger[:-1] == json.loads(sixth_ledger)
+    # Both additive B02 witnesses are NULL on every original B01 row.
+    # Compare the complete post-upgrade rows, including those two new fields.
+    upgraded_original = json.loads(original)
+    for table, column in [('ops.command_receipt', 'native_evidence_result'),
+                          ('iam.scope_registry', 'business_association_period')]:
+        for row in upgraded_original[list(TABLES).index(table)]:
+            row[column] = None
     psql(migration, db=db)
-    assert row_snapshot(psql, db) == original
+    assert json.loads(row_snapshot(psql, db)) == upgraded_original
     assert json.loads(psql(ledger, db=db))[:7] == seventh_ledger
     psql(migration, db='b01_legacy')
     psql(migration, db='b01_legacy')
-    assert row_snapshot(psql, 'b01_legacy') == original
+    assert json.loads(row_snapshot(psql, 'b01_legacy')) == upgraded_original
     leap_holds = {}
     for held_db in ('b01_bad_leap', invalid_db):
         retained = psql("SELECT payload->'facts'->0->>'value' FROM int.outbox", db=held_db)
