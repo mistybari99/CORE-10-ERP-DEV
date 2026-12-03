@@ -13,7 +13,7 @@ import { createOwnedBootstrapReviewVerifier } from '../src/platform-review.ts';
 const [, , socket, database, mode, archive] = process.argv;
 const sql = postgres({path:join(socket,'.s.PGSQL.5432'),username:'postgres',database,max:3,onnotice:()=>{}});
 const uid = n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
-const platformOwner=uid(801),root=uid(802),witness=uid(803),owner=uid(804),registrar=uid(805),
+const platformOwner=uid(801),root=uid(802),witness=uid(803),owner=uid(804),registrar=mode==='self-mandate'?platformOwner:uid(805),
       reviewer=uid(806),executor=uid(807),producer=uid(808);
 const domain='core10.owned.review.synthetic', policy='synthetic.review.1', action='ProvisionTenant',
       version='0.4-semantic-audit-candidate';
@@ -22,7 +22,7 @@ const binding=(action,action_version,capability_key)=>({action,action_version,sc
 const bindings={[action]:binding(action,version,'synthetic.provision'),[registry]:binding(registry,'07E15','synthetic.scope'),
   [reviewing]:binding(reviewing,'07E15','synthetic.review')};
 const pin={scopeId:uid(850),scopeKey:'exact-owned-setup-fixture',releaseHash:'d'.repeat(64),migrationVersion:'017',
-           producerId:producer};
+           producerId:producer,qualificationTestType:'isolated-own-use'};
 const payload={tenant_name:'Synthetic বাংলা 🚀',owner_principal_id:owner,plan_version_id:uid(811),setup_key:'fixture.owner:/01',
   tenant_class:'OWNED_EMPIRE',activation_review_id:uid(851)};
 const wire={envelope:{command_id:uid(810),action,contract_version:'0.3-audit-candidate',idempotency_key:'owned.setup.1',
@@ -50,7 +50,7 @@ const attest=(id,msg)=>({principalId:id,keyId:keyId(id),signature:rawSign(id,msg
 const storageDigest=(message,attestation)=>semanticHash({message,attestation});
 
 async function seed() {
-  for (const id of [platformOwner,root,witness,owner,registrar,reviewer,executor,producer]) {
+  for (const id of new Set([platformOwner,root,witness,owner,registrar,reviewer,executor,producer])) {
     sigKeys.set(id,generateKeyPairSync('ed25519'));
     await sql`INSERT INTO iam.principal VALUES(${id},1,now(),now(),${'synthetic-'+id},'ACTIVE')`;
   }
@@ -88,6 +88,8 @@ async function seed() {
     expires_at:review.expires_at,root_id:r.id,registration,reviewer_id:reviewer,reviewer_grant:uid(831),executor_id:executor,
     executor_grant:uid(832),owner_id:owner,setup_digest:semanticHash(setupManifest)};
   const report={kind:'OWNED_OPERATION',result:'PASS',evidence:{test_type:'isolated-own-use',fixture_digest:'b'.repeat(64)}};
+  if(mode==='missing-kind') delete report.evidence.test_type;
+  if(mode==='foreign-kind') report.evidence.test_type='unrelated-signed-case';
   const consent=reviewMessage('tenant-owner-consent',context),lane=reviewMessage('platform-owner-authorization',context);
   const qualification=reviewMessage('own-use-qualification',{binding:context,producer_id:producer,report});
   proof={setupManifest,qualification:report,registrarSignature:rawSign(registrar,registration),ownerConsent:rawSign(owner,consent),
@@ -110,6 +112,9 @@ try {
   const verify=build(), token=await auth(executor);
   const inspect=(input=wire,authorization=token,checker=verify)=>sql.begin(tx=>checker(tx,authorization,input));
   const outcome=await inspect();
+  if (['missing-kind','foreign-kind','self-mandate'].includes(mode)) {
+    assert.equal(outcome,null);console.log(mode,'fully signed unsupported evidence held');
+  } else {
   assert.equal(outcome?.review_id,activation_review_id);
   assert.equal(outcome.actor_id,executor);assert.equal(outcome.scope_id,pin.scopeId);assert.equal(outcome.grant_id,uid(832));
   assert.equal(outcome.setup_manifest_digest,semanticHash(proof.setupManifest));
@@ -128,6 +133,23 @@ try {
   assert.equal(await inspect(wire,shortToken,delayed),null);
   assert.equal(waited,true);
 
+  // One deliberately nonresponsive reader cannot prevent an ordinary
+  // concurrent principal disabling. Its eventual result must see the new state.
+  let enter, release;
+  const entering=new Promise(resolve=>{enter=resolve;});
+  const pendingSource=new Promise(resolve=>{release=resolve;});
+  const stalled=build(pin,{...sources,readCurrentReview:async()=>{enter();return pendingSource;}});
+  const awaiting=inspect(wire,token,stalled);
+  await entering;
+  try {
+    await sql.begin(async revoker=>{
+      await revoker`SET LOCAL lock_timeout='300ms'`;
+      await revoker`UPDATE iam.principal SET state='SUSPENDED' WHERE id=${executor}`;
+    });
+  } finally {release(proof);}
+  assert.equal(await awaiting,null);
+  await sql`UPDATE iam.principal SET state='ACTIVE' WHERE id=${executor}`;
+  assert.equal((await inspect())?.review_id,activation_review_id);
   for (const changes of [{tenant_name:'Synthetic'}, {owner_principal_id:producer},{tenant_class:'INDEPENDENT'},
       {setup_key:'changed'},{plan_version_id:uid(998)}, {activation_review_id:uid(999)}]) {
     const changed={...wire.payload,...changes};
@@ -203,4 +225,5 @@ try {
   }
   assert.equal((await sql`SELECT count(*)::int AS n FROM ops.command_receipt`)[0].n,0);
   console.log(mode,'positive private review, current signatures, consent and exact grant scopes, incorrect request/release/lane/actor, revocation, concurrency, zero command receipts');
+  }
 } finally {await sql.end();}
