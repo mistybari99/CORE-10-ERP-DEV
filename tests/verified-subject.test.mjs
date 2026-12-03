@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { AuthSessionMissingError } from '@supabase/auth-js';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createSubjectVerifier } from '../src/verified-subject.ts';
 
@@ -83,4 +84,38 @@ test('the local trust configuration accepts only public key material', () => {
     const publicKeys = { keys: [{ ...publicKey, [field]: 'synthetic-placeholder' }] };
     assert.throws(() => createSubjectVerifier({ ...trust, publicKeys }));
   }
+});
+
+test('S05C-0470 checks the current provider session on each use of a signed user token', async () => {
+  const userId = '00000000-0000-4000-8000-000000000470';
+  const sessionId = '00000000-0000-4000-8000-000000000471';
+  const token = await sign({ sub: userId, session_id: sessionId });
+  const bearer = 'Bearer ' + token;
+  let result = { data: { user: { id: userId, is_anonymous: false } }, error: null };
+  let reads = 0;
+  const current = createSubjectVerifier(trust, { getUser: async jwt => {
+    assert.ok(jwt === token, 'pass the exact validated token to the configured issuer');
+    reads++;
+    return result;
+  } });
+  assert.equal(await current(bearer), userId);
+  for (const user of [{ id: sessionId, is_anonymous: false }, { id: userId, is_anonymous: true }, null]) {
+    result = { data: { user }, error: null };
+    assert.equal(await current(bearer), null);
+  }
+  result = { data: { user: null }, error: { status: 403, code: 'session_not_found' } };
+  assert.equal(await current(bearer), null);
+  // The official SDK maps the provider's session_not_found into this class.
+  result = { data: { user: null }, error: new AuthSessionMissingError() };
+  assert.equal(await current(bearer), null);
+  for (const status of [400, 429, 503]) {
+    result = { data: { user: null }, error: { status } };
+    await assert.rejects(current(bearer), /identity_provider_unavailable/);
+  }
+  assert.equal(reads, 9);
+  for (const session_id of [undefined, '', '00000000-0000-0000-0000-000000000000']) {
+    assert.equal(await current('Bearer ' + await sign({ sub: userId, session_id })), null);
+  }
+  assert.equal(await current('Bearer ' + await sign({ sub: userId, session_id: sessionId }, otherKey)), null);
+  assert.equal(reads, 9);
 });

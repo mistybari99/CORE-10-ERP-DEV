@@ -1,6 +1,6 @@
 import type postgres from 'postgres';
 import type { VerifiedSession } from './contract.ts';
-import { createSubjectVerifier, type SubjectTrust } from './verified-subject.ts';
+import { createSubjectVerifier, type SubjectTrust, type ProviderSessionClient } from './verified-subject.ts';
 
 type RootIdentity = VerifiedSession & { scope_id: string };
 interface RootRow {
@@ -11,9 +11,9 @@ interface RootRow {
 
 // Trust and connection are supplied by the server. No input selects a host,
 // credential or database role. A matched membership authorizes no action.
-export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql) {
+export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql, auth?: ProviderSessionClient) {
   return {
-    verifySubject: createSubjectVerifier(trust),
+    verifySubject: createSubjectVerifier(trust, auth),
     async resolveRootMembership(subject: string, tenantId: string, scopeId: string): Promise<RootIdentity | null> {
       try {
         const rows = await sql<RootRow[]>`
