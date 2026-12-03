@@ -1,5 +1,5 @@
 import type postgres from 'postgres';
-import type { SubjectTrust } from './verified-subject.ts';
+import type { ProviderSessionClient, SubjectTrust } from './verified-subject.ts';
 import { createRootScopeBackend } from './root-scope-backend.ts';
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -31,7 +31,12 @@ function scopeFailure(res: ServerResponse, status: 'REJECTED' | 'RETRYABLE_FAILU
 async function resolveScope(req: IncomingMessage, res: ServerResponse, backend?: ResolveScopeBackend) {
   const authorization = req.headers.authorization;
   if (!backend || !authorization) return json(res,403,denied);
-  const subject = await backend.verifySubject(authorization);
+  let subject;
+  try {
+    subject = await backend.verifySubject(authorization);
+  } catch {
+    return scopeFailure(res,'RETRYABLE_FAILURE');
+  }
   if (!subject) return json(res,403,denied);
   if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json')
     return json(res,415,{code:'invalid_format',effect_refs:[]});
@@ -64,12 +69,13 @@ async function resolveScope(req: IncomingMessage, res: ServerResponse, backend?:
 interface LocalRootConnection {
   trust: SubjectTrust;
   sql: postgres.ISql;
+  auth?: ProviderSessionClient;
 }
 
 export function createApp(authority?: ResolveScopeBackend | LocalRootConnection) {
   const backend = authority === undefined || 'verifySubject' in authority
     ? authority
-    : createRootScopeBackend(authority.trust, authority.sql);
+    : createRootScopeBackend(authority.trust, authority.sql, authority.auth);
   return createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
