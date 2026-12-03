@@ -127,8 +127,10 @@ export function createPlatformProofVerifier(trust: ProvisioningTrust) {
       if (!ceremony || !Array.isArray(ceremony.purposes) || !ceremony.purposes.length
           || new Set(ceremony.purposes).size !== ceremony.purposes.length || ceremony.purposes.some(p => !bindings.has(p))
           || micros(r.effective_at) > micros(observedAt) || !policyVersions.has(r.policy_version_key)
-          || r.independent_witness_principal_id === r.root_principal_id
-          || r.independent_witness_principal_id === ownerPrincipalId
+          // PostgreSQL UUID identity is case-insensitive. Separate pinned keys
+          // for a single principal cannot supply independent ceremony roles.
+          || new Set([ownerPrincipalId,r.root_principal_id,r.independent_witness_principal_id]
+               .map(id => id.toLowerCase())).size !== 3
           || keys.get(ceremony.rootKeyId)?.principalId !== r.root_principal_id
           || r.previous_root_record_id !== (prior?.record.id ?? null)
           || (r.event_kind === 'ESTABLISH') !== (prior === null)) return null;
