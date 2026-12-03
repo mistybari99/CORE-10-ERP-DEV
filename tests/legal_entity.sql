@@ -61,21 +61,21 @@ END $$;
 
 DO $$
 DECLARE
-    tenant uuid := pg_temp.fid(3);
+    fixture_tenant uuid := pg_temp.fid(3);
     entity uuid := pg_temp.fid(1001);
 BEGIN
-    IF org.current_entity_scope(tenant, entity) IS DISTINCT FROM pg_temp.fid(1012)
+    IF org.current_entity_scope(fixture_tenant, entity) IS DISTINCT FROM pg_temp.fid(1012)
        OR org.current_entity_scope(pg_temp.fid(4), entity) IS NOT NULL
-       OR org.current_entity_scope(tenant, pg_temp.fid(1003)) IS NOT NULL THEN
+       OR org.current_entity_scope(fixture_tenant, pg_temp.fid(1003)) IS NOT NULL THEN
         RAISE EXCEPTION 'Current entity scope lookup lost its exact tenant or effective interval';
     END IF;
     UPDATE org.legal_entity SET effective_from=statement_timestamp()+interval '1 day' WHERE id=entity;
-    IF org.current_entity_scope(tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Future entity resolved'; END IF;
+    IF org.current_entity_scope(fixture_tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Future entity resolved'; END IF;
     UPDATE org.legal_entity SET effective_from='2026-01-01Z', state='INACTIVE' WHERE id=entity;
-    IF org.current_entity_scope(tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Inactive entity resolved'; END IF;
+    IF org.current_entity_scope(fixture_tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Inactive entity resolved'; END IF;
     UPDATE org.legal_entity SET state='ACTIVE' WHERE id=entity;
-    UPDATE sas.tenant SET state='SUSPENDED' WHERE id=tenant;
-    IF org.current_entity_scope(tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Suspended tenant resolved'; END IF;
+    UPDATE sas.tenant SET state='SUSPENDED' WHERE id=fixture_tenant;
+    IF org.current_entity_scope(fixture_tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Suspended tenant resolved'; END IF;
 END $$;
 
 SELECT pg_temp.entity(1020, 3, 'legal-a', 'BD', 'registered-1');
