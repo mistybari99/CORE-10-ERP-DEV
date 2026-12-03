@@ -6,10 +6,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import postgres from 'postgres';
-import { semanticHash } from '../src/contract.ts';
+import { isUuid, semanticHash } from '../src/contract.ts';
 import { createOwnedBootstrapReviewVerifier } from '../src/platform-review.ts';
 
-const [, , socket, database, mode, archive] = process.argv;
+const [, , socket, database, mode, archive, providerSubject] = process.argv;
+if (mode==='provider-seed' && !isUuid(providerSubject)) throw new Error('expected isolated provider subject UUID');
 const sql = postgres({path:join(socket,'.s.PGSQL.5432'),username:'postgres',database,max:3,onnotice:()=>{}});
 const uid = n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const platformOwner=uid(801),root=uid(802),witness=uid(803),owner=uid(804),registrar=mode==='self-mandate'?platformOwner:uid(805),
@@ -60,7 +61,8 @@ const storageDigest=(message,attestation)=>semanticHash({message,attestation});
 async function seed() {
   for (const id of new Set([platformOwner,root,witness,owner,registrar,reviewer,executor,producer])) {
     sigKeys.set(id,generateKeyPairSync('ed25519'));
-    await sql`INSERT INTO iam.principal VALUES(${id},1,now(),now(),${id},'ACTIVE')`;
+    const subject = mode==='provider-seed' && id===executor ? providerSubject : id;
+    await sql`INSERT INTO iam.principal VALUES(${id},1,now(),now(),${subject},'ACTIVE')`;
   }
   publicKeys=[...sigKeys].map(([principalId,k])=>({principalId,pem:k.publicKey.export({type:'spki',format:'pem'})}));
   const r={id:uid(820),root_principal_id:root,independent_witness_principal_id:witness,policy_version_key:policy,
@@ -118,6 +120,13 @@ try {
   const trust={domain,capabilityKey:bindings[action].capability_key,scopeRegistrarCapabilityKey:bindings[registry].capability_key,
     independentReviewerCapabilityKey:bindings[reviewing].capability_key,ownerPrincipalId:platformOwner,policyVersions:[policy],
     keys:publicKeys.map(k=>({principalId:k.principalId,publicKey:createPublicKey(k.pem)}))};
+  if(mode==='provider-seed') {
+    // The isolated GoTrue harness owns its session and current issuer client.
+    // Its driver needs only public material, and no private signing key leaves this process.
+    const {keys:_keys,...authorityPin}=trust;
+    await writeFile(archive,JSON.stringify({authorityPin,pin,wire,checkpoint,proof,publicKeys}),{mode:0o600});
+    console.log('provider-seed wrote public evidence for the configured isolated executor subject');
+  } else {
   const sources={readCurrentAuthority:async()=>checkpoint,readCurrentReview:async id=>id===activation_review_id?proof:null};
   const build=(p=pin,s=sources)=>createOwnedBootstrapReviewVerifier(trust,p,s,idTrust,provider);
   const verify=build(), token=await auth(executor);
@@ -259,5 +268,6 @@ try {
   }
   assert.equal((await sql`SELECT count(*)::int AS n FROM ops.command_receipt`)[0].n,0);
   console.log(mode,'positive private review, current signatures, consent and exact grant scopes, incorrect request/release/lane/actor, revocation, concurrency, zero command receipts');
+  }
   }
 } finally {await sql.end();}
