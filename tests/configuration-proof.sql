@@ -55,7 +55,7 @@ DECLARE
   members sas.platform_configuration_source_member[];
   changed sas.platform_configuration_source_member[];
   ids uuid[]:=ARRAY[pg_temp.cfg_id(11)];
-  wanted text; result_hash text; reason text; j integer;
+  wanted text; result_hash text; reason text; j integer; owned jsonb;
 BEGIN
   result_hash:=sas.owned_config_result_digest(tenant,ids);
   IF result_hash IS DISTINCT FROM '5520ab974a4f0d941c1f6898f90e2683fbcbfada7bd3043c88b5769888fd0188'
@@ -136,17 +136,27 @@ BEGIN
   IF sas.owned_config_projection(lane,'sas.activation_scope_registry',
       '{"adapter_version_id":null,"authority_grant_id":{"unrelated_private_field":"redact"},"state":"ACTIVE"}') IS NOT NULL
     THEN RAISE EXCEPTION 'An untyped nested field entered a native projection'; END IF;
-  IF sas.owned_config_projection(entitlement,'sas.entitlement',jsonb_build_object('version',1,'state','ACTIVE',
-      'valid_from','2030-01-01T00:00:00Z','valid_to',NULL,'capability_key','fixture','entitlement_source','PLAN',
-      'owned_membership_id',NULL,'plan_version_id',pg_temp.cfg_id(10),'subscription_term_history_id',pg_temp.cfg_id(20),
-      'override_review_id',NULL)) IS NOT NULL
-    THEN RAISE EXCEPTION 'Plan evidence entered an owned-only projection'; END IF;
+  owned:=jsonb_build_object('version',1,'state','ACTIVE','valid_from','2030-01-01T06:00:00+06:00','valid_to',NULL,
+      'capability_key','fixture','entitlement_source','OWNED_FULL','owned_membership_id',pg_temp.cfg_id(12),
+      'plan_version_id',NULL,'subscription_term_history_id',NULL,'override_review_id',NULL);
+  IF sas.owned_config_projection(entitlement,'sas.entitlement',owned) #>> '{projection,valid_from}'
+      IS DISTINCT FROM '2030-01-01T00:00:00.000000Z'
+     OR sas.owned_config_projection(entitlement,'sas.entitlement',owned||'{"entitlement_source":"PLAN"}') IS NOT NULL
+     OR sas.owned_config_projection(entitlement,'sas.entitlement',owned||jsonb_build_object('plan_version_id',scope)) IS NOT NULL
+     OR sas.owned_config_projection(entitlement,'sas.entitlement',owned||jsonb_build_object('subscription_term_history_id',scope)) IS NOT NULL
+     OR sas.owned_config_projection(entitlement,'sas.entitlement',owned||jsonb_build_object('override_review_id',scope)) IS NOT NULL
+     OR sas.owned_config_projection(entitlement,'sas.entitlement',owned-'owned_membership_id') IS NOT NULL
+    THEN RAISE EXCEPTION 'Owned source mode, required evidence, or UTC normalization changed'; END IF;
   IF sas.owned_config_projection(lane,'sas.activation_scope_registry',
       '{"adapter_version_id":null,"authority_grant_id":"00000000-0000-4000-8000-000000000007","state":"ACTIVE","unrelated_private_field":"redact"}')
       IS DISTINCT FROM '{"observed_version":{"state":"ACTIVE"},"projection":{"adapter_version_id":null,"authority_grant_id":"00000000-0000-4000-8000-000000000007","state":"ACTIVE"}}'::jsonb
      OR sas.owned_config_projection(lane,'sas.activation_scope_registry','{"state":"ACTIVE"}') IS NOT NULL
      OR sas.owned_config_projection(entitlement,'sas.plan_version','{}') IS NOT NULL
     THEN RAISE EXCEPTION 'Source projection did not preserve the selected field boundary'; END IF;
+  BEGIN
+    TRUNCATE sas.platform_configuration_receipt, sas.platform_configuration_source_member;
+    RAISE EXCEPTION 'Immutable platform evidence could be truncated';
+  EXCEPTION WHEN check_violation THEN NULL; END;
 END
 $vectors$;
 CREATE ROLE b02_config_proof_observer NOLOGIN;
