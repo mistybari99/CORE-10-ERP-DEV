@@ -73,6 +73,31 @@ BEGIN
          valid_from,valid_to,effect)
         VALUES (child_id,pg_temp.fid(3),1,t,t,pg_temp.fid(903),'ResolveScope',pg_temp.fid(5),root_id,
                 t,t+interval '1 day','ALLOW');
+    -- A grant remains bound to the signed subject and original membership scope.
+    BEGIN
+        UPDATE iam.membership SET principal_id=pg_temp.fid(1) WHERE id=pg_temp.fid(903);
+        RAISE EXCEPTION 'existing child grant silently reassigned to its parent principal';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO iam.scope_registry(id,tenant_id,scope_kind,valid_from,valid_to)
+        VALUES (pg_temp.fid(906),pg_temp.fid(3),'TENANT','2024-01-01Z','2025-01-01Z');
+    BEGIN
+        UPDATE iam.membership SET scope_id=pg_temp.fid(906) WHERE id=pg_temp.fid(903);
+        RAISE EXCEPTION 'existing grant membership scope silently reassigned';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+        UPDATE iam.authority_grant SET scope_id=pg_temp.fid(906) WHERE id=child_id;
+        RAISE EXCEPTION 'existing grant silently moved to a different scope';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+        UPDATE iam.authority_grant SET membership_id=pg_temp.fid(801) WHERE id=child_id;
+        RAISE EXCEPTION 'grant recipient silently reassigned';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- A new scope association gets a new membership identity. Existing state/windows can change.
+    INSERT INTO iam.membership VALUES(pg_temp.fid(907),pg_temp.fid(3),1,t,t,pg_temp.fid(903),
+                                      pg_temp.fid(906),'2024-01-01Z','2025-01-01Z','REVOKED');
+    UPDATE iam.membership SET valid_to=t,state='REVOKED' WHERE id=pg_temp.fid(903);
+    PERFORM pg_temp.expect_fact('NO_CURRENT_GRANT','synthetic-child');
+    UPDATE iam.membership SET valid_to=NULL,state='ACTIVE' WHERE id=pg_temp.fid(903);
     PERFORM pg_temp.expect_fact('UNRESOLVED_DELEGATION','synthetic-child');
     UPDATE iam.authority_grant SET revoked_at=t WHERE id=root_id;
     PERFORM pg_temp.expect_fact('UNRESOLVED_ANCESTRY','synthetic-child');
