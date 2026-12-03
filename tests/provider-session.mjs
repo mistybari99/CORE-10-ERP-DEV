@@ -10,12 +10,16 @@ import postgres from 'postgres';
 import { createRootScopeBackend } from '../src/root-scope-backend.ts';
 import { createApp } from '../src/server.ts';
 import { semanticHash } from '../src/contract.ts';
+import { prepareProviderReview } from './provider-review.mjs';
 
 const origin = 'http://127.0.0.1:9999';
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const sql = postgres({ path: '/var/run/postgresql/.s.PGSQL.5432', database: 'postgres',
   username: 'postgres', ssl: false, max: 1, connect_timeout: 5, onnotice: () => {} });
 const localClient = { url: origin, autoRefreshToken: false, persistSession: false, detectSessionInUrl: false };
+const reviewDatabase = 'b02_provider_review';
+const reviewSql = postgres({ path: '/var/run/postgresql/.s.PGSQL.5432', database: reviewDatabase,
+  username: 'postgres', ssl: false, max: 1, connect_timeout: 5, onnotice: () => {} });
 const client = new AuthClient({ ...localClient, storageKey: 'fixture-interactive' });
 const auth = new AuthClient({ ...localClient, storageKey: 'fixture-resource-server' });
 const effects = () => sql`SELECT (SELECT count(*) FROM ops.command_receipt) AS receipts,
@@ -44,6 +48,9 @@ try {
   const beforeLogout = await jwtVerify(token, createLocalJWKSet(keys),
     { algorithms: ['ES256'], issuer: trust.issuer, audience: trust.audience, requiredClaims: ['session_id', 'exp', 'sub'] });
   assert.equal(beforeLogout.payload.sub, subject);
+  stage = 'platform-review-current';
+  const observeReview = await prepareProviderReview(reviewSql, reviewDatabase, subject, trust, auth);
+  const initialReview = await observeReview(authorization, true);
 
   const discard = new Error('rollback local membership');
   try {
@@ -165,8 +172,11 @@ try {
     if (error !== discard) throw error;
   }
   stage = 'unchanged-effects';
+  const revokedReview = await observeReview(authorization, false);
   assert.deepEqual(await effects(), before);
   console.log(JSON.stringify({ tested: 'S05C-0470', node: process.version, signup: true, signin: true,
+    platform_review: { current: initialReview.qualified, after_logout: revokedReview.qualified,
+      business_effects: revokedReview.businessEffects },
     browserOwnedProviderSignInSessionReloadAndSignOut: true, registeredSessionAndTrilingualBrowser: true, activeProviderUserMatched: true, missingForeignRevokedMembershipDenied: true, signout: true,
     providerLogoutError: 'AuthSessionMissingError', providerLogoutSdkStatus: 400,
     unexpiredRevokedSessionDeniedByProviderAndApp: true, unchangedEffects: true }));
@@ -174,5 +184,5 @@ try {
   console.error('S05C-0470 failed at ' + stage);
   process.exitCode = 1;
 } finally {
-  await sql.end();
+  await Promise.all([sql.end(), reviewSql.end()]);
 }

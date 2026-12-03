@@ -17,6 +17,7 @@ FIXTURES = {
     14: ('authority_revision', None),
     15: ('principal_identity', None),
     16: ('platform-authority', None),
+    17: ('platform-review', None),
 }
 
 BASE_TABLES = ['sas.plan_version', 'sas.tenant', 'iam.principal', 'iam.scope_registry',
@@ -29,6 +30,7 @@ ADDED_TABLES = {
     13: ['pol.capability', 'pol.policy_version', 'pol.registered_definition'],
     14: ['iam.authority_revision'],
     16: ['sas.platform_root_trust_record', 'sas.platform_authority_grant'],
+    17: ['sas.activation_scope_registry', 'sas.platform_activation_review'],
 }
 
 def snapshot(psql, db, tables):
@@ -36,6 +38,32 @@ def snapshot(psql, db, tables):
     parts = [f"'{name}', (SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY id),'[]') FROM {name} t)"
              for name in tables]
     return json.loads(psql('SELECT jsonb_build_object(' + ','.join(parts) + ')', db=db))
+
+def verify_platform_review(psql, dump_database, socket_dir):
+    tests = Path(__file__).resolve().parent
+    archive = socket_dir.parent / 'signed-review-public-evidence.json'
+    def run_fixture(db, mode):
+        subprocess.run(['node', str(tests / 'platform-review.mjs'), str(socket_dir), db, mode,
+                        str(archive)], stdout=subprocess.PIPE, check=True, timeout=60,
+                       env={'PATH': os.environ['PATH'], 'PGPASSFILE': os.devnull})
+
+    # Each independently signed case starts with a distinct initial ceremony.
+    modes = ['missing-kind', 'foreign-kind', 'self-mandate', 'late-expiry', 'fresh']
+    for mode in modes:
+        database = 'b02_review_' + mode.replace('-', '_')
+        psql('CREATE DATABASE ' + database + ' TEMPLATE b01_clean')
+        run_fixture(database, mode)
+
+    original = 'b02_review_fresh'
+    restored = 'b02_review_recovered'
+    tables = ['iam.principal', *ADDED_TABLES[16], *ADDED_TABLES[17], 'sas.tenant', 'ops.command_receipt']
+    before = snapshot(psql, original, tables)
+    assert before['sas.platform_activation_review'] and not before['sas.tenant'] and not before['ops.command_receipt']
+    psql('CREATE DATABASE ' + restored)
+    psql(dump_database(original), db=restored)
+    assert snapshot(psql, restored, tables) == before
+    run_fixture(restored, 'restore')
+    return {'signed_cases': modes, 'populated_restore': True}
 
 def verify_authority_chain(psql, dump_database, socket_dir):
     tests = Path(__file__).resolve().parent
@@ -96,5 +124,6 @@ def verify_authority_chain(psql, dump_database, socket_dir):
     signed_authority(stale, 'stale', checkpoint)
     return {'fresh': True, 'upgraded_from_010_through': latest, 'populated_restore': True,
             'signed_platform_grant': ['fresh', 'populated upgrade', 'restore', 'stale snapshot rejected'],
+            'owned_review': verify_platform_review(psql, dump_database, socket_dir),
             'tables_preserved': len(tables),
             'restore_sha256': hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest()}
