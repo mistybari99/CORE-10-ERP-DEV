@@ -80,7 +80,29 @@ async function insertGrant(n,event,when,until,opts={},purpose='ProvisionTenant',
 try {
  assert.equal(await resolve(outsider),null);
  assert.equal(await resolve(undefined),null);
- if(mode==='stale') {
+ if(mode==='withdraw-on-recheck'||mode==='supplied-snapshot') {
+   const secondary=postgres({path:join(socket,'.s.PGSQL.5432'),database,username:'postgres',password:'',ssl:false,max:1,onnotice:()=>{}});
+   let returned;
+   try {
+     assert.equal((await resolve(auth))?.grant_id,uid(652));
+     const withdraw=()=>secondary`UPDATE sas.platform_authority_grant SET state='REVOKED' WHERE id=${uid(652)}`;
+     if(mode==='withdraw-on-recheck'){
+       let calls=0;
+       const provider=async bearer=>{const sub=await subjectVerifier(bearer);if(++calls===2)await withdraw();return sub;};
+       returned=await createPlatformAuthorityVerifier(sql,provider,pin,async()=>proof)(auth);
+       assert.equal(calls,2);
+     }else{
+       await sql.begin('isolation level repeatable read',async tx=>{
+         assert.equal((await tx`SELECT state FROM sas.platform_authority_grant WHERE id=${uid(652)}`)[0].state,'ACTIVE');
+         await withdraw();
+         returned=await createPlatformAuthorityVerifier(tx,subjectVerifier,pin,async()=>proof)(auth);
+       });
+     }
+     assert.equal((await secondary`SELECT state FROM sas.platform_authority_grant WHERE id=${uid(652)}`)[0].state,'REVOKED');
+     assert.equal(await resolve(auth),null);assert.equal(returned,null,mode);
+     console.log(mode,'committed native revocation suppressed outstanding authority observation');
+   }finally{await secondary.end();}
+ } else if(mode==='stale') {
    const old=JSON.parse(await readFile(publicFile+'.earlier','utf8'));
    for(const n of [600,601,602,603,604])await sql`INSERT INTO iam.principal VALUES(${uid(n)},1,now(),now(),${'test-platform-'+n},'ACTIVE')`;
    await sql`INSERT INTO sas.platform_root_trust_record SELECT * FROM jsonb_populate_recordset(NULL::sas.platform_root_trust_record,${JSON.stringify(old.roots)}::text::jsonb)`;
