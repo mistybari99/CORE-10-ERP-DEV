@@ -1,5 +1,7 @@
 // Runs only inside the disposable PostgreSQL network namespace, with a local GoTrue.
 import assert from 'node:assert/strict';
+import { chmod, stat } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { AuthClient, isAuthSessionMissingError } from '@supabase/auth-js';
 import { decodeJwt, jwtVerify, createLocalJWKSet } from 'jose';
@@ -47,17 +49,6 @@ try {
       assert.equal(await backend.verifySubject(authorization), subject);
       assert.equal(await backend.resolveRootMembership(subject, id(3), id(5)), null);
       const actor = randomUUID(), membership = randomUUID();
-      await tx`INSERT INTO iam.principal (id,version,created_at,updated_at,auth_subject,state)
-               VALUES (${actor},1,now(),now(),${subject},'ACTIVE')`;
-      await tx`INSERT INTO iam.membership (id,tenant_id,version,created_at,updated_at,principal_id,scope_id,valid_from,state)
-               VALUES (${membership},${id(3)},1,now(),now(),${actor},${id(5)},now(),'ACTIVE')`;
-      assert.equal((await backend.resolveRootMembership(subject, id(3), id(5)))?.actor_id, actor);
-      assert.equal(await backend.resolveRootMembership(subject, id(4), id(5)), null);
-      assert.equal(await backend.resolveRootMembership(subject, id(3), id(85)), null);
-      await tx`UPDATE iam.membership SET state='REVOKED' WHERE id=${membership}`;
-      assert.equal(await backend.resolveRootMembership(subject, id(3), id(5)), null);
-      await tx`UPDATE iam.membership SET state='ACTIVE' WHERE id=${membership}`;
-
       const app = createApp({ trust, sql: tx, auth });
       await new Promise((resolve, reject) => app.once('error', reject).listen(0, '127.0.0.1', resolve));
       async function checkSession(expected, bearer = authorization, http = app, status = 200) {
@@ -67,6 +58,25 @@ try {
         assert.equal(reply.headers.get('Cache-Control'), 'no-store');
         const body = await reply.json();
         assert.deepEqual(body, status === 200 ? { authenticated: expected, workspace: null, admitted_actions: [] } : { code: 'unavailable' });
+      }
+      async function sessionInChromium() {
+        const browserApp = createApp({ trust, sql: tx, auth });
+        // The fixture transport supplies the existing synthetic session only at
+        // this private socket. The browser never receives its bearer or a mock response.
+        browserApp.prependListener('request', req => {
+          if (req.method === 'GET' && req.url === '/api/v1/session') req.headers.authorization = authorization;
+        });
+        await new Promise((resolve, reject) => browserApp.once('error', reject).listen('/session-browser/shell.sock', resolve));
+        try {
+          await chmod('/session-browser/shell.sock', 0o666); // Host directory is private (0700).
+          const deadline = Date.now() + 30000;
+          while (!(await stat('/session-browser/done').catch(() => null))) {
+            if (Date.now() >= deadline) throw new Error('local browser check timed out');
+            await delay(50);
+          }
+        } finally {
+          await new Promise(resolve => browserApp.close(resolve));
+        }
       }
       async function post(bearer) {
         const payload = { action_key: 'ResolveScope', scope_id: id(5) };
@@ -81,6 +91,18 @@ try {
         return result.json();
       }
       try {
+        stage = 'http-unregistered-session';
+        await checkSession(false);
+        await tx`INSERT INTO iam.principal (id,version,created_at,updated_at,auth_subject,state)
+                 VALUES (${actor},1,now(),now(),${subject},'ACTIVE')`;
+        await tx`INSERT INTO iam.membership (id,tenant_id,version,created_at,updated_at,principal_id,scope_id,valid_from,state)
+                 VALUES (${membership},${id(3)},1,now(),now(),${actor},${id(5)},now(),'ACTIVE')`;
+        assert.equal((await backend.resolveRootMembership(subject, id(3), id(5)))?.actor_id, actor);
+        assert.equal(await backend.resolveRootMembership(subject, id(4), id(5)), null);
+        assert.equal(await backend.resolveRootMembership(subject, id(3), id(85)), null);
+        await tx`UPDATE iam.membership SET state='REVOKED' WHERE id=${membership}`;
+        assert.equal(await backend.resolveRootMembership(subject, id(3), id(5)), null);
+        await tx`UPDATE iam.membership SET state='ACTIVE' WHERE id=${membership}`;
         stage = 'http-registered-session';
         await checkSession(true);
         await checkSession(false, 'Bearer invalid-test-input');
@@ -95,6 +117,14 @@ try {
         await new Promise(resolve => noProvider.listen(0,'127.0.0.1',resolve));
         try { await checkSession(false, authorization, noProvider); }
         finally { await new Promise(resolve => noProvider.close(resolve)); }
+        stage = 'restricted-role';
+        await assert.rejects(tx.savepoint(async restricted => {
+          await restricted`SET LOCAL ROLE b01_untrusted`;
+          await checkSession(false, authorization, app, 503);
+          throw discard;
+        }), error => error === discard);
+        stage = 'browser-registered-session';
+        await sessionInChromium();
         stage = 'http-unauthorized-action';
         const active = await post(authorization);
         assert.equal(active.envelope.error_code, 'scope_denied');
@@ -126,7 +156,7 @@ try {
   stage = 'unchanged-effects';
   assert.deepEqual(await effects(), before);
   console.log(JSON.stringify({ tested: 'S05C-0470', node: process.version, signup: true, signin: true,
-    activeProviderUserMatched: true, missingForeignRevokedMembershipDenied: true, signout: true,
+    registeredSessionAndTrilingualBrowser: true, activeProviderUserMatched: true, missingForeignRevokedMembershipDenied: true, signout: true,
     providerLogoutError: 'AuthSessionMissingError', providerLogoutSdkStatus: 400,
     unexpiredRevokedSessionDeniedByProviderAndApp: true, unchangedEffects: true }));
 } catch {

@@ -29,6 +29,10 @@ BEGIN
         INSERT INTO iam.principal VALUES (gen_random_uuid(),1,now(),now(),original,'ACTIVE');
         RAISE EXCEPTION 'Disabled subject enrolled as another actor';
     EXCEPTION WHEN unique_violation THEN NULL; END;
+    IF NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='iam.principal'::regclass
+                   AND tgname='principal_history_retained' AND tgenabled='O') THEN
+        RAISE EXCEPTION 'Missing principal truncate retention guard';
+    END IF;
     UPDATE iam.principal SET state='ACTIVE',auth_subject=original WHERE id=actor;
     IF NOT EXISTS (SELECT FROM iam.membership WHERE principal_id=actor)
        OR NOT EXISTS (SELECT FROM ops.command_receipt WHERE actor_id=actor AND tenant_id='00000000-0000-4000-8000-000000000003') THEN

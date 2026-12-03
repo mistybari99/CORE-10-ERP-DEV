@@ -73,16 +73,29 @@ interface LocalRootConnection {
 }
 
 export function createApp(authority?: ResolveScopeBackend | LocalRootConnection) {
-  const backend = authority === undefined || 'verifySubject' in authority
-    ? authority
-    : createRootScopeBackend(authority.trust, authority.sql, authority.auth);
+  let backend: ResolveScopeBackend | undefined;
+  let hasRegisteredSession: ((authorization: string) => Promise<boolean>) | undefined;
+  if (authority && !('verifySubject' in authority)) {
+    const native = createRootScopeBackend(authority.trust, authority.sql, authority.auth);
+    backend = native;
+    hasRegisteredSession = native.hasRegisteredSession;
+  } else {
+    backend = authority;
+  }
   return createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     const path = req.url?.split('?')[0] ?? '';
     try {
-      if (path === '/api/v1/session' && req.method === 'GET') return json(res,200,{authenticated:false,workspace:null,admitted_actions:[]});
+      if (path === '/api/v1/session' && req.method === 'GET') {
+        let authenticated = false;
+        if (hasRegisteredSession && req.headers.authorization) {
+          try { authenticated = await hasRegisteredSession(req.headers.authorization); }
+          catch { return json(res,503,{code:'unavailable'}); }
+        }
+        return json(res,200,{authenticated,workspace:null,admitted_actions:[]});
+      }
       if (path === '/api/v1/commands/ResolveScope' && req.method === 'POST') return await resolveScope(req,res,backend);
       if (path === '/api/v1/commands' && req.method === 'POST') return json(res,403,denied);
       if (/^\/(api\/v1\/|central(?:\/|$)|business(?:\/|$)|staff(?:\/|$))/.test(path)) return json(res,403,denied);

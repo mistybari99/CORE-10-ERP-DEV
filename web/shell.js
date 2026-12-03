@@ -36,17 +36,17 @@ function render() {
   for (const node of document.querySelectorAll('[data-key]')) node.textContent=strings[node.dataset.key];
   status.textContent=strings[stage];
   document.querySelector('#explanation').textContent=strings[stage+'Detail'];
-  retry.hidden=stage!=='error';
-  retry.textContent=strings.retry;
+  retry.hidden=stage!=='error' && stage!=='signedIn';
+  retry.textContent=stage==='signedIn' ? strings.recheck : strings.retry;
 }
 async function checkAccess() {
   stage='loading'; render();
   try {
     const response=await fetch('/api/v1/session',{cache:'no-store'});
     const session=await response.json();
-    if (!response.ok || session.authenticated !== false || session.workspace !== null ||
+    if (!response.ok || typeof session?.authenticated !== 'boolean' || session.workspace !== null ||
         !Array.isArray(session.admitted_actions) || session.admitted_actions.length) throw new Error('unrecognized_session');
-    stage='closed';
+    stage=session.authenticated ? 'signedIn' : 'closed';
   } catch { stage='error'; }
   render();
 }
