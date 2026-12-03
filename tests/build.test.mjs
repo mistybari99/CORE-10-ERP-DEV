@@ -19,6 +19,8 @@ test('clean independent build outputs have identical manifests and executable JS
   ].join(' ');
   execFileSync('node', ['--input-type=module', '--eval', driverImport], {cwd:join(base,'first'),stdio:'pipe'});
   const manifest=await m('first');
+  assert.ok(manifest['node_modules/@supabase/supabase-js/dist/umd/supabase.js']);
+  assert.ok(manifest['node_modules/@supabase/supabase-js/LICENSE']);
   assert.ok(manifest['node_modules/jose/LICENSE.md']);
   assert.ok(manifest['node_modules/jose/package.json']);
   assert.ok(manifest['node_modules/jose/dist/webapi/jwt/verify.js']);

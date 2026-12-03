@@ -167,7 +167,7 @@ try {
   stage = 'unchanged-effects';
   assert.deepEqual(await effects(), before);
   console.log(JSON.stringify({ tested: 'S05C-0470', node: process.version, signup: true, signin: true,
-    registeredSessionAndTrilingualBrowser: true, activeProviderUserMatched: true, missingForeignRevokedMembershipDenied: true, signout: true,
+    browserOwnedProviderSignInSessionReloadAndSignOut: true, registeredSessionAndTrilingualBrowser: true, activeProviderUserMatched: true, missingForeignRevokedMembershipDenied: true, signout: true,
     providerLogoutError: 'AuthSessionMissingError', providerLogoutSdkStatus: 400,
     unexpiredRevokedSessionDeniedByProviderAndApp: true, unchangedEffects: true }));
 } catch {

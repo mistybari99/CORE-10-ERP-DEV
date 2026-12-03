@@ -12,6 +12,12 @@
 <section aria-labelledby="access"><div class="rail"></div><div class="panel">
 <h2 id="access" data-key="access">Workspace access</h2>
 <div role="status" aria-live="polite"><h3 id="state">Checking access…</h3><p id="explanation"></p></div>
+<form id="sign-in" method="post" hidden>
+<label><span data-key="email">Email</span><input name="email" type="email" autocomplete="username" required></label>
+<label><span data-key="password">Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+<button data-key="signIn" type="submit">Sign in</button>
+</form>
+<button data-key="signOut" type="button" id="sign-out" hidden>Sign out</button>
 <button type="button" id="retry" hidden>Try again</button></div></section>
 <noscript>Enable JavaScript to check workspace access.</noscript></main>
 </body></html>

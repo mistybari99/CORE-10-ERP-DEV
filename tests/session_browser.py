@@ -63,9 +63,11 @@ def exercise_session_shell(directory, node, credentials):
             with sync_playwright() as engine:
                 browser = engine.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH", "/usr/bin/chromium"))
                 page = browser.new_page(viewport={"width": 390, "height": 740}, locale="en-US")
+                page.set_default_timeout(6000)
                 page.goto(f"http://127.0.0.1:{relay.server_port}")
                 status = page.get_by_role("status")
                 expect(status).to_contain_text("No workspace available")
+                expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
                 page.get_by_label("Email").fill(credentials["email"])
                 page.get_by_label("Password").fill(credentials["password"])
                 with page.expect_response(lambda r: r.url.endswith("/api/v1/session")) as checked:
@@ -83,6 +85,8 @@ def exercise_session_shell(directory, node, credentials):
                     expect(status).to_contain_text(empty)
                 page.reload()
                 expect(status).to_contain_text("Signed in")
+                assert page.locator("input[name=password]").input_value() == ""
+                assert page.locator("input[name=email]").input_value() == ""
                 assert page.evaluate("document.cookie === '' && !location.search && !location.hash")
                 expect(page.get_by_label("Password")).not_to_be_visible()
                 # A failed recheck clears the prior positive message. The retry
@@ -94,10 +98,15 @@ def exercise_session_shell(directory, node, credentials):
                 page.unroute("**/api/v1/session")
                 page.get_by_role("button", name="Try again").click()
                 expect(status).to_contain_text("Signed in")
-                page.get_by_role("button", name="Sign out").click()
+                with page.expect_response(lambda r: r.url.endswith("/api/v1/session")) as ended:
+                    page.get_by_role("button", name="Sign out").click()
+                assert ended.value.json() == {"authenticated": False, "workspace": None, "admitted_actions": []}
                 expect(status).to_contain_text("No workspace available")
                 expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
                 browser.close()
+        except Exception:
+            # Never surface SDK traffic, form data, or browser action arguments.
+            raise RuntimeError("ordinary browser provider sign-in, session or sign-out check failed") from None
         finally:
             relay.shutdown()
             thread.join()
