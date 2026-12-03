@@ -71,6 +71,10 @@ BEGIN
     PERFORM pg_temp.check_failure('23514',$q$DELETE FROM iam.authority_revision
         WHERE scope_id=pg_temp.fid(5)$q$);
     PERFORM pg_temp.check_failure('23514','TRUNCATE iam.authority_revision');
+    PERFORM pg_temp.check_failure('23503',$q$UPDATE ops.occurrence SET origin_id='reassigned-source'
+        WHERE id=pg_temp.fid(1413)$q$);
+    PERFORM pg_temp.check_failure('23503',$q$UPDATE ops.occurrence SET origin_namespace='another-writer'
+        WHERE id=pg_temp.fid(1413)$q$);
     PERFORM pg_temp.check_failure('23503',$q$UPDATE ops.occurrence SET payload_hash=repeat('c',64)
         WHERE id=pg_temp.fid(1413)$q$);
     PERFORM pg_temp.check_failure('23503',$q$UPDATE iam.authority_grant SET revoked_at=NULL
