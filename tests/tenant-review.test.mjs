@@ -9,7 +9,10 @@ const definition={family_key:'APPROVAL',version_key:'fixture.1',scope_id:id(2),s
 const intent={action_key:'RegisterRuleDefinition',scope_id:id(2),requested_payload:{
   action_key:'RegisterRuleDefinition',schema_version:intentVersion,payload:definition},reason:'Review fixture threshold policy'};
 const vote={request_id:id(6),decision:'APPROVE',reason:'Fixture assessment',expected_request_version:2,
-  review_stage_key:'fixture.stage.1',request_payload_hash:semanticHash(definition),route_version_id:id(7),stage_assignment_id:id(8)};
+  review_stage_key:'first',
+  request_payload_hash:semanticHash(definition),
+  route_version_id:id(7),
+  stage_assignment_id:id(8)};
 function wire(action,payload) {
   return {envelope:{command_id:id(1),tenant_id:id(3),scope_id:id(2),action,contract_version:'0.3-audit-candidate',
     idempotency_key:'fixture.review.1',occurred_at:'2026-12-01T00:01:00Z',correlation_id:id(9),channel:'API',
