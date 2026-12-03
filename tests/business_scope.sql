@@ -61,6 +61,9 @@ BEGIN
         PERFORM pg_temp.denied(format('SELECT pg_temp.bad_definition(%L::jsonb)',bad),'23514');
     END LOOP;
 END $test$;
+-- A version remains immutable before any business starts to reference it.
+SELECT pg_temp.bad_definition(definition) FROM pro.profile_version WHERE id=pg_temp.fid(1201);
+SELECT pg_temp.denied($q$DELETE FROM pro.profile_version WHERE id=pg_temp.fid(1202)$q$,'23514');
 SELECT pg_temp.denied($q$UPDATE pro.profile_version SET definition=jsonb_set(definition,'{parameters,required_methods}','[]') WHERE id=pg_temp.fid(1201)$q$,'23514');
 SELECT pg_temp.denied($q$UPDATE org.business SET profile_version_id=pg_temp.fid(1290) WHERE id=pg_temp.fid(1210)$q$,'23503');
 SELECT pg_temp.denied($q$UPDATE org.business SET setup_key='another' WHERE id=pg_temp.fid(1210)$q$,'23514');
