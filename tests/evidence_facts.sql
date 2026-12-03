@@ -16,7 +16,7 @@ RETURNS uuid LANGUAGE plpgsql AS $$
 DECLARE h text := pg_temp.input_hash(payload);
 BEGIN
  INSERT INTO ops.occurrence(id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
- VALUES(pg_temp.eid(i),pg_temp.eid(3),1,at_time,at_time,'evidence-test',i::text,h,pg_temp.eid(1),at_time,at_time,'CAPTURED');
+ VALUES(pg_temp.eid(i),pg_temp.eid(3),1,at_time,at_time,'evidence-test',i::text,h,pg_temp.eid(1),at_time-interval '2 hours',at_time-interval '1 hour','CAPTURED');
  INSERT INTO ops.command_receipt(id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,contract_version,correlation_id,result_projection,effect_refs,aggregate_versions)
  VALUES(pg_temp.eid(i+1),pg_temp.eid(3),1,at_time,at_time,pg_temp.eid(i),action,i::text,h,'RECORDED',pg_temp.eid(1),pg_temp.eid(5),contract,pg_temp.eid(i+2),result,'[]','{}');
  RETURN pg_temp.eid(i+1);
@@ -173,4 +173,49 @@ BEGIN
   EXCEPTION WHEN check_violation THEN IF i=0 THEN RAISE; END IF; END;
  END LOOP;
 END $audit$;
+ROLLBACK;
+
+-- B02-RV-09 and independent QA: the documentary history must retain the
+-- original event and submission times (07_DATA_AND_TRANSACTION_PROTOCOL).
+-- Exercise each material finding independently against already-issued facts.
+BEGIN;
+DO $retention$
+DECLARE
+ problems text[]:=ARRAY[]::text[];
+ i integer; field text; command text; touched bigint;
+BEGIN
+ FOREACH i IN ARRAY ARRAY[821,831,841] LOOP
+  FOREACH field IN ARRAY ARRAY['occurred_at','submitted_at'] LOOP
+   BEGIN
+    EXECUTE format('UPDATE ops.occurrence SET %1$I=%1$I-interval ''2 years'' WHERE id=$1',field) USING pg_temp.eid(i);
+    GET DIAGNOSTICS touched=ROW_COUNT;
+    IF touched<>1 THEN RAISE EXCEPTION 'missing original evidence occurrence %',i; END IF;
+    RAISE EXCEPTION 'roll back changed source time' USING ERRCODE='P0199';
+   EXCEPTION WHEN foreign_key_violation THEN NULL;
+             WHEN SQLSTATE 'P0199' THEN problems:=array_append(problems,format('changed %s.%s',i,field)); END;
+  END LOOP;
+ END LOOP;
+ FOREACH command IN ARRAY ARRAY[
+    'TRUNCATE aud.evidence_receipt',
+    'TRUNCATE ops.evidence_intent,ops.evidence_artifact,ops.artifact_provenance,ops.artifact_typed_subject,aud.evidence_receipt CASCADE'
+ ] LOOP
+  BEGIN
+   EXECUTE command;
+   IF EXISTS(SELECT FROM aud.evidence_receipt WHERE id=pg_temp.eid(815)) THEN RAISE EXCEPTION 'fixture retained after successful %',command; END IF;
+   RAISE EXCEPTION 'roll back erased evidence' USING ERRCODE='P0199';
+  EXCEPTION WHEN check_violation THEN NULL;
+            WHEN feature_not_supported THEN
+             -- A later FK to AUD can prevent a leaf-only TRUNCATE before its trigger.
+             IF command<>'TRUNCATE aud.evidence_receipt' THEN RAISE; END IF;
+            WHEN SQLSTATE 'P0199' THEN problems:=array_append(problems,command); END;
+ END LOOP;
+ IF cardinality(problems)>0 THEN RAISE EXCEPTION 'evidence history changed: %',problems; END IF;
+ -- Source timestamps remain editable on an occurrence without linked evidence.
+ UPDATE ops.occurrence SET occurred_at=occurred_at+interval '1 hour', submitted_at=submitted_at+interval '2 hours'
+ WHERE id=pg_temp.eid(6);
+ IF NOT FOUND THEN RAISE EXCEPTION 'missing unlinked occurrence'; END IF;
+ -- The witness never freezes unrelated bookkeeping on the original occurrence.
+ UPDATE ops.occurrence SET updated_at=updated_at+interval '1 minute' WHERE id=pg_temp.eid(841);
+ IF NOT FOUND THEN RAISE EXCEPTION 'unaffected occurrence lifecycle missing'; END IF;
+END $retention$;
 ROLLBACK;
