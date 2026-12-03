@@ -3,7 +3,7 @@
 import { verify, type KeyObject } from 'node:crypto';
 import type postgres from 'postgres';
 import { decodeJwt } from 'jose';
-import { createSubjectVerifier, type SubjectTrust } from './verified-subject.ts';
+import { createSubjectVerifier, type SubjectTrust, type ProviderSessionClient } from './verified-subject.ts';
 import { isUuid, semanticHash } from './contract.ts';
 import { parseProvisionTenant, provisionTenantVersion } from './provision-tenant.ts';
 import { createPlatformProofVerifier, type GrantEvidence, type PlatformAuthorityCheckpoint,
@@ -52,10 +52,13 @@ function verifySignature(key: KeyObject | undefined, message: string, signature:
 
 export function createOwnedBootstrapReviewVerifier(
   trust: ProvisioningTrust, pin: OwnedReviewPin, sources: OwnedReviewSources,
-  subjectTrust: SubjectTrust,
+  subjectTrust: SubjectTrust, currentProvider: ProviderSessionClient,
 ) {
   const crypto = createPlatformProofVerifier(trust);
-  const verifySubject = createSubjectVerifier(subjectTrust);
+  if (!currentProvider || typeof currentProvider.getUser !== 'function') {
+    throw new TypeError('missing_current_provider');
+  }
+  const verifySubject = createSubjectVerifier(subjectTrust,currentProvider);
   const {domain, ownerPrincipalId, capabilityKey, scopeRegistrarCapabilityKey, independentReviewerCapabilityKey} = trust;
   const {scopeId, scopeKey, releaseHash, migrationVersion, producerId, qualificationTestType, sourceTimeoutMs=3000} = pin;
   if (!scopeRegistrarCapabilityKey || !independentReviewerCapabilityKey || !isUuid(scopeId)
