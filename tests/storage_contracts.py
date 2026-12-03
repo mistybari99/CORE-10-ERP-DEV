@@ -23,7 +23,7 @@ TOKEN = 'a' * 160
 UID = str(UUID(int=42))
 ROOT_INSERT = """INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,valid_from,valid_to)
     SELECT gen_random_uuid(),{tenant},'TENANT','{start}',{end}
-    FROM iam.scope_registry ORDER BY valid_from LIMIT 1"""
+    FROM iam.scope_registry WHERE id='00000000-0000-4000-8000-000000000005'"""
 
 
 def root_insert(start, end='NULL', tenant='tenant_id'):
@@ -74,8 +74,10 @@ def cases():
     yield 'root/historical-overlap', root_insert('2025-12-01Z', "'2026-02-01Z'"), {'23P01'}
     yield 'root/adjacent', root_insert('2025-12-01Z', "'2026-01-01Z'"), {'OK'}
     adjacent = root_insert('2025-12-01Z', "'2026-01-01Z'")
-    yield 'root/update-into-overlap', adjacent + "; UPDATE iam.scope_registry SET valid_to='2026-01-02Z' WHERE valid_to IS NOT NULL", {'23P01'}
-    yield 'root/update-with-gap', adjacent + "; UPDATE iam.scope_registry SET valid_to='2025-12-31Z' WHERE valid_to IS NOT NULL", {'OK'}
+    adjacent_row = (" WHERE scope_kind='TENANT' AND valid_from='2025-12-01Z'"
+                    " AND tenant_id='00000000-0000-4000-8000-000000000003'")
+    yield 'root/update-into-overlap', adjacent + "; UPDATE iam.scope_registry SET valid_to='2026-01-02Z'" + adjacent_row, {'23P01'}
+    yield 'root/update-with-gap', adjacent + "; UPDATE iam.scope_registry SET valid_to='2025-12-31Z'" + adjacent_row, {'OK'}
     yield 'root/other-tenant', root_insert('2026-01-01Z', tenant="(SELECT id FROM sas.tenant ORDER BY id DESC LIMIT 1)"), {'OK'}
 
     def receipt(name, fields, valid=False):
