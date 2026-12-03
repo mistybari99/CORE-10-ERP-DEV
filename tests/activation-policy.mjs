@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {generateKeyPair,exportJWK,SignJWT,decodeJwt} from 'jose';
 import {GoTrueClient} from '@supabase/auth-js';
 import postgres from 'postgres';
-import {semanticHash} from '../src/contract.ts';
+import {isUuid,semanticHash} from '../src/contract.ts';
 import {heldActivationRead} from '../src/platform-authority.ts';
 import {createHeldActivationAvailability} from '../src/activation-policy.ts';
 
@@ -29,7 +29,8 @@ const date=us=>new Date(Number(BigInt(us)/1000n)).toISOString();
 const message=(purpose,facts)=>semanticHash({protocol:'core10.platform-authority.v1',domain,purpose,facts});
 let proof, keys, auth, subject, identity, provider, signOut;
 const signer=new Map();
-const stored=['restore','late-grant','late-scope','supplied-snapshot'].includes(mode)?JSON.parse(await readFile(file,'utf8')):null;
+const withdrawals=['late-grant','late-scope','late-registrar','late-actor','supplied-snapshot'];
+const stored=(mode==='restore'||withdrawals.includes(mode))?JSON.parse(await readFile(file,'utf8')):null;
 if (mode==='provider') {
  const url='http://127.0.0.1:9999';
  const jwks=await (await fetch(url+'/.well-known/jwks.json')).json();
@@ -39,9 +40,10 @@ if (mode==='provider') {
  assert.equal(result.error,null);subject=result.data.user.id;auth='Bearer '+result.data.session.access_token;
  identity={issuer:url,audience:'authenticated',algorithm:'ES256',publicKeys:jwks};
  provider=client;signOut=()=>client.signOut();
+} else if (mode==='provider-seed') {
+ subject=process.argv[6];assert.ok(isUuid(subject));
 } else {
- subject=mode==='provider-seed'?process.argv[6]:stored?.subject??randomUUID();
- if(mode==='provider-seed')assert.match(subject??'',/^[0-9a-fA-F-]{36}$/);
+ subject=stored?.subject??randomUUID();
  const issuer=await generateKeyPair('ES256'), sid=randomUUID();
  identity={issuer:'urn:fixture:ft09',audience:'urn:fixture:erp',algorithm:'ES256',publicKeys:{keys:[await exportJWK(issuer.publicKey)]}};
  auth='Bearer '+await new SignJWT({sub:subject,session_id:sid}).setIssuer(identity.issuer).setAudience(identity.audience)
@@ -90,12 +92,15 @@ async function seed() {
 try{
  if(!stored)await seed();
  const source=async()=>proof;
- const read=createHeldActivationAvailability(sql,trust,identity,provider,source);
- if(['late-grant','late-scope','supplied-snapshot'].includes(mode)){
+ const read=mode==='provider-seed'?null:createHeldActivationAvailability(sql,trust,identity,provider,source);
+ if(withdrawals.includes(mode)){
    assert.deepEqual(await read(selectors[0],scope,auth),expected);
    const secondary=postgres({path:join(socket,'.s.PGSQL.5432'),database,username:'postgres',password:'',ssl:false,max:1,onnotice:()=>{}});
-   const withdraw=()=>mode==='late-scope'?secondary`UPDATE sas.activation_scope_registry SET state='RETIRED' WHERE id=${scope}`
-                    :secondary`UPDATE sas.platform_authority_grant SET state='REVOKED' WHERE id=${uid(12)}`;
+   const withdraw=()=>{
+    if(mode==='late-scope')return secondary`UPDATE sas.activation_scope_registry SET state='RETIRED' WHERE id=${scope}`;
+    if(mode==='late-actor')return secondary`UPDATE iam.principal SET state='SUSPENDED' WHERE id=${reader}`;
+    return secondary`UPDATE sas.platform_authority_grant SET state='REVOKED' WHERE id=${mode==='late-registrar'?uid(13):uid(12)}`;
+   };
    let returned;
    try{
     if(mode==='supplied-snapshot'){
@@ -133,17 +138,6 @@ try{
    proof=structuredClone(good);change(proof);assert.equal(await read(selectors[0],scope,auth),null);
  }
  proof=good;
- const rollback=new Error('undo synthetic revocation');
- for(const kind of ['retired scope','revoked reader','revoked registrar','ordinary subject']){
-   await assert.rejects(sql.begin(async tx=>{
-      if(kind==='retired scope')await tx`UPDATE sas.activation_scope_registry SET state='RETIRED' WHERE id=${scope}`;
-      if(kind==='revoked reader'||kind==='revoked registrar')await tx`UPDATE sas.platform_authority_grant SET state='REVOKED'
-         WHERE id=${kind==='revoked reader'?uid(12):uid(13)}`;
-      if(kind==='ordinary subject')await tx`UPDATE iam.principal SET state='SUSPENDED' WHERE id=${reader}`;
-      const test=createHeldActivationAvailability(tx,trust,identity,provider,source);
-      assert.equal(await test(selectors[0],scope,auth),null,kind);throw rollback;
-   }),e=>e===rollback);
- }
  assert.equal((await sql`SELECT count(*) AS c FROM sas.activation_policy_version`)[0].c,'0');
  await signOut();assert.equal(await read(selectors[0],scope,auth),null);
  console.log(mode,'FT09 HELD only; three selector paths, exact scope, live reader/registrar, revoked authority/session and zero policy writes');
