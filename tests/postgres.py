@@ -1,0 +1,70 @@
+"""Start and dispose of one private synthetic PostgreSQL cluster on the local socket."""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import hashlib, json, os, shutil, subprocess, sys, time
+
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(root/'tools'))
+from migrate import migration_sql
+
+image = 'postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7'
+docker=['docker','--host=unix:///var/run/docker.sock']
+env = {k:v for k,v in os.environ.items() if k not in ('DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH')}
+def invoke(args, **kwargs):
+    return subprocess.run(args,check=True,capture_output=True,text=True,env=env,**kwargs)
+def suite():
+    cid=invoke([*docker,'run','--pull=never','--rm','-d','--network','none','--tmpfs','/var/lib/postgresql/data','-e','POSTGRES_HOST_AUTH_METHOD=trust',image,'-c',"listen_addresses="]).stdout.strip()
+    def psql(sql,db='postgres',failure=None):
+        result=subprocess.run([*docker,'exec','-i',cid,'psql','-XAtq','-v','ON_ERROR_STOP=1','-U','postgres','-d',db],input=sql,capture_output=True,text=True,env=env)
+        if failure:
+            assert result.returncode and failure in result.stderr,(failure,result.stderr)
+        elif result.returncode:
+            raise RuntimeError(result.stderr.strip())
+        return result.stdout.strip()
+    try:
+        for _ in range(120):
+            ready=subprocess.run([*docker,'exec',cid,'pg_isready','-U','postgres'],capture_output=True,env=env)
+            if ready.returncode==0 and invoke([*docker,'exec',cid,'cat','/proc/1/comm']).stdout.strip()=='postgres':break
+            time.sleep(.25)
+        else: raise RuntimeError('isolated PostgreSQL did not start')
+        assert psql("SHOW listen_addresses;")==''
+        psql("SELECT 'ops.command_receipt'::regclass;",failure="does not exist")
+        migration=migration_sql(root/'migrations')
+        psql(migration)
+        ledger="SELECT sequence||':'||name||':'||sha256 FROM foundation.migration ORDER BY sequence;"
+        expected='\n'.join(f'{i}:{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()}' for i,p in enumerate(sorted((root/'migrations').glob('*.sql')),1))
+        with ThreadPoolExecutor(2) as pool: list(pool.map(psql,[migration,migration]))
+        assert psql(ledger)==expected
+        with TemporaryDirectory() as tmp:
+            d=Path(tmp)
+            for f in (root/'migrations').glob('*.sql'):shutil.copy(f,d/f.name)
+            f=sorted(d.glob('*.sql'))[0];f.write_text(f.read_text()+'\n-- drift\n')
+            psql(migration_sql(d),failure='migration changed')
+        assert psql(ledger)==expected
+        psql("CREATE DATABASE b01_clean;")
+        psql(migration,db='b01_clean')
+        assert psql(ledger,db='b01_clean')==expected
+        fixtures=(root/'tests/fixtures.sql').read_text()
+        psql(fixtures+(root/'tests/database.sql').read_text()+(root/'tests/retry.sql').read_text()+(root/'tests/outbox.sql').read_text())
+        assert psql("SELECT count(*) FROM ops.command_receipt;",db='b01_clean')=='0'
+        ack="""INSERT INTO int.inbox(id,tenant_id,version,created_at,updated_at,consumer_key,event_id,processed_at)
+          SELECT gen_random_uuid(),tenant_id,1,now(),now(),'fixture-reader',event_id,now() FROM int.outbox
+          ON CONFLICT (tenant_id,consumer_key,event_id) DO NOTHING RETURNING id;"""
+        with ThreadPoolExecutor(3) as pool: receipts=list(pool.map(psql,[ack]*3))
+        assert sum(bool(r) for r in receipts)==1 and psql(ack)==''
+        assert psql("SELECT count(*) FROM int.inbox;")=='1'
+        dump=invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','postgres']).stdout
+        psql('CREATE DATABASE b01_restore;')
+        psql(dump,db='b01_restore')
+        observations="SELECT state,idempotency_key,payload_hash,effect_refs FROM ops.command_receipt ORDER BY id; SELECT id,event_id FROM int.outbox ORDER BY id; SELECT consumer_key,event_id FROM int.inbox ORDER BY id;"
+        assert psql(observations,db='b01_restore')==psql(observations) and psql(ack,db='b01_restore')==''
+        assert psql(ledger,db='b01_restore')==expected
+        acl="SELECT has_function_privilege('b01_untrusted','ops.replay_receipt(uuid,uuid,uuid,text,text,text,text,uuid)','EXECUTE');"
+        assert psql(acl)=='f' and psql(acl,db='b01_restore')=='f'
+        assert psql("SELECT relforcerowsecurity FROM pg_class WHERE oid='ops.command_receipt'::regclass;",db='b01_restore')=='t'
+        return dict(postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+    finally:
+        invoke([*docker,'stop','--time','2',cid])
+if __name__=='__main__':
+    print(json.dumps(suite(),indent=2))

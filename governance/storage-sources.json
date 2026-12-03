@@ -1,0 +1,49 @@
+{
+  "source": "master/current/01_TABLE_DESIGN_CANDIDATE.json",
+  "member_sha256": "cae3bc348528236a83b7a6cad4d3fbacf11c4e95c7bad7c39cdeccb5970e49df",
+  "definition_hash_algorithm": "SHA-256 of UTF-8 sorted compact JSON",
+  "base_definitions": {
+    "iam.principal": "e0cbe525910e3c6d6eb7b054ef62729740a148057907db953ce08782a046c2d9",
+    "sas.plan_version": "b3f607b71a3242ff030a55aff239805f1dc2b8fdea1b61ae3a47c2db7c2a42f5",
+    "sas.tenant": "2ebc51e34d5a65aed86549092273c9cc3e0a778e3a5798e51d49d769cc9354b5",
+    "iam.scope_registry": "3c02984768ebb12c0cce8215fff7ed02cf8c796be90e2d40c4f92199f04f9a9d",
+    "ops.occurrence": "5935bbc4227a6ae3ca41299839a33bde66ef30f14ee287ef7a3dde1749126282",
+    "ops.command_receipt": "32b2f82cd8be1dafbcc81e820b682166a8c115bebd0de8a3a56236e87085f7bf",
+    "int.canonical_event": "2ff1c81d61f84ff3af21e0528e28aeaf4193af16f2616377ca0e3a85c6cc2299",
+    "int.outbox": "9b52dc113d2faee6b21e6f670d08f89929cdfd7b138b413d9cab6ec8bf19ad17",
+    "int.inbox": "d5e075aaeea21adea9b2c6c6eabdd1e970e4d4c28ca5b1f4e0c9dd5673e1e7c7"
+  },
+  "closed_optional_links": [
+    [
+      "iam.scope_registry",
+      "entity_id",
+      "org.legal_entity"
+    ],
+    [
+      "iam.scope_registry",
+      "business_id",
+      "org.business"
+    ],
+    [
+      "iam.scope_registry",
+      "site_id",
+      "org.site"
+    ],
+    [
+      "iam.scope_registry",
+      "location_id",
+      "org.location"
+    ],
+    [
+      "ops.occurrence",
+      "policy_version_id",
+      "pol.policy_version"
+    ],
+    [
+      "ops.command_receipt",
+      "request_ref",
+      "pol.action_request"
+    ]
+  ],
+  "scope": "B01 storage only. An unavailable nullable dependency is constrained to NULL until its selected target, controls and migration are admitted. TENANT test scope only. No receipt/business writer or domain records are activated."
+}

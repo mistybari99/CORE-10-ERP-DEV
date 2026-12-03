@@ -1,0 +1,18 @@
+name: B01 isolated verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: [self-hosted, linux, core10-b01-isolated]
+    timeout-minutes: 15
+    steps:
+      - name: Check out the dispatched commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned development tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify B01
+        run: python3 tools/verify.py

@@ -6,21 +6,82 @@
   "reviewer_actual_session": null,
   "authority": "Sentinel_2ab5a9a851d88191bfaa6d14d43a567c",
   "appointment_document_id": "1f_Q-bPyYy59Y2Hj03wilsDjtZGoGH79NtvklYq-kIfc",
-  "dependency_receipts": {"B00": "1ZI4j_9kQWnyUMisgz7etY8OEuaRIEKZb"},
+  "dependency_receipts": {
+    "B00": "1ZI4j_9kQWnyUMisgz7etY8OEuaRIEKZb"
+  },
   "baseline_sha256": "21c49eb90d5aa1429613a0d4318b2ae1d33b964a0fc6bddd2e0434aaa7c174d6",
   "selected_root_sha256": "8f0e3d24c3e3dc5ad2e861f62dc806a12f127ae40e4d1033f252fe88a7f7012c",
   "handover_sha256": "a5fc3760e48daab7a69b7c4b2188243049e110455884518d989f2f5536fc7244",
   "repository_id": 1482333914,
   "mainline": "ccr-8b686ba2-vitt45",
   "task_branch": "build/b01-foundation",
-  "source_requirement_ids": ["B01", "P03 section 22", "P03 section 25", "master/architecture/07_DATA_AND_TRANSACTION_PROTOCOL.md", "master/architecture/09_SECURITY_AND_RECOVERY.md", "master/current/01_TABLE_DESIGN_CANDIDATE.json", "UI_AND_API.md"],
+  "source_requirement_ids": [
+    "B01",
+    "P03 section 22",
+    "P03 section 25",
+    "master/architecture/07_DATA_AND_TRANSACTION_PROTOCOL.md",
+    "master/architecture/09_SECURITY_AND_RECOVERY.md",
+    "master/current/01_TABLE_DESIGN_CANDIDATE.json",
+    "UI_AND_API.md"
+  ],
   "source_action_refs": [],
   "source_acceptance_refs": [],
   "admitted_business_writers": [],
-  "acceptance_ids": ["B01 exit gate", "DoD 6", "DoD 17", "DoD 19", "DoD 20", "DoD 21", "DoD 22", "DoD 23"],
+  "acceptance_ids": [
+    "B01 exit gate",
+    "DoD 6",
+    "DoD 17",
+    "DoD 19",
+    "DoD 20",
+    "DoD 21",
+    "DoD 22",
+    "DoD 23"
+  ],
   "shared_contract_owner": "Sole Lead for B01",
-  "permitted_effects": ["Local task branch and isolated synthetic database only"],
-  "forbidden_effects": ["Remote compute or deployment", "Hosted migrations", "Business writer activation", "Protected or production data"],
-  "test_plan": ["Verify typed request and rejection at the HTTP boundary", "Apply pinned additive migrations twice and reject drift", "Test tenant scope, composite foreign keys, replay, rollback and inbox dedup on PostgreSQL", "Exercise three language modes, keyboard, small viewport and forbidden routes in Chromium"],
-  "recovery": "Discard only the run-specific synthetic PostgreSQL container; preserve the branch, baseline and checkpoint."
+  "permitted_effects": [
+    "Local task branch and isolated synthetic database only"
+  ],
+  "forbidden_effects": [
+    "Remote compute or deployment",
+    "Hosted migrations",
+    "Business writer activation",
+    "Protected or production data"
+  ],
+  "test_plan": [
+    "Verify typed request and rejection at the HTTP boundary",
+    "Apply pinned additive migrations twice and reject drift",
+    "Test tenant scope, composite foreign keys, replay, rollback and inbox dedup on PostgreSQL",
+    "Exercise three language modes, keyboard, small viewport and forbidden routes in Chromium"
+  ],
+  "authorization_receipt": "https://docs.google.com/document/d/1f_Q-bPyYy59Y2Hj03wilsDjtZGoGH79NtvklYq-kIfc/edit",
+  "rollback_or_recovery": "Discard only the run-specific synthetic PostgreSQL container; preserve the branch, baseline and checkpoint.",
+  "write_paths": [
+    "src/",
+    "web/",
+    "migrations/",
+    "tests/",
+    "tools/",
+    "governance/",
+    ".github/workflows/b01.yml",
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "README.md",
+    ".gitattributes",
+    ".gitignore",
+    ".node-version"
+  ],
+  "current_source_commit": "f7b4429",
+  "approved_amendment_ids": [
+    "CORE10-B00-OWNER-GO-20261203T155231Z"
+  ],
+  "selected_contract_versions": [
+    "core10.foundation.v1",
+    "source definitions pinned in governance/storage-sources.json"
+  ],
+  "affected_hold_paths": [
+    "All business writers",
+    "B04 FC11-D1\u2013D3",
+    "B01 remote CI and environments until automation and cost verified"
+  ]
 }
