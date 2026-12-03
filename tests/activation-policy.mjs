@@ -29,7 +29,7 @@ const date=us=>new Date(Number(BigInt(us)/1000n)).toISOString();
 const message=(purpose,facts)=>semanticHash({protocol:'core10.platform-authority.v1',domain,purpose,facts});
 let proof, keys, auth, subject, identity, provider, signOut;
 const signer=new Map();
-const stored=mode==='restore'?JSON.parse(await readFile(file,'utf8')):null;
+const stored=['restore','late-grant','late-scope','supplied-snapshot'].includes(mode)?JSON.parse(await readFile(file,'utf8')):null;
 if (mode==='provider') {
  const url='http://127.0.0.1:9999';
  const jwks=await (await fetch(url+'/.well-known/jwks.json')).json();
@@ -40,7 +40,8 @@ if (mode==='provider') {
  identity={issuer:url,audience:'authenticated',algorithm:'ES256',publicKeys:jwks};
  provider=client;signOut=()=>client.signOut();
 } else {
- subject=stored?.subject??randomUUID();
+ subject=mode==='provider-seed'?process.argv[6]:stored?.subject??randomUUID();
+ if(mode==='provider-seed')assert.match(subject??'',/^[0-9a-fA-F-]{36}$/);
  const issuer=await generateKeyPair('ES256'), sid=randomUUID();
  identity={issuer:'urn:fixture:ft09',audience:'urn:fixture:erp',algorithm:'ES256',publicKeys:{keys:[await exportJWK(issuer.publicKey)]}};
  auth='Bearer '+await new SignJWT({sub:subject,session_id:sid}).setIssuer(identity.issuer).setAudience(identity.audience)
@@ -82,12 +83,38 @@ async function seed() {
  }
  await sql`INSERT INTO sas.activation_scope_registry(id,scope_key,scope_kind,tenant_id,adapter_version_id,authority_grant_id,state)
    VALUES(${scope},'fixture.owned','PLATFORM',NULL,NULL,${uid(13)},'ACTIVE')`;
- if(mode!=='provider')await writeFile(file,JSON.stringify({proof,keys,subject}),{mode:0o600});
+ if(mode!=='provider')await writeFile(file,JSON.stringify({proof,keys,subject,scopeId:scope,selector:heldActivationRead,
+   trust:{domain,capabilityKey:trust.capabilityKey,ownerPrincipalId:owner,policyVersions:trust.policyVersions,
+          scopeRegistrarCapabilityKey:trust.scopeRegistrarCapabilityKey,heldActivationStatus:trust.heldActivationStatus}}),{mode:0o600});
 }
 try{
  if(!stored)await seed();
  const source=async()=>proof;
  const read=createHeldActivationAvailability(sql,trust,identity,provider,source);
+ if(['late-grant','late-scope','supplied-snapshot'].includes(mode)){
+   assert.deepEqual(await read(selectors[0],scope,auth),expected);
+   const secondary=postgres({path:join(socket,'.s.PGSQL.5432'),database,username:'postgres',password:'',ssl:false,max:1,onnotice:()=>{}});
+   const withdraw=()=>mode==='late-scope'?secondary`UPDATE sas.activation_scope_registry SET state='RETIRED' WHERE id=${scope}`
+                    :secondary`UPDATE sas.platform_authority_grant SET state='REVOKED' WHERE id=${uid(12)}`;
+   let returned;
+   try{
+    if(mode==='supplied-snapshot'){
+      await sql.begin('isolation level repeatable read',async tx=>{
+        await tx`SELECT state FROM sas.platform_authority_grant WHERE id=${uid(12)}`;
+        await withdraw();returned=await createHeldActivationAvailability(tx,trust,identity,provider,source)(selectors[0],scope,auth);
+      });
+    }else{
+      let calls=0;
+      const change={async getUser(token,signal){const result=await provider.getUser(token,signal);if(++calls===3)await withdraw();return result;}};
+      returned=await createHeldActivationAvailability(sql,trust,identity,change,source)(selectors[0],scope,auth);
+      assert.equal(calls,3);
+    }
+    assert.equal(await read(selectors[0],scope,auth),null);assert.equal(returned,null,mode);
+    console.log(mode,'durable withdrawal suppressed restricted descriptor');
+   }finally{await secondary.end();}
+ } else if(mode==='provider-seed') {
+   console.log('provider-seed isolated synthetic registry, grants, public trust and checkpoint available');
+ } else {
  for(const alias of selectors)assert.deepEqual(await read(alias,scope,auth),expected);
  assert.deepEqual(await read(selectors[0],scope,auth),expected);
  let providerReads=0;
@@ -120,4 +147,5 @@ try{
  assert.equal((await sql`SELECT count(*) AS c FROM sas.activation_policy_version`)[0].c,'0');
  await signOut();assert.equal(await read(selectors[0],scope,auth),null);
  console.log(mode,'FT09 HELD only; three selector paths, exact scope, live reader/registrar, revoked authority/session and zero policy writes');
+ }
 } finally {await sql.end();}
