@@ -144,3 +144,16 @@ test('HTTP authenticates before parsing, keeps default shell locked and grants n
   await denied(await post(local,'{'));
   assert.equal(lookups.length,6);
 });
+
+test('existing backends can own a database connection', async t => {
+  const authorizations = [];
+  const url = await serve(t, {
+    sql: {},
+    verifySubject: async authorization => { authorizations.push(authorization); return null; },
+    resolveRootMembership: async () => assert.fail('an unverified subject cannot reach the database'),
+  });
+  const response = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer fixture' } });
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { code: 'scope_denied', effect_refs: [] });
+  assert.deepEqual(authorizations, ['Bearer fixture']);
+});

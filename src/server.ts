@@ -67,9 +67,9 @@ interface LocalRootConnection {
 }
 
 export function createApp(authority?: ResolveScopeBackend | LocalRootConnection) {
-  const backend = authority && 'sql' in authority
-    ? createRootScopeBackend(authority.trust, authority.sql)
-    : authority;
+  const backend = authority === undefined || 'verifySubject' in authority
+    ? authority
+    : createRootScopeBackend(authority.trust, authority.sql);
   return createServer(async (req,res) => {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
