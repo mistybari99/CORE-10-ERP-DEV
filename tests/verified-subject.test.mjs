@@ -119,3 +119,46 @@ test('S05C-0470 checks the current provider session on each use of a signed user
   assert.equal(await current('Bearer ' + await sign({ sub: userId, session_id: sessionId }, otherKey)), null);
   assert.equal(reads, 9);
 });
+
+test('a stalled provider check ends with no effects and a later request succeeds', { timeout: 8700 }, async () => {
+  const { createApp } = await import('../src/server.ts');
+  const userId = '00000000-0000-4000-8000-000000000470';
+  const token = await sign({ sub: userId, session_id: '00000000-0000-4000-8000-000000000471' });
+  let checks = 0;
+  let lookups = 0;
+  let firstSignal;
+  const app = createApp({
+    verifySubject: createSubjectVerifier(trust, {
+      getUser: async (_jwt, signal) => {
+        if (++checks === 1) {
+          firstSignal = signal;
+          return new Promise(() => {});
+        }
+        return { data: { user: { id: userId, is_anonymous: false } }, error: null };
+      },
+    }),
+    async resolveRootMembership() { lookups++; return null; },
+  });
+  await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
+  try {
+    const post = () => fetch('http://127.0.0.1:' + app.address().port + '/api/v1/commands/ResolveScope', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: '{}', signal: AbortSignal.timeout(7500),
+    });
+    const held = await post();
+    assert.equal(held.status, 503);
+    assert.equal(firstSignal.aborted, true);
+    assert.equal(held.headers.get('Cache-Control'), 'no-store');
+    const { envelope } = await held.json();
+    assert.equal(envelope.status, 'RETRYABLE_FAILURE');
+    assert.deepEqual(envelope.effect_refs, []);
+    const resumed = await post();
+    assert.equal(resumed.status, 400);
+    assert.deepEqual(await resumed.json(), { code: 'invalid_envelope', effect_refs: [] });
+    assert.equal(checks, 2);
+    assert.equal(lookups, 0);
+  } finally {
+    app.closeAllConnections();
+    await new Promise(resolve => app.close(resolve));
+  }
+});

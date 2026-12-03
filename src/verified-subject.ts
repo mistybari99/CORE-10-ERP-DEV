@@ -11,7 +11,7 @@ export interface SubjectTrust {
 
 // The configured Auth client belongs to the issuer. Requests cannot select it.
 export interface ProviderSessionClient {
-  getUser(jwt: string): Promise<{
+  getUser(jwt: string, signal?: AbortSignal): Promise<{
     data: { user: { id: string; is_anonymous?: boolean } | null };
     error: { status?: number; code?: string; name?: string } | null;
   }>;
@@ -50,11 +50,21 @@ export function createSubjectVerifier({ issuer, audience, algorithm, publicKeys 
     // storage. A token with no session_id cannot qualify for this path.
     if (!isUuid(subject) || !isUuid(payload.session_id) ||
         payload.session_id === '00000000-0000-0000-0000-000000000000') return null;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error('identity_provider_unavailable'));
+      }, 5000);
+    });
     let result;
     try {
-      result = await auth.getUser(bearer[1]);
+      result = await Promise.race([auth.getUser(bearer[1], controller.signal), deadline]);
     } catch {
       throw new Error('identity_provider_unavailable');
+    } finally {
+      clearTimeout(timer);
     }
     if (result.error) {
       if (result.error.status === 401 || result.error.status === 403 ||
