@@ -37,6 +37,8 @@ test('S05C-0002 returns only the signed subject and respects ordinary bearer syn
   assert.equal(await verify('bEaReR  ' + token), subject);
   const noRoles = await sign({ sub: 'opaque:দোকান-02' });
   assert.equal(await verify('Bearer ' + noRoles), 'opaque:দোকান-02');
+  const longestSubject = '🙂'.repeat(4000);
+  assert.equal(await verify('Bearer ' + await sign({ sub: longestSubject })), longestSubject);
 });
 
 test('S05C-0002 refuses missing credentials, malformed credentials and a different signer', async () => {
@@ -52,7 +54,7 @@ test('S05C-0002 enforces the configured issuer, audience, algorithm and subject'
     { iss: 'urn:core10:test:preview-edge' }, { iss: undefined },
     { aud: 'urn:core10:test:other-app' }, { aud: undefined }, { aud: [] },
     { sub: undefined }, { sub: '  ' }, { sub: 12 },
-    { sub: 'x'.repeat(4001) }, { sub: 'a\u0000b' },
+    { sub: 'x'.repeat(4001) }, { sub: 'a\u0000b' }, { sub: '\uD800' },
   ]) {
     assert.equal(await verify('Bearer ' + await sign(claims)), null);
   }
@@ -73,4 +75,12 @@ test('incomplete trust configuration cannot produce a verifier', () => {
     assert.throws(() => createSubjectVerifier({ ...trust, [field]: '' }));
   }
   assert.throws(() => createSubjectVerifier({ ...trust, publicKeys: { keys: [] } }));
+});
+
+test('the local trust configuration accepts only public key material', () => {
+  const publicKey = trust.publicKeys.keys[0];
+  for (const field of ['k', 'd', 'p', 'q', 'dp', 'dq', 'qi', 'oth', 'priv']) {
+    const publicKeys = { keys: [{ ...publicKey, [field]: 'synthetic-placeholder' }] };
+    assert.throws(() => createSubjectVerifier({ ...trust, publicKeys }));
+  }
 });
