@@ -60,6 +60,14 @@ try {
 
       const app = createApp({ trust, sql: tx, auth });
       await new Promise((resolve, reject) => app.once('error', reject).listen(0, '127.0.0.1', resolve));
+      async function checkSession(expected, bearer = authorization, http = app, status = 200) {
+        const reply = await fetch('http://127.0.0.1:' + http.address().port + '/api/v1/session',
+          { headers: { Authorization: bearer, 'X-Role': 'Owner', 'X-Authenticated-User': subject } });
+        assert.equal(reply.status, status);
+        assert.equal(reply.headers.get('Cache-Control'), 'no-store');
+        const body = await reply.json();
+        assert.deepEqual(body, status === 200 ? { authenticated: expected, workspace: null, admitted_actions: [] } : { code: 'unavailable' });
+      }
       async function post(bearer) {
         const payload = { action_key: 'ResolveScope', scope_id: id(5) };
         const envelope = { command_id: id(71), tenant_id: id(3), action: 'ResolveScope', contract_version: '0.3-audit-candidate',
@@ -73,6 +81,20 @@ try {
         return result.json();
       }
       try {
+        stage = 'http-registered-session';
+        await checkSession(true);
+        await checkSession(false, 'Bearer invalid-test-input');
+        await tx`UPDATE iam.principal SET state='DISABLED' WHERE id=${actor}`;
+        await checkSession(false);
+        await tx`UPDATE iam.principal SET state='ACTIVE' WHERE id=${actor}`;
+        await tx`UPDATE iam.membership SET state='REVOKED' WHERE id=${membership}`;
+        // Authentication identifies the registered person independently of membership.
+        await checkSession(true);
+        await tx`UPDATE iam.membership SET state='ACTIVE' WHERE id=${membership}`;
+        const noProvider = createApp({ trust, sql: tx });
+        await new Promise(resolve => noProvider.listen(0,'127.0.0.1',resolve));
+        try { await checkSession(false, authorization, noProvider); }
+        finally { await new Promise(resolve => noProvider.close(resolve)); }
         stage = 'http-unauthorized-action';
         const active = await post(authorization);
         assert.equal(active.envelope.error_code, 'scope_denied');
@@ -91,6 +113,7 @@ try {
         stage = 'signed-revoked-session';
         assert.equal(await backend.verifySubject(authorization), null);
         stage = 'http-revoked-session';
+        await checkSession(false);
         assert.deepEqual(await post(authorization), denied);
       } finally {
         await new Promise(resolve => app.close(resolve));
