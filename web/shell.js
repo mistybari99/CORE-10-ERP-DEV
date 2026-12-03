@@ -1,10 +1,14 @@
 import { createProviderFetch } from './provider-fetch.js';
+import { isHeldActivationStatus } from './availability.js';
 
 const selector = document.querySelector('#language');
 const retry = document.querySelector('#retry');
 const status = document.querySelector('#state');
 const signIn = document.querySelector('#sign-in');
 const signOut = document.querySelector('#sign-out');
+const availability = document.querySelector('#availability');
+let showAvailability = false;
+let checkVersion = 0;
 let auth = null;
 let providerSignedIn = false;
 let stage = 'loading';
@@ -46,8 +50,13 @@ function render() {
   signOut.hidden=!auth || !providerSignedIn || stage==='loading';
   retry.hidden=stage!=='error' && stage!=='signedIn';
   retry.textContent=stage==='signedIn' ? strings.recheck : strings.retry;
+  availability.hidden = !showAvailability;
+  document.querySelector('#availability-title').textContent = showAvailability ? strings.activationHeld : '';
+  document.querySelector('#availability-reason').textContent = showAvailability ? strings.activationReason : '';
 }
 async function checkAccess() {
+  const version = ++checkVersion;
+  showAvailability = false;
   stage='loading'; render();
   try {
     const provider = document.querySelector('meta[name="core10-auth"]');
@@ -58,8 +67,18 @@ async function checkAccess() {
         autoRefreshToken: false, detectSessionInUrl: false, flowType: 'pkce',
         headers: provider.dataset.key ? { apikey: provider.dataset.key } : {},
       });
+      auth.onAuthStateChange(event => {
+        if (event === 'SIGNED_OUT') {
+          ++checkVersion;
+          showAvailability = false;
+          providerSignedIn = false;
+          stage = 'closed';
+          render();
+        }
+      });
     }
     const current = auth ? await auth.getSession() : null;
+    if (version !== checkVersion) return;
     if (current?.error) throw new Error('provider_unavailable');
     const token = current?.data.session?.access_token;
     providerSignedIn = Boolean(token);
@@ -68,16 +87,19 @@ async function checkAccess() {
     const response=await fetch('/api/v1/session',{cache:'no-store',redirect:'error',
       headers: token ? { Authorization: 'Bearer ' + token } : {} });
     const session=await response.json();
+    if (version !== checkVersion) return;
     if (!response.ok || typeof session?.authenticated !== 'boolean' || session.workspace !== null ||
         !Array.isArray(session.admitted_actions) || session.admitted_actions.length) throw new Error('unrecognized_session');
+    showAvailability = session.authenticated && isHeldActivationStatus(session.availability);
     stage=session.authenticated ? 'signedIn' : 'closed';
-  } catch { stage='error'; }
+  } catch { if (version !== checkVersion) return; stage='error'; }
   render();
 }
 selector.addEventListener('change',()=>{
   mode=selector.value;
   try { localStorage.setItem('core10.language',mode); } catch { /* Keep the current document usable. */ }
-  render();
+  if (showAvailability) void checkAccess();
+  else render();
 });
 signIn.addEventListener('submit',async event=>{
   event.preventDefault();
@@ -95,6 +117,8 @@ signIn.addEventListener('submit',async event=>{
 });
 signOut.addEventListener('click',async ()=>{
   if (!auth || stage==='loading') return;
+  ++checkVersion;
+  showAvailability=false;
   stage='loading'; render();
   try {
     const result=await auth.signOut({scope:'local'});
@@ -103,4 +127,12 @@ signOut.addEventListener('click',async ()=>{
   } catch { stage='error'; render(); }
 });
 retry.addEventListener('click',()=>catalogs ? checkAccess() : initialize());
+// Navigation or a restored browser page must obtain a current disclosure.
+window.addEventListener('pagehide',()=>{
+  ++checkVersion;
+  showAvailability = false;
+  if (catalogs) render();
+});
+window.addEventListener('pageshow',event=>{ if (event.persisted && catalogs) void checkAccess(); });
+window.addEventListener('popstate',()=>{ if (catalogs) void checkAccess(); });
 await initialize();
