@@ -1,4 +1,4 @@
-name: B01 isolated verification
+name: B02 authority foundation verification
 on:
   workflow_dispatch:
     inputs:
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      PRODUCT_SHA: 2f3ec7e09678f16d6b5f50bb5db7ce7baf5c8d78
+      PRODUCT_SHA: 514bd7bc6b9d45684f49eda4f8bcfe9ce3ec1c43
     steps:
       - name: Check dispatch and runner identity
         env:
@@ -21,7 +21,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           test "$GITHUB_REPOSITORY_ID" = 1482333914
-          test "$GITHUB_REF" = refs/heads/review/b01-ci-ubuntu-2404
+          test "$GITHUB_REF" = refs/heads/review/b02-ci-authority-01
           test "$GITHUB_SHA" = "$REVIEWED_SHA"
           test "$WORKFLOW_SHA" = "$REVIEWED_SHA"
           test "$RUNNER_ENVIRONMENT" = github-hosted
@@ -34,15 +34,14 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Confirm accepted product tree
+      - name: Confirm independently tested candidate tree
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = 7a0f2c052cc4ed33dd56cac1778ff099c04f83b4
+          test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = fdc8e9d3b80cd2a3ad92efa26c0ec4f36d1e1d59
           git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
-          git diff --exit-code "$PRODUCT_SHA" HEAD -- . ':(exclude).github/workflows/b01.yml' \
-            ':(exclude).github/ci/b01-tools.sh' ':(exclude).github/ci/b01-browser.lock'
+          git diff --exit-code "$PRODUCT_SHA" HEAD -- . ':(exclude).github/workflows/b01.yml'
           git log -1 --format='Reviewed commit %H tree %T'
-          git log -1 --format='Accepted product %H tree %T' "$PRODUCT_SHA"
+          git log -1 --format='Candidate product %H tree %T' "$PRODUCT_SHA"
       - name: Install pinned CI toolchain
         run: bash .github/ci/b01-tools.sh
       - name: Preload immutable test images on this VM
@@ -57,5 +56,5 @@ jobs:
           docker --host=unix:///var/run/docker.sock version
       - name: Install pinned development tools
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Verify B01
+      - name: Verify B02 authority foundation
         run: python3 tools/verify.py
