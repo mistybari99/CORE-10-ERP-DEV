@@ -1,5 +1,7 @@
 """Storage boundary probes for CR-B01-CLOSURE-20261203-01, using synthetic fixtures only."""
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
@@ -28,6 +30,39 @@ def root_insert(start, end='NULL', tenant='tenant_id'):
 
 def quote(value):
     return "'" + value.replace("'", "''") + "'"
+
+
+def leap_timestamps():
+    """Use the reviewed tzdata 2026c snapshot as an offline UTC insertion oracle."""
+    reference = (ROOT / 'tests/data/leapseconds').read_bytes()
+    assert sha256(reference).hexdigest() == '8f066f297a37a798d5103321957c5f5f4f1c9dda0f3d05db30b77bec3491659e'
+    months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()
+    east = timezone(timedelta(hours=5, minutes=30))
+    west = timezone(-timedelta(hours=3, minutes=30))
+    for line in reference.decode().splitlines():
+        if not line.startswith('Leap\t'):
+            continue
+        _, year, month, day, clock, sign, mode = line.split()
+        assert (clock, sign, mode) == ('23:59:60', '+', 'S')
+        minute = datetime(int(year), months.index(month) + 1, int(day), 23, 59, tzinfo=timezone.utc)
+        for zone in (timezone.utc, east, west):
+            local = minute.astimezone(zone)
+            offset = local.strftime('%z')
+            yield local.strftime('%Y-%m-%dT%H:%M:60') + offset[:3] + ':' + offset[3:], True
+
+    for value in ('1997-12-31T23:59:60Z', '2017-12-31T23:59:60Z',
+                  '2018-01-01T05:29:60+05:30', '2019-01-31T23:59:60Z',
+                  '2017-12-31T20:29:60.123-03:30', '1971-12-31T23:59:60Z',
+                  '2030-12-31T23:59:60Z', '2016-12-31T23:59:60+00:01'):
+        yield value, False
+    for value in ('1998-12-31t23:59:60.000001z', '2017-01-01T05:29:60.123456789+05:30',
+                  '2017-12-31T23:59:59.999999Z', '2018-01-01T00:00:00Z'):
+        yield value, True
+
+
+def set_timestamps(*timestamps):
+    facts = [dict(key='clock', kind='DATETIME', value=value) for value in timestamps]
+    return "UPDATE int.outbox SET payload=jsonb_set(payload,'{facts}'," + quote(json.dumps(facts)) + "::jsonb)"
 
 
 def cases():
@@ -97,6 +132,9 @@ def cases():
         for valid, group in ((True, good), (False, bad)):
             for index, value in enumerate(group):
                 yield payload(f'{kind}/{valid}/{index}', {'facts': [dict(fact, kind=kind, value=value)]}, valid)
+    for value, valid in leap_timestamps():
+        yield 'outbox/leap/' + value, set_timestamps(value), {'OK' if valid else '23514'}
+    yield 'outbox/leap/mixed', set_timestamps('2016-12-31T23:59:60Z', '2017-12-31T23:59:60Z'), {'23514'}
     yield payload('200-facts', {'facts': [fact] * 200}, True)
     yield payload('201-facts', {'facts': [fact] * 201})
     refs = [str(UUID(int=n)) for n in range(1001)]
@@ -139,16 +177,22 @@ def row_snapshot(psql, db):
     return psql("SELECT jsonb_build_array(" + ','.join(selects) + ')', db=db)
 
 
-def upgrade(psql, migration, fixtures):
+def migration_through(version):
     with TemporaryDirectory() as folder:
-        for path in sorted((ROOT / 'migrations').glob('*.sql'))[:5]:
+        for path in sorted((ROOT / 'migrations').glob('*.sql'))[:version]:
             shutil.copy(path, folder)
-        parent = migration_sql(Path(folder))
+        return migration_sql(Path(folder))
+
+
+def upgrade(psql, migration, fixtures):
+    parent = migration_through(5)
     psql('CREATE DATABASE b01_legacy')
     psql(parent, db='b01_legacy')
     psql(fixtures, db='b01_legacy')
+    psql(set_timestamps('2017-01-01T05:29:60.123+05:30', '2017-12-31T23:59:59Z'), db='b01_legacy')
     original = row_snapshot(psql, 'b01_legacy')
     invalid = {
+        'leap': (set_timestamps('2017-12-31T23:59:60Z'), 'outbox_typed_payload'),
         'overlap': (root_insert('2026-01-02Z'), 'tenant_root_no_overlap'),
         'commit': ("UPDATE ops.command_receipt SET state='COMMITTED'", 'b01_receipt_evidence'),
         'payload': ("""UPDATE int.outbox SET payload=payload || '{"unexpected":true}'::jsonb""", 'outbox_typed_payload'),
@@ -162,10 +206,30 @@ def upgrade(psql, migration, fixtures):
         assert row_snapshot(psql, db) == before
         assert psql('SELECT max(sequence) FROM foundation.migration', db=db) == '5'
         assert psql("SELECT to_regtype('iam.tenant_identity_range') IS NULL", db=db) == 't'
+    # An already-applied 006 also needs full validation, with its ledger preserved.
+    db = 'b01_from_six'
+    psql(f'CREATE DATABASE {db} TEMPLATE b01_legacy')
+    psql(migration_through(6), db=db)
+    ledger = 'SELECT jsonb_agg(to_jsonb(m) ORDER BY sequence) FROM foundation.migration m'
+    sixth_ledger = psql(ledger, db=db)
+    invalid_db = 'b01_bad_six'
+    psql(f'CREATE DATABASE {invalid_db} TEMPLATE {db}')
+    psql(set_timestamps('2018-01-01T05:29:60+05:30'), db=invalid_db)
+    invalid_rows = row_snapshot(psql, invalid_db)
+    psql(migration, db=invalid_db, failure='outbox_typed_payload')
+    assert row_snapshot(psql, invalid_db) == invalid_rows and psql(ledger, db=invalid_db) == sixth_ledger
+    psql(migration, db=db)
+    assert row_snapshot(psql, db) == original
+    assert json.loads(psql(ledger, db=db))[:-1] == json.loads(sixth_ledger)
     psql(migration, db='b01_legacy')
     psql(migration, db='b01_legacy')
     assert row_snapshot(psql, 'b01_legacy') == original
-    return probe(psql, 'b01_legacy')
+    leap_holds = {}
+    for held_db in ('b01_bad_leap', invalid_db):
+        retained = psql("SELECT payload->'facts'->0->>'value' FROM int.outbox", db=held_db)
+        leap_holds[held_db] = dict(ledger_after=int(psql('SELECT max(sequence) FROM foundation.migration', db=held_db)),
+                                   retained_value=retained, original_rows_and_ledger_preserved=True)
+    return probe(psql, 'b01_legacy'), leap_holds
 
 
 def contention(psql, db):
