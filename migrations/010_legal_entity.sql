@@ -44,6 +44,31 @@ ALTER TABLE iam.scope_registry ADD CONSTRAINT entity_scope_no_overlap
                         tstzrange(valid_from, valid_to, '[)') WITH &&)
     WHERE (scope_kind = 'ENTITY');
 
+-- Historical receipt, membership and grant FKs name (tenant_id, scope_id).
+-- A different dimension chain requires a fresh scope ID. Effective intervals
+-- may still close normally. An entity keeps its issued ID and setup replay key.
+CREATE FUNCTION iam.reject_subject_reassignment() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog
+AS $function$
+BEGIN
+    RAISE EXCEPTION 'Cannot reassign the identity of an existing %.% row', TG_TABLE_SCHEMA, TG_TABLE_NAME
+        USING ERRCODE = 'check_violation';
+END;
+$function$;
+REVOKE ALL ON FUNCTION iam.reject_subject_reassignment() FROM PUBLIC;
+
+CREATE TRIGGER scope_identity_immutable BEFORE UPDATE ON iam.scope_registry
+FOR EACH ROW WHEN (
+    (OLD.id, OLD.tenant_id, OLD.scope_kind, OLD.entity_id, OLD.business_id, OLD.site_id, OLD.location_id)
+    IS DISTINCT FROM
+    (NEW.id, NEW.tenant_id, NEW.scope_kind, NEW.entity_id, NEW.business_id, NEW.site_id, NEW.location_id)
+) EXECUTE FUNCTION iam.reject_subject_reassignment();
+
+CREATE TRIGGER legal_entity_identity_immutable BEFORE UPDATE ON org.legal_entity
+FOR EACH ROW WHEN (
+    (OLD.id, OLD.tenant_id, OLD.setup_key) IS DISTINCT FROM (NEW.id, NEW.tenant_id, NEW.setup_key)
+) EXECUTE FUNCTION iam.reject_subject_reassignment();
+
 -- Lookup for a caller that separately verifies membership and authority. This
 -- checks both effective dates; a scheduled or inactive entity is unavailable.
 CREATE FUNCTION org.current_entity_scope(p_tenant_id uuid, p_entity_id uuid) RETURNS uuid
