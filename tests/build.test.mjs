@@ -12,6 +12,12 @@ test('clean independent build outputs have identical manifests and executable JS
   assert.deepEqual(await m('first'),await m('second'));
   const {createSubjectVerifier}=await import(join(base,'first','src','verified-subject.js'));
   assert.equal(typeof createSubjectVerifier,'function');
+  const driverImport = [
+    "import postgres from 'postgres';",
+    "import {createRootScopeBackend} from './src/root-scope-backend.js';",
+    "if (typeof postgres !== 'function' || typeof createRootScopeBackend !== 'function') process.exit(1);",
+  ].join(' ');
+  execFileSync('node', ['--input-type=module', '--eval', driverImport], {cwd:join(base,'first'),stdio:'pipe'});
   const manifest=await m('first');
   assert.ok(manifest['node_modules/jose/LICENSE.md']);
   assert.ok(manifest['node_modules/jose/package.json']);
