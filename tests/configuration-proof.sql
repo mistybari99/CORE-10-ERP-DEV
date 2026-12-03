@@ -61,6 +61,9 @@ BEGIN
   IF result_hash IS DISTINCT FROM '5520ab974a4f0d941c1f6898f90e2683fbcbfada7bd3043c88b5769888fd0188'
      OR sas.owned_config_result_digest(tenant,ARRAY[pg_temp.cfg_id(11),pg_temp.cfg_id(11)]) IS NOT NULL
      THEN RAISE EXCEPTION 'Invalid command result digest'; END IF;
+  IF sas.owned_config_result_digest(tenant,ARRAY[ids]) IS NOT NULL
+     OR sas.owned_config_result_digest(tenant,ARRAY[]::uuid[]) IS NULL
+    THEN RAISE EXCEPTION 'Result requires a flat UUID list, including the empty list'; END IF;
   FOREACH d IN ARRAY ARRAY[entitlement,lane] LOOP
     IF d=entitlement THEN
       wanted:='cb4f2993b6ac6fb119c2e7bc17e6c81c47ed4021505ed5569c95e74c33d61658';
@@ -73,6 +76,9 @@ BEGIN
     END IF;
     IF sas.owned_config_source_digest(d,pg_temp.cfg_id(2),tenant,scope,review,members,ids) IS DISTINCT FROM wanted
       THEN RAISE EXCEPTION 'Independent ordered digest mismatch for %',d; END IF;
+    IF sas.owned_config_source_digest(d,pg_temp.cfg_id(2),tenant,scope,review,ARRAY[members],ids) IS NOT NULL
+       OR sas.owned_config_source_digest(d,pg_temp.cfg_id(2),tenant,scope,review,members,ARRAY[ids]) IS NOT NULL
+      THEN RAISE EXCEPTION 'Nested source or expected entitlement list accepted for %',d; END IF;
     SELECT * INTO receipt FROM jsonb_populate_record(NULL::sas.platform_configuration_receipt,jsonb_build_object(
       'id',pg_temp.cfg_id(2),'registered_scope_id',scope,'review_id',review,'root_trust_record_id',pg_temp.cfg_id(6),
       'authority_grant_id',pg_temp.cfg_id(7),'target_tenant_id',tenant,'dispatch_key',d,'action_version','0.4-semantic-audit-candidate',
@@ -84,7 +90,7 @@ BEGIN
        OR sas.owned_config_receipt_shape_matches(receipt,members,repeat('c',64),repeat('d',64),pg_temp.cfg_id(9),ids) IS NOT FALSE
        OR sas.owned_config_receipt_shape_matches(receipt,members,repeat('c',64),repeat('d',64),tenant,ARRAY[pg_temp.cfg_id(99)]) IS NOT FALSE
       THEN RAISE EXCEPTION 'Source-to-result shape comparison failed for %',d; END IF;
-    FOR j IN 1..13 LOOP
+    FOR j IN 1..15 LOOP
       changed:=members; m:=changed[2];
       CASE j
         WHEN 1 THEN m.role:='SUPPORTING_FACT_OR_OUTPUT';
@@ -100,6 +106,8 @@ BEGIN
         WHEN 11 THEN m.effective_at:=m.effective_at+interval '1 microsecond';
         WHEN 12 THEN m.source_snapshot_ref:=pg_temp.cfg_id(400);
         WHEN 13 THEN m:=changed[1];
+        WHEN 14 THEN m.id:=NULL;
+        WHEN 15 THEN m.id:=(changed[1]).id;
       END CASE;
       changed[2]:=m;
       IF sas.owned_config_receipt_shape_matches(receipt,changed,repeat('c',64),repeat('d',64),tenant,ids) IS NOT FALSE
