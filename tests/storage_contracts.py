@@ -220,9 +220,13 @@ def upgrade(psql, migration, fixtures):
     invalid_rows = row_snapshot(psql, invalid_db)
     psql(migration, db=invalid_db, failure='outbox_typed_payload')
     assert row_snapshot(psql, invalid_db) == invalid_rows and psql(ledger, db=invalid_db) == sixth_ledger
+    psql(migration_through(7), db=db)
+    assert row_snapshot(psql, db) == original
+    seventh_ledger = json.loads(psql(ledger, db=db))
+    assert seventh_ledger[:-1] == json.loads(sixth_ledger)
     psql(migration, db=db)
     assert row_snapshot(psql, db) == original
-    assert json.loads(psql(ledger, db=db))[:-1] == json.loads(sixth_ledger)
+    assert json.loads(psql(ledger, db=db))[:7] == seventh_ledger
     psql(migration, db='b01_legacy')
     psql(migration, db='b01_legacy')
     assert row_snapshot(psql, 'b01_legacy') == original

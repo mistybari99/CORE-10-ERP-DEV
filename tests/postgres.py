@@ -51,8 +51,11 @@ def suite():
         fixtures=(root/'tests/fixtures.sql').read_text()
         psql(fixtures+(root/'tests/database.sql').read_text()+(root/'tests/retry.sql').read_text()+(root/'tests/outbox.sql').read_text())
         assert psql("SELECT count(*) FROM ops.command_receipt;",db='b01_clean')=='0'
+        membership = (root/'tests/membership.sql').read_text()
+        psql(r'\set seed_membership true' + '\n' + membership)
         fresh_contracts = probe(psql, "postgres")
         upgraded_contracts, leap_holds = upgrade(psql, migration, fixtures)
+        psql(r'\set seed_membership true' + '\n' + membership, db='b01_from_six')
         root_contention = contention(psql, psql_args, env, "b01_legacy")
         ack="""INSERT INTO int.inbox(id,tenant_id,version,created_at,updated_at,consumer_key,event_id,processed_at)
           SELECT gen_random_uuid(),tenant_id,1,now(),now(),'fixture-reader',event_id,now() FROM int.outbox
@@ -69,8 +72,9 @@ def suite():
         acl="SELECT has_function_privilege('b01_untrusted','ops.replay_receipt(uuid,uuid,uuid,text,text,text,text,uuid)','EXECUTE');"
         assert psql(acl)=='f' and psql(acl,db='b01_restore')=='f'
         assert psql("SELECT relforcerowsecurity FROM pg_class WHERE oid='ops.command_receipt'::regclass;",db='b01_restore')=='t'
+        psql(r'\set seed_membership false' + '\n' + membership, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':
