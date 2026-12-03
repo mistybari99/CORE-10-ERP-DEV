@@ -36,6 +36,7 @@ DECLARE
             'handler_key','fixture.handler','rule_definition_id',registered,'proof_id',proof));
     malformed jsonb;
     relation regclass;
+    refused_by text;
     evidence aud.evidence_receipt%ROWTYPE;
     artifact ops.evidence_artifact%ROWTYPE;
     tenant uuid;
@@ -50,6 +51,11 @@ BEGIN
             RAISE EXCEPTION 'POL source tables must stay private and deny by default: %',relation;
         END IF;
     END LOOP;
+    IF NOT EXISTS (SELECT FROM pg_constraint
+        WHERE conrelid='pol.capability'::regclass AND confrelid='aud.evidence_receipt'::regclass AND convalidated
+          AND pg_get_constraintdef(oid) =
+              'FOREIGN KEY (proof_tenant_id, proof_ref, required_result) REFERENCES aud.evidence_receipt(tenant_id, id, result) ON DELETE RESTRICT')
+        THEN RAISE EXCEPTION 'Capability lost the native tenant/result-qualified evidence FK'; END IF;
     IF EXISTS (SELECT FROM pol.capability) OR EXISTS (SELECT FROM pol.registered_definition)
         OR EXISTS (SELECT FROM pol.policy_version) THEN
         RAISE EXCEPTION 'Unexpected POL bootstrap facts';
@@ -93,7 +99,9 @@ BEGIN
             VALUES (pg_temp.policy_id(94),1,'2026-01-01Z','2026-01-01Z','ResolveScope','fixture.handler','fixture.v1',
                 evidence.id,'REGISTERED','aud.evidence_receipt',tenant);
             RAISE EXCEPTION 'Pending or wrong-tenant evidence certified a handler';
-        EXCEPTION WHEN foreign_key_violation THEN NULL;
+        EXCEPTION WHEN check_violation THEN
+            GET STACKED DIAGNOSTICS refused_by = CONSTRAINT_NAME;
+            IF refused_by <> 'capability_platform_attestation_dependency' THEN RAISE; END IF;
         END;
     END LOOP;
     FOR family_record IN SELECT * FROM (VALUES
@@ -144,7 +152,9 @@ BEGIN
         VALUES (pg_temp.policy_id(94),1,'2026-01-01Z','2026-01-01Z','ResolveScope','fixture.handler','fixture.v1',
             proof,'REGISTERED','aud.evidence_receipt',pg_temp.policy_id(4));
         RAISE EXCEPTION 'Capability with missing proof was accepted';
-    EXCEPTION WHEN foreign_key_violation THEN NULL;
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS refused_by = CONSTRAINT_NAME;
+        IF refused_by <> 'capability_platform_attestation_dependency' THEN RAISE; END IF;
     END;
     BEGIN
         INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,
@@ -173,6 +183,23 @@ CREATE FUNCTION pg_temp.policy_shape(n integer, tenant_number integer, scope_num
                 'handler_key','fixture.handler','rule_definition_id',pg_temp.policy_id(92),'proof_id',pg_temp.policy_id(91))),
         starts,ends,pg_temp.policy_id(91),'aud.evidence_receipt'
 $$;
+-- Verify the publication-specific prerequisite even if a registered definition
+-- and an ordinary nonqualifying receipt later become available.
+DO $publication$
+DECLARE refused_by text;
+BEGIN
+    BEGIN
+        PERFORM pg_temp.policy_shape(99,3,5,'fixture.A','2030-01-01Z','2031-01-01Z');
+        RAISE EXCEPTION 'Missing POL publication proof hold independent of definition registration';
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS refused_by = CONSTRAINT_NAME;
+        IF refused_by <> 'zz_policy_publication_review_dependency' THEN RAISE; END IF;
+    END;
+END
+$publication$;
+-- Inspect the independent temporal constraints in the temporary shape after
+-- proving the publication hold. The native POL tables retain all constraints.
+ALTER TABLE pg_temp.policy_shape DROP CONSTRAINT zz_policy_publication_review_dependency;
 DO $intervals$
 BEGIN
     PERFORM pg_temp.policy_shape(100,3,5,'fixture.A','2030-01-01Z','2031-01-01Z');
