@@ -137,7 +137,10 @@ def exercise_settings_flow(directory, node, credentials):
                 expect(page.locator("#lifecycle-effective")).to_contain_text("No settings are effective")
                 evidence["published_not_effective"] = True
                 sign_out(page)
-                time.sleep(1.5)  # publication instant (UTC, whole seconds) must be in the past on the database clock
+                # Adoption needs the publication's effective_from (UTC) to be in the past on the database clock.
+                from datetime import datetime, timezone
+                start = datetime.strptime(review["effective_from"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+                time.sleep(max(0, (start - datetime.now(timezone.utc)).total_seconds() + 1.5))
 
                 # ---- 4. adopter: qualified adoption makes it effective ----
                 sign_in(page, "adopter")

@@ -92,7 +92,7 @@ try{
   assert.equal(effectiveBeforeReview,null,'saved is never effective');
   stage='independent-review';
   const v={id:open[0].id,parameters:open[0].parameters,artifactHash:open[0].artifact_hash,proposalDigest:open[0].proposal_digest};
-  const reviewed=await flow.reviewForPublication(v);
+  const reviewed=await flow.reviewForPublication(v,{leadMs:8000});
   await writeFile(DIR+'/review.json',JSON.stringify({settings_version_id:v.id,approval_id:reviewed.approvalId,rule_definition_id:reviewed.definitionId,proof_id:reviewed.proofId,
     effective_from:reviewed.effFrom.toISOString().replace(/\.\d{3}Z$/,'Z'),schema_version:reviewed.schemaVersion}));
   await writeFile(DIR+'/reviewed','');

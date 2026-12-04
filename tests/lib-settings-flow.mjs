@@ -47,7 +47,7 @@ export function makeFlow({admin,writer,rt,service,tok,P,A,ACTION,seedEvidence,K,
   }
   // Independent review of an ALREADY-PROPOSED version, up to (not including) the application-side publication: definition registered, publication
   // request approved. Administrator-side (native review writers). Returns exactly what the application-side publisher must be handed.
-  async function reviewForPublication(v,{effectiveTo=null}={}){
+  async function reviewForPublication(v,{effectiveTo=null,leadMs=2000}={}){
     const ev=await seedEvidence(A.T,A.R,A.vf,{key:'flow-v'+(++n)+'-'+uuid().slice(0,4),body:settingsArtifactBytes(v.parameters).toString('utf8')});
     if(ev.hash!==v.artifactHash)throw new Error('artifact hash mismatch');
     if(!genesis&&!ordinaryPolicy)await genesisSetup(ev);
@@ -58,7 +58,8 @@ export function makeFlow({admin,writer,rt,service,tok,P,A,ACTION,seedEvidence,K,
     const reg=await writer.requestRegisterDefinition({tenantId:A.T,scopeId:A.R,requesterId:P.req,definitionHash:ev.hash,validUntil:new Date(Date.now()+DAY),...(ord?{}:{genesisRoute:genesis.asRoute})});
     const rs=await stageOf(reg.requestId);const r1=await vote(reg.requestId,rs,'rev1',1);await vote(reg.requestId,rs,'rev2',2);
     const definitionId=await writer.registerDefinition({tenantId:A.T,scopeId:A.R,approvalId:r1.decisionId,versionKey:'v'+n,schemaVersion:'fixture.v1',artifactId:ev.artifact,definitionHash:ev.hash,effectiveFrom:new Date()});
-    const effFrom=new Date(Math.ceil((Date.now()+500)/1000)*1000);
+    // The database refuses effective_from earlier than the approval's reviewed_at, so the lead time must exceed the time the votes take.
+    const effFrom=new Date(Math.ceil((Date.now()+leadMs)/1000)*1000);
     const pr=await writer.requestPublishPolicy({tenantId:A.T,scopeId:A.R,requesterId:P.req,definitionHash:ev.hash,ruleDefinitionId:definitionId,policyKind:'approval_settings:'+v.id,proofId:ev.receipt,
       effectiveFrom:iso(effFrom),validUntil:new Date(Date.now()+DAY),settings:{versionId:v.id,proposalDigest:v.proposalDigest,actionKey:ACTION},...(ord?{}:{genesisRoute:genesis.asRoute})});
     const ps=await stageOf(pr.requestId);const p1=await vote(pr.requestId,ps,'rev1',1);await vote(pr.requestId,ps,'rev2',2);
