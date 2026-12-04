@@ -1,6 +1,8 @@
 import type postgres from 'postgres';
 import type { ProviderSessionClient, SubjectTrust } from './verified-subject.ts';
 import { createRootScopeBackend } from './root-scope-backend.ts';
+import { createHeldActivationAvailability, type HeldActivationAvailability } from './activation-policy.ts';
+import { heldActivationRead, type ProvisioningTrust, type PlatformAuthorityCheckpoint } from './platform-authority.ts';
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -8,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { matchesResolveScopeRoot, parseResolveScope, ScopeMismatch, type ResolveScopeBackend } from './resolve-scope.ts';
 
 const resources = new Map([
+  ['/availability.js', ['availability.js','text/javascript; charset=utf-8']],
   ['/provider-fetch.js', ['provider-fetch.js','text/javascript; charset=utf-8']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/styles.css',['styles.css','text/css']],
   ['/shell.js',['shell.js','text/javascript']], ['/locales.json',['locales.json','application/json']]
@@ -67,12 +70,18 @@ async function resolveScope(req: IncomingMessage, res: ServerResponse, backend?:
   // Scope identity alone cannot supply a grant, policy version or record decision.
   return scopeFailure(res,'REJECTED');
 }
-interface LocalRootConnection {
+interface RootSessionOptions {
   trust: SubjectTrust;
-  sql: postgres.ISql;
   auth?: ProviderSessionClient;
   browserAuth?: { url: string; publishableKey?: string };
 }
+type LocalRootConnection = RootSessionOptions & (
+  { sql: postgres.ISql; platformAvailability?: undefined } |
+  { sql: postgres.Sql; auth: ProviderSessionClient; platformAvailability: {
+    trust: ProvisioningTrust;
+    currentProof: (signal: AbortSignal) => Promise<PlatformAuthorityCheckpoint | null>;
+  } }
+);
 
 // Only the server chooses this public provider endpoint. The contained bearer
 // is always verified against the independent server trust before ERP lookup.
@@ -98,10 +107,17 @@ export function createApp(authority?: ResolveScopeBackend | LocalRootConnection)
     ? browserProvider(authority.browserAuth, authority.trust.issuer) : undefined;
   let backend: ResolveScopeBackend | undefined;
   let hasRegisteredSession: ((authorization: string) => Promise<boolean>) | undefined;
+  let heldStatus: ((authorization: string) => Promise<HeldActivationAvailability | null>) | undefined;
   if (authority && !('verifySubject' in authority)) {
     const native = createRootScopeBackend(authority.trust, authority.sql, authority.auth);
     backend = native;
     hasRegisteredSession = native.hasRegisteredSession;
+    if (authority.platformAvailability) {
+      const {trust, currentProof} = authority.platformAvailability;
+      const read = createHeldActivationAvailability(authority.sql,trust,authority.trust,authority.auth,currentProof);
+      const scope = trust.heldActivationStatus!.registeredScopeId;
+      heldStatus = authorization => read(heldActivationRead,scope,authorization);
+    }
   } else {
     backend = authority;
   }
@@ -114,8 +130,16 @@ export function createApp(authority?: ResolveScopeBackend | LocalRootConnection)
     try {
       if (path === '/api/v1/session' && req.method === 'GET') {
         let authenticated = false;
-        if (hasRegisteredSession && req.headers.authorization) {
-          try { authenticated = await hasRegisteredSession(req.headers.authorization); }
+        const authorization = req.headers.authorization;
+        if (hasRegisteredSession && authorization) {
+          try {
+            authenticated = await hasRegisteredSession(authorization);
+            if (authenticated && heldStatus) {
+              const availability = await heldStatus(authorization);
+              if (availability) return json(res,200,{authenticated:true,workspace:null,admitted_actions:[],availability});
+              authenticated = await hasRegisteredSession(authorization);
+            }
+          }
           catch { return json(res,503,{code:'unavailable'}); }
         }
         return json(res,200,{authenticated,workspace:null,admitted_actions:[]});

@@ -103,7 +103,7 @@ def run_suite(socket_dir):
         assert psql("SELECT count(*) FROM int.inbox;")=='1'
         def dump_database(db):
             return invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner',db]).stdout
-        authority_chain = verify_authority_chain(psql, dump_database)
+        authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
         psql('CREATE DATABASE b01_restore;')
         psql(dump,db='b01_restore')

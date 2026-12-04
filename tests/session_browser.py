@@ -30,7 +30,8 @@ def exercise_session_shell(directory, node, credentials):
         # Relay bytes to either the shipped application or the real provider.
         # Never add an Authorization header; only the browser SDK supplies it.
         def forward(self):
-            app_reads = {"/", "/styles.css", "/shell.js", "/provider-fetch.js", "/auth-client.js", "/locales.json", "/api/v1/session"}
+            app_reads = {"/", "/styles.css", "/shell.js", "/availability.js", "/provider-fetch.js",
+                         "/auth-client.js", "/locales.json", "/api/v1/session"}
             provider_posts = {"/auth/v1/token?grant_type=password", "/auth/v1/token?grant_type=refresh_token",
                               "/auth/v1/logout?scope=local"}
             if not ((self.command == "GET" and self.path in app_reads) or

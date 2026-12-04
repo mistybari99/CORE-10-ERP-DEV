@@ -1,6 +1,6 @@
-# CORE 10 · B01 foundation
+# CORE 10 · controlled development
 
-This branch builds the local workspace shell and the first private relational contracts for the R02 controlled-development reference. Pakna's sole Lead appointment, source digests, branch and test obligations are in `governance/B01.json`. B01 has zero routed business actions. The HTTP application has no database credentials and refuses command, receipt, Central and staff routes. A synthetic test receipt represents intake only.
+The R02 foundation includes the local workspace shell, private relational contracts and B02 identity checks. See `governance/B01.json` for the Lead appointment and `governance/B02.json` for tested commits, source bindings and open obligations. The default local server starts with a locked workspace. The isolated sign-in fixture composes an issuer-bound provider and native principal lookup. A registered current session receives an authenticated identity with an empty workspace and action list.
 
 ## Run locally
 
@@ -10,6 +10,8 @@ Use the local Docker socket for the integration suite. Preload these immutable f
 
 ```sh
 docker --host=unix:///var/run/docker.sock pull postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+docker --host=unix:///var/run/docker.sock pull supabase/gotrue@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f
+docker --host=unix:///var/run/docker.sock pull node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
 docker --host=unix:///var/run/docker.sock pull ghcr.io/gitleaks/gitleaks@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4
 python3 tools/verify.py
 ```
@@ -18,7 +20,7 @@ The suite runs TypeScript checking, Node acceptance tests, a new PostgreSQL 17.1
 
 ## Contracts and storage
 
-`src/contract.ts` defines the v1 intake envelope, ordered canonical payload hashing and scope checks. The verified-session parameter is private to the server. This package admits no credential, delegated actor or business writer. No HTTP request can create a receipt. B02 owns the subsequent identity and membership work.
+`src/contract.ts` defines the v1 intake envelope, ordered canonical payload hashing and scope checks. The verified-session parameter is private to the server. The B02 identity path verifies the signed subject, current provider session and native principal. Business commands still require their own verified authority, approval and transactional writer.
 
 `migrations/` stages primary/composite keys, foreign keys, indexes and forced row security. Structural tables have no public data access. `governance/storage-sources.json` maps each physical shape to its selected source and identifies optional links held closed until their prerequisites exist. The B01 outbox supports receipt/occurrence subjects bound to the same original synthetic intake. Additional event families require their own source and writer admission. The private receipt lookup checks tenant, actor, scope, action, key, contract, occurrence and payload digest. A lookup cannot authorize a domain command.
 
@@ -26,4 +28,4 @@ The suite runs TypeScript checking, Node acceptance tests, a new PostgreSQL 17.1
 
 ## Integration gate
 
-The manual GitHub Actions definition targets only an explicitly labelled self-hosted runner. It has no push, PR or schedule trigger. The coordinator must verify private-repository integrations, runner ownership, cost and deployment isolation before any push or dispatch. The branch needs risk-focused nonauthor QA before integration or B01 exit. B02 and B03 retain their B01 dependency.
+Manual CI runs on a standard disposable Ubuntu 24.04 runner. Each CI review ref pins the exact product tree and workflow commit. The runner checks the repository and ref before executing the pinned toolchain. The canonical branch receives component changes through a separately reviewed and tested PR. The current merge, CI job and verified recovery evidence are recorded in `governance/B02.json`.
