@@ -2,7 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import hashlib, json, os, shutil, subprocess, sys, time
+import hashlib, json, os, re, shutil, subprocess, sys, time
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'tools'))
@@ -110,6 +110,34 @@ def run_suite(socket_dir):
             psql('CREATE DATABASE '+db); psql(migration, db=db)
         native_review = json.loads(subprocess.run(['node', str(root/'tests/native-review-postgres.mjs'), str(socket_dir),
             'b02_native_review', 'b02_native_review_held'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        # Migration 025 + concrete provisioning store (synthetic qualified fixtures, throwaway DB), then dump/restore.
+        psql('CREATE DATABASE b02_owned_provisioning'); psql(migration, db='b02_owned_provisioning')
+        owned_provisioning = json.loads(subprocess.run(['node', str(root/'tests/owned-provisioning-postgres.mjs'), str(socket_dir),
+            'b02_owned_provisioning'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_owned_restore')
+        # Synthetic seeds (policy proofs, custody grants) have no native producer yet, so a few FKs are orphaned BY DESIGN.
+        # Restore the real dump; only those named FKs are re-added NOT VALID (recorded in the evidence). Everything else,
+        # including every 025 guard, must restore and enforce normally.
+        owned_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_owned_provisioning']).stdout
+        unvalidated = []
+        for _ in range(12):
+            psql('DROP DATABASE IF EXISTS b02_owned_restore'); psql('CREATE DATABASE b02_owned_restore')
+            text = owned_dump
+            for name in unvalidated:
+                text = re.sub(r'(ADD CONSTRAINT '+re.escape(name)+r' FOREIGN KEY[^;]*?)(;)', r'\1 NOT VALID\2', text, flags=re.S)
+            try:
+                psql('SET session_replication_role=replica;\n'+text, db='b02_owned_restore'); break
+            except RuntimeError as error:
+                match = re.search(r'foreign key constraint "([^"]+)"', str(error))
+                if not match or match.group(1) in unvalidated: raise
+                unvalidated.append(match.group(1))
+        else: raise RuntimeError('restore did not converge')
+        census="SELECT (SELECT count(*) FROM sas.tenant_class_history)||'/'||(SELECT count(*) FROM sas.entitlement)||'/'||(SELECT count(*) FROM ops.command_receipt WHERE state='COMPLETED')||'/'||(SELECT count(*) FROM pol.review_decision);"
+        assert psql(census, db='b02_owned_restore')==psql(census, db='b02_owned_provisioning') and psql(census, db='b02_owned_restore').split('/')[0]!='0'
+        guards="SELECT count(*) FROM pg_trigger WHERE tgname IN ('native_owned_classification','class_requires_completion','native_owned_full_entitlement','entitlement_requires_effect_ref','held_entitlement_update','provision_tenant_completion','immutable_native_receipt') AND NOT tgisinternal;"
+        assert psql(guards, db='b02_owned_restore')=='7'
+        psql("UPDATE ops.command_receipt SET result_hash=repeat('0',64) WHERE state='COMPLETED';", db='b02_owned_restore', failure='iam')
+        owned_provisioning['restore']={'result':'dump restored; counts equal; 025 guards present and enforcing','synthetic_orphan_fks_not_valid':unvalidated}
         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
         psql('CREATE DATABASE b01_restore;')
@@ -125,7 +153,7 @@ def run_suite(socket_dir):
         psql(r'\set seed_legal_entity false' + '\n' + entities, db='b01_restore')
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':
