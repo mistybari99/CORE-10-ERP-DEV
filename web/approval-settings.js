@@ -22,7 +22,10 @@ export function validateApprovalSettings(values) {
   return Object.freeze(errors);
 }
 export function mountApprovalSettings(root) {
-  const form = root.querySelector('#settings-form'), output = root.querySelector('#settings-result'), list = root.querySelector('#settings-errors');
+  // The preview is display-only: if its elements are not present the access shell must still work unchanged.
+  const find = selector => (root && typeof root.querySelector === 'function') ? root.querySelector(selector) : null;
+  const form = find('#settings-form'), output = find('#settings-result'), list = find('#settings-errors'), check = find('#settings-check');
+  if (!form || !output || !list || !check || !form.elements) return { render() {} };
   const read = () => ({
     independent: form.elements.independent.value || null,
     threshold_amount: form.elements.threshold_amount.value.trim(), currency: form.elements.currency.value.trim(),
@@ -36,7 +39,7 @@ export function mountApprovalSettings(root) {
     for (const field of last) { const item = document.createElement('li'); item.textContent = strings[FIELD_ERRORS[field]]; list.append(item); }
   };
   form.addEventListener('submit', event => event.preventDefault()); // there is no submission path
-  root.querySelector('#settings-check').addEventListener('click', () => { last = validateApprovalSettings(read()); show(); });
+  check.addEventListener('click', () => { last = validateApprovalSettings(read()); show(); });
   form.addEventListener('input', () => { last = null; show(); });
   return { render(nextStrings) { strings = nextStrings; show(); } };
 }
