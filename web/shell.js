@@ -1,5 +1,8 @@
 import { createProviderFetch } from './provider-fetch.js';
 import { isHeldActivationStatus } from './availability.js';
+import { mountApprovalSettings } from './approval-settings.js';
+
+const approvalSettings = mountApprovalSettings(document.querySelector('#approval-settings'));
 
 const selector = document.querySelector('#language');
 const retry = document.querySelector('#retry');
@@ -51,6 +54,7 @@ function render() {
   signOut.hidden=!auth || !providerSignedIn || stage==='loading';
   retry.hidden=stage!=='error' && stage!=='signedIn';
   retry.textContent=stage==='signedIn' ? strings.recheck : strings.retry;
+  approvalSettings.render(strings);
   availability.hidden = !showAvailability;
   document.querySelector('#availability-title').textContent = showAvailability ? strings.activationHeld : '';
   document.querySelector('#availability-reason').textContent = showAvailability ? strings.activationReason : '';

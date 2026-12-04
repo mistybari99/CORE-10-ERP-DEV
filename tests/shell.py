@@ -22,6 +22,36 @@ with sync_playwright() as engine:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.reload()
             expect(selector).to_have_value(option)
+        panel = page.locator('#approval-settings')
+        expect(panel).to_be_visible()
+        for option, title, setup in [("bn","অনুমোদন সেটিংস","সেটআপ প্রয়োজন"),("en-bn","Onumodon settings","Setup dorkar"),("en","Approval settings","Setup required")]:
+            selector.select_option(option)
+            expect(panel.get_by_role("heading",level=2)).to_have_text(title)
+            expect(panel.locator('#settings-state')).to_contain_text(setup)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        # Fail-closed preview: nothing selected or prefilled, the alternative is disabled, a check sends no request.
+        assert panel.locator('input[name=independent]:checked').count() == 0
+        expect(panel.locator('input[value="independent.not_required"]')).to_be_disabled()
+        for name in ('threshold_amount','currency','reviewer_role_keys','expiry_minutes'):
+            expect(panel.locator(f'input[name={name}]')).to_have_value('')
+        sent = []
+        page.on('request', lambda r: sent.append(r.url) if r.method != 'GET' else None)
+        panel.get_by_role('button',name='Check values').click()
+        expect(panel.locator('#settings-errors li')).to_have_count(5)
+        panel.locator('input[name=independent][value="independent.required"]').check()
+        panel.locator('input[name=threshold_amount]').fill('42'); panel.locator('input[name=currency]').fill('XTS')
+        panel.locator('input[name=reviewer_role_keys]').fill('fixture.review'); panel.locator('input[name=expiry_minutes]').fill('11')
+        panel.get_by_role('button',name='Check values').click()
+        expect(panel.locator('#settings-result')).to_contain_text('nothing has been saved')
+        expect(panel.locator('#settings-errors li')).to_have_count(0)
+        panel.locator('input[name=expiry_minutes]').press('Enter')
+        selector.select_option('bn')
+        panel.get_by_role('button',name='মান যাচাই করুন').click()
+        expect(panel.locator('#settings-result')).to_contain_text('কিছুই সংরক্ষিত হয়নি')
+        assert sent == [], sent
+        page.reload()
+        assert panel.locator('input[name=threshold_amount]').input_value() == ''
+        selector.select_option('en')
         selector.focus()
         expect(selector).to_be_focused()
         expect(page.get_by_role("main")).to_have_count(1)
@@ -42,4 +72,4 @@ with sync_playwright() as engine:
         expect(page.get_by_role('status')).to_contain_text('No workspace available')
         page.close()
     browser.close()
-print("Chromium: three widths, three locales with reload, keyboard focus and protected route")
+print("Chromium: three widths, three locales with reload, keyboard focus, protected route and fail-closed approval-settings preview")
