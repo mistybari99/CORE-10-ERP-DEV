@@ -1,0 +1,25 @@
+{
+  "test_id": "S05C-0157",
+  "revision": "1",
+  "selector": {
+    "tenant_id": "00000000-0000-4000-8000-000000000003",
+    "scope_id": "00000000-0000-4000-8000-000000000005",
+    "artifact_id": "00000000-0000-4000-8000-000000000812"
+  },
+  "expected": {
+    "artifact_hash": "51da7ceec6376f5f1caac4b422cfa832718adde8bb2de8fda7940d2aff2b043f",
+    "recomputed_hash": "51da7ceec6376f5f1caac4b422cfa832718adde8bb2de8fda7940d2aff2b043f",
+    "intent_digest": "51da7ceec6376f5f1caac4b422cfa832718adde8bb2de8fda7940d2aff2b043f",
+    "source_kind": "RULE_DEFINITION_DOCUMENT",
+    "subject_kind": "RULE_DEFINITION_INTENT",
+    "target_key": "APPROVAL",
+    "source_version": "v1",
+    "registration_version": "0.24r-evidence-pair-design",
+    "producer_receipt": "00000000-0000-4000-8000-000000000832",
+    "occurrence": "00000000-0000-4000-8000-000000000831",
+    "original_actor": "00000000-0000-4000-8000-000000000001",
+    "subject_id": "00000000-0000-4000-8000-000000000811",
+    "artifact_state": "QUARANTINED",
+    "documentary_result": "NOT_RUN"
+  }
+}
