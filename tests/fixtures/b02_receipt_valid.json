@@ -268,6 +268,36 @@
    "result": "normal dump restored without NOT VALID, replica role or disabled guards; counts and content equal; 026 guards present, enabled and enforcing"
   }
  },
+ "settings_authority_postgres": {
+  "authority": {
+   "bad_token": 403,
+   "cross_scope": 403,
+   "denied_propose": 403,
+   "denied_read": 200,
+   "no_token": 401,
+   "nogrant_read": 403,
+   "nomem_read": 403,
+   "other_tenant": 403,
+   "reader_propose": 403,
+   "reader_read": 200,
+   "reader_withdraw": 403
+  },
+  "decisions_bound": 4,
+  "refused": {
+   "client_mandatory_review": 400,
+   "duplicate": 403,
+   "mandatory_waived": 403,
+   "no_qual_age": 403,
+   "wrong_action": 403,
+   "zero_qual_age": 403
+  },
+  "restore": {
+   "fk_unvalidated_over_total": "0/190",
+   "result": "normal dump restored; proposal, audit and native decision census equal; history immutable after restore"
+  },
+  "settings_authority": "pass",
+  "versions": 4
+ },
  "trust_anchor_postgres": {
   "ceremony": {
    "activation_after_policy_line_revoked": "activation needs a verified key inside a live, unrevoked ceremony window",
@@ -345,5 +375,17 @@
    "sql_forged_verification_by_enroller": "23514",
    "wrong_fingerprint": "trust_anchor_held"
   }
+ },
+ "workspace_postgres": {
+  "counts_unchanged": true,
+  "http": {
+   "broken_status": 503,
+   "unauthenticated_has_workspaces": false,
+   "workspaces": 1
+  },
+  "other_subject": 1,
+  "resolver": 1,
+  "unregistered": 0,
+  "workspace_postgres": "pass"
  }
 }

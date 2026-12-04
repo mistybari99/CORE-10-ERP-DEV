@@ -201,6 +201,23 @@ register('genesis_coordinator_postgres', ['genesis_coordinator'], {
     'restore': lambda e, g: _restore(e, g)})
 
 
+def _eq(expected):
+    return lambda e, g: None if e == expected else (_ for _ in ()).throw(ValueError(f'{g}: expected exactly {expected!r}, got {e!r}'))
+
+
+register('workspace_postgres', ['workspace_postgres'], {
+    'resolver': _eq(1), 'other_subject': _eq(1), 'unregistered': _eq(0),
+    'http': _eq({'workspaces': 1, 'unauthenticated_has_workspaces': False, 'broken_status': 503}),
+    'counts_unchanged': _eq(True)})
+
+register('settings_authority_postgres', ['settings_authority'], {
+    'refused': _eq({'mandatory_waived': 403, 'no_qual_age': 403, 'zero_qual_age': 403, 'duplicate': 403, 'wrong_action': 403, 'client_mandatory_review': 400}),
+    'authority': _eq({'reader_propose': 403, 'reader_read': 200, 'nogrant_read': 403, 'denied_propose': 403, 'denied_read': 200, 'nomem_read': 403,
+                      'bad_token': 403, 'no_token': 401, 'other_tenant': 403, 'cross_scope': 403, 'reader_withdraw': 403}),
+    'versions': _eq(4), 'decisions_bound': _eq(4),
+    'restore': lambda e, g: _restore(e, g)})
+
+
 def validate(receipt):
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)

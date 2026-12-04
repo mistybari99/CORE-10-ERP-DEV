@@ -25,14 +25,13 @@ await sql.begin(async tx=>{
     VALUES (${PLAN},1,now(),now(),'fixture',0,'BDT',${tx.json({family:'SAAS_PLAN',schema_version:'fixture.v1',artifact_hash:hex('a'),effective_from:'2026-01-01T00:00:00Z',parameters:{}})},1,now(),'synthetic','synthetic','synthetic',0)`;
 });
 const member=(t,principal,{from=vf,to=null,state='ACTIVE'}={})=>sql`INSERT INTO iam.membership VALUES (${uuid()},${t.T},1,${vf},${vf},${principal},${t.R},${from},${to},${state})`;
-const A=await makeTenant('a'),B=await makeTenant('b'),C=await makeTenant('c'),D=await makeTenant('d'),E=await makeTenant('e'),F=await makeTenant('f');
+const A=await makeTenant('a'),B=await makeTenant('b'),C=await makeTenant('c'),D=await makeTenant('d'),E=await makeTenant('e'),F=await makeTenant('f','RESERVED');
 await member(A,PRINCIPAL);                                                     // current, unambiguous  -> listed
 await member(B,PRINCIPAL,{from:new Date(vf.getTime()-DAY),to:new Date(vf.getTime()+DAY)}); // expired          -> not listed
 await member(C,PRINCIPAL,{state:'REVOKED'});                                   // revoked               -> not listed
 await member(D,PRINCIPAL);await member(D,PRINCIPAL,{from:new Date(vf.getTime()+1000)});    // overlapping -> ambiguous -> not listed
 await member(E,OTHERP);                                                        // someone else's        -> never listed
-await member(F,PRINCIPAL);await sql`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${F.T}`.catch(()=>{});   // tenant not ACTIVE (if state machine allows)
-const states=await sql`SELECT state FROM sas.tenant WHERE id=${F.T}`;
+await member(F,PRINCIPAL);                                                     // tenant not ACTIVE (still RESERVED) -> not listed
 
 // trusted verifier built exactly like the server's (locally signed ES256 token + provider session client)
 const {publicKey,privateKey}=await generateKeyPair('ES256');const jwk={...await exportJWK(publicKey),kid:'k1',alg:'ES256',use:'sig'};
@@ -47,7 +46,7 @@ const key=w=>w.map(x=>x.tenant_id+'/'+x.scope_id);
 
 const out={};
 out.resolver=key(await resolver(await bearer(SUBJECT)));
-assert.deepEqual(out.resolver,states[0].state==='ACTIVE'?[A.T+'/'+A.R,F.T+'/'+F.R].sort():[A.T+'/'+A.R]);
+assert.deepEqual(out.resolver,[A.T+'/'+A.R]);
 out.other_subject=key(await resolver(await bearer(OTHER)));assert.deepEqual(out.other_subject,[E.T+'/'+E.R]);
 out.unregistered=key(await resolver(await bearer(uuid())));assert.deepEqual(out.unregistered,[]);
 assert.equal(await resolver(''),null);assert.equal(await resolver('Bearer not.a.jwt'),null);
@@ -73,7 +72,7 @@ const broken=await listen(createApp(conn,{workspaces:async()=>{throw new Error('
 const down=await get(broken,await bearer(SUBJECT));assert.equal(down.status,503);assert.equal('workspaces' in down.body,false);
 // read-only: no membership, grant or decision row was created by listing
 const [c]=await sql`SELECT (SELECT count(*) FROM iam.membership) m,(SELECT count(*) FROM iam.authority_grant) g,(SELECT count(*) FROM iam.scope_decision) d`;
-out.http={workspaces:ok.body.workspaces.length,unauthenticated_has_workspaces:false,broken_status:down.status};
+out.http={workspaces:ok.body.workspaces.length,unauthenticated_has_workspaces:false,broken_status:down.status};out.resolver=out.resolver.length;out.other_subject=out.other_subject.length;out.unregistered=out.unregistered.length;
 out.counts_unchanged=Number(c.g)===0&&Number(c.d)===0;assert.equal(out.counts_unchanged,true);
 for(const a of [wired,bare,broken])a.close();await sql.end();
 console.log(JSON.stringify({workspace_postgres:'pass',...out}));
