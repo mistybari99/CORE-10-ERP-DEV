@@ -80,6 +80,10 @@ const rev=await call('owner','revoke',{key_id:keyId,reason_digest:hex('9')});ass
 assert.equal(await service.resolve(keyId),null);
 const hist=await call('owner','history',{key_id:keyId});assert.deepEqual(hist.body.events.map(e=>e.kind),['ENROLLED','VERIFIED','ACTIVATED','REVOKED']);assert.deepEqual(hist.body.events.map(e=>e.seq),[1,2,3,4]);
 assert.equal((await call('owner','history',{key_id:hex('d')})).status,403);
+// R4: history is participant-only. The witness and key holder took part in the ceremony; an unrelated authenticated user did not.
+for(const who of ['witness','holder'])assert.equal((await call(who,'history',{key_id:keyId})).status,200,'ceremony participant: '+who);
+const outsiderHist=await call('outsider','history',{key_id:keyId});assert.equal(outsiderHist.status,403);assert.deepEqual(outsiderHist.body,{code:'held',effect_refs:[]});
+assert.equal((await call(null,'history',{key_id:keyId})).status,401);
 // 7. uniform refusal body: no reason, digest, principal or SQLSTATE detail leaks
 const leak=await call('outsider','revoke',{key_id:keyId,reason_digest:hex('9')});assert.deepEqual(leak.body,{code:'held',effect_refs:[]});
 out.shape=shape;out.enrollment=enrolled;out.verify=verify;out.lifecycle=hist.body.events.map(e=>e.kind);

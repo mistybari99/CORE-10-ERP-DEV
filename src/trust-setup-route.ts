@@ -71,7 +71,7 @@ export function createTrustSetupRoute(deps: TrustSetupRouteDeps) {
         }
         default: { // history
           if (!hex64(body.key_id)) return invalid;
-          const h = await deps.service.history(body.key_id);
+          const h = await deps.service.historyFor(body.key_id, actor); // participant-only (key holder, enroller, ceremony actors/witnesses, root principal)
           return h.ok ? { status: 200, body: { events: h.events.map(eventView), effect_refs: [] } } : held;
         }
       }

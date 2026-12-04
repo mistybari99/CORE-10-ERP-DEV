@@ -39,11 +39,27 @@ export function createGenesisCoordinator(sql:postgres.Sql,resolver:KeyResolver,o
       return sql.begin(async tx=>{
         const [r]=await tx`SELECT artifact_hash FROM aud.evidence_receipt WHERE tenant_id=${i.tenantId} AND id=${verificationReceiptId} AND scope_id=${i.scopeId}`;
         if(!r||r.artifact_hash!==i.definitionHash)return fail('genesis_receipt_not_bound');
+        // Atomic revalidation (CP06 R3): the signature was verified outside this transaction, so everything it relied on is re-proved HERE, under the
+        // same advisory lock the trust service takes for enrollment/revocation, and bound into the route row. A revocation that lands first makes this
+        // fail; one that lands after is a later, separately recorded event.
+        await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'trust-key|'+verified.keyId},0))`;
+        const live=BigInt(Date.now())*1000n;
+        if(live>=BigInt(i.expiresAt))return fail('genesis_intent_expired');
+        const [k]=await tx<{id:string;principal_id:string;provenance:string;active:boolean;head:string|null}[]>`
+          SELECT k.id,k.principal_id,k.provenance,sas.platform_trust_key_active(k.key_id,clock_timestamp()) AS active,
+                 (SELECT e.chain FROM sas.platform_trust_key_event e WHERE e.key_ref=k.id ORDER BY e.seq DESC LIMIT 1) AS head
+            FROM sas.platform_trust_key k WHERE k.key_id=${verified.keyId}`;
+        if(!k||!k.active||!k.head||k.principal_id!==i.actorId)return fail('genesis_key_not_current');
+        if(k.provenance!==verified.provenance||(k.provenance==='SYNTHETIC_TEST'&&!opts.allowSynthetic))return fail('genesis_key_not_current');
+        await tx`SELECT 1 FROM iam.authority_grant g JOIN iam.membership m ON m.tenant_id=g.tenant_id AND m.id=g.membership_id
+          WHERE m.tenant_id=${i.tenantId} AND m.principal_id=${i.actorId} AND g.scope_id=${i.scopeId} AND g.action_key='pol.genesis.intent' FOR SHARE OF g`;
         const decision=await produceAuthorityDecision(tx,{tenantId:i.tenantId,principalId:i.actorId,scopeId:i.scopeId,action:'pol.genesis.intent',at});
+        const [auth]=await tx<{ok:boolean}[]>`SELECT pol.authorized_at(${i.tenantId}::uuid,${i.actorId}::uuid,${i.scopeId}::uuid,'pol.genesis.intent',clock_timestamp()) AS ok`;
+        if(!auth?.ok)return fail('genesis_authority_not_current');
         const id=randomUUID();
-        await tx`INSERT INTO pol.genesis_route (id,tenant_id,scope_id,family_key,schema_version,route_version,definition_hash,intent_digest,intent_actor_id,authority_decision_id,verification_receipt_id,created_at,expires_at)
+        await tx`INSERT INTO pol.genesis_route (id,tenant_id,scope_id,family_key,schema_version,route_version,definition_hash,intent_digest,intent_actor_id,authority_decision_id,verification_receipt_id,created_at,expires_at,signing_key_id,key_head_chain)
           VALUES (${id},${i.tenantId},${i.scopeId},'APPROVAL',${i.schemaVersion},${i.routeVersion},${i.definitionHash},${verified.digest},${i.actorId},${decision},${verificationReceiptId},${at},
-            timestamptz 'epoch'+${i.expiresAt}::bigint*interval '1 microsecond')`;
+            timestamptz 'epoch'+${i.expiresAt}::bigint*interval '1 microsecond',${verified.keyId},${k.head})`;
         return {routeId:id,intentDigest:verified.digest,routeVersion:i.routeVersion,keyId:verified.keyId,provenance:verified.provenance};
       });
     },

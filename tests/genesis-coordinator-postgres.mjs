@@ -44,6 +44,7 @@ const operationalCoordinator=createGenesisCoordinator(sql,operational,{});
 const mkIntent=(over={})=>{const issued=BigInt(Date.now()-60_000)*1000n;return {tenantId:T,scopeId:R,familyKey:'APPROVAL',schemaVersion:'fixture.v1',definitionHash:ev.hash,routeVersion:GENESIS_ROUTE_VERSION,actorId:SIGN,
   issuedAt:String(issued),expiresAt:String(issued+BigInt(DAY)*1000n),nonce:uuid().replaceAll('-',''),...over};};
 const signed=(i,k=K,kid=keyId)=>({intent:i,keyId:kid,signature:k.sign(intentDigest(i))});
+const code=async p=>{try{await p;}catch(e){return e?.code??e?.message;}throw new Error('expected rejection');};
 const results={};
 const countRoutes=async()=>(await sql`SELECT count(*)::int n FROM pol.genesis_route WHERE tenant_id=${T}`)[0].n;
 results.negatives={
@@ -79,5 +80,31 @@ for(const [name,principal] of [['no_grant',NOGRANT],['deny_overrides_allow',DENI
   results.authority[name]=await msg(coordinator.openRoute({signed:signed(mkIntent({actorId:principal}),k,kid),verificationReceiptId:ev.receipt}));
 }
 for(const [k,v] of Object.entries(results.authority))assert.equal(v,'23514',k);
+// R3: the route binds the exact signing key and the key's event-chain head that were proved active inside the same transaction.
+const [head]=await sql`SELECT e.chain FROM sas.platform_trust_key k JOIN sas.platform_trust_key_event e ON e.key_ref=k.id WHERE k.key_id=${keyId} ORDER BY e.seq DESC LIMIT 1`;
+assert.equal(row.signing_key_id,keyId);assert.equal(row.key_head_chain,head.chain);
+results.key_evidence_bound=true;
+// R3: everything the signature relied on is re-proved atomically at the write. The resolver below answers "active" and THEN the key is revoked
+// (a revocation that lands between verification and the SQL transaction); expiry and later authority loss are raced the same way.
+const K2=mk(),{keyId:kid2}=parsePublicKey(K2.pub);
+await synth.enroll({enrollerId:OWNER,principalId:SIGN,rootRecordId:root,publicKey:K2.pub,provenance:'SYNTHETIC_TEST',proofSignature:K2.sign(enrollmentDigest({keyId:kid2,principalId:SIGN,rootRecordId:root,enrolledBy:OWNER}))});
+await synth.verify({witnessId:WITNESS,keyId:kid2,observedFingerprint:kid2});await synth.activate({actorId:OWNER,keyId:kid2});
+const racing=(after)=>createGenesisCoordinator(sql,{resolve:async(k,at)=>{const r=await synth.resolve(k,at);await after();return r;}},{allowSynthetic:true});
+const decisionsBefore=(await sql`SELECT count(*)::int n FROM iam.scope_decision WHERE tenant_id=${T}`)[0].n,routesBefore=await countRoutes();
+results.atomic_revalidation={
+  revoked_between_verify_and_write:await msg(racing(()=>synth.revoke({actorId:OWNER,keyId:kid2,reasonDigest:hex('9')})).openRoute({signed:signed(mkIntent(),K2,kid2),verificationReceiptId:ev.receipt})),
+  expired_between_verify_and_write:await msg(racing(()=>new Promise(r=>setTimeout(r,700))).openRoute({signed:signed(mkIntent({issuedAt:String(BigInt(Date.now()-1000)*1000n),expiresAt:String(BigInt(Date.now()+300)*1000n)}),K,keyId),verificationReceiptId:ev.receipt})),
+};
+assert.equal(results.atomic_revalidation.revoked_between_verify_and_write,'genesis_key_not_current');
+assert.equal(results.atomic_revalidation.expired_between_verify_and_write,'genesis_intent_expired');
+// authority revoked between verification and write (DENY grant effective immediately): refused atomically with no decision left behind
+const denyAfter=()=>sql`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+  VALUES (${uuid()},${T},1,${vf},${vf},${m.sign},'pol.genesis.intent',${R},NULL,NULL,${new Date(Date.now()-50)},NULL,NULL,'DENY')`;
+results.atomic_revalidation.authority_revoked_between_verify_and_write=await msg(racing(denyAfter).openRoute({signed:signed(mkIntent(),K,keyId),verificationReceiptId:ev.receipt}));
+assert.equal(results.atomic_revalidation.authority_revoked_between_verify_and_write,'23514');
+assert.equal(await countRoutes(),routesBefore,'no raced refusal may leave a route');
+assert.equal((await sql`SELECT count(*)::int n FROM iam.scope_decision WHERE tenant_id=${T}`)[0].n,decisionsBefore,'no raced refusal may leave an authority decision');
+// mismatched key evidence cannot be inserted: the two columns are all-or-nothing and shape-checked
+results.key_evidence_constraints={half:await code(sql`UPDATE pol.genesis_route SET signing_key_id=NULL WHERE id=${route.routeId}`)};
 console.log(JSON.stringify({genesis_coordinator:'pass',...results}));
 await sql.end();

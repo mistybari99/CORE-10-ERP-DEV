@@ -112,6 +112,16 @@ export function createTrustAnchorService(store:TrustStore,opts:TrustOptions={}){
         return {principalId:k.principalId,spki:k.spki,provenance:k.provenance};
       });
     },
+    // Scoped read: only a participant in THIS key's ceremony may read its history: the key holder, its enroller, any actor/witness recorded on
+    // an event, or the root-record principal/witness. Everyone else (including other authenticated users) gets the uniform refusal.
+    async historyFor(keyId:string,requesterId:string):Promise<{ok:boolean;events:readonly TrustEvent[]}>{
+      if(!isUuid(requesterId))return {ok:false,events:[]};
+      return store.transaction(async tx=>{const k=await tx.key(keyId);if(!k)return {ok:false,events:[]};
+        const e=await tx.events(k.id),root=await tx.root(k.rootRecordId);
+        const who=new Set<string>([k.principalId,k.enrolledBy,...e.flatMap(x=>[x.actorId,...(x.witnessId?[x.witnessId]:[])]),...(root?[root.rootPrincipalId,root.witnessPrincipalId]:[])]);
+        if(!who.has(requesterId))return {ok:false,events:[]};
+        return {ok:verifyEventChain(e),events:e};});
+    },
     async history(keyId:string):Promise<{ok:boolean;events:readonly TrustEvent[]}>{
       return store.transaction(async tx=>{const k=await tx.key(keyId);if(!k)return {ok:false,events:[]};const e=await tx.events(k.id);return {ok:verifyEventChain(e),events:e};});
     }
