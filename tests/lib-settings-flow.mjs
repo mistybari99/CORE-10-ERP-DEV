@@ -7,9 +7,9 @@ import {ORDINARY_ROUTE_DIGEST} from '../src/policy-lifecycle-postgres.ts';
 export const hex=c=>c.repeat(64),DAY=86_400_000;
 export const code=async p=>{try{await p;}catch(e){return e?.code??e?.message;}throw new Error('expected rejection');};
 
-export async function seedPlan(admin,P,PLAN){
+export async function seedPlan(admin,P,PLAN,subjects={}){
   await admin.begin(async tx=>{
-    for(const [k,p] of Object.entries(P))await tx`INSERT INTO iam.principal VALUES (${p},1,now(),now(),${'synthetic-'+k},'ACTIVE')`;
+    for(const [k,p] of Object.entries(P))await tx`INSERT INTO iam.principal VALUES (${p},1,now(),now(),${subjects[k]??'synthetic-'+k},'ACTIVE')`;
     await tx`INSERT INTO sas.plan_version (id,version,created_at,updated_at,plan_key,monthly_cost,currency,definition,revision,effective_from,term_kind,price_basis,billing_interval,price)
       VALUES (${PLAN},1,now(),now(),'fixture',0,'BDT',${tx.json({family:'SAAS_PLAN',schema_version:'fixture.v1',artifact_hash:hex('a'),effective_from:'2026-01-01T00:00:00Z',parameters:{}})},1,now(),'synthetic','synthetic','synthetic',0)`;
   });
@@ -45,9 +45,9 @@ export function makeFlow({admin,writer,rt,service,tok,P,A,ACTION,seedEvidence,K,
     await admin`INSERT INTO pol.genesis_route ${admin(route)}`;
     genesis={route,asRoute:{id:route.id,routeVersion:route.route_version,intentDigest:route.intent_digest}};
   }
-  // Propose params -> reviewed -> published -> adopted. Returns the identifiers. `window.effectiveTo` bounds the policy window (expiry).
-  async function propose_review_publish_adopt(p,{effectiveTo=null,adopt=true}={}){
-    const v=await service.propose(tok('owner'),A.T,A.R,ACTION,false,p);
+  // Independent review of an ALREADY-PROPOSED version, up to (not including) the application-side publication: definition registered, publication
+  // request approved. Administrator-side (native review writers). Returns exactly what the application-side publisher must be handed.
+  async function reviewForPublication(v,{effectiveTo=null}={}){
     const ev=await seedEvidence(A.T,A.R,A.vf,{key:'flow-v'+(++n)+'-'+uuid().slice(0,4),body:settingsArtifactBytes(v.parameters).toString('utf8')});
     if(ev.hash!==v.artifactHash)throw new Error('artifact hash mismatch');
     if(!genesis&&!ordinaryPolicy)await genesisSetup(ev);
@@ -62,8 +62,14 @@ export function makeFlow({admin,writer,rt,service,tok,P,A,ACTION,seedEvidence,K,
     const pr=await writer.requestPublishPolicy({tenantId:A.T,scopeId:A.R,requesterId:P.req,definitionHash:ev.hash,ruleDefinitionId:definitionId,policyKind:'approval_settings:'+v.id,proofId:ev.receipt,
       effectiveFrom:iso(effFrom),validUntil:new Date(Date.now()+DAY),settings:{versionId:v.id,proposalDigest:v.proposalDigest,actionKey:ACTION},...(ord?{}:{genesisRoute:genesis.asRoute})});
     const ps=await stageOf(pr.requestId);const p1=await vote(pr.requestId,ps,'rev1',1);await vote(pr.requestId,ps,'rev2',2);
-    const pub=await rt.life.publishSettings({authorization:tok('publisher'),tenantId:A.T,scopeId:A.R,actionKey:ACTION,settingsVersionId:v.id,approvalId:p1.decisionId,ruleDefinitionId:definitionId,
-      proofId:ev.receipt,effectiveFrom:effFrom,effectiveTo,schemaVersion:'fixture.v1'});
+    return {ev,definitionId,effFrom,effectiveTo,approvalId:p1.decisionId,proofId:ev.receipt,schemaVersion:'fixture.v1'};
+  }
+  // Propose params -> reviewed -> published -> adopted. Returns the identifiers. `effectiveTo` bounds the policy window (expiry).
+  async function propose_review_publish_adopt(p,{effectiveTo=null,adopt=true}={}){
+    const v=await service.propose(tok('owner'),A.T,A.R,ACTION,false,p);
+    const {ev,definitionId,effFrom,approvalId,proofId,schemaVersion}=await reviewForPublication(v,{effectiveTo});
+    const pub=await rt.life.publishSettings({authorization:tok('publisher'),tenantId:A.T,scopeId:A.R,actionKey:ACTION,settingsVersionId:v.id,approvalId,ruleDefinitionId:definitionId,
+      proofId,effectiveFrom:effFrom,effectiveTo,schemaVersion});
     await sleep(Math.max(0,effFrom.getTime()-Date.now()+300));
     let ad=null;if(adopt)ad=await rt.life.adopt({authorization:tok('adopter'),tenantId:A.T,scopeId:A.R,actionKey:ACTION,publicationId:pub.publicationId});
     if(adopt&&!ordinaryPolicy)ordinaryPolicy=pub.policyVersionId;
@@ -77,5 +83,5 @@ export function makeFlow({admin,writer,rt,service,tok,P,A,ACTION,seedEvidence,K,
       last=await writer.review({tenantId:A.T,requestId:rq.requestId,stageId:st,reviewerId:P[by],decision:'APPROVE',reason:'synthetic',authorityDecisionId:d,policyVersionId,routePolicyDigest:ORDINARY_ROUTE_DIGEST,version:i+1});}
     return {requestId:rq.requestId,state:last.request};
   }
-  return {propose_review_publish_adopt,approveEffect,decide,get ordinaryPolicy(){return ordinaryPolicy;}};
+  return {propose_review_publish_adopt,reviewForPublication,approveEffect,decide,get ordinaryPolicy(){return ordinaryPolicy;},set ordinaryPolicy(x){ordinaryPolicy=x;}};
 }

@@ -11,16 +11,9 @@ from playwright.sync_api import sync_playwright, expect
 from visibility_check import check_initial_visibility
 
 
-def exercise_session_shell(directory, node, credentials):
-    endpoint = directory / "shell.sock"
-    deadline = time.monotonic() + 25
-    while not endpoint.is_socket():
-        if node.poll() is not None:
-            return False
-        if time.monotonic() >= deadline:
-            raise RuntimeError("registered session fixture did not expose its private socket")
-        time.sleep(.05)
-
+def make_relay(directory, app_post_prefix=None):
+    """Relay handler between the host browser and the isolated app/provider sockets.
+    Only the exact shell assets, the session probe and (optionally) POSTs under one fixed prefix reach the app."""
     class PrivateConnection(HTTPConnection):
         def connect(self):
             self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -35,8 +28,9 @@ def exercise_session_shell(directory, node, credentials):
                          "/auth-client.js", "/locales.json", "/api/v1/session"}
             provider_posts = {"/auth/v1/token?grant_type=password", "/auth/v1/token?grant_type=refresh_token",
                               "/auth/v1/logout?scope=local"}
+            app_post = app_post_prefix is not None and self.command == "POST" and self.path.startswith(app_post_prefix) and "?" not in self.path
             if not ((self.command == "GET" and self.path in app_reads) or
-                    (self.command == "POST" and self.path in provider_posts)):
+                    (self.command == "POST" and self.path in provider_posts) or app_post):
                 self.send_error(404)
                 return
             provider = self.path.startswith("/auth/v1/")
@@ -64,6 +58,21 @@ def exercise_session_shell(directory, node, credentials):
 
         def log_message(self, *args):
             pass
+
+    return Relay
+
+
+def exercise_session_shell(directory, node, credentials):
+    endpoint = directory / "shell.sock"
+    deadline = time.monotonic() + 25
+    while not endpoint.is_socket():
+        if node.poll() is not None:
+            return False
+        if time.monotonic() >= deadline:
+            raise RuntimeError("registered session fixture did not expose its private socket")
+        time.sleep(.05)
+
+    Relay = make_relay(directory)
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Relay) as relay:
         relay.app_socket = "shell.sock"
