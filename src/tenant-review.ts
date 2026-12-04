@@ -8,6 +8,7 @@ import { classificationSubjectKind, classificationIntentVersion, validClassifica
 const target = 'RegisterRuleDefinition' as const;
 // work/integration/final/review_targets.json#/targets/13
 const intentVersion = '0.11-part02-e10-design-candidate-pol-intent-1' as const;
+export const r2DefinitionIntentVersion = '0.1-cp0024-r2-design-registerruledefinition-pol-intent-1' as const;
 type Action = 'RequestAction' | 'ReviewAction';
 interface Envelope<A extends Action> {
   readonly command_id: string; readonly tenant_id: string; readonly scope_id: string;
@@ -26,7 +27,7 @@ interface Definition {
 }
 interface Intent {
   readonly action_key: typeof target; readonly scope_id: string; readonly reason: string;
-  readonly requested_payload: {readonly action_key: typeof target; readonly schema_version: typeof intentVersion;
+  readonly requested_payload: {readonly action_key: typeof target; readonly schema_version: typeof intentVersion | typeof r2DefinitionIntentVersion;
     readonly payload: Definition};
   readonly evidence_ids?: readonly string[]; readonly source_expected_version?: number; readonly scenario_decision_version_id?: string;
 }
@@ -64,18 +65,26 @@ const definition: Rule = v=>closed<Definition>(v,{
   family_key:key,version_key:key,scope_id:isUuid,schema_version:key,definition_artifact_id:isUuid,
   definition_hash:nativeEnvelopeRules.payload_hash,effective_from:nativeEnvelopeRules.occurred_at,evidence_intent_id:isUuid,
 },{effective_to:nativeEnvelopeRules.occurred_at});
-const nestedIntent: Rule = v=>closed<Intent['requested_payload']>(v,{
-  action_key:v=>v===target,schema_version:v=>v===intentVersion,payload:definition,
+const nestedIntentFor = (selectedVersion:string):Rule => v=>closed<Intent['requested_payload']>(v,{
+  action_key:v=>v===target,schema_version:v=>v===selectedVersion,payload:definition,
 },{});
 
-export function parseDefinitionReviewIntent(input: unknown) {
+function parseDefinitionIntent(input:unknown, selectedVersion:string) {
   const request=wire<'RequestAction',Intent>(input,'RequestAction',{
-    action_key:v=>v===target,scope_id:isUuid,requested_payload:nestedIntent,reason,
+    action_key:v=>v===target,scope_id:isUuid,requested_payload:nestedIntentFor(selectedVersion),reason,
   },{evidence_ids:uniqueIds,source_expected_version:version,scenario_decision_version_id:isUuid});
   const scope=request.envelope.scope_id.toLowerCase();
   if (request.payload.scope_id.toLowerCase()!==scope || request.payload.requested_payload.payload.scope_id.toLowerCase()!==scope) {
     throw new TypeError('invalid_review_scope');
   }
+  return request;
+}
+
+export function parseDefinitionReviewIntent(input:unknown) {return parseDefinitionIntent(input,intentVersion);}
+// The selected R02 registration intent is separate from the historical wire.
+export function parseR2ApprovalDefinitionReviewIntent(input:unknown) {
+  const request=parseDefinitionIntent(input,r2DefinitionIntentVersion);
+  if(request.payload.requested_payload.payload.family_key!=="APPROVAL")throw new TypeError("invalid_approval_family");
   return request;
 }
 
