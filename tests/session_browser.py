@@ -31,7 +31,7 @@ def exercise_session_shell(directory, node, credentials):
         # Relay bytes to either the shipped application or the real provider.
         # Never add an Authorization header; only the browser SDK supplies it.
         def forward(self):
-            app_reads = {"/", "/styles.css", "/shell.js", "/availability.js", "/provider-fetch.js",
+            app_reads = {"/", "/styles.css", "/shell.js", "/availability.js", "/approval-settings.js", "/provider-fetch.js",
                          "/auth-client.js", "/locales.json", "/api/v1/session"}
             provider_posts = {"/auth/v1/token?grant_type=password", "/auth/v1/token?grant_type=refresh_token",
                               "/auth/v1/logout?scope=local"}
@@ -143,6 +143,8 @@ def exercise_session_shell(directory, node, credentials):
                 expect(availability).to_be_hidden()
                 browser.close()
         except Exception:
+            if os.environ.get("C10_DEBUG"):
+                import traceback; traceback.print_exc()
             # Never surface SDK traffic, form data, or browser action arguments.
             raise RuntimeError("ordinary browser provider sign-in, session or sign-out check failed") from None
         finally:
