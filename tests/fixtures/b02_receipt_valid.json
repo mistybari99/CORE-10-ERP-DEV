@@ -1,0 +1,81 @@
+{
+ "approval_state_postgres": {
+  "http_route": {
+   "bad_content_type": 400,
+   "client_mandatory_flag": 400,
+   "cross_tenant": 403,
+   "default_denied": 403,
+   "forged": 403,
+   "get_method": 403,
+   "no_auth": 401,
+   "oversize": 400,
+   "resolver_unknown": 403,
+   "resolver_unknown_catalog": 403,
+   "unknown_field": 400,
+   "unknown_op": 403,
+   "waive_mandatory": 403
+  },
+  "no_policy_or_authority_created": true,
+  "origination": "pass",
+  "origination_negatives": {
+   "delete_receipt": "23514",
+   "delete_record": "23514",
+   "foreign_scope": "23503",
+   "insert_adopted": "23514",
+   "regress": "23514",
+   "rewrite_digest": "23514",
+   "skip_stage": "23514",
+   "truncate_receipt": "23514",
+   "truncate_record": "23514",
+   "update_receipt": "23514",
+   "update_without_receipt": "23514"
+  },
+  "restore": {
+   "fk_unvalidated_over_total": "0/160",
+   "result": "normal dump restored"
+  },
+  "settings": "pass",
+  "settings_negatives": {
+   "audit_update": "23514",
+   "bad_action_key": "23514",
+   "delete": "23514",
+   "foreign_scope": "23503",
+   "mismatched_audit": "23514",
+   "missing_audit": "23514",
+   "skipped_version": "23514",
+   "time_regression": "23514",
+   "truncate": "23514",
+   "update": "23514",
+   "withdrawn_after_withdrawn": "23514",
+   "wrong_prior_chain": "23514",
+   "wrong_supersedes": "23514"
+  }
+ },
+ "native_review_postgres": {
+  "contention_and_command_idempotency": "pass",
+  "create_replay_conflict": "pass",
+  "held_writer_fails_closed_and_rolls_back": "pass",
+  "negative_authority_scope_version": "pass",
+  "quorum_replay_immutability_no_effect": "pass",
+  "rollback_on_revalidation_failure": "pass",
+  "tampered_receipt_rejected": "pass",
+  "tenant_isolation": "pass"
+ },
+ "owned_provisioning_postgres": {
+  "approval_negatives": "pass",
+  "concurrency_single_consumption": "pass",
+  "happy_replay_conflict_immutability": "pass",
+  "legacy_receipts_and_no_general_completed": "pass",
+  "partial_failure_fabrication_sources": "pass",
+  "rejection_reasons": {
+   "conflicting_replay": "owned_provisioning_held",
+   "foreign_tenant_approval": "23514",
+   "no_approval": "23514",
+   "receipt_update": "23514"
+  },
+  "restore": {
+   "fk_unvalidated_over_total": "0/160",
+   "result": "normal dump restored without NOT VALID, replica role or disabled guards; counts and content equal; 026 guards present, enabled and enforcing"
+  }
+ }
+}

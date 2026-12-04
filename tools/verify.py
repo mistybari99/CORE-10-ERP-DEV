@@ -18,13 +18,10 @@ for command in [
         receipt = json.loads(result.stdout)
         if not isinstance(receipt, dict):
             raise ValueError('PostgreSQL must emit one JSON receipt object')
-        # B02 candidate gates: the real-database review and owned-provisioning suites must report every scenario as pass.
-        for gate in ('native_review_postgres', 'owned_provisioning_postgres', 'approval_state_postgres'):
-            scenarios = receipt.get(gate)
-            if not isinstance(scenarios, dict) or not scenarios:
-                raise ValueError('B02 gate missing from PostgreSQL receipt: ' + gate)
-            failed = [k for k, v in scenarios.items() if isinstance(v, str) and v != 'pass']
-            if failed:
-                raise ValueError('B02 gate scenarios not passing: ' + gate + ' ' + ','.join(failed))
+        # B02 candidate gates: every required scenario, negative-code set, route result and restored FK count is validated by name.
+        sys.path.insert(0, str(root / 'tools'))
+        import b02_gates
+        b02_gates.validate(receipt)
+        subprocess.run([sys.executable, '-m', 'unittest', 'tests.test_b02_gates'], cwd=root, check=True)
     else:
         subprocess.run(command,cwd=root,check=True)
