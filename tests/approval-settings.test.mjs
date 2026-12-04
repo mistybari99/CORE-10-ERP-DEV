@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {approvalSettingsCatalog,createApprovalSettingsService,verifySettingsChain} from '../src/approval-settings.ts';
+import {approvalSettingsCatalog,createApprovalSettingsService,verifySettingsChain,effectivenessFrom} from '../src/approval-settings.ts';
 // Synthetic in-memory store and authority only. Values below are test fixtures, not recommendations.
 const id=n=>`cccc0000-0000-4000-8000-${String(n).padStart(12,'0')}`;const T=id(1),S=id(2),OWNER=id(9),ACTION='fixture.purchase';
 const params=(o={})=>({action_key:ACTION,threshold_amount:'42',currency:'XTS',reviewer_role_keys:['fixture.review'],independent:true,expiry_minutes:11,...o});
@@ -47,3 +47,20 @@ test('tampered or foreign history holds the scope; histories do not leak across 
   w.rows[0].proposalDigest='f'.repeat(64);assert.equal((await svc.history(T,S,ACTION)).status,'HELD');assert.equal(await svc.status(T,S,ACTION,async()=>true),'SETUP_REQUIRED');
   await assert.rejects(svc.propose('owner.PROPOSE',T,S,ACTION,true,params({threshold_amount:'60'})));assert.equal(w.rows.length,2);
   assert.equal((await svc.history('bad',S,ACTION)).status,'HELD');});
+
+test('effectivenessFrom: only a CURRENT_QUALIFIED release backing the version makes it effective; every other case is not effective',async()=>{
+  const {svc}=setup();const v=await svc.propose('owner.PROPOSE',T,S,ACTION,true,params());let verdict='CURRENT_QUALIFIED';let seen;
+  const coord={async verifyCurrent(t,r,at){seen=[t,r,at];return {status:verdict};}};
+  assert.equal(await effectivenessFrom(coord,()=>id(900),()=>'5')(v),true);assert.deepEqual(seen,[T,id(900),'5']);
+  assert.equal(await effectivenessFrom(coord,()=>null,()=>'5')(v),false);assert.equal(await effectivenessFrom(coord,()=>'not-a-uuid',()=>'5')(v),false);
+  verdict='HELD';assert.equal(await effectivenessFrom(coord,()=>id(900),()=>'5')(v),false);
+  assert.equal(await svc.status(T,S,ACTION,effectivenessFrom(coord,()=>id(900),()=>'5')),'PROPOSED');
+  verdict='CURRENT_QUALIFIED';assert.equal(await svc.status(T,S,ACTION,effectivenessFrom(coord,()=>id(900),()=>'5')),'EFFECTIVE');
+});
+test('authorizeRead needs current READ authority; no authority, forged tokens, or an unconfigured service never authorize',async()=>{
+  const {svc,w}=setup();w.grant=true;
+  assert.equal(await svc.authorizeRead('owner.READ',T,S,ACTION),true);assert.equal(await svc.authorizeRead('forged',T,S,ACTION),false);
+  assert.equal(await svc.authorizeRead('',T,S,ACTION),false);assert.equal(await svc.authorizeRead('owner.READ','x',S,ACTION),false);
+  w.grant=false;assert.equal(await svc.authorizeRead('owner.READ',T,S,ACTION),false);
+  assert.equal(await setup({authority:false}).svc.authorizeRead('owner.READ',T,S,ACTION),false);
+});

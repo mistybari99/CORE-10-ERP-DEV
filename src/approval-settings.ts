@@ -38,7 +38,7 @@ export interface SettingsTx {
 export interface SettingsStore {transaction<T>(work:(tx:SettingsTx)=>Promise<T>):Promise<T>;}
 export interface SettingsAuthority {
   // Trusted server dependency: current signed Owner authority for this tenant/scope and operation. Never wire-supplied.
-  authorize(authorization:string,tenantId:string,scopeId:string,operation:'PROPOSE'|'WITHDRAW'):Promise<{actorId:string;authorityDecisionId:string;observedAt:string}|null>;
+  authorize(authorization:string,tenantId:string,scopeId:string,operation:'PROPOSE'|'WITHDRAW'|'READ'):Promise<{actorId:string;authorityDecisionId:string;observedAt:string}|null>;
 }
 export type SettingsStatus='SETUP_REQUIRED'|'PROPOSED'|'EFFECTIVE';
 const fail=():never=>{throw new TypeError('approval_settings_held');};
@@ -90,6 +90,13 @@ export function createApprovalSettingsService(store:SettingsStore,authority?:Set
         const last=rows.at(-1);if(!last||last.state!=='PROPOSED')return fail();
         return {state:'WITHDRAWN' as const,digest:last.proposalDigest,parameters:last.parameters,base:last.basePolicyVersionId};});
     },
+    // Reads are tenant-private: current signed authority for READ on this tenant/scope is required before anything is returned.
+    async authorizeRead(authorization:string,tenantId:string,scopeId:string,actionKey:string):Promise<boolean>{
+      try{if(!authority||typeof authorization!=='string'||!authorization.length)return false;ctx(tenantId,scopeId,actionKey);
+        const who=await authority.authorize(authorization,tenantId,scopeId,'READ');
+        return !!who&&isUuid(who.actorId)&&isUuid(who.authorityDecisionId)&&micros(who.observedAt)>0n;
+      }catch{return false;}
+    },
     // Read-only history and audit. Chain failure or a foreign row reports HELD data, never partial history.
     async history(tenantId:string,scopeId:string,actionKey:string):Promise<Readonly<{status:'OK';versions:readonly SettingsVersion[]}>|Readonly<{status:'HELD'}>>{
       try{ctx(tenantId,scopeId,actionKey);
@@ -109,4 +116,13 @@ export function createApprovalSettingsService(store:SettingsStore,authority?:Set
       return 'PROPOSED';
     }
   };
+}
+
+// Effectiveness is never decided here. This adapter lets the route/status ask the origination coordinator whether the
+// release backing a settings version is ADOPTED, same-tenant, fresh and currently authorized (verifyCurrent).
+// `releaseOf` maps a version to its published release (null => no release => never effective). No mapping is invented.
+export function effectivenessFrom(coordinator:{verifyCurrent(tenantId:string,releaseId:string,observedAt:string):Promise<{status:string}>},
+  releaseOf:(v:Readonly<SettingsVersion>)=>string|null,now:()=>string):(v:Readonly<SettingsVersion>)=>Promise<boolean>{
+  return async v=>{const release=releaseOf(v);if(!release||!isUuid(release))return false;
+    return (await coordinator.verifyCurrent(v.tenantId,release,now())).status==='CURRENT_QUALIFIED';};
 }

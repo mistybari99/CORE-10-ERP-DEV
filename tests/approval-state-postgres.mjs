@@ -10,6 +10,7 @@ import {createApprovalSettingsService,verifySettingsChain} from '../src/approval
 import {createPostgresSettingsStore} from '../src/approval-settings-postgres.ts';
 import {createApprovalOriginationCoordinator} from '../src/native-approval-origination.ts';
 import {createPostgresOriginStore} from '../src/native-approval-origination-postgres.ts';
+import {createApp} from '../src/server.ts';
 
 const [socketDir,database]=process.argv.slice(2);
 const sql=postgres({host:socketDir,user:'postgres',database,max:8,onnotice:()=>{}});
@@ -152,5 +153,57 @@ const holds=await sql`SELECT (SELECT count(*)::int FROM pol.registered_definitio
 assert.deepEqual({...holds[0]},{rd:0,pv:0,rv:0,ar:0});
 results.origination='pass';
 results.no_policy_or_authority_created=true;
+// ---------- HTTP route over the real store: authorization, trusted derivation, denial-by-default ----------
+const HA='http.settings';let mandatoryOf=()=>true;
+const httpAuthority={async authorize(auth,t,s,op){return auth==='Bearer owner-a'&&t===A.t&&s===A.s?{actorId:OWNER,authorityDecisionId:uuid(),observedAt:String(clock++)}:null;}};
+const httpSettings=createApprovalSettingsService(createPostgresSettingsStore(sql),httpAuthority);
+const listen=app=>new Promise(r=>{const srv=app.listen(0,'127.0.0.1',()=>r(srv));});
+const bare=await listen(createApp());
+const wired=await listen(createApp(undefined,{approvalSettings:{service:httpSettings,mandatoryReview:async()=>mandatoryOf()}}));
+const call=(srv,path,{method='POST',auth='Bearer owner-a',body={},type='application/json',raw}={})=>fetch(`http://127.0.0.1:${srv.address().port}/api/v1/approval-settings/${path}`,
+  {method,headers:{...(auth?{authorization:auth}:{}),'content-type':type},...(method==='POST'?{body:raw??JSON.stringify(body)}:{})}).then(async r=>({status:r.status,json:await r.json().catch(()=>null)}));
+const ident={tenant_id:A.t,scope_id:A.s,action_key:HA};
+const count=async()=>(await sql`SELECT count(*)::int n FROM pol.approval_settings_version WHERE action_key=${HA}`)[0].n;
+const httpR={};
+httpR.default_denied=(await call(bare,'propose',{body:{...ident,parameters:params({action_key:HA})}})).status;           // no dependencies wired => denied
+httpR.no_auth=(await call(wired,'propose',{auth:null,body:{...ident,parameters:params()}})).status;
+httpR.forged=(await call(wired,'propose',{auth:'Bearer forged',body:{...ident,parameters:params({action_key:HA})}})).status;
+httpR.cross_tenant=(await call(wired,'propose',{body:{tenant_id:B.t,scope_id:B.s,action_key:HA,parameters:params({action_key:HA})}})).status;
+httpR.client_mandatory_flag=(await call(wired,'propose',{body:{...ident,mandatory_review:false,parameters:params({action_key:HA})}})).status;
+httpR.unknown_field=(await call(wired,'propose',{body:{...ident,extra:1,parameters:params({action_key:HA})}})).status;
+httpR.bad_content_type=(await call(wired,'propose',{type:'text/plain',body:{}})).status;
+httpR.oversize=(await call(wired,'propose',{raw:JSON.stringify({pad:'x'.repeat(70000)})})).status;
+httpR.get_method=(await call(wired,'propose',{method:'GET'})).status;
+httpR.unknown_op=(await call(wired,'nope',{body:ident})).status;
+mandatoryOf=()=>true;
+httpR.waive_mandatory=(await call(wired,'propose',{body:{...ident,parameters:params({action_key:HA,independent:false})}})).status;
+mandatoryOf=()=>null;
+httpR.resolver_unknown=(await call(wired,'propose',{body:{...ident,parameters:params({action_key:HA})}})).status;
+httpR.resolver_unknown_catalog=(await call(wired,'catalog',{body:ident})).status;
+mandatoryOf=()=>true;
+assert.deepEqual(httpR,{default_denied:403,no_auth:401,forged:403,cross_tenant:403,client_mandatory_flag:400,unknown_field:400,bad_content_type:400,oversize:400,get_method:403,unknown_op:403,waive_mandatory:403,resolver_unknown:403,resolver_unknown_catalog:403});
+assert.equal(await count(),0); // every refusal left no row
+const cat=await call(wired,'catalog',{body:ident});
+assert.equal(cat.status,200);assert.equal(cat.json.mandatory_review,true);
+assert.deepEqual(cat.json.fields.find(f=>f.field==='independent').options.map(o=>o.id),['independent.required']); // alternative removed because the SERVER says review is mandatory
+mandatoryOf=()=>false;
+assert.deepEqual((await call(wired,'catalog',{body:ident})).json.fields.find(f=>f.field==='independent').options.map(o=>o.id),['independent.required','independent.not_required']);
+mandatoryOf=()=>true;
+assert.equal((await call(wired,'catalog',{auth:'Bearer forged',body:ident})).status,403); // reads need authority too
+assert.equal((await call(wired,'history',{auth:'Bearer forged',body:ident})).status,403);
+assert.equal((await call(wired,'status',{auth:null,body:ident})).status,401);
+assert.equal((await call(wired,'status',{body:ident})).json.status,'SETUP_REQUIRED');
+const p1=await call(wired,'propose',{body:{...ident,parameters:params({action_key:HA})}});
+assert.equal(p1.status,201);assert.equal(p1.json.version.state,'PROPOSED');assert.equal(JSON.stringify(p1.json).includes('authority'),false);
+assert.equal(await count(),1);
+assert.equal((await call(wired,'status',{body:ident})).json.status,'PROPOSED'); // no isEffective wired => never EFFECTIVE
+assert.equal((await call(wired,'propose',{body:{...ident,parameters:params({action_key:HA})}})).status,403); // identical open proposal
+const hh=await call(wired,'history',{body:ident});assert.equal(hh.status,200);assert.equal(hh.json.versions.length,1);
+const wdh=await call(wired,'withdraw',{body:ident});assert.equal(wdh.status,200);assert.equal(wdh.json.version.state,'WITHDRAWN');
+assert.equal((await call(wired,'status',{body:ident})).json.status,'SETUP_REQUIRED');
+assert.equal(await count(),2);
+await new Promise(r=>bare.close(r));await new Promise(r=>wired.close(r));
+results.http_route=httpR;
+
 console.log(JSON.stringify(results));
 await sql.end();
