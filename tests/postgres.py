@@ -248,6 +248,45 @@ def run_suite(socket_dir):
         psql('CREATE DATABASE b02_runtime'); psql(migration, db='b02_runtime')
         runtime_compose = json.loads(subprocess.run(['node', str(root/'tests/runtime-compose.mjs'), str(socket_dir),
             'b02_runtime'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        # CP07: restricted runtime. Both PostgreSQL tests connect ONLY as actual least-privilege LOGIN roles; each database is then dumped WITH owners
+        # (the c10_* roles pre-exist in the cluster) and restored: ownership, ACLs, RLS policies, SECURITY DEFINER flags and search paths must be identical,
+        # constraints validated, and the restricted behaviour must hold on the restored copy.
+        owner_census = """SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (
+          SELECT 'fn:'||p.oid::regprocedure::text||':'||pg_get_userbyid(p.proowner)||':'||p.prosecdef||':'||coalesce(array_to_string(p.proconfig,','),'')||':'||coalesce(p.proacl::text,'') AS x
+            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation')
+            AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='i') -- implicit range/multirange members: pg_dump never carries their ACLs; schema USAGE (not granted to PUBLIC) is what bounds them
+          UNION ALL SELECT 'policy:'||schemaname||'.'||tablename||':'||policyname||':'||roles::text||':'||cmd||':'||coalesce(qual,'')||':'||coalesce(with_check,'') FROM pg_policies
+          UNION ALL SELECT 'tbl:'||c.oid::regclass::text||':'||pg_get_userbyid(c.relowner)||':'||c.relrowsecurity||':'||c.relforcerowsecurity||':'||coalesce(c.relacl::text,'')
+            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation')) q;"""
+        def restricted_restore(source, target, census):
+            psql(f'CREATE DATABASE {target}')
+            dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres',source]).stdout  # WITH owners
+            assert 'NOT VALID' not in dump and 'session_replication_role' not in dump and 'OWNER TO c10_definer' in dump
+            psql(dump, db=target)
+            assert psql(owner_census, db=target)==psql(owner_census, db=source) and psql(owner_census, db=target)!=''
+            census_value = psql(census, db=target)
+            assert census_value==psql(census, db=source) and census_value!='', census
+            fks = psql(fk_state, db=target)
+            assert fks.startswith('0/') and fks==psql(fk_state, db=source), fks
+            assert psql("SELECT count(*) FROM pg_roles WHERE rolname LIKE 'c10_%' AND (rolsuper OR rolbypassrls);", db=target)=='0'
+            assert psql("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.prosecdef AND "
+                        "(has_function_privilege('public',p.oid,'EXECUTE') OR NOT (coalesce(p.proconfig,'{}')::text[] @> ARRAY['search_path=pg_catalog, pg_temp']));", db=target)=='0'
+            # behaviour on the restored copy, as the actual restricted roles
+            psql("SET ROLE c10_app_writer; SELECT count(*) FROM iam.principal;", db=target, failure='permission denied')
+            psql("SET ROLE c10_app_writer; INSERT INTO pol.settings_adoption DEFAULT VALUES;", db=target, failure='permission denied')
+            psql("SET ROLE c10_app_reader; SELECT * FROM api.workspaces('no-such-subject');", db=target)
+            psql("SET ROLE c10_app_reader; SELECT api.settings_append('x','{}'::jsonb,'{}'::jsonb);", db=target, failure='permission denied')
+            return {'owner_acl_policy_census_equal': True, 'row_census_equal': True, 'fk_unvalidated_over_total': fks, 'restricted_behaviour_after_restore': True}
+        psql('CREATE DATABASE b02_restricted'); psql(migration, db='b02_restricted')
+        restricted_runtime = json.loads(subprocess.run(['node', str(root/'tests/restricted-runtime-postgres.mjs'), str(socket_dir),
+            'b02_restricted'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        restricted_runtime['restore'] = restricted_restore('b02_restricted', 'b02_restricted_restore',
+            "SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',v.id,v.tenant_id,v.action_key,v.version_no,v.state,v.chain,v.actor_id) AS x FROM pol.approval_settings_version v UNION ALL SELECT concat_ws(',','pub',p.id,p.settings_version_id,p.policy_version_id) FROM pol.settings_publication p UNION ALL SELECT concat_ws(',','ad',a.id,a.publication_id) FROM pol.settings_adoption a UNION ALL SELECT concat_ws(',','end',t.id,t.settings_version_id,t.seq,t.kind) FROM pol.settings_termination t) q;")
+        psql('CREATE DATABASE b02_enforcement'); psql(migration, db='b02_enforcement')
+        enforcement = json.loads(subprocess.run(['node', str(root/'tests/enforcement-postgres.mjs'), str(socket_dir),
+            'b02_enforcement'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        enforcement['restore'] = restricted_restore('b02_enforcement', 'b02_enforcement_restore',
+            "SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',e.id,e.tenant_id,e.effect_digest,e.outcome) AS x FROM pol.effect_enforcement e UNION ALL SELECT concat_ws(',','end',t.id,t.seq,t.kind) FROM pol.settings_termination t UNION ALL SELECT concat_ws(',','ad',a.id,a.publication_id) FROM pol.settings_adoption a) q;")
         # Authenticated trust-setup route over real HTTP and the real trust store (public keys only, DB ceremony roles).
         psql('CREATE DATABASE b02_trust_setup'); psql(migration, db='b02_trust_setup')
         trust_setup = json.loads(subprocess.run(['node', str(root/'tests/trust-setup-postgres.mjs'), str(socket_dir),
@@ -283,7 +322,7 @@ def run_suite(socket_dir):
         psql(r'\set seed_legal_entity false' + '\n' + entities, db='b01_restore')
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':

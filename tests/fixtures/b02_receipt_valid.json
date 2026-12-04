@@ -51,6 +51,76 @@
    "wrong_supersedes": "23514"
   }
  },
+ "enforcement_postgres": {
+  "after_revocation": "AUTHORITY",
+  "approval_expiry_and_policy_binding": true,
+  "approval_negatives": {
+   "approval_consumed": "EFFECT_ALREADY_ENFORCED",
+   "other_amount": "APPROVAL_INVALID",
+   "other_effect": "APPROVAL_INVALID",
+   "reviewer_is_actor": "APPROVAL_INVALID",
+   "unknown_request": "APPROVAL_INVALID"
+  },
+  "barrier": {
+   "effect_committed_before_revocation": true,
+   "revocation_waited": true
+  },
+  "before_settings": "SOURCE_MISSING",
+  "end_negatives": {
+   "bad_kind": "settings_input_invalid",
+   "forged": "authority held",
+   "no_authority": "42501",
+   "other_tenant_subject": "42501",
+   "proposer_without_revoke_grant": "42501",
+   "resume_when_not_suspended": "23514"
+  },
+  "enforcement_lifecycle": "pass",
+  "expired": "SOURCE_MISSING",
+  "foreign_enforcement_id": "refused",
+  "immutability": "history rows cannot be updated, deleted or truncated",
+  "lifecycle_history": {
+   "events": [
+    "SUSPEND",
+    "RESUME",
+    "REVOKE"
+   ],
+   "versions": 3
+  },
+  "negatives": {
+   "above_threshold_without_approval": "APPROVAL_REQUIRED",
+   "at_threshold_without_approval": "APPROVAL_REQUIRED",
+   "bad_amount": "INPUT_INVALID",
+   "forged_token": "UNAUTHENTICATED",
+   "mandatory_below_threshold": "APPROVAL_REQUIRED",
+   "no_grant_for_action": "AUTHORITY",
+   "other_currency": "CURRENCY_MISMATCH",
+   "other_tenants_subject": "AUTHORITY",
+   "unregistered_action": "AUTHORITY"
+  },
+  "permitted_below_threshold": {
+   "outcome": "PERMITTED_BELOW_THRESHOLD"
+  },
+  "permitted_with_approval": {
+   "outcome": "PERMITTED_WITH_APPROVAL"
+  },
+  "replacement": {
+   "v1_superseded": true,
+   "v2_effective": true
+  },
+  "replay_same_effect": "EFFECT_ALREADY_ENFORCED",
+  "restore": {
+   "fk_unvalidated_over_total": "0/160",
+   "owner_acl_policy_census_equal": true,
+   "restricted_behaviour_after_restore": true,
+   "row_census_equal": true
+  },
+  "revalidation_at_commit": {
+   "authority": "C1E02",
+   "settings": "C1E02"
+  },
+  "revoked": "SOURCE_MISSING",
+  "suspended": "SOURCE_MISSING"
+ },
  "genesis_coordinator_postgres": {
   "atomic_revalidation": {
    "authority_revoked_between_verify_and_write": "23514",
@@ -277,7 +347,113 @@
    "result": "normal dump restored without NOT VALID, replica role or disabled guards; counts and content equal; 026 guards present, enabled and enforcing"
   }
  },
+ "restricted_runtime_postgres": {
+  "adoption_negatives": {
+   "no_authority": "42501",
+   "other_tenant_subject": "42501",
+   "proposer_cannot_adopt": "23514",
+   "publisher_cannot_adopt": "23514"
+  },
+  "backdating": {
+   "decision_before_revocation": "42501",
+   "decision_of_another_subject": "42501",
+   "future_observed_at": "42501",
+   "past_observed_at": "42501",
+   "stale_decision_replayed": "23514"
+  },
+  "direct_sql_denied": {
+   "create_function": "42501",
+   "create_in_pol": "42501",
+   "create_table": "42501",
+   "delete_decision": "42501",
+   "disable_trigger": "42501",
+   "effective_directly": "42501",
+   "guard_directly": "42501",
+   "insert_decision": "42501",
+   "insert_version": "42501",
+   "internal_any": "42501",
+   "internal_prove": "42501",
+   "row_security_off": "denied",
+   "select_principal": "42501",
+   "select_versions": "42501",
+   "set_role_definer": "42501",
+   "set_role_postgres": "42501",
+   "truncate": "42501",
+   "update_grant": "42501"
+  },
+  "flow": {
+   "adopted": true,
+   "effective": true,
+   "proposed": 1,
+   "published": true
+  },
+  "forged_context": {
+   "other_tenant_owner_read": "42501",
+   "other_tenant_owner_register": "42501",
+   "other_tenant_scope_mismatch": "42501",
+   "session_variable_does_not_authorize": "42501"
+  },
+  "historical_before_grant_refused": "23514",
+  "historical_record_accepted_for_restore": true,
+  "no_timestamp_parameter": 5,
+  "non_settings_action_decision": "42501",
+  "pooled_isolation": {
+   "interleaved": 60,
+   "sequence_on_one_connection": [
+    "ok",
+    "held",
+    "held",
+    "ok",
+    "ok",
+    "held",
+    "ok"
+   ],
+   "session_identity": "none"
+  },
+  "privilege_audit": "no table grants, no PUBLIC execute, pinned search_path, no SECURITY DEFINER outside api",
+  "propose_via_restricted": {
+   "version": 1
+  },
+  "publication_negatives": {
+   "forged_token": "restricted_unauthenticated",
+   "no_authority": "42501",
+   "other_tenant_subject": "42501",
+   "proposer_cannot_publish": "42501",
+   "unknown_proposal": "23514"
+  },
+  "reader_cannot_write": {
+   "adopt": "42501",
+   "append": "42501",
+   "authorize": "42501",
+   "publish": "42501",
+   "register": "42501"
+  },
+  "register_negatives": {
+   "forged_token": "restricted_unauthenticated",
+   "no_grant": "42501"
+  },
+  "restore": {
+   "fk_unvalidated_over_total": "0/160",
+   "owner_acl_policy_census_equal": true,
+   "restricted_behaviour_after_restore": true,
+   "row_census_equal": true
+  },
+  "restricted_runtime": "pass",
+  "revocation": {
+   "held_after": true,
+   "history_preserved": true
+  },
+  "revoked_authority_propose": "approval_settings_held",
+  "revoked_function_privilege": "42501",
+  "revoked_role_membership": "42501",
+  "roles": {
+   "administrative_attributes": 0,
+   "checked": 6
+  },
+  "ungranted_login": "42501"
+ },
  "runtime_compose": {
+  "app_role": "42501",
   "composed": {
    "mandatory_from_registry": true,
    "saved_not_effective": true,
@@ -286,6 +462,11 @@
   },
   "config": {
    "complete_only": true
+  },
+  "lifecycle_routes": {
+   "denied_without_authority": true,
+   "invalid_rejected": true,
+   "nothing_effective": true
   },
   "provider_client": "fail_closed",
   "runtime_compose": "pass",
@@ -325,6 +506,53 @@
   },
   "settings_authority": "pass",
   "versions": 4
+ },
+ "settings_e2e": {
+  "application_role": {
+   "direct_insert": "42501",
+   "direct_select": "42501",
+   "name_is_restricted": true
+  },
+  "application_role_restricted": true,
+  "browser": {
+   "adopted_effective": true,
+   "lifecycle": [
+    "SUSPEND",
+    "RESUME",
+    "REVOKE"
+   ],
+   "outsider_held": true,
+   "posts": [
+    "adopt",
+    "catalog",
+    "effective",
+    "end",
+    "history",
+    "lifecycle",
+    "propose",
+    "publish",
+    "status"
+   ],
+   "proposed": true,
+   "published_not_effective": true
+  },
+  "effective": {
+   "adoption": 1,
+   "publication": 1,
+   "version_id_matches_proposal": true
+  },
+  "lifecycle": {
+   "effect_rows": 0,
+   "history_kept": true,
+   "terminations": [
+    "SUSPEND",
+    "RESUME",
+    "REVOKE"
+   ]
+  },
+  "real_provider_sessions": true,
+  "settings_e2e": "pass",
+  "users": 5
  },
  "settings_live_browser": {
   "settings_live_browser": "pass"

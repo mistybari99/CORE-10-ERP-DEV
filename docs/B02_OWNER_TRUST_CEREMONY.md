@@ -22,3 +22,15 @@ Test fixtures (`SYNTHETIC_TEST` provenance, public trust-key fixtures) are isola
 
 ## What stays held until genuine independent actors exist
 Operational grants, the Owner root record, the independent witness, the first genesis route, and every reviewer/publisher/adopter assignment. Activation holds are preserved.
+
+## Readiness checklist (CP07 — engineering is complete locally; nothing below has been performed)
+| Item | State |
+|---|---|
+| Route, database roles/guards, atomic revalidation, history | implemented and tested with SYNTHETIC fixtures only |
+| Ceremony connection | the route is mounted only when `C10_CEREMONY_DATABASE_URL` names a separate privileged connection held by the ceremony operator; the restricted application role never carries the ceremony |
+| Public keys only | the server accepts a public key and a proof-of-possession signature; any `private`/PEM/secret-like field is refused (400) |
+| Owner key pair | **not created** — to be generated on the Owner's own device; this repository contains no Owner key, no signature, no actor |
+| Independent witness | **not named** — Master Control / Owner must supply a genuinely independent person/account |
+| Root record, operational grants, first genesis route | **not created** — held |
+| Separate nonauthor review | to be arranged by Master Control / Pakna (security-review + code-review) before any activation |
+Synthetic and public-trust-key fixtures remain isolated-test only and cannot resolve on an operational server.

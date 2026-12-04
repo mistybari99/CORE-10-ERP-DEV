@@ -248,6 +248,7 @@ register('runtime_compose', ['runtime_compose'], {
     'config': _eq({'complete_only': True}),
     'unconfigured': _eq({'settings': 403, 'trust': 403, 'session': 200}),
     'composed': _eq({'workspaces': 'server-resolved', 'mandatory_from_registry': True, 'saved_not_effective': True, 'unauthorized': 403}),
+    'app_role': _eq('42501'), 'lifecycle_routes': _eq({'denied_without_authority': True, 'invalid_rejected': True, 'nothing_effective': True}),
     'trust_mounted': _eq(True), 'provider_client': _eq('fail_closed')})
 
 register('trust_setup_postgres', ['trust_setup'], {
@@ -255,6 +256,73 @@ register('trust_setup_postgres', ['trust_setup'], {
     'enrollment': _eq({'proof_by_other_key': 403, 'proof_for_other_enroller': 403, 'unknown_root': 403}),
     'verify': _eq({'enroller': 403, 'holder': 403, 'outsider': 403, 'wrong_fingerprint': 403, 'unknown_key': 403, 'activate_before_verify': 403}),
     'lifecycle': _eq(['ENROLLED', 'VERIFIED', 'ACTIVATED', 'REVOKED'])})
+
+
+def _restricted_restore(entry, gate):
+    """CP07: dump WITH owners; ownership/ACL/policy census, row census and validated constraints equal; restricted behaviour holds after restore."""
+    if not isinstance(entry, dict) or set(entry) != {'owner_acl_policy_census_equal', 'row_census_equal', 'fk_unvalidated_over_total', 'restricted_behaviour_after_restore'}:
+        raise ValueError(f'{gate}: restricted restore evidence has the wrong shape')
+    if entry['owner_acl_policy_census_equal'] is not True or entry['row_census_equal'] is not True or entry['restricted_behaviour_after_restore'] is not True:
+        raise ValueError(f'{gate}: restored ownership/ACL/policy/row census or restricted behaviour differs')
+    _fk(entry['fk_unvalidated_over_total'], gate)
+
+
+# CP07 (CR-B02-MC-CP07-RESTRICTED-RUNTIME-01, LOCAL CANDIDATE): actual restricted LOGIN roles, api.* only, forged context, pooled isolation, revocation, backdating.
+register('restricted_runtime_postgres', ['restricted_runtime'], {
+    'adoption_negatives': _eq({'proposer_cannot_adopt': '23514', 'publisher_cannot_adopt': '23514', 'no_authority': '42501', 'other_tenant_subject': '42501'}),
+    'backdating': _eq({'stale_decision_replayed': '23514', 'future_observed_at': '42501', 'past_observed_at': '42501', 'decision_of_another_subject': '42501', 'decision_before_revocation': '42501'}),
+    'direct_sql_denied': _eq({'select_versions': '42501', 'insert_version': '42501', 'update_grant': '42501', 'delete_decision': '42501', 'truncate': '42501', 'insert_decision': '42501', 'select_principal': '42501', 'create_table': '42501', 'create_in_pol': '42501', 'create_function': '42501', 'set_role_definer': '42501', 'set_role_postgres': '42501', 'disable_trigger': '42501', 'guard_directly': '42501', 'effective_directly': '42501', 'internal_prove': '42501', 'internal_any': '42501', 'row_security_off': 'denied'}),
+    'flow': _eq({'proposed': 1, 'published': True, 'adopted': True, 'effective': True}),
+    'forged_context': _eq({'other_tenant_owner_register': '42501', 'other_tenant_owner_read': '42501', 'other_tenant_scope_mismatch': '42501', 'session_variable_does_not_authorize': '42501'}),
+    'historical_before_grant_refused': _eq('23514'),
+    'historical_record_accepted_for_restore': _eq(True),
+    'no_timestamp_parameter': _eq(5),
+    'non_settings_action_decision': _eq('42501'),
+    'pooled_isolation': _eq({'sequence_on_one_connection': ['ok', 'held', 'held', 'ok', 'ok', 'held', 'ok'], 'interleaved': 60, 'session_identity': 'none'}),
+    'privilege_audit': _eq('no table grants, no PUBLIC execute, pinned search_path, no SECURITY DEFINER outside api'),
+    'propose_via_restricted': _eq({'version': 1}),
+    'publication_negatives': _eq({'no_authority': '42501', 'proposer_cannot_publish': '42501', 'forged_token': 'restricted_unauthenticated', 'other_tenant_subject': '42501', 'unknown_proposal': '23514'}),
+    'reader_cannot_write': _eq({'authorize': '42501', 'register': '42501', 'append': '42501', 'publish': '42501', 'adopt': '42501'}),
+    'register_negatives': _eq({'forged_token': 'restricted_unauthenticated', 'no_grant': '42501'}),
+    'revocation': _eq({'held_after': True, 'history_preserved': True}),
+    'revoked_authority_propose': _eq('approval_settings_held'),
+    'revoked_function_privilege': _eq('42501'),
+    'revoked_role_membership': _eq('42501'),
+    'roles': _eq({'checked': 6, 'administrative_attributes': 0}),
+    'ungranted_login': _eq('42501'),
+    'restore': _restricted_restore})
+
+# CP07: transaction-boundary enforcement contract, lifecycle (suspend/resume/revoke/replace/expire), commit-time revalidation, authority barrier.
+register('enforcement_postgres', ['enforcement_lifecycle'], {
+    'after_revocation': _eq('AUTHORITY'),
+    'approval_expiry_and_policy_binding': _eq(True),
+    'approval_negatives': _eq({'other_amount': 'APPROVAL_INVALID', 'other_effect': 'APPROVAL_INVALID', 'approval_consumed': 'EFFECT_ALREADY_ENFORCED', 'unknown_request': 'APPROVAL_INVALID', 'reviewer_is_actor': 'APPROVAL_INVALID'}),
+    'barrier': _eq({'revocation_waited': True, 'effect_committed_before_revocation': True}),
+    'before_settings': _eq('SOURCE_MISSING'),
+    'end_negatives': _eq({'no_authority': '42501', 'proposer_without_revoke_grant': '42501', 'other_tenant_subject': '42501', 'forged': 'authority held', 'bad_kind': 'settings_input_invalid', 'resume_when_not_suspended': '23514'}),
+    'expired': _eq('SOURCE_MISSING'),
+    'foreign_enforcement_id': _eq('refused'),
+    'immutability': _eq('history rows cannot be updated, deleted or truncated'),
+    'lifecycle_history': _eq({'events': ['SUSPEND', 'RESUME', 'REVOKE'], 'versions': 3}),
+    'negatives': _eq({'at_threshold_without_approval': 'APPROVAL_REQUIRED', 'above_threshold_without_approval': 'APPROVAL_REQUIRED', 'mandatory_below_threshold': 'APPROVAL_REQUIRED', 'other_currency': 'CURRENCY_MISMATCH', 'no_grant_for_action': 'AUTHORITY', 'other_tenants_subject': 'AUTHORITY', 'forged_token': 'UNAUTHENTICATED', 'bad_amount': 'INPUT_INVALID', 'unregistered_action': 'AUTHORITY'}),
+    'permitted_below_threshold': _eq({'outcome': 'PERMITTED_BELOW_THRESHOLD'}),
+    'permitted_with_approval': _eq({'outcome': 'PERMITTED_WITH_APPROVAL'}),
+    'replacement': _eq({'v2_effective': True, 'v1_superseded': True}),
+    'replay_same_effect': _eq('EFFECT_ALREADY_ENFORCED'),
+    'revalidation_at_commit': _eq({'authority': 'C1E02', 'settings': 'C1E02'}),
+    'revoked': _eq('SOURCE_MISSING'),
+    'suspended': _eq('SOURCE_MISSING'),
+    'restore': _restricted_restore})
+
+# CP07: real GoTrue sign-in + composed runtime on a restricted role + Chromium (propose -> review -> publish -> adopt -> effective -> suspend/resume/revoke).
+register('settings_e2e', ['settings_e2e'], {
+    'application_role': _eq({'name_is_restricted': True, 'direct_select': '42501', 'direct_insert': '42501'}),
+    'effective': _eq({'version_id_matches_proposal': True, 'publication': 1, 'adoption': 1}),
+    'lifecycle': _eq({'terminations': ['SUSPEND', 'RESUME', 'REVOKE'], 'history_kept': True, 'effect_rows': 0}),
+    'users': _eq(5), 'real_provider_sessions': _eq(True), 'application_role_restricted': _eq(True),
+    'browser': _eq({'proposed': True, 'outsider_held': True, 'published_not_effective': True, 'adopted_effective': True,
+                    'lifecycle': ['SUSPEND', 'RESUME', 'REVOKE'],
+                    'posts': ['adopt', 'catalog', 'effective', 'end', 'history', 'lifecycle', 'propose', 'publish', 'status']})})
 
 
 def validate(receipt):
