@@ -155,7 +155,7 @@ def run_suite(socket_dir):
         assert psql(fk_state, db='b02_approval_restore').startswith('0/')
         psql("UPDATE pol.approval_settings_version SET state='PROPOSED';", db='b02_approval_restore', failure='identity is immutable')
         psql("DELETE FROM pol.approval_origination_receipt;", db='b02_approval_restore', failure='identity is immutable')
-        approval_state['restore']='normal dump restored, all FKs validated, content equal, immutability enforced after restore'
+        approval_state['restore']={'result':'normal dump restored, all FKs validated, content equal, immutability enforced after restore'}
         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
         psql('CREATE DATABASE b01_restore;')
