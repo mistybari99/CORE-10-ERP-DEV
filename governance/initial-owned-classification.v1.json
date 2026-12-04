@@ -1,0 +1,28 @@
+{
+  "amendment_id": "CR-B02-INITIAL-CLASSIFICATION-DECISION-01/A/v1",
+  "status": "APPROVED_FOR_IMPLEMENTATION",
+  "decision_key": "B02-021-initial-tenant-POL-classification",
+  "decision_evidence": "https://docs.google.com/document/d/17CPg9UhQm0FTz4bJMls9L2RUViAdSulmGwN7ECb-qPk/edit",
+  "decision_packet_sha256": "7b670297adc5d18edf77ee0f8be5f49c7837d955ece9def6b3fe692de4532441",
+  "parent_selection_sha256": "8f0e3d24c3e3dc5ad2e861f62dc806a12f127ae40e4d1033f252fe88a7f7012c",
+  "subject": {
+    "kind": "initial_owned_empire_classification",
+    "version": 1,
+    "scope": "First OWNED_EMPIRE classification of the server-issued tenant identity only.",
+    "binding": "Bind the signed subject to the tenant and root scope, requested class, exact certified portfolio membership and its evidence digest, and canonical provisioning request digest. Verify every binding against original native evidence.",
+    "effect": "The subject is reviewable only. It grants no route to execute or nest ProvisionTenant."
+  },
+  "authority": {
+    "source": "work/integration/final/approval_persistence.json#/initial_authority",
+    "adoption": "work/integration/final/approval_persistence.json#/adopt_guard",
+    "policy": "Resolve the applicable independently qualified original policy version and business assignment for this tenant. Verify its rule definition, proof and current scope. Adoption requires the original signed release, qualified publisher and authorized adopter.",
+    "decision": "Native RequestAction and ReviewAction bind a distinct authorized reviewer and requester, the same tenant, stage, qualified policy version, signed subject digest and current authority. A platform admission decision or portfolio custody attestation cannot satisfy this stage."
+  },
+  "application": [
+    "Reserve the native tenant identity and root scope under the existing bootstrap controls. Revalidate the independent signed decision, original source, policy assignment and segregation of duties against that identity before applying the first class.",
+    "Apply the authorized first classification, its original decision linkage, audit evidence and completed provisioning receipt atomically. Concurrent conflicting first classifications must not both commit. Exact retries must recover the original result without another effect.",
+    "If proof, identity, authority, independent decision or scope is absent, stale or inconsistent, withhold the classification and completed receipt. Preserve tenant isolation, financial controls, all four activation holds and historical audit evidence."
+  ],
+  "acceptance": "Independent exact-tree review and synthetic database tests must demonstrate positive application, same-tenant limits, separation of duties, rejection of substitute evidence, revocation, atomic failure, contention, retry and restore before activation.",
+  "release_state": "HELD_PENDING_IMPLEMENTATION_AND_INDEPENDENT_ACCEPTANCE"
+}
