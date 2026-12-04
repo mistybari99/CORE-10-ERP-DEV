@@ -4,7 +4,7 @@
 // database; none is, or may become, real operational authority. Seeding uses replica role ONLY for
 // rows whose real producers (native custody, grants, decisions) do not exist yet.
 import assert from 'node:assert/strict';
-import {randomUUID as uuid} from 'node:crypto';
+import {randomUUID as uuid,createHash} from 'node:crypto';
 import postgres from 'postgres';
 import {semanticHash} from '../src/contract.ts';
 import {classificationSubjectKind as kind,classificationIntentVersion as intentVersion,classificationSubjectDigest,
@@ -25,6 +25,7 @@ const nowMicros=()=>BigInt(Date.now())*1000n;
 const caps=['cap.alpha','cap.beta'];
 
 await sql.unsafe(`ALTER TABLE pol.policy_version DROP CONSTRAINT policy_version_publication_proof_dependency`);
+await sql.unsafe(`ALTER TABLE pol.registered_definition DROP CONSTRAINT definition_review_dependency`);
 for(const t of ['action_request','approval_stage_assignment','review_intent_binding','review_decision','review_intent_consumption'])
   await sql.unsafe(`ALTER TABLE pol.${t} DISABLE TRIGGER held_native_writer`);
 await sql.begin(async tx=>{
@@ -50,17 +51,53 @@ const provisioning=createOwnedProvisioningCoordinator(createPostgresOwnedProvisi
   async revalidateApplication(){return true;},
 });
 
+// Legitimate evidence chain (triggers ON, no replica role): intent -> artifact -> provenance -> evidence receipt, each bound to its
+// RECORDED no-effect command receipt by ops.bind_evidence_source. This is the real B01 producer path used for the publication proof.
+async function seedEvidence(T,R,validFrom){
+  const bytes=Buffer.from('{"type":"object","additionalProperties":false}'),h=createHash('sha256').update(bytes).digest('hex');
+  const at=new Date(Math.ceil(validFrom.getTime()/1000)*1000),iso=d=>d.toISOString().replace(/\.\d+Z$/,'Z');
+  const intent=uuid(),artifact=uuid(),prov=uuid(),receipt=uuid(),ref=`${T}/${artifact}`;
+  await sql.begin(async tx=>{
+    const src=async(action,contract,payload,result)=>{
+      const occ=uuid(),rcp=uuid(),[{ph}]=await tx`SELECT ops.flat_evidence_hash(${tx.json(payload)}::jsonb) AS ph`;
+      await tx`INSERT INTO ops.occurrence(id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
+        VALUES(${occ},${T},1,${at},${at},'evidence-test',${rcp},${ph},${MAKER},${new Date(at.getTime()-7200000)},${new Date(at.getTime()-3600000)},'CAPTURED')`;
+      await tx`INSERT INTO ops.command_receipt(id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,contract_version,correlation_id,result_projection,effect_refs,aggregate_versions)
+        VALUES(${rcp},${T},1,${at},${at},${occ},${action},${rcp},${ph},'RECORDED',${MAKER},${R},${contract},${uuid()},${tx.json(result)},'[]','{}')`;
+      return rcp;
+    };
+    let p={scope_id:R,intent_kind:'RULE_DEFINITION',intent_key:'rule-fixture',target_key:'APPROVAL',version_key:'v1',target_digest:h,expires_at:iso(new Date(at.getTime()+86400000))};
+    let r=await src('OpenEvidenceIntent','0.11-part02-e10-design-candidate',p,{intent_id:intent});
+    await tx`INSERT INTO ops.evidence_intent(id,tenant_id,scope_id,intent_kind,intent_key,target_key,version_key,target_digest,expires_at,source_receipt_id,source_payload)
+      VALUES(${intent},${T},${R},'RULE_DEFINITION','rule-fixture','APPROVAL','v1',${h},${new Date(at.getTime()+86400000)},${r},${tx.json(p)})`;
+    await tx`INSERT INTO ops.evidence_artifact(id,tenant_id,version,created_at,updated_at,object_ref,content_hash,media_type,captured_at,state,object_bytes)
+      VALUES(${artifact},${T},1,${at},${at},${ref},${h},'application/json',${at},'QUARANTINED',${bytes})`;
+    p={scope_id:R,kind:'RULE_DEFINITION_DOCUMENT',subject_kind:'RULE_DEFINITION_INTENT',subject_id:intent,quarantined_object_ref:ref,expected_content_hash:h,captured_at:iso(at),source_description:'Synthetic rule fixture'};
+    r=await src('RegisterEvidenceArtifact','0.24r-evidence-pair-design',p,{artifact_id:artifact,content_hash:h,status:'QUARANTINED'});
+    await tx`INSERT INTO ops.artifact_provenance(id,tenant_id,artifact_id,scope_id,producer_receipt_id,kind,subject_kind,subject_ref,content_hash,verification_state,source_payload)
+      VALUES(${prov},${T},${artifact},${R},${r},'RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT',${intent},${h},'QUARANTINED',${tx.json(p)})`;
+    await tx`INSERT INTO ops.artifact_typed_subject(id,tenant_id,provenance_id,rule_definition_intent_id) VALUES(${uuid()},${T},${prov},${intent})`;
+    p={subject_kind:'ops.evidence_artifact',subject_id:artifact,environment:'DESIGN',artifact_hash:h,test_id:'rule.plan',result:'NOT_RUN',artifact_ref:artifact};
+    r=await src('RecordEvidence','0.4-semantic-audit-candidate',p,{evidence_receipt_id:receipt});
+    await tx`INSERT INTO aud.evidence_receipt(id,tenant_id,version,created_at,updated_at,subject_ref,environment,test_id,artifact_hash,result,artifact_ref,subject_ref_kind,scope_id,source_receipt_id,source_payload)
+      VALUES(${receipt},${T},1,${at},${at},${artifact},'DESIGN','rule.plan',${h},'NOT_RUN',${artifact},'ops.evidence_artifact',${R},${r},${tx.json(p)})`;
+  });
+  return {receipt,artifact,hash:h};
+}
+
 // Reserve -> seed native proofs -> two-stage... one-stage two-reviewer APPROVE review -> ready for provisioning.
 async function prepare(tag,{votes=2,validMs=600_000,wire=provisionWire(tag),noReview=false}={}){
   const reservation=await provisioning.reserve(wire,'platform');
   const T=reservation.root.tenant_id,R=reservation.root.id,[{valid_from}]=await sql`SELECT valid_from FROM iam.scope_registry WHERE id=${R}`;
   const ids={portfolio:uuid(),membership:uuid(),policy:uuid(),m:[uuid(),uuid(),uuid()],d:[uuid(),uuid()],g:[uuid(),uuid()],member2:uuid()};
+  const AG=uuid(),IG=uuid(),RD=uuid(),ev=noReview?null:await seedEvidence(T,R,valid_from);
   await sql.begin(async tx=>{
     await tx.unsafe('SET LOCAL session_replication_role=replica');
-    await tx`INSERT INTO sas.owned_portfolio VALUES (${ids.portfolio},${'pf-'+tag},${hex('b')},${ADMIN_GRANT},'CERTIFIED')`;
-    await tx`INSERT INTO sas.owned_portfolio_membership VALUES (${ids.membership},${ids.portfolio},${T},${valid_from},NULL,${hex('c')},${ADMIN_GRANT},${ADMIN_GRANT},'CERTIFIED',NULL)`;
+    for(const [g,cap] of [[AG,'fixture.registrar'],[IG,'fixture.independent.reviewer']])await tx`INSERT INTO sas.platform_authority_grant VALUES (${g},${MAKER},${cap},'TENANT',${T},${valid_from},NULL,'ACTIVE',${hex('a')},NULL)`;
+    await tx`INSERT INTO sas.owned_portfolio VALUES (${ids.portfolio},${'pf-'+tag},${hex('b')},${AG},'CERTIFIED')`;
+    await tx`INSERT INTO sas.owned_portfolio_membership VALUES (${ids.membership},${ids.portfolio},${T},${valid_from},NULL,${hex('c')},${AG},${IG},'CERTIFIED',NULL)`;
     // A different, earlier (ended) certified membership: only one open membership may exist per tenant.
-    await tx`INSERT INTO sas.owned_portfolio_membership VALUES (${ids.member2},${ids.portfolio},${T},${new Date(valid_from.getTime()-172800000)},${new Date(valid_from.getTime()-86400000)},${hex('d')},${ADMIN_GRANT},${ADMIN_GRANT},'CERTIFIED',${new Date(valid_from.getTime()-86400000)})`;
+    await tx`INSERT INTO sas.owned_portfolio_membership VALUES (${ids.member2},${ids.portfolio},${T},${new Date(valid_from.getTime()-172800000)},${new Date(valid_from.getTime()-86400000)},${hex('d')},${AG},${IG},'CERTIFIED',${new Date(valid_from.getTime()-86400000)})`;
     for(const [i,p] of [[0,MAKER],[1,R1],[2,R2]])
       await tx`INSERT INTO iam.membership VALUES (${ids.m[i]},${T},1,${valid_from},${valid_from},${p},${R},${valid_from},NULL,'ACTIVE')`;
     for(const [i,p] of [[0,R1],[1,R2]]){
@@ -69,10 +106,11 @@ async function prepare(tag,{votes=2,validMs=600_000,wire=provisionWire(tag),noRe
       await tx`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
         VALUES (${ids.g[i]},${T},1,${valid_from},${valid_from},${ids.m[i+1]},'ReviewAction',${R},NULL,NULL,${valid_from},NULL,NULL,'ALLOW')`;
     }
-    const proof=uuid();
-    await tx`INSERT INTO pol.policy_version (id,tenant_id,version,created_at,updated_at,scope_id,policy_kind,definition,effective_from,proof_ref,proof_ref_kind)
-      VALUES (${ids.policy},${T},1,'2026-01-01Z','2026-01-01Z',${R},'fixture.review',${tx.json({family:'POLICY',schema_version:'fixture.v1',artifact_hash:hex('e'),effective_from:'2026-01-01T00:00:00Z',
-        parameters:{policy_kind:'fixture.review',scope_id:R,handler_key:'fixture.handler',rule_definition_id:uuid(),proof_id:proof}})},'2026-01-01Z',${proof},'aud.evidence_receipt')`;
+    if(!noReview){
+      await tx`INSERT INTO pol.policy_version (id,tenant_id,version,created_at,updated_at,scope_id,policy_kind,definition,effective_from,proof_ref,proof_ref_kind)
+        VALUES (${ids.policy},${T},1,'2026-01-01Z','2026-01-01Z',${R},'fixture.review',${tx.json({family:'POLICY',schema_version:'fixture.v1',artifact_hash:ev.hash,effective_from:'2026-01-01T00:00:00Z',
+          parameters:{policy_kind:'fixture.review',scope_id:R,handler_key:'fixture.handler',rule_definition_id:RD,proof_id:ev.receipt}})},'2026-01-01Z',${ev.receipt},'aud.evidence_receipt')`;
+    }
   });
   const custody={tenant_id:T,portfolio_id:ids.portfolio,membership_id:ids.membership,root_record_id:uuid(),portfolio_evidence_digest:hex('b'),
     membership_evidence_digest:hex('c'),observed_at:String(nowMicros()-5_000_000n)};
@@ -101,6 +139,10 @@ async function prepare(tag,{votes=2,validMs=600_000,wire=provisionWire(tag),noRe
   }
   const [{id:final}]=await sql`SELECT id FROM pol.review_decision WHERE request_id=${req.requestId} ORDER BY version DESC LIMIT 1`.then(r=>r.length?r:[{id:null}]);
   ctx.requestId=req.requestId;ctx.finalDecision=final;
+  // Registered definition referenced by the policy version (synthetic seed: no native first-creation writer exists yet).
+  await sql.begin(async tx=>{await tx.unsafe('SET LOCAL session_replication_role=replica');
+    await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
+      VALUES (${RD},${T},'APPROVAL','fixture.v1',${R},'fixture.v1',${ev.artifact},${ev.hash},${final??ids.d[0]},'2026-01-01Z',NULL)`;});
   if(final)ctx.nativeReview={decisionId:final,tenantId:T,scopeId:R,requesterId:MAKER,reviewerId:R1,subjectDigest:classificationSubjectDigest(subject),routeDigest:hex('d'),
     policyVersionId:ids.policy,sourceReleaseDigest:hex('e'),assignmentDigest:hex('f')};
   return ctx;

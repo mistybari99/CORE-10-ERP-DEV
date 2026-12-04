@@ -114,30 +114,34 @@ def run_suite(socket_dir):
         psql('CREATE DATABASE b02_owned_provisioning'); psql(migration, db='b02_owned_provisioning')
         owned_provisioning = json.loads(subprocess.run(['node', str(root/'tests/owned-provisioning-postgres.mjs'), str(socket_dir),
             'b02_owned_provisioning'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        # FULL, NORMAL dump/restore (CR-B02-MC-CLAUDE-ORIGIN-026-01 item 3): the fixture rows are internally consistent
+        # (real policy/proof/definition/custody/grant rows written through the legitimate evidence path), so the restore
+        # needs no NOT VALID fallback, no session_replication_role=replica and no disabled guard. Any FK that fails here is a
+        # fixture defect to fix, never something to relax.
         psql('CREATE DATABASE b02_owned_restore')
-        # Synthetic seeds (policy proofs, custody grants) have no native producer yet, so a few FKs are orphaned BY DESIGN.
-        # Restore the real dump; only those named FKs are re-added NOT VALID (recorded in the evidence). Everything else,
-        # including every 025 guard, must restore and enforce normally.
         owned_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_owned_provisioning']).stdout
-        unvalidated = []
-        for _ in range(12):
-            psql('DROP DATABASE IF EXISTS b02_owned_restore'); psql('CREATE DATABASE b02_owned_restore')
-            text = owned_dump
-            for name in unvalidated:
-                text = re.sub(r'(ADD CONSTRAINT '+re.escape(name)+r' FOREIGN KEY[^;]*?)(;)', r'\1 NOT VALID\2', text, flags=re.S)
-            try:
-                psql('SET session_replication_role=replica;\n'+text, db='b02_owned_restore'); break
-            except RuntimeError as error:
-                match = re.search(r'foreign key constraint "([^"]+)"', str(error))
-                if not match or match.group(1) in unvalidated: raise
-                unvalidated.append(match.group(1))
-        else: raise RuntimeError('restore did not converge')
-        census="SELECT (SELECT count(*) FROM sas.tenant_class_history)||'/'||(SELECT count(*) FROM sas.entitlement)||'/'||(SELECT count(*) FROM ops.command_receipt WHERE state='COMPLETED')||'/'||(SELECT count(*) FROM pol.review_decision);"
+        assert 'NOT VALID' not in owned_dump and 'session_replication_role' not in owned_dump
+        psql(owned_dump, db='b02_owned_restore')
+        fk_state="SELECT count(*) FILTER (WHERE NOT convalidated)||'/'||count(*) FROM pg_constraint WHERE contype='f';"
+        restored_fks = psql(fk_state, db='b02_owned_restore')
+        assert restored_fks.startswith('0/') and restored_fks==psql(fk_state, db='b02_owned_provisioning') and int(restored_fks.split('/')[1])>100, restored_fks
+        census="SELECT (SELECT count(*) FROM sas.tenant_class_history)||'/'||(SELECT count(*) FROM sas.entitlement)||'/'||(SELECT count(*) FROM ops.command_receipt WHERE state='COMPLETED')||'/'||(SELECT count(*) FROM pol.review_decision)||'/'||(SELECT count(*) FROM pol.registered_definition)||'/'||(SELECT count(*) FROM pol.policy_version)||'/'||(SELECT count(*) FROM aud.evidence_receipt)||'/'||(SELECT count(*) FROM sas.platform_authority_grant);"
         assert psql(census, db='b02_owned_restore')==psql(census, db='b02_owned_provisioning') and psql(census, db='b02_owned_restore').split('/')[0]!='0'
-        guards="SELECT count(*) FROM pg_trigger WHERE tgname IN ('native_owned_classification','class_requires_completion','native_owned_full_entitlement','entitlement_requires_effect_ref','held_entitlement_update','provision_tenant_completion','immutable_native_receipt') AND NOT tgisinternal;"
-        assert psql(guards, db='b02_owned_restore')=='7'
+        # Content equality (not just counts) of the transactions, authority and effects, restored vs source.
+        content="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',id,tenant_id,action_key,state,idempotency_key,payload_hash,result_hash,effect_refs::text) x FROM ops.command_receipt WHERE state='COMPLETED' UNION ALL SELECT concat_ws(',',id,tenant_id,tenant_class,review_id,owned_membership_id,certified_portfolio_id) FROM sas.tenant_class_history UNION ALL SELECT concat_ws(',',id,tenant_id,capability_key,entitlement_source,owned_membership_id,state) FROM sas.entitlement UNION ALL SELECT concat_ws(',',id,tenant_id,decision,reviewer_id,request_id,policy_version_id,request_payload_digest) FROM pol.review_decision) q;"
+        assert psql(content, db='b02_owned_restore')==psql(content, db='b02_owned_provisioning')
+        guards="SELECT count(*) FROM pg_trigger WHERE tgname IN ('native_owned_classification','class_requires_completion','native_owned_full_entitlement','entitlement_requires_effect_ref','held_entitlement_update','provision_tenant_completion','immutable_native_receipt_update','immutable_native_receipt_delete','preserve_command_receipt_history','preserve_occurrence_history') AND NOT tgisinternal;"
+        assert psql(guards, db='b02_owned_restore')=='10', psql(guards, db='b02_owned_restore')
+        # No guard is disabled after restore (tgenabled must be 'O' for every 025/026 guard).
+        assert psql("SELECT count(*) FROM pg_trigger WHERE tgname IN ('native_owned_classification','native_owned_full_entitlement','provision_tenant_completion','immutable_native_receipt_update','immutable_native_receipt_delete') AND tgenabled<>'O';", db='b02_owned_restore')=='0'
+        # Negatives against the RESTORED database: completed receipts and class/entitlement evidence stay immutable.
         psql("UPDATE ops.command_receipt SET result_hash=repeat('0',64) WHERE state='COMPLETED';", db='b02_owned_restore', failure='iam')
-        owned_provisioning['restore']={'result':'dump restored; counts equal; 025 guards present and enforcing','synthetic_orphan_fks_not_valid':unvalidated}
+        psql("DELETE FROM ops.command_receipt WHERE state='COMPLETED';", db='b02_owned_restore', failure='iam')
+        psql("TRUNCATE ops.command_receipt CASCADE;", db='b02_owned_restore', failure='iam')
+        psql("UPDATE sas.entitlement SET capability_key=capability_key||'x';", db='b02_owned_restore', failure='entitlement writer unavailable')
+        psql("DELETE FROM sas.tenant_class_history;", db='b02_owned_restore', failure='iam')
+        owned_provisioning['restore']={'result':'normal dump restored without NOT VALID, replica role or disabled guards; counts and content equal; 026 guards present, enabled and enforcing',
+            'fk_unvalidated_over_total':restored_fks}
         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
         psql('CREATE DATABASE b01_restore;')
