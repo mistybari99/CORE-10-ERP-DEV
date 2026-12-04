@@ -51,6 +51,85 @@
    "wrong_supersedes": "23514"
   }
  },
+ "genesis_route_postgres": {
+  "after_genesis": {
+   "new_route_for_same_scope_family": "23514",
+   "new_stage_on_consumed_route": "23514",
+   "review_on_consumed_route": "23514"
+  },
+  "expiry": {
+   "replacement_after_expiry": true,
+   "stage_on_expired_route": "23514"
+  },
+  "genesis": "pass",
+  "isolation": {
+   "foreign_route_in_stage": "23514"
+  },
+  "production_hold_still_fails_closed": true,
+  "restore": {
+   "fk_unvalidated_over_total": "0/175",
+   "result": "normal dump restored"
+  },
+  "review_independence": {
+   "both_bases": "23514",
+   "duplicate_reviewer_vote": "23505",
+   "intent_actor_review": "23514",
+   "neither_basis": "23514",
+   "ordinary_basis_on_genesis_stage": "23503",
+   "other_reviewers_decision": "23514",
+   "requester_self_approval": "23514",
+   "review_before_request": "23514",
+   "wrong_route_policy_digest": "23514"
+  },
+  "revocation": {
+   "before_creation": "23514",
+   "duplicate_revocation": "23505",
+   "replacement_after_revocation": true,
+   "replacement_while_live": "23514",
+   "stage_on_revoked_route": "23514",
+   "update_revocation": "23514",
+   "wrong_authority_action": "23514"
+  },
+  "route_creation": {
+   "bad_route_version": "23514",
+   "duplicate_live_route": "23514",
+   "expiry_before_creation": "23514",
+   "not_approval_family": "23514",
+   "other_actors_decision": "23514",
+   "wrong_authority_action": "23514"
+  },
+  "route_immutable": {
+   "delete": "23514",
+   "truncate": "23514",
+   "update": "23514"
+  },
+  "scope_decision_producer": {
+   "before_grant_valid": "23514",
+   "deny_overrides_allow": "23514",
+   "future_dated": "23514",
+   "missing_membership": "23514",
+   "no_grant_for_action": "23514",
+   "other_principals_membership": "23514",
+   "valid_allow_recorded": true
+  },
+  "stage_basis": {
+   "both_bases": "23514",
+   "neither_basis": "23514",
+   "ordinary_stage_null_policy": "23514",
+   "request_binds_different_definition": "23514",
+   "request_wrong_action": "23514",
+   "second_stage_for_same_route": "23505",
+   "unknown_route": "23514",
+   "wrong_order": "23514",
+   "wrong_stage_key": "23514",
+   "zero_reviewers": "23514"
+  },
+  "stage_quorum": {
+   "early_approval": "23514",
+   "one_of_two": "23514",
+   "two_of_two": true
+  }
+ },
  "native_review_postgres": {
   "contention_and_command_idempotency": "pass",
   "create_replay_conflict": "pass",

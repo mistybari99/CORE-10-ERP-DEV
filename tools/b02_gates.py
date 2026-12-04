@@ -63,6 +63,53 @@ def register(gate, passes, other):
     SPEC[gate] = {'pass': list(passes), 'other': dict(other)}
 
 
+def _truthy(*keys):
+    def check(entry, gate):
+        if not isinstance(entry, dict) or set(entry) != set(keys) or any(entry[k] is not True for k in keys):
+            raise ValueError(f'{gate}: expected exactly these true flags {sorted(keys)}, got {entry!r}')
+    return check
+
+
+def _mixed(required_codes, true_flags=()):
+    """A dict of SQLSTATE refusals plus optional true flags, with exact keys."""
+    def check(entry, gate):
+        codes, flags = required_codes, set(true_flags)
+        if not isinstance(entry, dict) or set(entry) != set(codes) | flags:
+            raise ValueError(f'{gate}: expected exactly {sorted(set(codes) | flags)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+        for k, allowed in codes.items():
+            if entry[k] not in allowed:
+                raise ValueError(f'{gate}.{k}: unexpected SQLSTATE {entry[k]!r}, expected one of {sorted(allowed)}')
+        for k in flags:
+            if entry[k] is not True:
+                raise ValueError(f'{gate}.{k} must be true')
+    return check
+
+
+C14 = {'23514'}
+C14_3 = {'23514', '23503'}
+C14_5 = {'23514', '23505'}
+register('genesis_route_postgres', ['genesis'], {
+    'scope_decision_producer': _mixed({k: C14_3 | {'23502'} for k in ['no_grant_for_action', 'other_principals_membership', 'missing_membership', 'future_dated',
+                                                                    'before_grant_valid', 'deny_overrides_allow']}, ['valid_allow_recorded']),
+    'route_creation': _mixed({k: C14 for k in ['wrong_authority_action', 'other_actors_decision', 'bad_route_version', 'not_approval_family',
+                                                'expiry_before_creation', 'duplicate_live_route']}),
+    'route_immutable': _mixed({k: C14 for k in ['update', 'delete', 'truncate']}),
+    'production_hold_still_fails_closed': lambda e, g: None if e is True else (_ for _ in ()).throw(ValueError(g + ': production hold control must be true')),
+    'stage_basis': _mixed({**{k: C14_3 for k in ['neither_basis', 'both_bases', 'wrong_stage_key', 'wrong_order', 'request_binds_different_definition',
+                                                  'request_wrong_action', 'unknown_route', 'zero_reviewers', 'ordinary_stage_null_policy']},
+                           'second_stage_for_same_route': {'23505'}}),
+    'review_independence': _mixed({**{k: C14_3 for k in ['requester_self_approval', 'intent_actor_review', 'other_reviewers_decision', 'wrong_route_policy_digest',
+                                                          'review_before_request', 'ordinary_basis_on_genesis_stage', 'both_bases', 'neither_basis']},
+                                   'duplicate_reviewer_vote': {'23505'}}),
+    'stage_quorum': _mixed({'early_approval': C14, 'one_of_two': C14}, ['two_of_two']),
+    'after_genesis': _mixed({k: C14_5 for k in ['new_stage_on_consumed_route', 'new_route_for_same_scope_family', 'review_on_consumed_route']}),
+    'revocation': _mixed({**{k: C14 for k in ['wrong_authority_action', 'before_creation', 'replacement_while_live', 'stage_on_revoked_route', 'update_revocation']},
+                          'duplicate_revocation': {'23505'}}, ['replacement_after_revocation']),
+    'expiry': _mixed({'stage_on_expired_route': C14}, ['replacement_after_expiry']),
+    'isolation': _mixed({'foreign_route_in_stage': C14_3}),
+    'restore': lambda e, g: _restore(e, g)})
+
+
 def validate(receipt):
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)
