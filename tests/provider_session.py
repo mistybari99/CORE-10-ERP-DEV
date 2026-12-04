@@ -24,6 +24,8 @@ def verify_provider(root, docker, cid, socket_dir, psql):
     assert mode.stdout.strip() == "none" and psql("SHOW listen_addresses;") == ""
     psql("CREATE DATABASE b02_provider_review")
     psql(migration_sql(root / "migrations"), db="b02_provider_review")
+    psql("CREATE DATABASE b02_provider_availability")
+    psql(migration_sql(root / "migrations"), db="b02_provider_availability")
     psql("CREATE ROLE b02_auth LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;")
     psql("CREATE DATABASE b02_auth OWNER b02_auth;")
     psql("CREATE SCHEMA auth AUTHORIZATION b02_auth; ALTER ROLE b02_auth IN DATABASE b02_auth SET search_path=auth;",
@@ -74,10 +76,12 @@ def verify_provider(root, docker, cid, socket_dir, psql):
             # Only repository source, dependencies and the disposable socket are visible.
             mounts = []
             for path in ("src", "web", "node_modules", "package.json", "tests/provider-session.mjs",
-                         "tests/provider-review.mjs", "tests/platform-review.mjs"):
+                         "tests/provider-review.mjs", "tests/platform-review.mjs",
+                         "tests/provider-availability.mjs", "tests/resolve-authority-provider.mjs", "tests/activation-policy.mjs"):
                 mounts.extend(["--mount", f"type=bind,src={root/path},dst=/project/{path},readonly"])
             with TemporaryDirectory(prefix="core10-session-browser-") as tmp:
-                credentials = {"email": "qa-" + secrets.token_hex(12) + "@example.test", "password": secrets.token_hex(32)}
+                credentials = {kind: {"email": "qa-" + secrets.token_hex(12) + "@example.test","password": secrets.token_hex(32)}
+                               for kind in ("ordinary","restricted")}
                 args = [*docker, "run", "--rm", "-i", *shared, *mounts,
                         "--mount", f"type=bind,src={tmp},dst=/session-browser",
                         "-w", "/project", NODE_IMAGE, "node", "tests/provider-session.mjs"]
@@ -96,6 +100,7 @@ def verify_provider(root, docker, cid, socket_dir, psql):
             evidence = json.loads(stdout)
             assert evidence["tested"] == "S05C-0470"
             assert evidence["platform_review"] == {"current": True, "after_logout": False, "business_effects": 0}
+            assert evidence["held_browser"] == {"checked": True, "business_effects": 0}
             return {**evidence, "provider_image": AUTH_IMAGE, "node_image": NODE_IMAGE,
                     "provider_version": "2.199.0", "network": "isolated PostgreSQL loopback and Unix socket"}
         finally:

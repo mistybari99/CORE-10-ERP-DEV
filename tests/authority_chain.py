@@ -18,6 +18,10 @@ FIXTURES = {
     15: ('principal_identity', None),
     16: ('platform-authority', None),
     17: ('platform-review', None),
+    18: ('owned-portfolio', None),
+    19: ('configuration-proof', None),
+    20: ('activation_policy', None),
+    21: ('resolve-authority', None),
 }
 
 BASE_TABLES = ['sas.plan_version', 'sas.tenant', 'iam.principal', 'iam.scope_registry',
@@ -31,6 +35,10 @@ ADDED_TABLES = {
     14: ['iam.authority_revision'],
     16: ['sas.platform_root_trust_record', 'sas.platform_authority_grant'],
     17: ['sas.activation_scope_registry', 'sas.platform_activation_review'],
+    18: ['sas.owned_portfolio', 'sas.owned_portfolio_membership', 'sas.tenant_class_history'],
+    19: ['sas.platform_configuration_receipt', 'sas.platform_configuration_source_member'],
+    20: ['sas.activation_policy_version'],
+    21: ['iam.scope_decision'],
 }
 
 def snapshot(psql, db, tables):
@@ -62,8 +70,34 @@ def verify_platform_review(psql, dump_database, socket_dir):
     psql('CREATE DATABASE ' + restored)
     psql(dump_database(original), db=restored)
     assert snapshot(psql, restored, tables) == before
+    for database in [original, restored]:
+        psql((tests / 'configuration-proof-native.sql').read_text(), db=database)
     run_fixture(restored, 'restore')
     return {'signed_cases': modes, 'populated_restore': True}
+
+def verify_owned_fixtures(psql, dump_database, socket_dir):
+    tests = Path(__file__).resolve().parent
+    results = {}
+    for fixture, name, version in [('owned-portfolio', 'portfolio', 18), ('activation-policy', 'lane', 20)]:
+        # Each fixture has a different explicitly signed, private root.
+        original = 'b02_' + name
+        restored = original + '_restore'
+        public_proof = socket_dir.parent / (name + '-public-proof.json')
+        psql('CREATE DATABASE ' + original + ' TEMPLATE b01_clean')
+        psql((tests / 'fixtures.sql').read_text(), db=original)
+        def run(db, mode):
+            subprocess.run(['node', str(tests / (fixture + '.mjs')), str(socket_dir), db, mode,
+                            str(public_proof)], stdout=subprocess.PIPE, check=True, timeout=60,
+                           env={'PATH': os.environ['PATH'], 'PGPASSFILE': os.devnull})
+        run(original, 'seed')
+        tables = [*BASE_TABLES, *ADDED_TABLES[16], *ADDED_TABLES[17], *ADDED_TABLES[version]]
+        before = snapshot(psql, original, tables)
+        psql('CREATE DATABASE ' + restored)
+        psql(dump_database(original), db=restored)
+        assert snapshot(psql, restored, tables) == before
+        run(restored, 'restore')
+        results[name] = ['signed fixture', 'restored original proof']
+    return results
 
 def verify_authority_chain(psql, dump_database, socket_dir):
     tests = Path(__file__).resolve().parent
@@ -125,5 +159,6 @@ def verify_authority_chain(psql, dump_database, socket_dir):
     return {'fresh': True, 'upgraded_from_010_through': latest, 'populated_restore': True,
             'signed_platform_grant': ['fresh', 'populated upgrade', 'restore', 'stale snapshot rejected'],
             'owned_review': verify_platform_review(psql, dump_database, socket_dir),
+            'owned_fixtures': verify_owned_fixtures(psql, dump_database, socket_dir),
             'tables_preserved': len(tables),
             'restore_sha256': hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest()}

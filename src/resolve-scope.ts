@@ -1,4 +1,5 @@
 import { isUuid, semanticHash, type VerifiedSession } from './contract.ts';
+import type {DirectScopeDenial} from './resolve-authority.ts';
 import { closed, key, nativeEnvelopeRules, uniqueIds, type Rule } from './native-wire.ts';
 
 // master/current/02_COMMAND_DESIGN_CANDIDATE.json, shared_request_envelope and
@@ -8,6 +9,7 @@ export interface ResolveScopeSession extends VerifiedSession {
 }
 export interface ResolveScopeBackend {
   verifySubject(authorization: string): Promise<string | null>;
+  resolveDirectDenial?(authorization:string,subject:string,actor:string,request:ResolveScopeRequest):Promise<DirectScopeDenial|null>;
   resolveRootMembership(verifiedSubject: string, tenantId: string, scopeId: string): Promise<ResolveScopeSession | null>;
 }
 interface ScopeEnvelope {

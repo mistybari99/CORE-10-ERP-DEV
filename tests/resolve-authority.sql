@@ -26,7 +26,10 @@ DO $$ DECLARE basis jsonb:=pg_temp.deny_basis(); BEGIN
       RAISE EXCEPTION 'wrong principal, tenant, root or action'; END IF;
 END $$;
 SAVEPOINT base;
-UPDATE iam.authority_grant SET amount_cap=1 WHERE id=pg_temp.fid(2203);
+UPDATE iam.authority_grant SET revoked_at=now() WHERE id=pg_temp.fid(2203);
+INSERT INTO iam.authority_grant SELECT pg_temp.fid(2204),tenant_id,1,now(),now(),membership_id,action_key,scope_id,
+    NULL,1,now()-interval '4 minutes',now()+interval '4 minutes',NULL,'DENY'
+    FROM iam.authority_grant WHERE id=pg_temp.fid(2203);
 DO $$ BEGIN IF pg_temp.deny_basis() IS NOT NULL THEN RAISE EXCEPTION 'conditional amount deny claimed unconditional'; END IF; END $$;
 ROLLBACK TO base;
 UPDATE iam.authority_grant SET revoked_at=now() WHERE id=pg_temp.fid(2203);
@@ -35,8 +38,22 @@ ROLLBACK TO base;
 UPDATE iam.membership SET state='REVOKED' WHERE id=pg_temp.fid(801);
 DO $$ BEGIN IF pg_temp.deny_basis() IS NOT NULL THEN RAISE EXCEPTION 'retired membership used'; END IF; END $$;
 ROLLBACK TO base;
-UPDATE iam.authority_grant SET valid_to=now()-interval '5 minutes' WHERE id=pg_temp.fid(2203);
+UPDATE iam.authority_grant SET revoked_at=now() WHERE id=pg_temp.fid(2203);
+INSERT INTO iam.authority_grant SELECT pg_temp.fid(2204),tenant_id,1,now(),now(),membership_id,action_key,scope_id,
+    NULL,NULL,now()-interval '10 minutes',now()-interval '5 minutes',NULL,'DENY'
+    FROM iam.authority_grant WHERE id=pg_temp.fid(2203);
 DO $$ BEGIN IF pg_temp.deny_basis() IS NOT NULL THEN RAISE EXCEPTION 'expired deny used'; END IF; END $$;
 ROLLBACK TO base;
+DO $$ BEGIN
+    BEGIN
+        INSERT INTO iam.scope_decision VALUES(pg_temp.fid(2205),pg_temp.fid(3),1,now(),now(),pg_temp.fid(1),
+            pg_temp.fid(801),pg_temp.fid(5),'ResolveScope',true,'approved',NULL,now());
+        RAISE EXCEPTION 'invented durable decision was admitted';
+    EXCEPTION WHEN SQLSTATE '55000' THEN NULL; END;
+    IF has_function_privilege('b01_untrusted','iam.direct_root_deny_basis(text,uuid,uuid,text)','EXECUTE')
+       OR has_table_privilege('b01_untrusted','iam.scope_decision','SELECT,INSERT') THEN
+        RAISE EXCEPTION 'public access to private evidence';
+    END IF;
+END $$;
 DO $$ BEGIN IF EXISTS (SELECT FROM iam.scope_decision) THEN RAISE EXCEPTION 'ordinary read wrote an audit decision'; END IF; END $$;
 ROLLBACK;

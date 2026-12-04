@@ -1,4 +1,6 @@
 import type postgres from 'postgres';
+import {readDirectScopeDenial} from './resolve-authority.ts';
+import type {ResolveScopeRequest} from './resolve-scope.ts';
 import type { VerifiedSession } from './contract.ts';
 import { createSubjectVerifier, type SubjectTrust, type ProviderSessionClient } from './verified-subject.ts';
 
@@ -15,6 +17,11 @@ export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql, 
   const verifySubject = createSubjectVerifier(trust, auth);
   return {
     verifySubject,
+    async resolveDirectDenial(authorization:string,subject:string,actor:string,request:ResolveScopeRequest) {
+      // Request parsing/body delivery may outlive its original provider session.
+      if (!auth || await verifySubject(authorization)!==subject) return null;
+      return readDirectScopeDenial(sql,subject,actor,request);
+    },
     async hasRegisteredSession(authorization: string): Promise<boolean> {
       if (!auth) return false;
       const subject = await verifySubject(authorization);

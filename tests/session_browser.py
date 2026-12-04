@@ -40,7 +40,7 @@ def exercise_session_shell(directory, node, credentials):
                 return
             provider = self.path.startswith("/auth/v1/")
             path = self.path.removeprefix("/auth/v1") if provider else self.path
-            conn = PrivateConnection("provider.sock" if provider else "shell.sock")
+            conn = PrivateConnection("provider.sock" if provider else self.server.app_socket)
             try:
                 headers = {k: self.headers[k] for k in ("Authorization", "Content-Type", "apikey", "X-Supabase-Api-Version")
                            if k in self.headers}
@@ -65,6 +65,7 @@ def exercise_session_shell(directory, node, credentials):
             pass
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Relay) as relay:
+        relay.app_socket = "shell.sock"
         thread = threading.Thread(target=relay.serve_forever, daemon=True)
         thread.start()
         try:
@@ -76,12 +77,12 @@ def exercise_session_shell(directory, node, credentials):
                 status = page.get_by_role("status")
                 expect(status).to_contain_text("No workspace available")
                 expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
-                page.get_by_label("Email").fill(credentials["email"])
+                page.get_by_label("Email").fill(credentials["ordinary"]["email"])
                 page.get_by_label("Password").fill("incorrect-synthetic-password")
                 page.get_by_role("button", name="Sign in", exact=True).click()
                 expect(status).to_contain_text("Sign-in failed")
                 assert page.locator("input[name=password]").input_value() == ""
-                page.get_by_label("Password").fill(credentials["password"])
+                page.get_by_label("Password").fill(credentials["ordinary"]["password"])
                 with page.expect_response(lambda r: r.url.endswith("/api/v1/session")) as checked:
                     page.get_by_role("button", name="Sign in", exact=True).click()
                 result = checked.value
@@ -115,6 +116,30 @@ def exercise_session_shell(directory, node, credentials):
                 assert ended.value.json() == {"authenticated": False, "workspace": None, "admitted_actions": []}
                 expect(status).to_contain_text("No workspace available")
                 expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()
+                relay.app_socket = "held.sock"
+                restricted_page = browser.new_page()
+                restricted_page.goto(f"http://127.0.0.1:{relay.server_port}")
+                restricted_page.get_by_label("Email").fill(credentials["restricted"]["email"])
+                restricted_page.get_by_label("Password").fill(credentials["restricted"]["password"])
+                restricted_page.get_by_role("button", name="Sign in", exact=True).click()
+                availability = restricted_page.locator("#availability")
+                expect(availability).to_be_visible()
+                for language, heading in (("bn", "প্ল্যাটফর্ম চালু করার অনুমোদন স্থগিত"),
+                                          ("en-bn", "Platform activation sthogito"),
+                                          ("en", "Platform activation on hold")):
+                    restricted_page.get_by_role("combobox").select_option(language)
+                    expect(restricted_page.locator("#availability-title")).to_have_text(heading)
+                    assert availability.locator("button, a, form").count() == 0
+                (directory / "retire-scope").touch()
+                deadline = time.monotonic() + 6
+                while not (directory / "scope-retired").exists():
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("scope retirement timed out")
+                    time.sleep(.05)
+                with restricted_page.expect_response(lambda r: r.url.endswith("/api/v1/session")) as retired:
+                    restricted_page.get_by_role("button", name="Check again").click()
+                assert "availability" not in retired.value.json()
+                expect(availability).to_be_hidden()
                 browser.close()
         except Exception:
             # Never surface SDK traffic, form data, or browser action arguments.

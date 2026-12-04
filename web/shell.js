@@ -135,4 +135,16 @@ window.addEventListener('pagehide',()=>{
 });
 window.addEventListener('pageshow',event=>{ if (event.persisted && catalogs) void checkAccess(); });
 window.addEventListener('popstate',()=>{ if (catalogs) void checkAccess(); });
+let refreshWhenVisible = false;
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) {
+    refreshWhenVisible = providerSignedIn || showAvailability;
+    ++checkVersion;
+    showAvailability = false;
+    if (catalogs) render();
+  } else if (refreshWhenVisible && catalogs) {
+    refreshWhenVisible = false;
+    void checkAccess();
+  }
+});
 await initialize();

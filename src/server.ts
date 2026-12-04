@@ -66,8 +66,18 @@ async function resolveScope(req: IncomingMessage, res: ServerResponse, backend?:
   } catch {
     return scopeFailure(res,'RETRYABLE_FAILURE');
   }
-  if (!matchesResolveScopeRoot(request,current)) return scopeFailure(res,'REJECTED');
-  // Scope identity alone cannot supply a grant, policy version or record decision.
+  if (!current || !matchesResolveScopeRoot(request,current)) return scopeFailure(res,'REJECTED');
+  try {
+    const denial=await backend.resolveDirectDenial?.(authorization,subject,current.actor_id,request);
+    if (denial?.allowed===false) {
+      // The source version and digest stay private. The envelope names this
+      // transient refusal only and carries no actor, grant, record or effect.
+      return json(res,403,{envelope:{receipt_id:randomUUID(),status:'REJECTED',error_code:'scope_denied',
+        safe_next_action:'Choose another action in this workspace.',effect_refs:[]}});
+    }
+  } catch {
+    return scopeFailure(res,'RETRYABLE_FAILURE');
+  }
   return scopeFailure(res,'REJECTED');
 }
 interface RootSessionOptions {
