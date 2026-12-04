@@ -156,5 +156,83 @@
    "fk_unvalidated_over_total": "0/160",
    "result": "normal dump restored without NOT VALID, replica role or disabled guards; counts and content equal; 026 guards present, enabled and enforcing"
   }
+ },
+ "trust_anchor_postgres": {
+  "ceremony": {
+   "activation_after_policy_line_revoked": "activation needs a verified key inside a live, unrevoked ceremony window",
+   "expired_ceremony_operational_enroll": "operational key must be enrolled under a live ESTABLISH/ROTATE/RECOVER ceremony record",
+   "live_ceremony_enrolls": true,
+   "non_establish_ceremony_operational": "operational key must be enrolled under a live ESTABLISH/ROTATE/RECOVER ceremony record"
+  },
+  "input_hygiene": {
+   "bad_proof_of_possession": "trust_anchor_held",
+   "key_id_not_hash_of_key": "23514",
+   "non_44_byte_key_at_sql": "23514",
+   "not_ed25519_prefix": "trust_anchor_held",
+   "password_like": "trust_anchor_held",
+   "private_pem": "trust_anchor_held",
+   "proof_for_other_principal": "trust_anchor_held",
+   "synthetic_without_guc_at_sql": "23514",
+   "synthetic_without_test_service": "trust_anchor_held",
+   "wrong_length": "trust_anchor_held"
+  },
+  "restore": {
+   "fk_unvalidated_over_total": "0/180",
+   "result": "normal dump restored"
+  },
+  "revocation": {
+   "bad_reason": "trust_anchor_held",
+   "by_stranger": "revocation needs a live key and an authorized ceremony principal",
+   "double_revoke": "revocation needs a live key and an authorized ceremony principal",
+   "intent_after_revocation": null
+  },
+  "rotation": {
+   "new_key_intent": true,
+   "old_key_intent_after_rotation": null,
+   "revoke_rotated_key": "revocation needs a live key and an authorized ceremony principal",
+   "rotate_by_unauthorized": "rotation needs an active key and an ACTIVATED successor for the same principal",
+   "rotate_to_unactivated_successor": "rotation needs an active key and an ACTIVATED successor for the same principal",
+   "successor_for_different_principal": "rotation needs an active key and an ACTIVATED successor for the same principal"
+  },
+  "signed_intent": {
+   "actor_not_key_holder": null,
+   "expired": null,
+   "malformed_signature": null,
+   "not_yet_valid": null,
+   "operational_mode_refuses_synthetic": null,
+   "signed_by_other_key": null,
+   "tampered_definition": null,
+   "tampered_expiry": null,
+   "tampered_scope": null,
+   "tampered_tenant": null,
+   "unknown_key": null,
+   "valid": true,
+   "wrong_family": null,
+   "wrong_route_version": null
+  },
+  "sql_negatives": {
+   "delete_event": "23514",
+   "delete_key": "23514",
+   "skipped_seq": "23514",
+   "truncate_event": "23514",
+   "truncate_key": "23514",
+   "update_event": "23514",
+   "update_key": "23514",
+   "wrong_prior_chain": "23514"
+  },
+  "synthetic_never_operational": {
+   "operational_service_resolves": null
+  },
+  "tamper_detected": true,
+  "trust_anchor": "pass",
+  "verification_independence": {
+   "activate_before_verify": "activation needs a verified key inside a live, unrevoked ceremony window",
+   "activate_by_non_enroller": "trust_anchor_held",
+   "by_enroller": "trust_anchor_held",
+   "by_key_holder": "trust_anchor_held",
+   "by_non_witness": "trust_anchor_held",
+   "sql_forged_verification_by_enroller": "23514",
+   "wrong_fingerprint": "trust_anchor_held"
+  }
  }
 }

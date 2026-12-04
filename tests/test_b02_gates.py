@@ -31,5 +31,12 @@ class Gates(unittest.TestCase):
     def test_genesis_hold_control(self): self.rejects(lambda r: r['genesis_route_postgres'].__setitem__('production_hold_still_fails_closed', False))
     def test_genesis_restore_unvalidated(self): self.rejects(lambda r: r['genesis_route_postgres']['restore'].__setitem__('fk_unvalidated_over_total', '1/175'))
     def test_genesis_after_use_available(self): self.rejects(lambda r: r['genesis_route_postgres']['after_genesis'].__setitem__('new_route_for_same_scope_family', None))
+    def test_trust_synthetic_resolved(self): self.rejects(lambda r: r['trust_anchor_postgres']['synthetic_never_operational'].__setitem__('operational_service_resolves', {'k': 1}))
+    def test_trust_tampered_intent_accepted(self): self.rejects(lambda r: r['trust_anchor_postgres']['signed_intent'].__setitem__('tampered_definition', {'ok': True}))
+    def test_trust_missing_independence(self): self.rejects(lambda r: r['trust_anchor_postgres']['verification_independence'].pop('by_enroller'))
+    def test_trust_revoked_still_valid(self): self.rejects(lambda r: r['trust_anchor_postgres']['revocation'].__setitem__('intent_after_revocation', {'ok': 1}))
+    def test_trust_rotation_old_key_valid(self): self.rejects(lambda r: r['trust_anchor_postgres']['rotation'].__setitem__('old_key_intent_after_rotation', {'ok': 1}))
+    def test_trust_refusal_marker_pass(self): self.rejects(lambda r: r['trust_anchor_postgres']['input_hygiene'].__setitem__('private_pem', 'pass'))
+    def test_trust_tamper_flag(self): self.rejects(lambda r: r['trust_anchor_postgres'].__setitem__('tamper_detected', False))
 
 if __name__ == '__main__': unittest.main()

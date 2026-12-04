@@ -172,6 +172,22 @@ def run_suite(socket_dir):
         psql("UPDATE pol.genesis_route SET intent_digest=repeat('0',64);", db='b02_genesis_restore', failure='identity is immutable')
         assert psql("SELECT pol.genesis_route_state(tenant_id,id,now()) FROM pol.genesis_route WHERE tenant_id=(SELECT tenant_id FROM pol.registered_definition LIMIT 1);", db='b02_genesis_restore')=='CONSUMED'
         genesis['restore']={'result':'normal dump restored; consumed route stays CONSUMED; genesis immutability enforced after restore','fk_unvalidated_over_total':restored_genesis_fks}
+        # Migration 030 (trust keys under the 016 ceremony contract) on real PostgreSQL, then a normal validated dump/restore.
+        psql('CREATE DATABASE b02_trust'); psql(migration, db='b02_trust')
+        trust = json.loads(subprocess.run(['node', str(root/'tests/trust-anchor-postgres.mjs'), str(socket_dir),
+            'b02_trust'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_trust_restore')
+        trust_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_trust']).stdout
+        assert 'NOT VALID' not in trust_dump and 'session_replication_role' not in trust_dump
+        psql(trust_dump, db='b02_trust_restore')
+        trust_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',id,principal_id,key_id,provenance,root_trust_record_id,encode(public_key_spki,'hex')) x FROM sas.platform_trust_key UNION ALL SELECT concat_ws(',',id,key_ref,seq,event_kind,actor_id,coalesce(witness_id::text,''),chain) FROM sas.platform_trust_key_event) q;"
+        assert psql(trust_census, db='b02_trust_restore')==psql(trust_census, db='b02_trust') and psql(trust_census, db='b02_trust_restore')!=''
+        restored_trust_fks = psql(fk_state, db='b02_trust_restore')
+        assert restored_trust_fks.startswith('0/') and restored_trust_fks==psql(fk_state, db='b02_trust'), restored_trust_fks
+        assert psql("SELECT count(*) FROM sas.platform_trust_key k WHERE sas.platform_trust_key_active(k.key_id, now());", db='b02_trust_restore')==psql("SELECT count(*) FROM sas.platform_trust_key k WHERE sas.platform_trust_key_active(k.key_id, now());", db='b02_trust')
+        psql("UPDATE sas.platform_trust_key SET provenance='OPERATIONAL';", db='b02_trust_restore', failure='identity is immutable')
+        psql("INSERT INTO sas.platform_trust_key (id,principal_id,key_id,algorithm,public_key_spki,provenance,root_trust_record_id,enrolled_by,possession_proof_digest,created_at) SELECT gen_random_uuid(),principal_id,repeat('1',64),'ed25519',public_key_spki,'SYNTHETIC_TEST',root_trust_record_id,enrolled_by,possession_proof_digest,now() FROM sas.platform_trust_key LIMIT 1;", db='b02_trust_restore', failure='synthetic trust keys are test-only')
+        trust['restore']={'result':'normal dump restored; active-key set equal; immutability and synthetic guard enforced after restore','fk_unvalidated_over_total':restored_trust_fks}
         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
         psql('CREATE DATABASE b01_restore;')
@@ -187,7 +203,7 @@ def run_suite(socket_dir):
         psql(r'\set seed_legal_entity false' + '\n' + entities, db='b01_restore')
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, trust_anchor_postgres=trust, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':

@@ -110,6 +110,53 @@ register('genesis_route_postgres', ['genesis'], {
     'restore': lambda e, g: _restore(e, g)})
 
 
+def _refused(*keys):
+    """Each key must hold a non-empty refusal (string SQLSTATE or held message); never a success marker."""
+    def check(entry, gate):
+        if not isinstance(entry, dict) or set(entry) != set(keys):
+            raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+        bad = [k for k in keys if not isinstance(entry[k], str) or not entry[k] or entry[k] in ('pass', 'ok', 'true')]
+        if bad:
+            raise ValueError(f'{gate}: not refused: {bad}')
+    return check
+
+
+def _nulls(null_keys, true_keys=()):
+    def check(entry, gate):
+        want = set(null_keys) | set(true_keys)
+        if not isinstance(entry, dict) or set(entry) != want:
+            raise ValueError(f'{gate}: expected exactly {sorted(want)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+        bad = [k for k in null_keys if entry[k] is not None] + [k for k in true_keys if entry[k] is not True]
+        if bad:
+            raise ValueError(f'{gate}: unexpected results {bad}')
+    return check
+
+
+register('trust_anchor_postgres', ['trust_anchor'], {
+    'input_hygiene': _refused('private_pem', 'password_like', 'wrong_length', 'not_ed25519_prefix', 'bad_proof_of_possession', 'proof_for_other_principal',
+                              'synthetic_without_test_service', 'synthetic_without_guc_at_sql', 'non_44_byte_key_at_sql', 'key_id_not_hash_of_key'),
+    'verification_independence': _refused('by_enroller', 'by_key_holder', 'by_non_witness', 'wrong_fingerprint', 'activate_before_verify',
+                                          'sql_forged_verification_by_enroller', 'activate_by_non_enroller'),
+    'synthetic_never_operational': _nulls(['operational_service_resolves']),
+    'signed_intent': _nulls(['operational_mode_refuses_synthetic', 'tampered_definition', 'tampered_scope', 'tampered_tenant', 'tampered_expiry', 'actor_not_key_holder',
+                             'signed_by_other_key', 'unknown_key', 'expired', 'not_yet_valid', 'wrong_route_version', 'wrong_family', 'malformed_signature'], ['valid']),
+    'rotation': lambda e, g: (_refused('rotate_to_unactivated_successor', 'successor_for_different_principal', 'rotate_by_unauthorized', 'revoke_rotated_key')(
+        {k: e.get(k) for k in ['rotate_to_unactivated_successor', 'successor_for_different_principal', 'rotate_by_unauthorized', 'revoke_rotated_key']}, g),
+        _nulls(['old_key_intent_after_rotation'], ['new_key_intent'])({k: e.get(k) for k in ['old_key_intent_after_rotation', 'new_key_intent']}, g),
+        None if set(e) == {'rotate_to_unactivated_successor', 'successor_for_different_principal', 'rotate_by_unauthorized', 'revoke_rotated_key', 'old_key_intent_after_rotation', 'new_key_intent'}
+        else (_ for _ in ()).throw(ValueError(g + ': rotation scenario set differs'))),
+    'revocation': lambda e, g: (_refused('by_stranger', 'bad_reason', 'double_revoke')({k: e.get(k) for k in ['by_stranger', 'bad_reason', 'double_revoke']}, g),
+        _nulls(['intent_after_revocation'])({'intent_after_revocation': e.get('intent_after_revocation', 'missing')}, g),
+        None if set(e) == {'by_stranger', 'bad_reason', 'double_revoke', 'intent_after_revocation'} else (_ for _ in ()).throw(ValueError(g + ': revocation scenario set differs'))),
+    'ceremony': lambda e, g: (_refused('expired_ceremony_operational_enroll', 'non_establish_ceremony_operational', 'activation_after_policy_line_revoked')(
+        {k: e.get(k) for k in ['expired_ceremony_operational_enroll', 'non_establish_ceremony_operational', 'activation_after_policy_line_revoked']}, g),
+        None if e.get('live_ceremony_enrolls') is True and set(e) == {'expired_ceremony_operational_enroll', 'non_establish_ceremony_operational', 'activation_after_policy_line_revoked', 'live_ceremony_enrolls'}
+        else (_ for _ in ()).throw(ValueError(g + ': ceremony scenario set differs'))),
+    'sql_negatives': _mixed({k: C14 for k in ['update_key', 'delete_key', 'truncate_key', 'update_event', 'delete_event', 'truncate_event', 'skipped_seq', 'wrong_prior_chain']}),
+    'tamper_detected': lambda e, g: None if e is True else (_ for _ in ()).throw(ValueError(g + ': tamper detection must be true')),
+    'restore': lambda e, g: _restore(e, g)})
+
+
 def validate(receipt):
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)
