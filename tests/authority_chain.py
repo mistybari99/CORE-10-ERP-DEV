@@ -22,6 +22,8 @@ FIXTURES = {
     19: ('configuration-proof', None),
     20: ('activation_policy', None),
     21: ('resolve-authority', None),
+    22: ('native_pol_review', None),
+    23: ('entitlement_source_foundation', None),
 }
 
 BASE_TABLES = ['sas.plan_version', 'sas.tenant', 'iam.principal', 'iam.scope_registry',
@@ -39,6 +41,8 @@ ADDED_TABLES = {
     19: ['sas.platform_configuration_receipt', 'sas.platform_configuration_source_member'],
     20: ['sas.activation_policy_version'],
     21: ['iam.scope_decision'],
+    22: ['pol.action_request', 'pol.approval_stage_assignment', 'pol.review_intent_binding', 'pol.review_decision', 'pol.review_intent_consumption'],
+    23: ['sas.platform_subscription', 'sas.subscription_term_history', 'sas.entitlement'],
 }
 
 def snapshot(psql, db, tables):
