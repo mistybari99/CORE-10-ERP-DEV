@@ -157,16 +157,16 @@ results.concurrency_single_consumption='pass';
 
 // 4. Partial failure / fabricated effects / missing receipt / unauthorized entitlement paths (raw SQL against 025).
 const p=await prepare('p');
-const base=async(tx,ctx,{receipt=true,effects=null,extraEnt=null}={})=>{
-  const aud=uuid(),cls=uuid(),ent=uuid(),obs=new Date(Date.now()-1000);
-  await tx`INSERT INTO ops.occurrence VALUES (${aud},${ctx.T},1,${obs},${obs},'ProvisionTenant',${'raw-'+aud},${hex('1')},${MAKER},${obs},${obs},'CAPTURED',NULL)`;
+const base=async(tx,ctx,{receipt=true,effects=null,extraEnt=null,digest=null,caps=null}={})=>{
+  const aud=uuid(),cls=uuid(),ent=uuid(),obs=new Date(Date.now()-1000),dg=digest??ctx.subject.provisioning_request_digest;
+  await tx`INSERT INTO ops.occurrence VALUES (${aud},${ctx.T},1,${obs},${obs},'ProvisionTenant',${'raw-'+aud},${dg},${MAKER},${obs},${obs},'CAPTURED',NULL)`;
   await tx`INSERT INTO sas.tenant_class_history VALUES (${cls},${ctx.T},'OWNED_EMPIRE',NULL,${obs},NULL,${ctx.nativeReview.decisionId},${ctx.custody.membership_id},${ctx.custody.portfolio_id})`;
   const mk=(id,key,src='OWNED_FULL')=>tx`INSERT INTO sas.entitlement (id,tenant_id,version,created_at,updated_at,plan_version_id,capability_key,valid_from,valid_to,state,entitlement_source,scope_id,reason,owned_membership_id,subscription_term_history_id,override_review_id)
     VALUES (${id},${ctx.T},1,${obs},${obs},NULL,${key},${obs},NULL,'ACTIVE',${src},${ctx.R},'raw',${ctx.custody.membership_id},NULL,NULL)`;
   await mk(ent,'cap.alpha');if(extraEnt)await extraEnt(mk);
   if(receipt)await tx`INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,committed_at,scope_id,contract_version,correlation_id,result_hash,result_projection,effect_refs,aggregate_versions)
-    VALUES (${uuid()},${ctx.T},1,${obs},${obs},${aud},'ProvisionTenant',${'raw-'+aud},${hex('1')},'COMPLETED',${MAKER},${obs},${ctx.R},'0.3-audit-candidate',${uuid()},${hex('2')},
-      ${tx.json({class_id:cls,review_decision_id:ctx.nativeReview.decisionId})},${tx.json(effects?effects(cls,ent):[{kind:'sas.tenant_class_history',id:cls},{kind:'sas.entitlement',id:ent}])},'{}')`;
+    VALUES (${uuid()},${ctx.T},1,${obs},${obs},${aud},'ProvisionTenant',${'raw-'+aud},${dg},'COMPLETED',${MAKER},${obs},${ctx.R},'0.3-audit-candidate',${uuid()},${hex('2')},
+      ${tx.json({capabilities:caps??['cap.alpha'],class_id:cls,review_decision_id:ctx.nativeReview.decisionId})},${tx.json(effects?effects(cls,ent):[{kind:'sas.tenant_class_history',id:cls},{kind:'sas.entitlement',id:ent}])},'{}')`;
 };
 await assert.rejects(sql.begin(tx=>base(tx,p,{effects:(cls,ent)=>[{kind:'sas.tenant_class_history',id:cls},{kind:'sas.entitlement',id:ent},{kind:'sas.entitlement',id:uuid()}]})),sqlstate('23514')); // fabricated extra
 await assert.rejects(sql.begin(tx=>base(tx,p,{effects:(cls)=>[{kind:'sas.tenant_class_history',id:cls}]})),sqlstate('23514'));                                                         // omitted real effect
@@ -174,6 +174,17 @@ await assert.rejects(sql.begin(tx=>base(tx,p,{receipt:false})),sqlstate('23514')
 await assert.rejects(sql.begin(tx=>base(tx,p,{extraEnt:mk=>mk(uuid(),'A-01.01')})),sqlstate('55000'));                                                                                  // held capability
 await assert.rejects(sql.begin(tx=>base(tx,p,{extraEnt:mk=>mk(uuid(),'cap.plan','PLAN')})));                                                                                              // other source
 assert.deepEqual(await rows(p.T),none);                                                                                                                                                  // full rollback every time
+// 026 F1: exact request binding and capability list (each rolls back completely)
+await assert.rejects(sql.begin(tx=>base(tx,p,{digest:hex('9')})),sqlstate('23514'));                  // receipt/occurrence digest != approved provisioning_request_digest
+await assert.rejects(sql.begin(tx=>base(tx,p,{caps:['cap.alpha','cap.fabricated']})),sqlstate('23514')); // recorded capabilities != actual entitlements
+await assert.rejects(sql.begin(tx=>base(tx,p,{caps:[]})),sqlstate('23514'));
+await assert.rejects(sql.begin(tx=>base(tx,p,{extraEnt:mk=>mk(uuid(),'E-10.02'),caps:['E-10.02','cap.alpha']})),sqlstate('55000')); // unauthorized (held) capability
+assert.deepEqual(await rows(p.T),none);
+// 026 F3: a SAVEPOINT (subtransaction) inside the provisioning transaction is fine; nothing depends on transaction ids
+const sp=await prepare('sp');
+await sql.begin(tx=>tx.savepoint(s=>base(s,sp)));assert.deepEqual(await rows(sp.T),{cls:1,ent:1,rcp:1,occ:1});
+const sp2=await prepare('sp2');
+await sql.begin(async tx=>{try{await tx.savepoint(async s=>{await base(s,sp2,{digest:hex('9')});});}catch(e){assert.equal(e.code,'23514');}await tx.savepoint(s=>base(s,sp2));});assert.deepEqual(await rows(sp2.T),{cls:1,ent:1,rcp:1,occ:1});
 await sql.begin(tx=>base(tx,p));assert.deepEqual(await rows(p.T),{cls:1,ent:1,rcp:1,occ:1});                                                                                              // control: the exact path commits
 const loose=(src,extra={})=>sql`INSERT INTO sas.entitlement (id,tenant_id,version,created_at,updated_at,plan_version_id,capability_key,valid_from,valid_to,state,entitlement_source,scope_id,reason,owned_membership_id,subscription_term_history_id,override_review_id)
   VALUES (${uuid()},${p.T},1,now(),now(),NULL,'cap.late',now(),NULL,'ACTIVE',${src},${p.R},'raw',${p.custody.membership_id},NULL,NULL)`;
@@ -190,6 +201,16 @@ await assert.rejects(sql`INSERT INTO ops.command_receipt (id,tenant_id,version,c
   VALUES (${uuid()},${L},1,now(),now(),NULL,'RecordEvidence','legacy-2',${hex('3')},'COMPLETED',${MAKER},now(),${a.R},'x',${uuid()},${hex('4')},'[{"kind":"x","id":"y"}]','{}')`,sqlstate('23514'));
 await assert.rejects(sql`INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,committed_at,scope_id,contract_version,correlation_id,effect_refs,aggregate_versions)
   VALUES (${uuid()},${L},1,now(),now(),NULL,'FixtureOnly','legacy-3',${hex('3')},'RECORDED',${MAKER},now(),${a.R},'x',${uuid()},'[]','{}')`,sqlstate('23514')); // committed evidence-only still rejected
+// 026 F2: a receipt cannot ENTER COMPLETED or be changed once it is a ProvisionTenant/Request/Review receipt; delete and truncate are refused
+const ev=uuid();
+await sql`INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,committed_at,scope_id,contract_version,correlation_id,effect_refs,aggregate_versions)
+  VALUES (${ev},${L},1,now(),now(),NULL,'ProvisionTenant','legacy-pt',${hex('3')},'RECORDED',${MAKER},NULL,${a.R},'core10.foundation.v1',${uuid()},'[]','{}')`;
+await assert.rejects(sql`UPDATE ops.command_receipt SET state='COMPLETED',committed_at=now(),result_hash=${hex('4')},effect_refs='[{"kind":"x","id":"y"}]' WHERE id=${ev}`,sqlstate('23514')); // bypass of the INSERT validation
+await assert.rejects(sql`UPDATE ops.command_receipt SET action_key='ProvisionTenant' WHERE tenant_id=${L} AND idempotency_key='legacy-1'`);
+await assert.rejects(sql`UPDATE ops.command_receipt SET payload_hash=${hex('5')} WHERE id=${ev}`);
+await assert.rejects(sql`DELETE FROM ops.command_receipt WHERE id=${ev}`);
+await assert.rejects(sql`TRUNCATE ops.command_receipt CASCADE`);
+await assert.rejects(sql`TRUNCATE ops.occurrence CASCADE`);
 results.legacy_receipts_and_no_general_completed='pass';
 await sql.end({timeout:2});
 results.rejection_reasons=reasons;

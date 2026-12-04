@@ -80,7 +80,7 @@ function adapt(sql:Sql):OwnedProvisioningTx{
           VALUES (${id},${tenantId},1,${at(observed)},${at(observed)},NULL,${capabilityKey},${at(observed)},NULL,'ACTIVE','OWNED_FULL',${scopeId},${ENTITLEMENT_REASON},
             ${basis.custody.membership_id},NULL,NULL)`;
       }
-      const projection={class_id:classId,review_decision_id:basis.nativeReview.decisionId};
+      const projection={capabilities:[...basis.capabilities].sort(),class_id:classId,review_decision_id:basis.nativeReview.decisionId};
       const effects=[{kind:'sas.tenant_class_history',id:classId},...entitlements.map(e=>({kind:'sas.entitlement',id:e.id}))];
       await sql`INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,
           committed_at,scope_id,contract_version,correlation_id,result_hash,result_projection,effect_refs,aggregate_versions)
