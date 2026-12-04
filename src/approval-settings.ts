@@ -4,7 +4,7 @@
 // (native-approval-origination.ts) and is checked through an injected callback. No default value of any kind exists:
 // amounts, currencies, reviewer roles and expiries are Owner-entered custom values; only the independence flag has a
 // recommended option (Option A: independent same-tenant review) and one alternative that is refused where review is mandatory.
-import {isUuid,semanticHash} from './contract.ts';
+import {canonicalJson,isUuid,semanticHash} from './contract.ts';
 import {key,nativeEnvelopeRules} from './native-wire.ts';
 import {parseApprovalThresholdParameters,type ApprovalThresholdParameters} from './approval-policy.ts';
 import {prepareApprovalSettingsProposal} from './approval-policy-selection.ts';
@@ -21,11 +21,14 @@ export function approvalSettingsCatalog(mandatoryReview:boolean):readonly Settin
     Object.freeze({field:'independent' as const,options:Object.freeze(independent.map(o=>Object.freeze(o))),custom:false,required:true as const}),
     custom('threshold_amount'),custom('currency'),custom('reviewer_role_keys'),custom('expiry_minutes'),custom('qualification_age_minutes')]);
 }
+// The canonical artifact a reviewed registration/publication must carry for exactly these parameters.
+export const settingsArtifactBytes=(parameters:Readonly<ApprovalThresholdParameters>):Buffer=>Buffer.from(canonicalJson({kind:'approval-settings-artifact.v1',parameters}),'utf8');
+export const settingsArtifactHash=(parameters:Readonly<ApprovalThresholdParameters>):string=>semanticHash({kind:'approval-settings-artifact.v1',parameters});
 export type SettingsState='PROPOSED'|'WITHDRAWN';
 export interface SettingsVersion {
   readonly id:string; readonly tenantId:string; readonly scopeId:string; readonly actionKey:string; readonly versionNo:number;
   readonly state:SettingsState; readonly supersedesId:string|null; readonly priorChain:string|null; readonly chain:string;
-  readonly proposalDigest:string; readonly parameters:Readonly<ApprovalThresholdParameters>; readonly basePolicyVersionId:string|null;
+  readonly proposalDigest:string; readonly artifactHash:string; readonly parameters:Readonly<ApprovalThresholdParameters>; readonly basePolicyVersionId:string|null;
   readonly actorId:string; readonly authorityDecisionId:string; readonly at:string;
 }
 export interface SettingsAudit {readonly id:string; readonly versionId:string; readonly event:'PROPOSED'|'WITHDRAWN'; readonly actorId:string; readonly at:string; readonly chain:string}
@@ -34,18 +37,23 @@ export interface SettingsTx {
   versions(tenantId:string,scopeId:string,actionKey:string):Promise<readonly SettingsVersion[]>; // ordered by versionNo
   append(version:SettingsVersion,audit:SettingsAudit):Promise<void>; // atomic, append-only, unique (scope,action,versionNo)
   newId():string;
+  // Authoritative server state for THIS scope/action at the observation instant: registered subject kind and the currently effective policy.
+  derive(tenantId:string,scopeId:string,actionKey:string,atMicros:string):Promise<{subjectKind:'MONETARY'|'NONMONETARY'|null;baseId:string|null}>;
+  // The open transaction, when the store has one, so authority is produced and revalidated in the SAME transaction as the write.
+  readonly q?:unknown;
 }
 export interface SettingsStore {transaction<T>(work:(tx:SettingsTx)=>Promise<T>):Promise<T>;}
+export type SettingsOperation='PROPOSE'|'WITHDRAW'|'READ'|'PUBLISH'|'ADOPT'|'REGISTER_ACTION';
 export interface SettingsAuthority {
   // Trusted server dependency: current signed Owner authority for this tenant/scope and operation. Never wire-supplied.
-  authorize(authorization:string,tenantId:string,scopeId:string,operation:'PROPOSE'|'WITHDRAW'|'READ'):Promise<{actorId:string;authorityDecisionId:string;observedAt:string}|null>;
+  authorize(authorization:string,tenantId:string,scopeId:string,operation:SettingsOperation,q?:unknown):Promise<{actorId:string;authorityDecisionId:string;observedAt:string}|null>;
 }
 export type SettingsStatus='SETUP_REQUIRED'|'PROPOSED'|'EFFECTIVE';
 const fail=():never=>{throw new TypeError('approval_settings_held');};
 const micros=(s:unknown):bigint=>{if(typeof s!=='string'||!/^(0|-?[1-9][0-9]{0,19})$/.test(s))return fail();return BigInt(s);};
 const same=(a:unknown,b:unknown)=>isUuid(a)&&isUuid(b)&&a.toLowerCase()===b.toLowerCase();
-const chainOf=(prior:string|null,v:Pick<SettingsVersion,'proposalDigest'|'state'|'actorId'|'at'|'versionNo'|'parameters'|'basePolicyVersionId'|'authorityDecisionId'|'supersedesId'>)=>
-  semanticHash({prior,proposal:v.proposalDigest,state:v.state,actor:v.actorId,at:v.at,no:v.versionNo,parameters:v.parameters,base:v.basePolicyVersionId,authority:v.authorityDecisionId,supersedes:v.supersedesId});
+const chainOf=(prior:string|null,v:Pick<SettingsVersion,'proposalDigest'|'artifactHash'|'state'|'actorId'|'at'|'versionNo'|'parameters'|'basePolicyVersionId'|'authorityDecisionId'|'supersedesId'>)=>
+  semanticHash({prior,proposal:v.proposalDigest,artifact:v.artifactHash,state:v.state,actor:v.actorId,at:v.at,no:v.versionNo,parameters:v.parameters,base:v.basePolicyVersionId,authority:v.authorityDecisionId,supersedes:v.supersedesId});
 // Verifies the append-only chain; any gap, reorder, edit or foreign row holds the whole scope.
 export function verifySettingsChain(rows:readonly SettingsVersion[]):boolean{
   let prior:string|null=null;
@@ -55,18 +63,19 @@ export function verifySettingsChain(rows:readonly SettingsVersion[]):boolean{
 }
 export function createApprovalSettingsService(store:SettingsStore,authority?:SettingsAuthority){
   const ctx=(tenantId:string,scopeId:string,actionKey:string)=>{if(!isUuid(tenantId)||!isUuid(scopeId)||!key(actionKey))fail();};
-  async function write(operation:'PROPOSE'|'WITHDRAW',authorization:string,tenantId:string,scopeId:string,actionKey:string,build:(rows:readonly SettingsVersion[])=>{state:SettingsState;digest:string;parameters:Readonly<ApprovalThresholdParameters>;base:string|null}){
+  async function write(operation:'PROPOSE'|'WITHDRAW',authorization:string,tenantId:string,scopeId:string,actionKey:string,build:(rows:readonly SettingsVersion[],derived:{subjectKind:'MONETARY'|'NONMONETARY'|null;baseId:string|null})=>{state:SettingsState;digest:string;artifact:string;parameters:Readonly<ApprovalThresholdParameters>;base:string|null}){
     if(!authority||typeof authorization!=='string'||!authorization.length)return fail();ctx(tenantId,scopeId,actionKey);
     return store.transaction(async tx=>{
       await tx.lock(tenantId,scopeId,actionKey);
       const rows=await tx.versions(tenantId,scopeId,actionKey);
       if(!verifySettingsChain(rows)||rows.some(r=>!same(r.tenantId,tenantId)||!same(r.scopeId,scopeId)||r.actionKey!==actionKey))return fail();
-      const who=await authority.authorize(authorization,tenantId,scopeId,operation);
+      const who=await authority.authorize(authorization,tenantId,scopeId,operation,tx.q);
       if(!who||!isUuid(who.actorId)||!isUuid(who.authorityDecisionId)||micros(who.observedAt)<=0n)return fail();
       const last=rows.at(-1)??null;if(last&&micros(who.observedAt)<micros(last.at))return fail();
-      const b=build(rows);
+      const derived=await tx.derive(tenantId,scopeId,actionKey,who.observedAt);
+      const b=build(rows,derived);
       const v:SettingsVersion={id:tx.newId(),tenantId,scopeId,actionKey,versionNo:(last?.versionNo??0)+1,state:b.state,supersedesId:last?.id??null,priorChain:last?.chain??null,chain:'',
-        proposalDigest:b.digest,parameters:b.parameters,basePolicyVersionId:b.base,actorId:who.actorId,authorityDecisionId:who.authorityDecisionId,at:who.observedAt};
+        proposalDigest:b.digest,artifactHash:b.artifact,parameters:b.parameters,basePolicyVersionId:b.base,actorId:who.actorId,authorityDecisionId:who.authorityDecisionId,at:who.observedAt};
       const sealed=Object.freeze({...v,chain:chainOf(v.priorChain,v)});
       const audit:SettingsAudit=Object.freeze({id:tx.newId(),versionId:sealed.id,event:b.state,actorId:sealed.actorId,at:sealed.at,chain:sealed.chain});
       await tx.append(sealed,audit);
@@ -79,16 +88,18 @@ export function createApprovalSettingsService(store:SettingsStore,authority?:Set
     catalog:approvalSettingsCatalog,
     // Structured custom values are validated by the same parser the policy selector uses; unknown/missing fields are rejected.
     propose(authorization:string,tenantId:string,scopeId:string,actionKey:string,mandatoryReview:boolean,input:unknown){
-      return write('PROPOSE',authorization,tenantId,scopeId,actionKey,rows=>{
-        const p=prepareApprovalSettingsProposal(input,{policyVersionId:null,scopeId,actionKey,mandatoryReview,subjectKind:'MONETARY'});
+      return write('PROPOSE',authorization,tenantId,scopeId,actionKey,(rows,derived)=>{
+        // Subject kind and base policy come from authoritative server state, never a constant or null.
+        if(derived.subjectKind!=='MONETARY')return fail();
+        const p=prepareApprovalSettingsProposal(input,{policyVersionId:derived.baseId,scopeId,actionKey,mandatoryReview,subjectKind:derived.subjectKind});
         const open=[...rows].reverse().find(r=>r.state==='PROPOSED');
         if(open&&open.proposalDigest===p.proposalDigest)return fail(); // identical open proposal: no churn
-        return {state:'PROPOSED' as const,digest:p.proposalDigest,parameters:p.parameters,base:p.basePolicyVersionId};});
+        return {state:'PROPOSED' as const,digest:p.proposalDigest,artifact:settingsArtifactHash(p.parameters),parameters:p.parameters,base:p.basePolicyVersionId};});
     },
     withdraw(authorization:string,tenantId:string,scopeId:string,actionKey:string){
       return write('WITHDRAW',authorization,tenantId,scopeId,actionKey,rows=>{
         const last=rows.at(-1);if(!last||last.state!=='PROPOSED')return fail();
-        return {state:'WITHDRAWN' as const,digest:last.proposalDigest,parameters:last.parameters,base:last.basePolicyVersionId};});
+        return {state:'WITHDRAWN' as const,digest:last.proposalDigest,artifact:last.artifactHash,parameters:last.parameters,base:last.basePolicyVersionId};});
     },
     // Reads are tenant-private: current signed authority for READ on this tenant/scope is required before anything is returned.
     async authorizeRead(authorization:string,tenantId:string,scopeId:string,actionKey:string):Promise<boolean>{

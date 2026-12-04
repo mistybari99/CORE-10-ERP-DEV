@@ -7,7 +7,9 @@ import {randomUUID as uuid} from 'node:crypto';
 import postgres from 'postgres';
 import {semanticHash} from '../src/contract.ts';
 import {createApprovalSettingsService,verifySettingsChain} from '../src/approval-settings.ts';
-import {createPostgresSettingsStore} from '../src/approval-settings-postgres.ts';
+import {createPostgresSettingsStore,createPostgresSettingsAuthority,SETTINGS_ACTION_KEYS} from '../src/approval-settings-postgres.ts';
+import {createSettingsLifecycle} from '../src/settings-lifecycle-postgres.ts';
+import {produceAuthorityDecision} from '../src/genesis-coordinator-postgres.ts';
 import {createApprovalOriginationCoordinator} from '../src/native-approval-origination.ts';
 import {createPostgresOriginStore} from '../src/native-approval-origination-postgres.ts';
 import {createApp} from '../src/server.ts';
@@ -33,8 +35,16 @@ const A=await mk('a'),B=await mk('b');
 const results={};
 
 // ---------- Settings: real service over the real store ----------
-let clock=1000n;
-const authority={async authorize(auth,t,s,op){return auth===`owner.${op}`?{actorId:OWNER,authorityDecisionId:uuid(),observedAt:String(clock++)}:null;}};
+// 032: real native authority (synthetic principal + grants in this throwaway DB); the token is a fixture stand-in for the verified subject only.
+const vf=new Date(Date.now()-3*86_400_000);
+for(const X of [A,B]){const m=uuid();await sql`UPDATE sas.tenant SET state='ACTIVE' WHERE id=${X.t}`;
+  await sql`INSERT INTO iam.membership VALUES (${m},${X.t},1,${vf},${vf},${OWNER},${X.s},${vf},NULL,'ACTIVE')`;
+  for(const a of Object.values(SETTINGS_ACTION_KEYS))await sql`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+    VALUES (${uuid()},${X.t},1,${vf},${vf},${m},${a},${X.s},NULL,NULL,${vf},NULL,NULL,'ALLOW')`;}
+const real=createPostgresSettingsAuthority(sql,async a=>/^owner\.[A-Z_]+$/.test(a)?'synthetic-owner':null);
+const authority={authorize:(auth,t,s,op,q)=>auth===`owner.${op}`?real.authorize(auth,t,s,op,q):Promise.resolve(null)};
+const lifecycle=createSettingsLifecycle(sql,real,null);
+for(const X of [A,B])await lifecycle.registerActionSubject({authorization:'owner.REGISTER_ACTION',tenantId:X.t,scopeId:X.s,actionKey:ACTION,subjectKind:'MONETARY'});
 const settings=createApprovalSettingsService(createPostgresSettingsStore(sql),authority);
 assert.equal(await settings.status(A.t,A.s,ACTION),'SETUP_REQUIRED');
 const v1=await settings.propose('owner.PROPOSE',A.t,A.s,ACTION,true,params());
@@ -60,8 +70,9 @@ const okN=cc.filter(r=>r.status==='fulfilled').length;
 assert.equal(okN,4);const bh=await settings.history(B.t,B.s,ACTION);assert.deepEqual(bh.versions.map(v=>v.versionNo),[1,2,3,4]);assert.equal(verifySettingsChain(bh.versions),true);
 // Raw SQL negatives: immutability, linkage, atomic audit, tenant binding.
 const last=hist.versions.at(-1);
+const realDecision=await produceAuthorityDecision(sql,{tenantId:A.t,principalId:OWNER,scopeId:A.s,action:SETTINGS_ACTION_KEYS.PROPOSE,at:new Date()});
 const row=(over={})=>({id:uuid(),tenant_id:A.t,scope_id:A.s,action_key:ACTION,version_no:4,state:'PROPOSED',supersedes_id:last.id,prior_chain:last.chain,chain:hex('1'),proposal_digest:hex('2'),
-  parameters:params(),base_policy_version_id:null,actor_id:OWNER,authority_decision_id:uuid(),observed_at:'9999',...over});
+  parameters:params(),artifact_hash:hex('4'),base_policy_version_id:null,actor_id:OWNER,authority_decision_id:realDecision,observed_at:String(BigInt(Date.now()+60_000)*1000n),...over});
 const ins=(tx,r)=>tx`INSERT INTO pol.approval_settings_version ${tx(r)}`;
 const audit=(tx,r)=>tx`INSERT INTO pol.approval_settings_audit (id,tenant_id,version_id,event,actor_id,observed_at,chain) VALUES (${uuid()},${r.tenant_id},${r.id},${r.state},${r.actor_id},${r.observed_at},${r.chain})`;
 const withAudit=(r)=>sql.begin(async tx=>{await ins(tx,r);await audit(tx,r);});
@@ -155,13 +166,15 @@ results.origination='pass';
 results.no_policy_or_authority_created=true;
 // ---------- HTTP route over the real store: authorization, trusted derivation, denial-by-default ----------
 const HA='http.settings';let mandatoryOf=()=>true;
-const httpAuthority={async authorize(auth,t,s,op){return auth==='Bearer owner-a'&&t===A.t&&s===A.s?{actorId:OWNER,authorityDecisionId:uuid(),observedAt:String(clock++)}:null;}};
+const realHttp=createPostgresSettingsAuthority(sql,async a=>a==='Bearer owner-a'?'synthetic-owner':null);
+const httpAuthority={authorize:(auth,t,s,op,q)=>auth==='Bearer owner-a'&&t===A.t&&s===A.s?realHttp.authorize(auth,t,s,op,q):Promise.resolve(null)};
 const httpSettings=createApprovalSettingsService(createPostgresSettingsStore(sql),httpAuthority);
 const listen=app=>new Promise(r=>{const srv=app.listen(0,'127.0.0.1',()=>r(srv));});
 const bare=await listen(createApp());
 const wired=await listen(createApp(undefined,{approvalSettings:{service:httpSettings,mandatoryReview:async()=>mandatoryOf()}}));
 const call=(srv,path,{method='POST',auth='Bearer owner-a',body={},type='application/json',raw}={})=>fetch(`http://127.0.0.1:${srv.address().port}/api/v1/approval-settings/${path}`,
   {method,headers:{...(auth?{authorization:auth}:{}),'content-type':type},...(method==='POST'?{body:raw??JSON.stringify(body)}:{})}).then(async r=>({status:r.status,json:await r.json().catch(()=>null)}));
+await lifecycle.registerActionSubject({authorization:'owner.REGISTER_ACTION',tenantId:A.t,scopeId:A.s,actionKey:HA,subjectKind:'MONETARY'});
 const ident={tenant_id:A.t,scope_id:A.s,action_key:HA};
 const count=async()=>(await sql`SELECT count(*)::int n FROM pol.approval_settings_version WHERE action_key=${HA}`)[0].n;
 const httpR={};

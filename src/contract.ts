@@ -46,6 +46,7 @@ function canonical(value: unknown, depth: number): string {
   if (!object(value)) return invalid();
   return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k], depth+1)).join(',') + '}';
 }
+export const canonicalJson = (payload: unknown): string => canonical(payload, 0);
 export function semanticHash(payload: unknown): string {
   return createHash('sha256').update(canonical(payload, 0)).digest('hex');
 }

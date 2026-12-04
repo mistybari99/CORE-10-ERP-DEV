@@ -15,7 +15,9 @@ export interface RegisterInput {readonly tenantId:string;readonly scopeId:string
 export interface PublishInput {readonly tenantId:string;readonly scopeId:string;readonly requesterId:string;readonly definitionHash:string;readonly ruleDefinitionId:string;
   readonly policyKind:string;readonly proofId:string;readonly effectiveFrom:string;
   readonly genesisRoute?:{readonly id:string;readonly routeVersion:string;readonly intentDigest:string};readonly validUntil:Date;
-  readonly stage?:{readonly policyVersionId:string}}
+  readonly stage?:{readonly policyVersionId:string};
+  // Binds this publication request to one exact settings proposal (verified again by the 032 database guard).
+  readonly settings?:{readonly versionId:string;readonly proposalDigest:string;readonly actionKey:string}}
 export interface StageInput {readonly tenantId:string;readonly requestId:string;readonly stageKey:string;readonly order:number;readonly required:number;
   readonly policyVersionId?:string;readonly genesisRouteId?:string}
 export interface ReviewInput {readonly tenantId:string;readonly requestId:string;readonly stageId:string;readonly reviewerId:string;readonly decision:'APPROVE'|'REJECT'|'RETURN';
@@ -59,6 +61,7 @@ export function createPolicyLifecycleWriter(sql:postgres.Sql,clock:()=>Date=()=>
     async requestPublishPolicy(i:PublishInput){
       need(HASH.test(i.definitionHash)&&isUuid(i.ruleDefinitionId)&&isUuid(i.proofId));
       const payload:Record<string,unknown>={family_key:'APPROVAL',definition_hash:i.definitionHash,rule_definition_id:i.ruleDefinitionId,policy_kind:i.policyKind,proof_id:i.proofId,effective_from:i.effectiveFrom,
+        ...(i.settings?{settings_version_id:i.settings.versionId,proposal_digest:i.settings.proposalDigest,action_key:i.settings.actionKey}:{}),
         ...(i.genesisRoute?{genesis_route_id:i.genesisRoute.id,route_version:i.genesisRoute.routeVersion}:{})};
       return sql.begin(tx=>open(tx,i.tenantId,i.scopeId,i.requesterId,'PublishPolicy',payload,i.validUntil,routeDigestOf(i.genesisRoute),clock()));
     },
@@ -104,13 +107,13 @@ export function createPolicyLifecycleWriter(sql:postgres.Sql,clock:()=>Date=()=>
         VALUES (${id},${i.tenantId},'APPROVAL',${i.versionKey},${i.scopeId},${i.schemaVersion},${i.artifactId},${i.definitionHash},${i.approvalId},${i.effectiveFrom},${i.effectiveTo??null})`;
       return id;
     },
-    async publishPolicy(i:PublishPolicyInput){
+    async publishPolicy(i:PublishPolicyInput,q:postgres.Sql|Tx=sql){
       need(HASH.test(i.definitionHash)&&isUuid(i.ruleDefinitionId)&&isUuid(i.proofId));
       const id=randomUUID(),at=clock();
       const definition={family:'POLICY',schema_version:i.schemaVersion,artifact_hash:i.definitionHash,effective_from:iso(i.effectiveFrom),
         parameters:{policy_kind:i.policyKind,scope_id:i.scopeId,handler_key:'approval.route',rule_definition_id:i.ruleDefinitionId,proof_id:i.proofId}};
-      await sql`INSERT INTO pol.policy_version (id,tenant_id,version,created_at,updated_at,scope_id,policy_kind,definition,effective_from,effective_to,proof_ref,proof_ref_kind,publication_approval_id)
-        VALUES (${id},${i.tenantId},1,${at},${at},${i.scopeId},${i.policyKind},${sql.json(definition as never)},${i.effectiveFrom},${i.effectiveTo??null},${i.proofId},'aud.evidence_receipt',${i.approvalId})`;
+      await q`INSERT INTO pol.policy_version (id,tenant_id,version,created_at,updated_at,scope_id,policy_kind,definition,effective_from,effective_to,proof_ref,proof_ref_kind,publication_approval_id)
+        VALUES (${id},${i.tenantId},1,${at},${at},${i.scopeId},${i.policyKind},${(q as any).json(definition as never)},${i.effectiveFrom},${i.effectiveTo??null},${i.proofId},'aud.evidence_receipt',${i.approvalId})`;
       return id;
     },
   };

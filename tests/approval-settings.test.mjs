@@ -7,7 +7,7 @@ function setup({authority=true}={}){
   const w={rows:[],audit:[],n:0,failAppend:false,now:1000,grant:true};
   const store={async transaction(work){const snap=structuredClone({r:w.rows,a:w.audit});
     const tx={async lock(){},async versions(t,s,a){return structuredClone(w.rows.filter(r=>r.tenantId===t&&r.scopeId===s&&r.actionKey===a));},
-      async append(v,a){if(w.failAppend)throw new Error('append');w.rows.push(structuredClone(v));w.audit.push(structuredClone(a));},newId:()=>id(500+w.n++)};
+      async append(v,a){if(w.failAppend)throw new Error('append');w.rows.push(structuredClone(v));w.audit.push(structuredClone(a));},newId:()=>id(500+w.n++),async derive(t,s,a){return {subjectKind:a==='initial_owned_empire_classification'?'NONMONETARY':'MONETARY',baseId:w.base??null};}};
     try{return await work(tx);}catch(e){w.rows=snap.r;w.audit=snap.a;throw e;}}};
   const auth={async authorize(a,t,s,op){return w.grant&&a===`owner.${op}`?{actorId:OWNER,authorityDecisionId:id(77),observedAt:String(w.now++)}:null;}};
   return {w,svc:createApprovalSettingsService(store,authority?auth:undefined)};
