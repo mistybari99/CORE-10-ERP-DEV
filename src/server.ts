@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { createApprovalSettingsRoute, type ApprovalSettingsRouteDeps } from './approval-settings-route.ts';
 import type { WorkspaceResolver } from './workspace-postgres.ts';
+import { createTrustSetupRoute, type TrustSetupRouteDeps } from './trust-setup-route.ts';
 import { matchesResolveScopeRoot, parseResolveScope, ScopeMismatch, type ResolveScopeBackend } from './resolve-scope.ts';
 
 const resources = new Map([
@@ -116,7 +117,7 @@ function browserProvider(config: LocalRootConnection['browserAuth'], issuer: str
 }
 
 // Optional trusted dependencies. Absent => every /api/v1 path other than the existing session/ResolveScope routes stays denied.
-export interface AppExtras { approvalSettings?: ApprovalSettingsRouteDeps; workspaces?: WorkspaceResolver }
+export interface AppExtras { approvalSettings?: ApprovalSettingsRouteDeps; workspaces?: WorkspaceResolver; trustSetup?: TrustSetupRouteDeps }
 async function readSmallJson(req: IncomingMessage): Promise<unknown> {
   if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError('format');
   const parts: Buffer[] = []; let size = 0;
@@ -125,6 +126,7 @@ async function readSmallJson(req: IncomingMessage): Promise<unknown> {
 }
 export function createApp(authority?: ResolveScopeBackend | LocalRootConnection, extras?: AppExtras) {
   const settingsRoute = extras?.approvalSettings ? createApprovalSettingsRoute(extras.approvalSettings) : undefined;
+  const trustRoute = extras?.trustSetup ? createTrustSetupRoute(extras.trustSetup) : undefined;
   const provider = authority && !('verifySubject' in authority) && authority.auth
     ? browserProvider(authority.browserAuth, authority.trust.issuer) : undefined;
   let backend: ResolveScopeBackend | undefined;
@@ -178,6 +180,12 @@ export function createApp(authority?: ResolveScopeBackend | LocalRootConnection,
         let body: unknown = null;
         if (req.method === 'POST') { try { body = await readSmallJson(req); } catch { return json(res,400,{code:'invalid_request',effect_refs:[]}); } }
         const result = await settingsRoute({method:req.method ?? '',path,authorization:req.headers.authorization,body});
+        if (result) return json(res,result.status,result.body);
+      }
+      if (trustRoute && path.startsWith('/api/v1/trust-setup/')) {
+        let body: unknown = null;
+        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch { return json(res,400,{code:'invalid_request',effect_refs:[]}); } }
+        const result = await trustRoute({method:req.method ?? '',path,authorization:req.headers.authorization,body});
         if (result) return json(res,result.status,result.body);
       }
       if (path === '/api/v1/commands' && req.method === 'POST') return json(res,403,denied);

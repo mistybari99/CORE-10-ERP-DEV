@@ -217,6 +217,12 @@ register('settings_authority_postgres', ['settings_authority'], {
     'versions': _eq(4), 'decisions_bound': _eq(4),
     'restore': lambda e, g: _restore(e, g)})
 
+register('trust_setup_postgres', ['trust_setup'], {
+    'shape': _eq({'provenance_on_wire': 400, 'private_key_field': 400, 'actor_override': 400, 'missing_proof': 400, 'unknown_op': 403, 'no_token': 401, 'bad_token': 403}),
+    'enrollment': _eq({'proof_by_other_key': 403, 'proof_for_other_enroller': 403, 'unknown_root': 403}),
+    'verify': _eq({'enroller': 403, 'holder': 403, 'outsider': 403, 'wrong_fingerprint': 403, 'unknown_key': 403, 'activate_before_verify': 403}),
+    'lifecycle': _eq(['ENROLLED', 'VERIFIED', 'ACTIVATED', 'REVOKED'])})
+
 
 def validate(receipt):
     for gate, spec in SPEC.items():

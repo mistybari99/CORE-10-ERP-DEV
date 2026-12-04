@@ -376,6 +376,37 @@
    "wrong_fingerprint": "trust_anchor_held"
   }
  },
+ "trust_setup_postgres": {
+  "enrollment": {
+   "proof_by_other_key": 403,
+   "proof_for_other_enroller": 403,
+   "unknown_root": 403
+  },
+  "lifecycle": [
+   "ENROLLED",
+   "VERIFIED",
+   "ACTIVATED",
+   "REVOKED"
+  ],
+  "shape": {
+   "actor_override": 400,
+   "bad_token": 403,
+   "missing_proof": 400,
+   "no_token": 401,
+   "private_key_field": 400,
+   "provenance_on_wire": 400,
+   "unknown_op": 403
+  },
+  "trust_setup": "pass",
+  "verify": {
+   "activate_before_verify": 403,
+   "enroller": 403,
+   "holder": 403,
+   "outsider": 403,
+   "unknown_key": 403,
+   "wrong_fingerprint": 403
+  }
+ },
  "workspace_postgres": {
   "counts_unchanged": true,
   "http": {
