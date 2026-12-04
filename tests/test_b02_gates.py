@@ -46,5 +46,9 @@ class Gates(unittest.TestCase):
     def test_lifecycle_partial_not_resumed(self): self.rejects(lambda r: r['lifecycle_postgres']['partial_genesis'].__setitem__('resumed_and_published', False))
     def test_lifecycle_restore_unvalidated(self): self.rejects(lambda r: r['lifecycle_postgres']['restore'].__setitem__('fk_unvalidated_over_total', '3/190'))
     def test_lifecycle_gate_absent(self): self.rejects(lambda r: r.pop('lifecycle_postgres'))
+    def test_gcoord_tampered_accepted(self): self.rejects(lambda r: r['genesis_coordinator_postgres']['negatives'].__setitem__('tampered_definition', 'ok'))
+    def test_gcoord_replay_succeeded(self): self.rejects(lambda r: r['genesis_coordinator_postgres']['replay_and_duplicate'].__setitem__('replay', None))
+    def test_gcoord_deny_ignored(self): self.rejects(lambda r: r['genesis_coordinator_postgres']['authority'].pop('deny_overrides_allow'))
+    def test_gcoord_gate_absent(self): self.rejects(lambda r: r.pop('genesis_coordinator_postgres'))
 
 if __name__ == '__main__': unittest.main()

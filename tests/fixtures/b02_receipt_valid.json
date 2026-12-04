@@ -51,6 +51,35 @@
    "wrong_supersedes": "23514"
   }
  },
+ "genesis_coordinator_postgres": {
+  "authority": {
+   "deny_overrides_allow": "23514",
+   "no_grant": "23514"
+  },
+  "genesis_coordinator": "pass",
+  "negatives": {
+   "actor_without_key_binding": "genesis_intent_unverified",
+   "expired_intent": "genesis_intent_unverified",
+   "operational_refuses_synthetic_key": "genesis_intent_unverified",
+   "receipt_for_other_hash": "genesis_receipt_not_bound",
+   "signed_by_other_key": "genesis_intent_unverified",
+   "tampered_definition": "genesis_intent_unverified",
+   "unknown_key": "genesis_intent_unverified",
+   "unknown_receipt": "genesis_receipt_not_bound"
+  },
+  "opened": {
+   "provenance": "SYNTHETIC_TEST",
+   "state": "OPEN"
+  },
+  "replay_and_duplicate": {
+   "fresh_nonce": "23514",
+   "replay": "23514"
+  },
+  "restore": {
+   "fk_unvalidated_over_total": "0/190",
+   "result": "normal dump restored"
+  }
+ },
  "genesis_route_postgres": {
   "after_genesis": {
    "new_route_for_same_scope_family": "23514",

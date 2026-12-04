@@ -190,6 +190,17 @@ register('lifecycle_postgres', ['lifecycle'], {
     'restore': lambda e, g: _restore(e, g)})
 
 
+register('genesis_coordinator_postgres', ['genesis_coordinator'], {
+    'negatives': lambda e, g: None if e == {'tampered_definition': 'genesis_intent_unverified', 'signed_by_other_key': 'genesis_intent_unverified', 'unknown_key': 'genesis_intent_unverified',
+                                            'expired_intent': 'genesis_intent_unverified', 'operational_refuses_synthetic_key': 'genesis_intent_unverified',
+                                            'receipt_for_other_hash': 'genesis_receipt_not_bound', 'unknown_receipt': 'genesis_receipt_not_bound', 'actor_without_key_binding': 'genesis_intent_unverified'}
+        else (_ for _ in ()).throw(ValueError(g + ': negatives differ')),
+    'opened': lambda e, g: None if e == {'state': 'OPEN', 'provenance': 'SYNTHETIC_TEST'} else (_ for _ in ()).throw(ValueError(g + ': opened must be an OPEN synthetic-test route')),
+    'replay_and_duplicate': _mixed({'replay': C14, 'fresh_nonce': C14}),
+    'authority': _mixed({'no_grant': C14, 'deny_overrides_allow': C14}),
+    'restore': lambda e, g: _restore(e, g)})
+
+
 def validate(receipt):
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)

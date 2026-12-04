@@ -195,6 +195,20 @@ def run_suite(socket_dir):
         psql("UPDATE pol.policy_version SET policy_kind='x';", db='b02_lifecycle_restore', failure='identity is immutable')
         psql("UPDATE pol.registered_definition SET family_key='x';", db='b02_lifecycle_restore', failure='identity is immutable')
         lifecycle['restore']={'result':'normal dump restored; census, counts and fail-closed guards equal after restore','fk_unvalidated_over_total':restored_lifecycle_fks}
+        # Native genesis coordinator (signed intent -> verified -> native authority decision -> genesis route), then normal validated dump/restore.
+        psql('CREATE DATABASE b02_gcoord'); psql(migration, db='b02_gcoord')
+        gcoord = json.loads(subprocess.run(['node', str(root/'tests/genesis-coordinator-postgres.mjs'), str(socket_dir),
+            'b02_gcoord'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_gcoord_restore')
+        gcoord_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_gcoord']).stdout
+        assert 'NOT VALID' not in gcoord_dump and 'session_replication_role' not in gcoord_dump
+        psql(gcoord_dump, db='b02_gcoord_restore')
+        gcoord_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',g.id,g.tenant_id,g.scope_id,g.definition_hash,g.intent_digest,g.intent_actor_id,d.action_key,d.principal_id) x FROM pol.genesis_route g JOIN iam.scope_decision d ON d.id=g.authority_decision_id) q;"
+        assert psql(gcoord_census, db='b02_gcoord_restore')==psql(gcoord_census, db='b02_gcoord') and psql(gcoord_census, db='b02_gcoord_restore')!=''
+        restored_gcoord_fks = psql(fk_state, db='b02_gcoord_restore')
+        assert restored_gcoord_fks.startswith('0/') and restored_gcoord_fks==psql(fk_state, db='b02_gcoord'), restored_gcoord_fks
+        psql("UPDATE pol.genesis_route SET intent_digest=repeat('0',64);", db='b02_gcoord_restore', failure='identity is immutable')
+        gcoord['restore']={'result':'normal dump restored; route and authority decision census equal; immutability enforced after restore','fk_unvalidated_over_total':restored_gcoord_fks}
         # Migration 030 (trust keys under the 016 ceremony contract) on real PostgreSQL, then a normal validated dump/restore.
         psql('CREATE DATABASE b02_trust'); psql(migration, db='b02_trust')
         trust = json.loads(subprocess.run(['node', str(root/'tests/trust-anchor-postgres.mjs'), str(socket_dir),
@@ -226,7 +240,7 @@ def run_suite(socket_dir):
         psql(r'\set seed_legal_entity false' + '\n' + entities, db='b01_restore')
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, trust_anchor_postgres=trust, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, trust_anchor_postgres=trust, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':
