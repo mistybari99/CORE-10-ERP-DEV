@@ -58,7 +58,7 @@ const v2=await settings.propose('owner.PROPOSE',A.t,A.s,ACTION,true,params({thre
 assert.equal(v2.supersedesId,v1.id);assert.equal(v2.priorChain,v1.chain);
 const wd=await settings.withdraw('owner.WITHDRAW',A.t,A.s,ACTION);assert.equal(wd.state,'WITHDRAWN');
 await assert.rejects(settings.withdraw('owner.WITHDRAW',A.t,A.s,ACTION)); // nothing open
-assert.equal(await settings.status(A.t,A.s,ACTION,async()=>true),'SETUP_REQUIRED');
+assert.equal(await settings.status(A.t,A.s,ACTION,async x=>x.id===v2.id),'SETUP_REQUIRED');
 const hist=await settings.history(A.t,A.s,ACTION);assert.equal(hist.status,'OK');assert.equal(hist.versions.length,3);assert.equal(verifySettingsChain(hist.versions),true);
 assert.equal((await sql`SELECT count(*)::int n FROM pol.approval_settings_audit WHERE tenant_id=${A.t}`)[0].n,3);
 // Tenant isolation of history.

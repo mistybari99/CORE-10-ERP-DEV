@@ -26,7 +26,7 @@ test('unconfigured is SETUP_REQUIRED; proposals are versioned, chained, audited 
   assert.equal(await svc.status(T,S,ACTION,async v=>v.id===v1.id),'EFFECTIVE');
   const v2=await svc.propose('owner.PROPOSE',T,S,ACTION,true,params({threshold_amount:'43'}));assert.equal(v2.versionNo,2);assert.equal(v2.supersedesId,v1.id);assert.equal(v2.priorChain,v1.chain);
   const h=await svc.history(T,S,ACTION);assert.equal(h.status,'OK');assert.equal(h.versions.length,2);assert.equal(verifySettingsChain(h.versions),true);assert.equal(w.audit.length,2);
-  const wd=await svc.withdraw('owner.WITHDRAW',T,S,ACTION);assert.equal(wd.state,'WITHDRAWN');assert.equal(await svc.status(T,S,ACTION,async()=>true),'SETUP_REQUIRED');
+  const wd=await svc.withdraw('owner.WITHDRAW',T,S,ACTION);assert.equal(wd.state,'WITHDRAWN');assert.equal(await svc.status(T,S,ACTION),'SETUP_REQUIRED');assert.equal(await svc.status(T,S,ACTION,async x=>x.id===v2.id),'SETUP_REQUIRED','a withdrawn proposal is never effective');assert.equal(await svc.status(T,S,ACTION,async x=>x.id===v1.id),'EFFECTIVE','withdrawing the open proposal does not remove an adopted one');
   await assert.rejects(svc.withdraw('owner.WITHDRAW',T,S,ACTION));});
 test('fail closed: no authority, forged/absent authorization, bad values, mandatory independence, duplicate open proposal, rollback',async()=>{
   const none=setup({authority:false});await assert.rejects(none.svc.propose('owner.PROPOSE',T,S,ACTION,true,params()));assert.equal(none.w.rows.length,0);

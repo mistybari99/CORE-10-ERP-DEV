@@ -121,9 +121,15 @@ export function createApprovalSettingsService(store:SettingsStore,authority?:Set
     async status(tenantId:string,scopeId:string,actionKey:string,isEffective?:(v:Readonly<SettingsVersion>)=>Promise<boolean>):Promise<SettingsStatus>{
       const h=await this.history(tenantId,scopeId,actionKey);
       if(h.status!=='OK')return 'SETUP_REQUIRED';
+      // EFFECTIVE iff some proposal that was not withdrawn is proven effective (publication + adoption + current authority) by the injected check.
+      // A later pending proposal never disables an adopted one; withdrawing the open proposal never removes an adopted one.
+      const withdrawn=new Set(h.versions.filter(v=>v.state==='WITHDRAWN').map(v=>v.supersedesId));
+      if(isEffective)for(const v of [...h.versions].reverse()){
+        if(v.state!=='PROPOSED'||withdrawn.has(v.id))continue;
+        try{if((await isEffective(v))===true)return 'EFFECTIVE';}catch{/* held */}
+      }
       const open=h.versions.at(-1);
       if(!open||open.state!=='PROPOSED')return 'SETUP_REQUIRED';
-      try{if(isEffective&&(await isEffective(open))===true)return 'EFFECTIVE';}catch{/* held */}
       return 'PROPOSED';
     }
   };
