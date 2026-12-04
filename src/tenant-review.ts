@@ -2,6 +2,8 @@
 // stage, completed POL review, grant, or permission to apply the target.
 import { isUuid, semanticHash } from './contract.ts';
 import { closed, key, nativeEnvelopeRules, uniqueIds, type Rule } from './native-wire.ts';
+import { classificationSubjectKind, classificationIntentVersion, validClassificationSubject,
+  classificationSubjectDigest, type InitialOwnedClassificationSubject } from './initial-owned-classification.ts';
 
 const target = 'RegisterRuleDefinition' as const;
 // work/integration/final/review_targets.json#/targets/13
@@ -73,6 +75,36 @@ export function parseDefinitionReviewIntent(input: unknown) {
   const scope=request.envelope.scope_id.toLowerCase();
   if (request.payload.scope_id.toLowerCase()!==scope || request.payload.requested_payload.payload.scope_id.toLowerCase()!==scope) {
     throw new TypeError('invalid_review_scope');
+  }
+  return request;
+}
+
+// Owner amendment A/v1 is a review-only subject, not a nested business command.
+interface ClassificationIntent {
+  readonly action_key: typeof classificationSubjectKind; readonly scope_id: string; readonly reason: string;
+  readonly requested_payload: {readonly action_key: typeof classificationSubjectKind;
+    readonly schema_version: typeof classificationIntentVersion; readonly payload: InitialOwnedClassificationSubject};
+  readonly evidence_ids?: readonly string[];
+}
+const classificationNested: Rule = v=>closed<ClassificationIntent['requested_payload']>(v,{
+  action_key:v=>v===classificationSubjectKind,schema_version:v=>v===classificationIntentVersion,
+  payload:validClassificationSubject,
+},{});
+
+// Parse and compare against the exact server-reconstructed subject. Passing this
+// preflight never creates a POL request, decision, approval or permitted effect.
+export function parseInitialOwnedClassificationReviewIntent(input: unknown, expected: Readonly<InitialOwnedClassificationSubject>) {
+  const request=wire<'RequestAction',ClassificationIntent>(input,'RequestAction',{
+    action_key:v=>v===classificationSubjectKind,scope_id:isUuid,requested_payload:classificationNested,reason,
+  },{evidence_ids:uniqueIds});
+  const {envelope,payload}=request;
+  const subject=payload.requested_payload.payload;
+  if (envelope.entity_id!==undefined || envelope.business_id!==undefined || envelope.site_id!==undefined ||
+      envelope.location_id!==undefined || envelope.tenant_id.toLowerCase()!==subject.tenant_id.toLowerCase() ||
+      envelope.scope_id.toLowerCase()!==subject.root_scope_id.toLowerCase() ||
+      payload.scope_id.toLowerCase()!==subject.root_scope_id.toLowerCase() ||
+      classificationSubjectDigest(subject)!==classificationSubjectDigest(expected)) {
+    throw new TypeError('invalid_classification_binding');
   }
   return request;
 }
