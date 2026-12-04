@@ -16,6 +16,20 @@ DO $$ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='c10_app_reader') THEN CREATE ROLE c10_app_reader NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; END IF;
 END $$;
 
+-- ---------------------------------------------------------------- authority barrier (serialises authority/policy writes against in-flight live checks)
+-- A live check (api.*, enforcement) takes the SHARED per-tenant barrier BEFORE it reads authority and holds it to COMMIT. Every write that can
+-- change authority or the governing policy (grant, membership, settings publication/adoption/termination) takes the EXCLUSIVE barrier first. A
+-- revocation therefore either commits before a check reads (and is seen) or waits until the checking transaction has committed (and orders after).
+CREATE FUNCTION pol.authority_barrier_shared(p_tenant uuid) RETURNS void LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $$
+    SELECT pg_advisory_xact_lock_shared(hashtextextended('authority|'||lower(p_tenant::text),0)) $$;
+CREATE FUNCTION pol.authority_barrier_exclusive() RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN PERFORM pg_advisory_xact_lock(hashtextextended('authority|'||lower(NEW.tenant_id::text),0)); RETURN NEW; END $$;
+REVOKE ALL ON FUNCTION pol.authority_barrier_shared(uuid), pol.authority_barrier_exclusive() FROM PUBLIC;
+CREATE TRIGGER authority_barrier BEFORE INSERT OR UPDATE ON iam.authority_grant FOR EACH ROW EXECUTE FUNCTION pol.authority_barrier_exclusive();
+CREATE TRIGGER authority_barrier BEFORE INSERT OR UPDATE ON iam.membership FOR EACH ROW EXECUTE FUNCTION pol.authority_barrier_exclusive();
+CREATE TRIGGER authority_barrier BEFORE INSERT ON pol.settings_publication FOR EACH ROW EXECUTE FUNCTION pol.authority_barrier_exclusive();
+CREATE TRIGGER authority_barrier BEFORE INSERT ON pol.settings_adoption FOR EACH ROW EXECUTE FUNCTION pol.authority_barrier_exclusive();
+
 -- ---------------------------------------------------------------- definer: read where the guards read, insert only where the writers append
 DO $$ DECLARE r record; s text; w text; BEGIN
     FOR s IN SELECT DISTINCT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND c.relrowsecurity AND n.nspname NOT LIKE 'pg\_%' AND n.nspname<>'information_schema' LOOP
@@ -30,9 +44,6 @@ DO $$ DECLARE r record; s text; w text; BEGIN
         EXECUTE format('GRANT INSERT ON %s TO c10_definer',w);
         EXECUTE format('CREATE POLICY c10_definer_insert ON %s FOR INSERT TO c10_definer WITH CHECK (true)',w);
     END LOOP;
-    -- row locking (FOR SHARE) needs UPDATE privilege + a policy; the immutability triggers still reject every actual UPDATE.
-    GRANT UPDATE ON iam.authority_grant TO c10_definer;
-    CREATE POLICY c10_definer_lock ON iam.authority_grant FOR UPDATE TO c10_definer USING (true) WITH CHECK (false);
     -- The guard functions were written for a superuser caller (row_security=off). A non-bypass role would ERROR on that setting; the
     -- definer's own narrow policies above are what let them read, so the setting is reset (the functions stay SECURITY INVOKER).
     FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.proconfig::text LIKE '%row_security=off%' AND n.nspname NOT LIKE 'pg\_%' LOOP
@@ -55,21 +66,20 @@ CREATE OR REPLACE FUNCTION pol.settings_authority_ok(p_tenant uuid, p_scope uuid
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE d iam.scope_decision%ROWTYPE;
 BEGIN
+    IF current_user='c10_definer' THEN PERFORM pol.authority_barrier_shared(p_tenant); END IF; -- LIVE: serialise against concurrent revocation first
     SELECT * INTO d FROM iam.scope_decision WHERE tenant_id=p_tenant AND id=p_decision;
     IF NOT FOUND OR NOT d.allowed OR d.principal_id<>p_principal OR d.scope_id<>p_scope OR d.action_key<>p_action OR d.decided_at>p_at THEN RETURN false; END IF;
     IF NOT pol.authorized_at(p_tenant,p_principal,p_scope,p_action,p_at) THEN RETURN false; END IF;
     IF current_user='c10_definer' THEN
         -- LIVE write (only the api.* functions run as this role): the instant must be the database's own, within seconds of now, never future;
-        -- grants are share-locked so a concurrent revocation is awaited, then authority is re-proved at the current database time.
+        -- authority is re-proved at the current database time under the barrier.
         IF p_at > clock_timestamp() OR p_at < clock_timestamp() - interval '5 seconds' OR d.decided_at < clock_timestamp() - interval '5 seconds' THEN RETURN false; END IF;
-        PERFORM 1 FROM iam.authority_grant g JOIN iam.membership m ON m.tenant_id=g.tenant_id AND m.id=g.membership_id
-         WHERE m.tenant_id=p_tenant AND m.principal_id=p_principal AND g.scope_id=p_scope AND g.action_key=p_action FOR SHARE OF g;
         IF NOT pol.authorized_at(p_tenant,p_principal,p_scope,p_action,clock_timestamp()) THEN RETURN false; END IF;
     END IF;
     RETURN true; -- any other role is migration/restore/verification: the record is re-proved at its own observation instant (historical)
 END $$;
 REVOKE ALL ON FUNCTION pol.settings_authority_ok(uuid,uuid,uuid,uuid,text,timestamptz) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION pol.settings_authority_ok(uuid,uuid,uuid,uuid,text,timestamptz), pol.micros_to_ts(text) TO c10_definer;
+GRANT EXECUTE ON FUNCTION pol.settings_authority_ok(uuid,uuid,uuid,uuid,text,timestamptz), pol.micros_to_ts(text), pol.authority_barrier_shared(uuid), pol.authority_barrier_exclusive() TO c10_definer;
 
 -- ---------------------------------------------------------------- api.* (the ONLY surface of the application roles)
 CREATE SCHEMA api AUTHORIZATION c10_definer;
@@ -77,18 +87,16 @@ REVOKE ALL ON SCHEMA api FROM PUBLIC;
 GRANT USAGE ON SCHEMA api TO c10_app_writer, c10_app_reader;
 
 -- Verified-subject authority proof: exactly one current root membership in the exact tenant/scope AND a current root ALLOW grant fact for the
--- exact action. Grants are share-locked. Internal (no application EXECUTE).
+-- exact action, read under the shared authority barrier. Internal (no application EXECUTE).
 CREATE FUNCTION api._prove(p_subject text, p_tenant uuid, p_scope uuid, p_action text) RETURNS TABLE (principal_id uuid, membership_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 BEGIN
     IF p_subject IS NULL OR length(p_subject)=0 OR p_tenant IS NULL OR p_scope IS NULL OR p_action IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    PERFORM pol.authority_barrier_shared(p_tenant);
     RETURN QUERY SELECT m.principal_id, m.membership_id FROM iam.current_root_membership(p_subject,p_tenant,p_scope) m
       WHERE iam.root_grant_fact(p_subject,p_tenant,p_scope,p_action)='ROOT_ALLOW_FACT';
     IF NOT FOUND THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    PERFORM 1 FROM iam.authority_grant g JOIN iam.membership mm ON mm.tenant_id=g.tenant_id AND mm.id=g.membership_id
-     JOIN iam.principal pr ON pr.id=mm.principal_id
-     WHERE mm.tenant_id=p_tenant AND pr.auth_subject=p_subject AND g.scope_id=p_scope AND g.action_key=p_action FOR SHARE OF g;
 END $$;
 REVOKE ALL ON FUNCTION api._prove(text,uuid,uuid,text) FROM PUBLIC;
 

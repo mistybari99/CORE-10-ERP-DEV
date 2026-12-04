@@ -50,7 +50,7 @@ export function createPostgresSettingsStore(sql:postgres.Sql):SettingsStore{
 // operation's action key, and a natively produced ALLOW decision that the 029 producer guard re-proves. Anything else is null.
 // The three action keys are authority identifiers a grant must name; no grant is created or assumed here.
 import {produceAuthorityDecision} from './genesis-coordinator-postgres.ts';
-export const SETTINGS_ACTION_KEYS=Object.freeze({READ:'approval_settings.read',PROPOSE:'approval_settings.propose',WITHDRAW:'approval_settings.withdraw',PUBLISH:'approval_settings.publish',ADOPT:'approval_settings.adopt',REGISTER_ACTION:'approval_settings.register_action'} as const);
+export const SETTINGS_ACTION_KEYS=Object.freeze({READ:'approval_settings.read',PROPOSE:'approval_settings.propose',WITHDRAW:'approval_settings.withdraw',PUBLISH:'approval_settings.publish',ADOPT:'approval_settings.adopt',REGISTER_ACTION:'approval_settings.register_action',REVOKE:'approval_settings.revoke',RESUME:'approval_settings.resume'} as const);
 export function createPostgresSettingsAuthority(sql:postgres.Sql,verifySubject:(authorization:string)=>Promise<string|null>,now:()=>Date=()=>new Date()){
   return {
     // `q`, when given, is the CALLER'S open transaction: the decision is produced and the grants are share-locked inside it, so a

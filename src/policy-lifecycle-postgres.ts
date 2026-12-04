@@ -65,6 +65,13 @@ export function createPolicyLifecycleWriter(sql:postgres.Sql,clock:()=>Date=()=>
         ...(i.genesisRoute?{genesis_route_id:i.genesisRoute.id,route_version:i.genesisRoute.routeVersion}:{})};
       return sql.begin(tx=>open(tx,i.tenantId,i.scopeId,i.requesterId,'PublishPolicy',payload,i.validUntil,routeDigestOf(i.genesisRoute),clock()));
     },
+    // An approval request for ONE monetary effect: the exact amount, currency and effect digest the reviewers approve. The action key must be registered
+    // MONETARY in this scope and the requester must hold current authority for it (migration 035). Review then runs through the ordinary route.
+    async requestEffectApproval(i:{tenantId:string;scopeId:string;requesterId:string;actionKey:string;amount:string;currency:string;effectDigest:string;validUntil:Date}){
+      need(HASH.test(i.effectDigest)&&/^[0-9]{1,18}(\.[0-9]{1,6})?$/.test(i.amount)&&/^[A-Za-z0-9._-]{1,16}$/.test(i.currency));
+      const payload:Record<string,unknown>={amount:i.amount,currency:i.currency,effect_digest:i.effectDigest};
+      return sql.begin(tx=>open(tx,i.tenantId,i.scopeId,i.requesterId,i.actionKey,payload,i.validUntil,ORDINARY_ROUTE_DIGEST,clock()));
+    },
     async addStage(i:StageInput){
       need((i.policyVersionId===undefined)!==(i.genesisRouteId===undefined)&&Number.isInteger(i.order)&&Number.isInteger(i.required));
       const id=randomUUID();

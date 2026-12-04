@@ -84,6 +84,19 @@ export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:(
       return r?Object.freeze({settingsVersionId:r.settings_version_id,versionNo:r.version_no,policyVersionId:r.policy_version_id,parameters:Object.freeze(r.parameters),proposalDigest:r.proposal_digest,
         assignmentDigest:r.assignment_digest,adoptionId:r.adoption_id,ruleDefinitionId:r.rule_definition_id,proofId:r.proof_ref,artifactDigest:r.definition_hash,effectiveFrom:r.effective_from,effectiveTo:r.effective_to}):null;
     },
+    // Controlled lifecycle: REVOKE (final) / SUSPEND / RESUME of the CURRENT adopted settings. Append-only, versioned, authority-bound, database-clock; never deletes history.
+    async endSettings(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;kind:'REVOKE'|'SUSPEND'|'RESUME';reason:string}){
+      if(!ids(i.tenantId,i.scopeId)||!key(i.actionKey)||!['REVOKE','SUSPEND','RESUME'].includes(i.kind)||typeof i.reason!=='string'||i.reason.length<1||i.reason.length>2000)return fail('settings_input_invalid');
+      const s=await subjectOf(verify,i.authorization);
+      const [r]=await sql.begin(q=>q<{termination_id:string;seq:number;settings_version_id:string}[]>`SELECT * FROM api.end_settings(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.kind}::text,${i.reason}::text)`);
+      return {terminationId:r.termination_id,seq:r.seq,settingsVersionId:r.settings_version_id};
+    },
+    async terminationHistory(authorization:string,tenantId:string,scopeId:string,actionKey:string){
+      if(!ids(tenantId,scopeId)||!key(actionKey))return fail('settings_input_invalid');
+      const s=await subjectOf(verify,authorization);
+      const rows=await sql<{id:string;settings_version_id:string;seq:number;kind:string;reason:string;actor_id:string;observed_at:string}[]>`SELECT * FROM api.termination_history(${s},${tenantId}::uuid,${scopeId}::uuid,${actionKey}::text)`;
+      return Object.freeze(rows.map(r=>Object.freeze({id:r.id,settingsVersionId:r.settings_version_id,seq:r.seq,kind:r.kind,reason:r.reason,actorId:r.actor_id,at:r.observed_at})));
+    },
     async actionSubjectKind(authorization:string,tenantId:string,scopeId:string,actionKey:string){
       const s=await subjectOf(verify,authorization);
       const [r]=await sql<{k:string|null}[]>`SELECT api.action_subject_kind(${s},${tenantId}::uuid,${scopeId}::uuid,${actionKey}::text) AS k`;return r?.k??null;
