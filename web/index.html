@@ -37,7 +37,23 @@
 <button type="button" id="settings-load" data-key="settingsLoad" hidden>Load</button>
 <button type="button" id="settings-submit" data-key="settingsSubmit" hidden>Submit</button>
 <button type="button" id="settings-withdraw" data-key="settingsWithdraw" hidden>Withdraw</button></form>
-<p id="settings-result"></p><ul id="settings-errors"></ul><h3 data-key="settingsHistory">History</h3><ul id="settings-history"></ul></div></section>
+<p id="settings-result"></p>
+<h3 data-key="lcTitle">Publication, adoption and lifecycle</h3><p id="lifecycle-effective" data-key="lcNone"></p>
+<form id="lifecycle-form" novalidate>
+<label class="field"><span data-key="lcApproval">Approval</span><input name="approval_id" autocomplete="off"></label>
+<label class="field"><span data-key="lcRule">Rule</span><input name="rule_definition_id" autocomplete="off"></label>
+<label class="field"><span data-key="lcProof">Proof</span><input name="proof_id" autocomplete="off"></label>
+<label class="field"><span data-key="lcStart">From</span><input name="effective_from" autocomplete="off"></label>
+<label class="field"><span data-key="lcEnd">Until</span><input name="effective_to" autocomplete="off"></label>
+<label class="field"><span data-key="lcSchema">Schema</span><input name="schema_version" autocomplete="off"></label>
+<button type="button" id="lifecycle-publish" data-key="lcPublish" hidden>Publish</button>
+<label class="field"><span data-key="lcPublication">Publication</span><input name="publication_id" autocomplete="off"></label>
+<button type="button" id="lifecycle-adopt" data-key="lcAdopt" hidden>Adopt</button>
+<label class="field"><span data-key="lcReason">Reason</span><input name="reason" autocomplete="off"></label>
+<button type="button" id="lifecycle-suspend" data-key="lcSuspend" hidden>Suspend</button>
+<button type="button" id="lifecycle-resume" data-key="lcResume" hidden>Resume</button>
+<button type="button" id="lifecycle-revoke" data-key="lcRevoke" hidden>Revoke</button></form>
+<h3 data-key="lcEvents">Events</h3><ul id="lifecycle-events"></ul><ul id="settings-errors"></ul><h3 data-key="settingsHistory">History</h3><ul id="settings-history"></ul></div></section>
 <aside id="availability" aria-labelledby="availability-title" hidden>
 <h2 id="availability-title"></h2><p id="availability-reason"></p>
 </aside>

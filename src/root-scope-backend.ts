@@ -13,35 +13,52 @@ interface RootRow {
 
 // Trust and connection are supplied by the server. No input selects a host,
 // credential or database role. A matched membership authorizes no action.
-export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql, auth?: ProviderSessionClient) {
-  const verifySubject = createSubjectVerifier(trust, auth);
+// The three database reads the B01 session routes need. Default: direct SQL as the connected role. The restricted runtime injects api.* reads instead
+// (see restricted-runtime-postgres.ts) so the application role needs no table privilege at all.
+export interface RootQueries {
+  registered(subject: string): Promise<boolean>;
+  membership(subject: string, tenantId: string, scopeId: string): Promise<RootRow[]>;
+  denialBasis(subject: string, actor: string, request: ResolveScopeRequest): ReturnType<typeof readDirectScopeDenial>;
+}
+export type {RootRow};
+function directQueries(sql: postgres.ISql): RootQueries {
   return {
-    verifySubject,
-    async resolveDirectDenial(authorization:string,subject:string,actor:string,request:ResolveScopeRequest) {
-      // Request parsing/body delivery may outlive its original provider session.
-      if (!auth || await verifySubject(authorization)!==subject) return null;
-      return readDirectScopeDenial(sql,subject,actor,request);
-    },
-    async hasRegisteredSession(authorization: string): Promise<boolean> {
-      if (!auth) return false;
-      const subject = await verifySubject(authorization);
-      if (!subject) return false;
+    async registered(subject) {
       const [row] = await sql<{ registered: boolean }[]>`
         SELECT count(*) = 1 AS registered FROM iam.principal
         WHERE auth_subject = ${subject} AND state = 'ACTIVE'
       `;
       return row?.registered === true;
     },
-    async resolveRootMembership(subject: string, tenantId: string, scopeId: string): Promise<RootIdentity | null> {
-      try {
-        const rows = await sql<RootRow[]>`
+    membership: (subject, tenantId, scopeId) => sql<RootRow[]>`
           WITH target(tenant_id, scope_id) AS (VALUES (${tenantId}::uuid, ${scopeId}::uuid))
           SELECT membership.principal_id, target.tenant_id, target.scope_id
           FROM target
           CROSS JOIN LATERAL iam.current_root_membership(
             ${subject}::text, target.tenant_id, target.scope_id
           ) AS membership
-        `;
+        ` as unknown as Promise<RootRow[]>,
+    denialBasis: (subject, actor, request) => readDirectScopeDenial(sql, subject, actor, request),
+  };
+}
+export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql, auth?: ProviderSessionClient, queries: RootQueries = directQueries(sql)) {
+  const verifySubject = createSubjectVerifier(trust, auth);
+  return {
+    verifySubject,
+    async resolveDirectDenial(authorization:string,subject:string,actor:string,request:ResolveScopeRequest) {
+      // Request parsing/body delivery may outlive its original provider session.
+      if (!auth || await verifySubject(authorization)!==subject) return null;
+      return queries.denialBasis(subject,actor,request);
+    },
+    async hasRegisteredSession(authorization: string): Promise<boolean> {
+      if (!auth) return false;
+      const subject = await verifySubject(authorization);
+      if (!subject) return false;
+      return queries.registered(subject);
+    },
+    async resolveRootMembership(subject: string, tenantId: string, scopeId: string): Promise<RootIdentity | null> {
+      try {
+        const rows = await queries.membership(subject, tenantId, scopeId);
         if (rows.length !== 1) return null;
         const [row] = rows;
         return {

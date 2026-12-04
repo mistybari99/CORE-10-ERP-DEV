@@ -50,12 +50,23 @@ export function mountApprovalSettings(root) {
     const index = Number(workspace.value);
     return Number.isInteger(index) && session.workspaces[index] ? session.workspaces[index] : null;
   };
+  // Publication / adoption / lifecycle controls (CP07). All decisions stay on the server; the browser only forwards references and shows results.
+  const lc = {form: find('#lifecycle-form'), effective: find('#lifecycle-effective'), events: find('#lifecycle-events'), publish: find('#lifecycle-publish'), adopt: find('#lifecycle-adopt'),
+    suspend: find('#lifecycle-suspend'), resume: find('#lifecycle-resume'), revoke: find('#lifecycle-revoke')};
+  let effective = null, events = [];
+  const lcValue = name => (lc.form && lc.form.elements[name] ? lc.form.elements[name].value.trim() : '');
   const actionKey = () => (form.elements.action_key ? form.elements.action_key.value.trim() : '');
   const say = key => { message = key; show(); };
   const show = () => {
     list.replaceChildren(); output.textContent = '';
     const live = session !== null;
-    for (const node of [workspace, load, submit, withdraw]) if (node) node.hidden = !live;
+    for (const node of [workspace, load, submit, withdraw, lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke]) if (node) node.hidden = !live;
+    for (const node of [lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke]) if (node) node.disabled = !live || busy || !loaded;
+    if (lc.effective && strings) lc.effective.textContent = effective
+      ? strings.lcEffective + ': v' + effective.version_no + ' · ' + effective.parameters.currency + ' ' + effective.parameters.threshold_amount + ' · ' + strings.lcFrom + ' ' + effective.effective_from +
+        ' · ' + (effective.effective_to ? strings.lcUntil + ' ' + effective.effective_to : strings.lcOpen)
+      : strings.lcNone;
+    if (lc.events) { lc.events.replaceChildren(); for (const e of events) { const item = document.createElement('li'); item.textContent = e.seq + ' · ' + e.kind + ' · ' + e.reason; lc.events.append(item); } }
     if (load) load.disabled = !live || busy || !selected() || !validActionKey(actionKey());
     if (submit) submit.disabled = !live || busy || !loaded;
     if (withdraw) withdraw.disabled = !live || busy || !loaded || status !== 'PROPOSED';
@@ -94,13 +105,34 @@ export function mountApprovalSettings(root) {
     // Maker-checker is configurable only where the trusted server says review is not mandatory.
     allowAlternative = catalog.body.mandatory_review === false &&
       Array.isArray(catalog.body.fields) && catalog.body.fields.some(f => f.field === 'independent' && f.options.some(o => o.id === 'independent.not_required'));
+    const eff = await call('effective', {});
+    effective = eff?.status === 200 && eff.body && 'effective' in eff.body ? eff.body.effective : null;
+    const life = await call('lifecycle', {});
+    events = life?.status === 200 && Array.isArray(life.body?.events) ? life.body.events : [];
     loaded = true; message = null; last = null; show();
   };
+  // The newest proposal still open is what publication targets; the server re-checks that it is the newest and that it was independently approved.
+  const latestProposal = () => { const open = versions.filter(v => v.state === 'PROPOSED'); return open.length ? open[open.length - 1] : null; };
+  const isoOrNull = text => text === '' ? null : text;
+  if (lc.publish) lc.publish.addEventListener('click', async () => {
+    const target = latestProposal(); if (!target) return say('settingsHeld');
+    const reply = await call('publish', { settings_version_id: target.id, approval_id: lcValue('approval_id'), rule_definition_id: lcValue('rule_definition_id'), proof_id: lcValue('proof_id'),
+      effective_from: lcValue('effective_from'), effective_to: isoOrNull(lcValue('effective_to')), schema_version: lcValue('schema_version') });
+    if (reply?.status === 201 && typeof reply.body?.publication_id === 'string') { lc.form.elements.publication_id.value = reply.body.publication_id; await refresh(); say('lcPublished'); } else say('settingsHeld');
+  });
+  if (lc.adopt) lc.adopt.addEventListener('click', async () => {
+    const reply = await call('adopt', { publication_id: lcValue('publication_id') });
+    if (reply?.status === 201) { await refresh(); say('lcAdopted'); } else say('settingsHeld');
+  });
+  for (const [node, kind] of [[lc.suspend, 'SUSPEND'], [lc.resume, 'RESUME'], [lc.revoke, 'REVOKE']]) if (node) node.addEventListener('click', async () => {
+    const reply = await call('end', { kind, reason: lcValue('reason') });
+    if (reply?.status === 201) { await refresh(); say('lcEnded'); } else say('settingsHeld');
+  });
   form.addEventListener('submit', event => event.preventDefault());
   check.addEventListener('click', () => { message = null; last = validateApprovalSettings(read(), { allowAlternative }); show(); });
   form.addEventListener('input', () => { last = null; message = null; show(); });
-  if (workspace) workspace.addEventListener('change', () => { loaded = false; allowAlternative = false; status = null; versions = []; message = null; show(); });
-  if (form.elements.action_key) form.elements.action_key.addEventListener('input', () => { loaded = false; allowAlternative = false; status = null; versions = []; show(); });
+  if (workspace) workspace.addEventListener('change', () => { loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; message = null; show(); });
+  if (form.elements.action_key) form.elements.action_key.addEventListener('input', () => { loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; show(); });
   if (load) load.addEventListener('click', () => { void refresh(); });
   if (submit) submit.addEventListener('click', async () => {
     const values = read(); last = validateApprovalSettings(values, { allowAlternative });
@@ -118,7 +150,7 @@ export function mountApprovalSettings(root) {
     render(nextStrings) { strings = nextStrings; show(); },
     connect(next) {
       session = next && isWorkspaceList(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
-      loaded = false; allowAlternative = false; status = null; versions = []; message = null;
+      loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; message = null;
       if (workspace) {
         workspace.replaceChildren();
         (session?.workspaces ?? []).forEach((w, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = w.tenant_id.slice(0, 8) + ' / ' + w.scope_id.slice(0, 8); workspace.append(option); });

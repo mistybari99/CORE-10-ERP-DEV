@@ -3,16 +3,14 @@
 // Properties: (1) NOTHING is wired unless the complete configuration is present (otherwise createApp() default-deny is used unchanged);
 // (2) the database connection string and provider URLs come from the operator's environment only, never from requests, source or logs;
 // (3) mandatory review is DERIVED from the authoritative action registry (pol.action_subject_kind), never from a request field;
-// (4) the application connects as whatever role the operator provides: it uses no superuser-only feature itself (see the role contract in
-//     docs/B02_RUNTIME_ROLES.md for what a restricted role still lacks today).
+// (4) the application connects as the RESTRICTED role (migration 034): no table privilege, no BYPASSRLS; every read/write is an api.* call that
+//     re-proves the verified subject's authority. The only privileged connection is the optional, separate Owner-ceremony one (see docs/B02_RUNTIME_ROLES.md).
 import postgres from 'postgres';
 import type {createApp as CreateApp,AppExtras} from './server.ts'; // type-only: server.ts's entry point imports this module, so a value import would be circular
 import {createRootScopeBackend} from './root-scope-backend.ts';
 import {createWorkspaceResolver} from './workspace-postgres.ts';
 import {createApprovalSettingsService} from './approval-settings.ts';
-import {createPostgresSettingsAuthority,createPostgresSettingsStore} from './approval-settings-postgres.ts';
-import {createSettingsLifecycle} from './settings-lifecycle-postgres.ts';
-import {createPolicyLifecycleWriter} from './policy-lifecycle-postgres.ts';
+import {createRestrictedSettingsAuthority,createRestrictedSettingsStore,createRestrictedLifecycle,createRestrictedRootQueries} from './restricted-runtime-postgres.ts';
 import {createTrustAnchorService} from './trust-anchor.ts';
 import {createPostgresTrustStore} from './trust-anchor-postgres.ts';
 import {createPrincipalResolver} from './trust-setup-route.ts';
@@ -40,6 +38,7 @@ export interface RuntimeConfig {
   readonly authApiUrl:string;            // provider API used only for server-side session lookup
   readonly browserAuthUrl?:string;       // public provider endpoint for the browser ('/auth/v1' gateway or the exact issuer URL)
   readonly browserPublishableKey?:string;
+  readonly ceremonyDatabaseUrl?:string; // optional separate privileged connection for the Owner trust ceremony route only
 }
 const REQUIRED:ReadonlyArray<readonly [keyof RuntimeConfig,string]>=[['databaseUrl','C10_DATABASE_URL'],['authIssuer','C10_AUTH_ISSUER'],['authAudience','C10_AUTH_AUDIENCE'],
   ['authAlgorithm','C10_AUTH_ALGORITHM'],['authPublicKeys','C10_AUTH_PUBLIC_KEYS'],['authApiUrl','C10_AUTH_API_URL']];
@@ -49,28 +48,33 @@ export function readRuntimeConfig(env:Readonly<Record<string,string|undefined>>)
   for(const [field,name] of REQUIRED){const v=env[name];if(typeof v!=='string'||!v.trim())return null;out[field]=v;}
   if(env.C10_BROWSER_AUTH_URL)out.browserAuthUrl=env.C10_BROWSER_AUTH_URL;
   if(env.C10_BROWSER_PUBLISHABLE_KEY)out.browserPublishableKey=env.C10_BROWSER_PUBLISHABLE_KEY;
+  if(env.C10_CEREMONY_DATABASE_URL)out.ceremonyDatabaseUrl=env.C10_CEREMONY_DATABASE_URL;
   return Object.freeze(out) as unknown as RuntimeConfig;
 }
-export interface RuntimeParts {readonly createApp:typeof CreateApp;readonly sql?:postgres.Sql;readonly auth?:ProviderSessionClient}
+export interface RuntimeParts {readonly createApp:typeof CreateApp;readonly sql?:postgres.Sql;readonly auth?:ProviderSessionClient;
+  // Optional SEPARATE privileged connection used ONLY by the Owner trust-setup ceremony route (016 ceremony roles). Never the application role.
+  readonly ceremonySql?:postgres.Sql}
 export function composeRuntime(config:RuntimeConfig,parts:RuntimeParts){
+  // C10_DATABASE_URL is the RESTRICTED application role (member of c10_app_writer; migration 034). It has no table privilege: everything below is api.*.
   const sql=parts.sql??postgres(config.databaseUrl,{max:10,onnotice:()=>{}});
+  const ceremonySql=parts.ceremonySql??(config.ceremonyDatabaseUrl?postgres(config.ceremonyDatabaseUrl,{max:2,onnotice:()=>{}}):undefined);
   const publicKeys=JSON.parse(config.authPublicKeys);
   const trust:SubjectTrust={issuer:config.authIssuer,audience:config.authAudience,algorithm:config.authAlgorithm,publicKeys};
   const auth=parts.auth??createProviderSessionClient(config.authApiUrl,config.browserPublishableKey);
-  const native=createRootScopeBackend(trust,sql,auth);
-  const authority=createPostgresSettingsAuthority(sql,native.verifySubject);
-  const settings=createApprovalSettingsService(createPostgresSettingsStore(sql),authority);
-  const lifecycle=createSettingsLifecycle(sql,authority,createPolicyLifecycleWriter(sql));
+  const queries=createRestrictedRootQueries(sql);
+  const native=createRootScopeBackend(trust,sql,auth,queries);
+  const authority=createRestrictedSettingsAuthority(sql,native.verifySubject);
+  const settings=createApprovalSettingsService(createRestrictedSettingsStore(sql,native.verifySubject),authority);
+  const lifecycle=createRestrictedLifecycle(sql,native.verifySubject);
   const extras:AppExtras={
-    workspaces:createWorkspaceResolver(sql,native.verifySubject),
+    workspaces:async authorization=>lifecycle.workspaces(authorization).catch(()=>null),
     approvalSettings:{service:settings,
       // The registry, not the caller, says whether review is mandatory: every registered MONETARY action requires independent review.
-      mandatoryReview:async(_a,tenantId,_s,actionKey)=>{
-        const [r]=await sql<{subject_kind:string}[]>`SELECT subject_kind FROM pol.action_subject_kind WHERE tenant_id=${tenantId} AND action_key=${actionKey}`;
-        return r?.subject_kind==='MONETARY'?true:null;},
-      isEffective:async v=>(await lifecycle.effective(v.tenantId,v.scopeId,v.actionKey))?.settingsVersionId===v.id},
-    trustSetup:{service:createTrustAnchorService(createPostgresTrustStore(sql),{}),principalOf:createPrincipalResolver(sql,native.verifySubject)},
+      mandatoryReview:async(authorization,tenantId,scopeId,actionKey)=>(await lifecycle.actionSubjectKind(authorization,tenantId,scopeId,actionKey))==='MONETARY'?true:null,
+      isEffective:async(v,authorization)=>(await lifecycle.effective(authorization,v.tenantId,v.scopeId,v.actionKey))?.settingsVersionId===v.id,
+      lifecycle},
+    ...(ceremonySql?{trustSetup:{service:createTrustAnchorService(createPostgresTrustStore(ceremonySql),{}),principalOf:createPrincipalResolver(ceremonySql,native.verifySubject)}}:{}),
   };
-  const app=parts.createApp({trust,sql,auth,...(config.browserAuthUrl?{browserAuth:{url:config.browserAuthUrl,publishableKey:config.browserPublishableKey}}:{})},extras);
-  return {app,sql,lifecycle,close:()=>sql.end({timeout:5})};
+  const app=parts.createApp({trust,sql,auth,queries,...(config.browserAuthUrl?{browserAuth:{url:config.browserAuthUrl,publishableKey:config.browserPublishableKey}}:{})},extras);
+  return {app,sql,lifecycle,close:async()=>{await sql.end({timeout:5});if(ceremonySql&&!parts.ceremonySql)await ceremonySql.end({timeout:5});}};
 }

@@ -53,7 +53,13 @@ assert.deepEqual([results.unconfigured.settings,results.unconfigured.trust],[403
 
 // 3. the composed runtime
 const cfg=readRuntimeConfig(full);
-const rt=composeRuntime(cfg,{createApp,sql,auth:stubAuth});const app=await listen(rt.app);
+// The application connects as an ACTUAL restricted role (no table privilege, no bypass); only the trust-ceremony route gets the privileged connection.
+const RT='c10_rc_'+uuid().slice(0,8);
+await sql.unsafe(`CREATE ROLE ${RT} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer`);
+const appSql=postgres({host:socketDir,user:RT,database,max:6,onnotice:()=>{}});
+assert.equal((await appSql`SELECT current_user::text u`)[0].u,RT);
+results.app_role=await appSql`SELECT 1 FROM iam.principal`.then(()=>'READ_ALLOWED',e=>e.code);assert.equal(results.app_role,'42501');
+const rt=composeRuntime(cfg,{createApp,sql:appSql,ceremonySql:sql,auth:stubAuth});const app=await listen(rt.app);
 const sess=async who=>(await (await fetch(url(app,'/api/v1/session'),{headers:{Authorization:await bearer(SUB[who])}})).json());
 const so=await sess('owner');assert.equal(so.authenticated,true);assert.deepEqual(so.workspaces.map(w=>w.tenant_id),[T]);
 assert.deepEqual((await sess('outsider')).workspaces.map(w=>w.tenant_id),[T]); // a member sees the workspace; authority is separate
@@ -77,6 +83,19 @@ assert.equal((await post(app,'/api/v1/trust-setup/history','outsider',{key_id:he
 assert.equal((await post(app,'/api/v1/trust-setup/history',null,{key_id:hex('a')})).status,401);
 results.trust_mounted=true;
 
+// 4b. unconfigured ceremony connection: the trust route is NOT mounted (the restricted application role never carries the ceremony)
+const noCeremony=await listen(composeRuntime(cfg,{createApp,sql:appSql,auth:stubAuth}).app);
+assert.equal((await post(noCeremony,'/api/v1/trust-setup/history','owner',{key_id:hex('a')})).status,403);
+// the new lifecycle operations are denied without authority and never leak a reason
+for(const op of ['effective','lifecycle'])assert.equal((await post(app,'/api/v1/approval-settings/'+op,'outsider',ctx)).status,403,op);
+assert.equal((await post(app,'/api/v1/approval-settings/end','outsider',{...ctx,kind:'SUSPEND',reason:'x'})).status,403);
+assert.equal((await post(app,'/api/v1/approval-settings/end','owner',{...ctx,kind:'DELETE',reason:'x'})).status,400);
+assert.equal((await post(app,'/api/v1/approval-settings/publish','owner',{...ctx,settings_version_id:'x'})).status,400);
+assert.equal((await post(app,'/api/v1/approval-settings/adopt','owner',{...ctx,publication_id:uuid()})).status,403);
+assert.equal((await post(app,'/api/v1/approval-settings/effective','owner',ctx)).body.effective,null,'nothing published: nothing effective');
+results.lifecycle_routes={denied_without_authority:true,invalid_rejected:true,nothing_effective:true};
+await new Promise(r=>noCeremony.close(r));
+
 // 5. provider session client: success, rejection, malformed provider reply, unreachable provider (all fail closed)
 const fake=createServer((req,res)=>{const a=req.headers.authorization;
   if(req.url==='/auth/v1/user'&&a==='Bearer good')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({id:SUB.owner,is_anonymous:false}));
@@ -89,4 +108,4 @@ assert.equal((await createProviderSessionClient('http://127.0.0.1:1/auth/v1').ge
 results.provider_client='fail_closed';
 for(const s of [bare,app,fake])await new Promise(r=>s.close(r));
 console.log(JSON.stringify({runtime_compose:'pass',...results}));
-await sql.end();
+await appSql.end();await sql.unsafe(`DROP OWNED BY ${RT}`).then(()=>sql.unsafe(`DROP ROLE ${RT}`));await sql.end();

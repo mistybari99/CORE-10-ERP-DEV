@@ -17,11 +17,24 @@ export interface ApprovalSettingsRouteDeps {
   readonly mandatoryReview:(authorization:string,tenantId:string,scopeId:string,actionKey:string)=>Promise<boolean|null>;
   // Origination-backed effectiveness (approvalQualifierFor/verifyCurrent). Absent => nothing is ever EFFECTIVE.
   readonly isEffective?:(v:Readonly<SettingsVersion>,authorization:string)=>Promise<boolean>;
+  // Publication, adoption, effective-policy read and controlled lifecycle (CP07). Absent => those operations are denied.
+  readonly lifecycle?:SettingsLifecycleDeps;
+}
+export interface SettingsLifecycleDeps {
+  effective(authorization:string,tenantId:string,scopeId:string,actionKey:string):Promise<{settingsVersionId:string;versionNo:number;policyVersionId:string;adoptionId:string;
+    parameters:Readonly<Record<string,unknown>>;effectiveFrom:Date;effectiveTo:Date|null}|null>;
+  publishSettings(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;approvalId:string;ruleDefinitionId:string;proofId:string;
+    effectiveFrom:Date;effectiveTo:Date|null;schemaVersion:string}):Promise<{publicationId:string;policyVersionId:string}>;
+  adopt(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;publicationId:string}):Promise<{adoptionId:string;assignmentDigest:string}>;
+  endSettings(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;kind:'REVOKE'|'SUSPEND'|'RESUME';reason:string}):Promise<{terminationId:string;seq:number;settingsVersionId:string}>;
+  terminationHistory(authorization:string,tenantId:string,scopeId:string,actionKey:string):Promise<readonly {id:string;settingsVersionId:string;seq:number;kind:string;reason:string;actorId:string;at:string}[]>;
 }
 export interface RouteRequest {readonly method:string;readonly path:string;readonly authorization:string|undefined;readonly body:unknown}
 export interface RouteResponse {readonly status:number;readonly body:unknown}
 const PREFIX='/api/v1/approval-settings/';
-const OPS=new Set(['catalog','propose','withdraw','history','status']);
+const OPS=new Set(['catalog','propose','withdraw','history','status','effective','lifecycle','publish','adopt','end']);
+const ISO=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+const when=(v:unknown):Date|null=>typeof v==='string'&&ISO.test(v)&&!Number.isNaN(Date.parse(v))?new Date(v):null;
 const held:RouteResponse=Object.freeze({status:403,body:Object.freeze({code:'held',effect_refs:Object.freeze([])})});
 const invalid:RouteResponse=Object.freeze({status:400,body:Object.freeze({code:'invalid_request',effect_refs:Object.freeze([])})});
 const noAuth:RouteResponse=Object.freeze({status:401,body:Object.freeze({code:'unauthenticated',effect_refs:Object.freeze([])})});
@@ -39,13 +52,16 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
     if(typeof authorization!=='string'||!authorization.length)return noAuth;
     if(!plain(req.body))return invalid;
     const body=req.body;
-    const base=op==='propose'?['tenant_id','scope_id','action_key','parameters']:['tenant_id','scope_id','action_key'];
+    const EXTRA:Record<string,readonly string[]>={propose:['parameters'],publish:['settings_version_id','approval_id','rule_definition_id','proof_id','effective_from','effective_to','schema_version'],
+      adopt:['publication_id'],end:['kind','reason']};
+    const base=['tenant_id','scope_id','action_key',...(EXTRA[op]??[])];
     // Rejects unknown fields (including any client attempt to supply mandatory_review) and missing fields.
     if(!exact(body,base))return invalid;
     const {tenant_id:tenantId,scope_id:scopeId,action_key:actionKey}=body as Record<string,string>;
     if(!isUuid(tenantId)||!isUuid(scopeId)||typeof actionKey!=='string'||!key(actionKey))return invalid;
     try{
-      if(op==='history'||op==='catalog'||op==='status'){
+      if(['effective','lifecycle','publish','adopt','end'].includes(op)&&!deps.lifecycle)return held;
+      if(op==='history'||op==='catalog'||op==='status'||op==='effective'||op==='lifecycle'){
         // Reads are tenant-private and need current authority for READ on this exact tenant/scope before anything is returned.
         if(!(await deps.service.authorizeRead(authorization,tenantId,scopeId,actionKey)))return held;
       }
@@ -53,6 +69,34 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
         const h=await deps.service.history(tenantId,scopeId,actionKey,authorization);
         if(h.status!=='OK')return held;
         return {status:200,body:{versions:h.versions.map(publicVersion),effect_refs:[]}};
+      }
+      if(op==='effective'){
+        const e=await deps.lifecycle!.effective(authorization,tenantId,scopeId,actionKey);
+        return {status:200,body:{effective:e?{settings_version_id:e.settingsVersionId,version_no:e.versionNo,policy_version_id:e.policyVersionId,adoption_id:e.adoptionId,parameters:e.parameters,
+          effective_from:e.effectiveFrom.toISOString(),effective_to:e.effectiveTo?e.effectiveTo.toISOString():null}:null,effect_refs:[]}};
+      }
+      if(op==='lifecycle'){
+        const t=await deps.lifecycle!.terminationHistory(authorization,tenantId,scopeId,actionKey);
+        return {status:200,body:{events:t.map(x=>({id:x.id,settings_version_id:x.settingsVersionId,seq:x.seq,kind:x.kind,reason:x.reason,actor_id:x.actorId,at:x.at})),effect_refs:[]}};
+      }
+      if(op==='publish'){
+        const b=body as Record<string,unknown>;
+        const from=when(b.effective_from),to=b.effective_to===null?null:when(b.effective_to);
+        if(![b.settings_version_id,b.approval_id,b.rule_definition_id,b.proof_id].every(isUuid)||!from||(b.effective_to!==null&&!to)||typeof b.schema_version!=='string'||!key(b.schema_version))return invalid;
+        const r=await deps.lifecycle!.publishSettings({authorization,tenantId,scopeId,actionKey,settingsVersionId:b.settings_version_id as string,approvalId:b.approval_id as string,
+          ruleDefinitionId:b.rule_definition_id as string,proofId:b.proof_id as string,effectiveFrom:from,effectiveTo:to,schemaVersion:b.schema_version});
+        return {status:201,body:{publication_id:r.publicationId,policy_version_id:r.policyVersionId,effect_refs:[]}};
+      }
+      if(op==='adopt'){
+        const b=body as Record<string,unknown>;if(!isUuid(b.publication_id))return invalid;
+        const r=await deps.lifecycle!.adopt({authorization,tenantId,scopeId,actionKey,publicationId:b.publication_id as string});
+        return {status:201,body:{adoption_id:r.adoptionId,effect_refs:[]}};
+      }
+      if(op==='end'){
+        const b=body as Record<string,unknown>;
+        if(!['REVOKE','SUSPEND','RESUME'].includes(b.kind as string)||typeof b.reason!=='string'||b.reason.length<1||b.reason.length>2000)return invalid;
+        const r=await deps.lifecycle!.endSettings({authorization,tenantId,scopeId,actionKey,kind:b.kind as 'REVOKE'|'SUSPEND'|'RESUME',reason:b.reason});
+        return {status:201,body:{termination_id:r.terminationId,seq:r.seq,effect_refs:[]}};
       }
       const mandatory=await deps.mandatoryReview(authorization,tenantId,scopeId,actionKey);
       if(typeof mandatory!=='boolean')return held; // trusted derivation unavailable => closed, never defaulted

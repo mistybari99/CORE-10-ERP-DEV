@@ -8,6 +8,8 @@ import type {SettingsAuthority,SettingsOperation,SettingsStore,SettingsTx,Settin
 import {SETTINGS_ACTION_KEYS} from './approval-settings-postgres.ts';
 import {isUuid} from './contract.ts';
 import {key} from './native-wire.ts';
+import {readDirectScopeDenial,type DenySource} from './resolve-authority.ts';
+import type {RootQueries,RootRow} from './root-scope-backend.ts';
 
 type Verify=(authorization:string)=>Promise<string|null>;
 const fail=(c:string):never=>{throw new TypeError(c);};
@@ -106,5 +108,15 @@ export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:(
       const rows=await sql<{tenant_id:string;scope_id:string}[]>`SELECT * FROM api.workspaces(${s})`;
       return Object.freeze(rows.map(r=>Object.freeze({tenant_id:r.tenant_id,scope_id:r.scope_id})));
     },
+  };
+}
+
+// The B01 session/root-scope reads as api.* calls: the connected role needs no table privilege for them either.
+export function createRestrictedRootQueries(sql:postgres.Sql):RootQueries{
+  return {
+    async registered(subject){const [r]=await sql<{ok:boolean}[]>`SELECT api.session_registered(${subject}::text) AS ok`;return r?.ok===true;},
+    membership:(subject,tenantId,scopeId)=>sql<RootRow[]>`SELECT * FROM api.root_membership(${subject}::text,${tenantId}::uuid,${scopeId}::uuid)` as unknown as Promise<RootRow[]>,
+    denialBasis:(subject,actor,request)=>readDirectScopeDenial(sql,subject,actor,request,
+      async(s,t,sc,a)=>(await sql<{basis:DenySource|null}[]>`SELECT api.direct_root_deny_basis(${s}::text,${t}::uuid,${sc}::uuid,${a}::text) AS basis`)[0]?.basis??null),
   };
 }

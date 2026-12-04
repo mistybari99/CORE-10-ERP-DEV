@@ -4,7 +4,7 @@ import type postgres from 'postgres';
 import {semanticHash} from './contract.ts';
 import type {ResolveScopeRequest} from './resolve-scope.ts';
 
-interface DenySource {
+export interface DenySource {
   dispatch_id:'CFG-06-ResolveScope';
   action_version:'0.4-semantic-audit-candidate';
   grant_schema_sha256:string;
@@ -19,7 +19,9 @@ export interface DirectScopeDenial {
   source:DenySource;
   projection_digest:string;
 }
-export async function readDirectScopeDenial(sql:postgres.ISql,subject:string,actor:string,request:ResolveScopeRequest)
+export async function readDirectScopeDenial(sql:postgres.ISql,subject:string,actor:string,request:ResolveScopeRequest,
+  basisOf:(subject:string,tenantId:string,scopeId:string,action:string)=>Promise<DenySource|null> = async (s,t,sc,a)=>(await sql<{basis:DenySource|null}[]>`
+    SELECT iam.direct_root_deny_basis(${s}::text,${t}::uuid,${sc}::uuid,${a}::text) AS basis`)[0]?.basis ?? null)
   :Promise<DirectScopeDenial|null> {
   const {envelope,payload}=request;
   // A distinct record, field, policy, amount or dimension needs its own
@@ -29,10 +31,7 @@ export async function readDirectScopeDenial(sql:postgres.ISql,subject:string,act
       || [envelope.entity_id,envelope.business_id,envelope.site_id,envelope.location_id,envelope.aggregate_id,
           envelope.expected_version,envelope.policy_version_id,envelope.evidence_ids,envelope.occurrence_id,envelope.origin_id]
           .some(v=>v!==undefined)) return null;
-  const [row]=await sql<{basis:DenySource|null}[]>`
-    SELECT iam.direct_root_deny_basis(${subject}::text,${envelope.tenant_id}::uuid,${envelope.scope_id}::uuid,
-                                      ${payload.action_key}::text) AS basis`;
-  const source=row?.basis;
+  const source=await basisOf(subject,envelope.tenant_id,envelope.scope_id,payload.action_key);
   if (!source || source.principal_id!==actor.toLowerCase() || source.tenant_id!==envelope.tenant_id.toLowerCase()
       || source.grant.scope_id!==payload.scope_id.toLowerCase() || source.grant.action_key!==payload.action_key
       || source.grant.effect!=='DENY' || source.grant.parent_grant_id!==null) return null;

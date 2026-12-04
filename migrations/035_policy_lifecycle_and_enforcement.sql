@@ -324,3 +324,25 @@ DO $$ DECLARE r record; BEGIN
         IF r.proname='termination_history' THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_reader',r.sig); END IF;
     END LOOP;
 END $$;
+
+-- ---------------------------------------------------------------- api.* session / root-scope reads (the runtime needs NO table privilege for the B01 routes either)
+-- Each takes the subject the application VERIFIED with the identity provider and returns only facts about that subject.
+CREATE FUNCTION api.session_registered(p_subject text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT count(*) = 1 FROM iam.principal WHERE auth_subject = p_subject AND state = 'ACTIVE'
+$$;
+CREATE FUNCTION api.root_membership(p_subject text, p_tenant uuid, p_scope uuid) RETURNS TABLE (principal_id uuid, tenant_id uuid, scope_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT m.principal_id, p_tenant, p_scope FROM iam.current_root_membership(p_subject, p_tenant, p_scope) AS m
+$$;
+CREATE FUNCTION api.direct_root_deny_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT iam.direct_root_deny_basis(p_subject, p_tenant, p_scope, p_action)
+$$;
+DO $$ DECLARE r record; BEGIN
+    FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.proname IN ('session_registered','root_membership','direct_root_deny_basis') LOOP
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',r.sig);
+        EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer',r.sig);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_writer, c10_app_reader',r.sig);
+    END LOOP;
+END $$;

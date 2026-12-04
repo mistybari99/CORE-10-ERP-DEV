@@ -1,6 +1,6 @@
 import type postgres from 'postgres';
 import type { ProviderSessionClient, SubjectTrust } from './verified-subject.ts';
-import { createRootScopeBackend } from './root-scope-backend.ts';
+import { createRootScopeBackend, type RootQueries } from './root-scope-backend.ts';
 import { createHeldActivationAvailability, type HeldActivationAvailability } from './activation-policy.ts';
 import { heldActivationRead, type ProvisioningTrust, type PlatformAuthorityCheckpoint } from './platform-authority.ts';
 import { randomUUID } from 'node:crypto';
@@ -85,6 +85,7 @@ async function resolveScope(req: IncomingMessage, res: ServerResponse, backend?:
   return scopeFailure(res,'REJECTED');
 }
 interface RootSessionOptions {
+  queries?: RootQueries;
   trust: SubjectTrust;
   auth?: ProviderSessionClient;
   browserAuth?: { url: string; publishableKey?: string };
@@ -133,7 +134,7 @@ export function createApp(authority?: ResolveScopeBackend | LocalRootConnection,
   let hasRegisteredSession: ((authorization: string) => Promise<boolean>) | undefined;
   let heldStatus: ((authorization: string) => Promise<HeldActivationAvailability | null>) | undefined;
   if (authority && !('verifySubject' in authority)) {
-    const native = createRootScopeBackend(authority.trust, authority.sql, authority.auth);
+    const native = createRootScopeBackend(authority.trust, authority.sql, authority.auth, authority.queries);
     backend = native;
     hasRegisteredSession = native.hasRegisteredSession;
     if (authority.platformAvailability) {
