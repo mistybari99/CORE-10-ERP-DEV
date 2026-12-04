@@ -19,7 +19,7 @@ for command in [
         if not isinstance(receipt, dict):
             raise ValueError('PostgreSQL must emit one JSON receipt object')
         # B02 candidate gates: the real-database review and owned-provisioning suites must report every scenario as pass.
-        for gate in ('native_review_postgres', 'owned_provisioning_postgres'):
+        for gate in ('native_review_postgres', 'owned_provisioning_postgres', 'approval_state_postgres'):
             scenarios = receipt.get(gate)
             if not isinstance(scenarios, dict) or not scenarios:
                 raise ValueError('B02 gate missing from PostgreSQL receipt: ' + gate)
