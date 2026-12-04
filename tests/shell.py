@@ -2,9 +2,13 @@
 import os
 import sys
 from playwright.sync_api import sync_playwright, expect
+from visibility_check import check_initial_visibility
 
 with sync_playwright() as engine:
     browser = engine.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH", "/usr/bin/chromium"))
+    visibility_page = browser.new_page(viewport={"width":390,"height":740}, locale="en-US")
+    check_initial_visibility(visibility_page, sys.argv[1])
+    visibility_page.close()
     for width in (320, 390, 1280):
         page = browser.new_page(viewport={"width":width,"height":740}, locale="en-US")
         page.goto(sys.argv[1])

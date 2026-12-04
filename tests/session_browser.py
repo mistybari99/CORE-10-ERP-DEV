@@ -8,6 +8,7 @@ import threading
 import time
 
 from playwright.sync_api import sync_playwright, expect
+from visibility_check import check_initial_visibility
 
 
 def exercise_session_shell(directory, node, credentials):
@@ -73,7 +74,7 @@ def exercise_session_shell(directory, node, credentials):
                 browser = engine.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH", "/usr/bin/chromium"))
                 page = browser.new_page(viewport={"width": 390, "height": 740}, locale="en-US")
                 page.set_default_timeout(6000)
-                page.goto(f"http://127.0.0.1:{relay.server_port}")
+                check_initial_visibility(page, f"http://127.0.0.1:{relay.server_port}")
                 status = page.get_by_role("status")
                 expect(status).to_contain_text("No workspace available")
                 expect(page.get_by_role("button", name="Sign in", exact=True)).to_be_visible()

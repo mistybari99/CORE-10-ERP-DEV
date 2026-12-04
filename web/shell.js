@@ -9,6 +9,7 @@ const signOut = document.querySelector('#sign-out');
 const availability = document.querySelector('#availability');
 let showAvailability = false;
 let checkVersion = 0;
+let accessCheckPending = false;
 let auth = null;
 let providerSignedIn = false;
 let stage = 'loading';
@@ -56,6 +57,7 @@ function render() {
 }
 async function checkAccess() {
   const version = ++checkVersion;
+  accessCheckPending = true;
   showAvailability = false;
   stage='loading'; render();
   try {
@@ -70,6 +72,7 @@ async function checkAccess() {
       auth.onAuthStateChange(event => {
         if (event === 'SIGNED_OUT') {
           ++checkVersion;
+          accessCheckPending = false;
           showAvailability = false;
           providerSignedIn = false;
           stage = 'closed';
@@ -93,6 +96,7 @@ async function checkAccess() {
     showAvailability = session.authenticated && isHeldActivationStatus(session.availability);
     stage=session.authenticated ? 'signedIn' : 'closed';
   } catch { if (version !== checkVersion) return; stage='error'; }
+  finally { if (version === checkVersion) accessCheckPending = false; }
   render();
 }
 selector.addEventListener('change',()=>{
@@ -138,7 +142,9 @@ window.addEventListener('popstate',()=>{ if (catalogs) void checkAccess(); });
 let refreshWhenVisible = false;
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) {
-    refreshWhenVisible = providerSignedIn || showAvailability;
+    // An unsigned initial request can also be invalidated by hiding the tab.
+    // Recheck it on return even before a provider session exists.
+    refreshWhenVisible = accessCheckPending || providerSignedIn || showAvailability;
     ++checkVersion;
     showAvailability = false;
     if (catalogs) render();
