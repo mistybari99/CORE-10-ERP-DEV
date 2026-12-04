@@ -152,10 +152,11 @@ def run_suite(socket_dir):
         psql(state_dump, db='b02_approval_restore')
         state_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',id,tenant_id,scope_id,action_key,version_no,state,chain,observed_at) x FROM pol.approval_settings_version UNION ALL SELECT concat_ws(',',id,version_id,event,chain) FROM pol.approval_settings_audit UNION ALL SELECT concat_ws(',',id,release_id,stage,version,actors::text,evidence::text) FROM pol.approval_origination_record UNION ALL SELECT concat_ws(',',id,record_id,step,idempotency_key,command_digest,result_version) FROM pol.approval_origination_receipt) q;"
         assert psql(state_census, db='b02_approval_restore')==psql(state_census, db='b02_approval_state')
-        assert psql(fk_state, db='b02_approval_restore').startswith('0/')
+        restored_approval_fks = psql(fk_state, db='b02_approval_restore')
+        assert restored_approval_fks.startswith('0/') and restored_approval_fks==psql(fk_state, db='b02_approval_state'), restored_approval_fks
         psql("UPDATE pol.approval_settings_version SET state='PROPOSED';", db='b02_approval_restore', failure='identity is immutable')
         psql("DELETE FROM pol.approval_origination_receipt;", db='b02_approval_restore', failure='identity is immutable')
-        approval_state['restore']={'result':'normal dump restored, all FKs validated, content equal, immutability enforced after restore'}
+        approval_state['restore']={'result':'normal dump restored, all FKs validated, content equal, immutability enforced after restore','fk_unvalidated_over_total':restored_approval_fks}
         # Migrations 028 (G2 genesis route) + 029 (scope-decision producer) on real PostgreSQL, then a normal validated dump/restore.
         psql('CREATE DATABASE b02_genesis'); psql(migration, db='b02_genesis')
         genesis = json.loads(subprocess.run(['node', str(root/'tests/genesis-route-postgres.mjs'), str(socket_dir),
@@ -171,7 +172,7 @@ def run_suite(socket_dir):
         # Restored database still refuses a second genesis, an unauthorized scope decision and genesis mutation.
         psql("UPDATE pol.genesis_route SET intent_digest=repeat('0',64);", db='b02_genesis_restore', failure='identity is immutable')
         assert psql("SELECT pol.genesis_route_state(tenant_id,id,now()) FROM pol.genesis_route WHERE tenant_id=(SELECT tenant_id FROM pol.registered_definition LIMIT 1);", db='b02_genesis_restore')=='OPEN'  # 031: consumed only once the first POLICY exists (proved in the lifecycle restore below)
-        genesis['restore']={'result':'normal dump restored; consumed route stays CONSUMED; genesis immutability enforced after restore','fk_unvalidated_over_total':restored_genesis_fks}
+        genesis['restore']={'result':'normal dump restored; route stays OPEN until the first policy exists; genesis immutability enforced after restore','fk_unvalidated_over_total':restored_genesis_fks}
         # Migration 031: native request/review/definition/publication writers (no trigger disabled, no constraint dropped), then a normal
         # validated dump/restore whose census must match and whose guards must still refuse unqualified writes.
         psql('CREATE DATABASE b02_lifecycle'); psql(migration, db='b02_lifecycle')
