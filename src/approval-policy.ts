@@ -12,7 +12,11 @@ export interface ApprovalThresholdParameters {
   readonly reviewer_role_keys: readonly string[];
   readonly independent: boolean;
   readonly expiry_minutes: number;
+  // Maximum age of a current-authority qualification. Owner-entered, validated and versioned with the settings; NO default exists.
+  readonly qualification_age_minutes: number;
 }
+// The origination policy's maxQualificationAgeMicros is derived ONLY from the validated Owner setting (never invented).
+export const maxQualificationAgeMicros=(p:Readonly<Pick<ApprovalThresholdParameters,'qualification_age_minutes'>>):string=>String(BigInt(p.qualification_age_minutes)*60_000_000n);
 export function parseApprovalThresholdParameters(input: unknown): Readonly<ApprovalThresholdParameters> {
   const valid = closed<ApprovalThresholdParameters>(input, {
     action_key:key,
@@ -21,6 +25,7 @@ export function parseApprovalThresholdParameters(input: unknown): Readonly<Appro
     reviewer_role_keys:v=>Array.isArray(v) && v.length>0 && v.every(key) && new Set(v).size===v.length,
     independent:v=>typeof v==='boolean',
     expiry_minutes:v=>typeof v==='number' && Number.isSafeInteger(v) && v>=1,
+    qualification_age_minutes:v=>typeof v==='number' && Number.isSafeInteger(v) && v>=1 && v<=525600*100,
   },{});
   if (!valid) throw new TypeError('invalid_approval_parameters');
   return Object.freeze({...input,reviewer_role_keys:Object.freeze([...input.reviewer_role_keys])});

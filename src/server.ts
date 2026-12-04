@@ -8,6 +8,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { createApprovalSettingsRoute, type ApprovalSettingsRouteDeps } from './approval-settings-route.ts';
+import type { WorkspaceResolver } from './workspace-postgres.ts';
 import { matchesResolveScopeRoot, parseResolveScope, ScopeMismatch, type ResolveScopeBackend } from './resolve-scope.ts';
 
 const resources = new Map([
@@ -115,7 +116,7 @@ function browserProvider(config: LocalRootConnection['browserAuth'], issuer: str
 }
 
 // Optional trusted dependencies. Absent => every /api/v1 path other than the existing session/ResolveScope routes stays denied.
-export interface AppExtras { approvalSettings?: ApprovalSettingsRouteDeps }
+export interface AppExtras { approvalSettings?: ApprovalSettingsRouteDeps; workspaces?: WorkspaceResolver }
 async function readSmallJson(req: IncomingMessage): Promise<unknown> {
   if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError('format');
   const parts: Buffer[] = []; let size = 0;
@@ -163,7 +164,14 @@ export function createApp(authority?: ResolveScopeBackend | LocalRootConnection,
           }
           catch { return json(res,503,{code:'unavailable'}); }
         }
-        return json(res,200,{authenticated,workspace:null,admitted_actions:[]});
+        // Workspaces are server-resolved memberships only; they admit no action. A resolver failure holds the session closed.
+        let workspaces: readonly object[] | undefined;
+        if (authenticated && authorization && extras?.workspaces) {
+          try { workspaces = (await extras.workspaces(authorization)) ?? []; }
+          catch { return json(res,503,{code:'unavailable'}); }
+        }
+        return json(res,200,workspaces === undefined ? {authenticated,workspace:null,admitted_actions:[]}
+          : {authenticated,workspace:null,admitted_actions:[],workspaces});
       }
       if (path === '/api/v1/commands/ResolveScope' && req.method === 'POST') return await resolveScope(req,res,backend);
       if (settingsRoute && path.startsWith('/api/v1/approval-settings/')) {

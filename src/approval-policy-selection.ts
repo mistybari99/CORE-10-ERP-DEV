@@ -94,7 +94,7 @@ export function prepareApprovalSettingsProposal(input:unknown, basis:Readonly<{p
   if(params.action_key!==b.actionKey||(b.mandatoryReview&&!params.independent))throw new TypeError('invalid_settings_applicability');
   return Object.freeze({status:'NONOPERATIVE_PROPOSAL' as const,basePolicyVersionId:b.policyVersionId,scopeId:b.scopeId,
     parameters:params,proposalDigest:semanticHash({basis:b,parameters:params}),
-    consequences:Object.freeze({independent:params.independent,expiryMinutes:params.expiry_minutes,
+    consequences:Object.freeze({independent:params.independent,expiryMinutes:params.expiry_minutes,qualificationAgeMinutes:params.qualification_age_minutes,
       monetaryThreshold:params.threshold_amount,currency:params.currency,reviewerRoles:params.reviewer_role_keys}),
     activation:'REQUIRES_QUALIFIED_NATIVE_REVIEW_AND_PUBLICATION' as const});
 }

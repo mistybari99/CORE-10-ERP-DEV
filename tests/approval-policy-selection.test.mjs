@@ -7,7 +7,7 @@ import {semanticHash} from '../src/contract.ts';
 const id=n=>`aaaa0000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const context={tenantId:id(1),actionKey:'fixture.purchase',scopes:[{kind:'TENANT',id:id(2)},{kind:'BUSINESS',id:id(3)}],
   observedAt:'2000000',mandatoryReview:true,subject:{kind:'MONETARY',amount:'9007199254740993.00000001',currency:'XTS'}};
-const params={action_key:context.actionKey,threshold_amount:'9007199254740993.00000000',currency:'XTS',reviewer_role_keys:['fixture.review'],independent:true,expiry_minutes:17};
+const params={action_key:context.actionKey,threshold_amount:'9007199254740993.00000000',currency:'XTS',reviewer_role_keys:['fixture.review'],independent:true,expiry_minutes:17,qualification_age_minutes:13};
 const row=(n=4,changes={})=>({tenantId:id(1),scopeId:id(2),scopeKind:'TENANT',policyVersionId:id(n),ruleDefinitionId:id(5),proofId:id(6),
   artifactDigest:'a'.repeat(64),sourceReleaseDigest:'b'.repeat(64),assignmentDigest:'c'.repeat(64),effectiveFrom:'1000000',effectiveTo:'3000000',parameters:params,...changes});
 const qualified=async()=>true; // synthetic test adapter ONLY

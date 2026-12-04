@@ -38,3 +38,31 @@ function adapt(sql:postgres.TransactionSql):SettingsTx{
 export function createPostgresSettingsStore(sql:postgres.Sql):SettingsStore{
   return {transaction:<T>(work:(tx:SettingsTx)=>Promise<T>)=>sql.begin(async tx=>work(adapt(tx))) as Promise<T>};
 }
+
+// Current-authority for settings operations, derived ONLY from server-verified facts: the verified provider subject, exactly one
+// current root membership in the exact tenant/scope, a current root ALLOW grant fact (no DENY, no unresolved delegation) for the
+// operation's action key, and a natively produced ALLOW decision that the 029 producer guard re-proves. Anything else is null.
+// The three action keys are authority identifiers a grant must name; no grant is created or assumed here.
+import {produceAuthorityDecision} from './genesis-coordinator-postgres.ts';
+export const SETTINGS_ACTION_KEYS=Object.freeze({READ:'approval_settings.read',PROPOSE:'approval_settings.propose',WITHDRAW:'approval_settings.withdraw'} as const);
+export function createPostgresSettingsAuthority(sql:postgres.Sql,verifySubject:(authorization:string)=>Promise<string|null>,now:()=>Date=()=>new Date()){
+  return {
+    async authorize(authorization:string,tenantId:string,scopeId:string,operation:'PROPOSE'|'WITHDRAW'|'READ'){
+      const action=SETTINGS_ACTION_KEYS[operation];
+      if(!action||typeof authorization!=='string'||!authorization.length)return null;
+      const subject=await verifySubject(authorization);
+      if(!subject)return null;
+      try{
+        return await sql.begin(async tx=>{
+          const [fact]=await tx<{principal_id:string|null;grant_fact:string|null}[]>`
+            SELECT (SELECT m.principal_id FROM iam.current_root_membership(${subject}::text,${tenantId}::uuid,${scopeId}::uuid) AS m) AS principal_id,
+                   iam.root_grant_fact(${subject}::text,${tenantId}::uuid,${scopeId}::uuid,${action}::text) AS grant_fact`;
+          if(!fact?.principal_id||fact.grant_fact!=='ROOT_ALLOW_FACT')return null;
+          const at=now();
+          const decisionId=await produceAuthorityDecision(tx,{tenantId,principalId:fact.principal_id,scopeId,action,at});
+          return {actorId:fact.principal_id,authorityDecisionId:decisionId,observedAt:String(BigInt(at.getTime())*1000n)};
+        });
+      }catch{return null;}
+    }
+  };
+}

@@ -19,7 +19,7 @@ export function approvalSettingsCatalog(mandatoryReview:boolean):readonly Settin
   const custom=(field:SettingsFieldKey):SettingsField=>Object.freeze({field,options:Object.freeze([]),custom:true,required:true as const});
   return Object.freeze([
     Object.freeze({field:'independent' as const,options:Object.freeze(independent.map(o=>Object.freeze(o))),custom:false,required:true as const}),
-    custom('threshold_amount'),custom('currency'),custom('reviewer_role_keys'),custom('expiry_minutes')]);
+    custom('threshold_amount'),custom('currency'),custom('reviewer_role_keys'),custom('expiry_minutes'),custom('qualification_age_minutes')]);
 }
 export type SettingsState='PROPOSED'|'WITHDRAWN';
 export interface SettingsVersion {

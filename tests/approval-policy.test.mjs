@@ -5,7 +5,7 @@ import {semanticHash} from '../src/contract.ts';
 import {parseApprovalThresholdParameters,parseApprovalParameterArtifact,parsePublishPolicy,parseAdoptWorkshopRelease} from '../src/approval-policy.ts';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const params={action_key:'initial_owned_empire_classification',threshold_amount:'0.00000000',currency:'BDT',
-  reviewer_role_keys:['synthetic.independent.reviewer'],independent:true,expiry_minutes:15};
+  reviewer_role_keys:['synthetic.independent.reviewer'],independent:true,expiry_minutes:15,qualification_age_minutes:9};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const wire=(action,payload)=>({envelope:{command_id:id(1),tenant_id:id(3),scope_id:id(2),action,
   contract_version:'0.3-audit-candidate',idempotency_key:'synthetic.policy',occurred_at:'2026-12-04T00:00:00Z',
@@ -19,7 +19,7 @@ test('exact typed approval parameters and bytes; no default policy or invented a
   const invalid=Buffer.from([0xff]);assert.throws(()=>parseApprovalParameterArtifact(invalid,hash(invalid)));
   for(const changes of [{threshold_amount:0},{threshold_amount:'00'},{threshold_amount:'1.123456789'},
     {threshold_amount:'1'.repeat(37)},{currency:'bdt'},{reviewer_role_keys:[]},{reviewer_role_keys:['a','a']},
-    {independent:'true'},{expiry_minutes:0},{expiry_minutes:1.5},{expiry_minutes:Infinity},{authority:'OWNER'}]) {
+    {independent:'true'},{expiry_minutes:0},{qualification_age_minutes:0},{qualification_age_minutes:-1},{qualification_age_minutes:Infinity},{qualification_age_minutes:52560001},{expiry_minutes:1.5},{expiry_minutes:Infinity},{authority:'OWNER'}]) {
     assert.throws(()=>parseApprovalThresholdParameters({...params,...changes}));
   }
 });

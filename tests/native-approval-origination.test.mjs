@@ -68,7 +68,7 @@ test('verifyCurrent holds unless adopted, same tenant, fresh and authority is cu
   w.policy=null;w.current={currentAuthorityDigest:D('c'),checkedAt:'1000'};assert.equal((await c.verifyCurrent(T,R,'1100')).status,'HELD');});
 test('drives selectApprovalPolicy only through current authority; revocation removes the route input',async()=>{
   const {c,w}=mk();await all(c);
-  const params={action_key:'fixture.purchase',threshold_amount:'42',currency:'XTS',reviewer_role_keys:['fixture.review'],independent:true,expiry_minutes:11};
+  const params={action_key:'fixture.purchase',threshold_amount:'42',currency:'XTS',reviewer_role_keys:['fixture.review'],independent:true,expiry_minutes:11,qualification_age_minutes:7};
   const row={tenantId:T,scopeId:S,scopeKind:'TENANT',policyVersionId:id(80),ruleDefinitionId:id(81),proofId:id(82),artifactDigest:D('1'),sourceReleaseDigest:D('2'),assignmentDigest:D('3'),effectiveFrom:'0',effectiveTo:null,parameters:params};
   const ctx={tenantId:T,actionKey:'fixture.purchase',scopes:[{kind:'TENANT',id:S}],observedAt:'1100',mandatoryReview:true,subject:{kind:'MONETARY',amount:'50',currency:'XTS'}};
   const q=approvalQualifierFor(c,()=>R);

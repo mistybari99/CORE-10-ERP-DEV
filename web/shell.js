@@ -1,6 +1,6 @@
 import { createProviderFetch } from './provider-fetch.js';
 import { isHeldActivationStatus } from './availability.js';
-import { mountApprovalSettings } from './approval-settings.js';
+import { mountApprovalSettings, isWorkspaceList } from './approval-settings.js';
 
 const approvalSettings = mountApprovalSettings(document.querySelector('#approval-settings'));
 
@@ -59,6 +59,17 @@ function render() {
   document.querySelector('#availability-title').textContent = showAvailability ? strings.activationHeld : '';
   document.querySelector('#availability-reason').textContent = showAvailability ? strings.activationReason : '';
 }
+// The bearer is read at call time from the official client and sent only to the same-origin settings route.
+async function postSettings(op, body) {
+  const current = auth ? await auth.getSession() : null;
+  const token = current?.data?.session?.access_token;
+  if (!token) return { status: 401, body: null };
+  const response = await fetch('/api/v1/approval-settings/' + op, { method: 'POST', cache: 'no-store', redirect: 'error',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+  let parsed = null;
+  try { parsed = await response.json(); } catch { /* held */ }
+  return { status: response.status, body: parsed };
+}
 async function checkAccess() {
   const version = ++checkVersion;
   accessCheckPending = true;
@@ -79,6 +90,7 @@ async function checkAccess() {
           accessCheckPending = false;
           showAvailability = false;
           providerSignedIn = false;
+          approvalSettings.connect(null);
           stage = 'closed';
           render();
         }
@@ -98,8 +110,12 @@ async function checkAccess() {
     if (!response.ok || typeof session?.authenticated !== 'boolean' || session.workspace !== null ||
         !Array.isArray(session.admitted_actions) || session.admitted_actions.length) throw new Error('unrecognized_session');
     showAvailability = session.authenticated && isHeldActivationStatus(session.availability);
+    // Workspaces are listed by the server for this verified session and admit no action by themselves. The settings
+    // route re-checks current authority on every call; a malformed list keeps the panel in local-check mode.
+    const listed = session.authenticated && !showAvailability && isWorkspaceList(session.workspaces) && session.workspaces.length > 0;
+    approvalSettings.connect(listed && auth ? { workspaces: session.workspaces, post: postSettings } : null);
     stage=session.authenticated ? 'signedIn' : 'closed';
-  } catch { if (version !== checkVersion) return; stage='error'; }
+  } catch { if (version !== checkVersion) return; approvalSettings.connect(null); stage='error'; }
   finally { if (version === checkVersion) accessCheckPending = false; }
   render();
 }
