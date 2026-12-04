@@ -53,7 +53,7 @@ assert.deepEqual([results.unconfigured.settings,results.unconfigured.trust],[403
 
 // 3. the composed runtime
 const cfg=readRuntimeConfig(full);
-const rt=composeRuntime(cfg,{sql,auth:stubAuth});const app=await listen(rt.app);
+const rt=composeRuntime(cfg,{createApp,sql,auth:stubAuth});const app=await listen(rt.app);
 const sess=async who=>(await (await fetch(url(app,'/api/v1/session'),{headers:{Authorization:await bearer(SUB[who])}})).json());
 const so=await sess('owner');assert.equal(so.authenticated,true);assert.deepEqual(so.workspaces.map(w=>w.tenant_id),[T]);
 assert.deepEqual((await sess('outsider')).workspaces.map(w=>w.tenant_id),[T]); // a member sees the workspace; authority is separate

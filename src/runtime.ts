@@ -6,7 +6,7 @@
 // (4) the application connects as whatever role the operator provides: it uses no superuser-only feature itself (see the role contract in
 //     docs/B02_RUNTIME_ROLES.md for what a restricted role still lacks today).
 import postgres from 'postgres';
-import {createApp,type AppExtras} from './server.ts';
+import type {createApp as CreateApp,AppExtras} from './server.ts'; // type-only: server.ts's entry point imports this module, so a value import would be circular
 import {createRootScopeBackend} from './root-scope-backend.ts';
 import {createWorkspaceResolver} from './workspace-postgres.ts';
 import {createApprovalSettingsService} from './approval-settings.ts';
@@ -51,8 +51,8 @@ export function readRuntimeConfig(env:Readonly<Record<string,string|undefined>>)
   if(env.C10_BROWSER_PUBLISHABLE_KEY)out.browserPublishableKey=env.C10_BROWSER_PUBLISHABLE_KEY;
   return Object.freeze(out) as unknown as RuntimeConfig;
 }
-export interface RuntimeParts {readonly sql?:postgres.Sql;readonly auth?:ProviderSessionClient}
-export function composeRuntime(config:RuntimeConfig,parts:RuntimeParts={}){
+export interface RuntimeParts {readonly createApp:typeof CreateApp;readonly sql?:postgres.Sql;readonly auth?:ProviderSessionClient}
+export function composeRuntime(config:RuntimeConfig,parts:RuntimeParts){
   const sql=parts.sql??postgres(config.databaseUrl,{max:10,onnotice:()=>{}});
   const publicKeys=JSON.parse(config.authPublicKeys);
   const trust:SubjectTrust={issuer:config.authIssuer,audience:config.authAudience,algorithm:config.authAlgorithm,publicKeys};
@@ -71,6 +71,6 @@ export function composeRuntime(config:RuntimeConfig,parts:RuntimeParts={}){
       isEffective:async v=>(await lifecycle.effective(v.tenantId,v.scopeId,v.actionKey))?.settingsVersionId===v.id},
     trustSetup:{service:createTrustAnchorService(createPostgresTrustStore(sql),{}),principalOf:createPrincipalResolver(sql,native.verifySubject)},
   };
-  const app=createApp({trust,sql,auth,...(config.browserAuthUrl?{browserAuth:{url:config.browserAuthUrl,publishableKey:config.browserPublishableKey}}:{})},extras);
+  const app=parts.createApp({trust,sql,auth,...(config.browserAuthUrl?{browserAuth:{url:config.browserAuthUrl,publishableKey:config.browserPublishableKey}}:{})},extras);
   return {app,sql,lifecycle,close:()=>sql.end({timeout:5})};
 }

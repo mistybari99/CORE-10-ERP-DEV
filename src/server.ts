@@ -212,7 +212,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   // R1: the real entry point composes the authorized runtime from operator configuration; with no complete configuration it stays default-deny.
   const {readRuntimeConfig,composeRuntime}=await import('./runtime.ts');
   const config=readRuntimeConfig(process.env);
-  const server=config?composeRuntime(config).app:createApp();
+  const server=config?composeRuntime(config,{createApp}).app:createApp();
   if(!config)console.warn('core10: runtime not configured; every protected route stays denied');
   server.listen(Number(process.env.PORT ?? 3000),'127.0.0.1',()=>{
     const address=server.address();
