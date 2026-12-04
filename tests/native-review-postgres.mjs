@@ -13,8 +13,9 @@ import {createPostgresReviewStore} from '../src/native-review-postgres.ts';
 const [socketDir,fixtureDb,heldDb]=process.argv.slice(2);
 const id=n=>`cccc0000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const fixtureSql=readFileSync(new URL('./native_review_postgres_fixture.sql',import.meta.url),'utf8');
-const lift=[...['action_request','approval_stage_assignment','review_intent_binding','review_decision','review_intent_consumption']
-  .map(t=>`ALTER TABLE pol.${t} DISABLE TRIGGER held_native_writer`),'ALTER TABLE iam.scope_decision DISABLE TRIGGER require_scope_audit_producer'];
+// Migration 031 replaced the 022 hold with live guards that this test does not disable. Only the 029 scope-decision producer is
+// lifted in the throwaway fixture DB (its synthetic decisions have no grant rows).
+const lift=['ALTER TABLE iam.scope_decision DISABLE TRIGGER require_scope_audit_producer'];
 const connect=db=>postgres({host:socketDir,user:'postgres',database:db,max:6,onnotice:()=>{},connection:{application_name:'native-review-test'}});
 
 const subject={tenant_id:id(1),root_scope_id:id(2),tenant_class:'OWNED_EMPIRE',portfolio_id:id(3),membership_id:id(4),
@@ -131,12 +132,13 @@ try{
   results.tampered_receipt_rejected='pass';
 }finally{await sql.end({timeout:2});}
 
-// 8. Production posture: with migration 022's writer hold intact the same store fails closed and persists nothing.
+// 8. Production posture (migration 031): the blanket 022 hold is replaced by live guards. A request kind without a native writer still
+// fails closed with 55000 and persists nothing, while the guards above (not a hold) govern the supported classification kind.
 const held=connect(heldDb);
 try{
   await held.unsafe(fixtureSql);
-  const service=createNativeReviewCoordinator(createPostgresReviewStore(held),qualification);
-  await assert.rejects(service.request(requestWire('held-1'),'maker'),e=>e?.code==='55000');
+  await assert.rejects(held`INSERT INTO pol.action_request (id,tenant_id,version,created_at,updated_at,scope_id,action_key,payload_hash,payload,requested_by,occurrence_id,state)
+    VALUES (${id(900)},${id(1)},1,now(),now(),${id(2)},'SomethingUnqualified',${'1'.repeat(64)},'{}'::jsonb,${id(11)},NULL,'SUBMITTED')`,e=>e?.code==='55000');
   for(const t of ['pol.action_request','pol.approval_stage_assignment','pol.review_intent_binding','pol.review_decision'])
     assert.equal(Number((await held.unsafe(`SELECT count(*) FROM ${t}`))[0].count),0);
   assert.equal(Number((await held.unsafe("SELECT count(*) FROM ops.command_receipt WHERE action_key='RequestAction'"))[0].count),0);

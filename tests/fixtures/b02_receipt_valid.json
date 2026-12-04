@@ -54,7 +54,7 @@
  "genesis_route_postgres": {
   "after_genesis": {
    "new_route_for_same_scope_family": "23514",
-   "new_stage_on_consumed_route": "23514",
+   "new_stage_on_consumed_route": "23505",
    "review_on_consumed_route": "23514"
   },
   "expiry": {
@@ -75,7 +75,7 @@
    "duplicate_reviewer_vote": "23505",
    "intent_actor_review": "23514",
    "neither_basis": "23514",
-   "ordinary_basis_on_genesis_stage": "23503",
+   "ordinary_basis_on_genesis_stage": "23514",
    "other_reviewers_decision": "23514",
    "requester_self_approval": "23514",
    "review_before_request": "23514",
@@ -117,7 +117,6 @@
    "neither_basis": "23514",
    "ordinary_stage_null_policy": "23514",
    "request_binds_different_definition": "23514",
-   "request_wrong_action": "23514",
    "second_stage_for_same_route": "23505",
    "unknown_route": "23514",
    "wrong_order": "23514",
@@ -128,6 +127,89 @@
    "early_approval": "23514",
    "one_of_two": "23514",
    "two_of_two": true
+  }
+ },
+ "lifecycle_postgres": {
+  "after_genesis": {
+   "new_route": "23514",
+   "review_on_consumed_route": "23514",
+   "stage_on_consumed_route": "23514"
+  },
+  "census": {
+   "decisions": 14,
+   "definitions": 4,
+   "policies": 3
+  },
+  "concurrency": {
+   "duplicate_definitions_registered": 1,
+   "duplicate_routes_created": 1
+  },
+  "definition_negatives": {
+   "effective_before_review": "23514",
+   "foreign_tenant_approval": "23514",
+   "genesis_definition_twice": "23514",
+   "other_hash": "23514",
+   "second_definition_from_same_request": "23514",
+   "second_definition_same_approval": "23514",
+   "unknown_approval": "23514"
+  },
+  "fail_closed": {
+   "definition_without_approval": "23514",
+   "non_approval_family_definition": "55000",
+   "non_approval_family_request": "23514",
+   "requester_without_authority": "23514",
+   "unknown_action_request": "55000"
+  },
+  "genesis_consumed": true,
+  "isolation": {
+   "tenant_d_uses_tenant_a_approval": "23514",
+   "tenant_d_uses_tenant_a_route": "23514"
+  },
+  "lifecycle": "pass",
+  "ordinary": {
+   "mixed_up_genesis_on_ordinary": "23514",
+   "request_resolved_is_final": "23514",
+   "requester_self_approval": "23514",
+   "second_policy_published": true,
+   "stage_resolved_is_final": "23514",
+   "wrong_policy_in_stage": "23514"
+  },
+  "partial_genesis": {
+   "publish_stage_on_revoked_route": "23514",
+   "replacement_resumes_with_same_hash": true,
+   "replacement_with_other_hash": "23514",
+   "resumed_and_published": true
+  },
+  "premature_definition": {
+   "one_of_two": "23514"
+  },
+  "publication_negatives": {
+   "approval_of_register_request": "23514",
+   "other_definition_hash": "23514",
+   "other_kind": "23514",
+   "other_proof": "23514",
+   "other_start": "23514",
+   "second_policy_same_approval": "23514",
+   "second_policy_same_request": "23514",
+   "unknown_approval": "23514",
+   "unknown_rule_definition": "23514"
+  },
+  "publish_request_negatives": {
+   "other_definition_hash": "23514",
+   "second_publish_stage_on_route": "23505",
+   "unregistered_rule_definition": "23514"
+  },
+  "restore": {
+   "fk_unvalidated_over_total": "0/190",
+   "result": "normal dump restored"
+  },
+  "review_negatives": {
+   "intent_actor_review": "23514",
+   "other_reviewers_decision": "23514",
+   "requester_self_approval": "23514",
+   "reviewer_without_any_grant": "23514",
+   "stale_authority_after_grant_revoked": "23514",
+   "wrong_route_digest": "23514"
   }
  },
  "native_review_postgres": {

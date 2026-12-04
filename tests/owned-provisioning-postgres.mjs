@@ -25,10 +25,6 @@ const hex=c=>c.repeat(64);
 const nowMicros=()=>BigInt(Date.now())*1000n;
 const caps=['cap.alpha','cap.beta'];
 
-await sql.unsafe(`ALTER TABLE pol.policy_version DROP CONSTRAINT policy_version_publication_proof_dependency`);
-await sql.unsafe(`ALTER TABLE pol.registered_definition DROP CONSTRAINT definition_review_dependency`);
-for(const t of ['action_request','approval_stage_assignment','review_intent_binding','review_decision','review_intent_consumption'])
-  await sql.unsafe(`ALTER TABLE pol.${t} DISABLE TRIGGER held_native_writer`);
 await sql.begin(async tx=>{
   await tx`INSERT INTO iam.principal VALUES (${MAKER},1,now(),now(),'synthetic-maker','ACTIVE'),(${R1},1,now(),now(),'synthetic-r1','ACTIVE'),(${R2},1,now(),now(),'synthetic-r2','ACTIVE')`;
   await tx`INSERT INTO sas.plan_version (id,version,created_at,updated_at,plan_key,monthly_cost,currency,definition,revision,effective_from,term_kind,price_basis,billing_interval,price)
@@ -54,7 +50,7 @@ const provisioning=createOwnedProvisioningCoordinator(createPostgresOwnedProvisi
 
 // Legitimate evidence chain (triggers ON, no replica role): intent -> artifact -> provenance -> evidence receipt, each bound to its
 // RECORDED no-effect command receipt by ops.bind_evidence_source. This is the real B01 producer path used for the publication proof.
-const {seedEvidence}=makeFixtures(sql,MAKER);
+const {seedEvidence,recordedReceipt}=makeFixtures(sql,MAKER);
 
 // Reserve -> seed native proofs -> two-stage... one-stage two-reviewer APPROVE review -> ready for provisioning.
 async function prepare(tag,{votes=2,validMs=600_000,wire=provisionWire(tag),noReview=false}={}){
@@ -78,9 +74,23 @@ async function prepare(tag,{votes=2,validMs=600_000,wire=provisionWire(tag),noRe
         VALUES (${ids.g[i]},${T},1,${valid_from},${valid_from},${ids.m[i+1]},'ReviewAction',${R},NULL,NULL,${valid_from},NULL,NULL,'ALLOW')`;
     }
     if(!noReview){
-      await tx`INSERT INTO pol.policy_version (id,tenant_id,version,created_at,updated_at,scope_id,policy_kind,definition,effective_from,proof_ref,proof_ref_kind)
+      // Internally consistent publication chain (restores with validated FKs): a PublishPolicy request, its binding and receipt, one approved stage
+      // and one APPROVE decision, all written under the replica role in this fixture transaction only, then the policy that rests on them.
+      const Q0=uuid(),S0=uuid(),D0=uuid(),at0=valid_from;
+      const pay0={family_key:'APPROVAL',definition_hash:ev.hash,rule_definition_id:RD,policy_kind:'fixture.review',proof_id:ev.receipt,effective_from:'2026-01-01T00:00:00Z'};
+      const [{ph}]=await tx`SELECT ops.flat_evidence_hash(${tx.json(pay0)}::jsonb) AS ph`;
+      await tx`INSERT INTO pol.action_request (id,tenant_id,version,created_at,updated_at,scope_id,action_key,payload_hash,payload,requested_by,occurrence_id,state)
+        VALUES (${Q0},${T},1,${at0},${at0},${R},'PublishPolicy',${ph},${tx.json(pay0)},${MAKER},NULL,'APPROVED')`;
+      const {receipt:rc0}=await recordedReceipt(tx,T,R,MAKER,'RequestAction',{request:Q0},at0);
+      await tx`INSERT INTO pol.review_intent_binding (id,tenant_id,request_id,scope_id,intent_key,intent_version,target_direct_version,intent_payload_digest,subject_version_digest,route_policy_digest,mode,valid_until,creation_receipt_id)
+        VALUES (${uuid()},${T},${Q0},${R},'PublishPolicy','fixture/v1',NULL,${ph},${hex('5')},${hex('6')},'REVIEW_ONLY','2099-01-01Z',${rc0})`;
+      await tx`INSERT INTO pol.approval_stage_assignment (id,tenant_id,request_id,stage_key,stage_order,required_reviewer_count,policy_version_id,genesis_route_id,state)
+        VALUES (${S0},${T},${Q0},'fixture.publish',0,1,${ids.policy},NULL,'APPROVED')`;
+      await tx`INSERT INTO pol.review_decision (id,tenant_id,version,created_at,updated_at,request_id,reviewer_id,decision,reason,policy_version_id,genesis_route_id,stage_assignment_id,review_authority_decision_id,request_payload_digest,route_policy_digest,reviewed_at)
+        VALUES (${D0},${T},1,${at0},${at0},${Q0},${R1},'APPROVE','synthetic fixture publication',${ids.policy},NULL,${S0},${ids.d[0]},${ph},${hex('6')},${at0})`;
+      await tx`INSERT INTO pol.policy_version (id,tenant_id,version,created_at,updated_at,scope_id,policy_kind,definition,effective_from,proof_ref,proof_ref_kind,publication_approval_id)
         VALUES (${ids.policy},${T},1,'2026-01-01Z','2026-01-01Z',${R},'fixture.review',${tx.json({family:'POLICY',schema_version:'fixture.v1',artifact_hash:ev.hash,effective_from:'2026-01-01T00:00:00Z',
-          parameters:{policy_kind:'fixture.review',scope_id:R,handler_key:'fixture.handler',rule_definition_id:RD,proof_id:ev.receipt}})},'2026-01-01Z',${ev.receipt},'aud.evidence_receipt')`;
+          parameters:{policy_kind:'fixture.review',scope_id:R,handler_key:'fixture.handler',rule_definition_id:RD,proof_id:ev.receipt}})},'2026-01-01Z',${ev.receipt},'aud.evidence_receipt',${D0})`;
     }
   });
   const custody={tenant_id:T,portfolio_id:ids.portfolio,membership_id:ids.membership,root_record_id:uuid(),portfolio_evidence_digest:hex('b'),

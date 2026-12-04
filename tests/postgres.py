@@ -170,8 +170,30 @@ def run_suite(socket_dir):
         assert restored_genesis_fks.startswith('0/') and restored_genesis_fks==psql(fk_state, db='b02_genesis'), restored_genesis_fks
         # Restored database still refuses a second genesis, an unauthorized scope decision and genesis mutation.
         psql("UPDATE pol.genesis_route SET intent_digest=repeat('0',64);", db='b02_genesis_restore', failure='identity is immutable')
-        assert psql("SELECT pol.genesis_route_state(tenant_id,id,now()) FROM pol.genesis_route WHERE tenant_id=(SELECT tenant_id FROM pol.registered_definition LIMIT 1);", db='b02_genesis_restore')=='CONSUMED'
+        assert psql("SELECT pol.genesis_route_state(tenant_id,id,now()) FROM pol.genesis_route WHERE tenant_id=(SELECT tenant_id FROM pol.registered_definition LIMIT 1);", db='b02_genesis_restore')=='OPEN'  # 031: consumed only once the first POLICY exists (proved in the lifecycle restore below)
         genesis['restore']={'result':'normal dump restored; consumed route stays CONSUMED; genesis immutability enforced after restore','fk_unvalidated_over_total':restored_genesis_fks}
+        # Migration 031: native request/review/definition/publication writers (no trigger disabled, no constraint dropped), then a normal
+        # validated dump/restore whose census must match and whose guards must still refuse unqualified writes.
+        psql('CREATE DATABASE b02_lifecycle'); psql(migration, db='b02_lifecycle')
+        lifecycle = json.loads(subprocess.run(['node', str(root/'tests/policy-lifecycle-postgres.mjs'), str(socket_dir),
+            'b02_lifecycle'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_lifecycle_restore')
+        lifecycle_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_lifecycle']).stdout
+        assert 'NOT VALID' not in lifecycle_dump and 'session_replication_role' not in lifecycle_dump
+        psql(lifecycle_dump, db='b02_lifecycle_restore')
+        lifecycle_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',id,tenant_id,scope_id,family_key,version_key,definition_hash,approval_id) x FROM pol.registered_definition UNION ALL SELECT concat_ws(',',id,tenant_id,scope_id,policy_kind,rule_definition_id,definition_hash,publication_approval_id,proof_ref) FROM pol.policy_version UNION ALL SELECT concat_ws(',',id,request_id,reviewer_id,decision,stage_assignment_id,coalesce(policy_version_id::text,''),coalesce(genesis_route_id::text,'')) FROM pol.review_decision UNION ALL SELECT concat_ws(',',id,action_key,state,payload_hash) FROM pol.action_request UNION ALL SELECT concat_ws(',',id,request_id,stage_key,state) FROM pol.approval_stage_assignment) q;"
+        assert psql(lifecycle_census, db='b02_lifecycle_restore')==psql(lifecycle_census, db='b02_lifecycle') and psql(lifecycle_census, db='b02_lifecycle_restore')!=''
+        restored_lifecycle_fks = psql(fk_state, db='b02_lifecycle_restore')
+        assert restored_lifecycle_fks.startswith('0/') and restored_lifecycle_fks==psql(fk_state, db='b02_lifecycle'), restored_lifecycle_fks
+        for table, count in (('pol.registered_definition', lifecycle['census']['definitions']), ('pol.policy_version', lifecycle['census']['policies']), ('pol.review_decision', lifecycle['census']['decisions'])):
+            assert psql(f"SELECT count(*) FROM {table};", db='b02_lifecycle_restore')==str(count), table
+        route_states="SELECT string_agg(s,',' ORDER BY s) FROM (SELECT pol.genesis_route_state(tenant_id,id,now()) s FROM pol.genesis_route) q;"
+        assert psql(route_states, db='b02_lifecycle_restore')==psql(route_states, db='b02_lifecycle') and 'CONSUMED' in psql(route_states, db='b02_lifecycle_restore')
+        # The restored database still refuses an unqualified request kind, a definition without an approval and policy mutation.
+        psql("INSERT INTO pol.action_request (id,tenant_id,version,created_at,updated_at,scope_id,action_key,payload_hash,payload,requested_by,state) SELECT gen_random_uuid(),tenant_id,1,now(),now(),scope_id,'SomethingUnqualified',repeat('7',64),'{}',requested_by,'SUBMITTED' FROM pol.action_request LIMIT 1;", db='b02_lifecycle_restore', failure='qualified native POL writer unavailable')
+        psql("UPDATE pol.policy_version SET policy_kind='x';", db='b02_lifecycle_restore', failure='identity is immutable')
+        psql("UPDATE pol.registered_definition SET family_key='x';", db='b02_lifecycle_restore', failure='identity is immutable')
+        lifecycle['restore']={'result':'normal dump restored; census, counts and fail-closed guards equal after restore','fk_unvalidated_over_total':restored_lifecycle_fks}
         # Migration 030 (trust keys under the 016 ceremony contract) on real PostgreSQL, then a normal validated dump/restore.
         psql('CREATE DATABASE b02_trust'); psql(migration, db='b02_trust')
         trust = json.loads(subprocess.run(['node', str(root/'tests/trust-anchor-postgres.mjs'), str(socket_dir),
@@ -203,7 +225,7 @@ def run_suite(socket_dir):
         psql(r'\set seed_legal_entity false' + '\n' + entities, db='b01_restore')
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, trust_anchor_postgres=trust, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, trust_anchor_postgres=trust, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':

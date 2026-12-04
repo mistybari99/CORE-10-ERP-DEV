@@ -2,8 +2,8 @@
 // the legitimate B01 path with every trigger enabled; nothing is inserted with guards disabled.
 import {randomUUID as uuid,createHash} from 'node:crypto';
 export function makeFixtures(sql,MAKER){
-async function seedEvidence(T,R,validFrom){
-  const bytes=Buffer.from('{"type":"object","additionalProperties":false}'),h=createHash('sha256').update(bytes).digest('hex');
+async function seedEvidence(T,R,validFrom,{key='rule-fixture',body='{"type":"object","additionalProperties":false}'}={}){
+  const bytes=Buffer.from(body),h=createHash('sha256').update(bytes).digest('hex');
   const at=new Date(Math.ceil(validFrom.getTime()/1000)*1000),iso=d=>d.toISOString().replace(/\.\d+Z$/,'Z');
   const intent=uuid(),artifact=uuid(),prov=uuid(),receipt=uuid(),ref=`${T}/${artifact}`;
   await sql.begin(async tx=>{
@@ -15,10 +15,10 @@ async function seedEvidence(T,R,validFrom){
         VALUES(${rcp},${T},1,${at},${at},${occ},${action},${rcp},${ph},'RECORDED',${MAKER},${R},${contract},${uuid()},${tx.json(result)},'[]','{}')`;
       return rcp;
     };
-    let p={scope_id:R,intent_kind:'RULE_DEFINITION',intent_key:'rule-fixture',target_key:'APPROVAL',version_key:'v1',target_digest:h,expires_at:iso(new Date(at.getTime()+86400000))};
+    let p={scope_id:R,intent_kind:'RULE_DEFINITION',intent_key:key,target_key:'APPROVAL',version_key:'v1',target_digest:h,expires_at:iso(new Date(at.getTime()+86400000))};
     let r=await src('OpenEvidenceIntent','0.11-part02-e10-design-candidate',p,{intent_id:intent});
     await tx`INSERT INTO ops.evidence_intent(id,tenant_id,scope_id,intent_kind,intent_key,target_key,version_key,target_digest,expires_at,source_receipt_id,source_payload)
-      VALUES(${intent},${T},${R},'RULE_DEFINITION','rule-fixture','APPROVAL','v1',${h},${new Date(at.getTime()+86400000)},${r},${tx.json(p)})`;
+      VALUES(${intent},${T},${R},'RULE_DEFINITION',${key},'APPROVAL','v1',${h},${new Date(at.getTime()+86400000)},${r},${tx.json(p)})`;
     await tx`INSERT INTO ops.evidence_artifact(id,tenant_id,version,created_at,updated_at,object_ref,content_hash,media_type,captured_at,state,object_bytes)
       VALUES(${artifact},${T},1,${at},${at},${ref},${h},'application/json',${at},'QUARANTINED',${bytes})`;
     p={scope_id:R,kind:'RULE_DEFINITION_DOCUMENT',subject_kind:'RULE_DEFINITION_INTENT',subject_id:intent,quarantined_object_ref:ref,expected_content_hash:h,captured_at:iso(at),source_description:'Synthetic rule fixture'};

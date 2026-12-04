@@ -38,5 +38,13 @@ class Gates(unittest.TestCase):
     def test_trust_rotation_old_key_valid(self): self.rejects(lambda r: r['trust_anchor_postgres']['rotation'].__setitem__('old_key_intent_after_rotation', {'ok': 1}))
     def test_trust_refusal_marker_pass(self): self.rejects(lambda r: r['trust_anchor_postgres']['input_hygiene'].__setitem__('private_pem', 'pass'))
     def test_trust_tamper_flag(self): self.rejects(lambda r: r['trust_anchor_postgres'].__setitem__('tamper_detected', False))
+    def test_lifecycle_unknown_action_accepted(self): self.rejects(lambda r: r['lifecycle_postgres']['fail_closed'].__setitem__('unknown_action_request', '23514'))
+    def test_lifecycle_second_definition_succeeded(self): self.rejects(lambda r: r['lifecycle_postgres']['definition_negatives'].__setitem__('second_definition_same_approval', 'pass'))
+    def test_lifecycle_concurrency_duplicate(self): self.rejects(lambda r: r['lifecycle_postgres']['concurrency'].__setitem__('duplicate_definitions_registered', 2))
+    def test_lifecycle_missing_scenario(self): self.rejects(lambda r: r['lifecycle_postgres']['publication_negatives'].pop('other_proof'))
+    def test_lifecycle_self_approval_passed(self): self.rejects(lambda r: r['lifecycle_postgres']['review_negatives'].__setitem__('requester_self_approval', None))
+    def test_lifecycle_partial_not_resumed(self): self.rejects(lambda r: r['lifecycle_postgres']['partial_genesis'].__setitem__('resumed_and_published', False))
+    def test_lifecycle_restore_unvalidated(self): self.rejects(lambda r: r['lifecycle_postgres']['restore'].__setitem__('fk_unvalidated_over_total', '3/190'))
+    def test_lifecycle_gate_absent(self): self.rejects(lambda r: r.pop('lifecycle_postgres'))
 
 if __name__ == '__main__': unittest.main()

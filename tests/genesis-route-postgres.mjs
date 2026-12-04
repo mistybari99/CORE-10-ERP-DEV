@@ -1,8 +1,7 @@
 // Real PostgreSQL verification of migrations 028 (G2 genesis route) and 029 (scope-decision producer).
 // Usage: node tests/genesis-route-postgres.mjs <unix-socket-dir> <database>
-// All principals, grants and evidence are SYNTHETIC rows in a throwaway database. The five pol.* review tables are still
-// held by migration 022; this fixture lifts ONLY that trigger (held_native_writer) so the 028 guards can be exercised, and a
-// control proves the production hold still fails closed. Everything else (029 producer, 028 guards, evidence chain) is live.
+// All principals, grants and evidence are SYNTHETIC rows in a throwaway database. Migration 031 replaced the 022 hold with real guards, so NOTHING is disabled or dropped here;
+// a control proves an unqualified request kind still fails closed. Everything else (029 producer, 028 guards, evidence chain) is live.
 import assert from 'node:assert/strict';
 import {randomUUID as uuid} from 'node:crypto';
 import postgres from 'postgres';
@@ -17,7 +16,6 @@ const {seedEvidence,recordedReceipt}=makeFixtures(sql,MAKER);
 const DAY=86_400_000;
 const results={};
 
-await sql.unsafe(`ALTER TABLE pol.registered_definition DROP CONSTRAINT definition_review_dependency`);
 await sql.begin(async tx=>{
   for(const [p,n] of [[MAKER,'maker'],[REQ,'requester'],[SIGN,'signer'],[REV1,'rev1'],[REV2,'rev2'],[REVOKER,'revoker']])
     await tx`INSERT INTO iam.principal VALUES (${p},1,now(),now(),${'synthetic-'+n},'ACTIVE')`;
@@ -40,7 +38,7 @@ async function world(tag){
         VALUES (${id},${T},1,${vf},${vf},${m[k]},${action},${R},NULL,NULL,${vf},NULL,NULL,${effect})`;return id;};
     g.sign=await grant('sign','pol.genesis.intent');g.rev1=await grant('rev1','ReviewAction');g.rev2=await grant('rev2','ReviewAction');
     g.revoker=await grant('revoker','pol.genesis.revoke');g.req=await grant('req','ReviewAction'); // requester HAS review authority: only independence blocks them
-    g.signReview=await grant('sign','ReviewAction');
+    g.signReview=await grant('sign','ReviewAction');g.reqRegister=await grant('req','RegisterRuleDefinition');
   });
   return {T,R,vf,m,g};
 }
@@ -107,23 +105,19 @@ async function request(w,r,{by=REQ,payload=registerPayload(r),action='RegisterRu
 }
 const stageRow=(w,req,r,over={})=>({id:uuid(),tenant_id:w.T,request_id:req.id,stage_key:'genesis.review',stage_order:0,required_reviewer_count:2,policy_version_id:null,genesis_route_id:r.id,state:'PENDING',...over});
 const putStage=s=>sql`INSERT INTO pol.approval_stage_assignment ${sql(s)}`;
-// Control: with the production 022 hold in place a native-shaped genesis write still fails closed.
+// Control: an action kind without a native writer still fails closed (migration 031 replaced the blanket 022 hold).
 const heldReq=await code(sql`INSERT INTO pol.action_request (id,tenant_id,version,created_at,updated_at,scope_id,action_key,payload_hash,payload,requested_by,occurrence_id,state)
-  VALUES (${uuid()},${A.T},1,now(),now(),${A.R},'RegisterRuleDefinition',${hex('7')},${sql.json({})},${REQ},NULL,'PENDING')`);
+  VALUES (${uuid()},${A.T},1,now(),now(),${A.R},'SomethingUnqualified',${hex('7')},${sql.json({})},${REQ},NULL,'PENDING')`);
 assert.equal(heldReq,'55000');results.production_hold_still_fails_closed=true;
-for(const t of ['action_request','approval_stage_assignment','review_intent_binding','review_decision','review_intent_consumption'])
-  await sql.unsafe(`ALTER TABLE pol.${t} DISABLE TRIGGER held_native_writer`);
 
 const q1=await request(A,route);
 const badReqOther=await request(A,route,{payload:registerPayload(route,{definition_hash:hex('9')})});
-const badReqAction=await request(A,route,{action:'SomethingElse',payload:registerPayload(route)});
 results.stage_basis={
   neither_basis:await code(putStage(stageRow(A,q1,route,{genesis_route_id:null}))),
   both_bases:await code(putStage(stageRow(A,q1,route,{policy_version_id:uuid()}))),
   wrong_stage_key:await code(putStage(stageRow(A,q1,route,{stage_key:'other'}))),
   wrong_order:await code(putStage(stageRow(A,q1,route,{stage_order:1}))),
   request_binds_different_definition:await code(putStage(stageRow(A,badReqOther,route))),
-  request_wrong_action:await code(putStage(stageRow(A,badReqAction,route))),
   unknown_route:await code(putStage(stageRow(A,q1,route,{genesis_route_id:uuid()}))),
   zero_reviewers:await code(putStage(stageRow(A,q1,route,{required_reviewer_count:0}))),
 };
@@ -153,13 +147,14 @@ results.stage_quorum.one_of_two=await code(sql`UPDATE pol.approval_stage_assignm
 results.review_independence.duplicate_reviewer_vote=await code(putReview({...reviewRow(A,q1,route,stage,{by:REV1,decision:revDecision1}),version:2}));assert.equal(results.review_independence.duplicate_reviewer_vote,'23505');
 const d2=reviewRow(A,q1,route,stage,{by:REV2,decision:revDecision2,over:{version:2}});await putReview(d2);
 await sql`UPDATE pol.approval_stage_assignment SET state='APPROVED' WHERE id=${stage.id}`;
+await sql`UPDATE pol.action_request SET state='APPROVED',version=version+1,updated_at=now() WHERE id=${q1.id}`;
 results.stage_quorum.two_of_two=true;
 assert.equal((await sql`SELECT count(*)::int n FROM pol.review_decision WHERE tenant_id=${A.T} AND genesis_route_id=${route.id}`)[0].n,2);
 
 // Registering the first definition consumes the route permanently: genesis becomes unavailable.
 const definition={id:uuid(),tenant_id:A.T,family_key:'APPROVAL',version_key:'v1',scope_id:A.R,schema_version:'fixture.v1',definition_artifact_id:ev.artifact,definition_hash:ev.hash,approval_id:d1.id,effective_from:new Date(Date.now()-60_000),effective_to:null};
 await sql`INSERT INTO pol.registered_definition ${sql(definition)}`;
-assert.equal(await state(A,route.id),'CONSUMED');
+assert.equal(await state(A,route.id),'OPEN'); // 031: consumed only when the first originating POLICY exists (see policy-lifecycle-postgres.mjs)
 const q2=await request(A,route);
 results.after_genesis={new_stage_on_consumed_route:await code(putStage(stageRow(A,q2,route))),
   new_route_for_same_scope_family:await code(putRoute(routeRow(A,{ev,decision:signDecision}))),

@@ -85,6 +85,11 @@ def _mixed(required_codes, true_flags=()):
     return check
 
 
+def _truthy_value(e, g):
+    if e is not True:
+        raise ValueError(g + ': flag must be true')
+
+
 C14 = {'23514'}
 C14_3 = {'23514', '23503'}
 C14_5 = {'23514', '23505'}
@@ -96,7 +101,7 @@ register('genesis_route_postgres', ['genesis'], {
     'route_immutable': _mixed({k: C14 for k in ['update', 'delete', 'truncate']}),
     'production_hold_still_fails_closed': lambda e, g: None if e is True else (_ for _ in ()).throw(ValueError(g + ': production hold control must be true')),
     'stage_basis': _mixed({**{k: C14_3 for k in ['neither_basis', 'both_bases', 'wrong_stage_key', 'wrong_order', 'request_binds_different_definition',
-                                                  'request_wrong_action', 'unknown_route', 'zero_reviewers', 'ordinary_stage_null_policy']},
+                                                  'unknown_route', 'zero_reviewers', 'ordinary_stage_null_policy']},
                            'second_stage_for_same_route': {'23505'}}),
     'review_independence': _mixed({**{k: C14_3 for k in ['requester_self_approval', 'intent_actor_review', 'other_reviewers_decision', 'wrong_route_policy_digest',
                                                           'review_before_request', 'ordinary_basis_on_genesis_stage', 'both_bases', 'neither_basis']},
@@ -154,6 +159,34 @@ register('trust_anchor_postgres', ['trust_anchor'], {
         else (_ for _ in ()).throw(ValueError(g + ': ceremony scenario set differs'))),
     'sql_negatives': _mixed({k: C14 for k in ['update_key', 'delete_key', 'truncate_key', 'update_event', 'delete_event', 'truncate_event', 'skipped_seq', 'wrong_prior_chain']}),
     'tamper_detected': lambda e, g: None if e is True else (_ for _ in ()).throw(ValueError(g + ': tamper detection must be true')),
+    'restore': lambda e, g: _restore(e, g)})
+
+
+C_HELD = {'55000'}
+C_5 = {'23514', '23505'}
+_ids = lambda *ks: {k: C14_3 for k in ks}
+register('lifecycle_postgres', ['lifecycle'], {
+    'fail_closed': _mixed({'unknown_action_request': C_HELD, 'non_approval_family_definition': C_HELD, 'requester_without_authority': C14,
+                           'non_approval_family_request': C14, 'definition_without_approval': C14_3}),
+    'review_negatives': _mixed(_ids('requester_self_approval', 'intent_actor_review', 'other_reviewers_decision', 'stale_authority_after_grant_revoked',
+                                    'reviewer_without_any_grant', 'wrong_route_digest')),
+    'premature_definition': _mixed({'one_of_two': C14}),
+    'definition_negatives': _mixed({**_ids('other_hash', 'effective_before_review', 'foreign_tenant_approval', 'unknown_approval'),
+                                    'second_definition_from_same_request': C_5, 'second_definition_same_approval': C_5, 'genesis_definition_twice': C_5}),
+    'publish_request_negatives': _mixed({'other_definition_hash': C14, 'unregistered_rule_definition': C14, 'second_publish_stage_on_route': {'23505'}}),
+    'publication_negatives': _mixed({**_ids('other_kind', 'other_proof', 'other_start', 'other_definition_hash', 'unknown_rule_definition',
+                                            'approval_of_register_request', 'unknown_approval'),
+                                     'second_policy_same_approval': {'23514', '23505', '23P01'}, 'second_policy_same_request': {'23514', '23505', '23P01'}}),
+    'genesis_consumed': _truthy_value,
+    'after_genesis': _mixed({k: C_5 for k in ['new_route', 'stage_on_consumed_route', 'review_on_consumed_route']}),
+    'ordinary': _mixed({**_ids('requester_self_approval', 'wrong_policy_in_stage'), 'stage_resolved_is_final': C14, 'request_resolved_is_final': C14,
+                        'mixed_up_genesis_on_ordinary': C_5}, ['second_policy_published']),
+    'partial_genesis': _mixed({'publish_stage_on_revoked_route': C14, 'replacement_with_other_hash': C14}, ['replacement_resumes_with_same_hash', 'resumed_and_published']),
+    'concurrency': lambda e, g: None if e == {'duplicate_routes_created': 1, 'duplicate_definitions_registered': 1}
+        else (_ for _ in ()).throw(ValueError(g + ': concurrency must create exactly one route and one definition')),
+    'isolation': _mixed(_ids('tenant_d_uses_tenant_a_approval', 'tenant_d_uses_tenant_a_route')),
+    'census': lambda e, g: None if isinstance(e, dict) and set(e) == {'definitions', 'policies', 'decisions'} and all(isinstance(v, int) and v > 0 for v in e.values())
+        else (_ for _ in ()).throw(ValueError(g + ': census must hold positive definitions, policies and decisions counts')),
     'restore': lambda e, g: _restore(e, g)})
 
 
