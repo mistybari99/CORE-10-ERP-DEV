@@ -24,6 +24,7 @@ FIXTURES = {
     21: ('resolve-authority', None),
     22: ('native_pol_review', None),
     23: ('entitlement_source_foundation', None),
+    24: ('native_review_integrity', None),
 }
 
 BASE_TABLES = ['sas.plan_version', 'sas.tenant', 'iam.principal', 'iam.scope_registry',
