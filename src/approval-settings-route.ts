@@ -16,7 +16,7 @@ export interface ApprovalSettingsRouteDeps {
   // Trusted server derivation (e.g. from the published policy/trust configuration for this tenant+action). null = unknown => held.
   readonly mandatoryReview:(authorization:string,tenantId:string,scopeId:string,actionKey:string)=>Promise<boolean|null>;
   // Origination-backed effectiveness (approvalQualifierFor/verifyCurrent). Absent => nothing is ever EFFECTIVE.
-  readonly isEffective?:(v:Readonly<SettingsVersion>)=>Promise<boolean>;
+  readonly isEffective?:(v:Readonly<SettingsVersion>,authorization:string)=>Promise<boolean>;
 }
 export interface RouteRequest {readonly method:string;readonly path:string;readonly authorization:string|undefined;readonly body:unknown}
 export interface RouteResponse {readonly status:number;readonly body:unknown}
@@ -50,7 +50,7 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
         if(!(await deps.service.authorizeRead(authorization,tenantId,scopeId,actionKey)))return held;
       }
       if(op==='history'){
-        const h=await deps.service.history(tenantId,scopeId,actionKey);
+        const h=await deps.service.history(tenantId,scopeId,actionKey,authorization);
         if(h.status!=='OK')return held;
         return {status:200,body:{versions:h.versions.map(publicVersion),effect_refs:[]}};
       }
@@ -58,7 +58,7 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
       if(typeof mandatory!=='boolean')return held; // trusted derivation unavailable => closed, never defaulted
       if(op==='catalog')return {status:200,body:{mandatory_review:mandatory,fields:deps.service.catalog(mandatory),effect_refs:[]}};
       if(op==='status'){
-        const s:SettingsStatus=await deps.service.status(tenantId,scopeId,actionKey,deps.isEffective);
+        const s:SettingsStatus=await deps.service.status(tenantId,scopeId,actionKey,deps.isEffective?v=>deps.isEffective!(v,authorization):undefined,authorization);
         return {status:200,body:{status:s,effect_refs:[]}};
       }
       if(op==='propose'){

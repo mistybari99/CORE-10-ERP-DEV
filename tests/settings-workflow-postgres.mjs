@@ -33,7 +33,7 @@ const tok=k=>'sub:synthetic-'+k;
 const authority=createPostgresSettingsAuthority(sql,verifySubject);
 const service=createApprovalSettingsService(createPostgresSettingsStore(sql),authority);
 const lifecycle=createSettingsLifecycle(sql,authority,writer);
-const enforcer=createApprovalEnforcer(sql,lifecycle);
+const enforcer=createApprovalEnforcer(lifecycle);
 
 await sql.begin(async tx=>{
   for(const [k,p] of Object.entries(P))await tx`INSERT INTO iam.principal VALUES (${p},1,now(),now(),${'synthetic-'+k},'ACTIVE')`;

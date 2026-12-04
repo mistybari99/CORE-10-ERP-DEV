@@ -42,7 +42,8 @@ export interface SettingsTx {
   // The open transaction, when the store has one, so authority is produced and revalidated in the SAME transaction as the write.
   readonly q?:unknown;
 }
-export interface SettingsStore {transaction<T>(work:(tx:SettingsTx)=>Promise<T>):Promise<T>;}
+// `access` carries the caller's authorization so a restricted store can bind every database call to the verified subject; superuser stores ignore it.
+export interface SettingsStore {transaction<T>(work:(tx:SettingsTx)=>Promise<T>,access?:{readonly authorization:string}):Promise<T>;}
 export type SettingsOperation='PROPOSE'|'WITHDRAW'|'READ'|'PUBLISH'|'ADOPT'|'REGISTER_ACTION';
 export interface SettingsAuthority {
   // Trusted server dependency: current signed Owner authority for this tenant/scope and operation. Never wire-supplied.
@@ -82,7 +83,7 @@ export function createApprovalSettingsService(store:SettingsStore,authority?:Set
       const after=await tx.versions(tenantId,scopeId,actionKey); // readback inside the same transaction
       if(!verifySettingsChain(after)||after.length!==rows.length+1||after.at(-1)?.chain!==sealed.chain)return fail();
       return sealed;
-    });
+    },{authorization});
   }
   return {
     catalog:approvalSettingsCatalog,
@@ -109,17 +110,17 @@ export function createApprovalSettingsService(store:SettingsStore,authority?:Set
       }catch{return false;}
     },
     // Read-only history and audit. Chain failure or a foreign row reports HELD data, never partial history.
-    async history(tenantId:string,scopeId:string,actionKey:string):Promise<Readonly<{status:'OK';versions:readonly SettingsVersion[]}>|Readonly<{status:'HELD'}>>{
+    async history(tenantId:string,scopeId:string,actionKey:string,authorization?:string):Promise<Readonly<{status:'OK';versions:readonly SettingsVersion[]}>|Readonly<{status:'HELD'}>>{
       try{ctx(tenantId,scopeId,actionKey);
-        const rows=await store.transaction(tx=>tx.versions(tenantId,scopeId,actionKey));
+        const rows=await store.transaction(tx=>tx.versions(tenantId,scopeId,actionKey),authorization?{authorization}:undefined);
         if(!verifySettingsChain(rows)||rows.some(r=>!same(r.tenantId,tenantId)||!same(r.scopeId,scopeId)||r.actionKey!==actionKey))return Object.freeze({status:'HELD' as const});
         return Object.freeze({status:'OK' as const,versions:Object.freeze(rows.map(r=>Object.freeze(structuredClone(r))))});
       }catch{return Object.freeze({status:'HELD' as const});}
     },
     // SETUP_REQUIRED until a proposal exists; PROPOSED until native publication+adoption+current authority is verified.
     // `isEffective` is injected from the origination coordinator; this service can never declare a proposal effective itself.
-    async status(tenantId:string,scopeId:string,actionKey:string,isEffective?:(v:Readonly<SettingsVersion>)=>Promise<boolean>):Promise<SettingsStatus>{
-      const h=await this.history(tenantId,scopeId,actionKey);
+    async status(tenantId:string,scopeId:string,actionKey:string,isEffective?:(v:Readonly<SettingsVersion>)=>Promise<boolean>,authorization?:string):Promise<SettingsStatus>{
+      const h=await this.history(tenantId,scopeId,actionKey,authorization);
       if(h.status!=='OK')return 'SETUP_REQUIRED';
       // EFFECTIVE iff some proposal that was not withdrawn is proven effective (publication + adoption + current authority) by the injected check.
       // A later pending proposal never disables an adopted one; withdrawing the open proposal never removes an adopted one.

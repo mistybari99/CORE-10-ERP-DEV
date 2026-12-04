@@ -14,7 +14,8 @@ export const assignmentDigest=(policyVersionId:string,assignedScopeId:string,act
   createHash('sha256').update(`${policyVersionId}|${assignedScopeId}|${actionKey}|${proposalDigest}`,'utf8').digest('hex');
 export const settingsPolicyKind=(settingsVersionId:string)=>`approval_settings:${settingsVersionId}`;
 export interface EffectiveSettings {readonly settingsVersionId:string;readonly versionNo:number;readonly policyVersionId:string;readonly parameters:Readonly<Record<string,unknown>>;
-  readonly proposalDigest:string;readonly assignmentDigest:string;readonly adoptionId:string}
+  readonly proposalDigest:string;readonly assignmentDigest:string;readonly adoptionId:string;
+  readonly ruleDefinitionId:string;readonly proofId:string;readonly artifactDigest:string;readonly effectiveFrom:Date;readonly effectiveTo:Date|null}
 
 export function createSettingsLifecycle(sql:postgres.Sql,authority:SettingsAuthority,lifecycle:ReturnType<typeof createPolicyLifecycleWriter>,clock:()=>Date=()=>new Date()){
   const stamp=(d:Date)=>String(BigInt(d.getTime())*1000n);
@@ -64,12 +65,16 @@ export function createSettingsLifecycle(sql:postgres.Sql,authority:SettingsAutho
       });
     },
     // The ONLY effectiveness source: publication + adoption + live window + current publisher/adopter authority (all at `at`).
-    async effective(tenantId:string,scopeId:string,actionKey:string,at:Date=clock()):Promise<EffectiveSettings|null>{
+    async effective(tenantId:string,scopeId:string,actionKey:string,atOrNull:Date|null=null):Promise<EffectiveSettings|null>{
+      const at=atOrNull??clock();
       if(![tenantId,scopeId].every(isUuid)||!key(actionKey))return null;
-      const [r]=await sql<{settings_version_id:string;version_no:number;policy_version_id:string;parameters:Record<string,unknown>;proposal_digest:string;assignment_digest:string;adoption_id:string}[]>`
-        SELECT * FROM pol.effective_approval_settings(${tenantId}::uuid,${scopeId}::uuid,${actionKey}::text,${at}::timestamptz)`;
+      const [r]=await sql<{settings_version_id:string;version_no:number;policy_version_id:string;parameters:Record<string,unknown>;proposal_digest:string;assignment_digest:string;adoption_id:string;
+        rule_definition_id:string;proof_ref:string;definition_hash:string;effective_from:Date;effective_to:Date|null}[]>`
+        SELECT e.*,pv.rule_definition_id,pv.proof_ref,pv.definition_hash,pv.effective_from,pv.effective_to FROM pol.effective_approval_settings(${tenantId}::uuid,${scopeId}::uuid,${actionKey}::text,${at}::timestamptz) e
+          JOIN pol.policy_version pv ON pv.tenant_id=${tenantId} AND pv.id=e.policy_version_id`;
       return r?Object.freeze({settingsVersionId:r.settings_version_id,versionNo:r.version_no,policyVersionId:r.policy_version_id,parameters:Object.freeze(r.parameters),
-        proposalDigest:r.proposal_digest,assignmentDigest:r.assignment_digest,adoptionId:r.adoption_id}):null;
+        proposalDigest:r.proposal_digest,assignmentDigest:r.assignment_digest,adoptionId:r.adoption_id,ruleDefinitionId:r.rule_definition_id,proofId:r.proof_ref,artifactDigest:r.definition_hash,
+        effectiveFrom:r.effective_from,effectiveTo:r.effective_to}):null;
     },
   };
 }
