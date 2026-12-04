@@ -52,11 +52,20 @@
   }
  },
  "genesis_coordinator_postgres": {
+  "atomic_revalidation": {
+   "authority_revoked_between_verify_and_write": "23514",
+   "expired_between_verify_and_write": "genesis_intent_expired",
+   "revoked_between_verify_and_write": "genesis_key_not_current"
+  },
   "authority": {
    "deny_overrides_allow": "23514",
    "no_grant": "23514"
   },
   "genesis_coordinator": "pass",
+  "key_evidence_bound": true,
+  "key_evidence_constraints": {
+   "half": "23514"
+  },
   "negatives": {
    "actor_without_key_binding": "genesis_intent_unverified",
    "expired_intent": "genesis_intent_unverified",
@@ -268,6 +277,25 @@
    "result": "normal dump restored without NOT VALID, replica role or disabled guards; counts and content equal; 026 guards present, enabled and enforcing"
   }
  },
+ "runtime_compose": {
+  "composed": {
+   "mandatory_from_registry": true,
+   "saved_not_effective": true,
+   "unauthorized": 403,
+   "workspaces": "server-resolved"
+  },
+  "config": {
+   "complete_only": true
+  },
+  "provider_client": "fail_closed",
+  "runtime_compose": "pass",
+  "trust_mounted": true,
+  "unconfigured": {
+   "session": 200,
+   "settings": 403,
+   "trust": 403
+  }
+ },
  "settings_authority_postgres": {
   "authority": {
    "bad_token": 403,
@@ -297,6 +325,78 @@
   },
   "settings_authority": "pass",
   "versions": 4
+ },
+ "settings_live_browser": {
+  "settings_live_browser": "pass"
+ },
+ "settings_workflow_postgres": {
+  "adoption_negatives": {
+   "forged_token": "settings_authority_held",
+   "no_authority": "settings_authority_held",
+   "proposer_cannot_adopt": "23514",
+   "publisher_cannot_adopt": "23514",
+   "second_adoption": "23505",
+   "unknown_publication": "settings_publication_unknown"
+  },
+  "cross_tenant": "isolated",
+  "enforcement": {
+   "above": "REVIEW_REQUIRED",
+   "below": "NO_REVIEW_BELOW_THRESHOLD",
+   "equal": "REVIEW_REQUIRED",
+   "mandatory": "REVIEW_REQUIRED",
+   "other_currency": "HELD",
+   "stale": "HELD"
+  },
+  "immutability": {
+   "adoption_delete": "23514",
+   "adoption_update": "23514",
+   "publication_delete": "23514",
+   "publication_update": "23514",
+   "subject_truncate": "23514",
+   "subject_update": "23514"
+  },
+  "proposal_saved_not_effective": true,
+  "publication_negatives": {
+   "approval_of_register_request": "23514",
+   "forged_token": "settings_authority_held",
+   "no_authority": "settings_authority_held",
+   "other_tenant": "settings_version_unknown",
+   "proposer_cannot_publish": "settings_authority_held",
+   "second_publication_of_same_proposal": "23514",
+   "unknown_proposal": "settings_version_unknown"
+  },
+  "published_not_effective": true,
+  "register_negatives": {
+   "empire_classification_monetary": "23514",
+   "forged_token": "settings_authority_held",
+   "proposal_before_registration": "approval_settings_held",
+   "register_without_grant": "settings_authority_held"
+  },
+  "restore": {
+   "fk_unvalidated_over_total": "0/190",
+   "result": "normal dump restored; publication and adoption census equal; history immutable after restore"
+  },
+  "revocation": {
+   "held_after": true,
+   "history_preserved": true
+  },
+  "settings_authority_negatives": {
+   "actor_without_grant": "23514",
+   "decision_for_other_action": "23514",
+   "fabricated_decision": "23514",
+   "foreign_base_policy": "23514",
+   "missing_artifact_hash": "23514",
+   "null_base_policy": "23514"
+  },
+  "settings_workflow": "pass",
+  "stale_after_withdraw": "23514",
+  "stale_proposal_publication": "23514",
+  "unconfigured": {
+   "held": true
+  },
+  "v2_ordinary_route": {
+   "stale_refused": true
+  }
  },
  "trust_anchor_postgres": {
   "ceremony": {

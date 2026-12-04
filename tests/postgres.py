@@ -226,6 +226,28 @@ def run_suite(socket_dir):
         assert restored_settings_fks.startswith('0/') and restored_settings_fks==psql(fk_state, db='b02_settings'), restored_settings_fks
         psql("UPDATE pol.approval_settings_version SET state='PROPOSED';", db='b02_settings_restore', failure='identity is immutable')
         settings_authority['restore']={'result':'normal dump restored; proposal, audit and native decision census equal; history immutable after restore','fk_unvalidated_over_total':restored_settings_fks}
+        # CP06: end-to-end settings workflow (proposal -> review -> publication -> adoption -> effective -> enforcement), then a normal validated dump/restore.
+        psql('CREATE DATABASE b02_workflow'); psql(migration, db='b02_workflow')
+        settings_workflow = json.loads(subprocess.run(['node', str(root/'tests/settings-workflow-postgres.mjs'), str(socket_dir),
+            'b02_workflow'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_workflow_restore')
+        workflow_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_workflow']).stdout
+        assert 'NOT VALID' not in workflow_dump and 'session_replication_role' not in workflow_dump
+        psql(workflow_dump, db='b02_workflow_restore')
+        workflow_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',p.id,p.settings_version_id,p.policy_version_id,p.proposal_digest,p.artifact_hash,p.actor_id,a.id,a.assignment_digest,a.adopted_by) AS x FROM pol.settings_publication p LEFT JOIN pol.settings_adoption a ON a.publication_id=p.id) q;"
+        assert psql(workflow_census, db='b02_workflow_restore')==psql(workflow_census, db='b02_workflow') and psql(workflow_census, db='b02_workflow_restore')!=''
+        restored_workflow_fks = psql(fk_state, db='b02_workflow_restore')
+        assert restored_workflow_fks.startswith('0/') and restored_workflow_fks==psql(fk_state, db='b02_workflow'), restored_workflow_fks
+        psql("UPDATE pol.settings_adoption SET observed_at='1';", db='b02_workflow_restore', failure='identity is immutable')
+        settings_workflow['restore']={'result':'normal dump restored; publication and adoption census equal; history immutable after restore','fk_unvalidated_over_total':restored_workflow_fks}
+        # CP06: real Chromium (390px and desktop, en/bn/mixed) against the real server, route, PG store and native authority on this database.
+        psql('CREATE DATABASE b02_live'); psql(migration, db='b02_live')
+        live = subprocess.run([sys.executable, str(root/'tests/settings_live.py'), str(socket_dir), 'b02_live'], check=True, capture_output=True, text=True, env={**os.environ, 'PGPASSFILE': os.devnull}, cwd=root)
+        settings_live_browser = json.loads(live.stdout.strip().splitlines()[-1])
+        # CP06 R1: the actual runtime composition over real PostgreSQL and real HTTP.
+        psql('CREATE DATABASE b02_runtime'); psql(migration, db='b02_runtime')
+        runtime_compose = json.loads(subprocess.run(['node', str(root/'tests/runtime-compose.mjs'), str(socket_dir),
+            'b02_runtime'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
         # Authenticated trust-setup route over real HTTP and the real trust store (public keys only, DB ceremony roles).
         psql('CREATE DATABASE b02_trust_setup'); psql(migration, db='b02_trust_setup')
         trust_setup = json.loads(subprocess.run(['node', str(root/'tests/trust-setup-postgres.mjs'), str(socket_dir),
@@ -261,7 +283,7 @@ def run_suite(socket_dir):
         psql(r'\set seed_legal_entity false' + '\n' + entities, db='b01_restore')
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, trust_anchor_postgres=trust, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':

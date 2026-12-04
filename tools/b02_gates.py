@@ -90,6 +90,10 @@ def _truthy_value(e, g):
         raise ValueError(g + ': flag must be true')
 
 
+def _eq(expected):
+    return lambda e, g: None if e == expected else (_ for _ in ()).throw(ValueError(f'{g}: expected exactly {expected!r}, got {e!r}'))
+
+
 C14 = {'23514'}
 C14_3 = {'23514', '23503'}
 C14_5 = {'23514', '23505'}
@@ -198,11 +202,11 @@ register('genesis_coordinator_postgres', ['genesis_coordinator'], {
     'opened': lambda e, g: None if e == {'state': 'OPEN', 'provenance': 'SYNTHETIC_TEST'} else (_ for _ in ()).throw(ValueError(g + ': opened must be an OPEN synthetic-test route')),
     'replay_and_duplicate': _mixed({'replay': C14, 'fresh_nonce': C14}),
     'authority': _mixed({'no_grant': C14, 'deny_overrides_allow': C14}),
+    'key_evidence_bound': _eq(True),
+    'atomic_revalidation': _eq({'revoked_between_verify_and_write': 'genesis_key_not_current', 'expired_between_verify_and_write': 'genesis_intent_expired',
+                                'authority_revoked_between_verify_and_write': '23514'}),
+    'key_evidence_constraints': _eq({'half': '23514'}),
     'restore': lambda e, g: _restore(e, g)})
-
-
-def _eq(expected):
-    return lambda e, g: None if e == expected else (_ for _ in ()).throw(ValueError(f'{g}: expected exactly {expected!r}, got {e!r}'))
 
 
 register('workspace_postgres', ['workspace_postgres'], {
@@ -216,6 +220,35 @@ register('settings_authority_postgres', ['settings_authority'], {
                       'bad_token': 403, 'no_token': 401, 'other_tenant': 403, 'cross_scope': 403, 'reader_withdraw': 403}),
     'versions': _eq(4), 'decisions_bound': _eq(4),
     'restore': lambda e, g: _restore(e, g)})
+
+register('settings_workflow_postgres', ['settings_workflow'], {
+    'unconfigured': _eq({'held': True}),
+    'register_negatives': _eq({'proposal_before_registration': 'approval_settings_held', 'register_without_grant': 'settings_authority_held', 'forged_token': 'settings_authority_held',
+                               'empire_classification_monetary': '23514'}),
+    'proposal_saved_not_effective': _eq(True),
+    'publication_negatives': _eq({'no_authority': 'settings_authority_held', 'proposer_cannot_publish': 'settings_authority_held', 'forged_token': 'settings_authority_held',
+                                  'unknown_proposal': 'settings_version_unknown', 'other_tenant': 'settings_version_unknown', 'approval_of_register_request': '23514',
+                                  'second_publication_of_same_proposal': '23514'}),
+    'published_not_effective': _eq(True),
+    'adoption_negatives': _eq({'no_authority': 'settings_authority_held', 'proposer_cannot_adopt': '23514', 'publisher_cannot_adopt': '23514', 'forged_token': 'settings_authority_held',
+                               'unknown_publication': 'settings_publication_unknown', 'second_adoption': '23505'}),
+    'enforcement': _eq({'below': 'NO_REVIEW_BELOW_THRESHOLD', 'equal': 'REVIEW_REQUIRED', 'above': 'REVIEW_REQUIRED', 'mandatory': 'REVIEW_REQUIRED', 'other_currency': 'HELD', 'stale': 'HELD'}),
+    'cross_tenant': _eq('isolated'),
+    'settings_authority_negatives': _eq({'null_base_policy': '23514', 'foreign_base_policy': '23514', 'fabricated_decision': '23514', 'decision_for_other_action': '23514',
+                                         'actor_without_grant': '23514', 'missing_artifact_hash': '23514'}),
+    'stale_proposal_publication': _eq('23514'), 'stale_after_withdraw': _eq('23514'),
+    'v2_ordinary_route': _eq({'stale_refused': True}),
+    'revocation': _eq({'held_after': True, 'history_preserved': True}),
+    'immutability': _eq({'publication_update': '23514', 'publication_delete': '23514', 'adoption_update': '23514', 'adoption_delete': '23514', 'subject_update': '23514', 'subject_truncate': '23514'}),
+    'restore': lambda e, g: _restore(e, g)})
+
+register('settings_live_browser', ['settings_live_browser'], {})
+
+register('runtime_compose', ['runtime_compose'], {
+    'config': _eq({'complete_only': True}),
+    'unconfigured': _eq({'settings': 403, 'trust': 403, 'session': 200}),
+    'composed': _eq({'workspaces': 'server-resolved', 'mandatory_from_registry': True, 'saved_not_effective': True, 'unauthorized': 403}),
+    'trust_mounted': _eq(True), 'provider_client': _eq('fail_closed')})
 
 register('trust_setup_postgres', ['trust_setup'], {
     'shape': _eq({'provenance_on_wire': 400, 'private_key_field': 400, 'actor_override': 400, 'missing_proof': 400, 'unknown_op': 403, 'no_token': 401, 'bad_token': 403}),

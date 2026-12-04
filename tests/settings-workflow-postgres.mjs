@@ -78,10 +78,10 @@ results.unconfigured={held:true};
 
 // ---- 1. action subject registry: settings only for an action registered MONETARY by an authorized principal ----
 results.register_negatives={
-  proposal_before_registration:await service.propose(tok('owner'),A.T,A.R,ACTION,false,params()).then(()=>'accepted',e=>e.message),
+  proposal_before_registration:await service.propose(tok('owner'),A.T,A.R,ACTION,false,params()).then(()=>'accepted',e=>e?.code??e.message),
   register_without_grant:await lifecycle.registerActionSubject({authorization:tok('nogrant'),tenantId:A.T,scopeId:A.R,actionKey:ACTION,subjectKind:'MONETARY'}).then(()=>'accepted',e=>e.message),
-  forged_token:await lifecycle.registerActionSubject({authorization:'forged',tenantId:A.T,scopeId:A.R,actionKey:ACTION,subjectKind:'MONETARY'}).then(()=>'accepted',e=>e.message),
-  empire_classification_monetary:await lifecycle.registerActionSubject({authorization:tok('owner'),tenantId:A.T,scopeId:A.R,actionKey:'initial_owned_empire_classification',subjectKind:'MONETARY'}).then(()=>'accepted',e=>e.message),
+  forged_token:await lifecycle.registerActionSubject({authorization:'forged',tenantId:A.T,scopeId:A.R,actionKey:ACTION,subjectKind:'MONETARY'}).then(()=>'accepted',e=>e?.code??e.message),
+  empire_classification_monetary:await lifecycle.registerActionSubject({authorization:tok('owner'),tenantId:A.T,scopeId:A.R,actionKey:'initial_owned_empire_classification',subjectKind:'MONETARY'}).then(()=>'accepted',e=>e?.code??e.message),
 };
 for(const [k,v] of Object.entries(results.register_negatives))assert.notEqual(v,'accepted',k);
 await lifecycle.registerActionSubject({authorization:tok('owner'),tenantId:A.T,scopeId:A.R,actionKey:ACTION,subjectKind:'MONETARY'});

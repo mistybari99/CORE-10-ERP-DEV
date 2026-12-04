@@ -9,6 +9,7 @@ import {createApp} from '../src/server.ts';
 import {createRootScopeBackend} from '../src/root-scope-backend.ts';
 import {createWorkspaceResolver} from '../src/workspace-postgres.ts';
 import {createApprovalSettingsService} from '../src/approval-settings.ts';
+import {createSettingsLifecycle} from '../src/settings-lifecycle-postgres.ts';
 import {createPostgresSettingsAuthority,createPostgresSettingsStore,SETTINGS_ACTION_KEYS} from '../src/approval-settings-postgres.ts';
 import {maxQualificationAgeMicros} from '../src/approval-policy.ts';
 
@@ -44,6 +45,9 @@ const bearer=async sub=>'Bearer '+await new SignJWT({session_id:sid}).setProtect
 const auth={getUser:async jwt=>{const p=JSON.parse(Buffer.from(jwt.split('.')[1],'base64url'));return {data:{user:{id:p.sub,is_anonymous:false}},error:null};}};
 const native=createRootScopeBackend(trust,sql,auth);
 const service=createApprovalSettingsService(createPostgresSettingsStore(sql),createPostgresSettingsAuthority(sql,native.verifySubject));
+// 032: the actions are registered MONETARY through the native writer by the authorized owner (no direct SQL).
+const lifecycle=createSettingsLifecycle(sql,createPostgresSettingsAuthority(sql,native.verifySubject),null);
+for(const action of [MAND,OPT])await lifecycle.registerActionSubject({authorization:await bearer(SUB.owner),tenantId:A.T,scopeId:A.R,actionKey:action,subjectKind:'MONETARY'});
 let mandatoryNull=false;
 const mandatoryReview=async(a,t,s,action)=>mandatoryNull?null:action===MAND;
 const app=await new Promise(r=>{const a=createApp({sql,trust,auth,browserAuth:{url:'/auth/v1'}},{workspaces:createWorkspaceResolver(sql,native.verifySubject),approvalSettings:{service,mandatoryReview}});a.listen(0,'127.0.0.1',()=>r(a));});
