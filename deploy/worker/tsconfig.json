@@ -1,0 +1,1 @@
+{"extends":"../../tsconfig.json","compilerOptions":{"typeRoots":["../../node_modules/@types"]},"include":["worker.ts","assets.generated.d.ts","../../src/**/*.ts"]}

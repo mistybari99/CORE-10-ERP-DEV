@@ -118,7 +118,13 @@ function browserProvider(config: LocalRootConnection['browserAuth'], issuer: str
 }
 
 // Optional trusted dependencies. Absent => every /api/v1 path other than the existing session/ResolveScope routes stays denied.
-export interface AppExtras { approvalSettings?: ApprovalSettingsRouteDeps; workspaces?: WorkspaceResolver; trustSetup?: TrustSetupRouteDeps }
+// readResource: how static shell files are loaded. Default: the web/ directory and the lock-installed provider bundle on disk (Node).
+// A host without a filesystem (the Cloudflare Worker adapter) supplies the same build-time files from memory. It never changes routing.
+export type ResourceReader = (name: string) => Promise<Uint8Array | string>;
+export interface AppExtras { approvalSettings?: ApprovalSettingsRouteDeps; workspaces?: WorkspaceResolver; trustSetup?: TrustSetupRouteDeps; readResource?: ResourceReader }
+const AUTH_CLIENT = 'auth-client.js';
+const readFromDisk: ResourceReader = name => readFile(name === AUTH_CLIENT
+  ? new URL('../node_modules/@supabase/supabase-js/dist/umd/supabase.js', import.meta.url) : new URL('../web/'+name, import.meta.url));
 async function readSmallJson(req: IncomingMessage): Promise<unknown> {
   if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError('format');
   const parts: Buffer[] = []; let size = 0;
@@ -126,6 +132,11 @@ async function readSmallJson(req: IncomingMessage): Promise<unknown> {
   return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts)));
 }
 export function createApp(authority?: ResolveScopeBackend | LocalRootConnection, extras?: AppExtras) {
+  return createServer(createHandler(authority, extras));
+}
+// The request handler itself, host-neutral: Node's http server (createApp) and the Worker adapter both drive exactly this function.
+export function createHandler(authority?: ResolveScopeBackend | LocalRootConnection, extras?: AppExtras) {
+  const readResource = extras?.readResource ?? readFromDisk;
   const settingsRoute = extras?.approvalSettings ? createApprovalSettingsRoute(extras.approvalSettings) : undefined;
   const trustRoute = extras?.trustSetup ? createTrustSetupRoute(extras.trustSetup) : undefined;
   const provider = authority && !('verifySubject' in authority) && authority.auth
@@ -146,7 +157,7 @@ export function createApp(authority?: ResolveScopeBackend | LocalRootConnection,
   } else {
     backend = authority;
   }
-  return createServer(async (req,res) => {
+  return async (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" +
@@ -192,22 +203,21 @@ export function createApp(authority?: ResolveScopeBackend | LocalRootConnection,
       if (path === '/api/v1/commands' && req.method === 'POST') return json(res,403,denied);
       if (/^\/(api\/v1\/|central(?:\/|$)|business(?:\/|$)|staff(?:\/|$))/.test(path)) return json(res,403,denied);
       if (provider && path === '/auth-client.js' && (req.method === 'GET' || req.method === 'HEAD')) {
-        const bundle = new URL('../node_modules/@supabase/supabase-js/dist/umd/supabase.js', import.meta.url);
-        const content = req.method === 'HEAD' ? undefined : await readFile(bundle);
+        const content = req.method === 'HEAD' ? undefined : await readResource(AUTH_CLIENT);
         return res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8'}).end(content);
       }
       const file = resources.get(path);
       if (!file) return json(res,404,{code:'not_found'});
       if (req.method !== 'GET' && req.method !== 'HEAD') {res.setHeader('Allow','GET, HEAD');return json(res,405,{code:'method_not_allowed'});}
-      let content: Buffer | string = await readFile(new URL('../web/'+file[0],import.meta.url));
+      let content: Uint8Array | string = await readResource(file[0]);
       if (provider && path === '/') {
         const config = '<meta name="core10-auth" content="' + encodeURIComponent(provider.url) +
           '" data-key="' + provider.key + '"><script src="/auth-client.js" defer></script>';
-        content = content.toString('utf8').replace('<script type="module"', config + '<script type="module"');
+        content = (typeof content === 'string' ? content : new TextDecoder().decode(content)).replace('<script type="module"', config + '<script type="module"');
       }
       res.writeHead(200,{'Content-Type':file[1]}).end(req.method === 'HEAD' ? undefined : content);
     } catch { if (!res.headersSent) json(res,500,{code:'unavailable'}); else res.end(); }
-  });
+  };
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   // R1: the real entry point composes the authorized runtime from operator configuration; with no complete configuration it stays default-deny.

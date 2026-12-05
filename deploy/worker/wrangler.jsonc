@@ -1,0 +1,11 @@
+// Protected DEV only. Worker name, account and compatibility settings match the existing B01 deployment; no bindings, routes or domains are added.
+// Secrets (C10_DATABASE_URL, C10_AUTH_*, C10_BROWSER_*) are set in the Cloudflare dashboard or `wrangler secret put`, never in this file.
+{
+  "name": "core10-erp-dev-owner-preview",
+  "account_id": "382a468cf1bde26b7b3c480acc409732",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false
+}

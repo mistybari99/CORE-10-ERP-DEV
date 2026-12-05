@@ -1,0 +1,50 @@
+# B02 Protected DEV release runbook
+
+Scope: Supabase project `oveezwznpqmdehufupbf` and Worker `core10-erp-dev-owner-preview` only. No production, no new projects, domains or paid resources.
+
+## 1. Database: backup, verification and restore
+
+* Pre-release state (read-only, 2026-12-05): ledger `foundation.migration` holds exactly 001-007 with checksums equal to `migrations/001..007`;
+  schemas `foundation, iam, ops, sas`; every table except the ledger has 0 rows; no `c10_*` roles; migration owner `postgres`
+  (not superuser; CREATEROLE, BYPASSRLS; `createrole_self_grant` empty).
+* Backup: the schema is fully reproduced by migrations 001-007 (checksum-equal) and there is no business data. Proof: applying 001-007 to the
+  real Supabase image `supabase/postgres:17.12.0.006` yields a catalog fingerprint (`deploy/supabase/fingerprint.sql`: columns, constraints,
+  indexes, functions, triggers, policies, RLS, ACLs, owners) identical to the live project's. The fingerprint and ledger readback are archived.
+* Restore: recreate 001-007 with `tools/migrate.py` output on an empty database of the same project; no data to reload.
+* The release unit is atomic: any failure rolls the whole unit back (observed in rehearsal: ledger stayed at 7 after a failure).
+
+## 2. Release unit (migrations 008-036)
+
+`python3 deploy/supabase/render_release.py <out.sql>` renders one plain-SQL unit. It asserts the exact 001-007 ledger, creates the three NOLOGIN
+`c10_*` roles exactly as migration 034 does, applies 008-036 with ledger rows and checks the ledger is exactly 36.
+
+Supabase-specific finding (rehearsed): on PostgreSQL 17 with `createrole_self_grant` empty, the role that creates `c10_definer` receives only
+ADMIN on it, so `ALTER ... OWNER TO c10_definer` ("must be able to SET ROLE") and creating functions in schema `api` (owned by `c10_definer`)
+fail. The unit grants `c10_definer` (INHERIT, SET) to the migration owner for the unit only and revokes it before the ledger check. The
+migration files themselves are unchanged.
+
+Rehearsal on `supabase/postgres:17.12.0.006` as the non-superuser `postgres` role: unit applied; ledger 36; `c10_*` roles have no SUPERUSER,
+BYPASSRLS or LOGIN; RLS enabled and forced on every CORE 10 table; no grants to `anon`, `authenticated` or `service_role` and no schema USAGE
+for them; the restricted-runtime, enforcement, B1-B3 remediation and settings-workflow PostgreSQL suites produce results identical to the
+accepted receipt. Administrative drills that alter objects owned by `c10_definer` (e.g. revoking EXECUTE on an `api.*` function) need the
+same temporary grant: `GRANT c10_definer TO postgres WITH INHERIT TRUE, SET TRUE;` ... `REVOKE c10_definer FROM postgres;`.
+
+Range-type constructor functions in CORE 10 schemas are owned by `supabase_admin` on Supabase (platform behaviour). The schemas grant no USAGE
+to `anon`/`authenticated`/`PUBLIC`, so they are unreachable from the Data API.
+
+## 3. Restricted runtime login role
+
+Created by the operator, never by the application: `CREATE ROLE c10_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer;`
+The Owner sets its password in the Supabase dashboard; the password is entered only into the Worker secret `C10_DATABASE_URL`
+(Supavisor session pooler, `sslmode=require`), never into chat, source or logs.
+
+## 4. Worker adapter
+
+`deploy/worker/worker.ts` hosts the same request handler as `node src/server.ts` (`createHandler`) composed by the same `composeRuntime`.
+Per request it opens its own restricted connection (Workers cannot share sockets across requests) and closes it after the response.
+Configuration is the Worker's C10_* secrets; incomplete configuration keeps the default-deny shell. Static files are build-time copies
+(`deploy/worker/build-assets.mjs`). `deploy/worker/local-acceptance.py` runs one request matrix against Node and the Worker under workerd with
+the same configuration (restricted login role, real GoTrue) and requires identical responses.
+
+Deploy (Protected DEV): `cd deploy/worker && npm ci && node build-assets.mjs && npx wrangler deploy`. Rollback: `npx wrangler rollback
+f3779108-2450-44af-9486-ad8de67df724` (the preserved B01 version) or the dashboard's Deployments > Rollback.
