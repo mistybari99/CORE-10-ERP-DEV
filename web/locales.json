@@ -94,7 +94,7 @@
   "overviewTitle": "Approval settings in this workspace",
   "overviewNone": "No approval actions are set up in this workspace yet.",
   "overviewLimit": "approval needed above",
-  "overviewPending": "waiting for review:",
+  "overviewPending": "if approved: approval needed above",
   "stateEffective": "Effective",
   "stateProposed": "Proposed, waiting for independent review",
   "stateSetup": "Not set up yet",
@@ -104,7 +104,8 @@
   "action.demo.stock_adjustment.approval": "Stock adjustment approval",
   "action.demo.refund.approval": "Customer refund approval",
   "stateSuspended": "Suspended",
-  "stateRevoked": "Revoked"
+  "stateRevoked": "Revoked",
+  "lcLoading": "Loading…"
  },
  "bn": {
   "lang": "bn",
@@ -201,7 +202,7 @@
   "overviewTitle": "এই ওয়ার্কস্পেসের অনুমোদন সেটিংস",
   "overviewNone": "এই ওয়ার্কস্পেসে এখনো কোনো অনুমোদন সেট করা হয়নি।",
   "overviewLimit": "এর বেশি হলে অনুমোদন লাগবে",
-  "overviewPending": "পর্যালোচনার অপেক্ষায়:",
+  "overviewPending": "অনুমোদিত হলে: এর বেশি হলে অনুমোদন লাগবে",
   "stateEffective": "কার্যকর",
   "stateProposed": "প্রস্তাবিত, স্বাধীন পর্যালোচনার অপেক্ষায়",
   "stateSetup": "এখনো সেট করা হয়নি",
@@ -211,7 +212,8 @@
   "action.demo.stock_adjustment.approval": "স্টক সমন্বয় অনুমোদন",
   "action.demo.refund.approval": "গ্রাহক ফেরত অনুমোদন",
   "stateSuspended": "স্থগিত",
-  "stateRevoked": "বাতিল"
+  "stateRevoked": "বাতিল",
+  "lcLoading": "লোড হচ্ছে…"
  },
  "en-bn": {
   "lang": "bn-Latn",
@@ -308,7 +310,7 @@
   "overviewTitle": "Ei workspace-er onumodon settings",
   "overviewNone": "Ei workspace-e ekhono kono onumodon set kora hoyni.",
   "overviewLimit": "er beshi hole onumodon lagbe",
-  "overviewPending": "porjalochonar opekkhay:",
+  "overviewPending": "onumodito hole: er beshi hole onumodon lagbe",
   "stateEffective": "Karjokor",
   "stateProposed": "Prostabito, sadhin porjalochonar opekkhay",
   "stateSetup": "Ekhono set kora hoyni",
@@ -318,6 +320,7 @@
   "action.demo.stock_adjustment.approval": "Stock somonnoy onumodon",
   "action.demo.refund.approval": "Grahok ferot onumodon",
   "stateSuspended": "Sthogito",
-  "stateRevoked": "Batil"
+  "stateRevoked": "Batil",
+  "lcLoading": "Load hocche…"
  }
 }

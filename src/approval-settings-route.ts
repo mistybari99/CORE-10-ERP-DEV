@@ -68,23 +68,28 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
       if(!deps.lifecycle?.overview)return held;
       try{
         const o=await deps.lifecycle.overview(authorization,t,sc);
-        const actions=[];
-        for(const a of o.actions){
-          if(typeof a.actionKey!=='string'||!key(a.actionKey))continue;
-          if(!(await deps.service.authorizeRead(authorization,t,sc,a.actionKey)))continue;
-          const h=await deps.service.history(t,sc,a.actionKey,authorization);
-          const st:SettingsStatus=await deps.service.status(t,sc,a.actionKey,deps.isEffective?v=>deps.isEffective!(v,authorization):undefined,authorization);
-          const e=await deps.lifecycle.effective(authorization,t,sc,a.actionKey);
-          const events=await deps.lifecycle.terminationHistory(authorization,t,sc,a.actionKey);
-          const lastEvent=events.length?events[events.length-1]:null;
+        const money=(p:Readonly<Record<string,unknown>>)=>({threshold_amount:p.threshold_amount,currency:p.currency});
+        // Actions are summarised concurrently, and within an action the independent reads run together after its READ check. The status is derived
+        // from the very versions and effective settings read here, with the same rule as the service's status(): EFFECTIVE iff the effective
+        // settings belong to a non-withdrawn proposal; otherwise PROPOSED iff the newest version is an open proposal; otherwise SETUP_REQUIRED.
+        const summarise=async(a:{actionKey:string;subjectKind:string})=>{
+          if(typeof a.actionKey!=='string'||!key(a.actionKey))return null;
+          if(!(await deps.service.authorizeRead(authorization,t,sc,a.actionKey)))return null;
+          const [h,e,events]=await Promise.all([deps.service.history(t,sc,a.actionKey,authorization),deps.lifecycle!.effective(authorization,t,sc,a.actionKey),
+            deps.lifecycle!.terminationHistory(authorization,t,sc,a.actionKey)]);
           const versions=h.status==='OK'?h.versions:[];
-          const latest=versions.length?versions[versions.length-1]:null;
-          const money=(p:Readonly<Record<string,unknown>>)=>({threshold_amount:p.threshold_amount,currency:p.currency});
-          actions.push({action_key:a.actionKey,subject_kind:a.subjectKind,status:st,versions:versions.length,
-            latest:latest?{version_no:latest.versionNo,state:latest.state,...money(latest.parameters as Record<string,unknown>)}:null,
+          const withdrawn=new Set(versions.filter(v=>v.state==='WITHDRAWN').map(v=>v.supersedesId));
+          // Without an injected effectiveness check nothing is ever EFFECTIVE (the route's contract); the check itself is the effective-settings read above.
+          const live=e&&deps.isEffective?versions.find(v=>v.id===e.settingsVersionId&&v.state==='PROPOSED'&&!withdrawn.has(v.id)):undefined;
+          const newest=versions.length?versions[versions.length-1]:null;
+          const st:SettingsStatus=h.status!=='OK'?'SETUP_REQUIRED':live?'EFFECTIVE':newest&&newest.state==='PROPOSED'?'PROPOSED':'SETUP_REQUIRED';
+          const lastEvent=events.length?events[events.length-1]:null;
+          return {action_key:a.actionKey,subject_kind:a.subjectKind,status:st,versions:versions.length,
+            latest:newest?{version_no:newest.versionNo,state:newest.state,...money(newest.parameters as Record<string,unknown>)}:null,
             effective:e?{version_no:e.versionNo,...money(e.parameters),effective_from:e.effectiveFrom.toISOString(),effective_to:e.effectiveTo?e.effectiveTo.toISOString():null}:null,
-            last_event:lastEvent?{kind:lastEvent.kind,reason:lastEvent.reason,at:lastEvent.at}:null});
-        }
+            last_event:lastEvent?{kind:lastEvent.kind,reason:lastEvent.reason,at:lastEvent.at}:null};
+        };
+        const actions=(await Promise.all(o.actions.map(summarise))).filter(x=>x!==null);
         return {status:200,body:{actions,capabilities:[...o.capabilities],effect_refs:[]}};
       }catch{return held;}
     }
