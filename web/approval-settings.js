@@ -56,7 +56,7 @@ export function mountApprovalSettings(root) {
   const actionSelect = find('#settings-action'), overviewList = find('#settings-overview'), readOnlyNote = find('#settings-readonly'),
     keyField = find('#settings-key-field'), editOnly = root && typeof root.querySelectorAll === 'function' ? [...root.querySelectorAll('[data-edit]')] : [];
   // overview: {actions:[...], capabilities:[...]} for the selected workspace, or null when unavailable (then the earlier free-entry view stays).
-  let overview = null, overviewRefused = false;
+  let overview = null;
   const workspace = find('#settings-workspace'), load = find('#settings-load'), submit = find('#settings-submit'),
     withdraw = find('#settings-withdraw'), stateLine = find('#settings-state'), historyList = find('#settings-history'),
     alternative = find('input[value="independent.not_required"]');
@@ -86,22 +86,18 @@ export function mountApprovalSettings(root) {
     for (const node of [workspace, load, submit, withdraw, lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke, ...flow]) if (node) node.hidden = !live;
     for (const node of [lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke, ...flow]) if (node) node.disabled = !live || busy || !loaded;
     const can = overview ? allowedControls(overview.capabilities) : null;
-    if (can) {
-      const named = {submit, withdraw, publish: lc.publish, adopt: lc.adopt, suspend: lc.suspend, resume: lc.resume, revoke: lc.revoke,
-        requestRegister: lc.requestRegister, register: lc.register, requestPublish: lc.requestPublish, approve: lc.approve, reject: lc.reject};
-      for (const [k, node] of Object.entries(named)) if (node && !can[k]) node.hidden = true;
-      const anyLifecycle = ['publish', 'adopt', 'suspend', 'resume', 'revoke', 'requestRegister', 'register', 'requestPublish', 'approve', 'reject'].some(k => can[k]);
-      if (lc.form) lc.form.hidden = !anyLifecycle;
-      for (const node of editOnly) node.hidden = !can.submit;
-      if (keyField) keyField.hidden = !can.submit;
-    } else {
-      // A signed-in caller whose overview was refused holds no settings authority here: no edit controls (the server refuses writes anyway).
-      // The key field stays so a single action can still be looked up; local-check mode without a session keeps the full form.
-      if (lc.form) lc.form.hidden = live && overviewRefused;
-      for (const node of editOnly) node.hidden = live && overviewRefused;
-      if (keyField) keyField.hidden = false;
-    }
+    // Browse-only (no mutation authority at all in this workspace, e.g. the Owner's read-only demo membership): no editing controls, and the
+    // action is chosen from the list. A caller who holds ANY workflow authority keeps the full form as before; the server refuses what the
+    // caller's own role does not allow (accepted behaviour, covered by the real-provider browser test).
     const browseOnly = !!can && !Object.values(can).some(Boolean);
+    // Only when the overview itself succeeded: a refused or absent overview says nothing about authority, so the earlier full form stays
+    // (the server still refuses every write the caller is not entitled to).
+    const hideEdit = live && browseOnly;
+    const named = [submit, withdraw, lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke, lc.requestRegister, lc.register, lc.requestPublish, lc.approve, lc.reject];
+    if (hideEdit) for (const node of named) if (node) node.hidden = true;
+    if (lc.form) lc.form.hidden = hideEdit;
+    for (const node of editOnly) node.hidden = hideEdit;
+    if (keyField) keyField.hidden = !!can && !!overview && overview.actions.length > 0 && browseOnly;
     if (readOnlyNote) readOnlyNote.hidden = !browseOnly;
     if (actionSelect) {
       actionSelect.hidden = !overview || !overview.actions.length;
@@ -159,7 +155,7 @@ export function mountApprovalSettings(root) {
     } catch { return { status: 0, body: null }; }
     finally { busy = false; }
   };
-  const refresh = async () => {
+  const refreshNow = async () => {
     const history = await call('history', {});
     if (!history || history.status !== 200 || !Array.isArray(history.body?.versions)) { loaded = false; status = null; versions = []; return say('settingsHeld'); }
     versions = history.body.versions;
@@ -177,17 +173,30 @@ export function mountApprovalSettings(root) {
     events = life?.status === 200 && Array.isArray(life.body?.events) ? life.body.events : [];
     loaded = true; message = null; last = null; show();
   };
+  // Refreshes never overlap: the panel drops a click that arrives while a read is in flight, so an automatic refresh (opening the first
+  // action after the overview) must not run beside the person's own Load. A refresh for the same workspace and action coalesces with the
+  // one already running or queued; a different one queues behind it. Controls stay disabled until the last refresh has finished.
+  let refreshTail = Promise.resolve(), refreshQueued = 0, queuedKey = null, queuedRun = null;
+  const refresh = () => {
+    const wanted = (workspace ? workspace.value : '') + '|' + actionKey();
+    if (queuedRun && queuedKey === wanted) return queuedRun;
+    refreshQueued += 1; loaded = false; queuedKey = wanted;
+    const run = refreshTail.then(async () => { if (queuedRun === run) { queuedRun = null; queuedKey = null; } await refreshNow(); })
+      .catch(() => {}).finally(() => { refreshQueued -= 1; if (refreshQueued > 0) loaded = false; });
+    queuedRun = run; refreshTail = run; show();
+    return run;
+  };
   // Load the browse summary of the selected workspace, fill the action list and open the first action. On refusal the free-entry view stays.
   const loadOverview = async () => {
     const target = selected();
-    overview = null; overviewRefused = false;
+    overview = null;
     if (actionSelect) actionSelect.replaceChildren();
     if (!session || !target) return show();
     let reply = null;
     try { reply = await session.post('overview', { tenant_id: target.tenant_id, scope_id: target.scope_id }); } catch { reply = null; }
     if (selected() !== target) return;
     const body = reply?.status === 200 ? reply.body : null;
-    if (!body || !Array.isArray(body.actions) || !Array.isArray(body.capabilities) || !body.actions.every(a => a && typeof a.action_key === 'string' && validActionKey(a.action_key))) { overviewRefused = true; return show(); }
+    if (!body || !Array.isArray(body.actions) || !Array.isArray(body.capabilities) || !body.actions.every(a => a && typeof a.action_key === 'string' && validActionKey(a.action_key))) return show();
     overview = { actions: body.actions, capabilities: body.capabilities.filter(c => typeof c === 'string') };
     if (actionSelect) for (const a of overview.actions) { const option = document.createElement('option'); option.value = a.action_key; option.textContent = a.action_key; actionSelect.append(option); }
     if (overview.actions.length && form.elements.action_key && !overview.actions.some(a => a.action_key === actionKey())) form.elements.action_key.value = overview.actions[0].action_key;
@@ -269,7 +278,7 @@ export function mountApprovalSettings(root) {
         (session?.workspaces ?? []).forEach((w, index) => { const option = document.createElement('option'); option.value = String(index);
           option.textContent = w.name ? w.name : w.tenant_id.slice(0, 8) + ' / ' + w.scope_id.slice(0, 8); workspace.append(option); });
       }
-      overview = null; overviewRefused = false;
+      overview = null;
       show();
       void loadOverview();
     },
