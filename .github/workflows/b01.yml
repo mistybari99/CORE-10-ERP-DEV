@@ -1,4 +1,4 @@
-name: B01 isolated verification
+name: B02 CP08 accepted-tree verification
 on:
   workflow_dispatch:
     inputs:
@@ -11,9 +11,9 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
-      PRODUCT_SHA: 2f3ec7e09678f16d6b5f50bb5db7ce7baf5c8d78
+      PRODUCT_SHA: 8ab15779081a588b05016a25bb5cc4ee775e15d6
     steps:
       - name: Check dispatch and runner identity
         env:
@@ -21,7 +21,7 @@ jobs:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           test "$GITHUB_REPOSITORY_ID" = 1482333914
-          test "$GITHUB_REF" = refs/heads/review/b01-ci-ubuntu-2404
+          test "$GITHUB_REF" = refs/heads/ccr-927c5a28-i17fhp
           test "$GITHUB_SHA" = "$REVIEWED_SHA"
           test "$WORKFLOW_SHA" = "$REVIEWED_SHA"
           test "$RUNNER_ENVIRONMENT" = github-hosted
@@ -34,21 +34,22 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Confirm accepted product tree
+      - name: Confirm independently tested candidate tree
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = 7a0f2c052cc4ed33dd56cac1778ff099c04f83b4
+          test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = 3ba4e63f5706a0fdf3cce977a269b577bb974f23
           git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
-          git diff --exit-code "$PRODUCT_SHA" HEAD -- . ':(exclude).github/workflows/b01.yml' \
-            ':(exclude).github/ci/b01-tools.sh' ':(exclude).github/ci/b01-browser.lock'
+          git diff --exit-code "$PRODUCT_SHA" HEAD -- . ':(exclude).github/workflows/b01.yml'
           git log -1 --format='Reviewed commit %H tree %T'
-          git log -1 --format='Accepted product %H tree %T' "$PRODUCT_SHA"
+          git log -1 --format='Candidate product %H tree %T' "$PRODUCT_SHA"
       - name: Install pinned CI toolchain
         run: bash .github/ci/b01-tools.sh
       - name: Preload immutable test images on this VM
         run: |
           for image in \
             postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 \
+            supabase/gotrue@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f \
+            node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 \
             ghcr.io/gitleaks/gitleaks@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4
           do
             docker --host=unix:///var/run/docker.sock pull "$image"
@@ -57,5 +58,5 @@ jobs:
           docker --host=unix:///var/run/docker.sock version
       - name: Install pinned development tools
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Verify B01
+      - name: Verify B02 (tools/verify.py on the accepted CP08 tree)
         run: python3 tools/verify.py
