@@ -40,14 +40,22 @@ LOGIN, CREATEROLE, CREATEDB or REPLICATION. After apply, read back: ledger 36; t
 ## 3. Restricted runtime login role
 
 Created by the operator, never by the application: `CREATE ROLE c10_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer;`
-The Owner sets its password in the Supabase dashboard; the password is entered only into the Worker secret `C10_DATABASE_URL`
-(Supavisor session pooler, `sslmode=require`), never into chat, source or logs.
+The Owner sets its password in the Supabase dashboard; the password is entered only into the Cloudflare Hyperdrive configuration
+(below), never into chat, source or logs.
+
+Hosted connection (finding 2026-12-05): every Supabase Postgres endpoint (Supavisor session/transaction pooler and the direct host) presents a
+certificate issued by the private "Supabase Root 2021 CA". Workers TCP sockets trust public CAs only, so a direct `sslmode=require` connection
+fails with `TLS_HANDSHAKE_FAILED` (reproduced from the Cloudflare edge). The Worker therefore connects only through the Hyperdrive binding
+`C10_HYPERDRIVE` (Workers Free plan): origin = Supavisor session pooler, user `c10_runtime.<project-ref>`, database `postgres`, TLS
+`verify-full` against the uploaded CA certificate `supabase-root-2021-ca` (sha256 fingerprint 80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:
+82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA, public download prod-ca-2021.crt), query caching disabled. The Hyperdrive id is not a secret and
+is recorded in `deploy/worker/wrangler.jsonc`. A `C10_DATABASE_URL` Worker secret is ignored by the Worker and should be deleted.
 
 ## 4. Worker adapter
 
 `deploy/worker/worker.ts` hosts the same request handler as `node src/server.ts` (`createHandler`) composed by the same `composeRuntime`.
 Per request it opens its own restricted connection (Workers cannot share sockets across requests) and closes it after the response.
-Configuration is the Worker's C10_* secrets; incomplete configuration keeps the default-deny shell. Static files are build-time copies
+Configuration is the Worker's C10_* secrets plus the `C10_HYPERDRIVE` binding (the only database source); incomplete configuration keeps the default-deny shell. Static files are build-time copies
 (`deploy/worker/build-assets.mjs`). `deploy/worker/local-acceptance.py` runs one request matrix against Node and the Worker under workerd with
 the same configuration (restricted login role, real GoTrue) and requires identical responses.
 

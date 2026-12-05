@@ -1,8 +1,10 @@
 // CORE 10 B02 Cloudflare Worker adapter (Protected DEV). It hosts the SAME request handler as `node src/server.ts` (src/server.ts createHandler)
 // composed by the SAME runtime (src/runtime.ts composeRuntime); it adds no route, no authority and no data path of its own.
 // - Configuration comes only from Worker secrets/variables (C10_*), read per request through readRuntimeConfig. Incomplete -> default-deny.
-// - Workers may not reuse a socket across requests, so each request composes the runtime with its own short-lived restricted connection
-//   (C10_DATABASE_URL = restricted LOGIN role, member of c10_app_writer only), closed after the response.
+// - Workers may not reuse a socket across requests, so each request composes the runtime with its own short-lived restricted connection,
+//   closed after the response. The connection comes ONLY from the Hyperdrive binding C10_HYPERDRIVE (origin user = restricted LOGIN role
+//   c10_runtime, member of c10_app_writer only; sslmode verify-full against the provider's root CA). Workers sockets trust public CAs only,
+//   so a direct TLS connection to the provider's Postgres endpoints cannot be verified; a plain C10_DATABASE_URL value is ignored here.
 // - Static shell files are the build-time copies in assets.generated.js (web/ and the lock-installed provider bundle).
 import { Buffer } from 'node:buffer';
 import postgres from 'postgres';
@@ -11,7 +13,8 @@ import { createHandler, type AppExtras } from '../../src/server.ts';
 import { readRuntimeConfig, composeRuntime } from '../../src/runtime.ts';
 import { ASSETS } from './assets.generated.js';
 
-type Env = Readonly<Record<string, string | undefined>>;
+interface Hyperdrive { readonly connectionString: string }
+type Env = Readonly<Record<string, unknown>> & { readonly C10_HYPERDRIVE?: Hyperdrive };
 interface Ctx { waitUntil(p: Promise<unknown>): void }
 
 const readResource: NonNullable<AppExtras['readResource']> = async name => {
@@ -51,7 +54,12 @@ function responseSink(): { res: ServerResponse; done: Promise<Response> } {
 export default {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // The Owner ceremony connection is never available on the Worker, whatever the environment holds.
-    const config = readRuntimeConfig({ ...env, C10_CEREMONY_DATABASE_URL: undefined });
+    // Only string settings are configuration; the database URL is taken from the Hyperdrive binding alone.
+    const settings: Record<string, string | undefined> = {};
+    for (const [k, v] of Object.entries(env)) if (typeof v === 'string') settings[k] = v;
+    const binding = env.C10_HYPERDRIVE?.connectionString;
+    const config = readRuntimeConfig({ ...settings, C10_DATABASE_URL: typeof binding === 'string' ? binding : undefined,
+                                       C10_CEREMONY_DATABASE_URL: undefined });
     let handler = createHandler(undefined, { readResource });
     let close: (() => Promise<void>) | undefined;
     if (config) {
