@@ -66,6 +66,7 @@ export function mountApprovalSettings(root) {
     reviewer_role_keys: form.elements.reviewer_role_keys.value, expiry_minutes: form.elements.expiry_minutes.value.trim(),
     qualification_age_minutes: form.elements.qualification_age_minutes.value.trim()});
   let strings = null, last = null, session = null, message = null, loaded = false, allowAlternative = false, busy = false, status = null, versions = [];
+  let refreshQueued = 0, overviewLoading = false;
   const selected = () => {
     if (!session || !workspace) return null;
     const index = Number(workspace.value);
@@ -92,7 +93,7 @@ export function mountApprovalSettings(root) {
     const browseOnly = !!can && !Object.values(can).some(Boolean);
     // Only when the overview itself succeeded: a refused or absent overview says nothing about authority, so the earlier full form stays
     // (the server still refuses every write the caller is not entitled to).
-    const hideEdit = live && browseOnly;
+    const hideEdit = live && (browseOnly || overviewLoading);
     const named = [submit, withdraw, lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke, lc.requestRegister, lc.register, lc.requestPublish, lc.approve, lc.reject];
     if (hideEdit) for (const node of named) if (node) node.hidden = true;
     if (lc.form) lc.form.hidden = hideEdit;
@@ -117,14 +118,14 @@ export function mountApprovalSettings(root) {
             : a.status === 'EFFECTIVE' ? strings.stateEffective : a.status === 'PROPOSED' ? strings.stateProposed : strings.stateSetup;
           const money = x => x && x.currency && x.threshold_amount ? x.currency + ' ' + x.threshold_amount : '';
           detail.textContent = ' · ' + state + (a.effective ? ' · ' + strings.overviewLimit + ' ' + money(a.effective) + ' · v' + a.effective.version_no : '') +
-            (a.latest && a.latest.state === 'PROPOSED' ? ' · ' + strings.overviewPending + ' v' + a.latest.version_no + ' ' + money(a.latest) : '');
+            (a.latest && a.latest.state === 'PROPOSED' && (!a.effective || a.latest.version_no > a.effective.version_no) ? ' · ' + strings.overviewPending + ' ' + money(a.latest) : '');
           tech.textContent = ' (' + a.action_key + ')';
           item.dataset.status = ended ? a.last_event.kind : (a.status ?? '');
           item.append(title, detail, tech); overviewList.append(item);
         }
       }
     }
-    if (lc.effective && strings) lc.effective.textContent = effective
+    if (lc.effective && strings) lc.effective.textContent = (refreshQueued > 0 || busy) && !loaded ? strings.lcLoading : effective
       ? strings.lcEffective + ': v' + effective.version_no + ' · ' + effective.parameters.currency + ' ' + effective.parameters.threshold_amount + ' · ' + strings.lcFrom + ' ' + effective.effective_from +
         ' · ' + (effective.effective_to ? strings.lcUntil + ' ' + effective.effective_to : strings.lcOpen)
       : strings.lcNone;
@@ -155,28 +156,38 @@ export function mountApprovalSettings(root) {
     } catch { return { status: 0, body: null }; }
     finally { busy = false; }
   };
+  // The five reads are independent and read-only, so they run together inside one busy period (the panel still drops clicks while busy).
+  const readAll = async () => {
+    const target = selected();
+    if (!session || !target || busy) return null;
+    busy = true; show();
+    const one = async op => {
+      try { const reply = await session.post(op, { tenant_id: target.tenant_id, scope_id: target.scope_id, action_key: actionKey() }); return reply && typeof reply.status === 'number' ? reply : { status: 0, body: null }; }
+      catch { return { status: 0, body: null }; }
+    };
+    try { const [history, state, catalog, eff, life] = await Promise.all(['history', 'status', 'catalog', 'effective', 'lifecycle'].map(one)); return { history, state, catalog, eff, life }; }
+    finally { busy = false; }
+  };
   const refreshNow = async () => {
-    const history = await call('history', {});
+    const r = await readAll();
+    if (!r) return;
+    const { history, state, catalog, eff, life } = r;
     if (!history || history.status !== 200 || !Array.isArray(history.body?.versions)) { loaded = false; status = null; versions = []; return say('settingsHeld'); }
     versions = history.body.versions;
-    const state = await call('status', {});
     status = state?.status === 200 && ['SETUP_REQUIRED', 'PROPOSED', 'EFFECTIVE'].includes(state.body?.status) ? state.body.status : null;
     if (status === null) { loaded = false; return say('settingsHeld'); }
-    const catalog = await call('catalog', {});
     if (!catalog || catalog.status !== 200 || typeof catalog.body?.mandatory_review !== 'boolean') { loaded = false; return say('settingsHeld'); }
     // Maker-checker is configurable only where the trusted server says review is not mandatory.
     allowAlternative = catalog.body.mandatory_review === false &&
       Array.isArray(catalog.body.fields) && catalog.body.fields.some(f => f.field === 'independent' && f.options.some(o => o.id === 'independent.not_required'));
-    const eff = await call('effective', {});
     effective = eff?.status === 200 && eff.body && 'effective' in eff.body ? eff.body.effective : null;
-    const life = await call('lifecycle', {});
     events = life?.status === 200 && Array.isArray(life.body?.events) ? life.body.events : [];
     loaded = true; message = null; last = null; show();
   };
   // Refreshes never overlap: the panel drops a click that arrives while a read is in flight, so an automatic refresh (opening the first
   // action after the overview) must not run beside the person's own Load. A refresh for the same workspace and action coalesces with the
   // one already running or queued; a different one queues behind it. Controls stay disabled until the last refresh has finished.
-  let refreshTail = Promise.resolve(), refreshQueued = 0, queuedKey = null, queuedRun = null;
+  let refreshTail = Promise.resolve(), queuedKey = null, queuedRun = null;
   const refresh = () => {
     const wanted = (workspace ? workspace.value : '') + '|' + actionKey();
     if (queuedRun && queuedKey === wanted) return queuedRun;
@@ -189,12 +200,13 @@ export function mountApprovalSettings(root) {
   // Load the browse summary of the selected workspace, fill the action list and open the first action. On refusal the free-entry view stays.
   const loadOverview = async () => {
     const target = selected();
-    overview = null;
+    overview = null; overviewLoading = !!(session && target);
     if (actionSelect) actionSelect.replaceChildren();
-    if (!session || !target) return show();
+    if (!session || !target) { overviewLoading = false; return show(); }
     let reply = null;
     try { reply = await session.post('overview', { tenant_id: target.tenant_id, scope_id: target.scope_id }); } catch { reply = null; }
     if (selected() !== target) return;
+    overviewLoading = false;
     const body = reply?.status === 200 ? reply.body : null;
     if (!body || !Array.isArray(body.actions) || !Array.isArray(body.capabilities) || !body.actions.every(a => a && typeof a.action_key === 'string' && validActionKey(a.action_key))) return show();
     overview = { actions: body.actions, capabilities: body.capabilities.filter(c => typeof c === 'string') };

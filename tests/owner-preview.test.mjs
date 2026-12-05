@@ -62,3 +62,34 @@ test('controls follow the caller’s own capabilities; read-only shows none',()=
   const proposer=allowedControls(['approval_settings.propose','approval_settings.withdraw']);
   assert.deepEqual(Object.entries(proposer).filter(([,v])=>v).map(([k])=>k).sort(),['submit','withdraw']);
 });
+
+test('overview derives status from the versions and effective settings it read, with the service\'s rule',async()=>{
+  const v=(n,state,amount,id,supersedes=null)=>({id,versionNo:n,state,supersedesId:supersedes,parameters:{threshold_amount:amount,currency:'XTS'},basePolicyVersionId:null,actorId:u(9),at:'1',chain:'c'});
+  const cases={
+    // adopted v1, newer pending v2: still EFFECTIVE (a later pending proposal never disables an adopted one)
+    adopted_then_pending:{versions:[v(1,'PROPOSED','100',u(81)),v(2,'PROPOSED','200',u(82))],eff:u(81),want:'EFFECTIVE'},
+    // adopted version whose proposal was later withdrawn: not effective; newest is WITHDRAWN
+    withdrawn_after:{versions:[v(1,'PROPOSED','100',u(83)),v(2,'WITHDRAWN','100',u(84),u(83))],eff:u(83),want:'SETUP_REQUIRED'},
+    open_only:{versions:[v(1,'PROPOSED','300',u(85))],eff:null,want:'PROPOSED'},
+    only_withdrawn:{versions:[v(1,'PROPOSED','300',u(86)),v(2,'WITHDRAWN','300',u(87),u(86))],eff:null,want:'SETUP_REQUIRED'},
+    none:{versions:[],eff:null,want:'SETUP_REQUIRED'},
+    effective_id_not_in_history:{versions:[v(1,'PROPOSED','100',u(88))],eff:u(89),want:'PROPOSED'}};
+  for(const [name,c] of Object.entries(cases)){
+    const service={async authorizeRead(){return true;},async history(){return {status:'OK',versions:c.versions};},async status(){throw new Error('overview must not call status()');}};
+    const lifecycle={async effective(){return c.eff?{settingsVersionId:c.eff,versionNo:1,policyVersionId:u(60),adoptionId:u(61),parameters:{threshold_amount:'100',currency:'XTS'},effectiveFrom:new Date('2026-12-05T17:58:08Z'),effectiveTo:null}:null;},
+      async terminationHistory(){return [];},async overview(){return {actions:[{actionKey:'a.x',subjectKind:'MONETARY'}],capabilities:['approval_settings.read']};}};
+    const r=await post(createApprovalSettingsRoute({service,mandatoryReview:async()=>true,lifecycle}),{tenant_id:T,scope_id:S});
+    assert.equal(r.status,200,name);assert.equal(r.body.actions[0].status,c.want,name);
+  }
+});
+test('history that cannot be verified reports SETUP_REQUIRED and never leaks versions',async()=>{
+  const service={async authorizeRead(){return true;},async history(){return {status:'HELD'};}};
+  const lifecycle={async effective(){return null;},async terminationHistory(){return [];},async overview(){return {actions:[{actionKey:'a.x',subjectKind:'MONETARY'}],capabilities:[]};}};
+  const r=await post(createApprovalSettingsRoute({service,mandatoryReview:async()=>true,lifecycle}),{tenant_id:T,scope_id:S});
+  assert.deepEqual([r.status,r.body.actions[0].status,r.body.actions[0].versions,r.body.actions[0].latest],[200,'SETUP_REQUIRED',0,null]);
+});
+test('a failure in one action\'s reads holds the whole overview uniformly and keeps actions independent',async()=>{
+  const service={async authorizeRead(a,t,s,k){return true;},async history(t,s,k){if(k==='a.bad')throw new Error('boom');return {status:'OK',versions:[]};}};
+  const lifecycle={async effective(){return null;},async terminationHistory(){return [];},async overview(){return {actions:[{actionKey:'a.ok',subjectKind:'MONETARY'},{actionKey:'a.bad',subjectKind:'MONETARY'}],capabilities:[]};}};
+  assert.deepEqual(await post(createApprovalSettingsRoute({service,mandatoryReview:async()=>true,lifecycle}),{tenant_id:T,scope_id:S}),{status:403,body:{code:'held',effect_refs:[]}});
+});
