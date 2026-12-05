@@ -21,6 +21,8 @@ out = ["-- CORE 10 B02 Protected DEV release bundle: migrations 008-036 onto the
 for i, f in enumerate(applied, 1):
     out.append(f"IF NOT EXISTS (SELECT FROM foundation.migration WHERE sequence={i} AND name='{f.name}' AND sha256='{sha256(f.read_bytes()).hexdigest()}') "
                f"THEN RAISE EXCEPTION 'ledger mismatch {f.name}'; END IF;")
+out.append("IF EXISTS (SELECT FROM pg_roles WHERE rolname IN ('c10_definer','c10_app_writer','c10_app_reader') AND (rolsuper OR rolbypassrls OR rolcanlogin "
+           "OR rolcreaterole OR rolcreatedb OR rolreplication)) THEN RAISE EXCEPTION 'pre-existing c10 role has unsafe attributes'; END IF;")
 out += ["END $pre$;", "DO $roles$ BEGIN", *roles, "END $roles$;",
         "GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;  -- this unit only; revoked below"]
 for i, f in enumerate(rest, 8):

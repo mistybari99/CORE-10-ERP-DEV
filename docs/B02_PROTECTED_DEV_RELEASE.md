@@ -32,6 +32,11 @@ same temporary grant: `GRANT c10_definer TO postgres WITH INHERIT TRUE, SET TRUE
 Range-type constructor functions in CORE 10 schemas are owned by `supabase_admin` on Supabase (platform behaviour). The schemas grant no USAGE
 to `anon`/`authenticated`/`PUBLIC`, so they are unreachable from the Data API.
 
+Live apply (exactly one transaction): Supabase `apply_migration` with the rendered file as its single query (one implicit transaction),
+or `psql -1 -v ON_ERROR_STOP=1 -f`; never a plain `psql -f`. The unit refuses pre-existing `c10_*` roles with any of SUPERUSER, BYPASSRLS,
+LOGIN, CREATEROLE, CREATEDB or REPLICATION. After apply, read back: ledger 36; the `postgres` memberships in `c10_*` are ADMIN only
+(no INHERIT, no SET); `deploy/supabase/fingerprint.sql` equals the rehearsal fingerprint.
+
 ## 3. Restricted runtime login role
 
 Created by the operator, never by the application: `CREATE ROLE c10_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer;`
@@ -46,5 +51,11 @@ Configuration is the Worker's C10_* secrets; incomplete configuration keeps the 
 (`deploy/worker/build-assets.mjs`). `deploy/worker/local-acceptance.py` runs one request matrix against Node and the Worker under workerd with
 the same configuration (restricted login role, real GoTrue) and requires identical responses.
 
-Deploy (Protected DEV): `cd deploy/worker && npm ci && node build-assets.mjs && npx wrangler deploy`. Rollback: `npx wrangler rollback
+`C10_CEREMONY_DATABASE_URL` must NOT be set on the Worker: the Owner trust ceremony runs only through its separately reviewed arrangement.
+Each request uses at most 2 pooler connections; pool exhaustion fails closed (503). Access: the workers.dev hostname is protected by the
+existing Cloudflare Access application (Owner only); the application additionally authenticates every protected route.
+
+Deploy (Protected DEV): `npm ci` (root), then `cd deploy/worker && npm ci && node build-assets.mjs && npx wrangler deploy`, or the same bundle
+uploaded through the Cloudflare API; record the asset hashes printed by build-assets.mjs and the bundle sha256 and compare after deploy.
+Configuration is held only as Worker secrets (secrets persist across deploys). Rollback: `npx wrangler rollback
 f3779108-2450-44af-9486-ad8de67df724` (the preserved B01 version) or the dashboard's Deployments > Rollback.
