@@ -41,7 +41,7 @@ jobs:
           git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
           # Release adapter only: beyond the accepted product tree, nothing may change except the CI workflow, the host-neutral
           # handler extraction in src/server.ts, the sign-in/sign-out race fix in web/shell.js, the Worker/Supabase release tooling under deploy/ and its runbook.
-          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '\.github/workflows/b01\.yml|src/server\.ts|deploy/.+|docs/B02_PROTECTED_DEV_RELEASE\.md' || true)"
+          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '\.github/workflows/b01\.yml|src/server\.ts|web/shell\.js|deploy/.+|docs/B02_PROTECTED_DEV_RELEASE\.md' || true)"
           test -z "$changed" || { printf 'Unexpected change: %s\n' $changed; exit 1; }
           git diff --stat "$PRODUCT_SHA" HEAD
           git log -1 --format='Reviewed commit %H tree %T'
