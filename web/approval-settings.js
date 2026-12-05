@@ -170,7 +170,7 @@ export function mountApprovalSettings(root) {
   };
   const refreshNow = async () => {
     const r = await readAll();
-    if (!r) return;
+    if (!r) { loaded = false; return say('settingsHeld'); }
     const { history, state, catalog, eff, life } = r;
     if (!history || history.status !== 200 || !Array.isArray(history.body?.versions)) { loaded = false; status = null; versions = []; return say('settingsHeld'); }
     versions = history.body.versions;
@@ -202,6 +202,7 @@ export function mountApprovalSettings(root) {
     const target = selected();
     overview = null; overviewLoading = !!(session && target);
     if (actionSelect) actionSelect.replaceChildren();
+    show();   // hide the editing controls at once while the overview is in flight
     if (!session || !target) { overviewLoading = false; return show(); }
     let reply = null;
     try { reply = await session.post('overview', { tenant_id: target.tenant_id, scope_id: target.scope_id }); } catch { reply = null; }

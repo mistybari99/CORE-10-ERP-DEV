@@ -79,7 +79,8 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
             deps.lifecycle!.terminationHistory(authorization,t,sc,a.actionKey)]);
           const versions=h.status==='OK'?h.versions:[];
           const withdrawn=new Set(versions.filter(v=>v.state==='WITHDRAWN').map(v=>v.supersedesId));
-          const live=e?versions.find(v=>v.id===e.settingsVersionId&&v.state==='PROPOSED'&&!withdrawn.has(v.id)):undefined;
+          // Without an injected effectiveness check nothing is ever EFFECTIVE (the route's contract); the check itself is the effective-settings read above.
+          const live=e&&deps.isEffective?versions.find(v=>v.id===e.settingsVersionId&&v.state==='PROPOSED'&&!withdrawn.has(v.id)):undefined;
           const newest=versions.length?versions[versions.length-1]:null;
           const st:SettingsStatus=h.status!=='OK'?'SETUP_REQUIRED':live?'EFFECTIVE':newest&&newest.state==='PROPOSED'?'PROPOSED':'SETUP_REQUIRED';
           const lastEvent=events.length?events[events.length-1]:null;

@@ -18,7 +18,7 @@ function deps({readable=['a.effective','a.proposed','a.none'],overview=true,refu
     ...(overview?{async overview(auth,t,s){calls.push(['overview',auth,t,s]);if(refuse)throw new Error('authority held');
       return {actions:[{actionKey:'a.effective',subjectKind:'MONETARY'},{actionKey:'a.proposed',subjectKind:'MONETARY'},{actionKey:'a.none',subjectKind:'MONETARY'},{actionKey:'a.hidden',subjectKind:'MONETARY'},{actionKey:'bad key',subjectKind:'MONETARY'}],
         capabilities:['approval_settings.read']};}}:{})};
-  return {h:createApprovalSettingsRoute({service,mandatoryReview:async()=>true,lifecycle}),calls};
+  return {h:createApprovalSettingsRoute({service,mandatoryReview:async()=>true,isEffective:async()=>true,lifecycle}),calls};
 }
 test('overview summarises only READ-authorized, well-formed actions with their real state and effective limit',async()=>{
   const {h,calls}=deps();const r=await post(h,{tenant_id:T,scope_id:S});
@@ -78,7 +78,7 @@ test('overview derives status from the versions and effective settings it read, 
     const service={async authorizeRead(){return true;},async history(){return {status:'OK',versions:c.versions};},async status(){throw new Error('overview must not call status()');}};
     const lifecycle={async effective(){return c.eff?{settingsVersionId:c.eff,versionNo:1,policyVersionId:u(60),adoptionId:u(61),parameters:{threshold_amount:'100',currency:'XTS'},effectiveFrom:new Date('2026-12-05T17:58:08Z'),effectiveTo:null}:null;},
       async terminationHistory(){return [];},async overview(){return {actions:[{actionKey:'a.x',subjectKind:'MONETARY'}],capabilities:['approval_settings.read']};}};
-    const r=await post(createApprovalSettingsRoute({service,mandatoryReview:async()=>true,lifecycle}),{tenant_id:T,scope_id:S});
+    const r=await post(createApprovalSettingsRoute({service,mandatoryReview:async()=>true,isEffective:async()=>true,lifecycle}),{tenant_id:T,scope_id:S});
     assert.equal(r.status,200,name);assert.equal(r.body.actions[0].status,c.want,name);
   }
 });
@@ -92,4 +92,26 @@ test('a failure in one action\'s reads holds the whole overview uniformly and ke
   const service={async authorizeRead(a,t,s,k){return true;},async history(t,s,k){if(k==='a.bad')throw new Error('boom');return {status:'OK',versions:[]};}};
   const lifecycle={async effective(){return null;},async terminationHistory(){return [];},async overview(){return {actions:[{actionKey:'a.ok',subjectKind:'MONETARY'},{actionKey:'a.bad',subjectKind:'MONETARY'}],capabilities:[]};}};
   assert.deepEqual(await post(createApprovalSettingsRoute({service,mandatoryReview:async()=>true,lifecycle}),{tenant_id:T,scope_id:S}),{status:403,body:{code:'held',effect_refs:[]}});
+});
+
+test('without an injected effectiveness check nothing is EFFECTIVE (route contract)',async()=>{
+  const v={id:u(90),versionNo:1,state:'PROPOSED',supersedesId:null,parameters:{threshold_amount:'1',currency:'XTS'},basePolicyVersionId:null,actorId:u(9),at:'1',chain:'c'};
+  const service={async authorizeRead(){return true;},async history(){return {status:'OK',versions:[v]};}};
+  const lifecycle={async effective(){return {settingsVersionId:u(90),versionNo:1,policyVersionId:u(60),adoptionId:u(61),parameters:{threshold_amount:'1',currency:'XTS'},effectiveFrom:new Date('2026-12-05T17:58:08Z'),effectiveTo:null};},
+    async terminationHistory(){return [];},async overview(){return {actions:[{actionKey:'a.x',subjectKind:'MONETARY'}],capabilities:[]};}};
+  const r=await post(createApprovalSettingsRoute({service,mandatoryReview:async()=>true,lifecycle}),{tenant_id:T,scope_id:S});
+  assert.equal(r.body.actions[0].status,'PROPOSED');
+});
+test('an action without READ is omitted and none of its data is read before the READ check resolves',async()=>{
+  const order=[];let release;const gate=new Promise(r=>{release=r;});
+  const service={async authorizeRead(a,t,s,k){order.push('auth:'+k);if(k==='a.slow'){await gate;}return k!=='a.denied';},
+    async history(t,s,k){order.push('history:'+k);return {status:'OK',versions:[]};}};
+  const lifecycle={async effective(a,t,s,k){order.push('effective:'+k);return null;},async terminationHistory(a,t,s,k){order.push('events:'+k);return [];},
+    async overview(){return {actions:[{actionKey:'a.slow',subjectKind:'MONETARY'},{actionKey:'a.denied',subjectKind:'MONETARY'},{actionKey:'a.ok',subjectKind:'MONETARY'}],capabilities:[]};}};
+  const pending=post(createApprovalSettingsRoute({service,mandatoryReview:async()=>true,isEffective:async()=>true,lifecycle}),{tenant_id:T,scope_id:S});
+  await new Promise(r=>setTimeout(r,20));
+  assert.ok(!order.some(x=>x.endsWith(':a.slow')&&!x.startsWith('auth:')),'nothing is read for a.slow before its READ check resolves: '+order);
+  release();const r=await pending;
+  assert.deepEqual(r.body.actions.map(a=>a.action_key).sort(),['a.ok','a.slow']);
+  assert.ok(!order.some(x=>x.endsWith(':a.denied')&&!x.startsWith('auth:')),'no data read for the denied action: '+order);
 });
