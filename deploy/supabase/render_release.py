@@ -8,7 +8,7 @@ import sys
 from hashlib import sha256
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
-files = sorted((root/'migrations').glob('*.sql'))
+files = sorted((root/'migrations').glob('*.sql'))[:36]   # later migrations ship as their own increments (render_increment.py)
 assert len(files) == 36 and [f.name[:3] for f in files] == [f'{i:03d}' for i in range(1, 37)]
 applied, rest = files[:7], files[7:]
 roles = [l for l in (root/'migrations/034_restricted_runtime.sql').read_text().splitlines() if 'CREATE ROLE c10_' in l]

@@ -48,7 +48,10 @@ try:
     m7 = tmp/'m7'; m7.mkdir(); [shutil.copy(f, m7) for f in sorted((root/'migrations').glob('*.sql'))[:7]]
     (tmp/'m7.sql').write_text(migration_sql(m7))
     out['bundle_sha256'] = sh(sys.executable, str(root/'deploy/supabase/render_release.py'), str(tmp/'rel.sql')).split()[0]
-    for f in ('m7.sql','rel.sql'): sh('docker','cp',str(tmp/f),f'{DB}:/tmp/{f}')
+    # Later migrations ship as single-migration increments onto the released ledger (render_increment.py), rehearsed here the same way.
+    increments = [int(f.name[:3]) for f in sorted((root/'migrations').glob('*.sql')) if int(f.name[:3]) > 36]
+    out['increment_sha256'] = {n: sh(sys.executable, str(root/'deploy/supabase/render_increment.py'), str(n), str(tmp/f'inc{n:03d}.sql')).split()[0] for n in increments}
+    for f in ('m7.sql','rel.sql',*[f'inc{n:03d}.sql' for n in increments]): sh('docker','cp',str(tmp/f),f'{DB}:/tmp/{f}')
     sh('docker','cp',str(root/'deploy/supabase/fingerprint.sql'),f'{DB}:/tmp/fp.sql')
     fixture = json.loads((root/'tests/fixtures/b02_receipt_valid.json').read_text())
     def migrate(db):
@@ -57,6 +60,9 @@ try:
         psql(db, file='/tmp/m7.sql'); fp7 = psql(db, file='/tmp/fp.sql').stdout
         psql(db, file='/tmp/rel.sql', single=True)
         assert psql(db, 'SELECT count(*)::text||max(sequence)::text FROM foundation.migration').stdout.strip() == '3636'
+        for n in increments: psql(db, file=f'/tmp/inc{n:03d}.sql', single=True)
+        last = max([36, *increments])
+        assert psql(db, 'SELECT count(*)::text||max(sequence)::text FROM foundation.migration').stdout.strip() == f'{last}{last}'
         return fp7, psql(db, file='/tmp/fp.sql').stdout
     fps = {}
     suites = {'restricted-runtime':'restricted_runtime_postgres','enforcement':'enforcement_postgres','remediation':'remediation_postgres','settings-workflow':'settings_workflow_postgres'}

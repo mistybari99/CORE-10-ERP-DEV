@@ -19,6 +19,7 @@ let signOutDuringAction = false; // a SIGNED_OUT seen during an action is re-che
 let accessCheckPending = false;
 let auth = null;
 let providerSignedIn = false;
+let workspaceCount = 0;
 let stage = 'loading';
 let catalogs = null;
 let mode = 'en';
@@ -53,7 +54,9 @@ function render() {
   selector.value=mode;
   for (const node of document.querySelectorAll('[data-key]')) node.textContent=strings[node.dataset.key];
   status.textContent=strings[stage];
-  document.querySelector('#explanation').textContent=strings[stage+'Detail'];
+  // The summary agrees with what the server listed: workspaces below when there are any, otherwise the earlier no-workspace text.
+  document.querySelector('#explanation').textContent = stage==='signedIn' && workspaceCount > 0
+    ? strings.signedInWorkspaces.replace('{n}', String(workspaceCount)) : strings[stage+'Detail'];
   signIn.hidden=!auth || providerSignedIn || stage==='loading' || authActionPending;
   signOut.hidden=!auth || !providerSignedIn || stage==='loading' || authActionPending;
   retry.hidden=stage!=='error' && stage!=='signedIn';
@@ -118,9 +121,10 @@ async function checkAccess() {
     // Workspaces are listed by the server for this verified session and admit no action by themselves. The settings
     // route re-checks current authority on every call; a malformed list keeps the panel in local-check mode.
     const listed = session.authenticated && !showAvailability && isWorkspaceList(session.workspaces) && session.workspaces.length > 0;
+    workspaceCount = listed && auth ? session.workspaces.length : 0;
     approvalSettings.connect(listed && auth ? { workspaces: session.workspaces, post: postSettings } : null);
     stage=session.authenticated ? 'signedIn' : 'closed';
-  } catch { if (version !== checkVersion) return; approvalSettings.connect(null); stage='error'; }
+  } catch { if (version !== checkVersion) return; workspaceCount = 0; approvalSettings.connect(null); stage='error'; }
   finally { if (version === checkVersion) accessCheckPending = false; }
   render();
 }

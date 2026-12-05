@@ -327,7 +327,7 @@ register('settings_e2e', ['settings_e2e'], {
     'browser': _eq({'proposed': True, 'outsider_held': True, 'registration_requested': True, 'registration_approved_by_reviewers': True, 'definition_registered': True,
                     'publication_approved_by_reviewers': True, 'published_not_effective': True, 'adopted_effective': True,
                     'lifecycle': ['SUSPEND', 'RESUME', 'REVOKE'],
-                    'posts': ['adopt', 'catalog', 'effective', 'end', 'history', 'lifecycle', 'propose', 'publish', 'register', 'request-publish', 'request-register', 'status', 'vote']})})
+                    'posts': ['adopt', 'catalog', 'effective', 'end', 'history', 'lifecycle', 'overview', 'propose', 'publish', 'register', 'request-publish', 'request-register', 'status', 'vote']})})
 
 
 # CR-B02-MC-CP07-B1B3-REMEDIATION-01 (LOCAL CANDIDATE): B1 authority isolation (READ COMMITTED + fresh revalidation), B2 withdrawal protection, B3 restricted approval workflow.
