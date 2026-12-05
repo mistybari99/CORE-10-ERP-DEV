@@ -10,6 +10,22 @@ from migrate import migration_sql
 IMAGE = 'supabase/postgres@sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7'   # 17.12.0.006 (live project: 17.12)
 AUTH = 'supabase/gotrue@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f'
 PORT = '55432'; DB, GT = 'c10-release-db', 'c10-release-auth'
+# Hosted-platform shape read back from the live project (2026-12-05): the platform owns RLS tables in auth and storage, and the
+# non-superuser migration owner holds grant options on some of them. The image alone has neither, so a release unit that reached
+# beyond the CORE 10 schemas would pass here and fail (or leak) on the live project. Reproduce that shape before 001-007.
+PLATFORM = """CREATE SCHEMA IF NOT EXISTS storage AUTHORIZATION supabase_admin;
+GRANT USAGE ON SCHEMA storage TO postgres WITH GRANT OPTION;
+CREATE TABLE storage.objects(id uuid PRIMARY KEY); ALTER TABLE storage.objects OWNER TO supabase_storage_admin;
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY; GRANT ALL ON storage.objects TO postgres WITH GRANT OPTION;
+CREATE FUNCTION storage.protect_active_lifecycle_states() RETURNS void LANGUAGE sql AS '';
+ALTER FUNCTION storage.protect_active_lifecycle_states() OWNER TO supabase_storage_admin;
+REVOKE ALL ON FUNCTION storage.protect_active_lifecycle_states() FROM PUBLIC;
+DO $$ BEGIN IF to_regclass('auth.users') IS NOT NULL THEN
+    ALTER TABLE auth.users ENABLE ROW LEVEL SECURITY; GRANT SELECT ON auth.users TO postgres WITH GRANT OPTION; END IF; END $$;"""
+def platform_shape(db):
+    r = subprocess.run(['docker','exec','-i',DB,'psql','-h','127.0.0.1','-p',PORT,'-U','supabase_admin','-d',db,'-XAtq','-v','ON_ERROR_STOP=1','-1'],
+                       input=PLATFORM, capture_output=True, text=True)
+    if r.returncode: raise RuntimeError('platform shape: '+r.stderr.strip()[-800:])
 def sh(*a, **k): return subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout
 def psql(db, sql=None, file=None, single=False, ok=True):
     a = ['docker','exec','-i',DB,'psql','-h','127.0.0.1','-p',PORT,'-U','postgres','-d',db,'-XAtq','-v','ON_ERROR_STOP=1'] + (['-1'] if single else [])
@@ -37,6 +53,7 @@ try:
     fixture = json.loads((root/'tests/fixtures/b02_receipt_valid.json').read_text())
     def migrate(db):
         if db != 'postgres': psql('postgres', f'CREATE DATABASE {db}')
+        platform_shape(db)
         psql(db, file='/tmp/m7.sql'); fp7 = psql(db, file='/tmp/fp.sql').stdout
         psql(db, file='/tmp/rel.sql', single=True)
         assert psql(db, 'SELECT count(*)::text||max(sequence)::text FROM foundation.migration').stdout.strip() == '3636'
@@ -63,12 +80,16 @@ try:
       'c10_roles', (SELECT json_agg(json_build_object('role',rolname,'super',rolsuper,'bypassrls',rolbypassrls,'login',rolcanlogin) ORDER BY rolname) FROM pg_roles WHERE rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
       'owner_memberships', (SELECT json_agg(json_build_object('role',r.rolname,'admin',a.admin_option,'inherit',a.inherit_option,'set',a.set_option) ORDER BY r.rolname)
           FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE a.member='postgres'::regrole AND r.rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
-      'tables_without_forced_rls', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('iam','sas','ops','pol','api','platform') AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)),
-      'data_api_schema_usage', (SELECT count(*) FROM pg_namespace n, unnest(ARRAY['anon','authenticated','service_role']) g WHERE n.nspname IN ('foundation','iam','sas','ops','pol','api','platform') AND has_schema_privilege(g,n.oid,'USAGE')),
-      'data_api_table_grants', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema IN ('foundation','iam','sas','ops','pol','api','platform')))""").stdout
+      'tables_without_forced_rls', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','iam','int','ops','org','pol','pro','sas') AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)),
+      'data_api_schema_usage', (SELECT count(*) FROM pg_namespace n, unnest(ARRAY['anon','authenticated','service_role']) g WHERE n.nspname IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas') AND has_schema_privilege(g,n.oid,'USAGE')),
+      'c10_grants_outside_core', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee LIKE 'c10\\_%' AND table_schema NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas'))
+          + (SELECT count(*) FROM pg_namespace n, aclexplode(n.nspacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE r.rolname LIKE 'c10\\_%' AND n.nspname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas'))
+          + (SELECT count(*) FROM pg_policies WHERE schemaname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas') AND roles::text LIKE '%c10\\_%'),
+      'data_api_table_grants', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas')))""").stdout
     out['facts'] = facts = json.loads(facts)
     assert all(not (r['super'] or r['bypassrls'] or r['login']) for r in facts['c10_roles']) and len(facts['c10_roles']) == 3
     assert all(m['admin'] and not m['inherit'] and not m['set'] for m in facts['owner_memberships'])
+    assert facts['c10_grants_outside_core'] == 0, facts['c10_grants_outside_core']
     assert facts['tables_without_forced_rls'] == 0 and facts['data_api_schema_usage'] == 0 and facts['data_api_table_grants'] == 0
     # Restricted LOGIN role exactly as the runbook creates it (local password only), then real GoTrue and the Node-vs-Worker equivalence.
     pw = secrets.token_hex(16)

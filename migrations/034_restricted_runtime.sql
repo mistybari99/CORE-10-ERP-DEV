@@ -31,12 +31,13 @@ CREATE TRIGGER authority_barrier BEFORE INSERT ON pol.settings_publication FOR E
 CREATE TRIGGER authority_barrier BEFORE INSERT ON pol.settings_adoption FOR EACH ROW EXECUTE FUNCTION pol.authority_barrier_exclusive();
 
 -- ---------------------------------------------------------------- definer: read where the guards read, insert only where the writers append
+-- Only CORE 10 schemas: a hosted platform (e.g. Supabase auth/storage/realtime) has its own RLS tables, which the definer must never reach.
 DO $$ DECLARE r record; s text; w text; BEGIN
-    FOR s IN SELECT DISTINCT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND c.relrowsecurity AND n.nspname NOT LIKE 'pg\_%' AND n.nspname<>'information_schema' LOOP
+    FOR s IN SELECT DISTINCT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND c.relrowsecurity AND n.nspname IN ('api','aud','iam','int','ops','org','pol','pro','sas') LOOP
         EXECUTE format('GRANT USAGE ON SCHEMA %I TO c10_definer',s);
         EXECUTE format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA %I TO c10_definer',s);
     END LOOP;
-    FOR r IN SELECT n.nspname, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND c.relrowsecurity AND n.nspname NOT LIKE 'pg\_%' AND n.nspname<>'information_schema' LOOP
+    FOR r IN SELECT n.nspname, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND c.relrowsecurity AND n.nspname IN ('api','aud','iam','int','ops','org','pol','pro','sas') LOOP
         EXECUTE format('GRANT SELECT ON %I.%I TO c10_definer',r.nspname,r.relname);
         EXECUTE format('CREATE POLICY c10_definer_select ON %I.%I FOR SELECT TO c10_definer USING (true)',r.nspname,r.relname);
     END LOOP;
