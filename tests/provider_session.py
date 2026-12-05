@@ -8,6 +8,8 @@ from tempfile import TemporaryDirectory
 import time
 
 from session_browser import exercise_session_shell
+from settings_e2e_browser import exercise_settings_flow
+from migrate import migration_sql
 
 AUTH_IMAGE = "supabase/gotrue@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f"
 NODE_IMAGE = "node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530"
@@ -21,6 +23,12 @@ def verify_provider(root, docker, cid, socket_dir, psql):
 
     mode = run([*docker, "inspect", "-f", "{{.HostConfig.NetworkMode}}", cid], check=True)
     assert mode.stdout.strip() == "none" and psql("SHOW listen_addresses;") == ""
+    psql("CREATE DATABASE b02_provider_review")
+    psql(migration_sql(root / "migrations"), db="b02_provider_review")
+    psql("CREATE DATABASE b02_provider_availability")
+    psql(migration_sql(root / "migrations"), db="b02_provider_availability")
+    psql("CREATE DATABASE b02_settings_e2e")
+    psql(migration_sql(root / "migrations"), db="b02_settings_e2e")
     psql("CREATE ROLE b02_auth LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;")
     psql("CREATE DATABASE b02_auth OWNER b02_auth;")
     psql("CREATE SCHEMA auth AUTHORIZATION b02_auth; ALTER ROLE b02_auth IN DATABASE b02_auth SET search_path=auth;",
@@ -70,10 +78,14 @@ def verify_provider(root, docker, cid, socket_dir, psql):
 
             # Only repository source, dependencies and the disposable socket are visible.
             mounts = []
-            for path in ("src", "web", "node_modules", "package.json", "tests/provider-session.mjs"):
+            for path in ("src", "web", "node_modules", "package.json", "tests/provider-session.mjs",
+                         "tests/provider-review.mjs", "tests/platform-review.mjs",
+                         "tests/provider-availability.mjs", "tests/resolve-authority-provider.mjs", "tests/activation-policy.mjs",
+                         "tests/settings-e2e-provider.mjs", "tests/lib-settings-flow.mjs", "tests/lib-pg-fixtures.mjs"):
                 mounts.extend(["--mount", f"type=bind,src={root/path},dst=/project/{path},readonly"])
             with TemporaryDirectory(prefix="core10-session-browser-") as tmp:
-                credentials = {"email": "qa-" + secrets.token_hex(12) + "@example.test", "password": secrets.token_hex(32)}
+                credentials = {kind: {"email": "qa-" + secrets.token_hex(12) + "@example.test","password": secrets.token_hex(32)}
+                               for kind in ("ordinary","restricted")}
                 args = [*docker, "run", "--rm", "-i", *shared, *mounts,
                         "--mount", f"type=bind,src={tmp},dst=/session-browser",
                         "-w", "/project", NODE_IMAGE, "node", "tests/provider-session.mjs"]
@@ -90,8 +102,36 @@ def verify_provider(root, docker, cid, socket_dir, psql):
                 raise RuntimeError(stage or "local provider verification failed")
             assert browser_passed
             evidence = json.loads(stdout)
+            evidence["settings_e2e"] = run_settings_e2e(shared, mounts, env, docker)
             assert evidence["tested"] == "S05C-0470"
+            assert evidence["platform_review"] == {"current": True, "after_logout": False, "business_effects": 0}
+            assert evidence["held_browser"] == {"checked": True, "business_effects": 0}
             return {**evidence, "provider_image": AUTH_IMAGE, "node_image": NODE_IMAGE,
                     "provider_version": "2.199.0", "network": "isolated PostgreSQL loopback and Unix socket"}
         finally:
             run([*docker, "rm", "-f", name])
+
+
+def run_settings_e2e(shared, mounts, env, docker):
+    """CP07: the real-provider settings workflow (restricted DB role + composed runtime + real GoTrue sign-in + Chromium)."""
+    users = ("proposer", "requester", "rev1", "rev2", "publisher", "adopter", "revoker", "outsider")
+    with TemporaryDirectory(prefix="core10-settings-e2e-") as tmp:
+        credentials = {u: {"email": "qa-" + secrets.token_hex(12) + "@example.test", "password": secrets.token_hex(32)} for u in users}
+        args = [*docker, "run", "--rm", "-i", *shared, *mounts, "--mount", f"type=bind,src={tmp},dst=/session-browser",
+                "-w", "/project", NODE_IMAGE, "node", "tests/settings-e2e-provider.mjs"]
+        with subprocess.Popen(args, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as node:
+            node.stdin.write(json.dumps(credentials))
+            node.stdin.close()
+            node.stdin = None
+            try:
+                browser = exercise_settings_flow(Path(tmp), node, credentials)
+            finally:
+                (Path(tmp) / "done").touch()
+            stdout, stderr = node.communicate(timeout=60)
+    if node.returncode:
+        stage = next((l for l in stderr.splitlines() if l.startswith("B02-CP07-E2E failed at ") and l.replace("-", "").replace(" ", "").isalnum()), "")
+        raise RuntimeError(stage or "settings workflow verification failed")
+    assert browser
+    result = json.loads(stdout)
+    assert result["tested"] == "B02-CP07-E2E" and result["real_provider_sessions"] and result["application_role_restricted"]
+    return {**result, "browser": browser}

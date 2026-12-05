@@ -1,0 +1,102 @@
+"""Protected DEV release check (CI and local). On the real Supabase PostgreSQL image, as its non-superuser `postgres` role:
+apply 001-007, prove the catalog fingerprint is stable, apply the rendered 008-036 release unit, assert the restricted-role and Data API
+exposure facts, run the restricted PostgreSQL suites and require results identical to the accepted receipt; then start real GoTrue and run
+the Worker-vs-Node equivalence acceptance (deploy/worker/local-acceptance.py) against the migrated database. Prints one JSON summary.
+Requires docker, node, and `npm ci` in the repository root and in deploy/worker. Local test values only; nothing here is a deployment secret."""
+import json, os, subprocess, sys, tempfile, time, shutil, secrets
+from pathlib import Path
+root = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(root/'tools')]
+from migrate import migration_sql
+IMAGE = 'supabase/postgres@sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7'   # 17.12.0.006 (live project: 17.12)
+AUTH = 'supabase/gotrue@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f'
+PORT = '55432'; DB, GT = 'c10-release-db', 'c10-release-auth'
+def sh(*a, **k): return subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout
+def psql(db, sql=None, file=None, single=False, ok=True):
+    a = ['docker','exec','-i',DB,'psql','-h','127.0.0.1','-p',PORT,'-U','postgres','-d',db,'-XAtq','-v','ON_ERROR_STOP=1'] + (['-1'] if single else [])
+    a += ['-f', file] if file else []
+    r = subprocess.run(a, input=sql, capture_output=True, text=True)
+    if ok and r.returncode: raise RuntimeError(r.stderr.strip()[-800:])
+    return r
+out = {'image': IMAGE}
+tmp = Path(tempfile.mkdtemp(prefix='c10-release-'))
+try:
+    subprocess.run(['docker','rm','-f',DB,GT], capture_output=True)
+    sh('docker','run','-d','--name',DB,'--network','host','-e','POSTGRES_PASSWORD='+secrets.token_hex(16),'-e','PGPORT='+PORT,'-e','POSTGRES_PORT='+PORT,IMAGE)
+    for _ in range(180):
+        if psql('postgres', "SELECT 1 FROM pg_roles WHERE rolname='supabase_auth_admin'", ok=False).stdout.strip() == '1' and \
+           'ready to accept connections' in subprocess.run(['docker','logs',DB],capture_output=True,text=True).stderr: break
+        time.sleep(1)
+    time.sleep(5)
+    role = psql('postgres', "SELECT rolsuper::text||rolbypassrls::text||rolcreaterole::text||coalesce(current_setting('createrole_self_grant'),'') FROM pg_roles WHERE rolname=current_user").stdout.strip()
+    assert role == 'falsetruetrue', role   # same migration-owner shape as the live project
+    m7 = tmp/'m7'; m7.mkdir(); [shutil.copy(f, m7) for f in sorted((root/'migrations').glob('*.sql'))[:7]]
+    (tmp/'m7.sql').write_text(migration_sql(m7))
+    out['bundle_sha256'] = sh(sys.executable, str(root/'deploy/supabase/render_release.py'), str(tmp/'rel.sql')).split()[0]
+    for f in ('m7.sql','rel.sql'): sh('docker','cp',str(tmp/f),f'{DB}:/tmp/{f}')
+    sh('docker','cp',str(root/'deploy/supabase/fingerprint.sql'),f'{DB}:/tmp/fp.sql')
+    fixture = json.loads((root/'tests/fixtures/b02_receipt_valid.json').read_text())
+    def migrate(db):
+        if db != 'postgres': psql('postgres', f'CREATE DATABASE {db}')
+        psql(db, file='/tmp/m7.sql'); fp7 = psql(db, file='/tmp/fp.sql').stdout
+        psql(db, file='/tmp/rel.sql', single=True)
+        assert psql(db, 'SELECT count(*)::text||max(sequence)::text FROM foundation.migration').stdout.strip() == '3636'
+        return fp7, psql(db, file='/tmp/fp.sql').stdout
+    fps = {}
+    suites = {'restricted-runtime':'restricted_runtime_postgres','enforcement':'enforcement_postgres','remediation':'remediation_postgres','settings-workflow':'settings_workflow_postgres'}
+    for t in suites: fps[t] = migrate('rel_'+t.replace('-','_'))   # all units first: the unit refuses pre-existing c10 members
+    fps['postgres'] = migrate('postgres')
+    for t, key in suites.items():
+        db = 'rel_'+t.replace('-','_')
+        admin_drill = t in ('restricted-runtime','enforcement')   # these suites revoke/alter objects owned by c10_definer as the administrator
+        if admin_drill: psql('postgres', 'GRANT c10_definer TO postgres WITH INHERIT TRUE, SET TRUE')
+        try:
+            r = subprocess.run(['node', str(root/f'tests/{t}-postgres.mjs'), '127.0.0.1', db], capture_output=True, text=True, cwd=root,
+                               env={'PATH': os.environ['PATH'], 'PGPORT': PORT, 'PGPASSFILE': os.devnull})
+        finally:
+            if admin_drill: psql('postgres', 'REVOKE c10_definer FROM postgres')
+        if r.returncode: raise RuntimeError(t+': '+r.stderr[-800:])
+        got = json.loads(r.stdout); ref = {k: v for k, v in fixture[key].items() if k != 'restore'}
+        out[t] = 'identical_to_accepted_receipt' if got == ref else {'diff': sorted(k for k in set(got)|set(ref) if got.get(k) != ref.get(k))}
+    out['fingerprint_001_007_stable'] = len({v[0] for v in fps.values()}) == 1
+    out['fingerprint_036_stable'] = len({fps[k][1] for k in ('restricted-runtime','postgres','remediation')}) == 1
+    facts = psql('postgres', """SELECT json_build_object(
+      'c10_roles', (SELECT json_agg(json_build_object('role',rolname,'super',rolsuper,'bypassrls',rolbypassrls,'login',rolcanlogin) ORDER BY rolname) FROM pg_roles WHERE rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
+      'owner_memberships', (SELECT json_agg(json_build_object('role',r.rolname,'admin',a.admin_option,'inherit',a.inherit_option,'set',a.set_option) ORDER BY r.rolname)
+          FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE a.member='postgres'::regrole AND r.rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
+      'tables_without_forced_rls', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('iam','sas','ops','pol','api','platform') AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)),
+      'data_api_schema_usage', (SELECT count(*) FROM pg_namespace n, unnest(ARRAY['anon','authenticated','service_role']) g WHERE n.nspname IN ('foundation','iam','sas','ops','pol','api','platform') AND has_schema_privilege(g,n.oid,'USAGE')),
+      'data_api_table_grants', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema IN ('foundation','iam','sas','ops','pol','api','platform')))""").stdout
+    out['facts'] = facts = json.loads(facts)
+    assert all(not (r['super'] or r['bypassrls'] or r['login']) for r in facts['c10_roles']) and len(facts['c10_roles']) == 3
+    assert all(m['admin'] and not m['inherit'] and not m['set'] for m in facts['owner_memberships'])
+    assert facts['tables_without_forced_rls'] == 0 and facts['data_api_schema_usage'] == 0 and facts['data_api_table_grants'] == 0
+    # Restricted LOGIN role exactly as the runbook creates it (local password only), then real GoTrue and the Node-vs-Worker equivalence.
+    pw = secrets.token_hex(16)
+    psql('postgres', f"CREATE ROLE c10_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '{pw}' IN ROLE c10_app_writer")
+    keys = json.loads(sh('node','-e',"const {generateKeyPairSync}=require('node:crypto');const {privateKey:k,publicKey:p}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});"
+        "process.stdout.write(JSON.stringify({priv:[{...k.export({format:'jwk'}),kid:'ci',alg:'ES256',use:'sig',key_ops:['sign']}],pub:{keys:[{...p.export({format:'jwk'}),kid:'ci',alg:'ES256',use:'sig'}]}}))"))
+    origin = 'http://127.0.0.1:9999'
+    gt = subprocess.Popen(['docker','run','--rm','-i','--name',GT,'--network','host','--pull=never',
+        *[x for k, v in {'GOTRUE_API_HOST':'127.0.0.1','GOTRUE_API_PORT':'9999','API_EXTERNAL_URL':origin,'GOTRUE_SITE_URL':origin,'GOTRUE_JWT_ISSUER':origin,
+          'GOTRUE_JWT_AUD':'authenticated','GOTRUE_JWT_DEFAULT_GROUP_NAME':'authenticated','GOTRUE_DB_DRIVER':'postgres',
+          'DATABASE_URL':f'postgres://supabase_auth_admin@127.0.0.1:{PORT}/postgres?search_path=auth&sslmode=disable',
+          'GOTRUE_EXTERNAL_EMAIL_ENABLED':'true','GOTRUE_MAILER_AUTOCONFIRM':'true'}.items() for x in ('-e', k+'='+v)],
+        '--entrypoint','/bin/sh',AUTH,'-c','IFS= read -r GOTRUE_JWT_KEYS && IFS= read -r GOTRUE_JWT_SECRET && export GOTRUE_JWT_KEYS GOTRUE_JWT_SECRET && exec auth'],
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+    gt.stdin.write(json.dumps(keys['priv'])+'\n'+secrets.token_hex(32)+'\n'); gt.stdin.flush()
+    for _ in range(90):
+        if subprocess.run(['curl','-sf','--noproxy','*',origin+'/health'],capture_output=True).returncode == 0: break
+        time.sleep(1)
+    cfg = {'C10_DATABASE_URL':f'postgres://c10_runtime:{pw}@127.0.0.1:{PORT}/postgres','C10_AUTH_ISSUER':origin,'C10_AUTH_AUDIENCE':'authenticated',
+           'C10_AUTH_ALGORITHM':'ES256','C10_AUTH_PUBLIC_KEYS':json.dumps(keys['pub']),'C10_AUTH_API_URL':origin,'C10_BROWSER_AUTH_URL':origin}
+    (tmp/'cfg.json').write_text(json.dumps(cfg))
+    r = subprocess.run([sys.executable, str(root/'deploy/worker/local-acceptance.py'), str(tmp/'cfg.json')], capture_output=True, text=True, cwd=root)
+    eq = json.loads(r.stdout) if r.stdout.strip().startswith('{') else {'error': r.stderr[-800:]}
+    out['worker_equivalence'] = {'all_equal': eq.get('all_equal'), 'requests': sum(len(eq.get(k, [])) for k in ('configured','unconfigured')),
+                                 'concurrent': eq.get('worker_concurrent_sessions'), **({'detail': eq} if r.returncode else {})}
+    out['restricted_role_db_calls'] = int(psql('postgres', "SELECT coalesce(sum(calls),0) FROM pg_stat_statements s JOIN pg_roles r ON r.oid=s.userid WHERE r.rolname='c10_runtime'").stdout.strip() or 0)
+    ok = r.returncode == 0 and all(out[t] == 'identical_to_accepted_receipt' for t in suites) and out['fingerprint_001_007_stable'] and out['fingerprint_036_stable'] and out['restricted_role_db_calls'] > 0
+    out['result'] = 'pass' if ok else 'fail'
+finally:
+    subprocess.run(['docker','rm','-f',GT,DB], capture_output=True); shutil.rmtree(tmp, ignore_errors=True)
+print(json.dumps(out, indent=1)); sys.exit(0 if out.get('result') == 'pass' else 1)

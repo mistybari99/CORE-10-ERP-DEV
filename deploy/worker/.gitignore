@@ -1,0 +1,6 @@
+assets.generated.js
+.wrangler/
+node_modules/
+dist/
+.dev.vars
+.wrangler-dev.log

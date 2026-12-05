@@ -1,6 +1,6 @@
 // Runs only inside the disposable PostgreSQL network namespace, with a local GoTrue.
 import assert from 'node:assert/strict';
-import { chmod, stat } from 'node:fs/promises';
+import { chmod, stat, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { createServer as socketServer, connect } from 'node:net';
@@ -10,12 +10,22 @@ import postgres from 'postgres';
 import { createRootScopeBackend } from '../src/root-scope-backend.ts';
 import { createApp } from '../src/server.ts';
 import { semanticHash } from '../src/contract.ts';
+import { prepareProviderReview } from './provider-review.mjs';
+import { prepareProviderAvailability } from './provider-availability.mjs';
+
+import { verifyResolveAuthority } from './resolve-authority-provider.mjs';
 
 const origin = 'http://127.0.0.1:9999';
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const sql = postgres({ path: '/var/run/postgresql/.s.PGSQL.5432', database: 'postgres',
   username: 'postgres', ssl: false, max: 1, connect_timeout: 5, onnotice: () => {} });
 const localClient = { url: origin, autoRefreshToken: false, persistSession: false, detectSessionInUrl: false };
+const reviewDatabase = 'b02_provider_review';
+const availabilityDatabase = 'b02_provider_availability';
+const availabilitySql = postgres({path:'/var/run/postgresql/.s.PGSQL.5432',database:availabilityDatabase,
+  username:'postgres',ssl:false,max:3,connect_timeout:5,onnotice:()=>{}});
+const reviewSql = postgres({ path: '/var/run/postgresql/.s.PGSQL.5432', database: reviewDatabase,
+  username: 'postgres', ssl: false, max: 1, connect_timeout: 5, onnotice: () => {} });
 const client = new AuthClient({ ...localClient, storageKey: 'fixture-interactive' });
 const auth = new AuthClient({ ...localClient, storageKey: 'fixture-resource-server' });
 const effects = () => sql`SELECT (SELECT count(*) FROM ops.command_receipt) AS receipts,
@@ -31,7 +41,7 @@ try {
   // Created for this run by the test driver; both ordinary clients sign in separately.
   let input = '';
   for await (const chunk of process.stdin) input += chunk;
-  const credentials = JSON.parse(input);
+  const {ordinary:credentials,restricted} = JSON.parse(input);
   assert.ok((await client.signUp(credentials)).error === null);
   stage = 'signin';
   const session = await client.signInWithPassword(credentials);
@@ -44,6 +54,16 @@ try {
   const beforeLogout = await jwtVerify(token, createLocalJWKSet(keys),
     { algorithms: ['ES256'], issuer: trust.issuer, audience: trust.audience, requiredClaims: ['session_id', 'exp', 'sub'] });
   assert.equal(beforeLogout.payload.sub, subject);
+  stage = 'platform-review-current';
+  const observeReview = await prepareProviderReview(reviewSql, reviewDatabase, subject, trust, auth);
+  const initialReview = await observeReview(authorization, true);
+  stage = 'held-status-fixture';
+  const restrictedClient = new AuthClient({...localClient,storageKey:'fixture-restricted-signup'});
+  const signup = await restrictedClient.signUp(restricted);
+  assert.equal(signup.error,null);
+  assert.ok(signup.data.user && signup.data.user.id !== subject);
+  const availability=await prepareProviderAvailability(availabilitySql,availabilityDatabase,signup.data.user.id,subject);
+  await availability.businessEffects();
 
   const discard = new Error('rollback local membership');
   try {
@@ -65,6 +85,8 @@ try {
       }
       async function sessionInChromium() {
         const browserApp = createApp({ trust, sql: tx, auth, browserAuth: { url: '/auth/v1' } });
+        const restrictedApp = createApp({trust,sql:availabilitySql,auth,browserAuth:{url:'/auth/v1'},
+          platformAvailability:availability.platformAvailability});
         // Transparent transport between the host browser and the isolated GoTrue
         // TCP listener. The browser's official client owns its own session.
         const providerSocket = socketServer(downstream => {
@@ -76,15 +98,24 @@ try {
         });
         await new Promise((resolve, reject) => providerSocket.once('error', reject).listen('/session-browser/provider.sock', resolve));
         await new Promise((resolve, reject) => browserApp.once('error', reject).listen('/session-browser/shell.sock', resolve));
+        await new Promise((resolve, reject) => restrictedApp.once('error', reject).listen('/session-browser/held.sock', resolve));
         try {
           await chmod('/session-browser/provider.sock', 0o666);
           await chmod('/session-browser/shell.sock', 0o666); // Host directory is private (0700).
-          const deadline = Date.now() + 30000;
+          await chmod('/session-browser/held.sock',0o666);
+          const deadline = Date.now() + 120000;
+          let retired=false;
           while (!(await stat('/session-browser/done').catch(() => null))) {
             if (Date.now() >= deadline) throw new Error('local browser check timed out');
+            if (!retired && await stat('/session-browser/retire-scope').catch(()=>null)) {
+              await availability.retireScope();
+              retired=true;
+              await writeFile('/session-browser/scope-retired','');
+            }
             await delay(50);
           }
         } finally {
+          await new Promise(resolve => restrictedApp.close(resolve));
           await new Promise(resolve => browserApp.close(resolve));
           await new Promise(resolve => providerSocket.close(resolve));
         }
@@ -134,6 +165,8 @@ try {
           await checkSession(false, authorization, app, 503);
           throw discard;
         }), error => error === discard);
+        stage = 'resolve-authority';
+        await verifyResolveAuthority({tx, backend, app, authorization, subject, actor, membership, tenant:id(3), scope:id(5)});
         stage = 'browser-registered-session';
         await sessionInChromium();
         stage = 'http-unauthorized-action';
@@ -165,8 +198,12 @@ try {
     if (error !== discard) throw error;
   }
   stage = 'unchanged-effects';
+  const revokedReview = await observeReview(authorization, false);
   assert.deepEqual(await effects(), before);
   console.log(JSON.stringify({ tested: 'S05C-0470', node: process.version, signup: true, signin: true,
+    platform_review: { current: initialReview.qualified, after_logout: revokedReview.qualified,
+      business_effects: revokedReview.businessEffects },
+    held_browser: {checked:true,business_effects:await availability.businessEffects()},
     browserOwnedProviderSignInSessionReloadAndSignOut: true, registeredSessionAndTrilingualBrowser: true, activeProviderUserMatched: true, missingForeignRevokedMembershipDenied: true, signout: true,
     providerLogoutError: 'AuthSessionMissingError', providerLogoutSdkStatus: 400,
     unexpiredRevokedSessionDeniedByProviderAndApp: true, unchangedEffects: true }));
@@ -174,5 +211,5 @@ try {
   console.error('S05C-0470 failed at ' + stage);
   process.exitCode = 1;
 } finally {
-  await sql.end();
+  await Promise.all([sql.end(), reviewSql.end(),availabilitySql.end()]);
 }

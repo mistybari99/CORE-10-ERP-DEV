@@ -1,0 +1,353 @@
+"""Explicit B02 PostgreSQL receipt gates (CR-B02-MC-GENESIS-028-01 item 5).
+Every required scenario must be present AND have the exact expected value. Unknown extra scenarios are allowed only
+if they are themselves passing strings; structured values are validated by name, never ignored. Adding a scenario to a
+suite without adding it here fails the gate (strict key sets)."""
+import re
+
+PASS = 'pass'
+FK = re.compile(r'^0/([0-9]+)$')
+MIN_FKS = 100  # validated foreign keys in a full migration set; a shrinking count signals a dropped constraint
+
+
+def _fk(value, gate):
+    m = FK.match(value) if isinstance(value, str) else None
+    if not m or int(m.group(1)) < MIN_FKS:
+        raise ValueError(f'{gate}: restored foreign-key count must be 0 unvalidated of >= {MIN_FKS}, got {value!r}')
+
+
+def _restore(entry, gate):
+    if not isinstance(entry, dict) or set(entry) != {'result', 'fk_unvalidated_over_total'} or not isinstance(entry['result'], str) or not entry['result']:
+        raise ValueError(f'{gate}: restore evidence must be {{result, fk_unvalidated_over_total}}')
+    _fk(entry['fk_unvalidated_over_total'], gate)
+
+
+def _codes(entry, required, allowed, gate, name):
+    if not isinstance(entry, dict) or set(entry) != set(required):
+        raise ValueError(f'{gate}.{name}: expected exactly {sorted(required)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    bad = {k: v for k, v in entry.items() if v not in allowed}
+    if bad:
+        raise ValueError(f'{gate}.{name}: unexpected SQLSTATE/refusal {bad}')
+
+
+# gate -> (required pass scenarios, extra validators)
+SPEC = {
+    'native_review_postgres': {
+        'pass': ['create_replay_conflict', 'negative_authority_scope_version', 'rollback_on_revalidation_failure', 'quorum_replay_immutability_no_effect',
+                 'contention_and_command_idempotency', 'tenant_isolation', 'tampered_receipt_rejected', 'held_writer_fails_closed_and_rolls_back'],
+        'other': {}},
+    'owned_provisioning_postgres': {
+        'pass': ['happy_replay_conflict_immutability', 'approval_negatives', 'concurrency_single_consumption', 'partial_failure_fabrication_sources',
+                 'legacy_receipts_and_no_general_completed'],
+        'other': {'rejection_reasons': lambda e, g: _codes(e, ['conflicting_replay', 'receipt_update', 'no_approval', 'foreign_tenant_approval'],
+                                                           {'owned_provisioning_held', '23514', '55000'}, g, 'rejection_reasons'),
+                  'restore': lambda e, g: _restore(e, g)}},
+    'approval_state_postgres': {
+        'pass': ['settings', 'origination'],
+        'other': {
+            'no_policy_or_authority_created': lambda e, g: None if e is True else (_ for _ in ()).throw(ValueError(g + ': no_policy_or_authority_created must be true')),
+            'settings_negatives': lambda e, g: _codes(e, ['update', 'delete', 'truncate', 'audit_update', 'missing_audit', 'skipped_version', 'wrong_prior_chain', 'wrong_supersedes',
+                                                         'time_regression', 'withdrawn_after_withdrawn', 'mismatched_audit', 'foreign_scope', 'bad_action_key'],
+                                                        {'23514', '23503'}, g, 'settings_negatives'),
+            'origination_negatives': lambda e, g: _codes(e, ['skip_stage', 'update_without_receipt', 'rewrite_digest', 'regress', 'delete_record', 'truncate_record',
+                                                            'update_receipt', 'delete_receipt', 'truncate_receipt', 'insert_adopted', 'foreign_scope'],
+                                                           {'23514', '23503'}, g, 'origination_negatives'),
+            'http_route': lambda e, g: None if e == {'default_denied': 403, 'no_auth': 401, 'forged': 403, 'cross_tenant': 403, 'client_mandatory_flag': 400, 'unknown_field': 400,
+                                                     'bad_content_type': 400, 'oversize': 400, 'get_method': 403, 'unknown_op': 403, 'waive_mandatory': 403,
+                                                     'resolver_unknown': 403, 'resolver_unknown_catalog': 403} else (_ for _ in ()).throw(ValueError(g + ': http_route results differ')),
+            'restore': lambda e, g: _restore(e, g)}},
+}
+
+
+def register(gate, passes, other):
+    """Later migrations register their own strict gates here."""
+    SPEC[gate] = {'pass': list(passes), 'other': dict(other)}
+
+
+def _truthy(*keys):
+    def check(entry, gate):
+        if not isinstance(entry, dict) or set(entry) != set(keys) or any(entry[k] is not True for k in keys):
+            raise ValueError(f'{gate}: expected exactly these true flags {sorted(keys)}, got {entry!r}')
+    return check
+
+
+def _mixed(required_codes, true_flags=()):
+    """A dict of SQLSTATE refusals plus optional true flags, with exact keys."""
+    def check(entry, gate):
+        codes, flags = required_codes, set(true_flags)
+        if not isinstance(entry, dict) or set(entry) != set(codes) | flags:
+            raise ValueError(f'{gate}: expected exactly {sorted(set(codes) | flags)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+        for k, allowed in codes.items():
+            if entry[k] not in allowed:
+                raise ValueError(f'{gate}.{k}: unexpected SQLSTATE {entry[k]!r}, expected one of {sorted(allowed)}')
+        for k in flags:
+            if entry[k] is not True:
+                raise ValueError(f'{gate}.{k} must be true')
+    return check
+
+
+def _truthy_value(e, g):
+    if e is not True:
+        raise ValueError(g + ': flag must be true')
+
+
+def _eq(expected):
+    return lambda e, g: None if e == expected else (_ for _ in ()).throw(ValueError(f'{g}: expected exactly {expected!r}, got {e!r}'))
+
+
+C14 = {'23514'}
+C14_3 = {'23514', '23503'}
+C14_5 = {'23514', '23505'}
+register('genesis_route_postgres', ['genesis'], {
+    'scope_decision_producer': _mixed({k: C14_3 | {'23502'} for k in ['no_grant_for_action', 'other_principals_membership', 'missing_membership', 'future_dated',
+                                                                    'before_grant_valid', 'deny_overrides_allow']}, ['valid_allow_recorded']),
+    'route_creation': _mixed({k: C14 for k in ['wrong_authority_action', 'other_actors_decision', 'bad_route_version', 'not_approval_family',
+                                                'expiry_before_creation', 'duplicate_live_route']}),
+    'route_immutable': _mixed({k: C14 for k in ['update', 'delete', 'truncate']}),
+    'production_hold_still_fails_closed': lambda e, g: None if e is True else (_ for _ in ()).throw(ValueError(g + ': production hold control must be true')),
+    'stage_basis': _mixed({**{k: C14_3 for k in ['neither_basis', 'both_bases', 'wrong_stage_key', 'wrong_order', 'request_binds_different_definition',
+                                                  'unknown_route', 'zero_reviewers', 'ordinary_stage_null_policy']},
+                           'second_stage_for_same_route': {'23505'}}),
+    'review_independence': _mixed({**{k: C14_3 for k in ['requester_self_approval', 'intent_actor_review', 'other_reviewers_decision', 'wrong_route_policy_digest',
+                                                          'review_before_request', 'ordinary_basis_on_genesis_stage', 'both_bases', 'neither_basis']},
+                                   'duplicate_reviewer_vote': {'23505'}}),
+    'stage_quorum': _mixed({'early_approval': C14, 'one_of_two': C14}, ['two_of_two']),
+    'after_genesis': _mixed({k: C14_5 for k in ['new_stage_on_consumed_route', 'new_route_for_same_scope_family', 'review_on_consumed_route']}),
+    'revocation': _mixed({**{k: C14 for k in ['wrong_authority_action', 'before_creation', 'replacement_while_live', 'stage_on_revoked_route', 'update_revocation']},
+                          'duplicate_revocation': {'23505'}}, ['replacement_after_revocation']),
+    'expiry': _mixed({'stage_on_expired_route': C14}, ['replacement_after_expiry']),
+    'isolation': _mixed({'foreign_route_in_stage': C14_3}),
+    'restore': lambda e, g: _restore(e, g)})
+
+
+def _refused(*keys):
+    """Each key must hold a non-empty refusal (string SQLSTATE or held message); never a success marker."""
+    def check(entry, gate):
+        if not isinstance(entry, dict) or set(entry) != set(keys):
+            raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+        bad = [k for k in keys if not isinstance(entry[k], str) or not entry[k] or entry[k] in ('pass', 'ok', 'true')]
+        if bad:
+            raise ValueError(f'{gate}: not refused: {bad}')
+    return check
+
+
+def _nulls(null_keys, true_keys=()):
+    def check(entry, gate):
+        want = set(null_keys) | set(true_keys)
+        if not isinstance(entry, dict) or set(entry) != want:
+            raise ValueError(f'{gate}: expected exactly {sorted(want)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+        bad = [k for k in null_keys if entry[k] is not None] + [k for k in true_keys if entry[k] is not True]
+        if bad:
+            raise ValueError(f'{gate}: unexpected results {bad}')
+    return check
+
+
+register('trust_anchor_postgres', ['trust_anchor'], {
+    'input_hygiene': _refused('private_pem', 'password_like', 'wrong_length', 'not_ed25519_prefix', 'bad_proof_of_possession', 'proof_for_other_principal',
+                              'synthetic_without_test_service', 'synthetic_without_guc_at_sql', 'non_44_byte_key_at_sql', 'key_id_not_hash_of_key'),
+    'verification_independence': _refused('by_enroller', 'by_key_holder', 'by_non_witness', 'wrong_fingerprint', 'activate_before_verify',
+                                          'sql_forged_verification_by_enroller', 'activate_by_non_enroller'),
+    'synthetic_never_operational': _nulls(['operational_service_resolves']),
+    'signed_intent': _nulls(['operational_mode_refuses_synthetic', 'tampered_definition', 'tampered_scope', 'tampered_tenant', 'tampered_expiry', 'actor_not_key_holder',
+                             'signed_by_other_key', 'unknown_key', 'expired', 'not_yet_valid', 'wrong_route_version', 'wrong_family', 'malformed_signature'], ['valid']),
+    'rotation': lambda e, g: (_refused('rotate_to_unactivated_successor', 'successor_for_different_principal', 'rotate_by_unauthorized', 'revoke_rotated_key')(
+        {k: e.get(k) for k in ['rotate_to_unactivated_successor', 'successor_for_different_principal', 'rotate_by_unauthorized', 'revoke_rotated_key']}, g),
+        _nulls(['old_key_intent_after_rotation'], ['new_key_intent'])({k: e.get(k) for k in ['old_key_intent_after_rotation', 'new_key_intent']}, g),
+        None if set(e) == {'rotate_to_unactivated_successor', 'successor_for_different_principal', 'rotate_by_unauthorized', 'revoke_rotated_key', 'old_key_intent_after_rotation', 'new_key_intent'}
+        else (_ for _ in ()).throw(ValueError(g + ': rotation scenario set differs'))),
+    'revocation': lambda e, g: (_refused('by_stranger', 'bad_reason', 'double_revoke')({k: e.get(k) for k in ['by_stranger', 'bad_reason', 'double_revoke']}, g),
+        _nulls(['intent_after_revocation'])({'intent_after_revocation': e.get('intent_after_revocation', 'missing')}, g),
+        None if set(e) == {'by_stranger', 'bad_reason', 'double_revoke', 'intent_after_revocation'} else (_ for _ in ()).throw(ValueError(g + ': revocation scenario set differs'))),
+    'ceremony': lambda e, g: (_refused('expired_ceremony_operational_enroll', 'non_establish_ceremony_operational', 'activation_after_policy_line_revoked')(
+        {k: e.get(k) for k in ['expired_ceremony_operational_enroll', 'non_establish_ceremony_operational', 'activation_after_policy_line_revoked']}, g),
+        None if e.get('live_ceremony_enrolls') is True and set(e) == {'expired_ceremony_operational_enroll', 'non_establish_ceremony_operational', 'activation_after_policy_line_revoked', 'live_ceremony_enrolls'}
+        else (_ for _ in ()).throw(ValueError(g + ': ceremony scenario set differs'))),
+    'sql_negatives': _mixed({k: C14 for k in ['update_key', 'delete_key', 'truncate_key', 'update_event', 'delete_event', 'truncate_event', 'skipped_seq', 'wrong_prior_chain']}),
+    'tamper_detected': lambda e, g: None if e is True else (_ for _ in ()).throw(ValueError(g + ': tamper detection must be true')),
+    'restore': lambda e, g: _restore(e, g)})
+
+
+C_HELD = {'55000'}
+C_5 = {'23514', '23505'}
+_ids = lambda *ks: {k: C14_3 for k in ks}
+register('lifecycle_postgres', ['lifecycle'], {
+    'fail_closed': _mixed({'unknown_action_request': C_HELD, 'non_approval_family_definition': C_HELD, 'requester_without_authority': C14,
+                           'non_approval_family_request': C14, 'definition_without_approval': C14_3}),
+    'review_negatives': _mixed(_ids('requester_self_approval', 'intent_actor_review', 'other_reviewers_decision', 'stale_authority_after_grant_revoked',
+                                    'reviewer_without_any_grant', 'wrong_route_digest')),
+    'premature_definition': _mixed({'one_of_two': C14}),
+    'definition_negatives': _mixed({**_ids('other_hash', 'effective_before_review', 'foreign_tenant_approval', 'unknown_approval'),
+                                    'second_definition_from_same_request': C_5, 'second_definition_same_approval': C_5, 'genesis_definition_twice': C_5}),
+    'publish_request_negatives': _mixed({'other_definition_hash': C14, 'unregistered_rule_definition': C14, 'second_publish_stage_on_route': {'23505'}}),
+    'publication_negatives': _mixed({**_ids('other_kind', 'other_proof', 'other_start', 'other_definition_hash', 'unknown_rule_definition',
+                                            'approval_of_register_request', 'unknown_approval'),
+                                     'second_policy_same_approval': {'23514', '23505', '23P01'}, 'second_policy_same_request': {'23514', '23505', '23P01'}}),
+    'genesis_consumed': _truthy_value,
+    'after_genesis': _mixed({k: C_5 for k in ['new_route', 'stage_on_consumed_route', 'review_on_consumed_route']}),
+    'ordinary': _mixed({**_ids('requester_self_approval', 'wrong_policy_in_stage'), 'stage_resolved_is_final': C14, 'request_resolved_is_final': C14,
+                        'mixed_up_genesis_on_ordinary': C_5}, ['second_policy_published']),
+    'partial_genesis': _mixed({'publish_stage_on_revoked_route': C14, 'replacement_with_other_hash': C14}, ['replacement_resumes_with_same_hash', 'resumed_and_published']),
+    'concurrency': lambda e, g: None if e == {'duplicate_routes_created': 1, 'duplicate_definitions_registered': 1}
+        else (_ for _ in ()).throw(ValueError(g + ': concurrency must create exactly one route and one definition')),
+    'isolation': _mixed(_ids('tenant_d_uses_tenant_a_approval', 'tenant_d_uses_tenant_a_route')),
+    'census': lambda e, g: None if isinstance(e, dict) and set(e) == {'definitions', 'policies', 'decisions'} and all(isinstance(v, int) and v > 0 for v in e.values())
+        else (_ for _ in ()).throw(ValueError(g + ': census must hold positive definitions, policies and decisions counts')),
+    'restore': lambda e, g: _restore(e, g)})
+
+
+register('genesis_coordinator_postgres', ['genesis_coordinator'], {
+    'negatives': lambda e, g: None if e == {'tampered_definition': 'genesis_intent_unverified', 'signed_by_other_key': 'genesis_intent_unverified', 'unknown_key': 'genesis_intent_unverified',
+                                            'expired_intent': 'genesis_intent_unverified', 'operational_refuses_synthetic_key': 'genesis_intent_unverified',
+                                            'receipt_for_other_hash': 'genesis_receipt_not_bound', 'unknown_receipt': 'genesis_receipt_not_bound', 'actor_without_key_binding': 'genesis_intent_unverified'}
+        else (_ for _ in ()).throw(ValueError(g + ': negatives differ')),
+    'opened': lambda e, g: None if e == {'state': 'OPEN', 'provenance': 'SYNTHETIC_TEST'} else (_ for _ in ()).throw(ValueError(g + ': opened must be an OPEN synthetic-test route')),
+    'replay_and_duplicate': _mixed({'replay': C14, 'fresh_nonce': C14}),
+    'authority': _mixed({'no_grant': C14, 'deny_overrides_allow': C14}),
+    'key_evidence_bound': _eq(True),
+    'atomic_revalidation': _eq({'revoked_between_verify_and_write': 'genesis_key_not_current', 'expired_between_verify_and_write': 'genesis_intent_expired',
+                                'authority_revoked_between_verify_and_write': '23514'}),
+    'key_evidence_constraints': _eq({'half': '23514'}),
+    'restore': lambda e, g: _restore(e, g)})
+
+
+register('workspace_postgres', ['workspace_postgres'], {
+    'resolver': _eq(1), 'other_subject': _eq(1), 'unregistered': _eq(0),
+    'http': _eq({'workspaces': 1, 'unauthenticated_has_workspaces': False, 'broken_status': 503}),
+    'counts_unchanged': _eq(True)})
+
+register('settings_authority_postgres', ['settings_authority'], {
+    'refused': _eq({'mandatory_waived': 403, 'no_qual_age': 403, 'zero_qual_age': 403, 'duplicate': 403, 'wrong_action': 403, 'client_mandatory_review': 400}),
+    'authority': _eq({'reader_propose': 403, 'reader_read': 200, 'nogrant_read': 403, 'denied_propose': 403, 'denied_read': 200, 'nomem_read': 403,
+                      'bad_token': 403, 'no_token': 401, 'other_tenant': 403, 'cross_scope': 403, 'reader_withdraw': 403}),
+    'versions': _eq(4), 'decisions_bound': _eq(4),
+    'restore': lambda e, g: _restore(e, g)})
+
+register('settings_workflow_postgres', ['settings_workflow'], {
+    'unconfigured': _eq({'held': True}),
+    'register_negatives': _eq({'proposal_before_registration': 'approval_settings_held', 'register_without_grant': 'settings_authority_held', 'forged_token': 'settings_authority_held',
+                               'empire_classification_monetary': '23514'}),
+    'proposal_saved_not_effective': _eq(True),
+    'publication_negatives': _eq({'no_authority': 'settings_authority_held', 'proposer_cannot_publish': 'settings_authority_held', 'forged_token': 'settings_authority_held',
+                                  'unknown_proposal': 'settings_version_unknown', 'other_tenant': 'settings_version_unknown', 'approval_of_register_request': '23514',
+                                  'second_publication_of_same_proposal': '23514'}),
+    'published_not_effective': _eq(True),
+    'adoption_negatives': _eq({'no_authority': 'settings_authority_held', 'proposer_cannot_adopt': '23514', 'publisher_cannot_adopt': '23514', 'forged_token': 'settings_authority_held',
+                               'unknown_publication': 'settings_publication_unknown', 'second_adoption': '23505'}),
+    'enforcement': _eq({'below': 'NO_REVIEW_BELOW_THRESHOLD', 'equal': 'REVIEW_REQUIRED', 'above': 'REVIEW_REQUIRED', 'mandatory': 'REVIEW_REQUIRED', 'other_currency': 'HELD', 'stale': 'HELD'}),
+    'cross_tenant': _eq('isolated'),
+    'settings_authority_negatives': _eq({'null_base_policy': '23514', 'foreign_base_policy': '23514', 'fabricated_decision': '23514', 'decision_for_other_action': '23514',
+                                         'actor_without_grant': '23514', 'missing_artifact_hash': '23514'}),
+    'stale_proposal_publication': _eq('23514'), 'stale_after_withdraw': _eq('23514'),
+    'v2_ordinary_route': _eq({'stale_refused': True}),
+    'revocation': _eq({'held_after': True, 'history_preserved': True}),
+    'immutability': _eq({'publication_update': '23514', 'publication_delete': '23514', 'adoption_update': '23514', 'adoption_delete': '23514', 'subject_update': '23514', 'subject_truncate': '23514'}),
+    'restore': lambda e, g: _restore(e, g)})
+
+register('settings_live_browser', ['settings_live_browser'], {})
+
+register('runtime_compose', ['runtime_compose'], {
+    'config': _eq({'complete_only': True}),
+    'unconfigured': _eq({'settings': 403, 'trust': 403, 'session': 200}),
+    'composed': _eq({'workspaces': 'server-resolved', 'mandatory_from_registry': True, 'saved_not_effective': True, 'unauthorized': 403}),
+    'app_role': _eq('42501'), 'lifecycle_routes': _eq({'denied_without_authority': True, 'invalid_rejected': True, 'nothing_effective': True}),
+    'trust_mounted': _eq(True), 'provider_client': _eq('fail_closed')})
+
+register('trust_setup_postgres', ['trust_setup'], {
+    'shape': _eq({'provenance_on_wire': 400, 'private_key_field': 400, 'actor_override': 400, 'missing_proof': 400, 'unknown_op': 403, 'no_token': 401, 'bad_token': 403}),
+    'enrollment': _eq({'proof_by_other_key': 403, 'proof_for_other_enroller': 403, 'unknown_root': 403}),
+    'verify': _eq({'enroller': 403, 'holder': 403, 'outsider': 403, 'wrong_fingerprint': 403, 'unknown_key': 403, 'activate_before_verify': 403}),
+    'lifecycle': _eq(['ENROLLED', 'VERIFIED', 'ACTIVATED', 'REVOKED'])})
+
+
+def _restricted_restore(entry, gate):
+    """CP07: dump WITH owners; ownership/ACL/policy census, row census and validated constraints equal; restricted behaviour holds after restore."""
+    if not isinstance(entry, dict) or set(entry) != {'owner_acl_policy_census_equal', 'row_census_equal', 'fk_unvalidated_over_total', 'restricted_behaviour_after_restore'}:
+        raise ValueError(f'{gate}: restricted restore evidence has the wrong shape')
+    if entry['owner_acl_policy_census_equal'] is not True or entry['row_census_equal'] is not True or entry['restricted_behaviour_after_restore'] is not True:
+        raise ValueError(f'{gate}: restored ownership/ACL/policy/row census or restricted behaviour differs')
+    _fk(entry['fk_unvalidated_over_total'], gate)
+
+
+# CP07 (CR-B02-MC-CP07-RESTRICTED-RUNTIME-01, LOCAL CANDIDATE): actual restricted LOGIN roles, api.* only, forged context, pooled isolation, revocation, backdating.
+register('restricted_runtime_postgres', ['restricted_runtime'], {
+    'adoption_negatives': _eq({'proposer_cannot_adopt': '23514', 'publisher_cannot_adopt': '23514', 'no_authority': '42501', 'other_tenant_subject': '42501'}),
+    'backdating': _eq({'stale_decision_replayed': '23514', 'future_observed_at': '42501', 'past_observed_at': '42501', 'decision_of_another_subject': '42501', 'decision_before_revocation': '42501'}),
+    'direct_sql_denied': _eq({'select_versions': '42501', 'insert_version': '42501', 'update_grant': '42501', 'delete_decision': '42501', 'truncate': '42501', 'insert_decision': '42501', 'select_principal': '42501', 'create_table': '42501', 'create_in_pol': '42501', 'create_function': '42501', 'set_role_definer': '42501', 'set_role_postgres': '42501', 'disable_trigger': '42501', 'guard_directly': '42501', 'effective_directly': '42501', 'internal_prove': '42501', 'internal_any': '42501', 'row_security_off': 'denied'}),
+    'flow': _eq({'proposed': 1, 'published': True, 'adopted': True, 'effective': True}),
+    'forged_context': _eq({'other_tenant_owner_register': '42501', 'other_tenant_owner_read': '42501', 'other_tenant_scope_mismatch': '42501', 'session_variable_does_not_authorize': '42501'}),
+    'historical_before_grant_refused': _eq('23514'),
+    'historical_record_accepted_for_restore': _eq(True),
+    'no_timestamp_parameter': _eq(5),
+    'non_settings_action_decision': _eq('42501'),
+    'pooled_isolation': _eq({'sequence_on_one_connection': ['ok', 'held', 'held', 'ok', 'ok', 'held', 'ok'], 'interleaved': 60, 'session_identity': 'none'}),
+    'privilege_audit': _eq('no table grants, no PUBLIC execute, pinned search_path, no SECURITY DEFINER outside api'),
+    'propose_via_restricted': _eq({'version': 1}),
+    'publication_negatives': _eq({'no_authority': '42501', 'proposer_cannot_publish': '42501', 'forged_token': 'restricted_unauthenticated', 'other_tenant_subject': '42501', 'unknown_proposal': '23514'}),
+    'reader_cannot_write': _eq({'authorize': '42501', 'register': '42501', 'append': '42501', 'publish': '42501', 'adopt': '42501'}),
+    'register_negatives': _eq({'forged_token': 'restricted_unauthenticated', 'no_grant': '42501'}),
+    'revocation': _eq({'held_after': True, 'history_preserved': True}),
+    'revoked_authority_propose': _eq('approval_settings_held'),
+    'revoked_function_privilege': _eq('42501'),
+    'revoked_role_membership': _eq('42501'),
+    'roles': _eq({'checked': 6, 'administrative_attributes': 0}),
+    'ungranted_login': _eq('42501'),
+    'restore': _restricted_restore})
+
+# CP07: transaction-boundary enforcement contract, lifecycle (suspend/resume/revoke/replace/expire), commit-time revalidation, authority barrier.
+register('enforcement_postgres', ['enforcement_lifecycle'], {
+    'after_revocation': _eq('AUTHORITY'),
+    'approval_expiry_and_policy_binding': _eq(True),
+    'approval_negatives': _eq({'other_amount': 'APPROVAL_INVALID', 'other_effect': 'APPROVAL_INVALID', 'approval_consumed': 'EFFECT_ALREADY_ENFORCED', 'unknown_request': 'APPROVAL_INVALID', 'reviewer_is_actor': 'APPROVAL_INVALID'}),
+    'barrier': _eq({'revocation_waited': True, 'effect_committed_before_revocation': True}),
+    'before_settings': _eq('SOURCE_MISSING'),
+    'end_negatives': _eq({'no_authority': '42501', 'proposer_without_revoke_grant': '42501', 'other_tenant_subject': '42501', 'forged': 'authority held', 'bad_kind': 'settings_input_invalid', 'resume_when_not_suspended': '23514'}),
+    'expired': _eq('SOURCE_MISSING'),
+    'foreign_enforcement_id': _eq('refused'),
+    'immutability': _eq('history rows cannot be updated, deleted or truncated'),
+    'lifecycle_history': _eq({'events': ['SUSPEND', 'RESUME', 'REVOKE'], 'versions': 3}),
+    'negatives': _eq({'at_threshold_without_approval': 'APPROVAL_REQUIRED', 'above_threshold_without_approval': 'APPROVAL_REQUIRED', 'mandatory_below_threshold': 'APPROVAL_REQUIRED', 'other_currency': 'CURRENCY_MISMATCH', 'no_grant_for_action': 'AUTHORITY', 'other_tenants_subject': 'AUTHORITY', 'forged_token': 'UNAUTHENTICATED', 'bad_amount': 'INPUT_INVALID', 'unregistered_action': 'AUTHORITY'}),
+    'permitted_below_threshold': _eq({'outcome': 'PERMITTED_BELOW_THRESHOLD'}),
+    'permitted_with_approval': _eq({'outcome': 'PERMITTED_WITH_APPROVAL'}),
+    'replacement': _eq({'v2_effective': True, 'v1_superseded': True}),
+    'replay_same_effect': _eq('EFFECT_ALREADY_ENFORCED'),
+    'revalidation_at_commit': _eq({'authority': 'C1E02', 'settings': 'C1E02'}),
+    'revoked': _eq('SOURCE_MISSING'),
+    'suspended': _eq('SOURCE_MISSING'),
+    'restore': _restricted_restore})
+
+# CP07: real GoTrue sign-in + composed runtime on a restricted role + Chromium (propose -> review -> publish -> adopt -> effective -> suspend/resume/revoke).
+register('settings_e2e', ['settings_e2e'], {
+    'application_role': _eq({'name_is_restricted': True, 'direct_select': '42501', 'direct_insert': '42501'}),
+    'effective': _eq({'version_id_matches_proposal': True, 'publication': 1, 'adoption': 1}),
+    'lifecycle': _eq({'terminations': ['SUSPEND', 'RESUME', 'REVOKE'], 'history_kept': True, 'effect_rows': 0}),
+    # B3: every request/review/registration was performed by signed-in qualified users; the administrator seeded only the two disclosed preconditions.
+    'workflow': _eq({'requests': 2, 'approvals': 4, 'reviewers': 2, 'requester_is_not_reviewer': True, 'admin_created_approvals': 0,
+                     'genesis_route_seeded_precondition': True, 'evidence_receipt_seeded_precondition': True}),
+    'vote_negatives': _eq({'outsider': '42501', 'requester_own_request': '42501', 'forged_bearer': 'restricted_unauthenticated', 'proposer_without_review_authority': '42501'}),
+    'users': _eq(8), 'real_provider_sessions': _eq(True), 'application_role_restricted': _eq(True),
+    'browser': _eq({'proposed': True, 'outsider_held': True, 'registration_requested': True, 'registration_approved_by_reviewers': True, 'definition_registered': True,
+                    'publication_approved_by_reviewers': True, 'published_not_effective': True, 'adopted_effective': True,
+                    'lifecycle': ['SUSPEND', 'RESUME', 'REVOKE'],
+                    'posts': ['adopt', 'catalog', 'effective', 'end', 'history', 'lifecycle', 'propose', 'publish', 'register', 'request-publish', 'request-register', 'status', 'vote']})})
+
+
+# CR-B02-MC-CP07-B1B3-REMEDIATION-01 (LOCAL CANDIDATE): B1 authority isolation (READ COMMITTED + fresh revalidation), B2 withdrawal protection, B3 restricted approval workflow.
+register('remediation_postgres', ['remediation'], {
+    'isolation': _eq({'read_committed_control': 'PERMITTED_BELOW_THRESHOLD', 'repeatable_read_stale': 'C1E03', 'serializable_stale': 'C1E03', 'read_committed_sees_commit': '42501', 'other_paths_repeatable_read': {'effective_settings': 'C1E03', 'settings_versions': 'C1E03', 'authorize': 'C1E03', 'assert_enforced': 'C1E03', 'workspaces': 'C1E03', 'root_membership': 'C1E03', 'cast_review': 'C1E03'}, 'fresh_snapshot_after_barrier': '42501', 'historical_restore_preserved': True}),
+    'withdrawal': _eq({'service_refuses_published': 'approval_settings_held', 'database_refuses_published_restricted': '23514', 'database_refuses_published_administrator': '23514', 'adopted_still_effective': True, 'unpublished_withdrawal_preserved': True, 'race': {'trials': 6, 'both': 0, 'total_order': True}}),
+    'workflow': _eq({'no_route': '23514', 'request_negatives': {'no_grant': '42501', 'forged': 'restricted_unauthenticated', 'other_tenant_subject': '42501', 'stale_version': '23514', 'past_deadline': '23514', 'zero_quorum': '23514'}, 'vote_negatives': {'requester_cannot_review': '23514', 'no_review_authority': '42501', 'other_tenant_reviewer': '42501', 'other_tenant_id': '42501', 'forged': 'restricted_unauthenticated', 'bad_decision': 'settings_input_invalid', 'genesis_intent_actor': '23514', 'same_reviewer_twice': '23505'}, 'register_before_quorum': '23514', 'after_approval_vote': '23514', 'register_negatives': {'reviewer_cannot_register': '42501', 'outsider': '42501', 'unknown_approval': '23514'}, 'register_twice': '23514', 'publication_request_negatives': {'no_grant': '42501', 'past_start': '23514', 'end_before_start': '23514', 'foreign_proof': '23514'}, 'publish_negatives': {'expiry_not_reviewed': '23514', 'expiry_extended': '23514', 'start_changed': '23514', 'registration_approval': '23514'}, 'chain': {'definition_registered': True, 'publication_requested': True, 'published': True, 'adopted': True, 'effective': True, 'expiry_bound': True, 'admin_created_approvals': 0}, 'effect_request_negatives': {'no_action_grant': '42501', 'bad_amount': '23514', 'rule_action': '23514'}, 'effect_vote_negatives': {'requester_cannot_review': '23514', 'no_review_authority': '42501', 'administrator_self_vote': '23514'}, 'effect_approval_enforced': 'PERMITTED_WITH_APPROVAL'})})
+
+
+def validate(receipt):
+    for gate, spec in SPEC.items():
+        entry = receipt.get(gate)
+        if not isinstance(entry, dict) or not entry:
+            raise ValueError('B02 gate missing from PostgreSQL receipt: ' + gate)
+        expected = set(spec['pass']) | set(spec['other'])
+        if set(entry) != expected:
+            raise ValueError(f'{gate}: scenario set differs; missing {sorted(expected - set(entry))} unexpected {sorted(set(entry) - expected)}')
+        for name in spec['pass']:
+            if entry[name] != PASS:
+                raise ValueError(f'{gate}.{name} is not pass: {entry[name]!r}')
+        for name, check in spec['other'].items():
+            check(entry[name], gate)
+    return True

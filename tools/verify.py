@@ -15,7 +15,13 @@ for command in [
         result = subprocess.run(command, cwd=root, stdout=subprocess.PIPE, text=True)
         print(result.stdout, end='', flush=True)
         result.check_returncode()
-        if not isinstance(json.loads(result.stdout), dict):
+        receipt = json.loads(result.stdout)
+        if not isinstance(receipt, dict):
             raise ValueError('PostgreSQL must emit one JSON receipt object')
+        # B02 candidate gates: every required scenario, negative-code set, route result and restored FK count is validated by name.
+        sys.path.insert(0, str(root / 'tools'))
+        import b02_gates
+        b02_gates.validate(receipt)
+        subprocess.run([sys.executable, '-m', 'unittest', 'tests.test_b02_gates'], cwd=root, check=True)
     else:
         subprocess.run(command,cwd=root,check=True)

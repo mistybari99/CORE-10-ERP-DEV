@@ -1,13 +1,20 @@
 import type postgres from 'postgres';
 import type { ProviderSessionClient, SubjectTrust } from './verified-subject.ts';
-import { createRootScopeBackend } from './root-scope-backend.ts';
+import { createRootScopeBackend, type RootQueries } from './root-scope-backend.ts';
+import { createHeldActivationAvailability, type HeldActivationAvailability } from './activation-policy.ts';
+import { heldActivationRead, type ProvisioningTrust, type PlatformAuthorityCheckpoint } from './platform-authority.ts';
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { createApprovalSettingsRoute, type ApprovalSettingsRouteDeps } from './approval-settings-route.ts';
+import type { WorkspaceResolver } from './workspace-postgres.ts';
+import { createTrustSetupRoute, type TrustSetupRouteDeps } from './trust-setup-route.ts';
 import { matchesResolveScopeRoot, parseResolveScope, ScopeMismatch, type ResolveScopeBackend } from './resolve-scope.ts';
 
 const resources = new Map([
+  ['/availability.js', ['availability.js','text/javascript; charset=utf-8']],
+  ['/approval-settings.js', ['approval-settings.js','text/javascript; charset=utf-8']],
   ['/provider-fetch.js', ['provider-fetch.js','text/javascript; charset=utf-8']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/styles.css',['styles.css','text/css']],
   ['/shell.js',['shell.js','text/javascript']], ['/locales.json',['locales.json','application/json']]
@@ -63,16 +70,33 @@ async function resolveScope(req: IncomingMessage, res: ServerResponse, backend?:
   } catch {
     return scopeFailure(res,'RETRYABLE_FAILURE');
   }
-  if (!matchesResolveScopeRoot(request,current)) return scopeFailure(res,'REJECTED');
-  // Scope identity alone cannot supply a grant, policy version or record decision.
+  if (!current || !matchesResolveScopeRoot(request,current)) return scopeFailure(res,'REJECTED');
+  try {
+    const denial=await backend.resolveDirectDenial?.(authorization,subject,current.actor_id,request);
+    if (denial?.allowed===false) {
+      // The source version and digest stay private. The envelope names this
+      // transient refusal only and carries no actor, grant, record or effect.
+      return json(res,403,{envelope:{receipt_id:randomUUID(),status:'REJECTED',error_code:'scope_denied',
+        safe_next_action:'Choose another action in this workspace.',effect_refs:[]}});
+    }
+  } catch {
+    return scopeFailure(res,'RETRYABLE_FAILURE');
+  }
   return scopeFailure(res,'REJECTED');
 }
-interface LocalRootConnection {
+interface RootSessionOptions {
+  queries?: RootQueries;
   trust: SubjectTrust;
-  sql: postgres.ISql;
   auth?: ProviderSessionClient;
   browserAuth?: { url: string; publishableKey?: string };
 }
+type LocalRootConnection = RootSessionOptions & (
+  { sql: postgres.ISql; platformAvailability?: undefined } |
+  { sql: postgres.Sql; auth: ProviderSessionClient; platformAvailability: {
+    trust: ProvisioningTrust;
+    currentProof: (signal: AbortSignal) => Promise<PlatformAuthorityCheckpoint | null>;
+  } }
+);
 
 // Only the server chooses this public provider endpoint. The contained bearer
 // is always verified against the independent server trust before ERP lookup.
@@ -93,19 +117,47 @@ function browserProvider(config: LocalRootConnection['browserAuth'], issuer: str
   return { origin: url?.origin, url: url?.href ?? '/auth/v1', key: config.publishableKey ?? '' };
 }
 
-export function createApp(authority?: ResolveScopeBackend | LocalRootConnection) {
+// Optional trusted dependencies. Absent => every /api/v1 path other than the existing session/ResolveScope routes stays denied.
+// readResource: how static shell files are loaded. Default: the web/ directory and the lock-installed provider bundle on disk (Node).
+// A host without a filesystem (the Cloudflare Worker adapter) supplies the same build-time files from memory. It never changes routing.
+export type ResourceReader = (name: string) => Promise<Uint8Array | string>;
+export interface AppExtras { approvalSettings?: ApprovalSettingsRouteDeps; workspaces?: WorkspaceResolver; trustSetup?: TrustSetupRouteDeps; readResource?: ResourceReader }
+const AUTH_CLIENT = 'auth-client.js';
+const readFromDisk: ResourceReader = name => readFile(name === AUTH_CLIENT
+  ? new URL('../node_modules/@supabase/supabase-js/dist/umd/supabase.js', import.meta.url) : new URL('../web/'+name, import.meta.url));
+async function readSmallJson(req: IncomingMessage): Promise<unknown> {
+  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError('format');
+  const parts: Buffer[] = []; let size = 0;
+  for await (const chunk of req) { size += chunk.length; if (size > 64 * 1024) throw new TypeError('size'); parts.push(chunk); }
+  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts)));
+}
+export function createApp(authority?: ResolveScopeBackend | LocalRootConnection, extras?: AppExtras) {
+  return createServer(createHandler(authority, extras));
+}
+// The request handler itself, host-neutral: Node's http server (createApp) and the Worker adapter both drive exactly this function.
+export function createHandler(authority?: ResolveScopeBackend | LocalRootConnection, extras?: AppExtras) {
+  const readResource = extras?.readResource ?? readFromDisk;
+  const settingsRoute = extras?.approvalSettings ? createApprovalSettingsRoute(extras.approvalSettings) : undefined;
+  const trustRoute = extras?.trustSetup ? createTrustSetupRoute(extras.trustSetup) : undefined;
   const provider = authority && !('verifySubject' in authority) && authority.auth
     ? browserProvider(authority.browserAuth, authority.trust.issuer) : undefined;
   let backend: ResolveScopeBackend | undefined;
   let hasRegisteredSession: ((authorization: string) => Promise<boolean>) | undefined;
+  let heldStatus: ((authorization: string) => Promise<HeldActivationAvailability | null>) | undefined;
   if (authority && !('verifySubject' in authority)) {
-    const native = createRootScopeBackend(authority.trust, authority.sql, authority.auth);
+    const native = createRootScopeBackend(authority.trust, authority.sql, authority.auth, authority.queries);
     backend = native;
     hasRegisteredSession = native.hasRegisteredSession;
+    if (authority.platformAvailability) {
+      const {trust, currentProof} = authority.platformAvailability;
+      const read = createHeldActivationAvailability(authority.sql,trust,authority.trust,authority.auth,currentProof);
+      const scope = trust.heldActivationStatus!.registeredScopeId;
+      heldStatus = authorization => read(heldActivationRead,scope,authorization);
+    }
   } else {
     backend = authority;
   }
-  return createServer(async (req,res) => {
+  return async (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" +
@@ -114,35 +166,65 @@ export function createApp(authority?: ResolveScopeBackend | LocalRootConnection)
     try {
       if (path === '/api/v1/session' && req.method === 'GET') {
         let authenticated = false;
-        if (hasRegisteredSession && req.headers.authorization) {
-          try { authenticated = await hasRegisteredSession(req.headers.authorization); }
+        const authorization = req.headers.authorization;
+        if (hasRegisteredSession && authorization) {
+          try {
+            authenticated = await hasRegisteredSession(authorization);
+            if (authenticated && heldStatus) {
+              const availability = await heldStatus(authorization);
+              if (availability) return json(res,200,{authenticated:true,workspace:null,admitted_actions:[],availability});
+              authenticated = await hasRegisteredSession(authorization);
+            }
+          }
           catch { return json(res,503,{code:'unavailable'}); }
         }
-        return json(res,200,{authenticated,workspace:null,admitted_actions:[]});
+        // Workspaces are server-resolved memberships only; they admit no action. A resolver failure holds the session closed.
+        let workspaces: readonly object[] | undefined;
+        if (authenticated && authorization && extras?.workspaces) {
+          try { workspaces = (await extras.workspaces(authorization)) ?? []; }
+          catch { return json(res,503,{code:'unavailable'}); }
+        }
+        return json(res,200,workspaces === undefined ? {authenticated,workspace:null,admitted_actions:[]}
+          : {authenticated,workspace:null,admitted_actions:[],workspaces});
       }
       if (path === '/api/v1/commands/ResolveScope' && req.method === 'POST') return await resolveScope(req,res,backend);
+      if (settingsRoute && path.startsWith('/api/v1/approval-settings/')) {
+        let body: unknown = null;
+        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch { return json(res,400,{code:'invalid_request',effect_refs:[]}); } }
+        const result = await settingsRoute({method:req.method ?? '',path,authorization:req.headers.authorization,body});
+        if (result) return json(res,result.status,result.body);
+      }
+      if (trustRoute && path.startsWith('/api/v1/trust-setup/')) {
+        let body: unknown = null;
+        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch { return json(res,400,{code:'invalid_request',effect_refs:[]}); } }
+        const result = await trustRoute({method:req.method ?? '',path,authorization:req.headers.authorization,body});
+        if (result) return json(res,result.status,result.body);
+      }
       if (path === '/api/v1/commands' && req.method === 'POST') return json(res,403,denied);
       if (/^\/(api\/v1\/|central(?:\/|$)|business(?:\/|$)|staff(?:\/|$))/.test(path)) return json(res,403,denied);
       if (provider && path === '/auth-client.js' && (req.method === 'GET' || req.method === 'HEAD')) {
-        const bundle = new URL('../node_modules/@supabase/supabase-js/dist/umd/supabase.js', import.meta.url);
-        const content = req.method === 'HEAD' ? undefined : await readFile(bundle);
+        const content = req.method === 'HEAD' ? undefined : await readResource(AUTH_CLIENT);
         return res.writeHead(200, {'Content-Type':'text/javascript; charset=utf-8'}).end(content);
       }
       const file = resources.get(path);
       if (!file) return json(res,404,{code:'not_found'});
       if (req.method !== 'GET' && req.method !== 'HEAD') {res.setHeader('Allow','GET, HEAD');return json(res,405,{code:'method_not_allowed'});}
-      let content: Buffer | string = await readFile(new URL('../web/'+file[0],import.meta.url));
+      let content: Uint8Array | string = await readResource(file[0]);
       if (provider && path === '/') {
         const config = '<meta name="core10-auth" content="' + encodeURIComponent(provider.url) +
           '" data-key="' + provider.key + '"><script src="/auth-client.js" defer></script>';
-        content = content.toString('utf8').replace('<script type="module"', config + '<script type="module"');
+        content = (typeof content === 'string' ? content : new TextDecoder().decode(content)).replace('<script type="module"', config + '<script type="module"');
       }
       res.writeHead(200,{'Content-Type':file[1]}).end(req.method === 'HEAD' ? undefined : content);
     } catch { if (!res.headersSent) json(res,500,{code:'unavailable'}); else res.end(); }
-  });
+  };
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const server=createApp();
+  // R1: the real entry point composes the authorized runtime from operator configuration; with no complete configuration it stays default-deny.
+  const {readRuntimeConfig,composeRuntime}=await import('./runtime.ts');
+  const config=readRuntimeConfig(process.env);
+  const server=config?composeRuntime(config,{createApp}).app:createApp();
+  if(!config)console.warn('core10: runtime not configured; every protected route stays denied');
   server.listen(Number(process.env.PORT ?? 3000),'127.0.0.1',()=>{
     const address=server.address();
     if (address && typeof address === 'object') console.log('http://127.0.0.1:'+address.port);

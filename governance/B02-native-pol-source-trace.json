@@ -1,0 +1,90 @@
+{
+  "status": "STRUCTURAL_UNVERIFIED_NOT_OPERATIONAL",
+  "base": "af26309e8c9ec88b53de73f62f65d2819a371870",
+  "amendment": "CR-B02-INITIAL-CLASSIFICATION-DECISION-01/A/v1",
+  "source_files": {
+    "master/current/01_TABLE_DESIGN_CANDIDATE.json": "cae3bc348528236a83b7a6cad4d3fbacf11c4e95c7bad7c39cdeccb5970e49df",
+    "master/current/02_COMMAND_DESIGN_CANDIDATE.json": "e2870d327e21eb36c239ed6eddb948ea5ccb1ff844522f4bda01b765cd4c5897",
+    "work/integration/final/approval_persistence.json": "5683348a27ec3a07e12b5d32b2732839c9991143a14ca999c2f6584a8be53dd7"
+  },
+  "tables": {
+    "/tables/309": {
+      "name": "pol.action_request",
+      "layer": "07E21R_approval",
+      "definition_history_tail": {
+        "layer": "07E21R_approval",
+        "sha256": "62442720a04b0752202bb3c98238372d525e9c8b2d90b22b129c1c65a1b4625e",
+        "prior_definition_sha256": "f004ac0e0e5b1315f63b20bbe5163b0b02dbdae7e97099407db6c15e7b2dc5dd"
+      }
+    },
+    "/tables/310": {
+      "name": "pol.approval_stage_assignment",
+      "layer": "stage07E9_typed_candidates",
+      "definition_history_tail": {
+        "layer": "stage07E9_typed_candidates",
+        "sha256": "578eb783c2587f5789582430e1c59401704c8efe872b8ebb94f599a1600f2a56"
+      }
+    },
+    "/tables/316": {
+      "name": "pol.review_decision",
+      "layer": "07E26R",
+      "definition_history_tail": {
+        "layer": "07E26R",
+        "sha256": "7d192dc8b1f9aec496991a08677b6d55e8ed94ae78e9f451cb659aafb8666e9a"
+      }
+    },
+    "/tables/459": {
+      "name": "pol.review_intent_binding",
+      "layer": "07E32R_PA03",
+      "definition_history_tail": {
+        "layer": "07E32R_PA03",
+        "sha256": "7932a5a2577ec4ee7795522c3fa026396ccfee4aedf5d45d93fa6740e6ffea59"
+      }
+    },
+    "/tables/460": {
+      "name": "pol.review_intent_consumption",
+      "layer": "07E33R_BLUEPRINT_RECONCILIATION",
+      "definition_history_tail": {
+        "layer": "07E33R_BLUEPRINT_RECONCILIATION",
+        "sha256": "5a8afe0ee10e9b43d2c8f8fb2d601eac25820f2ce6dde425fc7a9be5e8967786"
+      }
+    },
+    "/tables/368": {
+      "name": "sas.entitlement",
+      "layer": "07E19_ENTITLEMENT_DELTA",
+      "definition_history_tail": {
+        "layer": "07E19_ENTITLEMENT_DELTA",
+        "sha256": "49ee25c78c1310484753155bf8fd3cee20588161b11ed372f6f5a0a3e1ee68fa"
+      }
+    },
+    "/tables/381": {
+      "name": "sas.platform_subscription",
+      "layer": "base_tables",
+      "definition_history_tail": {
+        "layer": "base_tables",
+        "sha256": "98e9c6aaf015cc47564ebeede19993173a1861c9191ebe4f50cbd9e43f8355e5"
+      }
+    },
+    "/tables/384": {
+      "name": "sas.subscription_term_history",
+      "layer": "stage07C",
+      "definition_history_tail": {
+        "layer": "stage07C",
+        "sha256": "12ef32a00cc8e7df757c859bbe48031e5acb151328848d73142f86dfec628faa"
+      }
+    }
+  },
+  "implementation_choices": [
+    "New staged reviews require all five native review binding fields (no legacy rows to migrate).",
+    "Source-qualified policy artifact and digest validation are transport only; no publication or adoption grant.",
+    "Native same-tenant constraints, immutable rows and fail-closed writer triggers; no fake policy/decision/receipt seeds.",
+    "Subscription term terms_hash is constrained to lowercase SHA-256; confirm exact encoding with qualified writer.",
+    "All effect holds, including the 006/013/018/021 holds, stay intact."
+  ],
+  "remaining": [
+    "Qualified original APPROVAL release and assignment, typed publisher and adopter handlers, signed proof and current authority decision producer.",
+    "Reserve root identity, persist real RequestAction and ReviewAction stages/votes with independently verified reviewer authority and current route.",
+    "Atomic initial classification, source entitlement and audit/receipt commit with revalidation, contention, retry, rollback and restore.",
+    "Pinned PostgreSQL, real provider/browser, security scanner, nonauthor review and all applicable package gates."
+  ]
+}

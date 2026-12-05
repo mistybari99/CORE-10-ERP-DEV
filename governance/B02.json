@@ -184,6 +184,22 @@
       "review_receipt_sha256": "16d452dbb73ae9857d279796a0967a99eecd8bd8f48c43cfe03a4ddd0b007411",
       "qa_receipt_sha256": "f77aa630bcab70b974ea9a504e2f96b0d09fc415f0eb5c2343b36d2fe11a106c",
       "status": "VERIFIED_LOCAL_COMPONENT_ONLY"
+    },
+    "B02-IAM-SESSION": {
+      "scope": "Registered provider-backed identity with a neutral workspace in all three locales",
+      "owner": "org_builder",
+      "candidate_commit": "f6a61121913b64ef29c075f88775c534a7937640",
+      "review_receipt_sha256": "16c0340169d4693e398ac8cfe50790ca9abf617734e9738868b7766e7acf4dcb",
+      "qa_receipt_sha256": "3782b1d10a3153f6b68bec23aa464a4848e037e6afb90d90981e6cd95a5b9840",
+      "status": "MERGED_SCOPED_COMPONENT"
+    },
+    "B02-SAS-PROVISION-CONTRACT": {
+      "scope": "Strict six-field bootstrap wire payload and independent review digest",
+      "owner": "subject_builder",
+      "candidate_commit": "08e8343b84ead98cbcbc15c844b307ab87511f01",
+      "review_receipt_sha256": "7017068b0c13cb5a6092213eea139a6eaec186e4ebeb95622720b6571f61e294",
+      "qa_receipt_sha256": "8ba4c339009af4e3afeb13b8f88574c6e20cf70dd961a07c906843ff38705879",
+      "status": "MERGED_SCOPED_COMPONENT"
     }
   },
   "test_plan": [
@@ -199,28 +215,29 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03–B12 package gates"
   ],
-  "next_ready_task": "Finish the provider-backed session shell and source-bound synthetic owned provisioning. Keep unproved canonical transitions and downstream package exits held.",
+  "next_ready_task": "Verify scoped restricted platform evidence and source-qualified tenant bootstrap in isolation. Resolve authority and approval dependencies before any business action.",
   "package_exit": false,
-  "tested_integration": "87e09076fc493dfa0bf20a2bd6ce24f8f4c768cd",
+  "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
     "npm ci --ignore-scripts --no-audit --no-fund",
     "python3 tools/verify.py"
   ],
   "pending": [
-    "Ordinary signed-in application shell and exact current principal association",
     "Positive action-specific authority, scoped bootstrap and actual native transitions, proof and independent approval",
     "Remaining B02 DAG workflows, applicable variants and package exit"
   ],
   "last_mainline_checkpoint": {
-    "event": "CR-B02-AUTHORITY-CI-MERGE-02",
-    "merge_commit": "d89f78d3af8a86235b2bc3af64a4db483cb551e1",
-    "product_commit": "514bd7bc6b9d45684f49eda4f8bcfe9ce3ec1c43",
-    "tree": "fdc8e9d3b80cd2a3ad92efa26c0ec4f36d1e1d59",
-    "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/1",
-    "ci_config": "b48467b2c0b6afdaf655547c37bdc6d554c7ced5",
-    "ci_job": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/47218589628/job/144654519916",
-    "source_receipt": "https://drive.google.com/file/d/1NeAxCYqt0BgEYD9wXsIxnXip4y9Dhbwp/view",
-    "merge_receipt": "https://drive.google.com/file/d/1KevZqD6pcmngHifz5g8DRAaGuDa2Upl1/view",
+    "event": "CR-B02-REGISTERED-SESSION-CI-MERGE-04",
+    "merge_commit": "37e390c49b13689ee40147bfe48ae1d47bed05b7",
+    "product_commit": "5841e48961b510341d931fa1a1f4569d702f24d0",
+    "tree": "9d3ad4ec98d54abeae76f4f57ef9e9a2eb3e5bfd",
+    "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/2",
+    "ci_config": "bf1e25845fbccc2031262b491e7378e666434f87",
+    "ci_job": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/47223789248/job/144672634311",
+    "review_receipt_sha256": "9caec5a85bef81e432abf520b59e8c7255a7fee8186770d03785932736b6e040",
+    "qa_receipt_sha256": "2dbfe9aa8c5921f6903c546f442e6745d9d317740c99eb6ffa3868ce46903dcc",
+    "merge_receipt": "https://drive.google.com/file/d/1i1TZuoNx1qace7sdXG8m4hZEdgWeRlXW/view",
+    "merge_receipt_sha256": "cfab0524d4101030a44543e1acc6cb7ddafec1eab8e7005bbb92399685d82531",
     "hosted_baseline": "B01"
   }
 }

@@ -1,0 +1,27 @@
+{
+  "status": "AUTHOR_IMPLEMENTED_TRANSITION_AND_INTEGRITY_ONLY_NOT_OPERATIONAL",
+  "base": "b4bb81c90623f3adbccb8d84d3ca84b8baca7b20",
+  "amendment": "CR-B02-INITIAL-CLASSIFICATION-DECISION-01/A/v1",
+  "source_pins": {
+    "master/current/02_COMMAND_DESIGN_CANDIDATE.json#/commands/7": "e2870d327e21eb36c239ed6eddb948ea5ccb1ff844522f4bda01b765cd4c5897",
+    "master/current/01_TABLE_DESIGN_CANDIDATE.json#/tables/309,310,316,459,460": "cae3bc348528236a83b7a6cad4d3fbacf11c4e95c7bad7c39cdeccb5970e49df",
+    "work/integration/final/approval_persistence.json": "5683348a27ec3a07e12b5d32b2732839c9991143a14ca999c2f6584a8be53dd7",
+    "work/integration/final/review_targets.json": "a5f693e77ef4187eb801939edc1bb1c6277ed1c130c7776fbb108e276ab84268"
+  },
+  "implemented": [
+    "Pure A/v1 ReviewAction stage transition proposal checks exact locked request and binding, current server-resolved subject/route/stage facts, expected version, scope, ordered stages and distinct canonical reviewer history; counts only APPROVE; no authorization or receipt.",
+    "Migration 024 retains all writer holds, protects immutable review rows, request basis with one-step compare-and-set version, immutable stage basis, and exact current reviewer membership/scope relationship as necessary non-sufficient integrity conditions.",
+    "Focused tests include tampered request/stage history, canonical reviewer alias, mismatched route and subject, stale version and expiry. SQL fixture is wired to fresh, upgrade and restore authority chain; no fake authority and no hold disabled."
+  ],
+  "review_required": [
+    "The transition output is a local calculation, not a native persisted state contract. Native writer must resolve authorized current source, recompute actual native payload/route digests and validate current authorities of all relevant votes under lock; never pass client assertions as observed rows.",
+    "The +1 CAS version rule and proposed outcomes are implementation choices for the future writer; verify exact request status mapping, timestamp and prior authority rules in nonauthor review. Never treat ALL_STAGES_QUORUM as approval to execute.",
+    "024 must be executed on isolated pinned PostgreSQL; scratch fixture checks integrity without lifting writer holds, not a positive native writer test."
+  ],
+  "remaining": [
+    "Qualified originating signed APPROVAL publication and exact adoption/assignment, current native action authority producer.",
+    "Actual RequestAction and ReviewAction locked persistence, native receipts and audit; exact idempotency/replay, current authority and independent decisions.",
+    "Atomic root reservation and OWNED_EMPIRE class/entitlement/audit/receipt application; original proofs and no weakened holds.",
+    "Independent review, pinned full verification and safe remote release gates."
+  ]
+}

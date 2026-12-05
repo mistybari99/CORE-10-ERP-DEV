@@ -2,7 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import hashlib, json, os, shutil, subprocess, sys, time
+import hashlib, json, os, re, shutil, subprocess, sys, time
 
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'tools'))
@@ -103,7 +103,215 @@ def run_suite(socket_dir):
         assert psql("SELECT count(*) FROM int.inbox;")=='1'
         def dump_database(db):
             return invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner',db]).stdout
-        authority_chain = verify_authority_chain(psql, dump_database)
+        # Concrete native review store against real constraints. Throwaway databases;
+        # the synthetic fixture lifts the writer holds ONLY there (and the test proves the
+        # untouched production hold fails closed and rolls back).
+        for db in ('b02_native_review','b02_native_review_held'):
+            psql('CREATE DATABASE '+db); psql(migration, db=db)
+        native_review = json.loads(subprocess.run(['node', str(root/'tests/native-review-postgres.mjs'), str(socket_dir),
+            'b02_native_review', 'b02_native_review_held'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        # Migration 025 + concrete provisioning store (synthetic qualified fixtures, throwaway DB), then dump/restore.
+        psql('CREATE DATABASE b02_owned_provisioning'); psql(migration, db='b02_owned_provisioning')
+        owned_provisioning = json.loads(subprocess.run(['node', str(root/'tests/owned-provisioning-postgres.mjs'), str(socket_dir),
+            'b02_owned_provisioning'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        # FULL, NORMAL dump/restore (CR-B02-MC-CLAUDE-ORIGIN-026-01 item 3): the fixture rows are internally consistent
+        # (real policy/proof/definition/custody/grant rows written through the legitimate evidence path), so the restore
+        # needs no NOT VALID fallback, no session_replication_role=replica and no disabled guard. Any FK that fails here is a
+        # fixture defect to fix, never something to relax.
+        psql('CREATE DATABASE b02_owned_restore')
+        owned_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_owned_provisioning']).stdout
+        assert 'NOT VALID' not in owned_dump and 'session_replication_role' not in owned_dump
+        psql(owned_dump, db='b02_owned_restore')
+        fk_state="SELECT count(*) FILTER (WHERE NOT convalidated)||'/'||count(*) FROM pg_constraint WHERE contype='f';"
+        restored_fks = psql(fk_state, db='b02_owned_restore')
+        assert restored_fks.startswith('0/') and restored_fks==psql(fk_state, db='b02_owned_provisioning') and int(restored_fks.split('/')[1])>100, restored_fks
+        census="SELECT (SELECT count(*) FROM sas.tenant_class_history)||'/'||(SELECT count(*) FROM sas.entitlement)||'/'||(SELECT count(*) FROM ops.command_receipt WHERE state='COMPLETED')||'/'||(SELECT count(*) FROM pol.review_decision)||'/'||(SELECT count(*) FROM pol.registered_definition)||'/'||(SELECT count(*) FROM pol.policy_version)||'/'||(SELECT count(*) FROM aud.evidence_receipt)||'/'||(SELECT count(*) FROM sas.platform_authority_grant);"
+        assert psql(census, db='b02_owned_restore')==psql(census, db='b02_owned_provisioning') and psql(census, db='b02_owned_restore').split('/')[0]!='0'
+        # Content equality (not just counts) of the transactions, authority and effects, restored vs source.
+        content="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',id,tenant_id,action_key,state,idempotency_key,payload_hash,result_hash,effect_refs::text) x FROM ops.command_receipt WHERE state='COMPLETED' UNION ALL SELECT concat_ws(',',id,tenant_id,tenant_class,review_id,owned_membership_id,certified_portfolio_id) FROM sas.tenant_class_history UNION ALL SELECT concat_ws(',',id,tenant_id,capability_key,entitlement_source,owned_membership_id,state) FROM sas.entitlement UNION ALL SELECT concat_ws(',',id,tenant_id,decision,reviewer_id,request_id,policy_version_id,request_payload_digest) FROM pol.review_decision) q;"
+        assert psql(content, db='b02_owned_restore')==psql(content, db='b02_owned_provisioning')
+        guards="SELECT count(*) FROM pg_trigger WHERE tgname IN ('native_owned_classification','class_requires_completion','native_owned_full_entitlement','entitlement_requires_effect_ref','held_entitlement_update','provision_tenant_completion','immutable_native_receipt_update','immutable_native_receipt_delete','preserve_command_receipt_history','preserve_occurrence_history') AND NOT tgisinternal;"
+        assert psql(guards, db='b02_owned_restore')=='10', psql(guards, db='b02_owned_restore')
+        # No guard is disabled after restore (tgenabled must be 'O' for every 025/026 guard).
+        assert psql("SELECT count(*) FROM pg_trigger WHERE tgname IN ('native_owned_classification','native_owned_full_entitlement','provision_tenant_completion','immutable_native_receipt_update','immutable_native_receipt_delete') AND tgenabled<>'O';", db='b02_owned_restore')=='0'
+        # Negatives against the RESTORED database: completed receipts and class/entitlement evidence stay immutable.
+        psql("UPDATE ops.command_receipt SET result_hash=repeat('0',64) WHERE state='COMPLETED';", db='b02_owned_restore', failure='iam')
+        psql("DELETE FROM ops.command_receipt WHERE state='COMPLETED';", db='b02_owned_restore', failure='iam')
+        psql("TRUNCATE ops.command_receipt CASCADE;", db='b02_owned_restore', failure='iam')
+        psql("UPDATE sas.entitlement SET capability_key=capability_key||'x';", db='b02_owned_restore', failure='entitlement writer unavailable')
+        psql("DELETE FROM sas.tenant_class_history;", db='b02_owned_restore', failure='iam')
+        owned_provisioning['restore']={'result':'normal dump restored without NOT VALID, replica role or disabled guards; counts and content equal; 026 guards present, enabled and enforcing',
+            'fk_unvalidated_over_total':restored_fks}
+        # Migration 027 (settings proposals + origination state) on real PostgreSQL, then a normal validated dump/restore.
+        psql('CREATE DATABASE b02_approval_state'); psql(migration, db='b02_approval_state')
+        approval_state = json.loads(subprocess.run(['node', str(root/'tests/approval-state-postgres.mjs'), str(socket_dir),
+            'b02_approval_state'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_approval_restore')
+        state_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_approval_state']).stdout
+        assert 'NOT VALID' not in state_dump and 'session_replication_role' not in state_dump
+        psql(state_dump, db='b02_approval_restore')
+        state_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',id,tenant_id,scope_id,action_key,version_no,state,chain,observed_at) x FROM pol.approval_settings_version UNION ALL SELECT concat_ws(',',id,version_id,event,chain) FROM pol.approval_settings_audit UNION ALL SELECT concat_ws(',',id,release_id,stage,version,actors::text,evidence::text) FROM pol.approval_origination_record UNION ALL SELECT concat_ws(',',id,record_id,step,idempotency_key,command_digest,result_version) FROM pol.approval_origination_receipt) q;"
+        assert psql(state_census, db='b02_approval_restore')==psql(state_census, db='b02_approval_state')
+        restored_approval_fks = psql(fk_state, db='b02_approval_restore')
+        assert restored_approval_fks.startswith('0/') and restored_approval_fks==psql(fk_state, db='b02_approval_state'), restored_approval_fks
+        psql("UPDATE pol.approval_settings_version SET state='PROPOSED';", db='b02_approval_restore', failure='identity is immutable')
+        psql("DELETE FROM pol.approval_origination_receipt;", db='b02_approval_restore', failure='identity is immutable')
+        approval_state['restore']={'result':'normal dump restored, all FKs validated, content equal, immutability enforced after restore','fk_unvalidated_over_total':restored_approval_fks}
+        # Migrations 028 (G2 genesis route) + 029 (scope-decision producer) on real PostgreSQL, then a normal validated dump/restore.
+        psql('CREATE DATABASE b02_genesis'); psql(migration, db='b02_genesis')
+        genesis = json.loads(subprocess.run(['node', str(root/'tests/genesis-route-postgres.mjs'), str(socket_dir),
+            'b02_genesis'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_genesis_restore')
+        genesis_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_genesis']).stdout
+        assert 'NOT VALID' not in genesis_dump and 'session_replication_role' not in genesis_dump
+        psql(genesis_dump, db='b02_genesis_restore')
+        genesis_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',id,tenant_id,scope_id,definition_hash,intent_digest,expires_at) x FROM pol.genesis_route UNION ALL SELECT concat_ws(',',id,route_id,revoked_at) FROM pol.genesis_route_revocation UNION ALL SELECT concat_ws(',',id,genesis_route_id,state) FROM pol.approval_stage_assignment UNION ALL SELECT concat_ws(',',id,genesis_route_id,reviewer_id,decision) FROM pol.review_decision UNION ALL SELECT concat_ws(',',id,scope_id,family_key,approval_id) FROM pol.registered_definition UNION ALL SELECT concat_ws(',',id,principal_id,action_key,allowed) FROM iam.scope_decision) q;"
+        assert psql(genesis_census, db='b02_genesis_restore')==psql(genesis_census, db='b02_genesis')
+        restored_genesis_fks = psql(fk_state, db='b02_genesis_restore')
+        assert restored_genesis_fks.startswith('0/') and restored_genesis_fks==psql(fk_state, db='b02_genesis'), restored_genesis_fks
+        # Restored database still refuses a second genesis, an unauthorized scope decision and genesis mutation.
+        psql("UPDATE pol.genesis_route SET intent_digest=repeat('0',64);", db='b02_genesis_restore', failure='identity is immutable')
+        assert psql("SELECT pol.genesis_route_state(tenant_id,id,now()) FROM pol.genesis_route WHERE tenant_id=(SELECT tenant_id FROM pol.registered_definition LIMIT 1);", db='b02_genesis_restore')=='OPEN'  # 031: consumed only once the first POLICY exists (proved in the lifecycle restore below)
+        genesis['restore']={'result':'normal dump restored; route stays OPEN until the first policy exists; genesis immutability enforced after restore','fk_unvalidated_over_total':restored_genesis_fks}
+        # Migration 031: native request/review/definition/publication writers (no trigger disabled, no constraint dropped), then a normal
+        # validated dump/restore whose census must match and whose guards must still refuse unqualified writes.
+        psql('CREATE DATABASE b02_lifecycle'); psql(migration, db='b02_lifecycle')
+        lifecycle = json.loads(subprocess.run(['node', str(root/'tests/policy-lifecycle-postgres.mjs'), str(socket_dir),
+            'b02_lifecycle'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_lifecycle_restore')
+        lifecycle_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_lifecycle']).stdout
+        assert 'NOT VALID' not in lifecycle_dump and 'session_replication_role' not in lifecycle_dump
+        psql(lifecycle_dump, db='b02_lifecycle_restore')
+        lifecycle_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',id,tenant_id,scope_id,family_key,version_key,definition_hash,approval_id) x FROM pol.registered_definition UNION ALL SELECT concat_ws(',',id,tenant_id,scope_id,policy_kind,rule_definition_id,definition_hash,publication_approval_id,proof_ref) FROM pol.policy_version UNION ALL SELECT concat_ws(',',id,request_id,reviewer_id,decision,stage_assignment_id,coalesce(policy_version_id::text,''),coalesce(genesis_route_id::text,'')) FROM pol.review_decision UNION ALL SELECT concat_ws(',',id,action_key,state,payload_hash) FROM pol.action_request UNION ALL SELECT concat_ws(',',id,request_id,stage_key,state) FROM pol.approval_stage_assignment) q;"
+        assert psql(lifecycle_census, db='b02_lifecycle_restore')==psql(lifecycle_census, db='b02_lifecycle') and psql(lifecycle_census, db='b02_lifecycle_restore')!=''
+        restored_lifecycle_fks = psql(fk_state, db='b02_lifecycle_restore')
+        assert restored_lifecycle_fks.startswith('0/') and restored_lifecycle_fks==psql(fk_state, db='b02_lifecycle'), restored_lifecycle_fks
+        for table, count in (('pol.registered_definition', lifecycle['census']['definitions']), ('pol.policy_version', lifecycle['census']['policies']), ('pol.review_decision', lifecycle['census']['decisions'])):
+            assert psql(f"SELECT count(*) FROM {table};", db='b02_lifecycle_restore')==str(count), table
+        route_states="SELECT string_agg(s,',' ORDER BY s) FROM (SELECT pol.genesis_route_state(tenant_id,id,now()) s FROM pol.genesis_route) q;"
+        assert psql(route_states, db='b02_lifecycle_restore')==psql(route_states, db='b02_lifecycle') and 'CONSUMED' in psql(route_states, db='b02_lifecycle_restore')
+        # The restored database still refuses an unqualified request kind, a definition without an approval and policy mutation.
+        psql("INSERT INTO pol.action_request (id,tenant_id,version,created_at,updated_at,scope_id,action_key,payload_hash,payload,requested_by,state) SELECT gen_random_uuid(),tenant_id,1,now(),now(),scope_id,'SomethingUnqualified',repeat('7',64),'{}',requested_by,'SUBMITTED' FROM pol.action_request LIMIT 1;", db='b02_lifecycle_restore', failure='qualified native POL writer unavailable')
+        psql("UPDATE pol.policy_version SET policy_kind='x';", db='b02_lifecycle_restore', failure='identity is immutable')
+        psql("UPDATE pol.registered_definition SET family_key='x';", db='b02_lifecycle_restore', failure='identity is immutable')
+        lifecycle['restore']={'result':'normal dump restored; census, counts and fail-closed guards equal after restore','fk_unvalidated_over_total':restored_lifecycle_fks}
+        # Native genesis coordinator (signed intent -> verified -> native authority decision -> genesis route), then normal validated dump/restore.
+        psql('CREATE DATABASE b02_gcoord'); psql(migration, db='b02_gcoord')
+        gcoord = json.loads(subprocess.run(['node', str(root/'tests/genesis-coordinator-postgres.mjs'), str(socket_dir),
+            'b02_gcoord'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_gcoord_restore')
+        gcoord_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_gcoord']).stdout
+        assert 'NOT VALID' not in gcoord_dump and 'session_replication_role' not in gcoord_dump
+        psql(gcoord_dump, db='b02_gcoord_restore')
+        gcoord_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',g.id,g.tenant_id,g.scope_id,g.definition_hash,g.intent_digest,g.intent_actor_id,d.action_key,d.principal_id) x FROM pol.genesis_route g JOIN iam.scope_decision d ON d.id=g.authority_decision_id) q;"
+        assert psql(gcoord_census, db='b02_gcoord_restore')==psql(gcoord_census, db='b02_gcoord') and psql(gcoord_census, db='b02_gcoord_restore')!=''
+        restored_gcoord_fks = psql(fk_state, db='b02_gcoord_restore')
+        assert restored_gcoord_fks.startswith('0/') and restored_gcoord_fks==psql(fk_state, db='b02_gcoord'), restored_gcoord_fks
+        psql("UPDATE pol.genesis_route SET intent_digest=repeat('0',64);", db='b02_gcoord_restore', failure='identity is immutable')
+        gcoord['restore']={'result':'normal dump restored; route and authority decision census equal; immutability enforced after restore','fk_unvalidated_over_total':restored_gcoord_fks}
+        # Server-resolved workspaces (session listing) and the native settings authority + route + store, then a normal validated dump/restore.
+        psql('CREATE DATABASE b02_workspace'); psql(migration, db='b02_workspace')
+        workspace = json.loads(subprocess.run(['node', str(root/'tests/workspace-postgres.mjs'), str(socket_dir),
+            'b02_workspace'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_settings'); psql(migration, db='b02_settings')
+        settings_authority = json.loads(subprocess.run(['node', str(root/'tests/settings-authority-postgres.mjs'), str(socket_dir),
+            'b02_settings'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_settings_restore')
+        settings_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_settings']).stdout
+        assert 'NOT VALID' not in settings_dump and 'session_replication_role' not in settings_dump
+        psql(settings_dump, db='b02_settings_restore')
+        settings_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',v.id,v.tenant_id,v.action_key,v.version_no,v.state,v.chain,v.actor_id,v.authority_decision_id,d.principal_id,d.action_key,d.reason_code,a.chain) AS x FROM pol.approval_settings_version v JOIN pol.approval_settings_audit a ON a.version_id=v.id JOIN iam.scope_decision d ON d.id=v.authority_decision_id) q;"
+        assert psql(settings_census, db='b02_settings_restore')==psql(settings_census, db='b02_settings') and psql(settings_census, db='b02_settings_restore')!=''
+        restored_settings_fks = psql(fk_state, db='b02_settings_restore')
+        assert restored_settings_fks.startswith('0/') and restored_settings_fks==psql(fk_state, db='b02_settings'), restored_settings_fks
+        psql("UPDATE pol.approval_settings_version SET state='PROPOSED';", db='b02_settings_restore', failure='identity is immutable')
+        settings_authority['restore']={'result':'normal dump restored; proposal, audit and native decision census equal; history immutable after restore','fk_unvalidated_over_total':restored_settings_fks}
+        # CP06: end-to-end settings workflow (proposal -> review -> publication -> adoption -> effective -> enforcement), then a normal validated dump/restore.
+        psql('CREATE DATABASE b02_workflow'); psql(migration, db='b02_workflow')
+        settings_workflow = json.loads(subprocess.run(['node', str(root/'tests/settings-workflow-postgres.mjs'), str(socket_dir),
+            'b02_workflow'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_workflow_restore')
+        workflow_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_workflow']).stdout
+        assert 'NOT VALID' not in workflow_dump and 'session_replication_role' not in workflow_dump
+        psql(workflow_dump, db='b02_workflow_restore')
+        workflow_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',p.id,p.settings_version_id,p.policy_version_id,p.proposal_digest,p.artifact_hash,p.actor_id,a.id,a.assignment_digest,a.adopted_by) AS x FROM pol.settings_publication p LEFT JOIN pol.settings_adoption a ON a.publication_id=p.id) q;"
+        assert psql(workflow_census, db='b02_workflow_restore')==psql(workflow_census, db='b02_workflow') and psql(workflow_census, db='b02_workflow_restore')!=''
+        restored_workflow_fks = psql(fk_state, db='b02_workflow_restore')
+        assert restored_workflow_fks.startswith('0/') and restored_workflow_fks==psql(fk_state, db='b02_workflow'), restored_workflow_fks
+        psql("UPDATE pol.settings_adoption SET observed_at='1';", db='b02_workflow_restore', failure='identity is immutable')
+        settings_workflow['restore']={'result':'normal dump restored; publication and adoption census equal; history immutable after restore','fk_unvalidated_over_total':restored_workflow_fks}
+        # CP06: real Chromium (390px and desktop, en/bn/mixed) against the real server, route, PG store and native authority on this database.
+        psql('CREATE DATABASE b02_live'); psql(migration, db='b02_live')
+        live = subprocess.run([sys.executable, str(root/'tests/settings_live.py'), str(socket_dir), 'b02_live'], check=True, capture_output=True, text=True, env={**os.environ, 'PGPASSFILE': os.devnull}, cwd=root)
+        settings_live_browser = json.loads(live.stdout.strip().splitlines()[-1])
+        # CP06 R1: the actual runtime composition over real PostgreSQL and real HTTP.
+        psql('CREATE DATABASE b02_runtime'); psql(migration, db='b02_runtime')
+        runtime_compose = json.loads(subprocess.run(['node', str(root/'tests/runtime-compose.mjs'), str(socket_dir),
+            'b02_runtime'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        # CP07: restricted runtime. Both PostgreSQL tests connect ONLY as actual least-privilege LOGIN roles; each database is then dumped WITH owners
+        # (the c10_* roles pre-exist in the cluster) and restored: ownership, ACLs, RLS policies, SECURITY DEFINER flags and search paths must be identical,
+        # constraints validated, and the restricted behaviour must hold on the restored copy.
+        owner_census = """SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (
+          SELECT 'fn:'||p.oid::regprocedure::text||':'||pg_get_userbyid(p.proowner)||':'||p.prosecdef||':'||coalesce(array_to_string(p.proconfig,','),'')||':'||coalesce(p.proacl::text,'') AS x
+            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation')
+            AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='i') -- implicit range/multirange members: pg_dump never carries their ACLs; schema USAGE (not granted to PUBLIC) is what bounds them
+          UNION ALL SELECT 'policy:'||schemaname||'.'||tablename||':'||policyname||':'||roles::text||':'||cmd||':'||coalesce(qual,'')||':'||coalesce(with_check,'') FROM pg_policies
+          UNION ALL SELECT 'tbl:'||c.oid::regclass::text||':'||pg_get_userbyid(c.relowner)||':'||c.relrowsecurity||':'||c.relforcerowsecurity||':'||coalesce(c.relacl::text,'')
+            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation')) q;"""
+        def restricted_restore(source, target, census):
+            psql(f'CREATE DATABASE {target}')
+            dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres',source]).stdout  # WITH owners
+            assert 'NOT VALID' not in dump and 'session_replication_role' not in dump and 'OWNER TO c10_definer' in dump
+            psql(dump, db=target)
+            assert psql(owner_census, db=target)==psql(owner_census, db=source) and psql(owner_census, db=target)!=''
+            census_value = psql(census, db=target)
+            assert census_value==psql(census, db=source) and census_value!='', census
+            fks = psql(fk_state, db=target)
+            assert fks.startswith('0/') and fks==psql(fk_state, db=source), fks
+            assert psql("SELECT count(*) FROM pg_roles WHERE rolname LIKE 'c10_%' AND (rolsuper OR rolbypassrls);", db=target)=='0'
+            assert psql("SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.prosecdef AND "
+                        "(has_function_privilege('public',p.oid,'EXECUTE') OR NOT (coalesce(p.proconfig,'{}')::text[] @> ARRAY['search_path=pg_catalog, pg_temp']));", db=target)=='0'
+            # behaviour on the restored copy, as the actual restricted roles
+            psql("SET ROLE c10_app_writer; SELECT count(*) FROM iam.principal;", db=target, failure='permission denied')
+            psql("SET ROLE c10_app_writer; INSERT INTO pol.settings_adoption DEFAULT VALUES;", db=target, failure='permission denied')
+            psql("SET ROLE c10_app_reader; SELECT * FROM api.workspaces('no-such-subject');", db=target)
+            psql("SET ROLE c10_app_reader; SELECT api.settings_append('x','{}'::jsonb,'{}'::jsonb);", db=target, failure='permission denied')
+            return {'owner_acl_policy_census_equal': True, 'row_census_equal': True, 'fk_unvalidated_over_total': fks, 'restricted_behaviour_after_restore': True}
+        psql('CREATE DATABASE b02_restricted'); psql(migration, db='b02_restricted')
+        restricted_runtime = json.loads(subprocess.run(['node', str(root/'tests/restricted-runtime-postgres.mjs'), str(socket_dir),
+            'b02_restricted'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        restricted_runtime['restore'] = restricted_restore('b02_restricted', 'b02_restricted_restore',
+            "SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',v.id,v.tenant_id,v.action_key,v.version_no,v.state,v.chain,v.actor_id) AS x FROM pol.approval_settings_version v UNION ALL SELECT concat_ws(',','pub',p.id,p.settings_version_id,p.policy_version_id) FROM pol.settings_publication p UNION ALL SELECT concat_ws(',','ad',a.id,a.publication_id) FROM pol.settings_adoption a UNION ALL SELECT concat_ws(',','end',t.id,t.settings_version_id,t.seq,t.kind) FROM pol.settings_termination t) q;")
+        psql('CREATE DATABASE b02_enforcement'); psql(migration, db='b02_enforcement')
+        enforcement = json.loads(subprocess.run(['node', str(root/'tests/enforcement-postgres.mjs'), str(socket_dir),
+            'b02_enforcement'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        enforcement['restore'] = restricted_restore('b02_enforcement', 'b02_enforcement_restore',
+            "SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',e.id,e.tenant_id,e.effect_digest,e.outcome) AS x FROM pol.effect_enforcement e UNION ALL SELECT concat_ws(',','end',t.id,t.seq,t.kind) FROM pol.settings_termination t UNION ALL SELECT concat_ws(',','ad',a.id,a.publication_id) FROM pol.settings_adoption a) q;")
+        # CR-B02-MC-CP07-B1B3-REMEDIATION-01: authority isolation, withdrawal protection and the restricted approval workflow on real PostgreSQL.
+        psql('CREATE DATABASE b02_remediation'); psql(migration, db='b02_remediation')
+        remediation = json.loads(subprocess.run(['node', str(root/'tests/remediation-postgres.mjs'), str(socket_dir),
+            'b02_remediation'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        # Authenticated trust-setup route over real HTTP and the real trust store (public keys only, DB ceremony roles).
+        psql('CREATE DATABASE b02_trust_setup'); psql(migration, db='b02_trust_setup')
+        trust_setup = json.loads(subprocess.run(['node', str(root/'tests/trust-setup-postgres.mjs'), str(socket_dir),
+            'b02_trust_setup'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        # Migration 030 (trust keys under the 016 ceremony contract) on real PostgreSQL, then a normal validated dump/restore.
+        psql('CREATE DATABASE b02_trust'); psql(migration, db='b02_trust')
+        trust = json.loads(subprocess.run(['node', str(root/'tests/trust-anchor-postgres.mjs'), str(socket_dir),
+            'b02_trust'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_trust_restore')
+        trust_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_trust']).stdout
+        assert 'NOT VALID' not in trust_dump and 'session_replication_role' not in trust_dump
+        psql(trust_dump, db='b02_trust_restore')
+        trust_census="SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',id,principal_id,key_id,provenance,root_trust_record_id,encode(public_key_spki,'hex')) x FROM sas.platform_trust_key UNION ALL SELECT concat_ws(',',id,key_ref,seq,event_kind,actor_id,coalesce(witness_id::text,''),chain) FROM sas.platform_trust_key_event) q;"
+        assert psql(trust_census, db='b02_trust_restore')==psql(trust_census, db='b02_trust') and psql(trust_census, db='b02_trust_restore')!=''
+        restored_trust_fks = psql(fk_state, db='b02_trust_restore')
+        assert restored_trust_fks.startswith('0/') and restored_trust_fks==psql(fk_state, db='b02_trust'), restored_trust_fks
+        assert psql("SELECT count(*) FROM sas.platform_trust_key k WHERE sas.platform_trust_key_active(k.key_id, now());", db='b02_trust_restore')==psql("SELECT count(*) FROM sas.platform_trust_key k WHERE sas.platform_trust_key_active(k.key_id, now());", db='b02_trust')
+        psql("UPDATE sas.platform_trust_key SET provenance='OPERATIONAL';", db='b02_trust_restore', failure='identity is immutable')
+        psql("INSERT INTO sas.platform_trust_key (id,principal_id,key_id,algorithm,public_key_spki,provenance,root_trust_record_id,enrolled_by,possession_proof_digest,created_at) SELECT gen_random_uuid(),principal_id,repeat('1',64),'ed25519',public_key_spki,'SYNTHETIC_TEST',root_trust_record_id,enrolled_by,possession_proof_digest,now() FROM sas.platform_trust_key LIMIT 1;", db='b02_trust_restore', failure='synthetic trust keys are test-only')
+        trust['restore']={'result':'normal dump restored; active-key set equal; immutability and synthetic guard enforced after restore','fk_unvalidated_over_total':restored_trust_fks}
+        authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
         psql('CREATE DATABASE b01_restore;')
         psql(dump,db='b01_restore')
@@ -118,7 +326,7 @@ def run_suite(socket_dir):
         psql(r'\set seed_legal_entity false' + '\n' + entities, db='b01_restore')
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':
