@@ -33,11 +33,13 @@ export interface SettingsLifecycleDeps {
   requestPolicyPublication?(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;proofId:string;effectiveFrom:Date;effectiveTo:Date|null;reviewUntil:Date;quorum:number}):Promise<{requestId:string;stageId:string}>;
   castReview?(i:{authorization:string;tenantId:string;requestId:string;decision:'APPROVE'|'REJECT'|'RETURN';reason:string}):Promise<{decisionId:string;stageState:string;requestState:string}>;
   registerDefinition?(i:{authorization:string;tenantId:string;scopeId:string;approvalId:string;versionKey:string;schemaVersion:string;artifactId:string}):Promise<{definitionId:string}>;
+  // Read-only discoverability (migration 037): the workspace's registered actions and the caller's OWN capabilities. Absent => overview denied.
+  overview?(authorization:string,tenantId:string,scopeId:string):Promise<{actions:readonly {actionKey:string;subjectKind:string}[];capabilities:readonly string[]}>;
 }
 export interface RouteRequest {readonly method:string;readonly path:string;readonly authorization:string|undefined;readonly body:unknown}
 export interface RouteResponse {readonly status:number;readonly body:unknown}
 const PREFIX='/api/v1/approval-settings/';
-const OPS=new Set(['catalog','propose','withdraw','history','status','effective','lifecycle','publish','adopt','end','request-register','request-publish','vote','register']);
+const OPS=new Set(['overview','catalog','propose','withdraw','history','status','effective','lifecycle','publish','adopt','end','request-register','request-publish','vote','register']);
 const ISO=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const when=(v:unknown):Date|null=>typeof v==='string'&&ISO.test(v)&&!Number.isNaN(Date.parse(v))?new Date(v):null;
 const held:RouteResponse=Object.freeze({status:403,body:Object.freeze({code:'held',effect_refs:Object.freeze([])})});
@@ -57,6 +59,35 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
     if(typeof authorization!=='string'||!authorization.length)return noAuth;
     if(!plain(req.body))return invalid;
     const body=req.body;
+    if(op==='overview'){
+      // Browse summary of one server-listed workspace: every registered action with its current state. Each action is summarised only after the
+      // same READ authorization the single-action reads require; capabilities only steer which controls the browser shows (writes re-authorize).
+      if(!exact(body,['tenant_id','scope_id']))return invalid;
+      const {tenant_id:t,scope_id:sc}=body as Record<string,string>;
+      if(!isUuid(t)||!isUuid(sc))return invalid;
+      if(!deps.lifecycle?.overview)return held;
+      try{
+        const o=await deps.lifecycle.overview(authorization,t,sc);
+        const actions=[];
+        for(const a of o.actions){
+          if(typeof a.actionKey!=='string'||!key(a.actionKey))continue;
+          if(!(await deps.service.authorizeRead(authorization,t,sc,a.actionKey)))continue;
+          const h=await deps.service.history(t,sc,a.actionKey,authorization);
+          const st:SettingsStatus=await deps.service.status(t,sc,a.actionKey,deps.isEffective?v=>deps.isEffective!(v,authorization):undefined,authorization);
+          const e=await deps.lifecycle.effective(authorization,t,sc,a.actionKey);
+          const events=await deps.lifecycle.terminationHistory(authorization,t,sc,a.actionKey);
+          const lastEvent=events.length?events[events.length-1]:null;
+          const versions=h.status==='OK'?h.versions:[];
+          const latest=versions.length?versions[versions.length-1]:null;
+          const money=(p:Readonly<Record<string,unknown>>)=>({threshold_amount:p.threshold_amount,currency:p.currency});
+          actions.push({action_key:a.actionKey,subject_kind:a.subjectKind,status:st,versions:versions.length,
+            latest:latest?{version_no:latest.versionNo,state:latest.state,...money(latest.parameters as Record<string,unknown>)}:null,
+            effective:e?{version_no:e.versionNo,...money(e.parameters),effective_from:e.effectiveFrom.toISOString(),effective_to:e.effectiveTo?e.effectiveTo.toISOString():null}:null,
+            last_event:lastEvent?{kind:lastEvent.kind,reason:lastEvent.reason,at:lastEvent.at}:null});
+        }
+        return {status:200,body:{actions,capabilities:[...o.capabilities],effect_refs:[]}};
+      }catch{return held;}
+    }
     const EXTRA:Record<string,readonly string[]>={propose:['parameters'],publish:['settings_version_id','approval_id','rule_definition_id','proof_id','effective_from','effective_to','schema_version'],
       adopt:['publication_id'],end:['kind','reason'],'request-register':['settings_version_id','review_until','quorum'],
       'request-publish':['settings_version_id','proof_id','effective_from','effective_to','review_until','quorum'],vote:['request_id','decision','reason'],

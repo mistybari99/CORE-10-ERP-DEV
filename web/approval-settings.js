@@ -27,15 +27,36 @@ export function validateApprovalSettings(values, options = {}) {
   if (!wholeMinutes(values?.qualification_age_minutes, 52560000)) errors.push('qualification_age_minutes');
   return Object.freeze(errors);
 }
+const LABEL = v => v === undefined || (typeof v === 'string' && v.length > 0 && v.length <= 200);
 export function isWorkspaceList(value) {
   return Array.isArray(value) && value.every(w => w && typeof w === 'object' && !Array.isArray(w) &&
-    Object.keys(w).length === 2 && UUID.test(w.tenant_id) && UUID.test(w.scope_id));
+    Object.keys(w).every(k => ['tenant_id', 'scope_id', 'name', 'scope_kind'].includes(k)) && UUID.test(w.tenant_id) && UUID.test(w.scope_id) &&
+    LABEL(w.name) && LABEL(w.scope_kind));
+}
+// Human label for an action key: the locale's own label when one exists, otherwise the key made readable. The key stays the technical detail.
+export function actionLabel(key, strings) {
+  const own = strings && strings['action.' + key];
+  if (typeof own === 'string') return own;
+  const words = String(key).replace(/^demo\./, '').split(/[._-]+/).filter(Boolean).join(' ');
+  return words ? words[0].toUpperCase() + words.slice(1) : String(key);
+}
+// Which controls a capability set admits. Display only: every write is re-authorized by the server.
+const CAN = {submit: ['approval_settings.propose'], withdraw: ['approval_settings.withdraw'], publish: ['approval_settings.publish'], adopt: ['approval_settings.adopt'],
+  suspend: ['approval_settings.revoke'], revoke: ['approval_settings.revoke'], resume: ['approval_settings.resume'],
+  requestRegister: ['RegisterRuleDefinition'], register: ['RegisterRuleDefinition'], requestPublish: ['PublishPolicy'], approve: ['ReviewAction'], reject: ['ReviewAction']};
+export function allowedControls(capabilities) {
+  const has = new Set(Array.isArray(capabilities) ? capabilities : []);
+  return Object.fromEntries(Object.entries(CAN).map(([k, need]) => [k, need.some(c => has.has(c))]));
 }
 // session: {workspaces:[{tenant_id,scope_id}], post(op, body) -> Promise<{status, body}>} or null (preview only).
 export function mountApprovalSettings(root) {
   const find = selector => (root && typeof root.querySelector === 'function') ? root.querySelector(selector) : null;
   const form = find('#settings-form'), output = find('#settings-result'), list = find('#settings-errors'), check = find('#settings-check');
   if (!form || !output || !list || !check || !form.elements) return { render() {}, connect() {} };
+  const actionSelect = find('#settings-action'), overviewList = find('#settings-overview'), readOnlyNote = find('#settings-readonly'),
+    keyField = find('#settings-key-field'), editOnly = root && typeof root.querySelectorAll === 'function' ? [...root.querySelectorAll('[data-edit]')] : [];
+  // overview: {actions:[...], capabilities:[...]} for the selected workspace, or null when unavailable (then the earlier free-entry view stays).
+  let overview = null;
   const workspace = find('#settings-workspace'), load = find('#settings-load'), submit = find('#settings-submit'),
     withdraw = find('#settings-withdraw'), stateLine = find('#settings-state'), historyList = find('#settings-history'),
     alternative = find('input[value="independent.not_required"]');
@@ -64,6 +85,47 @@ export function mountApprovalSettings(root) {
     const flow = [lc.requestRegister, lc.requestPublish, lc.approve, lc.reject, lc.register];
     for (const node of [workspace, load, submit, withdraw, lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke, ...flow]) if (node) node.hidden = !live;
     for (const node of [lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke, ...flow]) if (node) node.disabled = !live || busy || !loaded;
+    const can = overview ? allowedControls(overview.capabilities) : null;
+    if (can) {
+      const named = {submit, withdraw, publish: lc.publish, adopt: lc.adopt, suspend: lc.suspend, resume: lc.resume, revoke: lc.revoke,
+        requestRegister: lc.requestRegister, register: lc.register, requestPublish: lc.requestPublish, approve: lc.approve, reject: lc.reject};
+      for (const [k, node] of Object.entries(named)) if (node && !can[k]) node.hidden = true;
+      const anyLifecycle = ['publish', 'adopt', 'suspend', 'resume', 'revoke', 'requestRegister', 'register', 'requestPublish', 'approve', 'reject'].some(k => can[k]);
+      if (lc.form) lc.form.hidden = !anyLifecycle;
+      for (const node of editOnly) node.hidden = !can.submit;
+      if (keyField) keyField.hidden = !can.submit;
+    } else {
+      if (lc.form) lc.form.hidden = false;
+      for (const node of editOnly) node.hidden = false;
+      if (keyField) keyField.hidden = false;
+    }
+    const browseOnly = !!can && !Object.values(can).some(Boolean);
+    if (readOnlyNote) readOnlyNote.hidden = !browseOnly;
+    if (actionSelect) {
+      actionSelect.hidden = !overview || !overview.actions.length;
+      for (const option of actionSelect.options) { const a = overview?.actions.find(x => x.action_key === option.value); if (a && strings) option.textContent = actionLabel(a.action_key, strings); }
+      if (actionSelect.value !== actionKey() && [...actionSelect.options].some(o => o.value === actionKey())) actionSelect.value = actionKey();
+    }
+    if (overviewList) {
+      overviewList.replaceChildren();
+      if (overview && strings) {
+        if (!overview.actions.length) { const item = document.createElement('li'); item.textContent = strings.overviewNone; overviewList.append(item); }
+        for (const a of overview.actions) {
+          const item = document.createElement('li'), title = document.createElement('strong'), detail = document.createElement('span'), tech = document.createElement('small');
+          title.textContent = actionLabel(a.action_key, strings);
+          // A suspension or revocation ends effect; show it as such rather than as a pending proposal.
+          const ended = a.status !== 'EFFECTIVE' && a.last_event && (a.last_event.kind === 'SUSPEND' || a.last_event.kind === 'REVOKE');
+          const state = ended ? (a.last_event.kind === 'SUSPEND' ? strings.stateSuspended : strings.stateRevoked) + ' — ' + a.last_event.reason
+            : a.status === 'EFFECTIVE' ? strings.stateEffective : a.status === 'PROPOSED' ? strings.stateProposed : strings.stateSetup;
+          const money = x => x && x.currency && x.threshold_amount ? x.currency + ' ' + x.threshold_amount : '';
+          detail.textContent = ' · ' + state + (a.effective ? ' · ' + strings.overviewLimit + ' ' + money(a.effective) + ' · v' + a.effective.version_no : '') +
+            (a.latest && a.latest.state === 'PROPOSED' ? ' · ' + strings.overviewPending + ' v' + a.latest.version_no + ' ' + money(a.latest) : '');
+          tech.textContent = ' (' + a.action_key + ')';
+          item.dataset.status = ended ? a.last_event.kind : (a.status ?? '');
+          item.append(title, detail, tech); overviewList.append(item);
+        }
+      }
+    }
     if (lc.effective && strings) lc.effective.textContent = effective
       ? strings.lcEffective + ': v' + effective.version_no + ' · ' + effective.parameters.currency + ' ' + effective.parameters.threshold_amount + ' · ' + strings.lcFrom + ' ' + effective.effective_from +
         ' · ' + (effective.effective_to ? strings.lcUntil + ' ' + effective.effective_to : strings.lcOpen)
@@ -113,6 +175,23 @@ export function mountApprovalSettings(root) {
     events = life?.status === 200 && Array.isArray(life.body?.events) ? life.body.events : [];
     loaded = true; message = null; last = null; show();
   };
+  // Load the browse summary of the selected workspace, fill the action list and open the first action. On refusal the free-entry view stays.
+  const loadOverview = async () => {
+    const target = selected();
+    overview = null;
+    if (actionSelect) actionSelect.replaceChildren();
+    if (!session || !target) return show();
+    let reply = null;
+    try { reply = await session.post('overview', { tenant_id: target.tenant_id, scope_id: target.scope_id }); } catch { reply = null; }
+    if (selected() !== target) return;
+    const body = reply?.status === 200 ? reply.body : null;
+    if (!body || !Array.isArray(body.actions) || !Array.isArray(body.capabilities) || !body.actions.every(a => a && typeof a.action_key === 'string' && validActionKey(a.action_key))) return show();
+    overview = { actions: body.actions, capabilities: body.capabilities.filter(c => typeof c === 'string') };
+    if (actionSelect) for (const a of overview.actions) { const option = document.createElement('option'); option.value = a.action_key; option.textContent = a.action_key; actionSelect.append(option); }
+    if (overview.actions.length && form.elements.action_key && !overview.actions.some(a => a.action_key === actionKey())) form.elements.action_key.value = overview.actions[0].action_key;
+    show();
+    if (overview.actions.length && validActionKey(actionKey())) await refresh();
+  };
   // The newest proposal still open is what publication targets; the server re-checks that it is the newest and that it was independently approved.
   const latestProposal = () => { const open = versions.filter(v => v.state === 'PROPOSED'); return open.length ? open[open.length - 1] : null; };
   const isoOrNull = text => text === '' ? null : text;
@@ -159,7 +238,11 @@ export function mountApprovalSettings(root) {
   form.addEventListener('submit', event => event.preventDefault());
   check.addEventListener('click', () => { message = null; last = validateApprovalSettings(read(), { allowAlternative }); show(); });
   form.addEventListener('input', () => { last = null; message = null; show(); });
-  if (workspace) workspace.addEventListener('change', () => { loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; message = null; show(); });
+  if (workspace) workspace.addEventListener('change', () => { loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; message = null; show(); void loadOverview(); });
+  if (actionSelect) actionSelect.addEventListener('change', () => {
+    if (!form.elements.action_key) return;
+    form.elements.action_key.value = actionSelect.value; loaded = false; status = null; versions = []; effective = null; events = []; message = null; show(); void refresh();
+  });
   if (form.elements.action_key) form.elements.action_key.addEventListener('input', () => { loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; show(); });
   if (load) load.addEventListener('click', () => { void refresh(); });
   if (submit) submit.addEventListener('click', async () => {
@@ -181,9 +264,12 @@ export function mountApprovalSettings(root) {
       loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; message = null;
       if (workspace) {
         workspace.replaceChildren();
-        (session?.workspaces ?? []).forEach((w, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = w.tenant_id.slice(0, 8) + ' / ' + w.scope_id.slice(0, 8); workspace.append(option); });
+        (session?.workspaces ?? []).forEach((w, index) => { const option = document.createElement('option'); option.value = String(index);
+          option.textContent = w.name ? w.name : w.tenant_id.slice(0, 8) + ' / ' + w.scope_id.slice(0, 8); workspace.append(option); });
       }
+      overview = null;
       show();
+      void loadOverview();
     },
   };
 }

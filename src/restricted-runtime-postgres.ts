@@ -143,8 +143,16 @@ export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:(
     },
     async workspaces(authorization:string){
       const s=await subjectOf(verify,authorization);
-      const rows=await sql<{tenant_id:string;scope_id:string}[]>`SELECT * FROM api.workspaces(${s})`;
-      return Object.freeze(rows.map(r=>Object.freeze({tenant_id:r.tenant_id,scope_id:r.scope_id})));
+      // Display labels come from the subject's own current memberships (migration 037); they authorize nothing.
+      const rows=await sql<{tenant_id:string;scope_id:string;tenant_name:string;scope_kind:string}[]>`SELECT * FROM api.workspace_overview(${s})`;
+      return Object.freeze(rows.map(r=>Object.freeze({tenant_id:r.tenant_id,scope_id:r.scope_id,name:r.tenant_name,scope_kind:r.scope_kind})));
+    },
+    async overview(authorization:string,tenantId:string,scopeId:string){
+      const s=await subjectOf(verify,authorization);
+      const actions=await sql<{action_key:string;subject_kind:string}[]>`SELECT * FROM api.settings_actions(${s},${tenantId}::uuid,${scopeId}::uuid)`;
+      const caps=await sql<{action_key:string}[]>`SELECT * FROM api.settings_capabilities(${s},${tenantId}::uuid,${scopeId}::uuid)`;
+      return Object.freeze({actions:Object.freeze(actions.map(a=>Object.freeze({actionKey:a.action_key,subjectKind:a.subject_kind}))),
+        capabilities:Object.freeze(caps.map(c=>c.action_key))});
     },
   };
 }
