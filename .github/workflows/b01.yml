@@ -1,4 +1,4 @@
-name: B02 CP08 accepted-tree verification
+name: B02 Protected DEV release verification
 on:
   workflow_dispatch:
     inputs:
@@ -39,7 +39,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = 3ba4e63f5706a0fdf3cce977a269b577bb974f23
           git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
-          git diff --exit-code "$PRODUCT_SHA" HEAD -- . ':(exclude).github/workflows/b01.yml'
+          # Release adapter only: beyond the accepted product tree, nothing may change except the CI workflow, the host-neutral
+          # handler extraction in src/server.ts, the Worker/Supabase release tooling under deploy/ and its runbook.
+          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '\.github/workflows/b01\.yml|src/server\.ts|deploy/.+|docs/B02_PROTECTED_DEV_RELEASE\.md' || true)"
+          test -z "$changed" || { printf 'Unexpected change: %s\n' $changed; exit 1; }
+          git diff --stat "$PRODUCT_SHA" HEAD
           git log -1 --format='Reviewed commit %H tree %T'
           git log -1 --format='Candidate product %H tree %T' "$PRODUCT_SHA"
       - name: Install pinned CI toolchain
@@ -50,7 +54,8 @@ jobs:
             postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 \
             supabase/gotrue@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f \
             node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 \
-            ghcr.io/gitleaks/gitleaks@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4
+            ghcr.io/gitleaks/gitleaks@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4 \
+            supabase/postgres@sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7
           do
             docker --host=unix:///var/run/docker.sock pull "$image"
             docker --host=unix:///var/run/docker.sock image inspect --format '{{json .RepoDigests}}' "$image"
@@ -58,5 +63,15 @@ jobs:
           docker --host=unix:///var/run/docker.sock version
       - name: Install pinned development tools
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Verify B02 (tools/verify.py on the accepted CP08 tree)
+      - name: Verify B02 (tools/verify.py)
         run: python3 tools/verify.py
+      - name: Build and typecheck the Worker adapter (no credentials; dry run only)
+        working-directory: deploy/worker
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          chmod +x node_modules/@cloudflare/workerd-linux-64/bin/workerd
+          node build-assets.mjs
+          ../../node_modules/.bin/tsc -p tsconfig.json
+          npx wrangler deploy --dry-run --outdir dist
+      - name: Supabase release rehearsal and Worker equivalence (deploy/release-check.py)
+        run: python3 deploy/release-check.py
