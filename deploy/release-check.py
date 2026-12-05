@@ -43,8 +43,10 @@ try:
         return fp7, psql(db, file='/tmp/fp.sql').stdout
     fps = {}
     suites = {'restricted-runtime':'restricted_runtime_postgres','enforcement':'enforcement_postgres','remediation':'remediation_postgres','settings-workflow':'settings_workflow_postgres'}
+    for t in suites: fps[t] = migrate('rel_'+t.replace('-','_'))   # all units first: the unit refuses pre-existing c10 members
+    fps['postgres'] = migrate('postgres')
     for t, key in suites.items():
-        db = 'rel_'+t.replace('-','_'); fps[t] = migrate(db)
+        db = 'rel_'+t.replace('-','_')
         admin_drill = t in ('restricted-runtime','enforcement')   # these suites revoke/alter objects owned by c10_definer as the administrator
         if admin_drill: psql('postgres', 'GRANT c10_definer TO postgres WITH INHERIT TRUE, SET TRUE')
         try:
@@ -55,7 +57,6 @@ try:
         if r.returncode: raise RuntimeError(t+': '+r.stderr[-800:])
         got = json.loads(r.stdout); ref = {k: v for k, v in fixture[key].items() if k != 'restore'}
         out[t] = 'identical_to_accepted_receipt' if got == ref else {'diff': sorted(k for k in set(got)|set(ref) if got.get(k) != ref.get(k))}
-    fps['postgres'] = migrate('postgres')
     out['fingerprint_001_007_stable'] = len({v[0] for v in fps.values()}) == 1
     out['fingerprint_036_stable'] = len({fps[k][1] for k in ('restricted-runtime','postgres','remediation')}) == 1
     facts = psql('postgres', """SELECT json_build_object(

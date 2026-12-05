@@ -50,7 +50,8 @@ function responseSink(): { res: ServerResponse; done: Promise<Response> } {
 
 export default {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-    const config = readRuntimeConfig(env);
+    // The Owner ceremony connection is never available on the Worker, whatever the environment holds.
+    const config = readRuntimeConfig({ ...env, C10_CEREMONY_DATABASE_URL: undefined });
     let handler = createHandler(undefined, { readResource });
     let close: (() => Promise<void>) | undefined;
     if (config) {

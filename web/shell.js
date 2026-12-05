@@ -15,6 +15,7 @@ let checkVersion = 0;
 // True while a user-initiated sign-in or sign-out is still running (including its own access check). Provider events from that
 // action must not re-open the form or cancel its check midway; the action renders its own final state.
 let authActionPending = false;
+let signOutDuringAction = false; // a SIGNED_OUT seen during an action is re-checked when the action ends
 let accessCheckPending = false;
 let auth = null;
 let providerSignedIn = false;
@@ -88,6 +89,7 @@ async function checkAccess() {
         headers: provider.dataset.key ? { apikey: provider.dataset.key } : {},
       });
       auth.onAuthStateChange(event => {
+        if (event === 'SIGNED_OUT' && authActionPending) signOutDuringAction = true;
         if (event === 'SIGNED_OUT' && !authActionPending) {
           ++checkVersion;
           accessCheckPending = false;
@@ -142,7 +144,7 @@ signIn.addEventListener('submit',async event=>{
     signIn.elements.email.value='';
     await checkAccess();
   } catch { stage='signinError'; }
-  finally { authActionPending = false; render(); }
+  finally { authActionPending = false; if (signOutDuringAction) { signOutDuringAction = false; void checkAccess(); } else render(); }
 });
 signOut.addEventListener('click',async ()=>{
   if (!auth || stage==='loading' || authActionPending) return;
@@ -156,7 +158,7 @@ signOut.addEventListener('click',async ()=>{
     providerSignedIn = false; approvalSettings.connect(null);
     await checkAccess();
   } catch { stage='error'; }
-  finally { authActionPending = false; render(); }
+  finally { authActionPending = false; if (signOutDuringAction) { signOutDuringAction = false; void checkAccess(); } else render(); }
 });
 retry.addEventListener('click',()=>catalogs ? checkAccess() : initialize());
 // Navigation or a restored browser page must obtain a current disclosure.
