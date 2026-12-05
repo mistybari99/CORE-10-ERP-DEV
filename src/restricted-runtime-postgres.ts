@@ -145,7 +145,7 @@ export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:(
       const s=await subjectOf(verify,authorization);
       // Display labels come from the subject's own current memberships (migration 037); they authorize nothing.
       const rows=await sql<{tenant_id:string;scope_id:string;tenant_name:string;scope_kind:string}[]>`SELECT * FROM api.workspace_overview(${s})`;
-      return Object.freeze(rows.map(r=>Object.freeze({tenant_id:r.tenant_id,scope_id:r.scope_id,name:r.tenant_name,scope_kind:r.scope_kind})));
+      return Object.freeze(rows.map(r=>Object.freeze({tenant_id:r.tenant_id,scope_id:r.scope_id,name:(r.tenant_name||'').slice(0,200)||undefined,scope_kind:(r.scope_kind||'').slice(0,40)||undefined})));
     },
     async overview(authorization:string,tenantId:string,scopeId:string){
       const s=await subjectOf(verify,authorization);

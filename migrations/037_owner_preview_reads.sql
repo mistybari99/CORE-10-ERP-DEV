@@ -16,8 +16,9 @@ BEGIN
 END $$;
 
 -- Registered approval-settings actions of one workspace. Gated exactly like api.action_subject_kind: any current settings authority.
+-- VOLATILE like every live reader since migration 036 (B1): the query sees the snapshot taken after the authority barrier.
 CREATE FUNCTION api.settings_actions(p_subject text, p_tenant uuid, p_scope uuid) RETURNS TABLE (action_key text, subject_kind text)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 BEGIN
     PERFORM api._any_settings(p_subject,p_tenant,p_scope);
@@ -27,7 +28,7 @@ END $$;
 -- Which settings/workflow actions the subject itself currently holds in this workspace (to show or hide controls only; every write is
 -- still re-authorized by its own api.* function). Same gate as above; reports only the caller's own facts.
 CREATE FUNCTION api.settings_capabilities(p_subject text, p_tenant uuid, p_scope uuid) RETURNS TABLE (action_key text)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 BEGIN
     PERFORM api._any_settings(p_subject,p_tenant,p_scope);

@@ -17,12 +17,18 @@ out = [f"-- CORE 10 Protected DEV increment: {target.name} onto the verified 001
 for i, f in enumerate(prior, 1):
     out.append(f"IF NOT EXISTS (SELECT FROM foundation.migration WHERE sequence={i} AND name='{f.name}' AND sha256='{sha256(f.read_bytes()).hexdigest()}') "
                f"THEN RAISE EXCEPTION 'ledger mismatch {f.name}'; END IF;")
+out.append("IF EXISTS (SELECT FROM pg_roles WHERE rolname IN ('c10_definer','c10_app_writer','c10_app_reader') AND (rolsuper OR rolbypassrls OR rolcanlogin "
+           "OR rolcreaterole OR rolcreatedb OR rolreplication)) THEN RAISE EXCEPTION 'c10 role has unsafe attributes'; END IF;")
+out.append("IF EXISTS (SELECT FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE r.rolname='c10_definer' AND a.member=(SELECT oid FROM pg_roles WHERE rolname=current_user) "
+           "AND (a.inherit_option OR a.set_option)) THEN RAISE EXCEPTION 'migration owner already holds c10_definer INHERIT/SET'; END IF;")
 out += ["END $pre$;", "GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;  -- this unit only; revoked below",
         f"-- ===== {target.name}", target.read_text('utf-8'),
         f"INSERT INTO foundation.migration(sequence,name,sha256) VALUES ({n},'{target.name}','{sha256(target.read_bytes()).hexdigest()}');",
         "REVOKE c10_definer FROM CURRENT_USER;",
         f"DO $post$ BEGIN IF (SELECT count(*) FROM foundation.migration) <> {n} OR (SELECT max(sequence) FROM foundation.migration) <> {n} "
-        "THEN RAISE EXCEPTION 'unknown migration in database'; END IF; END $post$;"]
+        "THEN RAISE EXCEPTION 'unknown migration in database'; END IF; "
+        "IF EXISTS (SELECT FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE r.rolname='c10_definer' AND a.member=(SELECT oid FROM pg_roles WHERE rolname=current_user) "
+        "AND (a.inherit_option OR a.set_option)) THEN RAISE EXCEPTION 'temporary c10_definer grant not revoked'; END IF; END $post$;"]
 unit = "\n".join(out) + "\n"
 assert not any(l.lstrip().startswith('\\') for l in unit.splitlines()), 'psql meta-command in unit'
 Path(sys.argv[2]).write_text(unit)
