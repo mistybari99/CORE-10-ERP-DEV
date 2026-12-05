@@ -12,6 +12,9 @@ const signOut = document.querySelector('#sign-out');
 const availability = document.querySelector('#availability');
 let showAvailability = false;
 let checkVersion = 0;
+// True while a user-initiated sign-in or sign-out is still running (including its own access check). Provider events from that
+// action must not re-open the form or cancel its check midway; the action renders its own final state.
+let authActionPending = false;
 let accessCheckPending = false;
 let auth = null;
 let providerSignedIn = false;
@@ -50,8 +53,8 @@ function render() {
   for (const node of document.querySelectorAll('[data-key]')) node.textContent=strings[node.dataset.key];
   status.textContent=strings[stage];
   document.querySelector('#explanation').textContent=strings[stage+'Detail'];
-  signIn.hidden=!auth || providerSignedIn || stage==='loading';
-  signOut.hidden=!auth || !providerSignedIn || stage==='loading';
+  signIn.hidden=!auth || providerSignedIn || stage==='loading' || authActionPending;
+  signOut.hidden=!auth || !providerSignedIn || stage==='loading' || authActionPending;
   retry.hidden=stage!=='error' && stage!=='signedIn';
   retry.textContent=stage==='signedIn' ? strings.recheck : strings.retry;
   approvalSettings.render(strings);
@@ -85,7 +88,7 @@ async function checkAccess() {
         headers: provider.dataset.key ? { apikey: provider.dataset.key } : {},
       });
       auth.onAuthStateChange(event => {
-        if (event === 'SIGNED_OUT') {
+        if (event === 'SIGNED_OUT' && !authActionPending) {
           ++checkVersion;
           accessCheckPending = false;
           showAvailability = false;
@@ -127,7 +130,8 @@ selector.addEventListener('change',()=>{
 });
 signIn.addEventListener('submit',async event=>{
   event.preventDefault();
-  if (!auth || stage==='loading') return;
+  if (!auth || stage==='loading' || authActionPending) return;
+  authActionPending = true;
   const email=signIn.elements.email.value;
   const password=signIn.elements.password.value;
   signIn.elements.password.value='';
@@ -137,18 +141,22 @@ signIn.addEventListener('submit',async event=>{
     if (result.error) throw new Error('signin_failed');
     signIn.elements.email.value='';
     await checkAccess();
-  } catch { stage='signinError'; render(); }
+  } catch { stage='signinError'; }
+  finally { authActionPending = false; render(); }
 });
 signOut.addEventListener('click',async ()=>{
-  if (!auth || stage==='loading') return;
+  if (!auth || stage==='loading' || authActionPending) return;
+  authActionPending = true;
   ++checkVersion;
   showAvailability=false;
   stage='loading'; render();
   try {
     const result=await auth.signOut({scope:'local'});
     if (result.error) throw new Error('signout_failed');
+    providerSignedIn = false; approvalSettings.connect(null);
     await checkAccess();
-  } catch { stage='error'; render(); }
+  } catch { stage='error'; }
+  finally { authActionPending = false; render(); }
 });
 retry.addEventListener('click',()=>catalogs ? checkAccess() : initialize());
 // Navigation or a restored browser page must obtain a current disclosure.
