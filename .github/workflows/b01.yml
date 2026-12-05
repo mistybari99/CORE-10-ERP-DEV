@@ -42,8 +42,8 @@ jobs:
           # Release adapter only: beyond the accepted product tree, nothing may change except the CI workflow, the host-neutral
           # handler extraction in src/server.ts, the sign-in/sign-out race fix in web/shell.js,
           # the hosted-platform schema scoping in migrations/034_restricted_runtime.sql, the Worker/Supabase release tooling under deploy/ and its runbook.
-          # CR-B02-MC-OWNER-PREVIEW-USABILITY-01 (Master Control Room 04): exactly eight further paths for the Owner preview usability correction.
-          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '\.github/workflows/b01\.yml|src/server\.ts|web/shell\.js|migrations/034_restricted_runtime\.sql|deploy/.+|docs/B02_PROTECTED_DEV_RELEASE\.md|migrations/037_owner_preview_reads\.sql|src/approval-settings-route\.ts|src/restricted-runtime-postgres\.ts|web/approval-settings\.js|web/index\.html|web/styles\.css|web/locales\.json|tests/owner-preview\.test\.mjs' || true)"
+          # CR-B02-MC-OWNER-PREVIEW-USABILITY-01 (Master Control Room 04): exactly ten further paths for the Owner preview usability correction (the last two add the read-only 'overview' route to the receipt route pin).
+          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '\.github/workflows/b01\.yml|src/server\.ts|web/shell\.js|migrations/034_restricted_runtime\.sql|deploy/.+|docs/B02_PROTECTED_DEV_RELEASE\.md|migrations/037_owner_preview_reads\.sql|src/approval-settings-route\.ts|src/restricted-runtime-postgres\.ts|web/approval-settings\.js|web/index\.html|web/styles\.css|web/locales\.json|tests/owner-preview\.test\.mjs|tools/b02_gates\.py|tests/fixtures/b02_receipt_valid\.json' || true)"
           test -z "$changed" || { printf 'Unexpected change: %s\n' $changed; exit 1; }
           git diff --stat "$PRODUCT_SHA" HEAD
           git log -1 --format='Reviewed commit %H tree %T'
