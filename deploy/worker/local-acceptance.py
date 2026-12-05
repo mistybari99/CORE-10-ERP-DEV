@@ -30,7 +30,9 @@ def start(configured):
     elif vars_file.exists(): vars_file.unlink()
     procs.append(subprocess.Popen(['node', 'src/server.ts'], cwd=root, env={**env, 'PORT': '3100'}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True))
     procs.append(subprocess.Popen(['npx', 'wrangler', 'dev', '--local', '--ip', '127.0.0.1', '--port', '8787', '--show-interactive-dev-session=false'],
-                                  cwd=wdir, env={k: v for k, v in env.items() if not k.startswith('C10_')}, stdout=open(wdir/'.wrangler-dev.log','w'), stderr=subprocess.STDOUT, start_new_session=True))
+                                  cwd=wdir, env={**{k: v for k, v in env.items() if not k.startswith('C10_')},
+                                  # the Worker's database comes only from its Hyperdrive binding; locally wrangler points it at the same restricted role
+                                  'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_C10_HYPERDRIVE': cfg['C10_DATABASE_URL']}, stdout=open(wdir/'.wrangler-dev.log','w'), stderr=subprocess.STDOUT, start_new_session=True))
     wait('http://127.0.0.1:3100'); wait('http://127.0.0.1:8787')
     return procs
 def stop(procs):

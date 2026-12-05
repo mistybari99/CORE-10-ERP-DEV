@@ -1,5 +1,6 @@
-// Protected DEV only. Worker name, account and compatibility settings match the existing B01 deployment; no bindings, routes or domains are added.
-// Secrets (C10_DATABASE_URL, C10_AUTH_*, C10_BROWSER_*) are set in the Cloudflare dashboard or `wrangler secret put`, never in this file.
+// Protected DEV only. Worker name, account and compatibility settings match the existing B01 deployment; no routes or domains are added.
+// Secrets (C10_AUTH_*, C10_BROWSER_*) are set in the Cloudflare dashboard or `wrangler secret put`, never in this file. The only binding is the
+// Hyperdrive config C10_HYPERDRIVE (restricted role c10_runtime, verify-full against the Supabase root CA, caching disabled); its id is not secret.
 {
   "name": "core10-erp-dev-owner-preview",
   "account_id": "382a468cf1bde26b7b3c480acc409732",
@@ -7,5 +8,6 @@
   "compatibility_date": "2026-12-02",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
-  "preview_urls": false
+  "preview_urls": false,
+  "hyperdrive": [{ "binding": "C10_HYPERDRIVE", "id": "3ae642acea9148fca1295c88ac02b73d" }]
 }
