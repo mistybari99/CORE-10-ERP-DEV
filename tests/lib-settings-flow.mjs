@@ -32,19 +32,23 @@ export const decideFor=(admin,A,P)=>(who,action)=>admin.begin(async tx=>{const i
   await tx`INSERT INTO iam.scope_decision (id,tenant_id,version,created_at,updated_at,principal_id,membership_id,scope_id,action_key,allowed,reason_code,policy_version_id,decided_at)
     VALUES (${id},${A.T},1,now(),now(),${P[who]},${A.m[who]},${A.R},${action},true,'SYNTHETIC',NULL,${new Date(Date.now()-3600_000)})`;return id;});
 
+// The Owner-ceremony PRECONDITION of the first policy: a genesis route for exactly this artifact, created by the Owner (`sign`) under a ceremony decision.
+// Not an approval record: it authorises nothing by itself and every request/stage/vote/registration under it still needs independent reviewers.
+export async function seedGenesisRoute({admin,A,P,decide,ev}){
+  const dSign=await decide('sign','pol.genesis.intent');
+  const route={id:uuid(),tenant_id:A.T,scope_id:A.R,family_key:'APPROVAL',schema_version:'fixture.v1',route_version:'CR-B02-GENESIS-028/G2/v1',definition_hash:ev.hash,intent_digest:hex('d'),
+    intent_actor_id:P.sign,authority_decision_id:dSign,verification_receipt_id:ev.receipt,created_at:new Date(Date.now()-3600_000),expires_at:new Date(Date.now()+DAY)};
+  await admin`INSERT INTO pol.genesis_route ${admin(route)}`;
+  return {route,asRoute:{id:route.id,routeVersion:route.route_version,intentDigest:route.intent_digest}};
+}
+
 // First creation goes through the genesis route (one route covers RegisterRuleDefinition + PublishPolicy); later versions use the ORDINARY route
 // under the policy version that is currently effective.
 export function makeFlow({admin,writer,rt,service,tok,P,A,ACTION,seedEvidence,K,params}){
   const decide=decideFor(admin,A,P);
   let genesis=null,ordinaryPolicy=null,n=0;
   const iso=d=>d.toISOString().replace(/\.\d{3}Z$/,'Z');
-  async function genesisSetup(ev){
-    const dSign=await decide('sign','pol.genesis.intent');
-    const route={id:uuid(),tenant_id:A.T,scope_id:A.R,family_key:'APPROVAL',schema_version:'fixture.v1',route_version:'CR-B02-GENESIS-028/G2/v1',definition_hash:ev.hash,intent_digest:hex('d'),
-      intent_actor_id:P.sign,authority_decision_id:dSign,verification_receipt_id:ev.receipt,created_at:new Date(Date.now()-3600_000),expires_at:new Date(Date.now()+DAY)};
-    await admin`INSERT INTO pol.genesis_route ${admin(route)}`;
-    genesis={route,asRoute:{id:route.id,routeVersion:route.route_version,intentDigest:route.intent_digest}};
-  }
+  async function genesisSetup(ev){genesis=await seedGenesisRoute({admin,A,P,decide,ev});}
   // Independent review of an ALREADY-PROPOSED version, up to (not including) the application-side publication: definition registered, publication
   // request approved. Administrator-side (native review writers). Returns exactly what the application-side publisher must be handed.
   async function reviewForPublication(v,{effectiveTo=null,leadMs=2000}={}){
@@ -57,11 +61,11 @@ export function makeFlow({admin,writer,rt,service,tok,P,A,ACTION,seedEvidence,K,
     const stageOf=(req)=>writer.addStage({tenantId:A.T,requestId:req,stageKey:ord?'review.1':'genesis.review',order:ord?1:0,required:2,...(ord?{policyVersionId:ordinaryPolicy}:{genesisRouteId:genesis.route.id})});
     const reg=await writer.requestRegisterDefinition({tenantId:A.T,scopeId:A.R,requesterId:P.req,definitionHash:ev.hash,validUntil:new Date(Date.now()+DAY),...(ord?{}:{genesisRoute:genesis.asRoute})});
     const rs=await stageOf(reg.requestId);const r1=await vote(reg.requestId,rs,'rev1',1);await vote(reg.requestId,rs,'rev2',2);
-    const definitionId=await writer.registerDefinition({tenantId:A.T,scopeId:A.R,approvalId:r1.decisionId,versionKey:'v'+n,schemaVersion:'fixture.v1',artifactId:ev.artifact,definitionHash:ev.hash,effectiveFrom:new Date()});
+    const definitionId=await writer.registerDefinition({tenantId:A.T,scopeId:A.R,approvalId:r1.decisionId,versionKey:'v'+n+'-'+uuid().slice(0,4),schemaVersion:'fixture.v1',artifactId:ev.artifact,definitionHash:ev.hash,effectiveFrom:new Date()});
     // The database refuses effective_from earlier than the approval's reviewed_at, so the lead time must exceed the time the votes take.
     const effFrom=new Date(Math.ceil((Date.now()+leadMs)/1000)*1000);
     const pr=await writer.requestPublishPolicy({tenantId:A.T,scopeId:A.R,requesterId:P.req,definitionHash:ev.hash,ruleDefinitionId:definitionId,policyKind:'approval_settings:'+v.id,proofId:ev.receipt,
-      effectiveFrom:iso(effFrom),validUntil:new Date(Date.now()+DAY),settings:{versionId:v.id,proposalDigest:v.proposalDigest,actionKey:ACTION},...(ord?{}:{genesisRoute:genesis.asRoute})});
+      effectiveFrom:iso(effFrom),effectiveTo,validUntil:new Date(Date.now()+DAY),settings:{versionId:v.id,proposalDigest:v.proposalDigest,actionKey:ACTION},...(ord?{}:{genesisRoute:genesis.asRoute})});
     const ps=await stageOf(pr.requestId);const p1=await vote(pr.requestId,ps,'rev1',1);await vote(pr.requestId,ps,'rev2',2);
     return {ev,definitionId,effFrom,effectiveTo,approvalId:p1.decisionId,proofId:ev.receipt,schemaVersion:'fixture.v1'};
   }

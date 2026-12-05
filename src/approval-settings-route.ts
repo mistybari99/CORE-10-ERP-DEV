@@ -28,11 +28,16 @@ export interface SettingsLifecycleDeps {
   adopt(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;publicationId:string}):Promise<{adoptionId:string;assignmentDigest:string}>;
   endSettings(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;kind:'REVOKE'|'SUSPEND'|'RESUME';reason:string}):Promise<{terminationId:string;seq:number;settingsVersionId:string}>;
   terminationHistory(authorization:string,tenantId:string,scopeId:string,actionKey:string):Promise<readonly {id:string;settingsVersionId:string;seq:number;kind:string;reason:string;actorId:string;at:string}[]>;
+  // Native approval workflow (migration 036): request, independent review and registration, all as the verified subject. Absent => denied.
+  requestDefinitionRegistration?(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;reviewUntil:Date;quorum:number}):Promise<{requestId:string;stageId:string}>;
+  requestPolicyPublication?(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;proofId:string;effectiveFrom:Date;effectiveTo:Date|null;reviewUntil:Date;quorum:number}):Promise<{requestId:string;stageId:string}>;
+  castReview?(i:{authorization:string;tenantId:string;requestId:string;decision:'APPROVE'|'REJECT'|'RETURN';reason:string}):Promise<{decisionId:string;stageState:string;requestState:string}>;
+  registerDefinition?(i:{authorization:string;tenantId:string;scopeId:string;approvalId:string;versionKey:string;schemaVersion:string;artifactId:string}):Promise<{definitionId:string}>;
 }
 export interface RouteRequest {readonly method:string;readonly path:string;readonly authorization:string|undefined;readonly body:unknown}
 export interface RouteResponse {readonly status:number;readonly body:unknown}
 const PREFIX='/api/v1/approval-settings/';
-const OPS=new Set(['catalog','propose','withdraw','history','status','effective','lifecycle','publish','adopt','end']);
+const OPS=new Set(['catalog','propose','withdraw','history','status','effective','lifecycle','publish','adopt','end','request-register','request-publish','vote','register']);
 const ISO=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const when=(v:unknown):Date|null=>typeof v==='string'&&ISO.test(v)&&!Number.isNaN(Date.parse(v))?new Date(v):null;
 const held:RouteResponse=Object.freeze({status:403,body:Object.freeze({code:'held',effect_refs:Object.freeze([])})});
@@ -53,14 +58,16 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
     if(!plain(req.body))return invalid;
     const body=req.body;
     const EXTRA:Record<string,readonly string[]>={propose:['parameters'],publish:['settings_version_id','approval_id','rule_definition_id','proof_id','effective_from','effective_to','schema_version'],
-      adopt:['publication_id'],end:['kind','reason']};
+      adopt:['publication_id'],end:['kind','reason'],'request-register':['settings_version_id','review_until','quorum'],
+      'request-publish':['settings_version_id','proof_id','effective_from','effective_to','review_until','quorum'],vote:['request_id','decision','reason'],
+      register:['approval_id','version_key','schema_version','artifact_id']};
     const base=['tenant_id','scope_id','action_key',...(EXTRA[op]??[])];
     // Rejects unknown fields (including any client attempt to supply mandatory_review) and missing fields.
     if(!exact(body,base))return invalid;
     const {tenant_id:tenantId,scope_id:scopeId,action_key:actionKey}=body as Record<string,string>;
     if(!isUuid(tenantId)||!isUuid(scopeId)||typeof actionKey!=='string'||!key(actionKey))return invalid;
     try{
-      if(['effective','lifecycle','publish','adopt','end'].includes(op)&&!deps.lifecycle)return held;
+      if(['effective','lifecycle','publish','adopt','end','request-register','request-publish','vote','register'].includes(op)&&!deps.lifecycle)return held;
       if(op==='history'||op==='catalog'||op==='status'||op==='effective'||op==='lifecycle'){
         // Reads are tenant-private and need current authority for READ on this exact tenant/scope before anything is returned.
         if(!(await deps.service.authorizeRead(authorization,tenantId,scopeId,actionKey)))return held;
@@ -78,6 +85,36 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
       if(op==='lifecycle'){
         const t=await deps.lifecycle!.terminationHistory(authorization,tenantId,scopeId,actionKey);
         return {status:200,body:{events:t.map(x=>({id:x.id,settings_version_id:x.settingsVersionId,seq:x.seq,kind:x.kind,reason:x.reason,actor_id:x.actorId,at:x.at})),effect_refs:[]}};
+      }
+      if(op==='request-register'){
+        const b=body as Record<string,unknown>,until=when(b.review_until);
+        if(!isUuid(b.settings_version_id)||!until||!Number.isInteger(b.quorum)||(b.quorum as number)<1||(b.quorum as number)>20)return invalid;
+        if(!deps.lifecycle!.requestDefinitionRegistration)return held;
+        const r=await deps.lifecycle!.requestDefinitionRegistration({authorization,tenantId,scopeId,actionKey,settingsVersionId:b.settings_version_id as string,reviewUntil:until,quorum:b.quorum as number});
+        return {status:201,body:{request_id:r.requestId,effect_refs:[]}};
+      }
+      if(op==='request-publish'){
+        const b=body as Record<string,unknown>,until=when(b.review_until),from=when(b.effective_from),to=b.effective_to===null?null:when(b.effective_to);
+        if(!isUuid(b.settings_version_id)||!isUuid(b.proof_id)||!until||!from||(b.effective_to!==null&&!to)||!Number.isInteger(b.quorum)||(b.quorum as number)<1||(b.quorum as number)>20)return invalid;
+        if(!deps.lifecycle!.requestPolicyPublication)return held;
+        const r=await deps.lifecycle!.requestPolicyPublication({authorization,tenantId,scopeId,actionKey,settingsVersionId:b.settings_version_id as string,proofId:b.proof_id as string,
+          effectiveFrom:from,effectiveTo:to,reviewUntil:until,quorum:b.quorum as number});
+        return {status:201,body:{request_id:r.requestId,effect_refs:[]}};
+      }
+      if(op==='vote'){
+        const b=body as Record<string,unknown>;
+        if(!isUuid(b.request_id)||!['APPROVE','REJECT','RETURN'].includes(b.decision as string)||typeof b.reason!=='string'||b.reason.length<1||b.reason.length>4000)return invalid;
+        if(!deps.lifecycle!.castReview)return held;
+        // The reviewer is the verified subject; the stage, scope and quorum come from the stored request, never from this body.
+        const r=await deps.lifecycle!.castReview({authorization,tenantId,requestId:b.request_id as string,decision:b.decision as 'APPROVE'|'REJECT'|'RETURN',reason:b.reason});
+        return {status:201,body:{decision_id:r.decisionId,stage_state:r.stageState,request_state:r.requestState,effect_refs:[]}};
+      }
+      if(op==='register'){
+        const b=body as Record<string,unknown>;
+        if(!isUuid(b.approval_id)||!isUuid(b.artifact_id)||typeof b.version_key!=='string'||!key(b.version_key)||typeof b.schema_version!=='string'||!key(b.schema_version))return invalid;
+        if(!deps.lifecycle!.registerDefinition)return held;
+        const r=await deps.lifecycle!.registerDefinition({authorization,tenantId,scopeId,approvalId:b.approval_id as string,versionKey:b.version_key,schemaVersion:b.schema_version,artifactId:b.artifact_id as string});
+        return {status:201,body:{rule_definition_id:r.definitionId,effect_refs:[]}};
       }
       if(op==='publish'){
         const b=body as Record<string,unknown>;

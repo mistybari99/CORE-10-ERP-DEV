@@ -114,7 +114,7 @@ def verify_provider(root, docker, cid, socket_dir, psql):
 
 def run_settings_e2e(shared, mounts, env, docker):
     """CP07: the real-provider settings workflow (restricted DB role + composed runtime + real GoTrue sign-in + Chromium)."""
-    users = ("proposer", "publisher", "adopter", "revoker", "outsider")
+    users = ("proposer", "requester", "rev1", "rev2", "publisher", "adopter", "revoker", "outsider")
     with TemporaryDirectory(prefix="core10-settings-e2e-") as tmp:
         credentials = {u: {"email": "qa-" + secrets.token_hex(12) + "@example.test", "password": secrets.token_hex(32)} for u in users}
         args = [*docker, "run", "--rm", "-i", *shared, *mounts, "--mount", f"type=bind,src={tmp},dst=/session-browser",

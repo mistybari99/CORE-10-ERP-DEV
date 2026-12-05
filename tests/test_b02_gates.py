@@ -92,7 +92,7 @@ class Gates(unittest.TestCase):
     def test_settings_restore_unvalidated(self): self.rejects(lambda r: r['settings_authority_postgres']['restore'].__setitem__('fk_unvalidated_over_total', '3/160'))
     # CP07 (restricted runtime, enforcement contract, real-provider workflow)
     def test_cp07_gates_absent(self):
-        for gate in ('restricted_runtime_postgres', 'enforcement_postgres', 'settings_e2e'):
+        for gate in ('restricted_runtime_postgres', 'enforcement_postgres', 'settings_e2e', 'remediation_postgres'):
             self.rejects(lambda r, g=gate: r.pop(g))
     def test_restricted_direct_sql_allowed(self): self.rejects(lambda r: r['restricted_runtime_postgres']['direct_sql_denied'].__setitem__('select_principal', 'ALLOWED'))
     def test_restricted_row_security_bypass(self): self.rejects(lambda r: r['restricted_runtime_postgres']['direct_sql_denied'].__setitem__('row_security_off', 'allowed'))
@@ -127,5 +127,26 @@ class Gates(unittest.TestCase):
     def test_e2e_published_was_effective(self): self.rejects(lambda r: r['settings_e2e']['browser'].__setitem__('published_not_effective', False))
     def test_e2e_outsider_not_held(self): self.rejects(lambda r: r['settings_e2e']['browser'].__setitem__('outsider_held', False))
     def test_e2e_user_count(self): self.rejects(lambda r: r['settings_e2e'].__setitem__('users', 1))
+    # CR-B02-MC-CP07-B1B3-REMEDIATION-01
+    def test_remediation_gate_absent(self): self.rejects(lambda r: r.pop('remediation_postgres'))
+    def test_remediation_repeatable_read_accepted(self): self.rejects(lambda r: r['remediation_postgres']['isolation'].__setitem__('repeatable_read_stale', 'PERMITTED_BELOW_THRESHOLD'))
+    def test_remediation_serializable_accepted(self): self.rejects(lambda r: r['remediation_postgres']['isolation'].__setitem__('serializable_stale', '42501'))
+    def test_remediation_other_path_snapshot(self): self.rejects(lambda r: r['remediation_postgres']['isolation']['other_paths_repeatable_read'].__setitem__('assert_enforced', 'ok'))
+    def test_remediation_historical_restore_lost(self): self.rejects(lambda r: r['remediation_postgres']['isolation'].__setitem__('historical_restore_preserved', False))
+    def test_remediation_published_withdrawable_service(self): self.rejects(lambda r: r['remediation_postgres']['withdrawal'].__setitem__('service_refuses_published', 'ok'))
+    def test_remediation_published_withdrawable_database(self): self.rejects(lambda r: r['remediation_postgres']['withdrawal'].__setitem__('database_refuses_published_administrator', 'ok'))
+    def test_remediation_publish_withdraw_race(self): self.rejects(lambda r: r['remediation_postgres']['withdrawal']['race'].__setitem__('both', 1))
+    def test_remediation_unpublished_withdrawal_lost(self): self.rejects(lambda r: r['remediation_postgres']['withdrawal'].__setitem__('unpublished_withdrawal_preserved', False))
+    def test_remediation_requester_reviews_own(self): self.rejects(lambda r: r['remediation_postgres']['workflow']['vote_negatives'].__setitem__('requester_cannot_review', 'ok'))
+    def test_remediation_double_vote(self): self.rejects(lambda r: r['remediation_postgres']['workflow']['vote_negatives'].__setitem__('same_reviewer_twice', 'ok'))
+    def test_remediation_register_before_quorum(self): self.rejects(lambda r: r['remediation_postgres']['workflow'].__setitem__('register_before_quorum', 'ok'))
+    def test_remediation_expiry_not_bound(self): self.rejects(lambda r: r['remediation_postgres']['workflow']['publish_negatives'].__setitem__('expiry_extended', 'ok'))
+    def test_remediation_admin_created_approvals(self): self.rejects(lambda r: r['remediation_postgres']['workflow']['chain'].__setitem__('admin_created_approvals', 1))
+    def test_remediation_effect_not_enforced(self): self.rejects(lambda r: r['remediation_postgres']['workflow'].__setitem__('effect_approval_enforced', 'REVIEW_REQUIRED'))
+    def test_e2e_admin_created_approvals(self): self.rejects(lambda r: r['settings_e2e']['workflow'].__setitem__('admin_created_approvals', 1))
+    def test_e2e_reviewers_not_independent(self): self.rejects(lambda r: r['settings_e2e']['workflow'].__setitem__('requester_is_not_reviewer', False))
+    def test_e2e_outsider_voted(self): self.rejects(lambda r: r['settings_e2e']['vote_negatives'].__setitem__('outsider', 'ALLOWED'))
+    def test_e2e_reviewers_did_not_approve(self): self.rejects(lambda r: r['settings_e2e']['browser'].__setitem__('registration_approved_by_reviewers', False))
+    def test_e2e_publication_not_reviewed(self): self.rejects(lambda r: r['settings_e2e']['browser'].__setitem__('publication_approved_by_reviewers', False))
 
 if __name__ == '__main__': unittest.main()

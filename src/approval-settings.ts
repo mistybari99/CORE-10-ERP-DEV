@@ -36,6 +36,8 @@ export interface SettingsTx {
   lock(tenantId:string,scopeId:string,actionKey:string):Promise<void>;
   versions(tenantId:string,scopeId:string,actionKey:string):Promise<readonly SettingsVersion[]>; // ordered by versionNo
   append(version:SettingsVersion,audit:SettingsAudit):Promise<void>; // atomic, append-only, unique (scope,action,versionNo)
+  // Ids of the versions of this scope/action that already have a publication. A published version is never withdrawn (end it by revoke/suspend).
+  published(tenantId:string,scopeId:string,actionKey:string):Promise<readonly string[]>;
   newId():string;
   // Authoritative server state for THIS scope/action at the observation instant: registered subject kind and the currently effective policy.
   derive(tenantId:string,scopeId:string,actionKey:string,atMicros:string):Promise<{subjectKind:'MONETARY'|'NONMONETARY'|null;baseId:string|null}>;
@@ -64,7 +66,7 @@ export function verifySettingsChain(rows:readonly SettingsVersion[]):boolean{
 }
 export function createApprovalSettingsService(store:SettingsStore,authority?:SettingsAuthority){
   const ctx=(tenantId:string,scopeId:string,actionKey:string)=>{if(!isUuid(tenantId)||!isUuid(scopeId)||!key(actionKey))fail();};
-  async function write(operation:'PROPOSE'|'WITHDRAW',authorization:string,tenantId:string,scopeId:string,actionKey:string,build:(rows:readonly SettingsVersion[],derived:{subjectKind:'MONETARY'|'NONMONETARY'|null;baseId:string|null})=>{state:SettingsState;digest:string;artifact:string;parameters:Readonly<ApprovalThresholdParameters>;base:string|null}){
+  async function write(operation:'PROPOSE'|'WITHDRAW',authorization:string,tenantId:string,scopeId:string,actionKey:string,build:(rows:readonly SettingsVersion[],derived:{subjectKind:'MONETARY'|'NONMONETARY'|null;baseId:string|null;published:ReadonlySet<string>})=>{state:SettingsState;digest:string;artifact:string;parameters:Readonly<ApprovalThresholdParameters>;base:string|null}){
     if(!authority||typeof authorization!=='string'||!authorization.length)return fail();ctx(tenantId,scopeId,actionKey);
     return store.transaction(async tx=>{
       await tx.lock(tenantId,scopeId,actionKey);
@@ -74,7 +76,8 @@ export function createApprovalSettingsService(store:SettingsStore,authority?:Set
       if(!who||!isUuid(who.actorId)||!isUuid(who.authorityDecisionId)||micros(who.observedAt)<=0n)return fail();
       const last=rows.at(-1)??null;if(last&&micros(who.observedAt)<micros(last.at))return fail();
       const derived=await tx.derive(tenantId,scopeId,actionKey,who.observedAt);
-      const b=build(rows,derived);
+      const published=new Set(await tx.published(tenantId,scopeId,actionKey));
+      const b=build(rows,{...derived,published});
       const v:SettingsVersion={id:tx.newId(),tenantId,scopeId,actionKey,versionNo:(last?.versionNo??0)+1,state:b.state,supersedesId:last?.id??null,priorChain:last?.chain??null,chain:'',
         proposalDigest:b.digest,artifactHash:b.artifact,parameters:b.parameters,basePolicyVersionId:b.base,actorId:who.actorId,authorityDecisionId:who.authorityDecisionId,at:who.observedAt};
       const sealed=Object.freeze({...v,chain:chainOf(v.priorChain,v)});
@@ -98,8 +101,8 @@ export function createApprovalSettingsService(store:SettingsStore,authority?:Set
         return {state:'PROPOSED' as const,digest:p.proposalDigest,artifact:settingsArtifactHash(p.parameters),parameters:p.parameters,base:p.basePolicyVersionId};});
     },
     withdraw(authorization:string,tenantId:string,scopeId:string,actionKey:string){
-      return write('WITHDRAW',authorization,tenantId,scopeId,actionKey,rows=>{
-        const last=rows.at(-1);if(!last||last.state!=='PROPOSED')return fail();
+      return write('WITHDRAW',authorization,tenantId,scopeId,actionKey,(rows,{published})=>{
+        const last=rows.at(-1);if(!last||last.state!=='PROPOSED'||published.has(last.id))return fail(); // a published version is never withdrawn
         return {state:'WITHDRAWN' as const,digest:last.proposalDigest,artifact:last.artifactHash,parameters:last.parameters,base:last.basePolicyVersionId};});
     },
     // Reads are tenant-private: current signed authority for READ on this tenant/scope is required before anything is returned.

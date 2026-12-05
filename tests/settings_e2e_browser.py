@@ -1,10 +1,13 @@
 """CP07 browser half of the real-provider settings workflow (LOCAL CANDIDATE, unreviewed).
 Chromium drives the shipped UI against the ACTUAL composed runtime (restricted DB role, real GoTrue). Every person signs in through the real
-sign-in form; no token is minted or injected. Review is performed administrator-side by the node half between 'proposed' and 'reviewed'."""
+sign-in form; no token is minted or injected. REQUEST, INDEPENDENT REVIEW (two signed-in reviewers), REGISTRATION and PUBLICATION REQUEST are all done
+here through the application by the qualified signed-in users (CR-B02-MC-CP07-B1B3-REMEDIATION-01 B3); the administrator side seeds only the disclosed
+evidence receipt and Owner-ceremony genesis route, then verifies the stored chain."""
 import json
 import os
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
 
 from playwright.sync_api import sync_playwright, expect
@@ -99,8 +102,8 @@ def exercise_settings_flow(directory, node, credentials):
                     expect(panel.locator("#lifecycle-effective")).to_contain_text(text)
                 evidence["proposed"] = True
                 (directory / "proposed").touch()
-                _wait(directory, "reviewed", node)
-                review = json.loads((directory / "review.json").read_text())
+                _wait(directory, "seeded", node)
+                seed = json.loads((directory / "seed.json").read_text())
                 sign_out(page)
 
                 # ---- 2. outsider (a member without any settings grant): the server holds everything ----
@@ -114,19 +117,107 @@ def exercise_settings_flow(directory, node, credentials):
                 evidence["outsider_held"] = True
                 sign_out(page)
 
-                # ---- 3. publisher: publishes the independently reviewed proposal; cannot adopt it ----
+                def iso(moment):
+                    return moment.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+                def review_until():
+                    return iso(datetime.now(timezone.utc) + timedelta(hours=1))
+
+                def fill(form, **values):
+                    for name, value in values.items():
+                        form.locator(f"input[name={name}]").fill(value)
+
+                def vote_as(who, request_id, last):
+                    """A signed-in reviewer approves the request. Only the vote that completes the STORED quorum yields an approval reference."""
+                    sign_in(page, who)
+                    panel = load(page)
+                    form = page.locator("#lifecycle-form")
+                    fill(form, request_id=request_id, reason=f"e2e independent review by {who}", approval_id="")
+                    page.locator("#lifecycle-approve").click()
+                    expect(panel.locator("#settings-result")).to_contain_text("review is recorded")
+                    approval = form.locator("input[name=approval_id]").input_value()
+                    if last:
+                        assert len(approval) == 36
+                    else:
+                        assert approval == ""  # one of two required reviewers does not approve the request
+                        page.locator("#lifecycle-approve").click()  # a reviewer cannot vote twice
+                        expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                    sign_out(page)
+                    return approval
+
+                # ---- 3. requester: opens the registration review request (request authority only); cannot review it ----
+                sign_in(page, "requester")
+                panel = load(page)
+                expect(panel.locator("#settings-state")).to_contain_text("Proposed")
+                form = page.locator("#lifecycle-form")
+                fill(form, review_until=review_until(), quorum="0")
+                page.locator("#lifecycle-request-register").click()  # a zero quorum is refused
+                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(form.locator("input[name=request_id]")).to_have_value("")
+                fill(form, quorum="2")
+                page.locator("#lifecycle-request-register").click()
+                expect(panel.locator("#settings-result")).to_contain_text("Review requested")
+                registration_request = form.locator("input[name=request_id]").input_value()
+                assert len(registration_request) == 36
+                fill(form, reason="e2e self review")
+                page.locator("#lifecycle-approve").click()  # the requester cannot review their own request
+                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                (directory / "request.json").write_text(json.dumps({"request_id": registration_request}))
+                (directory / "requested").touch()
+                evidence["registration_requested"] = True
+                sign_out(page)
+
+                # ---- 4. two independent signed-in reviewers: the request is approved only when the stored quorum is complete ----
+                vote_as("rev1", registration_request, last=False)
+                registration_approval = vote_as("rev2", registration_request, last=True)
+                evidence["registration_approved_by_reviewers"] = True
+
+                # ---- 5. requester registers the approved definition, then asks for the publication review (start and expiry are part of what is reviewed) ----
+                sign_in(page, "requester")
+                panel = load(page)
+                form = page.locator("#lifecycle-form")
+                fill(form, approval_id=registration_approval, version_key=seed["version_key"], schema_version=seed["schema_version"], artifact_id=seed["artifact_id"])
+                page.locator("#lifecycle-register").click()
+                expect(panel.locator("#settings-result")).to_contain_text("Registered")
+                rule_definition = form.locator("input[name=rule_definition_id]").input_value()
+                assert len(rule_definition) == 36
+                page.locator("#lifecycle-register").click()  # registering the same approval twice is refused
+                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                start = datetime.now(timezone.utc) + timedelta(seconds=60)
+                effective_from = iso(start + timedelta(seconds=1) if start.microsecond else start)
+                fill(form, proof_id=seed["proof_id"], effective_from=effective_from, effective_to="", review_until=review_until(), quorum="2", request_id="")
+                page.locator("#lifecycle-request-publish").click()
+                expect(panel.locator("#settings-result")).to_contain_text("Review requested")
+                publication_request = form.locator("input[name=request_id]").input_value()
+                assert len(publication_request) == 36 and publication_request != registration_request
+                evidence["definition_registered"] = True
+                sign_out(page)
+                vote_as("rev1", publication_request, last=False)
+                publication_approval = vote_as("rev2", publication_request, last=True)
+                assert publication_approval != registration_approval
+                evidence["publication_approved_by_reviewers"] = True
+                review = {"approval_id": publication_approval, "rule_definition_id": rule_definition, "proof_id": seed["proof_id"],
+                          "effective_from": effective_from, "schema_version": seed["schema_version"]}
+
+                # ---- 6. publisher: publishes the independently reviewed proposal; cannot adopt it ----
                 sign_in(page, "publisher")
                 panel = load(page)
                 expect(panel.locator("#settings-state")).to_contain_text("Proposed")
                 form = page.locator("#lifecycle-form")
                 for name in ("approval_id", "rule_definition_id", "proof_id", "effective_from", "schema_version"):
                     form.locator(f"input[name={name}]").fill(review[name])
-                # A tampered approval reference is refused by the database; nothing is published.
-                form.locator("input[name=approval_id]").fill(review["rule_definition_id"])
+                # An approval reference of the wrong request (the registration review) is refused by the database; nothing is published.
+                form.locator("input[name=approval_id]").fill(registration_approval)
                 page.locator("#lifecycle-publish").click()
                 expect(panel.locator("#settings-result")).to_contain_text("on hold")
                 expect(form.locator("input[name=publication_id]")).to_have_value("")
                 form.locator("input[name=approval_id]").fill(review["approval_id"])
+                # A different start than the one the reviewers approved is refused too.
+                form.locator("input[name=effective_from]").fill(iso(start + timedelta(seconds=300)))
+                page.locator("#lifecycle-publish").click()
+                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(form.locator("input[name=publication_id]")).to_have_value("")
+                form.locator("input[name=effective_from]").fill(review["effective_from"])
                 page.locator("#lifecycle-publish").click()
                 expect(panel.locator("#settings-result")).to_contain_text("Published")
                 publication = form.locator("input[name=publication_id]").input_value()
@@ -138,11 +229,10 @@ def exercise_settings_flow(directory, node, credentials):
                 evidence["published_not_effective"] = True
                 sign_out(page)
                 # Adoption needs the publication's effective_from (UTC) to be in the past on the database clock.
-                from datetime import datetime, timezone
                 start = datetime.strptime(review["effective_from"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
                 time.sleep(max(0, (start - datetime.now(timezone.utc)).total_seconds() + 1.5))
 
-                # ---- 4. adopter: qualified adoption makes it effective ----
+                # ---- 7. adopter: qualified adoption makes it effective ----
                 sign_in(page, "adopter")
                 panel = load(page)
                 expect(panel.locator("#settings-state")).to_contain_text("Proposed")
@@ -163,11 +253,12 @@ def exercise_settings_flow(directory, node, credentials):
                 _wait(directory, "adopted-ok", node)
                 sign_out(page)
 
-                # ---- 5. revoker: suspend needs a reason; suspension is reversible; revocation is final; history is kept ----
+                # ---- 8. revoker: suspend needs a reason; suspension is reversible; revocation is final; history is kept ----
                 sign_in(page, "revoker")
                 panel = load(page)
                 expect(page.locator("#lifecycle-effective")).to_contain_text("Effective now: v1 · XTS 2500")
                 form = page.locator("#lifecycle-form")
+                form.locator("input[name=reason]").fill("")  # the shared reason field still holds an earlier reviewer's text
                 page.locator("#lifecycle-suspend").click()  # empty reason refused
                 expect(panel.locator("#settings-result")).to_contain_text("on hold")
                 expect(page.locator("#lifecycle-effective")).to_contain_text("Effective now")

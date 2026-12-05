@@ -12,6 +12,8 @@ Applies to any module writer that creates a business effect with an amount. Noth
 4. Below the Owner threshold and not mandatory → `PERMITTED_BELOW_THRESHOLD`. At/above the threshold, or mandatory → a native approval request is required: APPROVED, payload (amount, currency, effect digest) equal, stages under the **effective** policy version, fresh by the Owner's `expiry_minutes`, reviewers independent of requester and actor. → `PERMITTED_WITH_APPROVAL`.
 5. Immutable `pol.effect_enforcement` row; unique per effect digest and per approval request (an approval is consumed once).
 
+**Isolation (migration 036):** the call must run under READ COMMITTED. Under REPEATABLE READ or SERIALIZABLE it is refused with SQLSTATE `C1E03` before the barrier is taken, because a fixed snapshot could predate a concurrent revocation; under READ COMMITTED the authority is read again after the barrier is held and revalidated at commit (`C1E02`).
+
 Refusals raise SQLSTATE `C1E01 enforcement_held:<REASON>`: `SOURCE_MISSING`, `APPROVAL_REQUIRED`, `APPROVAL_INVALID`, `CURRENCY_MISMATCH`, `ACTION_NOT_MONETARY`, `INPUT_INVALID`; authority failures are `42501`. Fail-closed: no configured policy → held; an unconfigured Owner decision is never defaulted.
 
 ## Revalidation before commit

@@ -40,6 +40,16 @@
 <p id="settings-result"></p>
 <h3 data-key="lcTitle">Publication, adoption and lifecycle</h3><p id="lifecycle-effective" data-key="lcNone"></p>
 <form id="lifecycle-form" novalidate>
+<label class="field"><span data-key="lcReviewUntil">Review deadline</span><input name="review_until" autocomplete="off"></label>
+<label class="field"><span data-key="lcQuorum">Reviewers</span><input name="quorum" inputmode="numeric" autocomplete="off"></label>
+<label class="field"><span data-key="lcRequestId">Request</span><input name="request_id" autocomplete="off"></label>
+<button type="button" id="lifecycle-request-register" data-key="lcRequestRegister" hidden>Request registration review</button>
+<button type="button" id="lifecycle-approve" data-key="lcApprove" hidden>Approve</button>
+<button type="button" id="lifecycle-reject" data-key="lcReject" hidden>Reject</button>
+<label class="field"><span data-key="lcVersionKey">Rule version key</span><input name="version_key" autocomplete="off"></label>
+<label class="field"><span data-key="lcArtifact">Rule artifact</span><input name="artifact_id" autocomplete="off"></label>
+<button type="button" id="lifecycle-register" data-key="lcRegister" hidden>Register</button>
+<button type="button" id="lifecycle-request-publish" data-key="lcRequestPublish" hidden>Request publication review</button>
 <label class="field"><span data-key="lcApproval">Approval</span><input name="approval_id" autocomplete="off"></label>
 <label class="field"><span data-key="lcRule">Rule</span><input name="rule_definition_id" autocomplete="off"></label>
 <label class="field"><span data-key="lcProof">Proof</span><input name="proof_id" autocomplete="off"></label>

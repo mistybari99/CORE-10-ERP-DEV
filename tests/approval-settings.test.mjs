@@ -7,7 +7,7 @@ function setup({authority=true}={}){
   const w={rows:[],audit:[],n:0,failAppend:false,now:1000,grant:true};
   const store={async transaction(work){const snap=structuredClone({r:w.rows,a:w.audit});
     const tx={async lock(){},async versions(t,s,a){return structuredClone(w.rows.filter(r=>r.tenantId===t&&r.scopeId===s&&r.actionKey===a));},
-      async append(v,a){if(w.failAppend)throw new Error('append');w.rows.push(structuredClone(v));w.audit.push(structuredClone(a));},newId:()=>id(500+w.n++),async derive(t,s,a){return {subjectKind:a==='initial_owned_empire_classification'?'NONMONETARY':'MONETARY',baseId:w.base??null};}};
+      async append(v,a){if(w.failAppend)throw new Error('append');w.rows.push(structuredClone(v));w.audit.push(structuredClone(a));},newId:()=>id(500+w.n++),async published(t,sc,a){return w.rows.filter(r=>r.tenantId===t&&r.scopeId===sc&&r.actionKey===a&&(w.published??[]).includes(r.id)).map(r=>r.id);},async derive(t,s,a){return {subjectKind:a==='initial_owned_empire_classification'?'NONMONETARY':'MONETARY',baseId:w.base??null};}};
     try{return await work(tx);}catch(e){w.rows=snap.r;w.audit=snap.a;throw e;}}};
   const auth={async authorize(a,t,s,op){return w.grant&&a===`owner.${op}`?{actorId:OWNER,authorityDecisionId:id(77),observedAt:String(w.now++)}:null;}};
   return {w,svc:createApprovalSettingsService(store,authority?auth:undefined)};
@@ -28,6 +28,18 @@ test('unconfigured is SETUP_REQUIRED; proposals are versioned, chained, audited 
   const h=await svc.history(T,S,ACTION);assert.equal(h.status,'OK');assert.equal(h.versions.length,2);assert.equal(verifySettingsChain(h.versions),true);assert.equal(w.audit.length,2);
   const wd=await svc.withdraw('owner.WITHDRAW',T,S,ACTION);assert.equal(wd.state,'WITHDRAWN');assert.equal(await svc.status(T,S,ACTION),'SETUP_REQUIRED');assert.equal(await svc.status(T,S,ACTION,async x=>x.id===v2.id),'SETUP_REQUIRED','a withdrawn proposal is never effective');assert.equal(await svc.status(T,S,ACTION,async x=>x.id===v1.id),'EFFECTIVE','withdrawing the open proposal does not remove an adopted one');
   await assert.rejects(svc.withdraw('owner.WITHDRAW',T,S,ACTION));});
+test('B2: a published version is never withdrawn by the service; an unpublished proposal still can be',async()=>{
+  const {w,svc}=setup();
+  const v1=await svc.propose('owner.PROPOSE',T,S,ACTION,false,params());
+  w.published=[v1.id];                                  // the store reports a publication for v1
+  await assert.rejects(svc.withdraw('owner.WITHDRAW',T,S,ACTION),/approval_settings_held/);
+  assert.equal(w.rows.length,1,'nothing was appended');
+  w.published=[];                                       // never published: the legitimate withdrawal path is unchanged
+  const wd=await svc.withdraw('owner.WITHDRAW',T,S,ACTION);assert.equal(wd.state,'WITHDRAWN');assert.equal(w.rows.length,2);
+  // a later proposal is withdrawable while the earlier, published one stays untouched
+  const v3=await svc.propose('owner.PROPOSE',T,S,ACTION,false,params({threshold_amount:'43'}));w.published=[v1.id];
+  assert.equal((await svc.withdraw('owner.WITHDRAW',T,S,ACTION)).supersedesId,v3.id);
+});
 test('fail closed: no authority, forged/absent authorization, bad values, mandatory independence, duplicate open proposal, rollback',async()=>{
   const none=setup({authority:false});await assert.rejects(none.svc.propose('owner.PROPOSE',T,S,ACTION,true,params()));assert.equal(none.w.rows.length,0);
   const {w,svc}=setup();await assert.rejects(svc.propose('',T,S,ACTION,true,params()));await assert.rejects(svc.propose('forged',T,S,ACTION,true,params()));

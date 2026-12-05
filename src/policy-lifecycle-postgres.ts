@@ -14,6 +14,8 @@ export interface RegisterInput {readonly tenantId:string;readonly scopeId:string
   readonly genesisRoute?:{readonly id:string;readonly routeVersion:string;readonly intentDigest:string};readonly validUntil:Date}
 export interface PublishInput {readonly tenantId:string;readonly scopeId:string;readonly requesterId:string;readonly definitionHash:string;readonly ruleDefinitionId:string;
   readonly policyKind:string;readonly proofId:string;readonly effectiveFrom:string;
+  // The reviewed expiry (null/absent = none). A settings publication must carry exactly this instant (migration 036).
+  readonly effectiveTo?:Date|null;
   readonly genesisRoute?:{readonly id:string;readonly routeVersion:string;readonly intentDigest:string};readonly validUntil:Date;
   readonly stage?:{readonly policyVersionId:string};
   // Binds this publication request to one exact settings proposal (verified again by the 032 database guard).
@@ -60,7 +62,7 @@ export function createPolicyLifecycleWriter(sql:postgres.Sql,clock:()=>Date=()=>
     },
     async requestPublishPolicy(i:PublishInput){
       need(HASH.test(i.definitionHash)&&isUuid(i.ruleDefinitionId)&&isUuid(i.proofId));
-      const payload:Record<string,unknown>={family_key:'APPROVAL',definition_hash:i.definitionHash,rule_definition_id:i.ruleDefinitionId,policy_kind:i.policyKind,proof_id:i.proofId,effective_from:i.effectiveFrom,
+      const payload:Record<string,unknown>={family_key:'APPROVAL',definition_hash:i.definitionHash,rule_definition_id:i.ruleDefinitionId,policy_kind:i.policyKind,proof_id:i.proofId,effective_from:i.effectiveFrom,...(i.effectiveTo?{effective_to:iso(i.effectiveTo)}:{}),
         ...(i.settings?{settings_version_id:i.settings.versionId,proposal_digest:i.settings.proposalDigest,action_key:i.settings.actionKey}:{}),
         ...(i.genesisRoute?{genesis_route_id:i.genesisRoute.id,route_version:i.genesisRoute.routeVersion}:{})};
       return sql.begin(tx=>open(tx,i.tenantId,i.scopeId,i.requesterId,'PublishPolicy',payload,i.validUntil,routeDigestOf(i.genesisRoute),clock()));

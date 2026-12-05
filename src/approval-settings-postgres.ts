@@ -37,6 +37,10 @@ function adapt(sql:postgres.TransactionSql):SettingsTx{
       const [e]=await sql<{policy_version_id:string}[]>`SELECT policy_version_id FROM pol.effective_approval_settings(${tenantId}::uuid,${scopeId}::uuid,${actionKey}::text,pol.micros_to_ts(${atMicros}::text))`;
       return {subjectKind:k?.subject_kind??null,baseId:e?.policy_version_id??null};
     },
+    async published(tenantId,scopeId,actionKey){
+      const rows=await sql<{settings_version_id:string}[]>`SELECT settings_version_id FROM pol.settings_publication WHERE tenant_id=${tenantId} AND scope_id=${scopeId} AND action_key=${actionKey}`;
+      return rows.map(r=>r.settings_version_id);
+    },
     q:sql,
     newId:()=>randomUUID()
   };

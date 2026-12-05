@@ -35,6 +35,7 @@ export function createRestrictedSettingsStore(sql:postgres.Sql,verify:Verify):Se
       },
       async derive(t,s,a,at){const [r]=await q<{subject_kind:'MONETARY'|'NONMONETARY'|null;base_policy_version_id:string|null}[]>`SELECT * FROM api.settings_derive(${subject},${t}::uuid,${s}::uuid,${a}::text,${at}::text)`;
         return {subjectKind:r?.subject_kind??null,baseId:r?.base_policy_version_id??null};},
+      async published(t,sc,a){const rows=await q<{settings_version_id:string}[]>`SELECT * FROM api.settings_published(${subject},${t}::uuid,${sc}::uuid,${a}::text)`;return rows.map(r=>r.settings_version_id);},
       q,newId:()=>randomUUID()}));
   }};
 }
@@ -75,6 +76,43 @@ export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:(
       const s=await subjectOf(verify,i.authorization);
       const [r]=await sql.begin(q=>q<{adoption_id:string;assignment_digest:string}[]>`SELECT * FROM api.adopt_settings(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.publicationId}::uuid)`);
       return {adoptionId:r.adoption_id,assignmentDigest:r.assignment_digest};
+    },
+    // ---- native approval workflow (migration 036). The actor is ALWAYS the verified subject; tenant/scope/route/digests are derived by the database. ----
+    // Request (with its receipt, binding and review stage) for registering the reviewed definition of the NEWEST open proposal.
+    async requestDefinitionRegistration(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;reviewUntil:Date;quorum:number}){
+      if(!ids(i.tenantId,i.scopeId,i.settingsVersionId)||!key(i.actionKey)||!Number.isInteger(i.quorum)||!(i.reviewUntil instanceof Date))return fail('settings_input_invalid');
+      const s=await subjectOf(verify,i.authorization);
+      const [r]=await sql.begin(q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_definition_registration(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.settingsVersionId}::uuid,${i.reviewUntil}::timestamptz,${i.quorum}::integer)`);
+      return {requestId:r.request_id,stageId:r.stage_id};
+    },
+    // Request for publishing the policy. The reviewed payload carries the start AND the expiry (null = none); publication must match them exactly.
+    async requestPolicyPublication(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;proofId:string;effectiveFrom:Date;effectiveTo:Date|null;reviewUntil:Date;quorum:number}){
+      if(!ids(i.tenantId,i.scopeId,i.settingsVersionId,i.proofId)||!key(i.actionKey)||!Number.isInteger(i.quorum)||!(i.reviewUntil instanceof Date)||!(i.effectiveFrom instanceof Date)||(i.effectiveTo!==null&&!(i.effectiveTo instanceof Date)))return fail('settings_input_invalid');
+      const s=await subjectOf(verify,i.authorization);
+      const [r]=await sql.begin(q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_policy_publication(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.settingsVersionId}::uuid,${i.proofId}::uuid,
+        ${i.effectiveFrom}::timestamptz,${i.effectiveTo}::timestamptz,${i.reviewUntil}::timestamptz,${i.quorum}::integer)`);
+      return {requestId:r.request_id,stageId:r.stage_id};
+    },
+    // Request for ONE monetary effect: the exact amount, currency and effect digest reviewers approve, routed through the policy effective for exactly this action.
+    async requestEffectApproval(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;amount:string;currency:string;effectDigest:string;reviewUntil:Date;quorum:number}){
+      if(!ids(i.tenantId,i.scopeId)||!key(i.actionKey)||!Number.isInteger(i.quorum)||!(i.reviewUntil instanceof Date))return fail('settings_input_invalid');
+      const s=await subjectOf(verify,i.authorization);
+      const [r]=await sql.begin(q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_effect_approval(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.amount}::text,${i.currency}::text,${i.effectDigest}::text,${i.reviewUntil}::timestamptz,${i.quorum}::integer)`);
+      return {requestId:r.request_id,stageId:r.stage_id};
+    },
+    // One vote by the verified subject on the request's pending stage. Quorum and request state are computed by the database from the stored votes.
+    async castReview(i:{authorization:string;tenantId:string;requestId:string;decision:'APPROVE'|'REJECT'|'RETURN';reason:string}){
+      if(!ids(i.tenantId,i.requestId)||!['APPROVE','REJECT','RETURN'].includes(i.decision)||typeof i.reason!=='string'||i.reason.length<1||i.reason.length>4000)return fail('settings_input_invalid');
+      const s=await subjectOf(verify,i.authorization);
+      const [r]=await sql.begin(q=>q<{decision_id:string;stage_state:string;request_state:string}[]>`SELECT * FROM api.cast_review(${s},${i.tenantId}::uuid,${i.requestId}::uuid,${i.decision}::text,${i.reason}::text)`);
+      return {decisionId:r.decision_id,stageState:r.stage_state,requestState:r.request_state};
+    },
+    // Registers the reviewed definition (only the request's own requester; the hash comes from the approved request).
+    async registerDefinition(i:{authorization:string;tenantId:string;scopeId:string;approvalId:string;versionKey:string;schemaVersion:string;artifactId:string}){
+      if(!ids(i.tenantId,i.scopeId,i.approvalId,i.artifactId)||!key(i.versionKey)||!key(i.schemaVersion))return fail('settings_input_invalid');
+      const s=await subjectOf(verify,i.authorization);
+      const [r]=await sql.begin(q=>q<{definition_id:string}[]>`SELECT * FROM api.register_definition(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.approvalId}::uuid,${i.versionKey}::text,${i.schemaVersion}::text,${i.artifactId}::uuid)`);
+      return {definitionId:r.definition_id};
     },
     // The ONLY effectiveness source. Reads at the DATABASE's current time unless a historical instant is asked for (verification only).
     async effective(authorization:string,tenantId:string,scopeId:string,actionKey:string,at:Date|null=null):Promise<EffectiveSettings|null>{

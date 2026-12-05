@@ -319,10 +319,22 @@ register('settings_e2e', ['settings_e2e'], {
     'application_role': _eq({'name_is_restricted': True, 'direct_select': '42501', 'direct_insert': '42501'}),
     'effective': _eq({'version_id_matches_proposal': True, 'publication': 1, 'adoption': 1}),
     'lifecycle': _eq({'terminations': ['SUSPEND', 'RESUME', 'REVOKE'], 'history_kept': True, 'effect_rows': 0}),
-    'users': _eq(5), 'real_provider_sessions': _eq(True), 'application_role_restricted': _eq(True),
-    'browser': _eq({'proposed': True, 'outsider_held': True, 'published_not_effective': True, 'adopted_effective': True,
+    # B3: every request/review/registration was performed by signed-in qualified users; the administrator seeded only the two disclosed preconditions.
+    'workflow': _eq({'requests': 2, 'approvals': 4, 'reviewers': 2, 'requester_is_not_reviewer': True, 'admin_created_approvals': 0,
+                     'genesis_route_seeded_precondition': True, 'evidence_receipt_seeded_precondition': True}),
+    'vote_negatives': _eq({'outsider': '42501', 'requester_own_request': '42501', 'forged_bearer': 'restricted_unauthenticated', 'proposer_without_review_authority': '42501'}),
+    'users': _eq(8), 'real_provider_sessions': _eq(True), 'application_role_restricted': _eq(True),
+    'browser': _eq({'proposed': True, 'outsider_held': True, 'registration_requested': True, 'registration_approved_by_reviewers': True, 'definition_registered': True,
+                    'publication_approved_by_reviewers': True, 'published_not_effective': True, 'adopted_effective': True,
                     'lifecycle': ['SUSPEND', 'RESUME', 'REVOKE'],
-                    'posts': ['adopt', 'catalog', 'effective', 'end', 'history', 'lifecycle', 'propose', 'publish', 'status']})})
+                    'posts': ['adopt', 'catalog', 'effective', 'end', 'history', 'lifecycle', 'propose', 'publish', 'register', 'request-publish', 'request-register', 'status', 'vote']})})
+
+
+# CR-B02-MC-CP07-B1B3-REMEDIATION-01 (LOCAL CANDIDATE): B1 authority isolation (READ COMMITTED + fresh revalidation), B2 withdrawal protection, B3 restricted approval workflow.
+register('remediation_postgres', ['remediation'], {
+    'isolation': _eq({'read_committed_control': 'PERMITTED_BELOW_THRESHOLD', 'repeatable_read_stale': 'C1E03', 'serializable_stale': 'C1E03', 'read_committed_sees_commit': '42501', 'other_paths_repeatable_read': {'effective_settings': 'C1E03', 'settings_versions': 'C1E03', 'authorize': 'C1E03', 'assert_enforced': 'C1E03', 'workspaces': 'C1E03', 'root_membership': 'C1E03', 'cast_review': 'C1E03'}, 'fresh_snapshot_after_barrier': '42501', 'historical_restore_preserved': True}),
+    'withdrawal': _eq({'service_refuses_published': 'approval_settings_held', 'database_refuses_published_restricted': '23514', 'database_refuses_published_administrator': '23514', 'adopted_still_effective': True, 'unpublished_withdrawal_preserved': True, 'race': {'trials': 6, 'both': 0, 'total_order': True}}),
+    'workflow': _eq({'no_route': '23514', 'request_negatives': {'no_grant': '42501', 'forged': 'restricted_unauthenticated', 'other_tenant_subject': '42501', 'stale_version': '23514', 'past_deadline': '23514', 'zero_quorum': '23514'}, 'vote_negatives': {'requester_cannot_review': '23514', 'no_review_authority': '42501', 'other_tenant_reviewer': '42501', 'other_tenant_id': '42501', 'forged': 'restricted_unauthenticated', 'bad_decision': 'settings_input_invalid', 'genesis_intent_actor': '23514', 'same_reviewer_twice': '23505'}, 'register_before_quorum': '23514', 'after_approval_vote': '23514', 'register_negatives': {'reviewer_cannot_register': '42501', 'outsider': '42501', 'unknown_approval': '23514'}, 'register_twice': '23514', 'publication_request_negatives': {'no_grant': '42501', 'past_start': '23514', 'end_before_start': '23514', 'foreign_proof': '23514'}, 'publish_negatives': {'expiry_not_reviewed': '23514', 'expiry_extended': '23514', 'start_changed': '23514', 'registration_approval': '23514'}, 'chain': {'definition_registered': True, 'publication_requested': True, 'published': True, 'adopted': True, 'effective': True, 'expiry_bound': True, 'admin_created_approvals': 0}, 'effect_request_negatives': {'no_action_grant': '42501', 'bad_amount': '23514', 'rule_action': '23514'}, 'effect_vote_negatives': {'requester_cannot_review': '23514', 'no_review_authority': '42501', 'administrator_self_vote': '23514'}, 'effect_approval_enforced': 'PERMITTED_WITH_APPROVAL'})})
 
 
 def validate(receipt):

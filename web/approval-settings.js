@@ -52,7 +52,8 @@ export function mountApprovalSettings(root) {
   };
   // Publication / adoption / lifecycle controls (CP07). All decisions stay on the server; the browser only forwards references and shows results.
   const lc = {form: find('#lifecycle-form'), effective: find('#lifecycle-effective'), events: find('#lifecycle-events'), publish: find('#lifecycle-publish'), adopt: find('#lifecycle-adopt'),
-    suspend: find('#lifecycle-suspend'), resume: find('#lifecycle-resume'), revoke: find('#lifecycle-revoke')};
+    requestRegister: find('#lifecycle-request-register'), requestPublish: find('#lifecycle-request-publish'), approve: find('#lifecycle-approve'), reject: find('#lifecycle-reject'),
+    register: find('#lifecycle-register'), suspend: find('#lifecycle-suspend'), resume: find('#lifecycle-resume'), revoke: find('#lifecycle-revoke')};
   let effective = null, events = [];
   const lcValue = name => (lc.form && lc.form.elements[name] ? lc.form.elements[name].value.trim() : '');
   const actionKey = () => (form.elements.action_key ? form.elements.action_key.value.trim() : '');
@@ -60,8 +61,9 @@ export function mountApprovalSettings(root) {
   const show = () => {
     list.replaceChildren(); output.textContent = '';
     const live = session !== null;
-    for (const node of [workspace, load, submit, withdraw, lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke]) if (node) node.hidden = !live;
-    for (const node of [lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke]) if (node) node.disabled = !live || busy || !loaded;
+    const flow = [lc.requestRegister, lc.requestPublish, lc.approve, lc.reject, lc.register];
+    for (const node of [workspace, load, submit, withdraw, lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke, ...flow]) if (node) node.hidden = !live;
+    for (const node of [lc.publish, lc.adopt, lc.suspend, lc.resume, lc.revoke, ...flow]) if (node) node.disabled = !live || busy || !loaded;
     if (lc.effective && strings) lc.effective.textContent = effective
       ? strings.lcEffective + ': v' + effective.version_no + ' · ' + effective.parameters.currency + ' ' + effective.parameters.threshold_amount + ' · ' + strings.lcFrom + ' ' + effective.effective_from +
         ' · ' + (effective.effective_to ? strings.lcUntil + ' ' + effective.effective_to : strings.lcOpen)
@@ -114,6 +116,32 @@ export function mountApprovalSettings(root) {
   // The newest proposal still open is what publication targets; the server re-checks that it is the newest and that it was independently approved.
   const latestProposal = () => { const open = versions.filter(v => v.state === 'PROPOSED'); return open.length ? open[open.length - 1] : null; };
   const isoOrNull = text => text === '' ? null : text;
+  const whole = text => /^[0-9]{1,3}$/.test(text) ? Number(text) : NaN;
+  // Native approval workflow. The browser only forwards what the person typed; the REVIEWER is always the signed-in user the server verifies, and the
+  // stored quorum, stage and scope are the database's. A request, a vote and a registration each need their own current authority.
+  if (lc.requestRegister) lc.requestRegister.addEventListener('click', async () => {
+    const target = latestProposal(); if (!target) return say('settingsHeld');
+    const reply = await call('request-register', { settings_version_id: target.id, review_until: lcValue('review_until'), quorum: whole(lcValue('quorum')) });
+    if (reply?.status === 201 && typeof reply.body?.request_id === 'string') { lc.form.elements.request_id.value = reply.body.request_id; say('lcRequested'); } else say('settingsHeld');
+  });
+  if (lc.requestPublish) lc.requestPublish.addEventListener('click', async () => {
+    const target = latestProposal(); if (!target) return say('settingsHeld');
+    const reply = await call('request-publish', { settings_version_id: target.id, proof_id: lcValue('proof_id'), effective_from: lcValue('effective_from'),
+      effective_to: isoOrNull(lcValue('effective_to')), review_until: lcValue('review_until'), quorum: whole(lcValue('quorum')) });
+    if (reply?.status === 201 && typeof reply.body?.request_id === 'string') { lc.form.elements.request_id.value = reply.body.request_id; say('lcRequested'); } else say('settingsHeld');
+  });
+  for (const [node, decision] of [[lc.approve, 'APPROVE'], [lc.reject, 'REJECT']]) if (node) node.addEventListener('click', async () => {
+    const reply = await call('vote', { request_id: lcValue('request_id'), decision, reason: lcValue('reason') });
+    if (reply?.status === 201 && typeof reply.body?.decision_id === 'string') {
+      // The decision that completes the stored quorum is the approval reference the requester registers or publishes with.
+      if (decision === 'APPROVE' && reply.body.request_state === 'APPROVED') lc.form.elements.approval_id.value = reply.body.decision_id;
+      say('lcVoted');
+    } else say('settingsHeld');
+  });
+  if (lc.register) lc.register.addEventListener('click', async () => {
+    const reply = await call('register', { approval_id: lcValue('approval_id'), version_key: lcValue('version_key'), schema_version: lcValue('schema_version'), artifact_id: lcValue('artifact_id') });
+    if (reply?.status === 201 && typeof reply.body?.rule_definition_id === 'string') { lc.form.elements.rule_definition_id.value = reply.body.rule_definition_id; say('lcRegistered'); } else say('settingsHeld');
+  });
   if (lc.publish) lc.publish.addEventListener('click', async () => {
     const target = latestProposal(); if (!target) return say('settingsHeld');
     const reply = await call('publish', { settings_version_id: target.id, approval_id: lcValue('approval_id'), rule_definition_id: lcValue('rule_definition_id'), proof_id: lcValue('proof_id'),

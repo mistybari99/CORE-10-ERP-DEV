@@ -75,7 +75,20 @@
   "lcEvents": "Lifecycle events",
   "lcPublished": "Published. Copy the publication reference below; adoption is a separate authorization and nothing is effective yet.",
   "lcAdopted": "Adopted. The settings are effective only while every authority behind them stays current.",
-  "lcEnded": "Recorded. The settings no longer govern; history is kept."
+  "lcEnded": "Recorded. The settings no longer govern; history is kept.",
+  "lcReviewUntil": "Review deadline, UTC (for example 2026-12-05T01:00:00Z)",
+  "lcQuorum": "Independent reviewers required",
+  "lcRequestId": "Review request reference",
+  "lcVersionKey": "Rule version key",
+  "lcArtifact": "Rule artifact reference",
+  "lcRequestRegister": "Request rule registration review",
+  "lcRequestPublish": "Request publication review",
+  "lcApprove": "Approve request",
+  "lcReject": "Reject request",
+  "lcRegister": "Register approved rule",
+  "lcRequested": "Review requested. Share the request reference with the reviewers; nothing is registered or published yet.",
+  "lcVoted": "Your review is recorded. A request is approved only by the independent reviewers the stored quorum requires.",
+  "lcRegistered": "Registered. The rule definition reference is filled in below; publication still needs its own approved review."
  },
  "bn": {
   "lang": "bn",
@@ -153,7 +166,20 @@
   "lcEvents": "জীবনচক্রের ঘটনা",
   "lcPublished": "প্রকাশিত। নিচের প্রকাশ-রেফারেন্স কপি করুন; গ্রহণ আলাদা অনুমোদন এবং এখনও কিছুই কার্যকর নয়।",
   "lcAdopted": "গৃহীত। পেছনের প্রতিটি কর্তৃত্ব বর্তমান থাকলেই সেটিংস কার্যকর থাকবে।",
-  "lcEnded": "নথিভুক্ত হয়েছে। সেটিংস আর প্রযোজ্য নয়; ইতিহাস সংরক্ষিত আছে।"
+  "lcEnded": "নথিভুক্ত হয়েছে। সেটিংস আর প্রযোজ্য নয়; ইতিহাস সংরক্ষিত আছে।",
+  "lcReviewUntil": "পর্যালোচনার শেষ সময়, UTC (যেমন 2026-12-05T01:00:00Z)",
+  "lcQuorum": "প্রয়োজনীয় স্বাধীন পর্যালোচকের সংখ্যা",
+  "lcRequestId": "পর্যালোচনা-অনুরোধের রেফারেন্স",
+  "lcVersionKey": "নিয়মের সংস্করণ-কী",
+  "lcArtifact": "নিয়ম-নথির রেফারেন্স",
+  "lcRequestRegister": "নিয়ম নিবন্ধনের পর্যালোচনা চান",
+  "lcRequestPublish": "প্রকাশের পর্যালোচনা চান",
+  "lcApprove": "অনুরোধ অনুমোদন করুন",
+  "lcReject": "অনুরোধ প্রত্যাখ্যান করুন",
+  "lcRegister": "অনুমোদিত নিয়ম নিবন্ধন করুন",
+  "lcRequested": "পর্যালোচনা চাওয়া হয়েছে। অনুরোধের রেফারেন্স পর্যালোচকদের জানান; এখনো কিছুই নিবন্ধিত বা প্রকাশিত হয়নি।",
+  "lcVoted": "আপনার পর্যালোচনা নথিভুক্ত হয়েছে। সংরক্ষিত কোরাম অনুযায়ী প্রয়োজনীয় স্বাধীন পর্যালোচকরাই অনুরোধ অনুমোদন করতে পারেন।",
+  "lcRegistered": "নিবন্ধিত। নিয়ম-সংজ্ঞার রেফারেন্স নিচে বসানো হয়েছে; প্রকাশের জন্য আলাদা অনুমোদিত পর্যালোচনা লাগবে।"
  },
  "en-bn": {
   "lang": "bn-Latn",
@@ -231,6 +257,19 @@
   "lcEvents": "Jibonchokrer ghotona",
   "lcPublished": "Prokashito. Niche prokash-reference copy korun; grohon alada onumodon ebong ekhono kichui karjokor noy.",
   "lcAdopted": "Grihito. Pechoner prottek authority bortoman thakle-i settings karjokor thakbe.",
-  "lcEnded": "Nothibhukto hoyeche. Settings ar projojyo noy; itihash songrokkhito."
+  "lcEnded": "Nothibhukto hoyeche. Settings ar projojyo noy; itihash songrokkhito.",
+  "lcReviewUntil": "Review-er shesh somoy, UTC (jemon 2026-12-05T01:00:00Z)",
+  "lcQuorum": "Proyojoniyo shadhin review-er songkha",
+  "lcRequestId": "Review-onurodher reference",
+  "lcVersionKey": "Niyomer songskoron-key",
+  "lcArtifact": "Niyom-nothir reference",
+  "lcRequestRegister": "Niyom nibondhoner review chan",
+  "lcRequestPublish": "Prokasher review chan",
+  "lcApprove": "Onurodh onumodon korun",
+  "lcReject": "Onurodh prottakhyan korun",
+  "lcRegister": "Onumodito niyom nibondhon korun",
+  "lcRequested": "Review chaoa hoyeche. Onurodher reference reviewer-der janan; ekhono kichui nibondhito ba prokashito hoyni.",
+  "lcVoted": "Apnar review nothibhukto hoyeche. Songrokkhito quorum onujayi proyojoniyo shadhin reviewer-rai onurodh onumodon korte paren.",
+  "lcRegistered": "Nibondhito. Niyom-songgar reference niche boshano hoyeche; prokasher jonno alada onumodito review lagbe."
  }
 }

@@ -347,6 +347,99 @@
    "result": "normal dump restored without NOT VALID, replica role or disabled guards; counts and content equal; 026 guards present, enabled and enforcing"
   }
  },
+ "remediation_postgres": {
+  "isolation": {
+   "fresh_snapshot_after_barrier": "42501",
+   "historical_restore_preserved": true,
+   "other_paths_repeatable_read": {
+    "assert_enforced": "C1E03",
+    "authorize": "C1E03",
+    "cast_review": "C1E03",
+    "effective_settings": "C1E03",
+    "root_membership": "C1E03",
+    "settings_versions": "C1E03",
+    "workspaces": "C1E03"
+   },
+   "read_committed_control": "PERMITTED_BELOW_THRESHOLD",
+   "read_committed_sees_commit": "42501",
+   "repeatable_read_stale": "C1E03",
+   "serializable_stale": "C1E03"
+  },
+  "remediation": "pass",
+  "withdrawal": {
+   "adopted_still_effective": true,
+   "database_refuses_published_administrator": "23514",
+   "database_refuses_published_restricted": "23514",
+   "race": {
+    "both": 0,
+    "total_order": true,
+    "trials": 6
+   },
+   "service_refuses_published": "approval_settings_held",
+   "unpublished_withdrawal_preserved": true
+  },
+  "workflow": {
+   "after_approval_vote": "23514",
+   "chain": {
+    "admin_created_approvals": 0,
+    "adopted": true,
+    "definition_registered": true,
+    "effective": true,
+    "expiry_bound": true,
+    "publication_requested": true,
+    "published": true
+   },
+   "effect_approval_enforced": "PERMITTED_WITH_APPROVAL",
+   "effect_request_negatives": {
+    "bad_amount": "23514",
+    "no_action_grant": "42501",
+    "rule_action": "23514"
+   },
+   "effect_vote_negatives": {
+    "administrator_self_vote": "23514",
+    "no_review_authority": "42501",
+    "requester_cannot_review": "23514"
+   },
+   "no_route": "23514",
+   "publication_request_negatives": {
+    "end_before_start": "23514",
+    "foreign_proof": "23514",
+    "no_grant": "42501",
+    "past_start": "23514"
+   },
+   "publish_negatives": {
+    "expiry_extended": "23514",
+    "expiry_not_reviewed": "23514",
+    "registration_approval": "23514",
+    "start_changed": "23514"
+   },
+   "register_before_quorum": "23514",
+   "register_negatives": {
+    "outsider": "42501",
+    "reviewer_cannot_register": "42501",
+    "unknown_approval": "23514"
+   },
+   "register_twice": "23514",
+   "request_negatives": {
+    "forged": "restricted_unauthenticated",
+    "no_grant": "42501",
+    "other_tenant_subject": "42501",
+    "past_deadline": "23514",
+    "stale_version": "23514",
+    "zero_quorum": "23514"
+   },
+   "vote_negatives": {
+    "bad_decision": "settings_input_invalid",
+    "forged": "restricted_unauthenticated",
+    "genesis_intent_actor": "23514",
+    "no_review_authority": "42501",
+    "other_tenant_id": "42501",
+    "other_tenant_reviewer": "42501",
+    "requester_cannot_review": "23514",
+    "same_reviewer_twice": "23505"
+   }
+  }
+ },
  "restricted_runtime_postgres": {
   "adoption_negatives": {
    "no_authority": "42501",
@@ -516,6 +609,7 @@
   "application_role_restricted": true,
   "browser": {
    "adopted_effective": true,
+   "definition_registered": true,
    "lifecycle": [
     "SUSPEND",
     "RESUME",
@@ -531,10 +625,17 @@
     "lifecycle",
     "propose",
     "publish",
-    "status"
+    "register",
+    "request-publish",
+    "request-register",
+    "status",
+    "vote"
    ],
    "proposed": true,
-   "published_not_effective": true
+   "publication_approved_by_reviewers": true,
+   "published_not_effective": true,
+   "registration_approved_by_reviewers": true,
+   "registration_requested": true
   },
   "effective": {
    "adoption": 1,
@@ -552,7 +653,22 @@
   },
   "real_provider_sessions": true,
   "settings_e2e": "pass",
-  "users": 5
+  "users": 8,
+  "vote_negatives": {
+   "forged_bearer": "restricted_unauthenticated",
+   "outsider": "42501",
+   "proposer_without_review_authority": "42501",
+   "requester_own_request": "42501"
+  },
+  "workflow": {
+   "admin_created_approvals": 0,
+   "approvals": 4,
+   "evidence_receipt_seeded_precondition": true,
+   "genesis_route_seeded_precondition": true,
+   "requester_is_not_reviewer": true,
+   "requests": 2,
+   "reviewers": 2
+  }
  },
  "settings_live_browser": {
   "settings_live_browser": "pass"
