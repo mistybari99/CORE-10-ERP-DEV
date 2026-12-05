@@ -9,5 +9,5 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
-  "hyperdrive": [{ "binding": "C10_HYPERDRIVE", "id": "00000000000000000000000000000000" }]
+  "hyperdrive": [{ "binding": "C10_HYPERDRIVE", "id": "3ae642acea9148fca1295c88ac02b73d" }]
 }

@@ -48,8 +48,8 @@ certificate issued by the private "Supabase Root 2021 CA". Workers TCP sockets t
 fails with `TLS_HANDSHAKE_FAILED` (reproduced from the Cloudflare edge). The Worker therefore connects only through the Hyperdrive binding
 `C10_HYPERDRIVE` (Workers Free plan): origin = Supavisor session pooler, user `c10_runtime.<project-ref>`, database `postgres`, TLS
 `verify-full` against the uploaded CA certificate `supabase-root-2021-ca` (sha256 fingerprint 80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:
-82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA, public download prod-ca-2021.crt), query caching disabled. The Hyperdrive id is not a secret and
-is recorded in `deploy/worker/wrangler.jsonc`. A `C10_DATABASE_URL` Worker secret is ignored by the Worker and should be deleted.
+82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA, public download prod-ca-2021.crt), query caching disabled. The Hyperdrive config is `core10-erp-dev-db`
+(id `3ae642acea9148fca1295c88ac02b73d`, not a secret, recorded in `deploy/worker/wrangler.jsonc`; CA id `41629970-d362-4e99-9a17-ace3258c0dd3`). A `C10_DATABASE_URL` Worker secret is ignored by the Worker and should be deleted.
 
 ## 4. Worker adapter
 
