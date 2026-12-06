@@ -7,6 +7,7 @@ import type postgres from 'postgres';
 import type {SettingsAuthority,SettingsOperation,SettingsStore,SettingsTx,SettingsVersion,SettingsAudit} from './approval-settings.ts';
 import {SETTINGS_ACTION_KEYS} from './approval-settings-postgres.ts';
 import {isUuid} from './contract.ts';
+import {bindSubject} from './subject-assertion.ts';
 import {key} from './native-wire.ts';
 import {readDirectScopeDenial,type DenySource} from './resolve-authority.ts';
 import type {RootQueries,RootRow} from './root-scope-backend.ts';
@@ -19,12 +20,15 @@ const toVersion=(r:Row):SettingsVersion=>Object.freeze({id:r.id,tenantId:r.tenan
   priorChain:r.prior_chain,chain:r.chain,proposalDigest:r.proposal_digest,artifactHash:r.artifact_hash,parameters:r.parameters,basePolicyVersionId:r.base_policy_version_id,
   actorId:r.actor_id,authorityDecisionId:r.authority_decision_id,at:r.observed_at});
 // A pooled connection carries NO identity: the subject is an argument of every call, never connection state.
+// bindSubject (migration 040): when set, every call first binds the caller's provider token to its own transaction (api.bind_subject), so the
+// database itself verifies the subject; required once the database has a pinned identity-provider key. Off = the pre-040 behaviour.
+export interface RestrictedOptions {readonly bindSubject?:boolean}
 const subjectOf=async(verify:Verify,authorization:string|undefined)=>{const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;return s??fail('restricted_unauthenticated');};
 
-export function createRestrictedSettingsStore(sql:postgres.Sql,verify:Verify):SettingsStore{
+export function createRestrictedSettingsStore(sql:postgres.Sql,verify:Verify,opts:RestrictedOptions={}):SettingsStore{
   return {async transaction<T>(work:(tx:SettingsTx)=>Promise<T>,access?:{readonly authorization:string}){
     const subject=await subjectOf(verify,access?.authorization);
-    return sql.begin(async q=>work({
+    return sql.begin(async q=>{if(opts.bindSubject)await bindSubject(q,access!.authorization,subject);return work({
       async lock(){/* the advisory lock is taken inside api.settings_versions(...,true) */},
       async versions(t,s,a){const rows=await q<Row[]>`SELECT * FROM api.settings_versions(${subject},${t}::uuid,${s}::uuid,${a}::text,true)`;return rows.map(toVersion);},
       async append(v:SettingsVersion,a:SettingsAudit){
@@ -36,16 +40,16 @@ export function createRestrictedSettingsStore(sql:postgres.Sql,verify:Verify):Se
       async derive(t,s,a,at){const [r]=await q<{subject_kind:'MONETARY'|'NONMONETARY'|null;base_policy_version_id:string|null}[]>`SELECT * FROM api.settings_derive(${subject},${t}::uuid,${s}::uuid,${a}::text,${at}::text)`;
         return {subjectKind:r?.subject_kind??null,baseId:r?.base_policy_version_id??null};},
       async published(t,sc,a){const rows=await q<{settings_version_id:string}[]>`SELECT * FROM api.settings_published(${subject},${t}::uuid,${sc}::uuid,${a}::text)`;return rows.map(r=>r.settings_version_id);},
-      q,newId:()=>randomUUID()}));
+      q,newId:()=>randomUUID()});});
   }};
 }
 
 // Produces the decision for the verified subject at DATABASE time (api.authorize), inside the caller's transaction when given.
-export function createRestrictedSettingsAuthority(sql:postgres.Sql,verify:Verify):SettingsAuthority{
+export function createRestrictedSettingsAuthority(sql:postgres.Sql,verify:Verify,opts:RestrictedOptions={}):SettingsAuthority{
   return {async authorize(authorization:string,tenantId:string,scopeId:string,operation:SettingsOperation,q?:unknown){
     const action=SETTINGS_ACTION_KEYS[operation];if(!action||typeof authorization!=='string'||!authorization.length)return null;
     const subject=await verify(authorization);if(!subject)return null;
-    const run=async(tx:postgres.Sql|postgres.TransactionSql)=>{const [r]=await tx<{actor_id:string;authority_decision_id:string;observed_at:string}[]>`SELECT * FROM api.authorize(${subject},${tenantId}::uuid,${scopeId}::uuid,${action}::text)`;
+    const run=async(tx:postgres.Sql|postgres.TransactionSql)=>{if(opts.bindSubject)await bindSubject(tx as postgres.TransactionSql,authorization,subject);const [r]=await tx<{actor_id:string;authority_decision_id:string;observed_at:string}[]>`SELECT * FROM api.authorize(${subject},${tenantId}::uuid,${scopeId}::uuid,${action}::text)`;
       return r?{actorId:r.actor_id,authorityDecisionId:r.authority_decision_id,observedAt:r.observed_at}:null;};
     try{return q?await run(q as postgres.TransactionSql):await sql.begin(run);}catch{return null;}
   }} as SettingsAuthority;
@@ -55,26 +59,30 @@ export interface EffectiveSettings {readonly settingsVersionId:string;readonly v
   readonly assignmentDigest:string;readonly adoptionId:string;readonly ruleDefinitionId:string;readonly proofId:string;readonly artifactDigest:string;readonly effectiveFrom:Date;readonly effectiveTo:Date|null}
 
 // Native lifecycle writers + effective read for the restricted runtime. Each call carries the caller's authorization.
-export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:()=>Date=()=>new Date()){
+export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:()=>Date=()=>new Date(),opts:RestrictedOptions={}){
   const ids=(...v:string[])=>v.every(isUuid);
+  // One transaction per call; with bindSubject the provider token is bound to it first. Reads keep the pooled connection when not binding.
+  const tx=<T>(authorization:string,subject:string,work:(q:postgres.TransactionSql)=>Promise<T>)=>
+    sql.begin(async q=>{if(opts.bindSubject)await bindSubject(q,authorization,subject);return work(q);}) as Promise<T>;
+  const read=<T>(authorization:string,subject:string,work:(q:postgres.Sql|postgres.TransactionSql)=>Promise<T>)=>opts.bindSubject?tx(authorization,subject,work):work(sql);
   return {
     async registerActionSubject(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;subjectKind:'MONETARY'|'NONMONETARY'}){
       if(!ids(i.tenantId,i.scopeId)||!key(i.actionKey)||!['MONETARY','NONMONETARY'].includes(i.subjectKind))return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
-      await sql.begin(q=>q`SELECT api.register_action(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.subjectKind}::text)`);
+      await tx(i.authorization,s,q=>q`SELECT api.register_action(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.subjectKind}::text)`);
       return {actionKey:i.actionKey,subjectKind:i.subjectKind};
     },
     async publishSettings(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;approvalId:string;ruleDefinitionId:string;proofId:string;effectiveFrom:Date;effectiveTo?:Date|null;schemaVersion:string}){
       if(!ids(i.tenantId,i.scopeId,i.settingsVersionId,i.approvalId,i.ruleDefinitionId,i.proofId)||!key(i.actionKey))return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
-      const [r]=await sql.begin(q=>q<{publication_id:string;policy_version_id:string}[]>`SELECT * FROM api.publish_settings(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.settingsVersionId}::uuid,${i.approvalId}::uuid,
+      const [r]=await tx(i.authorization,s,q=>q<{publication_id:string;policy_version_id:string}[]>`SELECT * FROM api.publish_settings(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.settingsVersionId}::uuid,${i.approvalId}::uuid,
         ${i.ruleDefinitionId}::uuid,${i.proofId}::uuid,${i.effectiveFrom}::timestamptz,${i.effectiveTo??null}::timestamptz,${i.schemaVersion}::text)`);
       return {publicationId:r.publication_id,policyVersionId:r.policy_version_id};
     },
     async adopt(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;publicationId:string}){
       if(!ids(i.tenantId,i.scopeId,i.publicationId)||!key(i.actionKey))return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
-      const [r]=await sql.begin(q=>q<{adoption_id:string;assignment_digest:string}[]>`SELECT * FROM api.adopt_settings(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.publicationId}::uuid)`);
+      const [r]=await tx(i.authorization,s,q=>q<{adoption_id:string;assignment_digest:string}[]>`SELECT * FROM api.adopt_settings(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.publicationId}::uuid)`);
       return {adoptionId:r.adoption_id,assignmentDigest:r.assignment_digest};
     },
     // ---- native approval workflow (migration 036). The actor is ALWAYS the verified subject; tenant/scope/route/digests are derived by the database. ----
@@ -82,14 +90,14 @@ export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:(
     async requestDefinitionRegistration(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;reviewUntil:Date;quorum:number}){
       if(!ids(i.tenantId,i.scopeId,i.settingsVersionId)||!key(i.actionKey)||!Number.isInteger(i.quorum)||!(i.reviewUntil instanceof Date))return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
-      const [r]=await sql.begin(q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_definition_registration(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.settingsVersionId}::uuid,${i.reviewUntil}::timestamptz,${i.quorum}::integer)`);
+      const [r]=await tx(i.authorization,s,q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_definition_registration(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.settingsVersionId}::uuid,${i.reviewUntil}::timestamptz,${i.quorum}::integer)`);
       return {requestId:r.request_id,stageId:r.stage_id};
     },
     // Request for publishing the policy. The reviewed payload carries the start AND the expiry (null = none); publication must match them exactly.
     async requestPolicyPublication(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;proofId:string;effectiveFrom:Date;effectiveTo:Date|null;reviewUntil:Date;quorum:number}){
       if(!ids(i.tenantId,i.scopeId,i.settingsVersionId,i.proofId)||!key(i.actionKey)||!Number.isInteger(i.quorum)||!(i.reviewUntil instanceof Date)||!(i.effectiveFrom instanceof Date)||(i.effectiveTo!==null&&!(i.effectiveTo instanceof Date)))return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
-      const [r]=await sql.begin(q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_policy_publication(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.settingsVersionId}::uuid,${i.proofId}::uuid,
+      const [r]=await tx(i.authorization,s,q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_policy_publication(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.settingsVersionId}::uuid,${i.proofId}::uuid,
         ${i.effectiveFrom}::timestamptz,${i.effectiveTo}::timestamptz,${i.reviewUntil}::timestamptz,${i.quorum}::integer)`);
       return {requestId:r.request_id,stageId:r.stage_id};
     },
@@ -97,30 +105,30 @@ export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:(
     async requestEffectApproval(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;amount:string;currency:string;effectDigest:string;reviewUntil:Date;quorum:number}){
       if(!ids(i.tenantId,i.scopeId)||!key(i.actionKey)||!Number.isInteger(i.quorum)||!(i.reviewUntil instanceof Date))return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
-      const [r]=await sql.begin(q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_effect_approval(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.amount}::text,${i.currency}::text,${i.effectDigest}::text,${i.reviewUntil}::timestamptz,${i.quorum}::integer)`);
+      const [r]=await tx(i.authorization,s,q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_effect_approval(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.amount}::text,${i.currency}::text,${i.effectDigest}::text,${i.reviewUntil}::timestamptz,${i.quorum}::integer)`);
       return {requestId:r.request_id,stageId:r.stage_id};
     },
     // One vote by the verified subject on the request's pending stage. Quorum and request state are computed by the database from the stored votes.
     async castReview(i:{authorization:string;tenantId:string;requestId:string;decision:'APPROVE'|'REJECT'|'RETURN';reason:string}){
       if(!ids(i.tenantId,i.requestId)||!['APPROVE','REJECT','RETURN'].includes(i.decision)||typeof i.reason!=='string'||i.reason.length<1||i.reason.length>4000)return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
-      const [r]=await sql.begin(q=>q<{decision_id:string;stage_state:string;request_state:string}[]>`SELECT * FROM api.cast_review(${s},${i.tenantId}::uuid,${i.requestId}::uuid,${i.decision}::text,${i.reason}::text)`);
+      const [r]=await tx(i.authorization,s,q=>q<{decision_id:string;stage_state:string;request_state:string}[]>`SELECT * FROM api.cast_review(${s},${i.tenantId}::uuid,${i.requestId}::uuid,${i.decision}::text,${i.reason}::text)`);
       return {decisionId:r.decision_id,stageState:r.stage_state,requestState:r.request_state};
     },
     // Registers the reviewed definition (only the request's own requester; the hash comes from the approved request).
     async registerDefinition(i:{authorization:string;tenantId:string;scopeId:string;approvalId:string;versionKey:string;schemaVersion:string;artifactId:string}){
       if(!ids(i.tenantId,i.scopeId,i.approvalId,i.artifactId)||!key(i.versionKey)||!key(i.schemaVersion))return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
-      const [r]=await sql.begin(q=>q<{definition_id:string}[]>`SELECT * FROM api.register_definition(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.approvalId}::uuid,${i.versionKey}::text,${i.schemaVersion}::text,${i.artifactId}::uuid)`);
+      const [r]=await tx(i.authorization,s,q=>q<{definition_id:string}[]>`SELECT * FROM api.register_definition(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.approvalId}::uuid,${i.versionKey}::text,${i.schemaVersion}::text,${i.artifactId}::uuid)`);
       return {definitionId:r.definition_id};
     },
     // The ONLY effectiveness source. Reads at the DATABASE's current time unless a historical instant is asked for (verification only).
     async effective(authorization:string,tenantId:string,scopeId:string,actionKey:string,at:Date|null=null):Promise<EffectiveSettings|null>{
       if(!ids(tenantId,scopeId)||!key(actionKey))return null;
       const s=await subjectOf(verify,authorization);
-      const [r]=await sql<{settings_version_id:string;version_no:number;policy_version_id:string;parameters:Record<string,unknown>;proposal_digest:string;assignment_digest:string;adoption_id:string;
+      const [r]=await read(authorization,s,q=>q<{settings_version_id:string;version_no:number;policy_version_id:string;parameters:Record<string,unknown>;proposal_digest:string;assignment_digest:string;adoption_id:string;
         rule_definition_id:string;proof_ref:string;definition_hash:string;effective_from:Date;effective_to:Date|null}[]>`
-        SELECT * FROM api.effective_settings(${s},${tenantId}::uuid,${scopeId}::uuid,${actionKey}::text,coalesce(${at}::timestamptz,clock_timestamp()))`;
+        SELECT * FROM api.effective_settings(${s},${tenantId}::uuid,${scopeId}::uuid,${actionKey}::text,coalesce(${at}::timestamptz,clock_timestamp()))`);
       return r?Object.freeze({settingsVersionId:r.settings_version_id,versionNo:r.version_no,policyVersionId:r.policy_version_id,parameters:Object.freeze(r.parameters),proposalDigest:r.proposal_digest,
         assignmentDigest:r.assignment_digest,adoptionId:r.adoption_id,ruleDefinitionId:r.rule_definition_id,proofId:r.proof_ref,artifactDigest:r.definition_hash,effectiveFrom:r.effective_from,effectiveTo:r.effective_to}):null;
     },
@@ -128,29 +136,29 @@ export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:(
     async endSettings(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;kind:'REVOKE'|'SUSPEND'|'RESUME';reason:string}){
       if(!ids(i.tenantId,i.scopeId)||!key(i.actionKey)||!['REVOKE','SUSPEND','RESUME'].includes(i.kind)||typeof i.reason!=='string'||i.reason.length<1||i.reason.length>2000)return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
-      const [r]=await sql.begin(q=>q<{termination_id:string;seq:number;settings_version_id:string}[]>`SELECT * FROM api.end_settings(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.kind}::text,${i.reason}::text)`);
+      const [r]=await tx(i.authorization,s,q=>q<{termination_id:string;seq:number;settings_version_id:string}[]>`SELECT * FROM api.end_settings(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.kind}::text,${i.reason}::text)`);
       return {terminationId:r.termination_id,seq:r.seq,settingsVersionId:r.settings_version_id};
     },
     async terminationHistory(authorization:string,tenantId:string,scopeId:string,actionKey:string){
       if(!ids(tenantId,scopeId)||!key(actionKey))return fail('settings_input_invalid');
       const s=await subjectOf(verify,authorization);
-      const rows=await sql<{id:string;settings_version_id:string;seq:number;kind:string;reason:string;actor_id:string;observed_at:string}[]>`SELECT * FROM api.termination_history(${s},${tenantId}::uuid,${scopeId}::uuid,${actionKey}::text)`;
+      const rows=await read(authorization,s,q=>q<{id:string;settings_version_id:string;seq:number;kind:string;reason:string;actor_id:string;observed_at:string}[]>`SELECT * FROM api.termination_history(${s},${tenantId}::uuid,${scopeId}::uuid,${actionKey}::text)`);
       return Object.freeze(rows.map(r=>Object.freeze({id:r.id,settingsVersionId:r.settings_version_id,seq:r.seq,kind:r.kind,reason:r.reason,actorId:r.actor_id,at:r.observed_at})));
     },
     async actionSubjectKind(authorization:string,tenantId:string,scopeId:string,actionKey:string){
       const s=await subjectOf(verify,authorization);
-      const [r]=await sql<{k:string|null}[]>`SELECT api.action_subject_kind(${s},${tenantId}::uuid,${scopeId}::uuid,${actionKey}::text) AS k`;return r?.k??null;
+      const [r]=await read(authorization,s,q=>q<{k:string|null}[]>`SELECT api.action_subject_kind(${s},${tenantId}::uuid,${scopeId}::uuid,${actionKey}::text) AS k`);return r?.k??null;
     },
     async workspaces(authorization:string){
       const s=await subjectOf(verify,authorization);
       // Display labels come from the subject's own current memberships (migration 037); they authorize nothing.
-      const rows=await sql<{tenant_id:string;scope_id:string;tenant_name:string;scope_kind:string}[]>`SELECT * FROM api.workspace_overview(${s})`;
+      const rows=await read(authorization,s,q=>q<{tenant_id:string;scope_id:string;tenant_name:string;scope_kind:string}[]>`SELECT * FROM api.workspace_overview(${s})`);
       return Object.freeze(rows.map(r=>Object.freeze({tenant_id:r.tenant_id,scope_id:r.scope_id,name:(r.tenant_name||'').slice(0,200)||undefined,scope_kind:(r.scope_kind||'').slice(0,40)||undefined})));
     },
     async overview(authorization:string,tenantId:string,scopeId:string){
       const s=await subjectOf(verify,authorization);
-      const actions=await sql<{action_key:string;subject_kind:string}[]>`SELECT * FROM api.settings_actions(${s},${tenantId}::uuid,${scopeId}::uuid)`;
-      const caps=await sql<{action_key:string}[]>`SELECT * FROM api.settings_capabilities(${s},${tenantId}::uuid,${scopeId}::uuid)`;
+      const [actions,caps]=await read(authorization,s,async q=>[await q<{action_key:string;subject_kind:string}[]>`SELECT * FROM api.settings_actions(${s},${tenantId}::uuid,${scopeId}::uuid)`,
+        await q<{action_key:string}[]>`SELECT * FROM api.settings_capabilities(${s},${tenantId}::uuid,${scopeId}::uuid)`] as const);
       return Object.freeze({actions:Object.freeze(actions.map(a=>Object.freeze({actionKey:a.action_key,subjectKind:a.subject_kind}))),
         capabilities:Object.freeze(caps.map(c=>c.action_key))});
     },
