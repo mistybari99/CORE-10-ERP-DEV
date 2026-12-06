@@ -374,7 +374,7 @@ console.log(JSON.stringify(results));
 async function platformSuite(socketDir,database){
 const admin=postgres({host:socketDir,user:'postgres',database,max:4,onnotice:()=>{}});
 const NAMES=['maker','owner','req','sign','publisher','adopter','rev1','rev2','support','support2','support3','support4','support5','support6','support7','support8','support9','support10','staff','issuer',
-  'plat','psusp','laneOp','laneRev','prov','provRev','platwide','platother','platexp','platshort','nobody','inactive'];
+  'plat','psusp','laneOp','laneRev','prov','provRev','platwide','platother','platexp','platshort','nobody','inactive','planPub','planRev','presC','buyer'];
 const P=Object.fromEntries(NAMES.map(n=>[n,uuid()]));
 const PLAN=uuid();
 const {seedEvidence}=makeFixtures(admin,P.maker);
@@ -844,14 +844,16 @@ results.db_guard=dg;
 // Tenant C becomes INDEPENDENT through the native 044 writers (synthetic activation lane, independent platform review, ProvisionTenant), as in
 // the M045 suite; the platform SuspendTenant grant is PLATFORM-scoped (045 commercial branch), GrantSupport is TENANT-scoped to C.
 const ps={};
-const C=await world(admin,P,PLAN,'pc',['owner','req','sign','publisher','adopter','rev1','rev2','staff']);
+const C=await world(admin,P,PLAN,'pc',['owner','req','sign','publisher','adopter','rev1','rev2','staff','buyer']);
 const HC=supportHarness({admin,rt,service,seedEvidence,tok,P,A:C});
 await HC.grant('owner','GrantSupport');
-const cPolicy=(await HC.routePolicy({quorum:2})).policyVersionId;
+const SUB_ACTION='TransitionPlatformSubscription';                           // C's route policy also approves its subscription (E-M047-01)
+const cPolicy=(await HC.routePolicy({quorum:2,action:SUB_ACTION})).policyVersionId;
 const evC=await seedEvidence(C.T,C.R,old,{key:'pc-consent',body:'{"consent":"c"}'});
 await tenantGrant(root,'plat','GrantSupport',C.T);
-for(const [k,c] of [['psusp','SuspendTenant'],['laneOp','TransitionActivationLane'],['laneRev','ReviewActivationLane'],['prov','ProvisionTenant'],['provRev','ReviewTenantProvisioning']])
-  await platformGrant(admin,root,{principal:P[k],capability:c});
+for(const [k,c,t] of [['psusp','SuspendTenant'],['laneOp','TransitionActivationLane'],['laneRev','ReviewActivationLane'],['prov','ProvisionTenant'],['provRev','ReviewTenantProvisioning'],
+  ['planPub','PublishPlatformPlan'],['planRev','ReviewPlatformPlan'],['presC','ResumeTenant',C.T]])
+  await platformGrant(admin,root,{principal:P[k],capability:c,tenant:t??null});
 const pReview=async(action,digest,who)=>(await w`SELECT review_id FROM api.review_platform_command(${S(who)},${action},${digest},'APPROVE','synthetic review',${new Date(Date.now()+HOUR)})`)[0].review_id;
 const laneDigest=(await admin`SELECT api._lane_request_digest('INDEPENDENT_ONBOARDING','ACTIVE',0::bigint)::text d`)[0].d;
 await w`SELECT * FROM api.transition_activation_lane(${S('laneOp')},'INDEPENDENT_ONBOARDING','ACTIVE',0::bigint,${await pReview('TransitionActivationLane',laneDigest,'laneRev')}::uuid,${key('lane')})`;
@@ -860,6 +862,22 @@ ps.tenant_class=(await w`SELECT * FROM api.provision_independent_tenant(${S('pro
 // Tenant A too: 045 (review fix S3) holds a tenant-administrator SuspendTenant of a class-unresolved tenant, and the suspension section below uses one.
 const provDigestA=(await admin`SELECT api._independent_provisioning_digest(${A.T}::uuid,${ev.consent.artifact}::uuid)::text d`)[0].d;
 ps.tenant_a_class=(await w`SELECT * FROM api.provision_independent_tenant(${S('prov')},${A.T}::uuid,${await pReview('ProvisionTenant',provDigestA,'provRev')}::uuid,${ev.consent.artifact}::uuid,${key('prov')})`)[0].tenant_class;
+// E-M047-01: C holds an ACTIVE FREE term through the native 044 writers (PublishPlatformPlan, TransitionPlatformSubscription approved on C's own
+// route policy), so the 045 ResumeTenant below re-proves a current PLAN entitlement, as in the M045 suite.
+await sleep(300);                                                               // the plan starts after the provisioning it follows
+const planFrom=live();
+const planDigest=(await admin`SELECT api._plan_request_digest('ps-free','1',ARRAY['cap.alpha']::text[],'FREE','0','XTS',${planFrom}::timestamptz,'NONE','FIXED_TERM','NO_PAYABLE')::text d`)[0].d;
+const FREE=(await w`SELECT * FROM api.publish_platform_plan(${S('planPub')},'ps-free','1',ARRAY['cap.alpha']::text[],'FREE','0','XTS',${planFrom},
+  ${await pReview('PublishPlatformPlan',planDigest,'planRev')}::uuid,'NONE','FIXED_TERM','NO_PAYABLE',${key('pub-free')})`)[0].subject_ref;
+await C.grant('buyer',SUB_ACTION);
+const SUBC=uuid(),ENDC=new Date(Date.now()+30*DAYMS);
+const subDigestC=(await admin`SELECT api._subscription_transition_digest(${C.T}::uuid,${SUBC}::uuid,'ACTIVATE_FREE',${FREE}::uuid,NULL::timestamptz,${ENDC}::timestamptz,0::bigint,NULL::uuid,NULL::timestamptz)::text d`)[0].d;
+const subRq=await rt.life.requestEffectApproval({authorization:tok('buyer'),tenantId:C.T,scopeId:C.R,actionKey:SUB_ACTION,amount:'0',currency:'XTS',effectDigest:subDigestC,
+  reviewUntil:new Date(Date.now()+DAYMS)});
+let subReview;for(const k of ['rev1','rev2'])subReview=(await rt.life.castReview({authorization:tok(k),tenantId:C.T,requestId:subRq.requestId,decision:'APPROVE',reason:'synthetic review'})).decisionId;
+await sleep(300);                                                               // the term starts after the plan and the class it follows
+ps.subscription=(await w`SELECT * FROM api.transition_platform_subscription(${S('buyer')},${C.T}::uuid,${C.R}::uuid,${SUBC}::uuid,'ACTIVATE_FREE',${FREE}::uuid,${live()}::timestamptz,
+  ${ENDC}::timestamptz,${subReview}::uuid,${cPolicy}::uuid,0::bigint,NULL::uuid,NULL::timestamptz,${key('sub-c')})`)[0].state;
 const cConsent=(principal,o={})=>consent({T:C.T,root:C.R,scope:C.R,principal,evidence:evC.artifact,...o});
 const cGrant=async principal=>pgrant('plat',C.R,{T:C.T,principal,consent:(await cConsent(principal)).consent_id});
 const cAccess=async who=>{const r=await access(who,C.R,C.T);return r.allowed?'ACTIVE_GRANT':(await admin`SELECT reason_code FROM sas.support_access_audit WHERE tenant_id=${C.T} ORDER BY observed_at DESC LIMIT 1`)[0].reason_code;};
@@ -880,6 +898,20 @@ ps.terminal_access=await cAccess('support9');
 ps.reversible_revocations=(await admin`SELECT count(*)::int n FROM sas.support_revocation WHERE support_grant_id=${gCR.support_grant_id}`)[0].n;
 ps.reversible_access=await cAccess('support8');
 ps.platform_grant_on_suspended_tenant=await refusal(()=>pgrant('plat',C.R,{T:C.T,principal:P.support10,consent:cOpen.consent_id}));
+// E-M047-01: a 045 ResumeTenant of C (platform branch, a tenant-specific ResumeTenant grant, a review registered after the suspension by neither
+// actor, one reconciliation) lifts the suspension: the REVERSIBLE platform-branch grant answers again without being re-issued; the TERMINAL one
+// stays revoked (revocation is final) and its revocation row is kept.
+await sleep(1000-Date.now()%1000+20);
+const cReview=(await seedEvidence(C.T,C.R,new Date(Math.floor(Date.now()/1000)*1000),{key:'pc-resume-review',body:'{"review":"pc"}'})).artifact;
+const cRecon=(await seedEvidence(C.T,C.R,old,{key:'pc-recon',body:'{"recon":"pc"}'})).artifact;
+const cVer=Number((await admin`SELECT version FROM sas.tenant WHERE id=${C.T}`)[0].version);
+await settle();
+const pRes=(await w`SELECT * FROM api.resume_tenant(${S('presC')},${C.T}::uuid,${live()},${cReview}::uuid,${[cRecon]}::uuid[],${cVer}::bigint,${key('presume')})`)[0];
+ps.resume={state:pRes.state,version_next:Number(pRes.version)===cVer+1,effects:pRes.effect_refs.length,replayed:pRes.replayed};
+ps.resume_event=(await admin`SELECT kind, branch, resume_basis_kind, platform_grant_id IS NOT NULL AS by_platform_grant FROM sas.tenant_lifecycle WHERE id=${pRes.event_id}`)[0];
+ps.resumed_access={reversible:await cAccess('support8'),terminal:await cAccess('support9')};
+ps.resumed_revocations={reversible:(await admin`SELECT count(*)::int n FROM sas.support_revocation WHERE support_grant_id=${gCR.support_grant_id}`)[0].n,
+  terminal:(await admin`SELECT count(*)::int n FROM sas.support_revocation WHERE support_grant_id=${gCT.support_grant_id}`)[0].n};
 results.platform_suspension=ps;
 
 // ================= suspension: 045 SuspendTenant (tenant branch) over both support branches; last, the tenant stays SUSPENDED =================
@@ -998,6 +1030,10 @@ const EXPECT=[['unarmed.platform_grant',H42],['unarmed.platform_revoke',H42],['u
   ['platform_suspension.terminal_revocation',[{cause:'TENANT_SUSPENDED',platform_grant_id:null,authority_decision_id:null,mode_bound:true,this_event:true}]],
   ['platform_suspension.terminal_access','REVOKED'],['platform_suspension.reversible_revocations',0],['platform_suspension.reversible_access','TENANT_NOT_ACTIVE'],
   ['platform_suspension.platform_grant_on_suspended_tenant','23514:tenant_not_active'],
+  // E-M047-01: a 045 resume of an INDEPENDENT tenant restores the REVERSIBLE platform-branch grant; the TERMINAL one stays revoked
+  ['platform_suspension.subscription','ACTIVE'],['platform_suspension.resume',{state:'ACTIVE',version_next:true,effects:0,replayed:false}],
+  ['platform_suspension.resume_event',{kind:'RESUME',branch:'PLATFORM',resume_basis_kind:'SUBSCRIPTION_TERM',by_platform_grant:true}],
+  ['platform_suspension.resumed_access',{reversible:'ACTIVE_GRANT',terminal:'REVOKED'}],['platform_suspension.resumed_revocations',{reversible:0,terminal:1}],
   ['db_guard.definer_tenant_grant_decision_of_consent','23514:support_grant_decision_already_used'],
   ['db_guard.definer_tenant_grant_decision_of_withdrawal','23514:support_grant_decision_already_used'],
   ['suspension.revoked_terminal_platform_grant',{cause:'TENANT_SUSPENDED',platform_grant_id:null,decided:true}],['suspension.terminal_access','REVOKED'],

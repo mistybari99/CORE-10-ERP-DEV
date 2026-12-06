@@ -358,7 +358,7 @@
         "docs/B02_PROTECTED_DEV_RELEASE.md",
         "governance/B02.json"
       ],
-      "note": "Merged as PR #19 (merge 37a6c76) at reviewed head 936d309, CI run 47675312257 green on the first run. Four independent reviews; every must-fix and should-fix item fixed. Strict gates resource_mode_postgres and support_platform_branch_postgres; census 74. Deferred D-M047-02; evidence item E-M047-01 (no suite resumes a REVERSIBLE platform-branch grant across 045). Open Owner questions Q-1, Q-2, Q-3. Not applied to Protected DEV."
+      "note": "Merged as PR #19 (merge 37a6c76) at reviewed head 936d309, CI run 47675312257 green on the first run. Four independent reviews; every must-fix and should-fix item fixed. Strict gates resource_mode_postgres and support_platform_branch_postgres; census 74. Deferred D-M047-02; evidence item E-M047-01 closed by a test (a 045 resume restores the REVERSIBLE platform-branch grant). Open Owner questions Q-1, Q-2, Q-3. Not applied to Protected DEV."
     }
   },
   "test_plan": [
@@ -1143,8 +1143,9 @@
     "evidence_items": [
       {
         "id": "E-M047-01",
-        "item": "no suite resumes a REVERSIBLE platform-branch support grant across a 045 resume",
-        "re_entry_trigger": "next slice touching sas.support_access, and before any hosted release of 047"
+        "item": "045 resume of a REVERSIBLE platform-branch support grant",
+        "status": "CLOSED_BY_TEST",
+        "evidence": "tests/b02-support-site-close-postgres.mjs platform mode (platform_suspension.resume*, resumed_access, resumed_revocations); strict gate support_platform_branch_postgres re-pinned"
       }
     ],
     "engines": "No EN engine claimed implemented. B02 parts partial: EN-43/44/45/47/49/50/51; X3, X4, X7-X9, X11-X16. Nothing: X1, X2 (RT-3, no owning package), X5, X6, X10. NE-04/05/06/07/08/14/15/18/19/20 approval family only; NE-21 -> FND-B02-14; NE-11 -> DEF-B02-04. All EN-01..75, X1..X16, NE-01..21 IDs preserved."
