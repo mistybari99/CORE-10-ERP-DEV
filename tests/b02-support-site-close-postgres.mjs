@@ -21,7 +21,7 @@ import {createApprovalSettingsService} from '../src/approval-settings.ts';
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../src/restricted-runtime-postgres.ts';
 import {seedPlan,world,DAY,decideFor} from './lib-settings-flow.mjs';
 import {supportHarness} from './b02-synthetic-harness.mjs';
-import {provisionIsolation,syntheticRoot,ceremonyRoot,PROVISIONER} from './lib-synthetic-root.mjs';
+import {provisionIsolation,syntheticRoot,ceremonyRoot,platformGrant,PROVISIONER} from './lib-synthetic-root.mjs';
 
 const [mode,socketDir,database]=process.argv.slice(2);
 if(!['local','platform'].includes(mode)||!socketDir||!database)throw new Error('usage: local|platform <socket-dir> <database>');
@@ -230,8 +230,11 @@ const S3=await site('three');
 const legacyId=uuid();
 await admin.begin(async tx=>{   // a pre-042 row exactly as 038 wrote it (no mode columns): only the 042 binding trigger is lifted for this one insert
   const g=(await tx`SELECT * FROM sas.support_grant WHERE id=${gR.support_grant_id}`)[0];
+  // 038 minted a decision of its own for every grant (047: one support grant per decision): the same owner's GrantSupport decision, made now
+  const d=(await tx`SELECT * FROM iam.scope_decision WHERE id=${g.authority_decision_id}`)[0],at=new Date();
+  const [{id:legacyDecision}]=await tx`INSERT INTO iam.scope_decision ${tx({...d,id:uuid(),created_at:at,updated_at:at,decided_at:at})} RETURNING id`;
   await tx`ALTER TABLE sas.support_grant DISABLE TRIGGER support_grant_lifecycle`;
-  await tx`INSERT INTO sas.support_grant ${tx({...g,id:legacyId,scope_id:S3.site_scope_id,support_principal_id:P.support3,idempotency_key:'k-legacy',lifecycle_setting_id:null,suspension_mode:null,
+  await tx`INSERT INTO sas.support_grant ${tx({...g,id:legacyId,authority_decision_id:legacyDecision,scope_id:S3.site_scope_id,support_principal_id:P.support3,idempotency_key:'k-legacy',lifecycle_setting_id:null,suspension_mode:null,
     created_at:new Date(),updated_at:new Date(),expires_at:new Date(Date.now()+3600_000)})}`;
   await tx`ALTER TABLE sas.support_grant ENABLE TRIGGER support_grant_lifecycle`;
 });
@@ -360,12 +363,17 @@ console.log(JSON.stringify(results));
 //   site          PAUSE (REVERSIBLE) withholds, RESUME restores, CLOSE revokes platform-branch grants (SITE_CLOSED)
 //   db_guard      every writer: branch exclusivity, same-tenant platform grant (FK), current capability holder, consent match and single use,
 //                 the amended revocation causes (SITE_PAUSED rule kept); a consent or withdrawal needs its own decision made within 5 seconds
-//                 before it (stale or reused decisions refused, shown through c10_definer); append-only
+//                 before it (stale or reused decisions refused, shown through c10_definer); one record per decision across a tenant-branch
+//                 grant, a consent and a withdrawal (the decision-use claim), also between two concurrent sessions; append-only
+//   platform_suspension  045 platform SuspendTenant (COMMERCIAL) of an INDEPENDENT tenant (made natively: 044 lane, platform review,
+//                 ProvisionTenant) over platform-branch grants in both D1 modes: TERMINAL revoked (TENANT_SUSPENDED), REVERSIBLE withheld
+//                 (TENANT_NOT_ACTIVE); a platform GrantSupport on the suspended tenant is refused by name (tenant_not_active)
+//   suspension    045 tenant-administrator SuspendTenant over both support branches (last: the tenant stays SUSPENDED)
 //   roles         application roles execute the public functions only; no table privilege; SECURITY DEFINER census
 async function platformSuite(socketDir,database){
 const admin=postgres({host:socketDir,user:'postgres',database,max:4,onnotice:()=>{}});
-const NAMES=['maker','owner','req','sign','publisher','adopter','rev1','rev2','support','support2','support3','support4','support5','support6','support7','staff','issuer',
-  'plat','platwide','platother','platexp','platshort','nobody','inactive'];
+const NAMES=['maker','owner','req','sign','publisher','adopter','rev1','rev2','support','support2','support3','support4','support5','support6','support7','support8','support9','support10','staff','issuer',
+  'plat','psusp','laneOp','laneRev','prov','provRev','platwide','platother','platexp','platshort','nobody','inactive'];
 const P=Object.fromEntries(NAMES.map(n=>[n,uuid()]));
 const PLAN=uuid();
 const {seedEvidence}=makeFixtures(admin,P.maker);
@@ -796,7 +804,9 @@ const shapes=await admin.begin(async tx=>{
     platform_revoked:await tryShape({cause:'PLATFORM_REVOKED',platform_grant_id:uuid(),...explicit}),
     platform_revoked_with_decision:await tryShape({cause:'PLATFORM_REVOKED',platform_grant_id:uuid(),authority_decision_id:uuid(),...explicit}),
     consent_withdrawn_without_decision:await tryShape({cause:'CONSENT_WITHDRAWN',...explicit}),
-    site_closed_without_decision:await tryShape({cause:'SITE_CLOSED'})};
+    site_closed_without_decision:await tryShape({cause:'SITE_CLOSED'}),
+    site_closed_with_reason_only:await tryShape({cause:'SITE_CLOSED',authority_decision_id:uuid(),reason:'r'}),                     // never a partial set
+    platform_revoked_without_hash:await tryShape({cause:'PLATFORM_REVOKED',platform_grant_id:uuid(),...explicit,payload_hash:null})};
 });
 dg.composed_shapes=shapes;
 // D-M047-01: a tenant-branch support grant never rests on a decision already backing a consent or a withdrawal (definer direct insert)
@@ -805,9 +815,68 @@ const insTenantGrant=d=>tx=>tx`INSERT INTO sas.support_grant ${tx({...tgRow,id:u
   expires_at:new Date(Date.now()+HOUR),authority_decision_id:d})}`;
 dg.definer_tenant_grant_decision_of_consent=await asDefiner(insTenantGrant(cvDecision));
 dg.definer_tenant_grant_decision_of_withdrawal=await asDefiner(insTenantGrant(wxDecision));
+// D-M047-01 under concurrency (two sessions, c10_definer): the first claims decision D for its record and holds its transaction open; the
+// second, claiming D for another record, waits on the claim and is refused by name once the first commits. Both directions.
+const lockWaiter=async()=>{for(let i=0;i<100;i++){if((await admin`SELECT count(*)::int n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'`)[0].n>0)return true;await sleep(50);}return false;};
+async function race(first,second){
+  let release,inserted;const held=new Promise(r=>{release=r;}),ready=new Promise(r=>{inserted=r;});
+  const s1=refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;try{await first(tx);}finally{inserted();}await held;}));
+  await ready;
+  const s2=asDefiner(second);
+  const second_waited=await lockWaiter();
+  release();
+  return {first:await s1,second_waited,second:await s2};
+}
+const useOf=async d=>(await admin`SELECT (SELECT count(*)::int FROM sas.platform_support_consent WHERE authority_decision_id=${d}) c,
+  (SELECT count(*)::int FROM sas.support_grant WHERE authority_decision_id=${d}) g, (SELECT used_by FROM sas.grant_support_decision_use WHERE decision_id=${d}) claim`)[0];
+const dRace1=await mint();
+dg.race_consent_holds_tenant_grant_waits={...await race(insConsent({authority_decision_id:dRace1}),insTenantGrant(dRace1)),rows:await useOf(dRace1)};
+const dRace2=await mint();
+dg.race_tenant_grant_holds_consent_waits={...await race(insTenantGrant(dRace2),insConsent({authority_decision_id:dRace2})),rows:await useOf(dRace2)};
+dg.decision_use_update=await code(()=>admin`UPDATE sas.grant_support_decision_use SET used_by=used_by`);
+dg.decision_use_delete=await code(()=>admin`DELETE FROM sas.grant_support_decision_use`);
 dg.update_grant=await code(()=>admin`UPDATE sas.support_grant SET platform_grant_id=NULL WHERE id=${g4.support_grant_id}`);
 dg.delete_revocation=await code(()=>admin`DELETE FROM sas.support_revocation WHERE support_grant_id=${g1.support_grant_id}`);
 results.db_guard=dg;
+
+// ================= platform_suspension: 045 platform SuspendTenant over platform-branch grants in both D1 modes =================
+// Tenant C becomes INDEPENDENT through the native 044 writers (synthetic activation lane, independent platform review, ProvisionTenant), as in
+// the M045 suite; the platform SuspendTenant grant is PLATFORM-scoped (045 commercial branch), GrantSupport is TENANT-scoped to C.
+const ps={};
+const C=await world(admin,P,PLAN,'pc',['owner','req','sign','publisher','adopter','rev1','rev2','staff']);
+const HC=supportHarness({admin,rt,service,seedEvidence,tok,P,A:C});
+await HC.grant('owner','GrantSupport');
+const cPolicy=(await HC.routePolicy({quorum:2})).policyVersionId;
+const evC=await seedEvidence(C.T,C.R,old,{key:'pc-consent',body:'{"consent":"c"}'});
+await tenantGrant(root,'plat','GrantSupport',C.T);
+for(const [k,c] of [['psusp','SuspendTenant'],['laneOp','TransitionActivationLane'],['laneRev','ReviewActivationLane'],['prov','ProvisionTenant'],['provRev','ReviewTenantProvisioning']])
+  await platformGrant(admin,root,{principal:P[k],capability:c});
+const pReview=async(action,digest,who)=>(await w`SELECT review_id FROM api.review_platform_command(${S(who)},${action},${digest},'APPROVE','synthetic review',${new Date(Date.now()+HOUR)})`)[0].review_id;
+const laneDigest=(await admin`SELECT api._lane_request_digest('INDEPENDENT_ONBOARDING','ACTIVE',0::bigint)::text d`)[0].d;
+await w`SELECT * FROM api.transition_activation_lane(${S('laneOp')},'INDEPENDENT_ONBOARDING','ACTIVE',0::bigint,${await pReview('TransitionActivationLane',laneDigest,'laneRev')}::uuid,${key('lane')})`;
+const provDigest=(await admin`SELECT api._independent_provisioning_digest(${C.T}::uuid,${evC.artifact}::uuid)::text d`)[0].d;
+ps.tenant_class=(await w`SELECT * FROM api.provision_independent_tenant(${S('prov')},${C.T}::uuid,${await pReview('ProvisionTenant',provDigest,'provRev')}::uuid,${evC.artifact}::uuid,${key('prov')})`)[0].tenant_class;
+const cConsent=(principal,o={})=>consent({T:C.T,root:C.R,scope:C.R,principal,evidence:evC.artifact,...o});
+const cGrant=async principal=>pgrant('plat',C.R,{T:C.T,principal,consent:(await cConsent(principal)).consent_id});
+const cAccess=async who=>{const r=await access(who,C.R,C.T);return r.allowed?'ACTIVE_GRANT':(await admin`SELECT reason_code FROM sas.support_access_audit WHERE tenant_id=${C.T} ORDER BY observed_at DESC LIMIT 1`)[0].reason_code;};
+await HC.configure('REVERSIBLE');
+const gCR=await cGrant(P.support8);                                           // binds REVERSIBLE
+await HC.configure('TERMINAL');
+const gCT=await cGrant(P.support9);                                           // binds TERMINAL
+const cOpen=await cConsent(P.support10);                                      // open and unused when the tenant is suspended
+ps.modes=(await admin`SELECT string_agg(suspension_mode,',' ORDER BY suspension_mode) m FROM sas.support_grant WHERE id IN (${gCR.support_grant_id},${gCT.support_grant_id}) AND platform_grant_id IS NOT NULL`)[0].m;
+ps.before={reversible:await cAccess('support8'),terminal:await cAccess('support9')};
+await settle();
+const pSusp=(await w`SELECT * FROM api.platform_suspend_tenant(${S('psusp')},${C.T}::uuid,'arrears',${live()},${cPolicy}::uuid,NULL::bigint,${key('psuspend')})`)[0];
+ps.suspend={state:pSusp.state,effects:pSusp.effect_refs.length};
+ps.event=(await admin`SELECT basis, branch, tenant_class, authority_decision_id IS NULL AS no_decision FROM sas.tenant_lifecycle WHERE id=${pSusp.event_id}`)[0];
+ps.terminal_revocation=(await admin`SELECT cause, platform_grant_id, authority_decision_id, lifecycle_setting_id IS NOT NULL AS mode_bound, cause_event_id=${pSusp.event_id} AS this_event
+  FROM sas.support_revocation WHERE support_grant_id=${gCT.support_grant_id}`);
+ps.terminal_access=await cAccess('support9');
+ps.reversible_revocations=(await admin`SELECT count(*)::int n FROM sas.support_revocation WHERE support_grant_id=${gCR.support_grant_id}`)[0].n;
+ps.reversible_access=await cAccess('support8');
+ps.platform_grant_on_suspended_tenant=await refusal(()=>pgrant('plat',C.R,{T:C.T,principal:P.support10,consent:cOpen.consent_id}));
+results.platform_suspension=ps;
 
 // ================= suspension: 045 SuspendTenant (tenant branch) over both support branches; last, the tenant stays SUSPENDED =================
 const su={};
@@ -830,7 +899,7 @@ const FNS=['api.platform_grant_support(text,uuid,uuid,uuid,timestamptz,uuid,text
   'api.consent_platform_support(text,uuid,uuid,uuid,uuid,timestamptz,uuid,text)','api.withdraw_platform_support_consent(text,uuid,uuid,uuid,text)','api.support_grants(text,uuid,uuid)'];
 const INTERNAL=['api._synthetic_platform_actor(text,text,uuid)','sas.require_platform_support_branch()','sas.synthetic_platform_grant_current(uuid,uuid,text,uuid,timestamptz)',
   'sas.require_platform_support_consent()','sas.require_platform_consent_withdrawal()'];
-const TABLES=['sas.support_grant','sas.support_revocation','sas.platform_authority_grant','sas.platform_support_consent','sas.platform_support_consent_withdrawal'];
+const TABLES=['sas.support_grant','sas.support_revocation','sas.platform_authority_grant','sas.platform_support_consent','sas.platform_support_consent_withdrawal','sas.grant_support_decision_use'];
 const ro={};
 for(const r of ['c10_app_writer','c10_app_reader']){
   ro[r]={public_functions:(await admin`SELECT count(*)::int n FROM unnest(${FNS}::text[]) f WHERE has_function_privilege(${r},f::regprocedure,'EXECUTE')`)[0].n,
@@ -886,9 +955,9 @@ const EXPECT=[['unarmed.platform_grant',H42],['unarmed.platform_revoke',H42],['u
   ['issuer.old_grant_still_ended','CONSENT_AUTHORITY_ENDED'],['issuer.withdraw_orphan_consent_by_current_admin',false],
   ['db_guard.consent_issuer_grant_not_current',CONSENT_ROW_GUARD],
   ['db_guard.definer_consent_fresh_control','rolled back'],['db_guard.definer_consent_stale_decision',CONSENT_ROW_GUARD],['db_guard.definer_consent_first_use','OK'],
-  ['db_guard.definer_consent_reused_decision',s=>s.startsWith('23505:')&&s.includes('platform_support_consent_decision_once')],['db_guard.definer_consent_decision_of_withdrawal',CONSENT_ROW_GUARD],
+  ['db_guard.definer_consent_reused_decision',CONSENT_ROW_GUARD],['db_guard.definer_consent_decision_of_withdrawal',CONSENT_ROW_GUARD],
   ['db_guard.definer_withdrawal_fresh_control','rolled back'],['db_guard.definer_withdrawal_stale_decision',WITHDRAWAL_ROW_GUARD],['db_guard.definer_withdrawal_first_use','OK'],
-  ['db_guard.definer_withdrawal_reused_decision',s=>s.startsWith('23505:')&&s.includes('platform_consent_withdrawal_decision_once')],['db_guard.definer_withdrawal_decision_of_consent',WITHDRAWAL_ROW_GUARD],['reader.same_for_both',true],
+  ['db_guard.definer_withdrawal_reused_decision',WITHDRAWAL_ROW_GUARD],['db_guard.definer_withdrawal_decision_of_consent',WITHDRAWAL_ROW_GUARD],['reader.same_for_both',true],
   ...['no_authority','not_at_root','platform_holder','other_tenant','unknown_subject'].map(k=>['reader.'+k,H42]),
   ['use_time.before_expiry','ACTIVE_GRANT'],['use_time.after_platform_grant_expiry','GRANTER_AUTHORITY_ENDED'],['use_time.regrant_does_not_revive','GRANTER_AUTHORITY_ENDED'],
   ['use_time.dead_access','GRANTER_AUTHORITY_ENDED'],['use_time.dead_grant',H42],['use_time.dead_revoke',H42],
@@ -914,12 +983,22 @@ const EXPECT=[['unarmed.platform_grant',H42],['unarmed.platform_revoke',H42],['u
   ['db_guard.authority_rule',"CHECK (((authority_decision_id IS NOT NULL) OR (cause = ANY (ARRAY['TENANT_SUSPENDED'::text, 'PLATFORM_REVOKED'::text]))))"],
   ['db_guard.composed_shapes',{tenant_suspended_platform_branch_suspension:'OK',tenant_suspended_tenant_branch_suspension:'OK',
     tenant_suspended_with_platform_grant:'23514:support_revocation_one_branch',platform_revoked:'OK',platform_revoked_with_decision:'23514:support_revocation_one_branch',
-    consent_withdrawn_without_decision:'23514:support_revocation_authority',site_closed_without_decision:'23514:support_revocation_authority'}],
+    consent_withdrawn_without_decision:'23514:support_revocation_authority',site_closed_without_decision:'23514:support_revocation_authority',
+    site_closed_with_reason_only:'23514:support_revocation_explicit_shape',platform_revoked_without_hash:'23514:support_revocation_explicit_shape'}],
+  ['db_guard.race_consent_holds_tenant_grant_waits',{first:'OK',second_waited:true,second:'23514:support_grant_decision_already_used',rows:{c:1,g:0,claim:'PLATFORM_CONSENT'}}],
+  ['db_guard.race_tenant_grant_holds_consent_waits',{first:'OK',second_waited:true,second:CONSENT_ROW_GUARD,rows:{c:0,g:1,claim:'SUPPORT_GRANT'}}],
+  ['db_guard.decision_use_update','23514'],['db_guard.decision_use_delete','23514'],
+  ['platform_suspension.tenant_class','INDEPENDENT'],['platform_suspension.modes','REVERSIBLE,TERMINAL'],
+  ['platform_suspension.before',{reversible:'ACTIVE_GRANT',terminal:'ACTIVE_GRANT'}],['platform_suspension.suspend',{state:'SUSPENDED',effects:1}],
+  ['platform_suspension.event',{basis:'COMMERCIAL',branch:'PLATFORM',tenant_class:'INDEPENDENT',no_decision:true}],
+  ['platform_suspension.terminal_revocation',[{cause:'TENANT_SUSPENDED',platform_grant_id:null,authority_decision_id:null,mode_bound:true,this_event:true}]],
+  ['platform_suspension.terminal_access','REVOKED'],['platform_suspension.reversible_revocations',0],['platform_suspension.reversible_access','TENANT_NOT_ACTIVE'],
+  ['platform_suspension.platform_grant_on_suspended_tenant','23514:tenant_not_active'],
   ['db_guard.definer_tenant_grant_decision_of_consent','23514:support_grant_decision_already_used'],
   ['db_guard.definer_tenant_grant_decision_of_withdrawal','23514:support_grant_decision_already_used'],
   ['suspension.revoked_terminal_platform_grant',{cause:'TENANT_SUSPENDED',platform_grant_id:null,decided:true}],['suspension.terminal_access','REVOKED'],
   ['suspension.reversible_access','TENANT_NOT_ACTIVE'],['suspension.reversible_not_revoked',0],['suspension.reader_after','42501:authority held'],
-  ['roles.c10_app_writer',{public_functions:6,internal:0,tables:0}],['roles.c10_app_reader',{public_functions:0,internal:0,tables:0}],['roles.definer_owned',6],['roles.forced_rls',5],
+  ['roles.c10_app_writer',{public_functions:6,internal:0,tables:0}],['roles.c10_app_reader',{public_functions:0,internal:0,tables:0}],['roles.definer_owned',6],['roles.forced_rls',6],
   ['roles.security_definer_outside_api',['pol.require_enforcement_current','pol.require_settings_audit','pol.require_settings_audit_matches']]];
 const bad=EXPECT.filter(([p,v])=>typeof v==='function'?!v(String(get(p))):JSON.stringify(get(p))!==JSON.stringify(v));
 if(bad.length){console.error('UNEXPECTED: '+JSON.stringify(bad.map(([p,v])=>({path:p,expected:typeof v==='function'?'predicate':v,got:get(p)}))));process.exitCode=1;}
