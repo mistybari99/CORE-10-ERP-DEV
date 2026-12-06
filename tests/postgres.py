@@ -331,11 +331,13 @@ def run_suite(socket_dir):
         assert psql(trust_census, db='b02_trust_restore')==psql(trust_census, db='b02_trust') and psql(trust_census, db='b02_trust_restore')!=''
         restored_trust_fks = psql(fk_state, db='b02_trust_restore')
         assert restored_trust_fks.startswith('0/') and restored_trust_fks==psql(fk_state, db='b02_trust'), restored_trust_fks
-        assert psql("SELECT count(*) FROM sas.platform_trust_key k WHERE sas.platform_trust_key_active(k.key_id, now());", db='b02_trust_restore')==psql("SELECT count(*) FROM sas.platform_trust_key k WHERE sas.platform_trust_key_active(k.key_id, now());", db='b02_trust')
+        # M039: active keys of an armed database resolve in their own context and in no restored copy (dead marker), for any caller.
+        assert int(psql("SELECT count(*) FROM sas.platform_trust_key k WHERE sas.platform_trust_key_active(k.key_id, now());", db='b02_trust'))>0
+        assert psql("SELECT count(*) FROM sas.platform_trust_key k WHERE sas.platform_trust_key_active(k.key_id, now());", db='b02_trust_restore')=='0'
         psql("UPDATE sas.platform_trust_key SET provenance='OPERATIONAL';", db='b02_trust_restore', failure='identity is immutable')
         psql("INSERT INTO sas.platform_trust_key (id,principal_id,key_id,algorithm,public_key_spki,provenance,root_trust_record_id,enrolled_by,possession_proof_digest,created_at) SELECT gen_random_uuid(),principal_id,repeat('1',64),'ed25519',public_key_spki,'SYNTHETIC_TEST',root_trust_record_id,enrolled_by,possession_proof_digest,now() FROM sas.platform_trust_key LIMIT 1;", db='b02_trust_restore', failure='synthetic trust is usable only inside its own live isolation context')
         synthetic_inert('b02_trust_restore')
-        trust['restore']={'result':'normal dump restored; active-key set equal; immutability and synthetic guard enforced after restore; restored synthetic trust inert (dead marker)','fk_unvalidated_over_total':restored_trust_fks}
+        trust['restore']={'result':'normal dump restored; key census equal; restored keys resolve inactive (dead marker); immutability and synthetic guard enforced after restore','fk_unvalidated_over_total':restored_trust_fks}
         # M039 G1 synthetic isolation guard: two armed databases, one unarmed, the negative probes, then a restore of an armed database.
         for d in ('b02_iso_a', 'b02_iso_b', 'b02_iso_plain'): psql(f'CREATE DATABASE {d}'); psql(migration, db=d)
         arm('b02_iso_a'); arm('b02_iso_b')

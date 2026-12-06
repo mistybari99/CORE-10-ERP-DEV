@@ -37,9 +37,22 @@ export async function provisionIsolation(admin, database) {
     return id;
 }
 
-// A synthetic platform root ceremony with synthetic root and witness principals (ESTABLISH). Inside an armed database the server
-// classifies it as synthetic; elsewhere this refuses nothing by itself, so callers assert the classification they need.
-export async function syntheticRoot(admin, {rootPrincipal = uuid(), witnessPrincipal = uuid(), policyKey = 'synthetic-root-' + uuid(), effectiveAt = new Date(Date.now() - 86400000), validUntil = null} = {}) {
+const requireArmed = async admin => {
+    const [m] = await admin`SELECT foundation.live_synthetic_marker() AS m`;
+    if (!m?.m) throw new Error('synthetic trust is created only in an armed disposable database (no live isolation marker)');
+    return m.m;
+};
+
+// A synthetic platform root ceremony with synthetic root and witness principals (ESTABLISH). Default deny: refuses unless the database
+// carries a live isolation marker, so the harness can never create operational trust by accident.
+export async function syntheticRoot(admin, opts = {}) {
+    await requireArmed(admin);
+    return ceremonyRoot(admin, opts);
+}
+
+// A root ceremony row with no arming check: used ONLY by negative probes that must show what an unarmed (operational-shaped) database
+// does with such a write. Never used to create trust for a positive test.
+export async function ceremonyRoot(admin, {rootPrincipal = uuid(), witnessPrincipal = uuid(), policyKey = 'synthetic-root-' + uuid(), effectiveAt = new Date(Date.now() - 86400000), validUntil = null} = {}) {
     for (const [p, n] of [[rootPrincipal, 'root'], [witnessPrincipal, 'witness']])
         await admin`INSERT INTO iam.principal VALUES (${p},1,now(),now(),${'synthetic-' + n + '-' + p.slice(0, 8)},'ACTIVE') ON CONFLICT (id) DO NOTHING`;
     const id = uuid(), h = c => c.repeat(64);
@@ -56,6 +69,7 @@ export async function classification(admin, recordId) {
 
 // An ACTIVE PLATFORM authority grant issued under a root ceremony (the restricted verifier's input shape).
 export async function platformGrant(admin, root, {principal, capability, validFrom = new Date(Date.now() - 3600000), validTo = new Date(Date.now() + 86400000)}) {
+    await requireArmed(admin);
     const id = uuid();
     await admin`INSERT INTO sas.platform_authority_grant (id,principal_id,capability_key,scope_kind,tenant_id,valid_from,valid_to,state,authority_evidence_digest,root_trust_record_id)
                 VALUES (${id},${principal},${capability},'PLATFORM',NULL,${validFrom},${validTo},'ACTIVE',${'c'.repeat(64)},${root.id})`;

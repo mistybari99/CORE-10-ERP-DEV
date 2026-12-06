@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID as uuid} from 'node:crypto';
 import postgres from 'postgres';
-import {PROVISIONER, classification, platformGrant, syntheticRoot} from './lib-synthetic-root.mjs';
+import {PROVISIONER, ceremonyRoot, classification, platformGrant, syntheticRoot} from './lib-synthetic-root.mjs';
 
 const [mode, ...args] = process.argv.slice(2);
 const code = async p => { try { await p; return 'OK'; } catch (e) { return e.code ?? String(e.message); } };
@@ -28,14 +28,16 @@ if (mode === 'operational') {
     const sql = postgres({host, user: 'postgres', database, max: 1, onnotice: () => {}});
     const [me] = await sql`SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname=current_user`;
     assert.equal(me.rolsuper, false);
-    const root = await syntheticRoot(sql);
+    const harness_refuses_unarmed = await code(syntheticRoot(sql));
+    const root = await ceremonyRoot(sql);
     const k = keyRow(root.id, root.rootPrincipal, 'SYNTHETIC_TEST');
     results.operational = {
         live_marker: (await sql`SELECT foundation.live_synthetic_marker() AS m`)[0].m,
+        harness_refuses_unarmed: harness_refuses_unarmed.includes('armed disposable database'),
         provisioning_role_present: (await sql`SELECT foundation.synthetic_provisioner_oid() AS o`)[0].o !== null,
         marker_by_migration_owner: await code(sql`INSERT INTO foundation.synthetic_isolation_marker (id,database_oid,provisioner_oid,purpose_digest,created_at) VALUES (${uuid()},1,1,${h('e')},now())`),
         root_classified_operational: root.marker === null,
-        root_claiming_foreign_marker: await code(writeClass(sql, uuid(), uuid())),
+        direct_classification_write: await code(writeClass(sql, uuid(), null)),
         synthetic_key_with_session_flag: await code(sql.begin(async tx => { await tx`SELECT set_config('core10.allow_synthetic_trust','on',true)`; await insertKeyHashed(tx, k); })),
         runtime_roles_write_isolation: (await sql`SELECT count(*)::int n FROM pg_roles r WHERE r.rolname LIKE 'c10\\_%' AND (has_table_privilege(r.oid,'foundation.synthetic_isolation_marker','INSERT,UPDATE,DELETE,TRUNCATE')
             OR has_table_privilege(r.oid,'sas.trust_isolation_class','INSERT,UPDATE,DELETE,TRUNCATE'))`)[0].n,
@@ -80,8 +82,6 @@ results.forged_marker = {
     session_flag_only: await code(plain.begin(async tx => { await tx`SELECT set_config('core10.allow_synthetic_trust','on',true)`;
         const [m] = await tx`SELECT foundation.live_synthetic_marker() AS m`; if (m.m !== null) throw new Error('flag armed'); await forge(tx); })),
     second_marker_by_provisioner: await code(a.begin(async tx => { await tx.unsafe(`SET LOCAL ROLE ${PROVISIONER}`); await forge(tx); })),
-    replayed_marker_id: await code(a.begin(async tx => { await tx.unsafe(`SET LOCAL ROLE ${PROVISIONER}`);
-        await tx`INSERT INTO foundation.synthetic_isolation_marker (id,database_oid,provisioner_oid,purpose_digest,created_at) VALUES (${markerA},1,1,${h('e')},now())`; })),
     plain_still_unarmed: (await plain`SELECT foundation.live_synthetic_marker() IS NULL AS u`)[0].u,
 };
 
@@ -97,7 +97,7 @@ results.provisioner_shape = {
 };
 
 // ---- operational (unarmed) database: synthetic trust cannot be created, claimed or switched on ----
-const opRoot = await syntheticRoot(plain);
+const opRoot = await ceremonyRoot(plain);
 results.unarmed = {
     root_classified_operational: opRoot.marker === null,
     synthetic_key_with_session_flag: await code(plain.begin(async tx => { await tx`SELECT set_config('core10.allow_synthetic_trust','on',true)`;
@@ -145,15 +145,59 @@ results.armed_positive.definer_resolves_nothing_when_marker_dead = await a.begin
     throw Object.assign(new Error('rollback'), {state: r.e.history.length === 0 && r.e.grants.length === 0});
 }).catch(e => e.state ?? e.message);
 
-// ---- cross-scope: material of armed database A presented to armed database B ----
+// ---- cross-scope / replay: A's synthetic root, grant and their classification rows copied into armed database B (trigger-less load,
+// as an owner-level import would land them). B has its own live marker; A's material must resolve for nobody in B. ----
 await b`INSERT INTO iam.principal VALUES (${sRoot.rootPrincipal},1,now(),now(),${subject},'ACTIVE'), (${sRoot.witnessPrincipal},1,now(),now(),${'w-' + run},'ACTIVE')`;
-const bRoot = await syntheticRoot(b);
+const [gRow] = await a`SELECT * FROM sas.platform_authority_grant WHERE id=${grant}`;
+const [rRow] = await a`SELECT * FROM sas.platform_root_trust_record WHERE id=${sRoot.id}`;
+const classRows = await a`SELECT * FROM sas.trust_isolation_class WHERE record_id IN (${sRoot.id},${grant})`;
+await b.begin(async tx => {
+    await tx`SET LOCAL session_replication_role=replica`;
+    await tx`INSERT INTO sas.platform_root_trust_record ${tx(rRow)}`;
+    await tx`INSERT INTO sas.platform_authority_grant ${tx(gRow)}`;
+    for (const c of classRows) await tx`INSERT INTO sas.trust_isolation_class ${tx(c)}`;
+});
+const superEvidence = async sql => (await sql`SELECT sas.provisioning_authority_evidence(${subject},${CAP}) AS e`)[0].e;
+const evB = await evidence(b), evBsuper = await superEvidence(b), evAsuper = await superEvidence(a);
 results.cross_scope = {
-    classification_with_other_marker: await code(writeClass(b, uuid(), markerA)),
-    grant_under_other_db_root: await code(b`INSERT INTO sas.platform_authority_grant (id,principal_id,capability_key,scope_kind,valid_from,valid_to,state,authority_evidence_digest,root_trust_record_id)
-        SELECT ${uuid()},${bRoot.rootPrincipal},${CAP},'PLATFORM',now()-interval '1 hour',now()+interval '1 day','ACTIVE',${h('c')},r.id FROM (SELECT ${sRoot.id}::uuid AS id) r`),
+    copied_rows_present: (await b`SELECT count(*)::int n FROM sas.trust_isolation_class WHERE isolation_marker_id=${markerA}`)[0].n === 2,
+    definer_resolves_copied_grant: evB?.grants?.length ?? -1,
+    privileged_resolves_copied_grant: evBsuper?.grants?.length ?? -1,
+    privileged_resolves_in_own_context: evAsuper?.grants?.length ?? -1,
+    copied_grant_state_change: await code(b`UPDATE sas.platform_authority_grant SET state='REVOKED' WHERE id=${grant}`),
+    key_under_copied_root: await code(b.begin(async tx => { await tx`SELECT set_config('core10.allow_synthetic_trust','on',true)`;
+        await insertKeyHashed(tx, keyRow(sRoot.id, sRoot.rootPrincipal, 'OPERATIONAL'), 15); })),
+    grant_under_unknown_root: await code(b`INSERT INTO sas.platform_authority_grant (id,principal_id,capability_key,scope_kind,valid_from,valid_to,state,authority_evidence_digest,root_trust_record_id)
+        VALUES (${uuid()},${sRoot.rootPrincipal},${CAP},'PLATFORM',now()-interval '1 hour',now()+interval '1 day','ACTIVE',${h('c')},${uuid()})`),
     grant_reclassify: await code(a`UPDATE sas.trust_isolation_class SET isolation_marker_id=NULL WHERE record_id=${grant}`),
-    other_db_grant_invisible: (await evidence(b))?.grants?.length ?? 0,
+};
+
+// ---- the provenance LABEL is not the boundary: an OPERATIONAL-labelled key under a synthetic root, enrolled -> independently verified
+// -> activated in A, then copied (with its events and classification) into B: active in A, inert in B for a privileged caller too,
+// and no further lifecycle event can be appended in B. ----
+const kid = uuid(), holder = sRoot.rootPrincipal, witness = sRoot.witnessPrincipal;
+await insertKeyHashed(a, {id: kid, principal: holder, provenance: 'OPERATIONAL', root: sRoot.id}, 16);
+const [kRow] = await a`SELECT * FROM sas.platform_trust_key WHERE id=${kid}`;
+const keyEvent = async (sql, seq, kind, actor, wit, prior) => sql`INSERT INTO sas.platform_trust_key_event (id,key_ref,seq,event_kind,actor_id,witness_id,evidence_digest,at,prior_chain,chain)
+    VALUES (${uuid()},${kid},${seq},${kind},${actor},${wit},${h('e')},clock_timestamp(),${prior},${h(String(seq))})`;
+await keyEvent(a, 1, 'ENROLLED', holder, null, null);
+await keyEvent(a, 2, 'VERIFIED', witness, witness, h('1'));
+await keyEvent(a, 3, 'ACTIVATED', holder, null, h('2'));
+const eRows = await a`SELECT * FROM sas.platform_trust_key_event WHERE key_ref=${kid} ORDER BY seq`;
+const [kClass] = await a`SELECT * FROM sas.trust_isolation_class WHERE record_id=${kid}`;
+await b.begin(async tx => {
+    await tx`SET LOCAL session_replication_role=replica`;
+    await tx`INSERT INTO sas.platform_trust_key ${tx(kRow)}`;
+    for (const e of eRows) await tx`INSERT INTO sas.platform_trust_key_event ${tx(e)}`;
+    await tx`INSERT INTO sas.trust_isolation_class ${tx(kClass)}`;
+});
+const active = async sql => (await sql`SELECT sas.platform_trust_key_active(${kRow.key_id},clock_timestamp()) AS a`)[0].a;
+results.label_is_not_the_boundary = {
+    classified_synthetic: (await classification(a, kid)) === markerA,
+    active_in_own_context: await active(a),
+    active_after_copy_privileged: await active(b),
+    definer_sees_copied_key: await asDefiner(b, async tx => (await tx`SELECT count(*)::int n FROM sas.platform_trust_key WHERE id=${kid}`)[0].n),
+    event_after_copy: await code(keyEvent(b, 4, 'REVOKED', holder, null, h('3'))),
 };
 
 // ---- restricted roles: no read, no write, no identity leak ----

@@ -420,6 +420,96 @@
    "two_of_two": true
   }
  },
+ "isolation_guard_postgres": {
+  "armed_positive": {
+   "definer_resolves_grant": true,
+   "definer_resolves_history": true,
+   "definer_resolves_nothing_when_marker_dead": true,
+   "expired_ceremony_synthetic_key": "23514",
+   "grant_inherits": true,
+   "operational_label_inherits_synthetic": true,
+   "root_classified_synthetic": true,
+   "synthetic_key_with_flag": "OK",
+   "synthetic_key_without_flag": "23514",
+   "unclassified_root_invisible": true
+  },
+  "cross_scope": {
+   "copied_grant_state_change": "42501",
+   "copied_rows_present": true,
+   "definer_resolves_copied_grant": 0,
+   "grant_reclassify": "23514",
+   "grant_under_unknown_root": "42501",
+   "key_under_copied_root": "42501",
+   "privileged_resolves_copied_grant": 0,
+   "privileged_resolves_in_own_context": 1
+  },
+  "forged_marker": {
+   "app_reader": "42501",
+   "app_writer": "42501",
+   "definer": "42501",
+   "plain_still_unarmed": true,
+   "second_marker_by_provisioner": "23505",
+   "session_flag_only": "42501",
+   "superuser_direct": "42501"
+  },
+  "label_is_not_the_boundary": {
+   "active_after_copy_privileged": false,
+   "active_in_own_context": true,
+   "classified_synthetic": true,
+   "definer_sees_copied_key": 0,
+   "event_after_copy": "42501"
+  },
+  "marker_immutable": {
+   "delete": "23514",
+   "truncate": "23514",
+   "update": "23514"
+  },
+  "marker_server_attested": {
+   "created_at": true,
+   "database_oid": true,
+   "provisioner": true
+  },
+  "provisioner_shape": {
+   "given_bypassrls": null,
+   "given_login": null,
+   "granted_to_login_role": null,
+   "member_of_app_writer": null
+  },
+  "restore": {
+   "definer_visible": {
+    "platform_authority_grant": 0,
+    "platform_root_trust_record": 0,
+    "platform_trust_key": 0,
+    "platform_trust_key_event": 0
+   },
+   "fk_unvalidated_over_total": "0/227",
+   "lineage_into_operational": "refused",
+   "live_marker": "none",
+   "rearm": "refused:23505",
+   "synthetic_rows_restored": true
+  },
+  "restricted_roles": {
+   "definer_inserts_grant": "42501",
+   "definer_inserts_root": "42501",
+   "definer_writes_classification": "42501",
+   "no_api_function_touches_marker": 0,
+   "no_security_definer_added": 3,
+   "reader_marker_fn": "42501",
+   "reader_reads_marker": "42501",
+   "writer_inserts_root": "42501",
+   "writer_marker_fn": "42501",
+   "writer_reads_marker": "42501",
+   "writer_reads_roots": "42501"
+  },
+  "unarmed": {
+   "declassify_root": "23514",
+   "direct_classification_write": "42501",
+   "operational_key": "OK",
+   "reclassify_root": "23514",
+   "root_classified_operational": true,
+   "synthetic_key_with_session_flag": "23514"
+  }
+ },
  "lifecycle_postgres": {
   "after_genesis": {
    "new_route": "23514",
