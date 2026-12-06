@@ -97,7 +97,7 @@ def exercise_settings_flow(directory, node, credentials):
                 expect(panel.locator("#settings-result")).to_contain_text("Proposal recorded")
                 expect(panel.locator("#settings-state")).to_contain_text("Proposed")
                 # Saved is not effective, in every language.
-                for lang, text in (("bn", "কোনো সেটিংস কার্যকর নেই"), ("en-bn", "Kono settings karjokor nei"), ("en", "No settings are effective")):
+                for lang, text in (("BN", "কোনো সেটিংস কার্যকর নেই"), ("ENG_BNG", "কোনো Settings কার্যকর নেই"), ("EN", "No settings are effective")):
                     page.locator("#language").select_option(lang)
                     expect(panel.locator("#lifecycle-effective")).to_contain_text(text)
                 evidence["proposed"] = True
@@ -112,7 +112,7 @@ def exercise_settings_flow(directory, node, credentials):
                 panel.locator("#settings-workspace").select_option(index=0)
                 panel.locator("input[name=action_key]").fill(ACTION)
                 panel.locator("#settings-load").click()
-                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 expect(panel.locator("#settings-state")).not_to_contain_text("Proposed")
                 evidence["outsider_held"] = True
                 sign_out(page)
@@ -141,7 +141,7 @@ def exercise_settings_flow(directory, node, credentials):
                     else:
                         assert approval == ""  # one of two required reviewers does not approve the request
                         page.locator("#lifecycle-approve").click()  # a reviewer cannot vote twice
-                        expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                        expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                     sign_out(page)
                     return approval
 
@@ -152,7 +152,7 @@ def exercise_settings_flow(directory, node, credentials):
                 form = page.locator("#lifecycle-form")
                 fill(form, review_until=review_until(), quorum="0")
                 page.locator("#lifecycle-request-register").click()  # a zero quorum is refused
-                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 expect(form.locator("input[name=request_id]")).to_have_value("")
                 fill(form, quorum="2")
                 page.locator("#lifecycle-request-register").click()
@@ -161,7 +161,7 @@ def exercise_settings_flow(directory, node, credentials):
                 assert len(registration_request) == 36
                 fill(form, reason="e2e self review")
                 page.locator("#lifecycle-approve").click()  # the requester cannot review their own request
-                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 (directory / "request.json").write_text(json.dumps({"request_id": registration_request}))
                 (directory / "requested").touch()
                 evidence["registration_requested"] = True
@@ -182,7 +182,7 @@ def exercise_settings_flow(directory, node, credentials):
                 rule_definition = form.locator("input[name=rule_definition_id]").input_value()
                 assert len(rule_definition) == 36
                 page.locator("#lifecycle-register").click()  # registering the same approval twice is refused
-                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 start = datetime.now(timezone.utc) + timedelta(seconds=60)
                 effective_from = iso(start + timedelta(seconds=1) if start.microsecond else start)
                 fill(form, proof_id=seed["proof_id"], effective_from=effective_from, effective_to="", review_until=review_until(), quorum="2", request_id="")
@@ -209,13 +209,13 @@ def exercise_settings_flow(directory, node, credentials):
                 # An approval reference of the wrong request (the registration review) is refused by the database; nothing is published.
                 form.locator("input[name=approval_id]").fill(registration_approval)
                 page.locator("#lifecycle-publish").click()
-                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 expect(form.locator("input[name=publication_id]")).to_have_value("")
                 form.locator("input[name=approval_id]").fill(review["approval_id"])
                 # A different start than the one the reviewers approved is refused too.
                 form.locator("input[name=effective_from]").fill(iso(start + timedelta(seconds=300)))
                 page.locator("#lifecycle-publish").click()
-                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 expect(form.locator("input[name=publication_id]")).to_have_value("")
                 form.locator("input[name=effective_from]").fill(review["effective_from"])
                 page.locator("#lifecycle-publish").click()
@@ -224,7 +224,7 @@ def exercise_settings_flow(directory, node, credentials):
                 assert len(publication) == 36
                 expect(page.locator("#lifecycle-effective")).to_contain_text("No settings are effective")
                 page.locator("#lifecycle-adopt").click()  # the publisher holds no adoption authority
-                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 expect(page.locator("#lifecycle-effective")).to_contain_text("No settings are effective")
                 evidence["published_not_effective"] = True
                 sign_out(page)
@@ -239,12 +239,12 @@ def exercise_settings_flow(directory, node, credentials):
                 form = page.locator("#lifecycle-form")
                 form.locator("input[name=publication_id]").fill(publication)
                 page.locator("#lifecycle-publish").click()  # adopter cannot publish
-                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 page.locator("#lifecycle-adopt").click()
                 expect(panel.locator("#settings-result")).to_contain_text("Adopted")
                 expect(panel.locator("#settings-state")).to_contain_text("Effective")
                 expect(page.locator("#lifecycle-effective")).to_contain_text("Effective now: v1 · XTS 2500")
-                for lang, state, effective in (("bn", "কার্যকর: স্বাধীন", "এখন কার্যকর"), ("en-bn", "Kaaje lagano", "Ekhon karjokor"), ("en", "Effective: published", "Effective now")):
+                for lang, state, effective in (("BN", "কার্যকর: স্বাধীন", "এখন কার্যকর: ভার্সন 1 · XTS 2500"), ("ENG_BNG", "কার্যকর: Independent Review", "এখন কার্যকর: Version 1 · XTS 2500"), ("EN", "Effective: published", "Effective now: v1 · XTS 2500")):
                     page.locator("#language").select_option(lang)
                     expect(panel.locator("#settings-state")).to_contain_text(state)
                     expect(page.locator("#lifecycle-effective")).to_contain_text(effective)
@@ -260,26 +260,35 @@ def exercise_settings_flow(directory, node, credentials):
                 form = page.locator("#lifecycle-form")
                 form.locator("input[name=reason]").fill("")  # the shared reason field still holds an earlier reviewer's text
                 page.locator("#lifecycle-suspend").click()  # empty reason refused
-                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 expect(page.locator("#lifecycle-effective")).to_contain_text("Effective now")
                 form.locator("input[name=reason]").fill("e2e suspension")
                 page.locator("#lifecycle-suspend").click()
                 expect(panel.locator("#settings-result")).to_contain_text("no longer govern")
                 expect(page.locator("#lifecycle-effective")).to_contain_text("No settings are effective")
                 page.locator("#lifecycle-suspend").click()  # already suspended: refused
-                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 page.locator("#lifecycle-resume").click()
                 expect(page.locator("#lifecycle-effective")).to_contain_text("Effective now: v1 · XTS 2500")
+                # A resumption is reported as governing again, never as "no longer govern".
+                expect(panel.locator("#settings-result")).to_contain_text("effective again")
                 form.locator("input[name=reason]").fill("e2e revocation")
                 page.locator("#lifecycle-revoke").click()
                 expect(page.locator("#lifecycle-effective")).to_contain_text("No settings are effective")
                 page.locator("#lifecycle-resume").click()  # a revoked version is never revived
-                expect(panel.locator("#settings-result")).to_contain_text("on hold")
+                expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 expect(page.locator("#lifecycle-effective")).to_contain_text("No settings are effective")
                 expect(page.locator("#lifecycle-events li")).to_have_count(3)
-                for lang, text in (("bn", "জীবনচক্রের ঘটনা"), ("en-bn", "Jibonchokrer ghotona"), ("en", "Lifecycle events")):
+                for lang, text, kinds in (("BN", "লাইফসাইকেলের ঘটনা", ("সাসপেন্ড করা হয়েছে", "আবার চালু করা হয়েছে", "বাতিল করা হয়েছে")),
+                                         ("ENG_BNG", "Lifecycle Events", ("Suspend করা হয়েছে", "Resume করা হয়েছে", "Revoke করা হয়েছে")),
+                                         ("EN", "Lifecycle events", ("Suspended", "Resumed", "Revoked"))):
                     page.locator("#language").select_option(lang)
                     expect(page.get_by_role("heading", name=text)).to_be_visible()
+                    # Event kinds are localized; the person's own reasons are shown unchanged in every language.
+                    for n, kind in enumerate(kinds):
+                        expect(page.locator("#lifecycle-events li").nth(n)).to_contain_text(kind)
+                    expect(page.locator("#lifecycle-events li").nth(0)).to_contain_text("e2e suspension")
+                assert [page.locator("#lifecycle-events li").nth(n).get_attribute("data-kind") for n in range(3)] == ["SUSPEND", "RESUME", "REVOKE"]
                 evidence["lifecycle"] = ["SUSPEND", "RESUME", "REVOKE"]
                 # Nothing is persisted in the browser; layout holds at three widths.
                 assert page.evaluate("document.cookie === '' && !location.search && !location.hash")

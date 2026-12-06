@@ -55,7 +55,7 @@ try:
         expect(panel.locator("#settings-result")).to_contain_text("Proposal recorded")
         expect(panel.locator("#settings-state")).to_contain_text("Proposed")
         expect(panel.locator("#settings-history li")).to_have_count(1)
-        expect(panel.locator("#settings-history li").first).to_contain_text("PROPOSED")
+        expect(panel.locator("#settings-history li").first).to_contain_text("Proposed")
         assert any(u.endswith("/api/v1/approval-settings/propose") for u in posts)
         # A page reload keeps the server-side history (no browser-side persistence of values).
         page.reload()
@@ -66,7 +66,7 @@ try:
         expect(panel.locator("#settings-history li")).to_have_count(1)
         expect(panel.locator("#settings-state")).to_contain_text("Proposed")
         # Bangla / mixed language render the live strings.
-        for lang, text in (("bn", "প্রস্তাবিত"), ("en-bn", "Prostabito"), ("en", "Proposed")):
+        for lang, text in (("BN", "প্রস্তাবিত"), ("ENG_BNG", "Proposed: Independent Review"), ("EN", "Proposed")):
             page.locator("#language").select_option(lang)
             expect(panel.locator("#settings-state")).to_contain_text(text)
         # Withdraw returns to setup-required with the audit trail kept.
@@ -80,7 +80,7 @@ try:
         # The other workspace (a member without grants) is held: the server, not the browser, decides.
         panel.locator("#settings-workspace").select_option(index=0 if panel.locator("#settings-workspace option").nth(0).inner_text() != label else 1)
         panel.locator("input[name=action_key]").fill(info["mandatory_action"]); panel.locator("#settings-load").click()
-        expect(panel.locator("#settings-result")).to_contain_text("on hold")
+        expect(panel.locator("#settings-result")).to_contain_text("was not completed")
         panel.locator("#settings-workspace").select_option(label=label)
         # Layout holds at three widths.
         for w in (320, 390, 1280):
@@ -99,7 +99,7 @@ try:
         rpanel.locator("input[name=reviewer_role_keys]").fill("fixture.reviewer"); rpanel.locator("input[name=expiry_minutes]").fill("5")
         rpanel.locator("input[name=qualification_age_minutes]").fill("5")
         rpanel.locator("#settings-submit").click()
-        expect(rpanel.locator("#settings-result")).to_contain_text("on hold")
+        expect(rpanel.locator("#settings-result")).to_contain_text("was not completed")
         # No session: no live controls and no settings request is ever sent.
         anon = browser.new_page(viewport={"width": 390, "height": 900}); sent = []
         anon.on("request", lambda r: sent.append(r.url) if "/approval-settings/" in r.url else None)

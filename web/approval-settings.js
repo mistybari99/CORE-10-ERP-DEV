@@ -4,6 +4,8 @@
 // never invents tenant/scope ids. Nothing is pre-filled: amounts, currencies, roles, expiry and qualification age are
 // Owner-entered. A submitted value is a PROPOSAL: it is not effective until independently reviewed and published.
 export const FIELD_ERRORS = Object.freeze({independent:'errIndependence',threshold_amount:'errThreshold',currency:'errCurrency',reviewer_role_keys:'errRoles',expiry_minutes:'errExpiry',qualification_age_minutes:'errQualAge'});
+// Numbers inside the error texts are typed parameters (formatted by the profile), not literal digits in the resources.
+const ERROR_PARAMS = Object.freeze({errThreshold:{places:8},errExpiry:{min:1},errQualAge:{min:1}});
 const KEY = /^[A-Za-z0-9_.:/-]{1,160}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const wholeMinutes = (text, max) => typeof text === 'string' && /^[1-9][0-9]{0,14}$/.test(text) && Number.isSafeInteger(Number(text)) && Number(text) <= max;
@@ -33,12 +35,10 @@ export function isWorkspaceList(value) {
     Object.keys(w).every(k => ['tenant_id', 'scope_id', 'name', 'scope_kind'].includes(k)) && UUID.test(w.tenant_id) && UUID.test(w.scope_id) &&
     LABEL(w.name) && LABEL(w.scope_kind));
 }
-// Human label for an action key: the locale's own label when one exists, otherwise the key made readable. The key stays the technical detail.
-export function actionLabel(key, strings) {
-  const own = strings && strings['action.' + key];
-  if (typeof own === 'string') return own;
-  const words = String(key).replace(/^demo\./, '').split(/[._-]+/).filter(Boolean).join(' ');
-  return words ? words[0].toUpperCase() + words.slice(1) : String(key);
+// Human label for an action key from the shared catalog (resource key 'action.<key>'). Without a reviewed resource the
+// original action key itself is shown, unchanged: a label is never synthesized from an identifier (CP0025 language/08).
+export function actionLabel(key, lang) {
+  return lang && typeof lang.has === 'function' && lang.has('action.' + key) ? lang.t('action.' + key) : String(key);
 }
 // Which controls a capability set admits. Display only: every write is re-authorized by the server.
 const CAN = {submit: ['approval_settings.propose'], withdraw: ['approval_settings.withdraw'], publish: ['approval_settings.publish'], adopt: ['approval_settings.adopt'],
@@ -65,7 +65,7 @@ export function mountApprovalSettings(root) {
     threshold_amount: form.elements.threshold_amount.value.trim(), currency: form.elements.currency.value.trim(),
     reviewer_role_keys: form.elements.reviewer_role_keys.value, expiry_minutes: form.elements.expiry_minutes.value.trim(),
     qualification_age_minutes: form.elements.qualification_age_minutes.value.trim()});
-  let strings = null, last = null, session = null, message = null, loaded = false, allowAlternative = false, busy = false, status = null, versions = [];
+  let lang = null, last = null, session = null, message = null, loaded = false, allowAlternative = false, busy = false, status = null, versions = [];
   let refreshQueued = 0, overviewLoading = false;
   const selected = () => {
     if (!session || !workspace) return null;
@@ -102,49 +102,65 @@ export function mountApprovalSettings(root) {
     if (readOnlyNote) readOnlyNote.hidden = !browseOnly;
     if (actionSelect) {
       actionSelect.hidden = !overview || !overview.actions.length;
-      for (const option of actionSelect.options) { const a = overview?.actions.find(x => x.action_key === option.value); if (a && strings) option.textContent = actionLabel(a.action_key, strings); }
+      for (const option of actionSelect.options) { const a = overview?.actions.find(x => x.action_key === option.value); if (a && lang) option.textContent = actionLabel(a.action_key, lang); }
       if (actionSelect.value !== actionKey() && [...actionSelect.options].some(o => o.value === actionKey())) actionSelect.value = actionKey();
     }
     if (overviewList) {
       overviewList.replaceChildren();
-      if (overview && strings) {
-        if (!overview.actions.length) { const item = document.createElement('li'); item.textContent = strings.overviewNone; overviewList.append(item); }
+      if (overview && lang) {
+        const t = lang.t;
+        if (!overview.actions.length) { const item = document.createElement('li'); item.textContent = t('overviewNone'); overviewList.append(item); }
         for (const a of overview.actions) {
           const item = document.createElement('li'), title = document.createElement('strong'), detail = document.createElement('span'), tech = document.createElement('small');
-          title.textContent = actionLabel(a.action_key, strings);
-          // A suspension or revocation ends effect; show it as such rather than as a pending proposal.
+          title.textContent = actionLabel(a.action_key, lang);
+          if (!lang.has('action.' + a.action_key)) item.dataset.labelMissing = 'true';
+          // A suspension or revocation ends effect; show it as such rather than as a pending proposal. The reason is the
+          // person's own audit text and is shown unchanged in every language.
           const ended = a.status !== 'EFFECTIVE' && a.last_event && (a.last_event.kind === 'SUSPEND' || a.last_event.kind === 'REVOKE');
-          const state = ended ? (a.last_event.kind === 'SUSPEND' ? strings.stateSuspended : strings.stateRevoked) + ' — ' + a.last_event.reason
-            : a.status === 'EFFECTIVE' ? strings.stateEffective : a.status === 'PROPOSED' ? strings.stateProposed : strings.stateSetup;
-          const money = x => x && x.currency && x.threshold_amount ? x.currency + ' ' + x.threshold_amount : '';
-          detail.textContent = ' · ' + state + (a.effective ? ' · ' + strings.overviewLimit + ' ' + money(a.effective) + ' · v' + a.effective.version_no : '') +
-            (a.latest && a.latest.state === 'PROPOSED' && (!a.effective || a.latest.version_no > a.effective.version_no) ? ' · ' + strings.overviewPending + ' ' + money(a.latest) : '');
+          const state = ended ? t('overviewEnded', { state: t(a.last_event.kind === 'SUSPEND' ? 'stateSuspended' : 'stateRevoked'), reason: a.last_event.reason })
+            : t(a.status === 'EFFECTIVE' ? 'stateEffective' : a.status === 'PROPOSED' ? 'stateProposed' : 'stateSetup');
+          // Amounts and currencies are canonical values: passed through unchanged, never reformatted by language.
+          const parts = [state];
+          if (a.effective && a.effective.currency && a.effective.threshold_amount)
+            parts.push(t('overviewEffectiveLimit', { currency: a.effective.currency, amount: a.effective.threshold_amount, version: String(a.effective.version_no) }));
+          else if (a.effective) parts.push(t('overviewVersion', { version: String(a.effective.version_no) }));
+          if (a.latest && a.latest.state === 'PROPOSED' && (!a.effective || a.latest.version_no > a.effective.version_no) && a.latest.currency && a.latest.threshold_amount)
+            parts.push(t('overviewPendingLimit', { currency: a.latest.currency, amount: a.latest.threshold_amount }));
+          detail.textContent = ' · ' + parts.join(' · ');
           tech.textContent = ' (' + a.action_key + ')';
           item.dataset.status = ended ? a.last_event.kind : (a.status ?? '');
           item.append(title, detail, tech); overviewList.append(item);
         }
       }
     }
-    if (lc.effective && strings) lc.effective.textContent = (refreshQueued > 0 || busy) && !loaded ? strings.lcLoading : effective
-      ? strings.lcEffective + ': v' + effective.version_no + ' · ' + effective.parameters.currency + ' ' + effective.parameters.threshold_amount + ' · ' + strings.lcFrom + ' ' + effective.effective_from +
-        ' · ' + (effective.effective_to ? strings.lcUntil + ' ' + effective.effective_to : strings.lcOpen)
-      : strings.lcNone;
-    if (lc.events) { lc.events.replaceChildren(); for (const e of events) { const item = document.createElement('li'); item.textContent = e.seq + ' · ' + e.kind + ' · ' + e.reason; lc.events.append(item); } }
+    if (lc.effective && lang) lc.effective.textContent = (refreshQueued > 0 || busy) && !loaded ? lang.t('lcLoading') : effective
+      ? lang.t('lcEffectiveLine', { version: String(effective.version_no), currency: effective.parameters.currency, amount: effective.parameters.threshold_amount,
+        from: effective.effective_from, end: effective.effective_to ? 'until' : 'open', until: effective.effective_to ?? '' })
+      : lang.t('lcNone');
+    // Event kinds are shown in the selected language; the stored audit value stays on the element and is shown unchanged
+    // when no reviewed resource exists for it. The reason is the person's own text.
+    if (lc.events) { lc.events.replaceChildren(); for (const e of events) { const item = document.createElement('li');
+      item.dataset.kind = String(e.kind);
+      item.textContent = lang ? lang.t('lcEventLine', { seq: String(e.seq), kind: lang.has('event.' + e.kind) ? lang.t('event.' + e.kind) : String(e.kind), reason: e.reason }) : '';
+      lc.events.append(item); } }
     if (load) load.disabled = !live || busy || !selected() || !validActionKey(actionKey());
     if (submit) submit.disabled = !live || busy || !loaded;
     if (withdraw) withdraw.disabled = !live || busy || !loaded || status !== 'PROPOSED';
     if (alternative) alternative.disabled = !allowAlternative;
-    if (stateLine && strings) stateLine.textContent = strings[status === 'PROPOSED' ? 'settingsProposed' : status === 'EFFECTIVE' ? 'settingsEffective' : 'settingsSetupRequired'];
+    if (stateLine && lang) stateLine.textContent = lang.t(status === 'PROPOSED' ? 'settingsProposed' : status === 'EFFECTIVE' ? 'settingsEffective' : 'settingsSetupRequired');
     if (historyList) {
       historyList.replaceChildren();
-      for (const v of versions) { const item = document.createElement('li'); item.textContent = 'v' + v.version_no + ' · ' + v.state + ' · ' + v.parameters.currency + ' ' + v.parameters.threshold_amount; historyList.append(item); }
+      if (lang) for (const v of versions) { const item = document.createElement('li'); item.dataset.state = String(v.state);
+        item.textContent = lang.t('historyLine', { version: String(v.version_no), state: lang.has('versionState.' + v.state) ? lang.t('versionState.' + v.state) : String(v.state),
+          currency: v.parameters.currency, amount: v.parameters.threshold_amount });
+        historyList.append(item); }
     }
-    if (!strings) return;
-    if (message) { output.textContent = strings[message]; return; }
+    if (!lang) return;
+    if (message) { output.textContent = lang.t(message); return; }
     if (last === null) return;
-    if (last.length === 0) { output.textContent = strings.settingsValid; return; }
-    output.textContent = strings.settingsInvalid;
-    for (const field of last) { const item = document.createElement('li'); item.textContent = strings[FIELD_ERRORS[field]] ?? strings.settingsInvalid; list.append(item); }
+    if (last.length === 0) { output.textContent = lang.t('settingsValid'); return; }
+    output.textContent = lang.t('settingsInvalid');
+    for (const field of last) { const item = document.createElement('li'); const key = FIELD_ERRORS[field] ?? 'settingsInvalid'; item.textContent = lang.t(key, ERROR_PARAMS[key]); list.append(item); }
   };
   const call = async (op, extra) => {
     const target = selected();
@@ -257,7 +273,8 @@ export function mountApprovalSettings(root) {
   });
   for (const [node, kind] of [[lc.suspend, 'SUSPEND'], [lc.resume, 'RESUME'], [lc.revoke, 'REVOKE']]) if (node) node.addEventListener('click', async () => {
     const reply = await call('end', { kind, reason: lcValue('reason') });
-    if (reply?.status === 201) { await refresh(); say('lcEnded'); } else say('settingsHeld');
+    // A resumption makes the settings govern again; suspension and revocation end their effect.
+    if (reply?.status === 201) { await refresh(); say(kind === 'RESUME' ? 'lcResumed' : 'lcEnded'); } else say('settingsHeld');
   });
   form.addEventListener('submit', event => event.preventDefault());
   check.addEventListener('click', () => { message = null; last = validateApprovalSettings(read(), { allowAlternative }); show(); });
@@ -282,7 +299,8 @@ export function mountApprovalSettings(root) {
     if (reply?.status === 200) { await refresh(); say('settingsWithdrawn'); } else say('settingsHeld');
   });
   return {
-    render(nextStrings) { strings = nextStrings; show(); },
+    // nextLang: the shared language context from web/language.js (createLanguage). Re-rendering keeps every field value.
+    render(nextLang) { lang = nextLang; show(); },
     connect(next) {
       session = next && isWorkspaceList(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; message = null;

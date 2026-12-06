@@ -14,17 +14,20 @@ with sync_playwright() as engine:
         page.goto(sys.argv[1])
         selector = page.get_by_role("combobox")
         expect(selector).to_be_visible()
-        for option, lang, heading in [("bn","bn","কর্মক্ষেত্র"),("en-bn","bn-Latn","Kormokhetro"),("en","en","Workspace")]:
+        # Three independent profiles (Owner Language System ch. 2): Bengali script for বাংলা and for Eng-Bng sentences.
+        for option, lang, heading in [("BN","bn","ওয়ার্কস্পেস"),("ENG_BNG","bn","Workspace"),("EN","en","Workspace")]:
             selector.select_option(option)
             expect(page.locator("html")).to_have_attribute("lang",lang)
             expect(page.get_by_role("heading",level=1)).to_have_text(heading)
             expect(page.get_by_role("status")).to_be_visible()
+            if option != "EN":
+                assert page.evaluate("/[\\u0980-\\u09FF]/.test(document.querySelector('#state').textContent)"), option
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.reload()
             expect(selector).to_have_value(option)
         panel = page.locator('#approval-settings')
         expect(panel).to_be_visible()
-        for option, title, setup in [("bn","অনুমোদন সেটিংস","সেটআপ প্রয়োজন"),("en-bn","Onumodon settings","Setup dorkar"),("en","Approval settings","Setup required")]:
+        for option, title, setup in [("BN","অ্যাপ্রুভাল সেটিংস","সেটআপ প্রয়োজন"),("ENG_BNG","Approval Settings","Setup প্রয়োজন"),("EN","Approval settings","Setup required")]:
             selector.select_option(option)
             expect(panel.get_by_role("heading",level=2)).to_have_text(title)
             expect(panel.locator('#settings-state')).to_contain_text(setup)
@@ -47,13 +50,19 @@ with sync_playwright() as engine:
         expect(panel.locator('#settings-result')).to_contain_text('nothing has been saved')
         expect(panel.locator('#settings-errors li')).to_have_count(0)
         panel.locator('input[name=expiry_minutes]').press('Enter')
-        selector.select_option('bn')
+        selector.select_option('BN')
+        # Switching keeps every typed value and sends nothing (OLS-T10): only the presentation changes.
+        assert panel.locator('input[name=threshold_amount]').input_value() == '42'
+        assert panel.locator('input[name=reviewer_role_keys]').input_value() == 'fixture.review'
         panel.get_by_role('button',name='মান যাচাই করুন').click()
-        expect(panel.locator('#settings-result')).to_contain_text('কিছুই সংরক্ষিত হয়নি')
+        expect(panel.locator('#settings-result')).to_contain_text('কিছুই সেভ হয়নি')
+        selector.select_option('ENG_BNG')
+        expect(panel.locator('#settings-result')).to_contain_text('কিছুই Save হয়নি')
+        assert panel.locator('input[name=currency]').input_value() == 'XTS'
         assert sent == [], sent
         page.reload()
         assert panel.locator('input[name=threshold_amount]').input_value() == ''
-        selector.select_option('en')
+        selector.select_option('EN')
         selector.focus()
         expect(selector).to_be_focused()
         expect(page.get_by_role("main")).to_have_count(1)
@@ -74,4 +83,4 @@ with sync_playwright() as engine:
         expect(page.get_by_role('status')).to_contain_text('No workspace available')
         page.close()
     browser.close()
-print("Chromium: three widths, three locales with reload, keyboard focus, protected route and fail-closed approval-settings preview")
+print("Chromium: three widths, three language profiles (BN, ENG_BNG, EN) with reload, keyboard focus, protected route and fail-closed approval-settings preview")

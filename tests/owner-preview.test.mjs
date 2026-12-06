@@ -1,8 +1,10 @@
+import {readFileSync} from 'node:fs';
 // Owner preview usability (CR-B02-MC-OWNER-PREVIEW-USABILITY-01): the browse summary route, named workspace lists, readable action labels and
 // capability-driven controls. Display helpers never authorize; the route summarises an action only after the same READ check as single reads.
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createApprovalSettingsRoute} from '../src/approval-settings-route.ts';
 import {isWorkspaceList,actionLabel,allowedControls} from '../web/approval-settings.js';
+import {createLanguage,validateBundle,initialProfile,parseTemplate,PROFILE_IDS,PROFILE_NAMES,SAFE_FAILURE} from '../web/language.js';
 const u=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`,T=u(1),S=u(2);
 const post=(h,body,auth='Bearer x')=>h({method:'POST',path:'/api/v1/approval-settings/overview',authorization:auth,body});
 const version=(n,state,amount)=>({id:u(50+n),versionNo:n,state,supersedesId:null,parameters:{threshold_amount:amount,currency:'XTS'},basePolicyVersionId:null,actorId:u(9),at:'1',chain:'c'});
@@ -49,10 +51,13 @@ test('named workspace lists are accepted, anything else is rejected',()=>{
   assert.ok(!isWorkspaceList([{tenant_id:T,scope_id:S,role:'owner'}]));
   assert.ok(!isWorkspaceList([{tenant_id:'x',scope_id:S,name:'n'}]));
 });
-test('actions read as words in every language, with the locale label first',()=>{
-  assert.equal(actionLabel('demo.purchase.approval',{'action.demo.purchase.approval':'ক্রয় অনুমোদন'}),'ক্রয় অনুমোদন');
-  assert.equal(actionLabel('demo.stock_adjustment.approval',{}),'Stock adjustment approval');
-  assert.equal(actionLabel('fixture.e2e.purchase',null),'Fixture e2e purchase');
+test('actions read from the shared catalog; without a reviewed resource the original key is shown, never a synthesized label',()=>{
+  const bundle=JSON.parse(readFileSync(new URL('../web/locales.json',import.meta.url),'utf8'));
+  assert.equal(actionLabel('demo.purchase.approval',createLanguage(bundle,'BN')),'পারচেজ অ্যাপ্রুভাল');
+  assert.equal(actionLabel('demo.purchase.approval',createLanguage(bundle,'ENG_BNG')),'Purchase Approval');
+  assert.equal(actionLabel('demo.purchase.approval',createLanguage(bundle,'EN')),'Purchase approval');
+  assert.equal(actionLabel('fixture.e2e.purchase',createLanguage(bundle,'BN')),'fixture.e2e.purchase');
+  assert.equal(actionLabel('fixture.e2e.purchase',null),'fixture.e2e.purchase');
 });
 test('controls follow the caller’s own capabilities; read-only shows none',()=>{
   const none=allowedControls(['approval_settings.read']);assert.ok(Object.values(none).every(v=>v===false));
@@ -114,4 +119,133 @@ test('an action without READ is omitted and none of its data is read before the 
   release();const r=await pending;
   assert.deepEqual(r.body.actions.map(a=>a.action_key).sort(),['a.ok','a.slow']);
   assert.ok(!order.some(x=>x.endsWith(':a.denied')&&!x.startsWith('auth:')),'no data read for the denied action: '+order);
+});
+
+// ---- Shared Language System (CR-MC04-OWNER-LANGUAGE-CONFORMANCE-01, CR-MC04-LANGUAGE-SHARED-FOUNDATION-01) ----
+// Source: CP0025 master/language (OWNER_LANGUAGE_SYSTEM_ORIGINAL.md, 01_LANGUAGE_ARCHITECTURE.md, 06/07/08). These checks
+// gate release qualification; they are not linguistic approval, which needs native and domain review.
+const LANG_BUNDLE=()=>JSON.parse(readFileSync(new URL('../web/locales.json',import.meta.url),'utf8'));
+const WEB=name=>readFileSync(new URL('../web/'+name,import.meta.url),'utf8');
+test('OLS-T02: exactly three independent profiles with invariant names in order, and the bundle passes release qualification',()=>{
+  const b=LANG_BUNDLE();
+  assert.deepEqual(validateBundle(b),[]);
+  assert.deepEqual(b.profiles.map(p=>[p.id,p.name]),[['BN','বাংলা'],['ENG_BNG','Eng-Bng'],['EN','English']]);
+  assert.deepEqual(PROFILE_IDS,['BN','ENG_BNG','EN']);
+  const html=WEB('index.html');
+  assert.deepEqual([...html.matchAll(/<option value="([^"]+)" lang="([^"]+)">([^<]+)<\/option>/g)].filter(m=>PROFILE_IDS.includes(m[1])).map(m=>[m[1],m[3]]),
+    PROFILE_IDS.map(id=>[id,PROFILE_NAMES[id]]));
+  // Profile IDs and BCP 47 tags are separate: Eng-Bng is never tagged as Latin-script Bengali, and 'en-bn' is not a locale.
+  for(const text of [html,WEB('shell.js'),WEB('language.js').replace(/const LEGACY[^\n]*\n/,''),JSON.stringify(b)]) assert.ok(!/bn-Latn|"en-bn"/.test(text));
+  assert.equal(b.profiles.find(p=>p.id==='ENG_BNG').lang,'bn');
+});
+test('OLS-T04: no Romanized Bengali anywhere; Bengali and Eng-Bng sentences are in Bengali script',()=>{
+  const b=LANG_BUNDLE();
+  for(const bad of ['Apni sign in korechhen','Bhasha','Khoroch onumodon','Bortoman settings load korun','Kormokhetro','Prostabito','Setup dorkar'])
+    assert.ok(!JSON.stringify(b).includes(bad),bad);
+  for(const [key,e] of Object.entries(b.messages)){
+    if(['message','status','error','guidance'].includes(e.type)&&e.ENG_BNG) assert.ok(/[\u0980-\u09FF]/.test(e.ENG_BNG),'ENG_BNG sentence in Bengali script: '+key);
+    if(e.BN&&e.script!=='latin') assert.ok(/[\u0980-\u09FF]/.test(e.BN),'BN in Bengali script: '+key);
+    assert.ok(!/[\u0980-\u09FF]/.test(e.EN),'EN has no Bengali: '+key);
+  }
+  // Representative examples, read in each mode (familiar English terms in Bengali script / English spelling).
+  const t=id=>createLanguage(b,id).t;
+  assert.equal(t('BN')('settingsTitle'),'অ্যাপ্রুভাল সেটিংস');
+  assert.equal(t('ENG_BNG')('closedDetail'),'এই Session-এ কোনো Workspace বা Business Action নেই।');
+  assert.equal(t('EN')('closedDetail'),'This session has no workspace or business actions.');
+});
+test('OLS-T08 / T16: one central term dictionary; each term renders the same approved wording in every key and avoided words never appear',()=>{
+  const b=LANG_BUNDLE();
+  assert.equal(b.terms['TERM-042'].BN,'অ্যাপ্রুভাল');assert.equal(b.terms['TERM-002'].BN,'কাস্টমার');assert.equal(b.terms['LT-WORKSPACE'].BN,'ওয়ার্কস্পেস');
+  const avoid=Object.values(b.terms).flatMap(x=>x.avoid_BN);
+  for(const [key,e] of Object.entries(b.messages)) for(const w of avoid) assert.ok(!e.BN.includes(w),key+' uses avoided '+w);
+  // A terminology revision is one bundle change: the validator then rejects every key still using the old wording.
+  const revised=structuredClone(b);revised.terms['LT-WORKSPACE'].BN='ওয়ার্ক-স্পেস';
+  assert.ok(validateBundle(revised).some(e=>e.startsWith('term_use:BN:')));
+  assert.deepEqual(Object.keys(revised.messages),Object.keys(b.messages),'a terminology change never changes keys or business values');
+});
+test('OLS-T11 / T32: every text the shipped shell and panel render is registered in the shared catalog for all three profiles',()=>{
+  const b=LANG_BUNDLE();
+  const used=new Set([...WEB('index.html').matchAll(/data-key="([^"]+)"/g)].map(m=>m[1]));
+  for(const src of [WEB('shell.js'),WEB('approval-settings.js')]) for(const m of src.matchAll(/\bt\('([A-Za-z.]*[A-Za-z])'/g)) used.add(m[1]);
+  for(const stage of ['loading','closed','error','signedIn','signinError']){used.add(stage);used.add(stage+'Detail');}
+  for(const m of WEB('approval-settings.js').matchAll(/say\('([A-Za-z]+)'\)/g)) used.add(m[1]);
+  for(const m of WEB('approval-settings.js').matchAll(/:'(err[A-Za-z]+)'/g)) used.add(m[1]);
+  for(const k of ['event.SUSPEND','event.RESUME','event.REVOKE','versionState.PROPOSED','versionState.WITHDRAWN','missingResource']) used.add(k);
+  assert.ok(used.size>90);
+  for(const k of used) for(const p of PROFILE_IDS) assert.equal(typeof b.messages[k]?.[p],'string',p+' '+k);
+});
+test('OLS-T18: a missing resource uses the approved fallback visibly with a redacted diagnostic; a missing key never shows a raw key',()=>{
+  const b=LANG_BUNDLE();const broken=structuredClone(b);delete broken.messages.settingsHeld.BN;
+  assert.ok(validateBundle(broken).includes('missing:BN:settingsHeld'),'release qualification fails on a missing resource');
+  const seen=[];const lang=createLanguage(broken,'BN',{onDiagnostic:e=>seen.push(e)});
+  const r=lang.resolve('settingsHeld');
+  assert.equal(r.fallback,true);assert.equal(r.profile,'EN');assert.equal(r.text,b.messages.settingsHeld.EN);
+  assert.deepEqual(seen.slice(0,1),[{code:'fallback',key:'settingsHeld',profile:'BN',bundle_version:b.bundle_version}]);
+  assert.equal(lang.t('settingsHeld'),b.messages.settingsHeld.EN+' [English]','text from another profile is visibly marked');
+  // At load only structural errors reject the bundle; one missing entry is handled by this per-key fallback.
+  assert.deepEqual(validateBundle(broken,{structuralOnly:true}),[]);
+  const none=lang.resolve('noSuchKey',{secret:'do-not-log'});
+  assert.equal(none.text,SAFE_FAILURE.BN.missing);assert.ok(!none.text.includes('noSuchKey'));
+  assert.ok(!JSON.stringify(seen).includes('do-not-log'),'diagnostics never carry parameters');
+  for(const p of PROFILE_IDS) for(const f of ['status','detail','retry','choose','missing']) assert.ok(SAFE_FAILURE[p][f].length>3);
+});
+test('OLS-T19 / T20 / PARITY-01: typed templates format counts by profile and pass canonical values and original names through unchanged',()=>{
+  const b=LANG_BUNDLE();const L=Object.fromEntries(PROFILE_IDS.map(p=>[p,createLanguage(b,p)]));
+  assert.equal(L.EN.t('signedInWorkspaces',{n:1}),'Signed in. 1 workspace is available to you. Choose one below.');
+  assert.equal(L.EN.t('signedInWorkspaces',{n:2}),'Signed in. 2 workspaces are available to you. Choose one below.');
+  assert.equal(L.BN.t('signedInWorkspaces',{n:2}),'সাইন ইন হয়েছে। আপনার জন্য 2টি ওয়ার্কস্পেস আছে। নিচে একটি বেছে নিন।');
+  // Digits are a formatting setting independent of language (ch. 19): the same bundle with Bengali digits for BN.
+  const beng=structuredClone(b);beng.profiles[0].numbering='beng';assert.deepEqual(validateBundle(beng),[]);
+  assert.equal(createLanguage(beng,'BN').t('signedInWorkspaces',{n:12}),'সাইন ইন হয়েছে। আপনার জন্য ১২টি ওয়ার্কস্পেস আছে। নিচে একটি বেছে নিন।');
+  assert.equal(L.BN.t('errThreshold',{places:8}),'শূন্য বা তার বেশি একটি পরিমাণ লিখুন, দশমিকের পরে সর্বোচ্চ 8টি ঘর।');
+  const params={currency:'BDT',amount:'1234567.50',version:'7'};const frozen=JSON.stringify(params);
+  for(const p of PROFILE_IDS){
+    const text=L[p].t('overviewEffectiveLimit',params);
+    assert.ok(text.includes('BDT 1234567.50'),p+': amounts are canonical, never regrouped or re-digited');
+    const reason='মিষ্টি বাড়ি <b>owner</b> note';
+    assert.ok(L[p].t('overviewEnded',{state:L[p].t('stateSuspended'),reason}).endsWith(reason),p+': the person\'s own text is preserved');
+  }
+  assert.equal(JSON.stringify(params),frozen,'rendering never mutates the canonical input');
+  assert.equal(L.ENG_BNG.t('lcEffectiveLine',{version:'1',currency:'XTS',amount:'2500',from:'2026-12-05T00:00:00Z',end:'until',until:'2027-01-01T00:00:00Z'}),
+    'এখন কার্যকর: Version 1 · XTS 2500 · শুরু 2026-12-05T00:00:00Z · শেষ 2027-01-01T00:00:00Z');
+});
+test('templates: placeholders must match across profiles; malformed templates and mismatches fail qualification',()=>{
+  const b=LANG_BUNDLE();
+  const drift=structuredClone(b);drift.messages.signedInWorkspaces.ENG_BNG='Sign in হয়েছে। আপনার জন্য {count}টি Workspace আছে।';
+  assert.ok(validateBundle(drift).includes('params:ENG_BNG:signedInWorkspaces'));
+  const bad=structuredClone(b);bad.messages.historyLine.BN='ভার্সন {version · {state}';
+  assert.ok(validateBundle(bad).includes('template:BN:historyLine'));
+  const roman=structuredClone(b);roman.messages.closed.ENG_BNG='Kono workspace khola nei';
+  assert.ok(validateBundle(roman).some(e=>e.startsWith('romanized:ENG_BNG:closed')));
+  const tag=structuredClone(b);tag.profiles[1].lang='bn-Latn';
+  assert.ok(validateBundle(tag).includes('profile_lang:ENG_BNG'));
+  const names=structuredClone(b);names.profiles[1].name='Banglish';
+  assert.ok(validateBundle(names).includes('profiles'));
+  assert.throws(()=>parseTemplate('{n, plural, one {x}}'));
+});
+test('preference: device choice first (legacy values kept), then the explicit release default; no default means the neutral chooser',()=>{
+  const b=LANG_BUNDLE();
+  assert.equal(b.system_default,'EN');
+  assert.equal(initialProfile(b,'en-bn'),'ENG_BNG');assert.equal(initialProfile(b,'bn'),'BN');assert.equal(initialProfile(b,'ENG_BNG'),'ENG_BNG');
+  assert.equal(initialProfile(b,null),'EN');assert.equal(initialProfile(b,'fr'),'EN');
+  assert.equal(initialProfile({...b,system_default:null},null),null);
+});
+test('meaning parity: threshold wording matches enforcement (review at or above the amount) and resumption is not reported as ended',()=>{
+  // src/approval-enforcement-postgres.ts: review is required whenever the amount is not BELOW the threshold.
+  const b=LANG_BUNDLE();const L=Object.fromEntries(PROFILE_IDS.map(p=>[p,createLanguage(b,p)]));
+  const p={currency:'XTS',amount:'2500',version:'1'};
+  assert.match(L.EN.t('overviewEffectiveLimit',p),/at or above XTS 2500/);
+  assert.match(L.BN.t('overviewEffectiveLimit',p),/XTS 2500 বা তার বেশি হলে/);
+  assert.match(L.ENG_BNG.t('overviewEffectiveLimit',p),/XTS 2500 বা তার বেশি হলে/);
+  for(const id of PROFILE_IDS){assert.ok(!/\babove\b/.test(L[id].t('overviewPendingLimit',p).replace('at or above','')));}
+  assert.match(L.EN.t('lcResumed'),/effective again/);assert.doesNotMatch(L.EN.t('lcResumed'),/no longer/);
+  assert.match(WEB('approval-settings.js'),/kind === 'RESUME' \? 'lcResumed' : 'lcEnded'/);
+  // Suspension and on-hold are different states in Bengali too.
+  assert.notEqual(L.BN.t('stateSuspended'),'স্থগিত');assert.ok(!L.BN.t('lcSuspend').includes('স্থগিত'));
+});
+test('no assumed-language placeholder text in the page: catalog-driven nodes are empty until a language resolves',()=>{
+  const html=WEB('index.html');
+  assert.deepEqual([...html.matchAll(/data-key="([^"]+)"[^>]*>([^<]+)</g)].map(m=>m[1]),[]);
+  assert.match(html,/<section id="approval-settings"[^>]*hidden>/);
+  assert.match(html,/aria-label="ভাষা · Language"/);
 });

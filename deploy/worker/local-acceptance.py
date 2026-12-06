@@ -54,7 +54,7 @@ def signup(email):
     return json.loads(noproxy.open(req, timeout=30).read())['access_token']
 def matrix(token):
     T, R = '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'
-    return [('GET','/',None,None,True),('HEAD','/',None,None,True),('GET','/auth-client.js',None,None,True),('GET','/locales.json',None,None,True),
+    return [('GET','/',None,None,True),('HEAD','/',None,None,True),('GET','/auth-client.js',None,None,True),('GET','/locales.json',None,None,True),('GET','/language.js',None,None,True),
             ('GET','/styles.css',None,None,True),('POST','/',None,None,False),('GET','/missing',None,None,False),
             ('GET','/api/v1/session',None,None,False),('GET','/api/v1/session','forged.bearer.value',None,False),('GET','/api/v1/session',token,None,False),
             ('POST','/api/v1/commands',token,{},False),('GET','/central/x',token,None,False),

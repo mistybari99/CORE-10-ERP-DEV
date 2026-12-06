@@ -6,69 +6,69 @@
 </head>
 <body>
 <header><div class="bar"><a class="brand" href="/" aria-label="CORE 10">CORE <b>10</b></a>
-<label for="language"><span data-key="language">Language</span>
-<select id="language"><option value="bn" lang="bn">বাংলা</option><option value="en-bn" lang="bn-Latn">Eng-Bng</option><option value="en" lang="en">English</option></select></label></div></header>
-<main><h1 data-key="heading">Workspace</h1>
+<label for="language" class="lang-switch"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="sr-only" data-key="language"></span>
+<select id="language" aria-label="ভাষা · Language"><option value="BN" lang="bn">বাংলা</option><option value="ENG_BNG" lang="en">Eng-Bng</option><option value="EN" lang="en">English</option></select></label></div></header>
+<main><h1 data-key="heading"></h1>
 <section aria-labelledby="access"><div class="rail"></div><div class="panel">
-<h2 id="access" data-key="access">Workspace access</h2>
+<h2 id="access" data-key="access"></h2>
 <div role="status" aria-live="polite"><h3 id="state">Checking access…</h3><p id="explanation"></p></div>
 <form id="sign-in" method="post" hidden>
-<label><span data-key="email">Email</span><input name="email" type="email" autocomplete="username" required></label>
-<label><span data-key="password">Password</span><input name="password" type="password" autocomplete="current-password" required></label>
-<button data-key="signIn" type="submit">Sign in</button>
+<label><span data-key="email"></span><input name="email" type="email" autocomplete="username" required></label>
+<label><span data-key="password"></span><input name="password" type="password" autocomplete="current-password" required></label>
+<button data-key="signIn" type="submit"></button>
 </form>
-<button data-key="signOut" type="button" id="sign-out" hidden>Sign out</button>
+<button data-key="signOut" type="button" id="sign-out" hidden></button>
 <button type="button" id="retry" hidden>Try again</button></div></section>
-<section id="approval-settings" aria-labelledby="settings-title"><div class="rail"></div><div class="panel">
-<h2 id="settings-title" data-key="settingsTitle">Approval settings</h2>
-<p data-key="settingsNotice">Preview only.</p><p id="settings-readonly" class="note" data-key="settingsReadOnly" hidden>Browse-only view.</p>
-<h3 data-key="overviewTitle">Approval settings in this workspace</h3><ul id="settings-overview"></ul>
-<p id="settings-state" data-key="settingsSetupRequired">Setup required.</p>
+<section id="approval-settings" aria-labelledby="settings-title" hidden><div class="rail"></div><div class="panel">
+<h2 id="settings-title" data-key="settingsTitle"></h2>
+<p data-key="settingsNotice"></p><p id="settings-readonly" class="note" data-key="settingsReadOnly" hidden></p>
+<h3 data-key="overviewTitle"></h3><ul id="settings-overview"></ul>
+<p id="settings-state" data-key="settingsSetupRequired"></p>
 <form id="settings-form" novalidate>
-<label class="field"><span data-key="settingsWorkspace">Workspace</span><select id="settings-workspace" hidden></select></label>
-<label class="field"><span data-key="settingsActionSelect">Approval action</span><select id="settings-action" hidden></select></label>
-<label class="field" id="settings-key-field"><span data-key="settingsAction">Action key</span><input name="action_key" autocomplete="off"></label>
-<fieldset data-edit><legend data-key="settingsIndependence">Independent review</legend>
-<label class="choice"><input type="radio" name="independent" value="independent.required"><span data-key="settingsRecommended">Recommended</span></label>
-<label class="choice"><input type="radio" name="independent" value="independent.not_required" disabled><span data-key="settingsAlternative">Alternative</span></label></fieldset>
-<label class="field" data-edit><span data-key="settingsThreshold">Amount</span><input name="threshold_amount" inputmode="decimal" autocomplete="off"></label>
-<label class="field" data-edit><span data-key="settingsCurrency">Currency</span><input name="currency" maxlength="3" autocomplete="off"></label>
-<label class="field" data-edit><span data-key="settingsRoles">Roles</span><input name="reviewer_role_keys" autocomplete="off"></label>
-<label class="field" data-edit><span data-key="settingsExpiry">Expiry</span><input name="expiry_minutes" inputmode="numeric" autocomplete="off"></label>
-<label class="field" data-edit><span data-key="settingsQualAge">Qualification age</span><input name="qualification_age_minutes" inputmode="numeric" autocomplete="off"></label>
-<button type="button" id="settings-check" data-key="settingsCheck" data-edit>Check values</button>
-<button type="button" id="settings-load" data-key="settingsLoad" hidden>Load</button>
-<button type="button" id="settings-submit" data-key="settingsSubmit" hidden>Submit</button>
-<button type="button" id="settings-withdraw" data-key="settingsWithdraw" hidden>Withdraw</button></form>
+<label class="field"><span data-key="settingsWorkspace"></span><select id="settings-workspace" hidden></select></label>
+<label class="field"><span data-key="settingsActionSelect"></span><select id="settings-action" hidden></select></label>
+<label class="field" id="settings-key-field"><span data-key="settingsAction"></span><input name="action_key" autocomplete="off"></label>
+<fieldset data-edit><legend data-key="settingsIndependence"></legend>
+<label class="choice"><input type="radio" name="independent" value="independent.required"><span data-key="settingsRecommended"></span></label>
+<label class="choice"><input type="radio" name="independent" value="independent.not_required" disabled><span data-key="settingsAlternative"></span></label></fieldset>
+<label class="field" data-edit><span data-key="settingsThreshold"></span><input name="threshold_amount" inputmode="decimal" autocomplete="off"></label>
+<label class="field" data-edit><span data-key="settingsCurrency"></span><input name="currency" maxlength="3" autocomplete="off"></label>
+<label class="field" data-edit><span data-key="settingsRoles"></span><input name="reviewer_role_keys" autocomplete="off"></label>
+<label class="field" data-edit><span data-key="settingsExpiry"></span><input name="expiry_minutes" inputmode="numeric" autocomplete="off"></label>
+<label class="field" data-edit><span data-key="settingsQualAge"></span><input name="qualification_age_minutes" inputmode="numeric" autocomplete="off"></label>
+<button type="button" id="settings-check" data-key="settingsCheck" data-edit></button>
+<button type="button" id="settings-load" data-key="settingsLoad" hidden></button>
+<button type="button" id="settings-submit" data-key="settingsSubmit" hidden></button>
+<button type="button" id="settings-withdraw" data-key="settingsWithdraw" hidden></button></form>
 <p id="settings-result"></p>
-<h3 data-key="lcTitle">Publication, adoption and lifecycle</h3><p id="lifecycle-effective" data-key="lcNone"></p>
+<h3 data-key="lcTitle"></h3><p id="lifecycle-effective" data-key="lcNone"></p>
 <form id="lifecycle-form" novalidate>
-<label class="field"><span data-key="lcReviewUntil">Review deadline</span><input name="review_until" autocomplete="off"></label>
-<label class="field"><span data-key="lcQuorum">Reviewers</span><input name="quorum" inputmode="numeric" autocomplete="off"></label>
-<label class="field"><span data-key="lcRequestId">Request</span><input name="request_id" autocomplete="off"></label>
-<button type="button" id="lifecycle-request-register" data-key="lcRequestRegister" hidden>Request registration review</button>
-<button type="button" id="lifecycle-approve" data-key="lcApprove" hidden>Approve</button>
-<button type="button" id="lifecycle-reject" data-key="lcReject" hidden>Reject</button>
-<label class="field"><span data-key="lcVersionKey">Rule version key</span><input name="version_key" autocomplete="off"></label>
-<label class="field"><span data-key="lcArtifact">Rule artifact</span><input name="artifact_id" autocomplete="off"></label>
-<button type="button" id="lifecycle-register" data-key="lcRegister" hidden>Register</button>
-<button type="button" id="lifecycle-request-publish" data-key="lcRequestPublish" hidden>Request publication review</button>
-<label class="field"><span data-key="lcApproval">Approval</span><input name="approval_id" autocomplete="off"></label>
-<label class="field"><span data-key="lcRule">Rule</span><input name="rule_definition_id" autocomplete="off"></label>
-<label class="field"><span data-key="lcProof">Proof</span><input name="proof_id" autocomplete="off"></label>
-<label class="field"><span data-key="lcStart">From</span><input name="effective_from" autocomplete="off"></label>
-<label class="field"><span data-key="lcEnd">Until</span><input name="effective_to" autocomplete="off"></label>
-<label class="field"><span data-key="lcSchema">Schema</span><input name="schema_version" autocomplete="off"></label>
-<button type="button" id="lifecycle-publish" data-key="lcPublish" hidden>Publish</button>
-<label class="field"><span data-key="lcPublication">Publication</span><input name="publication_id" autocomplete="off"></label>
-<button type="button" id="lifecycle-adopt" data-key="lcAdopt" hidden>Adopt</button>
-<label class="field"><span data-key="lcReason">Reason</span><input name="reason" autocomplete="off"></label>
-<button type="button" id="lifecycle-suspend" data-key="lcSuspend" hidden>Suspend</button>
-<button type="button" id="lifecycle-resume" data-key="lcResume" hidden>Resume</button>
-<button type="button" id="lifecycle-revoke" data-key="lcRevoke" hidden>Revoke</button></form>
-<h3 data-key="lcEvents">Events</h3><ul id="lifecycle-events"></ul><ul id="settings-errors"></ul><h3 data-key="settingsHistory">History</h3><ul id="settings-history"></ul></div></section>
+<label class="field"><span data-key="lcReviewUntil"></span><input name="review_until" autocomplete="off"></label>
+<label class="field"><span data-key="lcQuorum"></span><input name="quorum" inputmode="numeric" autocomplete="off"></label>
+<label class="field"><span data-key="lcRequestId"></span><input name="request_id" autocomplete="off"></label>
+<button type="button" id="lifecycle-request-register" data-key="lcRequestRegister" hidden></button>
+<button type="button" id="lifecycle-approve" data-key="lcApprove" hidden></button>
+<button type="button" id="lifecycle-reject" data-key="lcReject" hidden></button>
+<label class="field"><span data-key="lcVersionKey"></span><input name="version_key" autocomplete="off"></label>
+<label class="field"><span data-key="lcArtifact"></span><input name="artifact_id" autocomplete="off"></label>
+<button type="button" id="lifecycle-register" data-key="lcRegister" hidden></button>
+<button type="button" id="lifecycle-request-publish" data-key="lcRequestPublish" hidden></button>
+<label class="field"><span data-key="lcApproval"></span><input name="approval_id" autocomplete="off"></label>
+<label class="field"><span data-key="lcRule"></span><input name="rule_definition_id" autocomplete="off"></label>
+<label class="field"><span data-key="lcProof"></span><input name="proof_id" autocomplete="off"></label>
+<label class="field"><span data-key="lcStart"></span><input name="effective_from" autocomplete="off"></label>
+<label class="field"><span data-key="lcEnd"></span><input name="effective_to" autocomplete="off"></label>
+<label class="field"><span data-key="lcSchema"></span><input name="schema_version" autocomplete="off"></label>
+<button type="button" id="lifecycle-publish" data-key="lcPublish" hidden></button>
+<label class="field"><span data-key="lcPublication"></span><input name="publication_id" autocomplete="off"></label>
+<button type="button" id="lifecycle-adopt" data-key="lcAdopt" hidden></button>
+<label class="field"><span data-key="lcReason"></span><input name="reason" autocomplete="off"></label>
+<button type="button" id="lifecycle-suspend" data-key="lcSuspend" hidden></button>
+<button type="button" id="lifecycle-resume" data-key="lcResume" hidden></button>
+<button type="button" id="lifecycle-revoke" data-key="lcRevoke" hidden></button></form>
+<h3 data-key="lcEvents"></h3><ul id="lifecycle-events"></ul><ul id="settings-errors"></ul><h3 data-key="settingsHistory"></h3><ul id="settings-history"></ul></div></section>
 <aside id="availability" aria-labelledby="availability-title" hidden>
 <h2 id="availability-title"></h2><p id="availability-reason"></p>
 </aside>
-<noscript>Enable JavaScript to check workspace access.</noscript></main>
+<noscript lang="bn">ওয়ার্কস্পেসে অ্যাক্সেস যাচাই করতে জাভাস্ক্রিপ্ট চালু করুন। · <span lang="bn">Workspace Access যাচাই করতে JavaScript চালু করুন।</span> · <span lang="en">Enable JavaScript to check workspace access.</span></noscript></main>
 </body></html>

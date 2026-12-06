@@ -67,3 +67,47 @@ Deploy (Protected DEV): `npm ci` (root), then `cd deploy/worker && npm ci && nod
 uploaded through the Cloudflare API; record the asset hashes printed by build-assets.mjs and the bundle sha256 and compare after deploy.
 Configuration is held only as Worker secrets (secrets persist across deploys). Rollback: `npx wrangler rollback
 f3779108-2450-44af-9486-ad8de67df724` (the preserved B01 version) or the dashboard's Deployments > Rollback.
+
+## 5. Language System (CR-MC04-OWNER-LANGUAGE-CONFORMANCE-01, CR-MC04-LANGUAGE-SHARED-FOUNDATION-01)
+
+Source of truth: CP0025 `master/language/` (all 14 files checked against the CP0025 manifest by sha256, 14 of 14 matched), notably
+`OWNER_LANGUAGE_SYSTEM_ORIGINAL.md` ac10d989d9c80ebab7773939b7c1cdad16c76f74e8e67ff556401e520df78374,
+`01_LANGUAGE_ARCHITECTURE.md` ff40b707aaee1c62281979abd3d7619fe0a57c3f2bdb13ecb44ce844da809e5e,
+`06_TERMINOLOGY_AND_MESSAGE_EXAMPLES.json` 900e2343b3e99f1e67118ff2ace6b3b861a30759a589f54514596ba081e81c16,
+`07_LANGUAGE_ACCEPTANCE_AND_DOD.json` bf8784230701fa90abcd434fd78dacb7ed6064ded35cdc8cf9a172e49b66b6e9 and
+`08_LANGUAGE_SELECTION_AND_AUTHORITY.md` 09fc0f81eb09002bdcc70980d4514286d86c70e357e20da0a9050a8b90cddfb7.
+
+One shared mechanism, reused by every current and future screen: `web/language.js` (resolver, validator, templates) and `web/locales.json`
+(one bundle: three profiles, a central terminology dictionary and every message with its type, terms and typed parameters). Profiles are
+`BN` (বাংলা), `ENG_BNG` (Eng-Bng) and `EN` (English), in that order with invariant names. `ENG_BNG` is Bengali grammar in Bengali script
+with familiar English terms in English spelling; its BCP 47 tag is `bn` and its formatter `bn-BD`, never `bn-Latn` or `en-bn`. A new route
+registers its keys in this bundle before release; the release check (`validateBundle`, run in `npm test` and again when the shell loads)
+fails on any missing key/profile, parameter mismatch, malformed template, Romanized Bengali, Bengali in English, a discouraged Bengali term,
+or a term used inconsistently. Release default: `system_default` = `EN`, explicit in the bundle and unchanged from the accepted behaviour;
+changing it is an Owner configuration decision. The choice on a device is kept on that device; persistent per-user assignment through
+`locale.display` stays held until that existing API is admitted. Linguistic approval is a separate native/domain review (pending); the
+automated checks are not linguistic approval.
+
+Formatting choices recorded for this release: digits are a per-profile setting (`numbering`), independent of language (OLS ch. 19);
+all three profiles show English digits, matching the canonical amounts, versions and UTC timestamps on the same screen, and Bengali digits
+(`beng`) are a supported setting for the Owner to choose. Dates and times are shown as canonical UTC values in this release (no localized
+date formatting). The language choice is kept on this device only and is not a stored account preference. Review status: an independent
+AI engineering review of the code and a separate AI language-conformance review were applied (meaning fixes: approval is needed *at or above*
+the threshold, matching enforcement; a resumption is reported as effective again); native and domain approval by the Owner remains pending.
+
+Requirement → code → visible result → test (anti-drift map for this correction):
+
+| Requirement (source) | Code | Visible result | Test |
+|---|---|---|---|
+| Three independent modes, invariant names (OLS ch. 2; OLS-T02) | `language.js` PROFILE_IDS/NAMES, `index.html` selector | বাংলা / Eng-Bng / English in every mode | owner-preview OLS-T02; tests/shell.py |
+| No Romanized Bengali; Bengali-script sentences (ch. 3–6; OLS-T04) | `locales.json`, validator ROMANIZED/script rules | e.g. "এই Session-এ কোনো Workspace বা Business Action নেই।" | owner-preview OLS-T04; shell.py script check |
+| One central glossary, consistent terms (ch. 8, 16; OLS-T08/T16) | `locales.json` terms (TERM-xxx from source, LT-xxx engineering draft) | অ্যাপ্রুভাল, সেটিংস, ওয়ার্কস্পেস everywhere | owner-preview OLS-T08/T16 |
+| Every rendered text registered (ch. 11, 28; OLS-T11/T32) | `data-key`, `t()` calls only | no hard-coded UI text | owner-preview OLS-T11/T32 |
+| Explicit fallback and safe failure (ch. 18; OLS-T18) | `resolve()` fallback + `data-fallback`, `SAFE_FAILURE` | dashed marker on fallback text; safe message if bundle fails | owner-preview OLS-T18; shell.py locales abort |
+| Typed templates, no grammar by concatenation (ch. 14, 17) | `parseTemplate` (placeholders, plural, select) | e.g. "২টি ওয়ার্কস্পেস", "1 workspace is" | owner-preview templates |
+| Canonical values and user text unchanged (ch. 19–20; OLS-T19/T20/PARITY-01) | text parameters passed through | amounts/currency/version/reasons identical in all modes | owner-preview T19/T20; e2e lifecycle reasons |
+| Switch keeps state, no effect (ch. 10; OLS-T10) | `selector` change swaps context only | typed values kept, no request sent | tests/shell.py (`sent == []`, values kept) |
+| Personal choice ≠ organisation default (ch. 9, 27; OLS-T27) | device-only choice; `system_default` in bundle | — | owner-preview preference test (persistent assignment held) |
+
+Not in this correction (held by contract, map to later packages): document/PDF/font rendering, notifications, customer/tenant preference
+publication (`PublishLocalePolicy`, `PublishConfigurationAssignment`), search aliases, AI text. No schema, authority or business value changed.
