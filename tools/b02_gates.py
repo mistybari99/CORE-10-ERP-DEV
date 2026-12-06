@@ -337,6 +337,20 @@ register('remediation_postgres', ['remediation'], {
     'workflow': _eq({'no_route': '23514', 'request_negatives': {'no_grant': '42501', 'forged': 'restricted_unauthenticated', 'other_tenant_subject': '42501', 'stale_version': '23514', 'past_deadline': '23514', 'zero_quorum': '23514'}, 'vote_negatives': {'requester_cannot_review': '23514', 'no_review_authority': '42501', 'other_tenant_reviewer': '42501', 'other_tenant_id': '42501', 'forged': 'restricted_unauthenticated', 'bad_decision': 'settings_input_invalid', 'genesis_intent_actor': '23514', 'same_reviewer_twice': '23505'}, 'register_before_quorum': '23514', 'after_approval_vote': '23514', 'register_negatives': {'reviewer_cannot_register': '42501', 'outsider': '42501', 'unknown_approval': '23514'}, 'register_twice': '23514', 'publication_request_negatives': {'no_grant': '42501', 'past_start': '23514', 'end_before_start': '23514', 'foreign_proof': '23514'}, 'publish_negatives': {'expiry_not_reviewed': '23514', 'expiry_extended': '23514', 'start_changed': '23514', 'registration_approval': '23514'}, 'chain': {'definition_registered': True, 'publication_requested': True, 'published': True, 'adopted': True, 'effective': True, 'expiry_bound': True, 'admin_created_approvals': 0}, 'effect_request_negatives': {'no_action_grant': '42501', 'bad_amount': '23514', 'rule_action': '23514'}, 'effect_vote_negatives': {'requester_cannot_review': '23514', 'no_review_authority': '42501', 'administrator_self_vote': '23514'}, 'effect_approval_enforced': 'PERMITTED_WITH_APPROVAL'})})
 
 
+# CR-B02-LEAD-01-EXIT-BATCH-01 (migration 038): selected CreateSite/PauseSite/ResumeSite and GrantSupport (consented tenant branch).
+_LANES = ['OWNED_OPERATION', 'INDEPENDENT_ONBOARDING', 'COMMERCIAL_BILLING', 'PUBLIC_CHANNEL', 'PROVIDER', 'PAID_INFRA', 'IMG_BRIDGE']
+register('b02_exit_postgres', ['b02_exit_postgres'], {
+    'activation_lanes_held': _eq({lane: '55000' for lane in _LANES}),
+    'site_lifecycle': _eq({'create': 'pass', 'site_scope_atomic': True, 'replay': True, 'conflicts': ['payload', 'site_code'], 'pause_resume': ['PAUSED', 1, 'ACTIVE', 2],
+                           'negatives': ['no_grant', 'not_member', 'cross_tenant_business', 'future_time', 'foreign_evidence', 'state_machine', 'stale_version', 'reconciliation_required'],
+                           'history_append_only': True}),
+    'support': _eq({'grant': 'pass', 'expiry': 'EXPIRED denies access', 'audit': ['NO_GRANT', 'ACTIVE_GRANT', 'NO_GRANT', 'UNKNOWN_SUBJECT', 'EXPIRED'],
+                    'negatives': ['no_grant', 'foreign_consent', 'past_expiry', 'self_grant']}),
+    'no_img_inheritance': _eq({'workspaces_other_tenants': 0, 'img_authority': '42501', 'img_parent': '23503', 'img_scope_or_consent': '23503', 'inherited_rows': 0}),
+    'decisions_recorded': _eq(7),
+    'restore': _restricted_restore})
+
+
 def validate(receipt):
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)

@@ -51,6 +51,75 @@
    "wrong_supersedes": "23514"
   }
  },
+ "b02_exit_postgres": {
+  "activation_lanes_held": {
+   "COMMERCIAL_BILLING": "55000",
+   "IMG_BRIDGE": "55000",
+   "INDEPENDENT_ONBOARDING": "55000",
+   "OWNED_OPERATION": "55000",
+   "PAID_INFRA": "55000",
+   "PROVIDER": "55000",
+   "PUBLIC_CHANNEL": "55000"
+  },
+  "b02_exit_postgres": "pass",
+  "decisions_recorded": 7,
+  "no_img_inheritance": {
+   "img_authority": "42501",
+   "img_parent": "23503",
+   "img_scope_or_consent": "23503",
+   "inherited_rows": 0,
+   "workspaces_other_tenants": 0
+  },
+  "restore": {
+   "fk_unvalidated_over_total": "0/160",
+   "owner_acl_policy_census_equal": true,
+   "restricted_behaviour_after_restore": true,
+   "row_census_equal": true
+  },
+  "site_lifecycle": {
+   "conflicts": [
+    "payload",
+    "site_code"
+   ],
+   "create": "pass",
+   "history_append_only": true,
+   "negatives": [
+    "no_grant",
+    "not_member",
+    "cross_tenant_business",
+    "future_time",
+    "foreign_evidence",
+    "state_machine",
+    "stale_version",
+    "reconciliation_required"
+   ],
+   "pause_resume": [
+    "PAUSED",
+    1,
+    "ACTIVE",
+    2
+   ],
+   "replay": true,
+   "site_scope_atomic": true
+  },
+  "support": {
+   "audit": [
+    "NO_GRANT",
+    "ACTIVE_GRANT",
+    "NO_GRANT",
+    "UNKNOWN_SUBJECT",
+    "EXPIRED"
+   ],
+   "expiry": "EXPIRED denies access",
+   "grant": "pass",
+   "negatives": [
+    "no_grant",
+    "foreign_consent",
+    "past_expiry",
+    "self_grant"
+   ]
+  }
+ },
  "enforcement_postgres": {
   "after_revocation": "AUTHORITY",
   "approval_expiry_and_policy_binding": true,

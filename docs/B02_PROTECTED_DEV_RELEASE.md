@@ -111,3 +111,30 @@ Requirement → code → visible result → test (anti-drift map for this correc
 
 Not in this correction (held by contract, map to later packages): document/PDF/font rendering, notifications, customer/tenant preference
 publication (`PublishLocalePolicy`, `PublishConfigurationAssignment`), search aliases, AI text. No schema, authority or business value changed.
+
+## 6. B02 exit batch: site lifecycle and consented support access (migration 038, CR-B02-LEAD-01-EXIT-BATCH-01)
+
+Selected CP0025 contracts (master/current/02_COMMAND_DESIGN_CANDIDATE.json, 01_TABLE_DESIGN_CANDIDATE.json, sha256-matched to the CP0025
+manifest): CreateSite, PauseSite, ResumeSite (actor: owner / organization administrator) and GrantSupport for its consented
+tenant-administrator branch only. Writers: `api.create_site`, `api.pause_site`, `api.resume_site`, `api.grant_support`,
+`api.support_access` (EXECUTE to `c10_app_writer` only). Each re-proves the verified subject's current tenant-root grant for the exact
+action through `api._mint` and records the decision; references to a business, scope or evidence must resolve in the same tenant.
+
+* `org.site` (immutable) and a same-tenant `SITE` scope are created in one transaction; site codes are unique per tenant.
+* `org.site_lifecycle` is append-only: odd events pause, even events resume, contiguous by trigger; the current state is derived
+  (`org.site_state`). Resume needs the expected version, a review and at least one reconciliation reference.
+* `sas.support_grant` (immutable, expiring, never self-granted) and `sas.support_access_audit` (one row for every access attempt,
+  allowed or not). An expired grant gives no access; nothing widens ordinary tenant authority.
+* The definer may insert `SITE` scopes only (RLS policy); tenant, entity and business scopes keep their earlier shape rules.
+
+Disclosed limits: the stock, custody, order and obligation guards of PauseSite/ResumeSite have no subject until B04+ modules exist, so
+the disposition plan, reconciliations and review are required to be existing same-tenant evidence artifacts and are recorded, not
+interpreted; lifecycle events take effect at or before the call (no future scheduling); idempotency uses per-table keys rather than
+`ops.command_receipt`. Platform-owner branches (GrantSupport for the platform, SuspendTenant/ResumeTenant, SetResourceMode) and
+profile composition/activation stay held on Platform root trust.
+
+Evidence: `tests/b02-exit-postgres.mjs` (receipt gate `b02_exit_postgres`): all seven activation lanes (including IMG_BRIDGE,
+PAID_INFRA, PROVIDER) refuse creation in every state; site lifecycle with eight negatives; support expiry and audit; a new tenant
+inherits no scope, authority, site, support access or row of a synthetic IMG tenant; restricted dump/restore preserved.
+Release: `python3 deploy/supabase/render_increment.py 38 <out.sql>` onto the verified 001-037 ledger, rehearsed by
+`deploy/release-check.py`; no Worker change is needed.
