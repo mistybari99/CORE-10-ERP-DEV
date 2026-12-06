@@ -2,8 +2,8 @@
 // Arms ONE disposable database for synthetic platform trust by creating the least-privileged provisioning role
 // c10_synthetic_provisioner (NOLOGIN, no membership either way) and inserting the per-database isolation marker AS THAT ROLE.
 // Migration 039 ships neither the role nor any grant or policy for it; only this harness, run as the throwaway cluster's superuser,
-// creates them. The database stamps the marker with its own cluster system identifier and database OID, so the marker is dead
-// anywhere else (restore, import, another database). Never point this at a hosted database: it refuses unless the server is a
+// creates them. The database stamps the marker with its own database OID and the provisioning role's OID, so the marker is dead
+// anywhere else (restore, import, another database, a cluster without this exact role). Never point this at a hosted database: it refuses unless the server is a
 // local socket cluster whose superuser is the caller (a hosted project's migration owner is not a superuser).
 // CLI: node tests/lib-synthetic-root.mjs <unix-socket-dir> <database>   -> prints {"marker": "<uuid>"}
 import {createHash, randomUUID as uuid} from 'node:crypto';
@@ -24,12 +24,13 @@ export async function provisionIsolation(admin, database) {
             END IF; END $$`);
         await tx.unsafe(`GRANT USAGE ON SCHEMA foundation TO ${PROVISIONER}`);
         await tx.unsafe(`GRANT INSERT ON foundation.synthetic_isolation_marker TO ${PROVISIONER}`);
-        await tx.unsafe(`GRANT EXECUTE ON FUNCTION foundation.synthetic_provisioner_oid(), foundation.live_isolation_identity() TO ${PROVISIONER}`);
+        await tx.unsafe(`GRANT EXECUTE ON FUNCTION foundation.synthetic_provisioner_oid() TO ${PROVISIONER}`);
+        await tx.unsafe(`DROP POLICY IF EXISTS synthetic_provisioner_insert ON foundation.synthetic_isolation_marker`);   // a restored copy carries it
         await tx.unsafe(`CREATE POLICY synthetic_provisioner_insert ON foundation.synthetic_isolation_marker FOR INSERT TO ${PROVISIONER} WITH CHECK (true)`);
         await tx.unsafe(`SET LOCAL ROLE ${PROVISIONER}`);
         // The values below are deliberately wrong: the database replaces them with its own attested identity.
-        await tx`INSERT INTO foundation.synthetic_isolation_marker (id,system_identifier,database_oid,provisioner_oid,purpose_digest,created_at)
-                 VALUES (${id},0,0,0,${purpose(database)},'2000-01-01T00:00:00Z')`;
+        await tx`INSERT INTO foundation.synthetic_isolation_marker (id,database_oid,provisioner_oid,purpose_digest,created_at)
+                 VALUES (${id},0,0,${purpose(database)},'2000-01-01T00:00:00Z')`;
     });
     const [live] = await admin`SELECT foundation.live_synthetic_marker() AS m`;
     if (live.m !== id) throw new Error('isolation marker is not live after provisioning');

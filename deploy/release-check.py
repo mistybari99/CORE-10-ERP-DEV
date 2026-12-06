@@ -87,7 +87,7 @@ try:
     if r.returncode: raise RuntimeError('isolation guard: '+r.stderr[-800:])
     out['isolation_guard'] = json.loads(r.stdout)['operational']
     ISOLATION = {'live_marker': None, 'provisioning_role_present': False, 'marker_by_migration_owner': '42501', 'root_classified_operational': True,
-                 'root_claiming_foreign_marker': '42501', 'synthetic_key_with_session_flag': '23514', 'runtime_roles_read_marker': 0}
+                 'root_claiming_foreign_marker': '42501', 'synthetic_key_with_session_flag': '23514', 'runtime_roles_write_isolation': 0, 'app_roles_read_marker': 0}
     out['fingerprint_001_007_stable'] = len({v[0] for v in fps.values()}) == 1
     out['fingerprint_036_stable'] = len({fps[k][1] for k in ('restricted-runtime','postgres','remediation')}) == 1
     facts = psql('postgres', """SELECT json_build_object(

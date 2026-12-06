@@ -419,7 +419,7 @@ def _iso_restore(e, g):
         raise ValueError(g + ': restored synthetic trust is not inert')
     _fk(e['fk_unvalidated_over_total'], g)
 register('isolation_guard_postgres', [], {
-    'marker_server_attested': _eq({'system_identifier': True, 'database_oid': True, 'provisioner': True, 'created_at': True}),
+    'marker_server_attested': _eq({'database_oid': True, 'provisioner': True, 'created_at': True}),
     'marker_immutable': _eq({'update': '23514', 'delete': '23514', 'truncate': '23514'}),
     'forged_marker': _eq({'superuser_direct': '42501', 'app_writer': '42501', 'app_reader': '42501', 'definer': '42501', 'session_flag_only': '42501',
                           'second_marker_by_provisioner': '23505', 'replayed_marker_id': '23505', 'plain_still_unarmed': True}),
@@ -430,8 +430,8 @@ register('isolation_guard_postgres', [], {
                            'synthetic_key_with_flag': 'OK', 'synthetic_key_without_flag': '23514', 'operational_label_inherits_synthetic': True,
                            'expired_ceremony_synthetic_key': '23514', 'unclassified_root_invisible': True, 'definer_resolves_nothing_when_marker_dead': True}),
     'cross_scope': _eq({'classification_with_other_marker': '42501', 'grant_under_other_db_root': '42501', 'grant_reclassify': '23514', 'other_db_grant_invisible': 0}),
-    'restricted_roles': _eq({'writer_reads_marker': '42501', 'reader_reads_marker': '42501', 'definer_reads_marker': '42501', 'writer_identity': '42501',
-                             'definer_identity': '42501', 'writer_reads_roots': '42501', 'writer_inserts_root': '42501', 'definer_inserts_root': '42501',
+    'restricted_roles': _eq({'writer_reads_marker': '42501', 'reader_reads_marker': '42501', 'writer_marker_fn': '42501',
+                             'reader_marker_fn': '42501', 'definer_writes_classification': '42501', 'no_security_definer_added': 3, 'writer_reads_roots': '42501', 'writer_inserts_root': '42501', 'definer_inserts_root': '42501',
                              'definer_inserts_grant': '42501', 'no_api_function_touches_marker': 0}),
     'restore': _iso_restore})
 

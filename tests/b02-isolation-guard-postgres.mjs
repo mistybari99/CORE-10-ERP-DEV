@@ -33,12 +33,13 @@ if (mode === 'operational') {
     results.operational = {
         live_marker: (await sql`SELECT foundation.live_synthetic_marker() AS m`)[0].m,
         provisioning_role_present: (await sql`SELECT foundation.synthetic_provisioner_oid() AS o`)[0].o !== null,
-        marker_by_migration_owner: await code(sql`INSERT INTO foundation.synthetic_isolation_marker (id,system_identifier,database_oid,provisioner_oid,purpose_digest,created_at) VALUES (${uuid()},1,1,1,${h('e')},now())`),
+        marker_by_migration_owner: await code(sql`INSERT INTO foundation.synthetic_isolation_marker (id,database_oid,provisioner_oid,purpose_digest,created_at) VALUES (${uuid()},1,1,${h('e')},now())`),
         root_classified_operational: root.marker === null,
         root_claiming_foreign_marker: await code(writeClass(sql, uuid(), uuid())),
         synthetic_key_with_session_flag: await code(sql.begin(async tx => { await tx`SELECT set_config('core10.allow_synthetic_trust','on',true)`; await insertKeyHashed(tx, k); })),
-        runtime_roles_read_marker: (await sql`SELECT count(*)::int n FROM pg_roles r WHERE r.rolname LIKE 'c10\\_%' AND (has_table_privilege(r.oid,'foundation.synthetic_isolation_marker','SELECT,INSERT,UPDATE,DELETE')
-            OR has_function_privilege(r.oid,'foundation.live_isolation_identity()','EXECUTE') OR has_function_privilege(r.oid,'foundation.synthetic_provisioner_oid()','EXECUTE'))`)[0].n,
+        runtime_roles_write_isolation: (await sql`SELECT count(*)::int n FROM pg_roles r WHERE r.rolname LIKE 'c10\\_%' AND (has_table_privilege(r.oid,'foundation.synthetic_isolation_marker','INSERT,UPDATE,DELETE,TRUNCATE')
+            OR has_table_privilege(r.oid,'sas.trust_isolation_class','INSERT,UPDATE,DELETE,TRUNCATE'))`)[0].n,
+        app_roles_read_marker: (await sql`SELECT count(*)::int n FROM pg_roles r WHERE r.rolname IN ('c10_app_writer','c10_app_reader','c10_runtime') AND has_table_privilege(r.oid,'foundation.synthetic_isolation_marker','SELECT')`)[0].n,
     };
     await sql.end();
     process.stdout.write(JSON.stringify(results) + '\n');
@@ -59,9 +60,9 @@ const markerB = (await b`SELECT foundation.live_synthetic_marker() AS m`)[0].m;
 assert.ok(markerA && markerB && markerA !== markerB);
 
 // ---- the marker is server-attested and immutable ----
-const [stamp] = await a`SELECT m.system_identifier=(SELECT system_identifier FROM pg_control_system()) AS sys, m.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database()) AS dbo,
+const [stamp] = await a`SELECT m.database_oid=(SELECT oid FROM pg_database WHERE datname=current_database()) AS dbo,
     m.provisioner_oid=${PROVISIONER}::regrole AS prov, m.created_at>'2001-01-01' AS at FROM foundation.synthetic_isolation_marker m`;
-results.marker_server_attested = {system_identifier: stamp.sys, database_oid: stamp.dbo, provisioner: stamp.prov, created_at: stamp.at};
+results.marker_server_attested = {database_oid: stamp.dbo, provisioner: stamp.prov, created_at: stamp.at};
 results.marker_immutable = {
     update: await code(a`UPDATE foundation.synthetic_isolation_marker SET purpose_digest=${h('f')}`),
     delete: await code(a`DELETE FROM foundation.synthetic_isolation_marker`),
@@ -70,7 +71,7 @@ results.marker_immutable = {
 
 // ---- forged marker: every reachable role, the superuser, the session flag, replay ----
 const pw = db(PLAIN, W), pr = db(PLAIN, R);
-const forge = sql => sql`INSERT INTO foundation.synthetic_isolation_marker (id,system_identifier,database_oid,provisioner_oid,purpose_digest,created_at) VALUES (${uuid()},1,1,1,${h('e')},now())`;
+const forge = sql => sql`INSERT INTO foundation.synthetic_isolation_marker (id,database_oid,provisioner_oid,purpose_digest,created_at) VALUES (${uuid()},1,1,${h('e')},now())`;
 results.forged_marker = {
     superuser_direct: await code(forge(plain)),
     app_writer: await code(forge(pw)),
@@ -80,7 +81,7 @@ results.forged_marker = {
         const [m] = await tx`SELECT foundation.live_synthetic_marker() AS m`; if (m.m !== null) throw new Error('flag armed'); await forge(tx); })),
     second_marker_by_provisioner: await code(a.begin(async tx => { await tx.unsafe(`SET LOCAL ROLE ${PROVISIONER}`); await forge(tx); })),
     replayed_marker_id: await code(a.begin(async tx => { await tx.unsafe(`SET LOCAL ROLE ${PROVISIONER}`);
-        await tx`INSERT INTO foundation.synthetic_isolation_marker (id,system_identifier,database_oid,provisioner_oid,purpose_digest,created_at) VALUES (${markerA},1,1,1,${h('e')},now())`; })),
+        await tx`INSERT INTO foundation.synthetic_isolation_marker (id,database_oid,provisioner_oid,purpose_digest,created_at) VALUES (${markerA},1,1,${h('e')},now())`; })),
     plain_still_unarmed: (await plain`SELECT foundation.live_synthetic_marker() IS NULL AS u`)[0].u,
 };
 
@@ -159,9 +160,11 @@ results.cross_scope = {
 results.restricted_roles = {
     writer_reads_marker: await code(aw`SELECT 1 FROM foundation.synthetic_isolation_marker`),
     reader_reads_marker: await code(ar`SELECT 1 FROM foundation.synthetic_isolation_marker`),
-    definer_reads_marker: await code(asDefiner(a, tx => tx`SELECT 1 FROM foundation.synthetic_isolation_marker`)),
-    writer_identity: await code(aw`SELECT * FROM foundation.live_isolation_identity()`),
-    definer_identity: await code(asDefiner(a, tx => tx`SELECT * FROM foundation.live_isolation_identity()`)),
+    writer_marker_fn: await code(aw`SELECT foundation.live_synthetic_marker()`),
+    reader_marker_fn: await code(ar`SELECT foundation.live_synthetic_marker()`),
+    definer_writes_classification: await code(asDefiner(a, tx => writeClass(tx, uuid(), null))),
+    no_security_definer_added: (await a`SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname NOT IN ('pg_catalog','information_schema','api') AND p.prosecdef`)[0].n,
     writer_reads_roots: await code(aw`SELECT 1 FROM sas.platform_root_trust_record`),
     writer_inserts_root: await code(aw`INSERT INTO sas.platform_root_trust_record (id,root_principal_id,owner_authorization_digest,independent_witness_principal_id,ceremony_evidence_digest,policy_version_key,event_kind,effective_at)
         VALUES (${uuid()},${sRoot.rootPrincipal},${h('a')},${sRoot.witnessPrincipal},${h('b')},${'p-' + uuid()},'ESTABLISH',now())`),
