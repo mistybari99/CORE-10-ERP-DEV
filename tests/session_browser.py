@@ -24,7 +24,7 @@ def make_relay(directory, app_post_prefix=None):
         # Relay bytes to either the shipped application or the real provider.
         # Never add an Authorization header; only the browser SDK supplies it.
         def forward(self):
-            app_reads = {"/", "/styles.css", "/shell.js", "/availability.js", "/approval-settings.js", "/provider-fetch.js",
+            app_reads = {"/", "/styles.css", "/shell.js", "/availability.js", "/approval-settings.js", "/provider-fetch.js", "/language.js",
                          "/auth-client.js", "/locales.json", "/api/v1/session"}
             provider_posts = {"/auth/v1/token?grant_type=password", "/auth/v1/token?grant_type=refresh_token",
                               "/auth/v1/logout?scope=local"}
@@ -100,9 +100,9 @@ def exercise_session_shell(directory, node, credentials):
                 assert result.json() == {"authenticated": True, "workspace": None, "admitted_actions": []}
                 status = page.get_by_role("status")
                 selector = page.get_by_role("combobox")
-                for lang, title, empty in (("bn", "আপনি সাইন ইন করেছেন", "কোনো কর্মক্ষেত্র উপলব্ধ নেই"),
-                                           ("en-bn", "Apni sign in korechhen", "kono workspace khola nei"),
-                                           ("en", "Signed in", "No workspace is available")):
+                for lang, title, empty in (("BN", "আপনি সাইন ইন করেছেন", "কোনো ওয়ার্কস্পেস নেই"),
+                                           ("ENG_BNG", "আপনি Sign in করেছেন", "কোনো Workspace নেই"),
+                                           ("EN", "Signed in", "No workspace is available")):
                     selector.select_option(lang)
                     expect(status).to_contain_text(title)
                     expect(status).to_contain_text(empty)
@@ -134,9 +134,9 @@ def exercise_session_shell(directory, node, credentials):
                 restricted_page.get_by_role("button", name="Sign in", exact=True).click()
                 availability = restricted_page.locator("#availability")
                 expect(availability).to_be_visible()
-                for language, heading in (("bn", "প্ল্যাটফর্ম চালু করার অনুমোদন স্থগিত"),
-                                          ("en-bn", "Platform activation sthogito"),
-                                          ("en", "Platform activation on hold")):
+                for language, heading in (("BN", "প্ল্যাটফর্ম চালু করা আপাতত স্থগিত"),
+                                          ("ENG_BNG", "Platform Activation আপাতত স্থগিত"),
+                                          ("EN", "Platform activation on hold")):
                     restricted_page.get_by_role("combobox").select_option(language)
                     expect(restricted_page.locator("#availability-title")).to_have_text(heading)
                     assert availability.locator("button, a, form").count() == 0

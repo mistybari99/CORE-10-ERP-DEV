@@ -15,6 +15,7 @@ import { matchesResolveScopeRoot, parseResolveScope, ScopeMismatch, type Resolve
 const resources = new Map([
   ['/availability.js', ['availability.js','text/javascript; charset=utf-8']],
   ['/approval-settings.js', ['approval-settings.js','text/javascript; charset=utf-8']],
+  ['/language.js', ['language.js','text/javascript; charset=utf-8']],
   ['/provider-fetch.js', ['provider-fetch.js','text/javascript; charset=utf-8']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/styles.css',['styles.css','text/css']],
   ['/shell.js',['shell.js','text/javascript']], ['/locales.json',['locales.json','application/json']]

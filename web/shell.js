@@ -1,6 +1,7 @@
 import { createProviderFetch } from './provider-fetch.js';
 import { isHeldActivationStatus } from './availability.js';
 import { mountApprovalSettings, isWorkspaceList } from './approval-settings.js';
+import { createLanguage, validateBundle, initialProfile, normalizeProfileId, isProfileId, PROFILE_IDS, SAFE_FAILURE, STORAGE_KEY } from './language.js';
 
 const approvalSettings = mountApprovalSettings(document.querySelector('#approval-settings'));
 
@@ -21,50 +22,71 @@ let auth = null;
 let providerSignedIn = false;
 let workspaceCount = 0;
 let stage = 'loading';
+// Shared language context (web/language.js): one validated bundle, one active profile, one resolver for every component.
 let catalogs = null;
-let mode = 'en';
+let profile = null;
+let lang = null;
+// Diagnostics carry only resource key, profile and bundle version: never parameters or user data.
+const diagnostic = event => { try { console.warn('core10.language', JSON.stringify(event)); } catch { /* diagnostics never block rendering */ } };
+const readSaved = () => { try { return localStorage.getItem(STORAGE_KEY); } catch { return null; } };
+const useProfile = id => { profile = id; lang = createLanguage(catalogs, id, { onDiagnostic: diagnostic }); };
 async function initialize() {
   try {
     const response = await fetch('/locales.json');
     if (!response.ok) throw new Error('locale_unavailable');
     const data = await response.json();
-    for (const id of ['en','bn','en-bn']) {
-      if (!data[id] || typeof data[id].heading !== 'string') throw new Error('locale_unavailable');
-    }
+    // Release qualification also runs at load: a bundle missing any key/profile/parameter contract is not used.
+    if (validateBundle(data, { structuralOnly: true }).length) throw new Error('locale_unavailable');
     catalogs = data;
-    try {
-      const saved = localStorage.getItem('core10.language');
-      if (Object.hasOwn(catalogs,saved)) mode=saved;
-    } catch { /* Language selection still works for this document. */ }
+    const first = initialProfile(catalogs, readSaved());
     selector.disabled=false;
+    if (!first) {
+      // No valid release default and no choice on this device: a language-neutral chooser, no assumed language.
+      profile = null; lang = null; selector.selectedIndex = -1; retry.hidden = true;
+      status.textContent = PROFILE_IDS.map(id => SAFE_FAILURE[id].choose).join(' · ');
+      document.querySelector('#explanation').textContent = '';
+      return;
+    }
+    useProfile(first);
     await checkAccess();
   } catch {
-    catalogs=null;
+    catalogs=null; profile=null; lang=null;
     selector.disabled=true;
-    status.textContent='Language resources unavailable';
-    document.querySelector('#explanation').textContent='Try again to load the workspace.';
-    retry.textContent='Try again';
+    // The bundle itself failed, so the built-in safe text is shown: in the choice on this device, else in all three.
+    const saved = normalizeProfileId(readSaved());
+    const pick = field => saved ? SAFE_FAILURE[saved][field] : PROFILE_IDS.map(id => SAFE_FAILURE[id][field]).join(' · ');
+    status.textContent=pick('status');
+    document.querySelector('#explanation').textContent=pick('detail');
+    retry.textContent=pick('retry');
     retry.hidden=false;
   }
 }
 function render() {
-  const strings=catalogs[mode];
-  document.documentElement.lang=strings.lang;
-  document.title='CORE 10 · '+strings.heading;
-  selector.value=mode;
-  for (const node of document.querySelectorAll('[data-key]')) node.textContent=strings[node.dataset.key];
-  status.textContent=strings[stage];
+  if (!lang) return;
+  const t=lang.t;
+  document.documentElement.lang=lang.lang;
+  document.title='CORE 10 · '+t('heading');
+  selector.value=profile;
+  for (const node of document.querySelectorAll('[data-key]')) {
+    const shown=lang.resolve(node.dataset.key);
+    node.textContent=shown.text;
+    // A fallback is visible and named, never silent (Owner Language System ch. 18).
+    if (shown.fallback) { node.dataset.fallback=shown.profile; node.title=shown.missing ? shown.text : t('missingResource'); }
+    else if (node.dataset && 'fallback' in node.dataset) { delete node.dataset.fallback; node.removeAttribute?.('title'); }
+  }
+  status.textContent=t(stage);
   // The summary agrees with what the server listed: workspaces below when there are any, otherwise the earlier no-workspace text.
   document.querySelector('#explanation').textContent = stage==='signedIn' && workspaceCount > 0
-    ? strings.signedInWorkspaces.replace('{n}', String(workspaceCount)) : strings[stage+'Detail'];
+    ? t('signedInWorkspaces', { n: workspaceCount }) : t(stage+'Detail');
   signIn.hidden=!auth || providerSignedIn || stage==='loading' || authActionPending;
   signOut.hidden=!auth || !providerSignedIn || stage==='loading' || authActionPending;
   retry.hidden=stage!=='error' && stage!=='signedIn';
-  retry.textContent=stage==='signedIn' ? strings.recheck : strings.retry;
-  approvalSettings.render(strings);
+  retry.textContent=stage==='signedIn' ? t('recheck') : t('retry');
+  document.querySelector('#approval-settings').hidden=false; // shown only once a language is resolved: no assumed-language placeholders
+  approvalSettings.render(lang);
   availability.hidden = !showAvailability;
-  document.querySelector('#availability-title').textContent = showAvailability ? strings.activationHeld : '';
-  document.querySelector('#availability-reason').textContent = showAvailability ? strings.activationReason : '';
+  document.querySelector('#availability-title').textContent = showAvailability ? t('activationHeld') : '';
+  document.querySelector('#availability-reason').textContent = showAvailability ? t('activationReason') : '';
 }
 // The bearer is read at call time from the official client and sent only to the same-origin settings route.
 async function postSettings(op, body) {
@@ -78,6 +100,7 @@ async function postSettings(op, body) {
   return { status: response.status, body: parsed };
 }
 async function checkAccess() {
+  if (!lang) return; // neutral chooser: nothing is checked until a language is chosen
   const version = ++checkVersion;
   accessCheckPending = true;
   showAvailability = false;
@@ -128,10 +151,15 @@ async function checkAccess() {
   finally { if (version === checkVersion) accessCheckPending = false; }
   render();
 }
+// Switching swaps only the resource/formatter context: no submit, retry, replay or new request for an effect. Field
+// values, the chosen workspace and action, and any in-flight read stay as they are. The choice is kept on this device;
+// persistent per-user assignment (locale.display) is held until that existing API is admitted.
 selector.addEventListener('change',()=>{
-  mode=selector.value;
-  try { localStorage.setItem('core10.language',mode); } catch { /* Keep the current document usable. */ }
-  if (showAvailability) void checkAccess();
+  if (!catalogs || !isProfileId(selector.value)) return;
+  const first = lang === null;
+  useProfile(selector.value);
+  try { localStorage.setItem(STORAGE_KEY,profile); } catch { /* Keep the current document usable. */ }
+  if (first || showAvailability) void checkAccess();
   else render();
 });
 signIn.addEventListener('submit',async event=>{
