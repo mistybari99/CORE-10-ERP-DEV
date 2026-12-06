@@ -2,8 +2,10 @@
 -- GrantSupport/RevokeSupport to this migration; CR-B02-LEAD-01-SYNTHETIC-FIRST-APPROVAL-REQUEST-01; CR-OWNER-CONFIGURABLE-END-TO-END-20261206-01).
 -- Sources (CP0025 02_COMMAND_DESIGN_CANDIDATE.json): /commands/101 GrantSupport, actor "platform owner or consented tenant administrator per
 -- action", guard "Least privilege and expiry; audit every access; no magic admin bypass"; RevokeSupport (042 tenant branch, explicit,
--- immediate, final). Depends on 038 (support grant, access audit), 039 (isolation marker), 040 (verified subject), 042 as merged at 2ca0b6a
--- (D1 support lifecycle, revocation history, site close/pause revocation, support_access body) and 046 (synthetic platform authority resolver).
+-- immediate, final). Depends on 038 (support grant, access audit), 039 (isolation marker), 040 (verified subject), 042 (D1 support
+-- lifecycle, revocation history, site close/pause revocation), 045 as integrated at b271be3 (TENANT_SUSPENDED revocation and its CHECKs;
+-- support_access is 042's body, unchanged by 043-045, which withholds a suspended tenant as TENANT_NOT_ACTIVE) and 046 (synthetic platform
+-- authority resolver).
 --
 -- Branches of GrantSupport / RevokeSupport after this migration:
 --   * Tenant-administrator branch (038/042): unchanged. api.grant_support / api.revoke_support, iam root authority grant + scope decision.
@@ -33,8 +35,10 @@
 -- names (else CONSENT_AUTHORITY_ENDED); a later re-grant does not revive it.
 -- Uniform refusal: any failure to resolve platform authority for the named tenant is the same 42501 'authority held', judged before anything
 -- about the tenant is read, so nothing distinguishes an unknown tenant, another tenant, a missing grant or a dead marker.
--- Revocation causes: a platform-branch revocation is recorded with its own cause PLATFORM_REVOKED (042's cause set is amended; the
--- SITE_PAUSED lifecycle-version rule is unchanged; every 042 CHECK replaced is asserted to be the pinned 042 definition before it is dropped). Mutual revocation (disclosed): the tenant branch (api.revoke_support, CONSENT_WITHDRAWN)
+-- Revocation causes: a platform-branch revocation is recorded with its own cause PLATFORM_REVOKED (the 042+045 cause set is amended; 045's
+-- support_revocation_mode_setting is unchanged and its support_revocation_authority also admits PLATFORM_REVOKED; every CHECK replaced is
+-- asserted to be its pinned 001-045 definition before it is dropped). A 045 tenant suspension (TERMINAL) revokes platform-branch grants of
+-- the tenant like any other (TENANT_SUSPENDED, tenant shape). Mutual revocation (disclosed): the tenant branch (api.revoke_support, CONSENT_WITHDRAWN)
 -- can revoke a platform-branch grant of its tenant, and the platform branch can revoke any support grant of the ONE tenant its RevokeSupport
 -- grant names. A tenant finds both kinds of grant (and its open consents) with api.support_grants.
 -- No configurable decision is added: the branch has no switch of its own (D1 governs both branches); no default is introduced.
@@ -159,35 +163,43 @@ ALTER TABLE sas.support_grant
     ADD CONSTRAINT support_grant_consent_single_use UNIQUE (tenant_id, platform_consent_id);
 CREATE INDEX support_grant_platform_fk ON sas.support_grant (tenant_id, platform_grant_id);
 
--- The 042 CHECKs replaced here (support_revocation; support_access_audit below) carry generated names; their exact 042 definitions are
--- asserted first, so nothing else is ever dropped.
+-- The CHECKs replaced here (support_revocation as amended by 045; support_access_audit below, as 042 left it) carry generated or 045 names;
+-- their exact definitions in the 001-045 catalog are asserted first, so nothing else is ever dropped. support_revocation_mode_setting (045:
+-- SITE_PAUSED / TENANT_SUSPENDED carry the bound setting version) is asserted and kept unchanged.
 DO $$ BEGIN
     IF (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_revocation'::regclass AND c.conname='support_revocation_cause_check')
-         IS DISTINCT FROM 'CHECK ((cause = ANY (ARRAY[''CONSENT_WITHDRAWN''::text, ''SITE_CLOSED''::text, ''SITE_PAUSED''::text])))'
+         IS DISTINCT FROM 'CHECK ((cause = ANY (ARRAY[''CONSENT_WITHDRAWN''::text, ''SITE_CLOSED''::text, ''SITE_PAUSED''::text, ''TENANT_SUSPENDED''::text])))'
        OR (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_revocation'::regclass AND c.conname='support_revocation_check')
          IS DISTINCT FROM 'CHECK (((cause = ''CONSENT_WITHDRAWN''::text) = ((idempotency_key IS NOT NULL) AND (payload_hash IS NOT NULL) AND (reason IS NOT NULL))))'
        OR (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_revocation'::regclass AND c.conname='support_revocation_check1')
          IS DISTINCT FROM 'CHECK (((cause = ''CONSENT_WITHDRAWN''::text) = (cause_event_id IS NULL)))'
-       OR (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_revocation'::regclass AND c.conname='support_revocation_check2')
-         IS DISTINCT FROM 'CHECK (((cause = ''SITE_PAUSED''::text) = (lifecycle_setting_id IS NOT NULL)))'
+       OR (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_revocation'::regclass AND c.conname='support_revocation_mode_setting')
+         IS DISTINCT FROM 'CHECK (((cause = ANY (ARRAY[''SITE_PAUSED''::text, ''TENANT_SUSPENDED''::text])) = (lifecycle_setting_id IS NOT NULL)))'
+       OR (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_revocation'::regclass AND c.conname='support_revocation_authority')
+         IS DISTINCT FROM 'CHECK (((authority_decision_id IS NOT NULL) OR (cause = ''TENANT_SUSPENDED''::text)))'
        OR (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_access_audit'::regclass AND c.conname='support_access_audit_reason_code_check')
          IS DISTINCT FROM 'CHECK ((reason_code = ANY (ARRAY[''ACTIVE_GRANT''::text, ''EXPIRED''::text, ''OUT_OF_SCOPE''::text, ''SCOPE_NOT_CURRENT''::text, ''TENANT_NOT_ACTIVE''::text, ''GRANTER_AUTHORITY_ENDED''::text, ''REVOKED''::text, ''SITE_PAUSED''::text])))' THEN
-        RAISE EXCEPTION '047: the 042 CHECKs on sas.support_revocation / sas.support_access_audit are not the pinned 042 definitions' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '047: the CHECKs on sas.support_revocation / sas.support_access_audit are not the pinned 001-045 definitions' USING ERRCODE='55000'; END IF;
 END $$;
 
--- 042's cause set gains PLATFORM_REVOKED; the CONSENT_WITHDRAWN shape rules extend to it; the SITE_PAUSED rule (support_revocation_check2) stays.
+-- The cause set (042 + 045 TENANT_SUSPENDED) gains PLATFORM_REVOKED; the CONSENT_WITHDRAWN shape rules extend to it; 045's
+-- support_revocation_mode_setting stays; 045's support_revocation_authority (a decision unless TENANT_SUSPENDED) also admits PLATFORM_REVOKED,
+-- whose authority is the named platform grant. authority_decision_id is already nullable (045).
 ALTER TABLE sas.support_revocation
     DROP CONSTRAINT support_revocation_cause_check,
     DROP CONSTRAINT support_revocation_check,
     DROP CONSTRAINT support_revocation_check1,
-    ADD CONSTRAINT support_revocation_cause_check CHECK (cause IN ('CONSENT_WITHDRAWN','SITE_CLOSED','SITE_PAUSED','PLATFORM_REVOKED')),
+    DROP CONSTRAINT support_revocation_authority,
+    ADD CONSTRAINT support_revocation_cause_check CHECK (cause IN ('CONSENT_WITHDRAWN','SITE_CLOSED','SITE_PAUSED','TENANT_SUSPENDED','PLATFORM_REVOKED')),
     ADD CONSTRAINT support_revocation_explicit_shape CHECK ((cause IN ('CONSENT_WITHDRAWN','PLATFORM_REVOKED'))
         = (idempotency_key IS NOT NULL AND payload_hash IS NOT NULL AND reason IS NOT NULL)),
     ADD CONSTRAINT support_revocation_event_shape CHECK ((cause IN ('CONSENT_WITHDRAWN','PLATFORM_REVOKED')) = (cause_event_id IS NULL)),
-    ALTER COLUMN authority_decision_id DROP NOT NULL,
+    ADD CONSTRAINT support_revocation_authority CHECK (authority_decision_id IS NOT NULL OR cause IN ('TENANT_SUSPENDED','PLATFORM_REVOKED')),
     ADD COLUMN platform_grant_id uuid,
+    -- tenant branch: no platform grant, never PLATFORM_REVOKED, a tenant decision (045: a platform-branch TENANT_SUSPENDED has none);
+    -- platform branch: the platform grant, no tenant decision, PLATFORM_REVOKED only
     ADD CONSTRAINT support_revocation_one_branch CHECK (
-        (platform_grant_id IS NULL AND authority_decision_id IS NOT NULL AND cause <> 'PLATFORM_REVOKED')
+        (platform_grant_id IS NULL AND cause <> 'PLATFORM_REVOKED' AND (authority_decision_id IS NOT NULL OR cause = 'TENANT_SUSPENDED'))
      OR (platform_grant_id IS NOT NULL AND authority_decision_id IS NULL AND cause = 'PLATFORM_REVOKED')),
     ADD CONSTRAINT support_revocation_platform_fk FOREIGN KEY (tenant_id, platform_grant_id) REFERENCES sas.platform_authority_grant(tenant_id, id) ON DELETE RESTRICT;
 CREATE INDEX support_revocation_platform_fk ON sas.support_revocation (tenant_id, platform_grant_id);
@@ -200,11 +212,20 @@ ALTER TABLE sas.support_access_audit DROP CONSTRAINT support_access_audit_reason
 
 -- 3. Every writer: a platform-branch row is made by the holder of that exact, current, synthetic, tenant-scoped platform grant, now; a
 -- platform-branch support grant also consumes a matching, open (unexpired, unwithdrawn) consent of its tenant issued by someone else.
+-- A tenant-branch support grant never rests on a decision already backing a platform consent or a consent withdrawal (one record per
+-- decision across the three GrantSupport records; the consent and withdrawal triggers check the other direction).
 CREATE FUNCTION sas.require_platform_support_branch() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE actor uuid; at timestamptz; cap text; j jsonb := to_jsonb(NEW); c sas.platform_support_consent;
 BEGIN
-    IF NEW.platform_grant_id IS NULL THEN RETURN NEW; END IF;
+    IF NEW.platform_grant_id IS NULL THEN
+        IF TG_TABLE_NAME = 'support_grant' AND (
+               EXISTS (SELECT FROM sas.platform_support_consent x WHERE x.tenant_id=NEW.tenant_id AND x.authority_decision_id=NEW.authority_decision_id)
+            OR EXISTS (SELECT FROM sas.platform_support_consent_withdrawal x WHERE x.tenant_id=NEW.tenant_id AND x.authority_decision_id=NEW.authority_decision_id)) THEN
+            RAISE EXCEPTION 'support_grant_decision_already_used' USING ERRCODE='23514';
+        END IF;
+        RETURN NEW;
+    END IF;
     IF TG_TABLE_NAME = 'support_grant' THEN
         actor := j->>'granted_by'; at := (j->>'created_at')::timestamptz; cap := 'GrantSupport';
         SELECT * INTO c FROM sas.platform_support_consent x WHERE x.tenant_id=NEW.tenant_id AND x.id=(j->>'platform_consent_id')::uuid;
