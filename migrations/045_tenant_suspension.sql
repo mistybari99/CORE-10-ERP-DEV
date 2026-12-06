@@ -43,6 +43,14 @@
 -- exclusive authority barrier FIRST, per-actor idempotency key plus payload hash, forced RLS, explicit REVOKE/GRANT; no new SECURITY DEFINER
 -- outside api; no new switch (D1 is reused).
 --
+-- INDEPENDENT REVIEW FIXES (on 99b44e3)
+--   M1 projection guard: every version change of sas.tenant is +1 (no rewind, owner and definer alike); entering or leaving SUSPENDED needs
+--      the LATEST lifecycle event, of the matching kind, at exactly the new version.
+--   S1 resume review: registered after the suspension it lifts (sas.resume_review_fresh), used once (unique), never a reconciliation.
+--   S2 _tenant_transition takes 044's 'sas.platform_subscription:<tenant>' lock before it reads the tenant (same order as 044).
+--   S3 tenant-administrator SuspendTenant of a class-unresolved tenant: 55000 HELD (it could never be resumed).
+--   C1 no tenant row is created SUSPENDED; C2 one lifecycle event per tenant-administrator decision; C3 reconciliation set sorted.
+--
 -- OPEN OWNER QUESTIONS (disclosed, not decided here)
 --   Q-1 The tenant-administrator SuspendTenant branch is implemented as designed (the /102 contract allows it; synthetic only). A
 --       self-suspension locks the tenant until a platform ResumeTenant, and that resume is refused outside a live synthetic marker (H-45-5). Whether
@@ -116,6 +124,7 @@ CREATE TABLE sas.tenant_lifecycle (
      OR (kind='RESUME' AND basis IS NULL AND reason IS NULL AND policy_version_id IS NULL AND review_id IS NOT NULL
             AND cardinality(reconciliation_ids) BETWEEN 1 AND 1000 AND array_position(reconciliation_ids, NULL) IS NULL
             AND (resume_basis_kind IS NULL) = (resume_basis_ref IS NULL) AND resume_basis_kind IS NOT NULL)),
+    CONSTRAINT tenant_lifecycle_review_not_reconciliation CHECK (review_id IS NULL OR NOT (review_id = ANY (reconciliation_ids))),
     CONSTRAINT tenant_lifecycle_branch CHECK (
         (branch='TENANT' AND authority_decision_id IS NOT NULL AND platform_grant_id IS NULL AND root_trust_record_id IS NULL
             AND kind='SUSPEND' AND basis='TENANT_ADMINISTRATOR')
@@ -126,9 +135,21 @@ CREATE TABLE sas.tenant_lifecycle (
     FOREIGN KEY (tenant_id, authority_decision_id) REFERENCES iam.scope_decision(tenant_id, id) ON DELETE RESTRICT
 );
 CREATE INDEX tenant_lifecycle_policy_fk ON sas.tenant_lifecycle (tenant_id, policy_version_id) WHERE policy_version_id IS NOT NULL;
-CREATE INDEX tenant_lifecycle_review_fk ON sas.tenant_lifecycle (tenant_id, review_id) WHERE review_id IS NOT NULL;
-CREATE INDEX tenant_lifecycle_decision_fk ON sas.tenant_lifecycle (tenant_id, authority_decision_id) WHERE authority_decision_id IS NOT NULL;
+-- A resume review is used once; a tenant-administrator decision backs one event (review fixes S1, C2).
+CREATE UNIQUE INDEX tenant_lifecycle_review_once ON sas.tenant_lifecycle (tenant_id, review_id) WHERE review_id IS NOT NULL;
+CREATE UNIQUE INDEX tenant_lifecycle_decision_once ON sas.tenant_lifecycle (tenant_id, authority_decision_id) WHERE authority_decision_id IS NOT NULL;
 CREATE INDEX tenant_lifecycle_actor_fk ON sas.tenant_lifecycle (actor_id);
+
+-- A resume review is fresh when its artifact, and its provenance where one is recorded, were registered after the suspension it lifts was
+-- observed. These are the registration instants the evidence writers record (the schema has no signed registration time: see Q-2).
+CREATE FUNCTION sas.resume_review_fresh(p_tenant uuid, p_review uuid, p_suspended_at timestamptz) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
+BEGIN ATOMIC
+    SELECT p_suspended_at IS NOT NULL
+       AND EXISTS (SELECT FROM ops.evidence_artifact a WHERE a.tenant_id=p_tenant AND a.id=p_review AND a.created_at>p_suspended_at)
+       AND NOT EXISTS (SELECT FROM ops.artifact_provenance v WHERE v.tenant_id=p_tenant AND v.artifact_id=p_review AND v.recorded_at<=p_suspended_at);
+END;
+REVOKE ALL ON FUNCTION sas.resume_review_fresh(uuid,uuid,timestamptz) FROM PUBLIC;
 
 -- Every writer (not only the api functions): contiguous history from the tenant's current projected state and version, never before an
 -- event already observed, an admitted suspension basis to resume, and the event's own authority (TENANT: the actor's allowed SuspendTenant
@@ -151,6 +172,9 @@ BEGIN
     IF NEW.kind='RESUME' AND EXISTS (SELECT FROM ops.artifact_provenance v WHERE v.tenant_id=NEW.tenant_id AND v.artifact_id=NEW.review_id
                                        AND v.origin_actor_id IN (NEW.actor_id, last.actor_id)) THEN
         RAISE EXCEPTION 'tenant_resume_review_not_independent' USING ERRCODE='23514'; END IF;
+    -- Freshness: the review is registered after the suspension it lifts was observed (artifact and, when recorded, its provenance).
+    IF NEW.kind='RESUME' AND NOT sas.resume_review_fresh(NEW.tenant_id, NEW.review_id, last.observed_at) THEN
+        RAISE EXCEPTION 'tenant_resume_review_not_fresh' USING ERRCODE='23514'; END IF;
     IF NEW.branch='TENANT' THEN
         IF NOT EXISTS (SELECT FROM iam.scope_decision d JOIN iam.scope_registry r ON r.tenant_id=d.tenant_id AND r.id=d.scope_id AND r.scope_kind='TENANT'
                         WHERE d.tenant_id=NEW.tenant_id AND d.id=NEW.authority_decision_id AND d.principal_id=NEW.actor_id
@@ -173,16 +197,22 @@ CREATE TRIGGER tenant_lifecycle_event BEFORE INSERT ON sas.tenant_lifecycle FOR 
 CREATE TRIGGER preserve_tenant_lifecycle BEFORE UPDATE OR DELETE OR TRUNCATE ON sas.tenant_lifecycle
     FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
 
--- sas.tenant.state becomes a projection of the lifecycle for SUSPENDED: entering or leaving SUSPENDED needs the event of exactly the next
--- version (binds the database owner too; only DDL that drops the trigger could bypass it). Other transitions are unchanged.
+-- sas.tenant.state becomes a projection of the lifecycle for SUSPENDED (binds the database owner and the definer too; only DDL that drops
+-- the trigger could bypass it). Review fix M1: (a) the version never moves except forward by exactly one, for every update and every
+-- state, so no old event can be matched again by rewinding it; (b) entering or leaving SUSPENDED needs the tenant's LATEST lifecycle event
+-- to be of the matching kind and to carry exactly the new version. Other state transitions are unchanged (B09).
 CREATE FUNCTION sas.tenant_state_from_lifecycle() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE last sas.tenant_lifecycle;
 BEGIN
+    IF NEW.version IS DISTINCT FROM OLD.version AND NEW.version IS DISTINCT FROM OLD.version+1 THEN
+        RAISE EXCEPTION 'tenant_version_must_advance_by_one' USING ERRCODE='23514'; END IF;
     IF NEW.state IS DISTINCT FROM OLD.state AND (OLD.state='SUSPENDED' OR NEW.state='SUSPENDED') THEN
-        IF NEW.version <> OLD.version+1 OR NOT (
+        SELECT * INTO last FROM sas.tenant_lifecycle l WHERE l.tenant_id=NEW.id ORDER BY l.seq DESC LIMIT 1;
+        IF NEW.version IS DISTINCT FROM OLD.version+1 OR NOT (
              (OLD.state='ACTIVE' AND NEW.state='SUSPENDED') OR (OLD.state='SUSPENDED' AND NEW.state='ACTIVE'))
-           OR NOT EXISTS (SELECT FROM sas.tenant_lifecycle l WHERE l.tenant_id=NEW.id AND l.tenant_version=NEW.version
-                            AND l.kind = CASE NEW.state WHEN 'SUSPENDED' THEN 'SUSPEND' ELSE 'RESUME' END) THEN
+           OR last.id IS NULL OR last.tenant_version IS DISTINCT FROM NEW.version
+           OR last.kind IS DISTINCT FROM (CASE NEW.state WHEN 'SUSPENDED' THEN 'SUSPEND' ELSE 'RESUME' END) THEN
             RAISE EXCEPTION 'tenant_suspension_changes_only_through_its_lifecycle' USING ERRCODE='23514';
         END IF;
     END IF;
@@ -190,6 +220,16 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION sas.tenant_state_from_lifecycle() FROM PUBLIC;
 CREATE TRIGGER tenant_state_from_lifecycle BEFORE UPDATE ON sas.tenant FOR EACH ROW EXECUTE FUNCTION sas.tenant_state_from_lifecycle();
+-- Review fix C1: a tenant row is never created SUSPENDED (a suspension exists only as a lifecycle event). A restore is unaffected: pg_dump
+-- creates triggers after the data.
+CREATE FUNCTION sas.tenant_not_created_suspended() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+    IF NEW.state='SUSPENDED' THEN RAISE EXCEPTION 'tenant_suspension_changes_only_through_its_lifecycle' USING ERRCODE='23514'; END IF;
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION sas.tenant_not_created_suspended() FROM PUBLIC;
+CREATE TRIGGER tenant_not_created_suspended BEFORE INSERT ON sas.tenant FOR EACH ROW EXECUTE FUNCTION sas.tenant_not_created_suspended();
 
 -- State at an instant, derived from history only (ACTIVE before any event; reads the projection's history, not the projection).
 CREATE FUNCTION sas.tenant_lifecycle_state(p_tenant uuid, p_at timestamptz) RETURNS text
@@ -206,7 +246,8 @@ REVOKE ALL ON sas.tenant_lifecycle FROM PUBLIC;
 GRANT SELECT, INSERT ON sas.tenant_lifecycle TO c10_definer;
 CREATE POLICY c10_definer_select ON sas.tenant_lifecycle FOR SELECT TO c10_definer USING (true);
 CREATE POLICY c10_definer_insert ON sas.tenant_lifecycle FOR INSERT TO c10_definer WITH CHECK (true);
--- The definer may move the projection between ACTIVE and SUSPENDED only (the trigger above binds it to the event).
+-- The definer may move the projection between ACTIVE and SUSPENDED only. It needs UPDATE(version) for the native transition; the trigger above
+-- binds every version change to +1 and every SUSPENDED crossing to the latest event (review fix M1), so the grant cannot rewind or skip.
 GRANT UPDATE (state, version, updated_at) ON sas.tenant TO c10_definer;
 CREATE POLICY c10_definer_suspension ON sas.tenant FOR UPDATE TO c10_definer
     USING (state IN ('ACTIVE','SUSPENDED')) WITH CHECK (state IN ('ACTIVE','SUSPENDED'));
@@ -343,6 +384,10 @@ BEGIN
             (SELECT coalesce(array_agg(v.id ORDER BY v.id),'{}') FROM sas.support_revocation v WHERE v.tenant_id=prior.tenant_id AND v.cause_event_id=prior.id), true;
         RETURN;
     END IF;
+    -- Review fix S2: serialise with 044's subscription writers and platform renewal, which take this lock before they read the tenant state
+    -- (order everywhere: authority barrier, then the subscription lock, then the tenant row). A renewal racing a resume therefore either
+    -- commits first (the resume re-checks the renewed term) or reads the resumed ACTIVE tenant and is refused.
+    PERFORM pg_advisory_xact_lock(hashtextextended('sas.platform_subscription:'||p_tenant::text, 0));    -- [DEP-044]
     SELECT * INTO t FROM sas.tenant x WHERE x.id=p_tenant FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'tenant_not_found' USING ERRCODE='23503'; END IF;
     at := clock_timestamp();
@@ -362,6 +407,9 @@ BEGIN
                                             WHERE v.tenant_id=p_tenant AND v.id=p_policy AND v.effective_from<=p_effective
                                               AND (v.effective_to IS NULL OR p_effective<v.effective_to)) THEN
             RAISE EXCEPTION 'tenant_suspension_policy_not_in_force' USING ERRCODE='23503'; END IF;
+        -- Review fix S3: a suspension that could never be resumed is not made (resume needs a current class).
+        IF basis='TENANT_ADMINISTRATOR' AND cls IS NULL THEN
+            RAISE EXCEPTION 'HELD: tenant class is not resolved; a suspension needs a current class to be resumable' USING ERRCODE='55000'; END IF;
         IF basis='COMMERCIAL' THEN
             IF cls='OWNED_EMPIRE' THEN
                 RAISE EXCEPTION 'HELD: an owned tenant has no commercial suspension; its separate explicit security/operational hold has no contract' USING ERRCODE='55000'; END IF;
@@ -378,6 +426,12 @@ BEGIN
         IF EXISTS (SELECT FROM ops.artifact_provenance v WHERE v.tenant_id=p_tenant AND v.artifact_id=p_review
                      AND v.origin_actor_id IN (p_actor, last.actor_id)) THEN
             RAISE EXCEPTION 'tenant_resume_review_not_independent' USING ERRCODE='42501'; END IF;
+        -- Review fix S1: one review per resume, registered after the suspension it lifts, and never one of its own reconciliations.
+        IF EXISTS (SELECT FROM sas.tenant_lifecycle l WHERE l.tenant_id=p_tenant AND l.review_id=p_review) THEN
+            RAISE EXCEPTION 'tenant_resume_review_already_used' USING ERRCODE='23505'; END IF;
+        IF NOT sas.resume_review_fresh(p_tenant, p_review, last.observed_at) THEN
+            RAISE EXCEPTION 'tenant_resume_review_not_fresh' USING ERRCODE='23514'; END IF;
+        IF p_review = ANY (p_recon) THEN RAISE EXCEPTION 'tenant_resume_review_is_a_reconciliation' USING ERRCODE='23514'; END IF;
         IF p_recon IS NULL OR cardinality(p_recon) NOT BETWEEN 1 AND 1000 OR array_position(p_recon, NULL) IS NOT NULL
            OR cardinality(p_recon) <> (SELECT count(DISTINCT x) FROM unnest(p_recon) x) THEN
             RAISE EXCEPTION 'tenant_reconciliation_required' USING ERRCODE='23514'; END IF;
@@ -477,17 +531,19 @@ CREATE FUNCTION api.resume_tenant(p_subject text, p_tenant uuid, p_effective_at 
 RETURNS TABLE (tenant_id uuid, state text, version bigint, event_id uuid, evidence_ids uuid[], effect_refs uuid[], replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE a record; h char(64);
+DECLARE a record; h char(64); rc uuid[];
 BEGIN
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
     IF p_tenant IS NULL THEN RAISE EXCEPTION 'platform_authority_not_current' USING ERRCODE='42501'; END IF;
+    -- Review fix C3: the reconciliation set is canonical (sorted) in the payload hash and in the recorded event; order never matters.
+    rc := CASE WHEN p_reconciliation_ids IS NULL THEN NULL ELSE coalesce((SELECT array_agg(x ORDER BY x) FROM unnest(p_reconciliation_ids) x),'{}') END;
     h := api._payload_hash(jsonb_build_object('action','ResumeTenant','tenant_id',p_tenant,'effective_at',api._instant(p_effective_at),'review_id',p_review,
-            'reconciliation_ids',to_jsonb(p_reconciliation_ids),'expected_version',p_expected_version));
+            'reconciliation_ids',to_jsonb(rc),'expected_version',p_expected_version));
     PERFORM pol.take_authority_barrier(p_tenant);
     SELECT * INTO a FROM api._platform_tenant_actor(p_subject, 'ResumeTenant', p_tenant);
     RETURN QUERY SELECT * FROM api._tenant_transition(p_tenant,'RESUME','PLATFORM',a.actor_id,NULL,a.grant_id,a.root_id,p_effective_at,NULL,NULL,
-                                                      p_review,p_reconciliation_ids,p_expected_version,p_idempotency_key,h);
+                                                      p_review,rc,p_expected_version,p_idempotency_key,h);
 END $$;
 
 -- ------------------------------------------------------------------ 6. ownership and grants
@@ -500,5 +556,5 @@ DO $$ DECLARE r record; BEGIN
         IF left(r.proname,1)<>'_' THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_writer', r.sig); END IF;
     END LOOP;
 END $$;
-GRANT EXECUTE ON FUNCTION sas.tenant_lifecycle_state(uuid,timestamptz), sas.require_tenant_lifecycle_event(),
+GRANT EXECUTE ON FUNCTION sas.resume_review_fresh(uuid,uuid,timestamptz), sas.tenant_not_created_suspended(), sas.tenant_lifecycle_state(uuid,timestamptz), sas.require_tenant_lifecycle_event(),
     sas.tenant_state_from_lifecycle() TO c10_definer;

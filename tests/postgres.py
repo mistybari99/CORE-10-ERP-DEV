@@ -399,10 +399,13 @@ def run_suite(socket_dir):
         suspended = psql("SELECT id FROM sas.tenant WHERE name='Synthetic ts-b' AND state='SUSPENDED';", db='b02_suspension_restore')
         assert suspended != ''
         psql(f"UPDATE sas.tenant SET state='ACTIVE', version=version+1 WHERE id='{suspended}';", db='b02_suspension_restore', failure='tenant_suspension_changes_only_through_its_lifecycle')
+        # review fix M1 on the restored copy: rewinding the version (to re-match an old RESUME event) is refused before any state change
+        psql(f"BEGIN; UPDATE sas.tenant SET version=version-2 WHERE id='{suspended}'; UPDATE sas.tenant SET state='ACTIVE', version=version+1 WHERE id='{suspended}'; COMMIT;",
+             db='b02_suspension_restore', failure='tenant_version_must_advance_by_one')
         psql("UPDATE sas.tenant_lifecycle SET reason='x';", db='b02_suspension_restore', failure='identity is immutable')
         psql(f"SET ROLE c10_app_writer; SELECT state FROM api.resume_tenant('synthetic-presB','{suspended}',now(),gen_random_uuid(),ARRAY[gen_random_uuid()],2,'restore-1');",
              db='b02_suspension_restore', failure='platform_authority_not_current')
-        tenant_suspension['restore'].update({'projection_guard_after_restore': 'refused', 'history_immutable_after_restore': 'refused',
+        tenant_suspension['restore'].update({'projection_guard_after_restore': 'refused', 'version_rewind_after_restore': 'refused', 'history_immutable_after_restore': 'refused',
             'platform_resume_after_restore': '42501:platform_authority_not_current', 'synthetic': synthetic_inert('b02_suspension_restore')})
         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
