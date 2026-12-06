@@ -409,6 +409,39 @@ register('b02_exit_postgres', ['b02_exit_postgres'], {
     'restore': _restricted_restore})
 
 
+
+# M039 G1 synthetic isolation guard (CR-MC04-B02-SYNTHETIC-FIRST-DISPOSITION-01 item 4): every probe pinned exactly.
+def _iso_restore(e, g):
+    if not isinstance(e, dict) or set(e) != {'live_marker', 'synthetic_rows_restored', 'definer_visible', 'rearm', 'lineage_into_operational', 'fk_unvalidated_over_total'}:
+        raise ValueError(g + ': isolation restore evidence has the wrong shape')
+    if e['live_marker'] != 'none' or e['synthetic_rows_restored'] is not True or e['rearm'] != 'refused:23505' or e['lineage_into_operational'] != 'refused' \
+            or e['definer_visible'] != {'platform_root_trust_record': 0, 'platform_trust_key': 0, 'platform_authority_grant': 0, 'platform_trust_key_event': 0}:
+        raise ValueError(g + ': restored synthetic trust is not inert')
+    _fk(e['fk_unvalidated_over_total'], g)
+register('isolation_guard_postgres', [], {
+    'marker_server_attested': _eq({'database_oid': True, 'provisioner': True, 'created_at': True}),
+    'marker_immutable': _eq({'update': '23514', 'delete': '23514', 'truncate': '23514'}),
+    'forged_marker': _eq({'superuser_direct': '42501', 'app_writer': '42501', 'app_reader': '42501', 'definer': '42501', 'session_flag_only': '42501',
+                          'second_marker_by_provisioner': '23505', 'plain_still_unarmed': True}),
+    'provisioner_shape': _eq({'given_login': None, 'granted_to_login_role': None, 'member_of_app_writer': None, 'given_bypassrls': None}),
+    'unarmed': _eq({'root_classified_operational': True, 'synthetic_key_with_session_flag': '23514', 'direct_classification_write': '42501',
+                    'reclassify_root': '23514', 'declassify_root': '23514', 'operational_key': 'OK'}),
+    'armed_positive': _eq({'root_classified_synthetic': True, 'grant_inherits': True, 'definer_resolves_history': True, 'definer_resolves_grant': True,
+                           'synthetic_key_with_flag': 'OK', 'synthetic_key_without_flag': '23514', 'operational_label_inherits_synthetic': True,
+                           'expired_ceremony_synthetic_key': '23514', 'unclassified_root_invisible': True, 'definer_resolves_nothing_when_marker_dead': True}),
+    'cross_scope': _eq({'copied_rows_present': True, 'definer_resolves_copied_grant': 0, 'privileged_resolves_copied_grant': 0,
+                        'privileged_resolves_in_own_context': 1, 'copied_grant_state_change': '42501', 'key_under_copied_root': '42501',
+                        'grant_under_unknown_root': '42501', 'grant_reclassify': '23514',
+                        'privileged_ownership_grant_copied': False, 'privileged_ownership_grant_own_context': True,
+                        'owner_binds_scope_to_copied_grant': '23514', 'owner_binds_scope_in_own_context': 'OK'}),
+    'label_is_not_the_boundary': _eq({'classified_synthetic': True, 'active_in_own_context': True, 'active_after_copy_privileged': False,
+                                      'definer_sees_copied_key': 0, 'event_after_copy': '42501'}),
+    'restricted_roles': _eq({'writer_reads_marker': '42501', 'reader_reads_marker': '42501', 'writer_marker_fn': '42501',
+                             'reader_marker_fn': '42501', 'definer_writes_classification': '42501', 'no_security_definer_added': 3, 'writer_reads_roots': '42501', 'writer_inserts_root': '42501', 'definer_inserts_root': '42501',
+                             'definer_inserts_grant': '42501', 'no_api_function_touches_marker': 0}),
+    'restore': _iso_restore})
+
+
 def validate(receipt):
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)
