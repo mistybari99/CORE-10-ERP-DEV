@@ -38,7 +38,7 @@ const admin=postgres({host:socketDir,user:'postgres',database,max:4,onnotice:()=
 const plain=postgres({host:socketDir,user:'postgres',database:plainDatabase,max:2,onnotice:()=>{}});
 const ACTION='TransitionPlatformSubscription';
 const NAMES=['maker','req','sign','rev1','rev2','owner','publisher','adopter','buyer','outsider','laneOp2','provRev2',
-  'planPub','planRev','laneOp','laneRev','prov','provRev','invoicer','settler','planRev2','renewer','renewRev','laneRev2'];
+  'planPub','planRev','laneOp','laneRev','prov','provRev','invoicer','settler','planRev2','renewer','renewRev','laneRev2','suspender','resumer'];
 const P=Object.fromEntries(NAMES.map(n=>[n,uuid()]));
 const PLAN=uuid();
 const {seedEvidence}=makeFixtures(admin,P.maker);
@@ -118,7 +118,8 @@ const pgrant=(k,capability)=>platformGrant(admin,root,{principal:P[k],capability
 for(const [k,c] of [['planPub','PublishPlatformPlan'],['planPub','ReviewPlatformPlan'],['planRev','ReviewPlatformPlan'],['laneOp','TransitionActivationLane'],
   ['laneOp','ReviewActivationLane'],['laneRev','ReviewActivationLane'],['prov','ProvisionTenant'],['prov','ReviewTenantProvisioning'],['provRev','ReviewTenantProvisioning'],['provRev2','ReviewTenantProvisioning'],['laneOp2','TransitionActivationLane'],
   ['invoicer','IssuePlatformInvoice'],['settler','RecordPlatformSettlement'],['planRev2','ReviewPlatformPlan'],
-  ['renewer','RenewPlatformSubscription'],['renewer','ReviewPlatformSubscription'],['renewRev','ReviewPlatformSubscription'],['laneRev2','ReviewActivationLane']])await pgrant(k,c);
+  ['renewer','RenewPlatformSubscription'],['renewer','ReviewPlatformSubscription'],['renewRev','ReviewPlatformSubscription'],['laneRev2','ReviewActivationLane'],
+  ['suspender','SuspendTenant']])await pgrant(k,c);
 const I=await world(admin,P,PLAN,'indep',['req','sign','rev1','rev2','owner','publisher','adopter','buyer']);    // becomes INDEPENDENT
 const I2=await world(admin,P,PLAN,'indep2',['buyer']);                                                            // onboarding after the lane is OFF again
 const A=await world(admin,P,PLAN,'unclassified',['buyer']);                                                       // never classified INDEPENDENT
@@ -509,8 +510,14 @@ su.lapsed_state=await stateAt(XL,new Date());
 su.cancelled_state_after_span=await stateAt(XA,new Date());
 su.suspended_state_after_span=await stateAt(XB,new Date());
 su.tenant_renew_after_cancelled_span=await refusal(()=>tps(I.T,I.R,{sub:XA,tr:'RENEW_FREE',plan:plans.freeA2,start:endA,end:oR.end,ver:2},NOAP,'su-xa-r'));
-// the tenant is SUSPENDED (044 has no tenant-suspension writer; M045 owns it): the fixture sets the state directly
-await admin`UPDATE sas.tenant SET state='SUSPENDED', version=version+1, updated_at=now() WHERE id=${I.T}`;
+// the tenant is SUSPENDED through M045's native writer (platform COMMERCIAL SuspendTenant of the INDEPENDENT tenant, synthetic platform
+// grant, the tenant-root policy version in force); 045's projection guard refuses a direct state write, for the database owner too.
+{
+  const [{pv}]=await admin`SELECT v.id AS pv FROM pol.policy_version v JOIN iam.scope_registry r ON r.tenant_id=v.tenant_id AND r.id=v.scope_id AND r.scope_kind='TENANT'
+    WHERE v.tenant_id=${I.T} AND v.effective_from<=now() AND (v.effective_to IS NULL OR now()<v.effective_to) ORDER BY v.effective_from DESC, v.id LIMIT 1`;
+  const [sp]=await w`SELECT * FROM api.platform_suspend_tenant(${S('suspender')},${I.T}::uuid,'synthetic arrears',${live()},${pv}::uuid,NULL::bigint,'su-suspend')`;
+  assert.equal(sp.state,'SUSPENDED');
+}
 const tBefore=(await admin`SELECT state, version::int, updated_at FROM sas.tenant WHERE id=${I.T}`)[0];
 // (b) the tenant-admin path stays closed while SUSPENDED, with the existing refusal
 su.tenant_admin_renew_while_suspended=await refusal(()=>tps(I.T,I.R,{sub:XL,tr:'RENEW_FREE',plan:plans.freeA2,start:endL,end:oR.end,ver:1},NOAP,'su-t-r'));
@@ -539,8 +546,20 @@ su.terms=await terms(XL);
 // (c) the tenant's own state is untouched by the branch
 const tAfter=(await admin`SELECT state, version::int, updated_at FROM sas.tenant WHERE id=${I.T}`)[0];
 su.tenant_state={state:tAfter.state,unchanged:tAfter.version===tBefore.version&&tAfter.updated_at.getTime()===tBefore.updated_at.getTime()};
-// C2: a renewal replay reports the subscription's CURRENT state (the fixture makes the tenant ACTIVE again and the tenant cancels XL)
-await admin`UPDATE sas.tenant SET state='ACTIVE', version=version+1, updated_at=now() WHERE id=${I.T}`;
+// C2: a renewal replay reports the subscription's CURRENT state (the tenant is made ACTIVE again and the tenant cancels XL). The resume is
+// M045's native ResumeTenant (TENANT-scoped synthetic platform grant, review and reconciliation evidence of the tenant, expected version; it
+// re-checks the renewed term), since 045's projection guard refuses a direct state write.
+{
+  await platformGrant(admin,root,{principal:P.resumer,capability:'ResumeTenant',tenant:I.T});
+  const old=new Date(Date.now()-3600_000);
+  const rc=(await seedEvidence(I.T,I.R,old,{key:'su-resume-recon',body:'{"reconciliation":"su"}'})).artifact;
+  // 045 review fix S1: the resume review is registered after the suspension it lifts (evidence times are whole seconds: next second)
+  await sleep(1000-Date.now()%1000+20);
+  const rv=(await seedEvidence(I.T,I.R,new Date(Math.floor(Date.now()/1000)*1000),{key:'su-resume-review',body:'{"review":"su"}'})).artifact;
+  const [{v}]=await admin`SELECT version::int AS v FROM sas.tenant WHERE id=${I.T}`;
+  const [rs]=await w`SELECT * FROM api.resume_tenant(${S('resumer')},${I.T}::uuid,${live()},${rv}::uuid,${[rc]}::uuid[],${v}::bigint,'su-resume')`;
+  assert.equal(rs.state,'ACTIVE');
+}
 { // the cut must fall after the current (just renewed) term's start, also on a fast runner: wait until that start is 200 ms in the past
   const cs=(await admin`SELECT max(term_start) t FROM sas.subscription_term_history WHERE subscription_id=${XL} AND term_start<=now()`)[0].t;
   await sleep(Math.max(0,new Date(cs).getTime()+250-Date.now()));

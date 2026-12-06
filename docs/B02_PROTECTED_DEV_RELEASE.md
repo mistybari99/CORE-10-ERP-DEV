@@ -234,3 +234,53 @@ Local and synthetic only: neither 043 nor 044 is applied to Protected DEV. Each 
 Evidence:
 * `tests/b02-profile-activation-postgres.mjs` (gate `profile_activation_postgres`) and `tests/b02-commercial-lifecycle-postgres.mjs` (gate `commercial_lifecycle_postgres`): exact values, one fixture per branch and per switch.
 * Subject-binding census: 57 subject functions, 54 refused at the guard, 3 refused on input first.
+
+## 9. Tenant suspension: SuspendTenant and ResumeTenant (migration 045, CR-B02-LEAD-01-OWNER-APPROVAL-M042-M047-RECORD-01)
+
+Local and synthetic only: 045 is not applied to Protected DEV or any hosted database and needs its own release approval. Database only: no
+HTTP route, runtime adapter or UI is added.
+
+* **History, not a flag**: `sas.tenant_lifecycle` is append-only (SUSPEND / RESUME, contiguous, never backdated). `sas.tenant.state` stays
+  the single read surface but becomes a projection: entering or leaving SUSPENDED is refused for every writer, the database owner included,
+  unless the lifecycle event of exactly the next tenant version exists (`tenant_suspension_changes_only_through_its_lifecycle`). RESERVED to
+  ACTIVE provisioning, OFFBOARD_PENDING and CLOSED are unchanged (B09).
+* **SuspendTenant, tenant administrator** (`api.suspend_tenant`): the verified subject's tenant-root SuspendTenant grant, reason, a
+  tenant-root policy version in force, live effective time; expected version optional (Lead decision, as PauseSite).
+* **SuspendTenant, platform owner** (`api.platform_suspend_tenant`): COMMERCIAL suspension of a tenant whose current class is INDEPENDENT,
+  authorised by 044's `api._platform_actor` (a PLATFORM-scoped grant classified under this database's live synthetic marker). OWNED and
+  class-unresolved tenants are refused 55000 HELD.
+* **ResumeTenant** (`api.resume_tenant`): an explicit TENANT-scoped platform grant for exactly this tenant (same live synthetic proof,
+  `api._platform_tenant_actor`), a review artifact and 1-1000 reconciliation artifacts of the tenant, the expected version (mandatory), and a
+  re-check of the current class: INDEPENDENT needs a current ACTIVE term with a current PLAN entitlement, OWNED needs its current CERTIFIED
+  portfolio membership. Nothing is revived (revoked support grants, authority grants and ended memberships stay so).
+* **Support access**: D1 `SUPPORT_LIFECYCLE` is reused (no new switch). A suspension revokes every open TERMINAL-bound support grant of the
+  tenant (cause `TENANT_SUSPENDED`); REVERSIBLE and pre-042 grants are withheld (`TENANT_NOT_ACTIVE`) and answer again after the resume while
+  still valid. 042's revocation CHECKs and `sas.support_revocation_in_order()` are amended; the pinned 042 CHECK definitions are asserted first.
+* House style: verified subject first, READ COMMITTED, exclusive authority barrier before any shared reader, per-actor idempotency key plus
+  payload hash, forced RLS, SECURITY DEFINER only in `api`, app EXECUTE only on the three public writers.
+
+Open Owner questions: **Q-1** whether the tenant-administrator SuspendTenant branch ships before any hosted apply (a self-suspension locks
+the tenant until a platform ResumeTenant, which only a live synthetic marker admits today). **Q-2** resume reviewer independence beyond the
+recorded registrant of the review artifact (`ops.artifact_provenance.origin_actor_id` must be neither the resuming actor nor the suspending
+actor: 42501 `tenant_resume_review_not_independent`); a signed reviewer identity does not exist and is not invented.
+
+HELD (fail closed, disclosed): H-45-2 no tenant-lifecycle policy family (the policy version is recorded, not interpreted); H-45-3 no
+security/operational hold of an OWNED tenant; H-45-4 no future-dated suspension (live 5 s window); H-45-5 the platform branch outside a live
+synthetic marker (Protected DEV, operational root or grant, restored copy) is refused with 044's uniform 42501 `platform_authority_not_current`;
+H-45-6 offboarding, closure and legal holds from SUSPENDED (B09), and any suspension without an admitted basis, including a tenant already
+SUSPENDED before 045 (no history), have no resolution path (55000 HELD).
+
+Depends on the final 044 (cd6ac99): `sas.current_tenant_class`, `sas.subscription_state_at`, term history and PLAN entitlements,
+OWNED class/membership rows, `api._platform_actor` / `sas.grant_is_live_synthetic`, and `api.renew_platform_subscription` (a suspended
+INDEPENDENT tenant whose term lapsed, i.e. EXPIRED, is renewed by the platform branch, then resumed; its own administrators cannot act while
+SUSPENDED). Residual: 044 refuses to renew a CANCELLED or SUSPENDED subscription, so a suspended INDEPENDENT tenant whose subscription is
+CANCELLED or SUSPENDED cannot be resumed today (23514 `tenant_entitlement_not_current`).
+
+Test fixtures: `tests/b02-exit-postgres.mjs`, and (patch outside the allow-list, not applied) the legacy membership / legal_entity /
+owned-portfolio reads, use OFFBOARD_PENDING where they only need a tenant that is not ACTIVE; suspension itself is exercised through the
+real writers.
+
+Evidence: `tests/b02-tenant-suspension-postgres.mjs` (receipt gate `tenant_suspension_postgres`, exact values; one fixture per branch and
+switch, concurrency both orders, dead marker, operational root, restore with owners), `tests/b02-commercial-lifecycle-postgres.mjs` (its
+suspended-tenant renewal fixture now suspends through `api.platform_suspend_tenant`), and the subject-binding census (+4 subject functions,
+all refused at the verified-subject guard).
