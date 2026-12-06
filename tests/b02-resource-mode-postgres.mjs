@@ -60,8 +60,9 @@ const policyRead=who=>w`SELECT * FROM api.resource_policy(${S(who)})`;
 // to its project and time, migration 046 S3).
 const evaluate=async(who,metrics,o={})=>{const project=o.project??'proj-1';
   const mx=Array.isArray(metrics)?await Promise.all(metrics.map(async m=>m&&TOKENS.includes(m.evidence_ref)?{...m,evidence_ref:await evidenceFor(project,m.evidence_ref)}:m)):metrics;
-  return w`SELECT * FROM api.evaluate_resource_budget(${S(who)},${o.env??'synthetic-dev'},${o.provider??'synthetic-provider'},${project},
-  ${o.at??o.measuredAt},${w.json(mx)},${'key' in o?o.key:key('eval')})`.then(r=>r[0]);};
+  const db=o.db??w;
+  return db`SELECT * FROM api.evaluate_resource_budget(${S(who)},${o.env??'synthetic-dev'},${o.provider??'synthetic-provider'},${project},
+  ${o.at??o.measuredAt},${db.json(mx)},${'key' in o?o.key:key('eval')})`.then(r=>r[0]);};
 const setMode=(who,receipt,m,o={})=>w`SELECT * FROM api.set_resource_mode(${S(who)},${receipt},${m},${'reason' in o?o.reason:'operator decision'},${'v' in o?o.v:0},${'key' in o?o.key:key('mode')})`.then(r=>r[0]);
 const status=(who,project='proj-1')=>w`SELECT * FROM api.resource_mode_status(${S(who)},'synthetic-dev','synthetic-provider',${project})`.then(r=>r[0]);
 const version=async(project='proj-1')=>Number((await admin`SELECT coalesce(max(version),0) v FROM sas.resource_mode_history WHERE project_ref=${project}`)[0].v);
@@ -203,13 +204,17 @@ cf.window_29_days_direct_control=await inRollback(tx=>copyReq(tx,29));
 cf.window_over_30_days_direct=await refusal(()=>copyReq(admin,31));
 await review('rev1',rW.request_id);await review('rev2',rW.request_id);
 cf.window_open_state=(await policyRead('rev1')).find(r=>r.id===rW.request_id)?.state;
-const directPolicy=db=>db`INSERT INTO sas.resource_degradation_policy (id,version_no,warn_at_pct,restrict_at_pct,critical_at_pct,max_measurement_age_minutes,
+// effective at clock_timestamp(), or (atWindowEnd) exactly at the request's valid_until: the window is [created_at, valid_until)
+const directPolicy=(db,atWindowEnd=false)=>db`INSERT INTO sas.resource_degradation_policy (id,version_no,warn_at_pct,restrict_at_pct,critical_at_pct,max_measurement_age_minutes,
   required_reviewer_count,supersedes_id,request_id,actor_id,platform_grant_id,isolation_marker_id,effective_from)
-  SELECT ${uuid()},4,64,80,90,60,2,p.id,${rW.request_id},${P.cfg},${G['cfg:ConfigureResourcePolicy']},NULL,clock_timestamp() FROM sas.resource_degradation_policy p WHERE p.version_no=3`;
+  SELECT ${uuid()},4,64,80,90,60,2,p.id,${rW.request_id},${P.cfg},${G['cfg:ConfigureResourcePolicy']},NULL,
+    CASE WHEN ${atWindowEnd} THEN (SELECT valid_until FROM sas.resource_policy_request r WHERE r.id=${rW.request_id}) ELSE clock_timestamp() END
+    FROM sas.resource_degradation_policy p WHERE p.version_no=3`;
 cf.direct_insert_in_window_control=await inRollback(directPolicy);
 await sleep(Math.max(0,UW.getTime()-Date.now()+400));
 cf.apply_after_window=await refusal(()=>apply('cfg',rW.request_id));
 cf.direct_insert_after_window=await refusal(()=>directPolicy(admin));
+cf.direct_insert_at_window_end=await refusal(()=>directPolicy(admin,true));   // the boundary instant is outside the window (as for reviews)
 cf.window_expired_state=(await policyRead('rev1')).find(r=>r.id===rW.request_id)?.state;
 cf.read_versions=(await policyRead('evaluator')).filter(r=>r.kind==='POLICY').map(r=>[r.version_no,r.warn_at_pct,r.restrict_at_pct,r.critical_at_pct,r.max_measurement_age_minutes,r.required_reviewer_count]);
 cf.read_without_authority=await refusal(()=>policyRead('nobody'));
@@ -335,6 +340,22 @@ await setMode('setter',ab1.budget_receipt_id,'UNAVAILABLE',{v:0});
 nw.above_evidence_admission=await admission('proj-ab');
 await setMode('setter',ab1.budget_receipt_id,'CRITICAL',{v:1});
 nw.critical_above_evidence_admission=await admission('proj-ab');
+// M3 race (two sessions): an evaluation of the project in flight (uncommitted, newer, UNAVAILABLE) makes a mode change on the older receipt
+// WAIT for it (the same project evaluation lock), and once it commits the older receipt is no longer the newest
+const rc1=await evalP('proj-race',10,ago(3*MIN));
+const evidenceRace=await evidenceFor('proj-race','E2');
+const tx2=await w.reserve();
+try {
+  await tx2`BEGIN`;
+  const tr=ago(2*MIN);
+  nw.race_in_flight=(await evaluate('evaluator',[metric('storage','MEASURED',evidenceRace,tr,{usage:100,quota:100})],{measuredAt:tr,project:'proj-race',db:tx2})).resource_mode;
+  const setP=refusal(()=>setMode('setter',rc1.budget_receipt_id,'NORMAL',{v:0}));
+  nw.race_set_before_commit=await Promise.race([setP,sleep(1500).then(()=>'BLOCKED')]);
+  await tx2`COMMIT`;
+  nw.race_set_after_commit=await setP;
+} finally { tx2.release(); }
+nw.race_modes_recorded=await version('proj-race');
+nw.race_admission=await admission('proj-race');
 results.newest=nw;
 
 // ================= switch: R1 version 3 -> 4 (50/70/85, age 1 minute) =================
@@ -482,6 +503,9 @@ const EXPECT=[...['request','evaluate','set_mode','status'].map(k=>['unarmed.'+k
   ['newest.newer_none',['ADMIT','ADMIT','ADMIT']],['newest.newer_restricted',['HELD','ADMIT','ADMIT']],['newest.newer_unavailable',['HELD','HELD','ADMIT']],
   ['newest.newer_mode_unchanged','NORMAL'],['newest.refresh_first',1],['newest.refresh_newer',2],['newest.refresh_same_receipt','23514:resource_mode_unchanged'],
   ['newest.above_evidence_admission',['HELD','ADMIT','ADMIT']],['newest.critical_above_evidence_admission',['HELD','ADMIT','ADMIT']],
+  ['newest.race_in_flight','UNAVAILABLE'],['newest.race_set_before_commit','BLOCKED'],['newest.race_set_after_commit','23514:resource_receipt_not_newest'],
+  ['newest.race_modes_recorded',0],['newest.race_admission',['HELD','HELD','ADMIT']],
+  ['evaluate.same_instant_other_key','23505:resource_measurement_already_evaluated'],['configure.direct_insert_at_window_end','23514:resource_policy_review_window_closed'],
   ['evaluate.evaluation_changes_no_mode',0],['mode.below_evidence','23514:resource_mode_below_evidence'],['mode.older_evidence','23514:resource_receipt_older_than_mode'],
   ['mode.history',['NORMAL','WARN','RESTRICTED','CRITICAL','NORMAL','UNAVAILABLE']],['mode.no_auto_downgrade','CRITICAL'],
   ['switch.before_recommended','WARN'],['switch.old_receipt_recorded_floor',1],['switch.after_recommended','RESTRICTED'],['switch.new_receipt_floor','23514:resource_mode_below_evidence'],
