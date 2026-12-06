@@ -1,0 +1,216 @@
+-- CR-B02-LEAD-01-SYNTHETIC-FIRST-APPROVAL-REQUEST-01 M039 (Owner-approved A1-A3, 2026-12-06): G1 synthetic isolation guard, as
+-- strengthened by CR-MC04-B02-SYNTHETIC-FIRST-DISPOSITION-01 item (4) and CR-MC04-B02-038-RELEASE-AND-SOURCE-READBACK-01.
+-- Source anchors: AUD.RegisterFixture guard "Synthetic identities only; disposable test environment; separate tenant" and
+-- AUD.ResetFixture E5 "Environment display string is not authorization: validate server-attested disposable target ID and namespace
+-- identity ... and deny production" (02_COMMAND_DESIGN_CANDIDATE.json); SAS.platform_root_trust_record 07E25R writer contract "Offline
+-- restricted owner-authorized ceremony; no tenant API, self-issuance" (01_TABLE_DESIGN_CANDIDATE.json).
+--
+-- DEFAULT DENY, ENFORCED IN THE DATABASE. Synthetic platform trust exists only inside a database that carries a live isolation marker:
+--   * foundation.synthetic_isolation_marker holds at most one row. It is written only by a role named c10_synthetic_provisioner that is
+--     NOLOGIN, NOSUPERUSER, NOBYPASSRLS, NOCREATEROLE, NOCREATEDB and NOREPLICATION. THIS MIGRATION CREATES NEITHER THE ROLE NOR A MARKER,
+--     NOR ANY GRANT OR POLICY THAT WOULD LET ANY ROLE WRITE ONE: only a disposable test harness (tests/lib-synthetic-root.mjs) creates
+--     the role, grants it, and inserts the marker. A database migrated by this file alone (Protected DEV, production) has no marker.
+--   * The server stamps the marker with the cluster's system identifier and the database's OID; the caller chooses neither. A marker is
+--     LIVE only while both still match and the provisioning role still exists with exactly that least-privileged shape. A dump restored
+--     into any other database or cluster therefore carries a dead marker. No GUC, session variable or client flag can establish a
+--     marker, synthetic trust or authority: the core10.allow_synthetic_trust flag of migration 030 is kept only as an additional
+--     accident guard on direct enrolment (necessary, never sufficient); without a live marker it has no effect.
+--   * Classification is stamped by the server, never chosen by the caller, in sas.trust_isolation_class (one immutable row per root
+--     ceremony, trust key and platform authority grant; the trust rows themselves are unchanged, so every signed record digest over them
+--     is unchanged). A ceremony inserted while a live marker exists is SYNTHETIC (that marker); without one it is operational (NULL).
+--     Trust keys and grants inherit the classification of their root ceremony and are refused if their root is synthetic but its marker
+--     is not live; a ceremony lineage never crosses between synthetic and operational. Classification rows can be written only by these
+--     triggers (never directly), never updated or deleted. A trust row WITHOUT a classification row is invisible to the runtime.
+--   * SYNTHETIC_TEST keys need a SYNTHETIC root (closing the 030 gap where a SYNTHETIC_TEST key needed no live root) inside its live
+--     ceremony window, exactly as operational keys do.
+--   * Use: the restricted runtime reads every trust record through c10_definer's row policy. Those policies now admit a row only if it is
+--     classified and its classification is operational or its own marker is live, so platform authority resolved from synthetic trust
+--     fails closed everywhere else, even if such rows reach a database by a restore (dead marker) or a partial or trigger-less restore
+--     (no classification row).
+-- Disclosed limit (unchanged by design): the database owner or a superuser can alter its own database (create the role, disable
+-- triggers, rewrite rows). This boundary holds against every runtime role (c10_runtime, c10_app_writer, c10_app_reader, c10_definer);
+-- deployment controls (no superuser runtime, role-safety read-backs) are verified separately at each hosted release.
+
+CREATE TABLE foundation.synthetic_isolation_marker (
+    id uuid PRIMARY KEY,
+    singleton boolean NOT NULL DEFAULT true UNIQUE CHECK (singleton),
+    system_identifier bigint NOT NULL,
+    database_oid oid NOT NULL,
+    provisioner_oid oid NOT NULL,
+    purpose_digest char(64) NOT NULL CHECK (purpose_digest COLLATE "C" ~ '^[a-f0-9]{64}$'),
+    created_at timestamptz NOT NULL CHECK (isfinite(created_at))
+);
+ALTER TABLE foundation.synthetic_isolation_marker ENABLE ROW LEVEL SECURITY;
+ALTER TABLE foundation.synthetic_isolation_marker FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON foundation.synthetic_isolation_marker FROM PUBLIC;
+
+-- The live identity of this database. SECURITY DEFINER (owner: the migration owner) because pg_control_system() is not available to
+-- the least-privileged roles; it returns no secret.
+CREATE FUNCTION foundation.live_isolation_identity(OUT system_identifier bigint, OUT database_oid oid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+    SELECT (SELECT c.system_identifier FROM pg_control_system() c), (SELECT d.oid FROM pg_database d WHERE d.datname=current_database())
+$$;
+REVOKE ALL ON FUNCTION foundation.live_isolation_identity() FROM PUBLIC;
+
+-- The least-privileged provisioning role, if it exists with exactly the required shape.
+CREATE FUNCTION foundation.synthetic_provisioner_oid() RETURNS oid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+    SELECT r.oid FROM pg_roles r WHERE r.rolname='c10_synthetic_provisioner' AND NOT r.rolcanlogin AND NOT r.rolsuper AND NOT r.rolbypassrls
+       AND NOT r.rolcreaterole AND NOT r.rolcreatedb AND NOT r.rolreplication
+       AND NOT EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member=r.oid)   -- inherits no other role
+       AND NOT EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.roleid=r.oid)   -- and no role (no login role) can SET ROLE into it
+$$;
+REVOKE ALL ON FUNCTION foundation.synthetic_provisioner_oid() FROM PUBLIC;
+
+-- The live marker of this database, or NULL. Reads the marker as the migration owner; exposes only its identifier.
+CREATE FUNCTION foundation.live_synthetic_marker() RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+    SELECT m.id FROM foundation.synthetic_isolation_marker m, foundation.live_isolation_identity() l
+    WHERE m.system_identifier=l.system_identifier AND m.database_oid=l.database_oid
+      AND m.provisioner_oid=foundation.synthetic_provisioner_oid()
+$$;
+REVOKE ALL ON FUNCTION foundation.live_synthetic_marker() FROM PUBLIC;
+
+-- Use-time predicate of every trust row policy: operational rows (NULL) always pass; a synthetic row only under its own live marker.
+-- A standard-SQL body is bound at creation, so the restricted definer needs no USAGE on schema foundation to evaluate it.
+CREATE FUNCTION foundation.isolation_usable(p_marker uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
+BEGIN ATOMIC
+    SELECT p_marker IS NULL OR p_marker = foundation.live_synthetic_marker();
+END;
+REVOKE ALL ON FUNCTION foundation.isolation_usable(uuid) FROM PUBLIC;
+
+CREATE FUNCTION foundation.stamp_synthetic_marker() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE l record; prov oid := foundation.synthetic_provisioner_oid();
+BEGIN
+    IF prov IS NULL OR (SELECT oid FROM pg_roles WHERE rolname=current_user) IS DISTINCT FROM prov THEN
+        RAISE EXCEPTION 'an isolation marker can be written only by the least-privileged synthetic provisioning role' USING ERRCODE='42501';
+    END IF;
+    SELECT * INTO l FROM foundation.live_isolation_identity();
+    NEW.system_identifier := l.system_identifier;      -- server-attested; the caller's values are discarded
+    NEW.database_oid := l.database_oid;
+    NEW.provisioner_oid := prov;
+    NEW.created_at := clock_timestamp();
+    NEW.singleton := true;
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION foundation.stamp_synthetic_marker() FROM PUBLIC;
+CREATE TRIGGER stamp_marker BEFORE INSERT ON foundation.synthetic_isolation_marker FOR EACH ROW EXECUTE FUNCTION foundation.stamp_synthetic_marker();
+CREATE TRIGGER immutable_marker BEFORE UPDATE OR DELETE ON foundation.synthetic_isolation_marker FOR EACH ROW EXECUTE FUNCTION iam.reject_identity_retarget();
+CREATE TRIGGER preserve_marker_truncate BEFORE TRUNCATE ON foundation.synthetic_isolation_marker FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
+
+-- ---------------------------------------------------------------- classification of root ceremonies, keys and platform grants
+CREATE TABLE sas.trust_isolation_class (
+    record_id uuid PRIMARY KEY,
+    record_kind text NOT NULL CHECK (record_kind IN ('ROOT','KEY','GRANT')),
+    isolation_marker_id uuid REFERENCES foundation.synthetic_isolation_marker(id) ON DELETE RESTRICT,
+    classified_at timestamptz NOT NULL CHECK (isfinite(classified_at))
+);
+CREATE INDEX trust_isolation_class_marker ON sas.trust_isolation_class(isolation_marker_id);
+ALTER TABLE sas.trust_isolation_class ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sas.trust_isolation_class FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON sas.trust_isolation_class FROM PUBLIC;
+-- Records that predate this migration are operational: a database migrated without a marker cannot hold synthetic trust.
+INSERT INTO sas.trust_isolation_class SELECT id,'ROOT',NULL,clock_timestamp() FROM sas.platform_root_trust_record;
+INSERT INTO sas.trust_isolation_class SELECT id,'KEY',NULL,clock_timestamp() FROM sas.platform_trust_key;
+INSERT INTO sas.trust_isolation_class SELECT id,'GRANT',NULL,clock_timestamp() FROM sas.platform_authority_grant;
+
+-- Only the classification triggers below write classification rows (they run one trigger level below the trust row's insert).
+CREATE FUNCTION sas.guard_isolation_class() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+    IF pg_trigger_depth() < 2 THEN
+        RAISE EXCEPTION 'trust classification is derived by the server, never written directly' USING ERRCODE='42501';
+    END IF;
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION sas.guard_isolation_class() FROM PUBLIC;
+CREATE TRIGGER derived_only BEFORE INSERT ON sas.trust_isolation_class FOR EACH ROW EXECUTE FUNCTION sas.guard_isolation_class();
+CREATE TRIGGER immutable_class BEFORE UPDATE OR DELETE ON sas.trust_isolation_class FOR EACH ROW EXECUTE FUNCTION iam.reject_identity_retarget();
+CREATE TRIGGER preserve_class_truncate BEFORE TRUNCATE ON sas.trust_isolation_class FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
+
+-- The classification a new trust row receives. ROOT: the live marker (or NULL), and the lineage must not cross. KEY/GRANT: the root's
+-- classification; a synthetic root is usable only under its own live marker; an unclassified root is unusable.
+CREATE FUNCTION sas.trust_row_classification(p_kind text, p_root uuid, p_previous uuid) RETURNS uuid
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE live uuid := foundation.live_synthetic_marker(); c record;
+BEGIN
+    IF p_kind='ROOT' THEN
+        IF p_previous IS NOT NULL THEN                                -- ROTATE / REVOKE / RECOVER extend an existing lineage
+            SELECT * INTO c FROM sas.trust_isolation_class WHERE record_id=p_previous AND record_kind='ROOT';
+            IF NOT FOUND OR c.isolation_marker_id IS DISTINCT FROM live THEN
+                RAISE EXCEPTION 'a ceremony lineage cannot cross between synthetic and operational trust' USING ERRCODE='42501';
+            END IF;
+        END IF;
+        RETURN live;
+    END IF;
+    IF p_root IS NULL THEN RETURN NULL; END IF;                       -- historical unbound grant (016): never promoted, operational
+    SELECT * INTO c FROM sas.trust_isolation_class WHERE record_id=p_root AND record_kind='ROOT';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'the root ceremony is not classified in this database' USING ERRCODE='42501';
+    END IF;
+    IF c.isolation_marker_id IS NOT NULL AND c.isolation_marker_id IS DISTINCT FROM live THEN
+        RAISE EXCEPTION 'synthetic trust is usable only inside its own live isolation context' USING ERRCODE='42501';
+    END IF;
+    RETURN c.isolation_marker_id;
+END $$;
+REVOKE ALL ON FUNCTION sas.trust_row_classification(text,uuid,uuid) FROM PUBLIC;
+
+CREATE FUNCTION sas.check_trust_classification() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+    PERFORM sas.trust_row_classification(TG_ARGV[0], (to_jsonb(NEW)->>'root_trust_record_id')::uuid, (to_jsonb(NEW)->>'previous_root_record_id')::uuid);
+    RETURN NEW;
+END $$;
+-- SECURITY DEFINER: writes the derived row whatever role inserted the trust row (a trigger function cannot be called directly).
+CREATE FUNCTION sas.record_trust_classification() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+BEGIN
+    INSERT INTO sas.trust_isolation_class (record_id,record_kind,isolation_marker_id,classified_at)
+    VALUES (NEW.id, TG_ARGV[0], sas.trust_row_classification(TG_ARGV[0], (to_jsonb(NEW)->>'root_trust_record_id')::uuid,
+                                                              (to_jsonb(NEW)->>'previous_root_record_id')::uuid), clock_timestamp());
+    RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION sas.check_trust_classification(), sas.record_trust_classification() FROM PUBLIC;
+CREATE TRIGGER check_isolation BEFORE INSERT ON sas.platform_root_trust_record FOR EACH ROW EXECUTE FUNCTION sas.check_trust_classification('ROOT');
+CREATE TRIGGER record_isolation AFTER INSERT ON sas.platform_root_trust_record FOR EACH ROW EXECUTE FUNCTION sas.record_trust_classification('ROOT');
+CREATE TRIGGER check_isolation BEFORE INSERT ON sas.platform_trust_key FOR EACH ROW EXECUTE FUNCTION sas.check_trust_classification('KEY');
+CREATE TRIGGER record_isolation AFTER INSERT ON sas.platform_trust_key FOR EACH ROW EXECUTE FUNCTION sas.record_trust_classification('KEY');
+CREATE TRIGGER check_isolation BEFORE INSERT ON sas.platform_authority_grant FOR EACH ROW EXECUTE FUNCTION sas.check_trust_classification('GRANT');
+CREATE TRIGGER record_isolation AFTER INSERT ON sas.platform_authority_grant FOR EACH ROW EXECUTE FUNCTION sas.record_trust_classification('GRANT');
+
+-- Replaces the 030 provenance check. SYNTHETIC_TEST keys need a synthetic root under the live marker (the boundary), the 030 session
+-- flag (an accident guard only, never sufficient) and a live ceremony window, exactly as operational keys need a live ceremony.
+CREATE OR REPLACE FUNCTION sas.require_trust_key_provenance() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+    IF NEW.provenance='SYNTHETIC_TEST' AND (sas.trust_row_classification('KEY', NEW.root_trust_record_id, NULL) IS NULL
+                                            OR coalesce(current_setting('core10.allow_synthetic_trust',true),'off')<>'on') THEN
+        RAISE EXCEPTION 'synthetic trust keys are test-only and may not be enrolled here' USING ERRCODE='23514';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM sas.platform_root_trust_record r WHERE r.id=NEW.root_trust_record_id
+         AND r.event_kind IN ('ESTABLISH','ROTATE','RECOVER') AND r.effective_at<=NEW.created_at AND (r.valid_until IS NULL OR r.valid_until>NEW.created_at)) THEN
+        RAISE EXCEPTION '% key must be enrolled under a live ESTABLISH/ROTATE/RECOVER ceremony record',
+            CASE NEW.provenance WHEN 'OPERATIONAL' THEN 'operational' ELSE 'synthetic' END USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+END $$;
+-- BEFORE INSERT order on sas.platform_trust_key is alphabetical: check_isolation, then trust_key_provenance.
+
+-- ---------------------------------------------------------------- use: the restricted runtime sees synthetic trust only under its live marker
+GRANT EXECUTE ON FUNCTION foundation.live_synthetic_marker(), foundation.isolation_usable(uuid) TO c10_definer;
+GRANT SELECT ON sas.trust_isolation_class TO c10_definer;
+CREATE POLICY c10_definer_select ON sas.trust_isolation_class FOR SELECT TO c10_definer USING (true);
+DROP POLICY c10_definer_select ON sas.platform_root_trust_record;
+CREATE POLICY c10_definer_select ON sas.platform_root_trust_record FOR SELECT TO c10_definer USING (EXISTS (SELECT 1 FROM sas.trust_isolation_class c
+    WHERE c.record_id=platform_root_trust_record.id AND c.record_kind='ROOT' AND foundation.isolation_usable(c.isolation_marker_id)));
+DROP POLICY c10_definer_select ON sas.platform_trust_key;
+CREATE POLICY c10_definer_select ON sas.platform_trust_key FOR SELECT TO c10_definer USING (EXISTS (SELECT 1 FROM sas.trust_isolation_class c
+    WHERE c.record_id=platform_trust_key.id AND c.record_kind='KEY' AND foundation.isolation_usable(c.isolation_marker_id)));
+DROP POLICY c10_definer_select ON sas.platform_authority_grant;
+CREATE POLICY c10_definer_select ON sas.platform_authority_grant FOR SELECT TO c10_definer USING (EXISTS (SELECT 1 FROM sas.trust_isolation_class c
+    WHERE c.record_id=platform_authority_grant.id AND c.record_kind='GRANT' AND foundation.isolation_usable(c.isolation_marker_id)));
+DROP POLICY c10_definer_select ON sas.platform_trust_key_event;
+CREATE POLICY c10_definer_select ON sas.platform_trust_key_event FOR SELECT TO c10_definer
+    USING (EXISTS (SELECT 1 FROM sas.platform_trust_key k WHERE k.id=key_ref));   -- the key row's own policy decides

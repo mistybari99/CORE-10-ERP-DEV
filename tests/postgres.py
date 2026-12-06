@@ -64,6 +64,23 @@ def run_suite(socket_dir):
         membership = (root/'tests/membership.sql').read_text()
         psql(r'\set seed_membership true' + '\n' + membership)
         fixture_env = {'PATH': os.environ['PATH'], 'PGPASSFILE': os.devnull}
+        # M039 G1: arm a disposable database for synthetic platform trust (S1 harness, least-privileged provisioning role).
+        def arm(db):
+            out = subprocess.run(['node', str(root/'tests/lib-synthetic-root.mjs'), str(socket_dir), db], capture_output=True, text=True, env=fixture_env)
+            return json.loads(out.stdout)['marker'] if out.returncode == 0 else ('refused:' + ('23505' if '23505' in out.stderr or 'duplicate key' in out.stderr else out.stderr.strip()[-200:]))
+        def synthetic_inert(target):
+            """A restored copy of an armed database: its marker is dead (other database OID), so synthetic trust is inert to the runtime."""
+            definer = lambda t: psql(f"SET ROLE c10_definer; SELECT count(*) FROM sas.{t};", db=target)
+            facts = {'live_marker': psql("SELECT coalesce(foundation.live_synthetic_marker()::text,'none');", db=target),
+                     'synthetic_rows_restored': int(psql("SELECT count(*) FROM sas.trust_isolation_class WHERE isolation_marker_id IS NOT NULL;", db=target)) > 0,
+                     'definer_visible': {t: int(definer(t)) for t in ('platform_root_trust_record', 'platform_trust_key', 'platform_authority_grant', 'platform_trust_key_event')},
+                     'rearm': arm(target)}
+            psql("INSERT INTO sas.platform_root_trust_record (id,root_principal_id,owner_authorization_digest,independent_witness_principal_id,ceremony_evidence_digest,policy_version_key,event_kind,previous_root_record_id,effective_at) "
+                 "SELECT gen_random_uuid(),root_principal_id,owner_authorization_digest,independent_witness_principal_id,ceremony_evidence_digest,policy_version_key||'-x','ROTATE',id,now() FROM sas.platform_root_trust_record r WHERE EXISTS (SELECT 1 FROM sas.trust_isolation_class c WHERE c.record_id=r.id AND c.isolation_marker_id IS NOT NULL) LIMIT 1;",
+                 db=target, failure='ceremony lineage cannot cross')
+            facts['lineage_into_operational'] = 'refused'
+            assert facts['live_marker'] == 'none' and facts['synthetic_rows_restored'] and not any(facts['definer_visible'].values()) and facts['rearm'] == 'refused:23505', facts
+            return facts
         subprocess.run(['node', str(root/'tests/root-scope-backend.mjs'), str(socket_dir)], check=True, env=fixture_env)
         grants = (root/'tests/grant_facts.sql').read_text()
         psql(r'\set seed_grants true' + '\n' + grants)
@@ -196,7 +213,7 @@ def run_suite(socket_dir):
         psql("UPDATE pol.registered_definition SET family_key='x';", db='b02_lifecycle_restore', failure='identity is immutable')
         lifecycle['restore']={'result':'normal dump restored; census, counts and fail-closed guards equal after restore','fk_unvalidated_over_total':restored_lifecycle_fks}
         # Native genesis coordinator (signed intent -> verified -> native authority decision -> genesis route), then normal validated dump/restore.
-        psql('CREATE DATABASE b02_gcoord'); psql(migration, db='b02_gcoord')
+        psql('CREATE DATABASE b02_gcoord'); psql(migration, db='b02_gcoord'); arm('b02_gcoord')
         gcoord = json.loads(subprocess.run(['node', str(root/'tests/genesis-coordinator-postgres.mjs'), str(socket_dir),
             'b02_gcoord'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
         psql('CREATE DATABASE b02_gcoord_restore')
@@ -208,7 +225,8 @@ def run_suite(socket_dir):
         restored_gcoord_fks = psql(fk_state, db='b02_gcoord_restore')
         assert restored_gcoord_fks.startswith('0/') and restored_gcoord_fks==psql(fk_state, db='b02_gcoord'), restored_gcoord_fks
         psql("UPDATE pol.genesis_route SET intent_digest=repeat('0',64);", db='b02_gcoord_restore', failure='identity is immutable')
-        gcoord['restore']={'result':'normal dump restored; route and authority decision census equal; immutability enforced after restore','fk_unvalidated_over_total':restored_gcoord_fks}
+        synthetic_inert('b02_gcoord_restore')
+        gcoord['restore']={'result':'normal dump restored; route and authority decision census equal; immutability enforced after restore; restored synthetic trust inert (dead marker)','fk_unvalidated_over_total':restored_gcoord_fks}
         # Server-resolved workspaces (session listing) and the native settings authority + route + store, then a normal validated dump/restore.
         psql('CREATE DATABASE b02_workspace'); psql(migration, db='b02_workspace')
         workspace = json.loads(subprocess.run(['node', str(root/'tests/workspace-postgres.mjs'), str(socket_dir),
@@ -302,7 +320,7 @@ def run_suite(socket_dir):
         trust_setup = json.loads(subprocess.run(['node', str(root/'tests/trust-setup-postgres.mjs'), str(socket_dir),
             'b02_trust_setup'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
         # Migration 030 (trust keys under the 016 ceremony contract) on real PostgreSQL, then a normal validated dump/restore.
-        psql('CREATE DATABASE b02_trust'); psql(migration, db='b02_trust')
+        psql('CREATE DATABASE b02_trust'); psql(migration, db='b02_trust'); arm('b02_trust')
         trust = json.loads(subprocess.run(['node', str(root/'tests/trust-anchor-postgres.mjs'), str(socket_dir),
             'b02_trust'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
         psql('CREATE DATABASE b02_trust_restore')
@@ -315,8 +333,20 @@ def run_suite(socket_dir):
         assert restored_trust_fks.startswith('0/') and restored_trust_fks==psql(fk_state, db='b02_trust'), restored_trust_fks
         assert psql("SELECT count(*) FROM sas.platform_trust_key k WHERE sas.platform_trust_key_active(k.key_id, now());", db='b02_trust_restore')==psql("SELECT count(*) FROM sas.platform_trust_key k WHERE sas.platform_trust_key_active(k.key_id, now());", db='b02_trust')
         psql("UPDATE sas.platform_trust_key SET provenance='OPERATIONAL';", db='b02_trust_restore', failure='identity is immutable')
-        psql("INSERT INTO sas.platform_trust_key (id,principal_id,key_id,algorithm,public_key_spki,provenance,root_trust_record_id,enrolled_by,possession_proof_digest,created_at) SELECT gen_random_uuid(),principal_id,repeat('1',64),'ed25519',public_key_spki,'SYNTHETIC_TEST',root_trust_record_id,enrolled_by,possession_proof_digest,now() FROM sas.platform_trust_key LIMIT 1;", db='b02_trust_restore', failure='synthetic trust keys are test-only')
-        trust['restore']={'result':'normal dump restored; active-key set equal; immutability and synthetic guard enforced after restore','fk_unvalidated_over_total':restored_trust_fks}
+        psql("INSERT INTO sas.platform_trust_key (id,principal_id,key_id,algorithm,public_key_spki,provenance,root_trust_record_id,enrolled_by,possession_proof_digest,created_at) SELECT gen_random_uuid(),principal_id,repeat('1',64),'ed25519',public_key_spki,'SYNTHETIC_TEST',root_trust_record_id,enrolled_by,possession_proof_digest,now() FROM sas.platform_trust_key LIMIT 1;", db='b02_trust_restore', failure='synthetic trust is usable only inside its own live isolation context')
+        synthetic_inert('b02_trust_restore')
+        trust['restore']={'result':'normal dump restored; active-key set equal; immutability and synthetic guard enforced after restore; restored synthetic trust inert (dead marker)','fk_unvalidated_over_total':restored_trust_fks}
+        # M039 G1 synthetic isolation guard: two armed databases, one unarmed, the negative probes, then a restore of an armed database.
+        for d in ('b02_iso_a', 'b02_iso_b', 'b02_iso_plain'): psql(f'CREATE DATABASE {d}'); psql(migration, db=d)
+        arm('b02_iso_a'); arm('b02_iso_b')
+        isolation = json.loads(subprocess.run(['node', str(root/'tests/b02-isolation-guard-postgres.mjs'), 'local', str(socket_dir),
+            'b02_iso_a', 'b02_iso_b', 'b02_iso_plain'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        psql('CREATE DATABASE b02_iso_restore')
+        iso_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','--no-owner','b02_iso_a']).stdout
+        assert 'NOT VALID' not in iso_dump and 'session_replication_role' not in iso_dump
+        psql(iso_dump, db='b02_iso_restore')
+        isolation['restore'] = synthetic_inert('b02_iso_restore')
+        isolation['restore']['fk_unvalidated_over_total'] = psql(fk_state, db='b02_iso_restore')
         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
         psql('CREATE DATABASE b01_restore;')
@@ -332,7 +362,7 @@ def run_suite(socket_dir):
         psql(r'\set seed_legal_entity false' + '\n' + entities, db='b01_restore')
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, isolation_guard_postgres=isolation, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':

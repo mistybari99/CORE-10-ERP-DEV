@@ -67,6 +67,7 @@ try:
     fps = {}
     suites = {'restricted-runtime':'restricted_runtime_postgres','enforcement':'enforcement_postgres','remediation':'remediation_postgres','settings-workflow':'settings_workflow_postgres'}
     for t in suites: fps[t] = migrate('rel_'+t.replace('-','_'))   # all units first: the unit refuses pre-existing c10 members
+    migrate('rel_isolation')   # M039 G1: the operational-shaped probe database (no provisioning role, no marker)
     fps['postgres'] = migrate('postgres')
     for t, key in suites.items():
         db = 'rel_'+t.replace('-','_')
@@ -80,6 +81,13 @@ try:
         if r.returncode: raise RuntimeError(t+': '+r.stderr[-800:])
         got = json.loads(r.stdout); ref = {k: v for k, v in fixture[key].items() if k != 'restore'}
         out[t] = 'identical_to_accepted_receipt' if got == ref else {'diff': sorted(k for k in set(got)|set(ref) if got.get(k) != ref.get(k))}
+    # M039 G1 on the operational-shaped database: synthetic trust cannot be armed, claimed or switched on by the migration owner or a flag.
+    r = subprocess.run(['node', str(root/'tests/b02-isolation-guard-postgres.mjs'), 'operational', '127.0.0.1', 'rel_isolation'], capture_output=True, text=True, cwd=root,
+                       env={'PATH': os.environ['PATH'], 'PGPORT': PORT, 'PGPASSFILE': os.devnull})
+    if r.returncode: raise RuntimeError('isolation guard: '+r.stderr[-800:])
+    out['isolation_guard'] = json.loads(r.stdout)['operational']
+    ISOLATION = {'live_marker': None, 'provisioning_role_present': False, 'marker_by_migration_owner': '42501', 'root_classified_operational': True,
+                 'root_claiming_foreign_marker': '42501', 'synthetic_key_with_session_flag': '23514', 'runtime_roles_read_marker': 0}
     out['fingerprint_001_007_stable'] = len({v[0] for v in fps.values()}) == 1
     out['fingerprint_036_stable'] = len({fps[k][1] for k in ('restricted-runtime','postgres','remediation')}) == 1
     facts = psql('postgres', """SELECT json_build_object(
@@ -122,7 +130,7 @@ try:
     out['worker_equivalence'] = {'all_equal': eq.get('all_equal'), 'requests': sum(len(eq.get(k, [])) for k in ('configured','unconfigured')),
                                  'concurrent': eq.get('worker_concurrent_sessions'), **({'detail': eq} if r.returncode else {})}
     out['restricted_role_db_calls'] = int(psql('postgres', "SELECT coalesce(sum(calls),0) FROM pg_stat_statements s JOIN pg_roles r ON r.oid=s.userid WHERE r.rolname='c10_runtime'").stdout.strip() or 0)
-    ok = r.returncode == 0 and all(out[t] == 'identical_to_accepted_receipt' for t in suites) and out['fingerprint_001_007_stable'] and out['fingerprint_036_stable'] and out['restricted_role_db_calls'] > 0
+    ok = r.returncode == 0 and all(out[t] == 'identical_to_accepted_receipt' for t in suites) and out['fingerprint_001_007_stable'] and out['fingerprint_036_stable'] and out['restricted_role_db_calls'] > 0 and out['isolation_guard'] == ISOLATION
     out['result'] = 'pass' if ok else 'fail'
 finally:
     subprocess.run(['docker','rm','-f',GT,DB], capture_output=True); shutil.rmtree(tmp, ignore_errors=True)
