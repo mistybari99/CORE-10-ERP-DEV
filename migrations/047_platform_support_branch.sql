@@ -20,17 +20,21 @@
 -- GrantSupport must cite that consent, match its principal and scope, expire no later than its ceiling, and consumes it (single use). An
 -- unused consent can be withdrawn by a GrantSupport holder at the tenant root (api.withdraw_platform_support_consent); a withdrawn or
 -- expired consent is refused. A used consent is ended by revoking the grant (api.revoke_support). The consent issuer is never the support
--- principal nor the platform granter.
+-- principal nor the platform granter. The consent records the issuer's exact GrantSupport authority grant (as 042 records
+-- granter_authority_grant_id) and its own decision (decided within 5 seconds before it, one record per decision); a consent stands only
+-- while that authority is current: a platform grant on it is refused (platform_support_consent_issuer_authority_ended) and a grant already
+-- made on it stops answering (CONSENT_AUTHORITY_ENDED, a reason code added to 042's set) and stays ended: the tenant consents again.
 -- Floors kept for the platform branch exactly as for the tenant branch: D1 must be configured (no default), the grant binds the D1 version
 -- in force, 72-hour maximum, no self-grant, ACTIVE support principal, current scope of THIS tenant, ACTIVE site, the tenant's own consent
 -- evidence (the consent record's artifact), idempotency per tenant key + payload hash, every access audited, revocation explicit/immediate/
 -- final, site close/pause revoke it.
 -- Use-time: a platform-branch grant answers only while ITS platform grant is still current for that tenant (revoked, expired, superseded head
--- ceremony, dead marker, inactive principal -> GRANTER_AUTHORITY_ENDED); a later re-grant does not revive it.
+-- ceremony, dead marker, inactive principal -> GRANTER_AUTHORITY_ENDED) and its consent's issuer still holds the authority the consent
+-- names (else CONSENT_AUTHORITY_ENDED); a later re-grant does not revive it.
 -- Uniform refusal: any failure to resolve platform authority for the named tenant is the same 42501 'authority held', judged before anything
 -- about the tenant is read, so nothing distinguishes an unknown tenant, another tenant, a missing grant or a dead marker.
 -- Revocation causes: a platform-branch revocation is recorded with its own cause PLATFORM_REVOKED (042's cause set is amended; the
--- SITE_PAUSED lifecycle-version rule is unchanged). Mutual revocation (disclosed): the tenant branch (api.revoke_support, CONSENT_WITHDRAWN)
+-- SITE_PAUSED lifecycle-version rule is unchanged; every 042 CHECK replaced is asserted to be the pinned 042 definition before it is dropped). Mutual revocation (disclosed): the tenant branch (api.revoke_support, CONSENT_WITHDRAWN)
 -- can revoke a platform-branch grant of its tenant, and the platform branch can revoke any support grant of the ONE tenant its RevokeSupport
 -- grant names. A tenant finds both kinds of grant (and its open consents) with api.support_grants.
 -- No configurable decision is added: the branch has no switch of its own (D1 governs both branches); no default is introduced.
@@ -45,23 +49,26 @@ CREATE TABLE sas.platform_support_consent (
     max_expires_at timestamptz NOT NULL CHECK (isfinite(max_expires_at)),
     evidence_artifact_id uuid NOT NULL,
     issued_by uuid NOT NULL REFERENCES iam.principal(id) ON DELETE RESTRICT,
+    issuer_authority_grant_id uuid NOT NULL,              -- the issuer's exact GrantSupport authority grant (042 granter_authority_grant_id)
     authority_decision_id uuid NOT NULL,
     created_at timestamptz NOT NULL CHECK (isfinite(created_at)),
     idempotency_key text NOT NULL CHECK (idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
     payload_hash char(64) NOT NULL CHECK (payload_hash COLLATE "C" ~ '^[0-9a-f]{64}$'),
     UNIQUE (tenant_id, id),
     UNIQUE (tenant_id, idempotency_key),
+    CONSTRAINT platform_support_consent_decision_once UNIQUE (tenant_id, authority_decision_id),   -- one record per decision
     CHECK (max_expires_at > created_at AND max_expires_at <= created_at + interval '72 hours'),
     CHECK (support_principal_id <> issued_by),
     FOREIGN KEY (tenant_id, root_scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, support_scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, evidence_artifact_id) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (tenant_id, issuer_authority_grant_id) REFERENCES iam.authority_grant(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, authority_decision_id) REFERENCES iam.scope_decision(tenant_id, id) ON DELETE RESTRICT
 );
+CREATE INDEX platform_consent_issuer_grant_fk ON sas.platform_support_consent (tenant_id, issuer_authority_grant_id);
 CREATE INDEX platform_consent_root_fk ON sas.platform_support_consent (tenant_id, root_scope_id);
 CREATE INDEX platform_consent_scope_fk ON sas.platform_support_consent (tenant_id, support_scope_id);
 CREATE INDEX platform_consent_evidence_fk ON sas.platform_support_consent (tenant_id, evidence_artifact_id);
-CREATE INDEX platform_consent_decision_fk ON sas.platform_support_consent (tenant_id, authority_decision_id);
 CREATE INDEX platform_consent_principal_fk ON sas.platform_support_consent (support_principal_id);
 CREATE INDEX platform_consent_issuer_fk ON sas.platform_support_consent (issued_by);
 
@@ -74,27 +81,34 @@ CREATE TABLE sas.platform_support_consent_withdrawal (
     authority_decision_id uuid NOT NULL,
     withdrawn_at timestamptz NOT NULL CHECK (isfinite(withdrawn_at)),
     UNIQUE (tenant_id, consent_id),                       -- final: one withdrawal per consent
+    CONSTRAINT platform_consent_withdrawal_decision_once UNIQUE (tenant_id, authority_decision_id),   -- one record per decision
     FOREIGN KEY (tenant_id, consent_id) REFERENCES sas.platform_support_consent(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, authority_decision_id) REFERENCES iam.scope_decision(tenant_id, id) ON DELETE RESTRICT
 );
-CREATE INDEX platform_consent_withdrawal_decision_fk ON sas.platform_support_consent_withdrawal (tenant_id, authority_decision_id);
 CREATE INDEX platform_consent_withdrawal_actor_fk ON sas.platform_support_consent_withdrawal (actor_id);
 
--- Every writer: a consent is issued now, at a TENANT root, under the issuer's own allowed GrantSupport decision at that root.
+-- Every writer: a consent is issued now, at a TENANT root, under the issuer's own allowed GrantSupport decision at that root made for this
+-- record (decided within the 5 seconds before it, as 034 requires of a live decision; used by no other consent, withdrawal or support grant)
+-- and the issuer's exact GrantSupport authority grant, current now.
 CREATE FUNCTION sas.require_platform_support_consent() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
     IF NEW.created_at > clock_timestamp() OR NEW.created_at < clock_timestamp() - interval '5 seconds'
        OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=NEW.tenant_id AND s.id=NEW.root_scope_id AND s.scope_kind='TENANT')
        OR NOT EXISTS (SELECT FROM iam.scope_decision x WHERE x.tenant_id=NEW.tenant_id AND x.id=NEW.authority_decision_id AND x.principal_id=NEW.issued_by
-                        AND x.action_key='GrantSupport' AND x.allowed AND x.scope_id=NEW.root_scope_id) THEN
+                        AND x.action_key='GrantSupport' AND x.allowed AND x.scope_id=NEW.root_scope_id
+                        AND x.decided_at BETWEEN NEW.created_at - interval '5 seconds' AND NEW.created_at)
+       OR EXISTS (SELECT FROM sas.platform_support_consent_withdrawal x WHERE x.tenant_id=NEW.tenant_id AND x.authority_decision_id=NEW.authority_decision_id)
+       OR EXISTS (SELECT FROM sas.support_grant x WHERE x.tenant_id=NEW.tenant_id AND x.authority_decision_id=NEW.authority_decision_id)
+       OR NOT api._support_granter_current(NEW.tenant_id, NEW.issued_by, NEW.issuer_authority_grant_id, NEW.root_scope_id) THEN
         RAISE EXCEPTION 'a platform support consent needs the issuer''s own GrantSupport decision at the tenant root, now' USING ERRCODE='23514';
     END IF;
     RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION sas.require_platform_support_consent() FROM PUBLIC;
 
--- Every writer: a withdrawal ends an UNUSED consent only, under the actor's own GrantSupport decision at the consent's tenant root, now.
+-- Every writer: a withdrawal ends an UNUSED consent only, under the actor's own GrantSupport decision at the consent's tenant root made for
+-- this record (decided within the 5 seconds before it; used by no other record).
 CREATE FUNCTION sas.require_platform_consent_withdrawal() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE c sas.platform_support_consent;
@@ -104,7 +118,10 @@ BEGIN
        OR NEW.withdrawn_at > clock_timestamp() OR NEW.withdrawn_at < clock_timestamp() - interval '5 seconds'
        OR EXISTS (SELECT FROM sas.support_grant g WHERE g.tenant_id=NEW.tenant_id AND g.platform_consent_id=NEW.consent_id)
        OR NOT EXISTS (SELECT FROM iam.scope_decision x WHERE x.tenant_id=NEW.tenant_id AND x.id=NEW.authority_decision_id AND x.principal_id=NEW.actor_id
-                        AND x.action_key='GrantSupport' AND x.allowed AND x.scope_id=c.root_scope_id) THEN
+                        AND x.action_key='GrantSupport' AND x.allowed AND x.scope_id=c.root_scope_id
+                        AND x.decided_at BETWEEN NEW.withdrawn_at - interval '5 seconds' AND NEW.withdrawn_at)
+       OR EXISTS (SELECT FROM sas.platform_support_consent x WHERE x.tenant_id=NEW.tenant_id AND x.authority_decision_id=NEW.authority_decision_id)
+       OR EXISTS (SELECT FROM sas.support_grant x WHERE x.tenant_id=NEW.tenant_id AND x.authority_decision_id=NEW.authority_decision_id) THEN
         RAISE EXCEPTION 'a consent withdrawal needs an unused consent and the actor''s own GrantSupport decision at its tenant root, now' USING ERRCODE='23514';
     END IF;
     RETURN NEW;
@@ -142,6 +159,22 @@ ALTER TABLE sas.support_grant
     ADD CONSTRAINT support_grant_consent_single_use UNIQUE (tenant_id, platform_consent_id);
 CREATE INDEX support_grant_platform_fk ON sas.support_grant (tenant_id, platform_grant_id);
 
+-- The 042 CHECKs replaced here (support_revocation; support_access_audit below) carry generated names; their exact 042 definitions are
+-- asserted first, so nothing else is ever dropped.
+DO $$ BEGIN
+    IF (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_revocation'::regclass AND c.conname='support_revocation_cause_check')
+         IS DISTINCT FROM 'CHECK ((cause = ANY (ARRAY[''CONSENT_WITHDRAWN''::text, ''SITE_CLOSED''::text, ''SITE_PAUSED''::text])))'
+       OR (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_revocation'::regclass AND c.conname='support_revocation_check')
+         IS DISTINCT FROM 'CHECK (((cause = ''CONSENT_WITHDRAWN''::text) = ((idempotency_key IS NOT NULL) AND (payload_hash IS NOT NULL) AND (reason IS NOT NULL))))'
+       OR (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_revocation'::regclass AND c.conname='support_revocation_check1')
+         IS DISTINCT FROM 'CHECK (((cause = ''CONSENT_WITHDRAWN''::text) = (cause_event_id IS NULL)))'
+       OR (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_revocation'::regclass AND c.conname='support_revocation_check2')
+         IS DISTINCT FROM 'CHECK (((cause = ''SITE_PAUSED''::text) = (lifecycle_setting_id IS NOT NULL)))'
+       OR (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid='sas.support_access_audit'::regclass AND c.conname='support_access_audit_reason_code_check')
+         IS DISTINCT FROM 'CHECK ((reason_code = ANY (ARRAY[''ACTIVE_GRANT''::text, ''EXPIRED''::text, ''OUT_OF_SCOPE''::text, ''SCOPE_NOT_CURRENT''::text, ''TENANT_NOT_ACTIVE''::text, ''GRANTER_AUTHORITY_ENDED''::text, ''REVOKED''::text, ''SITE_PAUSED''::text])))' THEN
+        RAISE EXCEPTION '047: the 042 CHECKs on sas.support_revocation / sas.support_access_audit are not the pinned 042 definitions' USING ERRCODE='55000'; END IF;
+END $$;
+
 -- 042's cause set gains PLATFORM_REVOKED; the CONSENT_WITHDRAWN shape rules extend to it; the SITE_PAUSED rule (support_revocation_check2) stays.
 ALTER TABLE sas.support_revocation
     DROP CONSTRAINT support_revocation_cause_check,
@@ -159,6 +192,12 @@ ALTER TABLE sas.support_revocation
     ADD CONSTRAINT support_revocation_platform_fk FOREIGN KEY (tenant_id, platform_grant_id) REFERENCES sas.platform_authority_grant(tenant_id, id) ON DELETE RESTRICT;
 CREATE INDEX support_revocation_platform_fk ON sas.support_revocation (tenant_id, platform_grant_id);
 
+-- 042's access reason codes gain CONSENT_AUTHORITY_ENDED: a platform-branch grant whose platform grant is current but whose consent issuer's
+-- GrantSupport authority has ended (the consent's half of the 042 GRANTER_AUTHORITY_ENDED rule).
+ALTER TABLE sas.support_access_audit DROP CONSTRAINT support_access_audit_reason_code_check,
+    ADD CONSTRAINT support_access_audit_reason_code_check CHECK (reason_code IN
+        ('ACTIVE_GRANT','EXPIRED','OUT_OF_SCOPE','SCOPE_NOT_CURRENT','TENANT_NOT_ACTIVE','GRANTER_AUTHORITY_ENDED','REVOKED','SITE_PAUSED','CONSENT_AUTHORITY_ENDED'));
+
 -- 3. Every writer: a platform-branch row is made by the holder of that exact, current, synthetic, tenant-scoped platform grant, now; a
 -- platform-branch support grant also consumes a matching, open (unexpired, unwithdrawn) consent of its tenant issued by someone else.
 CREATE FUNCTION sas.require_platform_support_branch() RETURNS trigger
@@ -172,8 +211,9 @@ BEGIN
         IF c.id IS NULL OR c.support_principal_id::text IS DISTINCT FROM j->>'support_principal_id' OR c.support_scope_id::text IS DISTINCT FROM j->>'scope_id'
            OR c.evidence_artifact_id::text IS DISTINCT FROM j->>'consent_evidence_ref' OR c.issued_by = actor
            OR c.created_at > at OR at >= c.max_expires_at OR (j->>'expires_at')::timestamptz > c.max_expires_at
-           OR EXISTS (SELECT FROM sas.platform_support_consent_withdrawal x WHERE x.tenant_id=c.tenant_id AND x.consent_id=c.id) THEN
-            RAISE EXCEPTION 'a platform-branch support grant needs a matching, open tenant consent issued by someone else' USING ERRCODE='23514';
+           OR EXISTS (SELECT FROM sas.platform_support_consent_withdrawal x WHERE x.tenant_id=c.tenant_id AND x.consent_id=c.id)
+           OR NOT api._support_granter_current(c.tenant_id, c.issued_by, c.issuer_authority_grant_id, c.root_scope_id) THEN
+            RAISE EXCEPTION 'a platform-branch support grant needs a matching, open tenant consent issued by someone else whose authority is current' USING ERRCODE='23514';
         END IF;
     ELSE
         actor := j->>'actor_id'; at := (j->>'revoked_at')::timestamptz; cap := 'RevokeSupport';
@@ -196,7 +236,7 @@ CREATE FUNCTION api.consent_platform_support(p_subject text, p_tenant uuid, p_sc
 RETURNS TABLE (consent_id uuid, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE w record; h char(64); prior sas.platform_support_consent; cid uuid:=gen_random_uuid(); at timestamptz;
+DECLARE w record; h char(64); prior sas.platform_support_consent; cid uuid:=gen_random_uuid(); at timestamptz; ag uuid;
 BEGIN
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
@@ -223,9 +263,17 @@ BEGIN
     IF NOT api._support_scope_current(p_tenant, p_support_scope) THEN
         RAISE EXCEPTION 'support_scope_not_current_in_tenant' USING ERRCODE='23503'; END IF;
     PERFORM api._tenant_artifact(p_tenant, p_evidence_artifact);
+    -- The exact authority grant this consent rests on (as 042 grant_support records granter_authority_grant_id): the most recent current one.
+    SELECT g.id INTO ag FROM iam.current_root_membership(p_subject, p_tenant, p_scope) m
+      JOIN iam.authority_grant g ON g.tenant_id=p_tenant AND g.membership_id=m.membership_id
+     WHERE g.scope_id=p_scope AND g.action_key='GrantSupport' AND g.effect='ALLOW' AND g.parent_grant_id IS NULL AND g.amount_cap IS NULL
+       AND g.revoked_at IS NULL AND g.valid_from <= statement_timestamp() AND (g.valid_to IS NULL OR statement_timestamp() < g.valid_to)
+     ORDER BY g.valid_from DESC, g.id LIMIT 1;
+    IF ag IS NULL OR NOT api._support_granter_current(p_tenant, w.actor_id, ag, p_scope) THEN
+        RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     INSERT INTO sas.platform_support_consent (id,tenant_id,root_scope_id,support_principal_id,support_scope_id,max_expires_at,evidence_artifact_id,issued_by,
-                                              authority_decision_id,created_at,idempotency_key,payload_hash)
-      VALUES (cid,p_tenant,p_scope,p_support_principal,p_support_scope,p_max_expires_at,p_evidence_artifact,w.actor_id,w.authority_decision_id,at,p_idempotency_key,h);
+                                              issuer_authority_grant_id,authority_decision_id,created_at,idempotency_key,payload_hash)
+      VALUES (cid,p_tenant,p_scope,p_support_principal,p_support_scope,p_max_expires_at,p_evidence_artifact,w.actor_id,ag,w.authority_decision_id,at,p_idempotency_key,h);
     RETURN QUERY SELECT cid, false;
 END $$;
 
@@ -306,6 +354,9 @@ BEGIN
         RAISE EXCEPTION 'platform_support_consent_used' USING ERRCODE='23514'; END IF;
     IF at >= c.max_expires_at THEN RAISE EXCEPTION 'platform_support_consent_expired' USING ERRCODE='23514'; END IF;
     IF p_expires_at > c.max_expires_at THEN RAISE EXCEPTION 'support_expiry_beyond_consent' USING ERRCODE='23514'; END IF;
+    -- the consent stands only while its issuer still holds the exact GrantSupport authority it was issued under
+    IF NOT api._support_granter_current(p_tenant, c.issued_by, c.issuer_authority_grant_id, c.root_scope_id) THEN
+        RAISE EXCEPTION 'platform_support_consent_issuer_authority_ended' USING ERRCODE='23514'; END IF;
     mode := sas.support_lifecycle_at(p_tenant, at);
     IF mode.id IS NULL THEN RAISE EXCEPTION 'support_lifecycle_not_configured' USING ERRCODE='23514'; END IF;
     INSERT INTO sas.support_grant (id,tenant_id,version,created_at,updated_at,support_principal_id,scope_id,consent_evidence_ref,expires_at,state,granted_by,
@@ -378,7 +429,9 @@ BEGIN
        WHERE g.tenant_id=p_tenant
       UNION ALL
       SELECT 'CONSENT'::text, c.id, 'PLATFORM'::text, c.support_principal_id, c.support_scope_id, c.issued_by, c.created_at, c.max_expires_at, NULL::text, c.id,
-             CASE WHEN x.id IS NOT NULL THEN 'WITHDRAWN' WHEN u.id IS NOT NULL THEN 'USED' WHEN c.max_expires_at <= at THEN 'EXPIRED' ELSE 'OPEN' END,
+             CASE WHEN x.id IS NOT NULL THEN 'WITHDRAWN' WHEN u.id IS NOT NULL THEN 'USED' WHEN c.max_expires_at <= at THEN 'EXPIRED'
+                  WHEN NOT api._support_granter_current(c.tenant_id, c.issued_by, c.issuer_authority_grant_id, c.root_scope_id) THEN 'ISSUER_AUTHORITY_ENDED'
+                  ELSE 'OPEN' END,
              x.withdrawn_at, CASE WHEN x.id IS NOT NULL THEN 'WITHDRAWN' END
         FROM sas.platform_support_consent c
         LEFT JOIN sas.platform_support_consent_withdrawal x ON x.tenant_id=c.tenant_id AND x.consent_id=c.id
@@ -395,7 +448,7 @@ CREATE OR REPLACE FUNCTION api.support_access(p_subject text, p_tenant uuid, p_s
  SET search_path TO 'pg_catalog', 'pg_temp'
 AS $$
 #variable_conflict use_column
-DECLARE pid uuid; sc uuid; gr sas.support_grant; first_id uuid; revoked_id uuid; allowed_id uuid; code text; groot uuid; site uuid;
+DECLARE pid uuid; sc uuid; gr sas.support_grant; first_id uuid; revoked_id uuid; allowed_id uuid; code text; groot uuid; site uuid; cn sas.platform_support_consent;
         aid uuid:=gen_random_uuid(); at timestamptz:=clock_timestamp();
 BEGIN
     PERFORM pol.require_read_committed();
@@ -432,8 +485,13 @@ BEGIN
                      AND NOT EXISTS (SELECT FROM sas.support_revocation v WHERE v.tenant_id=x.tenant_id AND v.support_grant_id=x.id)
                    ORDER BY x.expires_at DESC, x.id LOOP
             IF gr.platform_grant_id IS NOT NULL THEN
+                -- both halves current: the platform holder's grant for this tenant and the consent issuer's GrantSupport authority
                 IF sas.synthetic_platform_grant_current(gr.platform_grant_id, gr.granted_by, 'GrantSupport', p_tenant, at) THEN
-                    code := 'ACTIVE_GRANT'; allowed_id := gr.id; EXIT;
+                    SELECT * INTO cn FROM sas.platform_support_consent x WHERE x.tenant_id=gr.tenant_id AND x.id=gr.platform_consent_id;
+                    IF cn.id IS NOT NULL AND api._support_granter_current(p_tenant, cn.issued_by, cn.issuer_authority_grant_id, cn.root_scope_id) THEN
+                        code := 'ACTIVE_GRANT'; allowed_id := gr.id; EXIT;
+                    END IF;
+                    code := 'CONSENT_AUTHORITY_ENDED';
                 END IF;
             ELSE
                 SELECT d.scope_id INTO groot FROM iam.scope_decision d WHERE d.tenant_id=gr.tenant_id AND d.id=gr.authority_decision_id;

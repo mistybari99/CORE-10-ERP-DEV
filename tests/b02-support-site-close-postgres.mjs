@@ -354,14 +354,17 @@ console.log(JSON.stringify(results));
 //                 expires within its ceiling, consumes it once; a plan artifact, a withdrawn, used, expired or self-issued consent is refused
 //   revoke        platform RevokeSupport (cause PLATFORM_REVOKED): explicit, immediate, final, idempotent; mutual revocation with the tenant branch
 //   reader        api.support_grants: a GrantSupport / RevokeSupport holder at the tenant root lists both branches and the consents
+//   issuer        a consent stands only while its issuer's exact GrantSupport authority grant is current: no grant on it afterwards, a grant
+//                 made on it stops answering (CONSENT_AUTHORITY_ENDED), the reader shows ISSUER_AUTHORITY_ENDED; the tenant consents again
 //   use_time      the platform grant ends (expiry) -> GRANTER_AUTHORITY_ENDED, never revived by a re-grant; dead marker -> no answer
 //   site          PAUSE (REVERSIBLE) withholds, RESUME restores, CLOSE revokes platform-branch grants (SITE_CLOSED)
 //   db_guard      every writer: branch exclusivity, same-tenant platform grant (FK), current capability holder, consent match and single use,
-//                 the amended revocation causes (SITE_PAUSED rule kept); append-only
+//                 the amended revocation causes (SITE_PAUSED rule kept); a consent or withdrawal needs its own decision made within 5 seconds
+//                 before it (stale or reused decisions refused, shown through c10_definer); append-only
 //   roles         application roles execute the public functions only; no table privilege; SECURITY DEFINER census
 async function platformSuite(socketDir,database){
 const admin=postgres({host:socketDir,user:'postgres',database,max:4,onnotice:()=>{}});
-const NAMES=['maker','owner','req','sign','publisher','adopter','rev1','rev2','support','support2','support3','support4','staff',
+const NAMES=['maker','owner','req','sign','publisher','adopter','rev1','rev2','support','support2','support3','support4','support5','support6','staff','issuer',
   'plat','platwide','platother','platexp','platshort','nobody','inactive'];
 const P=Object.fromEntries(NAMES.map(n=>[n,uuid()]));
 const PLAN=uuid();
@@ -385,7 +388,7 @@ const [{m:pre}]=await admin`SELECT foundation.live_synthetic_marker() AS m`;
 if(pre)throw new Error('this suite needs a fresh, unarmed database');
 await seedPlan(admin,P,PLAN);
 await admin`UPDATE iam.principal SET state='SUSPENDED' WHERE id=${P.inactive}`;
-const A=await world(admin,P,PLAN,'ps',['owner','req','sign','publisher','adopter','rev1','rev2','staff']);
+const A=await world(admin,P,PLAN,'ps',['owner','req','sign','publisher','adopter','rev1','rev2','staff','issuer']);
 const B=await world(admin,P,PLAN,'other',['owner']);
 const H=supportHarness({admin,rt,service,seedEvidence,tok,P,A});
 const PROFILE=uuid();
@@ -410,6 +413,10 @@ for(const a of ['CreateSite','PauseSite','ResumeSite','CloseSite','GrantSupport'
 await H.grant('staff','GrantSupport');      // a second consenting tenant administrator (also given a platform grant below: self-issued case)
 await H.grant('publisher','RevokeSupport'); // RevokeSupport only: may read the tenant's support grants
 await B.grant('owner','GrantSupport');      // tenant B's own consenting authority
+const issuerGrant=await A.grant('issuer','GrantSupport');   // a consenting administrator whose authority ends later (issuer section)
+// a GrantSupport decision of the owner at the root, minted now and never used: stale by the time db_guard uses it
+const mint=async()=>{const [r]=await admin`SELECT authority_decision_id d FROM api._mint(${'synthetic-owner'},${A.T},${A.R},'GrantSupport')`;await sleep(5);return r.d;};
+const staleDecision=await mint();
 const old=new Date(Date.now()-HOUR);
 const ev={plan:await seedEvidence(A.T,A.R,old,{key:'ps-plan'}),review:await seedEvidence(A.T,A.R,old,{key:'ps-review',body:'{"review":true}'}),
   recon:await seedEvidence(A.T,A.R,old,{key:'ps-recon',body:'{"recon":true}'}),consent:await seedEvidence(A.T,A.R,old,{key:'ps-consent',body:'{"consent":true}'}),
@@ -629,6 +636,29 @@ rd.unknown_subject=await refusal(()=>grants('ghost'));
 rd.tenant_b=listing(await grants('owner',{T:B.T,root:B.R}));
 results.reader=rd;
 
+// ================= issuer: a consent stands only while its issuer's exact GrantSupport authority is current =================
+const isr={};
+const cI=await consent({who:'issuer',principal:P.support5,key:'cs-issuer'});
+const cI2=await consent({who:'issuer',principal:P.support6,key:'cs-issuer-2'});
+isr.consent_names_issuer_grant=(await admin`SELECT issuer_authority_grant_id=${issuerGrant} ok FROM sas.platform_support_consent WHERE id=${cI.consent_id}`)[0].ok;
+const gI=await pgrant('plat',A.R,{principal:P.support6,consent:cI2.consent_id});
+isr.access_before=await accessCode('support6',A.R);
+isr.reader_state_before=(await grants('owner')).find(r=>r.kind==='CONSENT'&&r.id===cI.consent_id)?.state;
+await admin`UPDATE iam.authority_grant SET revoked_at=now(), version=version+1, updated_at=now() WHERE id=${issuerGrant}`;   // the issuer's authority ends
+isr.issuer_consents_after=await refusal(()=>consent({who:'issuer',principal:P.support5}));
+isr.grant_on_consent_after=await refusal(()=>pgrant('plat',A.R,{principal:P.support5,consent:cI.consent_id}));
+isr.access_after=await accessCode('support6',A.R);
+isr.reader_state_after=(await grants('owner')).find(r=>r.kind==='CONSENT'&&r.id===cI.consent_id)?.state;
+const gIrow=(await admin`SELECT * FROM sas.support_grant WHERE id=${gI.support_grant_id}`)[0];
+isr.forged_grant_on_consent=await refusal(()=>admin`INSERT INTO sas.support_grant ${admin({...gIrow,id:uuid(),idempotency_key:'k-forge-issuer',created_at:new Date(),updated_at:new Date(),
+  expires_at:new Date(Date.now()+HOUR),support_principal_id:P.support5,platform_consent_id:cI.consent_id})}`);
+// control: the tenant consents again through an administrator whose authority is current; the old grant stays ended
+const gO=await cgrant('plat',A.R,{principal:P.support5});
+isr.reconsent_by_current_admin=await accessCode('support5',A.R);
+isr.old_grant_still_ended=await accessCode('support6',A.R);
+isr.withdraw_orphan_consent_by_current_admin=(await withdraw(cI.consent_id)).replayed;
+results.issuer=isr;
+
 // ================= use_time: the platform grant ends; dead marker =================
 const ut={};
 const short=await tenantGrant(root,'platshort','GrantSupport',A.T,{validTo:new Date(Date.now()+6000)});
@@ -703,15 +733,39 @@ dg.tenant_row_without_grant=await refusal(()=>admin`INSERT INTO sas.support_gran
 const cbase=(await admin`SELECT * FROM sas.platform_support_consent WHERE id=${c1.consent_id}`)[0];
 const forgeConsent=o=>refusal(()=>admin`INSERT INTO sas.platform_support_consent ${admin({...cbase,id:uuid(),idempotency_key:'k-fc-'+uuid().slice(0,8),created_at:new Date(),
   max_expires_at:new Date(Date.now()+HOUR),...o})}`);
-dg.consent_consistent_row=await forgeConsent({});                                // control: accepted
-dg.consent_over_72h=await forgeConsent({max_expires_at:new Date(Date.now()+73*HOUR)});
-dg.consent_issuer_is_principal=await forgeConsent({support_principal_id:P.owner});
+dg.consent_consistent_row=await forgeConsent({authority_decision_id:await mint()});   // control: accepted (a fresh decision of its own)
+dg.consent_over_72h=await forgeConsent({authority_decision_id:await mint(),max_expires_at:new Date(Date.now()+73*HOUR)});
+dg.consent_issuer_is_principal=await forgeConsent({authority_decision_id:await mint(),support_principal_id:P.owner});
+dg.consent_issuer_grant_not_current=await forgeConsent({authority_decision_id:await mint(),issuer_authority_grant_id:issuerGrant});   // the issuer's revoked grant
 dg.consent_without_root_decision=await forgeConsent({issued_by:P.staff});        // the owner's decision, another issuer
 dg.consent_not_at_root=await forgeConsent({root_scope_id:BA.BS});
 dg.consent_backdated=await forgeConsent({created_at:new Date(Date.now()-HOUR)});
 const wbase=(await admin`SELECT * FROM sas.platform_support_consent_withdrawal WHERE consent_id=${cw.consent_id}`)[0];
 dg.withdraw_used_consent=await refusal(()=>admin`INSERT INTO sas.platform_support_consent_withdrawal ${admin({...wbase,id:uuid(),consent_id:c1.consent_id,withdrawn_at:new Date()})}`);
-dg.withdraw_twice=await refusal(()=>admin`INSERT INTO sas.platform_support_consent_withdrawal ${admin({...wbase,id:uuid(),withdrawn_at:new Date()})}`);
+dg.withdraw_twice=await refusal(async()=>admin`INSERT INTO sas.platform_support_consent_withdrawal ${admin({...wbase,id:uuid(),authority_decision_id:await mint(),withdrawn_at:new Date()})}`);
+// decisions (S3 of review 2): a record needs its OWN decision, made within 5 seconds before it; shown through the writers' role c10_definer
+const asDefiner=(f,rollback=false)=>refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await f(tx);if(rollback)throw new Error('rolled back');}));
+const consentRow=o=>({...cbase,id:uuid(),idempotency_key:'k-dc-'+uuid().slice(0,8),created_at:new Date(),max_expires_at:new Date(Date.now()+HOUR),...o});
+const insConsent=o=>tx=>tx`INSERT INTO sas.platform_support_consent ${tx(consentRow(o))}`;
+const insWithdrawal=o=>tx=>tx`INSERT INTO sas.platform_support_consent_withdrawal ${tx({...wbase,id:uuid(),withdrawn_at:new Date(),...o})}`;
+const openConsent=async()=>(await consent({principal:P.support4,key:key('cs-dw')})).consent_id;
+dg.definer_consent_fresh_control=await asDefiner(insConsent({authority_decision_id:await mint()}),true);
+dg.definer_consent_stale_decision=await asDefiner(insConsent({authority_decision_id:staleDecision}));
+const d1=await mint();
+dg.definer_consent_first_use=await asDefiner(insConsent({authority_decision_id:d1}));
+dg.definer_consent_reused_decision=await asDefiner(insConsent({authority_decision_id:d1}));
+const cX=await openConsent();await withdraw(cX);
+const wxDecision=(await admin`SELECT authority_decision_id d FROM sas.platform_support_consent_withdrawal WHERE consent_id=${cX}`)[0].d;
+dg.definer_consent_decision_of_withdrawal=await asDefiner(insConsent({authority_decision_id:wxDecision}));
+const cY=await openConsent(),cZ=await openConsent();
+dg.definer_withdrawal_fresh_control=await asDefiner(insWithdrawal({consent_id:cY,authority_decision_id:await mint()}),true);
+dg.definer_withdrawal_stale_decision=await asDefiner(insWithdrawal({consent_id:cY,authority_decision_id:staleDecision}));
+const d3=await mint();
+dg.definer_withdrawal_first_use=await asDefiner(insWithdrawal({consent_id:cY,authority_decision_id:d3}));
+dg.definer_withdrawal_reused_decision=await asDefiner(insWithdrawal({consent_id:cZ,authority_decision_id:d3}));
+const cV=await consent({principal:P.support4,key:key('cs-dv')});
+const cvDecision=(await admin`SELECT authority_decision_id d FROM sas.platform_support_consent WHERE id=${cV.consent_id}`)[0].d;
+dg.definer_withdrawal_decision_of_consent=await asDefiner(insWithdrawal({consent_id:cZ,authority_decision_id:cvDecision}));
 dg.update_consent=await code(()=>admin`UPDATE sas.platform_support_consent SET max_expires_at=max_expires_at WHERE id=${c1.consent_id}`);
 dg.delete_withdrawal=await code(()=>admin`DELETE FROM sas.platform_support_consent_withdrawal WHERE consent_id=${cw.consent_id}`);
 // revocation causes (C1): PLATFORM_REVOKED is the platform branch's own cause; the SITE_PAUSED rule of 042 is kept
@@ -756,7 +810,9 @@ results.audit_codes=(await admin`SELECT array_agg(DISTINCT reason_code ORDER BY 
 console.log(JSON.stringify(results));
 // Fail loudly on the load-bearing outcomes (the full JSON above is the receipt; this only guards a silent regression).
 const H42='42501:authority held',get=p=>p.split('.').reduce((o,k)=>o?.[k],results);
-const CONSENT_GUARD='23514:a platform-branch support grant needs a matching, open tenant consent issued by someone else';
+const CONSENT_GUARD='23514:a platform-branch support grant needs a matching, open tenant consent issued by someone else whose authority is current';
+const CONSENT_ROW_GUARD="23514:a platform support consent needs the issuer's own GrantSupport decision at the tenant root, now";
+const WITHDRAWAL_ROW_GUARD="23514:a consent withdrawal needs an unused consent and the actor's own GrantSupport decision at its tenant root, now";
 const BRANCH_GUARD=s=>s.startsWith('23514:a platform-branch support record');
 const EXPECT=[['unarmed.platform_grant',H42],['unarmed.platform_revoke',H42],['unarmed.consent_issued',true],['authority.uniform',[H42]],
   ['not_configured.platform_grant','23514:support_lifecycle_not_configured'],
@@ -783,7 +839,16 @@ const EXPECT=[['unarmed.platform_grant',H42],['unarmed.platform_revoke',H42],['u
   ['revoke.tenant_revocation_row',{cause:'CONSENT_WITHDRAWN',tenant_branch:true,decided:true}],
   ['reader.owner',['CONSENT/PLATFORM/EXPIRED/','CONSENT/PLATFORM/OPEN/','CONSENT/PLATFORM/OPEN/','CONSENT/PLATFORM/USED/','CONSENT/PLATFORM/USED/',
     'CONSENT/PLATFORM/WITHDRAWN/WITHDRAWN','CONSENT/PLATFORM/WITHDRAWN/WITHDRAWN','GRANT/PLATFORM/REVOKED/CONSENT_WITHDRAWN','GRANT/PLATFORM/REVOKED/PLATFORM_REVOKED',
-    'GRANT/TENANT/REVOKED/PLATFORM_REVOKED']],['reader.tenant_b',['CONSENT/PLATFORM/OPEN/']],['reader.platform_grant_listed',true],['reader.same_for_both',true],
+    'GRANT/TENANT/REVOKED/PLATFORM_REVOKED']],['reader.tenant_b',['CONSENT/PLATFORM/OPEN/']],['reader.platform_grant_listed',true],
+  ['issuer.consent_names_issuer_grant',true],['issuer.access_before','ACTIVE_GRANT'],['issuer.reader_state_before','OPEN'],['issuer.issuer_consents_after',H42],
+  ['issuer.grant_on_consent_after','23514:platform_support_consent_issuer_authority_ended'],['issuer.access_after','CONSENT_AUTHORITY_ENDED'],
+  ['issuer.reader_state_after','ISSUER_AUTHORITY_ENDED'],['issuer.forged_grant_on_consent',CONSENT_GUARD],['issuer.reconsent_by_current_admin','ACTIVE_GRANT'],
+  ['issuer.old_grant_still_ended','CONSENT_AUTHORITY_ENDED'],['issuer.withdraw_orphan_consent_by_current_admin',false],
+  ['db_guard.consent_issuer_grant_not_current',CONSENT_ROW_GUARD],
+  ['db_guard.definer_consent_fresh_control','rolled back'],['db_guard.definer_consent_stale_decision',CONSENT_ROW_GUARD],['db_guard.definer_consent_first_use','OK'],
+  ['db_guard.definer_consent_reused_decision',s=>s.startsWith('23505:')&&s.includes('platform_support_consent_decision_once')],['db_guard.definer_consent_decision_of_withdrawal',CONSENT_ROW_GUARD],
+  ['db_guard.definer_withdrawal_fresh_control','rolled back'],['db_guard.definer_withdrawal_stale_decision',WITHDRAWAL_ROW_GUARD],['db_guard.definer_withdrawal_first_use','OK'],
+  ['db_guard.definer_withdrawal_reused_decision',s=>s.startsWith('23505:')&&s.includes('platform_consent_withdrawal_decision_once')],['db_guard.definer_withdrawal_decision_of_consent',WITHDRAWAL_ROW_GUARD],['reader.same_for_both',true],
   ...['no_authority','not_at_root','platform_holder','other_tenant','unknown_subject'].map(k=>['reader.'+k,H42]),
   ['use_time.before_expiry','ACTIVE_GRANT'],['use_time.after_platform_grant_expiry','GRANTER_AUTHORITY_ENDED'],['use_time.regrant_does_not_revive','GRANTER_AUTHORITY_ENDED'],
   ['use_time.dead_access','GRANTER_AUTHORITY_ENDED'],['use_time.dead_grant',H42],['use_time.dead_revoke',H42],
