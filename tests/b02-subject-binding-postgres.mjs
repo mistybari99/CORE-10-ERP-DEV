@@ -199,6 +199,12 @@ try {
         const input = b64(headerObj) + '.' + Buffer.from(payloadRaw).toString('base64url');
         return input + '.' + cryptoSign('sha256', Buffer.from(input), {key: kPriv, dsaEncoding: 'ieee-p1363'}).toString('base64url');
     };
+    const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const nonCanonical = sig => {                                 // 64 bytes -> 86 chars; the last carries 2 data bits and 4 zero bits
+        const v = sig.slice(0, -1) + B64[B64.indexOf(sig.at(-1)) | 1];
+        assert.ok(v !== sig && Buffer.from(v, 'base64url').equals(Buffer.from(sig, 'base64url')));
+        return v;
+    };
     const flip = t => { const b = Buffer.from(t.split('.')[2], 'base64url'); b[5] ^= 1; return t.split('.').slice(0, 2).join('.') + '.' + b.toString('base64url'); };
     const bad = {
         expired: await token({exp: now - 10}),
@@ -219,7 +225,9 @@ try {
         tampered_payload: h + '.' + b64({...claimsOf, sub: staffSub}) + '.' + s,
         tampered_signature: flip(T0),
         swapped_signature_halves: h + '.' + p + '.' + Buffer.concat([Buffer.from(s, 'base64url').subarray(32), Buffer.from(s, 'base64url').subarray(0, 32)]).toString('base64url'),
-        non_canonical_base64: h + '.' + p + '.' + s.slice(0, -1) + (s.endsWith('A') ? 'B' : 'A'),
+        // Same 64 signature bytes, non-canonical last character (an unused low bit set): only a strict decoder refuses it, and a
+        // lenient one would accept a validly signed token.
+        non_canonical_base64: h + '.' + p + '.' + nonCanonical(s),
         duplicate_sub: await resign({alg: 'ES256', kid: KID}, JSON.stringify(claimsOf).replace('{', `{"sub":"${staffSub}",`)),
         no_session: await resign({alg: 'ES256', kid: KID}, JSON.stringify({...claimsOf, session_id: undefined})),
         nil_session: await token({sid: '00000000-0000-0000-0000-000000000000'}),
