@@ -10,16 +10,20 @@
 -- api.bind_subject(<the provider's compact JWS>) verified a provider-signed token for exactly that subject:
 --   * ES256 (ECDSA P-256 / SHA-256) signature checked IN THE DATABASE against a pinned public key (pure PL/pgSQL, no extension);
 --   * the header names only alg/kid/typ (no embedded or remote keys, no crit); alg is exactly ES256 and kid selects an ACTIVE pin;
---   * iss and aud equal the pin's; exp is in the future on the database clock; nbf/iat are not in the future (60 s skew);
---     the lifetime is at most 24 h; sub is 1..4000 characters; session_id is a non-nil UUID; is_anonymous, if present, is false;
+--   * iss and aud equal the pin's (aud must be present); exp is present and in the future on the database clock; nbf/iat are not in
+--     the future (60 s skew); the lifetime is at most 24 h; sub is 1..4000 characters; session_id is a non-nil UUID; is_anonymous,
+--     if present, is false; role, if present, is "authenticated". Every refusal test fails closed on an absent claim (NULL refuses);
+--   * all pinned keys of a database share one issuer and audience (a subject name means one provider's user);
 --   * duplicate JSON members, non-canonical base64url and oversized tokens are refused.
 -- A binding belongs to one transaction (its xid8 and a server-stamped bound_at not before the transaction start), so it can be
 -- replayed neither into another transaction nor, after a dump/restore, into a different cluster. Another subject's name with one's own
 -- token is refused (impersonation). The binding records the session, the key and a SHA-256 of the token (never the token).
 --
--- Compatibility stage (safe, one-way): while NO key has ever been pinned here, calls behave exactly as before (existing callers and
--- receipts unchanged). Pinning the first key switches this database to verified-only for good: keys are never deleted (only ACTIVE ->
--- RETIRED), so retiring every key makes every subject call fail closed rather than reverting to self-assertion.
+-- Compatibility stage (safe, one-way for every runtime role): while NO key has ever been pinned here, calls behave exactly as before
+-- (existing callers and receipts unchanged). Pinning the first key switches this database to verified-only: keys are never deleted
+-- (only ACTIVE -> RETIRED), so retiring every key makes every subject call fail closed rather than reverting to self-assertion. No app,
+-- reader or definer role can reverse it; the database owner (BYPASSRLS, able to disable triggers or replace functions) or a superuser
+-- can, which is a deployment control like every other owner-level action.
 -- Keys are pinned only by the database owner (migration owner) as a separately approved deployment step; no app, reader or definer
 -- role can write a key or a binding row directly. This migration pins NO key, so applying it changes nothing for current callers.
 --
@@ -29,8 +33,12 @@
 --   * Provider-side session revocation (sign-out) within the token's lifetime is checked by the application layer (GoTrue /user),
 --     not by the database.
 --   * The database owner or a superuser can pin a key of their choosing (deployment control, verified separately).
---   * createRestrictedRootQueries (src/root-scope-backend.ts interface) passes only a subject; switching a deployment to verified-only
---     needs that interface changed, which is outside this approval. Until then a deployment stays in the compatibility stage.
+--   * Cutover (pinning a key in a deployment) is NOT part of this migration and needs further changes outside this approval:
+--     createRestrictedRootQueries (src/root-scope-backend.ts interface) passes only a subject; src/enforcement-contract-postgres.ts
+--     calls api.enforce_effect without binding; src/runtime.ts does not turn on bindSubject. Until then a deployment stays in the
+--     compatibility stage, which does not resolve the verified-subject requirement.
+--   * Only top-level JSON members are checked for duplicates (no nested claim is used). ECDSA signatures are malleable ((r, n-s)
+--     also verifies); nothing keys on the signature bytes.
 
 -- 1. P-256 arithmetic over numeric. Invoker functions, no SECURITY DEFINER, executable only by c10_definer.
 CREATE FUNCTION iam.p256_int(b bytea) RETURNS numeric LANGUAGE plpgsql IMMUTABLE STRICT SET search_path = pg_catalog AS $$
@@ -162,6 +170,11 @@ CREATE FUNCTION iam.subject_trust_key_guard() RETURNS trigger LANGUAGE plpgsql S
 BEGIN
     IF TG_OP = 'INSERT' THEN
         IF NEW.state <> 'ACTIVE' THEN RAISE EXCEPTION 'a subject trust key is pinned ACTIVE' USING ERRCODE = '23514'; END IF;
+        -- One identity provider per database: a subject name means one provider's user (bindings and principals carry no issuer).
+        LOCK TABLE iam.subject_trust_key IN SHARE ROW EXCLUSIVE MODE;
+        IF EXISTS (SELECT 1 FROM iam.subject_trust_key t WHERE t.issuer <> NEW.issuer OR t.audience <> NEW.audience) THEN
+            RAISE EXCEPTION 'subject trust keys of one database share one issuer and audience' USING ERRCODE = '23514';
+        END IF;
         NEW.pinned_at := clock_timestamp(); NEW.retired_at := NULL;
         RETURN NEW;
     END IF;
@@ -195,7 +208,15 @@ BEGIN
     RETURN NEW;
 END $$;
 CREATE TRIGGER stamp_binding BEFORE INSERT ON iam.subject_binding FOR EACH ROW EXECUTE FUNCTION iam.stamp_subject_binding();
-CREATE TRIGGER immutable_binding BEFORE UPDATE OR DELETE ON iam.subject_binding FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
+CREATE TRIGGER immutable_binding BEFORE UPDATE ON iam.subject_binding FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
+-- Retention: a binding can be removed (by the owner; no runtime role holds DELETE) only once its token has expired, when it can no
+-- longer satisfy the guard; live bindings are never removed.
+CREATE FUNCTION iam.subject_binding_retention() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+    IF OLD.expires_at < clock_timestamp() THEN RETURN OLD; END IF;
+    RAISE EXCEPTION 'a subject binding is removable only after its token expired' USING ERRCODE = '23514';
+END $$;
+CREATE TRIGGER binding_retention BEFORE DELETE ON iam.subject_binding FOR EACH ROW EXECUTE FUNCTION iam.subject_binding_retention();
 CREATE TRIGGER preserve_binding_truncate BEFORE TRUNCATE ON iam.subject_binding FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
 
 ALTER TABLE iam.subject_trust_key ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
@@ -233,26 +254,29 @@ BEGIN
         ELSE
             SELECT * INTO k FROM iam.subject_trust_key t WHERE t.kid = hdr->>'kid' AND t.state = 'ACTIVE' AND t.issuer = pl->>'iss';
             IF k.id IS NULL THEN why := 'unknown_key';
-            ELSIF NOT iam.p256_verify(convert_to(parts[1] || '.' || parts[2], 'UTF8'), sig, k.public_x, k.public_y) THEN why := 'signature';
+            ELSIF iam.p256_verify(convert_to(parts[1] || '.' || parts[2], 'UTF8'), sig, k.public_x, k.public_y) IS NOT TRUE THEN why := 'signature';
             ELSE
                 aud := pl->'aud';
                 IF jsonb_typeof(pl->'iss') IS DISTINCT FROM 'string' THEN why := 'issuer';
-                ELSIF NOT (aud = to_jsonb(k.audience) OR (jsonb_typeof(aud) = 'array' AND aud @> jsonb_build_array(k.audience))) THEN why := 'audience';
-                ELSIF jsonb_typeof(pl->'exp') IS DISTINCT FROM 'number' OR (pl ? 'iat' AND jsonb_typeof(pl->'iat') IS DISTINCT FROM 'number')
-                      OR (pl ? 'nbf' AND jsonb_typeof(pl->'nbf') IS DISTINCT FROM 'number') THEN why := 'time_claims';
+                -- Every refusal test below is written so that NULL (an absent claim) refuses: "(acceptable) IS NOT TRUE".
+                ELSIF (jsonb_typeof(aud) IN ('string','array')
+                       AND (aud = to_jsonb(k.audience) OR (jsonb_typeof(aud) = 'array' AND aud @> jsonb_build_array(k.audience)))) IS NOT TRUE THEN why := 'audience';
+                ELSIF (jsonb_typeof(pl->'exp') = 'number' AND (pl->>'exp')::numeric BETWEEN 1 AND 32503680000
+                       AND (NOT pl ? 'iat' OR (jsonb_typeof(pl->'iat') = 'number' AND (pl->>'iat')::numeric BETWEEN 0 AND 32503680000))
+                       AND (NOT pl ? 'nbf' OR (jsonb_typeof(pl->'nbf') = 'number' AND (pl->>'nbf')::numeric BETWEEN 0 AND 32503680000))) IS NOT TRUE THEN why := 'time_claims';
                 ELSE
                     ex := to_timestamp((pl->>'exp')::numeric::double precision);
                     ia := CASE WHEN pl ? 'iat' THEN to_timestamp((pl->>'iat')::numeric::double precision) END;
                     nb := CASE WHEN pl ? 'nbf' THEN to_timestamp((pl->>'nbf')::numeric::double precision) END;
-                    IF ex <= now_ts THEN why := 'expired';
-                    ELSIF ia > now_ts + interval '60 seconds' OR nb > now_ts + interval '60 seconds' THEN why := 'not_yet_valid';
-                    ELSIF ex - coalesce(ia, now_ts) > interval '24 hours' THEN why := 'lifetime';
-                    ELSIF jsonb_typeof(pl->'sub') IS DISTINCT FROM 'string' OR char_length(pl->>'sub') NOT BETWEEN 1 AND 4000
-                          OR btrim(pl->>'sub') = '' THEN why := 'subject';
-                    ELSIF jsonb_typeof(pl->'session_id') IS DISTINCT FROM 'string'
-                          OR pl->>'session_id' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
-                          OR (pl->>'session_id')::uuid = '00000000-0000-0000-0000-000000000000' THEN why := 'session';
+                    IF (ex > now_ts) IS NOT TRUE THEN why := 'expired';
+                    ELSIF (coalesce(ia, now_ts) <= now_ts + interval '60 seconds' AND coalesce(nb, now_ts) <= now_ts + interval '60 seconds') IS NOT TRUE THEN why := 'not_yet_valid';
+                    ELSIF (ex - coalesce(ia, now_ts) <= interval '24 hours') IS NOT TRUE THEN why := 'lifetime';
+                    ELSIF (jsonb_typeof(pl->'sub') = 'string' AND char_length(pl->>'sub') BETWEEN 1 AND 4000 AND btrim(pl->>'sub') <> '') IS NOT TRUE THEN why := 'subject';
+                    ELSIF (CASE WHEN jsonb_typeof(pl->'session_id') = 'string'
+                                 AND pl->>'session_id' ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+                               THEN (pl->>'session_id')::uuid <> '00000000-0000-0000-0000-000000000000' ELSE false END) IS NOT TRUE THEN why := 'session';
                     ELSIF pl ? 'is_anonymous' AND pl->'is_anonymous' IS DISTINCT FROM 'false'::jsonb THEN why := 'anonymous';
+                    ELSIF pl ? 'role' AND pl->'role' IS DISTINCT FROM '"authenticated"'::jsonb THEN why := 'role';
                     ELSE sub := pl->>'sub'; sid := (pl->>'session_id')::uuid;
                     END IF;
                 END IF;

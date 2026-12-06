@@ -128,6 +128,12 @@ try {
         change_point: await err(admin`UPDATE iam.subject_trust_key SET public_x=${Y}, public_y=${X} WHERE id=${keyId}`),
         delete: await err(admin`DELETE FROM iam.subject_trust_key WHERE id=${keyId}`),
         truncate: await err(admin`TRUNCATE iam.subject_trust_key CASCADE`),
+        // One identity provider per database (bindings and principals carry no issuer).
+        second_issuer: await err(admin`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y) VALUES ('https://staging-idp.invalid/auth/v1',${AUD},'k2','ES256',${X},${Y})`),
+        second_audience: await err(admin`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y) VALUES (${ISS},'other','k3','ES256',${X},${Y})`),
+        same_issuer_rotation_key: await err(admin.begin(async tx => {
+            await tx`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y) VALUES (${ISS},${AUD},'k4','ES256',${X},${Y})`;
+            throw Object.assign(new Error('rollback'), {code: 'OK'}); })),
     };
 
     // ---- 3. verified-only stage ----
@@ -236,6 +242,13 @@ try {
         no_subject: await resign({alg: 'ES256', kid: KID}, JSON.stringify({...claimsOf, sub: undefined})),
         oversized: await token({claims: {pad: 'x'.repeat(13000)}}),
         not_a_jws: 'Bearer ' + T0,
+        // Review M040 M1: an absent aud must refuse (a NULL test must never pass); likewise absurd times and a non-user role.
+        no_aud: await resign({alg: 'ES256', kid: KID}, JSON.stringify({...claimsOf, aud: undefined})),
+        aud_null: await resign({alg: 'ES256', kid: KID}, JSON.stringify({...claimsOf, aud: null})),
+        aud_number: await resign({alg: 'ES256', kid: KID}, JSON.stringify({...claimsOf, aud: 7})),
+        exp_absurd: await resign({alg: 'ES256', kid: KID}, JSON.stringify({...claimsOf, exp: 1e300})),
+        iat_negative: await resign({alg: 'ES256', kid: KID}, JSON.stringify({...claimsOf, iat: -1})),
+        role_service: await token({claims: {role: 'service_role'}}),
     };
     results.refused_tokens = {};
     for (const [k, t] of Object.entries(bad)) results.refused_tokens[k] = await why(w.begin(tx => tx`SELECT * FROM api.bind_subject(${t})`));
@@ -244,7 +257,16 @@ try {
         no_iat: await err(w.begin(async tx => tx`SELECT * FROM api.bind_subject(${await token({iat: false})})`)),
         typ_jwt: await err(w.begin(async tx => tx`SELECT * FROM api.bind_subject(${await token({header: {alg: 'ES256', kid: KID, typ: 'JWT'}})})`)),
         is_anonymous_false: await err(w.begin(async tx => tx`SELECT * FROM api.bind_subject(${await token({claims: {is_anonymous: false}})})`)),
+        role_authenticated: await err(w.begin(async tx => tx`SELECT * FROM api.bind_subject(${await token({claims: {role: 'authenticated'}})})`)),
     };
+    // Retention: the owner can remove a binding only after its token expired; live bindings stay.
+    results.retention = await admin.begin(async tx => {
+        const old = uuid();
+        await tx`INSERT INTO iam.subject_binding (id,xact_id,subject,session_id,trust_key_id,token_digest,expires_at,bound_at) VALUES (${old},'0',${ownerSub},${uuid()},${keyId},${'b'.repeat(64)},now()-interval '1 day',now())`;
+        const r = {expired_removed: await err(tx.savepoint(sp => sp`DELETE FROM iam.subject_binding WHERE id=${old}`)),
+                   live_removed: await err(tx.savepoint(sp => sp`DELETE FROM iam.subject_binding WHERE expires_at > now()`))};
+        throw Object.assign(new Error('rollback'), {r});
+    }).catch(e => e.r ?? e.message);
 
     // TypeScript runtime: binding mode works; legacy mode now fails closed against this database.
     const {createRestrictedLifecycle} = await import('../src/restricted-runtime-postgres.ts');

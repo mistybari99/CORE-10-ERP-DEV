@@ -455,7 +455,9 @@ REFUSED_TOKENS = {'expired': 'expired', 'not_yet_valid': 'not_yet_valid', 'issue
                   'alg_es384_label': 'header', 'embedded_jwk': 'header', 'crit_header': 'header', 'unknown_kid': 'unknown_key', 'other_key_same_kid': 'signature',
                   'tampered_payload': 'signature', 'tampered_signature': 'signature', 'swapped_signature_halves': 'signature', 'non_canonical_base64': 'malformed',
                   'duplicate_sub': 'malformed', 'no_session': 'session', 'nil_session': 'session', 'anonymous': 'anonymous', 'empty_subject': 'subject',
-                  'no_subject': 'subject', 'oversized': 'malformed', 'not_a_jws': 'malformed'}
+                  'no_subject': 'subject', 'oversized': 'malformed', 'not_a_jws': 'malformed',
+                  'no_aud': 'audience', 'aud_null': 'audience', 'aud_number': 'audience', 'exp_absurd': 'time_claims', 'iat_negative': 'time_claims',
+                  'role_service': 'role'}
 def _subject_coverage(e, g):
     if not isinstance(e, dict) or e.get('required') is not True or e.get('not_covered') != {}:
         raise ValueError(g + ': an api function that takes a subject is not covered by the binding guard')
@@ -475,10 +477,12 @@ register('subject_binding_postgres', [], {
     'role_safety': _eq({'writer_pins_key': '42501', 'reader_pins_key': '42501', 'definer_pins_key': '42501', 'writer_reads_keys': '42501', 'writer_writes_binding': '42501',
                         'reader_reads_bindings': '42501', 'writer_becomes_definer': '42501', 'writer_calls_guard': '42501', 'writer_calls_verifier': '42501',
                         'off_curve_key': '23514', 'pinned_retired': '23514'}),
-    'key_immutability': _eq({'pinned_at_server_stamped': True, 'change_issuer': '23514', 'change_point': '23514', 'delete': '23514', 'truncate': '23514'}),
+    'key_immutability': _eq({'pinned_at_server_stamped': True, 'change_issuer': '23514', 'change_point': '23514', 'delete': '23514', 'truncate': '23514',
+                             'second_issuer': '23514', 'second_audience': '23514', 'same_issuer_rotation_key': 'OK'}),
+    'retention': _eq({'expired_removed': 'OK', 'live_removed': '23514'}),
     'verified': _subject_coverage,
     'refused_tokens': _eq(REFUSED_TOKENS),
-    'accepted_variants': _eq({'audience_array_with': 'OK', 'no_iat': 'OK', 'typ_jwt': 'OK', 'is_anonymous_false': 'OK'}),
+    'accepted_variants': _eq({'audience_array_with': 'OK', 'no_iat': 'OK', 'typ_jwt': 'OK', 'is_anonymous_false': 'OK', 'role_authenticated': 'OK'}),
     'runtime': _eq({'bound_workspaces': 1, 'legacy_workspaces': '42501', 'bound_mismatched_subject': 'restricted_unauthenticated', 'bound_expired': 'restricted_unauthenticated'}),
     'retired': _eq({'retired_at_stamped': True, 'still_required': True, 'bind_with_retired_key': 'unknown_key', 'unbound_call': '42501', 'unretire': '23514'}),
     'restore': _subject_restore})
