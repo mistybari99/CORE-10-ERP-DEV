@@ -343,10 +343,22 @@ const creating=admin.begin(async tx=>{created=(await rrSite(BY.B,'k-rr-y','RR-Y'
 await sleep(100);
 race.create_first=await errMsg(admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE id=${BY.BS}`);
 await creating;tally([created]);
+// A close that commits while CreateSite waits BEFORE the business lock (here: on its idempotency-key lock) is judged at the instant
+// CreateSite sees it, not at the start of the call: no site is created under a BUSINESS scope that had already closed.
+const BV=await business(RR,'rr-v');
+const holding=admin.begin(async tx=>{
+  await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'org.site:'+RR.T+':k-rr-v'},0))`;
+  const pending=errMsg(rrSite(BV.B,'k-rr-v','RR-V'));
+  await sleep(200);
+  await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE id=${BV.BS}`;
+  return {pending};});                          // committing releases the key lock; CreateSite then continues
+race.close_while_waiting=await (await holding).pending;
 race.site_scopes_outside_business=await siteOutside();
+race.sites_under_closed_business=Number((await admin`SELECT count(*) AS c FROM org.site WHERE tenant_id=${RR.T} AND business_id=${BV.B}`)[0].c);
 race.repeatable_read_scope_write=await err(admin.begin('isolation level repeatable read',tx=>tx`UPDATE iam.scope_registry SET valid_to=NULL WHERE id=${BX.BS}`));
 expectCodes(race,{close_first:'23503:site_business_not_active_in_tenant',create_first:'23514:site_scope_outside_business_scope',
-  site_scopes_outside_business:0,repeatable_read_scope_write:'C1E03'},'business scope close and CreateSite serialise');
+  close_while_waiting:'23503:site_business_not_active_in_tenant',site_scopes_outside_business:0,sites_under_closed_business:0,
+  repeatable_read_scope_write:'C1E03'},'business scope close and CreateSite serialise');
 review2.concurrent_close=race;
 
 // (4) Deleting a BUSINESS scope that still covers a SITE scope is refused; one without sites is not affected.

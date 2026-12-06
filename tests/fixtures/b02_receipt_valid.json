@@ -94,9 +94,11 @@
    },
    "concurrent_close": {
     "close_first": "23503:site_business_not_active_in_tenant",
+    "close_while_waiting": "23503:site_business_not_active_in_tenant",
     "create_first": "23514:site_scope_outside_business_scope",
     "repeatable_read_scope_write": "C1E03",
-    "site_scopes_outside_business": 0
+    "site_scopes_outside_business": 0,
+    "sites_under_closed_business": 0
    },
    "multiple_grants": {
     "both_valid": "ACTIVE_GRANT",

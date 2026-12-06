@@ -3,7 +3,7 @@
 --   CreateSite / PauseSite / ResumeSite (ORG.Site; actor: owner / organization administrator), and
 --   GrantSupport, consented tenant-administrator branch only (SAS.SupportGrant; least privilege, expiry, every access audited).
 -- Every writer re-proves the verified subject's CURRENT tenant-root grant for the exact action (api._mint, database clock) and
--- records the decision. No platform-owner branch, no stock or finance effect, no deletion, no grant revival. Site and support
+-- records the decision. No platform-owner branch, no stock or finance effect, no deletion, no revival of an ended grant (see below). Site and support
 -- history is append-only; a site's state is derived from its lifecycle history, never rewritten.
 -- Live-write time rule (docs/B02_RUNTIME_ROLES.md, "Live writes vs. historical verification"): an effective instant must be the
 -- database clock within a 5 second tolerance, never in the future and never before an event already observed, so recorded history
@@ -12,10 +12,13 @@
 -- Disclosed limits of this bounded slice: the stock / custody / order / obligation guards of PauseSite and ResumeSite have no
 -- subject yet (those modules start in B04+), so the referenced disposition plan, reconciliations and review are required to be
 -- existing same-tenant evidence artifacts and are recorded, not interpreted (no evidence-kind registry exists yet). The selected
--- design has no RevokeSupport command, so consent cannot be withdrawn early; a grant is therefore bounded to at most 72 hours and
--- ends at once when the tenant stops being ACTIVE, the granted scope or any scope above it (ENTITY, BUSINESS, business or entity state)
--- stops being current, or the exact GrantSupport authority grant the granter held is revoked or ends (a later re-grant never revives
--- it). Command receipts use their own idempotency keys, not ops.command_receipt.
+-- design has no RevokeSupport command, so consent cannot be withdrawn early; a grant is therefore bounded to at most 72 hours. It ENDS
+-- for good when it expires, when the exact GrantSupport authority grant the granter held is revoked or reaches its end (a later
+-- re-grant of the authority never revives it), or when the granted scope's own interval ends. Access is SUSPENDED (refused, and
+-- allowed again if the condition clears before expiry) while the tenant is not ACTIVE, a scope above the granted one (ENTITY or
+-- BUSINESS scope, entity or business state) is not current, or the granter's membership or root grant fact is not currently in force
+-- (these states are rewritten in place, so there is no history to end the grant on). Command receipts use their own idempotency keys,
+-- not ops.command_receipt.
 
 -- 1. Site scopes: the scope registry admits SITE scopes bound to an existing same-tenant site of the same business, contained in
 --    that business's BUSINESS scope and bound to the same business-entity association period as BUSINESS scopes.
@@ -316,8 +319,12 @@ BEGIN
     END IF;
     PERFORM api._live_instant(p_effective_from, at);
     -- Same per-business lock as the scope guard, BEFORE the business scope is read: a concurrent close or delete of the BUSINESS
-    -- scope either commits first (and is seen below) or waits until this SITE scope is committed (and then sees it).
+    -- scope either commits first (and is seen below) or waits until this SITE scope is committed (and then sees it). The clock is
+    -- read again after the lock (and any earlier wait), so a close that committed meanwhile is judged at the instant it is seen,
+    -- and the effective time must still be live then.
     PERFORM org.lock_business_scopes(p_tenant, p_business);
+    at := clock_timestamp();
+    PERFORM api._live_instant(p_effective_from, at);
     -- An ACTIVE same-tenant business whose BUSINESS scope (with its entity and tenant root) is current now and covers the effective
     -- time: no orphan, closed or cross-tenant parent. The SITE scope ends no later than that BUSINESS scope.
     SELECT r.id, r.entity_id, r.business_id, r.valid_to INTO b FROM iam.scope_registry r

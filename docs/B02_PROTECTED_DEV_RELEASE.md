@@ -139,8 +139,11 @@ action through `api._mint` and records the decision; references to a business, s
   unexpired grant for the exact tenant and scope while the tenant is ACTIVE, the scope and its whole parent chain are current
   (TENANT root; ENTITY scope with an ACTIVE entity; BUSINESS scope with an ACTIVE business; `api._support_scope_current`) and the
   granter still holds the exact GrantSupport authority grant recorded on the support grant (`granter_authority_grant_id`): once that
-  authority grant is revoked or ends, the support grant stays ended even if the same authority is granted again. Every unexpired
-  grant for the scope is evaluated; access is allowed if any one passes. Every attempt by a principal that holds or held a support grant in the tenant is written to
+  authority grant is revoked or ends, the support grant stays ended even if the same authority is granted again. A grant also ends
+  for good at expiry or when the granted scope's own interval ends. Access is only suspended (allowed again before expiry once the
+  condition clears) while the tenant is not ACTIVE, a scope or state above the granted scope is not current, or the granter's
+  membership or root grant fact is not in force, because those states are rewritten in place. Every unexpired grant for the scope
+  is evaluated; access is allowed if any one passes. Every attempt by a principal that holds or held a support grant in the tenant is written to
   `sas.support_access_audit`; any other caller (unknown subject, no grant in the tenant, wrong tenant/scope pair) gets the same
   uniform refusal and writes nothing, so the call neither reveals a tenant's scopes nor lets unrelated callers fill its audit.
 * The definer may insert `SITE` scopes only (RLS policy); tenant, entity and business scopes keep their earlier shape rules.
@@ -148,7 +151,8 @@ action through `api._mint` and records the decision; references to a business, s
 Disclosed limits: the stock, custody, order and obligation guards of PauseSite/ResumeSite have no subject until B04+ modules exist, so
 the disposition plan, reconciliations and review are required to be existing same-tenant evidence artifacts and are recorded, not
 interpreted (there is no evidence-kind registry yet); the selected design has no RevokeSupport command, so consent cannot be withdrawn
-before expiry (hence the 72 hour bound and the automatic ending conditions above); once a site exists its BUSINESS scope cannot be
+before expiry (hence the 72 hour bound and the ending conditions above; making a suspension end a grant permanently would need a RevokeSupport
+contract or state history, an MC04 decision); once a site exists its BUSINESS scope cannot be
 closed or shortened and there is no contract to close a SITE scope (a site-scope close path, if required, is an MC04 contract
 decision); a deactivated support principal's attempts are refused without an audit row; a client clock ahead of the database by more
 than the request's travel time is refused as not live; idempotency uses per-table keys rather than `ops.command_receipt`; nothing in the Worker
