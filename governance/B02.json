@@ -322,8 +322,8 @@
     "B02-M045-TENANT-SUSPENSION": {
       "scope": "SuspendTenant/ResumeTenant with tenant lifecycle history; TERMINAL support effect; 042 revocation-cause amendment (migration 045)",
       "owner": "CLAUDE-B02-LEAD-01",
-      "candidate_commit": "d0872c7",
-      "status": "INTEGRATED_LOCAL_COMPONENT_PASS",
+      "candidate_commit": "b665091",
+      "status": "MERGED_SCOPED_COMPONENT",
       "write_set": [
         "migrations/045_tenant_suspension.sql",
         "tests/b02-tenant-suspension-postgres.mjs",
@@ -340,22 +340,25 @@
         ".github/workflows/b01.yml",
         "governance/B02.json"
       ],
-      "note": "Independent review: 1 must-fix, 3 should-fix and 3 cosmetic items, fixed in d0872c7 and re-verified with no new findings; cosmetic items deferred as D-M045-01, D-M045-02 and D-M045-03. Three legacy test paths and governance/B02.json are on the allow-list under CR-B02-LEAD-01-OWNER-APPROVAL-M045-PATHS-01. Two open Owner questions (Q-1, Q-2)."
+      "note": "Merged as PR #18 (merge 00a6a1e) after an independent review and a focused re-verification, with CI at b665091. Deferred cosmetic findings D-M045-01, D-M045-02 and D-M045-03. Owner questions Q-1 and Q-2 open. Not applied to Protected DEV."
     },
     "B02-M046-M047-RESOURCE-MODE-PLATFORM-SUPPORT": {
-      "scope": "Resource-mode policy (M046) and platform support with tenant-issued consent (M047)",
+      "scope": "Resource budget and mode with R1 RESOURCE_DEGRADATION, no default (migration 046), and the platform-owner support branch with tenant-issued consent and one record per GrantSupport decision (migration 047)",
       "owner": "CLAUDE-B02-LEAD-01",
-      "candidate_commit": "e6bccf3",
-      "status": "IN_PROGRESS",
+      "candidate_commit": "89c37b8",
+      "status": "INTEGRATED_LOCAL_COMPONENT_PASS",
       "write_set": [
-        "migrations/046_*.sql",
-        "migrations/047_*.sql",
+        "migrations/046_resource_budget_and_mode.sql",
+        "migrations/047_platform_support_branch.sql",
+        "tests/b02-resource-mode-postgres.mjs",
         "tests/b02-support-site-close-postgres.mjs",
         "tests/postgres.py",
         "tools/b02_gates.py",
-        "tests/fixtures/b02_receipt_valid.json"
+        "tests/fixtures/b02_receipt_valid.json",
+        "docs/B02_PROTECTED_DEV_RELEASE.md",
+        "governance/B02.json"
       ],
-      "note": "Three independent reviews: all must-fix items fixed; recomposed onto 045; the D-M047-01 race fix is in progress. Open Owner question: whether SetResourceMode needs independent review."
+      "note": "Four independent reviews; every must-fix and should-fix item fixed, the last verification found no must-fix and its S1 is fixed in 49ada42. Full suite exit 0 and release check pass; strict gates resource_mode_postgres and support_platform_branch_postgres; census 74. Deferred D-M047-02. Open Owner question: whether SetResourceMode needs independent review. Not applied to Protected DEV."
     }
   },
   "test_plan": [
@@ -371,7 +374,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Merge M045 (CI at the reviewed head), then rebase M046/M047 onto it, integrate, run the full suite and the release check, and merge.",
+  "next_ready_task": "Merge M046/M047 (CI at the reviewed head). Then the remaining B02 DAG workflows toward package exit, and the Owner questions in pending.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
