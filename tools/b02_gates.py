@@ -442,6 +442,47 @@ register('isolation_guard_postgres', [], {
     'restore': _iso_restore})
 
 
+# M040 verified-subject binding (CR-MC04-B02-SYNTHETIC-FIRST-DISPOSITION-01 item 5): every probe pinned exactly.
+def _subject_restore(e, g):
+    if not isinstance(e, dict) or set(e) != {'required', 'bindings_restored', 'restored_binding_usable', 'unbound_call', 'key_delete', 'fk_unvalidated_over_total'}:
+        raise ValueError(g + ': subject binding restore evidence has the wrong shape')
+    if e['required'] != 't' or e['bindings_restored'] is not True or e['restored_binding_usable'] != '0' or e['unbound_call'] != 'refused' or e['key_delete'] != 'refused':
+        raise ValueError(g + ': a restored verified-only database is not fail-closed')
+    _fk(e['fk_unvalidated_over_total'], g)
+REFUSED_TOKENS = {'expired': 'expired', 'not_yet_valid': 'not_yet_valid', 'issued_in_future': 'not_yet_valid', 'lifetime_over_24h': 'lifetime', 'no_exp': 'time_claims',
+                  'wrong_issuer': 'unknown_key', 'wrong_audience': 'audience', 'audience_array_without': 'audience', 'alg_none': 'malformed', 'alg_hs256': 'header',
+                  'alg_es384_label': 'header', 'embedded_jwk': 'header', 'crit_header': 'header', 'unknown_kid': 'unknown_key', 'other_key_same_kid': 'signature',
+                  'tampered_payload': 'signature', 'tampered_signature': 'signature', 'swapped_signature_halves': 'signature', 'non_canonical_base64': 'malformed',
+                  'duplicate_sub': 'malformed', 'no_session': 'session', 'nil_session': 'session', 'anonymous': 'anonymous', 'empty_subject': 'subject',
+                  'no_subject': 'subject', 'oversized': 'malformed', 'not_a_jws': 'malformed'}
+def _subject_coverage(e, g):
+    if not isinstance(e, dict) or e.get('required') is not True or e.get('not_covered') != {}:
+        raise ValueError(g + ': an api function that takes a subject is not covered by the binding guard')
+    if e['refused_at_guard'] + len(e['input_refused_before_subject_use']) != e['subject_functions'] or e['subject_functions'] < 36:
+        raise ValueError(g + ': subject function census does not add up')
+    if e['input_refused_before_subject_use'] != {'cast_review': '42501:authority held', '_open_request': '23514:review_request_invalid', 'settings_append': '42501:authority held'}:
+        raise ValueError(g + ': unexpected input-first refusals')
+    rest = {k: v for k, v in e.items() if k not in ('required', 'not_covered', 'refused_at_guard', 'input_refused_before_subject_use', 'subject_functions')}
+    if rest != {'unbound_workspaces_writer': '42501', 'unbound_workspaces_reader': '42501', 'bound_workspaces': 1, 'bind_under_2s': True, 'bound_reader': 1,
+                'bound_authorize': 1, 'bound_but_no_grant': '42501', 'impersonation': '42501', 'replay_next_transaction': '42501', 'same_token_new_transaction': 1,
+                'autocommit_bind_then_call': '42501', 'audit': {'rows_positive': True, 'digest_only': True, 'key': True, 'subjects': True, 'token_text_stored': 0},
+                'binding_update': '23514', 'binding_delete': '23514'}:
+        raise ValueError(g + ': verified-only behaviour differs')
+register('subject_binding_postgres', [], {
+    'es256_verifier': _eq({'valid_accepted': '24/24', 'forged_accepted': 0, 'r_zero': False, 'r_equal_n': False, 's_zero': False, 'point_on_curve': True, 'point_off_curve': False}),
+    'compatibility': _eq({'required': False, 'unbound_workspaces': 1, 'unbound_authorize': 'OK', 'bind': 'not_configured'}),
+    'role_safety': _eq({'writer_pins_key': '42501', 'reader_pins_key': '42501', 'definer_pins_key': '42501', 'writer_reads_keys': '42501', 'writer_writes_binding': '42501',
+                        'reader_reads_bindings': '42501', 'writer_becomes_definer': '42501', 'writer_calls_guard': '42501', 'writer_calls_verifier': '42501',
+                        'off_curve_key': '23514', 'pinned_retired': '23514'}),
+    'key_immutability': _eq({'pinned_at_server_stamped': True, 'change_issuer': '23514', 'change_point': '23514', 'delete': '23514', 'truncate': '23514'}),
+    'verified': _subject_coverage,
+    'refused_tokens': _eq(REFUSED_TOKENS),
+    'accepted_variants': _eq({'audience_array_with': 'OK', 'no_iat': 'OK', 'typ_jwt': 'OK', 'is_anonymous_false': 'OK'}),
+    'runtime': _eq({'bound_workspaces': 1, 'legacy_workspaces': '42501', 'bound_mismatched_subject': 'restricted_unauthenticated', 'bound_expired': 'restricted_unauthenticated'}),
+    'retired': _eq({'retired_at_stamped': True, 'still_required': True, 'bind_with_retired_key': 'unknown_key', 'unbound_call': '42501', 'unretire': '23514'}),
+    'restore': _subject_restore})
+
+
 def validate(receipt):
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)
