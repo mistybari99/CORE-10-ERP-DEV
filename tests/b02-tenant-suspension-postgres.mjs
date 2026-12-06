@@ -66,7 +66,10 @@ const service=createApprovalSettingsService(rt.store,rt.authority);
 // SQLSTATE plus the exact refusal text, so a different refusal with the same SQLSTATE cannot pass for the one under test.
 const refusal=async f=>{try{await f();return 'OK';}catch(e){return e?.code?`${e.code}:${e.message}`:String(e?.message);}};
 const live=()=>new Date(Date.now()-50);                    // the database clock within the 5 s live tolerance (same host)
-const settle=()=>sleep(120);                                // an event never takes effect before the previous one was observed
+// An event never takes effect before the previous one was observed: wait until the latest recorded lifecycle event is safely in the past, so a
+// live() instant (50 ms back) cannot fall before it even on a fast runner.
+const settle=async()=>{const [r]=await admin`SELECT max(observed_at) o FROM sas.tenant_lifecycle`;
+  await sleep(Math.max(120,r.o?new Date(r.o).getTime()+250-Date.now():0));};
 const until=()=>new Date(Date.now()+DAY);
 const results={};
 // The pinned receipt (observed on a throwaway PostgreSQL container, 001-045 with the review fixes on 99b44e3): every branch and refusal, exact
@@ -177,11 +180,11 @@ results.fixture={A_class:await cls('A'),B_class:await cls('B'),X_class:await cls
 // ---- probe helpers ----
 const ver=async n=>Number((await admin`SELECT version FROM sas.tenant WHERE id=${T[n].T}`)[0].version);
 const state=async n=>(await admin`SELECT state FROM sas.tenant WHERE id=${T[n].T}`)[0].state;
-const psus=(who,n,o={})=>w`SELECT * FROM api.platform_suspend_tenant(${S(who)},${o.tenant===undefined?T[n].T:o.tenant}::uuid,${'reason' in o?o.reason:'arrears'},${o.at??live()},
+const psus=(who,n,o={})=>o.at===undefined?settle().then(()=>psus(who,n,{...o,at:live()})):w`SELECT * FROM api.platform_suspend_tenant(${S(who)},${o.tenant===undefined?T[n].T:o.tenant}::uuid,${'reason' in o?o.reason:'arrears'},${o.at??live()},
   ${'policy' in o?o.policy:fx[n].policy}::uuid,${o.v??null}::bigint,${o.key})`;
-const tsus=(who,n,o={})=>w`SELECT * FROM api.suspend_tenant(${S(who)},${o.tenant??T[n].T}::uuid,${o.scope??T[n].R}::uuid,${'reason' in o?o.reason:'maintenance'},${o.at??live()},
+const tsus=(who,n,o={})=>o.at===undefined?settle().then(()=>tsus(who,n,{...o,at:live()})):w`SELECT * FROM api.suspend_tenant(${S(who)},${o.tenant??T[n].T}::uuid,${o.scope??T[n].R}::uuid,${'reason' in o?o.reason:'maintenance'},${o.at??live()},
   ${'policy' in o?o.policy:fx[n].policy}::uuid,${o.v??null}::bigint,${o.key})`;
-const resume=(who,n,o={})=>w`SELECT * FROM api.resume_tenant(${S(who)},${o.tenant??T[n].T}::uuid,${o.at??live()},${'review' in o?o.review:fx[n].review}::uuid,
+const resume=(who,n,o={})=>o.at===undefined?settle().then(()=>resume(who,n,{...o,at:live()})):w`SELECT * FROM api.resume_tenant(${S(who)},${o.tenant??T[n].T}::uuid,${o.at??live()},${'review' in o?o.review:fx[n].review}::uuid,
   ${'recon' in o?o.recon:[fx[n].recon1]}::uuid[],${'v' in o?o.v:null}::bigint,${o.key})`;
 const shape=r=>({state:r.state,version:Number(r.version),evidence:r.evidence_ids.length,effects:r.effect_refs.length,replayed:r.replayed});
 const acc=async(sup,n,c=w)=>{const [r]=await c`SELECT * FROM api.support_access(${S(sup)},${T[n].T}::uuid,${T[n].R}::uuid,'diagnose a sync issue')`;
@@ -313,7 +316,7 @@ rs.foreign_review=await refusal(()=>resume('presA','A',{review:fx.B.review,v:vA2
 rs.no_review=await refusal(()=>resume('presA','A',{review:null,v:vA2,key:'ts-r-1'}));
 rs.empty_reconciliation=await refusal(()=>resume('presA','A',{recon:[],v:vA2,key:'ts-r-1'}));
 rs.duplicate_reconciliation=await refusal(()=>resume('presA','A',{recon:[fx.A.recon1,fx.A.recon1],v:vA2,key:'ts-r-1'}));
-rs.null_reconciliation=await refusal(()=>w`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${fx.A.review}::uuid,ARRAY[${fx.A.recon1}::uuid,NULL],${vA2}::bigint,'ts-r-1')`);
+await settle();rs.null_reconciliation=await refusal(()=>w`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${fx.A.review}::uuid,ARRAY[${fx.A.recon1}::uuid,NULL],${vA2}::bigint,'ts-r-1')`);
 rs.foreign_reconciliation=await refusal(()=>resume('presA','A',{recon:[fx.A.recon1,fx.B.recon1],v:vA2,key:'ts-r-1'}));
 rs.reconciliations_1001=await refusal(()=>resume('presA','A',{recon:Array.from({length:1001},()=>uuid()),v:vA2,key:'ts-r-1'}));
 rs.backdated=await refusal(()=>resume('presA','A',{at:new Date(Date.now()-3600_000),v:vA2,key:'ts-r-1'}));
@@ -323,8 +326,8 @@ const bySuspender=(await makeFixtures(admin,P.psusp).seedEvidence(A.T,A.R,old,{k
 rs.review_registered_by_resumer=await refusal(()=>resume('presA','A',{review:byResumer,v:vA2,key:'ts-r-1'}));
 rs.review_registered_by_suspender=await refusal(()=>resume('presA','A',{review:bySuspender,v:vA2,key:'ts-r-1'}));
 // S1: a review registered before the suspension, and a review that is also one of its own reconciliations (pre-fix: accepted)
-rf.s1_review_older_than_suspension=await probe(w,tx=>tx`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${oldReviewA}::uuid,${[fx.A.recon1]}::uuid[],${vA2}::bigint,'ts-r-s1a')`);
-rf.s1_review_is_a_reconciliation=await probe(w,tx=>tx`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${fx.A.review}::uuid,${[fx.A.review,fx.A.recon1]}::uuid[],${vA2}::bigint,'ts-r-s1b')`);
+await settle();rf.s1_review_older_than_suspension=await probe(w,tx=>tx`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${oldReviewA}::uuid,${[fx.A.recon1]}::uuid[],${vA2}::bigint,'ts-r-s1a')`);
+await settle();rf.s1_review_is_a_reconciliation=await probe(w,tx=>tx`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${fx.A.review}::uuid,${[fx.A.review,fx.A.recon1]}::uuid[],${vA2}::bigint,'ts-r-s1b')`);
 rs.still_suspended=`${await state('A')}:${(await ver('A'))===vA2}`;
 await settle();
 const tA2=live();
@@ -371,7 +374,7 @@ await assert.rejects(admin.begin(async tx=>{
   await tx`UPDATE sas.owned_portfolio_membership SET effective_to=now()-interval '1 minute' WHERE id=${MEMBERSHIP}`;
   await tx`SET LOCAL session_replication_role = origin`;
   await tx`SET LOCAL ROLE c10_app_writer`;
-  rs.owned_membership_ended=await refusal(()=>tx.savepoint(sp=>sp`SELECT * FROM api.resume_tenant(${S('presB')},${B.T}::uuid,${live()},${fx.B.review}::uuid,${[fx.B.recon1]}::uuid[],${vB2}::bigint,'ts-r-b2')`));
+  await settle();rs.owned_membership_ended=await refusal(()=>tx.savepoint(sp=>sp`SELECT * FROM api.resume_tenant(${S('presB')},${B.T}::uuid,${live()},${fx.B.review}::uuid,${[fx.B.recon1]}::uuid[],${vB2}::bigint,'ts-r-b2')`));
   throw ROLLBACK;}),e=>e===ROLLBACK);
 results.resume=rs;
 
@@ -386,7 +389,7 @@ const codeOf=async id=>(await admin`SELECT reason_code FROM sas.support_access_a
   const reader=w2.begin(async tx=>{const [a]=await tx`SELECT * FROM api.support_access(${S('s2')},${A.T}::uuid,${A.R}::uuid,'diagnose')`;readerIn();await gate;
     const [b]=await tx`SELECT * FROM api.support_access(${S('s2')},${A.T}::uuid,${A.R}::uuid,'diagnose')`;return [a.audit_id,b.audit_id];});
   await inside;await settle();
-  const writer=psus('psusp','A',{reason:'race',v:await ver('A'),key:'ts-conc-1'}).execute();   // postgres.js queries are lazy: start it now
+  const writer=psus('psusp','A',{reason:'race',v:await ver('A'),at:await settle().then(live),key:'ts-conc-1'}).execute();   // postgres.js queries are lazy: start it now
   cc.reader_first_writer_waited=await waitBlocked();
   release();
   const ids=await reader;cc.reader_first_reader_saw=[await codeOf(ids[0]),await codeOf(ids[1])];
@@ -395,13 +398,13 @@ const codeOf=async id=>(await admin`SELECT reason_code FROM sas.support_access_a
 }
 // S1: the review of A's first resume, used again to lift this later suspension (pre-fix: accepted)
 {await settle();const v=await ver('A');
-rf.s1_review_already_used=await probe(w,tx=>tx`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${reviewA1}::uuid,${[fx.A.recon2]}::uuid[],${v}::bigint,'ts-r-s1c')`);}
+await settle();rf.s1_review_already_used=await probe(w,tx=>tx`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${reviewA1}::uuid,${[fx.A.recon2]}::uuid[],${v}::bigint,'ts-r-s1c')`);}
 fx.A.review=await freshReview('A','ts-a-review-r2');
 { // writer first: an open ResumeTenant holds the exclusive barrier; a reader started meanwhile waits and then sees the committed resume.
   let release;const gate=new Promise(r=>{release=r;});let resumed;const done=new Promise(r=>{resumed=r;});
   await settle();
   const v=await ver('A');
-  const writer=w.begin(async tx=>{const [r]=await tx`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${fx.A.review}::uuid,${[fx.A.recon2]}::uuid[],${v}::bigint,'ts-conc-2')`;
+  await settle();const writer=w.begin(async tx=>{const [r]=await tx`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${fx.A.review}::uuid,${[fx.A.recon2]}::uuid[],${v}::bigint,'ts-conc-2')`;
     resumed();await gate;return r.state;});
   await done;
   const reader=acc('s2','A',w2);
@@ -418,12 +421,12 @@ const pinnedKey=async call=>refusal(()=>admin.begin(async tx=>{
   await tx`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y) VALUES ('https://issuer.invalid','ts045','k1','ES256',
     decode('6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296','hex'),decode('4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5','hex'))`;
   await tx`SET LOCAL ROLE c10_app_writer`;await call(tx);}));
-vs.tenant_suspend=await pinnedKey(tx=>tx`SELECT * FROM api.suspend_tenant(${S('owner')},${A.T}::uuid,${A.R}::uuid,'x',${live()},${fx.A.policy}::uuid,NULL::bigint,'ts-u-1')`);
-vs.platform_suspend=await pinnedKey(tx=>tx`SELECT * FROM api.platform_suspend_tenant(${S('psusp')},${A.T}::uuid,'x',${live()},${fx.A.policy}::uuid,NULL::bigint,'ts-u-1')`);
-vs.resume=await pinnedKey(tx=>tx`SELECT * FROM api.resume_tenant(${S('presB')},${B.T}::uuid,${live()},${fx.B.review}::uuid,${[fx.B.recon1]}::uuid[],${vB2}::bigint,'ts-u-1')`);
+await settle();vs.tenant_suspend=await pinnedKey(tx=>tx`SELECT * FROM api.suspend_tenant(${S('owner')},${A.T}::uuid,${A.R}::uuid,'x',${live()},${fx.A.policy}::uuid,NULL::bigint,'ts-u-1')`);
+await settle();vs.platform_suspend=await pinnedKey(tx=>tx`SELECT * FROM api.platform_suspend_tenant(${S('psusp')},${A.T}::uuid,'x',${live()},${fx.A.policy}::uuid,NULL::bigint,'ts-u-1')`);
+await settle();vs.resume=await pinnedKey(tx=>tx`SELECT * FROM api.resume_tenant(${S('presB')},${B.T}::uuid,${live()},${fx.B.review}::uuid,${[fx.B.recon1]}::uuid[],${vB2}::bigint,'ts-u-1')`);
 vs.keys_left=(await admin`SELECT count(*)::int c FROM iam.subject_trust_key`)[0].c;
 results.verified_subject=vs;
-results.read_committed={platform_suspend_repeatable_read:await refusal(()=>w.begin('isolation level repeatable read',tx=>tx`SELECT * FROM api.platform_suspend_tenant(${S('psusp')},${A.T}::uuid,'x',${live()},${fx.A.policy}::uuid,NULL::bigint,'ts-rr')`)),
+await settle();results.read_committed={platform_suspend_repeatable_read:await refusal(()=>w.begin('isolation level repeatable read',tx=>tx`SELECT * FROM api.platform_suspend_tenant(${S('psusp')},${A.T}::uuid,'x',${live()},${fx.A.policy}::uuid,NULL::bigint,'ts-rr')`)),
   tenant_suspend_serializable:await refusal(()=>w.begin('isolation level serializable',tx=>tx`SELECT * FROM api.suspend_tenant(${S('owner')},${A.T}::uuid,${A.R}::uuid,'x',${live()},${fx.A.policy}::uuid,NULL::bigint,'ts-rr')`))};
 
 // ===================================== dead M039 marker (provisioner role reshaped): the platform branch fails closed =====================================
@@ -433,7 +436,7 @@ try{
   md.live_marker=(await admin`SELECT foundation.live_synthetic_marker() m`)[0].m===null?'dead':'live';
   md.resume_owned=await refusal(()=>resume('presB','B',{v:vB2,key:'ts-d-1'}));
   md.platform_suspend_independent=await refusal(()=>psus('psusp','A',{key:'ts-d-1'}));
-  md.tenant_branch_unaffected=await refusal(()=>w.begin(async tx=>{const [r]=await tx`SELECT * FROM api.suspend_tenant(${S('owner')},${A.T}::uuid,${A.R}::uuid,'x',${live()},${fx.A.policy}::uuid,NULL::bigint,'ts-d-1')`;
+  await settle();md.tenant_branch_unaffected=await refusal(()=>w.begin(async tx=>{const [r]=await tx`SELECT * FROM api.suspend_tenant(${S('owner')},${A.T}::uuid,${A.R}::uuid,'x',${live()},${fx.A.policy}::uuid,NULL::bigint,'ts-d-1')`;
     if(r.state!=='SUSPENDED')throw new Error('not suspended');throw ROLLBACK;})).then(r=>r==='undefined'||r==='rollback'?'SUSPENDED_THEN_ROLLED_BACK':r);
 } finally { await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN'); }
 md.live_again=(await admin`SELECT foundation.live_synthetic_marker() m`)[0].m!==null;
@@ -442,7 +445,7 @@ results.marker_death=md;
 
 // =================== class-unresolved X: a tenant-administrator suspension is HELD (review fix S3: it could never be resumed) ===================
 const ux={};
-rf.s3_tenant_admin_suspend_of_unclassified=await probe(w,tx=>tx`SELECT * FROM api.suspend_tenant(${S('owner')},${X.T}::uuid,${X.R}::uuid,'x',${live()},${fx.X.policy}::uuid,${vX}::bigint,'ts-x-1')`);
+await settle();rf.s3_tenant_admin_suspend_of_unclassified=await probe(w,tx=>tx`SELECT * FROM api.suspend_tenant(${S('owner')},${X.T}::uuid,${X.R}::uuid,'x',${live()},${fx.X.policy}::uuid,${vX}::bigint,'ts-x-1')`);
 ux.tenant_admin_suspend=rf.s3_tenant_admin_suspend_of_unclassified;
 ux.nothing_written=`${await state('X')}:${await events('X')}:${await revocations('X')}`;
 results.unresolved_class=ux;
@@ -461,7 +464,7 @@ await admin.begin(async tx=>{                                            // NON-
 });
 await platformGrant(admin,root,{principal:P.presL,capability:'ResumeTenant',tenant:L.T});
 const evL=await seedEvidence(L.T,L.R,old,{key:'ts-l-review',body:'{"review":"l"}'});
-nh.resume_writer=await refusal(()=>w`SELECT * FROM api.resume_tenant(${S('presL')},${L.T}::uuid,${live()},${evL.artifact}::uuid,${[evL.artifact]}::uuid[],1::bigint,'ts-l-1')`);
+await settle();nh.resume_writer=await refusal(()=>w`SELECT * FROM api.resume_tenant(${S('presL')},${L.T}::uuid,${live()},${evL.artifact}::uuid,${[evL.artifact]}::uuid[],1::bigint,'ts-l-1')`);
 nh.forged_resume_event=await refusal(()=>admin`INSERT INTO sas.tenant_lifecycle (id,tenant_id,seq,kind,effective_at,observed_at,review_id,reconciliation_ids,resume_basis_kind,resume_basis_ref,
     branch,actor_id,platform_grant_id,root_trust_record_id,tenant_version,idempotency_key,payload_hash)
   SELECT gen_random_uuid(),${L.T},1,'RESUME',now(),now(),${evL.artifact},ARRAY[${evL.artifact}::uuid],'OWNED_MEMBERSHIP',gen_random_uuid(),'PLATFORM',${P.presL},g.id,${root.id},2,'ts-forged-l',${'0'.repeat(64)}
@@ -531,7 +534,7 @@ const s2={};
   await entered;
   const v=await ver('A');
   const order=[];
-  const res=resume('presA','A',{review:rv,recon:[fx.A.recon1],v,key:'ts-r-s2a'}).execute();
+  const res=resume('presA','A',{review:rv,recon:[fx.A.recon1],v,at:await settle().then(live),key:'ts-r-s2a'}).execute();
   res.then(()=>order.push('resume'),()=>order.push('resume'));renewal.then(()=>order.push('renewal'),()=>order.push('renewal'));
   s2.renewal_first_resume_wait=await waitLock(res);
   release();
@@ -546,7 +549,7 @@ const s2={};
   const rv=await freshReview('A','ts-a-review-s2b');const ren=await renewPrep(90);
   const v=await ver('A');
   let release;const gate=new Promise(r=>{release=r;});let inside;const entered=new Promise(r=>{inside=r;});
-  const resumed=w.begin(async tx=>{const [r]=await tx`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${rv}::uuid,${[fx.A.recon2]}::uuid[],${v}::bigint,'ts-r-s2b')`;
+  await settle();const resumed=w.begin(async tx=>{const [r]=await tx`SELECT * FROM api.resume_tenant(${S('presA')},${A.T}::uuid,${live()},${rv}::uuid,${[fx.A.recon2]}::uuid[],${v}::bigint,'ts-r-s2b')`;
     inside();await gate;return r.state;});
   await entered;
   const renewal=renewCall(w,ren,'ts-renew-s2b').execute();
