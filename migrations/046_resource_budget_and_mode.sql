@@ -299,7 +299,7 @@ BEGIN
     SELECT count(*), max(v.reviewed_at) INTO n, last_at FROM sas.resource_policy_review v
      WHERE v.request_id=NEW.request_id AND v.decision='APPROVE' AND v.reviewer_id<>r.requested_by AND v.reviewed_at<r.valid_until;
     -- applied while the review window the reviewers approved is still open (an approval is not a standing licence)
-    IF r.id IS NOT NULL AND NEW.effective_from > r.valid_until THEN
+    IF r.id IS NOT NULL AND NEW.effective_from >= r.valid_until THEN
         RAISE EXCEPTION 'resource_policy_review_window_closed' USING ERRCODE='23514';
     END IF;
     IF r.id IS NULL OR n < r.required_reviewer_count
@@ -588,6 +588,8 @@ END $$;
 
 -- 7. Writers and readers (platform branch only; verified subject first; READ COMMITTED; database clock).
 -- Lock order: the platform resource-policy lock (exclusive for a policy change, shared for evaluations and mode changes) before any other lock.
+-- Then: evaluation = budget key, project evaluation lock; mode change = project evaluation lock, project mode lock, mode key. Only the
+-- project evaluation lock is shared by both, and neither waits on it while holding a lock the other takes after it (no cycle).
 
 -- ConfigureResourcePolicy request.
 CREATE FUNCTION api.request_resource_policy(p_subject text, p_warn_at_pct integer, p_restrict_at_pct integer, p_critical_at_pct integer,
@@ -681,7 +683,7 @@ BEGIN
     cur := sas.resource_policy_newest();
     IF r.prior_policy_id IS DISTINCT FROM cur.id THEN RAISE EXCEPTION 'resource_policy_stale' USING ERRCODE='23514'; END IF;
     -- an approval is not a standing licence: applied only while the review window the reviewers approved is open
-    IF at > r.valid_until THEN RAISE EXCEPTION 'resource_policy_review_window_closed' USING ERRCODE='23514'; END IF;
+    IF at >= r.valid_until THEN RAISE EXCEPTION 'resource_policy_review_window_closed' USING ERRCODE='23514'; END IF;
     INSERT INTO sas.resource_degradation_policy (id,version_no,warn_at_pct,restrict_at_pct,critical_at_pct,max_measurement_age_minutes,required_reviewer_count,
                                                  supersedes_id,request_id,actor_id,platform_grant_id,isolation_marker_id,effective_from)
       VALUES (pid,coalesce(cur.version_no,0)+1,(r.payload->>'warn_at_pct')::int,(r.payload->>'restrict_at_pct')::int,(r.payload->>'critical_at_pct')::int,
@@ -711,7 +713,7 @@ BEGIN
       SELECT 'REQUEST'::text, r.id, NULL::integer, (r.payload->>'warn_at_pct')::int, (r.payload->>'restrict_at_pct')::int, (r.payload->>'critical_at_pct')::int,
              (r.payload->>'max_measurement_age_minutes')::int, r.required_reviewer_count,
              CASE WHEN EXISTS (SELECT FROM sas.resource_policy_review v WHERE v.request_id=r.id AND v.decision='REJECT') THEN 'REJECTED'
-                  WHEN r.valid_until < clock_timestamp() THEN 'EXPIRED'        -- an expired request can no longer be reviewed or applied
+                  WHEN r.valid_until <= clock_timestamp() THEN 'EXPIRED'        -- an expired request can no longer be reviewed or applied
                   WHEN (SELECT count(*) FROM sas.resource_policy_review v WHERE v.request_id=r.id AND v.decision='APPROVE') >= r.required_reviewer_count THEN 'APPROVED'
                   ELSE 'PENDING' END, r.created_at
         FROM sas.resource_policy_request r WHERE NOT EXISTS (SELECT FROM sas.resource_degradation_policy p WHERE p.request_id=r.id)
@@ -740,10 +742,12 @@ BEGIN
         OR (b.environment=p_environment AND b.provider=p_provider AND b.project_ref=p_project_ref AND b.measured_at=p_measured_at)
      ORDER BY (b.idempotency_key=p_idempotency_key) DESC LIMIT 1;
     IF prior.id IS NOT NULL THEN
-        -- same key or same source identity (project + instant): the recorded outcome for the same actor and payload, else a conflict
+        -- same key: the recorded outcome for the same actor and payload, else a conflict; same source identity (project + instant) under
+        -- another key: that measurement is already evaluated (one receipt per project and instant)
+        IF prior.idempotency_key IS DISTINCT FROM p_idempotency_key THEN
+            RAISE EXCEPTION 'resource_measurement_already_evaluated' USING ERRCODE='23505'; END IF;
         IF prior.actor_id <> a.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
-        IF prior.payload_hash <> h OR prior.idempotency_key IS DISTINCT FROM p_idempotency_key THEN
-            RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
+        IF prior.payload_hash <> h THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
         RETURN QUERY SELECT prior.id, prior.resource_mode, true; RETURN;
     END IF;
     IF p_idempotency_key IS NULL OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN RAISE EXCEPTION 'idempotency_key_required' USING ERRCODE='23514'; END IF;
@@ -779,6 +783,10 @@ BEGIN
                                               'expected_version',p_expected_version));
     SELECT * INTO b FROM sas.resource_budget x WHERE x.id=p_budget_receipt;
     IF b.id IS NULL THEN RAISE EXCEPTION 'resource_budget_receipt_unknown' USING ERRCODE='23503'; END IF;
+    -- The project's evaluation lock first (the same lock and order as api.evaluate_resource_budget: policy, then project): an evaluation of
+    -- this project in flight is committed (or rolled back) before the newest-receipt floor below is judged, so the floor is never
+    -- check-then-act against an uncommitted newer receipt. Then the mode lock and the key lock (evaluations never take them).
+    PERFORM pg_advisory_xact_lock(hashtextextended('sas.resource_budget_project:'||jsonb_build_array(b.environment,b.provider,b.project_ref)::text, 0));
     PERFORM pg_advisory_xact_lock(hashtextextended('sas.resource_mode_project:'||jsonb_build_array(b.environment,b.provider,b.project_ref)::text, 0));
     PERFORM pg_advisory_xact_lock(hashtextextended('sas.resource_mode_key:'||coalesce(p_idempotency_key,''), 0));
     at := clock_timestamp();
