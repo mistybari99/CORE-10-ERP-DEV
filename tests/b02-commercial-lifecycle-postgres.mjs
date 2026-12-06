@@ -481,16 +481,16 @@ results.marker_death=md;
 const su={};
 su.s6_cancelled=await cancel(S6,plans.freeA2,'su-s6-end');
 // second review M1/C1 fixtures: XA is CANCELLED and XB SUSPENDED, both with short spans that end before the tenant is suspended. A cut-over
-// before the current row's start (inside the live tolerance) is refused by name, with a valid approval that is then used for the real cut.
+// at the current row's start (inside the live tolerance and the plan's effective window, also on a fast runner) is refused by name, with a valid approval that is then used for the real cut.
 const XA=uuid(),endA=new Date(Date.now()+30000),stA=live();
 await run1({sub:XA,tr:'ACTIVATE_FREE',plan:plans.freeA2,start:stA,end:endA,ver:0},'su-xa-a');
 const cA={sub:XA,tr:'CANCEL',plan:plans.freeA2,end:endA,ver:1},apA=await approve(await digest(I.T,cA));
-su.cancel_cut_before_current_term_start=await refusal(()=>tps(I.T,I.R,{...cA,start:new Date(stA.getTime()-1000)},apA,'su-xa-c0'));
+su.cancel_cut_before_current_term_start=await refusal(()=>tps(I.T,I.R,{...cA,start:stA},apA,'su-xa-c0'));
 su.xa_cancel=shape((await tps(I.T,I.R,{...cA,start:live()},apA,'su-xa-c'))[0]);
 const XB=uuid(),endB=new Date(Date.now()+25000),stB=live();
 await run1({sub:XB,tr:'ACTIVATE_FREE',plan:plans.freeA2,start:stB,end:endB,ver:0},'su-xb-a');
 const sB={sub:XB,tr:'SUSPEND',plan:plans.freeA2,end:endB,ver:1},apB=await approve(await digest(I.T,sB));
-su.suspend_cut_before_current_term_start=await refusal(()=>tps(I.T,I.R,{...sB,start:new Date(stB.getTime()-1000)},apB,'su-xb-s0'));
+su.suspend_cut_before_current_term_start=await refusal(()=>tps(I.T,I.R,{...sB,start:stB},apB,'su-xb-s0'));
 su.xb_suspend=shape((await tps(I.T,I.R,{...sB,start:live()},apB,'su-xb-s'))[0]);
 await sleep(Math.max(0,endB.getTime()-Date.now()+300));      // C-275: XB's suspended span is live until endB
 const XL=uuid(),endL=new Date(Date.now()+15000);
