@@ -1027,6 +1027,7 @@
    "audience_array_with": "OK",
    "is_anonymous_false": "OK",
    "no_iat": "OK",
+   "role_authenticated": "OK",
    "typ_jwt": "OK"
   },
   "compatibility": {
@@ -1049,6 +1050,9 @@
    "change_point": "23514",
    "delete": "23514",
    "pinned_at_server_stamped": true,
+   "same_issuer_rotation_key": "OK",
+   "second_audience": "23514",
+   "second_issuer": "23514",
    "truncate": "23514"
   },
   "refused_tokens": {
@@ -1056,15 +1060,20 @@
    "alg_hs256": "header",
    "alg_none": "malformed",
    "anonymous": "anonymous",
+   "aud_null": "audience",
+   "aud_number": "audience",
    "audience_array_without": "audience",
    "crit_header": "header",
    "duplicate_sub": "malformed",
    "embedded_jwk": "header",
    "empty_subject": "subject",
+   "exp_absurd": "time_claims",
    "expired": "expired",
+   "iat_negative": "time_claims",
    "issued_in_future": "not_yet_valid",
    "lifetime_over_24h": "lifetime",
    "nil_session": "session",
+   "no_aud": "audience",
    "no_exp": "time_claims",
    "no_session": "session",
    "no_subject": "subject",
@@ -1073,6 +1082,7 @@
    "not_yet_valid": "not_yet_valid",
    "other_key_same_kid": "signature",
    "oversized": "malformed",
+   "role_service": "role",
    "swapped_signature_halves": "signature",
    "tampered_payload": "signature",
    "tampered_signature": "signature",
@@ -1087,6 +1097,10 @@
    "required": "t",
    "restored_binding_usable": "0",
    "unbound_call": "refused"
+  },
+  "retention": {
+   "expired_removed": "OK",
+   "live_removed": "23514"
   },
   "retired": {
    "bind_with_retired_key": "unknown_key",
