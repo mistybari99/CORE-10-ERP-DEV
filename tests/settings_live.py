@@ -41,11 +41,11 @@ try:
         expect(panel.locator("#settings-submit")).to_be_enabled()
         # Mandatory review: the alternative (maker-checker off) stays disabled; the browser cannot waive review.
         expect(panel.locator('input[value="independent.not_required"]')).to_be_disabled()
-        # Local validation first: an empty submit sends nothing and shows six errors.
+        # Local validation first: an empty submit sends nothing and shows seven errors (M041 adds the reviewer count).
         posts = []
         page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
         panel.locator("#settings-submit").click()
-        expect(panel.locator("#settings-errors li")).to_have_count(6)
+        expect(panel.locator("#settings-errors li")).to_have_count(7)
         assert posts == [], posts
         panel.locator("input[name=independent][value='independent.required']").check()
         panel.locator("input[name=threshold_amount]").fill("2500"); panel.locator("input[name=currency]").fill("XTS")

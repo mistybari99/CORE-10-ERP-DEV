@@ -85,7 +85,7 @@ def exercise_settings_flow(directory, node, credentials):
                 expect(panel.locator('input[value="independent.not_required"]')).to_be_disabled()  # mandatory review cannot be waived
                 before = len(posts)
                 panel.locator("#settings-submit").click()
-                expect(panel.locator("#settings-errors li")).to_have_count(6)
+                expect(panel.locator("#settings-errors li")).to_have_count(7)
                 assert len(posts) == before  # invalid input sends nothing
                 panel.locator("input[name=independent][value='independent.required']").check()
                 panel.locator("input[name=threshold_amount]").fill("2500")

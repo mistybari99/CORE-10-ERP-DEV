@@ -40,7 +40,7 @@ with sync_playwright() as engine:
         sent = []
         page.on('request', lambda r: sent.append(r.url) if r.method != 'GET' else None)
         panel.get_by_role('button',name='Check values').click()
-        expect(panel.locator('#settings-errors li')).to_have_count(6)
+        expect(panel.locator('#settings-errors li')).to_have_count(7)
         for live in ('#settings-workspace','#settings-load','#settings-submit','#settings-withdraw'): expect(panel.locator(live)).to_be_hidden()
         panel.locator('input[name=independent][value="independent.required"]').check()
         panel.locator('input[name=threshold_amount]').fill('42'); panel.locator('input[name=currency]').fill('XTS')
