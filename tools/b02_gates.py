@@ -548,10 +548,24 @@ register('support_site_close_postgres', [], {
      'read': {'current': {'version_no': 1, 'mode': 'REVERSIBLE'}, 'versions': 1, 'open_requests': [['TERMINAL', 'SUBMITTED']]},
      'read_by_reviewer': 'REVERSIBLE',
      'read_without_authority': '42501'}),
-    'db_guard': _eq({'direct_insert_reused_request': '23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest '
-                                     'version',
+    'db_guard': _eq({'direct_row_baseline': 'ACCEPTED_THEN_ROLLED_BACK',
      'direct_insert_unapproved_request': '23514:a support lifecycle version requires its own approved, independently reviewed request extending the '
                                          'newest version',
+     'direct_insert_approval_of_other_request': '23514:a support lifecycle version requires its own approved, independently reviewed request extending '
+                                                'the newest version',
+     'direct_insert_reused_request': '23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest '
+                                     'version',
+     'direct_insert_other_actor': '23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest '
+                                  'version',
+     'direct_insert_other_action_decision': '23514:a support lifecycle version requires its own approved, independently reviewed request extending the '
+                                            'newest version',
+     'direct_insert_payload_mismatch': '23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest '
+                                       'version',
+     'direct_insert_version_gap': '23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest '
+                                  'version',
+     'apply_after_review_window': '23514:support_lifecycle_review_window_closed',
+     'direct_insert_after_review_window': '23514:a support lifecycle version requires its own approved, independently reviewed request extending the '
+                                          'newest version',
      'update': '23514',
      'delete': '23514',
      'truncate': '0A000',
@@ -620,6 +634,7 @@ register('support_site_close_postgres', [], {
      'grant_on_closed_site': '23503:support_scope_not_current_in_tenant',
      'reextend_scope': '23514:closed_site_scope_is_final',
      'delete_scope': '23514:closed_site_scope_is_final',
+     'new_scope_for_closed_site': '23514:closed_site_scope_is_final',
      'definer_ends_business_scope_rows': '0',
      'business_close_with_open_site': '23514',
      'paused_grant_kept': None,

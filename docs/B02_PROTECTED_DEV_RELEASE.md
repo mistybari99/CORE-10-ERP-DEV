@@ -191,6 +191,11 @@ Local and synthetic only: 042 is not applied to Protected DEV and needs its own 
   `support-lifecycle-request`, `support-lifecycle-apply`, votes through `vote`; settings UI panel in BN, ENG_BNG and EN). Each grant binds the
   version in force when it is made; a later change never alters an open grant. Grants made before 042 follow REVERSIBLE (disclosed).
   Floors, not switches: consent evidence, the 72 hour expiry ceiling, granter authority, scope chain, CLOSE always revokes, revocation is final.
+  An approved request must be applied before its review window closes (`support_lifecycle_review_window_closed`); the database guard binds
+  every version row to its own approved request, an approval of that request, the requester's own ConfigureSupportLifecycle decision and the
+  open window. A closed site can never get a new SITE scope.
+  Deferred (cosmetic, D-M042-01): PauseSite/CloseSite, RevokeSupport and the D1 apply take the tenant's exclusive authority barrier before
+  the authority check (the 036 publish pattern), so a caller with no authority there can hold it until its transaction ends.
 
 Evidence: `tests/b02-support-site-close-postgres.mjs` (receipt gate `support_site_close_postgres`, exact values; one fixture per branch and
 per switch), `tests/b02-exit-postgres.mjs` (each granting tenant configured REVERSIBLE through the reviewed pipeline; grant on a paused site

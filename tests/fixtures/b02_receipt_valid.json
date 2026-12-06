@@ -1278,6 +1278,7 @@
     "v": null
    },
    "history_append_only": "23514",
+   "new_scope_for_closed_site": "23514:closed_site_scope_is_final",
    "no_authority": "42501:authority held",
    "not_live": "23514:effective_time_not_live",
    "pause_after_close": "23514:site_state_does_not_allow_pause",
@@ -1348,11 +1349,19 @@
    "unknown_subject": "42501:authority held"
   },
   "db_guard": {
+   "apply_after_review_window": "23514:support_lifecycle_review_window_closed",
    "delete": "23514",
    "direct_grant_unbound": "23514:a support grant must bind the support lifecycle version in force when it is granted",
    "direct_grant_wrong_mode": "23514:a support grant must bind the support lifecycle version in force when it is granted",
+   "direct_insert_after_review_window": "23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest version",
+   "direct_insert_approval_of_other_request": "23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest version",
+   "direct_insert_other_action_decision": "23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest version",
+   "direct_insert_other_actor": "23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest version",
+   "direct_insert_payload_mismatch": "23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest version",
    "direct_insert_reused_request": "23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest version",
    "direct_insert_unapproved_request": "23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest version",
+   "direct_insert_version_gap": "23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest version",
+   "direct_row_baseline": "ACCEPTED_THEN_ROLLED_BACK",
    "grant_bound": {
     "m": "REVERSIBLE",
     "v": 1

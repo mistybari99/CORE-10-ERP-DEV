@@ -57,7 +57,8 @@ CREATE INDEX support_lifecycle_decision_fk ON sas.support_lifecycle_setting (ten
 CREATE INDEX support_lifecycle_actor_fk ON sas.support_lifecycle_setting (actor_id);
 
 -- Every writer, not only api.apply_support_lifecycle: a version exists only as the outcome of its own approved, independently reviewed
--- ConfigureSupportLifecycle request at the tenant root, applied by that request's requester, extending exactly the newest version.
+-- ConfigureSupportLifecycle request at the tenant root, applied by that request's requester under their own ConfigureSupportLifecycle
+-- decision before the request's review window closes, extending exactly the newest version.
 CREATE FUNCTION sas.require_reviewed_support_lifecycle() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE r pol.action_request%ROWTYPE; d pol.review_decision%ROWTYPE; prev sas.support_lifecycle_setting%ROWTYPE;
@@ -70,7 +71,12 @@ BEGIN
        OR r.payload IS DISTINCT FROM jsonb_strip_nulls(jsonb_build_object('family_key','SUPPORT_LIFECYCLE','suspension_mode',NEW.suspension_mode,'prior_setting_id',NEW.supersedes_id))
        OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=NEW.tenant_id AND s.id=NEW.scope_id AND s.scope_kind='TENANT')
        OR NEW.version_no<>coalesce(prev.version_no,0)+1 OR NEW.supersedes_id IS DISTINCT FROM prev.id
-       OR NEW.effective_from<d.reviewed_at OR NEW.effective_from>clock_timestamp() OR NEW.effective_from<coalesce(prev.effective_from,'-infinity') THEN
+       OR NEW.effective_from<d.reviewed_at OR NEW.effective_from>clock_timestamp() OR NEW.effective_from<coalesce(prev.effective_from,'-infinity')
+       -- applied while the review window the reviewers approved is still open (an approval is not a standing licence)
+       OR NEW.effective_from > coalesce((SELECT b.valid_until FROM pol.review_intent_binding b WHERE b.tenant_id=r.tenant_id AND b.request_id=r.id),'-infinity')
+       -- bound to the applier's own allowed ConfigureSupportLifecycle decision at this tenant root
+       OR NOT EXISTS (SELECT FROM iam.scope_decision x WHERE x.tenant_id=NEW.tenant_id AND x.id=NEW.authority_decision_id AND x.principal_id=NEW.actor_id
+                        AND x.action_key='ConfigureSupportLifecycle' AND x.allowed AND x.scope_id=NEW.scope_id) THEN
         RAISE EXCEPTION 'a support lifecycle version requires its own approved, independently reviewed request extending the newest version' USING ERRCODE='23514';
     END IF;
     RETURN NEW;
@@ -292,11 +298,17 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
     FROM (SELECT NULL) x LEFT JOIN org.site s ON s.tenant_id=p_tenant AND s.id=p_site
 $$;
 
--- A closed site's SITE scope is final: it can be ended earlier but never re-extended, re-opened, re-started or deleted by anyone (the
+-- A closed site's SITE scope is final: it can be ended earlier but never re-extended, re-opened, re-started, replaced by a new SITE scope
+-- or deleted by anyone (the
 -- trigger also binds the database owner; only DDL that drops it could bypass it).
 CREATE FUNCTION org.closed_site_scope_final() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
+    IF TG_OP = 'INSERT' THEN
+        IF EXISTS (SELECT FROM org.site_lifecycle l WHERE l.tenant_id=NEW.tenant_id AND l.site_id=NEW.site_id AND l.kind='CLOSE') THEN
+            RAISE EXCEPTION 'closed_site_scope_is_final' USING ERRCODE='23514'; END IF;
+        RETURN NEW;
+    END IF;
     IF EXISTS (SELECT FROM org.site_lifecycle l WHERE l.tenant_id=OLD.tenant_id AND l.site_id=OLD.site_id AND l.kind='CLOSE')
        AND (TG_OP = 'DELETE' OR NEW.valid_to IS NULL OR NEW.valid_from IS DISTINCT FROM OLD.valid_from
             OR (OLD.valid_to IS NOT NULL AND NEW.valid_to > OLD.valid_to)) THEN
@@ -307,6 +319,8 @@ END $$;
 REVOKE ALL ON FUNCTION org.closed_site_scope_final() FROM PUBLIC;
 CREATE TRIGGER closed_site_scope_final BEFORE UPDATE OF valid_from, valid_to OR DELETE ON iam.scope_registry
     FOR EACH ROW WHEN (OLD.scope_kind = 'SITE') EXECUTE FUNCTION org.closed_site_scope_final();
+CREATE TRIGGER closed_site_scope_no_new BEFORE INSERT ON iam.scope_registry
+    FOR EACH ROW WHEN (NEW.scope_kind = 'SITE') EXECUTE FUNCTION org.closed_site_scope_final();
 
 -- The definer may END a SITE scope (valid_to only; tenant, entity and business scopes stay outside its reach).
 GRANT UPDATE (valid_to) ON iam.scope_registry TO c10_definer;
@@ -557,8 +571,9 @@ BEGIN
     RETURN QUERY SELECT * FROM api._open_request(p_subject,p_tenant,p_scope,'ConfigureSupportLifecycle',payload,p_valid_until,q,rt.policy_version_id,NULL::uuid,rt.route_digest);
 END $$;
 
--- Apply: only the request's own requester, with current authority, after independent approval, while the prior setting it names is still the
--- newest one (a stale approval never overwrites a newer configuration). The exclusive barrier orders it against every GrantSupport.
+-- Apply: only the request's own requester, with current authority, after independent approval, before the review window the reviewers
+-- approved closes (an old approval is not a standing licence), while the prior setting it names is still the newest one (a stale
+-- approval never overwrites a newer configuration). The exclusive barrier orders it against every GrantSupport.
 CREATE FUNCTION api.apply_support_lifecycle(p_subject text, p_tenant uuid, p_scope uuid, p_request uuid)
 RETURNS TABLE (setting_id uuid, version_no integer, suspension_mode text, effective_from timestamptz)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -579,6 +594,8 @@ BEGIN
         RAISE EXCEPTION 'support_lifecycle_request_used' USING ERRCODE='23514'; END IF;
     SELECT * INTO cur FROM sas.support_lifecycle_setting s WHERE s.tenant_id=p_tenant ORDER BY s.version_no DESC LIMIT 1;
     IF (r.payload->>'prior_setting_id') IS DISTINCT FROM cur.id::text THEN RAISE EXCEPTION 'support_lifecycle_stale' USING ERRCODE='23514'; END IF;
+    IF at > coalesce((SELECT b.valid_until FROM pol.review_intent_binding b WHERE b.tenant_id=p_tenant AND b.request_id=r.id),'-infinity') THEN
+        RAISE EXCEPTION 'support_lifecycle_review_window_closed' USING ERRCODE='23514'; END IF;
     SELECT * INTO d FROM pol.review_decision x WHERE x.tenant_id=p_tenant AND x.request_id=r.id AND x.decision='APPROVE' ORDER BY x.reviewed_at DESC, x.version DESC LIMIT 1;
     INSERT INTO sas.support_lifecycle_setting (id,tenant_id,scope_id,version_no,suspension_mode,supersedes_id,request_id,approval_id,actor_id,authority_decision_id,effective_from)
       VALUES (sid,p_tenant,p_scope,coalesce(cur.version_no,0)+1,r.payload->>'suspension_mode',cur.id,r.id,d.id,w.actor_id,w.authority_decision_id,at);

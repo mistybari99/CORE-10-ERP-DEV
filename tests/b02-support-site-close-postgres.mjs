@@ -18,7 +18,7 @@ import postgres from 'postgres';
 import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {createApprovalSettingsService} from '../src/approval-settings.ts';
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../src/restricted-runtime-postgres.ts';
-import {seedPlan,world,DAY} from './lib-settings-flow.mjs';
+import {seedPlan,world,DAY,decideFor} from './lib-settings-flow.mjs';
 import {supportHarness} from './b02-synthetic-harness.mjs';
 
 const [mode,socketDir,database]=process.argv.slice(2);
@@ -140,21 +140,46 @@ results.configure=cf;
 // ================= db_guard: every writer =================
 const dg={};
 const setting1=(await admin`SELECT * FROM sas.support_lifecycle_setting WHERE tenant_id=${A.T} AND version_no=1`)[0];
-const forged={...setting1,id:uuid(),version_no:2,supersedes_id:setting1.id,suspension_mode:'TERMINAL',effective_from:new Date()};
-dg.direct_insert_reused_request=await refusal(()=>admin`INSERT INTO sas.support_lifecycle_setting ${admin(forged)}`);
-dg.direct_insert_unapproved_request=await refusal(()=>admin`INSERT INTO sas.support_lifecycle_setting ${admin({...forged,request_id:pendingTerminal.requestId})}`);
+// A direct row that the trigger ACCEPTS (proved by inserting it and rolling back), then one condition changed per case, so each refusal
+// is that condition's own. gq: approved TERMINAL request extending v1; gq2: same payload with one vote only; gw: approved, window closed.
+const gq=await request('TERMINAL');await H.vote('rev1',gq.requestId);await H.vote('rev2',gq.requestId);
+const gq2=await request('TERMINAL');await H.vote('rev1',gq2.requestId);
+const gwUntil=new Date(Date.now()+4000);
+const gw=await rt.life.requestSupportLifecycle({authorization:tok('owner'),tenantId:A.T,scopeId:A.R,mode:'TERMINAL',reviewUntil:gwUntil});
+await H.vote('rev1',gw.requestId);await H.vote('rev2',gw.requestId);
+const approvalOf=async id=>(await admin`SELECT id FROM pol.review_decision WHERE request_id=${id} AND decision='APPROVE' ORDER BY reviewed_at DESC, version DESC LIMIT 1`)[0].id;
+const decide=decideFor(admin,A,P);
+const ROLLBACK=new Error('rollback');
+const directRow=over=>refusal(()=>admin.begin(async tx=>{
+  const [{t}]=await tx`SELECT clock_timestamp() t`;
+  await tx`INSERT INTO sas.support_lifecycle_setting ${tx({id:uuid(),tenant_id:A.T,scope_id:A.R,version_no:2,suspension_mode:'TERMINAL',supersedes_id:setting1.id,
+    request_id:gq.requestId,approval_id:await approvalOf(gq.requestId),actor_id:P.owner,authority_decision_id:setting1.authority_decision_id,effective_from:t,...over})}`;
+  throw ROLLBACK;}).catch(e=>{if(e===ROLLBACK)return 'ACCEPTED_THEN_ROLLED_BACK';throw e;}));
+dg.direct_row_baseline=await directRow({});
+dg.direct_insert_unapproved_request=await directRow({request_id:gq2.requestId,approval_id:await approvalOf(gq2.requestId)});
+dg.direct_insert_approval_of_other_request=await directRow({approval_id:setting1.approval_id});
+// a used request names the version it extended, so it can never extend a newer one (UNIQUE (tenant_id, request_id) also holds)
+dg.direct_insert_reused_request=await directRow({request_id:setting1.request_id,approval_id:setting1.approval_id});
+dg.direct_insert_other_actor=await directRow({actor_id:P.admin2,authority_decision_id:await decide('admin2','ConfigureSupportLifecycle')});
+dg.direct_insert_other_action_decision=await directRow({authority_decision_id:await decide('owner','ReviewAction')});
+dg.direct_insert_payload_mismatch=await directRow({suspension_mode:'REVERSIBLE'});
+dg.direct_insert_version_gap=await directRow({version_no:3});
+while(Date.now()<gwUntil.getTime()+300)await sleep(100);
+dg.apply_after_review_window=await refusal(()=>apply(gw.requestId));
+dg.direct_insert_after_review_window=await directRow({request_id:gw.requestId,approval_id:await approvalOf(gw.requestId)});
 dg.update=await code(()=>admin`UPDATE sas.support_lifecycle_setting SET suspension_mode='TERMINAL'`);
 dg.delete=await code(()=>admin`DELETE FROM sas.support_lifecycle_setting`);
 dg.truncate=await code(()=>admin`TRUNCATE sas.support_lifecycle_setting`);
 dg.request_payload_extra_key=await refusal(()=>admin.begin(async tx=>{
   const r=(await tx`SELECT * FROM pol.action_request WHERE id=${rq.requestId}`)[0];
-  await tx`INSERT INTO pol.action_request ${tx({...r,id:uuid(),payload:{...r.payload,extra:true},state:'SUBMITTED',created_at:new Date(),updated_at:new Date(),version:1})}`;}));
+  const at=new Date();   // one instant for both columns (a new request must have updated_at = created_at)
+  await tx`INSERT INTO pol.action_request ${tx({...r,id:uuid(),payload:{...r.payload,extra:true},state:'SUBMITTED',created_at:at,updated_at:at,version:1})}`;}));
 const gV1=(await grant(A.R,{key:'k-root-v1'}))[0];
 dg.grant_bound=await bound(gV1.support_grant_id);
 dg.direct_grant_unbound=await refusal(()=>admin.begin(async tx=>{const g=(await tx`SELECT * FROM sas.support_grant WHERE id=${gV1.support_grant_id}`)[0];
-  await tx`INSERT INTO sas.support_grant ${tx({...g,id:uuid(),idempotency_key:'k-forged',lifecycle_setting_id:null,suspension_mode:null,created_at:new Date(),updated_at:new Date(),expires_at:new Date(Date.now()+3600_000)})}`;}));
+  const at=new Date();await tx`INSERT INTO sas.support_grant ${tx({...g,id:uuid(),idempotency_key:'k-forged',lifecycle_setting_id:null,suspension_mode:null,created_at:at,updated_at:at,expires_at:new Date(Date.now()+3600_000)})}`;}));
 dg.direct_grant_wrong_mode=await refusal(()=>admin.begin(async tx=>{const g=(await tx`SELECT * FROM sas.support_grant WHERE id=${gV1.support_grant_id}`)[0];
-  await tx`INSERT INTO sas.support_grant ${tx({...g,id:uuid(),idempotency_key:'k-forged2',suspension_mode:'TERMINAL',created_at:new Date(),updated_at:new Date(),expires_at:new Date(Date.now()+3600_000)})}`;}));
+  const at=new Date();await tx`INSERT INTO sas.support_grant ${tx({...g,id:uuid(),idempotency_key:'k-forged2',suspension_mode:'TERMINAL',created_at:at,updated_at:at,expires_at:new Date(Date.now()+3600_000)})}`;}));
 results.db_guard=dg;
 
 // ================= reversible: pause withholds, resume restores =================
@@ -274,6 +299,8 @@ cl.close_again=await refusal(()=>close(S4.site_id));
 cl.grant_on_closed_site=await refusal(()=>grant(S4.site_scope_id,{principal:P.support3}));
 cl.reextend_scope=await refusal(()=>admin`UPDATE iam.scope_registry SET valid_to=NULL WHERE id=${S4.site_scope_id}`);
 cl.delete_scope=await refusal(()=>admin`DELETE FROM iam.scope_registry WHERE id=${S4.site_scope_id}`);
+cl.new_scope_for_closed_site=await refusal(()=>admin.begin(async tx=>{const r=(await tx`SELECT * FROM iam.scope_registry WHERE id=${S4.site_scope_id}`)[0];
+  await tx`INSERT INTO iam.scope_registry ${tx({...r,id:uuid(),valid_from:new Date(),valid_to:null})}`;}));
 cl.definer_ends_business_scope_rows=await refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;
   return String((await tx`UPDATE iam.scope_registry SET valid_to=now() WHERE id=${BA.BS} RETURNING id`).length);}));
 // From PAUSED (business BZ's only site): afterwards the BUSINESS scope can be closed, which an open site would forbid.
