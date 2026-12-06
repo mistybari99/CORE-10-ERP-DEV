@@ -175,24 +175,28 @@ CREATE INDEX capability_assignment_capability ON pro.capability_assignment(capab
 CREATE INDEX capability_assignment_member ON pro.capability_assignment(tenant_id,activation_method_member_id);
 
 -- C-293 TransitionCapabilityAssignment (B-5): one reviewed, single-use transition batch per approval (the enforcement row of the consumed
--- approval is unique per request), one append-only event per affected assignment.
+-- approval is unique per tenant, scope, action and effect digest), one append-only event per affected assignment. RetirePack (/107) records
+-- its closures in the same structures: a RETIRE_PACK batch (actor, authority decision, disposition plan, effective and recorded time) with one
+-- WITHDRAW event per closed assignment. /107 carries no review, so a RETIRE_PACK batch (and only it) has no review, policy or enforcement.
 CREATE TABLE pro.capability_transition (
     id uuid PRIMARY KEY,
     tenant_id uuid NOT NULL REFERENCES sas.tenant(id) ON DELETE RESTRICT,
     scope_id uuid NOT NULL,
-    transition text NOT NULL CHECK (transition IN ('PAUSE','RESUME','WITHDRAW','SUPERSEDE')),
+    transition text NOT NULL CHECK (transition IN ('PAUSE','RESUME','WITHDRAW','SUPERSEDE','RETIRE_PACK')),
     actor_id uuid NOT NULL REFERENCES iam.principal(id) ON DELETE RESTRICT,
     authority_decision_id uuid NOT NULL,
-    review_id uuid NOT NULL,
-    policy_version_id uuid NOT NULL,
+    review_id uuid,
+    policy_version_id uuid,
     disposition_plan_id uuid NOT NULL,
-    enforcement_id uuid NOT NULL REFERENCES pol.effect_enforcement(id) ON DELETE RESTRICT,
+    enforcement_id uuid REFERENCES pol.effect_enforcement(id) ON DELETE RESTRICT,
     occurrence_id uuid NOT NULL,
     idempotency_key text NOT NULL CHECK (idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
     payload_hash char(64) NOT NULL CHECK (payload_hash COLLATE "C" ~ '^[a-f0-9]{64}$'),
     effective_at timestamptz NOT NULL CHECK (isfinite(effective_at)),
     recorded_at timestamptz NOT NULL CHECK (isfinite(recorded_at)),
     UNIQUE (tenant_id,id), UNIQUE (tenant_id,idempotency_key), UNIQUE (enforcement_id),
+    CONSTRAINT capability_transition_review_shape CHECK (CASE WHEN transition='RETIRE_PACK' THEN num_nulls(review_id,policy_version_id,enforcement_id)=3
+                                                              ELSE num_nonnulls(review_id,policy_version_id,enforcement_id)=3 END),
     FOREIGN KEY (tenant_id,scope_id) REFERENCES iam.scope_registry(tenant_id,id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id,authority_decision_id) REFERENCES iam.scope_decision(tenant_id,id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id,review_id) REFERENCES pol.review_decision(tenant_id,id) ON DELETE RESTRICT,
@@ -212,8 +216,8 @@ CREATE TABLE pro.capability_assignment_event (
     seq bigint NOT NULL CHECK (seq>=1),
     event_kind text NOT NULL CHECK (event_kind IN ('ACTIVATE','PAUSE','RESUME','WITHDRAW')),
     effective_at timestamptz NOT NULL CHECK (isfinite(effective_at)),
-    review_id uuid NOT NULL,
-    policy_version_id uuid NOT NULL,
+    review_id uuid CHECK ((review_id IS NULL) = (policy_version_id IS NULL)),   -- NULL only in a RETIRE_PACK batch (checked on insert)
+    policy_version_id uuid,
     disposition_plan_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
     transition_id uuid NOT NULL,
@@ -295,6 +299,10 @@ BEGIN
     SELECT count(*) INTO n FROM pro.capability_assignment_event e WHERE (e.tenant_id,e.assignment_id)=(NEW.tenant_id,NEW.assignment_id);
     st := pro.assignment_state(NEW.tenant_id, NEW.assignment_id);
     IF NEW.seq<>n+1 THEN RAISE EXCEPTION 'capability assignment events are contiguous' USING ERRCODE='23514'; END IF;
+    IF (NEW.review_id IS NULL) IS DISTINCT FROM EXISTS (SELECT FROM pro.capability_transition t WHERE (t.tenant_id,t.id)=(NEW.tenant_id,NEW.transition_id) AND t.transition='RETIRE_PACK')
+       OR NOT EXISTS (SELECT FROM pro.capability_transition t WHERE (t.tenant_id,t.id)=(NEW.tenant_id,NEW.transition_id)
+                      AND t.review_id IS NOT DISTINCT FROM NEW.review_id AND t.policy_version_id IS NOT DISTINCT FROM NEW.policy_version_id) THEN
+        RAISE EXCEPTION 'capability assignment event must carry its batch review (none only for RETIRE_PACK)' USING ERRCODE='23514'; END IF;
     IF NOT ((st='ACTIVE' AND NEW.event_kind IN ('PAUSE','WITHDRAW')) OR (st='PAUSED' AND NEW.event_kind IN ('RESUME','WITHDRAW'))) THEN
         RAISE EXCEPTION 'capability assignment event % not allowed from %', NEW.event_kind, coalesce(st,'NONE') USING ERRCODE='55000'; END IF;
     RETURN NEW;
@@ -339,7 +347,8 @@ GRANT EXECUTE ON FUNCTION pro.capability_transition_digest(uuid,uuid,text,bigint
 
 -- ---------------------------------------------------------------- 3. the manifest compiler (pure read; used by compose, preview, activate)
 -- I-2 (B-4): a method version for action key K is a registered definition of family 'method_version_ref' in the tenant, effective at the
--- instant, whose version_key starts with 'K/'. One per action; two versions for one action reject the plan.
+-- instant, whose version_key starts with exactly 'K/' (a literal prefix comparison: '_' and '%' in K are characters, not patterns).
+-- One per action; two versions for one action reject the plan.
 CREATE FUNCTION pro.compile_manifest(p_tenant uuid, p_business uuid, p_profile uuid, p_packs uuid[], p_methods uuid[], p_at timestamptz) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE pv pro.profile_version; reasons text[]:='{}'; packs jsonb:='[]'; methods jsonb:='[]'; pk pro.pack_version; cr pro.compatibility_rule;
@@ -376,7 +385,7 @@ BEGIN
         SELECT c.id INTO cap FROM pol.capability c WHERE c.action_key=k AND c.state='ACTIVE' ORDER BY c.schema_version DESC LIMIT 1;
         SELECT count(*), min(d.id::text)::uuid INTO n, mv FROM pol.registered_definition d
          WHERE d.tenant_id=p_tenant AND d.id = ANY(coalesce(p_methods,'{}')) AND d.family_key='method_version_ref'
-           AND d.version_key COLLATE "C" LIKE k||'/%' AND d.effective_from<=p_at AND (d.effective_to IS NULL OR p_at<d.effective_to);
+           AND left(d.version_key, char_length(k)+1) COLLATE "C" = (k||'/') COLLATE "C" AND d.effective_from<=p_at AND (d.effective_to IS NULL OR p_at<d.effective_to);
         IF cls='CONDITIONAL' AND n=0 THEN CONTINUE; END IF;   -- a conditional method with no selected version is not a member
         IF cap IS NULL THEN reasons:=reasons||('capability_not_registered:'||k); END IF;
         IF n=0 THEN reasons:=reasons||('method_version_unresolved:'||k); END IF;
@@ -416,8 +425,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 $$;
 
 -- Consumes ONE independent, fully approved, unexpired approval of the exact effect digest through the house enforcement path
--- (api.enforce_effect, mandatory review: requester and every approver differ from the executing actor). The enforcement row is unique per
--- approval request, so a second use raises 23505. The named review must be an APPROVE vote of that request under the stated policy version.
+-- (api.enforce_effect, mandatory review: requester and every approver differ from the executing actor). 035 keeps the enforcement row unique
+-- per (tenant, scope, action, effect digest), so a digest is enforced at most once: a second use of the approval, or of ANY other approval of
+-- the same digest, raises 23505 (digests bind the expected version, so a legitimate repeat has a new digest). The named review must be an
+-- APPROVE vote of that request under the stated policy version.
 CREATE FUNCTION api._consume_effect_approval(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_review uuid, p_policy uuid, p_digest text)
 RETURNS TABLE (enforcement_id uuid, request_id uuid, policy_version_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -449,6 +460,8 @@ BEGIN
     IF p_business IS NULL OR p_profile_version_id IS NULL OR p_idempotency_key IS NULL OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$'
        OR cardinality(coalesce(p_pack_version_ids,'{}'))>1000 OR cardinality(coalesce(p_method_version_ids,'{}'))>1000 THEN
         RAISE EXCEPTION 'compose_request_invalid' USING ERRCODE='23514'; END IF;
+    IF (SELECT count(*) FROM unnest(p_pack_version_ids) x)<>(SELECT count(DISTINCT x) FROM unnest(p_pack_version_ids) x) THEN
+        RAISE EXCEPTION 'compose_duplicate_pack_version' USING ERRCODE='23514'; END IF;
     h := api._payload_hash(jsonb_build_object('action','ComposeProfile','business_id',p_business,'profile_version_id',p_profile_version_id,
             'pack_version_ids',(SELECT coalesce(jsonb_agg(x ORDER BY x),'[]') FROM unnest(p_pack_version_ids) x),
             'method_version_ids',(SELECT coalesce(jsonb_agg(x ORDER BY x),'[]') FROM unnest(p_method_version_ids) x)));
@@ -517,7 +530,7 @@ RETURNS TABLE (activation_plan_id uuid, state text, assignment_ids uuid[], super
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE w record; p pro.activation_plan; old pro.activation_plan; at timestamptz; m jsonb; b jsonb; mm pro.activation_method_member; ids uuid[]:='{}'; wd uuid[]:='{}';
-        aid uuid; bad text; mode text; c record; occ uuid; tid uuid; dg char(64); a record;
+        aid uuid; bad text; mode text; c record; occ uuid; tid uuid; dg char(64); a record; lk uuid[]; xid uuid;
 BEGIN
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
@@ -561,6 +574,12 @@ BEGIN
         IF p_supersede_review_id IS NULL OR p_supersede_policy_version_id IS NULL OR p_disposition_plan_id IS NULL THEN
             RAISE EXCEPTION 'supersede_requires_review_policy_and_disposition' USING ERRCODE='23514'; END IF;
         PERFORM api._tenant_artifact(p_tenant, p_disposition_plan_id);
+        -- Lock every assignment the batch closes (the per-assignment lock C-293 and RetirePack take), in id order, then re-read under the locks.
+        SELECT coalesce(array_agg(x.id ORDER BY x.id),'{}') INTO lk FROM pro.capability_assignment x
+          JOIN pro.activation_method_member y ON (y.tenant_id,y.id)=(x.tenant_id,x.activation_method_member_id)
+         WHERE x.tenant_id=p_tenant AND y.activation_plan_id=old.id AND x.valid_to IS NULL;
+        FOREACH xid IN ARRAY lk LOOP
+            PERFORM pg_advisory_xact_lock(hashtextextended('pro.capability_assignment:'||p_tenant::text||':'||xid::text, 0)); END LOOP;
         dg := pro.supersede_digest(p_tenant, old.id, p.id, p_disposition_plan_id);
         SELECT * INTO c FROM api._consume_effect_approval(p_subject, p_tenant, p_scope, 'TransitionCapabilityAssignment', p_supersede_review_id, p_supersede_policy_version_id, dg);
         occ := gen_random_uuid(); tid := gen_random_uuid();
@@ -569,7 +588,7 @@ BEGIN
         INSERT INTO pro.capability_transition VALUES (tid,p_tenant,p_scope,'SUPERSEDE',w.actor_id,w.authority_decision_id,p_supersede_review_id,p_supersede_policy_version_id,
             p_disposition_plan_id,c.enforcement_id,occ,'activate:'||p.id::text,dg,p_effective_from,at);
         FOR a IN SELECT x.id FROM pro.capability_assignment x JOIN pro.activation_method_member y ON (y.tenant_id,y.id)=(x.tenant_id,x.activation_method_member_id)
-                 WHERE x.tenant_id=p_tenant AND y.activation_plan_id=old.id AND x.valid_to IS NULL ORDER BY x.id LOOP
+                 WHERE x.tenant_id=p_tenant AND y.activation_plan_id=old.id AND x.id=ANY(lk) AND x.valid_to IS NULL ORDER BY x.id LOOP
             INSERT INTO pro.capability_assignment_event VALUES (gen_random_uuid(),p_tenant,a.id,
                 (SELECT count(*)+1 FROM pro.capability_assignment_event e WHERE (e.tenant_id,e.assignment_id)=(p_tenant,a.id)),
                 'WITHDRAW',p_effective_from,p_supersede_review_id,p_supersede_policy_version_id,p_disposition_plan_id,occ,tid);
@@ -593,29 +612,49 @@ CREATE FUNCTION api.retire_pack(p_subject text, p_tenant uuid, p_scope uuid, p_a
 RETURNS TABLE (closed_assignment_ids uuid[], replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE w record; a pro.capability_assignment; mm pro.activation_method_member; at timestamptz; ids uuid[];
+DECLARE w record; a pro.capability_assignment; mm pro.activation_method_member; at timestamptz; ids uuid[]:='{}'; lk uuid[]; xid uuid; h char(64); k text;
+        prior pro.capability_transition; occ uuid:=gen_random_uuid(); tid uuid:=gen_random_uuid(); n bigint;
 BEGIN
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
     IF p_assignment_id IS NULL OR p_effective_from IS NULL OR p_disposition_plan_id IS NULL THEN RAISE EXCEPTION 'retire_request_invalid' USING ERRCODE='23514'; END IF;
     SELECT * INTO w FROM api._mint(p_subject, p_tenant, p_scope, 'RetirePack');
-    -- Serialized per assignment by an advisory lock, not FOR UPDATE: the definer's UPDATE policy admits only OPEN rows, so a row lock would
-    -- hide a closed assignment and turn a replay or an illegal-state request into 'not found'.
-    PERFORM pg_advisory_xact_lock(hashtextextended('pro.capability_assignment:'||p_tenant::text||':'||p_assignment_id::text, 0));
     SELECT * INTO a FROM pro.capability_assignment x WHERE (x.tenant_id,x.id)=(p_tenant,p_assignment_id);
     IF NOT FOUND THEN RAISE EXCEPTION 'assignment_not_found' USING ERRCODE='23503'; END IF;
     SELECT * INTO mm FROM pro.activation_method_member x WHERE (x.tenant_id,x.id)=(p_tenant,a.activation_method_member_id);
     IF mm.pack_member_id IS NULL THEN RAISE EXCEPTION 'assignment_is_not_from_a_pack' USING ERRCODE='23514'; END IF;
+    -- Serialized by the per-assignment advisory lock of EVERY assignment the retirement may close (the target and every assignment of the same
+    -- pack member), taken in id order, then everything is re-read under the locks. Not FOR UPDATE: the definer's UPDATE policy admits only OPEN
+    -- rows, so a row lock would hide a closed assignment and turn a replay or an illegal-state request into 'not found'.
+    SELECT array_agg(y ORDER BY y) INTO lk FROM (SELECT p_assignment_id AS y UNION SELECT x.id FROM pro.capability_assignment x
+        JOIN pro.activation_method_member z ON (z.tenant_id,z.id)=(x.tenant_id,x.activation_method_member_id) WHERE x.tenant_id=p_tenant AND z.pack_member_id=mm.pack_member_id) q;
+    FOREACH xid IN ARRAY lk LOOP
+        PERFORM pg_advisory_xact_lock(hashtextextended('pro.capability_assignment:'||p_tenant::text||':'||xid::text, 0)); END LOOP;
+    SELECT * INTO a FROM pro.capability_assignment x WHERE (x.tenant_id,x.id)=(p_tenant,p_assignment_id);
     PERFORM api._tenant_artifact(p_tenant, p_disposition_plan_id);
+    k := 'retire_pack:'||mm.pack_member_id::text;
+    h := api._payload_hash(jsonb_build_object('action','RetirePack','pack_member_id',mm.pack_member_id,'effective_from',api._instant(p_effective_from),
+                                              'disposition_plan_id',p_disposition_plan_id));
     at := clock_timestamp();
     IF a.valid_to IS NOT NULL THEN
-        IF a.valid_to=p_effective_from THEN RETURN QUERY SELECT ARRAY[a.id], true; RETURN; END IF;
+        -- replay: the same actor, the same pack member, instant and disposition plan as the recorded RETIRE_PACK batch
+        SELECT * INTO prior FROM pro.capability_transition x WHERE x.tenant_id=p_tenant AND x.idempotency_key=k;
+        IF FOUND AND prior.payload_hash=h AND prior.actor_id=w.actor_id THEN
+            RETURN QUERY SELECT (SELECT array_agg(e.assignment_id ORDER BY e.assignment_id) FROM pro.capability_assignment_event e
+                                  WHERE (e.tenant_id,e.transition_id)=(p_tenant,prior.id)), true; RETURN; END IF;
         RAISE EXCEPTION 'assignment_already_closed' USING ERRCODE='23514'; END IF;
     PERFORM api._live_instant(p_effective_from, at);
-    WITH c AS (UPDATE pro.capability_assignment x SET valid_to=p_effective_from, version=x.version+1, updated_at=at
-               FROM pro.activation_method_member y WHERE (y.tenant_id,y.id)=(x.tenant_id,x.activation_method_member_id) AND y.pack_member_id=mm.pack_member_id
-                 AND x.tenant_id=p_tenant AND x.valid_to IS NULL RETURNING x.id)
-    SELECT array_agg(id ORDER BY id) INTO ids FROM c;
+    -- audit in the C-293/SUPERSEDE structures: occurrence, one RETIRE_PACK batch, one WITHDRAW event per closed assignment
+    INSERT INTO ops.occurrence(id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
+      VALUES (occ,p_tenant,1,at,at,'pro.capability_transition',tid::text,h,w.actor_id,at,at,'RECORDED');
+    INSERT INTO pro.capability_transition VALUES (tid,p_tenant,p_scope,'RETIRE_PACK',w.actor_id,w.authority_decision_id,NULL,NULL,
+        p_disposition_plan_id,NULL,occ,k,h,p_effective_from,at);
+    FOR xid IN SELECT x.id FROM pro.capability_assignment x WHERE x.tenant_id=p_tenant AND x.id=ANY(lk) AND x.valid_to IS NULL ORDER BY x.id LOOP
+        SELECT count(*) INTO n FROM pro.capability_assignment_event e WHERE (e.tenant_id,e.assignment_id)=(p_tenant,xid);
+        INSERT INTO pro.capability_assignment_event VALUES (gen_random_uuid(),p_tenant,xid,n+1,'WITHDRAW',p_effective_from,NULL,NULL,p_disposition_plan_id,occ,tid);
+        UPDATE pro.capability_assignment x SET valid_to=p_effective_from, version=x.version+1, updated_at=at WHERE (x.tenant_id,x.id)=(p_tenant,xid);
+        ids := ids||xid;
+    END LOOP;
     RETURN QUERY SELECT ids, false;
 END $$;
 

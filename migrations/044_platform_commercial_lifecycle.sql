@@ -8,6 +8,16 @@
 --   B-8/B-9  paid, manual and provider settlement stay refused: every such branch ends in an exact, named 55000 refusal. No positive path.
 --   B-13 the INDEPENDENT ProvisionTenant branch is a database writer here (api.provision_independent_tenant); src/provision-tenant.ts is unchanged.
 --   D-04 the FREE-plan invoice document (NO_PAYABLE or ZERO_INFORMATIONAL) is chosen per plan version; NO default: unset is refused.
+-- Review of 5e81da8 (Lead decisions, same date):
+--   * every 044 platform writer and reviewer needs a grant classified under THIS database's live synthetic marker (api._platform_authority);
+--     an operational root/grant fails closed with the uniform 'platform_authority_not_current'.
+--   * platform reviews have a bounded validity (valid_until <= 24 h) and are re-checked at consumption (expiry; reviewer still current).
+--   * SUSPEND and CANCEL end the current term AND void every already made renewal (term -> CANCELLED, PLAN entitlements -> VOID);
+--     RESUME_FREE restores exactly the suspended span; RENEW_FREE keeps the plan version (another plan is B-14) and does not switch the
+--     subscription row before the renewal starts; state at an instant is the covering row recorded last.
+--   * subscription writers that create or extend access, and PLAN eligibility, need the live synthetic marker (a restored copy is inert).
+--   * C-275: one live (ACTIVE/SUSPENDED) term per tenant at any instant (exclusion + named refusal).
+--   * platform-owner renewal branch for a SUSPENDED tenant (M045 resume deadlock): api.renew_platform_subscription; tenant state untouched.
 -- Kept floors: owned tenants never subscribe; a FREE plan has price exactly 0; a paid candidate never activates; held capabilities are never
 -- entitled; plan entitlements exist only as effects of a recorded transition; history is append-only.
 
@@ -17,23 +27,6 @@ DO $$ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 1. platform actor and the generic independent platform review
-CREATE FUNCTION api._platform_actor(p_subject text, p_capability text) RETURNS TABLE (actor_id uuid, grant_id uuid, root_id uuid)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
-#variable_conflict use_column
-DECLARE ev jsonb; head jsonb; r sas.platform_root_trust_record;
-BEGIN
-    PERFORM api._require_verified_subject(p_subject);
-    ev := sas.provisioning_authority_evidence(p_subject, p_capability);
-    IF ev IS NULL OR jsonb_array_length(ev->'grants')<>1 OR jsonb_array_length(ev->'history')<1 THEN
-        RAISE EXCEPTION 'platform_authority_not_current' USING ERRCODE='42501'; END IF;
-    head := ev->'history'->(jsonb_array_length(ev->'history')-1);
-    SELECT * INTO r FROM sas.platform_root_trust_record x WHERE x.id=(head->'record'->>'id')::uuid;
-    IF NOT FOUND OR r.event_kind='REVOKE' OR NOT (head->>'root_active')::boolean OR NOT (head->>'witness_active')::boolean
-       OR (r.valid_until IS NOT NULL AND r.valid_until<=statement_timestamp())
-       OR (ev->>'actor_id')::uuid IN (r.root_principal_id, r.independent_witness_principal_id) THEN
-        RAISE EXCEPTION 'platform_authority_not_current' USING ERRCODE='42501'; END IF;
-    RETURN QUERY SELECT (ev->>'actor_id')::uuid, (ev->'grants'->0->'record'->>'id')::uuid, r.id;
-END $$;
 -- This database's live synthetic marker for plpgsql bodies that run as c10_definer. The body is pre-parsed (BEGIN ATOMIC), so the definer needs
 -- no USAGE on schema foundation: it gets the marker value only, exactly as 039's own policies and sas.trust_row_usable do.
 CREATE FUNCTION sas.live_synthetic_marker() RETURNS uuid
@@ -53,36 +46,75 @@ END;
 REVOKE ALL ON FUNCTION sas.grant_is_live_synthetic(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sas.grant_is_live_synthetic(uuid) TO c10_definer;
 
--- One independent platform review of one exact request digest (PROVISIONAL B-6 store; /274 "approved plan proposal", /283, /99).
+-- The platform authority of one auth subject for one capability: one row, or none. Everything 016/039 require (one current grant under the
+-- current, usable root head; root and witness active; the actor is neither of them) AND (Lead decision, review must-fix 2) the grant is
+-- classified under THIS database's live synthetic marker. An operational (unmarked) root or grant never admits a 044 platform writer or
+-- reviewer, in an armed or an unarmed database; a dead marker (a restored copy) admits nobody.
+CREATE FUNCTION api._platform_authority(p_auth_subject text, p_capability text) RETURNS TABLE (actor_id uuid, grant_id uuid, root_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+#variable_conflict use_column
+DECLARE ev jsonb; head jsonb; r sas.platform_root_trust_record; g uuid;
+BEGIN
+    ev := sas.provisioning_authority_evidence(p_auth_subject, p_capability);
+    IF ev IS NULL OR jsonb_array_length(ev->'grants')<>1 OR jsonb_array_length(ev->'history')<1 THEN RETURN; END IF;
+    head := ev->'history'->(jsonb_array_length(ev->'history')-1);
+    SELECT * INTO r FROM sas.platform_root_trust_record x WHERE x.id=(head->'record'->>'id')::uuid;
+    IF NOT FOUND OR r.event_kind='REVOKE' OR NOT (head->>'root_active')::boolean OR NOT (head->>'witness_active')::boolean
+       OR (r.valid_until IS NOT NULL AND r.valid_until<=statement_timestamp())
+       OR (ev->>'actor_id')::uuid IN (r.root_principal_id, r.independent_witness_principal_id) THEN RETURN; END IF;
+    g := (ev->'grants'->0->'record'->>'id')::uuid;
+    IF NOT sas.grant_is_live_synthetic(g) THEN RETURN; END IF;
+    RETURN QUERY SELECT (ev->>'actor_id')::uuid, g, r.id;
+END $$;
+-- Every 044 platform writer and reviewer: the verified subject, then its live synthetic platform authority; else the uniform refusal.
+CREATE FUNCTION api._platform_actor(p_subject text, p_capability text) RETURNS TABLE (actor_id uuid, grant_id uuid, root_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+    PERFORM api._require_verified_subject(p_subject);
+    RETURN QUERY SELECT * FROM api._platform_authority(p_subject, p_capability);
+    IF NOT FOUND THEN RAISE EXCEPTION 'platform_authority_not_current' USING ERRCODE='42501'; END IF;
+END $$;
+
+-- One independent platform review of one exact request digest (PROVISIONAL B-6 store; /274 "approved plan proposal", /283, /99, and the
+-- platform renewal branch). A review is valid for a bounded time (valid_until, at most 24 hours after it is recorded).
 CREATE TABLE sas.platform_command_review (
     id uuid PRIMARY KEY,
-    action_key text NOT NULL CHECK (action_key IN ('PublishPlatformPlan','TransitionActivationLane','ProvisionTenant')),
+    action_key text NOT NULL CHECK (action_key IN ('PublishPlatformPlan','TransitionActivationLane','ProvisionTenant','RenewPlatformSubscription')),
     request_digest char(64) NOT NULL CHECK (request_digest COLLATE "C" ~ '^[a-f0-9]{64}$'),
     reviewer_id uuid NOT NULL REFERENCES iam.principal(id) ON DELETE RESTRICT,
     platform_grant_id uuid NOT NULL REFERENCES sas.platform_authority_grant(id) ON DELETE RESTRICT,
     decision text NOT NULL CHECK (decision IN ('APPROVE','REJECT')),
     reason text NOT NULL CHECK (char_length(reason) BETWEEN 1 AND 4000),
     reviewed_at timestamptz NOT NULL CHECK (isfinite(reviewed_at)),
+    valid_until timestamptz NOT NULL CHECK (isfinite(valid_until) AND valid_until>reviewed_at AND valid_until<=reviewed_at+interval '24 hours'),
     UNIQUE (action_key,request_digest,reviewer_id)
 );
 CREATE INDEX platform_command_review_grant ON sas.platform_command_review(platform_grant_id);
 CREATE INDEX platform_command_review_reviewer ON sas.platform_command_review(reviewer_id);
 
-CREATE FUNCTION api.review_platform_command(p_subject text, p_action text, p_request_digest text, p_decision text, p_reason text)
+CREATE FUNCTION api._platform_review_capability(p_action text) RETURNS text
+LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+    SELECT CASE p_action WHEN 'PublishPlatformPlan' THEN 'ReviewPlatformPlan' WHEN 'TransitionActivationLane' THEN 'ReviewActivationLane'
+                         WHEN 'ProvisionTenant' THEN 'ReviewTenantProvisioning' WHEN 'RenewPlatformSubscription' THEN 'ReviewPlatformSubscription' END
+$$;
+
+CREATE FUNCTION api.review_platform_command(p_subject text, p_action text, p_request_digest text, p_decision text, p_reason text, p_valid_until timestamptz)
 RETURNS TABLE (review_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE a record; rid uuid:=gen_random_uuid(); cap text;
+DECLARE a record; rid uuid:=gen_random_uuid(); cap text; at timestamptz;
 BEGIN
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
-    cap := CASE p_action WHEN 'PublishPlatformPlan' THEN 'ReviewPlatformPlan' WHEN 'TransitionActivationLane' THEN 'ReviewActivationLane'
-                         WHEN 'ProvisionTenant' THEN 'ReviewTenantProvisioning' END;
+    cap := api._platform_review_capability(p_action);
+    at := clock_timestamp();
     IF cap IS NULL OR p_request_digest IS NULL OR p_request_digest COLLATE "C" !~ '^[a-f0-9]{64}$' OR p_decision IS NULL OR p_decision NOT IN ('APPROVE','REJECT')
-       OR p_reason IS NULL OR char_length(p_reason) NOT BETWEEN 1 AND 4000 THEN
+       OR p_reason IS NULL OR char_length(p_reason) NOT BETWEEN 1 AND 4000
+       OR p_valid_until IS NULL OR NOT isfinite(p_valid_until) OR p_valid_until<=at OR p_valid_until>at+interval '24 hours' THEN
         RAISE EXCEPTION 'platform_review_invalid' USING ERRCODE='23514'; END IF;
     SELECT * INTO a FROM api._platform_actor(p_subject, cap);
-    INSERT INTO sas.platform_command_review VALUES (rid,p_action,p_request_digest,a.actor_id,a.grant_id,p_decision,p_reason,clock_timestamp());
+    INSERT INTO sas.platform_command_review VALUES (rid,p_action,p_request_digest,a.actor_id,a.grant_id,p_decision,p_reason,at,p_valid_until);
     RETURN QUERY SELECT rid;
 END $$;
 -- An APPROVE of exactly this action and digest by someone other than the executing actor.
@@ -94,6 +126,20 @@ BEGIN ATOMIC
 END;
 REVOKE ALL ON FUNCTION sas.independent_platform_approval(uuid,text,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sas.independent_platform_approval(uuid,text,text,uuid) TO c10_definer;
+-- At consumption: the independent approval of this exact request (else the writer's own named refusal), still inside its validity, by a
+-- reviewer whose live synthetic platform authority (the same grant it reviewed under) is still current now.
+CREATE FUNCTION api._require_platform_review(p_review uuid, p_action text, p_digest text, p_actor uuid, p_refusal text) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE r sas.platform_command_review; subj text;
+BEGIN
+    IF NOT sas.independent_platform_approval(p_review, p_action, p_digest, p_actor) THEN RAISE EXCEPTION '%', p_refusal USING ERRCODE='42501'; END IF;
+    SELECT * INTO r FROM sas.platform_command_review x WHERE x.id=p_review;
+    IF r.valid_until<=clock_timestamp() THEN RAISE EXCEPTION 'platform_review_expired' USING ERRCODE='42501'; END IF;
+    SELECT p.auth_subject INTO subj FROM iam.principal p WHERE p.id=r.reviewer_id;
+    IF NOT EXISTS (SELECT FROM api._platform_authority(subj, api._platform_review_capability(p_action)) x
+                   WHERE x.actor_id=r.reviewer_id AND x.grant_id=r.platform_grant_id) THEN
+        RAISE EXCEPTION 'platform_review_reviewer_not_current' USING ERRCODE='42501'; END IF;
+END $$;
 
 -- ---------------------------------------------------------------- 2. TransitionActivationLane (/283): synthetic-only producer (B-1)
 CREATE TABLE sas.synthetic_lane_transition (
@@ -165,7 +211,6 @@ BEGIN
        OR p_idempotency_key IS NULL OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'lane_request_invalid' USING ERRCODE='23514'; END IF;
     SELECT * INTO a FROM api._platform_actor(p_subject, 'TransitionActivationLane');
-    IF NOT sas.grant_is_live_synthetic(a.grant_id) THEN RAISE EXCEPTION 'platform_authority_not_synthetic' USING ERRCODE='42501'; END IF;
     h := api._lane_request_digest(p_lane, p_state);
     PERFORM pg_advisory_xact_lock(hashtextextended('sas.activation_policy_version:'||p_lane, 0));
     SELECT * INTO prior FROM sas.synthetic_lane_transition x WHERE x.idempotency_key=p_idempotency_key;
@@ -175,9 +220,7 @@ BEGIN
         SELECT * INTO v FROM sas.activation_policy_version x WHERE x.id=prior.lane_policy_version_id;
         RETURN QUERY SELECT v.id, v.lane_key, v.state, v.revision, true; RETURN;
     END IF;
-    IF NOT sas.independent_platform_approval(p_review_id,'TransitionActivationLane',h,a.actor_id)
-       OR NOT EXISTS (SELECT FROM sas.platform_command_review r WHERE r.id=p_review_id AND sas.grant_is_live_synthetic(r.platform_grant_id)) THEN
-        RAISE EXCEPTION 'lane_review_not_independent_synthetic_approval' USING ERRCODE='42501'; END IF;
+    PERFORM api._require_platform_review(p_review_id,'TransitionActivationLane',h,a.actor_id,'lane_review_not_independent_synthetic_approval');
     IF EXISTS (SELECT FROM sas.synthetic_lane_transition x WHERE x.review_id=p_review_id) THEN
         RAISE EXCEPTION 'lane_review_already_consumed' USING ERRCODE='23505'; END IF;
     at := clock_timestamp();
@@ -285,8 +328,7 @@ BEGIN
     at := clock_timestamp();
     IF NOT sas.activation_lane_active('INDEPENDENT_ONBOARDING', at) THEN
         RAISE EXCEPTION 'HELD: INDEPENDENT_ONBOARDING lane is not ACTIVE' USING ERRCODE='55000'; END IF;
-    IF NOT sas.independent_platform_approval(p_review_id,'ProvisionTenant',h,a.actor_id) THEN
-        RAISE EXCEPTION 'provisioning_review_not_independent_approval_of_this_request' USING ERRCODE='42501'; END IF;
+    PERFORM api._require_platform_review(p_review_id,'ProvisionTenant',h,a.actor_id,'provisioning_review_not_independent_approval_of_this_request');
     IF EXISTS (SELECT FROM sas.independent_provisioning x WHERE x.review_id=p_review_id) THEN
         RAISE EXCEPTION 'provisioning_review_already_consumed' USING ERRCODE='23505'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t JOIN iam.scope_registry r ON r.tenant_id=t.id AND r.scope_kind='TENANT'
@@ -392,8 +434,7 @@ BEGIN
     END IF;
     at := clock_timestamp();
     IF p_effective_from < at - interval '5 seconds' THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
-    IF NOT sas.independent_platform_approval(p_review_id,'PublishPlatformPlan',h,a.actor_id) THEN
-        RAISE EXCEPTION 'plan_review_not_independent_approval_of_this_request' USING ERRCODE='42501'; END IF;
+    PERFORM api._require_platform_review(p_review_id,'PublishPlatformPlan',h,a.actor_id,'plan_review_not_independent_approval_of_this_request');
     IF EXISTS (SELECT FROM sas.plan_publication x WHERE x.review_id=p_review_id) THEN RAISE EXCEPTION 'plan_review_already_consumed' USING ERRCODE='23505'; END IF;
     INSERT INTO sas.plan_version (id,version,created_at,updated_at,plan_key,monthly_cost,currency,definition,revision,effective_from,effective_to,term_kind,price_basis,billing_interval,price)
       VALUES (pid,rev,at,at,p_plan_key,
@@ -464,6 +505,44 @@ CREATE INDEX subscription_transition_policy ON sas.subscription_transition(tenan
 CREATE INDEX subscription_transition_decision ON sas.subscription_transition(tenant_id,authority_decision_id);
 CREATE INDEX subscription_transition_actor ON sas.subscription_transition(actor_id);
 
+-- A term row is approved either by a tenant review (023's FK, unchanged for every tenant-path row) or, for the platform renewal branch
+-- (sas.platform_subscription_renewal, below), by a platform review. Exactly one of the two.
+ALTER TABLE sas.subscription_term_history ALTER COLUMN review_id DROP NOT NULL;
+ALTER TABLE sas.subscription_term_history ADD COLUMN platform_review_id uuid REFERENCES sas.platform_command_review(id) ON DELETE RESTRICT;
+ALTER TABLE sas.subscription_term_history ADD CONSTRAINT term_review_link_complete CHECK (num_nonnulls(review_id,platform_review_id)=1);
+CREATE INDEX subscription_term_platform_review ON sas.subscription_term_history(platform_review_id);
+-- C-275: at most one live (ACTIVE or SUSPENDED) term per tenant at any instant, across all of its subscriptions. Within one subscription the
+-- writers keep live rows disjoint (a cut-over narrows the current row; a voided future term becomes CANCELLED), so this holds for every row.
+-- The writers refuse an overlap first with the named refusal 'tenant_has_an_overlapping_subscription_term'.
+ALTER TABLE sas.subscription_term_history ADD CONSTRAINT subscription_term_one_live_per_tenant
+    EXCLUDE USING gist (iam.tenant_identity_range(tenant_id,tenant_id,'[]') WITH &&, tstzrange(term_start,term_end,'[)') WITH &&)
+    WHERE (state IN ('ACTIVE','SUSPENDED'));
+
+-- The platform-owner renewal branch (Lead decision for the M045 resume deadlock): one record per renewal, approved by an independent
+-- platform review (single use), written by a live synthetic platform actor. The renewal's PLAN entitlements are its effects.
+CREATE TABLE sas.platform_subscription_renewal (
+    id uuid PRIMARY KEY,
+    tenant_id uuid NOT NULL REFERENCES sas.tenant(id) ON DELETE RESTRICT,
+    subscription_id uuid NOT NULL,
+    term_history_id uuid NOT NULL,
+    renewal_kind text NOT NULL CHECK (renewal_kind IN ('CONTINUE','LAPSED')),
+    observed_tenant_state text NOT NULL CHECK (observed_tenant_state='SUSPENDED'),
+    actor_id uuid NOT NULL REFERENCES iam.principal(id) ON DELETE RESTRICT,
+    platform_grant_id uuid NOT NULL REFERENCES sas.platform_authority_grant(id) ON DELETE RESTRICT,
+    review_id uuid NOT NULL UNIQUE REFERENCES sas.platform_command_review(id) ON DELETE RESTRICT,   -- single consumption
+    idempotency_key text NOT NULL CHECK (idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
+    payload_hash char(64) NOT NULL CHECK (payload_hash COLLATE "C" ~ '^[a-f0-9]{64}$'),
+    effect_refs jsonb NOT NULL CHECK (jsonb_typeof(effect_refs)='array'),
+    recorded_at timestamptz NOT NULL CHECK (isfinite(recorded_at)),
+    UNIQUE (tenant_id,idempotency_key),
+    FOREIGN KEY (tenant_id,subscription_id) REFERENCES sas.platform_subscription(tenant_id,id) ON DELETE RESTRICT,
+    FOREIGN KEY (tenant_id,term_history_id) REFERENCES sas.subscription_term_history(tenant_id,id) ON DELETE RESTRICT
+);
+CREATE INDEX platform_subscription_renewal_sub ON sas.platform_subscription_renewal(tenant_id,subscription_id);
+CREATE INDEX platform_subscription_renewal_term ON sas.platform_subscription_renewal(tenant_id,term_history_id);
+CREATE INDEX platform_subscription_renewal_actor ON sas.platform_subscription_renewal(actor_id);
+CREATE INDEX platform_subscription_renewal_grant ON sas.platform_subscription_renewal(platform_grant_id);
+
 -- Term rows: INDEPENDENT tenant only; published plan; a paid candidate can only be PROPOSED; ACTIVE needs FREE with price exactly zero.
 CREATE FUNCTION sas.require_commercial_term() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
@@ -484,8 +563,12 @@ CREATE TRIGGER commercial_term_floor BEFORE INSERT ON sas.subscription_term_hist
 CREATE FUNCTION sas.require_term_narrowing() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
-    IF OLD.state<>'ACTIVE' OR NEW.term_end>=OLD.term_end OR (to_jsonb(NEW)-'term_end') IS DISTINCT FROM (to_jsonb(OLD)-'term_end') THEN
-        RAISE EXCEPTION 'term history is append-only except narrowing an ACTIVE term' USING ERRCODE='55000'; END IF;
+    -- Two changes only: narrowing a live (ACTIVE or SUSPENDED) term at a cut-over, and voiding a not-yet-started ACTIVE term (an already made
+    -- renewal) to CANCELLED by a suspension or cancellation. Nothing else of a term row ever changes.
+    IF (to_jsonb(NEW)-'term_end'-'state') IS DISTINCT FROM (to_jsonb(OLD)-'term_end'-'state')
+       OR NOT coalesce((OLD.state IN ('ACTIVE','SUSPENDED') AND NEW.state=OLD.state AND NEW.term_end<OLD.term_end)
+                    OR (OLD.state='ACTIVE' AND NEW.state='CANCELLED' AND NEW.term_end=OLD.term_end AND OLD.term_start>statement_timestamp()), false) THEN
+        RAISE EXCEPTION 'term history is append-only except narrowing a live term or voiding a future term' USING ERRCODE='55000'; END IF;
     RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION sas.require_term_narrowing() FROM PUBLIC;
@@ -532,6 +615,8 @@ CREATE FUNCTION sas.require_plan_entitlement_effect_ref() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
     IF NOT EXISTS (SELECT FROM sas.subscription_transition r WHERE r.tenant_id=NEW.tenant_id AND r.term_history_id=NEW.subscription_term_history_id
+                   AND r.effect_refs @> jsonb_build_array(jsonb_build_object('kind','sas.entitlement','id',NEW.id::text)))
+       AND NOT EXISTS (SELECT FROM sas.platform_subscription_renewal r WHERE r.tenant_id=NEW.tenant_id AND r.term_history_id=NEW.subscription_term_history_id
                    AND r.effect_refs @> jsonb_build_array(jsonb_build_object('kind','sas.entitlement','id',NEW.id::text))) THEN
         RAISE EXCEPTION 'plan entitlement is not an effect of a recorded subscription transition' USING ERRCODE='23514'; END IF;
     RETURN NULL;
@@ -543,27 +628,66 @@ CREATE CONSTRAINT TRIGGER plan_entitlement_requires_transition AFTER INSERT ON s
 CREATE FUNCTION sas.require_plan_entitlement_closure() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
-    IF OLD.entitlement_source<>'PLAN' OR NEW.valid_to IS NULL OR NEW.valid_to>=OLD.valid_to OR NEW.version<>OLD.version+1
-       OR (to_jsonb(NEW)-'valid_to'-'version'-'updated_at') IS DISTINCT FROM (to_jsonb(OLD)-'valid_to'-'version'-'updated_at') THEN
-        RAISE EXCEPTION 'entitlement history is immutable except closing a plan entitlement' USING ERRCODE='55000'; END IF;
+    -- Closing (narrowing valid_to) a PLAN row, or voiding a not-yet-started PLAN row (ACTIVE -> VOID) whose future term was voided.
+    IF OLD.entitlement_source<>'PLAN' OR NEW.version<>OLD.version+1
+       OR (to_jsonb(NEW)-'valid_to'-'version'-'updated_at'-'state') IS DISTINCT FROM (to_jsonb(OLD)-'valid_to'-'version'-'updated_at'-'state')
+       OR NOT coalesce((NEW.state=OLD.state AND NEW.valid_to IS NOT NULL AND NEW.valid_to<coalesce(OLD.valid_to,'infinity'))
+                    OR (OLD.state='ACTIVE' AND NEW.state='VOID' AND NEW.valid_to IS NOT DISTINCT FROM OLD.valid_to AND OLD.valid_from>statement_timestamp()), false) THEN
+        RAISE EXCEPTION 'entitlement history is immutable except closing or voiding a plan entitlement' USING ERRCODE='55000'; END IF;
     RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION sas.require_plan_entitlement_closure() FROM PUBLIC;
 CREATE TRIGGER plan_entitlement_closure_only BEFORE UPDATE ON sas.entitlement FOR EACH ROW EXECUTE FUNCTION sas.require_plan_entitlement_closure();
+-- 025's exclusion (same name, same columns) no longer counts a VOID row: a voided future entitlement holds no capacity, so a later
+-- subscription may entitle the same capability for that interval. Only the definer's voiding above produces VOID.
+ALTER TABLE sas.entitlement DROP CONSTRAINT entitlement_tenant_identity_range_tenant_identity_range1_e_excl;
+ALTER TABLE sas.entitlement ADD CONSTRAINT entitlement_tenant_identity_range_tenant_identity_range1_e_excl
+    EXCLUDE USING gist (iam.tenant_identity_range(tenant_id,tenant_id,'[]') WITH &&, iam.tenant_identity_range(scope_id,scope_id,'[]') WITH &&,
+        sas.entitlement_key_range(capability_key,capability_key,'[]') WITH &&, sas.entitlement_key_range(entitlement_source,entitlement_source,'[]') WITH &&,
+        tstzrange(valid_from,valid_to,'[)') WITH &&) WHERE (state<>'VOID');
 
--- Effective subscription state at an instant: the covering term row with the latest start; EXPIRED is derived (B-10: /275 has no EXPIRE).
+-- Effective subscription state at an instant: of the term rows covering it, the one recorded LAST (a cut-over, a resumption or a voiding is
+-- recorded after the rows it overrides); EXPIRED is derived (B-10: /275 has no EXPIRE).
 CREATE FUNCTION sas.subscription_state_at(p_tenant uuid, p_subscription uuid, p_at timestamptz) RETURNS text
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
 BEGIN ATOMIC
     SELECT coalesce(
       (SELECT h.state FROM sas.subscription_term_history h WHERE h.tenant_id=p_tenant AND h.subscription_id=p_subscription AND h.state<>'PROPOSED'
-         AND h.term_start<=p_at AND p_at<h.term_end ORDER BY h.term_start DESC LIMIT 1),
+         AND h.term_start<=p_at AND p_at<h.term_end ORDER BY h.effective_at DESC, h.term_start DESC LIMIT 1),
       (SELECT 'EXPIRED' WHERE EXISTS (SELECT FROM sas.subscription_term_history h WHERE h.tenant_id=p_tenant AND h.subscription_id=p_subscription
          AND h.state='ACTIVE' AND h.term_end<=p_at)),
       'NONE');
 END;
 REVOKE ALL ON FUNCTION sas.subscription_state_at(uuid,uuid,timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION sas.subscription_state_at(uuid,uuid,timestamptz) TO c10_definer;
+-- A live (ACTIVE or SUSPENDED) term of the tenant, of any of its subscriptions, overlapping [p_start,p_end).
+CREATE FUNCTION sas.tenant_live_term_overlaps(p_tenant uuid, p_start timestamptz, p_end timestamptz) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
+BEGIN ATOMIC
+    SELECT EXISTS (SELECT FROM sas.subscription_term_history h WHERE h.tenant_id=p_tenant AND h.state IN ('ACTIVE','SUSPENDED')
+                   AND h.term_start<p_end AND p_start<h.term_end);
+END;
+REVOKE ALL ON FUNCTION sas.tenant_live_term_overlaps(uuid,timestamptz,timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sas.tenant_live_term_overlaps(uuid,timestamptz,timestamptz) TO c10_definer;
+
+-- B-16 eligibility (043), restated for PLAN entitlements: the term row is ACTIVE and covers the instant, the subscription's effective state
+-- then is ACTIVE, and the plan was published by a platform grant classified under THIS database's live synthetic marker. A restored copy
+-- (dead marker) keeps every row as history, and no PLAN entitlement counts in it. Other sources are unchanged.
+CREATE OR REPLACE FUNCTION sas.entitlement_eligible(p_tenant uuid, p_scope uuid, p_capability text, p_at timestamptz) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
+BEGIN ATOMIC
+    SELECT EXISTS (SELECT FROM sas.entitlement e JOIN iam.scope_registry r ON (r.tenant_id,r.id)=(e.tenant_id,e.scope_id) AND r.scope_kind='TENANT'
+      WHERE e.tenant_id=p_tenant AND e.capability_key=p_capability AND e.state='ACTIVE'
+        AND e.valid_from<=p_at AND (e.valid_to IS NULL OR p_at<e.valid_to)
+        AND e.capability_key NOT IN ('A-01.01','E-10.02','G-02.05','I-06.07')
+        AND EXISTS (SELECT FROM iam.scope_registry s WHERE (s.tenant_id,s.id)=(p_tenant,p_scope)
+                    AND s.valid_from<=p_at AND (s.valid_to IS NULL OR p_at<s.valid_to))
+        AND (e.entitlement_source<>'PLAN' OR (
+              EXISTS (SELECT FROM sas.subscription_term_history h
+                WHERE (h.tenant_id,h.id)=(e.tenant_id,e.subscription_term_history_id) AND h.state='ACTIVE' AND h.term_start<=p_at AND p_at<h.term_end
+                  AND sas.subscription_state_at(h.tenant_id,h.subscription_id,p_at)='ACTIVE')
+              AND EXISTS (SELECT FROM sas.plan_publication u WHERE u.plan_version_id=e.plan_version_id AND sas.grant_is_live_synthetic(u.platform_grant_id)))));
+END;
 
 -- The approval digest of one transition (the effect_digest its approval request carries). A transition that starts now (ACTIVATE_FREE,
 -- SUSPEND, RESUME_FREE, CANCEL) proves its start live at execution, so the start is not in the digest; RENEW_FREE and PROPOSE_PAID bind it.
@@ -584,7 +708,8 @@ RETURNS TABLE (subject_ref uuid, state text, effect_refs uuid[], replayed boolea
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE w record; dg char(64); h char(64); prior sas.subscription_transition; at timestamptz; s sas.platform_subscription; p sas.plan_version; c record;
-        cur sas.subscription_term_history; tid uuid:=gen_random_uuid(); eff jsonb:='[]'::jsonb; k text; eid uuid; newstate text; cut timestamptz; ids uuid[];
+        cur sas.subscription_term_history; tid uuid:=gen_random_uuid(); eff jsonb; k text; eid uuid; newstate text; cut timestamptz; ids uuid[];
+        span_end timestamptz; v uuid; ins_end timestamptz;
 BEGIN
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
@@ -608,6 +733,10 @@ BEGIN
     END IF;
     IF p_transition='SCHEDULE_PLAN_CHANGE' THEN
         RAISE EXCEPTION 'HELD: no selected executor applies a future-effective plan change (B-14)' USING ERRCODE='55000'; END IF;
+    -- Restore inertness (B-1): a transition that creates or extends commercial state needs THIS database's live synthetic marker. SUSPEND and
+    -- CANCEL only remove access and stay available.
+    IF p_transition IN ('ACTIVATE_FREE','RENEW_FREE','RESUME_FREE','PROPOSE_PAID') AND sas.live_synthetic_marker() IS NULL THEN
+        RAISE EXCEPTION 'HELD: platform commercial state requires the live synthetic marker' USING ERRCODE='55000'; END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('sas.subscription_transition:'||p_tenant::text||':'||p_idempotency_key, 0));
     SELECT * INTO prior FROM sas.subscription_transition x WHERE x.tenant_id=p_tenant AND x.idempotency_key=p_idempotency_key;
     IF FOUND THEN
@@ -617,6 +746,8 @@ BEGIN
         RETURN QUERY SELECT prior.subscription_id, (SELECT x.state FROM sas.platform_subscription x WHERE (x.tenant_id,x.id)=(p_tenant,prior.subscription_id)), ids, true;
         RETURN;
     END IF;
+    -- C-275: every subscription write of a tenant is serialized (the tenant-wide live-term check below then reads committed state).
+    PERFORM pg_advisory_xact_lock(hashtextextended('sas.platform_subscription:'||p_tenant::text, 0));
     at := clock_timestamp();
     -- Floor: owned tenants are never subscribers; their entitlement never depends on a commercial subscription.
     IF sas.current_tenant_class(p_tenant, at) IS DISTINCT FROM 'INDEPENDENT' THEN
@@ -627,57 +758,85 @@ BEGIN
     IF p_transition='PROPOSE_PAID' AND p.term_kind<>'PAID_CANDIDATE' THEN RAISE EXCEPTION 'paid_proposal_requires_paid_candidate' USING ERRCODE='23514'; END IF;
     SELECT * INTO s FROM sas.platform_subscription x WHERE (x.tenant_id,x.id)=(p_tenant,p_subscription) FOR UPDATE;
     IF coalesce(s.version,0)<>p_expected_version THEN RAISE EXCEPTION 'stale_expected_version' USING ERRCODE='40001'; END IF;
+    -- The current row: of the rows covering now, the one recorded last (as sas.subscription_state_at). The live span ends at the latest end of
+    -- a live row of this subscription: an already made renewal extends it.
     SELECT * INTO cur FROM sas.subscription_term_history x WHERE x.tenant_id=p_tenant AND x.subscription_id=p_subscription AND x.state<>'PROPOSED'
-       AND x.term_start<=at AND at<x.term_end ORDER BY x.term_start DESC LIMIT 1;
+       AND x.term_start<=at AND at<x.term_end ORDER BY x.effective_at DESC, x.term_start DESC LIMIT 1;
+    SELECT max(x.term_end) INTO span_end FROM sas.subscription_term_history x WHERE x.tenant_id=p_tenant AND x.subscription_id=p_subscription
+       AND x.state IN ('ACTIVE','SUSPENDED') AND x.term_end>at;
     CASE p_transition
     WHEN 'ACTIVATE_FREE' THEN
         IF s.id IS NOT NULL AND coalesce(cur.state,'NONE') IN ('ACTIVE','SUSPENDED') THEN RAISE EXCEPTION 'subscription_already_active' USING ERRCODE='23514'; END IF;
-        PERFORM api._live_instant(p_term_start, at); newstate:='ACTIVE';
+        PERFORM api._live_instant(p_term_start, at); newstate:='ACTIVE'; ins_end:=p_term_end;
     WHEN 'RENEW_FREE' THEN
-        IF cur.state IS DISTINCT FROM 'ACTIVE' OR p_term_start<>cur.term_end THEN RAISE EXCEPTION 'renewal_must_continue_the_active_term' USING ERRCODE='23514'; END IF;
-        newstate:='ACTIVE';
+        -- A renewal continues the live span exactly where it ends, on the SAME plan version. Another plan is a future-effective plan change (B-14).
+        IF cur.state IS DISTINCT FROM 'ACTIVE' OR p_term_start IS DISTINCT FROM span_end THEN RAISE EXCEPTION 'renewal_must_continue_the_active_term' USING ERRCODE='23514'; END IF;
+        IF p_plan<>cur.plan_version_id THEN
+            RAISE EXCEPTION 'HELD: a renewal onto another plan version is a future-effective plan change (B-14)' USING ERRCODE='55000'; END IF;
+        newstate:='ACTIVE'; ins_end:=p_term_end;
     WHEN 'RESUME_FREE' THEN
+        -- RESUME_FREE restores exactly the suspended span: from the resumption instant to the end of the SUSPENDED row (which a suspension
+        -- extended over every renewal it voided). The approval binds that end; a different end or plan is refused.
         IF cur.state IS DISTINCT FROM 'SUSPENDED' THEN RAISE EXCEPTION 'resume_requires_suspended' USING ERRCODE='23514'; END IF;
-        PERFORM api._live_instant(p_term_start, at); newstate:='ACTIVE';
+        IF p_term_end<>cur.term_end OR p_plan<>cur.plan_version_id THEN RAISE EXCEPTION 'resume_restores_exactly_the_suspended_span' USING ERRCODE='23514'; END IF;
+        PERFORM api._live_instant(p_term_start, at); newstate:='ACTIVE'; ins_end:=p_term_end;
     WHEN 'SUSPEND' THEN
         IF cur.state IS DISTINCT FROM 'ACTIVE' THEN RAISE EXCEPTION 'suspend_requires_active' USING ERRCODE='23514'; END IF;
-        PERFORM api._live_instant(p_term_start, at); newstate:='SUSPENDED';
+        PERFORM api._live_instant(p_term_start, at); newstate:='SUSPENDED'; ins_end:=span_end;
     WHEN 'CANCEL' THEN
         IF coalesce(cur.state,'NONE') NOT IN ('ACTIVE','SUSPENDED') THEN RAISE EXCEPTION 'cancel_requires_active_or_suspended' USING ERRCODE='23514'; END IF;
-        PERFORM api._live_instant(p_term_start, at); newstate:='CANCELLED';
-    WHEN 'PROPOSE_PAID' THEN newstate:='PROPOSED';     -- a proposal never changes access; a new subscription starts (and stays) PROPOSED
+        PERFORM api._live_instant(p_term_start, at); newstate:='CANCELLED'; ins_end:=span_end;
+    WHEN 'PROPOSE_PAID' THEN newstate:='PROPOSED'; ins_end:=p_term_end;     -- a proposal never changes access; a new subscription starts (and stays) PROPOSED
     END CASE;
-    IF newstate IN ('SUSPENDED','CANCELLED') AND (p_term_end<>cur.term_end OR p_plan<>cur.plan_version_id) THEN
+    -- A suspension or cancellation covers the WHOLE live span (the current term and every already made renewal); its approval binds that end.
+    IF newstate IN ('SUSPENDED','CANCELLED') AND (p_term_end IS DISTINCT FROM span_end OR p_plan<>cur.plan_version_id) THEN
         RAISE EXCEPTION 'cut_over_must_keep_term_end_and_plan' USING ERRCODE='23514'; END IF;
     -- Independent, single-use approval of the exact transition (requester and every approver differ from the executing actor).
     SELECT * INTO c FROM api._consume_effect_approval(p_subject, p_tenant, p_scope, 'TransitionPlatformSubscription', p_review, p_policy_version_id, dg);
-    IF newstate IN ('SUSPENDED','CANCELLED') THEN
+    eff := jsonb_build_array(jsonb_build_object('kind','sas.subscription_term_history','id',tid::text));
+    IF p_transition IN ('SUSPEND','CANCEL','RESUME_FREE') THEN
         cut := p_term_start;
-        IF cur.state='ACTIVE' THEN
-            UPDATE sas.subscription_term_history x SET term_end=cut WHERE (x.tenant_id,x.id)=(p_tenant,cur.id);
-            UPDATE sas.entitlement e SET valid_to=cut, version=e.version+1, updated_at=at
-             WHERE e.tenant_id=p_tenant AND e.entitlement_source='PLAN' AND e.subscription_term_history_id=cur.id AND e.valid_to>cut;
-        END IF;
+        -- the current live row ends at the cut (with its PLAN entitlements)
+        UPDATE sas.subscription_term_history x SET term_end=cut WHERE (x.tenant_id,x.id)=(p_tenant,cur.id);
+        UPDATE sas.entitlement e SET valid_to=cut, version=e.version+1, updated_at=at
+         WHERE e.tenant_id=p_tenant AND e.entitlement_source='PLAN' AND e.subscription_term_history_id=cur.id AND e.state='ACTIVE' AND e.valid_to>cut;
     END IF;
+    IF p_transition IN ('SUSPEND','CANCEL') THEN
+        -- every not-yet-started ACTIVE term (an already made renewal) is voided with its PLAN entitlements: nothing outlives the cut-over
+        FOR v IN SELECT x.id FROM sas.subscription_term_history x WHERE x.tenant_id=p_tenant AND x.subscription_id=p_subscription AND x.state='ACTIVE'
+                   AND x.term_start>=cut AND x.id<>cur.id ORDER BY x.term_start LOOP
+            UPDATE sas.subscription_term_history x SET state='CANCELLED' WHERE (x.tenant_id,x.id)=(p_tenant,v);
+            eff := eff || jsonb_build_array(jsonb_build_object('kind','sas.subscription_term_history','id',v::text,'change','VOIDED'));
+            FOR eid IN UPDATE sas.entitlement e SET state='VOID', version=e.version+1, updated_at=at
+                        WHERE e.tenant_id=p_tenant AND e.entitlement_source='PLAN' AND e.subscription_term_history_id=v AND e.state='ACTIVE' RETURNING e.id LOOP
+                eff := eff || jsonb_build_array(jsonb_build_object('kind','sas.entitlement','id',eid::text,'change','VOIDED'));
+            END LOOP;
+        END LOOP;
+    END IF;
+    IF newstate IN ('ACTIVE','SUSPENDED') AND sas.tenant_live_term_overlaps(p_tenant, p_term_start, ins_end) THEN
+        RAISE EXCEPTION 'tenant_has_an_overlapping_subscription_term' USING ERRCODE='23514'; END IF;
     IF s.id IS NULL THEN
         INSERT INTO sas.platform_subscription (id,tenant_id,version,created_at,updated_at,plan_version_id,term_start,term_end,state)
-          VALUES (p_subscription,p_tenant,1,at,at,p_plan,p_term_start,p_term_end,newstate);
+          VALUES (p_subscription,p_tenant,1,at,at,p_plan,p_term_start,ins_end,newstate);
     ELSE
+        -- The row carries the CURRENT period. A proposal and a renewal (a future term) do not switch it before they start (invoicing reads it).
         UPDATE sas.platform_subscription x SET version=x.version+1, updated_at=at,
-               plan_version_id=CASE WHEN newstate='PROPOSED' THEN x.plan_version_id ELSE p_plan END,
-               term_start=CASE WHEN newstate='PROPOSED' THEN x.term_start ELSE p_term_start END,
-               term_end=CASE WHEN newstate='PROPOSED' THEN x.term_end ELSE p_term_end END,
-               state=CASE WHEN newstate='PROPOSED' THEN x.state ELSE newstate END
+               plan_version_id=CASE WHEN p_transition IN ('PROPOSE_PAID','RENEW_FREE') THEN x.plan_version_id ELSE p_plan END,
+               term_start=CASE WHEN p_transition IN ('PROPOSE_PAID','RENEW_FREE') THEN x.term_start ELSE p_term_start END,
+               term_end=CASE WHEN p_transition IN ('PROPOSE_PAID','RENEW_FREE') THEN x.term_end ELSE ins_end END,
+               state=CASE WHEN p_transition IN ('PROPOSE_PAID','RENEW_FREE') THEN x.state ELSE newstate END
          WHERE (x.tenant_id,x.id)=(p_tenant,p_subscription);
     END IF;
     INSERT INTO sas.subscription_term_history (id,tenant_id,subscription_id,plan_version_id,term_start,term_end,state,terms_hash,effective_at,review_id)
-      VALUES (tid,p_tenant,p_subscription,p_plan,p_term_start,p_term_end,newstate,p.definition->>'artifact_hash',at,p_review);
-    eff := jsonb_build_array(jsonb_build_object('kind','sas.subscription_term_history','id',tid::text));
+      VALUES (tid,p_tenant,p_subscription,p_plan,p_term_start,ins_end,newstate,p.definition->>'artifact_hash',at,p_review);
     IF newstate='ACTIVE' THEN
         FOR k IN SELECT x FROM jsonb_array_elements_text(p.definition->'parameters'->'capability_keys') x ORDER BY 1 LOOP
+            IF EXISTS (SELECT FROM sas.entitlement e WHERE e.tenant_id=p_tenant AND e.scope_id=p_scope AND e.capability_key=k AND e.entitlement_source='PLAN'
+                       AND e.state<>'VOID' AND e.valid_from<ins_end AND p_term_start<coalesce(e.valid_to,'infinity')) THEN
+                RAISE EXCEPTION 'capability_already_entitled_by_another_subscription' USING ERRCODE='23514'; END IF;
             eid := gen_random_uuid();
             INSERT INTO sas.entitlement (id,tenant_id,version,created_at,updated_at,plan_version_id,capability_key,valid_from,valid_to,state,entitlement_source,scope_id,reason,owned_membership_id,subscription_term_history_id,override_review_id)
-              VALUES (eid,p_tenant,1,at,at,p_plan,k,p_term_start,p_term_end,'ACTIVE','PLAN',p_scope,'TransitionPlatformSubscription '||p_transition,NULL,tid,NULL);
+              VALUES (eid,p_tenant,1,at,at,p_plan,k,p_term_start,ins_end,'ACTIVE','PLAN',p_scope,'TransitionPlatformSubscription '||p_transition,NULL,tid,NULL);
             eff := eff || jsonb_build_array(jsonb_build_object('kind','sas.entitlement','id',eid::text));
         END LOOP;
     END IF;
@@ -686,6 +845,101 @@ BEGIN
     SELECT array_agg((e->>'id')::uuid) INTO ids FROM jsonb_array_elements(eff) e;
     SET CONSTRAINTS sas.plan_entitlement_requires_transition IMMEDIATE; SET CONSTRAINTS sas.plan_entitlement_requires_transition DEFERRED;   -- run the commit-time check now, as the definer
     RETURN QUERY SELECT p_subscription, (SELECT x.state FROM sas.platform_subscription x WHERE (x.tenant_id,x.id)=(p_tenant,p_subscription)), ids, false;
+END $$;
+
+-- ---------------------------------------------------------------- 5b. platform-owner renewal branch (Lead decision: M045 resume deadlock)
+-- A SUSPENDED tenant has no tenant writer (every tenant path proves an ACTIVE tenant, so TransitionPlatformSubscription is refused with the
+-- existing 'authority held'), and M045 ResumeTenant re-checks a current ACTIVE term. This branch lets a live synthetic platform actor, on an
+-- independent platform review (single use, bounded validity, reviewer still current), renew the term of a SUSPENDED INDEPENDENT tenant:
+-- CONTINUE (the span is live: the new term starts where it ends) or LAPSED (no live term now: the new term starts now). Same plan version only
+-- (B-14). It never changes sas.tenant (the tenant stays SUSPENDED until M045 resumes it). An ACTIVE tenant keeps its own approval route.
+CREATE FUNCTION api._platform_renewal_digest(p_tenant uuid, p_subscription uuid, p_plan uuid, p_term_end timestamptz, p_expected_version bigint) RETURNS char(64)
+LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+    SELECT api._payload_hash(jsonb_build_object('action','RenewPlatformSubscription','tenant_id',p_tenant,'subscription_id',p_subscription,
+        'plan_version_id',p_plan,'term_end',api._instant(p_term_end),'expected_version',p_expected_version))
+$$;
+
+CREATE FUNCTION api.renew_platform_subscription(p_subject text, p_tenant uuid, p_subscription uuid, p_plan uuid, p_term_end timestamptz,
+    p_expected_version bigint, p_review_id uuid, p_idempotency_key text)
+RETURNS TABLE (subject_ref uuid, state text, renewal_kind text, effect_refs uuid[], replayed boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+#variable_conflict use_column
+DECLARE a record; h char(64); prior sas.platform_subscription_renewal; at timestamptz; s sas.platform_subscription; p sas.plan_version; ts text; st text;
+        last sas.subscription_term_history; start_at timestamptz; kind text; tid uuid:=gen_random_uuid(); eff jsonb; k text; eid uuid; ids uuid[]; sc uuid;
+BEGIN
+    PERFORM api._require_verified_subject(p_subject);
+    PERFORM pol.require_read_committed();
+    IF p_tenant IS NULL OR p_subscription IS NULL OR p_plan IS NULL OR p_term_end IS NULL OR NOT isfinite(p_term_end) OR p_expected_version IS NULL
+       OR p_expected_version<1 OR p_review_id IS NULL OR p_idempotency_key IS NULL OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
+        RAISE EXCEPTION 'platform_renewal_invalid' USING ERRCODE='23514'; END IF;
+    SELECT * INTO a FROM api._platform_actor(p_subject, 'RenewPlatformSubscription');
+    h := api._platform_renewal_digest(p_tenant, p_subscription, p_plan, p_term_end, p_expected_version);
+    PERFORM pg_advisory_xact_lock(hashtextextended('sas.platform_subscription_renewal:'||p_tenant::text||':'||p_idempotency_key, 0));
+    SELECT * INTO prior FROM sas.platform_subscription_renewal x WHERE x.tenant_id=p_tenant AND x.idempotency_key=p_idempotency_key;
+    IF FOUND THEN
+        IF prior.actor_id<>a.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
+        IF prior.payload_hash<>h THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
+        SELECT coalesce(array_agg((e->>'id')::uuid),'{}') INTO ids FROM jsonb_array_elements(prior.effect_refs) e;
+        RETURN QUERY SELECT prior.subscription_id, 'ACTIVE'::text, prior.renewal_kind, ids, true; RETURN;
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('sas.platform_subscription:'||p_tenant::text, 0));
+    at := clock_timestamp();
+    PERFORM api._require_platform_review(p_review_id,'RenewPlatformSubscription',h,a.actor_id,'platform_renewal_review_not_independent_approval_of_this_request');
+    IF EXISTS (SELECT FROM sas.platform_subscription_renewal x WHERE x.review_id=p_review_id) THEN
+        RAISE EXCEPTION 'platform_renewal_review_already_consumed' USING ERRCODE='23505'; END IF;
+    IF sas.current_tenant_class(p_tenant, at) IS DISTINCT FROM 'INDEPENDENT' THEN
+        RAISE EXCEPTION 'HELD: platform subscription requires a current INDEPENDENT tenant class' USING ERRCODE='55000'; END IF;
+    SELECT t.state INTO ts FROM sas.tenant t WHERE t.id=p_tenant;
+    IF ts IS DISTINCT FROM 'SUSPENDED' THEN
+        RAISE EXCEPTION 'HELD: the platform renewal branch serves only a SUSPENDED tenant; an ACTIVE tenant renews through TransitionPlatformSubscription' USING ERRCODE='55000'; END IF;
+    SELECT * INTO s FROM sas.platform_subscription x WHERE (x.tenant_id,x.id)=(p_tenant,p_subscription) FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'subscription_not_found' USING ERRCODE='23503'; END IF;
+    IF s.version<>p_expected_version THEN RAISE EXCEPTION 'stale_expected_version' USING ERRCODE='40001'; END IF;
+    st := sas.subscription_state_at(p_tenant, p_subscription, at);
+    SELECT * INTO last FROM sas.subscription_term_history x WHERE x.tenant_id=p_tenant AND x.subscription_id=p_subscription AND x.state='ACTIVE'
+       ORDER BY x.term_end DESC, x.effective_at DESC LIMIT 1;
+    IF st='ACTIVE' THEN
+        kind := 'CONTINUE';
+        SELECT max(x.term_end) INTO start_at FROM sas.subscription_term_history x WHERE x.tenant_id=p_tenant AND x.subscription_id=p_subscription
+           AND x.state IN ('ACTIVE','SUSPENDED') AND x.term_end>at;
+    ELSIF st='EXPIRED' THEN
+        kind := 'LAPSED'; start_at := at;
+    ELSE
+        RAISE EXCEPTION 'platform_renewal_requires_an_active_or_lapsed_term' USING ERRCODE='23514';
+    END IF;
+    IF p_plan<>last.plan_version_id THEN
+        RAISE EXCEPTION 'HELD: a renewal onto another plan version is a future-effective plan change (B-14)' USING ERRCODE='55000'; END IF;
+    IF p_term_end<=start_at THEN RAISE EXCEPTION 'platform_renewal_invalid' USING ERRCODE='23514'; END IF;
+    SELECT * INTO p FROM sas.published_plan(p_plan, start_at);
+    IF p.id IS NULL THEN RAISE EXCEPTION 'plan_not_published_or_not_effective' USING ERRCODE='23514'; END IF;
+    IF p.term_kind<>'FREE' OR p.price<>0 THEN RAISE EXCEPTION 'free_transition_requires_zero_price_plan' USING ERRCODE='23514'; END IF;
+    SELECT r.id INTO sc FROM iam.scope_registry r WHERE r.tenant_id=p_tenant AND r.scope_kind='TENANT' AND r.valid_from<=at AND (r.valid_to IS NULL OR at<r.valid_to)
+     ORDER BY r.valid_from DESC LIMIT 1;
+    IF sc IS NULL THEN RAISE EXCEPTION 'tenant_not_active_with_root' USING ERRCODE='23503'; END IF;
+    IF sas.tenant_live_term_overlaps(p_tenant, start_at, p_term_end) THEN
+        RAISE EXCEPTION 'tenant_has_an_overlapping_subscription_term' USING ERRCODE='23514'; END IF;
+    UPDATE sas.platform_subscription x SET version=x.version+1, updated_at=at,
+           plan_version_id=CASE WHEN kind='LAPSED' THEN p_plan ELSE x.plan_version_id END,
+           term_start=CASE WHEN kind='LAPSED' THEN start_at ELSE x.term_start END,
+           term_end=CASE WHEN kind='LAPSED' THEN p_term_end ELSE x.term_end END,
+           state=CASE WHEN kind='LAPSED' THEN 'ACTIVE' ELSE x.state END
+     WHERE (x.tenant_id,x.id)=(p_tenant,p_subscription);
+    INSERT INTO sas.subscription_term_history (id,tenant_id,subscription_id,plan_version_id,term_start,term_end,state,terms_hash,effective_at,review_id,platform_review_id)
+      VALUES (tid,p_tenant,p_subscription,p_plan,start_at,p_term_end,'ACTIVE',p.definition->>'artifact_hash',at,NULL,p_review_id);
+    eff := jsonb_build_array(jsonb_build_object('kind','sas.subscription_term_history','id',tid::text));
+    FOR k IN SELECT x FROM jsonb_array_elements_text(p.definition->'parameters'->'capability_keys') x ORDER BY 1 LOOP
+        IF EXISTS (SELECT FROM sas.entitlement e WHERE e.tenant_id=p_tenant AND e.scope_id=sc AND e.capability_key=k AND e.entitlement_source='PLAN'
+                   AND e.state<>'VOID' AND e.valid_from<p_term_end AND start_at<coalesce(e.valid_to,'infinity')) THEN
+            RAISE EXCEPTION 'capability_already_entitled_by_another_subscription' USING ERRCODE='23514'; END IF;
+        eid := gen_random_uuid();
+        INSERT INTO sas.entitlement (id,tenant_id,version,created_at,updated_at,plan_version_id,capability_key,valid_from,valid_to,state,entitlement_source,scope_id,reason,owned_membership_id,subscription_term_history_id,override_review_id)
+          VALUES (eid,p_tenant,1,at,at,p_plan,k,start_at,p_term_end,'ACTIVE','PLAN',sc,'RenewPlatformSubscription '||kind,NULL,tid,NULL);
+        eff := eff || jsonb_build_array(jsonb_build_object('kind','sas.entitlement','id',eid::text));
+    END LOOP;
+    INSERT INTO sas.platform_subscription_renewal VALUES (gen_random_uuid(),p_tenant,p_subscription,tid,kind,ts,a.actor_id,a.grant_id,p_review_id,p_idempotency_key,h,eff,at);
+    SELECT array_agg((e->>'id')::uuid) INTO ids FROM jsonb_array_elements(eff) e;
+    SET CONSTRAINTS sas.plan_entitlement_requires_transition IMMEDIATE; SET CONSTRAINTS sas.plan_entitlement_requires_transition DEFERRED;   -- run the commit-time check now, as the definer
+    RETURN QUERY SELECT p_subscription, 'ACTIVE'::text, kind, ids, false;
 END $$;
 
 -- ---------------------------------------------------------------- 6. invoice / settlement / issuer physical contracts (no writer admitted: B-8, B-9)
@@ -861,7 +1115,7 @@ END $$;
 -- ---------------------------------------------------------------- 8. privileges, RLS, append-only
 DO $$ DECLARE t text; BEGIN
     FOREACH t IN ARRAY ARRAY['platform_command_review','synthetic_lane_transition','independent_provisioning','plan_publication','subscription_transition',
-                             'issuer_binding','platform_invoice','platform_invoice_line','platform_settlement','issuer_posting_receipt'] LOOP
+                             'platform_subscription_renewal','issuer_binding','platform_invoice','platform_invoice_line','platform_settlement','issuer_posting_receipt'] LOOP
         EXECUTE format('ALTER TABLE sas.%I ENABLE ROW LEVEL SECURITY',t);
         EXECUTE format('ALTER TABLE sas.%I FORCE ROW LEVEL SECURITY',t);
         EXECUTE format('REVOKE ALL ON sas.%I FROM PUBLIC',t);
@@ -872,7 +1126,8 @@ DO $$ DECLARE t text; BEGIN
     FOREACH t IN ARRAY ARRAY['issuer_binding','platform_invoice','platform_invoice_line','platform_settlement','issuer_posting_receipt'] LOOP
         EXECUTE format('CREATE TRIGGER held_platform_billing_writer BEFORE INSERT ON sas.%I FOR EACH STATEMENT EXECUTE FUNCTION sas.hold_platform_billing_writer()',t);
     END LOOP;
-    FOREACH t IN ARRAY ARRAY['platform_command_review','synthetic_lane_transition','independent_provisioning','plan_publication','subscription_transition'] LOOP
+    FOREACH t IN ARRAY ARRAY['platform_command_review','synthetic_lane_transition','independent_provisioning','plan_publication','subscription_transition',
+                             'platform_subscription_renewal'] LOOP
         EXECUTE format('GRANT INSERT ON sas.%I TO c10_definer',t);
         EXECUTE format('CREATE POLICY c10_definer_insert ON sas.%I FOR INSERT TO c10_definer WITH CHECK (true)',t);
     END LOOP;
@@ -887,18 +1142,21 @@ CREATE POLICY c10_definer_insert_platform_plan ON sas.plan_version FOR INSERT TO
 GRANT INSERT, UPDATE ON sas.platform_subscription TO c10_definer;
 CREATE POLICY c10_definer_insert ON sas.platform_subscription FOR INSERT TO c10_definer WITH CHECK (true);
 CREATE POLICY c10_definer_update ON sas.platform_subscription FOR UPDATE TO c10_definer USING (true) WITH CHECK (true);
-GRANT INSERT, UPDATE (term_end) ON sas.subscription_term_history TO c10_definer;
+GRANT INSERT, UPDATE (term_end, state) ON sas.subscription_term_history TO c10_definer;
 CREATE POLICY c10_definer_insert ON sas.subscription_term_history FOR INSERT TO c10_definer WITH CHECK (state<>'EXPIRED');
-CREATE POLICY c10_definer_update ON sas.subscription_term_history FOR UPDATE TO c10_definer USING (state='ACTIVE') WITH CHECK (state='ACTIVE');
-GRANT INSERT, UPDATE (valid_to, version, updated_at) ON sas.entitlement TO c10_definer;
+CREATE POLICY c10_definer_update ON sas.subscription_term_history FOR UPDATE TO c10_definer USING (state IN ('ACTIVE','SUSPENDED'))
+    WITH CHECK (state IN ('ACTIVE','SUSPENDED','CANCELLED'));
+GRANT INSERT, UPDATE (valid_to, version, updated_at, state) ON sas.entitlement TO c10_definer;
 CREATE POLICY c10_definer_insert_plan ON sas.entitlement FOR INSERT TO c10_definer WITH CHECK (entitlement_source='PLAN');
 CREATE POLICY c10_definer_close_plan ON sas.entitlement FOR UPDATE TO c10_definer USING (entitlement_source='PLAN') WITH CHECK (entitlement_source='PLAN');
 
 DO $$ DECLARE r record; BEGIN
     FOR r IN SELECT p.oid::regprocedure AS sig, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api'
-             AND p.proname IN ('_platform_actor','review_platform_command','_lane_request_digest','transition_activation_lane','_independent_provisioning_digest',
+             AND p.proname IN ('_platform_authority','_platform_actor','_platform_review_capability','review_platform_command','_require_platform_review',
+                               '_lane_request_digest','transition_activation_lane','_independent_provisioning_digest',
                                'provision_independent_tenant','_plan_request_digest','publish_platform_plan','_subscription_transition_digest',
-                               'transition_platform_subscription','issue_platform_invoice','record_platform_settlement') LOOP
+                               'transition_platform_subscription','_platform_renewal_digest','renew_platform_subscription',
+                               'issue_platform_invoice','record_platform_settlement') LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);
         IF left(r.proname,1)<>'_' THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_writer', r.sig); END IF;
