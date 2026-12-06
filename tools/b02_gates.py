@@ -337,6 +337,78 @@ register('remediation_postgres', ['remediation'], {
     'workflow': _eq({'no_route': '23514', 'request_negatives': {'no_grant': '42501', 'forged': 'restricted_unauthenticated', 'other_tenant_subject': '42501', 'stale_version': '23514', 'past_deadline': '23514', 'zero_quorum': '23514'}, 'vote_negatives': {'requester_cannot_review': '23514', 'no_review_authority': '42501', 'other_tenant_reviewer': '42501', 'other_tenant_id': '42501', 'forged': 'restricted_unauthenticated', 'bad_decision': 'settings_input_invalid', 'genesis_intent_actor': '23514', 'same_reviewer_twice': '23505'}, 'register_before_quorum': '23514', 'after_approval_vote': '23514', 'register_negatives': {'reviewer_cannot_register': '42501', 'outsider': '42501', 'unknown_approval': '23514'}, 'register_twice': '23514', 'publication_request_negatives': {'no_grant': '42501', 'past_start': '23514', 'end_before_start': '23514', 'foreign_proof': '23514'}, 'publish_negatives': {'expiry_not_reviewed': '23514', 'expiry_extended': '23514', 'start_changed': '23514', 'registration_approval': '23514'}, 'chain': {'definition_registered': True, 'publication_requested': True, 'published': True, 'adopted': True, 'effective': True, 'expiry_bound': True, 'admin_created_approvals': 0}, 'effect_request_negatives': {'no_action_grant': '42501', 'bad_amount': '23514', 'rule_action': '23514'}, 'effect_vote_negatives': {'requester_cannot_review': '23514', 'no_review_authority': '42501', 'administrator_self_vote': '23514'}, 'effect_approval_enforced': 'PERMITTED_WITH_APPROVAL'})})
 
 
+# CR-B02-LEAD-01-EXIT-BATCH-01 (migration 038): selected CreateSite/PauseSite/ResumeSite and GrantSupport (consented tenant branch).
+_LANES = ['OWNED_OPERATION', 'INDEPENDENT_ONBOARDING', 'COMMERCIAL_BILLING', 'PUBLIC_CHANNEL', 'PROVIDER', 'PAID_INFRA', 'IMG_BRIDGE']
+register('b02_exit_postgres', ['b02_exit_postgres'], {
+    'activation_lanes_held': _eq({lane: '55000' for lane in _LANES}),
+    'site_lifecycle': _eq({'create_negatives': {'no_grant': '42501',
+                      'not_member': '42501',
+                      'non_root_scope': '42501',
+                      'cross_tenant_business': '23503',
+                      'closed_business': '23503',
+                      'future_time': '23514',
+                      'backdated': '23514'},
+ 'site_scope': {'kind': 'SITE', 'within_business_scope': True, 'association_period_bound': True},
+ 'replay': {'same_actor': True, 'other_session_time_zone': True, 'concurrent': True, 'nfd_text': True},
+ 'conflicts': {'payload': '23505', 'other_actor': '23505:idempotency_key_reused_by_another_actor', 'site_code': '23505'},
+ 'scope_writes': {'runtime_tenant_scope': '42501',
+                  'definer_tenant_scope': '42501',
+                  'definer_business_scope': '42501',
+                  'close_business_with_open_site': '23514:site_scope_outside_business_scope'},
+ 'concurrent_pause': ['23514', 'PAUSED'],
+ 'pause_negatives': {'no_grant': '42501',
+                     'non_root_scope': '42501',
+                     'foreign_evidence': '23503',
+                     'foreign_site': '23503',
+                     'backdated': '23514',
+                     'future': '23514',
+                     'resume_active_site': '23514'},
+ 'lifecycle_negatives': {'other_actor_replay': '23505:idempotency_key_reused_by_another_actor',
+                         'key_reused_for_other_site': '23505:idempotency_key_reused_with_different_payload',
+                         'pause_paused_site': '23514',
+                         'resume_without_version': '23514:site_expected_version_required',
+                         'stale_version': '23514:site_version_conflict',
+                         'reconciliation_required': '23514',
+                         'foreign_review': '23503',
+                         'resume_no_grant': '42501',
+                         'before_recorded_event': '23514:site_lifecycle_out_of_order'},
+ 'pause_resume': ['PAUSED', 1, 'ACTIVE', 2],
+ 'history_append_only': {'update_lifecycle': '23514', 'delete_site': '23514', 'truncate_lifecycle': '23514', 'gap': '23514'}}),
+    'support': _eq({'grant_negatives': {'no_grant': '42501',
+                     'foreign_consent': '23503',
+                     'past_expiry': '23514',
+                     'over_72_hours': '23514',
+                     'self_grant': '23514',
+                     'foreign_scope': '23503'},
+ 'conflicts': {'other_actor': '23505:idempotency_key_reused_by_another_actor', 'payload': '23505'},
+ 'replay_other_session_time_zone': True,
+ 'uniform_refusal_unaudited': 6,
+ 'audit': ['ACTIVE_GRANT',
+           'TENANT_NOT_ACTIVE',
+           'OUT_OF_SCOPE',
+           'OUT_OF_SCOPE',
+           'ACTIVE_GRANT',
+           'GRANTER_AUTHORITY_ENDED',
+           'ACTIVE_GRANT',
+           'SCOPE_NOT_CURRENT',
+           'EXPIRED'],
+ 'history_append_only': {'delete_audit': '23514', 'truncate_audit': '23514', 'update_grant': '23514', 'delete_grant': '23514'}}),
+    'no_img_inheritance': _eq({'workspaces_other_tenants': 0,
+ 'refusals': {'create_in_img': '42501',
+              'img_business_as_parent': '23503',
+              'pause_img_site_via_new_root': '23503',
+              'pause_img_site_via_img_root': '42501',
+              'grant_img_scope': '23503'},
+ 'support_in_new_tenant': '2 uniform refusals',
+ 'inherited_rows': 0}),
+    # Independent re-review of 703406a: the five should-fix items (granter authority revival, several grants, scope parent chain,
+    # concurrent BUSINESS scope close vs. CreateSite, BUSINESS scope delete).
+    'review2_should_fix': _eq({'no_revival': {'before': 'ACTIVE_GRANT', 'revoked': 'GRANTER_AUTHORITY_ENDED', 'authority_granted_again': 'GRANTER_AUTHORITY_ENDED', 'new_grant_under_new_authority': True}, 'multiple_grants': {'both_valid': 'ACTIVE_GRANT', 'latest_granter_revoked': 'ACTIVE_GRANT_VIA_OTHER_GRANT', 'only_revoked_granter': 'GRANTER_AUTHORITY_ENDED'}, 'parent_chain': {'current': ['ACTIVE_GRANT', 'ACTIVE_GRANT', 'ACTIVE_GRANT'], 'business_suspended': ['ACTIVE_GRANT', 'SCOPE_NOT_CURRENT', 'SCOPE_NOT_CURRENT'], 'grant_under_suspended_business': '23503:support_scope_not_current_in_tenant', 'business_resumed': 'ACTIVE_GRANT', 'entity_scope_closed': ['SCOPE_NOT_CURRENT', 'SCOPE_NOT_CURRENT', 'SCOPE_NOT_CURRENT']}, 'concurrent_close': {'close_first': '23503:site_business_not_active_in_tenant', 'create_first': '23514:site_scope_outside_business_scope', 'close_while_waiting': '23503:site_business_not_active_in_tenant', 'site_scopes_outside_business': 0, 'sites_under_closed_business': 0, 'repeatable_read_scope_write': 'C1E03'}, 'business_scope_delete': {'with_site': '23514:site_scope_outside_business_scope', 'without_site': 'OK', 'site_scopes_outside_business': 0}}),
+    'decisions': _eq({'writes': 20, 'replays': 6, 'recorded': 26, 'unbound': 0})
+,
+    'restore': _restricted_restore})
+
+
 def validate(receipt):
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)

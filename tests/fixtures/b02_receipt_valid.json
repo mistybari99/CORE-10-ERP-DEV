@@ -51,6 +51,189 @@
    "wrong_supersedes": "23514"
   }
  },
+ "b02_exit_postgres": {
+  "activation_lanes_held": {
+   "COMMERCIAL_BILLING": "55000",
+   "IMG_BRIDGE": "55000",
+   "INDEPENDENT_ONBOARDING": "55000",
+   "OWNED_OPERATION": "55000",
+   "PAID_INFRA": "55000",
+   "PROVIDER": "55000",
+   "PUBLIC_CHANNEL": "55000"
+  },
+  "b02_exit_postgres": "pass",
+  "decisions": {
+   "recorded": 26,
+   "replays": 6,
+   "unbound": 0,
+   "writes": 20
+  },
+  "no_img_inheritance": {
+   "inherited_rows": 0,
+   "refusals": {
+    "create_in_img": "42501",
+    "grant_img_scope": "23503",
+    "img_business_as_parent": "23503",
+    "pause_img_site_via_img_root": "42501",
+    "pause_img_site_via_new_root": "23503"
+   },
+   "support_in_new_tenant": "2 uniform refusals",
+   "workspaces_other_tenants": 0
+  },
+  "restore": {
+   "fk_unvalidated_over_total": "0/160",
+   "owner_acl_policy_census_equal": true,
+   "restricted_behaviour_after_restore": true,
+   "row_census_equal": true
+  },
+  "review2_should_fix": {
+   "business_scope_delete": {
+    "site_scopes_outside_business": 0,
+    "with_site": "23514:site_scope_outside_business_scope",
+    "without_site": "OK"
+   },
+   "concurrent_close": {
+    "close_first": "23503:site_business_not_active_in_tenant",
+    "close_while_waiting": "23503:site_business_not_active_in_tenant",
+    "create_first": "23514:site_scope_outside_business_scope",
+    "repeatable_read_scope_write": "C1E03",
+    "site_scopes_outside_business": 0,
+    "sites_under_closed_business": 0
+   },
+   "multiple_grants": {
+    "both_valid": "ACTIVE_GRANT",
+    "latest_granter_revoked": "ACTIVE_GRANT_VIA_OTHER_GRANT",
+    "only_revoked_granter": "GRANTER_AUTHORITY_ENDED"
+   },
+   "no_revival": {
+    "authority_granted_again": "GRANTER_AUTHORITY_ENDED",
+    "before": "ACTIVE_GRANT",
+    "new_grant_under_new_authority": true,
+    "revoked": "GRANTER_AUTHORITY_ENDED"
+   },
+   "parent_chain": {
+    "business_resumed": "ACTIVE_GRANT",
+    "business_suspended": [
+     "ACTIVE_GRANT",
+     "SCOPE_NOT_CURRENT",
+     "SCOPE_NOT_CURRENT"
+    ],
+    "current": [
+     "ACTIVE_GRANT",
+     "ACTIVE_GRANT",
+     "ACTIVE_GRANT"
+    ],
+    "entity_scope_closed": [
+     "SCOPE_NOT_CURRENT",
+     "SCOPE_NOT_CURRENT",
+     "SCOPE_NOT_CURRENT"
+    ],
+    "grant_under_suspended_business": "23503:support_scope_not_current_in_tenant"
+   }
+  },
+  "site_lifecycle": {
+   "concurrent_pause": [
+    "23514",
+    "PAUSED"
+   ],
+   "conflicts": {
+    "other_actor": "23505:idempotency_key_reused_by_another_actor",
+    "payload": "23505",
+    "site_code": "23505"
+   },
+   "create_negatives": {
+    "backdated": "23514",
+    "closed_business": "23503",
+    "cross_tenant_business": "23503",
+    "future_time": "23514",
+    "no_grant": "42501",
+    "non_root_scope": "42501",
+    "not_member": "42501"
+   },
+   "history_append_only": {
+    "delete_site": "23514",
+    "gap": "23514",
+    "truncate_lifecycle": "23514",
+    "update_lifecycle": "23514"
+   },
+   "lifecycle_negatives": {
+    "before_recorded_event": "23514:site_lifecycle_out_of_order",
+    "foreign_review": "23503",
+    "key_reused_for_other_site": "23505:idempotency_key_reused_with_different_payload",
+    "other_actor_replay": "23505:idempotency_key_reused_by_another_actor",
+    "pause_paused_site": "23514",
+    "reconciliation_required": "23514",
+    "resume_no_grant": "42501",
+    "resume_without_version": "23514:site_expected_version_required",
+    "stale_version": "23514:site_version_conflict"
+   },
+   "pause_negatives": {
+    "backdated": "23514",
+    "foreign_evidence": "23503",
+    "foreign_site": "23503",
+    "future": "23514",
+    "no_grant": "42501",
+    "non_root_scope": "42501",
+    "resume_active_site": "23514"
+   },
+   "pause_resume": [
+    "PAUSED",
+    1,
+    "ACTIVE",
+    2
+   ],
+   "replay": {
+    "concurrent": true,
+    "nfd_text": true,
+    "other_session_time_zone": true,
+    "same_actor": true
+   },
+   "scope_writes": {
+    "close_business_with_open_site": "23514:site_scope_outside_business_scope",
+    "definer_business_scope": "42501",
+    "definer_tenant_scope": "42501",
+    "runtime_tenant_scope": "42501"
+   },
+   "site_scope": {
+    "association_period_bound": true,
+    "kind": "SITE",
+    "within_business_scope": true
+   }
+  },
+  "support": {
+   "audit": [
+    "ACTIVE_GRANT",
+    "TENANT_NOT_ACTIVE",
+    "OUT_OF_SCOPE",
+    "OUT_OF_SCOPE",
+    "ACTIVE_GRANT",
+    "GRANTER_AUTHORITY_ENDED",
+    "ACTIVE_GRANT",
+    "SCOPE_NOT_CURRENT",
+    "EXPIRED"
+   ],
+   "conflicts": {
+    "other_actor": "23505:idempotency_key_reused_by_another_actor",
+    "payload": "23505"
+   },
+   "grant_negatives": {
+    "foreign_consent": "23503",
+    "foreign_scope": "23503",
+    "no_grant": "42501",
+    "over_72_hours": "23514",
+    "past_expiry": "23514",
+    "self_grant": "23514"
+   },
+   "history_append_only": {
+    "delete_audit": "23514",
+    "delete_grant": "23514",
+    "truncate_audit": "23514",
+    "update_grant": "23514"
+   },
+   "replay_other_session_time_zone": true,
+   "uniform_refusal_unaudited": 6
+  }
+ },
  "enforcement_postgres": {
   "after_revocation": "AUTHORITY",
   "approval_expiry_and_policy_binding": true,
