@@ -1843,7 +1843,7 @@
   },
   "restore": {
    "bindings_restored": true,
-   "fk_unvalidated_over_total": "0/343",
+   "fk_unvalidated_over_total": "0/348",
    "key_delete": "refused",
    "required": "t",
    "restored_binding_usable": "0",
@@ -1902,11 +1902,11 @@
     "settings_append": "42501:authority held"
    },
    "not_covered": {},
-   "refused_at_guard": 54,
+   "refused_at_guard": 58,
    "replay_next_transaction": "42501",
    "required": true,
    "same_token_new_transaction": 1,
-   "subject_functions": 57,
+   "subject_functions": 61,
    "unbound_workspaces_reader": "42501",
    "unbound_workspaces_writer": "42501"
   }
@@ -2133,6 +2133,395 @@
     "reversible": "SITE_PAUSED",
     "terminal": "REVOKED"
    }
+  }
+ },
+ "tenant_suspension_postgres": {
+  "baseline": {
+   "A_s1_terminal": "ACTIVE_GRANT",
+   "A_s2_reversible": "ACTIVE_GRANT",
+   "B_s3_reversible": "ACTIVE_GRANT",
+   "B_s4_legacy": "ACTIVE_GRANT",
+   "X_s5_terminal": "ACTIVE_GRANT"
+  },
+  "concurrency": {
+   "reader_first_after": "TENANT_NOT_ACTIVE",
+   "reader_first_reader_saw": [
+    "ACTIVE_GRANT",
+    "ACTIVE_GRANT"
+   ],
+   "reader_first_writer": "SUSPENDED",
+   "reader_first_writer_waited": true,
+   "writer_first_reader_saw": "ACTIVE_GRANT",
+   "writer_first_reader_waited": true,
+   "writer_first_writer": "ACTIVE"
+  },
+  "fixture": {
+   "A_class": "INDEPENDENT",
+   "A_subscription": "ACTIVE",
+   "B_class": "OWNED_EMPIRE",
+   "X_class": null,
+   "marker_live": true
+  },
+  "integrity": {
+   "consent_withdrawn_without_decision": "23514:new row for relation \"support_revocation\" violates check constraint \"support_revocation_authority\"",
+   "definer_flip": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "definer_other_state": "42501:new row violates row-level security policy for table \"tenant\"",
+   "forged_commercial_of_owned_class": "23514:new row for relation \"tenant_lifecycle\" violates check constraint \"tenant_lifecycle_branch\"",
+   "forged_platform_event_wrong_capability": "23514:tenant lifecycle event requires a current live synthetic platform grant for the exact capability and scope",
+   "forged_resume_self_reviewed": "23514:tenant_resume_review_not_independent",
+   "forged_tenant_event_without_own_decision": "23514:tenant lifecycle event requires the actor's own SuspendTenant decision at the tenant root",
+   "forged_tenant_suspended_revocation": "23514:support_revocation_cause_mismatch",
+   "histories": {
+    "A": "SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME",
+    "B": "SUSPEND,RESUME,SUSPEND",
+    "X": null
+   },
+   "history_delete": "23514:tenant_lifecycle identity is immutable",
+   "history_truncate": "23514:tenant_lifecycle identity is immutable",
+   "history_update": "23514:tenant_lifecycle identity is immutable",
+   "memberships_untouched": true,
+   "other_tenant_untouched": "ACTIVE:ACTIVE_GRANT",
+   "plan_entitlements_only_from_044": true,
+   "revocations": {
+    "A": 2,
+    "B": 1,
+    "X": 0
+   },
+   "superuser_flip_into_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "superuser_flip_out_of_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "superuser_flip_same_version": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "superuser_suspended_to_closed": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "tenant_cause_through_site_helper": "23514:support_revocation_cause_invalid",
+   "tenant_suspended_without_setting": "23514:support_revocation_cause_mismatch"
+  },
+  "lapsed_term": {
+   "A_final": "ACTIVE:SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME",
+   "A_state": "ACTIVE",
+   "cancel": "CANCELLED",
+   "cancelled_state_now": "CANCELLED",
+   "own_administrators_cannot_renew": "42501:authority held",
+   "platform_renewal": {
+    "effects": 2,
+    "renewal_kind": "LAPSED",
+    "replayed": false,
+    "state": "ACTIVE"
+   },
+   "platform_renewal_of_cancelled": "23514:platform_renewal_refused_for_a_cancelled_or_suspended_subscription",
+   "resume_after_lapse": "23514:tenant_entitlement_not_current",
+   "resume_after_platform_renewal": {
+    "effects": 0,
+    "evidence": 2,
+    "replayed": false,
+    "state": "ACTIVE",
+    "version": 7
+   },
+   "resume_basis_is_renewed_term": true,
+   "short_term": "ACTIVE",
+   "suspend": {
+    "effects": 0,
+    "evidence": 0,
+    "replayed": false,
+    "state": "SUSPENDED",
+    "version": 6
+   },
+   "tenant_still_suspended": "SUSPENDED",
+   "term_state_now": "EXPIRED"
+  },
+  "marker_death": {
+   "A_after": "ACTIVE",
+   "live_again": true,
+   "live_marker": "dead",
+   "platform_suspend_independent": "42501:platform_authority_not_current",
+   "resume_owned": "42501:platform_authority_not_current",
+   "tenant_branch_unaffected": "SUSPENDED_THEN_ROLLED_BACK"
+  },
+  "no_history_suspension": {
+   "forged_resume_event": "23514:tenant_lifecycle_basis_not_resumable",
+   "resume_writer": "55000:HELD: this suspension has no admitted resolution path",
+   "state": "SUSPENDED",
+   "superuser_flip": "23514:tenant_suspension_changes_only_through_its_lifecycle"
+  },
+  "plain": {
+   "lifecycle_rows": 0,
+   "no_live_marker": true,
+   "no_root": "42501:platform_authority_not_current",
+   "operational_grants_classified": "OPERATIONAL,OPERATIONAL",
+   "operational_root_no_grant": "42501:platform_authority_not_current",
+   "operational_root_platform_suspend": "42501:platform_authority_not_current",
+   "operational_tenant_grant_resume": "42501:platform_authority_not_current",
+   "root_classification": "OPERATIONAL"
+  },
+  "platform_refusals": {
+   "absent_policy": "23503:tenant_suspension_policy_not_in_force",
+   "backdated": "23514:effective_time_not_live",
+   "foreign_policy": "23503:tenant_suspension_policy_not_in_force",
+   "future_dated": "23514:effective_time_not_live",
+   "invalid_key": "23514:idempotency_key_invalid",
+   "missing_reason": "23514:tenant_suspension_reason_required",
+   "nonexistent_tenant": "23503:tenant_not_found",
+   "nothing_written": true,
+   "null_tenant": "42501:platform_authority_not_current",
+   "owned_tenant_held": "55000:HELD: an owned tenant has no commercial suspension; its separate explicit security/operational hold has no contract",
+   "resume_only_grant": "42501:platform_authority_not_current",
+   "root_principal_holding_grant": "42501:platform_authority_not_current",
+   "stale_version": "23514:tenant_version_conflict",
+   "tenant_member_without_platform_grant": "42501:platform_authority_not_current",
+   "tenant_owner_without_platform_grant": "42501:platform_authority_not_current",
+   "unknown_subject": "42501:platform_authority_not_current",
+   "unresolved_class_held": "55000:HELD: tenant class is not resolved; commercial suspension needs a current INDEPENDENT class"
+  },
+  "platform_suspend": {
+   "access": {
+    "A_s1_terminal": "REVOKED",
+    "A_s2_reversible": "TENANT_NOT_ACTIVE",
+    "X_s5_terminal": "ACTIVE_GRANT"
+   },
+   "event": {
+    "actor_is_psusp": true,
+    "basis": "COMMERCIAL",
+    "branch": "PLATFORM",
+    "decision": null,
+    "effective_at_is_stated": true,
+    "grant_and_root_recorded": true,
+    "kind": "SUSPEND",
+    "policy_recorded": true,
+    "reason": " arrears  ",
+    "seq": 1,
+    "tenant_class": "INDEPENDENT",
+    "version_next": true
+   },
+   "grant_rows_unchanged": true,
+   "one_event_one_revocation": "SUSPEND/1",
+   "other_actor_same_key": "23505:idempotency_key_reused_by_another_actor",
+   "owner_cannot_act": "42501:authority held",
+   "plan_entitlements_unchanged": {
+    "a": 1,
+    "n": 1
+   },
+   "projection": "SUSPENDED v1",
+   "replay": {
+    "effects": 1,
+    "evidence": 0,
+    "replayed": true,
+    "state": "SUSPENDED",
+    "version": 2
+   },
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "suspend": {
+    "effects": 1,
+    "evidence": 0,
+    "replayed": false,
+    "state": "SUSPENDED",
+    "version": 2
+   },
+   "suspend_suspended": "23514:tenant_state_does_not_allow_suspend",
+   "term_keeps_running": "ACTIVE",
+   "terminal_revoked": true,
+   "untouched": true
+  },
+  "precondition": {
+   "nothing_applied": "t",
+   "without_044": "refused: 045 requires 044"
+  },
+  "read_committed": {
+   "platform_suspend_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
+  },
+  "restore": {
+   "fk_unvalidated_over_total": "0/348",
+   "history_immutable_after_restore": "refused",
+   "owner_acl_policy_census_equal": true,
+   "platform_resume_after_restore": "42501:platform_authority_not_current",
+   "projection_guard_after_restore": "refused",
+   "restricted_behaviour_after_restore": true,
+   "row_census_equal": true,
+   "synthetic": {
+    "definer_visible": {
+     "platform_authority_grant": 0,
+     "platform_root_trust_record": 0,
+     "platform_trust_key": 0,
+     "platform_trust_key_event": 0
+    },
+    "lineage_into_operational": "refused",
+    "live_marker": "none",
+    "rearm": "refused:23505",
+    "synthetic_rows_restored": true
+   },
+   "version_rewind_after_restore": "refused"
+  },
+  "resume": {
+   "access": {
+    "A_s1_terminal": "REVOKED",
+    "A_s2_reversible": "ACTIVE_GRANT"
+   },
+   "backdated": "23514:effective_time_not_live",
+   "duplicate_reconciliation": "23514:tenant_reconciliation_required",
+   "empty_reconciliation": "23514:tenant_reconciliation_required",
+   "event": {
+    "actor_is_presA": true,
+    "basis": null,
+    "kind": "RESUME",
+    "reconciliations": 2,
+    "resume_basis_is_current_term": true,
+    "resume_basis_kind": "SUBSCRIPTION_TERM",
+    "review_recorded": true,
+    "version_next": true
+   },
+   "expected_version_missing": "23514:tenant_expected_version_required",
+   "foreign_reconciliation": "23503:evidence_reference_not_in_tenant",
+   "foreign_review": "23503:evidence_reference_not_in_tenant",
+   "grant_for_other_tenant_b": "42501:platform_authority_not_current",
+   "grant_for_other_tenant_x": "42501:platform_authority_not_current",
+   "history_state": "ACTIVE,SUSPENDED,SUSPENDED,ACTIVE",
+   "no_review": "23503:evidence_reference_not_in_tenant",
+   "null_reconciliation": "23514:tenant_reconciliation_required",
+   "owned_access": {
+    "B_s3_reversible": "ACTIVE_GRANT",
+    "B_s4_legacy": "ACTIVE_GRANT"
+   },
+   "owned_basis": "OWNED_MEMBERSHIP:true",
+   "owned_grant_for_other_tenant": "42501:platform_authority_not_current",
+   "owned_membership_ended": "23514:owned_membership_not_current",
+   "owned_suspended_again": {
+    "effects": 1,
+    "evidence": 0,
+    "replayed": false,
+    "state": "SUSPENDED",
+    "version": 4
+   },
+   "owned_terminal_revoked_with_decision": 1,
+   "owner_acts_again": "OK",
+   "platform_scoped_grant": "42501:platform_authority_not_current",
+   "projection": "ACTIVE",
+   "reconciliations_1001": "23514:tenant_reconciliation_required",
+   "replay": {
+    "effects": 0,
+    "evidence": 3,
+    "replayed": true,
+    "state": "ACTIVE",
+    "version": 3
+   },
+   "resume_active": "23514:tenant_state_does_not_allow_resume",
+   "resume_independent": {
+    "effects": 0,
+    "evidence": 3,
+    "replayed": false,
+    "state": "ACTIVE",
+    "version": 3
+   },
+   "resume_owned": {
+    "effects": 0,
+    "evidence": 2,
+    "replayed": false,
+    "state": "ACTIVE",
+    "version": 3
+   },
+   "review_registered_by_resumer": "42501:tenant_resume_review_not_independent",
+   "review_registered_by_suspender": "42501:tenant_resume_review_not_independent",
+   "revocation_row_kept": 1,
+   "same_key_other_reconciliations": "23505:idempotency_key_reused_with_different_payload",
+   "stale_version": "23514:tenant_version_conflict",
+   "still_suspended": "SUSPENDED:true",
+   "suspend_grant_holder": "42501:platform_authority_not_current",
+   "tenant_owner": "42501:platform_authority_not_current"
+  },
+  "review_fixes": {
+   "c1_tenant_created_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "c2_decision_reused_by_forged_event": "23505:duplicate key value violates unique constraint \"tenant_lifecycle_decision_once\"",
+   "c3_replay_reordered_reconciliations": {
+    "effects": 0,
+    "evidence": 3,
+    "replayed": true,
+    "state": "ACTIVE",
+    "version": 3
+   },
+   "c3_stored_set_sorted": true,
+   "m1_B_unchanged": "SUSPENDED:v4",
+   "m1_definer_version_rewind": "23514:tenant_version_must_advance_by_one",
+   "m1_definer_version_rewind_relift": "23514:tenant_version_must_advance_by_one",
+   "m1_owner_version_jump": "23514:tenant_version_must_advance_by_one",
+   "m1_owner_version_rewind_relift": "23514:tenant_version_must_advance_by_one",
+   "s1_review_already_used": "23505:tenant_resume_review_already_used",
+   "s1_review_is_a_reconciliation": "23514:tenant_resume_review_is_a_reconciliation",
+   "s1_review_older_than_suspension": "23514:tenant_resume_review_not_fresh",
+   "s2": {
+    "A_final": "ACTIVE:SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME",
+    "renewal_first_completion_order": "renewal,resume",
+    "renewal_first_renewal": "CONTINUE:ACTIVE",
+    "renewal_first_resume": "ACTIVE",
+    "renewal_first_resume_wait": "advisory",
+    "renewals_recorded": "ts-renew-s2a",
+    "resume_first_renewal": "55000:HELD: the platform renewal branch serves only a SUSPENDED tenant; an ACTIVE tenant renews through TransitionPlatformSubscription",
+    "resume_first_renewal_wait": "advisory",
+    "resume_first_resume": "ACTIVE",
+    "suspend_1": "SUSPENDED",
+    "suspend_2": "SUSPENDED"
+   },
+   "s3_tenant_admin_suspend_of_unclassified": "55000:HELD: tenant class is not resolved; a suspension needs a current class to be resumable"
+  },
+  "roles": {
+   "api_definer_owned_pinned": 7,
+   "app_reader_executable": 0,
+   "app_table_privileges": 0,
+   "app_update_tenant": false,
+   "app_writer_executable": "platform_suspend_tenant,resume_tenant,suspend_tenant",
+   "forced_rls": true,
+   "new_security_definer_outside_api": 0,
+   "public_execute": 0,
+   "writer_calls_actor": "42501:permission denied for function _platform_tenant_actor",
+   "writer_calls_revoke": "42501:permission denied for function _revoke_support",
+   "writer_calls_transition": "42501:permission denied for function _tenant_transition",
+   "writer_reads_history": "42501:permission denied for schema sas"
+  },
+  "tenant_suspend": {
+   "access": {
+    "B_s3_reversible": "TENANT_NOT_ACTIVE",
+    "B_s4_legacy": "TENANT_NOT_ACTIVE"
+   },
+   "backdated": "23514:effective_time_not_live",
+   "empty_reason": "23514:tenant_suspension_reason_required",
+   "event": {
+    "actor_is_owner": true,
+    "basis": "TENANT_ADMINISTRATOR",
+    "branch": "TENANT",
+    "decision": "SuspendTenant:true",
+    "kind": "SUSPEND",
+    "platform_grant": null,
+    "tenant_class": "OWNED_EMPIRE"
+   },
+   "foreign_policy": "23503:tenant_suspension_policy_not_in_force",
+   "member_without_grant": "42501:authority held",
+   "new_suspension_of_suspended": "42501:authority held",
+   "other_subject_same_key": "42501:authority held",
+   "other_tenant_scope": "42501:authority held",
+   "outsider": "42501:authority held",
+   "own_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "own_key_replay_after_suspension": {
+    "effects": 0,
+    "evidence": 0,
+    "replayed": true,
+    "state": "SUSPENDED",
+    "version": 2
+   },
+   "revocations": 0,
+   "stale_version": "23514:tenant_version_conflict",
+   "suspend_without_expected_version": {
+    "effects": 0,
+    "evidence": 0,
+    "replayed": false,
+    "state": "SUSPENDED",
+    "version": 2
+   }
+  },
+  "unresolved_class": {
+   "nothing_written": "ACTIVE:null:0",
+   "tenant_admin_suspend": "55000:HELD: tenant class is not resolved; a suspension needs a current class to be resumable"
+  },
+  "verified_subject": {
+   "keys_left": 0,
+   "platform_suspend": "42501:subject is not verified in this transaction",
+   "resume": "42501:subject is not verified in this transaction",
+   "tenant_suspend": "42501:subject is not verified in this transaction"
   }
  },
  "trust_anchor_postgres": {

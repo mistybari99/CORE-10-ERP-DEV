@@ -74,8 +74,9 @@ BEGIN
     UPDATE org.legal_entity SET effective_from='2026-01-01Z', state='INACTIVE' WHERE id=entity;
     IF org.current_entity_scope(fixture_tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Inactive entity resolved'; END IF;
     UPDATE org.legal_entity SET state='ACTIVE' WHERE id=entity;
-    UPDATE sas.tenant SET state='SUSPENDED' WHERE id=fixture_tenant;
-    IF org.current_entity_scope(fixture_tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Suspended tenant resolved'; END IF;
+    -- M045: SUSPENDED is a projection of sas.tenant_lifecycle (direct writes refused); any non-ACTIVE state proves the same read.
+    UPDATE sas.tenant SET state='OFFBOARD_PENDING' WHERE id=fixture_tenant;
+    IF org.current_entity_scope(fixture_tenant, entity) IS NOT NULL THEN RAISE EXCEPTION 'Non-active tenant resolved'; END IF;
 END $$;
 
 SELECT pg_temp.entity(1020, 3, 'legal-a', 'BD', 'registered-1');

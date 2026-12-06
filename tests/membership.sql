@@ -58,7 +58,8 @@ BEGIN
     UPDATE iam.principal SET state='REVOKED' WHERE id=pg_temp.fid(1);
     PERFORM pg_temp.check_membership(NULL);
     UPDATE iam.principal SET state='ACTIVE' WHERE id=pg_temp.fid(1);
-    UPDATE sas.tenant SET state='SUSPENDED' WHERE id=pg_temp.fid(3);
+    -- M045: SUSPENDED is a projection of sas.tenant_lifecycle (direct writes refused); any non-ACTIVE state proves the same read.
+    UPDATE sas.tenant SET state='OFFBOARD_PENDING' WHERE id=pg_temp.fid(3);
     PERFORM pg_temp.check_membership(NULL);
     UPDATE sas.tenant SET state='ACTIVE' WHERE id=pg_temp.fid(3);
     UPDATE iam.membership SET state='REVOKED' WHERE id=m;

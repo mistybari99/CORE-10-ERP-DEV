@@ -67,12 +67,13 @@ export async function classification(admin, recordId) {
     return c ? c.isolation_marker_id : undefined;
 }
 
-// An ACTIVE PLATFORM authority grant issued under a root ceremony (the restricted verifier's input shape).
-export async function platformGrant(admin, root, {principal, capability, validFrom = new Date(Date.now() - 3600000), validTo = new Date(Date.now() + 86400000)}) {
+// An ACTIVE PLATFORM authority grant issued under a root ceremony (the restricted verifier's input shape). With `tenant`, the grant is
+// TENANT-scoped to exactly that tenant (an explicit tenant-specific authorization, e.g. ResumeTenant in M045); otherwise PLATFORM-scoped.
+export async function platformGrant(admin, root, {principal, capability, tenant = null, validFrom = new Date(Date.now() - 3600000), validTo = new Date(Date.now() + 86400000)}) {
     await requireArmed(admin);
     const id = uuid();
     await admin`INSERT INTO sas.platform_authority_grant (id,principal_id,capability_key,scope_kind,tenant_id,valid_from,valid_to,state,authority_evidence_digest,root_trust_record_id)
-                VALUES (${id},${principal},${capability},'PLATFORM',NULL,${validFrom},${validTo},'ACTIVE',${'c'.repeat(64)},${root.id})`;
+                VALUES (${id},${principal},${capability},${tenant ? 'TENANT' : 'PLATFORM'},${tenant},${validFrom},${validTo},'ACTIVE',${'c'.repeat(64)},${root.id})`;
     return id;
 }
 

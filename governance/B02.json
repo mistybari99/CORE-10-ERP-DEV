@@ -200,6 +200,162 @@
       "review_receipt_sha256": "7017068b0c13cb5a6092213eea139a6eaec186e4ebeb95622720b6571f61e294",
       "qa_receipt_sha256": "8ba4c339009af4e3afeb13b8f88574c6e20cf70dd961a07c906843ff38705879",
       "status": "MERGED_SCOPED_COMPONENT"
+    },
+    "B02-M038-EXIT-SITE-SUPPORT": {
+      "scope": "Site and support lifecycle exit batch (migration 038)",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "candidate_commit": "80b474e",
+      "status": "MERGED_SCOPED_COMPONENT",
+      "write_set": [
+        ".github/workflows/b01.yml",
+        "docs/B02_PROTECTED_DEV_RELEASE.md",
+        "migrations/038_site_and_support_lifecycle.sql",
+        "tests/b02-exit-postgres.mjs",
+        "tests/fixtures/b02_receipt_valid.json",
+        "tests/postgres.py",
+        "tools/b02_gates.py"
+      ],
+      "note": "Merged (PR #12). Not applied to Protected DEV: hosted apply needs separate Owner approval."
+    },
+    "B02-M039-SYNTHETIC-ISOLATION": {
+      "scope": "G1 synthetic isolation guard (migration 039)",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "candidate_commit": "f489a16",
+      "status": "MERGED_SCOPED_COMPONENT",
+      "write_set": [
+        ".github/workflows/b01.yml",
+        "deploy/release-check.py",
+        "migrations/039_synthetic_isolation_guard.sql",
+        "tests/b02-isolation-guard-postgres.mjs",
+        "tests/lib-synthetic-root.mjs",
+        "tests/postgres.py",
+        "tools/b02_gates.py",
+        "tests/fixtures/b02_receipt_valid.json"
+      ]
+    },
+    "B02-M040-VERIFIED-SUBJECT": {
+      "scope": "Verified-subject binding, compatibility stage (migration 040)",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "candidate_commit": "ca88d26",
+      "status": "MERGED_SCOPED_COMPONENT",
+      "write_set": [
+        "migrations/040_verified_subject_binding.sql",
+        "src/restricted-runtime-postgres.ts",
+        "src/subject-assertion.ts",
+        "tests/b02-subject-binding-postgres.mjs",
+        "tests/b02-isolation-guard-postgres.mjs",
+        "deploy/release-check.py",
+        "tests/postgres.py",
+        "tools/b02_gates.py",
+        "tests/fixtures/b02_receipt_valid.json"
+      ]
+    },
+    "B02-M041-POLICY-QUORUM": {
+      "scope": "Policy-derived quorum, configurable end to end (migration 041)",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "candidate_commit": "4cc509e",
+      "status": "MERGED_SCOPED_COMPONENT",
+      "write_set": [
+        "migrations/041_policy_derived_quorum.sql",
+        "src/approval-policy.ts",
+        "src/approval-settings-route.ts",
+        "src/restricted-runtime-postgres.ts",
+        "web/approval-settings.js",
+        "web/index.html",
+        "web/locales.json",
+        "tests/b02-quorum-policy-postgres.mjs",
+        "tests/approval-*.test.mjs",
+        "tests/settings-*",
+        "tests/settings_e2e_browser.py",
+        "tests/settings_live.py",
+        "tests/remediation-postgres.mjs",
+        "tests/runtime-compose.mjs",
+        "tests/shell.py",
+        "tests/approval-state-postgres.mjs",
+        ".github/workflows/b01.yml",
+        "tests/postgres.py",
+        "tools/b02_gates.py",
+        "tests/fixtures/b02_receipt_valid.json"
+      ]
+    },
+    "B02-M042-SUPPORT-REVOKE-SITE-CLOSE": {
+      "scope": "RevokeSupport, CloseSite and configurable D1 SUPPORT_LIFECYCLE with no default (migration 042)",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "candidate_commit": "15af7ae",
+      "status": "MERGED_SCOPED_COMPONENT",
+      "write_set": [
+        "migrations/042_support_revocation_and_site_scope_close.sql",
+        "src/approval-settings-route.ts",
+        "src/restricted-runtime-postgres.ts",
+        "web/approval-settings.js",
+        "web/index.html",
+        "web/locales.json",
+        "tests/b02-support-site-close-postgres.mjs",
+        "tests/b02-synthetic-harness.mjs",
+        "tests/b02-exit-postgres.mjs",
+        "tests/approval-settings-ui.test.mjs",
+        "tests/approval-workflow-route.test.mjs",
+        "docs/B02_PROTECTED_DEV_RELEASE.md",
+        "tests/postgres.py",
+        "tools/b02_gates.py",
+        "tests/fixtures/b02_receipt_valid.json"
+      ],
+      "note": "Merged (PR #16, merge 2ca0b6a). Deferred cosmetic finding D-M042-01."
+    },
+    "B02-M043-M044-PACKS-COMMERCIAL": {
+      "scope": "Pack catalog, profile activation (D-06 both options, no default; D-04 per plan version, no default) and platform commercial lifecycle (migrations 043, 044)",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "candidate_commit": "1170156",
+      "status": "MERGED_SCOPED_COMPONENT",
+      "write_set": [
+        "migrations/043_pack_catalog_and_profile_activation.sql",
+        "migrations/044_platform_commercial_lifecycle.sql",
+        "tests/b02-profile-activation-postgres.mjs",
+        "tests/b02-commercial-lifecycle-postgres.mjs",
+        "src/provision-tenant.ts",
+        "tests/postgres.py",
+        "tools/b02_gates.py",
+        "tests/fixtures/b02_receipt_valid.json"
+      ],
+      "note": "Merged as PR #17 (merge 21e51a3) after two independent reviews and CI at 1170156. D-09 HELD; deferred D-M044-01 and D-M044-02. Not applied to Protected DEV."
+    },
+    "B02-M045-TENANT-SUSPENSION": {
+      "scope": "SuspendTenant/ResumeTenant with tenant lifecycle history; TERMINAL support effect; 042 revocation-cause amendment (migration 045)",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "candidate_commit": "d0872c7",
+      "status": "INTEGRATED_LOCAL_COMPONENT_PASS",
+      "write_set": [
+        "migrations/045_tenant_suspension.sql",
+        "tests/b02-tenant-suspension-postgres.mjs",
+        "tests/b02-exit-postgres.mjs",
+        "tests/b02-commercial-lifecycle-postgres.mjs",
+        "tests/lib-synthetic-root.mjs",
+        "tests/membership.sql",
+        "tests/legal_entity.sql",
+        "tests/owned-portfolio.mjs",
+        "tests/postgres.py",
+        "tools/b02_gates.py",
+        "tests/fixtures/b02_receipt_valid.json",
+        "docs/B02_PROTECTED_DEV_RELEASE.md",
+        ".github/workflows/b01.yml",
+        "governance/B02.json"
+      ],
+      "note": "Independent review: 1 must-fix, 3 should-fix and 3 cosmetic items, fixed in d0872c7 and re-verified with no new findings; cosmetic items deferred as D-M045-01, D-M045-02 and D-M045-03. Three legacy test paths and governance/B02.json are on the allow-list under CR-B02-LEAD-01-OWNER-APPROVAL-M045-PATHS-01. Two open Owner questions (Q-1, Q-2)."
+    },
+    "B02-M046-M047-RESOURCE-MODE-PLATFORM-SUPPORT": {
+      "scope": "Resource-mode policy (M046) and platform support with tenant-issued consent (M047)",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "candidate_commit": "e6bccf3",
+      "status": "IN_PROGRESS",
+      "write_set": [
+        "migrations/046_*.sql",
+        "migrations/047_*.sql",
+        "tests/b02-support-site-close-postgres.mjs",
+        "tests/postgres.py",
+        "tools/b02_gates.py",
+        "tests/fixtures/b02_receipt_valid.json"
+      ],
+      "note": "Three independent reviews: all must-fix items fixed; recomposed onto 045; the D-M047-01 race fix is in progress. Open Owner question: whether SetResourceMode needs independent review."
     }
   },
   "test_plan": [
@@ -213,9 +369,9 @@
   "held": [
     "All business writers until their exact dependencies pass",
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
-    "Downstream B03–B12 package gates"
+    "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Verify scoped restricted platform evidence and source-qualified tenant bootstrap in isolation. Resolve authority and approval dependencies before any business action.",
+  "next_ready_task": "Merge M045 (CI at the reviewed head), then rebase M046/M047 onto it, integrate, run the full suite and the release check, and merge.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -224,7 +380,11 @@
   ],
   "pending": [
     "Positive action-specific authority, scoped bootstrap and actual native transitions, proof and independent approval",
-    "Remaining B02 DAG workflows, applicable variants and package exit"
+    "Remaining B02 DAG workflows, applicable variants and package exit",
+    "Owner: whether SetResourceMode needs independent review",
+    "Owner: ship the tenant-admin SuspendTenant branch now, or hold it",
+    "Owner: whether ResumeTenant must prove reviewer independence",
+    "Hosted/Protected DEV apply of 038\u2013047: needs separate Owner approval"
   ],
   "last_mainline_checkpoint": {
     "event": "CR-B02-REGISTERED-SESSION-CI-MERGE-04",
