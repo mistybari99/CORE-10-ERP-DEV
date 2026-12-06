@@ -954,8 +954,11 @@
    "duplicate": 403,
    "mandatory_waived": 403,
    "no_qual_age": 403,
+   "no_quorum": 403,
+   "quorum_over_max": 403,
    "wrong_action": 403,
-   "zero_qual_age": 403
+   "zero_qual_age": 403,
+   "zero_quorum": 403
   },
   "restore": {
    "fk_unvalidated_over_total": "0/190",

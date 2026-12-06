@@ -215,7 +215,8 @@ register('workspace_postgres', ['workspace_postgres'], {
     'counts_unchanged': _eq(True)})
 
 register('settings_authority_postgres', ['settings_authority'], {
-    'refused': _eq({'mandatory_waived': 403, 'no_qual_age': 403, 'zero_qual_age': 403, 'duplicate': 403, 'wrong_action': 403, 'client_mandatory_review': 400}),
+    'refused': _eq({'mandatory_waived': 403, 'no_qual_age': 403, 'zero_qual_age': 403, 'no_quorum': 403, 'zero_quorum': 403, 'quorum_over_max': 403,
+                    'duplicate': 403, 'wrong_action': 403, 'client_mandatory_review': 400}),
     'authority': _eq({'reader_propose': 403, 'reader_read': 200, 'nogrant_read': 403, 'denied_propose': 403, 'denied_read': 200, 'nomem_read': 403,
                       'bad_token': 403, 'no_token': 401, 'other_tenant': 403, 'cross_scope': 403, 'reader_withdraw': 403}),
     'versions': _eq(4), 'decisions_bound': _eq(4),
