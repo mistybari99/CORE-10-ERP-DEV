@@ -52,3 +52,13 @@ test('without lifecycle dependencies, without a bearer, or when the dependency r
   }
   assert.equal(seen.length,0);
 });
+test('M041: a proposal without a valid reviewer count is held uniformly (403) and never reaches the service, with or without a valid bearer',async()=>{
+  const calls=[];const service={async propose(...a){calls.push(a);return {};}};
+  const h=createApprovalSettingsRoute({service,mandatoryReview:async()=>true,lifecycle:lifecycle()});
+  const p={action_key:ACTION,threshold_amount:'1',currency:'XTS',reviewer_role_keys:['fixture.review'],independent:true,expiry_minutes:5,qualification_age_minutes:5};
+  for(const count of [undefined,0,21,2.5,'2',null,true,[2]])for(const auth of ['Bearer x','Bearer forged']){
+    const parameters=count===undefined?p:{...p,required_reviewer_count:count};
+    const r=await post(h,'propose',{...base,parameters},auth);assert.equal(r.status,403,String(count));assert.equal(r.body.error,(await post(h,'propose',{...base,parameters:{}},auth)).body.error);
+  }
+  assert.equal(calls.length,0);
+});

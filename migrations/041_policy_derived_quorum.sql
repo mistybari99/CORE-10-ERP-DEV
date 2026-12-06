@@ -12,18 +12,23 @@
 --   * Effect: every new request derives its stage quorum here, in the database, from stored facts. A caller can no longer choose it;
 --     a caller that still states one must state exactly the derived value (checked, never trusted), else 23514 review_quorum_mismatch.
 --       - Effect approval (RequestAction on a MONETARY action): the quorum of the settings EFFECTIVE for exactly that action.
---       - Rule lifecycle (RegisterRuleDefinition / PublishPolicy of a proposal): under an ordinary route, the GREATER of the quorum
---         in force (the governing effective settings) and the proposal's own quorum, so lowering needs the current quorum and raising
---         needs the new one; under the Owner genesis route (no policy in force yet), the proposal's own quorum.
+--       - Rule lifecycle (RegisterRuleDefinition / PublishPolicy of a proposal for one action): the GREATEST of the proposal's own
+--         quorum, the quorum in force FOR THAT SAME ACTION (its newest published and newest adopted versions, so a suspended or revoked
+--         version still binds its replacement and a pending raise cannot be overtaken by a lower proposal) and the quorum of the policy
+--         governing the review route. Lowering needs the current quorum, raising needs the new one; another action's settings can never
+--         lower it. With no settings for the action yet (genesis), the proposal's own quorum (raised by the route policy's, if any).
 --   * No effect: open requests keep the quorum stored on their stage when they were opened (an open obligation is never re-counted);
 --     votes, independence, review windows and the 031/036 stage guards are unchanged; ending, suspending or resuming settings are
 --     unchanged.
 --   * Existing data: settings versions proposed before this migration carry no quorum. They stay readable and effective as before,
 --     but a NEW effect approval under them is refused (23514 review_quorum_not_configured) until a version with a quorum is published:
---     the requester-chosen count is never used again. Proposing that version is possible under a legacy governing policy: its
---     registration and publication use the proposal's own quorum, exactly as at genesis (disclosed transition rule).
+--     the requester-chosen count is never used again. Proposing that version is possible: legacy versions carry no count and add
+--     nothing, so its registration and publication need the greatest count otherwise in force, at least its own (disclosed transition
+--     rule). A proposal WITHOUT a count opens no request (23514 review_quorum_not_configured).
 --   * Switching: a newly published and adopted version applies to requests opened after its adoption; the previous one keeps
 --     governing the requests opened under it.
+-- Artifact binding: a publication request is refused (23514 review_artifact_mismatch) unless the stored settings parameters equal the
+-- parameters inside the reviewed, hash-registered artifact, so a writer cannot store a lower count beside a reviewed higher one.
 -- Disclosed limit: the database derives the count; WHO may review (reviewer_role_keys) is enforced by the existing ReviewAction grants,
 -- not by matching role keys here (unchanged by this migration).
 
@@ -48,6 +53,52 @@ END;
 REVOKE ALL ON FUNCTION pol.policy_quorum(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION pol.policy_quorum(uuid,uuid) TO c10_definer;
 
+-- The quorum IN FORCE for one action's rules: the greater count of its newest published and its newest adopted settings version
+-- (adopted = was in force; a suspended or revoked version still binds its replacement). NULL when the action has none with a count.
+CREATE FUNCTION pol.action_quorum_in_force(p_tenant uuid, p_scope uuid, p_action text) RETURNS integer LANGUAGE sql STABLE SET search_path = pg_catalog
+BEGIN ATOMIC
+    SELECT max(pol.quorum_of(sv.parameters)) FROM pol.approval_settings_version sv
+     WHERE sv.tenant_id = p_tenant
+       AND sv.id IN ((SELECT sp.settings_version_id FROM pol.settings_publication sp
+                        JOIN pol.approval_settings_version s ON s.tenant_id = sp.tenant_id AND s.id = sp.settings_version_id
+                       WHERE sp.tenant_id = p_tenant AND sp.scope_id = p_scope AND sp.action_key = p_action
+                       ORDER BY s.version_no DESC LIMIT 1),
+                     (SELECT sp.settings_version_id FROM pol.settings_publication sp
+                        JOIN pol.settings_adoption ad ON ad.tenant_id = sp.tenant_id AND ad.publication_id = sp.id
+                        JOIN pol.approval_settings_version s ON s.tenant_id = sp.tenant_id AND s.id = sp.settings_version_id
+                       WHERE sp.tenant_id = p_tenant AND sp.scope_id = p_scope AND sp.action_key = p_action
+                       ORDER BY s.version_no DESC LIMIT 1));
+END;
+REVOKE ALL ON FUNCTION pol.action_quorum_in_force(uuid,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pol.action_quorum_in_force(uuid,uuid,text) TO c10_definer;
+
+-- Rule lifecycle (RegisterRuleDefinition / PublishPolicy of a proposal for one action): the GREATEST of the proposal's own count, the count in
+-- force for that same action, and the count of the policy governing the review route. NULL (refused) when the proposal carries no count.
+CREATE FUNCTION pol.rule_change_quorum(p_tenant uuid, p_scope uuid, p_action text, p_proposal jsonb, p_route_policy uuid) RETURNS integer
+LANGUAGE sql STABLE SET search_path = pg_catalog
+BEGIN ATOMIC
+    SELECT CASE WHEN pol.quorum_of(p_proposal) IS NOT NULL THEN
+        GREATEST(pol.quorum_of(p_proposal),
+                 coalesce(pol.action_quorum_in_force(p_tenant, p_scope, p_action), 0),
+                 coalesce(CASE WHEN p_route_policy IS NOT NULL THEN pol.policy_quorum(p_tenant, p_route_policy) END, 0)) END;
+END;
+REVOKE ALL ON FUNCTION pol.rule_change_quorum(uuid,uuid,text,jsonb,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pol.rule_change_quorum(uuid,uuid,text,jsonb,uuid) TO c10_definer;
+
+-- The parameters inside the REVIEWED settings artifact (canonical JSON {"kind":"approval-settings-artifact.v1","parameters":{...}} whose
+-- sha256 is the registered definition hash, 011 CHECK + 013 FK). NULL for anything else (fail closed).
+CREATE FUNCTION pol.settings_artifact_parameters(p_tenant uuid, p_artifact uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = pg_catalog AS $$
+DECLARE d jsonb;
+BEGIN
+    SELECT convert_from(a.object_bytes, 'UTF8')::jsonb INTO d FROM ops.evidence_artifact a WHERE a.tenant_id = p_tenant AND a.id = p_artifact;
+    IF d IS NULL OR jsonb_typeof(d) <> 'object' OR d->>'kind' IS DISTINCT FROM 'approval-settings-artifact.v1'
+       OR jsonb_typeof(d->'parameters') IS DISTINCT FROM 'object' OR (SELECT count(*) FROM jsonb_object_keys(d)) <> 2 THEN RETURN NULL; END IF;
+    RETURN d->'parameters';
+EXCEPTION WHEN data_exception THEN RETURN NULL;   -- not UTF-8 or not JSON: no reviewed parameters
+END $$;
+REVOKE ALL ON FUNCTION pol.settings_artifact_parameters(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pol.settings_artifact_parameters(uuid,uuid) TO c10_definer;
+
 -- A stated quorum is an assertion to check, never an input.
 CREATE FUNCTION pol.require_quorum(p_derived integer, p_stated integer) RETURNS integer LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog AS $$
 BEGIN
@@ -69,8 +120,7 @@ BEGIN
     sv:=api._open_proposal(p_tenant,p_scope,p_action,p_settings_version);
     SELECT * INTO rt FROM pol.review_route(p_tenant,p_scope,sv.artifact_hash::text,clock_timestamp());
     IF NOT FOUND THEN RAISE EXCEPTION 'review_route_unavailable' USING ERRCODE='23514'; END IF;
-    q:=pol.quorum_of(sv.parameters);
-    IF q IS NOT NULL AND rt.policy_version_id IS NOT NULL THEN q:=GREATEST(q,coalesce(pol.policy_quorum(p_tenant,rt.policy_version_id),q)); END IF;
+    q:=pol.rule_change_quorum(p_tenant,p_scope,sv.action_key,sv.parameters,rt.policy_version_id);
     q:=pol.require_quorum(q,p_required);
     payload:=jsonb_build_object('family_key','APPROVAL','definition_hash',sv.artifact_hash)
         || CASE WHEN rt.genesis_route_id IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('genesis_route_id',rt.genesis_route_id,'route_version',rt.route_version) END;
@@ -93,10 +143,13 @@ BEGIN
     -- the proof must already be this scope's evidence receipt of exactly the registered definition artifact (re-proved again at publication)
     IF NOT EXISTS (SELECT 1 FROM aud.evidence_receipt e WHERE e.tenant_id=p_tenant AND e.id=p_proof AND e.scope_id=p_scope AND e.artifact_hash=def.definition_hash AND e.artifact_ref=def.definition_artifact_id) THEN
         RAISE EXCEPTION 'review_proof_invalid' USING ERRCODE='23514'; END IF;
+    -- M041: what takes effect (and the quorum derived from it) must be exactly what the reviewers registered: the stored settings
+    -- parameters equal the parameters inside the reviewed artifact, for the count and for every other field.
+    IF pol.settings_artifact_parameters(p_tenant,def.definition_artifact_id) IS DISTINCT FROM sv.parameters THEN
+        RAISE EXCEPTION 'review_artifact_mismatch' USING ERRCODE='23514'; END IF;
     SELECT * INTO rt FROM pol.review_route(p_tenant,p_scope,sv.artifact_hash::text,clock_timestamp());
     IF NOT FOUND THEN RAISE EXCEPTION 'review_route_unavailable' USING ERRCODE='23514'; END IF;
-    q:=pol.quorum_of(sv.parameters);
-    IF q IS NOT NULL AND rt.policy_version_id IS NOT NULL THEN q:=GREATEST(q,coalesce(pol.policy_quorum(p_tenant,rt.policy_version_id),q)); END IF;
+    q:=pol.rule_change_quorum(p_tenant,p_scope,sv.action_key,sv.parameters,rt.policy_version_id);
     q:=pol.require_quorum(q,p_required);
     -- The reviewed payload carries the ENTIRE publication: definition, rule definition, policy kind, proof, start AND the expiry (null = no expiry).
     payload:=jsonb_build_object('family_key','APPROVAL','definition_hash',sv.artifact_hash,'rule_definition_id',def.id,'policy_kind','approval_settings:'||sv.id,'proof_id',p_proof,

@@ -25,7 +25,7 @@ import {seedPlan,world,makeFlow,decideFor,seedGenesisRoute,DAY} from './lib-sett
 const [mode,socketDir,database]=process.argv.slice(2);
 if(mode!=='local'||!socketDir||!database)throw new Error('usage: local <socket-dir> <database>');
 const admin=postgres({host:socketDir,user:'postgres',database,max:4,onnotice:()=>{}});
-const ACTION='fixture.quorum.order',LEGACY='fixture.quorum.legacy';
+const ACTION='fixture.quorum.order',LEGACY='fixture.quorum.legacy',SECOND='fixture.quorum.second',FORGED='fixture.quorum.forged';
 const NAMES=['maker','req','sign','rev1','rev2','rev3','rev4','owner','publisher','adopter','buyer','outsider'];
 const P=Object.fromEntries(NAMES.map(n=>[n,uuid()]));
 const PLAN=uuid();
@@ -57,12 +57,14 @@ for(const [k,v] of Object.entries({one:1,two:2,twenty:20,zero:0,twenty_one:21,ne
 results.parse=parse;
 
 // ================= roles: the quorum functions are definer-internal =================
-const FNS=['pol.quorum_of(jsonb)','pol.policy_quorum(uuid,uuid)','pol.require_quorum(integer,integer)'];
+const FNS=['pol.quorum_of(jsonb)','pol.policy_quorum(uuid,uuid)','pol.require_quorum(integer,integer)','pol.action_quorum_in_force(uuid,uuid,text)',
+  'pol.rule_change_quorum(uuid,uuid,text,jsonb,uuid)','pol.settings_artifact_parameters(uuid,uuid)'];
 const roles={};
 for(const r of ['c10_app_writer','c10_app_reader','public'])
   roles[r]=(await admin`SELECT count(*)::int n FROM unnest(${FNS}::text[]) f WHERE has_function_privilege(${r==='public'?'public':r},f::regprocedure,'EXECUTE')`)[0].n;
 roles.writer_calls_require=(await refusal(()=>w`SELECT pol.require_quorum(1,1)`)).split(':')[0];
-roles.definer_owned=(await admin`SELECT count(*)::int n FROM unnest(${FNS}::text[]) f JOIN pg_proc p ON p.oid=f::regprocedure WHERE pg_get_userbyid(p.proowner)<>'postgres' OR p.prosecdef`)[0].n;
+// every helper is a plain (invoker) function owned by the migrator; none is SECURITY DEFINER
+roles.definer_or_foreign_owned=(await admin`SELECT count(*)::int n FROM unnest(${FNS}::text[]) f JOIN pg_proc p ON p.oid=f::regprocedure WHERE pg_get_userbyid(p.proowner)<>'postgres' OR p.prosecdef`)[0].n;
 results.roles=roles;
 
 // ================= world: one tenant, four independent reviewers =================
@@ -73,7 +75,7 @@ for(const a of [K.READ,K.PROPOSE,K.WITHDRAW,K.REGISTER_ACTION])await A.grant('ow
 await A.grant('publisher',K.PUBLISH);await A.grant('adopter',K.ADOPT);await A.grant('sign','pol.genesis.intent');
 for(const k of ['sign','rev1','rev2','rev3','rev4','req','buyer'])await A.grant(k,'ReviewAction');
 await A.grant('req','RegisterRuleDefinition');await A.grant('req','PublishPolicy');await A.grant('buyer',ACTION);await A.grant('buyer',LEGACY);
-await rt.life.registerActionSubject({authorization:tok('owner'),tenantId:A.T,scopeId:A.R,actionKey:ACTION,subjectKind:'MONETARY'});
+for(const k of [ACTION,SECOND,FORGED])await rt.life.registerActionSubject({authorization:tok('owner'),tenantId:A.T,scopeId:A.R,actionKey:k,subjectKind:'MONETARY'});
 const params=(o={})=>({action_key:ACTION,threshold_amount:'1000',currency:'XTS',reviewer_role_keys:['fixture.reviewer'],independent:true,expiry_minutes:30,qualification_age_minutes:5,...o});
 const vote=(who,id,decision='APPROVE')=>rt.life.castReview({authorization:tok(who),tenantId:A.T,requestId:id,decision,reason:'synthetic review'});
 const approveBy=async(id,who)=>{let last;for(const k of who)last=await vote(k,id);return last;};
@@ -97,7 +99,7 @@ async function lifecycle(p,expect,reviewers){
     const def=await rt.life.registerDefinition({authorization:tok('req'),tenantId:A.T,scopeId:A.R,approvalId:last.decisionId,versionKey:'q'+n,schemaVersion:'fixture.v1',artifactId:ev.artifact});
     const effFrom=new Date(Math.ceil((Date.now()+9000)/1000)*1000);
     const pubBase={...base,proofId:ev.receipt,effectiveFrom:effFrom,effectiveTo:null,reviewUntil:until()};
-    out.publish_stated_equal=null;
+    out.publish_stated_other=await refusal(()=>rt.life.requestPolicyPublication({...pubBase,quorum:expect+1,authorization:tok('req')}));
     const prq=await rt.life.requestPolicyPublication({...pubBase,quorum:expect,authorization:tok('req')});
     out.publish_stated_equal='OK';
     out.publish_required=await required(prq.requestId);
@@ -130,12 +132,18 @@ await sleep(200);
 eff.enforced=(await w.begin(q=>q`SELECT * FROM api.enforce_effect(${sub('buyer')},${A.T}::uuid,${A.R}::uuid,${ACTION}::text,'5000','XTS',false,${sha('e-1')},${e1.requestId}::uuid)`))[0].outcome;
 results.effect=eff;
 
+// ================= another action: its settings never lower this action's quorum =================
+// SECOND (count 1) is published AFTER ACTION (count 3), so its policy becomes the newest in the scope and governs the review route.
+const second=await lifecycle(params({action_key:SECOND,required_reviewer_count:1}),3,['rev1','rev2','rev3']);
+const sec=await second.run();
+results.two_actions={second_register_required:sec.register_required,second_publish_required:sec.publish_required};
+
 // ================= lowering 3 -> 1: the change itself is approved by the count IN FORCE (3) =================
 const open=await effect(sha('e-open'));               // an open obligation opened under count 3, left open across the switch
 await vote('rev1',open.requestId);
 const lower=await lifecycle(params({required_reviewer_count:1,threshold_amount:'1100'}),3,['rev1','rev2','rev3']);
 const lowered=await lower.run({stated:{proposal_count:1,two:2}});
-results.lowering={register_required:lowered.register_required,publish_required:lowered.publish_required,register_stated_proposal_count:lowered.register_stated_proposal_count,
+results.lowering={publish_stated_other:lowered.publish_stated_other,register_required:lowered.register_required,publish_required:lowered.publish_required,register_stated_proposal_count:lowered.register_stated_proposal_count,
   register_stated_two:lowered.register_stated_two,register_short_of_quorum:lowered.register_short_of_quorum};
 
 // ================= switch: new requests use 1, the open request keeps its stored 3 =================
@@ -152,7 +160,31 @@ results.switch=sw;
 const raise=await lifecycle(params({required_reviewer_count:4,threshold_amount:'1200'}),4,['rev1','rev2','rev3','rev4']);
 const stated_in_force=await refusal(()=>rt.life.requestDefinitionRegistration({...raise.base,quorum:1,authorization:tok('req'),reviewUntil:until()}));
 const rreg=await rt.life.requestDefinitionRegistration({...raise.base,authorization:tok('req'),reviewUntil:until()});
-results.raising={register_required:await required(rreg.requestId),stated_in_force};
+const without=await service.propose(tok('owner'),A.T,A.R,ACTION,false,(({required_reviewer_count,...r})=>r)(params({threshold_amount:'1250'})));
+results.raising={register_required:await required(rreg.requestId),stated_in_force,
+  proposal_without_count:await refusal(()=>rt.life.requestDefinitionRegistration({...raise.base,settingsVersionId:without.id,authorization:tok('req'),reviewUntil:until()}))};
+
+// ================= artifact binding: a writer that stores a lower count beside the reviewed artifact is refused at publication =================
+// The forging store keeps the reviewed artifact hash and chain (count 5) but stores parameters with count 1, and shows the service its own honest
+// copy on read-back, as a compromised application writer could. The database does not recompute the application's chain.
+const shown=new Map();
+const forgingStore={transaction:(work,access)=>rt.store.transaction(tx=>work({...tx,
+  async append(v,a){shown.set(v.id,v);return tx.append({...v,parameters:{...v.parameters,required_reviewer_count:1}},a);},
+  async versions(t,sc,k){return (await tx.versions(t,sc,k)).map(r=>shown.get(r.id)??r);}}),access)};
+const forging=createApprovalSettingsService(forgingStore,rt.authority);
+const honest=params({action_key:FORGED,required_reviewer_count:5});
+const fv=await forging.propose(tok('owner'),A.T,A.R,FORGED,false,honest);
+const fev=await seedEvidence(A.T,A.R,A.vf,{key:'q-forged-'+uuid().slice(0,4),body:settingsArtifactBytes(honest).toString('utf8')});
+const art={};
+art.stored_count=(await admin`SELECT (parameters->>'required_reviewer_count')::int n FROM pol.approval_settings_version WHERE id=${fv.id}`)[0].n;
+art.artifact_matches_hash=fev.hash===(await admin`SELECT artifact_hash FROM pol.approval_settings_version WHERE id=${fv.id}`)[0].artifact_hash;
+const freg=await rt.life.requestDefinitionRegistration({tenantId:A.T,scopeId:A.R,actionKey:FORGED,settingsVersionId:fv.id,authorization:tok('req'),reviewUntil:until()});
+const fvote=await vote('rev1',freg.requestId);
+const fdef=await rt.life.registerDefinition({authorization:tok('req'),tenantId:A.T,scopeId:A.R,approvalId:fvote.decisionId,versionKey:'q-forged',schemaVersion:'fixture.v1',artifactId:fev.artifact});
+art.registered=Boolean(fdef.definitionId);
+art.publication_request=await refusal(()=>rt.life.requestPolicyPublication({tenantId:A.T,scopeId:A.R,actionKey:FORGED,settingsVersionId:fv.id,proofId:fev.receipt,
+  effectiveFrom:new Date(Date.now()+60_000),effectiveTo:null,reviewUntil:until(),authorization:tok('req')}));
+results.artifact_binding=art;
 
 // ================= legacy: settings without a count (pre-041 shape) =================
 // A second tenant whose effective settings were published before migration 041 (no count). The privileged fixture writer reproduces the pre-041
@@ -183,12 +215,14 @@ results.no_security_definer_added=(await admin`SELECT count(*)::int n FROM pg_pr
 // ---- exact expectations (the gate re-pins these) ----
 const Q=(m)=>'23514:review_quorum_'+m;
 assert.deepEqual(results.parse,{one:1,two:2,twenty:20,zero:null,twenty_one:null,negative:null,fraction:null,one_point_zero_text:null,string:null,boolean:null,null:null,array:null,absent:null});
-assert.deepEqual(results.roles,{c10_app_writer:0,c10_app_reader:0,public:0,writer_calls_require:'42501',definer_owned:0});
-assert.deepEqual(results.genesis,{register_stated_other:Q('mismatch'),register_required:3,register_short_of_quorum:'PENDING',register_at_quorum:'APPROVED',publish_stated_equal:'OK',publish_required:3});
+assert.deepEqual(results.roles,{c10_app_writer:0,c10_app_reader:0,public:0,writer_calls_require:'42501',definer_or_foreign_owned:0});
+assert.deepEqual(results.genesis,{register_stated_other:Q('mismatch'),register_required:3,register_short_of_quorum:'PENDING',register_at_quorum:'APPROVED',publish_stated_other:Q('mismatch'),publish_stated_equal:'OK',publish_required:3});
+assert.deepEqual(results.two_actions,{second_register_required:3,second_publish_required:3});
 assert.deepEqual(results.effect,{stated_lower:Q('mismatch'),stated_higher:Q('mismatch'),stated_equal_required:3,derived_required:3,requester_votes:'23514:the requester cannot review their own request',two_of_three:'PENDING',same_reviewer_twice:'23505',three_of_three:'APPROVED',enforced:'PERMITTED_WITH_APPROVAL'});
-assert.deepEqual(results.lowering,{register_required:3,publish_required:3,register_stated_proposal_count:Q('mismatch'),register_stated_two:Q('mismatch'),register_short_of_quorum:'PENDING'});
+assert.deepEqual(results.lowering,{publish_stated_other:Q('mismatch'),register_required:3,publish_required:3,register_stated_proposal_count:Q('mismatch'),register_stated_two:Q('mismatch'),register_short_of_quorum:'PENDING'});
 assert.deepEqual(results.switch,{new_required:1,new_one_vote:'APPROVED',open_required:3,open_two_votes:'PENDING',open_third_vote:'APPROVED',requester_votes_at_one:'23514:the requester cannot review their own request'});
-assert.deepEqual(results.raising,{register_required:4,stated_in_force:Q('mismatch')});
+assert.deepEqual(results.raising,{register_required:4,stated_in_force:Q('mismatch'),proposal_without_count:Q('not_configured')});
+assert.deepEqual(results.artifact_binding,{stored_count:1,artifact_matches_hash:true,registered:true,publication_request:'23514:review_artifact_mismatch'});
 assert.deepEqual(results.legacy,{effective_still:true,effect_unstated:Q('not_configured'),effect_stated:Q('not_configured'),change_without_count:Q('not_configured'),change_with_count:'required:2'});
 assert.equal(results.no_security_definer_added,3);
 console.log(JSON.stringify(results));

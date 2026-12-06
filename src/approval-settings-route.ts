@@ -182,8 +182,9 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
       }
       if(op==='propose'){
         // M041: every new proposal states its reviewer quorum (versions proposed earlier stay readable but cannot drive new requests).
+        // Refused like every other bad parameter (uniform 'held'), so it discloses nothing before or apart from the authority check.
         const params=body.parameters as Record<string,unknown>|null;
-        if(!params||typeof params!=='object'||Array.isArray(params)||!validQuorum(params.required_reviewer_count))return invalid;
+        if(!params||typeof params!=='object'||Array.isArray(params)||!validQuorum(params.required_reviewer_count))return held;
         const v=await deps.service.propose(authorization,tenantId,scopeId,actionKey,mandatory,body.parameters);
         return {status:201,body:{version:publicVersion(v),effect_refs:[]}};
       }

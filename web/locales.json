@@ -1277,9 +1277,9 @@
     "LT-VERSION",
     "LT-PUBLISH"
    ],
-   "EN": "· this version sets no reviewer count, so new requests are held until a version with one is published.",
-   "BN": "· এই ভার্সনে রিভিউয়ারের সংখ্যা নেই, তাই সংখ্যাসহ নতুন ভার্সন পাবলিশ না হওয়া পর্যন্ত নতুন অনুরোধ স্থগিত থাকবে।",
-   "ENG_BNG": "· এই Version এ Reviewer সংখ্যা নেই, তাই সংখ্যাসহ নতুন Version Publish না হওয়া পর্যন্ত নতুন Request স্থগিত থাকবে।"
+   "EN": "· this version sets no reviewer count, so new approval requests for this action are held; a new version with a count can still be proposed and published.",
+   "BN": "· এই ভার্সনে রিভিউয়ারের সংখ্যা নেই, তাই এই অ্যাকশনের নতুন অ্যাপ্রুভাল অনুরোধ স্থগিত থাকবে; সংখ্যাসহ নতুন ভার্সন এখনও প্রস্তাব ও পাবলিশ করা যাবে।",
+   "ENG_BNG": "· এই Version এ Reviewer সংখ্যা নেই, তাই এই Action এর নতুন Approval Request স্থগিত থাকবে; সংখ্যাসহ নতুন Version এখনও Propose ও Publish করা যাবে।"
   }
  }
 }

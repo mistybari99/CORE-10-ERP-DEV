@@ -19,7 +19,7 @@ export function approvalSettingsCatalog(mandatoryReview:boolean):readonly Settin
   const custom=(field:SettingsFieldKey):SettingsField=>Object.freeze({field,options:Object.freeze([]),custom:true,required:true as const});
   return Object.freeze([
     Object.freeze({field:'independent' as const,options:Object.freeze(independent.map(o=>Object.freeze(o))),custom:false,required:true as const}),
-    custom('threshold_amount'),custom('currency'),custom('reviewer_role_keys'),custom('required_reviewer_count'),custom('expiry_minutes'),custom('qualification_age_minutes')]);
+    custom('threshold_amount'),custom('currency'),custom('reviewer_role_keys'),custom('expiry_minutes'),custom('qualification_age_minutes')]);
 }
 // The canonical artifact a reviewed registration/publication must carry for exactly these parameters.
 export const settingsArtifactBytes=(parameters:Readonly<ApprovalThresholdParameters>):Buffer=>Buffer.from(canonicalJson({kind:'approval-settings-artifact.v1',parameters}),'utf8');

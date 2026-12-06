@@ -627,6 +627,12 @@
   }
  },
  "quorum_policy_postgres": {
+  "artifact_binding": {
+   "artifact_matches_hash": true,
+   "publication_request": "23514:review_artifact_mismatch",
+   "registered": true,
+   "stored_count": 1
+  },
   "effect": {
    "derived_required": 3,
    "enforced": "PERMITTED_WITH_APPROVAL",
@@ -641,6 +647,7 @@
   "genesis": {
    "publish_required": 3,
    "publish_stated_equal": "OK",
+   "publish_stated_other": "23514:review_quorum_mismatch",
    "register_at_quorum": "APPROVED",
    "register_required": 3,
    "register_short_of_quorum": "PENDING",
@@ -655,6 +662,7 @@
   },
   "lowering": {
    "publish_required": 3,
+   "publish_stated_other": "23514:review_quorum_mismatch",
    "register_required": 3,
    "register_short_of_quorum": "PENDING",
    "register_stated_proposal_count": "23514:review_quorum_mismatch",
@@ -677,13 +685,14 @@
    "zero": null
   },
   "raising": {
+   "proposal_without_count": "23514:review_quorum_not_configured",
    "register_required": 4,
    "stated_in_force": "23514:review_quorum_mismatch"
   },
   "roles": {
    "c10_app_reader": 0,
    "c10_app_writer": 0,
-   "definer_owned": 0,
+   "definer_or_foreign_owned": 0,
    "public": 0,
    "writer_calls_require": "42501"
   },
@@ -694,6 +703,10 @@
    "open_third_vote": "APPROVED",
    "open_two_votes": "PENDING",
    "requester_votes_at_one": "23514:the requester cannot review their own request"
+  },
+  "two_actions": {
+   "second_publish_required": 3,
+   "second_register_required": 3
   }
  },
  "remediation_postgres": {

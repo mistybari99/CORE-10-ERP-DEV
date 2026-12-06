@@ -14,8 +14,8 @@ function setup({authority=true}={}){
 }
 test('catalog has no invented values: only independence has recommended/alternative options; the alternative is refused when mandatory',()=>{
   for(const mandatory of [true,false]){const c=approvalSettingsCatalog(mandatory);const byField=Object.fromEntries(c.map(f=>[f.field,f]));
-    assert.deepEqual(Object.keys(byField),['independent','threshold_amount','currency','reviewer_role_keys','required_reviewer_count','expiry_minutes','qualification_age_minutes']);
-    for(const f of ['threshold_amount','currency','reviewer_role_keys','required_reviewer_count','expiry_minutes','qualification_age_minutes']){assert.equal(byField[f].options.length,0);assert.equal(byField[f].custom,true);}
+    assert.deepEqual(Object.keys(byField),['independent','threshold_amount','currency','reviewer_role_keys','expiry_minutes','qualification_age_minutes']);
+    for(const f of ['threshold_amount','currency','reviewer_role_keys','expiry_minutes','qualification_age_minutes']){assert.equal(byField[f].options.length,0);assert.equal(byField[f].custom,true);}
     assert.equal(byField.independent.options[0].kind,'RECOMMENDED');assert.equal(byField.independent.options[0].value,true);
     assert.equal(byField.independent.options.length,mandatory?1:2);}
 });

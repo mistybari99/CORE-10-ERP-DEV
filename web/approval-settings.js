@@ -8,6 +8,8 @@ export const FIELD_ERRORS = Object.freeze({independent:'errIndependence',thresho
 const ERROR_PARAMS = Object.freeze({errThreshold:{places:8},errExpiry:{min:1},errQualAge:{min:1},errQuorum:{min:1,max:20}});
 const KEY = /^[A-Za-z0-9_.:/-]{1,160}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// A stored reviewer count counts only when it is what the database accepts: a JSON whole number 1..20 (pol.quorum_of).
+const validCount = (v) => Number.isInteger(v) && v >= 1 && v <= 20;
 const wholeMinutes = (text, max) => typeof text === 'string' && /^[1-9][0-9]{0,14}$/.test(text) && Number.isSafeInteger(Number(text)) && Number(text) <= max;
 export function parseRoles(text) {
   if (typeof text !== 'string') return [];
@@ -138,7 +140,7 @@ export function mountApprovalSettings(root) {
     if (lc.effective && lang) lc.effective.textContent = (refreshQueued > 0 || busy) && !loaded ? lang.t('lcLoading') : effective
       ? lang.t('lcEffectiveLine', { version: String(effective.version_no), currency: effective.parameters.currency, amount: effective.parameters.threshold_amount,
         from: effective.effective_from, end: effective.effective_to ? 'until' : 'open', until: effective.effective_to ?? '' })
-        + ' ' + (Number.isInteger(effective.parameters.required_reviewer_count)
+        + ' ' + (validCount(effective.parameters.required_reviewer_count)
           ? lang.t('lcEffectiveQuorum', { count: effective.parameters.required_reviewer_count }) : lang.t('lcQuorumMissing'))
       : lang.t('lcNone');
     // Event kinds are shown in the selected language; the stored audit value stays on the element and is shown unchanged
