@@ -69,7 +69,7 @@ assert.equal((await post(app,'/api/v1/approval-settings/catalog','owner',ctx)).s
 await rt.lifecycle.registerActionSubject({authorization:await bearer(SUB.owner),tenantId:T,scopeId:R,actionKey:ACTION,subjectKind:'MONETARY'});
 const cat=await post(app,'/api/v1/approval-settings/catalog','owner',ctx);assert.equal(cat.status,200);assert.equal(cat.body.mandatory_review,true);
 assert.equal((await post(app,'/api/v1/approval-settings/propose','owner',{...ctx,mandatory_review:false,parameters:{}})).status,400,'a client cannot send the mandatory-review flag');
-const params={action_key:ACTION,threshold_amount:'1000',currency:'XTS',reviewer_role_keys:['fixture.reviewer'],independent:true,expiry_minutes:30,qualification_age_minutes:5};
+const params={action_key:ACTION,threshold_amount:'1000',currency:'XTS',reviewer_role_keys:['fixture.reviewer'],independent:true,expiry_minutes:30,qualification_age_minutes:5,required_reviewer_count:2};
 assert.equal((await post(app,'/api/v1/approval-settings/propose','owner',{...ctx,parameters:{...params,independent:false}})).status,403,'mandatory independence cannot be waived');
 assert.equal((await post(app,'/api/v1/approval-settings/propose','outsider',{...ctx,parameters:params})).status,403,'member without authority');
 const prop=await post(app,'/api/v1/approval-settings/propose','owner',{...ctx,parameters:params});assert.equal(prop.status,201);

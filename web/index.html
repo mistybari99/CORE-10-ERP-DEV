@@ -34,6 +34,7 @@
 <label class="field" data-edit><span data-key="settingsThreshold"></span><input name="threshold_amount" inputmode="decimal" autocomplete="off"></label>
 <label class="field" data-edit><span data-key="settingsCurrency"></span><input name="currency" maxlength="3" autocomplete="off"></label>
 <label class="field" data-edit><span data-key="settingsRoles"></span><input name="reviewer_role_keys" autocomplete="off"></label>
+<label class="field" data-edit><span data-key="lcQuorum"></span><input name="required_reviewer_count" inputmode="numeric" autocomplete="off"></label>
 <label class="field" data-edit><span data-key="settingsExpiry"></span><input name="expiry_minutes" inputmode="numeric" autocomplete="off"></label>
 <label class="field" data-edit><span data-key="settingsQualAge"></span><input name="qualification_age_minutes" inputmode="numeric" autocomplete="off"></label>
 <button type="button" id="settings-check" data-key="settingsCheck" data-edit></button>
@@ -44,7 +45,6 @@
 <h3 data-key="lcTitle"></h3><p id="lifecycle-effective" data-key="lcNone"></p>
 <form id="lifecycle-form" novalidate>
 <label class="field"><span data-key="lcReviewUntil"></span><input name="review_until" autocomplete="off"></label>
-<label class="field"><span data-key="lcQuorum"></span><input name="quorum" inputmode="numeric" autocomplete="off"></label>
 <label class="field"><span data-key="lcRequestId"></span><input name="request_id" autocomplete="off"></label>
 <button type="button" id="lifecycle-request-register" data-key="lcRequestRegister" hidden></button>
 <button type="button" id="lifecycle-approve" data-key="lcApprove" hidden></button>

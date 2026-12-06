@@ -3,11 +3,13 @@
 // Live mode talks only to /api/v1/approval-settings/* with a workspace the SERVER listed for this session; the browser
 // never invents tenant/scope ids. Nothing is pre-filled: amounts, currencies, roles, expiry and qualification age are
 // Owner-entered. A submitted value is a PROPOSAL: it is not effective until independently reviewed and published.
-export const FIELD_ERRORS = Object.freeze({independent:'errIndependence',threshold_amount:'errThreshold',currency:'errCurrency',reviewer_role_keys:'errRoles',expiry_minutes:'errExpiry',qualification_age_minutes:'errQualAge'});
+export const FIELD_ERRORS = Object.freeze({independent:'errIndependence',threshold_amount:'errThreshold',currency:'errCurrency',reviewer_role_keys:'errRoles',expiry_minutes:'errExpiry',qualification_age_minutes:'errQualAge',required_reviewer_count:'errQuorum'});
 // Numbers inside the error texts are typed parameters (formatted by the profile), not literal digits in the resources.
-const ERROR_PARAMS = Object.freeze({errThreshold:{places:8},errExpiry:{min:1},errQualAge:{min:1}});
+const ERROR_PARAMS = Object.freeze({errThreshold:{places:8},errExpiry:{min:1},errQualAge:{min:1},errQuorum:{min:1,max:20}});
 const KEY = /^[A-Za-z0-9_.:/-]{1,160}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// A stored reviewer count counts only when it is what the database accepts: a JSON whole number 1..20 (pol.quorum_of).
+const validCount = (v) => Number.isInteger(v) && v >= 1 && v <= 20;
 const wholeMinutes = (text, max) => typeof text === 'string' && /^[1-9][0-9]{0,14}$/.test(text) && Number.isSafeInteger(Number(text)) && Number(text) <= max;
 export function parseRoles(text) {
   if (typeof text !== 'string') return [];
@@ -15,7 +17,8 @@ export function parseRoles(text) {
 }
 export const validActionKey = value => typeof value === 'string' && KEY.test(value);
 // values: {independent:'independent.required'|'independent.not_required'|null, threshold_amount, currency, reviewer_role_keys (text),
-// expiry_minutes (text), qualification_age_minutes (text)}. The alternative is accepted only when the server catalog offers it.
+// expiry_minutes (text), qualification_age_minutes (text), required_reviewer_count (text, whole 1..20; M041: the policy's quorum, which the
+// database derives every request's stage quorum from)}. The alternative is accepted only when the server catalog offers it.
 export function validateApprovalSettings(values, options = {}) {
   const errors = [];
   const allowed = options.allowAlternative === true ? ['independent.required', 'independent.not_required'] : ['independent.required'];
@@ -27,6 +30,7 @@ export function validateApprovalSettings(values, options = {}) {
   if (!(roles.length > 0 && roles.every(role => KEY.test(role)) && new Set(roles).size === roles.length)) errors.push('reviewer_role_keys');
   if (!wholeMinutes(values?.expiry_minutes, Number.MAX_SAFE_INTEGER)) errors.push('expiry_minutes');
   if (!wholeMinutes(values?.qualification_age_minutes, 52560000)) errors.push('qualification_age_minutes');
+  if (!(typeof values?.required_reviewer_count === 'string' && /^[1-9][0-9]?$/.test(values.required_reviewer_count) && Number(values.required_reviewer_count) <= 20)) errors.push('required_reviewer_count');
   return Object.freeze(errors);
 }
 const LABEL = v => v === undefined || (typeof v === 'string' && v.length > 0 && v.length <= 200);
@@ -64,7 +68,7 @@ export function mountApprovalSettings(root) {
     independent: form.elements.independent.value || null,
     threshold_amount: form.elements.threshold_amount.value.trim(), currency: form.elements.currency.value.trim(),
     reviewer_role_keys: form.elements.reviewer_role_keys.value, expiry_minutes: form.elements.expiry_minutes.value.trim(),
-    qualification_age_minutes: form.elements.qualification_age_minutes.value.trim()});
+    qualification_age_minutes: form.elements.qualification_age_minutes.value.trim(), required_reviewer_count: form.elements.required_reviewer_count.value.trim()});
   let lang = null, last = null, session = null, message = null, loaded = false, allowAlternative = false, busy = false, status = null, versions = [];
   let refreshQueued = 0, overviewLoading = false;
   const selected = () => {
@@ -136,6 +140,8 @@ export function mountApprovalSettings(root) {
     if (lc.effective && lang) lc.effective.textContent = (refreshQueued > 0 || busy) && !loaded ? lang.t('lcLoading') : effective
       ? lang.t('lcEffectiveLine', { version: String(effective.version_no), currency: effective.parameters.currency, amount: effective.parameters.threshold_amount,
         from: effective.effective_from, end: effective.effective_to ? 'until' : 'open', until: effective.effective_to ?? '' })
+        + ' ' + (validCount(effective.parameters.required_reviewer_count)
+          ? lang.t('lcEffectiveQuorum', { count: effective.parameters.required_reviewer_count }) : lang.t('lcQuorumMissing'))
       : lang.t('lcNone');
     // Event kinds are shown in the selected language; the stored audit value stays on the element and is shown unchanged
     // when no reviewed resource exists for it. The reason is the person's own text.
@@ -235,18 +241,17 @@ export function mountApprovalSettings(root) {
   // The newest proposal still open is what publication targets; the server re-checks that it is the newest and that it was independently approved.
   const latestProposal = () => { const open = versions.filter(v => v.state === 'PROPOSED'); return open.length ? open[open.length - 1] : null; };
   const isoOrNull = text => text === '' ? null : text;
-  const whole = text => /^[0-9]{1,3}$/.test(text) ? Number(text) : NaN;
   // Native approval workflow. The browser only forwards what the person typed; the REVIEWER is always the signed-in user the server verifies, and the
-  // stored quorum, stage and scope are the database's. A request, a vote and a registration each need their own current authority.
+  // quorum (derived by the database from the policy, M041), stage and scope are the database's. A request, a vote and a registration each need their own current authority.
   if (lc.requestRegister) lc.requestRegister.addEventListener('click', async () => {
     const target = latestProposal(); if (!target) return say('settingsHeld');
-    const reply = await call('request-register', { settings_version_id: target.id, review_until: lcValue('review_until'), quorum: whole(lcValue('quorum')) });
+    const reply = await call('request-register', { settings_version_id: target.id, review_until: lcValue('review_until') });
     if (reply?.status === 201 && typeof reply.body?.request_id === 'string') { lc.form.elements.request_id.value = reply.body.request_id; say('lcRequested'); } else say('settingsHeld');
   });
   if (lc.requestPublish) lc.requestPublish.addEventListener('click', async () => {
     const target = latestProposal(); if (!target) return say('settingsHeld');
     const reply = await call('request-publish', { settings_version_id: target.id, proof_id: lcValue('proof_id'), effective_from: lcValue('effective_from'),
-      effective_to: isoOrNull(lcValue('effective_to')), review_until: lcValue('review_until'), quorum: whole(lcValue('quorum')) });
+      effective_to: isoOrNull(lcValue('effective_to')), review_until: lcValue('review_until') });
     if (reply?.status === 201 && typeof reply.body?.request_id === 'string') { lc.form.elements.request_id.value = reply.body.request_id; say('lcRequested'); } else say('settingsHeld');
   });
   for (const [node, decision] of [[lc.approve, 'APPROVE'], [lc.reject, 'REJECT']]) if (node) node.addEventListener('click', async () => {
@@ -291,7 +296,8 @@ export function mountApprovalSettings(root) {
     if (last.length) { message = null; return show(); }
     const reply = await call('propose', { parameters: {
       action_key: actionKey(), threshold_amount: values.threshold_amount, currency: values.currency, reviewer_role_keys: parseRoles(values.reviewer_role_keys),
-      independent: values.independent === 'independent.required', expiry_minutes: Number(values.expiry_minutes), qualification_age_minutes: Number(values.qualification_age_minutes) } });
+      independent: values.independent === 'independent.required', expiry_minutes: Number(values.expiry_minutes), qualification_age_minutes: Number(values.qualification_age_minutes),
+      required_reviewer_count: Number(values.required_reviewer_count) } });
     if (reply?.status === 201) { await refresh(); say('settingsSubmitted'); } else say('settingsHeld');
   });
   if (withdraw) withdraw.addEventListener('click', async () => {

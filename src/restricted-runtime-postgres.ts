@@ -87,25 +87,25 @@ export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:(
     },
     // ---- native approval workflow (migration 036). The actor is ALWAYS the verified subject; tenant/scope/route/digests are derived by the database. ----
     // Request (with its receipt, binding and review stage) for registering the reviewed definition of the NEWEST open proposal.
-    async requestDefinitionRegistration(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;reviewUntil:Date;quorum:number}){
-      if(!ids(i.tenantId,i.scopeId,i.settingsVersionId)||!key(i.actionKey)||!Number.isInteger(i.quorum)||!(i.reviewUntil instanceof Date))return fail('settings_input_invalid');
+    async requestDefinitionRegistration(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;reviewUntil:Date;quorum?:number}){
+      if(!ids(i.tenantId,i.scopeId,i.settingsVersionId)||!key(i.actionKey)||(i.quorum!==undefined&&!Number.isInteger(i.quorum))||!(i.reviewUntil instanceof Date))return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
-      const [r]=await tx(i.authorization,s,q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_definition_registration(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.settingsVersionId}::uuid,${i.reviewUntil}::timestamptz,${i.quorum}::integer)`);
+      const [r]=await tx(i.authorization,s,q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_definition_registration(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.settingsVersionId}::uuid,${i.reviewUntil}::timestamptz,${i.quorum??null}::integer)`);
       return {requestId:r.request_id,stageId:r.stage_id};
     },
     // Request for publishing the policy. The reviewed payload carries the start AND the expiry (null = none); publication must match them exactly.
-    async requestPolicyPublication(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;proofId:string;effectiveFrom:Date;effectiveTo:Date|null;reviewUntil:Date;quorum:number}){
-      if(!ids(i.tenantId,i.scopeId,i.settingsVersionId,i.proofId)||!key(i.actionKey)||!Number.isInteger(i.quorum)||!(i.reviewUntil instanceof Date)||!(i.effectiveFrom instanceof Date)||(i.effectiveTo!==null&&!(i.effectiveTo instanceof Date)))return fail('settings_input_invalid');
+    async requestPolicyPublication(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;proofId:string;effectiveFrom:Date;effectiveTo:Date|null;reviewUntil:Date;quorum?:number}){
+      if(!ids(i.tenantId,i.scopeId,i.settingsVersionId,i.proofId)||!key(i.actionKey)||(i.quorum!==undefined&&!Number.isInteger(i.quorum))||!(i.reviewUntil instanceof Date)||!(i.effectiveFrom instanceof Date)||(i.effectiveTo!==null&&!(i.effectiveTo instanceof Date)))return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
       const [r]=await tx(i.authorization,s,q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_policy_publication(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.settingsVersionId}::uuid,${i.proofId}::uuid,
-        ${i.effectiveFrom}::timestamptz,${i.effectiveTo}::timestamptz,${i.reviewUntil}::timestamptz,${i.quorum}::integer)`);
+        ${i.effectiveFrom}::timestamptz,${i.effectiveTo}::timestamptz,${i.reviewUntil}::timestamptz,${i.quorum??null}::integer)`);
       return {requestId:r.request_id,stageId:r.stage_id};
     },
     // Request for ONE monetary effect: the exact amount, currency and effect digest reviewers approve, routed through the policy effective for exactly this action.
-    async requestEffectApproval(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;amount:string;currency:string;effectDigest:string;reviewUntil:Date;quorum:number}){
-      if(!ids(i.tenantId,i.scopeId)||!key(i.actionKey)||!Number.isInteger(i.quorum)||!(i.reviewUntil instanceof Date))return fail('settings_input_invalid');
+    async requestEffectApproval(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;amount:string;currency:string;effectDigest:string;reviewUntil:Date;quorum?:number}){
+      if(!ids(i.tenantId,i.scopeId)||!key(i.actionKey)||(i.quorum!==undefined&&!Number.isInteger(i.quorum))||!(i.reviewUntil instanceof Date))return fail('settings_input_invalid');
       const s=await subjectOf(verify,i.authorization);
-      const [r]=await tx(i.authorization,s,q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_effect_approval(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.amount}::text,${i.currency}::text,${i.effectDigest}::text,${i.reviewUntil}::timestamptz,${i.quorum}::integer)`);
+      const [r]=await tx(i.authorization,s,q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_effect_approval(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.actionKey}::text,${i.amount}::text,${i.currency}::text,${i.effectDigest}::text,${i.reviewUntil}::timestamptz,${i.quorum??null}::integer)`);
       return {requestId:r.request_id,stageId:r.stage_id};
     },
     // One vote by the verified subject on the request's pending stage. Quorum and request state are computed by the database from the stored votes.

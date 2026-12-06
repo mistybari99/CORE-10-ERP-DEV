@@ -29,7 +29,7 @@ try:
         assert panel.locator("#settings-workspace option").count() == 2  # member of A (granted) and B (no grants)
         label = info["tenant"][:8] + " / " + info["scope"][:8]
         panel.locator("#settings-workspace").select_option(label=label)
-        for name in ("threshold_amount", "currency", "reviewer_role_keys", "expiry_minutes", "qualification_age_minutes", "action_key"):
+        for name in ("threshold_amount", "currency", "reviewer_role_keys", "required_reviewer_count", "expiry_minutes", "qualification_age_minutes", "action_key"):
             expect(panel.locator(f"input[name={name}]")).to_have_value("")
         assert panel.locator("input[name=independent]:checked").count() == 0
         expect(panel.locator("#settings-submit")).to_be_disabled()
@@ -41,16 +41,16 @@ try:
         expect(panel.locator("#settings-submit")).to_be_enabled()
         # Mandatory review: the alternative (maker-checker off) stays disabled; the browser cannot waive review.
         expect(panel.locator('input[value="independent.not_required"]')).to_be_disabled()
-        # Local validation first: an empty submit sends nothing and shows six errors.
+        # Local validation first: an empty submit sends nothing and shows seven errors (M041 adds the reviewer count).
         posts = []
         page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
         panel.locator("#settings-submit").click()
-        expect(panel.locator("#settings-errors li")).to_have_count(6)
+        expect(panel.locator("#settings-errors li")).to_have_count(7)
         assert posts == [], posts
         panel.locator("input[name=independent][value='independent.required']").check()
         panel.locator("input[name=threshold_amount]").fill("2500"); panel.locator("input[name=currency]").fill("XTS")
         panel.locator("input[name=reviewer_role_keys]").fill("fixture.reviewer"); panel.locator("input[name=expiry_minutes]").fill("45")
-        panel.locator("input[name=qualification_age_minutes]").fill("12")
+        panel.locator("input[name=qualification_age_minutes]").fill("12"); panel.locator("input[name=required_reviewer_count]").fill("2")
         panel.locator("#settings-submit").click()
         expect(panel.locator("#settings-result")).to_contain_text("Proposal recorded")
         expect(panel.locator("#settings-state")).to_contain_text("Proposed")
@@ -97,7 +97,7 @@ try:
         rpanel.locator("input[name=independent][value='independent.required']").check()
         rpanel.locator("input[name=threshold_amount]").fill("1"); rpanel.locator("input[name=currency]").fill("XTS")
         rpanel.locator("input[name=reviewer_role_keys]").fill("fixture.reviewer"); rpanel.locator("input[name=expiry_minutes]").fill("5")
-        rpanel.locator("input[name=qualification_age_minutes]").fill("5")
+        rpanel.locator("input[name=qualification_age_minutes]").fill("5"); rpanel.locator("input[name=required_reviewer_count]").fill("1")
         rpanel.locator("#settings-submit").click()
         expect(rpanel.locator("#settings-result")).to_contain_text("was not completed")
         # No session: no live controls and no settings request is ever sent.

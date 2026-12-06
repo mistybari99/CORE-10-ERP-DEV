@@ -215,7 +215,8 @@ register('workspace_postgres', ['workspace_postgres'], {
     'counts_unchanged': _eq(True)})
 
 register('settings_authority_postgres', ['settings_authority'], {
-    'refused': _eq({'mandatory_waived': 403, 'no_qual_age': 403, 'zero_qual_age': 403, 'duplicate': 403, 'wrong_action': 403, 'client_mandatory_review': 400}),
+    'refused': _eq({'mandatory_waived': 403, 'no_qual_age': 403, 'zero_qual_age': 403, 'no_quorum': 403, 'zero_quorum': 403, 'quorum_over_max': 403,
+                    'duplicate': 403, 'wrong_action': 403, 'client_mandatory_review': 400}),
     'authority': _eq({'reader_propose': 403, 'reader_read': 200, 'nogrant_read': 403, 'denied_propose': 403, 'denied_read': 200, 'nomem_read': 403,
                       'bad_token': 403, 'no_token': 401, 'other_tenant': 403, 'cross_scope': 403, 'reader_withdraw': 403}),
     'versions': _eq(4), 'decisions_bound': _eq(4),
@@ -487,6 +488,29 @@ register('subject_binding_postgres', [], {
     'retired': _eq({'retired_at_stamped': True, 'still_required': True, 'bind_with_retired_key': 'unknown_key', 'unbound_call': '42501', 'unretire': '23514'}),
     'restore': _subject_restore})
 
+
+
+# M041 policy-derived quorum (Owner Option 1, CR-OWNER-CONFIGURABLE-END-TO-END-20261206-01): one fixture per branch and per switch, pinned exactly.
+_QM, _QN, _SELF = '23514:review_quorum_mismatch', '23514:review_quorum_not_configured', '23514:the requester cannot review their own request'
+register('quorum_policy_postgres', [], {
+    'parse': _eq({'one': 1, 'two': 2, 'twenty': 20, 'zero': None, 'twenty_one': None, 'negative': None, 'fraction': None, 'one_point_zero_text': None,
+                  'string': None, 'boolean': None, 'null': None, 'array': None, 'absent': None}),
+    'roles': _eq({'c10_app_writer': 0, 'c10_app_reader': 0, 'public': 0, 'writer_calls_require': '42501', 'definer_or_foreign_owned': 0}),
+    'genesis': _eq({'register_stated_other': _QM, 'register_required': 3, 'register_short_of_quorum': 'PENDING', 'register_at_quorum': 'APPROVED',
+                    'publish_stated_other': _QM, 'publish_stated_equal': 'OK', 'publish_required': 3}),
+    # setup for 'lowering': a second action (count 1) published later governs the review route; the route policy only ever raises
+    'second_action': _eq({'register_required': 3, 'publish_required': 3}),
+    'effect': _eq({'stated_lower': _QM, 'stated_higher': _QM, 'stated_equal_required': 3, 'derived_required': 3, 'requester_votes': _SELF,
+                   'two_of_three': 'PENDING', 'same_reviewer_twice': '23505', 'three_of_three': 'APPROVED', 'enforced': 'PERMITTED_WITH_APPROVAL'}),
+    # another action's newer, lower count never lowers this action's quorum (independent review of fdbcac6, must-fix 2)
+    'lowering': _eq({'route_governed_by_second_action': True, 'publish_stated_other': _QM, 'register_required': 3, 'publish_required': 3, 'register_stated_proposal_count': _QM, 'register_stated_two': _QM, 'register_short_of_quorum': 'PENDING'}),
+    'switch': _eq({'new_required': 1, 'new_one_vote': 'APPROVED', 'open_required': 3, 'open_two_votes': 'PENDING', 'open_third_vote': 'APPROVED',
+                   'requester_votes_at_one': _SELF}),
+    'raising': _eq({'register_required': 4, 'stated_in_force': _QM, 'proposal_without_count': _QN}),
+    'artifact_binding': _eq({'stored_count': 1, 'artifact_matches_hash': True, 'registration_request': '23514:review_artifact_mismatch', 'requests_opened': 0,
+                             'no_evidence_artifact': '23514:review_artifact_mismatch'}),
+    'legacy': _eq({'effective_still': True, 'effect_unstated': _QN, 'effect_stated': _QN, 'change_without_count': _QN, 'change_with_count': 'required:2'}),
+    'no_security_definer_added': _eq(3)})
 
 def validate(receipt):
     for gate, spec in SPEC.items():
