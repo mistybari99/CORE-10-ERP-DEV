@@ -368,7 +368,8 @@ console.log(JSON.stringify(results));
 //   platform_suspension  045 platform SuspendTenant (COMMERCIAL) of an INDEPENDENT tenant (made natively: 044 lane, platform review,
 //                 ProvisionTenant) over platform-branch grants in both D1 modes: TERMINAL revoked (TENANT_SUSPENDED), REVERSIBLE withheld
 //                 (TENANT_NOT_ACTIVE); a platform GrantSupport on the suspended tenant is refused by name (tenant_not_active)
-//   suspension    045 tenant-administrator SuspendTenant over both support branches (last: the tenant stays SUSPENDED)
+//   suspension    045 tenant-administrator SuspendTenant over both support branches (last: the tenant stays SUSPENDED); tenant A is made
+//                 INDEPENDENT natively first, as 045 holds a tenant-administrator suspension of a class-unresolved tenant
 //   roles         application roles execute the public functions only; no table privilege; SECURITY DEFINER census
 async function platformSuite(socketDir,database){
 const admin=postgres({host:socketDir,user:'postgres',database,max:4,onnotice:()=>{}});
@@ -856,6 +857,9 @@ const laneDigest=(await admin`SELECT api._lane_request_digest('INDEPENDENT_ONBOA
 await w`SELECT * FROM api.transition_activation_lane(${S('laneOp')},'INDEPENDENT_ONBOARDING','ACTIVE',0::bigint,${await pReview('TransitionActivationLane',laneDigest,'laneRev')}::uuid,${key('lane')})`;
 const provDigest=(await admin`SELECT api._independent_provisioning_digest(${C.T}::uuid,${evC.artifact}::uuid)::text d`)[0].d;
 ps.tenant_class=(await w`SELECT * FROM api.provision_independent_tenant(${S('prov')},${C.T}::uuid,${await pReview('ProvisionTenant',provDigest,'provRev')}::uuid,${evC.artifact}::uuid,${key('prov')})`)[0].tenant_class;
+// Tenant A too: 045 (review fix S3) holds a tenant-administrator SuspendTenant of a class-unresolved tenant, and the suspension section below uses one.
+const provDigestA=(await admin`SELECT api._independent_provisioning_digest(${A.T}::uuid,${ev.consent.artifact}::uuid)::text d`)[0].d;
+ps.tenant_a_class=(await w`SELECT * FROM api.provision_independent_tenant(${S('prov')},${A.T}::uuid,${await pReview('ProvisionTenant',provDigestA,'provRev')}::uuid,${ev.consent.artifact}::uuid,${key('prov')})`)[0].tenant_class;
 const cConsent=(principal,o={})=>consent({T:C.T,root:C.R,scope:C.R,principal,evidence:evC.artifact,...o});
 const cGrant=async principal=>pgrant('plat',C.R,{T:C.T,principal,consent:(await cConsent(principal)).consent_id});
 const cAccess=async who=>{const r=await access(who,C.R,C.T);return r.allowed?'ACTIVE_GRANT':(await admin`SELECT reason_code FROM sas.support_access_audit WHERE tenant_id=${C.T} ORDER BY observed_at DESC LIMIT 1`)[0].reason_code;};
@@ -988,7 +992,7 @@ const EXPECT=[['unarmed.platform_grant',H42],['unarmed.platform_revoke',H42],['u
   ['db_guard.race_consent_holds_tenant_grant_waits',{first:'OK',second_waited:true,second:'23514:support_grant_decision_already_used',rows:{c:1,g:0,claim:'PLATFORM_CONSENT'}}],
   ['db_guard.race_tenant_grant_holds_consent_waits',{first:'OK',second_waited:true,second:CONSENT_ROW_GUARD,rows:{c:0,g:1,claim:'SUPPORT_GRANT'}}],
   ['db_guard.decision_use_update','23514'],['db_guard.decision_use_delete','23514'],
-  ['platform_suspension.tenant_class','INDEPENDENT'],['platform_suspension.modes','REVERSIBLE,TERMINAL'],
+  ['platform_suspension.tenant_class','INDEPENDENT'],['platform_suspension.tenant_a_class','INDEPENDENT'],['platform_suspension.modes','REVERSIBLE,TERMINAL'],
   ['platform_suspension.before',{reversible:'ACTIVE_GRANT',terminal:'ACTIVE_GRANT'}],['platform_suspension.suspend',{state:'SUSPENDED',effects:1}],
   ['platform_suspension.event',{basis:'COMMERCIAL',branch:'PLATFORM',tenant_class:'INDEPENDENT',no_decision:true}],
   ['platform_suspension.terminal_revocation',[{cause:'TENANT_SUSPENDED',platform_grant_id:null,authority_decision_id:null,mode_bound:true,this_event:true}]],
