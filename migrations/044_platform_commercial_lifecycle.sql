@@ -18,6 +18,13 @@
 --   * subscription writers that create or extend access, and PLAN eligibility, need the live synthetic marker (a restored copy is inert).
 --   * C-275: one live (ACTIVE/SUSPENDED) term per tenant at any instant (exclusion + named refusal).
 --   * platform-owner renewal branch for a SUSPENDED tenant (M045 resume deadlock): api.renew_platform_subscription; tenant state untouched.
+-- Second review of 44f1ab4 (Lead decisions, same date):
+--   * after its span ends a subscription stays CANCELLED or SUSPENDED (state at an instant with no covering row is the last recorded row's
+--     state; EXPIRED only when that row is an ended ACTIVE term). The platform renewal never reactivates a CANCELLED or SUSPENDED subscription.
+--   * a lane review binds the expected current revision of the lane's synthetic policy (a stale review is refused; a reviewer may approve the
+--     same lane and state again at a later revision).
+--   * 023's entitlement uniqueness no longer counts VOID rows (same name, now a partial unique index), like the 025 exclusion above.
+--   * named refusals for a cut-over at or before the current term's start; the renewal replay returns the subscription's current state.
 -- Kept floors: owned tenants never subscribe; a FREE plan has price exactly 0; a paid candidate never activates; held capabilities are never
 -- entitled; plan entitlements exist only as effects of a recorded transition; history is append-only.
 
@@ -190,12 +197,15 @@ REVOKE ALL ON FUNCTION sas.require_synthetic_lane_basis() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER lane_requires_basis AFTER INSERT ON sas.activation_policy_version
     DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION sas.require_synthetic_lane_basis();
 
-CREATE FUNCTION api._lane_request_digest(p_lane text, p_state text) RETURNS char(64)
+-- The reviewed request binds the revision it transitions FROM (0 before the first): an approval is for one step of the lane's history, so an
+-- old approval cannot be replayed after a later revision, and the same reviewer can approve the same (lane, state) again at a new revision.
+CREATE FUNCTION api._lane_request_digest(p_lane text, p_state text, p_expected_revision bigint) RETURNS char(64)
 LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
-    SELECT api._payload_hash(jsonb_build_object('action','TransitionActivationLane','lane_key',p_lane,'state',p_state,'producer','SYNTHETIC/B-1'))
+    SELECT api._payload_hash(jsonb_build_object('action','TransitionActivationLane','lane_key',p_lane,'state',p_state,'producer','SYNTHETIC/B-1',
+        'expected_revision',p_expected_revision))
 $$;
 
-CREATE FUNCTION api.transition_activation_lane(p_subject text, p_lane text, p_state text, p_review_id uuid, p_idempotency_key text)
+CREATE FUNCTION api.transition_activation_lane(p_subject text, p_lane text, p_state text, p_expected_revision bigint, p_review_id uuid, p_idempotency_key text)
 RETURNS TABLE (lane_policy_version_id uuid, lane_key text, state text, revision bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
@@ -207,11 +217,11 @@ BEGIN
     IF mk IS NULL THEN RAISE EXCEPTION 'TransitionActivationLane has no admitted executable producer' USING ERRCODE='55000'; END IF;
     IF p_lane IS NULL OR p_lane NOT IN ('INDEPENDENT_ONBOARDING','COMMERCIAL_BILLING','PROVIDER') THEN
         RAISE EXCEPTION 'HELD: no synthetic producer for this lane' USING ERRCODE='55000'; END IF;
-    IF p_state IS NULL OR p_state NOT IN ('DISABLED','ACTIVE','SUSPENDED') OR p_review_id IS NULL
+    IF p_state IS NULL OR p_state NOT IN ('DISABLED','ACTIVE','SUSPENDED') OR p_review_id IS NULL OR p_expected_revision IS NULL OR p_expected_revision<0
        OR p_idempotency_key IS NULL OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'lane_request_invalid' USING ERRCODE='23514'; END IF;
     SELECT * INTO a FROM api._platform_actor(p_subject, 'TransitionActivationLane');
-    h := api._lane_request_digest(p_lane, p_state);
+    h := api._lane_request_digest(p_lane, p_state, p_expected_revision);
     PERFORM pg_advisory_xact_lock(hashtextextended('sas.activation_policy_version:'||p_lane, 0));
     SELECT * INTO prior FROM sas.synthetic_lane_transition x WHERE x.idempotency_key=p_idempotency_key;
     IF FOUND THEN
@@ -220,11 +230,13 @@ BEGIN
         SELECT * INTO v FROM sas.activation_policy_version x WHERE x.id=prior.lane_policy_version_id;
         RETURN QUERY SELECT v.id, v.lane_key, v.state, v.revision, true; RETURN;
     END IF;
+    SELECT coalesce(max(x.revision),0) INTO rev FROM sas.activation_policy_version x WHERE x.policy_key='synthetic:'||p_lane;
+    IF rev<>p_expected_revision THEN RAISE EXCEPTION 'stale_expected_revision' USING ERRCODE='40001'; END IF;
     PERFORM api._require_platform_review(p_review_id,'TransitionActivationLane',h,a.actor_id,'lane_review_not_independent_synthetic_approval');
     IF EXISTS (SELECT FROM sas.synthetic_lane_transition x WHERE x.review_id=p_review_id) THEN
         RAISE EXCEPTION 'lane_review_already_consumed' USING ERRCODE='23505'; END IF;
     at := clock_timestamp();
-    SELECT coalesce(max(x.revision),0)+1 INTO rev FROM sas.activation_policy_version x WHERE x.policy_key='synthetic:'||p_lane;
+    rev := rev+1;
     INSERT INTO sas.activation_policy_version (id,policy_key,revision,lane_key,state,effective_from,effective_to,review_id,release_manifest_hash,scope_ref,registered_scope_id,platform_review_id,migration_version)
       VALUES (vid,'synthetic:'||p_lane,rev,p_lane,p_state,at,NULL,p_review_id,h,NULL,NULL,NULL,NULL);
     INSERT INTO sas.synthetic_lane_transition VALUES (vid,mk,a.actor_id,a.grant_id,p_review_id,p_idempotency_key,h,at);
@@ -645,17 +657,25 @@ ALTER TABLE sas.entitlement ADD CONSTRAINT entitlement_tenant_identity_range_ten
     EXCLUDE USING gist (iam.tenant_identity_range(tenant_id,tenant_id,'[]') WITH &&, iam.tenant_identity_range(scope_id,scope_id,'[]') WITH &&,
         sas.entitlement_key_range(capability_key,capability_key,'[]') WITH &&, sas.entitlement_key_range(entitlement_source,entitlement_source,'[]') WITH &&,
         tstzrange(valid_from,valid_to,'[)') WITH &&) WHERE (state<>'VOID');
+-- 023's uniqueness (tenant, scope, capability, source, valid_from) likewise no longer counts a VOID row: a new subscription's renewal may start
+-- at the very instant a voided renewal would have. Same name and columns, now a partial unique index (nothing references or conflicts on it).
+ALTER TABLE sas.entitlement DROP CONSTRAINT entitlement_tenant_id_scope_id_capability_key_entitlement_s_key;
+CREATE UNIQUE INDEX entitlement_tenant_id_scope_id_capability_key_entitlement_s_key
+    ON sas.entitlement (tenant_id,scope_id,capability_key,entitlement_source,valid_from) WHERE (state<>'VOID');
 
 -- Effective subscription state at an instant: of the term rows covering it, the one recorded LAST (a cut-over, a resumption or a voiding is
--- recorded after the rows it overrides); EXPIRED is derived (B-10: /275 has no EXPIRE).
+-- recorded after the rows it overrides). With no covering row: the state of the last recorded row that started by then, so a CANCELLED or
+-- SUSPENDED subscription stays CANCELLED or SUSPENDED after its span ends; EXPIRED (derived, B-10: /275 has no EXPIRE) only when that row is an
+-- ACTIVE term that has ended. NONE before any term.
 CREATE FUNCTION sas.subscription_state_at(p_tenant uuid, p_subscription uuid, p_at timestamptz) RETURNS text
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
 BEGIN ATOMIC
     SELECT coalesce(
       (SELECT h.state FROM sas.subscription_term_history h WHERE h.tenant_id=p_tenant AND h.subscription_id=p_subscription AND h.state<>'PROPOSED'
          AND h.term_start<=p_at AND p_at<h.term_end ORDER BY h.effective_at DESC, h.term_start DESC LIMIT 1),
-      (SELECT 'EXPIRED' WHERE EXISTS (SELECT FROM sas.subscription_term_history h WHERE h.tenant_id=p_tenant AND h.subscription_id=p_subscription
-         AND h.state='ACTIVE' AND h.term_end<=p_at)),
+      (SELECT CASE WHEN h.state='ACTIVE' THEN 'EXPIRED' ELSE h.state END FROM sas.subscription_term_history h
+         WHERE h.tenant_id=p_tenant AND h.subscription_id=p_subscription AND h.state<>'PROPOSED' AND h.term_start<=p_at
+         ORDER BY h.effective_at DESC, h.term_start DESC LIMIT 1),
       'NONE');
 END;
 REVOKE ALL ON FUNCTION sas.subscription_state_at(uuid,uuid,timestamptz) FROM PUBLIC;
@@ -788,6 +808,10 @@ BEGIN
         PERFORM api._live_instant(p_term_start, at); newstate:='CANCELLED'; ins_end:=span_end;
     WHEN 'PROPOSE_PAID' THEN newstate:='PROPOSED'; ins_end:=p_term_end;     -- a proposal never changes access; a new subscription starts (and stays) PROPOSED
     END CASE;
+    -- A cut-over (inside the live tolerance, so never after now and never at or after the current row's end) must also fall after the current
+    -- row's start: the narrowed row keeps a non-empty term.
+    IF p_transition IN ('SUSPEND','CANCEL','RESUME_FREE') AND p_term_start<=cur.term_start THEN
+        RAISE EXCEPTION 'cut_over_must_follow_the_current_term_start' USING ERRCODE='23514'; END IF;
     -- A suspension or cancellation covers the WHOLE live span (the current term and every already made renewal); its approval binds that end.
     IF newstate IN ('SUSPENDED','CANCELLED') AND (p_term_end IS DISTINCT FROM span_end OR p_plan<>cur.plan_version_id) THEN
         RAISE EXCEPTION 'cut_over_must_keep_term_end_and_plan' USING ERRCODE='23514'; END IF;
@@ -851,8 +875,8 @@ END $$;
 -- A SUSPENDED tenant has no tenant writer (every tenant path proves an ACTIVE tenant, so TransitionPlatformSubscription is refused with the
 -- existing 'authority held'), and M045 ResumeTenant re-checks a current ACTIVE term. This branch lets a live synthetic platform actor, on an
 -- independent platform review (single use, bounded validity, reviewer still current), renew the term of a SUSPENDED INDEPENDENT tenant:
--- CONTINUE (the span is live: the new term starts where it ends) or LAPSED (no live term now: the new term starts now). Same plan version only
--- (B-14). It never changes sas.tenant (the tenant stays SUSPENDED until M045 resumes it). An ACTIVE tenant keeps its own approval route.
+-- CONTINUE (the span is live: the new term starts where it ends) or LAPSED (the last recorded term was ACTIVE and has ended: the new term
+-- starts now). Never a CANCELLED or SUSPENDED subscription, whether or not its span has ended. Same plan version only (B-14). It never changes sas.tenant (the tenant stays SUSPENDED until M045 resumes it). An ACTIVE tenant keeps its own approval route.
 CREATE FUNCTION api._platform_renewal_digest(p_tenant uuid, p_subscription uuid, p_plan uuid, p_term_end timestamptz, p_expected_version bigint) RETURNS char(64)
 LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
     SELECT api._payload_hash(jsonb_build_object('action','RenewPlatformSubscription','tenant_id',p_tenant,'subscription_id',p_subscription,
@@ -880,7 +904,8 @@ BEGIN
         IF prior.actor_id<>a.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
         IF prior.payload_hash<>h THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
         SELECT coalesce(array_agg((e->>'id')::uuid),'{}') INTO ids FROM jsonb_array_elements(prior.effect_refs) e;
-        RETURN QUERY SELECT prior.subscription_id, 'ACTIVE'::text, prior.renewal_kind, ids, true; RETURN;
+        RETURN QUERY SELECT prior.subscription_id, (SELECT x.state FROM sas.platform_subscription x WHERE (x.tenant_id,x.id)=(p_tenant,prior.subscription_id)),
+                            prior.renewal_kind, ids, true; RETURN;
     END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('sas.platform_subscription:'||p_tenant::text, 0));
     at := clock_timestamp();
@@ -895,6 +920,11 @@ BEGIN
     SELECT * INTO s FROM sas.platform_subscription x WHERE (x.tenant_id,x.id)=(p_tenant,p_subscription) FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'subscription_not_found' USING ERRCODE='23503'; END IF;
     IF s.version<>p_expected_version THEN RAISE EXCEPTION 'stale_expected_version' USING ERRCODE='40001'; END IF;
+    -- A renewal never reactivates a cancelled or suspended subscription (its span having ended changes nothing): that is the tenant's own
+    -- RESUME_FREE or a new subscription, never this branch.
+    IF s.state IN ('CANCELLED','SUSPENDED') THEN
+        RAISE EXCEPTION 'platform_renewal_refused_for_a_cancelled_or_suspended_subscription' USING ERRCODE='23514'; END IF;
+    -- CONTINUE while the subscription is ACTIVE now; LAPSED only when its last recorded term is an ACTIVE term that has ended (EXPIRED).
     st := sas.subscription_state_at(p_tenant, p_subscription, at);
     SELECT * INTO last FROM sas.subscription_term_history x WHERE x.tenant_id=p_tenant AND x.subscription_id=p_subscription AND x.state='ACTIVE'
        ORDER BY x.term_end DESC, x.effective_at DESC LIMIT 1;
@@ -939,7 +969,7 @@ BEGIN
     INSERT INTO sas.platform_subscription_renewal VALUES (gen_random_uuid(),p_tenant,p_subscription,tid,kind,ts,a.actor_id,a.grant_id,p_review_id,p_idempotency_key,h,eff,at);
     SELECT array_agg((e->>'id')::uuid) INTO ids FROM jsonb_array_elements(eff) e;
     SET CONSTRAINTS sas.plan_entitlement_requires_transition IMMEDIATE; SET CONSTRAINTS sas.plan_entitlement_requires_transition DEFERRED;   -- run the commit-time check now, as the definer
-    RETURN QUERY SELECT p_subscription, 'ACTIVE'::text, kind, ids, false;
+    RETURN QUERY SELECT p_subscription, (SELECT x.state FROM sas.platform_subscription x WHERE (x.tenant_id,x.id)=(p_tenant,p_subscription)), kind, ids, false;
 END $$;
 
 -- ---------------------------------------------------------------- 6. invoice / settlement / issuer physical contracts (no writer admitted: B-8, B-9)
