@@ -201,3 +201,36 @@ Evidence: `tests/b02-support-site-close-postgres.mjs` (receipt gate `support_sit
 per switch), `tests/b02-exit-postgres.mjs` (each granting tenant configured REVERSIBLE through the reviewed pipeline; grant on a paused site
 refused), the subject-binding census (41 subject functions, all five new ones refused at the verified-subject guard), and the route and UI
 unit tests.
+
+## 8. Pack catalog, profile activation and the platform commercial lifecycle (migrations 043 and 044, CR-B02-LEAD-01-OWNER-APPROVAL-M042-M047-RECORD-01)
+
+Local and synthetic only: neither 043 nor 044 is applied to Protected DEV. Each needs its own release approval.
+
+* **043** (ComposeProfile, PreviewActivation, ActivateProfile, RetirePack, TransitionCapabilityAssignment C-293)
+  * Eligibility (B-16) counts a PLAN entitlement only while its term is ACTIVE, covers the instant and has a live-synthetic plan publication.
+  * **D-06** (Owner-configurable per business, no default) decides ActivateProfile while a plan is already active:
+    * unset: refused (`business_reactivation_not_configured`);
+    * REFUSE: refused (`business_has_an_active_plan`);
+    * SUPERSEDE: one reviewed withdrawal batch closes the old plan's assignments, locked in id order; the old plan becomes RETIRED.
+  * The preview hash covers the setting.
+  * RetirePack is audited.
+  * Floors: B-2 capability CHECK(false); B-15 no PASS proof; B-3 the catalog is deployment-owned; D-09 CONDITIONAL methods HELD.
+* **044** (platform plans, subscriptions, FREE documents, ZERO settlement, activation lanes, INDEPENDENT ProvisionTenant)
+  * Platform authority: every platform writer and reviewer needs a grant classified under this database's live synthetic marker. Operational trust and a dead marker are refused (`platform_authority_not_current`).
+  * Platform reviews: single use, bound to the exact digest, valid for at most 24 h, and re-checked when used. Lane reviews also bind the lane's current revision.
+  * Cancel and suspend: SUSPEND/CANCEL void every renewal already made. RESUME_FREE restores the exact span.
+  * Subscription state: a cancelled or suspended subscription keeps that state after its span ends. EXPIRED means only that an ACTIVE term ran out.
+  * Terms: one live term per tenant (C-275).
+  * Platform renewal (`api.renew_platform_subscription`) serves only a SUSPENDED tenant whose ACTIVE term lapsed; it leaves the tenant state unchanged. This removes the M045 resume deadlock.
+  * **D-04** (per plan version, no default) chooses the FREE-plan document: unset is refused; NO_PAYABLE means none; ZERO_INFORMATIONAL is HELD for lack of an issuer binding (B-8).
+  * Floors: B-8/B-9 paid, manual and provider settlement refused; B-14 renewal onto another plan HELD; owned tenants never subscribe.
+* Residual (disclosed):
+  * PROPOSED paid rows are not voided by a cancel, and they never grant access.
+  * The RetirePack multi-assignment lock is not demonstrated by a test.
+* Deferred:
+  * D-M044-01 (cosmetic): a lane reviewer can approve the next revision's step in advance. It is a deliberate approval of that exact step, not a replay.
+  * D-M044-02 (future): a platform-imposed subscription sanction, if one is ever added, must also gate a tenant ACTIVATE_FREE.
+
+Evidence:
+* `tests/b02-profile-activation-postgres.mjs` (gate `profile_activation_postgres`) and `tests/b02-commercial-lifecycle-postgres.mjs` (gate `commercial_lifecycle_postgres`): exact values, one fixture per branch and per switch.
+* Subject-binding census: 57 subject functions, 54 refused at the guard, 3 refused on input first.
