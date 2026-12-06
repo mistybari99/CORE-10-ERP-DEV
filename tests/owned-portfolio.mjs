@@ -138,7 +138,7 @@ try {
      "UPDATE sas.owned_portfolio_membership SET state='ENDED'",
      "UPDATE sas.platform_authority_grant SET state='REVOKED' WHERE id='"+id(912)+"'",
      "UPDATE iam.principal SET state='SUSPENDED' WHERE id='"+actors[1]+"'",
-     "UPDATE sas.tenant SET state='SUSPENDED' WHERE id='"+tenant+"'",
+     "UPDATE sas.tenant SET state='OFFBOARD_PENDING' WHERE id='"+tenant+"'",   // M045: SUSPENDED only through sas.tenant_lifecycle
   ])await inRollback(async tx=>{
     await tx.unsafe(cmd);
     const [r]=await tx`SELECT sas.owned_membership_basis(${tenant},${pin.portfolio_id},${pin.membership_id},${id(911)}) AS basis`;
