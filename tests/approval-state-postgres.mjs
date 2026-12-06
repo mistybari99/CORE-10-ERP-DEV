@@ -19,7 +19,7 @@ const sql=postgres({host:socketDir,user:'postgres',database,max:8,onnotice:()=>{
 const code=async p=>{try{await p;}catch(e){return e?.code??e?.message;}throw new Error('expected rejection');};
 const hex=c=>c.repeat(64);
 const PLAN=uuid(),OWNER=uuid(),OTHER=uuid(),ACTION='fixture.purchase';
-const params=(o={})=>({action_key:ACTION,threshold_amount:'42',currency:'XTS',reviewer_role_keys:['fixture.review'],independent:true,expiry_minutes:11,qualification_age_minutes:7,...o});
+const params=(o={})=>({action_key:ACTION,threshold_amount:'42',currency:'XTS',reviewer_role_keys:['fixture.review'],independent:true,expiry_minutes:11,qualification_age_minutes:7,required_reviewer_count:2,...o});
 await sql.begin(async tx=>{
   await tx`INSERT INTO sas.plan_version (id,version,created_at,updated_at,plan_key,monthly_cost,currency,definition,revision,effective_from,term_kind,price_basis,billing_interval,price)
     VALUES (${PLAN},1,now(),now(),'fixture',0,'BDT',${tx.json({family:'SAAS_PLAN',schema_version:'fixture.v1',artifact_hash:hex('a'),effective_from:'2026-01-01T00:00:00Z',parameters:{}})},1,now(),'synthetic','synthetic','synthetic',0)`;
