@@ -345,8 +345,8 @@
     "B02-M046-M047-RESOURCE-MODE-PLATFORM-SUPPORT": {
       "scope": "Resource budget and mode with R1 RESOURCE_DEGRADATION, no default (migration 046), and the platform-owner support branch with tenant-issued consent and one record per GrantSupport decision (migration 047)",
       "owner": "CLAUDE-B02-LEAD-01",
-      "candidate_commit": "89c37b8",
-      "status": "INTEGRATED_LOCAL_COMPONENT_PASS",
+      "candidate_commit": "936d309",
+      "status": "MERGED_SCOPED_COMPONENT",
       "write_set": [
         "migrations/046_resource_budget_and_mode.sql",
         "migrations/047_platform_support_branch.sql",
@@ -358,7 +358,7 @@
         "docs/B02_PROTECTED_DEV_RELEASE.md",
         "governance/B02.json"
       ],
-      "note": "Four independent reviews; every must-fix and should-fix item fixed, the last verification found no must-fix and its S1 is fixed in 49ada42. Full suite exit 0 and release check pass; strict gates resource_mode_postgres and support_platform_branch_postgres; census 74. Deferred D-M047-02. Open Owner question: whether SetResourceMode needs independent review. Not applied to Protected DEV."
+      "note": "Merged as PR #19 (merge 37a6c76) at reviewed head 936d309, CI run 47675312257 green on the first run. Four independent reviews; every must-fix and should-fix item fixed. Strict gates resource_mode_postgres and support_platform_branch_postgres; census 74. Deferred D-M047-02; evidence item E-M047-01 (no suite resumes a REVERSIBLE platform-branch grant across 045). Open Owner questions Q-1, Q-2, Q-3. Not applied to Protected DEV."
     }
   },
   "test_plan": [
@@ -374,7 +374,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Merge M046/M047 (CI at the reviewed head). Then the remaining B02 DAG workflows toward package exit, and the Owner questions in pending.",
+  "next_ready_task": "Owner decision on CR-B02-LEAD-01-FOUNDATION-CLOSURE-APPROVAL-REQUEST-01 (migrations 048-055 and rulings). Without it, B02 exit stays OPEN; slice A (048) is drafted locally only and not merged.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -402,5 +402,751 @@
     "merge_receipt": "https://drive.google.com/file/d/1i1TZuoNx1qace7sdXG8m4hZEdgWeRlXW/view",
     "merge_receipt_sha256": "cfab0524d4101030a44543e1acc6cb7ddafec1eab8e7005bbb92399685d82531",
     "hosted_baseline": "B01"
+  },
+  "foundation_closure_register": {
+    "record": "CR-B02-LEAD-01-FOUNDATION-CLOSURE-REGISTER-01",
+    "basis": [
+      "CR-OWNER-FOUNDATION-FIRST-DEFERRED-WORK-CONTROL-20261206-01",
+      "CR-MC04-ENGINE-COVERAGE-NO-LOSS-20261206-01",
+      "CR-OWNER-CONFIGURABLE-END-TO-END-20261206-01"
+    ],
+    "checkpoint": "37a6c76",
+    "counts": {
+      "actions": 58,
+      "table_refs": 82,
+      "tables_present": 50,
+      "tables_suite_verified": 35,
+      "tables_absent": 32,
+      "workflows": 11
+    },
+    "milestones": {
+      "A": {
+        "proposed_migration": "048",
+        "content": "Staff authority core",
+        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+      },
+      "B": {
+        "proposed_migration": "049",
+        "content": "Business hierarchy",
+        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+      },
+      "C": {
+        "proposed_migration": "050",
+        "content": "Scoped authority and context",
+        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+      },
+      "D": {
+        "proposed_migration": "051",
+        "content": "Evidence, verification and audit chain",
+        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+      },
+      "E": {
+        "proposed_migration": "052",
+        "content": "Request lifecycle and typed non-monetary requests",
+        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+      },
+      "F": {
+        "proposed_migration": "053",
+        "content": "Capability management and method definitions",
+        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+      },
+      "G": {
+        "proposed_migration": "054",
+        "content": "Configuration engine",
+        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+      },
+      "H": {
+        "proposed_migration": "055",
+        "content": "Quota guard and owned-tenant hold",
+        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+      }
+    },
+    "approval_request": "CR-B02-LEAD-01-FOUNDATION-CLOSURE-APPROVAL-REQUEST-01 (rulings R-01..R-12, Q-1..Q-3; routing RT-1..RT-5)",
+    "actions": [
+      {
+        "action": "GrantAuthority",
+        "cmd": "/0",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "A"
+      },
+      {
+        "action": "RevokeAuthority",
+        "cmd": "/1",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "A"
+      },
+      {
+        "action": "SwitchContext",
+        "cmd": "/2",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "C"
+      },
+      {
+        "action": "ResolveScope",
+        "cmd": "/3",
+        "class": "ACTIVE_COMMITTED",
+        "milestone": "C"
+      },
+      {
+        "action": "RevokeDevice",
+        "cmd": "/196",
+        "class": "BLOCKED",
+        "milestone": "BLOCKED RT-4 (no enrolment contract)"
+      },
+      {
+        "action": "CreateSite",
+        "cmd": "/13",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "PauseSite",
+        "cmd": "/14",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "ResumeSite",
+        "cmd": "/280",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "ChangeGroup",
+        "cmd": "/15",
+        "class": "SAFE_DEFER_CANDIDATE",
+        "milestone": "DEF-B02-01"
+      },
+      {
+        "action": "ConfigureLocation",
+        "cmd": "/187",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "B"
+      },
+      {
+        "action": "ProvisionBusiness",
+        "cmd": "/12",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "B"
+      },
+      {
+        "action": "ProvisionBusinessHierarchy",
+        "cmd": "/291",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "B"
+      },
+      {
+        "action": "ProvisionLegalEntity",
+        "cmd": "/268",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "B"
+      },
+      {
+        "action": "PublishBrand",
+        "cmd": "/16",
+        "class": "SAFE_DEFER_CANDIDATE",
+        "milestone": "DEF-B02-02"
+      },
+      {
+        "action": "PublishLocalePolicy",
+        "cmd": "/171",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "B"
+      },
+      {
+        "action": "PublishWorkspaceLayout",
+        "cmd": "/17",
+        "class": "SAFE_DEFER_CANDIDATE",
+        "milestone": "DEF-B02-03"
+      },
+      {
+        "action": "TransitionBusinessLifecycle",
+        "cmd": "/281",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "B"
+      },
+      {
+        "action": "PublishPolicy",
+        "cmd": "/4",
+        "class": "ACTIVE_COMMITTED",
+        "milestone": "C"
+      },
+      {
+        "action": "RequestAction",
+        "cmd": "/5",
+        "class": "ACTIVE_COMMITTED",
+        "milestone": "E"
+      },
+      {
+        "action": "AdoptRequest",
+        "cmd": "/6",
+        "class": "ACTIVE_COMMITTED",
+        "milestone": "E"
+      },
+      {
+        "action": "ReviewAction",
+        "cmd": "/7",
+        "class": "ACTIVE_COMMITTED",
+        "milestone": "E"
+      },
+      {
+        "action": "EnableTracking",
+        "cmd": "/8",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "G"
+      },
+      {
+        "action": "RegisterCapability",
+        "cmd": "/9",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "F"
+      },
+      {
+        "action": "AdoptWorkshopRelease",
+        "cmd": "/10",
+        "class": "SAFE_DEFER_CANDIDATE",
+        "milestone": "DEF-B02-04"
+      },
+      {
+        "action": "DefineAttribute",
+        "cmd": "/11",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "G"
+      },
+      {
+        "action": "TransitionRequest",
+        "cmd": "/189",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "E"
+      },
+      {
+        "action": "RegisterRuleDefinition",
+        "cmd": "/278",
+        "class": "ACTIVE_COMMITTED",
+        "milestone": "F"
+      },
+      {
+        "action": "RegisterCapabilityBlueprint",
+        "cmd": "/292",
+        "class": "SAFE_DEFER_CANDIDATE",
+        "milestone": "DEF-B02-05"
+      },
+      {
+        "action": "ComposeProfile",
+        "cmd": "/104",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "PreviewActivation",
+        "cmd": "/105",
+        "class": "ACTIVE_COMMITTED",
+        "milestone": "F"
+      },
+      {
+        "action": "ActivateProfile",
+        "cmd": "/106",
+        "class": "BLOCKED",
+        "milestone": "F (after D)"
+      },
+      {
+        "action": "RetirePack",
+        "cmd": "/107",
+        "class": "BLOCKED",
+        "milestone": "F (after D)"
+      },
+      {
+        "action": "ProposeRegulatedPack",
+        "cmd": "/184",
+        "class": "SAFE_DEFER_CANDIDATE",
+        "milestone": "DEF-B02-06"
+      },
+      {
+        "action": "TransitionCapabilityAssignment",
+        "cmd": "/293",
+        "class": "BLOCKED",
+        "milestone": "E+F (after D)"
+      },
+      {
+        "action": "ProvisionTenant",
+        "cmd": "/99",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "ChangeEntitlement",
+        "cmd": "/100",
+        "class": "ACTIVE_COMMITTED",
+        "milestone": "HELD B-14 (no executor for a future-effective plan change)"
+      },
+      {
+        "action": "GrantSupport",
+        "cmd": "/101",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "SuspendTenant",
+        "cmd": "/102",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "ExportAndOffboard",
+        "cmd": "/103",
+        "class": "BLOCKED",
+        "milestone": "B09 (RT-1)"
+      },
+      {
+        "action": "RecordEvidence",
+        "cmd": "/111",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "D"
+      },
+      {
+        "action": "AssignIndependentCheck",
+        "cmd": "/112",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "D"
+      },
+      {
+        "action": "ResolveDiscrepancy",
+        "cmd": "/113",
+        "class": "FOUNDATION_REQUIRED_NOW",
+        "milestone": "D"
+      },
+      {
+        "action": "EvaluateReleaseGate",
+        "cmd": "/114",
+        "class": "SAFE_DEFER_CANDIDATE",
+        "milestone": "DEF-B02-10"
+      },
+      {
+        "action": "EvaluateResourceBudget",
+        "cmd": "/115",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "SetResourceMode",
+        "cmd": "/116",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "RequestUpgradeApproval",
+        "cmd": "/117",
+        "class": "SAFE_DEFER_CANDIDATE",
+        "milestone": "DEF-B02-11"
+      },
+      {
+        "action": "RecordMigrationReceipt",
+        "cmd": "/118",
+        "class": "BLOCKED",
+        "milestone": "B09/B11 (RT-1)"
+      },
+      {
+        "action": "PublishFranchiseTerms",
+        "cmd": "/128",
+        "class": "BLOCKED",
+        "milestone": "B03/B07 (RT-2)"
+      },
+      {
+        "action": "BindFranchiseOutlet",
+        "cmd": "/269",
+        "class": "BLOCKED",
+        "milestone": "B03/B07 (RT-2)"
+      },
+      {
+        "action": "TransitionFranchiseOutlet",
+        "cmd": "/270",
+        "class": "BLOCKED",
+        "milestone": "B03/B07 (RT-2)"
+      },
+      {
+        "action": "RegisterFixture",
+        "cmd": "/197",
+        "class": "SAFE_DEFER_CANDIDATE",
+        "milestone": "DEF-B02-12"
+      },
+      {
+        "action": "ResetFixture",
+        "cmd": "/198",
+        "class": "SAFE_DEFER_CANDIDATE",
+        "milestone": "DEF-B02-12"
+      },
+      {
+        "action": "PublishPlatformPlan",
+        "cmd": "/274",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "TransitionPlatformSubscription",
+        "cmd": "/275",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "IssuePlatformInvoice",
+        "cmd": "/276",
+        "class": "ACTIVATION_HELD",
+        "milestone": "ACTIVATION (B-8/B-9, FIN/PAY)"
+      },
+      {
+        "action": "RecordPlatformSettlement",
+        "cmd": "/277",
+        "class": "ACTIVATION_HELD",
+        "milestone": "ACTIVATION (B-8/B-9)"
+      },
+      {
+        "action": "ResumeTenant",
+        "cmd": "/282",
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "DONE (merged 038-047)"
+      },
+      {
+        "action": "TransitionActivationLane",
+        "cmd": "/283",
+        "class": "ACTIVATION_HELD",
+        "milestone": "ACTIVATION (registered basis)"
+      }
+    ],
+    "foundation_required_now": [
+      {
+        "id": "FND-B02-01",
+        "milestone": "A",
+        "source_gap": "IAM FG-01",
+        "title": "Tenant-root owner bootstrap (membership + root grants)",
+        "depends_on": [
+          "R-01",
+          "R-05"
+        ]
+      },
+      {
+        "id": "FND-B02-02",
+        "milestone": "A",
+        "source_gap": "IAM FG-02",
+        "title": "Native authority-revision epoch producer; lift the 014 insert hold for bound writers only",
+        "depends_on": []
+      },
+      {
+        "id": "FND-B02-03",
+        "milestone": "A",
+        "source_gap": "IAM FG-03",
+        "title": "GrantAuthority: root and bounded delegation (scope, interval, cap, delegable)",
+        "depends_on": [
+          "FND-B02-01",
+          "FND-B02-02",
+          "R-02",
+          "R-03",
+          "R-04"
+        ]
+      },
+      {
+        "id": "FND-B02-04",
+        "milestone": "A",
+        "source_gap": "IAM FG-04",
+        "title": "RevokeAuthority with descendant cascade, reason and revoker audit",
+        "depends_on": [
+          "FND-B02-02"
+        ]
+      },
+      {
+        "id": "FND-B02-05",
+        "milestone": "B",
+        "source_gap": "IAM FG-05",
+        "title": "ProvisionLegalEntity",
+        "depends_on": [
+          "FND-B02-03",
+          "R-06"
+        ]
+      },
+      {
+        "id": "FND-B02-06",
+        "milestone": "B",
+        "source_gap": "IAM FG-06",
+        "title": "ProvisionBusiness",
+        "depends_on": [
+          "FND-B02-05",
+          "R-07"
+        ]
+      },
+      {
+        "id": "FND-B02-07",
+        "milestone": "B",
+        "source_gap": "IAM FG-08",
+        "title": "org.location, LOCATION scope (lift the 001 scope-kind CHECK), ConfigureLocation",
+        "depends_on": [
+          "FND-B02-06",
+          "R-07"
+        ]
+      },
+      {
+        "id": "FND-B02-08",
+        "milestone": "B",
+        "source_gap": "IAM FG-10",
+        "title": "TransitionBusinessLifecycle with history",
+        "depends_on": [
+          "FND-B02-06"
+        ]
+      },
+      {
+        "id": "FND-B02-09",
+        "milestone": "B",
+        "source_gap": "IAM FG-09",
+        "title": "ProvisionBusinessHierarchy + org.hierarchy_setup_receipt",
+        "depends_on": [
+          "FND-B02-05",
+          "FND-B02-06",
+          "FND-B02-07"
+        ]
+      },
+      {
+        "id": "FND-B02-10",
+        "milestone": "B",
+        "source_gap": "IAM FG-11",
+        "title": "PublishLocalePolicy + org.locale_policy",
+        "depends_on": [
+          "R-07"
+        ]
+      },
+      {
+        "id": "FND-B02-11",
+        "milestone": "C",
+        "source_gap": "IAM FG-07",
+        "title": "Scoped authority resolver below the tenant root + SwitchContext with scope version",
+        "depends_on": [
+          "FND-B02-03",
+          "FND-B02-09",
+          "R-08"
+        ]
+      },
+      {
+        "id": "FND-B02-12",
+        "milestone": "C",
+        "source_gap": "POL FG-07",
+        "title": "Enforce reviewer_role_keys end to end (CR-OWNER-CONFIGURABLE-END-TO-END)",
+        "depends_on": [
+          "FND-B02-11",
+          "R-09"
+        ]
+      },
+      {
+        "id": "FND-B02-13",
+        "milestone": "C",
+        "source_gap": "IAM FG-13",
+        "title": "Command routes and receipts for the site writers",
+        "depends_on": [
+          "FND-B02-11"
+        ]
+      },
+      {
+        "id": "FND-B02-14",
+        "milestone": "D",
+        "source_gap": "AUD F1",
+        "title": "Typed evidence registry; RecordEvidence PASS/FAIL bound to aud.release_identity (NE-21)",
+        "depends_on": []
+      },
+      {
+        "id": "FND-B02-15",
+        "milestone": "D",
+        "source_gap": "AUD F2",
+        "title": "WF-VERIFY: AssignIndependentCheck, ResolveDiscrepancy (aud.verification_case, aud.discrepancy)",
+        "depends_on": [
+          "FND-B02-14",
+          "R-10"
+        ]
+      },
+      {
+        "id": "FND-B02-16",
+        "milestone": "D",
+        "source_gap": "AUD F3",
+        "title": "Per-tenant hash-chained aud.audit_record (X7)",
+        "depends_on": []
+      },
+      {
+        "id": "FND-B02-17",
+        "milestone": "E",
+        "source_gap": "POL FG-04",
+        "title": "TransitionRequest WITHDRAW/EXPIRE, ReviewAction ACKNOWLEDGE, expected version",
+        "depends_on": []
+      },
+      {
+        "id": "FND-B02-18",
+        "milestone": "E",
+        "source_gap": "POL FG-05",
+        "title": "Typed non-monetary RequestAction/AdoptRequest + first review_intent_consumption writer (removes the MONETARY \"0\" workaround)",
+        "depends_on": [
+          "FND-B02-17"
+        ]
+      },
+      {
+        "id": "FND-B02-19",
+        "milestone": "F",
+        "source_gap": "POL FG-01",
+        "title": "Reviewed capability registry under synthetic platform attestation (B-2 kept for operational roots)",
+        "depends_on": [
+          "FND-B02-14",
+          "R-11"
+        ]
+      },
+      {
+        "id": "FND-B02-20",
+        "milestone": "F",
+        "source_gap": "POL FG-02",
+        "title": "method_version_ref definition family writer (third activation blocker)",
+        "depends_on": [
+          "FND-B02-19"
+        ]
+      },
+      {
+        "id": "FND-B02-21",
+        "milestone": "F",
+        "source_gap": "POL FG-10",
+        "title": "PreviewActivation before/after diff against the ACTIVE plan",
+        "depends_on": [
+          "FND-B02-20"
+        ]
+      },
+      {
+        "id": "FND-B02-22",
+        "milestone": "G",
+        "source_gap": "POL FG-06",
+        "title": "Configuration assignment control (held 0.26r contracts) + pol.configuration_assignment_event (EN-50)",
+        "depends_on": [
+          "R-12"
+        ]
+      },
+      {
+        "id": "FND-B02-23",
+        "milestone": "G",
+        "source_gap": "POL FG-08",
+        "title": "EnableTracking + pol.tracking_version (B04 interface)",
+        "depends_on": [
+          "FND-B02-22"
+        ]
+      },
+      {
+        "id": "FND-B02-24",
+        "milestone": "G",
+        "source_gap": "POL FG-09",
+        "title": "DefineAttribute + pol.attribute_schema (B03 interface)",
+        "depends_on": [
+          "FND-B02-22"
+        ]
+      },
+      {
+        "id": "FND-B02-25",
+        "milestone": "H",
+        "source_gap": "AUD F4",
+        "title": "Quota guard: per-action work class + sas.resource_admission check in every writer",
+        "depends_on": []
+      },
+      {
+        "id": "FND-B02-26",
+        "milestone": "H",
+        "source_gap": "AUD F5",
+        "title": "Owned-tenant security hold H-45-3 and tenant-lifecycle policy H-45-2",
+        "depends_on": [
+          "Q-1",
+          "Q-2"
+        ]
+      }
+    ],
+    "safe_defer_candidates": [
+      {
+        "id": "DEF-B02-01",
+        "item": "ChangeGroup + org.reporting_group + org.group_membership",
+        "target": "B02 after slice C; before B04 consolidation",
+        "re_entry_trigger": "WF-GROUP admission or B04 DefineConsolidationPerimeter",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      },
+      {
+        "id": "DEF-B02-02",
+        "item": "PublishBrand + org.brand + org.presentation_version (brand)",
+        "target": "before the first B05/B07 document template",
+        "re_entry_trigger": "first document template",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      },
+      {
+        "id": "DEF-B02-03",
+        "item": "PublishWorkspaceLayout + org.presentation_version (layout)",
+        "target": "B07",
+        "re_entry_trigger": "B07 GenerateGuide",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      },
+      {
+        "id": "DEF-B02-04",
+        "item": "AdoptWorkshopRelease",
+        "target": "B10",
+        "re_entry_trigger": "shared release channel need",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      },
+      {
+        "id": "DEF-B02-05",
+        "item": "RegisterCapabilityBlueprint + pol.capability_blueprint",
+        "target": "B10",
+        "re_entry_trigger": "first untracked capability",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      },
+      {
+        "id": "DEF-B02-06",
+        "item": "ProposeRegulatedPack + pro.regulated_pack_proposal",
+        "target": "B07",
+        "re_entry_trigger": "a regulated sector is selected",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      },
+      {
+        "id": "DEF-B02-07",
+        "item": "PublishBoundedException + pol.bounded_exception_binding",
+        "target": "before B04",
+        "re_entry_trigger": "first rule family with an exception branch",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      },
+      {
+        "id": "DEF-B02-08",
+        "item": "SetScopedPresentationPreference",
+        "target": "with DEF-B02-03 / B12",
+        "re_entry_trigger": "layout writer lands",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      },
+      {
+        "id": "DEF-B02-09",
+        "item": "ReviewWarrantyCoverage; E2/E10 business rule families; E8 SIM scenario link",
+        "target": "B06 / consumer packages / SIM package",
+        "re_entry_trigger": "first consumer writer",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      },
+      {
+        "id": "DEF-B02-10",
+        "item": "EvaluateReleaseGate + aud.release_gate (release_identity is FND-B02-14)",
+        "target": "B12 / B10",
+        "re_entry_trigger": "first in-DB gate PASS needed, or B10 start",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      },
+      {
+        "id": "DEF-B02-11",
+        "item": "RequestUpgradeApproval + sas.upgrade_proposal",
+        "target": "B11",
+        "re_entry_trigger": "first real RESTRICTED+ measurement",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      },
+      {
+        "id": "DEF-B02-12",
+        "item": "RegisterFixture, ResetFixture, aud.fixture_manifest, aud.fixture_reset, aud.acceptance_case",
+        "target": "B10",
+        "re_entry_trigger": "B10 start",
+        "status": "OPEN_SAFE_DEFER_CANDIDATE"
+      }
+    ],
+    "evidence_items": [
+      {
+        "id": "E-M047-01",
+        "item": "no suite resumes a REVERSIBLE platform-branch support grant across a 045 resume",
+        "re_entry_trigger": "next slice touching sas.support_access, and before any hosted release of 047"
+      }
+    ],
+    "engines": "No EN engine claimed implemented. B02 parts partial: EN-43/44/45/47/49/50/51; X3, X4, X7-X9, X11-X16. Nothing: X1, X2 (RT-3, no owning package), X5, X6, X10. NE-04/05/06/07/08/14/15/18/19/20 approval family only; NE-21 -> FND-B02-14; NE-11 -> DEF-B02-04. All EN-01..75, X1..X16, NE-01..21 IDs preserved."
   }
 }
