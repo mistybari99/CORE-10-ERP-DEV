@@ -1,39 +1,50 @@
 // CR-B02-LEAD-01-EXIT-BATCH-01 (migration 038) on real PostgreSQL through an ACTUAL restricted runtime role:
-//   * no implicit IMG inheritance: a new tenant sees no scope, authority, site, support access or data of a synthetic IMG tenant;
 //   * activation lanes (IMG_BRIDGE, PAID_INFRA, PROVIDER, COMMERCIAL_BILLING, ...) cannot be created in any state (held defaults);
-//   * site lifecycle: CreateSite (site + same-tenant SITE scope atomically), PauseSite, ResumeSite with authority, evidence,
-//     idempotency, version and state-machine negatives, append-only history;
-//   * GrantSupport (consented tenant-administrator branch): least privilege, expiry, and an audit row for every access attempt.
+//   * site lifecycle: CreateSite (site + same-tenant SITE scope atomically, bound to the business scope and association period),
+//     PauseSite, ResumeSite with authority, scope, evidence, live-time, idempotency (same actor, any session time zone, NFC text,
+//     concurrent callers), version and state-machine negatives, and append-only history that cannot be backdated;
+//   * GrantSupport (consented tenant-administrator branch): least privilege, bounded expiry, access ends with the tenant, the scope or
+//     the granter's authority, every attempt by a support principal audited, uniform refusal (no audit, no disclosure) for others;
+//   * no implicit IMG inheritance: a new tenant sees no scope, authority, site, support access or data of a synthetic IMG tenant that
+//     really has a site and a support grant;
+//   * every write is bound to a recorded decision of the same actor, action and tenant root.
 // SYNTHETIC principals, tenants and evidence in a throwaway database. Usage: node tests/b02-exit-postgres.mjs <unix-socket-dir> <database>
 import assert from 'node:assert/strict';
 import {randomUUID as uuid} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
 import postgres from 'postgres';
 import {makeFixtures} from './lib-pg-fixtures.mjs';
-import {hex,DAY,seedPlan,world} from './lib-settings-flow.mjs';
+import {DAY,seedPlan,world} from './lib-settings-flow.mjs';
 
 const [socketDir,database]=process.argv.slice(2);
 const admin=postgres({host:socketDir,user:'postgres',database,max:2,onnotice:()=>{}});
-const P={maker:uuid(),owner:uuid(),staff:uuid(),support:uuid(),imgOwner:uuid(),newOwner:uuid(),outsider:uuid()};
+const P={maker:uuid(),owner:uuid(),staff:uuid(),admin2:uuid(),support:uuid(),support2:uuid(),imgOwner:uuid(),newOwner:uuid(),outsider:uuid()};
 const PLAN=uuid(),results={};
 const {seedEvidence}=makeFixtures(admin,P.maker);
 const run=uuid().slice(0,8),W='c10_ex_w_'+run;
 await admin.unsafe(`CREATE ROLE ${W} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer`);
-const w=postgres({host:socketDir,user:W,database,max:1,onnotice:()=>{}});
+const conn=(o={})=>postgres({host:socketDir,user:W,database,max:1,onnotice:()=>{},...o});
+const w=conn(),w2=conn({max:2}),wDhaka=conn({connection:{TimeZone:'Asia/Dhaka'}});
 const S=k=>'synthetic-'+k;
-const code=async p=>{try{await p;return 'OK';}catch(e){return e.code??String(e.message);}};
+const err=async p=>{try{await p;return 'OK';}catch(e){return e.code??String(e.message);}};
+const errMsg=async p=>{try{await p;return 'OK';}catch(e){return `${e.code}:${e.message}`;}};
+const live=()=>new Date(Date.now()-50);                           // the database clock within the 5 s live tolerance (same host)
+const dbNow=async()=>(await admin`SELECT clock_timestamp() AS t`)[0].t;
+let writes=0,replays=0;                                           // successful writer calls; each records exactly one decision
+const tally=rows=>{rows[0].replayed?replays++:writes++;return rows;};
+const expectCodes=(got,want,what)=>{assert.deepEqual(got,want,what);return got;};
 
 await seedPlan(admin,P,PLAN);
-const A=await world(admin,P,PLAN,'a',['owner','staff','support']);       // the tenant under test
-const IMG=await world(admin,P,PLAN,'img',['imgOwner']);                  // a synthetic "IMG" tenant
-const N=await world(admin,P,PLAN,'new',['newOwner']);                    // a newly provisioned tenant
+const A=await world(admin,P,PLAN,'a',['owner','staff','admin2','support','support2']);  // the tenant under test
+const IMG=await world(admin,P,PLAN,'img',['imgOwner']);                                 // a synthetic "IMG" tenant
+const N=await world(admin,P,PLAN,'new',['newOwner']);                                   // a new tenant (administrator fixture)
 
 // Legal entity, business and BUSINESS scope through the same fixture shape as tests/business_scope.sql (synthetic, all guards on).
 const PROFILE=uuid();
 await admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${PROFILE},1,now(),now(),'synthetic',
   ${admin.json({family:'PROFILE',schema_version:'profile.v1',artifact_hash:'a'.repeat(64),effective_from:'2026-01-01T00:00:00Z',
     parameters:{profile_key:'synthetic',required_methods:['fixture'],conditional_methods:[],excluded_methods:[],pack_version_ids:[],proof_id:uuid()}})},'READY')`;
-async function business(Wd,tag){
+async function business(Wd,tag,{closedAt=null}={}){
   const E=uuid(),ES=uuid(),B=uuid(),BE=uuid(),BS=uuid(),since=new Date(Wd.vf.getTime());
   await admin.begin(async tx=>{
     await tx`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
@@ -43,26 +54,30 @@ async function business(Wd,tag){
       VALUES (${B},${Wd.T},1,now(),now(),'Synthetic business',${PROFILE},'ACTIVE',${'setup-'+tag})`;
     await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to)
       VALUES (${BE},${Wd.T},1,now(),now(),${B},${E},${since},NULL)`;
-    await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from) VALUES (${BS},${Wd.T},'BUSINESS',${E},${B},${since})`;
+    await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to) VALUES (${BS},${Wd.T},'BUSINESS',${E},${B},${since},${closedAt})`;
   });
   return {E,B,BS};
 }
-const BA=await business(A,'a'),BI=await business(IMG,'img');
+const BA=await business(A,'a'),BI=await business(IMG,'img'),BC=await business(A,'closed',{closedAt:new Date(Date.now()-3600_000)});
 for(const a of ['CreateSite','PauseSite','ResumeSite','GrantSupport'])await A.grant('owner',a);
-for(const a of ['CreateSite','PauseSite','ResumeSite','GrantSupport'])await IMG.grant('imgOwner',a);
-for(const a of ['CreateSite','GrantSupport'])await N.grant('newOwner',a);
+for(const a of ['CreateSite','PauseSite'])await A.grant('admin2',a);
+const admin2Support=await A.grant('admin2','GrantSupport');
+for(const a of ['CreateSite','PauseSite','GrantSupport'])await IMG.grant('imgOwner',a);
+for(const a of ['CreateSite','PauseSite','GrantSupport'])await N.grant('newOwner',a);
 const evA=await seedEvidence(A.T,A.R,new Date(Date.now()-3600_000),{key:'site-plan'});
 const evA2=await seedEvidence(A.T,A.R,new Date(Date.now()-3600_000),{key:'site-review',body:'{"review":true}'});
 const evA3=await seedEvidence(A.T,A.R,new Date(Date.now()-3600_000),{key:'site-recon',body:'{"recon":true}'});
 const evI=await seedEvidence(IMG.T,IMG.R,new Date(Date.now()-3600_000),{key:'img-consent'});
-const now=()=>new Date(Date.now()-1000);
-const T0=new Date(Date.now()-60_000),T1=new Date(Date.now()-50_000),T2=new Date(Date.now()-40_000);
+
+// The synthetic IMG tenant really has a site and a support grant for the same support principal (so the inheritance proof can fail).
+const [imgSite]=tally(await w`SELECT * FROM api.create_site(${S('imgOwner')},${IMG.T},${IMG.R},${BI.B},'IMG shop','SHOP',${live()},'IMG-1','k-img-site')`);
+tally(await w`SELECT * FROM api.grant_support(${S('imgOwner')},${IMG.T},${IMG.R},${P.support},${IMG.R},${new Date(Date.now()+3600_000)},${evI.artifact},'k-img-support')`);
 
 // ---- 1. Held activation lanes: no lane row can be created in any state (includes IMG_BRIDGE, PAID_INFRA, PROVIDER) ----
 const lanes={};
 for(const lane of ['OWNED_OPERATION','INDEPENDENT_ONBOARDING','COMMERCIAL_BILLING','PUBLIC_CHANNEL','PROVIDER','PAID_INFRA','IMG_BRIDGE'])
   for(const state of ['DISABLED','DRY_CERTIFIED','AUTHORIZED','ACTIVE','SUSPENDED']){
-    const c=await code(admin`INSERT INTO sas.activation_policy_version(id,policy_key,revision,lane_key,state,effective_from,review_id,release_manifest_hash)
+    const c=await err(admin`INSERT INTO sas.activation_policy_version(id,policy_key,revision,lane_key,state,effective_from,review_id,release_manifest_hash)
       VALUES(${uuid()},${'fixture.'+lane},1,${lane},${state},now(),${uuid()},${'a'.repeat(64)})`);
     assert.equal(c,'55000',`${lane}/${state}`);lanes[lane]=c;
   }
@@ -70,84 +85,200 @@ assert.equal((await admin`SELECT count(*)::int AS c FROM sas.activation_policy_v
 results.activation_lanes_held=lanes;
 
 // ---- 2. Site lifecycle ----
-const create=(who,T,R,b,code_,key,o={})=>w`SELECT * FROM api.create_site(${S(who)},${T},${R},${b},${o.name??'Synthetic site'},${o.kind??'SHOP'},${o.from??T0},${code_},${key})`;
-assert.equal(await code(create('staff',A.T,A.R,BA.B,'S-1','k-create-1')),'42501','no CreateSite grant');
-assert.equal(await code(create('outsider',A.T,A.R,BA.B,'S-1','k-create-1')),'42501','not a member');
-assert.equal(await code(create('owner',A.T,A.R,BI.B,'S-1','k-cross')),'23503','cross-tenant business');
-assert.equal(await code(create('owner',A.T,A.R,BA.B,'S-1','k-future',{from:new Date(Date.now()+DAY)})),'23514','future effective time');
-const [site]=await create('owner',A.T,A.R,BA.B,'S-1','k-create-1');
+const create=(who,o={},c=w)=>c`SELECT * FROM api.create_site(${S(who)},${o.T??A.T},${o.R??A.R},${o.b??BA.B},${o.name??'Synthetic site'},${o.kind??'SHOP'},${o.from??live()},${o.code??'S-1'},${o.key??'k-create-1'})`;
+const createNeg={
+  no_grant:await err(create('staff')),
+  not_member:await err(create('outsider')),
+  non_root_scope:await err(create('owner',{R:BA.BS})),
+  cross_tenant_business:await err(create('owner',{b:BI.B,key:'k-cross'})),
+  closed_business:await err(create('owner',{b:BC.B,key:'k-closed',code:'S-X'})),
+  future_time:await err(create('owner',{from:new Date(Date.now()+DAY),key:'k-future'})),
+  backdated:await err(create('owner',{from:new Date(Date.now()-60_000),key:'k-back'}))};
+expectCodes(createNeg,{no_grant:'42501',not_member:'42501',non_root_scope:'42501',cross_tenant_business:'23503',closed_business:'23503',future_time:'23514',backdated:'23514'},'CreateSite negatives');
+const T0=live();
+const [site]=tally(await create('owner',{from:T0}));
 assert.equal(site.replayed,false);
-const scope=(await admin`SELECT * FROM iam.scope_registry WHERE tenant_id=${A.T} AND id=${site.site_scope_id}`)[0];
-assert.deepEqual([scope.scope_kind,scope.site_id,scope.business_id,scope.entity_id],['SITE',site.site_id,BA.B,BA.E],'site and same-tenant SITE scope created atomically');
-const [again]=await create('owner',A.T,A.R,BA.B,'S-1','k-create-1');
-assert.deepEqual([again.site_id,again.site_scope_id,again.replayed],[site.site_id,site.site_scope_id,true],'replay returns the original');
-assert.equal(await code(create('owner',A.T,A.R,BA.B,'S-1','k-create-1',{name:'Changed'})),'23505','same key, changed payload');
-assert.equal(await code(create('owner',A.T,A.R,BA.B,'S-1','k-create-2')),'23505','site code unique in tenant');
-assert.equal(await code(w`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,valid_from) VALUES (${uuid()},${A.T},'TENANT',now())`),'42501','runtime cannot add scopes directly');
-const pause=(who,o={})=>w`SELECT * FROM api.pause_site(${S(who)},${A.T},${A.R},${o.site??site.site_id},${o.reason??'Renovation'},${o.at??T1},${o.plan??evA.artifact},${o.key??'k-pause-1'})`;
-const resume=(who,o={})=>w`SELECT * FROM api.resume_site(${S(who)},${A.T},${A.R},${o.site??site.site_id},${o.at??T2},${o.recon??[evA3.artifact]},${o.review??evA2.artifact},${o.v===undefined?1:o.v},${o.key??'k-resume-1'})`;
-assert.equal(await code(pause('staff')),'42501');
-assert.equal(await code(pause('owner',{plan:evI.artifact})),'23503','plan evidence from another tenant');
-assert.equal(await code(resume('owner',{v:0})),'23514','cannot resume an active site');
-const [p1]=await pause('owner');
+const [scope]=await admin`SELECT * FROM iam.scope_registry WHERE tenant_id=${A.T} AND id=${site.site_scope_id}`;
+assert.deepEqual([scope.scope_kind,scope.site_id,scope.business_id,scope.entity_id,scope.valid_to],['SITE',site.site_id,BA.B,BA.E,null],'site and same-tenant SITE scope created atomically');
+assert.ok(scope.business_association_period,'SITE scope bound to the business-entity association period');
+const replay={};
+const [again]=tally(await create('owner',{from:T0}));
+replay.same_actor=again.replayed&&again.site_id===site.site_id&&again.site_scope_id===site.site_scope_id;
+const [tz]=tally(await create('owner',{from:T0},wDhaka));
+replay.other_session_time_zone=tz.replayed&&tz.site_id===site.site_id;
+const conflicts={
+  payload:await err(create('owner',{from:T0,name:'Changed'})),
+  other_actor:await errMsg(create('admin2',{from:T0})),
+  site_code:await err(create('owner',{key:'k-create-2'}))};
+expectCodes(conflicts,{payload:'23505',other_actor:'23505:idempotency_key_reused_by_another_actor',site_code:'23505'},'CreateSite conflicts');
+// A second site: concurrent identical calls create once; an NFD spelling of the same name replays.
+const T2=live(),cafe='Café';
+const both=await Promise.all([0,1].map(()=>create('owner',{from:T2,name:cafe,code:'S-2',key:'k-create-s2'},w2)));
+both.forEach(tally);
+assert.deepEqual(both.map(r=>r[0].replayed).sort(),[false,true],'concurrent same-key creation: one create, one replay');
+assert.equal(both[0][0].site_id,both[1][0].site_id);
+const site2=both[0][0];
+const [nfd]=tally(await create('owner',{from:T2,name:cafe.normalize('NFD'),code:'S-2',key:'k-create-s2'}));
+replay.concurrent=true;replay.nfd_text=nfd.replayed&&nfd.site_id===site2.site_id;
+assert.deepEqual(replay,{same_actor:true,other_session_time_zone:true,concurrent:true,nfd_text:true});
+// Scope writes: the runtime can add no scope; the definer can add SITE scopes only.
+const asDefiner=q=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await q(tx);});
+const scopeWrites={
+  runtime_tenant_scope:await err(w`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,valid_from) VALUES (${uuid()},${A.T},'TENANT',now())`),
+  definer_tenant_scope:await err(asDefiner(tx=>tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,valid_from) VALUES (${uuid()},${A.T},'TENANT',now())`)),
+  definer_business_scope:await err(asDefiner(tx=>tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from) VALUES (${uuid()},${A.T},'BUSINESS',${BC.E},${BC.B},now())`)),
+  close_business_with_open_site:await errMsg(admin`UPDATE iam.scope_registry SET valid_to=now() WHERE id=${BA.BS}`)};
+expectCodes(scopeWrites,{runtime_tenant_scope:'42501',definer_tenant_scope:'42501',definer_business_scope:'42501',
+  close_business_with_open_site:'23514:site_scope_outside_business_scope'},'scope writes');
+// Concurrent pauses of one site with different keys: exactly one succeeds, the other meets the state machine.
+await sleep(150);                                                 // after site 2's creation was recorded
+const T3=live();
+const cp=await Promise.allSettled([1,2].map(i=>w2`SELECT * FROM api.pause_site(${S('owner')},${A.T},${A.R},${site2.site_id},'Inventory count',${T3},${evA.artifact},${'k-cp-'+i})`));
+const cpOut=cp.map(r=>r.status==='fulfilled'?(tally(r.value),r.value[0].state):r.reason.code).sort();
+assert.deepEqual(cpOut,['23514','PAUSED'],'concurrent pause');
+
+const pause=(who,o={})=>w`SELECT * FROM api.pause_site(${S(who)},${A.T},${o.R??A.R},${o.site??site.site_id},${o.reason??'Renovation'},${o.at??live()},${o.plan??evA.artifact},${o.key??'k-pause-1'})`;
+const resume=(who,o={})=>w`SELECT * FROM api.resume_site(${S(who)},${A.T},${A.R},${o.site??site.site_id},${o.at??live()},${o.recon??[evA3.artifact]},${o.review??evA2.artifact},${'v' in o?o.v:1},${o.key??'k-resume-1'})`;
+const pauseNeg={
+  no_grant:await err(pause('staff')),
+  non_root_scope:await err(pause('owner',{R:site.site_scope_id})),
+  foreign_evidence:await err(pause('owner',{plan:evI.artifact})),
+  foreign_site:await err(pause('owner',{site:imgSite.site_id})),
+  backdated:await err(pause('owner',{at:new Date(Date.now()-60_000)})),
+  future:await err(pause('owner',{at:new Date(Date.now()+60_000)})),
+  resume_active_site:await err(resume('owner',{v:0}))};
+expectCodes(pauseNeg,{no_grant:'42501',non_root_scope:'42501',foreign_evidence:'23503',foreign_site:'23503',backdated:'23514',future:'23514',resume_active_site:'23514'},'PauseSite negatives');
+await sleep(150);
+const TP=live();
+const [p1]=tally(await pause('owner',{at:TP}));
 assert.deepEqual([p1.state,p1.version,p1.replayed],['PAUSED',1,false]);
-assert.equal((await pause('owner'))[0].replayed,true,'pause replay');
-assert.equal(await code(pause('owner',{key:'k-pause-2'})),'23514','cannot pause a paused site');
-assert.equal(await code(resume('owner',{v:0})),'40001','stale expected version');
-assert.equal(await code(resume('owner',{recon:[]})),'23514','reconciliation required');
-assert.equal(await code(resume('owner',{review:evI.artifact})),'23503','review evidence from another tenant');
-assert.equal(await code(resume('staff')),'42501');
-const [r1]=await resume('owner');
+assert.equal(tally(await pause('owner',{at:TP}))[0].replayed,true,'pause replay');
+const lifecycleNeg={
+  other_actor_replay:await errMsg(pause('admin2',{at:TP})),
+  key_reused_for_other_site:await errMsg(pause('owner',{at:TP,site:site2.site_id})),
+  pause_paused_site:await err(pause('owner',{key:'k-pause-2'})),
+  resume_without_version:await errMsg(resume('owner',{v:null})),
+  stale_version:await errMsg(resume('owner',{v:0})),
+  reconciliation_required:await err(resume('owner',{recon:[]})),
+  foreign_review:await err(resume('owner',{review:evI.artifact})),
+  resume_no_grant:await err(resume('staff'))};
+expectCodes(lifecycleNeg,{other_actor_replay:'23505:idempotency_key_reused_by_another_actor',key_reused_for_other_site:'23505:idempotency_key_reused_with_different_payload',
+  pause_paused_site:'23514',resume_without_version:'23514:site_expected_version_required',stale_version:'23514:site_version_conflict',
+  reconciliation_required:'23514',foreign_review:'23503',resume_no_grant:'42501'},'lifecycle negatives');
+await sleep(150);
+const [r1]=tally(await resume('owner'));
 assert.deepEqual([r1.state,r1.version],['ACTIVE',2]);
-const states=await admin`SELECT org.site_state(${A.T},${site.site_id},now()) AS s`;
-assert.equal(states[0].s,'ACTIVE');
-assert.equal(await code(admin`UPDATE org.site_lifecycle SET reason='x'`),'23514','history immutable');
-assert.equal(await code(admin`DELETE FROM org.site`),'23514','sites never deleted');
-assert.equal(await code(admin`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,reason,disposition_plan_id,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
-  SELECT gen_random_uuid(),tenant_id,site_id,5,'PAUSE',now(),'gap',disposition_plan_id,actor_id,authority_decision_id,now(),'k-gap',payload_hash FROM org.site_lifecycle LIMIT 1`),'23514','no gaps in history');
-results.site_lifecycle={create:'pass',site_scope_atomic:true,replay:true,conflicts:['payload','site_code'],pause_resume:['PAUSED',1,'ACTIVE',2],
-  negatives:['no_grant','not_member','cross_tenant_business','future_time','foreign_evidence','state_machine','stale_version','reconciliation_required'],history_append_only:true};
+// Never before something already recorded: a pause effective before the resume was observed is refused.
+const [{obs}]=await admin`SELECT observed_at AS obs FROM org.site_lifecycle WHERE tenant_id=${A.T} AND site_id=${site.site_id} AND seq=2`;
+lifecycleNeg.before_recorded_event=await errMsg(pause('owner',{at:new Date(obs.getTime()-1),key:'k-pause-ooo'}));
+assert.equal(lifecycleNeg.before_recorded_event,'23514:site_lifecycle_out_of_order');
+const [{s_now,s_paused}]=await admin`SELECT org.site_state(${A.T},${site.site_id},now()) AS s_now, org.site_state(${A.T},${site.site_id},${TP}) AS s_paused`;
+assert.deepEqual([s_now,s_paused],['ACTIVE','PAUSED'],'state derived from history');
+const immut={
+  update_lifecycle:await err(admin`UPDATE org.site_lifecycle SET reason='x'`),
+  delete_site:await err(admin`DELETE FROM org.site`),
+  truncate_lifecycle:await err(admin`TRUNCATE org.site_lifecycle`),
+  gap:await err(admin`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,reason,disposition_plan_id,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
+    SELECT gen_random_uuid(),tenant_id,site_id,5,'PAUSE',now(),'gap',disposition_plan_id,actor_id,authority_decision_id,now(),'k-gap',payload_hash FROM org.site_lifecycle LIMIT 1`)};
+expectCodes(immut,{update_lifecycle:'23514',delete_site:'23514',truncate_lifecycle:'23514',gap:'23514'},'site history append-only');
+results.site_lifecycle={create_negatives:createNeg,site_scope:{kind:scope.scope_kind,within_business_scope:true,association_period_bound:true},replay,conflicts,
+  scope_writes:scopeWrites,concurrent_pause:cpOut,pause_negatives:pauseNeg,lifecycle_negatives:lifecycleNeg,pause_resume:[p1.state,p1.version,r1.state,r1.version],history_append_only:immut};
 
 // ---- 3. GrantSupport (consented tenant administrator) and audited, expiring access ----
-const grant=(who,o={})=>w`SELECT * FROM api.grant_support(${S(who)},${A.T},${A.R},${o.principal??P.support},${o.scope??A.R},${o.exp??new Date(Date.now()+3000)},${o.consent??evA.artifact},${o.key??'k-support-1'})`;
-const access=(who,scope=A.R)=>w`SELECT * FROM api.support_access(${S(who)},${A.T},${scope},${'diagnose sync issue'})`;
-assert.equal(await code(grant('staff')),'42501','no GrantSupport grant');
-assert.equal(await code(grant('owner',{consent:evI.artifact})),'23503','consent evidence from another tenant');
-assert.equal(await code(grant('owner',{exp:new Date(Date.now()-1000)})),'23514','expiry must be in the future');
-assert.equal(await code(grant('owner',{principal:P.owner,key:'k-self'})),'23514','no self-grant');
-const before=await access('support');
-assert.deepEqual([before[0].allowed,before[0].support_grant_id],[false,null]);
-const grantExpires=Date.now()+3000;
-const [g]=await grant('owner',{exp:new Date(grantExpires)});
-assert.equal((await grant('owner',{exp:new Date(grantExpires)}))[0].support_grant_id,g.support_grant_id,'grant replay');
-const ok=await access('support');assert.equal(ok[0].allowed,true);
-assert.equal((await access('support',site.site_scope_id))[0].allowed,false,'other scope: no access');
-assert.equal((await access('nobody-at-all'))[0].allowed,false,'unknown subject');
-await sleep(Math.max(0,grantExpires-Date.now())+300);
-const expired=await access('support');assert.equal(expired[0].allowed,false,'expired grant gives no access');
-const audit=await admin`SELECT reason_code,allowed FROM sas.support_access_audit WHERE tenant_id=${A.T} ORDER BY observed_at`;
-assert.deepEqual(audit.map(a=>a.reason_code),['NO_GRANT','ACTIVE_GRANT','NO_GRANT','UNKNOWN_SUBJECT','EXPIRED'],'every access attempt audited');
-assert.equal(await code(admin`DELETE FROM sas.support_access_audit`),'23514','audit immutable');
-results.support={grant:'pass',expiry:'EXPIRED denies access',audit:audit.map(a=>a.reason_code),negatives:['no_grant','foreign_consent','past_expiry','self_grant']};
+const grant=(who,o={},c=w)=>c`SELECT * FROM api.grant_support(${S(who)},${A.T},${A.R},${o.principal??P.support},${o.scope??A.R},${o.exp??new Date(Date.now()+3600_000)},${o.consent??evA.artifact},${o.key??'k-support-1'})`;
+const access=(who,scope=A.R,T=A.T,purpose='diagnose sync issue')=>w`SELECT * FROM api.support_access(${S(who)},${T},${scope},${purpose})`;
+const auditCount=async()=>Number((await admin`SELECT count(*) AS c FROM sas.support_access_audit WHERE tenant_id=${A.T}`)[0].c);
+const grantNeg={
+  no_grant:await err(grant('staff')),
+  foreign_consent:await err(grant('owner',{consent:evI.artifact})),
+  past_expiry:await err(grant('owner',{exp:new Date(Date.now()-1000)})),
+  over_72_hours:await err(grant('owner',{exp:new Date(Date.now()+73*3600_000)})),
+  self_grant:await err(grant('owner',{principal:P.owner,key:'k-self'})),
+  foreign_scope:await err(grant('owner',{scope:IMG.R,key:'k-foreign-scope'}))};
+expectCodes(grantNeg,{no_grant:'42501',foreign_consent:'23503',past_expiry:'23514',over_72_hours:'23514',self_grant:'23514',foreign_scope:'23503'},'GrantSupport negatives');
+// Callers that hold no support grant in the tenant get one uniform refusal and write nothing into the tenant.
+const uniform=[];
+for(const [who,sc] of [['support',A.R],['nobody-at-all',A.R],['outsider',A.R],['staff',A.R],['support',IMG.R],['support',uuid()]])
+  uniform.push(Object.values((await access(who,sc))[0]));
+assert.ok(uniform.every(u=>u[0]===false&&u[1]===null&&u[2]===null),'uniform refusal');
+assert.equal(await auditCount(),0,'no tenant audit for unrelated callers');
+const EXP=new Date((await dbNow()).getTime()+10_000);
+const [g]=tally(await grant('owner',{exp:EXP}));
+const [gTz]=tally(await grant('owner',{exp:EXP},wDhaka));
+assert.deepEqual([gTz.support_grant_id,gTz.replayed],[g.support_grant_id,true],'grant replay from another session time zone');
+const grantConflicts={other_actor:await errMsg(grant('admin2',{exp:EXP})),payload:await err(grant('owner',{exp:new Date(EXP.getTime()+1000)}))};
+expectCodes(grantConflicts,{other_actor:'23505:idempotency_key_reused_by_another_actor',payload:'23505'},'GrantSupport conflicts');
+const seen=[];
+const check=async(label,who,sc,T)=>{const [r]=await access(who,sc,T);seen.push(label);return r;};
+const ok=await check('ACTIVE_GRANT','support');
+assert.deepEqual([ok.allowed,ok.support_grant_id],[true,g.support_grant_id]);
+await admin`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${A.T}`;
+assert.equal((await check('TENANT_NOT_ACTIVE','support')).allowed,false,'suspended tenant: no access');
+await admin`UPDATE sas.tenant SET state='ACTIVE' WHERE id=${A.T}`;
+assert.equal((await check('OUT_OF_SCOPE','support',site.site_scope_id)).allowed,false,'other scope of the tenant');
+assert.equal((await check('OUT_OF_SCOPE','support',IMG.R)).allowed,false,'scope of another tenant');
+assert.equal(await err(access('support',A.R,A.T,'x'.repeat(1001))),'23514','purpose bounded');
+// Access ends when the granter loses the GrantSupport authority.
+tally(await grant('admin2',{principal:P.support2,key:'k-support-2'}));
+assert.equal((await check('ACTIVE_GRANT','support2')).allowed,true);
+await admin`UPDATE iam.authority_grant SET revoked_at=now() WHERE id=${admin2Support}`;
+assert.equal((await check('GRANTER_AUTHORITY_ENDED','support2')).allowed,false,'granter authority revoked');
+// Access ends when the granted scope stops being current.
+tally(await grant('owner',{scope:site2.site_scope_id,key:'k-support-3'}));
+assert.equal((await check('ACTIVE_GRANT','support',site2.site_scope_id)).allowed,true);
+await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE id=${site2.site_scope_id}`;
+assert.equal((await check('SCOPE_NOT_CURRENT','support',site2.site_scope_id)).allowed,false,'closed scope');
+// Expiry against the database clock.
+while((await dbNow())<=EXP)await sleep(250);
+assert.equal((await check('EXPIRED','support')).allowed,false,'expired grant gives no access');
+const audit=await admin`SELECT a.reason_code,a.allowed,a.scope_id,a.support_principal_id FROM sas.support_access_audit a WHERE a.tenant_id=${A.T} ORDER BY a.observed_at`;
+assert.deepEqual(audit.map(a=>a.reason_code),seen,'every attempt by a support principal of the tenant audited, in order');
+assert.equal(audit.filter(a=>a.scope_id===null).length,1,'foreign scope recorded without disclosing it');
+assert.ok(audit.every(a=>[P.support,P.support2].includes(a.support_principal_id)));
+const grantImmut={
+  delete_audit:await err(admin`DELETE FROM sas.support_access_audit`),
+  truncate_audit:await err(admin`TRUNCATE sas.support_access_audit`),
+  update_grant:await err(admin`UPDATE sas.support_grant SET expires_at=expires_at+interval '1 day'`),
+  delete_grant:await err(admin`DELETE FROM sas.support_grant`)};
+expectCodes(grantImmut,{delete_audit:'23514',truncate_audit:'23514',update_grant:'23514',delete_grant:'23514'},'support history append-only');
+results.support={grant_negatives:grantNeg,conflicts:grantConflicts,replay_other_session_time_zone:true,uniform_refusal_unaudited:uniform.length,
+  audit:audit.map(a=>a.reason_code),history_append_only:grantImmut};
 
 // ---- 4. No implicit IMG inheritance for a new tenant ----
 const [ws]=await w`SELECT count(*)::int AS c FROM api.workspaces(${S('newOwner')}) x WHERE x.tenant_id<>${N.T}`;
 assert.equal(ws.c,0,'new tenant owner sees no other workspace');
-assert.equal(await code(w`SELECT * FROM api.create_site(${S('newOwner')},${IMG.T},${IMG.R},${BI.B},'Inherited','SHOP',${now()},'IMG-X','k-img')`),'42501','no authority in IMG');
-assert.equal(await code(w`SELECT * FROM api.create_site(${S('newOwner')},${N.T},${N.R},${BI.B},'Inherited','SHOP',${now()},'IMG-X','k-img')`),'23503','IMG business is not a parent in the new tenant');
-assert.equal(await code(w`SELECT * FROM api.grant_support(${S('newOwner')},${N.T},${N.R},${P.support},${IMG.R},${new Date(Date.now()+DAY)},${evI.artifact},'k-img-sup')`),'23503','no IMG scope or consent');
+const img={
+  create_in_img:await err(w`SELECT * FROM api.create_site(${S('newOwner')},${IMG.T},${IMG.R},${BI.B},'Inherited','SHOP',${live()},'IMG-X','k-img')`),
+  img_business_as_parent:await err(w`SELECT * FROM api.create_site(${S('newOwner')},${N.T},${N.R},${BI.B},'Inherited','SHOP',${live()},'IMG-X','k-img')`),
+  pause_img_site_via_new_root:await err(w`SELECT * FROM api.pause_site(${S('newOwner')},${N.T},${N.R},${imgSite.site_id},'x',${live()},${evI.artifact},'k-img-p')`),
+  pause_img_site_via_img_root:await err(w`SELECT * FROM api.pause_site(${S('newOwner')},${IMG.T},${IMG.R},${imgSite.site_id},'x',${live()},${evI.artifact},'k-img-p')`),
+  grant_img_scope:await err(w`SELECT * FROM api.grant_support(${S('newOwner')},${N.T},${N.R},${P.support},${IMG.R},${new Date(Date.now()+3600_000)},${evI.artifact},'k-img-sup')`)};
+expectCodes(img,{create_in_img:'42501',img_business_as_parent:'23503',pause_img_site_via_new_root:'23503',pause_img_site_via_img_root:'42501',grant_img_scope:'23503'},'no IMG inheritance');
+// The IMG support grant gives the same support principal nothing in the new tenant (uniform refusal, nothing written there).
+const viaN=[...(await w`SELECT * FROM api.support_access(${S('support')},${N.T},${N.R},'diagnose')`),...(await w`SELECT * FROM api.support_access(${S('support')},${N.T},${IMG.R},'diagnose')`)];
+assert.ok(viaN.every(r=>r.allowed===false&&r.audit_id===null));
 const [leak]=await admin`SELECT
-  (SELECT count(*) FROM iam.scope_registry WHERE tenant_id=${N.T} AND (business_id=${BI.B} OR entity_id=${BI.E}))
+  (SELECT count(*) FROM iam.scope_registry WHERE tenant_id=${N.T} AND (business_id=${BI.B} OR entity_id=${BI.E} OR site_id=${imgSite.site_id}))
  +(SELECT count(*) FROM iam.membership WHERE tenant_id=${N.T} AND principal_id=${P.imgOwner})
  +(SELECT count(*) FROM iam.authority_grant g JOIN iam.membership m ON m.id=g.membership_id WHERE g.tenant_id=${N.T} AND m.principal_id=${P.imgOwner})
  +(SELECT count(*) FROM org.site WHERE tenant_id=${N.T})
- +(SELECT count(*) FROM org.business WHERE tenant_id=${N.T}) AS c`;
+ +(SELECT count(*) FROM org.business WHERE tenant_id=${N.T})
+ +(SELECT count(*) FROM sas.support_grant WHERE tenant_id=${N.T})
+ +(SELECT count(*) FROM sas.support_access_audit WHERE tenant_id=${N.T}) AS c`;
 assert.equal(Number(leak.c),0,'nothing of IMG appears in the new tenant');
-results.no_img_inheritance={workspaces_other_tenants:0,img_authority:'42501',img_parent:'23503',img_scope_or_consent:'23503',inherited_rows:0};
+results.no_img_inheritance={workspaces_other_tenants:ws.c,refusals:img,support_in_new_tenant:viaN.length+' uniform refusals',inherited_rows:Number(leak.c)};
 
-// ---- 5. Every decision the writers took is recorded under the actor's own tenant ----
+// ---- 5. Every write is bound to a recorded decision of the same actor, action and tenant root ----
+const [bind]=await admin`SELECT count(*)::int AS rows, count(*) FILTER (WHERE NOT ok)::int AS unbound FROM (
+    SELECT d.principal_id=s.actor_id AND d.action_key='CreateSite' AND d.allowed AND r.scope_kind='TENANT' AS ok
+      FROM org.site s JOIN iam.scope_decision d ON (d.tenant_id,d.id)=(s.tenant_id,s.authority_decision_id) JOIN iam.scope_registry r ON (r.tenant_id,r.id)=(d.tenant_id,d.scope_id)
+    UNION ALL SELECT d.principal_id=l.actor_id AND d.action_key=CASE l.kind WHEN 'PAUSE' THEN 'PauseSite' ELSE 'ResumeSite' END AND d.allowed AND r.scope_kind='TENANT'
+      FROM org.site_lifecycle l JOIN iam.scope_decision d ON (d.tenant_id,d.id)=(l.tenant_id,l.authority_decision_id) JOIN iam.scope_registry r ON (r.tenant_id,r.id)=(d.tenant_id,d.scope_id)
+    UNION ALL SELECT d.principal_id=g.granted_by AND d.action_key='GrantSupport' AND d.allowed AND r.scope_kind='TENANT'
+      FROM sas.support_grant g JOIN iam.scope_decision d ON (d.tenant_id,d.id)=(g.tenant_id,g.authority_decision_id) JOIN iam.scope_registry r ON (r.tenant_id,r.id)=(d.tenant_id,d.scope_id)) q`;
 const [dec]=await admin`SELECT count(*)::int AS c FROM iam.scope_decision WHERE action_key IN ('CreateSite','PauseSite','ResumeSite','GrantSupport')`;
-assert.ok(dec.c>=5);results.decisions_recorded=dec.c;
+assert.deepEqual([bind.rows,bind.unbound,dec.c],[writes,0,writes+replays],'one decision per successful call; every write bound to its own decision');
+results.decisions={writes,replays,recorded:dec.c,unbound:bind.unbound};
 
-await w.end();await admin.end();
+await Promise.all([w.end(),w2.end(),wDhaka.end()]);await admin.end();
 console.log(JSON.stringify({b02_exit_postgres:'pass',...results}));

@@ -120,21 +120,41 @@ tenant-administrator branch only. Writers: `api.create_site`, `api.pause_site`, 
 `api.support_access` (EXECUTE to `c10_app_writer` only). Each re-proves the verified subject's current tenant-root grant for the exact
 action through `api._mint` and records the decision; references to a business, scope or evidence must resolve in the same tenant.
 
-* `org.site` (immutable) and a same-tenant `SITE` scope are created in one transaction; site codes are unique per tenant.
+* `org.site` (immutable) and a same-tenant `SITE` scope are created in one transaction; site codes are unique per tenant. The parent
+  business must be ACTIVE with a BUSINESS scope (and its entity and tenant root) current now; the SITE scope ends no later than that
+  BUSINESS scope and is bound to the same business-entity association period, and a BUSINESS scope with an open SITE scope cannot
+  be closed first (trigger `org.site_scope_within_business`).
 * `org.site_lifecycle` is append-only: odd events pause, even events resume, contiguous by trigger; the current state is derived
-  (`org.site_state`). Resume needs the expected version, a review and at least one reconciliation reference.
-* `sas.support_grant` (immutable, expiring, never self-granted) and `sas.support_access_audit` (one row for every access attempt,
-  allowed or not). An expired grant gives no access; nothing widens ordinary tenant authority.
+  (`org.site_state`). Resume needs the expected version (a missing or stale version is `23514`, never a retryable `40001`), a review
+  and at least one reconciliation reference.
+* Live time: every effective instant is the database clock within a 5 second tolerance (the existing live-write rule of
+  `docs/B02_RUNTIME_ROLES.md`), never in the future and never before the site's creation or an event already recorded, so history
+  is never backdated.
+* Idempotency: same key, same actor and same payload replays; another actor or a changed payload is `23505`. Payload hashes use
+  epoch-microsecond instants and NFC-normalized text, so a retry from a session in another time zone, or with a decomposed spelling,
+  replays instead of conflicting.
+* `sas.support_grant` (immutable, never self-granted, expiry at most 72 hours). `api.support_access` allows access only through an
+  unexpired grant for the exact tenant and scope while the tenant is ACTIVE, the scope is current and the granter still holds the
+  GrantSupport authority. Every attempt by a principal that holds or held a support grant in the tenant is written to
+  `sas.support_access_audit`; any other caller (unknown subject, no grant in the tenant, wrong tenant/scope pair) gets the same
+  uniform refusal and writes nothing, so the call neither reveals a tenant's scopes nor lets unrelated callers fill its audit.
 * The definer may insert `SITE` scopes only (RLS policy); tenant, entity and business scopes keep their earlier shape rules.
 
 Disclosed limits: the stock, custody, order and obligation guards of PauseSite/ResumeSite have no subject until B04+ modules exist, so
 the disposition plan, reconciliations and review are required to be existing same-tenant evidence artifacts and are recorded, not
-interpreted; lifecycle events take effect at or before the call (no future scheduling); idempotency uses per-table keys rather than
-`ops.command_receipt`. Platform-owner branches (GrantSupport for the platform, SuspendTenant/ResumeTenant, SetResourceMode) and
+interpreted (there is no evidence-kind registry yet); the selected design has no RevokeSupport command, so consent cannot be withdrawn
+before expiry (hence the 72 hour bound and the automatic ending conditions above); a concurrent administrator close of a BUSINESS scope
+is checked by trigger, not by a row lock; idempotency uses per-table keys rather than `ops.command_receipt`; nothing in the Worker
+calls the new functions yet. Platform-owner branches (GrantSupport for the platform, SuspendTenant/ResumeTenant, SetResourceMode) and
 profile composition/activation stay held on Platform root trust.
 
-Evidence: `tests/b02-exit-postgres.mjs` (receipt gate `b02_exit_postgres`): all seven activation lanes (including IMG_BRIDGE,
-PAID_INFRA, PROVIDER) refuse creation in every state; site lifecycle with eight negatives; support expiry and audit; a new tenant
-inherits no scope, authority, site, support access or row of a synthetic IMG tenant; restricted dump/restore preserved.
+Evidence: `tests/b02-exit-postgres.mjs` (receipt gate `b02_exit_postgres`, exact values): all seven activation lanes (including
+IMG_BRIDGE, PAID_INFRA, PROVIDER) refuse creation in every state; CreateSite/PauseSite/ResumeSite with authority, scope, cross-tenant,
+closed-business, live-time, backdating, version, state-machine, actor-replay, time-zone and NFC replay, concurrent creation and
+concurrent pause cases; definer scope writes limited to SITE; support grant negatives, uniform refusal, and the audited outcomes
+ACTIVE_GRANT, TENANT_NOT_ACTIVE, OUT_OF_SCOPE, GRANTER_AUTHORITY_ENDED, SCOPE_NOT_CURRENT and EXPIRED; a new tenant inherits no scope,
+authority, site, support access or row of a synthetic IMG tenant that has a site and a support grant; every write bound to a decision of
+the same actor, action and tenant root; restricted dump/restore preserved (the restore census now also covers the `org` and `pro`
+schemas). An independent security review of the first draft found two must-fix and eight should-fix defects; all are addressed above.
 Release: `python3 deploy/supabase/render_increment.py 38 <out.sql>` onto the verified 001-037 ledger, rehearsed by
 `deploy/release-check.py`; no Worker change is needed.
