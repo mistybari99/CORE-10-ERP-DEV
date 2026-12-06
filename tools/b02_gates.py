@@ -382,6 +382,7 @@ register('b02_exit_postgres', ['b02_exit_postgres'], {
                      'self_grant': '23514',
                      'foreign_scope': '23503'},
  'conflicts': {'other_actor': '23505:idempotency_key_reused_by_another_actor', 'payload': '23505'},
+ 'paused_site_grant': '23514:support_site_not_active',
  'replay_other_session_time_zone': True,
  'uniform_refusal_unaudited': 6,
  'audit': ['ACTIVE_GRANT',
@@ -405,7 +406,9 @@ register('b02_exit_postgres', ['b02_exit_postgres'], {
     # Independent re-review of 703406a: the five should-fix items (granter authority revival, several grants, scope parent chain,
     # concurrent BUSINESS scope close vs. CreateSite, BUSINESS scope delete).
     'review2_should_fix': _eq({'no_revival': {'before': 'ACTIVE_GRANT', 'revoked': 'GRANTER_AUTHORITY_ENDED', 'authority_granted_again': 'GRANTER_AUTHORITY_ENDED', 'new_grant_under_new_authority': True}, 'multiple_grants': {'both_valid': 'ACTIVE_GRANT', 'latest_granter_revoked': 'ACTIVE_GRANT_VIA_OTHER_GRANT', 'only_revoked_granter': 'GRANTER_AUTHORITY_ENDED'}, 'parent_chain': {'current': ['ACTIVE_GRANT', 'ACTIVE_GRANT', 'ACTIVE_GRANT'], 'business_suspended': ['ACTIVE_GRANT', 'SCOPE_NOT_CURRENT', 'SCOPE_NOT_CURRENT'], 'grant_under_suspended_business': '23503:support_scope_not_current_in_tenant', 'business_resumed': 'ACTIVE_GRANT', 'entity_scope_closed': ['SCOPE_NOT_CURRENT', 'SCOPE_NOT_CURRENT', 'SCOPE_NOT_CURRENT']}, 'concurrent_close': {'close_first': '23503:site_business_not_active_in_tenant', 'create_first': '23514:site_scope_outside_business_scope', 'close_while_waiting': '23503:site_business_not_active_in_tenant', 'site_scopes_outside_business': 0, 'sites_under_closed_business': 0, 'repeatable_read_scope_write': 'C1E03'}, 'business_scope_delete': {'with_site': '23514:site_scope_outside_business_scope', 'without_site': 'OK', 'site_scopes_outside_business': 0}}),
-    'decisions': _eq({'writes': 20, 'replays': 6, 'recorded': 26, 'unbound': 0})
+    # M042: GrantSupport needs a configured D1 mode (no default); every granting tenant is configured REVERSIBLE through the reviewed pipeline.
+    'support_lifecycle': _eq({'A': 'REVERSIBLE', 'IMG': 'REVERSIBLE', 'RR': 'REVERSIBLE'}),
+    'decisions': _eq({'writes': 21, 'replays': 6, 'recorded': 27, 'unbound': 0})
 ,
     'restore': _restricted_restore})
 
@@ -462,7 +465,7 @@ REFUSED_TOKENS = {'expired': 'expired', 'not_yet_valid': 'not_yet_valid', 'issue
 def _subject_coverage(e, g):
     if not isinstance(e, dict) or e.get('required') is not True or e.get('not_covered') != {}:
         raise ValueError(g + ': an api function that takes a subject is not covered by the binding guard')
-    if e['refused_at_guard'] + len(e['input_refused_before_subject_use']) != e['subject_functions'] or e['subject_functions'] < 36:
+    if e['refused_at_guard'] + len(e['input_refused_before_subject_use']) != e['subject_functions'] or e['subject_functions'] < 41:  # 36 at M040, +5 at M042 (close_site, revoke_support, request_support_lifecycle, apply_support_lifecycle, support_lifecycle)
         raise ValueError(g + ': subject function census does not add up')
     if e['input_refused_before_subject_use'] != {'cast_review': '42501:authority held', '_open_request': '23514:review_request_invalid', 'settings_append': '42501:authority held'}:
         raise ValueError(g + ': unexpected input-first refusals')
@@ -511,6 +514,128 @@ register('quorum_policy_postgres', [], {
                              'no_evidence_artifact': '23514:review_artifact_mismatch'}),
     'legacy': _eq({'effective_still': True, 'effect_unstated': _QN, 'effect_stated': _QN, 'change_without_count': _QN, 'change_with_count': 'required:2'}),
     'no_security_definer_added': _eq(3)})
+
+
+# M042 (Owner record CR-B02-LEAD-01-OWNER-APPROVAL-M042-M047-RECORD-01): RevokeSupport, CloseSite and D1 SUPPORT_LIFECYCLE.suspension_mode
+# (REVERSIBLE / TERMINAL, no default), one fixture per branch and per switch, pinned exactly.
+register('support_site_close_postgres', [], {
+    'not_configured': _eq({'read_current': None,
+     'grant_tenant_root': '23514:support_lifecycle_not_configured',
+     'grant_site': '23514:support_lifecycle_not_configured',
+     'request_without_route_policy': '23514:review_route_unavailable',
+     'other_tenant_grant': '23514:support_lifecycle_not_configured'}),
+    'configure': _eq({'route_quorum': 2,
+     'mode_invalid': '23514:support_lifecycle_mode_invalid',
+     'mode_null': '23514:support_lifecycle_mode_invalid',
+     'business_scope': '42501:authority held',
+     'no_authority': '42501:authority held',
+     'unknown_subject': '42501:authority held',
+     'stated_quorum_other': '23514:review_quorum_mismatch',
+     'stated_quorum_equal': 'OK',
+     'required': 2,
+     'payload_keys': ['family_key', 'suspension_mode'],
+     'requester_votes': '23514:the requester cannot review their own request',
+     'apply_before_approval': '23514:review_request_unknown',
+     'one_vote': 'SUBMITTED',
+     'same_reviewer_twice': '23505',
+     'two_votes': 'APPROVED',
+     'apply_by_other_configurer': '42501:authority held',
+     'apply_without_authority': '42501:authority held',
+     'apply_other_tenant': '23514:review_request_unknown',
+     'applied': {'version_no': 1, 'mode': 'REVERSIBLE'},
+     'apply_again': '23514:support_lifecycle_request_used',
+     'request_unchanged': '23514:support_lifecycle_unchanged',
+     'read': {'current': {'version_no': 1, 'mode': 'REVERSIBLE'}, 'versions': 1, 'open_requests': [['TERMINAL', 'SUBMITTED']]},
+     'read_by_reviewer': 'REVERSIBLE',
+     'read_without_authority': '42501'}),
+    'db_guard': _eq({'direct_insert_reused_request': '23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest '
+                                     'version',
+     'direct_insert_unapproved_request': '23514:a support lifecycle version requires its own approved, independently reviewed request extending the '
+                                         'newest version',
+     'update': '23514',
+     'delete': '23514',
+     'truncate': '0A000',
+     'request_payload_extra_key': '23514:ConfigureSupportLifecycle request requires exactly the SUPPORT_LIFECYCLE family, a mode, the prior setting, the '
+                                  "tenant root and the requester's current authority",
+     'grant_bound': {'m': 'REVERSIBLE', 'v': 1},
+     'direct_grant_unbound': '23514:a support grant must bind the support lifecycle version in force when it is granted',
+     'direct_grant_wrong_mode': '23514:a support grant must bind the support lifecycle version in force when it is granted'}),
+    'reversible': _eq({'bound': {'m': 'REVERSIBLE', 'v': 1},
+     'before': 'ACTIVE_GRANT',
+     'pause': 'PAUSED',
+     'revoked_by_pause': None,
+     'while_paused': 'SITE_PAUSED',
+     'grant_on_paused_site': '23514:support_site_not_active',
+     'resume': 'ACTIVE',
+     'after_resume': 'ACTIVE_GRANT'}),
+    'switch': _eq({'stale_request': '23514:support_lifecycle_stale',
+     'requester_cannot_review': '23514',
+     'reviewer_without_authority': '42501',
+     'applied': {'version_no': 2, 'mode': 'TERMINAL'},
+     'open_grant_keeps': {'m': 'REVERSIBLE', 'v': 1},
+     'new_grant_binds': {'m': 'TERMINAL', 'v': 2},
+     'before_pause': {'reversible': 'ACTIVE_GRANT', 'terminal': 'ACTIVE_GRANT'},
+     'revocations': {'reversible': None, 'terminal': {'cause': 'SITE_PAUSED', 'v': 2, 'event': 'PAUSE'}},
+     'while_paused': {'reversible': 'SITE_PAUSED', 'terminal': 'REVOKED'},
+     'after_resume': {'reversible': 'ACTIVE_GRANT', 'terminal': 'REVOKED'},
+     'regrant_after_terminal': {'m': 'TERMINAL', 'v': 2},
+     'regrant_access': 'ACTIVE_GRANT'}),
+    'legacy': _eq({'configured_mode': 'TERMINAL',
+     'bound': {'m': None, 'v': None},
+     'before': 'ACTIVE_GRANT',
+     'revoked_by_pause': None,
+     'while_paused': 'SITE_PAUSED',
+     'after_resume': 'ACTIVE_GRANT'}),
+    'revoke': _eq({'no_authority': '42501:authority held',
+     'reason_required': '23514:support_revocation_reason_required',
+     'other_tenant_grant': '23503:support_grant_not_in_tenant',
+     'unknown_grant': '23503:support_grant_not_in_tenant',
+     'reader_waited_for_commit': True,
+     'reader_after_commit': 'REVOKED',
+     'replay': True,
+     'replay_other_actor': '23505:idempotency_key_reused_by_another_actor',
+     'replay_other_payload': '23505:idempotency_key_reused_with_different_payload',
+     'already_revoked': '23514:support_grant_already_revoked',
+     'cause': 'CONSENT_WITHDRAWN',
+     'after_pause_resume': 'REVOKED',
+     'history_append_only': {'update': '23514', 'delete': '23514', 'truncate': '23514'}}),
+    'close': _eq({'switch_back': {'version_no': 3, 'mode': 'REVERSIBLE'},
+     'no_authority': '42501:authority held',
+     'version_required': '23514:site_expected_version_required',
+     'version_conflict': '23514:site_version_conflict',
+     'reason_required': '23514:site_close_reason_required',
+     'review_required': '23503:evidence_reference_not_in_tenant',
+     'reconciliation_required': '23514:site_reconciliation_required',
+     'foreign_review': '23503:evidence_reference_not_in_tenant',
+     'not_live': '23514:effective_time_not_live',
+     'from_active': 'CLOSED',
+     'replay': True,
+     'state': 'CLOSED',
+     'scope_ended': True,
+     'grant_revoked': {'cause': 'SITE_CLOSED', 'v': None, 'event': 'CLOSE'},
+     'access_after_close': 'REVOKED',
+     'pause_after_close': '23514:site_state_does_not_allow_pause',
+     'resume_after_close': '23514:site_state_does_not_allow_resume',
+     'close_again': '23514:site_state_does_not_allow_close',
+     'grant_on_closed_site': '23503:support_scope_not_current_in_tenant',
+     'reextend_scope': '23514:closed_site_scope_is_final',
+     'delete_scope': '23514:closed_site_scope_is_final',
+     'definer_ends_business_scope_rows': '0',
+     'business_close_with_open_site': '23514',
+     'paused_grant_kept': None,
+     'paused_access': 'SITE_PAUSED',
+     'from_paused': 'CLOSED',
+     'paused_grant_revoked': {'cause': 'SITE_CLOSED', 'v': None, 'event': 'CLOSE'},
+     'business_close_after_site_closed': 'OK',
+     'history_append_only': '23514'}),
+    'roles': _eq({'c10_app_writer': {'public_writers': 5, 'internal': 0, 'tables': 0},
+     'c10_app_reader': {'public_writers': 0, 'internal': 0, 'tables': 0},
+     'writer_reads_table': '42501',
+     'definer_owned': 6,
+     'security_definer_outside_api': 3,
+     'forced_rls': 2}),
+    'audit_codes': _eq(['ACTIVE_GRANT', 'REVOKED', 'SITE_PAUSED'])
+})
 
 def validate(receipt):
     for gate, spec in SPEC.items():

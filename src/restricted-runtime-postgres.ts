@@ -122,6 +122,29 @@ export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:(
       const [r]=await tx(i.authorization,s,q=>q<{definition_id:string}[]>`SELECT * FROM api.register_definition(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.approvalId}::uuid,${i.versionKey}::text,${i.schemaVersion}::text,${i.artifactId}::uuid)`);
       return {definitionId:r.definition_id};
     },
+    // ---- support lifecycle configuration (migration 042, D1 SUPPORT_LIFECYCLE; no default). The mode, the prior version, the review route and quorum are
+    // the database's; the request is independently reviewed (castReview) and then applied by its own requester. ----
+    async requestSupportLifecycle(i:{authorization:string;tenantId:string;scopeId:string;mode:'REVERSIBLE'|'TERMINAL';reviewUntil:Date;quorum?:number}){
+      if(!ids(i.tenantId,i.scopeId)||!['REVERSIBLE','TERMINAL'].includes(i.mode)||(i.quorum!==undefined&&!Number.isInteger(i.quorum))||!(i.reviewUntil instanceof Date))return fail('settings_input_invalid');
+      const s=await subjectOf(verify,i.authorization);
+      const [r]=await tx(i.authorization,s,q=>q<{request_id:string;stage_id:string}[]>`SELECT * FROM api.request_support_lifecycle(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.mode}::text,${i.reviewUntil}::timestamptz,${i.quorum??null}::integer)`);
+      return {requestId:r.request_id,stageId:r.stage_id};
+    },
+    async applySupportLifecycle(i:{authorization:string;tenantId:string;scopeId:string;requestId:string}){
+      if(!ids(i.tenantId,i.scopeId,i.requestId))return fail('settings_input_invalid');
+      const s=await subjectOf(verify,i.authorization);
+      const [r]=await tx(i.authorization,s,q=>q<{setting_id:string;version_no:number;suspension_mode:'REVERSIBLE'|'TERMINAL';effective_from:Date}[]>`SELECT * FROM api.apply_support_lifecycle(${s},${i.tenantId}::uuid,${i.scopeId}::uuid,${i.requestId}::uuid)`);
+      return {settingId:r.setting_id,versionNo:r.version_no,mode:r.suspension_mode,effectiveFrom:r.effective_from};
+    },
+    // Configured versions (newest last) and the configuration requests not yet applied. No version = not configured: support grants are refused.
+    async supportLifecycle(authorization:string,tenantId:string,scopeId:string){
+      if(!ids(tenantId,scopeId))return fail('settings_input_invalid');
+      const s=await subjectOf(verify,authorization);
+      const rows=await read(authorization,s,q=>q<{kind:'SETTING'|'REQUEST';id:string;version_no:number|null;suspension_mode:string;state:string;at:Date;requested_by:string}[]>`SELECT * FROM api.support_lifecycle(${s},${tenantId}::uuid,${scopeId}::uuid)`);
+      const versions=rows.filter(r=>r.kind==='SETTING').map(r=>Object.freeze({settingId:r.id,versionNo:r.version_no as number,mode:r.suspension_mode,effectiveFrom:r.at,actorId:r.requested_by}));
+      const requests=rows.filter(r=>r.kind==='REQUEST').map(r=>Object.freeze({requestId:r.id,mode:r.suspension_mode,state:r.state,at:r.at,requestedBy:r.requested_by}));
+      return Object.freeze({current:versions.at(-1)??null,versions:Object.freeze(versions),requests:Object.freeze(requests)});
+    },
     // The ONLY effectiveness source. Reads at the DATABASE's current time unless a historical instant is asked for (verification only).
     async effective(authorization:string,tenantId:string,scopeId:string,actionKey:string,at:Date|null=null):Promise<EffectiveSettings|null>{
       if(!ids(tenantId,scopeId)||!key(actionKey))return null;

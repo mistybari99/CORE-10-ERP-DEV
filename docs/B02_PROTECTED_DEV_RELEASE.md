@@ -151,11 +151,8 @@ action through `api._mint` and records the decision; references to a business, s
 
 Disclosed limits: the stock, custody, order and obligation guards of PauseSite/ResumeSite have no subject until B04+ modules exist, so
 the disposition plan, reconciliations and review are required to be existing same-tenant evidence artifacts and are recorded, not
-interpreted (there is no evidence-kind registry yet); the selected design has no RevokeSupport command, so consent cannot be withdrawn
-before expiry (hence the 72 hour bound and the ending conditions above; making a suspension end a grant permanently would need a RevokeSupport
-contract or state history, an MC04 decision); once a site exists its BUSINESS scope cannot be
-closed or shortened and there is no contract to close a SITE scope (a site-scope close path, if required, is an MC04 contract
-decision); a deactivated support principal's attempts are refused without an audit row; a client clock ahead of the database by more
+interpreted (there is no evidence-kind registry yet); at 038 there was no RevokeSupport command and no way to close a SITE scope (once a
+site existed its BUSINESS scope could not be closed or shortened); both are added by migration 042 (section 7); a deactivated support principal's attempts are refused without an audit row; a client clock ahead of the database by more
 than the request's travel time is refused as not live; CreateSite re-reads the clock after the per-business lock, but ENTITY, TENANT
 and authority currency inside one call are judged at the call's statement time, so a change committed while the call waits is seen by
 the next call; a business-lock wait longer than the 5 second live window is refused as not live (23514) and must be retried with a
@@ -174,3 +171,28 @@ the same actor, action and tenant root; restricted dump/restore preserved (the r
 schemas). An independent security review of the first draft found two must-fix and eight should-fix defects; all are addressed above.
 Release: `python3 deploy/supabase/render_increment.py 38 <out.sql>` onto the verified 001-037 ledger, rehearsed by
 `deploy/release-check.py`; no Worker change is needed.
+
+## 7. RevokeSupport, CloseSite and the support lifecycle mode (migration 042, CR-B02-LEAD-01-OWNER-APPROVAL-M042-M047-RECORD-01)
+
+Local and synthetic only: 042 is not applied to Protected DEV and needs its own release approval.
+
+* **RevokeSupport** (`api.revoke_support`, tenant administrator with RevokeSupport authority): explicit, immediate and final. A revocation
+  takes the exclusive authority barrier, so a support access check in flight finishes first and later checks wait for the commit; nothing
+  revives it on any resume; reason required; idempotent per actor and payload; history append-only; access then audits `REVOKED`.
+* **CloseSite** (`api.close_site`): ACTIVE or PAUSED to CLOSED with reason, review, reconciliations and the expected version. The SITE
+  scope ends and can never be re-extended or deleted; every open support grant on it is revoked (`SITE_CLOSED`); the BUSINESS scope can then
+  be closed. No stock or finance effect; history is never deleted.
+* **Paused sites**: support access to a PAUSED site is withheld (`SITE_PAUSED`) and no new grant is made on it (`support_site_not_active`).
+* **D1 `SUPPORT_LIFECYCLE.suspension_mode`** (Owner-configurable, no default): REVERSIBLE (a pause withholds access; it returns on resume while
+  the grant is valid) or TERMINAL (a pause revokes the grants on that site for good, cause `SITE_PAUSED`; new consent needed). Until a mode
+  is configured GrantSupport is refused (`support_lifecycle_not_configured`). A change is a `ConfigureSupportLifecycle` request at the tenant
+  root, approved by the independent reviewers the review route policy's quorum requires, then applied by the requester
+  (`api.request_support_lifecycle`, `api.apply_support_lifecycle`, read `api.support_lifecycle`; HTTP ops `support-lifecycle`,
+  `support-lifecycle-request`, `support-lifecycle-apply`, votes through `vote`; settings UI panel in BN, ENG_BNG and EN). Each grant binds the
+  version in force when it is made; a later change never alters an open grant. Grants made before 042 follow REVERSIBLE (disclosed).
+  Floors, not switches: consent evidence, the 72 hour expiry ceiling, granter authority, scope chain, CLOSE always revokes, revocation is final.
+
+Evidence: `tests/b02-support-site-close-postgres.mjs` (receipt gate `support_site_close_postgres`, exact values; one fixture per branch and
+per switch), `tests/b02-exit-postgres.mjs` (each granting tenant configured REVERSIBLE through the reviewed pipeline; grant on a paused site
+refused), the subject-binding census (41 subject functions, all five new ones refused at the verified-subject guard), and the route and UI
+unit tests.

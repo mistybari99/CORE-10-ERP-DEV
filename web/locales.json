@@ -1280,6 +1280,141 @@
    "EN": "· this version sets no reviewer count, so new approval requests for this action are held; a new version with a count can still be proposed and published.",
    "BN": "· এই ভার্সনে রিভিউয়ারের সংখ্যা নেই, তাই এই অ্যাকশনের নতুন অ্যাপ্রুভাল অনুরোধ স্থগিত থাকবে; সংখ্যাসহ নতুন ভার্সন এখনও প্রস্তাব ও পাবলিশ করা যাবে।",
    "ENG_BNG": "· এই Version এ Reviewer সংখ্যা নেই, তাই এই Action এর নতুন Approval Request স্থগিত থাকবে; সংখ্যাসহ নতুন Version এখনও Propose ও Publish করা যাবে।"
+  },
+  "slTitle": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Support access when a site is paused",
+   "BN": "সাইট পজ হলে সাপোর্ট অ্যাক্সেস",
+   "ENG_BNG": "Site Pause হলে Support Access"
+  },
+  "slNotice": {
+   "type": "guidance",
+   "terms": [
+    "LT-REVIEW"
+   ],
+   "EN": "Choose what a site pause does to support access. There is no default: until a mode is chosen and passes independent Review, support access cannot be granted.",
+   "BN": "সাইট পজ হলে সাপোর্ট অ্যাক্সেসের কী হবে তা বেছে নিন। কোনো ডিফল্ট নেই: একটি মোড বেছে স্বাধীন রিভিউ সম্পন্ন না হওয়া পর্যন্ত সাপোর্ট অ্যাক্সেস দেওয়া যাবে না।",
+   "ENG_BNG": "Site Pause হলে Support Access-এর কী হবে তা বেছে নিন। কোনো Default নেই: একটি Mode বেছে Independent Review সম্পন্ন না হওয়া পর্যন্ত Support Access দেওয়া যাবে না।"
+  },
+  "slNotConfigured": {
+   "type": "status",
+   "terms": [],
+   "EN": "Not configured: support access cannot be granted yet.",
+   "BN": "কনফিগার করা হয়নি: এখনও সাপোর্ট অ্যাক্সেস দেওয়া যাবে না।",
+   "ENG_BNG": "Configure করা হয়নি: এখনও Support Access দেওয়া যাবে না।"
+  },
+  "slCurrent": {
+   "type": "template",
+   "terms": [],
+   "params": {
+    "mode": "text",
+    "version": "text",
+    "from": "text"
+   },
+   "EN": "In force: {mode} · v{version} · from {from}",
+   "BN": "এখন কার্যকর: {mode} · ভার্সন {version} · শুরু {from}",
+   "ENG_BNG": "এখন কার্যকর: {mode} · Version {version} · শুরু {from}"
+  },
+  "slMode": {
+   "type": "label",
+   "terms": [],
+   "EN": "When a site is paused",
+   "BN": "সাইট পজ হলে",
+   "ENG_BNG": "Site Pause হলে"
+  },
+  "supportMode.REVERSIBLE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Withhold access while paused; it returns on resume if the grant is still valid",
+   "BN": "পজ থাকাকালীন অ্যাক্সেস বন্ধ থাকবে; রিজিউম হলে গ্রান্ট তখনও বৈধ থাকলে অ্যাক্সেস ফিরে আসবে",
+   "ENG_BNG": "Pause থাকাকালীন Access বন্ধ থাকবে; Resume হলে Grant তখনও Valid থাকলে Access ফিরে আসবে"
+  },
+  "supportMode.TERMINAL": {
+   "type": "label",
+   "terms": [],
+   "EN": "End support access on that site for good; new consent is needed after resume",
+   "BN": "ওই সাইটের সাপোর্ট অ্যাক্সেস স্থায়ীভাবে শেষ হবে; রিজিউমের পর নতুন সম্মতি লাগবে",
+   "ENG_BNG": "ওই Site-এর Support Access স্থায়ীভাবে শেষ হবে; Resume-এর পর নতুন Consent লাগবে"
+  },
+  "slFloors": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "In every mode: closing a site ends its support access for good, a revocation ends access at once, and a grant keeps the mode in force when it was made.",
+   "BN": "প্রতিটি মোডে: সাইট বন্ধ করলে তার সাপোর্ট অ্যাক্সেস স্থায়ীভাবে শেষ হয়, প্রত্যাহার করলে অ্যাক্সেস সঙ্গে সঙ্গে শেষ হয়, এবং প্রতিটি গ্রান্ট দেওয়ার সময়ের মোডেই চলে।",
+   "ENG_BNG": "প্রতিটি Mode-এ: Site Close করলে তার Support Access স্থায়ীভাবে শেষ হয়, Revoke করলে Access সঙ্গে সঙ্গে শেষ হয়, এবং প্রতিটি Grant দেওয়ার সময়ের Mode-এই চলে।"
+  },
+  "slRequest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request review of this mode",
+   "BN": "এই মোডের রিভিউ চান",
+   "ENG_BNG": "এই Mode-এর Review Request করুন"
+  },
+  "slApply": {
+   "type": "label",
+   "terms": [],
+   "EN": "Apply approved mode",
+   "BN": "অ্যাপ্রুভ হওয়া মোড চালু করুন",
+   "ENG_BNG": "Approved Mode Apply করুন"
+  },
+  "slApplied": {
+   "type": "message",
+   "terms": [],
+   "EN": "The mode is now in force. Grants made from now on follow it; earlier grants keep their own mode.",
+   "BN": "মোডটি এখন কার্যকর। এখন থেকে দেওয়া গ্রান্ট এই মোডে চলবে; আগের গ্রান্টগুলো নিজেদের মোডেই থাকবে।",
+   "ENG_BNG": "Mode-টি এখন কার্যকর। এখন থেকে দেওয়া Grant এই Mode-এ চলবে; আগের Grant-গুলো নিজেদের Mode-এই থাকবে।"
+  },
+  "slVersionLine": {
+   "type": "template",
+   "terms": [],
+   "params": {
+    "version": "text",
+    "mode": "text",
+    "from": "text"
+   },
+   "script": "latin",
+   "EN": "v{version} · {mode} · {from}",
+   "BN": "ভার্সন {version} · {mode} · {from}",
+   "ENG_BNG": "Version {version} · {mode} · {from}"
+  },
+  "slRequestLine": {
+   "type": "template",
+   "terms": [],
+   "params": {
+    "mode": "text",
+    "state": "text",
+    "at": "text"
+   },
+   "script": "latin",
+   "EN": "{mode} · {state} · {at}",
+   "BN": "{mode} · {state} · {at}",
+   "ENG_BNG": "{mode} · {state} · {at}"
+  },
+  "supportModeName.REVERSIBLE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Withhold while paused",
+   "BN": "পজ থাকাকালীন বন্ধ",
+   "ENG_BNG": "Pause থাকাকালীন বন্ধ"
+  },
+  "supportModeName.TERMINAL": {
+   "type": "label",
+   "terms": [],
+   "EN": "End for good",
+   "BN": "স্থায়ীভাবে শেষ",
+   "ENG_BNG": "স্থায়ীভাবে শেষ"
+  },
+  "slRequested": {
+   "type": "message",
+   "terms": [
+    "LT-REVIEW",
+    "LT-REFERENCE",
+    "LT-REVIEWER"
+   ],
+   "EN": "Review requested. Share the request reference with the reviewers; the mode is not in force until it is approved and applied.",
+   "BN": "রিভিউয়ের অনুরোধ করা হয়েছে। অনুরোধের রেফারেন্স রিভিউয়ারদের জানান; অ্যাপ্রুভ হয়ে চালু না করা পর্যন্ত মোডটি কার্যকর নয়।",
+   "ENG_BNG": "Review Request করা হয়েছে। Request Reference Reviewer-দের জানান; Approve হয়ে Apply না করা পর্যন্ত Mode-টি কার্যকর নয়।"
   }
  }
 }

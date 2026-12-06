@@ -66,7 +66,21 @@
 <button type="button" id="lifecycle-suspend" data-key="lcSuspend" hidden></button>
 <button type="button" id="lifecycle-resume" data-key="lcResume" hidden></button>
 <button type="button" id="lifecycle-revoke" data-key="lcRevoke" hidden></button></form>
-<h3 data-key="lcEvents"></h3><ul id="lifecycle-events"></ul><ul id="settings-errors"></ul><h3 data-key="settingsHistory"></h3><ul id="settings-history"></ul></div></section>
+<h3 data-key="lcEvents"></h3><ul id="lifecycle-events"></ul><ul id="settings-errors"></ul><h3 data-key="settingsHistory"></h3><ul id="settings-history"></ul>
+<h3 data-key="slTitle"></h3><p data-key="slNotice"></p><p id="support-lifecycle-state" data-key="slNotConfigured"></p>
+<form id="support-lifecycle-form" novalidate hidden>
+<fieldset><legend data-key="slMode"></legend>
+<label class="choice"><input type="radio" name="suspension_mode" value="REVERSIBLE"><span data-key="supportMode.REVERSIBLE"></span></label>
+<label class="choice"><input type="radio" name="suspension_mode" value="TERMINAL"><span data-key="supportMode.TERMINAL"></span></label></fieldset>
+<p class="note" data-key="slFloors"></p>
+<label class="field"><span data-key="lcReviewUntil"></span><input name="review_until" autocomplete="off"></label>
+<button type="button" id="support-lifecycle-request" data-key="slRequest"></button>
+<label class="field"><span data-key="lcRequestId"></span><input name="request_id" autocomplete="off"></label>
+<label class="field"><span data-key="lcReason"></span><input name="reason" autocomplete="off"></label>
+<button type="button" id="support-lifecycle-approve" data-key="lcApprove"></button>
+<button type="button" id="support-lifecycle-reject" data-key="lcReject"></button>
+<button type="button" id="support-lifecycle-apply" data-key="slApply"></button></form>
+<ul id="support-lifecycle-versions"></ul><ul id="support-lifecycle-requests"></ul></div></section>
 <aside id="availability" aria-labelledby="availability-title" hidden>
 <h2 id="availability-title"></h2><p id="availability-reason"></p>
 </aside>

@@ -35,3 +35,57 @@ test('workspaces must be exactly server-shaped {tenant_id,scope_id} UUID pairs; 
   for(const bad of [null,{},'x',[null],[{tenant_id:u}],[{tenant_id:u,scope_id:v,principal:u}],[{tenant_id:'x',scope_id:v}],[{tenant_id:u,scope_id:v},1]])assert.equal(isWorkspaceList(bad),false);
   assert.equal(validActionKey('fixture.purchase'),true);for(const bad of ['','a b','x'.repeat(161),null,7])assert.equal(validActionKey(bad),false);
 });
+test('support lifecycle panel (042 D1): no default, consequences shown, only the person\'s choice is forwarded, controls follow capabilities',async()=>{
+  const {mountApprovalSettings}=await import('../web/approval-settings.js');
+  const {createLanguage}=await import('../web/language.js');
+  const html=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
+  assert.deepEqual([...html.matchAll(/name="suspension_mode" value="([A-Z]+)"/g)].map(m=>m[1]),['REVERSIBLE','TERMINAL']);
+  assert.ok(!/name="suspension_mode"[^>]*checked/.test(html),'no mode is preselected');
+  const bundle=JSON.parse(readFileSync(new URL('../web/locales.json',import.meta.url),'utf8'));
+  for(const l of ['BN','ENG_BNG','EN'])for(const k of ['slTitle','slNotice','slNotConfigured','slCurrent','slMode','supportMode.REVERSIBLE','supportMode.TERMINAL','slFloors','slRequest','slApply','slApplied','slRequested','slVersionLine','slRequestLine','supportModeName.REVERSIBLE','supportModeName.TERMINAL'])
+    assert.ok(typeof bundle.messages[k]?.[l]==='string'&&bundle.messages[k][l].length>2,`${l}.${k}`);
+  const nodes=new Map();
+  const el=()=>Object.assign(new EventTarget(),{hidden:false,disabled:false,textContent:'',value:'',dataset:{},children:[],options:[],
+    replaceChildren(...c){this.children=c;},append(...c){this.children.push(...c);}});
+  const field=()=>Object.assign(el(),{value:''});
+  const form=()=>{const f=el();f.elements=new Proxy({},{get:(o,k)=>typeof k==='string'?(o[k]??=field()):undefined});return f;};
+  const get=sel=>{if(!nodes.has(sel))nodes.set(sel,sel.endsWith('-form')?form():el());return nodes.get(sel);};
+  const root={querySelector:get,querySelectorAll:()=>[]};
+  const prior=Object.getOwnPropertyDescriptor(globalThis,'document');
+  Object.defineProperty(globalThis,'document',{configurable:true,writable:true,value:{createElement:()=>el()}});
+  try{
+    const T='12345678-1234-4012-8123-123456789001',S='12345678-1234-4012-8123-123456789002';
+    let caps=['approval_settings.read','ConfigureSupportLifecycle','ReviewAction'],state={current:null,versions:[],requests:[]};
+    const posts=[];
+    const reply={overview:()=>({status:200,body:{actions:[],capabilities:caps}}),'support-lifecycle':()=>({status:200,body:state}),
+      'support-lifecycle-request':()=>({status:201,body:{request_id:'r-1'}}),vote:()=>({status:201,body:{decision_id:'d-1',request_state:'APPROVED'}}),
+      'support-lifecycle-apply':()=>{state={current:{setting_id:'s-1',version_no:1,suspension_mode:'TERMINAL',effective_from:'2026-12-06T00:00:00.000Z'},
+        versions:[{setting_id:'s-1',version_no:1,suspension_mode:'TERMINAL',effective_from:'2026-12-06T00:00:00.000Z'}],requests:[]};
+        return {status:201,body:{setting_id:'s-1',version_no:1,suspension_mode:'TERMINAL',effective_from:'2026-12-06T00:00:00.000Z'}};}};
+    const ui=mountApprovalSettings(root);ui.render(createLanguage(bundle,'EN'));
+    get('#settings-workspace').value='0';
+    ui.connect({workspaces:[{tenant_id:T,scope_id:S}],post:async(op,body)=>{posts.push([op,body]);return reply[op]?.()??{status:403,body:null};}});
+    const settle=async()=>{for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));};
+    await settle();
+    const stateLine=get('#support-lifecycle-state'),slForm=get('#support-lifecycle-form');
+    assert.equal(stateLine.textContent,bundle.messages.slNotConfigured.EN);assert.equal(slForm.hidden,false);
+    // No mode chosen: nothing is sent.
+    const before=posts.length;get('#support-lifecycle-request').dispatchEvent(new Event('click'));await settle();
+    assert.equal(posts.length,before);assert.equal(get('#settings-result').textContent,bundle.messages.settingsHeld.EN);
+    slForm.elements.suspension_mode.value='TERMINAL';slForm.elements.review_until.value='2026-12-07T00:00:00Z';
+    get('#support-lifecycle-request').dispatchEvent(new Event('click'));await settle();
+    assert.deepEqual(posts.find(p=>p[0]==='support-lifecycle-request')[1],{tenant_id:T,scope_id:S,suspension_mode:'TERMINAL',review_until:'2026-12-07T00:00:00Z'});
+    assert.equal(slForm.elements.request_id.value,'r-1');
+    slForm.elements.reason.value='synthetic review';get('#support-lifecycle-approve').dispatchEvent(new Event('click'));await settle();
+    assert.deepEqual(posts.find(p=>p[0]==='vote')[1],{tenant_id:T,scope_id:S,action_key:'ConfigureSupportLifecycle',request_id:'r-1',decision:'APPROVE',reason:'synthetic review'});
+    get('#support-lifecycle-apply').dispatchEvent(new Event('click'));await settle();
+    assert.deepEqual(posts.find(p=>p[0]==='support-lifecycle-apply')[1],{tenant_id:T,scope_id:S,request_id:'r-1'});
+    assert.equal(stateLine.textContent,'In force: End for good · v1 · from 2026-12-06T00:00:00.000Z');
+    assert.equal(get('#support-lifecycle-versions').children.length,1);
+    // A reviewer without ConfigureSupportLifecycle sees the vote controls only; a refused read claims nothing.
+    caps=['approval_settings.read','ReviewAction'];ui.connect({workspaces:[{tenant_id:T,scope_id:S}],post:async(op,body)=>reply[op]?.()??{status:403,body:null}});await settle();
+    assert.deepEqual([get('#support-lifecycle-request').hidden,get('#support-lifecycle-apply').hidden,get('#support-lifecycle-approve').hidden],[true,true,false]);
+    reply['support-lifecycle']=()=>({status:403,body:{code:'held'}});ui.connect({workspaces:[{tenant_id:T,scope_id:S}],post:async(op)=>reply[op]?.()??{status:403,body:null}});await settle();
+    assert.deepEqual([stateLine.hidden,slForm.hidden],[true,true]);
+  }finally{if(prior)Object.defineProperty(globalThis,'document',prior);else delete globalThis.document;}
+});
