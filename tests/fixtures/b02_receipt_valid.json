@@ -63,10 +63,10 @@
   },
   "b02_exit_postgres": "pass",
   "decisions": {
-   "recorded": 16,
+   "recorded": 26,
    "replays": 6,
    "unbound": 0,
-   "writes": 10
+   "writes": 20
   },
   "no_img_inheritance": {
    "inherited_rows": 0,
@@ -85,6 +85,49 @@
    "owner_acl_policy_census_equal": true,
    "restricted_behaviour_after_restore": true,
    "row_census_equal": true
+  },
+  "review2_should_fix": {
+   "business_scope_delete": {
+    "site_scopes_outside_business": 0,
+    "with_site": "23514:site_scope_outside_business_scope",
+    "without_site": "OK"
+   },
+   "concurrent_close": {
+    "close_first": "23503:site_business_not_active_in_tenant",
+    "create_first": "23514:site_scope_outside_business_scope",
+    "repeatable_read_scope_write": "C1E03",
+    "site_scopes_outside_business": 0
+   },
+   "multiple_grants": {
+    "both_valid": "ACTIVE_GRANT",
+    "latest_granter_revoked": "ACTIVE_GRANT_VIA_OTHER_GRANT",
+    "only_revoked_granter": "GRANTER_AUTHORITY_ENDED"
+   },
+   "no_revival": {
+    "authority_granted_again": "GRANTER_AUTHORITY_ENDED",
+    "before": "ACTIVE_GRANT",
+    "new_grant_under_new_authority": true,
+    "revoked": "GRANTER_AUTHORITY_ENDED"
+   },
+   "parent_chain": {
+    "business_resumed": "ACTIVE_GRANT",
+    "business_suspended": [
+     "ACTIVE_GRANT",
+     "SCOPE_NOT_CURRENT",
+     "SCOPE_NOT_CURRENT"
+    ],
+    "current": [
+     "ACTIVE_GRANT",
+     "ACTIVE_GRANT",
+     "ACTIVE_GRANT"
+    ],
+    "entity_scope_closed": [
+     "SCOPE_NOT_CURRENT",
+     "SCOPE_NOT_CURRENT",
+     "SCOPE_NOT_CURRENT"
+    ],
+    "grant_under_suspended_business": "23503:support_scope_not_current_in_tenant"
+   }
   },
   "site_lifecycle": {
    "concurrent_pause": [

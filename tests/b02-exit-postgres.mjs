@@ -56,7 +56,7 @@ async function business(Wd,tag,{closedAt=null}={}){
       VALUES (${BE},${Wd.T},1,now(),now(),${B},${E},${since},NULL)`;
     await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to) VALUES (${BS},${Wd.T},'BUSINESS',${E},${B},${since},${closedAt})`;
   });
-  return {E,B,BS};
+  return {E,ES,B,BS};
 }
 const BA=await business(A,'a'),BI=await business(IMG,'img'),BC=await business(A,'closed',{closedAt:new Date(Date.now()-3600_000)});
 for(const a of ['CreateSite','PauseSite','ResumeSite','GrantSupport'])await A.grant('owner',a);
@@ -267,6 +267,97 @@ const [leak]=await admin`SELECT
  +(SELECT count(*) FROM sas.support_access_audit WHERE tenant_id=${N.T}) AS c`;
 assert.equal(Number(leak.c),0,'nothing of IMG appears in the new tenant');
 results.no_img_inheritance={workspaces_other_tenants:ws.c,refusals:img,support_in_new_tenant:viaN.length+' uniform refusals',inherited_rows:Number(leak.c)};
+
+// ---- 4b. Independent re-review of 703406a: the five should-fix items, each in its own synthetic tenant state ----
+// A separate synthetic tenant keeps the pinned audit sequence of section 3 unchanged.
+const RR=await world(admin,P,PLAN,'rr',['owner','admin2','support','support2']);
+for(const a of ['CreateSite','GrantSupport'])await RR.grant('owner',a);
+const rrAdminSup1=await RR.grant('admin2','GrantSupport');
+const evR=await seedEvidence(RR.T,RR.R,new Date(Date.now()-3600_000),{key:'rr-consent'});
+const rrGrant=(who,principal,scope,key,exp=new Date(Date.now()+3600_000))=>
+  w`SELECT * FROM api.grant_support(${S(who)},${RR.T},${RR.R},${P[principal]},${scope},${exp},${evR.artifact},${key})`;
+const rrAccess=async(who,scope=RR.R)=>(await w`SELECT * FROM api.support_access(${S(who)},${RR.T},${scope},'diagnose')`)[0];
+const rrCode=async(who,scope=RR.R)=>{const r=await rrAccess(who,scope);
+  const [a]=await admin`SELECT reason_code FROM sas.support_access_audit WHERE tenant_id=${RR.T} AND id=${r.audit_id}`;return a.reason_code;};
+const rrSite=(B,key,code,c=w)=>c`SELECT * FROM api.create_site(${S('owner')},${RR.T},${RR.R},${B},'Synthetic site','SHOP',${live()},${code},${key})`;
+const siteOutside=async()=>Number((await admin`SELECT count(*) AS c FROM iam.scope_registry s WHERE s.tenant_id=${RR.T} AND s.scope_kind='SITE'
+  AND NOT EXISTS (SELECT FROM iam.scope_registry b WHERE b.tenant_id=s.tenant_id AND b.scope_kind='BUSINESS' AND b.business_id=s.business_id
+    AND b.entity_id=s.entity_id AND tstzrange(s.valid_from,s.valid_to,'[)') <@ tstzrange(b.valid_from,b.valid_to,'[)'))`)[0].c);
+const review2={};
+
+// (1) No revival: once the granter's exact GrantSupport authority is revoked, re-granting that authority does not revive the old grant.
+const [rv]=tally(await rrGrant('admin2','support2',RR.R,'k-rr-rev'));
+const [{ag}]=await admin`SELECT granter_authority_grant_id AS ag FROM sas.support_grant WHERE tenant_id=${RR.T} AND id=${rv.support_grant_id}`;
+assert.equal(ag,rrAdminSup1,'support grant records the exact authority grant it was made under');
+const revival={before:await rrCode('support2')};
+await admin`UPDATE iam.authority_grant SET revoked_at=now() WHERE id=${rrAdminSup1}`;
+revival.revoked=await rrCode('support2');
+const rrAdminSup2=await RR.grant('admin2','GrantSupport',{from:new Date(Date.now()-60_000)});
+revival.authority_granted_again=await rrCode('support2');
+const [rv2]=tally(await rrGrant('admin2','support2',RR.R,'k-rr-rev2'));
+const fresh=await rrAccess('support2');
+revival.new_grant_under_new_authority=fresh.allowed&&fresh.support_grant_id===rv2.support_grant_id;
+expectCodes(revival,{before:'ACTIVE_GRANT',revoked:'GRANTER_AUTHORITY_ENDED',authority_granted_again:'GRANTER_AUTHORITY_ENDED',new_grant_under_new_authority:true},'no support grant revival');
+review2.no_revival=revival;
+
+// (5) Several unexpired grants: a valid grant is honoured even when the latest-expiring one has lost its granter's authority.
+const [mOwner]=tally(await rrGrant('owner','support',RR.R,'k-rr-m1',new Date(Date.now()+3600_000)));
+tally(await rrGrant('admin2','support',RR.R,'k-rr-m2',new Date(Date.now()+7200_000)));
+const multi={both_valid:await rrCode('support')};
+await admin`UPDATE iam.authority_grant SET revoked_at=now() WHERE id=${rrAdminSup2}`;
+const viaOwner=await rrAccess('support');
+multi.latest_granter_revoked=viaOwner.allowed&&viaOwner.support_grant_id===mOwner.support_grant_id?'ACTIVE_GRANT_VIA_OTHER_GRANT':'REFUSED';
+multi.only_revoked_granter=await rrCode('support2');
+expectCodes(multi,{both_valid:'ACTIVE_GRANT',latest_granter_revoked:'ACTIVE_GRANT_VIA_OTHER_GRANT',only_revoked_granter:'GRANTER_AUTHORITY_ENDED'},'every unexpired grant evaluated');
+review2.multiple_grants=multi;
+
+// (2) The scope's parent chain: business state, ENTITY scope and BUSINESS scope all end support access to scopes below them.
+const BR=await business(RR,'rr');
+const [rs]=tally(await rrSite(BR.B,'k-rr-site','RR-1'));
+for(const [sc,k] of [[BR.ES,'k-rr-e'],[BR.BS,'k-rr-b'],[rs.site_scope_id,'k-rr-s']])tally(await rrGrant('owner','support',sc,k));
+const chain={current:[await rrCode('support',BR.ES),await rrCode('support',BR.BS),await rrCode('support',rs.site_scope_id)]};
+await admin`UPDATE org.business SET state='SUSPENDED' WHERE tenant_id=${RR.T} AND id=${BR.B}`;
+chain.business_suspended=[await rrCode('support',BR.ES),await rrCode('support',BR.BS),await rrCode('support',rs.site_scope_id)];
+chain.grant_under_suspended_business=await errMsg(rrGrant('owner','support2',BR.BS,'k-rr-b2'));
+await admin`UPDATE org.business SET state='ACTIVE' WHERE tenant_id=${RR.T} AND id=${BR.B}`;
+chain.business_resumed=await rrCode('support',BR.BS);
+await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE tenant_id=${RR.T} AND id=${BR.ES}`;
+chain.entity_scope_closed=[await rrCode('support',BR.ES),await rrCode('support',BR.BS),await rrCode('support',rs.site_scope_id)];
+expectCodes(chain,{current:['ACTIVE_GRANT','ACTIVE_GRANT','ACTIVE_GRANT'],
+  business_suspended:['ACTIVE_GRANT','SCOPE_NOT_CURRENT','SCOPE_NOT_CURRENT'],
+  grant_under_suspended_business:'23503:support_scope_not_current_in_tenant',
+  business_resumed:'ACTIVE_GRANT',
+  entity_scope_closed:['SCOPE_NOT_CURRENT','SCOPE_NOT_CURRENT','SCOPE_NOT_CURRENT']},'support access follows the scope parent chain');
+review2.parent_chain=chain;
+
+// (3) Concurrent BUSINESS scope close vs. CreateSite, both orders: the SITE scope never ends up outside its BUSINESS scope.
+const race={};
+const BX=await business(RR,'rr-x');            // close commits while CreateSite waits
+const closing=admin.begin(async tx=>{await tx`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE id=${BX.BS}`;await sleep(400);});
+await sleep(100);
+race.close_first=await errMsg(rrSite(BX.B,'k-rr-x','RR-X'));
+await closing;
+const BY=await business(RR,'rr-y');            // CreateSite commits while the close waits
+let created=null;
+const creating=admin.begin(async tx=>{created=(await rrSite(BY.B,'k-rr-y','RR-Y',tx))[0];await sleep(400);});
+await sleep(100);
+race.create_first=await errMsg(admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE id=${BY.BS}`);
+await creating;tally([created]);
+race.site_scopes_outside_business=await siteOutside();
+race.repeatable_read_scope_write=await err(admin.begin('isolation level repeatable read',tx=>tx`UPDATE iam.scope_registry SET valid_to=NULL WHERE id=${BX.BS}`));
+expectCodes(race,{close_first:'23503:site_business_not_active_in_tenant',create_first:'23514:site_scope_outside_business_scope',
+  site_scopes_outside_business:0,repeatable_read_scope_write:'C1E03'},'business scope close and CreateSite serialise');
+review2.concurrent_close=race;
+
+// (4) Deleting a BUSINESS scope that still covers a SITE scope is refused; one without sites is not affected.
+const BZ=await business(RR,'rr-z'),BW=await business(RR,'rr-w');
+tally(await rrSite(BZ.B,'k-rr-z','RR-Z'));
+const del={with_site:await errMsg(admin`DELETE FROM iam.scope_registry WHERE id=${BZ.BS}`),
+  without_site:await err(admin`DELETE FROM iam.scope_registry WHERE id=${BW.BS}`),
+  site_scopes_outside_business:await siteOutside()};
+expectCodes(del,{with_site:'23514:site_scope_outside_business_scope',without_site:'OK',site_scopes_outside_business:0},'BUSINESS scope delete guard');
+review2.business_scope_delete=del;
+results.review2_should_fix=review2;
 
 // ---- 5. Every write is bound to a recorded decision of the same actor, action and tenant root ----
 const [bind]=await admin`SELECT count(*)::int AS rows, count(*) FILTER (WHERE NOT ok)::int AS unbound FROM (

@@ -123,7 +123,9 @@ action through `api._mint` and records the decision; references to a business, s
 * `org.site` (immutable) and a same-tenant `SITE` scope are created in one transaction; site codes are unique per tenant. The parent
   business must be ACTIVE with a BUSINESS scope (and its entity and tenant root) current now; the SITE scope ends no later than that
   BUSINESS scope and is bound to the same business-entity association period, and a BUSINESS scope with an open SITE scope cannot
-  be closed first (trigger `org.site_scope_within_business`).
+  be closed or deleted first (triggers `org.site_scope_within_business`, on insert, interval update and delete). BUSINESS and SITE
+  scope writes of one business serialise on one per-business transaction lock (`org.lock_business_scopes`, READ COMMITTED only),
+  which `api.create_site` takes before it reads the business scope, so a concurrent close and CreateSite cannot both commit.
 * `org.site_lifecycle` is append-only: odd events pause, even events resume, contiguous by trigger; the current state is derived
   (`org.site_state`). Resume needs the expected version (a missing or stale version is `23514`, never a retryable `40001`), a review
   and at least one reconciliation reference.
@@ -134,8 +136,11 @@ action through `api._mint` and records the decision; references to a business, s
   epoch-microsecond instants and NFC-normalized text, so a retry from a session in another time zone, or with a decomposed spelling,
   replays instead of conflicting.
 * `sas.support_grant` (immutable, never self-granted, expiry at most 72 hours). `api.support_access` allows access only through an
-  unexpired grant for the exact tenant and scope while the tenant is ACTIVE, the scope is current and the granter still holds the
-  GrantSupport authority. Every attempt by a principal that holds or held a support grant in the tenant is written to
+  unexpired grant for the exact tenant and scope while the tenant is ACTIVE, the scope and its whole parent chain are current
+  (TENANT root; ENTITY scope with an ACTIVE entity; BUSINESS scope with an ACTIVE business; `api._support_scope_current`) and the
+  granter still holds the exact GrantSupport authority grant recorded on the support grant (`granter_authority_grant_id`): once that
+  authority grant is revoked or ends, the support grant stays ended even if the same authority is granted again. Every unexpired
+  grant for the scope is evaluated; access is allowed if any one passes. Every attempt by a principal that holds or held a support grant in the tenant is written to
   `sas.support_access_audit`; any other caller (unknown subject, no grant in the tenant, wrong tenant/scope pair) gets the same
   uniform refusal and writes nothing, so the call neither reveals a tenant's scopes nor lets unrelated callers fill its audit.
 * The definer may insert `SITE` scopes only (RLS policy); tenant, entity and business scopes keep their earlier shape rules.
@@ -143,8 +148,10 @@ action through `api._mint` and records the decision; references to a business, s
 Disclosed limits: the stock, custody, order and obligation guards of PauseSite/ResumeSite have no subject until B04+ modules exist, so
 the disposition plan, reconciliations and review are required to be existing same-tenant evidence artifacts and are recorded, not
 interpreted (there is no evidence-kind registry yet); the selected design has no RevokeSupport command, so consent cannot be withdrawn
-before expiry (hence the 72 hour bound and the automatic ending conditions above); a concurrent administrator close of a BUSINESS scope
-is checked by trigger, not by a row lock; idempotency uses per-table keys rather than `ops.command_receipt`; nothing in the Worker
+before expiry (hence the 72 hour bound and the automatic ending conditions above); once a site exists its BUSINESS scope cannot be
+closed or shortened and there is no contract to close a SITE scope (a site-scope close path, if required, is an MC04 contract
+decision); a deactivated support principal's attempts are refused without an audit row; a client clock ahead of the database by more
+than the request's travel time is refused as not live; idempotency uses per-table keys rather than `ops.command_receipt`; nothing in the Worker
 calls the new functions yet. Platform-owner branches (GrantSupport for the platform, SuspendTenant/ResumeTenant, SetResourceMode) and
 profile composition/activation stay held on Platform root trust.
 

@@ -401,7 +401,10 @@ register('b02_exit_postgres', ['b02_exit_postgres'], {
               'grant_img_scope': '23503'},
  'support_in_new_tenant': '2 uniform refusals',
  'inherited_rows': 0}),
-    'decisions': _eq({'writes': 10, 'replays': 6, 'recorded': 16, 'unbound': 0})
+    # Independent re-review of 703406a: the five should-fix items (granter authority revival, several grants, scope parent chain,
+    # concurrent BUSINESS scope close vs. CreateSite, BUSINESS scope delete).
+    'review2_should_fix': _eq({'no_revival': {'before': 'ACTIVE_GRANT', 'revoked': 'GRANTER_AUTHORITY_ENDED', 'authority_granted_again': 'GRANTER_AUTHORITY_ENDED', 'new_grant_under_new_authority': True}, 'multiple_grants': {'both_valid': 'ACTIVE_GRANT', 'latest_granter_revoked': 'ACTIVE_GRANT_VIA_OTHER_GRANT', 'only_revoked_granter': 'GRANTER_AUTHORITY_ENDED'}, 'parent_chain': {'current': ['ACTIVE_GRANT', 'ACTIVE_GRANT', 'ACTIVE_GRANT'], 'business_suspended': ['ACTIVE_GRANT', 'SCOPE_NOT_CURRENT', 'SCOPE_NOT_CURRENT'], 'grant_under_suspended_business': '23503:support_scope_not_current_in_tenant', 'business_resumed': 'ACTIVE_GRANT', 'entity_scope_closed': ['SCOPE_NOT_CURRENT', 'SCOPE_NOT_CURRENT', 'SCOPE_NOT_CURRENT']}, 'concurrent_close': {'close_first': '23503:site_business_not_active_in_tenant', 'create_first': '23514:site_scope_outside_business_scope', 'site_scopes_outside_business': 0, 'repeatable_read_scope_write': 'C1E03'}, 'business_scope_delete': {'with_site': '23514:site_scope_outside_business_scope', 'without_site': 'OK', 'site_scopes_outside_business': 0}}),
+    'decisions': _eq({'writes': 20, 'replays': 6, 'recorded': 26, 'unbound': 0})
 ,
     'restore': _restricted_restore})
 

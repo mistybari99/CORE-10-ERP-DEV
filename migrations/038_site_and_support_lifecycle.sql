@@ -13,8 +13,9 @@
 -- subject yet (those modules start in B04+), so the referenced disposition plan, reconciliations and review are required to be
 -- existing same-tenant evidence artifacts and are recorded, not interpreted (no evidence-kind registry exists yet). The selected
 -- design has no RevokeSupport command, so consent cannot be withdrawn early; a grant is therefore bounded to at most 72 hours and
--- ends at once when the tenant stops being ACTIVE, the granted scope stops being current, or the granter loses the GrantSupport
--- authority. Command receipts use their own idempotency keys, not ops.command_receipt.
+-- ends at once when the tenant stops being ACTIVE, the granted scope or any scope above it (ENTITY, BUSINESS, business or entity state)
+-- stops being current, or the exact GrantSupport authority grant the granter held is revoked or ends (a later re-grant never revives
+-- it). Command receipts use their own idempotency keys, not ops.command_receipt.
 
 -- 1. Site scopes: the scope registry admits SITE scopes bound to an existing same-tenant site of the same business, contained in
 --    that business's BUSINESS scope and bound to the same business-entity association period as BUSINESS scopes.
@@ -70,14 +71,30 @@ ALTER TABLE iam.scope_registry ADD CONSTRAINT site_scope_no_overlap
                         tstzrange(valid_from,valid_to,'[)') WITH &&)
     WHERE (scope_kind='SITE');
 
--- A SITE scope never outlives (or predates) a BUSINESS scope of its business and entity: checked when a SITE scope is written and
--- when a BUSINESS scope's interval changes (a business scope with open site scopes cannot be closed first).
-CREATE FUNCTION org.site_scope_within_business() RETURNS trigger
-LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+-- A SITE scope never outlives (or predates) a BUSINESS scope of its business and entity: checked when a SITE scope is written, when
+-- a BUSINESS scope's interval changes and when a BUSINESS scope is deleted (a business scope with open site scopes cannot be closed or
+-- removed first). Writers of BUSINESS and SITE scopes of one business serialise on one per-business transaction lock taken here and
+-- by api.create_site before it reads the business scope, and the check runs in READ COMMITTED after that lock, so it sees every
+-- committed concurrent SITE or BUSINESS scope change (a snapshot taken earlier could miss one).
+CREATE FUNCTION org.lock_business_scopes(p_tenant uuid, p_business uuid) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
+    IF current_setting('transaction_isolation') IS DISTINCT FROM 'read committed' THEN
+        RAISE EXCEPTION 'business and site scope writes require READ COMMITTED isolation' USING ERRCODE='C1E03';
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('org.business_scope:'||p_tenant::text||':'||p_business::text, 0));
+END $$;
+REVOKE ALL ON FUNCTION org.lock_business_scopes(uuid,uuid) FROM PUBLIC;
+CREATE FUNCTION org.site_scope_within_business() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE t uuid; bid uuid; sid uuid; kind text;
+BEGIN
+    IF TG_OP='DELETE' THEN t:=OLD.tenant_id; bid:=OLD.business_id; sid:=OLD.id; kind:=OLD.scope_kind;
+    ELSE t:=NEW.tenant_id; bid:=NEW.business_id; sid:=NEW.id; kind:=NEW.scope_kind; END IF;
+    PERFORM org.lock_business_scopes(t, bid);
     IF EXISTS (SELECT FROM iam.scope_registry s
-                WHERE s.tenant_id=NEW.tenant_id AND s.scope_kind='SITE' AND s.business_id=NEW.business_id
-                  AND (NEW.scope_kind='BUSINESS' OR s.id=NEW.id)
+                WHERE s.tenant_id=t AND s.scope_kind='SITE' AND s.business_id=bid
+                  AND (kind='BUSINESS' OR s.id=sid)
                   AND NOT EXISTS (SELECT FROM iam.scope_registry b
                                    WHERE b.tenant_id=s.tenant_id AND b.scope_kind='BUSINESS' AND b.business_id=s.business_id AND b.entity_id=s.entity_id
                                      AND tstzrange(s.valid_from,s.valid_to,'[)') <@ tstzrange(b.valid_from,b.valid_to,'[)'))) THEN
@@ -88,6 +105,8 @@ END $$;
 REVOKE ALL ON FUNCTION org.site_scope_within_business() FROM PUBLIC;
 CREATE TRIGGER site_scope_within_business AFTER INSERT OR UPDATE OF valid_from,valid_to ON iam.scope_registry
     FOR EACH ROW WHEN (NEW.scope_kind IN ('BUSINESS','SITE')) EXECUTE FUNCTION org.site_scope_within_business();
+CREATE TRIGGER site_scope_within_business_delete AFTER DELETE ON iam.scope_registry
+    FOR EACH ROW WHEN (OLD.scope_kind='BUSINESS') EXECUTE FUNCTION org.site_scope_within_business();
 
 CREATE TABLE org.site_lifecycle (
     id uuid PRIMARY KEY,
@@ -158,6 +177,10 @@ CREATE TABLE sas.support_grant (
     expires_at timestamptz NOT NULL CHECK (isfinite(expires_at)),
     state text NOT NULL CHECK (state = 'ACTIVE'),   -- expiry and ending conditions are evaluated at use time, never by rewriting
     granted_by uuid NOT NULL REFERENCES iam.principal(id) ON DELETE RESTRICT,
+    -- The exact GrantSupport authority grant the granter held at grant time. Access requires THIS grant to be still current and
+    -- unrevoked under the granter's current root membership: revoking it ends the support grant for good, and a later re-grant of
+    -- the same authority does not revive it.
+    granter_authority_grant_id uuid NOT NULL,
     authority_decision_id uuid NOT NULL,
     idempotency_key text NOT NULL CHECK (idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
     payload_hash char(64) NOT NULL CHECK (payload_hash COLLATE "C" ~ '^[0-9a-f]{64}$'),
@@ -167,6 +190,7 @@ CREATE TABLE sas.support_grant (
     CHECK (support_principal_id <> granted_by),
     FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, consent_evidence_ref) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (tenant_id, granter_authority_grant_id) REFERENCES iam.authority_grant(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, authority_decision_id) REFERENCES iam.scope_decision(tenant_id, id) ON DELETE RESTRICT
 );
 CREATE TABLE sas.support_access_audit (
@@ -209,6 +233,7 @@ END $$;
 GRANT INSERT ON iam.scope_registry TO c10_definer;
 CREATE POLICY c10_definer_insert_site_scope ON iam.scope_registry FOR INSERT TO c10_definer WITH CHECK (scope_kind = 'SITE');
 GRANT EXECUTE ON FUNCTION org.site_state(uuid,uuid,timestamptz) TO c10_definer;
+GRANT EXECUTE ON FUNCTION org.lock_business_scopes(uuid,uuid) TO c10_definer;
 
 -- 4. Writers (verified subject; current tenant-root grant for the exact action; database clock).
 CREATE FUNCTION api._payload_hash(p jsonb) RETURNS char(64)
@@ -237,6 +262,38 @@ BEGIN
     END IF;
 END $$;
 
+-- A support scope is current only with its whole parent chain: the tenant ACTIVE with a current TENANT root, and for an ENTITY,
+-- BUSINESS or SITE scope the current ENTITY scope (entity ACTIVE), the current BUSINESS scope (business ACTIVE) and the SITE scope's own
+-- interval, all evaluated at the same instant.
+CREATE FUNCTION api._support_scope_current(p_tenant uuid, p_scope uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+    SELECT EXISTS (
+        SELECT FROM iam.scope_registry r JOIN sas.tenant t ON t.id=r.tenant_id
+         WHERE r.tenant_id=p_tenant AND r.id=p_scope AND t.state='ACTIVE'
+           AND r.valid_from <= statement_timestamp() AND (r.valid_to IS NULL OR statement_timestamp() < r.valid_to)
+           AND EXISTS (SELECT FROM iam.scope_registry root WHERE root.tenant_id=p_tenant AND root.scope_kind='TENANT'
+                         AND root.valid_from <= statement_timestamp() AND (root.valid_to IS NULL OR statement_timestamp() < root.valid_to))
+           AND CASE r.scope_kind
+                 WHEN 'TENANT' THEN true
+                 WHEN 'ENTITY' THEN org.current_entity_scope(p_tenant, r.entity_id) = r.id
+                 WHEN 'BUSINESS' THEN org.current_business_scope(p_tenant, r.entity_id, r.business_id) = r.id
+                 WHEN 'SITE' THEN org.current_business_scope(p_tenant, r.entity_id, r.business_id) IS NOT NULL
+                 ELSE false END)
+$$;
+-- The granter's exact GrantSupport authority grant is still in force: unrevoked, within its validity, held through the granter's
+-- current root membership of the decision's tenant root, and the root grant fact for the action is still ROOT_ALLOW_FACT.
+CREATE FUNCTION api._support_granter_current(p_tenant uuid, p_granter uuid, p_authority_grant uuid, p_root uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+    SELECT EXISTS (
+        SELECT FROM iam.principal p
+          JOIN iam.current_root_membership(p.auth_subject, p_tenant, p_root) m ON m.principal_id=p.id
+          JOIN iam.authority_grant g ON g.tenant_id=p_tenant AND g.id=p_authority_grant AND g.membership_id=m.membership_id
+         WHERE p.id=p_granter AND g.scope_id=p_root AND g.action_key='GrantSupport' AND g.effect='ALLOW'
+           AND g.parent_grant_id IS NULL AND g.amount_cap IS NULL AND g.revoked_at IS NULL
+           AND g.valid_from <= statement_timestamp() AND (g.valid_to IS NULL OR statement_timestamp() < g.valid_to)
+           AND iam.root_grant_fact(p.auth_subject, p_tenant, p_root, 'GrantSupport') = 'ROOT_ALLOW_FACT')
+$$;
+
 CREATE FUNCTION api.create_site(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site_name text, p_site_kind text,
                                 p_effective_from timestamptz, p_site_code text, p_idempotency_key text)
 RETURNS TABLE (site_id uuid, site_scope_id uuid, replayed boolean)
@@ -258,6 +315,9 @@ BEGIN
         RETURN;
     END IF;
     PERFORM api._live_instant(p_effective_from, at);
+    -- Same per-business lock as the scope guard, BEFORE the business scope is read: a concurrent close or delete of the BUSINESS
+    -- scope either commits first (and is seen below) or waits until this SITE scope is committed (and then sees it).
+    PERFORM org.lock_business_scopes(p_tenant, p_business);
     -- An ACTIVE same-tenant business whose BUSINESS scope (with its entity and tenant root) is current now and covers the effective
     -- time: no orphan, closed or cross-tenant parent. The SITE scope ends no later than that BUSINESS scope.
     SELECT r.id, r.entity_id, r.business_id, r.valid_to INTO b FROM iam.scope_registry r
@@ -331,7 +391,7 @@ CREATE FUNCTION api.grant_support(p_subject text, p_tenant uuid, p_scope uuid, p
 RETURNS TABLE (support_grant_id uuid, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE w record; h char(64); prior sas.support_grant; gid uuid:=gen_random_uuid(); at timestamptz:=clock_timestamp();
+DECLARE w record; h char(64); prior sas.support_grant; gid uuid:=gen_random_uuid(); at timestamptz:=clock_timestamp(); ag uuid;
 BEGIN
     PERFORM pol.require_read_committed();
     h := api._payload_hash(jsonb_build_object('action','GrantSupport','tenant_id',p_tenant,'support_principal_id',p_support_principal,
@@ -349,25 +409,35 @@ BEGIN
     IF p_support_principal = w.actor_id THEN RAISE EXCEPTION 'support_self_grant' USING ERRCODE='23514'; END IF;
     IF NOT EXISTS (SELECT FROM iam.principal p WHERE p.id=p_support_principal AND p.state='ACTIVE') THEN
         RAISE EXCEPTION 'support_principal_not_active' USING ERRCODE='23503'; END IF;
-    IF NOT EXISTS (SELECT FROM iam.scope_registry r WHERE r.tenant_id=p_tenant AND r.id=p_support_scope
-                     AND r.valid_from <= at AND (r.valid_to IS NULL OR at < r.valid_to)) THEN
+    IF NOT api._support_scope_current(p_tenant, p_support_scope) THEN
         RAISE EXCEPTION 'support_scope_not_current_in_tenant' USING ERRCODE='23503'; END IF;
     PERFORM api._tenant_artifact(p_tenant, p_consent_evidence);
-    INSERT INTO sas.support_grant (id,tenant_id,version,created_at,updated_at,support_principal_id,scope_id,consent_evidence_ref,expires_at,state,granted_by,authority_decision_id,idempotency_key,payload_hash)
-      VALUES (gid,p_tenant,1,at,at,p_support_principal,p_support_scope,p_consent_evidence,p_expires_at,'ACTIVE',w.actor_id,w.authority_decision_id,p_idempotency_key,h);
+    -- The exact authority grant this decision rests on (the most recent current one if the granter holds several).
+    SELECT g.id INTO ag FROM iam.current_root_membership(p_subject, p_tenant, p_scope) m
+      JOIN iam.authority_grant g ON g.tenant_id=p_tenant AND g.membership_id=m.membership_id
+     WHERE g.scope_id=p_scope AND g.action_key='GrantSupport' AND g.effect='ALLOW' AND g.parent_grant_id IS NULL AND g.amount_cap IS NULL
+       AND g.revoked_at IS NULL AND g.valid_from <= statement_timestamp() AND (g.valid_to IS NULL OR statement_timestamp() < g.valid_to)
+     ORDER BY g.valid_from DESC, g.id LIMIT 1;
+    IF ag IS NULL OR NOT api._support_granter_current(p_tenant, w.actor_id, ag, p_scope) THEN
+        RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    INSERT INTO sas.support_grant (id,tenant_id,version,created_at,updated_at,support_principal_id,scope_id,consent_evidence_ref,expires_at,state,granted_by,granter_authority_grant_id,authority_decision_id,idempotency_key,payload_hash)
+      VALUES (gid,p_tenant,1,at,at,p_support_principal,p_support_scope,p_consent_evidence,p_expires_at,'ACTIVE',w.actor_id,ag,w.authority_decision_id,p_idempotency_key,h);
     RETURN QUERY SELECT gid, false;
 END $$;
 
 -- Support access check for the verified support subject. Allowed only through an unexpired grant for that exact tenant and scope,
--- while the tenant is ACTIVE, the scope is current and the granter still holds GrantSupport authority. Every attempt by a principal
--- that holds or held a support grant in the tenant is audited there. Any other caller (unknown subject, a principal with no support
+-- while the tenant is ACTIVE, the scope and its whole parent chain are current, and the granter still holds the exact GrantSupport
+-- authority grant the support grant was made under (a revoked authority stays ended even if the same authority is granted again).
+-- Every unexpired grant for the scope is evaluated: access is allowed if any one of them passes. Every attempt by a principal that
+-- holds or held a support grant in the tenant is audited there. Any other caller (unknown subject, a principal with no support
 -- grant in the tenant, a wrong tenant/scope pair) gets the same uniform refusal and writes nothing into the tenant, so the call
 -- neither reveals which scopes a tenant has nor lets an unrelated caller fill a tenant's append-only audit.
 CREATE FUNCTION api.support_access(p_subject text, p_tenant uuid, p_scope uuid, p_purpose text)
 RETURNS TABLE (allowed boolean, support_grant_id uuid, audit_id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE pid uuid; sc uuid; gr sas.support_grant; code text; gsub text; groot uuid; aid uuid:=gen_random_uuid(); at timestamptz:=clock_timestamp();
+DECLARE pid uuid; sc uuid; gr sas.support_grant; first_id uuid; allowed_id uuid; code text; groot uuid;
+        aid uuid:=gen_random_uuid(); at timestamptz:=clock_timestamp();
 BEGIN
     PERFORM pol.require_read_committed();
     IF p_purpose IS NULL OR char_length(p_purpose) NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'support_purpose_required' USING ERRCODE='23514'; END IF;
@@ -380,28 +450,31 @@ BEGIN
         RETURN QUERY SELECT false, NULL::uuid, NULL::uuid; RETURN;
     END IF;
     SELECT r.id INTO sc FROM iam.scope_registry r WHERE r.tenant_id=p_tenant AND r.id=p_scope;
-    SELECT * INTO gr FROM sas.support_grant x WHERE x.tenant_id=p_tenant AND x.scope_id=sc AND x.support_principal_id=pid
+    SELECT x.id INTO first_id FROM sas.support_grant x WHERE x.tenant_id=p_tenant AND x.scope_id=sc AND x.support_principal_id=pid
        AND x.state='ACTIVE' AND x.expires_at > at ORDER BY x.expires_at DESC, x.id LIMIT 1;
-    IF gr.id IS NULL THEN
+    IF first_id IS NULL THEN
         code := CASE WHEN EXISTS (SELECT FROM sas.support_grant x WHERE x.tenant_id=p_tenant AND x.scope_id=sc AND x.support_principal_id=pid)
                      THEN 'EXPIRED' ELSE 'OUT_OF_SCOPE' END;
     ELSIF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id=p_tenant AND t.state='ACTIVE') THEN code := 'TENANT_NOT_ACTIVE';
-    ELSIF NOT EXISTS (SELECT FROM iam.scope_registry r WHERE r.tenant_id=p_tenant AND r.id=sc
-                        AND r.valid_from <= at AND (r.valid_to IS NULL OR at < r.valid_to)) THEN code := 'SCOPE_NOT_CURRENT';
+    ELSIF NOT api._support_scope_current(p_tenant, sc) THEN code := 'SCOPE_NOT_CURRENT';
     ELSE
-        SELECT p.auth_subject, d.scope_id INTO gsub, groot FROM iam.scope_decision d JOIN iam.principal p ON p.id=gr.granted_by
-         WHERE d.tenant_id=gr.tenant_id AND d.id=gr.authority_decision_id;
-        code := CASE WHEN gsub IS NOT NULL AND iam.root_grant_fact(gsub, p_tenant, groot, 'GrantSupport')='ROOT_ALLOW_FACT'
-                     THEN 'ACTIVE_GRANT' ELSE 'GRANTER_AUTHORITY_ENDED' END;
+        code := 'GRANTER_AUTHORITY_ENDED';
+        FOR gr IN SELECT x.* FROM sas.support_grant x WHERE x.tenant_id=p_tenant AND x.scope_id=sc AND x.support_principal_id=pid
+                     AND x.state='ACTIVE' AND x.expires_at > at ORDER BY x.expires_at DESC, x.id LOOP
+            SELECT d.scope_id INTO groot FROM iam.scope_decision d WHERE d.tenant_id=gr.tenant_id AND d.id=gr.authority_decision_id;
+            IF groot IS NOT NULL AND api._support_granter_current(p_tenant, gr.granted_by, gr.granter_authority_grant_id, groot) THEN
+                code := 'ACTIVE_GRANT'; allowed_id := gr.id; EXIT;
+            END IF;
+        END LOOP;
     END IF;
     INSERT INTO sas.support_access_audit (id,tenant_id,scope_id,support_principal_id,support_grant_id,purpose,allowed,reason_code,observed_at)
-      VALUES (aid,p_tenant,sc,pid,gr.id,p_purpose,code='ACTIVE_GRANT',code,at);
-    RETURN QUERY SELECT code='ACTIVE_GRANT', CASE WHEN code='ACTIVE_GRANT' THEN gr.id END, aid;
+      VALUES (aid,p_tenant,sc,pid,coalesce(allowed_id, first_id),p_purpose,code='ACTIVE_GRANT',code,at);
+    RETURN QUERY SELECT code='ACTIVE_GRANT', allowed_id, aid;
 END $$;
 
 DO $$ DECLARE r record; BEGIN
     FOR r IN SELECT p.oid::regprocedure AS sig, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api'
-             AND p.proname IN ('_payload_hash','_instant','_live_instant','_tenant_artifact','create_site','_site_event','pause_site','resume_site','grant_support','support_access') LOOP
+             AND p.proname IN ('_payload_hash','_instant','_live_instant','_tenant_artifact','create_site','_site_event','pause_site','resume_site','grant_support','support_access','_support_scope_current','_support_granter_current') LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);
         IF left(r.proname,1)<>'_' THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_writer', r.sig); END IF;
