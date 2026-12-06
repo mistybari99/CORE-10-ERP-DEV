@@ -178,6 +178,27 @@ results.cross_scope = {
         await tx`INSERT INTO sas.activation_scope_registry (id,scope_key,scope_kind,authority_grant_id,state) VALUES (${uuid()},${'own-' + run},'PLATFORM',${grant},'ACTIVE')`;
         throw Object.assign(new Error('rollback'), {code: 'OK'}); })),
 };
+// The 018 membership guard: a membership is created only under usable registrar and reviewer grants. Tenant-scoped grants classified
+// under A's marker are loaded trigger-less (rolled back); the membership itself goes through the guard.
+const membershipUnder = sql => sql.begin(async tx => {
+    await tx`SET LOCAL session_replication_role=replica`;
+    const t = uuid(), port = uuid(), p1 = uuid(), p2 = uuid(), g1 = uuid(), g2 = uuid();
+    await tx`INSERT INTO iam.principal VALUES (${p1},1,now(),now(),${'m1-' + p1},'ACTIVE'), (${p2},1,now(),now(),${'m2-' + p2},'ACTIVE')`;
+    await tx`INSERT INTO sas.tenant (id,version,created_at,updated_at,name,plan_version_id,state,setup_key,bootstrap_principal_id,bootstrap_fingerprint)
+        VALUES (${t},1,now(),now(),'membership probe',${uuid()},'ACTIVE',${'m-' + t},${p1},${h('d')})`;
+    await tx`INSERT INTO sas.owned_portfolio (id,portfolio_key,ownership_evidence_digest,registrar_grant_id,state) VALUES (${port},${'mp-' + port},${h('e')},${grant},'PROPOSED')`;
+    for (const [g, p] of [[g1, p1], [g2, p2]]) {
+        await tx`INSERT INTO sas.platform_authority_grant (id,principal_id,capability_key,scope_kind,tenant_id,valid_from,valid_to,state,authority_evidence_digest)
+            VALUES (${g},${p},${CAP},'TENANT',${t},now()-interval '1 hour',now()+interval '1 day','ACTIVE',${h('f')})`;
+        await tx`INSERT INTO sas.trust_isolation_class (record_id,record_kind,isolation_marker_id,classified_at) VALUES (${g},'GRANT',${markerA},now())`;
+    }
+    await tx`SET LOCAL session_replication_role=origin`;
+    await tx`INSERT INTO sas.owned_portfolio_membership (id,portfolio_id,tenant_id,effective_from,ownership_evidence_digest,registrar_grant_id,independent_reviewer_grant_id,state)
+        VALUES (${uuid()},${port},${t},now(),${h('a')},${g1},${g2},'PROPOSED')`;
+    throw Object.assign(new Error('rollback'), {code: 'OK'});
+}).then(() => 'committed', e => e.code === '23514' && !/usable registrar and reviewer/.test(e.message) ? 'other 23514: ' + e.message : (e.code ?? e.message));
+results.cross_scope.owner_membership_under_copied_grants = await membershipUnder(b);
+results.cross_scope.owner_membership_in_own_context = await membershipUnder(a);
 
 // ---- the provenance LABEL is not the boundary: an OPERATIONAL-labelled key under a synthetic root, enrolled -> independently verified
 // -> activated in A, then copied (with its events and classification) into B: active in A, inert in B for a privileged caller too,

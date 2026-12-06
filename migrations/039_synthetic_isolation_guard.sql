@@ -25,7 +25,8 @@
 --   * SYNTHETIC_TEST keys need a SYNTHETIC root (closing the 030 gap where a SYNTHETIC_TEST key needed no live root) inside its live
 --     ceremony window, exactly as operational keys do.
 --   * Use: the trust resolvers (sas.platform_trust_key_active, sas.provisioning_authority_evidence, sas.current_ownership_grant), the
---     owner write guards that bind rows to a platform grant (017/018), and c10_definer's row policies
+--     owner write guards that bind rows to a platform grant (017/018: scope, review, portfolio and membership; 019's configuration
+--     receipt binds by foreign key only and confers nothing, because its grant resolves through current_ownership_grant), and c10_definer's row policies
 --     admit a row only if it is classified and its classification is operational or its own marker is live; key events and grant state
 --     changes are refused otherwise. Platform authority resolved from synthetic trust therefore fails closed for every caller, even if
 --     such rows reach a database by a restore (dead marker) or a trigger-less restore (no classification row).
@@ -37,7 +38,8 @@
 -- because PostgreSQL 16+ records the creator's ADMIN membership, which the shape check refuses). (2) A data-only or selective import
 -- of ceremony rows into an unarmed database is a ceremony write by the owner and is classified operational; physical copies (base
 -- backup, PITR, cloned volume) and pg_upgrade keep database and role OIDs and are not separated by the marker. (3) The hosted
--- migration owner relies on BYPASSRLS to read the marker and write classification rows. This boundary holds against every runtime role
+-- migration owner relies on BYPASSRLS to read the marker and write classification rows; any other BYPASSRLS role that writes trust rows
+-- also needs USAGE on schema foundation, SELECT on the marker and the classification table and EXECUTE on the two predicates, or it is refused. This boundary holds against every runtime role
 -- (c10_runtime, c10_app_writer, c10_app_reader, c10_definer); deployment controls (no superuser runtime, role-safety read-backs, and the
 -- read-back that no c10_synthetic_provisioner role exists) are verified at each hosted release.
 
@@ -355,6 +357,42 @@ BEGIN
     IF TG_OP='UPDATE' AND ((to_jsonb(OLD)-'state') IS DISTINCT FROM (to_jsonb(NEW)-'state')
        OR OLD.state='RETIRED' AND NEW.state<>'RETIRED' OR OLD.state='CERTIFIED' AND NEW.state='PROPOSED') THEN
         RAISE EXCEPTION 'portfolio custody is immutable' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+END $$;
+-- 018's membership guard, plus: a membership is created or certified only under usable registrar and reviewer grants (ending one
+-- with a grant that is no longer usable stays possible, because ending only narrows).
+CREATE OR REPLACE FUNCTION sas.guard_owned_membership() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+    IF TG_OP='INSERT' THEN
+        IF NEW.registered_effective_to IS NOT NULL AND NEW.registered_effective_to IS DISTINCT FROM NEW.effective_to THEN
+            RAISE EXCEPTION 'initial ownership period does not match its registered evidence' USING ERRCODE='23514';
+        END IF;
+        NEW.registered_effective_to:=NEW.effective_to;
+    END IF;
+    IF EXISTS (SELECT FROM sas.platform_authority_grant a JOIN sas.platform_authority_grant b
+               ON a.principal_id=b.principal_id WHERE a.id=NEW.registrar_grant_id
+               AND b.id=NEW.independent_reviewer_grant_id) THEN
+        RAISE EXCEPTION 'ownership registrar and reviewer must be distinct principals' USING ERRCODE='23514';
+    END IF;
+    IF (TG_OP='INSERT' OR NEW.state='CERTIFIED' AND OLD.state IS DISTINCT FROM NEW.state)
+       AND NOT (sas.trust_row_usable(NEW.registrar_grant_id,'GRANT') AND sas.trust_row_usable(NEW.independent_reviewer_grant_id,'GRANT')) THEN
+        RAISE EXCEPTION 'membership requires usable registrar and reviewer grants' USING ERRCODE='23514';
+    END IF;
+    IF NEW.state='CERTIFIED' AND (TG_OP='INSERT' OR OLD.state IS DISTINCT FROM NEW.state) THEN
+        PERFORM 1 FROM sas.owned_portfolio WHERE id=NEW.portfolio_id AND state='CERTIFIED' FOR SHARE;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'certified membership requires a certified portfolio' USING ERRCODE='23514';
+        END IF;
+    END IF;
+    IF TG_OP='UPDATE' AND ((to_jsonb(OLD)-ARRAY['state','effective_to']) IS DISTINCT FROM
+                           (to_jsonb(NEW)-ARRAY['state','effective_to'])
+       OR (NEW.effective_to IS DISTINCT FROM OLD.effective_to AND NOT (
+            OLD.state='CERTIFIED' AND NEW.state='ENDED' AND NEW.effective_to IS NOT NULL
+            AND (OLD.effective_to IS NULL OR NEW.effective_to<OLD.effective_to)))
+       OR OLD.state='ENDED' AND NEW.state<>'ENDED' OR OLD.state='CERTIFIED' AND NEW.state='PROPOSED') THEN
+        RAISE EXCEPTION 'membership custody is immutable' USING ERRCODE='23514';
     END IF;
     RETURN NEW;
 END $$;

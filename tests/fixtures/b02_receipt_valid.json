@@ -442,6 +442,8 @@
    "key_under_copied_root": "42501",
    "owner_binds_scope_in_own_context": "OK",
    "owner_binds_scope_to_copied_grant": "23514",
+   "owner_membership_in_own_context": "OK",
+   "owner_membership_under_copied_grants": "23514",
    "privileged_ownership_grant_copied": false,
    "privileged_ownership_grant_own_context": true,
    "privileged_resolves_copied_grant": 0,
@@ -486,7 +488,7 @@
     "platform_trust_key": 0,
     "platform_trust_key_event": 0
    },
-   "fk_unvalidated_over_total": "0/227",
+   "fk_unvalidated_over_total": "0/228",
    "lineage_into_operational": "refused",
    "live_marker": "none",
    "rearm": "refused:23505",
@@ -1018,6 +1020,144 @@
   },
   "v2_ordinary_route": {
    "stale_refused": true
+  }
+ },
+ "subject_binding_postgres": {
+  "accepted_variants": {
+   "audience_array_with": "OK",
+   "is_anonymous_false": "OK",
+   "no_iat": "OK",
+   "role_authenticated": "OK",
+   "typ_jwt": "OK"
+  },
+  "compatibility": {
+   "bind": "not_configured",
+   "required": false,
+   "unbound_authorize": "OK",
+   "unbound_workspaces": 1
+  },
+  "es256_verifier": {
+   "forged_accepted": 0,
+   "point_off_curve": false,
+   "point_on_curve": true,
+   "r_equal_n": false,
+   "r_zero": false,
+   "s_zero": false,
+   "valid_accepted": "24/24"
+  },
+  "key_immutability": {
+   "change_issuer": "23514",
+   "change_point": "23514",
+   "delete": "23514",
+   "pinned_at_server_stamped": true,
+   "same_issuer_rotation_key": "OK",
+   "second_audience": "23514",
+   "second_issuer": "23514",
+   "truncate": "23514"
+  },
+  "refused_tokens": {
+   "alg_es384_label": "header",
+   "alg_hs256": "header",
+   "alg_none": "malformed",
+   "anonymous": "anonymous",
+   "aud_null": "audience",
+   "aud_number": "audience",
+   "audience_array_without": "audience",
+   "crit_header": "header",
+   "duplicate_sub": "malformed",
+   "embedded_jwk": "header",
+   "empty_subject": "subject",
+   "exp_absurd": "time_claims",
+   "expired": "expired",
+   "iat_negative": "time_claims",
+   "issued_in_future": "not_yet_valid",
+   "lifetime_over_24h": "lifetime",
+   "nil_session": "session",
+   "no_aud": "audience",
+   "no_exp": "time_claims",
+   "no_session": "session",
+   "no_subject": "subject",
+   "non_canonical_base64": "malformed",
+   "not_a_jws": "malformed",
+   "not_yet_valid": "not_yet_valid",
+   "other_key_same_kid": "signature",
+   "oversized": "malformed",
+   "role_service": "role",
+   "swapped_signature_halves": "signature",
+   "tampered_payload": "signature",
+   "tampered_signature": "signature",
+   "unknown_kid": "unknown_key",
+   "wrong_audience": "audience",
+   "wrong_issuer": "unknown_key"
+  },
+  "restore": {
+   "bindings_restored": true,
+   "fk_unvalidated_over_total": "0/228",
+   "key_delete": "refused",
+   "required": "t",
+   "restored_binding_usable": "0",
+   "unbound_call": "refused"
+  },
+  "retention": {
+   "expired_removed": "OK",
+   "live_removed": "23514"
+  },
+  "retired": {
+   "bind_with_retired_key": "unknown_key",
+   "retired_at_stamped": true,
+   "still_required": true,
+   "unbound_call": "42501",
+   "unretire": "23514"
+  },
+  "role_safety": {
+   "definer_pins_key": "42501",
+   "off_curve_key": "23514",
+   "pinned_retired": "23514",
+   "reader_pins_key": "42501",
+   "reader_reads_bindings": "42501",
+   "writer_becomes_definer": "42501",
+   "writer_calls_guard": "42501",
+   "writer_calls_verifier": "42501",
+   "writer_pins_key": "42501",
+   "writer_reads_keys": "42501",
+   "writer_writes_binding": "42501"
+  },
+  "runtime": {
+   "bound_expired": "restricted_unauthenticated",
+   "bound_mismatched_subject": "restricted_unauthenticated",
+   "bound_workspaces": 1,
+   "legacy_workspaces": "42501"
+  },
+  "verified": {
+   "audit": {
+    "digest_only": true,
+    "key": true,
+    "rows_positive": true,
+    "subjects": true,
+    "token_text_stored": 0
+   },
+   "autocommit_bind_then_call": "42501",
+   "bind_under_2s": true,
+   "binding_delete": "23514",
+   "binding_update": "23514",
+   "bound_authorize": 1,
+   "bound_but_no_grant": "42501",
+   "bound_reader": 1,
+   "bound_workspaces": 1,
+   "impersonation": "42501",
+   "input_refused_before_subject_use": {
+    "_open_request": "23514:review_request_invalid",
+    "cast_review": "42501:authority held",
+    "settings_append": "42501:authority held"
+   },
+   "not_covered": {},
+   "refused_at_guard": 33,
+   "replay_next_transaction": "42501",
+   "required": true,
+   "same_token_new_transaction": 1,
+   "subject_functions": 36,
+   "unbound_workspaces_reader": "42501",
+   "unbound_workspaces_writer": "42501"
   }
  },
  "trust_anchor_postgres": {
