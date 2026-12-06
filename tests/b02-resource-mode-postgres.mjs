@@ -5,11 +5,16 @@
 //   authority     platform-owner branch only: tenant administrator (N/A with authority), wrong capability, TENANT-scoped platform grant,
 //                 expired grant, root/witness as actor, unknown subject -> the same 42501
 //   not_configured R1 RESOURCE_DEGRADATION has no default: no evaluation, no mode; enforcement reads optional HELD
-//   configure     request -> independent platform review (quorum GREATEST(proposed, in force)) -> apply by the requester; reject; stale
-//   evaluate      unknown/stale never zero, hard quota, thresholds on the ACTUAL quota, strict metric shape, evidence, freshness, idempotency
+//   configure     request -> independent platform review (quorum GREATEST(proposed, in force)) -> apply by the requester; reject; stale;
+//                 the review window is capped at 30 days and no apply after it (writer and direct insert); an expired request reads EXPIRED
+//   evaluate      unknown/stale never zero, hard quota, thresholds on the ACTUAL quota, strict metric shape, evidence bound to its project and
+//                 time, no MEASURED metric = UNAVAILABLE, freshness, idempotency
 //   mode          SetResourceMode: mandatory expected version, floors (never below the evidence, never on older evidence), unchanged, idempotency
+//   newest        the floor is the NEWEST receipt (no cherry-pick of an older one); newer evidence takes effect at once; refresh on a newer
+//                 receipt; a mode above the evidence constrains optional work only
 //   switch        a policy change re-decides nothing recorded; the same metrics recommend per the version in force at evaluation
 //   freshness     receipt freshness at set time and at enforcement time (optional work HELD on stale evidence)
+//   evidence_age  evidence recorded earlier than the measurement's freshness window is refused
 //   effect        the effect table and the enforcement read (fail closed)
 //   db_guard      every writer: forged rows refused, a consistent row accepted; append-only
 //   dead_marker   the marker dies (restore / changed provisioner): every writer and reader refuses, enforcement reads no mode
@@ -51,16 +56,23 @@ const request=(who,o={})=>w`SELECT * FROM api.request_resource_policy(${S(who)},
 const review=(who,req,d='APPROVE',reason='reviewed')=>w`SELECT * FROM api.review_resource_policy(${S(who)},${req},${d},${reason})`.then(r=>r[0]);
 const apply=(who,req)=>w`SELECT * FROM api.apply_resource_policy(${S(who)},${req})`.then(r=>r[0]);
 const policyRead=who=>w`SELECT * FROM api.resource_policy(${S(who)})`;
-const evaluate=(who,metrics,o={})=>w`SELECT * FROM api.evaluate_resource_budget(${S(who)},${o.env??'synthetic-dev'},${o.provider??'synthetic-provider'},${o.project??'proj-1'},
-  ${o.at??o.measuredAt},${w.json(metrics)},${'key' in o?o.key:key('eval')})`.then(r=>r[0]);
+// Evidence placeholders E1/E2/E3 resolve to a synthetic evidence object of the evaluated project (made on first use there: evidence is bound
+// to its project and time, migration 046 S3).
+const evaluate=async(who,metrics,o={})=>{const project=o.project??'proj-1';
+  const mx=Array.isArray(metrics)?await Promise.all(metrics.map(async m=>m&&TOKENS.includes(m.evidence_ref)?{...m,evidence_ref:await evidenceFor(project,m.evidence_ref)}:m)):metrics;
+  return w`SELECT * FROM api.evaluate_resource_budget(${S(who)},${o.env??'synthetic-dev'},${o.provider??'synthetic-provider'},${project},
+  ${o.at??o.measuredAt},${w.json(mx)},${'key' in o?o.key:key('eval')})`.then(r=>r[0]);};
 const setMode=(who,receipt,m,o={})=>w`SELECT * FROM api.set_resource_mode(${S(who)},${receipt},${m},${'reason' in o?o.reason:'operator decision'},${'v' in o?o.v:0},${'key' in o?o.key:key('mode')})`.then(r=>r[0]);
 const status=(who,project='proj-1')=>w`SELECT * FROM api.resource_mode_status(${S(who)},'synthetic-dev','synthetic-provider',${project})`.then(r=>r[0]);
 const version=async(project='proj-1')=>Number((await admin`SELECT coalesce(max(version),0) v FROM sas.resource_mode_history WHERE project_ref=${project}`)[0].v);
 
 // ---- measurement fixtures (database owner only; synthetic)
-const evidence=async body=>{const id=uuid(),b=Buffer.from(body);
-  await admin`INSERT INTO sas.resource_measurement_evidence (id,content_hash,media_type,object_bytes,isolation_marker_id,recorded_at)
-    VALUES (${id},${createHash('sha256').update(b).digest('hex')},'application/json',${b},NULL,now())`;return id;};
+const evidence=async(body,project='proj-1')=>{const id=uuid(),b=Buffer.from(body);
+  await admin`INSERT INTO sas.resource_measurement_evidence (id,environment,provider,project_ref,content_hash,media_type,object_bytes,isolation_marker_id,recorded_at)
+    VALUES (${id},'synthetic-dev','synthetic-provider',${project},${createHash('sha256').update(b).digest('hex')},'application/json',${b},NULL,now())`;return id;};
+const TOKENS=['E1','E2','E3'],EVC={};
+const evidenceFor=async(project,tok)=>EVC[project+'/'+tok]??=await evidence(JSON.stringify({project,metric:tok,fixture:uuid()}),project);
+const E1='E1',E2='E2',E3='E3';
 const metric=(k,status,ref,measuredAt,o={})=>({metric_key:k,measurement_status:status,unit:o.unit??'bytes',
   window_start:new Date(measuredAt.getTime()-30*MIN).toISOString(),window_end:new Date(measuredAt.getTime()-(o.endBefore??1000)).toISOString(),evidence_ref:ref,
   ...(o.usage!==undefined?{usage:String(o.usage)}:{}),...(o.quota!==undefined?{quota:String(o.quota)}:{})});
@@ -100,7 +112,7 @@ results.armed={marker_live:(await admin`SELECT foundation.live_synthetic_marker(
   grant_class:(await classification(admin,G['setter:SetResourceMode']))===marker?'SYNTHETIC':'OTHER'};
 
 // ================= not_configured: R1 has no default =================
-const E1=await evidence('{"metric":"storage","fixture":1}');
+const EOLD=await evidence('{"metric":"storage","old":true}','proj-old');   // recorded now: older than the 1-minute window of version 4 later on
 const nc={};
 nc.evaluate=await refusal(()=>evaluate('evaluator',[metric('storage','MEASURED',E1,ago(MIN),{usage:10,quota:100})],{measuredAt:ago(MIN)}));
 nc.set_unknown_receipt=await refusal(()=>setMode('setter',uuid(),'NORMAL'));
@@ -177,13 +189,34 @@ cf.stale_apply=await refusal(()=>apply('cfg2',rB.request_id));
 // return to the first thresholds (60/80/90) as version 3
 const rC=await request('cfg',{warn:60});await review('rev1',rC.request_id);await review('rev3',rC.request_id);
 cf.third_applied=(await apply('cfg',rC.request_id)).version_no;
+// M1: the review window is capped (30 days) and an approval is not a standing licence: no apply after the window, by the writer or any
+// direct insert; an expired request reads EXPIRED.
+cf.window_over_30_days=await refusal(()=>request('cfg',{warn:63,until:new Date(Date.now()+31*86_400_000)}));
+const UW=new Date(Date.now()+5000);
+const rW=await request('cfg',{warn:64,until:UW});
+// the same request row copied by the database owner: accepted for 29 days (rolled back), refused for 31 by the table itself
+const copyReq=(db,days)=>db`INSERT INTO sas.resource_policy_request SELECT ${uuid()},payload,payload_hash,prior_policy_id,required_reviewer_count,requested_by,
+  platform_grant_id,NULL,clock_timestamp(),clock_timestamp()+make_interval(days=>${days}),${'k-direct-'+uuid().slice(0,8)} FROM sas.resource_policy_request WHERE id=${rW.request_id}`;
+const ROLLBACK='rolled back';
+const inRollback=f=>refusal(()=>admin.begin(async tx=>{await f(tx);throw new Error(ROLLBACK);}));
+cf.window_29_days_direct_control=await inRollback(tx=>copyReq(tx,29));
+cf.window_over_30_days_direct=await refusal(()=>copyReq(admin,31));
+await review('rev1',rW.request_id);await review('rev2',rW.request_id);
+cf.window_open_state=(await policyRead('rev1')).find(r=>r.id===rW.request_id)?.state;
+const directPolicy=db=>db`INSERT INTO sas.resource_degradation_policy (id,version_no,warn_at_pct,restrict_at_pct,critical_at_pct,max_measurement_age_minutes,
+  required_reviewer_count,supersedes_id,request_id,actor_id,platform_grant_id,isolation_marker_id,effective_from)
+  SELECT ${uuid()},4,64,80,90,60,2,p.id,${rW.request_id},${P.cfg},${G['cfg:ConfigureResourcePolicy']},NULL,clock_timestamp() FROM sas.resource_degradation_policy p WHERE p.version_no=3`;
+cf.direct_insert_in_window_control=await inRollback(directPolicy);
+await sleep(Math.max(0,UW.getTime()-Date.now()+400));
+cf.apply_after_window=await refusal(()=>apply('cfg',rW.request_id));
+cf.direct_insert_after_window=await refusal(()=>directPolicy(admin));
+cf.window_expired_state=(await policyRead('rev1')).find(r=>r.id===rW.request_id)?.state;
 cf.read_versions=(await policyRead('evaluator')).filter(r=>r.kind==='POLICY').map(r=>[r.version_no,r.warn_at_pct,r.restrict_at_pct,r.critical_at_pct,r.max_measurement_age_minutes,r.required_reviewer_count]);
 cf.read_without_authority=await refusal(()=>policyRead('nobody'));
 results.configure=cf;
 
 // ================= evaluate: EvaluateResourceBudget =================
 const ev={};
-const E2=await evidence('{"metric":"egress","fixture":2}'),E3=await evidence('{"metric":"rows","fixture":3}');
 const t1=ago(5*MIN);
 const ok=await evaluate('evaluator',[metric('storage','MEASURED',E1,t1,{usage:50,quota:100}),metric('egress','NOT_APPLICABLE',E2,t1)],{measuredAt:t1,key:'ev-1'});
 ev.normal={mode:ok.resource_mode,replayed:ok.replayed};
@@ -192,7 +225,7 @@ ev.replay_other_payload=await refusal(()=>evaluate('evaluator',[metric('storage'
 ev.same_instant_other_key=await refusal(()=>evaluate('evaluator',[metric('storage','MEASURED',E1,t1,{usage:50,quota:100}),metric('egress','NOT_APPLICABLE',E2,t1)],{measuredAt:t1}));
 ev.replay_other_actor=await refusal(()=>evaluate('steward',[metric('storage','MEASURED',E1,t1,{usage:50,quota:100}),metric('egress','NOT_APPLICABLE',E2,t1)],{measuredAt:t1,key:'ev-1'}));
 const at=d=>ago(d);
-const rec=async(metrics,t,o={})=>(await evaluate('evaluator',metrics,{measuredAt:t,...o})).resource_mode;
+const rec=async(metrics,t,o={})=>(await evaluate('evaluator',metrics,{measuredAt:t,project:'proj-ev',...o})).resource_mode;
 ev.pct_59=await rec([metric('storage','MEASURED',E1,at(290_000),{usage:59,quota:100})],at(290_000));
 ev.pct_60=await rec([metric('storage','MEASURED',E1,at(280_000),{usage:60,quota:100})],at(280_000));
 ev.pct_80=await rec([metric('storage','MEASURED',E1,at(270_000),{usage:80,quota:100})],at(270_000));
@@ -202,8 +235,10 @@ ev.zero_quota=await rec([metric('storage','MEASURED',E1,at(245_000),{usage:0,quo
 ev.actual_quota_not_absolute=await rec([metric('rows','MEASURED',E3,at(240_000),{usage:85000,quota:1000000})],at(240_000));
 ev.unknown=await rec([metric('storage','MEASURED',E1,at(230_000),{usage:1,quota:100}),metric('egress','UNKNOWN',E2,at(230_000))],at(230_000));
 ev.stale_metric=await rec([metric('storage','STALE',E1,at(220_000))],at(220_000));
+// S2: a set with no MEASURED metric is never a clean bill: UNAVAILABLE
+ev.nothing_measured=await rec([metric('storage','NOT_APPLICABLE',E1,at(215_000)),metric('egress','NOT_APPLICABLE',E2,at(215_000))],at(215_000));
 ev.most_severe=await rec([metric('storage','MEASURED',E1,at(210_000),{usage:10,quota:100}),metric('rows','MEASURED',E3,at(210_000),{usage:85,quota:100})],at(210_000));
-const bad=async(metrics,t=at(200_000))=>refusal(()=>evaluate('evaluator',metrics,{measuredAt:t}));
+const bad=async(metrics,t=at(200_000))=>refusal(()=>evaluate('evaluator',metrics,{measuredAt:t,project:'proj-ev'}));
 ev.unknown_with_zero=await bad([metric('egress','UNKNOWN',E2,at(200_000),{usage:0,quota:100})]);
 ev.measured_without_quota=await bad([metric('storage','MEASURED',E1,at(200_000),{usage:5})]);
 ev.negative_usage=await bad([metric('storage','MEASURED',E1,at(200_000),{usage:-1,quota:100})]);
@@ -213,10 +248,16 @@ ev.duplicate_metric=await bad([metric('storage','MEASURED',E1,at(200_000),{usage
 ev.window_after_measurement=await bad([metric('storage','MEASURED',E1,at(200_000),{usage:5,quota:100,endBefore:-5000})]);
 ev.unknown_evidence=await bad([metric('storage','MEASURED',uuid(),at(200_000),{usage:5,quota:100})]);
 ev.empty=await bad([]);
+// S3: evidence is bound to its project and its time: another project's evidence, or evidence recorded before the window it reports ended
+ev.evidence_of_other_project=await bad([metric('storage','MEASURED',await evidenceFor('proj-1','E1'),at(200_000),{usage:5,quota:100})]);
+const EPRE=await evidence('{"metric":"storage","recorded_before_window_end":true}','proj-et');
+await sleep(2000);
+const tpre=ago(200);
+ev.evidence_before_window_end=await refusal(()=>evaluate('evaluator',[metric('storage','MEASURED',EPRE,tpre,{usage:5,quota:100})],{measuredAt:tpre,project:'proj-et'}));
 ev.not_array=await refusal(()=>evaluate('evaluator',{storage:1},{measuredAt:at(200_000)}));
 ev.future_measurement=await refusal(()=>evaluate('evaluator',[metric('storage','MEASURED',E1,new Date(Date.now()+MIN),{usage:5,quota:100})],{measuredAt:new Date(Date.now()+MIN)}));
 ev.stale_measurement=await refusal(()=>evaluate('evaluator',[metric('storage','MEASURED',E1,ago(61*MIN),{usage:5,quota:100})],{measuredAt:ago(61*MIN)}));
-ev.invalid_project=await refusal(()=>evaluate('evaluator',m0,{measuredAt:ago(MIN),project:'bad project'}));
+ev.invalid_project=await refusal(async()=>evaluate('evaluator',[metric('storage','MEASURED',await evidenceFor('proj-1','E1'),ago(MIN),{usage:10,quota:100})],{measuredAt:ago(MIN),project:'bad project'}));
 const okRow=(await admin`SELECT policy_id, evidence_hash, usage_metrics->0->>'metric_key' AS first, version FROM sas.resource_budget WHERE id=${ok.budget_receipt_id}`)[0];
 ev.receipt={policy_version:(await admin`SELECT version_no FROM sas.resource_degradation_policy WHERE id=${okRow.policy_id}`)[0].version_no,first_metric:okRow.first,version:Number(okRow.version),
   evidence_hash_matches:(await admin`SELECT evidence_hash=sas.resource_evidence_hash(environment,provider,project_ref,measured_at,usage_metrics) AS ok FROM sas.resource_budget WHERE id=${ok.budget_receipt_id}`)[0].ok};
@@ -262,6 +303,40 @@ md.receipt_binds_its_project=await refusal(async()=>{const tx=ago(MIN);const o=a
   return setMode('setter',o.budget_receipt_id,'WARN',{v:5});});   // the receipt binds ITS project: version 5 is proj-1's, proj-x has none
 results.mode=md;
 
+// ================= newest: the floor and the enforcement read follow the NEWEST receipt (M3, S1, S4) =================
+const nw={};
+const evalP=async(project,usage,t)=>evaluate('evaluator',[metric('storage','MEASURED',E1,t,{usage,quota:100})],{measuredAt:t,project});
+const admission=project=>admin`SELECT sas.resource_admission('synthetic-dev','synthetic-provider',${project},c,now()) x FROM unnest(ARRAY['OPTIONAL','MANDATORY','EXPORT']) c`.then(r=>r.map(x=>x.x));
+// M3 cherry-pick: an older, better receipt cannot set the mode once a newer one exists
+const cp1=await evalP('proj-cp',10,ago(3*MIN)),cp2=await evalP('proj-cp',100,ago(2*MIN));
+nw.cherry_pick=[cp1.resource_mode,cp2.resource_mode,await refusal(()=>setMode('setter',cp1.budget_receipt_id,'NORMAL',{v:0}))];
+nw.cherry_pick_newest_ok=(await setMode('setter',cp2.budget_receipt_id,'UNAVAILABLE',{v:0})).version;
+// M3 newer evidence takes effect at once: a NORMAL mode followed by newer RESTRICTED then UNAVAILABLE receipts
+const nw1=await evalP('proj-nw',10,ago(3*MIN));
+await setMode('setter',nw1.budget_receipt_id,'NORMAL',{v:0});
+nw.newer_none=await admission('proj-nw');
+await evalP('proj-nw',85,ago(150_000));
+nw.newer_restricted=await admission('proj-nw');
+await evalP('proj-nw',100,ago(2*MIN));
+nw.newer_unavailable=await admission('proj-nw');
+nw.newer_mode_unchanged=(await status('setter','proj-nw')).resource_mode;
+const sn=await status('setter','proj-nw');
+nw.status_newest={mode:sn.resource_mode,recommended:sn.recommended_mode,newest:sn.newest_recommended_mode,newest_is_mode_receipt:sn.newest_receipt_id===sn.budget_receipt_id,
+  optional:sn.optional_work,mandatory:sn.mandatory_work};
+// S1 refresh: the same mode on a newer receipt is a new version; on the same receipt it is unchanged
+const rf1=await evalP('proj-rf',10,ago(3*MIN));
+nw.refresh_first=(await setMode('setter',rf1.budget_receipt_id,'NORMAL',{v:0})).version;
+const rf2=await evalP('proj-rf',20,ago(2*MIN));
+nw.refresh_newer=(await setMode('setter',rf2.budget_receipt_id,'NORMAL',{v:1})).version;
+nw.refresh_same_receipt=await refusal(()=>setMode('setter',rf2.budget_receipt_id,'NORMAL',{v:2}));
+// S4 a mode set above the evidence constrains optional work only; mandatory work follows the evidence
+const ab1=await evalP('proj-ab',10,ago(3*MIN));
+await setMode('setter',ab1.budget_receipt_id,'UNAVAILABLE',{v:0});
+nw.above_evidence_admission=await admission('proj-ab');
+await setMode('setter',ab1.budget_receipt_id,'CRITICAL',{v:1});
+nw.critical_above_evidence_admission=await admission('proj-ab');
+results.newest=nw;
+
 // ================= switch: R1 version 3 -> 4 (50/70/85, age 1 minute) =================
 const sw={};
 const t4=ago(30_000);
@@ -270,14 +345,14 @@ sw.before_recommended=before.resource_mode;
 const r4=await request('cfg',{warn:50,restrict:70,critical:85,age:1});
 await review('rev2',r4.request_id);await review('rev3',r4.request_id);
 sw.applied=(await apply('cfg',r4.request_id)).version_no;
+// the floor is the recommendation RECORDED on the receipt (WARN under version 3), never re-derived with version 4
+sw.old_receipt_recorded_floor=(await setMode('setter',before.budget_receipt_id,'WARN',{v:0})).version;
 const t5=ago(20_000);
 const after=await evaluate('evaluator',[metric('storage','MEASURED',E1,t5,{usage:75,quota:100})],{measuredAt:t5,project:'proj-2'});
 sw.after_recommended=after.resource_mode;
 sw.old_receipt_kept=(await admin`SELECT resource_mode, (SELECT version_no FROM sas.resource_degradation_policy p WHERE p.id=b.policy_id) v FROM sas.resource_budget b WHERE id=${before.budget_receipt_id}`)[0];
 sw.new_receipt_policy=(await admin`SELECT (SELECT version_no FROM sas.resource_degradation_policy p WHERE p.id=b.policy_id) v FROM sas.resource_budget b WHERE id=${after.budget_receipt_id}`)[0].v;
 sw.existing_mode_kept=(await status('setter')).resource_mode;
-// the floor is the recommendation RECORDED on the receipt (WARN under version 3), never re-derived with version 4
-sw.old_receipt_recorded_floor=(await setMode('setter',before.budget_receipt_id,'WARN',{v:0})).version;
 sw.new_receipt_floor=await refusal(()=>setMode('setter',after.budget_receipt_id,'NORMAL',{v:1}));
 results.switch=sw;
 
@@ -294,6 +369,16 @@ fr.set_on_stale_receipt=await refusal(()=>setMode('setter',rg.budget_receipt_id,
 const sf=await status('setter','proj-3');
 fr.status_stale={mode:sf.resource_mode,stale:sf.stale,optional:sf.optional_work,mandatory:sf.mandatory_work,export:sf.export_work};
 results.freshness=fr;
+
+// ================= evidence_age: evidence older than the freshness window of the measurement (S3; version 4: 1 minute) =================
+const ea={};
+const [{r:eoldAt}]=await admin`SELECT recorded_at r FROM sas.resource_measurement_evidence WHERE id=${EOLD}`;
+await sleep(Math.max(0,eoldAt.getTime()+62_000-Date.now()));
+const tea=ago(1000);
+// the window ends before the evidence was recorded (so only the age bound can refuse it)
+ea.evidence_older_than_max_age=await refusal(()=>evaluate('evaluator',[metric('storage','MEASURED',EOLD,tea,{usage:5,quota:100,endBefore:tea.getTime()-eoldAt.getTime()+1000})],{measuredAt:tea,project:'proj-old'}));
+ea.control_fresh_evidence=(await evaluate('evaluator',[metric('storage','MEASURED',E1,tea,{usage:5,quota:100})],{measuredAt:tea,project:'proj-old'})).resource_mode;
+results.evidence_age=ea;
 
 // ================= effect table and enforcement read =================
 const ef={};
@@ -339,6 +424,7 @@ results.db_guard=dg;
 
 // ================= dead_marker: the provisioning role changes shape (restore / copy analogue) =================
 const dm={};
+await evidenceFor('proj-9','E1');   // the evidence fixture exists before the marker dies (the evaluation is what is refused)
 await admin.unsafe(`ALTER ROLE ${PROVISIONER} LOGIN`);
 try {
   dm.marker=(await admin`SELECT foundation.live_synthetic_marker() m`)[0].m;
@@ -382,12 +468,23 @@ const H42='42501:authority held',get=p=>p.split('.').reduce((o,k)=>o?.[k],result
 const EXPECT=[...['request','evaluate','set_mode','status'].map(k=>['unarmed.'+k,H42]),['unarmed.evidence_fixture',s=>s.startsWith('55000:HELD')],
   ...Object.keys(results.authority??{}).filter(k=>!['writer_calls_internal','serializable'].includes(k)).map(k=>['authority.'+k,H42]),
   ['not_configured.evaluate','23514:resource_policy_not_configured'],['not_configured.status',{mode:null,stale:true,optional:'HELD',mandatory:'ADMIT',export:'ADMIT'}],
-  ['configure.required',2],['configure.lower_quorum_required',2],['configure.stale_apply','23514:resource_policy_stale'],['configure.requester_with_review_grant','23514:review_by_requester'],
+  ['configure.required',2],['configure.window_over_30_days','23514:resource_policy_request_window_invalid'],
+  ['configure.window_29_days_direct_control','rolled back'],['configure.window_over_30_days_direct',s=>s.startsWith('23514:') && s.includes('resource_policy_request')],
+  ['configure.direct_insert_in_window_control','rolled back'],['configure.window_open_state','APPROVED'],
+  ['configure.apply_after_window','23514:resource_policy_review_window_closed'],['configure.direct_insert_after_window','23514:resource_policy_review_window_closed'],
+  ['configure.window_expired_state','EXPIRED'],['configure.lower_quorum_required',2],['configure.stale_apply','23514:resource_policy_stale'],['configure.requester_with_review_grant','23514:review_by_requester'],
   ['evaluate.pct_59','NORMAL'],['evaluate.pct_60','WARN'],['evaluate.pct_80','RESTRICTED'],['evaluate.pct_90','CRITICAL'],['evaluate.at_quota','UNAVAILABLE'],
   ['evaluate.unknown','UNAVAILABLE'],['evaluate.stale_metric','UNAVAILABLE'],['evaluate.unknown_with_zero','23514:resource_metrics_invalid: unknown_is_not_zero'],
+  ['evaluate.nothing_measured','UNAVAILABLE'],['evaluate.evidence_of_other_project','23514:resource_metrics_invalid: evidence'],
+  ['evaluate.evidence_before_window_end','23514:resource_metrics_invalid: evidence_time'],['evidence_age.evidence_older_than_max_age','23514:resource_metrics_invalid: evidence_time'],
+  ['evidence_age.control_fresh_evidence','NORMAL'],
+  ['newest.cherry_pick',['NORMAL','UNAVAILABLE','23514:resource_receipt_not_newest']],['newest.cherry_pick_newest_ok',1],
+  ['newest.newer_none',['ADMIT','ADMIT','ADMIT']],['newest.newer_restricted',['HELD','ADMIT','ADMIT']],['newest.newer_unavailable',['HELD','HELD','ADMIT']],
+  ['newest.newer_mode_unchanged','NORMAL'],['newest.refresh_first',1],['newest.refresh_newer',2],['newest.refresh_same_receipt','23514:resource_mode_unchanged'],
+  ['newest.above_evidence_admission',['HELD','ADMIT','ADMIT']],['newest.critical_above_evidence_admission',['HELD','ADMIT','ADMIT']],
   ['evaluate.evaluation_changes_no_mode',0],['mode.below_evidence','23514:resource_mode_below_evidence'],['mode.older_evidence','23514:resource_receipt_older_than_mode'],
   ['mode.history',['NORMAL','WARN','RESTRICTED','CRITICAL','NORMAL','UNAVAILABLE']],['mode.no_auto_downgrade','CRITICAL'],
-  ['switch.before_recommended','WARN'],['switch.after_recommended','RESTRICTED'],['switch.new_receipt_floor','23514:resource_mode_below_evidence'],
+  ['switch.before_recommended','WARN'],['switch.old_receipt_recorded_floor',1],['switch.after_recommended','RESTRICTED'],['switch.new_receipt_floor','23514:resource_mode_below_evidence'],
   ['freshness.set_on_stale_receipt','23514:resource_receipt_not_fresh'],['freshness.status_stale.optional','HELD'],
   ['effect.UNAVAILABLE',['HELD','HELD','ADMIT']],['effect.admission_no_mode',['HELD','ADMIT','ADMIT','HELD']],
   ['db_guard.budget_consistent_row','OK'],['db_guard.budget_wrong_recommendation','23514'],['db_guard.mode_below_evidence','23514'],['db_guard.definer_cannot_write_evidence','42501'],
