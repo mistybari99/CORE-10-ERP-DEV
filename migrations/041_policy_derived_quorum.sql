@@ -9,7 +9,7 @@
 --     settings and it takes effect only through the existing propose -> independent review -> register -> publish -> adopt chain.
 --   * Mandatory floors (not switches): at least 1; reviewers are distinct principals other than the requester (031/036 guards,
 --     unchanged); a change of the rules is approved by at least the quorum currently in force (see below).
---   * Effect: every new request derives its stage quorum here, in the database, from stored facts. A caller can no longer choose it;
+--   * Effect: every new request opened through the api.* writers derives its stage quorum here, in the database, from stored facts. A caller can no longer choose it;
 --     a caller that still states one must state exactly the derived value (checked, never trusted), else 23514 review_quorum_mismatch.
 --       - Effect approval (RequestAction on a MONETARY action): the quorum of the settings EFFECTIVE for exactly that action.
 --       - Rule lifecycle (RegisterRuleDefinition / PublishPolicy of a proposal for one action): the GREATEST of the proposal's own
@@ -27,8 +27,12 @@
 --     rule). A proposal WITHOUT a count opens no request (23514 review_quorum_not_configured).
 --   * Switching: a newly published and adopted version applies to requests opened after its adoption; the previous one keeps
 --     governing the requests opened under it.
--- Artifact binding: a publication request is refused (23514 review_artifact_mismatch) unless the stored settings parameters equal the
--- parameters inside the reviewed, hash-registered artifact, so a writer cannot store a lower count beside a reviewed higher one.
+-- Artifact binding: a registration request is refused (23514 review_artifact_mismatch) unless this tenant holds the evidence artifact of the
+-- settings hash and its parameters equal the stored ones; a publication request re-checks the same against the REGISTERED artifact. A writer
+-- therefore cannot store a lower count beside a reviewed higher one, nor obtain a registration review under that lower count.
+-- Enforcement point: all of the above is enforced on the api.* path (the only path the restricted runtime has; it holds no INSERT on the
+-- stage, request, definition or publication tables). The fixture-only privileged writer (src/policy-lifecycle-postgres.ts, used by test
+-- fixtures, never by src/runtime.ts) can still write stages directly; a table-level rule for every writer is tracked as D-M041-03.
 -- Disclosed limit: the database derives the count; WHO may review (reviewer_role_keys) is enforced by the existing ReviewAction grants,
 -- not by matching role keys here (unchanged by this migration).
 
@@ -120,6 +124,11 @@ BEGIN
     sv:=api._open_proposal(p_tenant,p_scope,p_action,p_settings_version);
     SELECT * INTO rt FROM pol.review_route(p_tenant,p_scope,sv.artifact_hash::text,clock_timestamp());
     IF NOT FOUND THEN RAISE EXCEPTION 'review_route_unavailable' USING ERRCODE='23514'; END IF;
+    -- M041: the stage quorum of the registration review is derived only from parameters that ARE the reviewed artifact: this tenant must
+    -- already hold the evidence artifact of exactly this hash, and its parameters must equal the stored ones (count and every other field).
+    IF NOT EXISTS (SELECT 1 FROM ops.evidence_artifact a WHERE a.tenant_id=p_tenant AND a.content_hash=sv.artifact_hash::text
+                    AND pol.settings_artifact_parameters(p_tenant,a.id)=sv.parameters) THEN
+        RAISE EXCEPTION 'review_artifact_mismatch' USING ERRCODE='23514'; END IF;
     q:=pol.rule_change_quorum(p_tenant,p_scope,sv.action_key,sv.parameters,rt.policy_version_id);
     q:=pol.require_quorum(q,p_required);
     payload:=jsonb_build_object('family_key','APPROVAL','definition_hash',sv.artifact_hash)

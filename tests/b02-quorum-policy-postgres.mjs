@@ -92,6 +92,7 @@ async function lifecycle(p,expect,reviewers){
     for(const [k,q] of Object.entries(stated))out['register_stated_'+k]=await refusal(()=>rt.life.requestDefinitionRegistration({...base,quorum:q,authorization:tok('req'),reviewUntil:until()}));
     const reg=await rt.life.requestDefinitionRegistration({...base,authorization:tok('req'),reviewUntil:until()});
     out.register_required=await required(reg.requestId);
+    out.register_route_policy=(await admin`SELECT policy_version_id FROM pol.approval_stage_assignment WHERE request_id=${reg.requestId}`)[0].policy_version_id;
     await approveBy(reg.requestId,reviewers.slice(0,expect-1));
     out.register_short_of_quorum=expect>1?(await stageState(reg.requestId)):'n/a';
     const last=await vote(reviewers[expect-1],reg.requestId);
@@ -116,7 +117,7 @@ const effect=(digest,o={})=>rt.life.requestEffectApproval({authorization:tok('bu
 
 // ================= genesis: count 3, no policy in force -> the proposal's own count =================
 const g=await lifecycle(params({required_reviewer_count:3}),3,['rev1','rev2','rev3']);
-results.genesis=await g.run({genesis:true});delete results.genesis.policyVersionId;
+results.genesis=await g.run({genesis:true});delete results.genesis.policyVersionId;delete results.genesis.register_route_policy;
 
 // ================= effect: the effective count (3) is derived; a stated count is only checked =================
 const eff={};
@@ -132,18 +133,19 @@ await sleep(200);
 eff.enforced=(await w.begin(q=>q`SELECT * FROM api.enforce_effect(${sub('buyer')},${A.T}::uuid,${A.R}::uuid,${ACTION}::text,'5000','XTS',false,${sha('e-1')},${e1.requestId}::uuid)`))[0].outcome;
 results.effect=eff;
 
-// ================= another action: its settings never lower this action's quorum =================
-// SECOND (count 1) is published AFTER ACTION (count 3), so its policy becomes the newest in the scope and governs the review route.
+// ================= another action (setup for `lowering`): SECOND, count 1, is published AFTER ACTION (count 3) =================
+// Its policy becomes the newest in the scope and governs the review route; `lowering` then proves another action never lowers ACTION's quorum.
+// SECOND itself needs 3: the route policy's count (ACTION's) can only raise a rule change, never lower one.
 const second=await lifecycle(params({action_key:SECOND,required_reviewer_count:1}),3,['rev1','rev2','rev3']);
 const sec=await second.run();
-results.two_actions={second_register_required:sec.register_required,second_publish_required:sec.publish_required};
+results.second_action={register_required:sec.register_required,publish_required:sec.publish_required};
 
 // ================= lowering 3 -> 1: the change itself is approved by the count IN FORCE (3) =================
 const open=await effect(sha('e-open'));               // an open obligation opened under count 3, left open across the switch
 await vote('rev1',open.requestId);
 const lower=await lifecycle(params({required_reviewer_count:1,threshold_amount:'1100'}),3,['rev1','rev2','rev3']);
 const lowered=await lower.run({stated:{proposal_count:1,two:2}});
-results.lowering={publish_stated_other:lowered.publish_stated_other,register_required:lowered.register_required,publish_required:lowered.publish_required,register_stated_proposal_count:lowered.register_stated_proposal_count,
+results.lowering={route_governed_by_second_action:lowered.register_route_policy===sec.policyVersionId,publish_stated_other:lowered.publish_stated_other,register_required:lowered.register_required,publish_required:lowered.publish_required,register_stated_proposal_count:lowered.register_stated_proposal_count,
   register_stated_two:lowered.register_stated_two,register_short_of_quorum:lowered.register_short_of_quorum};
 
 // ================= switch: new requests use 1, the open request keeps its stored 3 =================
@@ -161,6 +163,7 @@ const raise=await lifecycle(params({required_reviewer_count:4,threshold_amount:'
 const stated_in_force=await refusal(()=>rt.life.requestDefinitionRegistration({...raise.base,quorum:1,authorization:tok('req'),reviewUntil:until()}));
 const rreg=await rt.life.requestDefinitionRegistration({...raise.base,authorization:tok('req'),reviewUntil:until()});
 const without=await service.propose(tok('owner'),A.T,A.R,ACTION,false,(({required_reviewer_count,...r})=>r)(params({threshold_amount:'1250'})));
+await seedEvidence(A.T,A.R,A.vf,{key:'q-nocount-'+uuid().slice(0,4),body:settingsArtifactBytes(without.parameters).toString('utf8')});   // reviewed artifact held: only the count is missing
 results.raising={register_required:await required(rreg.requestId),stated_in_force,
   proposal_without_count:await refusal(()=>rt.life.requestDefinitionRegistration({...raise.base,settingsVersionId:without.id,authorization:tok('req'),reviewUntil:until()}))};
 
@@ -178,12 +181,11 @@ const fev=await seedEvidence(A.T,A.R,A.vf,{key:'q-forged-'+uuid().slice(0,4),bod
 const art={};
 art.stored_count=(await admin`SELECT (parameters->>'required_reviewer_count')::int n FROM pol.approval_settings_version WHERE id=${fv.id}`)[0].n;
 art.artifact_matches_hash=fev.hash===(await admin`SELECT artifact_hash FROM pol.approval_settings_version WHERE id=${fv.id}`)[0].artifact_hash;
-const freg=await rt.life.requestDefinitionRegistration({tenantId:A.T,scopeId:A.R,actionKey:FORGED,settingsVersionId:fv.id,authorization:tok('req'),reviewUntil:until()});
-const fvote=await vote('rev1',freg.requestId);
-const fdef=await rt.life.registerDefinition({authorization:tok('req'),tenantId:A.T,scopeId:A.R,approvalId:fvote.decisionId,versionKey:'q-forged',schemaVersion:'fixture.v1',artifactId:fev.artifact});
-art.registered=Boolean(fdef.definitionId);
-art.publication_request=await refusal(()=>rt.life.requestPolicyPublication({tenantId:A.T,scopeId:A.R,actionKey:FORGED,settingsVersionId:fv.id,proofId:fev.receipt,
-  effectiveFrom:new Date(Date.now()+60_000),effectiveTo:null,reviewUntil:until(),authorization:tok('req')}));
+art.registration_request=await refusal(()=>rt.life.requestDefinitionRegistration({tenantId:A.T,scopeId:A.R,actionKey:FORGED,settingsVersionId:fv.id,authorization:tok('req'),reviewUntil:until()}));
+art.requests_opened=(await admin`SELECT count(*)::int n FROM pol.action_request r WHERE r.tenant_id=${A.T} AND r.payload->>'definition_hash'=${fev.hash}`)[0].n;
+// an honest proposal whose reviewed artifact is not yet held as evidence opens no review either
+const nev=await service.propose(tok('owner'),A.T,A.R,SECOND,false,params({action_key:SECOND,required_reviewer_count:2,threshold_amount:'1600'}));
+art.no_evidence_artifact=await refusal(()=>rt.life.requestDefinitionRegistration({tenantId:A.T,scopeId:A.R,actionKey:SECOND,settingsVersionId:nev.id,authorization:tok('req'),reviewUntil:until()}));
 results.artifact_binding=art;
 
 // ================= legacy: settings without a count (pre-041 shape) =================
@@ -204,6 +206,7 @@ leg.effective_still=(await rt.life.effective(tok('owner'),L.T,L.R,LEGACY)).setti
 leg.effect_unstated=await refusal(()=>rt.life.requestEffectApproval({authorization:tok('buyer'),tenantId:L.T,scopeId:L.R,actionKey:LEGACY,amount:'5000',currency:'XTS',effectDigest:sha('l-1'),reviewUntil:until()}));
 leg.effect_stated=await refusal(()=>rt.life.requestEffectApproval({authorization:tok('buyer'),tenantId:L.T,scopeId:L.R,actionKey:LEGACY,amount:'5000',currency:'XTS',effectDigest:sha('l-2'),reviewUntil:until(),quorum:2}));
 const lreg=async p=>{const v=await service.propose(tok('owner'),L.T,L.R,LEGACY,false,p);
+  await seedEvidence(L.T,L.R,L.vf,{key:'l-'+uuid().slice(0,6),body:settingsArtifactBytes(v.parameters).toString('utf8')});
   return refusal(async()=>{const r=await rt.life.requestDefinitionRegistration({tenantId:L.T,scopeId:L.R,actionKey:LEGACY,settingsVersionId:v.id,authorization:tok('req'),reviewUntil:until()});return 'required:'+(await required(r.requestId));});};
 leg.change_without_count=await lreg(legacyParams({threshold_amount:'1300'}));
 leg.change_with_count=await lreg(legacyParams({threshold_amount:'1400',required_reviewer_count:2}));
@@ -217,12 +220,12 @@ const Q=(m)=>'23514:review_quorum_'+m;
 assert.deepEqual(results.parse,{one:1,two:2,twenty:20,zero:null,twenty_one:null,negative:null,fraction:null,one_point_zero_text:null,string:null,boolean:null,null:null,array:null,absent:null});
 assert.deepEqual(results.roles,{c10_app_writer:0,c10_app_reader:0,public:0,writer_calls_require:'42501',definer_or_foreign_owned:0});
 assert.deepEqual(results.genesis,{register_stated_other:Q('mismatch'),register_required:3,register_short_of_quorum:'PENDING',register_at_quorum:'APPROVED',publish_stated_other:Q('mismatch'),publish_stated_equal:'OK',publish_required:3});
-assert.deepEqual(results.two_actions,{second_register_required:3,second_publish_required:3});
+assert.deepEqual(results.second_action,{register_required:3,publish_required:3});
 assert.deepEqual(results.effect,{stated_lower:Q('mismatch'),stated_higher:Q('mismatch'),stated_equal_required:3,derived_required:3,requester_votes:'23514:the requester cannot review their own request',two_of_three:'PENDING',same_reviewer_twice:'23505',three_of_three:'APPROVED',enforced:'PERMITTED_WITH_APPROVAL'});
-assert.deepEqual(results.lowering,{publish_stated_other:Q('mismatch'),register_required:3,publish_required:3,register_stated_proposal_count:Q('mismatch'),register_stated_two:Q('mismatch'),register_short_of_quorum:'PENDING'});
+assert.deepEqual(results.lowering,{route_governed_by_second_action:true,publish_stated_other:Q('mismatch'),register_required:3,publish_required:3,register_stated_proposal_count:Q('mismatch'),register_stated_two:Q('mismatch'),register_short_of_quorum:'PENDING'});
 assert.deepEqual(results.switch,{new_required:1,new_one_vote:'APPROVED',open_required:3,open_two_votes:'PENDING',open_third_vote:'APPROVED',requester_votes_at_one:'23514:the requester cannot review their own request'});
 assert.deepEqual(results.raising,{register_required:4,stated_in_force:Q('mismatch'),proposal_without_count:Q('not_configured')});
-assert.deepEqual(results.artifact_binding,{stored_count:1,artifact_matches_hash:true,registered:true,publication_request:'23514:review_artifact_mismatch'});
+assert.deepEqual(results.artifact_binding,{stored_count:1,artifact_matches_hash:true,registration_request:'23514:review_artifact_mismatch',requests_opened:0,no_evidence_artifact:'23514:review_artifact_mismatch'});
 assert.deepEqual(results.legacy,{effective_still:true,effect_unstated:Q('not_configured'),effect_stated:Q('not_configured'),change_without_count:Q('not_configured'),change_with_count:'required:2'});
 assert.equal(results.no_security_definer_added,3);
 console.log(JSON.stringify(results));

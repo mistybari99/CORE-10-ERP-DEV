@@ -497,15 +497,17 @@ register('quorum_policy_postgres', [], {
     'roles': _eq({'c10_app_writer': 0, 'c10_app_reader': 0, 'public': 0, 'writer_calls_require': '42501', 'definer_or_foreign_owned': 0}),
     'genesis': _eq({'register_stated_other': _QM, 'register_required': 3, 'register_short_of_quorum': 'PENDING', 'register_at_quorum': 'APPROVED',
                     'publish_stated_other': _QM, 'publish_stated_equal': 'OK', 'publish_required': 3}),
-    # another action's newer, lower count never lowers this action's quorum (independent review of fdbcac6, must-fix 2)
-    'two_actions': _eq({'second_register_required': 3, 'second_publish_required': 3}),
+    # setup for 'lowering': a second action (count 1) published later governs the review route; the route policy only ever raises
+    'second_action': _eq({'register_required': 3, 'publish_required': 3}),
     'effect': _eq({'stated_lower': _QM, 'stated_higher': _QM, 'stated_equal_required': 3, 'derived_required': 3, 'requester_votes': _SELF,
                    'two_of_three': 'PENDING', 'same_reviewer_twice': '23505', 'three_of_three': 'APPROVED', 'enforced': 'PERMITTED_WITH_APPROVAL'}),
-    'lowering': _eq({'publish_stated_other': _QM, 'register_required': 3, 'publish_required': 3, 'register_stated_proposal_count': _QM, 'register_stated_two': _QM, 'register_short_of_quorum': 'PENDING'}),
+    # another action's newer, lower count never lowers this action's quorum (independent review of fdbcac6, must-fix 2)
+    'lowering': _eq({'route_governed_by_second_action': True, 'publish_stated_other': _QM, 'register_required': 3, 'publish_required': 3, 'register_stated_proposal_count': _QM, 'register_stated_two': _QM, 'register_short_of_quorum': 'PENDING'}),
     'switch': _eq({'new_required': 1, 'new_one_vote': 'APPROVED', 'open_required': 3, 'open_two_votes': 'PENDING', 'open_third_vote': 'APPROVED',
                    'requester_votes_at_one': _SELF}),
     'raising': _eq({'register_required': 4, 'stated_in_force': _QM, 'proposal_without_count': _QN}),
-    'artifact_binding': _eq({'stored_count': 1, 'artifact_matches_hash': True, 'registered': True, 'publication_request': '23514:review_artifact_mismatch'}),
+    'artifact_binding': _eq({'stored_count': 1, 'artifact_matches_hash': True, 'registration_request': '23514:review_artifact_mismatch', 'requests_opened': 0,
+                             'no_evidence_artifact': '23514:review_artifact_mismatch'}),
     'legacy': _eq({'effective_still': True, 'effect_unstated': _QN, 'effect_stated': _QN, 'change_without_count': _QN, 'change_with_count': 'required:2'}),
     'no_security_definer_added': _eq(3)})
 

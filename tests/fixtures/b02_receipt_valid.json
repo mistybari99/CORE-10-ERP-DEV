@@ -629,8 +629,9 @@
  "quorum_policy_postgres": {
   "artifact_binding": {
    "artifact_matches_hash": true,
-   "publication_request": "23514:review_artifact_mismatch",
-   "registered": true,
+   "no_evidence_artifact": "23514:review_artifact_mismatch",
+   "registration_request": "23514:review_artifact_mismatch",
+   "requests_opened": 0,
    "stored_count": 1
   },
   "effect": {
@@ -666,7 +667,8 @@
    "register_required": 3,
    "register_short_of_quorum": "PENDING",
    "register_stated_proposal_count": "23514:review_quorum_mismatch",
-   "register_stated_two": "23514:review_quorum_mismatch"
+   "register_stated_two": "23514:review_quorum_mismatch",
+   "route_governed_by_second_action": true
   },
   "no_security_definer_added": 3,
   "parse": {
@@ -696,6 +698,10 @@
    "public": 0,
    "writer_calls_require": "42501"
   },
+  "second_action": {
+   "publish_required": 3,
+   "register_required": 3
+  },
   "switch": {
    "new_one_vote": "APPROVED",
    "new_required": 1,
@@ -703,10 +709,6 @@
    "open_third_vote": "APPROVED",
    "open_two_votes": "PENDING",
    "requester_votes_at_one": "23514:the requester cannot review their own request"
-  },
-  "two_actions": {
-   "second_publish_required": 3,
-   "second_register_required": 3
   }
  },
  "remediation_postgres": {
