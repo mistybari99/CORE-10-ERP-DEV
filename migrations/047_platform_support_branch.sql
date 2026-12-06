@@ -44,6 +44,9 @@
 -- One record per GrantSupport decision: a tenant-branch support grant, a platform consent and a consent withdrawal each claim their decision
 -- in sas.grant_support_decision_use (primary key (tenant_id, decision_id)), so no decision backs two of them under any concurrency: a
 -- second claim waits for the first transaction and is refused once it commits.
+-- Each claim conflict is its own named refusal (support_grant_decision_already_used, platform_support_consent_decision_already_used,
+-- consent_withdrawal_decision_already_used). Rows written with triggers bypassed (session_replication_role replica, database owner only) are
+-- outside this guarantee: the backfill claims the first record per decision and leaves any later one unclaimed (disclosed).
 -- No configurable decision is added: the branch has no switch of its own (D1 governs both branches); no default is introduced.
 
 -- 1. Tenant consent records (append-only, forced RLS) and their withdrawals.
@@ -63,7 +66,7 @@ CREATE TABLE sas.platform_support_consent (
     payload_hash char(64) NOT NULL CHECK (payload_hash COLLATE "C" ~ '^[0-9a-f]{64}$'),
     UNIQUE (tenant_id, id),
     UNIQUE (tenant_id, idempotency_key),
-    CONSTRAINT platform_support_consent_decision_once UNIQUE (tenant_id, authority_decision_id),   -- one record per decision
+    CONSTRAINT platform_support_consent_decision_once UNIQUE (tenant_id, authority_decision_id),   -- backstop for trigger-bypassed writes; the decision claim refuses first
     CHECK (max_expires_at > created_at AND max_expires_at <= created_at + interval '72 hours'),
     CHECK (support_principal_id <> issued_by),
     FOREIGN KEY (tenant_id, root_scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT,
@@ -88,7 +91,7 @@ CREATE TABLE sas.platform_support_consent_withdrawal (
     authority_decision_id uuid NOT NULL,
     withdrawn_at timestamptz NOT NULL CHECK (isfinite(withdrawn_at)),
     UNIQUE (tenant_id, consent_id),                       -- final: one withdrawal per consent
-    CONSTRAINT platform_consent_withdrawal_decision_once UNIQUE (tenant_id, authority_decision_id),   -- one record per decision
+    CONSTRAINT platform_consent_withdrawal_decision_once UNIQUE (tenant_id, authority_decision_id),   -- backstop for trigger-bypassed writes; the decision claim refuses first
     FOREIGN KEY (tenant_id, consent_id) REFERENCES sas.platform_support_consent(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, authority_decision_id) REFERENCES iam.scope_decision(tenant_id, id) ON DELETE RESTRICT
 );
@@ -128,7 +131,7 @@ BEGIN
     BEGIN
         INSERT INTO sas.grant_support_decision_use (tenant_id, decision_id, used_by, record_id) VALUES (NEW.tenant_id, NEW.authority_decision_id, 'PLATFORM_CONSENT', NEW.id);
     EXCEPTION WHEN unique_violation THEN
-        RAISE EXCEPTION 'a platform support consent needs the issuer''s own GrantSupport decision at the tenant root, now' USING ERRCODE='23514';
+        RAISE EXCEPTION 'platform_support_consent_decision_already_used' USING ERRCODE='23514';
     END;
     RETURN NEW;
 END $$;
@@ -152,7 +155,7 @@ BEGIN
     BEGIN
         INSERT INTO sas.grant_support_decision_use (tenant_id, decision_id, used_by, record_id) VALUES (NEW.tenant_id, NEW.authority_decision_id, 'CONSENT_WITHDRAWAL', NEW.id);
     EXCEPTION WHEN unique_violation THEN
-        RAISE EXCEPTION 'a consent withdrawal needs an unused consent and the actor''s own GrantSupport decision at its tenant root, now' USING ERRCODE='23514';
+        RAISE EXCEPTION 'consent_withdrawal_decision_already_used' USING ERRCODE='23514';
     END;
     RETURN NEW;
 END $$;
