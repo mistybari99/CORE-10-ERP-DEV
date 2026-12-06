@@ -298,3 +298,69 @@ Deferred (cosmetic, from the independent re-verification of d0872c7, which found
 - **D-M045-01:** code running as `c10_definer` can still raise an ACTIVE tenant's version by exactly +1 with no lifecycle event, and can set `updated_at` freely. Neither moves a tenant into or out of SUSPENDED, and no definer function does either. Hardening: bind every definer version change to the latest event, and allow `updated_at` only to move forward.
 - **D-M045-02:** resume-review freshness relies on the `created_at` and provenance `recorded_at` values recorded by the evidence writer (owner-only). Hardening: also require that the artifact's `created_at` is no later than the resume time. This is disclosed with Owner question Q-2.
 - **D-M045-03:** `_tenant_transition` takes `FOR UPDATE` on the tenant row. Now that the advisory lock orders the resume/renewal race, `FOR NO KEY UPDATE` would be enough, and concurrent inserts into tables with a foreign key to the tenant would no longer wait.
+
+## 10. Resource budget and mode, and the platform-owner support branch (migrations 046 and 047, CR-B02-LEAD-01-OWNER-APPROVAL-M042-M047-RECORD-01)
+
+Local and synthetic only: 046 and 047 are not applied to Protected DEV or any hosted database and each needs its own release approval.
+Database only: no HTTP route, runtime adapter or UI is added.
+
+**046 resource budget and mode** (EvaluateResourceBudget /115, SetResourceMode /116; `sas.resource_budget`, `sas.resource_mode_history`):
+* Platform-owner / resource-steward branch only. Every writer resolves the verified subject's synthetic platform authority
+  (`api._synthetic_platform_actor`, shared with 047): an ACTIVE, finite PLATFORM grant for the exact capability under the current head root
+  ceremony, classified under this database's live M039 marker. Without a live marker every writer refuses uniformly (42501 authority held).
+  A tenant root grant with the same capability name confers nothing (the budget is infrastructure-wide; no tenant_id is invented).
+* Provider measurement is HELD (B11): measurement evidence exists only as owner-written synthetic fixtures bound to one project.
+* Mandatory floors (not switches): unknown or stale measurements are never zero (UNAVAILABLE); a receipt with no MEASURED metric, or usage
+  at or above quota, recommends UNAVAILABLE; a mode is set only on the project's newest receipt and never below its recommendation;
+  newer evidence takes effect at once; export is never throttled; no purchase, provider or payment effect; append-only history.
+* Effect table (`sas.resource_mode_effect`, read through `sas.resource_admission`; no existing writer calls it yet, disclosed):
+
+  | level | OPTIONAL | MANDATORY | EXPORT |
+  |---|---|---|---|
+  | NORMAL | ADMIT | ADMIT | ADMIT |
+  | WARN | WARN | ADMIT | ADMIT |
+  | RESTRICTED | HELD | ADMIT | ADMIT |
+  | CRITICAL | HELD | WARN | ADMIT |
+  | UNAVAILABLE | HELD | HELD | ADMIT |
+
+**Per-decision artifact R1 RESOURCE_DEGRADATION policy (CR-OWNER-CONFIGURABLE-END-TO-END-20261206-01): per platform, versioned, no default**
+* Options: `warn_at_pct < restrict_at_pct < critical_at_pct` (1..99, of the actual measured quota), `max_measurement_age_minutes`
+  (1..10080) and `required_reviewer_count` (1..20). The 60/80/90 figures of the source are a proposal, not a default.
+* Unset: EvaluateResourceBudget refuses (23514 `resource_policy_not_configured`), so no receipt and no mode exist and optional work is HELD.
+* Change path: ConfigureResourcePolicy request (review window at most 30 days) -> independent platform review (never the requester, root or
+  witness) by at least GREATEST(proposed, in-force) approvals and no rejection -> apply by the requester before the window closes
+  (`resource_policy_review_window_closed`) while the prior version it names is still the newest.
+* Effect on existing data: every receipt binds the policy version in force at evaluation and is never re-derived; a switch applies to later
+  evaluations only. Side effects: none. No effect on tenants, entitlements, plans or history.
+* Fixtures: `resource_mode_postgres` (every branch and switch, the evaluate/switch race in two sessions, the window end, the dead marker).
+
+**047 platform-owner support branch** (GrantSupport /101 and RevokeSupport, platform branch):
+* `api.platform_grant_support` / `api.platform_revoke_support` need a TENANT-scoped synthetic platform grant for exactly that tenant
+  (a PLATFORM-wide grant is not enough), under the live marker; any failure is the same 42501 'authority held', judged before the tenant is
+  read. A non-ACTIVE tenant is refused by name after authority (23514 `tenant_not_active`).
+* Tenant consent: `api.consent_platform_support` (a tenant-root GrantSupport holder; ceiling at most 72 h; the tenant's own evidence
+  artifact; records the issuer's exact authority grant) and `api.withdraw_platform_support_consent` for an unused consent. The platform
+  grant cites the consent, matches its principal and scope, expires within its ceiling and consumes it once. A grant stops answering
+  (CONSENT_AUTHORITY_ENDED) once the consent issuer's authority ends, and is not revived by a re-grant.
+* Floors kept from the tenant branch: D1 must be configured (no default) and is bound at grant time; 72 h maximum; no self-grant; ACTIVE
+  principal, scope and site; per-tenant idempotency; every access audited; revocation explicit, immediate and final (cause
+  `PLATFORM_REVOKED`); site close/pause and a 045 TERMINAL suspension revoke it (TENANT_SUSPENDED); REVERSIBLE grants are withheld while
+  the tenant is suspended.
+* One record per GrantSupport decision: a tenant-branch grant, a platform consent and a consent withdrawal each claim their decision in
+  `sas.grant_support_decision_use` (PK tenant_id, decision_id); a second claim waits and is refused by name once the first commits
+  (`support_grant_decision_already_used`, `platform_support_consent_decision_already_used`, `consent_withdrawal_decision_already_used`).
+  Existing grants are backfilled; rows written with triggers bypassed are outside the guarantee (disclosed).
+* The 042/045 revocation CHECKs are asserted to be their pinned definitions before they are replaced. No new configurable switch is added.
+
+Open Owner question: whether SetResourceMode needs an independent review (046 records a mode change on the SetResourceMode authority
+alone, as the source contract states it).
+
+Evidence: `tests/b02-resource-mode-postgres.mjs` (receipt gate `resource_mode_postgres`) and the platform mode of
+`tests/b02-support-site-close-postgres.mjs` (receipt gate `support_platform_branch_postgres`), both exact; the subject-binding census
+(+13 subject functions, all refused at the verified-subject guard).
+
+Deferred (cosmetic):
+- **D-M047-02:** `sas.grant_support_decision_use.record_id`/`used_by` are not checked against an existing record, so code running as
+  `c10_definer` could pre-claim a decision (denial of service only; a decision is never used twice). Hardening: a deferred constraint
+  trigger that checks the named record exists.
+- **Residual:** 045 resume of a REVERSIBLE platform-branch grant is not exercised by any suite yet.

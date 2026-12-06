@@ -1466,6 +1466,416 @@
    }
   }
  },
+ "resource_mode_postgres": {
+  "armed": {
+   "grant_class": "SYNTHETIC",
+   "marker_live": true,
+   "root_class": "SYNTHETIC"
+  },
+  "authority": {
+   "expired_grant": "42501:authority held",
+   "no_grant": "42501:authority held",
+   "root_as_actor": "42501:authority held",
+   "serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "tenant_admin_evaluate": "42501:authority held",
+   "tenant_admin_request": "42501:authority held",
+   "tenant_admin_set": "42501:authority held",
+   "tenant_admin_status": "42501:authority held",
+   "tenant_scoped_platform_grant": "42501:authority held",
+   "unknown_subject": "42501:authority held",
+   "witness_as_actor": "42501:authority held",
+   "writer_calls_internal": "42501",
+   "wrong_capability": "42501:authority held"
+  },
+  "configure": {
+   "applied": {
+    "version_no": 1
+   },
+   "apply_after_reject": "23514:resource_policy_not_approved",
+   "apply_after_window": "23514:resource_policy_review_window_closed",
+   "apply_again": "23514:resource_policy_request_used",
+   "apply_before_approval": "23514:resource_policy_not_approved",
+   "apply_by_other_configurer": "42501:authority held",
+   "apply_by_reviewer": "42501:authority held",
+   "direct_insert_after_window": "23514:resource_policy_review_window_closed",
+   "direct_insert_at_window_end": "23514:resource_policy_review_window_closed",
+   "direct_insert_in_window_control": "rolled back",
+   "invalid_age": "23514:resource_policy_invalid",
+   "invalid_critical": "23514:resource_policy_invalid",
+   "invalid_decision": "23514:review_decision_invalid",
+   "invalid_order": "23514:resource_policy_invalid",
+   "invalid_reviewers": "23514:resource_policy_invalid",
+   "lower_quorum_one_vote": "23514:resource_policy_not_approved",
+   "lower_quorum_required": 2,
+   "no_key": "23514:idempotency_key_required",
+   "one_vote": "PENDING",
+   "payload_keys": [
+    "critical_at_pct",
+    "family_key",
+    "max_measurement_age_minutes",
+    "required_reviewer_count",
+    "restrict_at_pct",
+    "warn_at_pct"
+   ],
+   "read_versions": [
+    [
+     1,
+     60,
+     80,
+     90,
+     60,
+     2
+    ],
+    [
+     2,
+     61,
+     80,
+     90,
+     60,
+     2
+    ],
+    [
+     3,
+     60,
+     80,
+     90,
+     60,
+     2
+    ]
+   ],
+   "read_without_authority": "42501:authority held",
+   "reject_state": "REJECTED",
+   "replay": true,
+   "replay_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "replay_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "request_unchanged": "23514:resource_policy_unchanged",
+   "requester_with_review_grant": "23514:review_by_requester",
+   "requester_without_review_grant": "42501:authority held",
+   "required": 2,
+   "review_after_apply": "23514:review_request_closed",
+   "review_after_reject": "23514:review_request_closed",
+   "reviewer_without_grant": "42501:authority held",
+   "root_reviews": "42501:authority held",
+   "same_reviewer_twice": "23505:review_already_recorded",
+   "second_applied": 2,
+   "stale_apply": "23514:resource_policy_stale",
+   "state_after_quorum": [
+    [
+     65,
+     "REJECTED"
+    ],
+    [
+     61,
+     "APPROVED"
+    ],
+    [
+     62,
+     "APPROVED"
+    ]
+   ],
+   "third_applied": 3,
+   "two_votes": "APPROVED",
+   "window_29_days_direct_control": "rolled back",
+   "window_expired_state": "EXPIRED",
+   "window_open_state": "APPROVED",
+   "window_over_30_days": "23514:resource_policy_request_window_invalid",
+   "window_over_30_days_direct": "23514:new row for relation \"resource_policy_request\" violates check constraint \"resource_policy_request_check\"",
+   "window_past": "23514:resource_policy_request_window_invalid"
+  },
+  "db_guard": {
+   "budget_consistent_row": "OK",
+   "budget_other_actor_grant": "23514",
+   "budget_wrong_recommendation": "23514",
+   "definer_cannot_write_evidence": "42501",
+   "delete_budget": "23514",
+   "fresh_recommended": "RESTRICTED",
+   "mode_below_evidence": "23514",
+   "mode_skip_version": "23514",
+   "policy_without_request": "23514",
+   "review_by_requester": "23514",
+   "truncate_policy": "23514",
+   "update_evidence": "23514",
+   "update_mode": "23514"
+  },
+  "dead_marker": {
+   "admission": [
+    "HELD",
+    "ADMIT",
+    "ADMIT"
+   ],
+   "definer_sees": {
+    "b": 0,
+    "h": 0
+   },
+   "evaluate": "42501:authority held",
+   "evidence_fixture": "55000",
+   "marker": null,
+   "policy_in_force": true,
+   "request": "42501:authority held",
+   "restored": true,
+   "set_mode": "42501:authority held",
+   "status": "42501:authority held"
+  },
+  "effect": {
+   "CRITICAL": [
+    "HELD",
+    "WARN",
+    "ADMIT"
+   ],
+   "NORMAL": [
+    "ADMIT",
+    "ADMIT",
+    "ADMIT"
+   ],
+   "RESTRICTED": [
+    "HELD",
+    "ADMIT",
+    "ADMIT"
+   ],
+   "UNAVAILABLE": [
+    "HELD",
+    "HELD",
+    "ADMIT"
+   ],
+   "WARN": [
+    "WARN",
+    "ADMIT",
+    "ADMIT"
+   ],
+   "admission_no_mode": [
+    "HELD",
+    "ADMIT",
+    "ADMIT",
+    "HELD"
+   ],
+   "admission_null_instant": "HELD",
+   "admission_unavailable": [
+    "HELD",
+    "HELD",
+    "ADMIT"
+   ],
+   "null_mode": [
+    "HELD",
+    "ADMIT"
+   ],
+   "unknown_class": "HELD"
+  },
+  "evaluate": {
+   "actual_quota_not_absolute": "NORMAL",
+   "at_quota": "UNAVAILABLE",
+   "duplicate_metric": "23514:resource_metrics_invalid: duplicate_metric",
+   "empty": "23514:resource_metrics_invalid: metrics_shape",
+   "evaluation_changes_no_mode": 0,
+   "evidence_before_window_end": "23514:resource_metrics_invalid: evidence_time",
+   "evidence_of_other_project": "23514:resource_metrics_invalid: evidence",
+   "extra_key": "23514:resource_metrics_invalid: metric_shape",
+   "future_measurement": "23514:resource_measured_at_invalid",
+   "invalid_project": "23514:resource_project_invalid",
+   "measured_without_quota": "23514:resource_metrics_invalid: measured_value",
+   "most_severe": "RESTRICTED",
+   "negative_usage": "23514:resource_metrics_invalid: measured_value",
+   "normal": {
+    "mode": "NORMAL",
+    "replayed": false
+   },
+   "not_array": "23514:resource_metrics_invalid: metrics_shape",
+   "nothing_measured": "UNAVAILABLE",
+   "numeric_not_string": "23514:resource_metrics_invalid: metric_shape",
+   "pct_59": "NORMAL",
+   "pct_60": "WARN",
+   "pct_80": "RESTRICTED",
+   "pct_90": "CRITICAL",
+   "receipt": {
+    "evidence_hash_matches": true,
+    "first_metric": "egress",
+    "policy_version": 3,
+    "version": 1
+   },
+   "replay": true,
+   "replay_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "replay_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "same_instant_other_key": "23505:resource_measurement_already_evaluated",
+   "stale_measurement": "23514:resource_measurement_not_fresh",
+   "stale_metric": "UNAVAILABLE",
+   "unknown": "UNAVAILABLE",
+   "unknown_evidence": "23514:resource_metrics_invalid: evidence",
+   "unknown_with_zero": "23514:resource_metrics_invalid: unknown_is_not_zero",
+   "window_after_measurement": "23514:resource_metrics_invalid: window",
+   "zero_quota": "UNAVAILABLE"
+  },
+  "evidence_age": {
+   "control_fresh_evidence": "NORMAL",
+   "evidence_older_than_max_age": "23514:resource_metrics_invalid: evidence_time"
+  },
+  "freshness": {
+   "evaluate_too_old": "23514:resource_measurement_not_fresh",
+   "set_fresh": 1,
+   "set_on_stale_receipt": "23514:resource_receipt_not_fresh",
+   "status_stale": {
+    "export": "ADMIT",
+    "mandatory": "ADMIT",
+    "mode": "NORMAL",
+    "optional": "HELD",
+    "stale": true
+   }
+  },
+  "mode": {
+   "above_evidence": 2,
+   "below_evidence": "23514:resource_mode_below_evidence",
+   "chain_contiguous": true,
+   "expected_version_missing": "23514:resource_mode_expected_version_required",
+   "expected_version_wrong": "23514:resource_mode_version_conflict",
+   "first": {
+    "mode": "NORMAL",
+    "replayed": false,
+    "version": 1
+   },
+   "history": [
+    "NORMAL",
+    "WARN",
+    "RESTRICTED",
+    "CRITICAL",
+    "NORMAL",
+    "UNAVAILABLE"
+   ],
+   "invalid_mode": "23514:resource_mode_invalid",
+   "no_auto_downgrade": "CRITICAL",
+   "no_key": "23514:idempotency_key_required",
+   "older_evidence": "23514:resource_receipt_older_than_mode",
+   "other_actor": 4,
+   "reason_missing": "23514:resource_mode_reason_required",
+   "receipt_binds_its_project": "23514:resource_mode_version_conflict",
+   "recommended": "RESTRICTED",
+   "recover": 5,
+   "replay": true,
+   "replay_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "replay_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "restricted": 3,
+   "status": {
+    "export": "ADMIT",
+    "mandatory": "HELD",
+    "mode": "UNAVAILABLE",
+    "optional": "HELD",
+    "recommended": "UNAVAILABLE",
+    "stale": false,
+    "version": 6
+   },
+   "status_other_project": null,
+   "unavailable": 6,
+   "unchanged": "23514:resource_mode_unchanged",
+   "unknown_floor": "23514:resource_mode_below_evidence"
+  },
+  "newest": {
+   "above_evidence_admission": [
+    "HELD",
+    "ADMIT",
+    "ADMIT"
+   ],
+   "cherry_pick": [
+    "NORMAL",
+    "UNAVAILABLE",
+    "23514:resource_receipt_not_newest"
+   ],
+   "cherry_pick_newest_ok": 1,
+   "critical_above_evidence_admission": [
+    "HELD",
+    "ADMIT",
+    "ADMIT"
+   ],
+   "newer_mode_unchanged": "NORMAL",
+   "newer_none": [
+    "ADMIT",
+    "ADMIT",
+    "ADMIT"
+   ],
+   "newer_restricted": [
+    "HELD",
+    "ADMIT",
+    "ADMIT"
+   ],
+   "newer_unavailable": [
+    "HELD",
+    "HELD",
+    "ADMIT"
+   ],
+   "race_admission": [
+    "HELD",
+    "HELD",
+    "ADMIT"
+   ],
+   "race_in_flight": "UNAVAILABLE",
+   "race_modes_recorded": 0,
+   "race_set_after_commit": "23514:resource_receipt_not_newest",
+   "race_set_before_commit": "BLOCKED",
+   "refresh_first": 1,
+   "refresh_newer": 2,
+   "refresh_same_receipt": "23514:resource_mode_unchanged",
+   "status_newest": {
+    "mandatory": "HELD",
+    "mode": "NORMAL",
+    "newest": "UNAVAILABLE",
+    "newest_is_mode_receipt": false,
+    "optional": "HELD",
+    "recommended": "NORMAL"
+   }
+  },
+  "not_configured": {
+   "evaluate": "23514:resource_policy_not_configured",
+   "policy_read": 0,
+   "set_unknown_receipt": "23503:resource_budget_receipt_unknown",
+   "status": {
+    "export": "ADMIT",
+    "mandatory": "ADMIT",
+    "mode": null,
+    "optional": "HELD",
+    "stale": true
+   }
+  },
+  "roles": {
+   "c10_app_reader": {
+    "internal": 0,
+    "public_functions": 0,
+    "tables": 0
+   },
+   "c10_app_writer": {
+    "internal": 0,
+    "public_functions": 7,
+    "tables": 0
+   },
+   "definer_owned": 8,
+   "forced_rls": 6,
+   "security_definer_outside_api": [
+    "pol.require_enforcement_current",
+    "pol.require_settings_audit",
+    "pol.require_settings_audit_matches"
+   ],
+   "writer_reads_table": "42501"
+  },
+  "switch": {
+   "after_recommended": "RESTRICTED",
+   "applied": 4,
+   "before_recommended": "WARN",
+   "existing_mode_kept": "UNAVAILABLE",
+   "new_receipt_floor": "23514:resource_mode_below_evidence",
+   "new_receipt_policy": 4,
+   "old_receipt_kept": {
+    "resource_mode": "WARN",
+    "v": 3
+   },
+   "old_receipt_recorded_floor": 1
+  },
+  "unarmed": {
+   "direct_request_row": "55000",
+   "evaluate": "42501:authority held",
+   "evidence_fixture": "55000:HELD: platform resource records exist only under synthetic platform trust in an armed database (operational root trust and provider measurement are held)",
+   "marker": null,
+   "operational_grant": "OK",
+   "operational_root_class": "OPERATIONAL",
+   "request": "42501:authority held",
+   "set_mode": "42501:authority held",
+   "status": "42501:authority held"
+  }
+ },
  "restricted_runtime_postgres": {
   "adoption_negatives": {
    "no_authority": "42501",
@@ -1843,7 +2253,7 @@
   },
   "restore": {
    "bindings_restored": true,
-   "fk_unvalidated_over_total": "0/348",
+   "fk_unvalidated_over_total": "0/388",
    "key_delete": "refused",
    "required": "t",
    "restored_binding_usable": "0",
@@ -1902,13 +2312,402 @@
     "settings_append": "42501:authority held"
    },
    "not_covered": {},
-   "refused_at_guard": 58,
+   "refused_at_guard": 71,
    "replay_next_transaction": "42501",
    "required": true,
    "same_token_new_transaction": 1,
-   "subject_functions": 61,
+   "subject_functions": 74,
    "unbound_workspaces_reader": "42501",
    "unbound_workspaces_writer": "42501"
+  }
+ },
+ "support_platform_branch_postgres": {
+  "armed": {
+   "marker_live": true,
+   "root_class": "SYNTHETIC"
+  },
+  "audit_codes": [
+   "ACTIVE_GRANT",
+   "CONSENT_AUTHORITY_ENDED",
+   "GRANTER_AUTHORITY_ENDED",
+   "OUT_OF_SCOPE",
+   "REVOKED",
+   "SITE_PAUSED",
+   "TENANT_NOT_ACTIVE"
+  ],
+  "authority": {
+   "expired_grant": "42501:authority held",
+   "no_grant": "42501:authority held",
+   "other_tenant_grant": "42501:authority held",
+   "platform_wide_grant": "42501:authority held",
+   "revoke_platform_wide": "42501:authority held",
+   "revoke_unknown_tenant": "42501:authority held",
+   "revoke_wrong_capability": "42501:authority held",
+   "root_principal": "42501:authority held",
+   "serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "target_null_tenant": "42501:authority held",
+   "target_other_tenant": "42501:authority held",
+   "target_unknown_tenant": "42501:authority held",
+   "tenant_administrator": "42501:authority held",
+   "uniform": [
+    "42501:authority held"
+   ],
+   "unknown_subject": "42501:authority held",
+   "writer_calls_internal": "42501"
+  },
+  "consent": {
+   "ceiling_over_72h": "23514:support_expiry_outside_policy",
+   "ceiling_past": "23514:support_expiry_outside_policy",
+   "evidence_of_other_tenant": "23503:evidence_reference_not_in_tenant",
+   "first_replayed": false,
+   "no_authority": "42501:authority held",
+   "no_key": "23514:idempotency_key_required",
+   "not_at_root": "42501:authority held",
+   "other_tenant_root": "42501:authority held",
+   "platform_holder_cannot_consent": "42501:authority held",
+   "principal_inactive": "23503:support_principal_not_active",
+   "replay": true,
+   "replay_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "replay_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "replay_same_id": true,
+   "revoke_holder_cannot_consent": "42501:authority held",
+   "row": {
+    "action_key": "GrantSupport",
+    "allowed": true,
+    "at_root": true,
+    "by_owner": true,
+    "decided_for_owner": true
+   },
+   "scope_of_other_tenant": "23503:support_scope_not_current_in_tenant",
+   "self_consent": "23514:support_self_grant",
+   "serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "unknown_subject": "42501:authority held",
+   "withdraw_again_other_reason": "23514:platform_support_consent_withdrawn",
+   "withdraw_by_other_admin": false,
+   "withdraw_ev_plan_as_consent": "23503:platform_support_consent_unknown",
+   "withdraw_no_authority": "42501:authority held",
+   "withdraw_platform_holder": "42501:authority held",
+   "withdraw_reason_missing": "23514:platform_support_consent_reason_required",
+   "withdraw_replay": true,
+   "withdraw_unknown": "23503:platform_support_consent_unknown",
+   "withdrawn_replayed": false
+  },
+  "db_guard": {
+   "authority_rule": "CHECK (((authority_decision_id IS NOT NULL) OR (cause = ANY (ARRAY['TENANT_SUSPENDED'::text, 'PLATFORM_REVOKED'::text]))))",
+   "both_branches": "23514:new row for relation \"support_grant\" violates check constraint \"support_grant_one_branch\"",
+   "cause_set": "CHECK ((cause = ANY (ARRAY['CONSENT_WITHDRAWN'::text, 'SITE_CLOSED'::text, 'SITE_PAUSED'::text, 'TENANT_SUSPENDED'::text, 'PLATFORM_REVOKED'::text])))",
+   "composed_shapes": {
+    "consent_withdrawn_without_decision": "23514:support_revocation_authority",
+    "platform_revoked": "OK",
+    "platform_revoked_with_decision": "23514:support_revocation_one_branch",
+    "platform_revoked_without_hash": "23514:support_revocation_explicit_shape",
+    "site_closed_with_reason_only": "23514:support_revocation_explicit_shape",
+    "site_closed_without_decision": "23514:support_revocation_authority",
+    "tenant_suspended_platform_branch_suspension": "OK",
+    "tenant_suspended_tenant_branch_suspension": "OK",
+    "tenant_suspended_with_platform_grant": "23514:support_revocation_one_branch"
+   },
+   "consent_backdated": "23514:a platform support consent needs the issuer's own GrantSupport decision at the tenant root, now",
+   "consent_consistent_row": "OK",
+   "consent_evidence_mismatch": "23514:a platform-branch support grant needs a matching, open tenant consent issued by someone else whose authority is current",
+   "consent_issuer_grant_not_current": "23514:a platform support consent needs the issuer's own GrantSupport decision at the tenant root, now",
+   "consent_issuer_is_principal": "23514:new row for relation \"platform_support_consent\" violates check constraint \"platform_support_consent_check1\"",
+   "consent_missing": "23514:a platform-branch support grant needs a matching, open tenant consent issued by someone else whose authority is current",
+   "consent_not_at_root": "23514:a platform support consent needs the issuer's own GrantSupport decision at the tenant root, now",
+   "consent_over_72h": "23514:new row for relation \"platform_support_consent\" violates check constraint \"platform_support_consent_check\"",
+   "consent_principal_mismatch": "23514:a platform-branch support grant needs a matching, open tenant consent issued by someone else whose authority is current",
+   "consent_reused": "23505:duplicate key value violates unique constraint \"support_grant_consent_single_use\"",
+   "consent_self_issued": "23514:a platform-branch support grant needs a matching, open tenant consent issued by someone else whose authority is current",
+   "consent_unknown": "23514:a platform-branch support grant needs a matching, open tenant consent issued by someone else whose authority is current",
+   "consent_withdrawn": "23514:a platform-branch support grant needs a matching, open tenant consent issued by someone else whose authority is current",
+   "consent_without_root_decision": "23514:a platform support consent needs the issuer's own GrantSupport decision at the tenant root, now",
+   "consistent_row": "OK",
+   "decision_use_delete": "23514",
+   "decision_use_update": "23514",
+   "definer_consent_decision_of_withdrawal": "23514:platform_support_consent_decision_already_used",
+   "definer_consent_first_use": "OK",
+   "definer_consent_fresh_control": "rolled back",
+   "definer_consent_reused_decision": "23514:platform_support_consent_decision_already_used",
+   "definer_consent_stale_decision": "23514:a platform support consent needs the issuer's own GrantSupport decision at the tenant root, now",
+   "definer_tenant_grant_decision_of_consent": "23514:support_grant_decision_already_used",
+   "definer_tenant_grant_decision_of_withdrawal": "23514:support_grant_decision_already_used",
+   "definer_withdrawal_decision_of_consent": "23514:consent_withdrawal_decision_already_used",
+   "definer_withdrawal_first_use": "OK",
+   "definer_withdrawal_fresh_control": "rolled back",
+   "definer_withdrawal_reused_decision": "23514:consent_withdrawal_decision_already_used",
+   "definer_withdrawal_stale_decision": "23514:a consent withdrawal needs an unused consent and the actor's own GrantSupport decision at its tenant root, now",
+   "delete_revocation": "23514",
+   "delete_withdrawal": "23514",
+   "expiry_beyond_consent": "23514:a platform-branch support grant needs a matching, open tenant consent issued by someone else whose authority is current",
+   "holder_mismatch": "23514:a platform-branch support record needs the current synthetic platform GrantSupport grant for this tenant",
+   "mode_setting_rule_kept": "CHECK (((cause = ANY (ARRAY['SITE_PAUSED'::text, 'TENANT_SUSPENDED'::text])) = (lifecycle_setting_id IS NOT NULL)))",
+   "other_tenant_platform_grant": "23514:a platform-branch support record needs the current synthetic platform GrantSupport grant for this tenant",
+   "platform_wide_grant": "23514:a platform-branch support record needs the current synthetic platform GrantSupport grant for this tenant",
+   "race_consent_holds_tenant_grant_waits": {
+    "first": "OK",
+    "rows": {
+     "c": 1,
+     "claim": "PLATFORM_CONSENT",
+     "g": 0
+    },
+    "second": "23514:support_grant_decision_already_used",
+    "second_waited": true
+   },
+   "race_tenant_grant_holds_consent_waits": {
+    "first": "OK",
+    "rows": {
+     "c": 0,
+     "claim": "SUPPORT_GRANT",
+     "g": 1
+    },
+    "second": "23514:platform_support_consent_decision_already_used",
+    "second_waited": true
+   },
+   "revocation_checks": [
+    "support_revocation_authority",
+    "support_revocation_cause_check",
+    "support_revocation_event_shape",
+    "support_revocation_explicit_shape",
+    "support_revocation_idempotency_key_check",
+    "support_revocation_mode_setting",
+    "support_revocation_one_branch",
+    "support_revocation_payload_hash_check",
+    "support_revocation_reason_check",
+    "support_revocation_revoked_at_check"
+   ],
+   "revocation_neither_branch": "23514:new row for relation \"support_revocation\" violates check constraint \"support_revocation_one_branch\"",
+   "revocation_platform_as_consent_withdrawn": "23514:new row for relation \"support_revocation\" violates check constraint \"support_revocation_authority\"",
+   "revocation_platform_with_event": "23514:new row for relation \"support_revocation\" violates check constraint \"support_revocation_event_shape\"",
+   "revocation_platform_without_reason": "23514:new row for relation \"support_revocation\" violates check constraint \"support_revocation_explicit_shape\"",
+   "revocation_site_cause": "23514:support_revocation_cause_mismatch",
+   "revocation_wrong_capability": "23514:a platform-branch support record needs the current synthetic platform RevokeSupport grant for this tenant",
+   "revoke_capability_as_grant": "23514:a platform-branch support record needs the current synthetic platform GrantSupport grant for this tenant",
+   "tenant_row_with_consent": "23514:new row for relation \"support_grant\" violates check constraint \"support_grant_one_branch\"",
+   "tenant_row_without_decision": "23514:new row for relation \"support_grant\" violates check constraint \"support_grant_one_branch\"",
+   "tenant_row_without_grant": "23514:new row for relation \"support_grant\" violates check constraint \"support_grant_one_branch\"",
+   "update_consent": "23514",
+   "update_grant": "23514",
+   "withdraw_twice": "23505:duplicate key value violates unique constraint \"platform_support_consent_withdrawal_tenant_id_consent_id_key\"",
+   "withdraw_used_consent": "23514:a consent withdrawal needs an unused consent and the actor's own GrantSupport decision at its tenant root, now"
+  },
+  "grant": {
+   "access": "ACTIVE_GRANT",
+   "access_other_scope": "OUT_OF_SCOPE",
+   "access_other_tenant": false,
+   "audited": 1,
+   "consent_evidence_as_consent": "23503:platform_support_consent_unknown",
+   "consent_expired": "23514:platform_support_consent_expired",
+   "consent_of_other_tenant": "23503:platform_support_consent_unknown",
+   "consent_principal_mismatch": "23514:platform_support_consent_mismatch",
+   "consent_scope_mismatch": "23514:platform_support_consent_mismatch",
+   "consent_self_issued": "23514:platform_support_consent_self_issued",
+   "consent_used": "23514:platform_support_consent_used",
+   "consent_withdrawn": "23514:platform_support_consent_withdrawn",
+   "expiry_beyond_consent": "23514:support_expiry_beyond_consent",
+   "expiry_over_72h": "23514:support_expiry_outside_policy",
+   "expiry_past": "23514:support_expiry_outside_policy",
+   "first_replayed": false,
+   "no_consent": "23503:platform_support_consent_unknown",
+   "no_key": "23514:idempotency_key_required",
+   "plan_artifact_as_consent": "23503:platform_support_consent_unknown",
+   "platform_reuses_tenant_key": "23505:idempotency_key_reused_by_another_actor",
+   "principal_inactive": "23503:support_principal_not_active",
+   "principal_unknown": "23503:support_principal_not_active",
+   "replay": true,
+   "replay_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "row": {
+    "by_plat": true,
+    "consent_evidence": true,
+    "consent_named": true,
+    "grant_named": true,
+    "no_decision": true,
+    "no_tenant_grant": true,
+    "suspension_mode": "REVERSIBLE",
+    "v": 1
+   },
+   "scope_of_other_tenant": "23503:support_scope_not_current_in_tenant",
+   "self_grant": "23514:support_self_grant",
+   "tenant_branch_reuses_key": "23505:idempotency_key_reused_by_another_actor",
+   "tenant_branch_still_works": "ACTIVE_GRANT",
+   "withdraw_used_consent": "23514:platform_support_consent_used"
+  },
+  "issuer": {
+   "access_after": "CONSENT_AUTHORITY_ENDED",
+   "access_before": "ACTIVE_GRANT",
+   "consent_names_issuer_grant": true,
+   "forged_grant_on_consent": "23514:a platform-branch support grant needs a matching, open tenant consent issued by someone else whose authority is current",
+   "grant_on_consent_after": "23514:platform_support_consent_issuer_authority_ended",
+   "issuer_consents_after": "42501:authority held",
+   "old_grant_still_ended": "CONSENT_AUTHORITY_ENDED",
+   "reader_state_after": "ISSUER_AUTHORITY_ENDED",
+   "reader_state_before": "OPEN",
+   "reconsent_by_current_admin": "ACTIVE_GRANT",
+   "withdraw_orphan_consent_by_current_admin": false
+  },
+  "not_configured": {
+   "platform_grant": "23514:support_lifecycle_not_configured",
+   "tenant_grant": "23514:support_lifecycle_not_configured"
+  },
+  "platform_suspension": {
+   "before": {
+    "reversible": "ACTIVE_GRANT",
+    "terminal": "ACTIVE_GRANT"
+   },
+   "event": {
+    "basis": "COMMERCIAL",
+    "branch": "PLATFORM",
+    "no_decision": true,
+    "tenant_class": "INDEPENDENT"
+   },
+   "modes": "REVERSIBLE,TERMINAL",
+   "platform_grant_on_suspended_tenant": "23514:tenant_not_active",
+   "reversible_access": "TENANT_NOT_ACTIVE",
+   "reversible_revocations": 0,
+   "suspend": {
+    "effects": 1,
+    "state": "SUSPENDED"
+   },
+   "tenant_a_class": "INDEPENDENT",
+   "tenant_class": "INDEPENDENT",
+   "terminal_access": "REVOKED",
+   "terminal_revocation": [
+    {
+     "authority_decision_id": null,
+     "cause": "TENANT_SUSPENDED",
+     "mode_bound": true,
+     "platform_grant_id": null,
+     "this_event": true
+    }
+   ]
+  },
+  "reader": {
+   "no_authority": "42501:authority held",
+   "not_at_root": "42501:authority held",
+   "other_tenant": "42501:authority held",
+   "owner": [
+    "CONSENT/PLATFORM/EXPIRED/",
+    "CONSENT/PLATFORM/OPEN/",
+    "CONSENT/PLATFORM/OPEN/",
+    "CONSENT/PLATFORM/USED/",
+    "CONSENT/PLATFORM/USED/",
+    "CONSENT/PLATFORM/WITHDRAWN/WITHDRAWN",
+    "CONSENT/PLATFORM/WITHDRAWN/WITHDRAWN",
+    "GRANT/PLATFORM/REVOKED/CONSENT_WITHDRAWN",
+    "GRANT/PLATFORM/REVOKED/PLATFORM_REVOKED",
+    "GRANT/TENANT/REVOKED/PLATFORM_REVOKED"
+   ],
+   "platform_grant_listed": true,
+   "platform_holder": "42501:authority held",
+   "revoke_holder": [
+    "CONSENT/PLATFORM/EXPIRED/",
+    "CONSENT/PLATFORM/OPEN/",
+    "CONSENT/PLATFORM/OPEN/",
+    "CONSENT/PLATFORM/USED/",
+    "CONSENT/PLATFORM/USED/",
+    "CONSENT/PLATFORM/WITHDRAWN/WITHDRAWN",
+    "CONSENT/PLATFORM/WITHDRAWN/WITHDRAWN",
+    "GRANT/PLATFORM/REVOKED/CONSENT_WITHDRAWN",
+    "GRANT/PLATFORM/REVOKED/PLATFORM_REVOKED",
+    "GRANT/TENANT/REVOKED/PLATFORM_REVOKED"
+   ],
+   "same_for_both": true,
+   "tenant_b": [
+    "CONSENT/PLATFORM/OPEN/"
+   ],
+   "unknown_subject": "42501:authority held"
+  },
+  "revoke": {
+   "access_after": "REVOKED",
+   "again_new_key": "23514:support_grant_already_revoked",
+   "first_replayed": false,
+   "grant_capability_only": "42501:authority held",
+   "not_in_tenant": "23503:support_grant_not_in_tenant",
+   "platform_access_after_tenant_revoke": "REVOKED",
+   "platform_revocation_of_tenant_grant_cause": "PLATFORM_REVOKED",
+   "platform_revokes_tenant_grant": "OK",
+   "reason_missing": "23514:support_revocation_reason_required",
+   "replay": true,
+   "replay_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "row": {
+    "by_plat": true,
+    "cause": "PLATFORM_REVOKED",
+    "grant_named": true,
+    "no_decision": true
+   },
+   "tenant_access_after": "REVOKED",
+   "tenant_again": "23514:support_grant_already_revoked",
+   "tenant_revocation_row": {
+    "cause": "CONSENT_WITHDRAWN",
+    "decided": true,
+    "tenant_branch": true
+   },
+   "tenant_revokes_platform_grant": "OK"
+  },
+  "roles": {
+   "c10_app_reader": {
+    "internal": 0,
+    "public_functions": 0,
+    "tables": 0
+   },
+   "c10_app_writer": {
+    "internal": 0,
+    "public_functions": 6,
+    "tables": 0
+   },
+   "definer_owned": 6,
+   "forced_rls": 6,
+   "security_definer_outside_api": [
+    "pol.require_enforcement_current",
+    "pol.require_settings_audit",
+    "pol.require_settings_audit_matches"
+   ],
+   "writer_reads_table": "42501"
+  },
+  "site": {
+   "active": "ACTIVE_GRANT",
+   "close_revocation": {
+    "cause": "SITE_CLOSED",
+    "tenant_decided": true
+   },
+   "closed": "REVOKED",
+   "grant_on_paused_site": "23514:support_site_not_active",
+   "paused": "SITE_PAUSED",
+   "paused_revocations": 0,
+   "resumed": "ACTIVE_GRANT"
+  },
+  "suspension": {
+   "reader_after": "42501:authority held",
+   "reversible_access": "TENANT_NOT_ACTIVE",
+   "reversible_not_revoked": 0,
+   "revoked_terminal_platform_grant": {
+    "cause": "TENANT_SUSPENDED",
+    "decided": true,
+    "platform_grant_id": null
+   },
+   "state": "SUSPENDED",
+   "terminal_access": "REVOKED"
+  },
+  "unarmed": {
+   "consent_issued": true,
+   "forged_platform_row": "23514:a support grant must bind the support lifecycle version in force when it is granted",
+   "marker": null,
+   "operational_grant_class": "OPERATIONAL",
+   "operational_root_class": "OPERATIONAL",
+   "platform_grant": "42501:authority held",
+   "platform_revoke": "42501:authority held"
+  },
+  "use_time": {
+   "after_platform_grant_expiry": "GRANTER_AUTHORITY_ENDED",
+   "before_expiry": "ACTIVE_GRANT",
+   "dead_access": "GRANTER_AUTHORITY_ENDED",
+   "dead_forged_row": "23514:a platform-branch support record needs the current synthetic platform GrantSupport grant for this tenant",
+   "dead_grant": "42501:authority held",
+   "dead_marker": null,
+   "dead_revoke": "42501:authority held",
+   "marker_restored_access": "ACTIVE_GRANT",
+   "new_grant_answers": "ACTIVE_GRANT",
+   "regrant_does_not_revive": "GRANTER_AUTHORITY_ENDED",
+   "short_grant_named": true
   }
  },
  "support_site_close_postgres": {
@@ -2328,7 +3127,7 @@
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/348",
+   "fk_unvalidated_over_total": "0/388",
    "history_immutable_after_restore": "refused",
    "owner_acl_policy_census_equal": true,
    "platform_resume_after_restore": "42501:platform_authority_not_current",
