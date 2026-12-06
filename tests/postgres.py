@@ -402,4 +402,8 @@ def run_suite(socket_dir):
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':
-    print(json.dumps(suite(),indent=2))
+    try:
+        print(json.dumps(suite(),indent=2))
+    except subprocess.CalledProcessError as failure:  # surface the failing suite's own diagnostics (a captured stderr is otherwise lost)
+        print((failure.stderr or '')[-4000:], file=sys.stderr)
+        raise

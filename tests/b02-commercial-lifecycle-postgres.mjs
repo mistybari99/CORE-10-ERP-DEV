@@ -241,8 +241,8 @@ pl2.review_validity_over_24h=await refusal(()=>planReview({key:'free-v',rev:'1',
 pl2.review_validity_past=await refusal(()=>planReview({key:'free-v',rev:'2',fs:'NO_PAYABLE',from:live()},'planRev',new Date(Date.now()-1000)));
 {
   const o={key:'free-exp',rev:'1',fs:'NO_PAYABLE',from:live()};
-  const rv=await planReview(o,'planRev',new Date(Date.now()+1500));
-  await sleep(1900);
+  const rv=await planReview(o,'planRev',new Date(Date.now()+2500));   // expires inside the plan's 5 s live window
+  await sleep(2900);
   pl2.expired_review=await refusal(()=>publish(o,rv,'pub-exp-1'));
   const o2={key:'free-rvk',rev:'1',fs:'NO_PAYABLE',from:live()};
   const rv2=await planReview(o2,'planRev2');
@@ -481,18 +481,18 @@ const su={};
 su.s6_cancelled=await cancel(S6,plans.freeA2,'su-s6-end');
 // second review M1/C1 fixtures: XA is CANCELLED and XB SUSPENDED, both with short spans that end before the tenant is suspended. A cut-over
 // before the current row's start (inside the live tolerance) is refused by name, with a valid approval that is then used for the real cut.
-const XA=uuid(),endA=new Date(Date.now()+6000),stA=live();
+const XA=uuid(),endA=new Date(Date.now()+30000),stA=live();
 await run1({sub:XA,tr:'ACTIVATE_FREE',plan:plans.freeA2,start:stA,end:endA,ver:0},'su-xa-a');
 const cA={sub:XA,tr:'CANCEL',plan:plans.freeA2,end:endA,ver:1},apA=await approve(await digest(I.T,cA));
 su.cancel_cut_before_current_term_start=await refusal(()=>tps(I.T,I.R,{...cA,start:new Date(stA.getTime()-1000)},apA,'su-xa-c0'));
 su.xa_cancel=shape((await tps(I.T,I.R,{...cA,start:live()},apA,'su-xa-c'))[0]);
-const XB=uuid(),endB=new Date(Date.now()+4000),stB=live();
+const XB=uuid(),endB=new Date(Date.now()+25000),stB=live();
 await run1({sub:XB,tr:'ACTIVATE_FREE',plan:plans.freeA2,start:stB,end:endB,ver:0},'su-xb-a');
 const sB={sub:XB,tr:'SUSPEND',plan:plans.freeA2,end:endB,ver:1},apB=await approve(await digest(I.T,sB));
 su.suspend_cut_before_current_term_start=await refusal(()=>tps(I.T,I.R,{...sB,start:new Date(stB.getTime()-1000)},apB,'su-xb-s0'));
 su.xb_suspend=shape((await tps(I.T,I.R,{...sB,start:live()},apB,'su-xb-s'))[0]);
 await sleep(Math.max(0,endB.getTime()-Date.now()+300));      // C-275: XB's suspended span is live until endB
-const XL=uuid(),endL=new Date(Date.now()+8000);
+const XL=uuid(),endL=new Date(Date.now()+15000);
 su.short_term=await run1({sub:XL,tr:'ACTIVATE_FREE',plan:plans.freeA2,start:live(),end:endL,ver:0},'su-a');
 const prDigest=async o=>(await admin`SELECT api._platform_renewal_digest(${I.T}::uuid,${o.sub}::uuid,${o.plan}::uuid,${o.end}::timestamptz,${o.ver}::bigint)::text d`)[0].d;
 const prReview=async(o,who='renewRev')=>(await w`SELECT review_id FROM api.review_platform_command(${S(who)},'RenewPlatformSubscription',${await prDigest(o)},'APPROVE','synthetic renewal review',${rvUntil()})`)[0].review_id;
