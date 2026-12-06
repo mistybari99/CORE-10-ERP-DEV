@@ -226,8 +226,11 @@ const seen=[];
 const check=async(label,who,sc,T)=>{const [r]=await access(who,sc,T);seen.push(label);return r;};
 const ok=await check('ACTIVE_GRANT','support');
 assert.deepEqual([ok.allowed,ok.support_grant_id],[true,g.support_grant_id]);
-await admin`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${A.T}`;
-assert.equal((await check('TENANT_NOT_ACTIVE','support')).allowed,false,'suspended tenant: no access');
+// A tenant that is not ACTIVE: since M045, SUSPENDED is a projection of sas.tenant_lifecycle (the guard refuses a direct write, for the
+// database owner too) and this unclassified tenant has no admitted ResumeTenant (55000 HELD), so this precondition uses OFFBOARD_PENDING,
+// which 045 does not guard (all triggers on). Suspension itself is covered through the real writers in b02-tenant-suspension-postgres.mjs.
+await admin`UPDATE sas.tenant SET state='OFFBOARD_PENDING' WHERE id=${A.T}`;
+assert.equal((await check('TENANT_NOT_ACTIVE','support')).allowed,false,'tenant not ACTIVE: no access');
 await admin`UPDATE sas.tenant SET state='ACTIVE' WHERE id=${A.T}`;
 assert.equal((await check('OUT_OF_SCOPE','support',site.site_scope_id)).allowed,false,'other scope of the tenant');
 assert.equal((await check('OUT_OF_SCOPE','support',IMG.R)).allowed,false,'scope of another tenant');
