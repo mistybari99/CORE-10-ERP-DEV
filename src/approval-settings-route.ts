@@ -34,13 +34,18 @@ export interface SettingsLifecycleDeps {
   requestPolicyPublication?(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;proofId:string;effectiveFrom:Date;effectiveTo:Date|null;reviewUntil:Date;quorum?:number}):Promise<{requestId:string;stageId:string}>;
   castReview?(i:{authorization:string;tenantId:string;requestId:string;decision:'APPROVE'|'REJECT'|'RETURN';reason:string}):Promise<{decisionId:string;stageState:string;requestState:string}>;
   registerDefinition?(i:{authorization:string;tenantId:string;scopeId:string;approvalId:string;versionKey:string;schemaVersion:string;artifactId:string}):Promise<{definitionId:string}>;
+  // Support lifecycle configuration (migration 042, D1: REVERSIBLE | TERMINAL, no default). Request -> independent review (castReview) -> apply. Absent => denied.
+  supportLifecycle?(authorization:string,tenantId:string,scopeId:string):Promise<{current:{settingId:string;versionNo:number;mode:string;effectiveFrom:Date}|null;
+    versions:readonly {settingId:string;versionNo:number;mode:string;effectiveFrom:Date}[];requests:readonly {requestId:string;mode:string;state:string;at:Date}[]}>;
+  requestSupportLifecycle?(i:{authorization:string;tenantId:string;scopeId:string;mode:'REVERSIBLE'|'TERMINAL';reviewUntil:Date}):Promise<{requestId:string;stageId:string}>;
+  applySupportLifecycle?(i:{authorization:string;tenantId:string;scopeId:string;requestId:string}):Promise<{settingId:string;versionNo:number;mode:string;effectiveFrom:Date}>;
   // Read-only discoverability (migration 037): the workspace's registered actions and the caller's OWN capabilities. Absent => overview denied.
   overview?(authorization:string,tenantId:string,scopeId:string):Promise<{actions:readonly {actionKey:string;subjectKind:string}[];capabilities:readonly string[]}>;
 }
 export interface RouteRequest {readonly method:string;readonly path:string;readonly authorization:string|undefined;readonly body:unknown}
 export interface RouteResponse {readonly status:number;readonly body:unknown}
 const PREFIX='/api/v1/approval-settings/';
-const OPS=new Set(['overview','catalog','propose','withdraw','history','status','effective','lifecycle','publish','adopt','end','request-register','request-publish','vote','register']);
+const OPS=new Set(['support-lifecycle','support-lifecycle-request','support-lifecycle-apply','overview','catalog','propose','withdraw','history','status','effective','lifecycle','publish','adopt','end','request-register','request-publish','vote','register']);
 const ISO=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const when=(v:unknown):Date|null=>typeof v==='string'&&ISO.test(v)&&!Number.isNaN(Date.parse(v))?new Date(v):null;
 const held:RouteResponse=Object.freeze({status:403,body:Object.freeze({code:'held',effect_refs:Object.freeze([])})});
@@ -60,6 +65,34 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
     if(typeof authorization!=='string'||!authorization.length)return noAuth;
     if(!plain(req.body))return invalid;
     const body=req.body;
+    if(op.startsWith('support-lifecycle')){
+      // D1 SUPPORT_LIFECYCLE (migration 042). Tenant root only (the database refuses any other scope). No default: with no version, support grants are refused.
+      const extra=op==='support-lifecycle-request'?['suspension_mode','review_until']:op==='support-lifecycle-apply'?['request_id']:[];
+      if(!exact(body,['tenant_id','scope_id',...extra]))return invalid;
+      const b=body as Record<string,unknown>,t=b.tenant_id,sc=b.scope_id;
+      if(!isUuid(t)||!isUuid(sc))return invalid;
+      const life=deps.lifecycle;
+      try{
+        if(op==='support-lifecycle'){
+          if(!life?.supportLifecycle)return held;
+          const v=await life.supportLifecycle(authorization,t,sc);
+          const pub=(x:{settingId:string;versionNo:number;mode:string;effectiveFrom:Date})=>({setting_id:x.settingId,version_no:x.versionNo,suspension_mode:x.mode,effective_from:x.effectiveFrom.toISOString()});
+          return {status:200,body:{current:v.current?pub(v.current):null,versions:v.versions.map(pub),
+            requests:v.requests.map(r=>({request_id:r.requestId,suspension_mode:r.mode,state:r.state,at:r.at.toISOString()})),effect_refs:[]}};
+        }
+        if(op==='support-lifecycle-request'){
+          const until=when(b.review_until);
+          if(!['REVERSIBLE','TERMINAL'].includes(b.suspension_mode as string)||!until)return invalid;
+          if(!life?.requestSupportLifecycle)return held;
+          const r=await life.requestSupportLifecycle({authorization,tenantId:t,scopeId:sc,mode:b.suspension_mode as 'REVERSIBLE'|'TERMINAL',reviewUntil:until});
+          return {status:201,body:{request_id:r.requestId,effect_refs:[]}};
+        }
+        if(!isUuid(b.request_id))return invalid;
+        if(!life?.applySupportLifecycle)return held;
+        const r=await life.applySupportLifecycle({authorization,tenantId:t,scopeId:sc,requestId:b.request_id as string});
+        return {status:201,body:{setting_id:r.settingId,version_no:r.versionNo,suspension_mode:r.mode,effective_from:r.effectiveFrom.toISOString(),effect_refs:[]}};
+      }catch{return held;}
+    }
     if(op==='overview'){
       // Browse summary of one server-listed workspace: every registered action with its current state. Each action is summarised only after the
       // same READ authorization the single-action reads require; capabilities only steer which controls the browser shows (writes re-authorize).

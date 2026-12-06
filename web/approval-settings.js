@@ -81,6 +81,14 @@ export function mountApprovalSettings(root) {
     requestRegister: find('#lifecycle-request-register'), requestPublish: find('#lifecycle-request-publish'), approve: find('#lifecycle-approve'), reject: find('#lifecycle-reject'),
     register: find('#lifecycle-register'), suspend: find('#lifecycle-suspend'), resume: find('#lifecycle-resume'), revoke: find('#lifecycle-revoke')};
   let effective = null, events = [];
+  // D1 SUPPORT_LIFECYCLE (migration 042): what a site pause does to support access. No default: with no version in force support grants are
+  // refused. The browser only forwards the person's choice and references; review, quorum, binding and every refusal are the database's.
+  const sl = {form: find('#support-lifecycle-form'), state: find('#support-lifecycle-state'), versions: find('#support-lifecycle-versions'),
+    requests: find('#support-lifecycle-requests'), request: find('#support-lifecycle-request'), approve: find('#support-lifecycle-approve'),
+    reject: find('#support-lifecycle-reject'), apply: find('#support-lifecycle-apply')};
+  let support = null;   // {current, versions, requests} of the selected workspace, or null when not read or refused (then nothing is claimed)
+  const slValue = name => (sl.form && sl.form.elements[name] ? sl.form.elements[name].value.trim() : '');
+  const modeName = m => lang && lang.has('supportModeName.' + m) ? lang.t('supportModeName.' + m) : String(m);
   const lcValue = name => (lc.form && lc.form.elements[name] ? lc.form.elements[name].value.trim() : '');
   const actionKey = () => (form.elements.action_key ? form.elements.action_key.value.trim() : '');
   const say = key => { message = key; show(); };
@@ -161,6 +169,20 @@ export function mountApprovalSettings(root) {
           currency: v.parameters.currency, amount: v.parameters.threshold_amount });
         historyList.append(item); }
     }
+    // Controls follow the caller's own capabilities when the overview listed them; otherwise all show and the server refuses what is not allowed.
+    const slCaps = overview ? new Set(overview.capabilities) : null, canConfigure = !slCaps || slCaps.has('ConfigureSupportLifecycle'),
+      canReview = !slCaps || slCaps.has('ReviewAction');
+    if (sl.form) sl.form.hidden = !live || !support || overviewLoading || (!canConfigure && !canReview);
+    for (const node of [sl.request, sl.apply]) if (node) node.hidden = !canConfigure;
+    for (const node of [sl.approve, sl.reject]) if (node) node.hidden = !canReview;
+    for (const node of [sl.request, sl.approve, sl.reject, sl.apply]) if (node) node.disabled = !live || busy || !support;
+    if (sl.state) sl.state.hidden = !support;
+    if (sl.state && lang && support) sl.state.textContent = support.current
+      ? lang.t('slCurrent', { mode: modeName(support.current.suspension_mode), version: String(support.current.version_no), from: support.current.effective_from })
+      : lang.t('slNotConfigured');
+    for (const [node, rows, line] of [[sl.versions, support?.versions ?? [], v => lang.t('slVersionLine', { version: String(v.version_no), mode: modeName(v.suspension_mode), from: v.effective_from })],
+      [sl.requests, support?.requests ?? [], r => lang.t('slRequestLine', { mode: modeName(r.suspension_mode), state: String(r.state), at: r.at })]])
+      if (node) { node.replaceChildren(); if (lang) for (const row of rows) { const item = document.createElement('li'); item.textContent = line(row); node.append(item); } }
     if (!lang) return;
     if (message) { output.textContent = lang.t(message); return; }
     if (last === null) return;
@@ -219,6 +241,44 @@ export function mountApprovalSettings(root) {
     queuedRun = run; refreshTail = run; show();
     return run;
   };
+  // Support lifecycle calls carry only the workspace and their own fields (the server refuses any other field).
+  const slPost = async (op, extra) => {
+    const target = selected();
+    if (!session || !target) return { status: 0, body: null };
+    try { const reply = await session.post(op, { tenant_id: target.tenant_id, scope_id: target.scope_id, ...extra }); return reply && typeof reply.status === 'number' ? reply : { status: 0, body: null }; }
+    catch { return { status: 0, body: null }; }
+  };
+  const isMode = m => m === 'REVERSIBLE' || m === 'TERMINAL';
+  const loadSupport = async () => {
+    const target = selected();
+    const reply = await slPost('support-lifecycle', {});
+    if (selected() !== target) return;
+    const b = reply.status === 200 ? reply.body : null;
+    const row = v => v && typeof v === 'object' && isMode(v.suspension_mode) && Number.isInteger(v.version_no) && typeof v.effective_from === 'string';
+    support = b && Array.isArray(b.versions) && b.versions.every(row) && (b.current === null || row(b.current)) && Array.isArray(b.requests)
+      && b.requests.every(r => r && isMode(r.suspension_mode) && typeof r.state === 'string' && typeof r.at === 'string' && typeof r.request_id === 'string') ? b : null;
+    show();
+  };
+  const slCall = async (op, extra) => {
+    if (busy) return null;
+    busy = true; show();
+    try { return await slPost(op, extra); } finally { busy = false; }
+  };
+  if (sl.request) sl.request.addEventListener('click', async () => {
+    const mode = sl.form?.elements.suspension_mode?.value ?? '';
+    if (!isMode(mode)) return say('settingsHeld');
+    const reply = await slCall('support-lifecycle-request', { suspension_mode: mode, review_until: slValue('review_until') });
+    if (reply?.status === 201 && typeof reply.body?.request_id === 'string') { sl.form.elements.request_id.value = reply.body.request_id; await loadSupport(); say('slRequested'); } else say('settingsHeld');
+  });
+  // A vote on a support lifecycle request uses the ordinary review route; the reviewer is the verified subject and the quorum the stored one.
+  for (const [node, decision] of [[sl.approve, 'APPROVE'], [sl.reject, 'REJECT']]) if (node) node.addEventListener('click', async () => {
+    const reply = await slCall('vote', { action_key: 'ConfigureSupportLifecycle', request_id: slValue('request_id'), decision, reason: slValue('reason') });
+    if (reply?.status === 201 && typeof reply.body?.decision_id === 'string') { await loadSupport(); say('lcVoted'); } else say('settingsHeld');
+  });
+  if (sl.apply) sl.apply.addEventListener('click', async () => {
+    const reply = await slCall('support-lifecycle-apply', { request_id: slValue('request_id') });
+    if (reply?.status === 201 && isMode(reply.body?.suspension_mode)) { await loadSupport(); say('slApplied'); } else say('settingsHeld');
+  });
   // Load the browse summary of the selected workspace, fill the action list and open the first action. On refusal the free-entry view stays.
   const loadOverview = async () => {
     const target = selected();
@@ -230,6 +290,7 @@ export function mountApprovalSettings(root) {
     try { reply = await session.post('overview', { tenant_id: target.tenant_id, scope_id: target.scope_id }); } catch { reply = null; }
     if (selected() !== target) return;
     overviewLoading = false;
+    void loadSupport();
     const body = reply?.status === 200 ? reply.body : null;
     if (!body || !Array.isArray(body.actions) || !Array.isArray(body.capabilities) || !body.actions.every(a => a && typeof a.action_key === 'string' && validActionKey(a.action_key))) return show();
     overview = { actions: body.actions, capabilities: body.capabilities.filter(c => typeof c === 'string') };
@@ -284,7 +345,7 @@ export function mountApprovalSettings(root) {
   form.addEventListener('submit', event => event.preventDefault());
   check.addEventListener('click', () => { message = null; last = validateApprovalSettings(read(), { allowAlternative }); show(); });
   form.addEventListener('input', () => { last = null; message = null; show(); });
-  if (workspace) workspace.addEventListener('change', () => { loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; message = null; show(); void loadOverview(); });
+  if (workspace) workspace.addEventListener('change', () => { loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; support = null; message = null; show(); void loadOverview(); });
   if (actionSelect) actionSelect.addEventListener('change', () => {
     if (!form.elements.action_key) return;
     form.elements.action_key.value = actionSelect.value; loaded = false; status = null; versions = []; effective = null; events = []; message = null; show(); void refresh();
@@ -309,7 +370,7 @@ export function mountApprovalSettings(root) {
     render(nextLang) { lang = nextLang; show(); },
     connect(next) {
       session = next && isWorkspaceList(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
-      loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; message = null;
+      loaded = false; allowAlternative = false; status = null; versions = []; effective = null; events = []; support = null; message = null;
       if (workspace) {
         workspace.replaceChildren();
         (session?.workspaces ?? []).forEach((w, index) => { const option = document.createElement('option'); option.value = String(index);

@@ -8,6 +8,8 @@
 //   * no implicit IMG inheritance: a new tenant sees no scope, authority, site, support access or data of a synthetic IMG tenant that
 //     really has a site and a support grant;
 //   * every write is bound to a recorded decision of the same actor, action and tenant root.
+// Since migration 042 GrantSupport needs a configured support lifecycle mode (D1, no default): each tenant that grants support first gets an
+// approval-settings route policy and a REVERSIBLE configuration through the real reviewed pipeline (tests/b02-synthetic-harness.mjs).
 // SYNTHETIC principals, tenants and evidence in a throwaway database. Usage: node tests/b02-exit-postgres.mjs <unix-socket-dir> <database>
 import assert from 'node:assert/strict';
 import {randomUUID as uuid} from 'node:crypto';
@@ -15,16 +17,27 @@ import {setTimeout as sleep} from 'node:timers/promises';
 import postgres from 'postgres';
 import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {DAY,seedPlan,world} from './lib-settings-flow.mjs';
+import {createApprovalSettingsService} from '../src/approval-settings.ts';
+import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../src/restricted-runtime-postgres.ts';
+import {ROUTE_ROLES,supportHarness} from './b02-synthetic-harness.mjs';
 
 const [socketDir,database]=process.argv.slice(2);
 const admin=postgres({host:socketDir,user:'postgres',database,max:2,onnotice:()=>{}});
-const P={maker:uuid(),owner:uuid(),staff:uuid(),admin2:uuid(),support:uuid(),support2:uuid(),imgOwner:uuid(),newOwner:uuid(),outsider:uuid()};
+const P={maker:uuid(),owner:uuid(),staff:uuid(),admin2:uuid(),support:uuid(),support2:uuid(),imgOwner:uuid(),newOwner:uuid(),outsider:uuid(),
+  req:uuid(),sign:uuid(),rev1:uuid(),rev2:uuid(),publisher:uuid(),adopter:uuid()};
+const ROUTE=['req','sign','rev1','rev2','publisher','adopter'];
 const PLAN=uuid(),results={};
 const {seedEvidence}=makeFixtures(admin,P.maker);
 const run=uuid().slice(0,8),W='c10_ex_w_'+run;
 await admin.unsafe(`CREATE ROLE ${W} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer`);
 const conn=(o={})=>postgres({host:socketDir,user:W,database,max:1,onnotice:()=>{},...o});
-const w=conn(),w2=conn({max:2}),wDhaka=conn({connection:{TimeZone:'Asia/Dhaka'}});
+const w=conn(),w2=conn({max:2}),wDhaka=conn({connection:{TimeZone:'Asia/Dhaka'}}),wSettings=conn({max:2});
+const verify=async a=>typeof a==='string'&&a.startsWith('sub:')?a.slice(4):null,tok=k=>'sub:synthetic-'+k;
+const rt={store:createRestrictedSettingsStore(wSettings,verify),authority:createRestrictedSettingsAuthority(wSettings,verify),life:createRestrictedLifecycle(wSettings,verify)};
+const service=createApprovalSettingsService(rt.store,rt.authority);
+// D1 (042): a route policy at the tenant root, then REVERSIBLE configured through request -> independent review -> apply (the 038 behaviour).
+const reversible=async(Wd,owner='owner')=>{const H=supportHarness({admin,rt,service,seedEvidence,tok,P,A:Wd,who:{...ROUTE_ROLES,owner}});
+  await H.routePolicy();return (await H.configure('REVERSIBLE')).mode;};
 const S=k=>'synthetic-'+k;
 const err=async p=>{try{await p;return 'OK';}catch(e){return e.code??String(e.message);}};
 const errMsg=async p=>{try{await p;return 'OK';}catch(e){return `${e.code}:${e.message}`;}};
@@ -35,8 +48,8 @@ const tally=rows=>{rows[0].replayed?replays++:writes++;return rows;};
 const expectCodes=(got,want,what)=>{assert.deepEqual(got,want,what);return got;};
 
 await seedPlan(admin,P,PLAN);
-const A=await world(admin,P,PLAN,'a',['owner','staff','admin2','support','support2']);  // the tenant under test
-const IMG=await world(admin,P,PLAN,'img',['imgOwner']);                                 // a synthetic "IMG" tenant
+const A=await world(admin,P,PLAN,'a',['owner','staff','admin2','support','support2',...ROUTE]);  // the tenant under test
+const IMG=await world(admin,P,PLAN,'img',['imgOwner',...ROUTE]);                                // a synthetic "IMG" tenant
 const N=await world(admin,P,PLAN,'new',['newOwner']);                                   // a new tenant (administrator fixture)
 
 // Legal entity, business and BUSINESS scope through the same fixture shape as tests/business_scope.sql (synthetic, all guards on).
@@ -68,6 +81,7 @@ const evA=await seedEvidence(A.T,A.R,new Date(Date.now()-3600_000),{key:'site-pl
 const evA2=await seedEvidence(A.T,A.R,new Date(Date.now()-3600_000),{key:'site-review',body:'{"review":true}'});
 const evA3=await seedEvidence(A.T,A.R,new Date(Date.now()-3600_000),{key:'site-recon',body:'{"recon":true}'});
 const evI=await seedEvidence(IMG.T,IMG.R,new Date(Date.now()-3600_000),{key:'img-consent'});
+results.support_lifecycle={A:await reversible(A),IMG:await reversible(IMG,'imgOwner')};
 
 // The synthetic IMG tenant really has a site and a support grant for the same support principal (so the inheritance proof can fail).
 const [imgSite]=tally(await w`SELECT * FROM api.create_site(${S('imgOwner')},${IMG.T},${IMG.R},${BI.B},'IMG shop','SHOP',${live()},'IMG-1','k-img-site')`);
@@ -223,7 +237,10 @@ tally(await grant('admin2',{principal:P.support2,key:'k-support-2'}));
 assert.equal((await check('ACTIVE_GRANT','support2')).allowed,true);
 await admin`UPDATE iam.authority_grant SET revoked_at=now() WHERE id=${admin2Support}`;
 assert.equal((await check('GRANTER_AUTHORITY_ENDED','support2')).allowed,false,'granter authority revoked');
-// Access ends when the granted scope stops being current.
+// Access ends when the granted scope stops being current. site2 is PAUSED (concurrent pause above): since 042 no grant is made on a paused site.
+const pausedSiteGrant=await errMsg(grant('owner',{scope:site2.site_scope_id,key:'k-support-3'}));
+assert.equal(pausedSiteGrant,'23514:support_site_not_active','no support grant on a paused site');
+tally(await resume('owner',{site:site2.site_id,key:'k-resume-site2'}));
 tally(await grant('owner',{scope:site2.site_scope_id,key:'k-support-3'}));
 assert.equal((await check('ACTIVE_GRANT','support',site2.site_scope_id)).allowed,true);
 await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE id=${site2.site_scope_id}`;
@@ -241,7 +258,7 @@ const grantImmut={
   update_grant:await err(admin`UPDATE sas.support_grant SET expires_at=expires_at+interval '1 day'`),
   delete_grant:await err(admin`DELETE FROM sas.support_grant`)};
 expectCodes(grantImmut,{delete_audit:'23514',truncate_audit:'23514',update_grant:'23514',delete_grant:'23514'},'support history append-only');
-results.support={grant_negatives:grantNeg,conflicts:grantConflicts,replay_other_session_time_zone:true,uniform_refusal_unaudited:uniform.length,
+results.support={grant_negatives:grantNeg,conflicts:grantConflicts,paused_site_grant:pausedSiteGrant,replay_other_session_time_zone:true,uniform_refusal_unaudited:uniform.length,
   audit:audit.map(a=>a.reason_code),history_append_only:grantImmut};
 
 // ---- 4. No implicit IMG inheritance for a new tenant ----
@@ -270,7 +287,8 @@ results.no_img_inheritance={workspaces_other_tenants:ws.c,refusals:img,support_i
 
 // ---- 4b. Independent re-review of 703406a: the five should-fix items, each in its own synthetic tenant state ----
 // A separate synthetic tenant keeps the pinned audit sequence of section 3 unchanged.
-const RR=await world(admin,P,PLAN,'rr',['owner','admin2','support','support2']);
+const RR=await world(admin,P,PLAN,'rr',['owner','admin2','support','support2',...ROUTE]);
+results.support_lifecycle.RR=await reversible(RR);
 for(const a of ['CreateSite','GrantSupport'])await RR.grant('owner',a);
 const rrAdminSup1=await RR.grant('admin2','GrantSupport');
 const evR=await seedEvidence(RR.T,RR.R,new Date(Date.now()-3600_000),{key:'rr-consent'});
@@ -391,5 +409,5 @@ const [dec]=await admin`SELECT count(*)::int AS c FROM iam.scope_decision WHERE 
 assert.deepEqual([bind.rows,bind.unbound,dec.c],[writes,0,writes+replays],'one decision per successful call; every write bound to its own decision');
 results.decisions={writes,replays,recorded:dec.c,unbound:bind.unbound};
 
-await Promise.all([w.end(),w2.end(),wDhaka.end()]);await admin.end();
+await Promise.all([w.end(),w2.end(),wDhaka.end(),wSettings.end()]);await admin.end();
 console.log(JSON.stringify({b02_exit_postgres:'pass',...results}));

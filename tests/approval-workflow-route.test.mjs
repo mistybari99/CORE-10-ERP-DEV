@@ -66,3 +66,32 @@ test('M041: a proposal without a valid reviewer count is held uniformly (403) an
   }
   assert.equal(calls.length,0);
 });
+test('support lifecycle (042 D1): read, request and apply run as the bearer, carry only their own fields, never a quorum, and refuse uniformly',async()=>{
+  seen.length=0;const at=new Date('2026-12-06T00:00:00Z');
+  const h=route(lifecycle({
+    async supportLifecycle(a,t,s){seen.push(['slr',{authorization:a,t,s}]);return {current:{settingId:u(20),versionNo:1,mode:'REVERSIBLE',effectiveFrom:at},
+      versions:[{settingId:u(20),versionNo:1,mode:'REVERSIBLE',effectiveFrom:at}],requests:[{requestId:u(21),mode:'TERMINAL',state:'SUBMITTED',at}]};},
+    async requestSupportLifecycle(i){seen.push(['slq',i]);return {requestId:u(21)};},
+    async applySupportLifecycle(i){seen.push(['sla',i]);return {settingId:u(22),versionNo:2,mode:'TERMINAL',effectiveFrom:at};}}));
+  const ws={tenant_id:T,scope_id:S};
+  let r=await post(h,'support-lifecycle',ws);
+  assert.deepEqual(r,{status:200,body:{current:{setting_id:u(20),version_no:1,suspension_mode:'REVERSIBLE',effective_from:at.toISOString()},
+    versions:[{setting_id:u(20),version_no:1,suspension_mode:'REVERSIBLE',effective_from:at.toISOString()}],
+    requests:[{request_id:u(21),suspension_mode:'TERMINAL',state:'SUBMITTED',at:at.toISOString()}],effect_refs:[]}});
+  r=await post(h,'support-lifecycle-request',{...ws,suspension_mode:'TERMINAL',review_until:UNTIL});assert.deepEqual([r.status,r.body.request_id],[201,u(21)]);
+  r=await post(h,'support-lifecycle-apply',{...ws,request_id:u(21)});assert.deepEqual([r.status,r.body.version_no,r.body.suspension_mode],[201,2,'TERMINAL']);
+  assert.ok(seen.every(([,i])=>i.authorization==='Bearer x'));
+  const q=seen.find(([k])=>k==='slq')[1];assert.deepEqual(Object.keys(q).sort(),['authorization','mode','reviewUntil','scopeId','tenantId']);
+  const n=seen.length;
+  for(const [op,body] of [['support-lifecycle',{...ws,action_key:ACTION}],['support-lifecycle',{tenant_id:T}],['support-lifecycle',{tenant_id:'x',scope_id:S}],
+    ['support-lifecycle-request',{...ws,suspension_mode:'DEFAULT',review_until:UNTIL}],['support-lifecycle-request',{...ws,suspension_mode:null,review_until:UNTIL}],
+    ['support-lifecycle-request',{...ws,suspension_mode:'TERMINAL'}],['support-lifecycle-request',{...ws,suspension_mode:'TERMINAL',review_until:'tomorrow'}],
+    ['support-lifecycle-request',{...ws,suspension_mode:'TERMINAL',review_until:UNTIL,quorum:1}],['support-lifecycle-apply',{...ws,request_id:'r'}],
+    ['support-lifecycle-apply',{...ws,request_id:u(21),suspension_mode:'REVERSIBLE'}],['support-lifecycle-x',ws]]){
+    const x=await post(h,op,body);assert.equal(x.status,op==='support-lifecycle-x'?403:400,`${op} ${JSON.stringify(body)}`);}
+  assert.equal(seen.length,n,'nothing reached the database');
+  // A refusal from the database and an absent capability are the same uniform 403.
+  const refusing=route(lifecycle({async supportLifecycle(){throw Object.assign(new Error('authority held'),{code:'42501'});}}));
+  for(const [op,body] of [['support-lifecycle',ws],['support-lifecycle-request',{...ws,suspension_mode:'REVERSIBLE',review_until:UNTIL}],['support-lifecycle-apply',{...ws,request_id:u(21)}]])
+    assert.deepEqual(await post(refusing,op,body),{status:403,body:{code:'held',effect_refs:[]}});
+});
