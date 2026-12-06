@@ -440,6 +440,10 @@
    "grant_reclassify": "23514",
    "grant_under_unknown_root": "42501",
    "key_under_copied_root": "42501",
+   "owner_binds_scope_in_own_context": "OK",
+   "owner_binds_scope_to_copied_grant": "23514",
+   "privileged_ownership_grant_copied": false,
+   "privileged_ownership_grant_own_context": true,
    "privileged_resolves_copied_grant": 0,
    "privileged_resolves_in_own_context": 1
   },

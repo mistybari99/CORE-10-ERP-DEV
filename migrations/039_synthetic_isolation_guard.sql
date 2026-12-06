@@ -24,7 +24,8 @@
 --     triggers (never directly), never updated or deleted. A trust row WITHOUT a classification row is invisible to the runtime.
 --   * SYNTHETIC_TEST keys need a SYNTHETIC root (closing the 030 gap where a SYNTHETIC_TEST key needed no live root) inside its live
 --     ceremony window, exactly as operational keys do.
---   * Use: the two trust resolvers (sas.platform_trust_key_active, sas.provisioning_authority_evidence) and c10_definer's row policies
+--   * Use: the trust resolvers (sas.platform_trust_key_active, sas.provisioning_authority_evidence, sas.current_ownership_grant), the
+--     owner write guards that bind rows to a platform grant (017/018), and c10_definer's row policies
 --     admit a row only if it is classified and its classification is operational or its own marker is live; key events and grant state
 --     changes are refused otherwise. Platform authority resolved from synthetic trust therefore fails closed for every caller, even if
 --     such rows reach a database by a restore (dead marker) or a trigger-less restore (no classification row).
@@ -145,7 +146,8 @@ CREATE FUNCTION sas.trust_row_classification(p_kind text, p_root uuid, p_previou
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE live uuid; c record;
 BEGIN
-    IF NOT has_table_privilege(current_user, 'foundation.synthetic_isolation_marker', 'SELECT') THEN   -- never classify blind
+    IF NOT has_table_privilege(current_user, 'foundation.synthetic_isolation_marker', 'SELECT')        -- never classify blind: no privilege,
+       OR row_security_active('foundation.synthetic_isolation_marker') THEN                            -- or forced row security hides the marker
         RAISE EXCEPTION 'trust rows can be written only by a role that can read the isolation marker' USING ERRCODE='42501';
     END IF;
     live := foundation.live_synthetic_marker();
@@ -170,20 +172,37 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION sas.trust_row_classification(text,uuid,uuid) FROM PUBLIC;
 
+-- The column that carries a row's lineage: ROOT -> previous_root_record_id, KEY/GRANT -> root_trust_record_id, key events -> key_ref.
+-- A row without that column (e.g. after a rename) is an error, never a silent NULL (which would read as operational).
+CREATE FUNCTION sas.trust_lineage_ref(p_row jsonb, p_column text) RETURNS uuid
+LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+    IF NOT p_row ? p_column THEN
+        RAISE EXCEPTION 'trust lineage column % is missing', p_column USING ERRCODE='42703';
+    END IF;
+    RETURN (p_row->>p_column)::uuid;
+END $$;
+REVOKE ALL ON FUNCTION sas.trust_lineage_ref(jsonb,text) FROM PUBLIC;
+
 CREATE FUNCTION sas.check_trust_classification() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE j jsonb := to_jsonb(NEW);
 BEGIN
-    PERFORM sas.trust_row_classification(TG_ARGV[0], (to_jsonb(NEW)->>'root_trust_record_id')::uuid, (to_jsonb(NEW)->>'previous_root_record_id')::uuid);
+    IF TG_ARGV[0]='ROOT' THEN PERFORM sas.trust_row_classification('ROOT', NULL, sas.trust_lineage_ref(j,'previous_root_record_id'));
+    ELSE PERFORM sas.trust_row_classification(TG_ARGV[0], sas.trust_lineage_ref(j,'root_trust_record_id'), NULL);
+    END IF;
     RETURN NEW;
 END $$;
 -- Trust rows are written only by the migration owner (the offline ceremony path); no runtime role holds INSERT on them or on the
 -- classification table, so a runtime role cannot reach these triggers at all.
 CREATE FUNCTION sas.record_trust_classification() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE j jsonb := to_jsonb(NEW);
 BEGIN
     INSERT INTO sas.trust_isolation_class (record_id,record_kind,isolation_marker_id,classified_at)
-    VALUES (NEW.id, TG_ARGV[0], sas.trust_row_classification(TG_ARGV[0], (to_jsonb(NEW)->>'root_trust_record_id')::uuid,
-                                                              (to_jsonb(NEW)->>'previous_root_record_id')::uuid), clock_timestamp());
+    VALUES (NEW.id, TG_ARGV[0], CASE WHEN TG_ARGV[0]='ROOT' THEN sas.trust_row_classification('ROOT', NULL, sas.trust_lineage_ref(j,'previous_root_record_id'))
+                                     ELSE sas.trust_row_classification(TG_ARGV[0], sas.trust_lineage_ref(j,'root_trust_record_id'), NULL) END,
+            clock_timestamp());
     RETURN NULL;
 END $$;
 REVOKE ALL ON FUNCTION sas.check_trust_classification(), sas.record_trust_classification() FROM PUBLIC;
@@ -225,7 +244,7 @@ REVOKE ALL ON FUNCTION sas.trust_row_usable(uuid,text) FROM PUBLIC;
 CREATE FUNCTION sas.require_usable_trust() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
-    IF NOT sas.trust_row_usable(CASE TG_ARGV[0] WHEN 'KEY' THEN (to_jsonb(NEW)->>'key_ref')::uuid ELSE NEW.id END, TG_ARGV[0]) THEN
+    IF NOT sas.trust_row_usable(CASE TG_ARGV[0] WHEN 'KEY' THEN sas.trust_lineage_ref(to_jsonb(NEW),'key_ref') ELSE NEW.id END, TG_ARGV[0]) THEN
         RAISE EXCEPTION 'synthetic trust is usable only inside its own live isolation context' USING ERRCODE='42501';
     END IF;
     RETURN NEW;
@@ -278,6 +297,67 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
           'authority_evidence_digest',g.authority_evidence_digest)) FROM grants g),'[]'::jsonb))
     FROM caller c
 $$;
+
+-- The remaining grant readers and owner write guards (017/018) require a usable classification too: no privileged caller reads, and
+-- no owner binds a new or changed row to, a grant whose synthetic marker is dead. Bodies are otherwise the 017/018 definitions.
+CREATE OR REPLACE FUNCTION sas.current_ownership_grant(p_id uuid) RETURNS jsonb
+LANGUAGE sql STABLE STRICT SET search_path=pg_catalog AS $$
+    SELECT jsonb_build_object('record',to_jsonb(g)-'authority_evidence_digest' ||
+           jsonb_build_object('valid_from',sas.platform_instant(g.valid_from),'valid_to',sas.platform_instant(g.valid_to)),
+           'authority_evidence_digest',g.authority_evidence_digest)
+    FROM sas.platform_authority_grant g JOIN iam.principal p ON p.id=g.principal_id
+    WHERE g.id=p_id AND p.state='ACTIVE' AND g.state='ACTIVE' AND sas.trust_row_usable(g.id,'GRANT')
+      AND g.valid_from<=statement_timestamp() AND statement_timestamp()<g.valid_to
+      AND NOT EXISTS (SELECT FROM sas.platform_authority_grant other
+          WHERE other.id<>g.id AND other.principal_id=g.principal_id AND other.capability_key=g.capability_key
+            AND other.scope_kind=g.scope_kind AND other.tenant_id IS NOT DISTINCT FROM g.tenant_id
+            AND other.state='ACTIVE' AND other.valid_from<=statement_timestamp()
+            AND (other.valid_to IS NULL OR statement_timestamp()<other.valid_to))
+$$;
+CREATE OR REPLACE FUNCTION sas.check_owned_scope_grant() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM sas.platform_authority_grant
+                   WHERE id=NEW.authority_grant_id AND scope_kind='PLATFORM' AND tenant_id IS NULL AND sas.trust_row_usable(id,'GRANT')) THEN
+        RAISE EXCEPTION 'exact platform registrar grant required' USING ERRCODE='23514';
+    END IF;
+    IF TG_OP='UPDATE' AND ((to_jsonb(NEW)-'state') IS DISTINCT FROM (to_jsonb(OLD)-'state')
+       OR (OLD.state='RETIRED' AND NEW.state <> OLD.state)) THEN
+        RAISE EXCEPTION 'registered scope identity or retirement is immutable' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE OR REPLACE FUNCTION sas.check_owned_review_grant() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM sas.platform_authority_grant g
+                   JOIN sas.activation_scope_registry s ON s.id=NEW.scope_ref
+                   JOIN sas.platform_authority_grant registrar ON registrar.id=s.authority_grant_id
+                   WHERE g.id=NEW.authority_grant_id AND g.principal_id=NEW.reviewer_principal_id
+                     AND g.scope_kind='PLATFORM' AND g.tenant_id IS NULL
+                     AND registrar.principal_id <> g.principal_id
+                     AND sas.trust_row_usable(g.id,'GRANT') AND sas.trust_row_usable(registrar.id,'GRANT')) THEN
+        RAISE EXCEPTION 'independent platform review grant required' USING ERRCODE='23514';
+    END IF;
+    IF TG_OP='UPDATE' AND ((to_jsonb(NEW)-'decision') IS DISTINCT FROM (to_jsonb(OLD)-'decision')
+       OR (OLD.decision <> NEW.decision AND (NEW.decision <> 'REVOKED' OR OLD.decision <> 'APPROVED'))) THEN
+        RAISE EXCEPTION 'review identity or terminal decision is immutable' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE OR REPLACE FUNCTION sas.guard_owned_portfolio() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM sas.platform_authority_grant WHERE id=NEW.registrar_grant_id
+                   AND scope_kind='PLATFORM' AND tenant_id IS NULL AND sas.trust_row_usable(id,'GRANT')) THEN
+        RAISE EXCEPTION 'portfolio requires platform registrar' USING ERRCODE='23514';
+    END IF;
+    IF TG_OP='UPDATE' AND ((to_jsonb(OLD)-'state') IS DISTINCT FROM (to_jsonb(NEW)-'state')
+       OR OLD.state='RETIRED' AND NEW.state<>'RETIRED' OR OLD.state='CERTIFIED' AND NEW.state='PROPOSED') THEN
+        RAISE EXCEPTION 'portfolio custody is immutable' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+END $$;
 
 -- ---------------------------------------------------------------- use: the restricted runtime sees synthetic trust only under its live marker
 GRANT EXECUTE ON FUNCTION foundation.synthetic_provisioner_oid(), foundation.live_synthetic_marker(), foundation.isolation_usable(uuid), sas.trust_row_usable(uuid,text) TO c10_definer;

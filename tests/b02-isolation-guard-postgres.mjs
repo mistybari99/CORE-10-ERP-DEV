@@ -170,6 +170,13 @@ results.cross_scope = {
     grant_under_unknown_root: await code(b`INSERT INTO sas.platform_authority_grant (id,principal_id,capability_key,scope_kind,valid_from,valid_to,state,authority_evidence_digest,root_trust_record_id)
         VALUES (${uuid()},${sRoot.rootPrincipal},${CAP},'PLATFORM',now()-interval '1 hour',now()+interval '1 day','ACTIVE',${h('c')},${uuid()})`),
     grant_reclassify: await code(a`UPDATE sas.trust_isolation_class SET isolation_marker_id=NULL WHERE record_id=${grant}`),
+    // The ownership-grant reader and the owner write guards (017/018) follow the classification too (paired with the own-context positive).
+    privileged_ownership_grant_copied: (await b`SELECT sas.current_ownership_grant(${grant}) IS NOT NULL AS r`)[0].r,
+    privileged_ownership_grant_own_context: (await a`SELECT sas.current_ownership_grant(${grant}) IS NOT NULL AS r`)[0].r,
+    owner_binds_scope_to_copied_grant: await code(b`INSERT INTO sas.activation_scope_registry (id,scope_key,scope_kind,authority_grant_id,state) VALUES (${uuid()},${'copied-' + run},'PLATFORM',${grant},'ACTIVE')`),
+    owner_binds_scope_in_own_context: await code(a.begin(async tx => {
+        await tx`INSERT INTO sas.activation_scope_registry (id,scope_key,scope_kind,authority_grant_id,state) VALUES (${uuid()},${'own-' + run},'PLATFORM',${grant},'ACTIVE')`;
+        throw Object.assign(new Error('rollback'), {code: 'OK'}); })),
 };
 
 // ---- the provenance LABEL is not the boundary: an OPERATIONAL-labelled key under a synthetic root, enrolled -> independently verified
