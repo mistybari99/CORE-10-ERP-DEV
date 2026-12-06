@@ -63,10 +63,10 @@
   },
   "b02_exit_postgres": "pass",
   "decisions": {
-   "recorded": 26,
+   "recorded": 27,
    "replays": 6,
    "unbound": 0,
-   "writes": 20
+   "writes": 21
   },
   "no_img_inheritance": {
    "inherited_rows": 0,
@@ -81,7 +81,7 @@
    "workspaces_other_tenants": 0
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/160",
+   "fk_unvalidated_over_total": "0/241",
    "owner_acl_policy_census_equal": true,
    "restricted_behaviour_after_restore": true,
    "row_census_equal": true
@@ -230,8 +230,14 @@
     "truncate_audit": "23514",
     "update_grant": "23514"
    },
+   "paused_site_grant": "23514:support_site_not_active",
    "replay_other_session_time_zone": true,
    "uniform_refusal_unaudited": 6
+  },
+  "support_lifecycle": {
+   "A": "REVERSIBLE",
+   "IMG": "REVERSIBLE",
+   "RR": "REVERSIBLE"
   }
  },
  "enforcement_postgres": {
@@ -997,6 +1003,7 @@
     "request-publish",
     "request-register",
     "status",
+    "support-lifecycle",
     "vote"
    ],
    "proposed": true,
@@ -1180,7 +1187,7 @@
   },
   "restore": {
    "bindings_restored": true,
-   "fk_unvalidated_over_total": "0/228",
+   "fk_unvalidated_over_total": "0/241",
    "key_delete": "refused",
    "required": "t",
    "restored_binding_usable": "0",
@@ -1239,13 +1246,228 @@
     "settings_append": "42501:authority held"
    },
    "not_covered": {},
-   "refused_at_guard": 33,
+   "refused_at_guard": 38,
    "replay_next_transaction": "42501",
    "required": true,
    "same_token_new_transaction": 1,
-   "subject_functions": 36,
+   "subject_functions": 41,
    "unbound_workspaces_reader": "42501",
    "unbound_workspaces_writer": "42501"
+  }
+ },
+ "support_site_close_postgres": {
+  "audit_codes": [
+   "ACTIVE_GRANT",
+   "REVOKED",
+   "SITE_PAUSED"
+  ],
+  "close": {
+   "access_after_close": "REVOKED",
+   "business_close_after_site_closed": "OK",
+   "business_close_with_open_site": "23514",
+   "close_again": "23514:site_state_does_not_allow_close",
+   "definer_ends_business_scope_rows": "0",
+   "delete_scope": "23514:closed_site_scope_is_final",
+   "foreign_review": "23503:evidence_reference_not_in_tenant",
+   "from_active": "CLOSED",
+   "from_paused": "CLOSED",
+   "grant_on_closed_site": "23503:support_scope_not_current_in_tenant",
+   "grant_revoked": {
+    "cause": "SITE_CLOSED",
+    "event": "CLOSE",
+    "v": null
+   },
+   "history_append_only": "23514",
+   "no_authority": "42501:authority held",
+   "not_live": "23514:effective_time_not_live",
+   "pause_after_close": "23514:site_state_does_not_allow_pause",
+   "paused_access": "SITE_PAUSED",
+   "paused_grant_kept": null,
+   "paused_grant_revoked": {
+    "cause": "SITE_CLOSED",
+    "event": "CLOSE",
+    "v": null
+   },
+   "reason_required": "23514:site_close_reason_required",
+   "reconciliation_required": "23514:site_reconciliation_required",
+   "reextend_scope": "23514:closed_site_scope_is_final",
+   "replay": true,
+   "resume_after_close": "23514:site_state_does_not_allow_resume",
+   "review_required": "23503:evidence_reference_not_in_tenant",
+   "scope_ended": true,
+   "state": "CLOSED",
+   "switch_back": {
+    "mode": "REVERSIBLE",
+    "version_no": 3
+   },
+   "version_conflict": "23514:site_version_conflict",
+   "version_required": "23514:site_expected_version_required"
+  },
+  "configure": {
+   "applied": {
+    "mode": "REVERSIBLE",
+    "version_no": 1
+   },
+   "apply_again": "23514:support_lifecycle_request_used",
+   "apply_before_approval": "23514:review_request_unknown",
+   "apply_by_other_configurer": "42501:authority held",
+   "apply_other_tenant": "23514:review_request_unknown",
+   "apply_without_authority": "42501:authority held",
+   "business_scope": "42501:authority held",
+   "mode_invalid": "23514:support_lifecycle_mode_invalid",
+   "mode_null": "23514:support_lifecycle_mode_invalid",
+   "no_authority": "42501:authority held",
+   "one_vote": "SUBMITTED",
+   "payload_keys": [
+    "family_key",
+    "suspension_mode"
+   ],
+   "read": {
+    "current": {
+     "mode": "REVERSIBLE",
+     "version_no": 1
+    },
+    "open_requests": [
+     [
+      "TERMINAL",
+      "SUBMITTED"
+     ]
+    ],
+    "versions": 1
+   },
+   "read_by_reviewer": "REVERSIBLE",
+   "read_without_authority": "42501",
+   "request_unchanged": "23514:support_lifecycle_unchanged",
+   "requester_votes": "23514:the requester cannot review their own request",
+   "required": 2,
+   "route_quorum": 2,
+   "same_reviewer_twice": "23505",
+   "stated_quorum_equal": "OK",
+   "stated_quorum_other": "23514:review_quorum_mismatch",
+   "two_votes": "APPROVED",
+   "unknown_subject": "42501:authority held"
+  },
+  "db_guard": {
+   "delete": "23514",
+   "direct_grant_unbound": "23514:a support grant must bind the support lifecycle version in force when it is granted",
+   "direct_grant_wrong_mode": "23514:a support grant must bind the support lifecycle version in force when it is granted",
+   "direct_insert_reused_request": "23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest version",
+   "direct_insert_unapproved_request": "23514:a support lifecycle version requires its own approved, independently reviewed request extending the newest version",
+   "grant_bound": {
+    "m": "REVERSIBLE",
+    "v": 1
+   },
+   "request_payload_extra_key": "23514:ConfigureSupportLifecycle request requires exactly the SUPPORT_LIFECYCLE family, a mode, the prior setting, the tenant root and the requester's current authority",
+   "truncate": "0A000",
+   "update": "23514"
+  },
+  "legacy": {
+   "after_resume": "ACTIVE_GRANT",
+   "before": "ACTIVE_GRANT",
+   "bound": {
+    "m": null,
+    "v": null
+   },
+   "configured_mode": "TERMINAL",
+   "revoked_by_pause": null,
+   "while_paused": "SITE_PAUSED"
+  },
+  "not_configured": {
+   "grant_site": "23514:support_lifecycle_not_configured",
+   "grant_tenant_root": "23514:support_lifecycle_not_configured",
+   "other_tenant_grant": "23514:support_lifecycle_not_configured",
+   "read_current": null,
+   "request_without_route_policy": "23514:review_route_unavailable"
+  },
+  "reversible": {
+   "after_resume": "ACTIVE_GRANT",
+   "before": "ACTIVE_GRANT",
+   "bound": {
+    "m": "REVERSIBLE",
+    "v": 1
+   },
+   "grant_on_paused_site": "23514:support_site_not_active",
+   "pause": "PAUSED",
+   "resume": "ACTIVE",
+   "revoked_by_pause": null,
+   "while_paused": "SITE_PAUSED"
+  },
+  "revoke": {
+   "after_pause_resume": "REVOKED",
+   "already_revoked": "23514:support_grant_already_revoked",
+   "cause": "CONSENT_WITHDRAWN",
+   "history_append_only": {
+    "delete": "23514",
+    "truncate": "23514",
+    "update": "23514"
+   },
+   "no_authority": "42501:authority held",
+   "other_tenant_grant": "23503:support_grant_not_in_tenant",
+   "reader_after_commit": "REVOKED",
+   "reader_waited_for_commit": true,
+   "reason_required": "23514:support_revocation_reason_required",
+   "replay": true,
+   "replay_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "replay_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "unknown_grant": "23503:support_grant_not_in_tenant"
+  },
+  "roles": {
+   "c10_app_reader": {
+    "internal": 0,
+    "public_writers": 0,
+    "tables": 0
+   },
+   "c10_app_writer": {
+    "internal": 0,
+    "public_writers": 5,
+    "tables": 0
+   },
+   "definer_owned": 6,
+   "forced_rls": 2,
+   "security_definer_outside_api": 3,
+   "writer_reads_table": "42501"
+  },
+  "switch": {
+   "after_resume": {
+    "reversible": "ACTIVE_GRANT",
+    "terminal": "REVOKED"
+   },
+   "applied": {
+    "mode": "TERMINAL",
+    "version_no": 2
+   },
+   "before_pause": {
+    "reversible": "ACTIVE_GRANT",
+    "terminal": "ACTIVE_GRANT"
+   },
+   "new_grant_binds": {
+    "m": "TERMINAL",
+    "v": 2
+   },
+   "open_grant_keeps": {
+    "m": "REVERSIBLE",
+    "v": 1
+   },
+   "regrant_access": "ACTIVE_GRANT",
+   "regrant_after_terminal": {
+    "m": "TERMINAL",
+    "v": 2
+   },
+   "requester_cannot_review": "23514",
+   "reviewer_without_authority": "42501",
+   "revocations": {
+    "reversible": null,
+    "terminal": {
+     "cause": "SITE_PAUSED",
+     "event": "PAUSE",
+     "v": 2
+    }
+   },
+   "stale_request": "23514:support_lifecycle_stale",
+   "while_paused": {
+    "reversible": "SITE_PAUSED",
+    "terminal": "REVOKED"
+   }
   }
  },
  "trust_anchor_postgres": {
