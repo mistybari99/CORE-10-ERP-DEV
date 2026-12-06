@@ -19,16 +19,20 @@
 --     claim success without durable receipt"; R02 04 DAG B02: "Resource cost policy and disabled defaults only; provider measurement and
 --     upgrade/migration receipt certification B11".
 --
+--
 -- Branches.
 --   * Platform-owner / resource-steward branch: the ONLY branch. Every writer resolves the verified subject's synthetic platform authority
---     (api._synthetic_platform_actor): an ACTIVE, finite PLATFORM grant for the exact capability under the current head root ceremony, where
---     root, key and grant are classified SYNTHETIC under THIS database's live M039 isolation marker. Without a live marker (Protected DEV,
---     production, any restored copy) every writer refuses uniformly (42501 authority held); operational root trust stays HELD.
+--     (api._synthetic_platform_actor): an ACTIVE, finite PLATFORM grant for the exact capability, issued under the current head root
+--     ceremony (newest usable ESTABLISH/ROTATE/RECOVER record in effect, root and witness ACTIVE, the actor neither of them), where that root
+--     record and the grant are classified SYNTHETIC under THIS database's live M039 isolation marker. No platform trust key is consulted on
+--     this path (no key-signed assertion is involved). Without a live marker (Protected DEV, production, any restored copy) every writer
+--     refuses uniformly (42501 authority held); operational root trust stays HELD.
 --   * Tenant-administrator branch: NOT APPLICABLE with authority. The resource budget is infrastructure-wide (no tenant column, "no invented
 --     tenant_id", "under platform owner authorization"); a tenant root grant named SetResourceMode/EvaluateResourceBudget confers nothing and
 --     the caller gets the same uniform refusal as anyone else.
 --   * Provider measurement (B11) is HELD: measurement evidence rows exist only as synthetic fixtures written by the database owner inside an
---     armed database (sas.resource_measurement_evidence); no runtime role can write one, and none is usable outside its live marker.
+--     armed database (sas.resource_measurement_evidence, bound to one project); no runtime role can write one, and none is usable outside
+--     its live marker.
 --
 -- Configurable decision R1 RESOURCE_DEGRADATION policy (per platform; versioned; NO DEFAULT):
 --   * Options: warn_at_pct < restrict_at_pct < critical_at_pct (whole percent of the ACTUAL measured quota, each 1..99), the freshness window
@@ -36,27 +40,36 @@
 --     (required_reviewer_count 1..20). The 60/80/90 figures of the source are a proposal, not a default.
 --   * No default: until a policy version is applied, EvaluateResourceBudget refuses (23514 resource_policy_not_configured), so no budget
 --     receipt and no mode can exist; enforcement reads "no explicit budget" (optional work HELD, see the effect table).
---   * Change path: request (ConfigureResourcePolicy) -> independent platform review (ReviewAction at platform scope; never the requester,
---     never the root or witness) by at least GREATEST(the proposed count, the count in force) approvals and no rejection -> apply by the
---     requester while the prior version it names is still the newest. Every row is append-only and refused by the database unless it is the
---     outcome of exactly that chain.
+--   * Change path: request (ConfigureResourcePolicy; review window at most 30 days, a cap this migration sets because no house rule bounds a
+--     request window) -> independent platform review (ReviewAction at platform scope; never the requester, never the root or witness) inside
+--     the window by at least GREATEST(the proposed count, the count in force) approvals and no rejection -> apply by the requester before the
+--     review window closes (an approval is not a standing licence; refusal resource_policy_review_window_closed) while the prior version it
+--     names is still the newest. Every row is append-only and refused by the database unless it is the outcome of exactly that chain.
 --   * Effect: every new budget receipt binds the policy version in force when it is evaluated (its recommended mode is derived with those
---     thresholds and is never re-derived); SetResourceMode judges freshness with the version in force when the mode is set. Existing receipts
---     and modes are not re-decided by a switch; a switch applies to evaluations made after it.
---   * Mandatory floors (not switches): unknown/stale measurements are never zero (they recommend UNAVAILABLE), usage >= quota recommends
---     UNAVAILABLE, a mode is never set below its receipt's recommendation, a mode never rests on older evidence than the mode it replaces,
---     export is never throttled, mandatory work is held only by UNAVAILABLE, no purchase/provider/payment effect, append-only history.
+--     thresholds and is never re-derived); SetResourceMode and enforcement judge freshness with the version in force at that instant.
+--     Existing receipts and modes are not re-decided by a switch; a switch applies to evaluations made after it.
+--   * Mandatory floors (not switches): unknown/stale measurements are never zero (they recommend UNAVAILABLE); a receipt with no MEASURED
+--     metric recommends UNAVAILABLE; usage >= quota recommends UNAVAILABLE; evidence is bound to its project and time (recorded at or after
+--     the window end and within the freshness window before the measurement); a mode is set only on the NEWEST receipt of its project and
+--     never below that receipt's recommendation; the same mode may be re-affirmed only on a newer receipt; enforcement applies the most
+--     severe recommendation of every fresh receipt newer than the mode's own receipt (newer evidence takes effect at once, never waits for a
+--     mode change); export is never throttled; no purchase/provider/payment effect; append-only history.
+-- Open Owner decision (disclosed, not implemented): whether a SetResourceMode change needs independent review. This migration records a
+-- mode change on the platform SetResourceMode authority alone (no review), as the source contract states it.
 --
 -- Effect table (sas.resource_mode_effect; read by later enforcement through sas.resource_admission):
---   mode         OPTIONAL work   MANDATORY work   EXPORT
---   (none/stale) HELD            ADMIT*           ADMIT      * mandatory follows the recorded mode even when stale; no mode = ADMIT
+--   level        OPTIONAL work   MANDATORY work   EXPORT
 --   NORMAL       ADMIT           ADMIT            ADMIT
 --   WARN         WARN            ADMIT            ADMIT      WARN = admitted with a visible warning
 --   RESTRICTED   HELD            ADMIT            ADMIT
 --   CRITICAL     HELD            WARN             ADMIT
 --   UNAVAILABLE  HELD            HELD             ADMIT      explicit unavailable/held state; nothing claims success
---   Side effects: none (no purchase, no provider call, no deletion, no tenant change). No-effect: tenants, entitlements, plans, history.
---   No existing writer is changed by this migration: enforcement points that call sas.resource_admission are later work (disclosed).
+--   OPTIONAL work is judged at the most severe of the recorded mode and the recommendation of every fresh receipt at least as new as the
+--   mode's receipt; no mode, or no fresh receipt, holds it. MANDATORY work is judged ONLY on the evidence: the recommendation of the
+--   project's newest receipt (the last known one when it is stale); a mode set above the evidence constrains optional work only; no receipt
+--   admits it (no explicit budget). Side effects: none (no purchase, no provider call, no deletion, no tenant change). No-effect: tenants,
+--   entitlements, plans, history. No existing writer is changed by this migration: enforcement points that call sas.resource_admission are
+--   later work (disclosed).
 
 -- 0. Synthetic platform authority (shared with M047). Invoker check of one grant, then the subject-taking resolver.
 -- Standard-SQL bodies are bound at creation (as in M039), so the restricted definer reads the live marker without USAGE on schema foundation.
@@ -115,9 +128,13 @@ BEGIN
     RETURN QUERY SELECT pid, gid, sas.live_isolation_marker();
 END $$;
 
--- 1. Synthetic measurement evidence (fixture-only; verified provider measurement is B11 and HELD).
+-- 1. Synthetic measurement evidence (fixture-only; verified provider measurement is B11 and HELD). Each evidence object belongs to exactly one
+-- project (environment, provider, project_ref) and is usable only for that project's metrics.
 CREATE TABLE sas.resource_measurement_evidence (
     id uuid PRIMARY KEY,
+    environment text NOT NULL CHECK (environment COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
+    provider text NOT NULL CHECK (provider COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
+    project_ref text NOT NULL CHECK (project_ref COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
     content_hash char(64) NOT NULL CHECK (content_hash COLLATE "C" ~ '^[0-9a-f]{64}$'),
     media_type text NOT NULL CHECK (media_type COLLATE "C" ~ '^[A-Za-z0-9_.:/+-]{1,160}$'),
     object_bytes bytea NOT NULL CHECK (octet_length(object_bytes) BETWEEN 1 AND 1048576),
@@ -162,7 +179,7 @@ CREATE TABLE sas.resource_policy_request (
     created_at timestamptz NOT NULL CHECK (isfinite(created_at)),
     valid_until timestamptz NOT NULL CHECK (isfinite(valid_until)),
     idempotency_key text NOT NULL UNIQUE CHECK (idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
-    CHECK (valid_until > created_at)
+    CHECK (valid_until > created_at AND valid_until <= created_at + interval '30 days')   -- review window cap (no house rule bounds one)
 );
 CREATE TABLE sas.resource_policy_review (
     id uuid PRIMARY KEY,
@@ -272,7 +289,8 @@ END $$;
 REVOKE ALL ON FUNCTION sas.require_resource_policy_review() FROM PUBLIC;
 
 -- Every writer: a version exists only as the outcome of its own fully approved, unrejected, unused request, applied by its requester with
--- current authority, extending exactly the newest version, never effective before its last approval or in the future.
+-- current authority before the request's review window closes, extending exactly the newest version, never effective before its last
+-- approval or in the future.
 CREATE FUNCTION sas.require_reviewed_resource_policy() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE r sas.resource_policy_request; prev sas.resource_degradation_policy := sas.resource_policy_newest(); n integer; last_at timestamptz;
@@ -280,6 +298,10 @@ BEGIN
     SELECT * INTO r FROM sas.resource_policy_request x WHERE x.id=NEW.request_id;
     SELECT count(*), max(v.reviewed_at) INTO n, last_at FROM sas.resource_policy_review v
      WHERE v.request_id=NEW.request_id AND v.decision='APPROVE' AND v.reviewer_id<>r.requested_by AND v.reviewed_at<r.valid_until;
+    -- applied while the review window the reviewers approved is still open (an approval is not a standing licence)
+    IF r.id IS NOT NULL AND NEW.effective_from > r.valid_until THEN
+        RAISE EXCEPTION 'resource_policy_review_window_closed' USING ERRCODE='23514';
+    END IF;
     IF r.id IS NULL OR n < r.required_reviewer_count
        OR EXISTS (SELECT FROM sas.resource_policy_review v WHERE v.request_id=r.id AND v.decision='REJECT')
        OR r.payload IS DISTINCT FROM sas.resource_policy_payload(NEW.warn_at_pct,NEW.restrict_at_pct,NEW.critical_at_pct,NEW.max_measurement_age_minutes,
@@ -335,8 +357,11 @@ REVOKE ALL ON FUNCTION sas.resource_mode_rank(text) FROM PUBLIC;
 
 -- NULL when the metrics are a valid measurement set for this instant, else the reason. Strict: only the contract keys; a measured metric carries
 -- usage and quota; an UNKNOWN/STALE/NOT_APPLICABLE one carries neither (an unknown value can never be read as zero); unique metric keys;
--- window_start < window_end <= measured_at; every evidence_ref is usable synthetic measurement evidence of this database.
-CREATE FUNCTION sas.resource_metrics_problem(p_metrics jsonb, p_measured_at timestamptz) RETURNS text
+-- window_start < window_end <= measured_at; every evidence_ref is usable synthetic measurement evidence of this database, of THIS project,
+-- recorded no earlier than its metric's window end and no earlier than the freshness window before the measurement (old evidence cannot be
+-- re-dated into a fresh receipt), and not in the future.
+CREATE FUNCTION sas.resource_metrics_problem(p_metrics jsonb, p_environment text, p_provider text, p_project_ref text, p_measured_at timestamptz,
+                                             p_max_age_minutes integer) RETURNS text
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE m jsonb; ws timestamptz; we timestamptz; keys text[] := '{}';
 BEGIN
@@ -360,11 +385,15 @@ BEGIN
         EXCEPTION WHEN OTHERS THEN RETURN 'window'; END;
         IF NOT isfinite(ws) OR NOT isfinite(we) OR ws >= we OR we > p_measured_at THEN RETURN 'window'; END IF;
         IF NOT EXISTS (SELECT FROM sas.resource_measurement_evidence e WHERE e.id=(m->>'evidence_ref')::uuid
-                         AND sas.isolation_usable(e.isolation_marker_id) AND e.recorded_at <= clock_timestamp()) THEN RETURN 'evidence'; END IF;
+                         AND sas.isolation_usable(e.isolation_marker_id) AND e.recorded_at <= clock_timestamp()
+                         AND (e.environment, e.provider, e.project_ref) = (p_environment, p_provider, p_project_ref)) THEN RETURN 'evidence'; END IF;
+        IF p_max_age_minutes IS NULL OR NOT EXISTS (SELECT FROM sas.resource_measurement_evidence e WHERE e.id=(m->>'evidence_ref')::uuid
+                         AND e.recorded_at >= we AND e.recorded_at >= p_measured_at - make_interval(mins => p_max_age_minutes)) THEN
+            RETURN 'evidence_time'; END IF;
     END LOOP;
     RETURN NULL;
 END $$;
-REVOKE ALL ON FUNCTION sas.resource_metrics_problem(jsonb,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION sas.resource_metrics_problem(jsonb,text,text,text,timestamptz,integer) FROM PUBLIC;
 
 -- Normalized metrics: ordered by metric_key (the payload and evidence hashes are independent of the caller's order).
 CREATE FUNCTION sas.resource_metrics_normal(p_metrics jsonb) RETURNS jsonb
@@ -374,10 +403,13 @@ $$;
 REVOKE ALL ON FUNCTION sas.resource_metrics_normal(jsonb) FROM PUBLIC;
 
 -- The recommended mode under one policy version: the most severe metric. UNKNOWN/STALE -> UNAVAILABLE (never zero); usage >= quota ->
--- UNAVAILABLE (hard quota); otherwise the percentage of the actual quota against the configured thresholds; NOT_APPLICABLE adds nothing.
+-- UNAVAILABLE (hard quota); otherwise the percentage of the actual quota against the configured thresholds; NOT_APPLICABLE adds nothing;
+-- a set with no MEASURED metric at all -> UNAVAILABLE (nothing was measured, so nothing is known to be safe).
 CREATE FUNCTION sas.resource_recommended_mode(p_metrics jsonb, p_policy sas.resource_degradation_policy) RETURNS text
 LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
-    SELECT CASE max(r) WHEN 0 THEN 'NORMAL' WHEN 1 THEN 'WARN' WHEN 2 THEN 'RESTRICTED' WHEN 3 THEN 'CRITICAL' WHEN 4 THEN 'UNAVAILABLE' END
+    SELECT CASE WHEN p_policy.id IS NULL THEN NULL
+                WHEN NOT EXISTS (SELECT FROM jsonb_array_elements(p_metrics) m WHERE m->>'measurement_status'='MEASURED') THEN 'UNAVAILABLE'
+                ELSE CASE max(r) WHEN 0 THEN 'NORMAL' WHEN 1 THEN 'WARN' WHEN 2 THEN 'RESTRICTED' WHEN 3 THEN 'CRITICAL' WHEN 4 THEN 'UNAVAILABLE' END END
       FROM (SELECT CASE
                 WHEN p_policy.id IS NULL THEN NULL
                 WHEN m->>'measurement_status' IN ('UNKNOWN','STALE') THEN 4
@@ -407,7 +439,7 @@ LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE rp sas.resource_degradation_policy := sas.resource_policy_at(NEW.created_at);
 BEGIN
     IF rp.id IS NULL OR NEW.policy_id IS DISTINCT FROM rp.id
-       OR sas.resource_metrics_problem(NEW.usage_metrics, NEW.measured_at) IS NOT NULL
+       OR sas.resource_metrics_problem(NEW.usage_metrics, NEW.environment, NEW.provider, NEW.project_ref, NEW.measured_at, rp.max_measurement_age_minutes) IS NOT NULL
        OR NEW.usage_metrics IS DISTINCT FROM sas.resource_metrics_normal(NEW.usage_metrics)
        OR NEW.resource_mode IS DISTINCT FROM sas.resource_recommended_mode(NEW.usage_metrics, rp)
        OR NEW.evidence_hash IS DISTINCT FROM sas.resource_evidence_hash(NEW.environment,NEW.provider,NEW.project_ref,NEW.measured_at,NEW.usage_metrics)
@@ -457,13 +489,24 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
 $$;
 REVOKE ALL ON FUNCTION sas.resource_mode_in_force(text,text,text,timestamptz) FROM PUBLIC;
 
--- Every writer: the exact project of a usable receipt, the next version after exactly the newest one, a changed mode never below the receipt's
--- recommendation, evidence never older than the mode it replaces, the receipt fresh under the policy in force, current SetResourceMode authority.
+-- The project's newest usable receipt (by measurement instant) evaluated by an instant; none = never evaluated.
+CREATE FUNCTION sas.resource_newest_receipt(p_environment text, p_provider text, p_project_ref text, p_at timestamptz) RETURNS sas.resource_budget
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+    SELECT b FROM sas.resource_budget b WHERE b.environment=p_environment AND b.provider=p_provider AND b.project_ref=p_project_ref
+       AND b.created_at<=p_at AND sas.isolation_usable(b.isolation_marker_id) ORDER BY b.measured_at DESC LIMIT 1
+$$;
+REVOKE ALL ON FUNCTION sas.resource_newest_receipt(text,text,text,timestamptz) FROM PUBLIC;
+
+-- Every writer: the NEWEST usable receipt of the project (no cherry-picking an older favourable one), the next version after exactly the newest
+-- one, a mode never below that receipt's recommendation, the same mode only re-affirmed on a newer receipt, evidence never older than the mode
+-- it replaces, the receipt fresh under the policy in force, current SetResourceMode authority.
 CREATE FUNCTION sas.require_resource_mode() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE b sas.resource_budget; prev sas.resource_mode_history; pb sas.resource_budget; rp sas.resource_degradation_policy := sas.resource_policy_at(NEW.created_at);
+        nb sas.resource_budget;
 BEGIN
     SELECT * INTO b FROM sas.resource_budget x WHERE x.id=NEW.budget_receipt_id;
+    nb := sas.resource_newest_receipt(NEW.environment, NEW.provider, NEW.project_ref, NEW.created_at);
     SELECT * INTO prev FROM sas.resource_mode_history h WHERE h.environment=NEW.environment AND h.provider=NEW.provider AND h.project_ref=NEW.project_ref
      ORDER BY h.version DESC LIMIT 1;
     SELECT * INTO pb FROM sas.resource_budget x WHERE x.id=prev.budget_receipt_id;
@@ -471,12 +514,13 @@ BEGIN
        OR (NEW.environment, NEW.provider, NEW.project_ref) IS DISTINCT FROM (b.environment, b.provider, b.project_ref)
        OR NEW.version <> coalesce(prev.version,0)+1 OR NEW.previous_id IS DISTINCT FROM prev.id
        OR sas.resource_mode_rank(NEW.resource_mode) < sas.resource_mode_rank(b.resource_mode)
-       OR NEW.resource_mode = prev.resource_mode
+       OR nb.id IS DISTINCT FROM b.id
+       OR (NEW.resource_mode = prev.resource_mode AND b.measured_at <= pb.measured_at)
        OR (pb.id IS NOT NULL AND b.measured_at < pb.measured_at)
        OR b.measured_at < NEW.created_at - make_interval(mins => rp.max_measurement_age_minutes)
        OR NEW.created_at < b.created_at OR NEW.created_at > clock_timestamp() OR NEW.created_at < clock_timestamp() - interval '5 seconds'
        OR NOT sas.synthetic_platform_grant_current(NEW.platform_grant_id, NEW.actor_id, 'SetResourceMode', NULL, NEW.created_at) THEN
-        RAISE EXCEPTION 'a resource mode needs a fresh usable receipt of the project, the next version, a mode never below the evidence and current platform authority'
+        RAISE EXCEPTION 'a resource mode needs the newest fresh usable receipt of the project, the next version, a mode never below the evidence and current platform authority'
             USING ERRCODE='23514';
     END IF;
     RETURN NEW;
@@ -496,19 +540,31 @@ LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
 $$;
 REVOKE ALL ON FUNCTION sas.resource_mode_effect(text,text) FROM PUBLIC;
 
+-- Enforcement read. EXPORT: always ADMIT. MANDATORY: judged only on the evidence: the recommendation of the project's newest receipt (the
+-- last known one when it is stale); none = ADMIT (no explicit budget). OPTIONAL: no mode, no policy or no fresh receipt at least as new as
+-- the mode's receipt = HELD; otherwise the most severe of the recorded mode and every such fresh receipt's recommendation (newer evidence
+-- takes effect at once). Unknown work class or instant = HELD.
 CREATE FUNCTION sas.resource_admission(p_environment text, p_provider text, p_project_ref text, p_work_class text, p_at timestamptz) RETURNS text
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
-DECLARE h sas.resource_mode_history; b sas.resource_budget; rp sas.resource_degradation_policy;
+DECLARE h sas.resource_mode_history; hb sas.resource_budget; nb sas.resource_budget; rp sas.resource_degradation_policy; lvl integer;
 BEGIN
     IF p_work_class IS NULL OR p_work_class NOT IN ('OPTIONAL','MANDATORY','EXPORT') OR p_at IS NULL OR NOT isfinite(p_at) THEN RETURN 'HELD'; END IF;
     IF p_work_class = 'EXPORT' THEN RETURN 'ADMIT'; END IF;
+    IF p_work_class = 'MANDATORY' THEN
+        nb := sas.resource_newest_receipt(p_environment, p_provider, p_project_ref, p_at);
+        RETURN CASE WHEN nb.id IS NULL THEN 'ADMIT' ELSE sas.resource_mode_effect(nb.resource_mode, 'MANDATORY') END;
+    END IF;
     h := sas.resource_mode_in_force(p_environment, p_provider, p_project_ref, p_at);
-    IF h.id IS NULL THEN RETURN CASE p_work_class WHEN 'MANDATORY' THEN 'ADMIT' ELSE 'HELD' END; END IF;
-    IF p_work_class = 'MANDATORY' THEN RETURN sas.resource_mode_effect(h.resource_mode, 'MANDATORY'); END IF;
-    SELECT * INTO b FROM sas.resource_budget x WHERE x.id=h.budget_receipt_id;
     rp := sas.resource_policy_at(p_at);
-    IF rp.id IS NULL OR b.id IS NULL OR b.measured_at < p_at - make_interval(mins => rp.max_measurement_age_minutes) THEN RETURN 'HELD'; END IF;
-    RETURN sas.resource_mode_effect(h.resource_mode, 'OPTIONAL');
+    IF h.id IS NULL OR rp.id IS NULL THEN RETURN 'HELD'; END IF;
+    SELECT * INTO hb FROM sas.resource_budget x WHERE x.id=h.budget_receipt_id;
+    SELECT max(sas.resource_mode_rank(b.resource_mode)) INTO lvl FROM sas.resource_budget b
+     WHERE b.environment=p_environment AND b.provider=p_provider AND b.project_ref=p_project_ref AND b.created_at<=p_at
+       AND sas.isolation_usable(b.isolation_marker_id) AND b.measured_at >= hb.measured_at
+       AND b.measured_at >= p_at - make_interval(mins => rp.max_measurement_age_minutes);
+    IF hb.id IS NULL OR lvl IS NULL THEN RETURN 'HELD'; END IF;
+    lvl := GREATEST(lvl, sas.resource_mode_rank(h.resource_mode));
+    RETURN sas.resource_mode_effect(CASE lvl WHEN 0 THEN 'NORMAL' WHEN 1 THEN 'WARN' WHEN 2 THEN 'RESTRICTED' WHEN 3 THEN 'CRITICAL' ELSE 'UNAVAILABLE' END, 'OPTIONAL');
 END $$;
 REVOKE ALL ON FUNCTION sas.resource_admission(text,text,text,text,timestamptz) FROM PUBLIC;
 
@@ -561,7 +617,8 @@ BEGIN
        OR NOT (p_warn_at_pct BETWEEN 1 AND 99 AND p_warn_at_pct < p_restrict_at_pct AND p_restrict_at_pct < p_critical_at_pct AND p_critical_at_pct <= 99)
        OR p_max_measurement_age_minutes NOT BETWEEN 1 AND 10080 OR p_required_reviewer_count NOT BETWEEN 1 AND 20 THEN
         RAISE EXCEPTION 'resource_policy_invalid' USING ERRCODE='23514'; END IF;
-    IF p_valid_until IS NULL OR NOT isfinite(p_valid_until) OR p_valid_until <= at THEN RAISE EXCEPTION 'resource_policy_request_window_invalid' USING ERRCODE='23514'; END IF;
+    IF p_valid_until IS NULL OR NOT isfinite(p_valid_until) OR p_valid_until <= at OR p_valid_until > at + interval '30 days' THEN
+        RAISE EXCEPTION 'resource_policy_request_window_invalid' USING ERRCODE='23514'; END IF;
     IF cur.id IS NOT NULL AND (cur.warn_at_pct, cur.restrict_at_pct, cur.critical_at_pct, cur.max_measurement_age_minutes, cur.required_reviewer_count)
                               = (p_warn_at_pct, p_restrict_at_pct, p_critical_at_pct, p_max_measurement_age_minutes, p_required_reviewer_count) THEN
         RAISE EXCEPTION 'resource_policy_unchanged' USING ERRCODE='23514'; END IF;
@@ -601,7 +658,8 @@ BEGIN
         CASE WHEN p_decision='REJECT' THEN 'REJECTED' WHEN n >= r.required_reviewer_count THEN 'APPROVED' ELSE 'PENDING' END;
 END $$;
 
--- Apply: the requester, with current authority, once, after the quorum approved and nobody rejected, while the prior version is still the newest.
+-- Apply: the requester, with current authority, once, after the quorum approved and nobody rejected, before the review window closes, while
+-- the prior version is still the newest.
 CREATE FUNCTION api.apply_resource_policy(p_subject text, p_request uuid)
 RETURNS TABLE (policy_id uuid, version_no integer, effective_from timestamptz)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -622,6 +680,8 @@ BEGIN
         RAISE EXCEPTION 'resource_policy_not_approved' USING ERRCODE='23514'; END IF;
     cur := sas.resource_policy_newest();
     IF r.prior_policy_id IS DISTINCT FROM cur.id THEN RAISE EXCEPTION 'resource_policy_stale' USING ERRCODE='23514'; END IF;
+    -- an approval is not a standing licence: applied only while the review window the reviewers approved is open
+    IF at > r.valid_until THEN RAISE EXCEPTION 'resource_policy_review_window_closed' USING ERRCODE='23514'; END IF;
     INSERT INTO sas.resource_degradation_policy (id,version_no,warn_at_pct,restrict_at_pct,critical_at_pct,max_measurement_age_minutes,required_reviewer_count,
                                                  supersedes_id,request_id,actor_id,platform_grant_id,isolation_marker_id,effective_from)
       VALUES (pid,coalesce(cur.version_no,0)+1,(r.payload->>'warn_at_pct')::int,(r.payload->>'restrict_at_pct')::int,(r.payload->>'critical_at_pct')::int,
@@ -651,8 +711,9 @@ BEGIN
       SELECT 'REQUEST'::text, r.id, NULL::integer, (r.payload->>'warn_at_pct')::int, (r.payload->>'restrict_at_pct')::int, (r.payload->>'critical_at_pct')::int,
              (r.payload->>'max_measurement_age_minutes')::int, r.required_reviewer_count,
              CASE WHEN EXISTS (SELECT FROM sas.resource_policy_review v WHERE v.request_id=r.id AND v.decision='REJECT') THEN 'REJECTED'
+                  WHEN r.valid_until < clock_timestamp() THEN 'EXPIRED'        -- an expired request can no longer be reviewed or applied
                   WHEN (SELECT count(*) FROM sas.resource_policy_review v WHERE v.request_id=r.id AND v.decision='APPROVE') >= r.required_reviewer_count THEN 'APPROVED'
-                  WHEN r.valid_until <= clock_timestamp() THEN 'EXPIRED' ELSE 'PENDING' END, r.created_at
+                  ELSE 'PENDING' END, r.created_at
         FROM sas.resource_policy_request r WHERE NOT EXISTS (SELECT FROM sas.resource_degradation_policy p WHERE p.request_id=r.id)
       ORDER BY 1 DESC, 3, 10;
 END $$;
@@ -672,8 +733,8 @@ BEGIN
     mx := CASE WHEN jsonb_typeof(p_usage_metrics)='array' THEN sas.resource_metrics_normal(p_usage_metrics) ELSE p_usage_metrics END;
     h := api._payload_hash(jsonb_build_object('action','EvaluateResourceBudget','environment',p_environment,'provider',p_provider,'project_ref',p_project_ref,
                                               'measured_at',api._instant(p_measured_at),'usage_metrics',mx));
-    PERFORM pg_advisory_xact_lock(hashtextextended('sas.resource_budget:'||coalesce(p_idempotency_key,''), 0));
-    PERFORM pg_advisory_xact_lock(hashtextextended('sas.resource_budget:'||coalesce(p_environment,'')||'/'||coalesce(p_provider,'')||'/'||coalesce(p_project_ref,''), 0));
+    PERFORM pg_advisory_xact_lock(hashtextextended('sas.resource_budget_key:'||coalesce(p_idempotency_key,''), 0));
+    PERFORM pg_advisory_xact_lock(hashtextextended('sas.resource_budget_project:'||jsonb_build_array(p_environment,p_provider,p_project_ref)::text, 0));
     at := clock_timestamp();
     SELECT * INTO prior FROM sas.resource_budget b WHERE b.idempotency_key=p_idempotency_key
         OR (b.environment=p_environment AND b.provider=p_provider AND b.project_ref=p_project_ref AND b.measured_at=p_measured_at)
@@ -692,7 +753,7 @@ BEGIN
     IF rp.id IS NULL THEN RAISE EXCEPTION 'resource_policy_not_configured' USING ERRCODE='23514'; END IF;
     IF p_measured_at IS NULL OR NOT isfinite(p_measured_at) OR p_measured_at > at THEN RAISE EXCEPTION 'resource_measured_at_invalid' USING ERRCODE='23514'; END IF;
     IF p_measured_at < at - make_interval(mins => rp.max_measurement_age_minutes) THEN RAISE EXCEPTION 'resource_measurement_not_fresh' USING ERRCODE='23514'; END IF;
-    why := sas.resource_metrics_problem(mx, p_measured_at);
+    why := sas.resource_metrics_problem(mx, p_environment, p_provider, p_project_ref, p_measured_at, rp.max_measurement_age_minutes);
     IF why IS NOT NULL THEN RAISE EXCEPTION 'resource_metrics_invalid: %', why USING ERRCODE='23514'; END IF;
     rec := sas.resource_recommended_mode(mx, rp);
     INSERT INTO sas.resource_budget (id,version,created_at,environment,provider,project_ref,measured_at,usage_metrics,resource_mode,evidence_hash,policy_id,actor_id,
@@ -718,7 +779,7 @@ BEGIN
                                               'expected_version',p_expected_version));
     SELECT * INTO b FROM sas.resource_budget x WHERE x.id=p_budget_receipt;
     IF b.id IS NULL THEN RAISE EXCEPTION 'resource_budget_receipt_unknown' USING ERRCODE='23503'; END IF;
-    PERFORM pg_advisory_xact_lock(hashtextextended('sas.resource_mode:'||b.environment||'/'||b.provider||'/'||b.project_ref, 0));
+    PERFORM pg_advisory_xact_lock(hashtextextended('sas.resource_mode_project:'||jsonb_build_array(b.environment,b.provider,b.project_ref)::text, 0));
     PERFORM pg_advisory_xact_lock(hashtextextended('sas.resource_mode_key:'||coalesce(p_idempotency_key,''), 0));
     at := clock_timestamp();
     SELECT * INTO prior FROM sas.resource_mode_history x WHERE x.idempotency_key=p_idempotency_key;
@@ -735,11 +796,15 @@ BEGIN
     -- A stale or missing version is a business conflict (23514), not a serialization failure a driver would retry.
     IF p_expected_version IS NULL THEN RAISE EXCEPTION 'resource_mode_expected_version_required' USING ERRCODE='23514'; END IF;
     IF p_expected_version <> coalesce(prev.version,0) THEN RAISE EXCEPTION 'resource_mode_version_conflict' USING ERRCODE='23514'; END IF;
-    IF p_resource_mode = prev.resource_mode THEN RAISE EXCEPTION 'resource_mode_unchanged' USING ERRCODE='23514'; END IF;
-    -- Floors: never below what the evidence recommends; never resting on older evidence than the mode it replaces; fresh under the policy in force.
-    IF sas.resource_mode_rank(p_resource_mode) < sas.resource_mode_rank(b.resource_mode) THEN RAISE EXCEPTION 'resource_mode_below_evidence' USING ERRCODE='23514'; END IF;
     SELECT * INTO pb FROM sas.resource_budget x WHERE x.id=prev.budget_receipt_id;
+    -- the same mode is re-affirmed only on newer evidence (a refresh); otherwise it is not a change
+    IF p_resource_mode = prev.resource_mode AND b.measured_at <= pb.measured_at THEN RAISE EXCEPTION 'resource_mode_unchanged' USING ERRCODE='23514'; END IF;
+    -- Floors: only the project's NEWEST receipt (no older, more favourable one); never below what it recommends; never resting on older
+    -- evidence than the mode it replaces; fresh under the policy in force.
     IF pb.id IS NOT NULL AND b.measured_at < pb.measured_at THEN RAISE EXCEPTION 'resource_receipt_older_than_mode' USING ERRCODE='23514'; END IF;
+    IF (sas.resource_newest_receipt(b.environment, b.provider, b.project_ref, at)).id IS DISTINCT FROM b.id THEN
+        RAISE EXCEPTION 'resource_receipt_not_newest' USING ERRCODE='23514'; END IF;
+    IF sas.resource_mode_rank(p_resource_mode) < sas.resource_mode_rank(b.resource_mode) THEN RAISE EXCEPTION 'resource_mode_below_evidence' USING ERRCODE='23514'; END IF;
     rp := sas.resource_policy_at(at);
     IF rp.id IS NULL OR b.measured_at < at - make_interval(mins => rp.max_measurement_age_minutes) THEN RAISE EXCEPTION 'resource_receipt_not_fresh' USING ERRCODE='23514'; END IF;
     INSERT INTO sas.resource_mode_history (id,version,created_at,budget_receipt_id,resource_mode,actor_id,reason,environment,provider,project_ref,previous_id,policy_id,
@@ -748,13 +813,14 @@ BEGIN
     RETURN QUERY SELECT p_resource_mode, (coalesce(prev.version,0)+1)::integer, false;
 END $$;
 
--- Read: the project's recorded mode and what it admits now (platform resource authority only).
+-- Read: the project's recorded mode (with its receipt's recommendation), the newest receipt (whose freshness decides `stale`) and what the
+-- project admits now (platform resource authority only).
 CREATE FUNCTION api.resource_mode_status(p_subject text, p_environment text, p_provider text, p_project_ref text)
-RETURNS TABLE (resource_mode text, version integer, budget_receipt_id uuid, recommended_mode text, measured_at timestamptz, stale boolean,
-               optional_work text, mandatory_work text, export_work text)
+RETURNS TABLE (resource_mode text, version integer, budget_receipt_id uuid, recommended_mode text, newest_receipt_id uuid, newest_recommended_mode text,
+               measured_at timestamptz, stale boolean, optional_work text, mandatory_work text, export_work text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE ok boolean := false; c text; h sas.resource_mode_history; b sas.resource_budget; rp sas.resource_degradation_policy; at timestamptz;
+DECLARE ok boolean := false; c text; h sas.resource_mode_history; b sas.resource_budget; nb sas.resource_budget; rp sas.resource_degradation_policy; at timestamptz;
 BEGIN
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
@@ -765,9 +831,10 @@ BEGIN
     at := clock_timestamp();
     h := sas.resource_mode_in_force(p_environment, p_provider, p_project_ref, at);
     SELECT * INTO b FROM sas.resource_budget x WHERE x.id=h.budget_receipt_id;
+    nb := sas.resource_newest_receipt(p_environment, p_provider, p_project_ref, at);
     rp := sas.resource_policy_at(at);
-    RETURN QUERY SELECT h.resource_mode, h.version::integer, h.budget_receipt_id, b.resource_mode, b.measured_at,
-        (h.id IS NULL OR rp.id IS NULL OR b.measured_at < at - make_interval(mins => rp.max_measurement_age_minutes)),
+    RETURN QUERY SELECT h.resource_mode, h.version::integer, h.budget_receipt_id, b.resource_mode, nb.id, nb.resource_mode, nb.measured_at,
+        (nb.id IS NULL OR rp.id IS NULL OR nb.measured_at < at - make_interval(mins => rp.max_measurement_age_minutes)),
         sas.resource_admission(p_environment,p_provider,p_project_ref,'OPTIONAL',at), sas.resource_admission(p_environment,p_provider,p_project_ref,'MANDATORY',at),
         sas.resource_admission(p_environment,p_provider,p_project_ref,'EXPORT',at);
 END $$;
@@ -785,7 +852,8 @@ END $$;
 GRANT EXECUTE ON FUNCTION sas.synthetic_platform_grant_current(uuid,uuid,text,uuid,timestamptz), sas.stamp_synthetic_row(),
     sas.resource_policy_at(timestamptz), sas.resource_policy_newest(), sas.resource_policy_payload(integer,integer,integer,integer,integer,uuid),
     sas.require_resource_policy_request(), sas.require_resource_policy_review(), sas.require_reviewed_resource_policy(),
-    sas.resource_mode_rank(text), sas.resource_metrics_problem(jsonb,timestamptz), sas.resource_metrics_normal(jsonb),
+    sas.resource_mode_rank(text), sas.resource_metrics_problem(jsonb,text,text,text,timestamptz,integer), sas.resource_metrics_normal(jsonb),
     sas.resource_recommended_mode(jsonb,sas.resource_degradation_policy), sas.resource_evidence_hash(text,text,text,timestamptz,jsonb),
     sas.require_resource_budget(), sas.resource_mode_in_force(text,text,text,timestamptz), sas.require_resource_mode(),
-    sas.resource_mode_effect(text,text), sas.resource_admission(text,text,text,text,timestamptz) TO c10_definer;
+    sas.resource_mode_effect(text,text), sas.resource_admission(text,text,text,text,timestamptz),
+    sas.resource_newest_receipt(text,text,text,timestamptz) TO c10_definer;
