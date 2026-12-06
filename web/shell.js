@@ -161,7 +161,9 @@ selector.addEventListener('change',()=>{
   const first = lang === null;
   useProfile(selector.value);
   try { localStorage.setItem(STORAGE_KEY,profile); } catch { /* Keep the current document usable. */ }
-  if (first || showAvailability) void checkAccess();
+  // Translation never re-runs the access check (CR-MC04-LANGUAGE-MOBILE-STATE-EVIDENCE-01), not even on the held view:
+  // the held disclosure and the panel are re-rendered in place. Only the very first choice (neutral chooser) starts it.
+  if (first) void checkAccess();
   else render();
 });
 signIn.addEventListener('submit',async event=>{

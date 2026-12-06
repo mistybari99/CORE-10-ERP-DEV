@@ -134,12 +134,16 @@ def exercise_session_shell(directory, node, credentials):
                 restricted_page.get_by_role("button", name="Sign in", exact=True).click()
                 availability = restricted_page.locator("#availability")
                 expect(availability).to_be_visible()
+                # Switching language on the held view translates in place: no new access check is sent.
+                held_checks = []
+                restricted_page.on("request", lambda r: held_checks.append(r.url) if r.url.endswith("/api/v1/session") else None)
                 for language, heading in (("BN", "প্ল্যাটফর্ম চালু করা আপাতত স্থগিত"),
                                           ("ENG_BNG", "Platform Activation আপাতত স্থগিত"),
                                           ("EN", "Platform activation on hold")):
                     restricted_page.get_by_role("combobox").select_option(language)
                     expect(restricted_page.locator("#availability-title")).to_have_text(heading)
                     assert availability.locator("button, a, form").count() == 0
+                assert held_checks == [], held_checks
                 (directory / "retire-scope").touch()
                 deadline = time.monotonic() + 6
                 while not (directory / "scope-retired").exists():
