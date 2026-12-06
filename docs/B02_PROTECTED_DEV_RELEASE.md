@@ -293,3 +293,8 @@ switch, concurrency both orders, dead marker, operational root, restore with own
 item of the independent review of 99b44e3 (M1, S1-S3, C1-C3), including the resume / platform-renewal race in two sessions, both orders), `tests/b02-commercial-lifecycle-postgres.mjs` (its
 suspended-tenant renewal fixture now suspends through `api.platform_suspend_tenant` and resumes on a review registered after the suspension), and the subject-binding census (+4 subject functions,
 all refused at the verified-subject guard).
+
+Deferred (cosmetic, from the independent re-verification of d0872c7, which found no new must-fix or should-fix items):
+- **D-M045-01:** code running as `c10_definer` can still raise an ACTIVE tenant's version by exactly +1 with no lifecycle event, and can set `updated_at` freely. Neither moves a tenant into or out of SUSPENDED, and no definer function does either. Hardening: bind every definer version change to the latest event, and allow `updated_at` only to move forward.
+- **D-M045-02:** resume-review freshness relies on the `created_at` and provenance `recorded_at` values recorded by the evidence writer (owner-only). Hardening: also require that the artifact's `created_at` is no later than the resume time. This is disclosed with Owner question Q-2.
+- **D-M045-03:** `_tenant_transition` takes `FOR UPDATE` on the tenant row. Now that the advisory lock orders the resume/renewal race, `FOR NO KEY UPDATE` would be enough, and concurrent inserts into tables with a foreign key to the tenant would no longer wait.
