@@ -23,6 +23,7 @@
 import assert from 'node:assert/strict';
 import {createHash,randomUUID as uuid} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
+import util from 'node:util';
 import postgres from 'postgres';
 import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {createApprovalSettingsService,settingsArtifactBytes} from '../src/approval-settings.ts';
@@ -563,6 +564,15 @@ results.forced_rls=(await admin`SELECT count(*)::int n FROM pg_class c JOIN pg_n
   ('platform_command_review','synthetic_lane_transition','independent_provisioning','plan_publication','subscription_transition','platform_subscription_renewal','issuer_binding','platform_invoice',
    'platform_invoice_line','platform_settlement','issuer_posting_receipt') AND c.relrowsecurity AND c.relforcerowsecurity`)[0].n;
 
+{ // on a mismatch, name every differing leaf first (a full actual/expected dump is too long to survive a CI log tail)
+  const diff=(x,y,path,out)=>{
+    if(x!==null&&y!==null&&typeof x==='object'&&typeof y==='object'&&Array.isArray(x)===Array.isArray(y)){
+      for(const k of new Set([...Object.keys(x),...Object.keys(y)]))diff(x[k],y[k],path+'.'+k,out);
+    }else if(!util.isDeepStrictEqual(x,y))out.push(path+': got '+JSON.stringify(x)+' expected '+JSON.stringify(y));
+    return out;};
+  const d=diff(JSON.parse(JSON.stringify(results)),EXPECTED,'results',[]);
+  if(d.length)console.error('commercial lifecycle mismatch:\n'+d.join('\n'));
+}
 assert.deepEqual(results,EXPECTED);
 console.log(JSON.stringify(results));
 } finally {

@@ -405,5 +405,6 @@ if __name__=='__main__':
     try:
         print(json.dumps(suite(),indent=2))
     except subprocess.CalledProcessError as failure:  # surface the failing suite's own diagnostics (a captured stderr is otherwise lost)
-        print((failure.stderr or '')[-4000:], file=sys.stderr)
+        err = failure.stderr or ''
+        print(err if len(err) <= 8000 else err[:6000] + '\n...\n' + err[-2000:], file=sys.stderr)
         raise
