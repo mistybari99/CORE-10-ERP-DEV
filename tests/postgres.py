@@ -360,8 +360,9 @@ def run_suite(socket_dir):
             'required': sb("SELECT iam.subject_verification_required();"),
             'bindings_restored': int(sb("SELECT count(*) FROM iam.subject_binding;")) > 0,
             'restored_binding_usable': sb("SET ROLE c10_definer; SELECT count(*) FROM iam.subject_binding b WHERE b.xact_id=pg_current_xact_id() OR b.bound_at>=transaction_timestamp();"),
-            'unbound_call': psql("SET ROLE c10_app_writer; SELECT count(*) FROM api.workspaces('synthetic-owner');", db='b02_subject_restore', failure='subject is not verified in this transaction') and 'refused',
-            'key_delete': psql("DELETE FROM iam.subject_trust_key;", db='b02_subject_restore', failure='immutable except ACTIVE -> RETIRED') and 'refused',
+            # psql(..., failure=) asserts the refusal and its message; 'refused' is recorded only after that assertion holds.
+            'unbound_call': (psql("SET ROLE c10_app_writer; SELECT count(*) FROM api.workspaces('synthetic-owner');", db='b02_subject_restore', failure='subject is not verified in this transaction'), 'refused')[1],
+            'key_delete': (psql("DELETE FROM iam.subject_trust_key;", db='b02_subject_restore', failure='immutable except ACTIVE -> RETIRED'), 'refused')[1],
             'fk_unvalidated_over_total': sb(fk_state)}
         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
