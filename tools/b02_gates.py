@@ -1513,7 +1513,7 @@ register('resource_mode_postgres', [], {
  'writer_reads_table': '42501'})
 })
 
-# M047 platform-owner support branch (platform GrantSupport / RevokeSupport, tenant consent and withdrawal, one record per GrantSupport decision; the support suite's platform mode), pinned exactly.
+# M047 platform-owner support branch (platform GrantSupport / RevokeSupport, tenant consent and withdrawal, one record per GrantSupport decision; the support suite's platform mode; E-M047-01: a 045 resume of the tenant restores the REVERSIBLE platform-branch grant and keeps the TERMINAL one revoked), pinned exactly.
 register('support_platform_branch_postgres', [], {
     'unarmed': _eq({'consent_issued': True,
  'forged_platform_row': '23514:a support grant must bind the support lifecycle version in force when it is granted',
@@ -1772,8 +1772,13 @@ register('support_platform_branch_postgres', [], {
  'event': {'basis': 'COMMERCIAL', 'branch': 'PLATFORM', 'no_decision': True, 'tenant_class': 'INDEPENDENT'},
  'modes': 'REVERSIBLE,TERMINAL',
  'platform_grant_on_suspended_tenant': '23514:tenant_not_active',
+ 'resume': {'effects': 0, 'replayed': False, 'state': 'ACTIVE', 'version_next': True},
+ 'resume_event': {'branch': 'PLATFORM', 'by_platform_grant': True, 'kind': 'RESUME', 'resume_basis_kind': 'SUBSCRIPTION_TERM'},
+ 'resumed_access': {'reversible': 'ACTIVE_GRANT', 'terminal': 'REVOKED'},
+ 'resumed_revocations': {'reversible': 0, 'terminal': 1},
  'reversible_access': 'TENANT_NOT_ACTIVE',
  'reversible_revocations': 0,
+ 'subscription': 'ACTIVE',
  'suspend': {'effects': 1, 'state': 'SUSPENDED'},
  'tenant_a_class': 'INDEPENDENT',
  'tenant_class': 'INDEPENDENT',

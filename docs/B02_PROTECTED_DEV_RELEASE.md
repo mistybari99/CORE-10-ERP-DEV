@@ -363,4 +363,4 @@ Deferred (cosmetic):
 - **D-M047-02:** `sas.grant_support_decision_use.record_id`/`used_by` are not checked against an existing record, so code running as
   `c10_definer` could pre-claim a decision (denial of service only; a decision is never used twice). Hardening: a deferred constraint
   trigger that checks the named record exists.
-- **Residual:** 045 resume of a REVERSIBLE platform-branch grant is not exercised by any suite yet.
+- **E-M047-01 (closed by a test only):** the support suite's platform mode now covers a 045 resume of tenant C. Tenant C holds an ACTIVE FREE term from the native 044 writers. It is resumed with a tenant-specific ResumeTenant grant, a review registered after the suspension by neither actor, and one reconciliation. After the resume, the REVERSIBLE platform-branch grant answers ACTIVE_GRANT again without being re-issued and has no revocation row. The TERMINAL one stays REVOKED and keeps its single revocation row. No product code changed. The strict gate `support_platform_branch_postgres` is re-pinned.
