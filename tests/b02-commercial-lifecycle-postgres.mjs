@@ -557,6 +557,10 @@ su.tenant_state={state:tAfter.state,unchanged:tAfter.version===tBefore.version&&
   const [rs]=await w`SELECT * FROM api.resume_tenant(${S('resumer')},${I.T}::uuid,${live()},${rv}::uuid,${[rc]}::uuid[],${v}::bigint,'su-resume')`;
   assert.equal(rs.state,'ACTIVE');
 }
+{ // the cut must fall after the current (just renewed) term's start, also on a fast runner: wait until that start is 200 ms in the past
+  const cs=(await admin`SELECT max(term_start) t FROM sas.subscription_term_history WHERE subscription_id=${XL} AND term_start<=now()`)[0].t;
+  await sleep(Math.max(0,new Date(cs).getTime()+250-Date.now()));
+}
 su.xl_cancel=(await run1({sub:XL,tr:'CANCEL',plan:plans.freeA2,start:live(),end:oC.end,ver:3},'su-xl-c')).state;
 su.platform_replay_after_cancel=prShape((await prenew(oR,rvR,'pr-1'))[0]);
 results.suspended_tenant=su;
