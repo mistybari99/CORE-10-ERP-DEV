@@ -80,7 +80,7 @@ def exercise_settings_flow(directory, node, credentials):
                 sign_in(page, "proposer")
                 panel = load(page)
                 expect(panel.locator("#settings-state")).to_contain_text("Setup required")
-                for name in ("threshold_amount", "currency", "reviewer_role_keys", "expiry_minutes", "qualification_age_minutes"):
+                for name in ("threshold_amount", "currency", "reviewer_role_keys", "required_reviewer_count", "expiry_minutes", "qualification_age_minutes"):
                     expect(panel.locator(f"input[name={name}]")).to_have_value("")
                 expect(panel.locator('input[value="independent.not_required"]')).to_be_disabled()  # mandatory review cannot be waived
                 before = len(posts)
@@ -93,6 +93,7 @@ def exercise_settings_flow(directory, node, credentials):
                 panel.locator("input[name=reviewer_role_keys]").fill("fixture.reviewer")
                 panel.locator("input[name=expiry_minutes]").fill("45")
                 panel.locator("input[name=qualification_age_minutes]").fill("12")
+                panel.locator("input[name=required_reviewer_count]").fill("2")
                 panel.locator("#settings-submit").click()
                 expect(panel.locator("#settings-result")).to_contain_text("Proposal recorded")
                 expect(panel.locator("#settings-state")).to_contain_text("Proposed")
@@ -150,11 +151,13 @@ def exercise_settings_flow(directory, node, credentials):
                 panel = load(page)
                 expect(panel.locator("#settings-state")).to_contain_text("Proposed")
                 form = page.locator("#lifecycle-form")
-                fill(form, review_until=review_until(), quorum="0")
-                page.locator("#lifecycle-request-register").click()  # a zero quorum is refused
+                # M041: the form has no quorum input; the database derives the stage quorum (2) from the policy.
+                expect(form.locator("input[name=quorum]")).to_have_count(0)
+                fill(form, review_until="not-a-date")
+                page.locator("#lifecycle-request-register").click()  # an invalid review window is refused
                 expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 expect(form.locator("input[name=request_id]")).to_have_value("")
-                fill(form, quorum="2")
+                fill(form, review_until=review_until())
                 page.locator("#lifecycle-request-register").click()
                 expect(panel.locator("#settings-result")).to_contain_text("Review requested")
                 registration_request = form.locator("input[name=request_id]").input_value()
@@ -185,7 +188,7 @@ def exercise_settings_flow(directory, node, credentials):
                 expect(panel.locator("#settings-result")).to_contain_text("was not completed")
                 start = datetime.now(timezone.utc) + timedelta(seconds=60)
                 effective_from = iso(start + timedelta(seconds=1) if start.microsecond else start)
-                fill(form, proof_id=seed["proof_id"], effective_from=effective_from, effective_to="", review_until=review_until(), quorum="2", request_id="")
+                fill(form, proof_id=seed["proof_id"], effective_from=effective_from, effective_to="", review_until=review_until(), request_id="")
                 page.locator("#lifecycle-request-publish").click()
                 expect(panel.locator("#settings-result")).to_contain_text("Review requested")
                 publication_request = form.locator("input[name=request_id]").input_value()

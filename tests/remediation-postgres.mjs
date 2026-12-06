@@ -44,7 +44,7 @@ await A.grant('req','RegisterRuleDefinition');await A.grant('req','PublishPolicy
 for(const k of ['buyer','stale_rr','stale_ser','stale_rc'])await A.grant(k,ACTION);
 await A.grant('rev1',ACTION);
 await B.grant('other',ACTION);await B.grant('rev_other','ReviewAction');
-const params=(o={})=>({action_key:ACTION,threshold_amount:'1000',currency:'XTS',reviewer_role_keys:['fixture.reviewer'],independent:true,expiry_minutes:30,qualification_age_minutes:5,...o});
+const params=(o={})=>({action_key:ACTION,threshold_amount:'1000',currency:'XTS',reviewer_role_keys:['fixture.reviewer'],independent:true,expiry_minutes:30,qualification_age_minutes:5,required_reviewer_count:2,...o});
 const flow=makeFlow({admin,writer,rt,service,tok,P,A,ACTION,seedEvidence,K,params});
 const decide=decideFor(admin,A,P);
 const deny=async(who,action)=>{const vf=new Date(Date.now()-3*DAY);

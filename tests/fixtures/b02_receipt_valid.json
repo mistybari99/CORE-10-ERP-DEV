@@ -626,6 +626,76 @@
    "result": "normal dump restored without NOT VALID, replica role or disabled guards; counts and content equal; 026 guards present, enabled and enforcing"
   }
  },
+ "quorum_policy_postgres": {
+  "effect": {
+   "derived_required": 3,
+   "enforced": "PERMITTED_WITH_APPROVAL",
+   "requester_votes": "23514:the requester cannot review their own request",
+   "same_reviewer_twice": "23505",
+   "stated_equal_required": 3,
+   "stated_higher": "23514:review_quorum_mismatch",
+   "stated_lower": "23514:review_quorum_mismatch",
+   "three_of_three": "APPROVED",
+   "two_of_three": "PENDING"
+  },
+  "genesis": {
+   "publish_required": 3,
+   "publish_stated_equal": "OK",
+   "register_at_quorum": "APPROVED",
+   "register_required": 3,
+   "register_short_of_quorum": "PENDING",
+   "register_stated_other": "23514:review_quorum_mismatch"
+  },
+  "legacy": {
+   "change_with_count": "required:2",
+   "change_without_count": "23514:review_quorum_not_configured",
+   "effect_stated": "23514:review_quorum_not_configured",
+   "effect_unstated": "23514:review_quorum_not_configured",
+   "effective_still": true
+  },
+  "lowering": {
+   "publish_required": 3,
+   "register_required": 3,
+   "register_short_of_quorum": "PENDING",
+   "register_stated_proposal_count": "23514:review_quorum_mismatch",
+   "register_stated_two": "23514:review_quorum_mismatch"
+  },
+  "no_security_definer_added": 3,
+  "parse": {
+   "absent": null,
+   "array": null,
+   "boolean": null,
+   "fraction": null,
+   "negative": null,
+   "null": null,
+   "one": 1,
+   "one_point_zero_text": null,
+   "string": null,
+   "twenty": 20,
+   "twenty_one": null,
+   "two": 2,
+   "zero": null
+  },
+  "raising": {
+   "register_required": 4,
+   "stated_in_force": "23514:review_quorum_mismatch"
+  },
+  "roles": {
+   "c10_app_reader": 0,
+   "c10_app_writer": 0,
+   "definer_owned": 0,
+   "public": 0,
+   "writer_calls_require": "42501"
+  },
+  "switch": {
+   "new_one_vote": "APPROVED",
+   "new_required": 1,
+   "open_required": 3,
+   "open_third_vote": "APPROVED",
+   "open_two_votes": "PENDING",
+   "requester_votes_at_one": "23514:the requester cannot review their own request"
+  }
+ },
  "remediation_postgres": {
   "isolation": {
    "fresh_snapshot_after_barrier": "42501",

@@ -54,7 +54,7 @@ const app=await new Promise(r=>{const a=createApp({sql,trust,auth},{workspaces:c
 const base='http://127.0.0.1:'+app.address().port;
 const call=async(who,op,body,extra={})=>{const r=await fetch(base+'/api/v1/approval-settings/'+op,{method:'POST',headers:{'Content-Type':'application/json',...(who?{Authorization:typeof who==='string'&&who.startsWith('Bearer')?who:await bearer(SUB[who])}:{})},body:JSON.stringify(body)});return {status:r.status,body:await r.json()};};
 const ctx=(X,action)=>({tenant_id:X.T,scope_id:X.R,action_key:action});
-const params=(action,o={})=>({action_key:action,threshold_amount:'1000',currency:'XTS',reviewer_role_keys:['fixture.reviewer'],independent:true,expiry_minutes:30,qualification_age_minutes:5,...o});
+const params=(action,o={})=>({action_key:action,threshold_amount:'1000',currency:'XTS',reviewer_role_keys:['fixture.reviewer'],independent:true,expiry_minutes:30,qualification_age_minutes:5,required_reviewer_count:2,...o});
 const out={};
 
 // 1. session lists server-resolved workspaces for the owner (A and B), none for a principal with no membership
@@ -77,6 +77,10 @@ const refused={};
 refused.mandatory_waived=(await call('owner','propose',{...ctx(A,MAND),parameters:params(MAND,{independent:false,threshold_amount:'1001'})})).status;
 refused.no_qual_age=(await call('owner','propose',{...ctx(A,MAND),parameters:(({qualification_age_minutes,...r})=>r)(params(MAND,{threshold_amount:'1002'}))})).status;
 refused.zero_qual_age=(await call('owner','propose',{...ctx(A,MAND),parameters:params(MAND,{qualification_age_minutes:0,threshold_amount:'1003'})})).status;
+// M041: the reviewer count is Owner-entered, never defaulted; a missing or out-of-range count is refused before anything is stored.
+refused.no_quorum=(await call('owner','propose',{...ctx(A,MAND),parameters:(({required_reviewer_count,...r})=>r)(params(MAND,{threshold_amount:'1006'}))})).status;
+refused.zero_quorum=(await call('owner','propose',{...ctx(A,MAND),parameters:params(MAND,{required_reviewer_count:0,threshold_amount:'1007'})})).status;
+refused.quorum_over_max=(await call('owner','propose',{...ctx(A,MAND),parameters:params(MAND,{required_reviewer_count:21,threshold_amount:'1008'})})).status;
 refused.duplicate=(await call('owner','propose',{...ctx(A,MAND),parameters:params(MAND)})).status;
 refused.wrong_action=(await call('owner','propose',{...ctx(A,MAND),parameters:params(OPT,{threshold_amount:'1004'})})).status;
 refused.client_mandatory_review=(await call('owner','propose',{...ctx(A,MAND),parameters:params(MAND,{threshold_amount:'1005'}),mandatory_review:false})).status;

@@ -54,7 +54,7 @@ const app=await new Promise(r=>{const a=createApp({sql,trust,auth,browserAuth:{u
 const base='http://127.0.0.1:'+app.address().port;
 const call=async(who,op,body,extra={})=>{const r=await fetch(base+'/api/v1/approval-settings/'+op,{method:'POST',headers:{'Content-Type':'application/json',...(who?{Authorization:typeof who==='string'&&who.startsWith('Bearer')?who:await bearer(SUB[who])}:{})},body:JSON.stringify(body)});return {status:r.status,body:await r.json()};};
 const ctx=(X,action)=>({tenant_id:X.T,scope_id:X.R,action_key:action});
-const params=(action,o={})=>({action_key:action,threshold_amount:'1000',currency:'XTS',reviewer_role_keys:['fixture.reviewer'],independent:true,expiry_minutes:30,qualification_age_minutes:5,...o});
+const params=(action,o={})=>({action_key:action,threshold_amount:'1000',currency:'XTS',reviewer_role_keys:['fixture.reviewer'],independent:true,expiry_minutes:30,qualification_age_minutes:5,required_reviewer_count:2,...o});
 const ownerToken=(await bearer(SUB.owner)).slice(7),readerToken=(await bearer(SUB.reader)).slice(7);
 console.log(JSON.stringify({origin:base,owner_token:ownerToken,reader_token:readerToken,owner_subject:SUB.owner,reader_subject:SUB.reader,tenant:A.T,scope:A.R,mandatory_action:MAND,optional_action:OPT}));
 process.stdin.resume();process.stdin.on('close',async()=>{app.close();await sql.end();process.exit(0);});

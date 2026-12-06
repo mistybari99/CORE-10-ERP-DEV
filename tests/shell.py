@@ -35,7 +35,7 @@ with sync_playwright() as engine:
         # Fail-closed preview: nothing selected or prefilled, the alternative is disabled, a check sends no request.
         assert panel.locator('input[name=independent]:checked').count() == 0
         expect(panel.locator('input[value="independent.not_required"]')).to_be_disabled()
-        for name in ('threshold_amount','currency','reviewer_role_keys','expiry_minutes','qualification_age_minutes','action_key'):
+        for name in ('threshold_amount','currency','reviewer_role_keys','required_reviewer_count','expiry_minutes','qualification_age_minutes','action_key'):
             expect(panel.locator(f'input[name={name}]')).to_have_value('')
         sent = []
         page.on('request', lambda r: sent.append(r.url) if r.method != 'GET' else None)
@@ -45,7 +45,7 @@ with sync_playwright() as engine:
         panel.locator('input[name=independent][value="independent.required"]').check()
         panel.locator('input[name=threshold_amount]').fill('42'); panel.locator('input[name=currency]').fill('XTS')
         panel.locator('input[name=reviewer_role_keys]').fill('fixture.review'); panel.locator('input[name=expiry_minutes]').fill('11')
-        panel.locator('input[name=qualification_age_minutes]').fill('7')
+        panel.locator('input[name=qualification_age_minutes]').fill('7'); panel.locator('input[name=required_reviewer_count]').fill('2')
         panel.get_by_role('button',name='Check values').click()
         expect(panel.locator('#settings-result')).to_contain_text('nothing has been saved')
         expect(panel.locator('#settings-errors li')).to_have_count(0)

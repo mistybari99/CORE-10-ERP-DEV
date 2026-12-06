@@ -14,7 +14,13 @@ export interface ApprovalThresholdParameters {
   readonly expiry_minutes: number;
   // Maximum age of a current-authority qualification. Owner-entered, validated and versioned with the settings; NO default exists.
   readonly qualification_age_minutes: number;
+  // M041 approval.required_reviewer_count: distinct approving reviewers a request under this policy needs (Owner-entered, no default).
+  // Optional only so that settings versions proposed before M041 stay readable; every NEW proposal must carry it (the route and the
+  // database refuse a request under a policy without one). The database derives each request's quorum from it; callers never choose it.
+  readonly required_reviewer_count?: number;
 }
+export const QUORUM_MIN=1, QUORUM_MAX=20;
+export const validQuorum=(v:unknown):v is number=>typeof v==='number' && Number.isSafeInteger(v) && v>=QUORUM_MIN && v<=QUORUM_MAX;
 // The origination policy's maxQualificationAgeMicros is derived ONLY from the validated Owner setting (never invented).
 export const maxQualificationAgeMicros=(p:Readonly<Pick<ApprovalThresholdParameters,'qualification_age_minutes'>>):string=>String(BigInt(p.qualification_age_minutes)*60_000_000n);
 export function parseApprovalThresholdParameters(input: unknown): Readonly<ApprovalThresholdParameters> {
@@ -26,7 +32,7 @@ export function parseApprovalThresholdParameters(input: unknown): Readonly<Appro
     independent:v=>typeof v==='boolean',
     expiry_minutes:v=>typeof v==='number' && Number.isSafeInteger(v) && v>=1,
     qualification_age_minutes:v=>typeof v==='number' && Number.isSafeInteger(v) && v>=1 && v<=525600*100,
-  },{});
+  },{required_reviewer_count:validQuorum});
   if (!valid) throw new TypeError('invalid_approval_parameters');
   return Object.freeze({...input,reviewer_role_keys:Object.freeze([...input.reviewer_role_keys])});
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {semanticHash} from '../src/contract.ts';
-import {parseApprovalThresholdParameters,parseApprovalParameterArtifact,parsePublishPolicy,parseAdoptWorkshopRelease} from '../src/approval-policy.ts';
+import {parseApprovalThresholdParameters,parseApprovalParameterArtifact,parsePublishPolicy,parseAdoptWorkshopRelease,validQuorum} from '../src/approval-policy.ts';
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const params={action_key:'initial_owned_empire_classification',threshold_amount:'0.00000000',currency:'BDT',
   reviewer_role_keys:['synthetic.independent.reviewer'],independent:true,expiry_minutes:15,qualification_age_minutes:9};
@@ -36,4 +36,11 @@ test('PublishPolicy and AdoptWorkshopRelease exact selected input wire are disti
     assert.throws(()=>parser(wire('ProvisionTenant',body)));
   }
   assert.throws(()=>parseAdoptWorkshopRelease(wire('AdoptWorkshopRelease',p)));
+});
+test('M041: required_reviewer_count is a whole number 1..20; absent only on versions proposed before M041',()=>{
+  const p={action_key:'fixture.purchase',threshold_amount:'1',currency:'XTS',reviewer_role_keys:['fixture.review'],independent:true,expiry_minutes:5,qualification_age_minutes:5};
+  assert.equal(parseApprovalThresholdParameters(p).required_reviewer_count,undefined);
+  for(const n of [1,2,20])assert.equal(parseApprovalThresholdParameters({...p,required_reviewer_count:n}).required_reviewer_count,n);
+  for(const bad of [0,21,-1,1.5,'2',null,Number.NaN])assert.throws(()=>parseApprovalThresholdParameters({...p,required_reviewer_count:bad}),/invalid_approval_parameters/);
+  assert.equal(validQuorum(1)&&validQuorum(20)&&!validQuorum(0)&&!validQuorum(21),true);
 });

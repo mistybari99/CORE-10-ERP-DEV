@@ -1244,6 +1244,42 @@
    "EN": "Recorded. The settings are effective again while every authority behind them stays current; history is kept.",
    "BN": "রেকর্ড হয়েছে। এর পেছনের প্রতিটি অথরিটি বহাল থাকলে সেটিংস আবার কার্যকর থাকবে; ইতিহাস রাখা আছে।",
    "ENG_BNG": "Record হয়েছে। এর পেছনের প্রতিটি Authority বহাল থাকলে Settings আবার কার্যকর থাকবে; History রাখা আছে।"
+  },
+  "errQuorum": {
+   "type": "error",
+   "terms": [
+    "LT-REVIEWER"
+   ],
+   "EN": "Enter a whole number of reviewers from {min} to {max}.",
+   "BN": "রিভিউয়ারের সংখ্যা {min} থেকে {max} এর মধ্যে পূর্ণসংখ্যায় লিখুন।",
+   "ENG_BNG": "Reviewer সংখ্যা {min} থেকে {max} এর মধ্যে Whole Number হিসেবে লিখুন।",
+   "params": {
+    "min": "count",
+    "max": "count"
+   }
+  },
+  "lcEffectiveQuorum": {
+   "type": "template",
+   "terms": [
+    "LT-REVIEWER"
+   ],
+   "params": {
+    "count": "count"
+   },
+   "EN": "· independent reviewers required: {count}",
+   "BN": "· প্রয়োজনীয় স্বাধীন রিভিউয়ার: {count}",
+   "ENG_BNG": "· প্রয়োজনীয় Independent Reviewer: {count}"
+  },
+  "lcQuorumMissing": {
+   "type": "status",
+   "terms": [
+    "LT-REVIEWER",
+    "LT-VERSION",
+    "LT-PUBLISH"
+   ],
+   "EN": "· this version sets no reviewer count, so new requests are held until a version with one is published.",
+   "BN": "· এই ভার্সনে রিভিউয়ারের সংখ্যা নেই, তাই সংখ্যাসহ নতুন ভার্সন পাবলিশ না হওয়া পর্যন্ত নতুন অনুরোধ স্থগিত থাকবে।",
+   "ENG_BNG": "· এই Version এ Reviewer সংখ্যা নেই, তাই সংখ্যাসহ নতুন Version Publish না হওয়া পর্যন্ত নতুন Request স্থগিত থাকবে।"
   }
  }
 }

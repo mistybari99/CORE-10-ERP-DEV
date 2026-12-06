@@ -9,6 +9,7 @@
 //  * A proposal is never an effective policy: `status` reports EFFECTIVE only through the injected origination check.
 import {isUuid} from './contract.ts';
 import {key} from './native-wire.ts';
+import {validQuorum} from './approval-policy.ts';
 import type {SettingsStatus,SettingsVersion,createApprovalSettingsService} from './approval-settings.ts';
 
 export interface ApprovalSettingsRouteDeps {
@@ -29,8 +30,8 @@ export interface SettingsLifecycleDeps {
   endSettings(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;kind:'REVOKE'|'SUSPEND'|'RESUME';reason:string}):Promise<{terminationId:string;seq:number;settingsVersionId:string}>;
   terminationHistory(authorization:string,tenantId:string,scopeId:string,actionKey:string):Promise<readonly {id:string;settingsVersionId:string;seq:number;kind:string;reason:string;actorId:string;at:string}[]>;
   // Native approval workflow (migration 036): request, independent review and registration, all as the verified subject. Absent => denied.
-  requestDefinitionRegistration?(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;reviewUntil:Date;quorum:number}):Promise<{requestId:string;stageId:string}>;
-  requestPolicyPublication?(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;proofId:string;effectiveFrom:Date;effectiveTo:Date|null;reviewUntil:Date;quorum:number}):Promise<{requestId:string;stageId:string}>;
+  requestDefinitionRegistration?(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;reviewUntil:Date;quorum?:number}):Promise<{requestId:string;stageId:string}>;
+  requestPolicyPublication?(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;settingsVersionId:string;proofId:string;effectiveFrom:Date;effectiveTo:Date|null;reviewUntil:Date;quorum?:number}):Promise<{requestId:string;stageId:string}>;
   castReview?(i:{authorization:string;tenantId:string;requestId:string;decision:'APPROVE'|'REJECT'|'RETURN';reason:string}):Promise<{decisionId:string;stageState:string;requestState:string}>;
   registerDefinition?(i:{authorization:string;tenantId:string;scopeId:string;approvalId:string;versionKey:string;schemaVersion:string;artifactId:string}):Promise<{definitionId:string}>;
   // Read-only discoverability (migration 037): the workspace's registered actions and the caller's OWN capabilities. Absent => overview denied.
@@ -94,8 +95,8 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
       }catch{return held;}
     }
     const EXTRA:Record<string,readonly string[]>={propose:['parameters'],publish:['settings_version_id','approval_id','rule_definition_id','proof_id','effective_from','effective_to','schema_version'],
-      adopt:['publication_id'],end:['kind','reason'],'request-register':['settings_version_id','review_until','quorum'],
-      'request-publish':['settings_version_id','proof_id','effective_from','effective_to','review_until','quorum'],vote:['request_id','decision','reason'],
+      adopt:['publication_id'],end:['kind','reason'],'request-register':['settings_version_id','review_until'],
+      'request-publish':['settings_version_id','proof_id','effective_from','effective_to','review_until'],vote:['request_id','decision','reason'],
       register:['approval_id','version_key','schema_version','artifact_id']};
     const base=['tenant_id','scope_id','action_key',...(EXTRA[op]??[])];
     // Rejects unknown fields (including any client attempt to supply mandatory_review) and missing fields.
@@ -124,17 +125,18 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
       }
       if(op==='request-register'){
         const b=body as Record<string,unknown>,until=when(b.review_until);
-        if(!isUuid(b.settings_version_id)||!until||!Number.isInteger(b.quorum)||(b.quorum as number)<1||(b.quorum as number)>20)return invalid;
+        // M041: the quorum is derived by the database from the policy; the body cannot carry one.
+        if(!isUuid(b.settings_version_id)||!until)return invalid;
         if(!deps.lifecycle!.requestDefinitionRegistration)return held;
-        const r=await deps.lifecycle!.requestDefinitionRegistration({authorization,tenantId,scopeId,actionKey,settingsVersionId:b.settings_version_id as string,reviewUntil:until,quorum:b.quorum as number});
+        const r=await deps.lifecycle!.requestDefinitionRegistration({authorization,tenantId,scopeId,actionKey,settingsVersionId:b.settings_version_id as string,reviewUntil:until});
         return {status:201,body:{request_id:r.requestId,effect_refs:[]}};
       }
       if(op==='request-publish'){
         const b=body as Record<string,unknown>,until=when(b.review_until),from=when(b.effective_from),to=b.effective_to===null?null:when(b.effective_to);
-        if(!isUuid(b.settings_version_id)||!isUuid(b.proof_id)||!until||!from||(b.effective_to!==null&&!to)||!Number.isInteger(b.quorum)||(b.quorum as number)<1||(b.quorum as number)>20)return invalid;
+        if(!isUuid(b.settings_version_id)||!isUuid(b.proof_id)||!until||!from||(b.effective_to!==null&&!to))return invalid;
         if(!deps.lifecycle!.requestPolicyPublication)return held;
         const r=await deps.lifecycle!.requestPolicyPublication({authorization,tenantId,scopeId,actionKey,settingsVersionId:b.settings_version_id as string,proofId:b.proof_id as string,
-          effectiveFrom:from,effectiveTo:to,reviewUntil:until,quorum:b.quorum as number});
+          effectiveFrom:from,effectiveTo:to,reviewUntil:until});
         return {status:201,body:{request_id:r.requestId,effect_refs:[]}};
       }
       if(op==='vote'){
@@ -179,6 +181,9 @@ export function createApprovalSettingsRoute(deps:ApprovalSettingsRouteDeps){
         return {status:200,body:{status:s,effect_refs:[]}};
       }
       if(op==='propose'){
+        // M041: every new proposal states its reviewer quorum (versions proposed earlier stay readable but cannot drive new requests).
+        const params=body.parameters as Record<string,unknown>|null;
+        if(!params||typeof params!=='object'||Array.isArray(params)||!validQuorum(params.required_reviewer_count))return invalid;
         const v=await deps.service.propose(authorization,tenantId,scopeId,actionKey,mandatory,body.parameters);
         return {status:201,body:{version:publicVersion(v),effect_refs:[]}};
       }

@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {approvalSettingsCatalog,createApprovalSettingsService,verifySettingsChain,effectivenessFrom} from '../src/approval-settings.ts';
 // Synthetic in-memory store and authority only. Values below are test fixtures, not recommendations.
 const id=n=>`cccc0000-0000-4000-8000-${String(n).padStart(12,'0')}`;const T=id(1),S=id(2),OWNER=id(9),ACTION='fixture.purchase';
-const params=(o={})=>({action_key:ACTION,threshold_amount:'42',currency:'XTS',reviewer_role_keys:['fixture.review'],independent:true,expiry_minutes:11,qualification_age_minutes:7,...o});
+const params=(o={})=>({action_key:ACTION,threshold_amount:'42',currency:'XTS',reviewer_role_keys:['fixture.review'],independent:true,expiry_minutes:11,qualification_age_minutes:7,required_reviewer_count:2,...o});
 function setup({authority=true}={}){
   const w={rows:[],audit:[],n:0,failAppend:false,now:1000,grant:true};
   const store={async transaction(work){const snap=structuredClone({r:w.rows,a:w.audit});
@@ -14,8 +14,8 @@ function setup({authority=true}={}){
 }
 test('catalog has no invented values: only independence has recommended/alternative options; the alternative is refused when mandatory',()=>{
   for(const mandatory of [true,false]){const c=approvalSettingsCatalog(mandatory);const byField=Object.fromEntries(c.map(f=>[f.field,f]));
-    assert.deepEqual(Object.keys(byField),['independent','threshold_amount','currency','reviewer_role_keys','expiry_minutes','qualification_age_minutes']);
-    for(const f of ['threshold_amount','currency','reviewer_role_keys','expiry_minutes','qualification_age_minutes']){assert.equal(byField[f].options.length,0);assert.equal(byField[f].custom,true);}
+    assert.deepEqual(Object.keys(byField),['independent','threshold_amount','currency','reviewer_role_keys','required_reviewer_count','expiry_minutes','qualification_age_minutes']);
+    for(const f of ['threshold_amount','currency','reviewer_role_keys','required_reviewer_count','expiry_minutes','qualification_age_minutes']){assert.equal(byField[f].options.length,0);assert.equal(byField[f].custom,true);}
     assert.equal(byField.independent.options[0].kind,'RECOMMENDED');assert.equal(byField.independent.options[0].value,true);
     assert.equal(byField.independent.options.length,mandatory?1:2);}
 });
@@ -43,7 +43,7 @@ test('B2: a published version is never withdrawn by the service; an unpublished 
 test('fail closed: no authority, forged/absent authorization, bad values, mandatory independence, duplicate open proposal, rollback',async()=>{
   const none=setup({authority:false});await assert.rejects(none.svc.propose('owner.PROPOSE',T,S,ACTION,true,params()));assert.equal(none.w.rows.length,0);
   const {w,svc}=setup();await assert.rejects(svc.propose('',T,S,ACTION,true,params()));await assert.rejects(svc.propose('forged',T,S,ACTION,true,params()));
-  for(const bad of [params({threshold_amount:'-1'}),params({currency:'xts'}),params({reviewer_role_keys:[]}),params({expiry_minutes:0}),params({qualification_age_minutes:0}),params({qualification_age_minutes:1.5}),params({qualification_age_minutes:'7'}),params({qualification_age_minutes:undefined}),params({action_key:'other.action'}),{...params(),extra:1},null,'x'])
+  for(const bad of [params({threshold_amount:'-1'}),params({currency:'xts'}),params({reviewer_role_keys:[]}),params({expiry_minutes:0}),params({qualification_age_minutes:0}),params({required_reviewer_count:0}),params({required_reviewer_count:21}),params({required_reviewer_count:1.5}),params({required_reviewer_count:'2'}),params({qualification_age_minutes:1.5}),params({qualification_age_minutes:'7'}),params({qualification_age_minutes:undefined}),params({action_key:'other.action'}),{...params(),extra:1},null,'x'])
     await assert.rejects(svc.propose('owner.PROPOSE',T,S,ACTION,false,bad));
   await assert.rejects(svc.propose('owner.PROPOSE',T,S,ACTION,true,params({independent:false})));
   await assert.rejects(svc.propose('owner.PROPOSE',T,S,'initial_owned_empire_classification',false,params({action_key:'initial_owned_empire_classification'})));
