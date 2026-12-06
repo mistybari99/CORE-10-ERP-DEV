@@ -268,6 +268,14 @@
    "unset_version_subscription_still_refused": "23514:free_statement_not_configured"
   },
   "forced_rls": 11,
+  "lane_revision": {
+   "disable": "2",
+   "lane_on_again": true,
+   "lane_still_off": false,
+   "same_reviewer_reapproves": "3",
+   "stale_approval_current_revision": "42501:lane_review_not_independent_synthetic_approval",
+   "stale_approval_old_revision": "40001:stale_expected_revision"
+  },
   "lanes": {
    "after_on": true,
    "app_role_insert": "42501:permission denied for schema sas",
@@ -295,7 +303,7 @@
    "other_actor_same_key": "23505:idempotency_key_reused_by_another_actor",
    "replay": true,
    "review_of_other_request": "42501:lane_review_not_independent_synthetic_approval",
-   "review_reused_new_key": "23505:lane_review_already_consumed",
+   "review_reused_new_key": "40001:stale_expected_revision",
    "reviewer_without_grant": "42501:platform_authority_not_current",
    "self_review": "42501:lane_review_not_independent_synthetic_approval",
    "superuser_insert_still_held": "55000:TransitionActivationLane has no admitted executable producer"
@@ -439,6 +447,11 @@
     "replayed": false,
     "state": "ACTIVE"
    },
+   "renew_from_voided_instant": {
+    "effects": 2,
+    "replayed": false,
+    "state": "ACTIVE"
+   },
    "renew_onto_other_plan": "55000:HELD: a renewal onto another plan version is a future-effective plan change (B-14)",
    "renew_row_not_switched": {
     "plan_kept": true,
@@ -449,6 +462,7 @@
    "renew_twice_from_original_end": "23514:renewal_must_continue_the_active_term",
    "renewed_eligible_after_original_end": true,
    "renewed_state_after_original_end": "ACTIVE",
+   "renewed_y_cancelled": "CANCELLED",
    "resume": {
     "effects": 2,
     "replayed": false,
@@ -467,7 +481,8 @@
    },
    "suspended_eligible_after_original_end": false,
    "suspended_eligible_now": false,
-   "suspended_state_after_original_end": "SUSPENDED"
+   "suspended_state_after_original_end": "SUSPENDED",
+   "voided_and_live_at_that_instant": "ACTIVE,VOID"
   },
   "security_definer_outside_api": 3,
   "settlement": {
@@ -555,6 +570,10 @@
    "unknown_transition": "23514:subscription_request_invalid"
   },
   "suspended_tenant": {
+   "cancel_cut_before_current_term_start": "23514:cut_over_must_follow_the_current_term_start",
+   "cancelled_state_after_span": "CANCELLED",
+   "cancelled_terms": "ACTIVE,CANCELLED",
+   "eligible_after_refusals": false,
    "lapsed_state": "EXPIRED",
    "plan_eligible": true,
    "platform_branch_for_active_tenant": "55000:HELD: the platform renewal branch serves only a SUSPENDED tenant; an ACTIVE tenant renews through TransitionPlatformSubscription",
@@ -566,17 +585,25 @@
     "replayed": false,
     "state": "ACTIVE"
    },
+   "platform_renew_cancelled": "23514:platform_renewal_refused_for_a_cancelled_or_suspended_subscription",
    "platform_renew_continue": {
     "effects": 3,
     "renewal_kind": "CONTINUE",
     "replayed": false,
     "state": "ACTIVE"
    },
+   "platform_renew_suspended": "23514:platform_renewal_refused_for_a_cancelled_or_suspended_subscription",
    "platform_replay": {
     "effects": 3,
     "renewal_kind": "LAPSED",
     "replayed": true,
     "state": "ACTIVE"
+   },
+   "platform_replay_after_cancel": {
+    "effects": 3,
+    "renewal_kind": "LAPSED",
+    "replayed": true,
+    "state": "CANCELLED"
    },
    "platform_review_reused": "23505:platform_renewal_review_already_consumed",
    "platform_self_review": "42501:platform_renewal_review_not_independent_approval_of_this_request",
@@ -587,14 +614,29 @@
     "state": "ACTIVE"
    },
    "state_now": "ACTIVE",
+   "suspend_cut_before_current_term_start": "23514:cut_over_must_follow_the_current_term_start",
+   "suspended_state_after_span": "SUSPENDED",
+   "suspended_terms": "ACTIVE,SUSPENDED",
    "tenant_admin_activate_while_suspended": "42501:authority held",
    "tenant_admin_renew_while_suspended": "42501:authority held",
+   "tenant_renew_after_cancelled_span": "23514:renewal_must_continue_the_active_term",
    "tenant_state": {
     "state": "SUSPENDED",
     "unchanged": true
    },
    "term_link": true,
-   "terms": "ACTIVE,ACTIVE,ACTIVE"
+   "terms": "ACTIVE,ACTIVE,ACTIVE",
+   "xa_cancel": {
+    "effects": 1,
+    "replayed": false,
+    "state": "CANCELLED"
+   },
+   "xb_suspend": {
+    "effects": 1,
+    "replayed": false,
+    "state": "SUSPENDED"
+   },
+   "xl_cancel": "CANCELLED"
   },
   "switch_off": {
    "disabled": "2",
