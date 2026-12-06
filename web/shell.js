@@ -67,7 +67,9 @@ function render() {
   document.documentElement.lang=lang.lang;
   document.title='CORE 10 · '+t('heading');
   selector.value=profile;
-  for (const node of document.querySelectorAll('[data-key]')) {
+  // Only page content: the provider <meta name="core10-auth"> in <head> also carries a data-key attribute (the public
+  // publishable key), which is configuration, not a language resource key.
+  for (const node of document.querySelectorAll('body [data-key]')) {
     const shown=lang.resolve(node.dataset.key);
     node.textContent=shown.text;
     // A fallback is visible and named, never silent (Owner Language System ch. 18).

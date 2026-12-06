@@ -248,4 +248,9 @@ test('no assumed-language placeholder text in the page: catalog-driven nodes are
   assert.deepEqual([...html.matchAll(/data-key="([^"]+)"[^>]*>([^<]+)</g)].map(m=>m[1]),[]);
   assert.match(html,/<section id="approval-settings"[^>]*hidden>/);
   assert.match(html,/aria-label="ভাষা · Language"/);
+  // The provider meta tag in <head> carries data-key="<publishable key>": the shell must translate only body content,
+  // so configuration is never treated (or logged) as a language resource key.
+  assert.match(WEB('shell.js'),/querySelectorAll\('body \[data-key\]'\)/);
+  assert.doesNotMatch(WEB('shell.js'),/querySelectorAll\('\[data-key\]'\)/);
+  assert.match(readFileSync(new URL('../src/server.ts',import.meta.url),'utf8'),/core10-auth/);
 });
