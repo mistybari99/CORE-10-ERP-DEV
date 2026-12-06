@@ -140,7 +140,8 @@ action through `api._mint` and records the decision; references to a business, s
   (TENANT root; ENTITY scope with an ACTIVE entity; BUSINESS scope with an ACTIVE business; `api._support_scope_current`) and the
   granter still holds the exact GrantSupport authority grant recorded on the support grant (`granter_authority_grant_id`): once that
   authority grant is revoked or ends, the support grant stays ended even if the same authority is granted again. A grant also ends
-  for good at expiry or when the granted scope's own interval ends. Access is only suspended (allowed again before expiry once the
+  for good at expiry or when the granted scope's own interval ends. (A revocation or interval end is final through every api writer;
+  only a direct administrator rewrite of it in place, outside the runtime, could reopen access before expiry.) Access is only suspended (allowed again before expiry once the
   condition clears) while the tenant is not ACTIVE, a scope or state above the granted scope is not current, or the granter's
   membership or root grant fact is not in force, because those states are rewritten in place. Every unexpired grant for the scope
   is evaluated; access is allowed if any one passes. Every attempt by a principal that holds or held a support grant in the tenant is written to
@@ -155,7 +156,11 @@ before expiry (hence the 72 hour bound and the ending conditions above; making a
 contract or state history, an MC04 decision); once a site exists its BUSINESS scope cannot be
 closed or shortened and there is no contract to close a SITE scope (a site-scope close path, if required, is an MC04 contract
 decision); a deactivated support principal's attempts are refused without an audit row; a client clock ahead of the database by more
-than the request's travel time is refused as not live; idempotency uses per-table keys rather than `ops.command_receipt`; nothing in the Worker
+than the request's travel time is refused as not live; CreateSite re-reads the clock after the per-business lock, but ENTITY, TENANT
+and authority currency inside one call are judged at the call's statement time, so a change committed while the call waits is seen by
+the next call; a business-lock wait longer than the 5 second live window is refused as not live (23514) and must be retried with a
+fresh effective time; a role other than the definer (or a superuser) writing BUSINESS scopes needs EXECUTE on
+`org.lock_business_scopes`; if the granter holds several current GrantSupport grants, the most recent one is recorded; idempotency uses per-table keys rather than `ops.command_receipt`; nothing in the Worker
 calls the new functions yet. Platform-owner branches (GrantSupport for the platform, SuspendTenant/ResumeTenant, SetResourceMode) and
 profile composition/activation stay held on Platform root trust.
 

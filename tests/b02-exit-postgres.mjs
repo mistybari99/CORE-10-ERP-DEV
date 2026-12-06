@@ -332,27 +332,35 @@ review2.parent_chain=chain;
 
 // (3) Concurrent BUSINESS scope close vs. CreateSite, both orders: the SITE scope never ends up outside its BUSINESS scope.
 const race={};
-const BX=await business(RR,'rr-x');            // close commits while CreateSite waits
-const closing=admin.begin(async tx=>{await tx`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE id=${BX.BS}`;await sleep(400);});
-await sleep(100);
-race.close_first=await errMsg(rrSite(BX.B,'k-rr-x','RR-X'));
-await closing;
-const BY=await business(RR,'rr-y');            // CreateSite commits while the close waits
-let created=null;
-const creating=admin.begin(async tx=>{created=(await rrSite(BY.B,'k-rr-y','RR-Y',tx))[0];await sleep(400);});
-await sleep(100);
-race.create_first=await errMsg(admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE id=${BY.BS}`);
-await creating;tally([created]);
+// No fixed sleeps: each step waits until the other session is really blocked on an advisory lock (own monitoring connection).
+const mon=postgres({host:socketDir,user:'postgres',database,max:1,onnotice:()=>{}});
+const signal=()=>{let set;const p=new Promise(r=>{set=r;});return [p,set];};
+const waitBlocked=async()=>{for(let i=0;i<600;i++){
+  const [{c}]=await mon`SELECT count(*)::int AS c FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND wait_event='advisory'`;
+  if(c>0)return;await sleep(25);} throw new Error('no session ever waited on the advisory lock');};
+const BX=await business(RR,'rr-x');            // close commits while CreateSite waits on the business lock
+const [closed,setClosed]=signal();
+const closing=admin.begin(async tx=>{await tx`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE id=${BX.BS}`;setClosed();await waitBlocked();});
+await closed;
+const closeFirst=errMsg(rrSite(BX.B,'k-rr-x','RR-X'));
+await closing;race.close_first=await closeFirst;
+const BY=await business(RR,'rr-y');            // CreateSite commits while the close waits on the business lock
+let created=null;const [made,setMade]=signal();
+const creating=admin.begin(async tx=>{created=(await rrSite(BY.B,'k-rr-y','RR-Y',tx))[0];setMade();await waitBlocked();});
+await made;
+const createFirst=errMsg(admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE id=${BY.BS}`);
+await creating;tally([created]);race.create_first=await createFirst;
 // A close that commits while CreateSite waits BEFORE the business lock (here: on its idempotency-key lock) is judged at the instant
 // CreateSite sees it, not at the start of the call: no site is created under a BUSINESS scope that had already closed.
 const BV=await business(RR,'rr-v');
 const holding=admin.begin(async tx=>{
   await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'org.site:'+RR.T+':k-rr-v'},0))`;
   const pending=errMsg(rrSite(BV.B,'k-rr-v','RR-V'));
-  await sleep(200);
+  await waitBlocked();
   await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE id=${BV.BS}`;
   return {pending};});                          // committing releases the key lock; CreateSite then continues
 race.close_while_waiting=await (await holding).pending;
+await mon.end();
 race.site_scopes_outside_business=await siteOutside();
 race.sites_under_closed_business=Number((await admin`SELECT count(*) AS c FROM org.site WHERE tenant_id=${RR.T} AND business_id=${BV.B}`)[0].c);
 race.repeatable_read_scope_write=await err(admin.begin('isolation level repeatable read',tx=>tx`UPDATE iam.scope_registry SET valid_to=NULL WHERE id=${BX.BS}`));

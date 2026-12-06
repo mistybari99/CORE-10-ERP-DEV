@@ -13,8 +13,9 @@
 -- subject yet (those modules start in B04+), so the referenced disposition plan, reconciliations and review are required to be
 -- existing same-tenant evidence artifacts and are recorded, not interpreted (no evidence-kind registry exists yet). The selected
 -- design has no RevokeSupport command, so consent cannot be withdrawn early; a grant is therefore bounded to at most 72 hours. It ENDS
--- for good when it expires, when the exact GrantSupport authority grant the granter held is revoked or reaches its end (a later
--- re-grant of the authority never revives it), or when the granted scope's own interval ends. Access is SUSPENDED (refused, and
+-- for good when it expires, and for good through the runtime when the exact GrantSupport authority grant the granter held is revoked
+-- or reaches its end (a later re-grant of the authority never revives it) or the granted scope's own interval ends; only a direct
+-- administrator rewrite of that revocation or interval in place (outside every api writer) could reopen it. Access is SUSPENDED (refused, and
 -- allowed again if the condition clears before expiry) while the tenant is not ACTIVE, a scope above the granted one (ENTITY or
 -- BUSINESS scope, entity or business state) is not current, or the granter's membership or root grant fact is not currently in force
 -- (these states are rewritten in place, so there is no history to end the grant on). Command receipts use their own idempotency keys,
