@@ -133,6 +133,7 @@ const provDigest=(await admin`SELECT api._independent_provisioning_digest(${A.T}
 const provisioned=(await w`SELECT * FROM api.provision_independent_tenant(${S('prov')},${A.T}::uuid,${await review('ProvisionTenant',provDigest,'provRev')}::uuid,${fx.A.consent}::uuid,'ts-prov-a')`)[0];
 assert.equal(provisioned.tenant_class,'INDEPENDENT');
 // ---- a published FREE plan (PublishPlatformPlan, independent platform review) ----
+await sleep(300);                                              // a fast runner: the plan starts after the provisioning it follows
 const planFrom=live();
 const planDigest=(await admin`SELECT api._plan_request_digest('ts-free','1',ARRAY['cap.alpha']::text[],'FREE','0','XTS',${planFrom}::timestamptz,'NONE','FIXED_TERM','NO_PAYABLE')::text d`)[0].d;
 const FREE=(await w`SELECT * FROM api.publish_platform_plan(${S('planPub')},'ts-free','1',ARRAY['cap.alpha']::text[],'FREE','0','XTS',${planFrom},
@@ -148,7 +149,8 @@ async function approve(digest){
 }
 const tps=(o,ap,key)=>w`SELECT * FROM api.transition_platform_subscription(${S('buyer')},${A.T}::uuid,${A.R}::uuid,${o.sub}::uuid,${o.tr},${FREE}::uuid,${o.start}::timestamptz,
   ${o.end}::timestamptz,${ap.review}::uuid,${ap.policy}::uuid,${o.ver}::bigint,NULL::uuid,NULL::timestamptz,${key})`;
-const subscribe=async(o,key)=>{const ap=await approve(await subDigest(o));return (await tps({...o,start:live()},ap,key))[0];};
+// the term starts (live(), 50 ms back) safely after the provisioning, plan publication and earlier term it follows, also on a fast runner
+const subscribe=async(o,key)=>{const ap=await approve(await subDigest(o));await sleep(300);return (await tps({...o,start:live()},ap,key))[0];};
 const SA1=uuid(),END1=new Date(Date.now()+30*DAY);
 const act1=await subscribe({sub:SA1,tr:'ACTIVATE_FREE',end:END1,ver:0},'ts-sub-a1');
 assert.equal(act1.state,'ACTIVE');
