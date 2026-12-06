@@ -540,6 +540,10 @@ const tAfter=(await admin`SELECT state, version::int, updated_at FROM sas.tenant
 su.tenant_state={state:tAfter.state,unchanged:tAfter.version===tBefore.version&&tAfter.updated_at.getTime()===tBefore.updated_at.getTime()};
 // C2: a renewal replay reports the subscription's CURRENT state (the fixture makes the tenant ACTIVE again and the tenant cancels XL)
 await admin`UPDATE sas.tenant SET state='ACTIVE', version=version+1, updated_at=now() WHERE id=${I.T}`;
+{ // the cut must fall after the current (just renewed) term's start, also on a fast runner: wait until that start is 200 ms in the past
+  const cs=(await admin`SELECT max(term_start) t FROM sas.subscription_term_history WHERE subscription_id=${XL} AND term_start<=now()`)[0].t;
+  await sleep(Math.max(0,new Date(cs).getTime()+250-Date.now()));
+}
 su.xl_cancel=(await run1({sub:XL,tr:'CANCEL',plan:plans.freeA2,start:live(),end:oC.end,ver:3},'su-xl-c')).state;
 su.platform_replay_after_cancel=prShape((await prenew(oR,rvR,'pr-1'))[0]);
 results.suspended_tenant=su;
