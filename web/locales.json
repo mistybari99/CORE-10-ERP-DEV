@@ -1415,6 +1415,62 @@
    "EN": "Review requested. Share the request reference with the reviewers; the mode is not in force until it is approved and applied.",
    "BN": "রিভিউয়ের অনুরোধ করা হয়েছে। অনুরোধের রেফারেন্স রিভিউয়ারদের জানান; অ্যাপ্রুভ হয়ে চালু না করা পর্যন্ত মোডটি কার্যকর নয়।",
    "ENG_BNG": "Review Request করা হয়েছে। Request Reference Reviewer-দের জানান; Approve হয়ে Apply না করা পর্যন্ত Mode-টি কার্যকর নয়।"
+  },
+  "b02.guard.resource_held": {
+   "type": "error",
+   "terms": [],
+   "EN": "This action is held because of the current resource mode. Try again after the mode changes.",
+   "BN": "বর্তমান রিসোর্স মোডের কারণে এই কাজটি এখন স্থগিত আছে। মোড বদলানোর পরে আবার চেষ্টা করুন।",
+   "ENG_BNG": "বর্তমান Resource Mode-এর কারণে এই Action এখন Hold-এ আছে। Mode বদলানোর পরে আবার চেষ্টা করুন।"
+  },
+  "b02.guard.resource_warn": {
+   "type": "status",
+   "terms": [],
+   "EN": "Done, but resources are close to their limit.",
+   "BN": "কাজটি হয়েছে, তবে রিসোর্স লিমিটের কাছাকাছি পৌঁছেছে।",
+   "ENG_BNG": "Action হয়েছে, তবে Resource Limit-এর কাছাকাছি পৌঁছেছে।"
+  },
+  "b02.guard.action_unregistered": {
+   "type": "error",
+   "terms": [],
+   "EN": "This action has no resource class yet, so it is held.",
+   "BN": "এই কাজটির জন্য এখনো কোনো রিসোর্স শ্রেণি ঠিক করা হয়নি, তাই এটি স্থগিত আছে।",
+   "ENG_BNG": "এই Action-এর জন্য এখনো কোনো Resource Class ঠিক করা হয়নি, তাই এটি Hold-এ আছে।"
+  },
+  "b02.guard.device_not_current": {
+   "type": "error",
+   "terms": [],
+   "EN": "This device is not currently enrolled. Connect online to check it again.",
+   "BN": "এই ডিভাইসটি এখন এনরোল করা নেই। আবার যাচাই করতে অনলাইনে যুক্ত হন।",
+   "ENG_BNG": "এই Device এখন Enrolled নেই। আবার Check করতে Online-এ যুক্ত হন।"
+  },
+  "b02.guard.device_key_already_enrolled": {
+   "type": "error",
+   "terms": [],
+   "EN": "This device key is already enrolled.",
+   "BN": "এই ডিভাইস কী আগেই এনরোল করা হয়েছে।",
+   "ENG_BNG": "এই Device Key আগেই Enroll করা হয়েছে।"
+  },
+  "b02.guard.device_fingerprint_already_enrolled": {
+   "type": "error",
+   "terms": [],
+   "EN": "This device public-key fingerprint is already enrolled.",
+   "BN": "এই ডিভাইসের পাবলিক কী ফিঙ্গারপ্রিন্ট আগেই এনরোল করা হয়েছে।",
+   "ENG_BNG": "এই Device-এর Public Key Fingerprint আগেই Enroll করা হয়েছে।"
+  },
+  "b02.guard.device_already_revoked": {
+   "type": "error",
+   "terms": [],
+   "EN": "This device was already revoked.",
+   "BN": "এই ডিভাইসটি আগেই বাতিল করা হয়েছে।",
+   "ENG_BNG": "এই Device আগেই Revoke করা হয়েছে।"
+  },
+  "b02.guard.device_revoked": {
+   "type": "status",
+   "terms": [],
+   "EN": "Device access removed. Its pending offline work is kept for review; remote wipe is not claimed.",
+   "BN": "ডিভাইসের অ্যাক্সেস সরানো হয়েছে। এর অপেক্ষমাণ অফলাইন কাজ রিভিউয়ের জন্য রাখা আছে; দূর থেকে মুছে ফেলার দাবি করা হচ্ছে না।",
+   "ENG_BNG": "Device Access সরানো হয়েছে। এর Pending Offline কাজ Review-এর জন্য রাখা আছে; Remote Wipe-এর দাবি করা হচ্ছে না।"
   }
  }
 }
