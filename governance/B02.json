@@ -391,7 +391,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Slice A (048) independent review, CI at the exact head and merge under C10-DEC-0012; slice D drafting in parallel; then B -> C; G admission record and RT-1 proposal go to the Owner as approval requests.",
+  "next_ready_task": "Slice A (048) independent review, CI at the exact head and merge (C10-DEC-0012); slice D drafting in parallel; then B -> C. G admitted (C10-DEC-0013) but starts only after its section-7 preconditions pass.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -490,8 +490,8 @@
       "G": {
         "proposed_migration": "054",
         "content": "Configuration engine",
-        "status": "HELD_ADMISSION_RECORD_REQUIRED",
-        "note": "C10-DEC-0012 and MC04: do not start; R02 change-integration admission record for its three contracts plus preview/source-member prerequisites goes to the Owner as an approval request first"
+        "status": "ADMITTED_C10_DEC_0013_LOCAL_SYNTHETIC_PRECONDITIONS_PENDING",
+        "note": "Three contracts admitted (ResolveEffectiveConfiguration, PublishConfigurationAssignment, ResetConfigurationAssignment, 0.26r-held-control); SetScopedPresentationPreference stays DEF-B02-08. Starts only after request section 7 preconditions pass and evidence is reported to the Owner (G-4). Pull-forward limited to the six tables in owner_decision_g_rt1."
       },
       "H": {
         "proposed_migration": "055",
@@ -1219,6 +1219,52 @@
         "R-09": "pending slice-specific design (later slices)",
         "R-11": "pending slice-specific design (later slices)"
       }
+    },
+    "owner_decision_g_rt1": {
+      "id": "C10-DEC-0013 (proposed ID; paste-ready entry Drive 1T_9xF3xamgMxQwPIGVC1Tivao7mzj9lnJ0eVx49BC4s, Decision Book not editable by the Lead connector)",
+      "answers": "CR-B02-LEAD-01-G-ADMISSION-AND-RT1-APPROVAL-REQUEST-01 (Drive 1eMh4USgISSsowD0cUUKWnPht3RuLnMNYkIIEozvPRjs)",
+      "verbatim_sha256": "7834559923940e5bb999f0739a35f8a87b8d0e79e18df8c56c0a9e72e8b1d49c",
+      "approved": [
+        "G-1",
+        "G-2 (option ka)",
+        "G-3",
+        "G-4",
+        "RT1-1",
+        "RT1-2",
+        "RT1-3"
+      ],
+      "g_pull_forward_exact": [
+        "sim.impact_preview",
+        "sim.simulation_run",
+        "sim.scenario",
+        "sim.assumption_set",
+        "ops.configuration_source_member",
+        "ops.configuration_consumption_receipt"
+      ],
+      "g_reused_existing": {
+        "ops.command_receipt": "migrations/001_keys.sql",
+        "ops.evidence_artifact": "migrations/011_evidence_facts.sql",
+        "ops.artifact_provenance": "migrations/011_evidence_facts.sql"
+      },
+      "lead_verification": {
+        "existing_tables": "VERIFIED",
+        "held_registry_sha256": "NOT_VERIFIED_BLOCKED: Drive connector 10 MB download limit; R02 archive 58,141,930 bytes; MC04 value ff70ae02...ecc880 stands as quoted",
+        "fe_rows": "VERIFIED: Annex A sheet 1H5jN7N1WDtwka2Oh65Ds4IkonJ6h5iMF-fjl_73Xf6E rows FE-004, FE-039, FE-007, FE-008"
+      },
+      "does_not_authorize": "Protected DEV, deploy, B03 admission, real root, paid resources, credentials, schedules"
+    },
+    "rt1_resolution": {
+      "decision": "C10-DEC-0013 RT1-1..RT1-3",
+      "b02_exit_wording": "independent tenant lifecycle excluding the REC export/offboarding/migration-receipt branch (C/103 ExportAndOffboard, C/118 RecordMigrationReceipt; T/375, T/376), HELD for B09/B11 re-entry",
+      "held_ids": [
+        "/103 ExportAndOffboard",
+        "/118 RecordMigrationReceipt",
+        "sas.offboarding_case",
+        "sas.migration_receipt"
+      ],
+      "reentry": "B09: actual REC parents (export job, restore plan/receipt, retention policy with legal review), export, retention/legal hold, restore/cutover evidence, scope, balances, receipt, independent verification; C/118 also needs sas.upgrade_proposal (DEF-B02-11, B11)",
+      "exit_authority": "Owner approval plus independent review of the B02 exit evidence (RT1-2)",
+      "exit_map": "to be recorded in the Exit Map (Owner paste; Lead connector cannot edit it)"
     }
   }
 }
