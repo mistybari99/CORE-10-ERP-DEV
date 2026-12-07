@@ -28,7 +28,11 @@
 --     database clock: HELD -> 55000, WARN -> a WARNING and admit. Placement in every writer: after its authority step (after the tenant
 --     barrier where the writer takes one), before any domain lock, replay read or effect. Consequence (disclosed): under UNAVAILABLE a
 --     MANDATORY writer's idempotent replay is HELD too (the replay read sits behind the domain lock, after admission by K-4).
---   * Writers of other slices (B 050, C 051, E 052, F 053, G 055) are not changed here; their admission rows are Lead integration items (K-5).
+--   * Earlier slices (K-5): this migration also registers the work classes of the earlier slices' actions: B 050 ProvisionLegalEntity,
+--     ProvisionBusiness, ConfigureLocation, TransitionBusinessLifecycle, ProvisionBusinessHierarchy, PublishLocalePolicy and E 052
+--     TransitionRequest, all MANDATORY. Their writers are not changed (K-3): they keep calling the 046 five-argument reader with MANDATORY;
+--     the rows record their class for 055 and later. K-5 names no 049-or-earlier action (the 049 writers are exempt), and no C 051 or F 053
+--     action was named for registration; a later row is a later migration's INSERT.
 --
 -- AP-02 / C/196 DESIGN
 --   * iam.enrolled_device: the T/154 columns plus a disclosed delta (version, created_at, updated_at, membership_id, scope_id, valid_to NOT NULL)
@@ -53,8 +57,12 @@
 --          revalidation rests on the H1 provider-signed subject plus the device key and fingerprint (AUTH-SIGN-01).
 --   H-54-3 rotation is RevokeDevice followed by EnrollDevice of a new key (two receipts); no atomic RotateDevice command is selected.
 --   H-54-4 no maximum device credential lifetime policy exists; the requested valid_to is recorded as asked (must follow valid_from).
---   H-54-5 F5 owned-tenant security/operational hold (H-45-3) and the tenant-lifecycle policy family (H-45-2): need the 045 transition
---          function, the 045 history trigger and lifecycle CHECKs, which are not in K-3 for slice H; they stay exactly as 045 holds them.
+--   H-54-5 F5 owned-tenant security/operational hold (H-45-3) and the tenant-lifecycle policy family (H-45-2): HELD. Who may place or lift
+--          an owned-tenant hold and which policy-family key identifies tenant lifecycle are undecided (sent to MC04 by the Lead). 054 adds NO
+--          F5 entry point (no hold command, no new basis), so there is nothing here to answer 'HELD: F5'; the only path that reaches an owned
+--          tenant, platform SuspendTenant, is refused unchanged inside 045 api._tenant_transition with 55000 'HELD: an owned tenant has no
+--          commercial suspension ...' (the suite pins it). api._tenant_transition, sas.require_tenant_lifecycle_event and the lifecycle
+--          CHECKs are not changed.
 --   Q-1 the tenant-administrator SuspendTenant branch stays as it is (iam.grantable_action state HELD: not grantable); Q-2 the resume review
 --          independence guard (42501 tenant_resume_review_not_independent) is unchanged; Q-3 SetResourceMode still has no review.
 
@@ -90,7 +98,15 @@ INSERT INTO sas.action_work_class VALUES
     ('TransitionActivationLane','MANDATORY','{transition_activation_lane,review_platform_command}','054','platform command and its review'),
     ('GrantSupport','MANDATORY','{platform_grant_support}','054','opens support access'),
     ('ConsentPlatformSupport','MANDATORY','{consent_platform_support}','054','opens a support consent'),
-    ('EnrollDevice','MANDATORY','{enroll_device}','054','binds a new device key');
+    ('EnrollDevice','MANDATORY','{enroll_device}','054','binds a new device key'),
+    -- earlier slices (K-5): class recorded here; their writers call the 046 reader with MANDATORY and are not changed (K-3)
+    ('ProvisionLegalEntity','MANDATORY','{provision_legal_entity}','050','slice B: creates a legal entity scope'),
+    ('ProvisionBusiness','MANDATORY','{provision_business}','050','slice B: creates a business scope'),
+    ('ConfigureLocation','MANDATORY','{configure_location}','050','slice B: creates or changes a location'),
+    ('TransitionBusinessLifecycle','MANDATORY','{transition_business_lifecycle}','050','slice B: business lifecycle transition'),
+    ('ProvisionBusinessHierarchy','MANDATORY','{provision_business_hierarchy}','050','slice B: provisions a business hierarchy'),
+    ('PublishLocalePolicy','MANDATORY','{publish_locale_policy}','050','slice B: publishes a locale policy'),
+    ('TransitionRequest','MANDATORY','{transition_request}','052','slice E: request lifecycle transition');
 CREATE TRIGGER preserve_registry BEFORE UPDATE OR DELETE OR TRUNCATE ON sas.action_work_class
     FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
 
