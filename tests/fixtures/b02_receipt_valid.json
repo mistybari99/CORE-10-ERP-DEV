@@ -2183,6 +2183,407 @@
    "stale_refused": true
   }
  },
+ "staff_authority_postgres": {
+  "add_member": {
+   "duplicate": "23505:member_already_current",
+   "empty_membership_has_no_permission": "42501:authority held",
+   "inactive_principal": "23514:principal_not_active",
+   "member_cannot_add": "42501:authority held",
+   "outsider": "42501:authority held",
+   "past_valid_to": "23514:membership_interval_invalid",
+   "replay": {
+    "epoch": null,
+    "hold": null,
+    "replayed": true,
+    "state": "COMMITTED"
+   },
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "staff": {
+    "epoch": null,
+    "hold": null,
+    "replayed": false,
+    "state": "COMMITTED"
+   },
+   "staff2": {
+    "epoch": null,
+    "hold": null,
+    "replayed": false,
+    "state": "COMMITTED"
+   },
+   "staff3": {
+    "epoch": null,
+    "hold": null,
+    "replayed": false,
+    "state": "COMMITTED"
+   }
+  },
+  "bootstrap": {
+   "a": {
+    "actions": "AddMember,approval_settings.propose,approval_settings.read,approval_settings.withdraw,GrantAuthority,RevokeAuthority",
+    "memberships": 1,
+    "owner_is_bootstrap_principal": true,
+    "revisions": "GRANT:1,GRANT:2,GRANT:3,GRANT:4,GRANT:5,GRANT:6",
+    "shape": true,
+    "src": "FIXED_B02_ADMIN"
+   },
+   "a_after_replay_memberships": 1,
+   "c": {
+    "actions": "AddMember,approval_settings.read,CreateSite,GrantAuthority,RevokeAuthority",
+    "memberships": 1,
+    "owner_is_bootstrap_principal": true,
+    "revisions": "GRANT:1,GRANT:2,GRANT:3,GRANT:4,GRANT:5",
+    "shape": true,
+    "src": "OWNER_CHOICE"
+   },
+   "choose": {
+    "epoch": null,
+    "hold": null,
+    "replayed": false,
+    "state": "RECORDED"
+   },
+   "choose_after_bootstrap": "23514:first_owner_already_bootstrapped",
+   "choose_again_other_list": "23505:first_owner_choice_already_recorded",
+   "choose_refusals": {
+    "duplicate": "23514:first_owner_choice_invalid",
+    "empty": "23514:first_owner_choice_invalid",
+    "held_action": "23514:action_not_grantable: held",
+    "not_bootstrap_principal": "42501:first_owner_choice_requires_bootstrap_principal",
+    "platform_action": "23514:action_not_grantable: unknown",
+    "unknown_action": "23514:action_not_grantable: unknown"
+   },
+   "choose_replay": {
+    "epoch": null,
+    "hold": null,
+    "replayed": true,
+    "state": "RECORDED"
+   },
+   "ineligible": "23514:first_owner_ineligible",
+   "ineligible_rolled_back": 0,
+   "legacy": {
+    "bootstrap": null,
+    "class": "INDEPENDENT"
+   },
+   "owner_cannot_publish": "42501:authority held",
+   "owner_reads": "OK",
+   "provision_a": {
+    "class": "INDEPENDENT",
+    "replayed": false
+   },
+   "provision_a_again_other_key": "23505:provisioning_review_already_consumed",
+   "provision_a_replay": true,
+   "race": {
+    "bootstraps": 1,
+    "outcomes": [
+     "23505:provisioning_review_already_consumed",
+     "OK"
+    ]
+   }
+  },
+  "concurrency": {
+   "reader_vs_revoke": {
+    "after": "42501:authority held",
+    "reader": "OK",
+    "revoke": "COMMITTED",
+    "revoke_waited": true
+   },
+   "retry_other_connection": true,
+   "revoke_vs_delegation": {
+    "delegation": "23514:parent_grant_not_current",
+    "delegation_waited": true,
+    "no_child": 0,
+    "no_partial_receipt": 0
+   },
+   "two_delegations": {
+    "gapless": true,
+    "outcomes": [
+     "COMMITTED",
+     "COMMITTED"
+    ]
+   }
+  },
+  "delegation": {
+   "child": {
+    "epoch": 13,
+    "hold": null,
+    "replayed": false,
+    "state": "COMMITTED"
+   },
+   "delegated_leaf_fact": "UNRESOLVED_DELEGATION",
+   "grandchild": {
+    "epoch": 14,
+    "hold": null,
+    "replayed": false,
+    "state": "COMMITTED"
+   },
+   "grandchild_delegable_amplified": "23514:parent_grant_not_delegable",
+   "refusals": {
+    "cap_amplified": "23514:delegation_exceeds_parent",
+    "delegated_deny": "23514:delegated_deny_unsupported",
+    "deny_only_parent": "23514:parent_grant_not_allow",
+    "interval_beyond_parent": "23514:delegation_exceeds_parent",
+    "non_delegable_parent": "23514:parent_grant_not_delegable",
+    "non_holder": "42501:delegation_requires_parent_holder",
+    "null_cap_under_capped_parent": "23514:delegation_exceeds_parent",
+    "other_action": "23514:delegation_action_or_scope_mismatch",
+    "self": "42501:self_grant_forbidden",
+    "unknown_parent": "23503:parent_grant_not_in_tenant",
+    "wrong_currency": "23514:delegation_currency_mismatch"
+   }
+  },
+  "epoch": {
+   "definer_wrong_epoch": "23514:authority revision epoch must be the next epoch of its scope",
+   "gapless": true,
+   "superuser_insert": "55000:verified native authority transition unavailable",
+   "update": "23514:authority_revision identity is immutable",
+   "writer_insert": "42501:permission denied for schema iam"
+  },
+  "grant": {
+   "deny": {
+    "grant": {
+     "epoch": 10,
+     "hold": null,
+     "replayed": false,
+     "state": "COMMITTED"
+    },
+    "staff_reads": "42501:authority held"
+   },
+   "held": {
+    "competency": {
+     "epoch": null,
+     "hold": "COMPETENCY_UNSUPPORTED",
+     "kept": true,
+     "no_grant": true,
+     "reason": "COMPETENCY_UNSUPPORTED",
+     "replayed": false,
+     "revisions": 0,
+     "state": "HELD",
+     "stored": "HELD",
+     "version": "CR-B02-048/authority/v1"
+    },
+    "context_rule": {
+     "epoch": null,
+     "hold": "CONTEXT_RULE_UNSUPPORTED",
+     "kept": true,
+     "no_grant": true,
+     "reason": "CONTEXT_RULE_UNSUPPORTED",
+     "replayed": false,
+     "revisions": 0,
+     "state": "HELD",
+     "stored": "HELD",
+     "version": "CR-B02-048/authority/v1"
+    },
+    "denied_fields": {
+     "epoch": null,
+     "hold": "FIELD_NARROWING_UNSUPPORTED",
+     "kept": true,
+     "no_grant": true,
+     "reason": "FIELD_NARROWING_UNSUPPORTED",
+     "replayed": false,
+     "revisions": 0,
+     "state": "HELD",
+     "stored": "HELD",
+     "version": "CR-B02-048/authority/v1"
+    },
+    "exact_record": {
+     "epoch": null,
+     "hold": "RECORD_SELECTOR_NARROWING_UNSUPPORTED",
+     "kept": true,
+     "no_grant": true,
+     "reason": "RECORD_SELECTOR_NARROWING_UNSUPPORTED",
+     "replayed": false,
+     "revisions": 0,
+     "state": "HELD",
+     "stored": "HELD",
+     "version": "CR-B02-048/authority/v1"
+    },
+    "exact_record_missing_ref": "23514:grant_request_invalid",
+    "field_allowlist": {
+     "epoch": null,
+     "hold": "FIELD_NARROWING_UNSUPPORTED",
+     "kept": true,
+     "no_grant": true,
+     "reason": "FIELD_NARROWING_UNSUPPORTED",
+     "replayed": false,
+     "revisions": 0,
+     "state": "HELD",
+     "stored": "HELD",
+     "version": "CR-B02-048/authority/v1"
+    },
+    "predicate": {
+     "epoch": null,
+     "hold": "RECORD_SELECTOR_NARROWING_UNSUPPORTED",
+     "kept": true,
+     "no_grant": true,
+     "reason": "RECORD_SELECTOR_NARROWING_UNSUPPORTED",
+     "replayed": false,
+     "revisions": 0,
+     "state": "HELD",
+     "stored": "HELD",
+     "version": "CR-B02-048/authority/v1"
+    },
+    "request_preserved": true
+   },
+   "receipt": {
+    "delete": "23514:authority_command identity is immutable",
+    "terms_update": "23514:grant_terms identity is immutable",
+    "update": "23514:authority_command identity is immutable"
+   },
+   "refusals": {
+    "backdated": "23514:grant_interval_not_live",
+    "bad_currency": "23514:grant_request_invalid",
+    "bad_key": "23514:grant_request_invalid",
+    "cap_on_nonmonetary": "23514:grant_amount_on_nonmonetary_action",
+    "cap_without_currency": "23514:grant_amount_currency_pair_required",
+    "currency_without_cap": "23514:grant_amount_currency_pair_required",
+    "delegable_deny": "23514:grant_deny_not_delegable",
+    "deny_with_cap": "23514:grant_deny_carries_no_amount",
+    "empty_interval": "23514:grant_interval_invalid",
+    "held_action": "23514:action_not_grantable: held",
+    "member_without_grant_authority": "42501:authority held",
+    "missing_field_mode": "23514:grant_request_invalid",
+    "missing_selector": "23514:grant_request_invalid",
+    "not_member": "23514:grantee_not_current_member",
+    "nothing_written": 0,
+    "other_tenant_scope": "23503:grant_scope_not_in_tenant",
+    "platform_action": "23514:action_not_grantable: unknown",
+    "self_grant": "42501:self_grant_forbidden",
+    "unknown_action": "23514:action_not_grantable: unknown",
+    "unknown_property": "23514:grant_request_invalid"
+   },
+   "registry_drift": "23514:action_not_grantable: registry_drift",
+   "registry_unrelated_key_ok": {
+    "epoch": 9,
+    "hold": null,
+    "replayed": false,
+    "state": "COMMITTED"
+   },
+   "replay": {
+    "epoch": 7,
+    "hold": null,
+    "replayed": true,
+    "state": "COMMITTED"
+   },
+   "root": {
+    "epoch": 7,
+    "hold": null,
+    "replayed": false,
+    "state": "COMMITTED"
+   },
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "staff_reads": "OK",
+   "zero_cap": {
+    "c": "0.00000000",
+    "currency": "XTS"
+   }
+  },
+  "graph_lock": {
+   "definer_cannot_retarget": "42501:permission denied for table authority_grant",
+   "definer_rc_child_over_cap": "23514:grant exceeds parent bounds",
+   "definer_rc_child_within_cap": "OK:rolled back",
+   "definer_repeatable_read_child": "25000:grant graph edits require a serializable transaction",
+   "owner_rc_edit_keeps_009": "25000:grant graph edits require a serializable transaction",
+   "owner_repeatable_read_edit": "25000:grant graph edits require a serializable transaction",
+   "owner_serializable_bound": "23514:grant exceeds parent bounds",
+   "owner_serializable_cycle": "23514:cyclic parent grant",
+   "writer_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
+  },
+  "h1_bound": {
+   "other_subject": "42501:subject is not verified in this transaction",
+   "unbound_choose": "42501:subject is not verified in this transaction",
+   "unbound_grant": "42501:subject is not verified in this transaction"
+  },
+  "h1_compat": {
+   "add_member": "55000:HELD: provider-signed subject binding is not configured",
+   "choose": "55000:HELD: provider-signed subject binding is not configured",
+   "grant": "55000:HELD: provider-signed subject binding is not configured",
+   "nothing_written": 0,
+   "provision_bootstrap_leg": "55000:HELD: provider-signed subject binding is not configured",
+   "revoke": "55000:HELD: provider-signed subject binding is not configured"
+  },
+  "review_fixes": {
+   "denied_delegator": "42501:delegator_denied",
+   "owner": {
+    "deny_owner": "42501:owner_protected",
+    "owner_revokes_own_bootstrap": "42501:owner_bootstrap_grant_protected",
+    "owner_still_grants": "COMMITTED",
+    "owner_still_reads": "OK",
+    "revoke_owner_bootstrap": "42501:owner_bootstrap_grant_protected"
+   },
+   "poison": {
+    "delegate_to_owner": "23514:grantee_holds_root_grant",
+    "owner_fact": "ROOT_ALLOW_FACT",
+    "owner_still_grants": "COMMITTED",
+    "root_after_delegation": "23514:grantee_holds_delegation",
+    "scheduled_delegation": "COMMITTED"
+   },
+   "scope_below_root": {
+    "epoch": null,
+    "hold": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+    "hold_reason": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+    "kept": true,
+    "no_grant": true,
+    "replayed": false,
+    "state": "HELD"
+   },
+   "selector": {
+    "exact_with_predicate": "23514:grant_request_invalid",
+    "nothing_written": 0,
+    "predicate_with_record_ref": "23514:grant_request_invalid",
+    "scope_all_with_predicate": "23514:grant_request_invalid",
+    "scope_all_with_record_ref": "23514:grant_request_invalid"
+   },
+   "self_deny": {
+    "owner_may_revoke": "COMMITTED",
+    "revoke_own_deny": "42501:self_deny_revocation_forbidden",
+    "still_denied": "DENY_FACT"
+   }
+  },
+  "revoke": {
+   "already_revoked": "23514:grant_already_revoked",
+   "cascade": {
+    "count": 3,
+    "ids": true,
+    "replayed": false,
+    "state": "COMMITTED"
+   },
+   "cascade_rows": {
+    "actor": true,
+    "instants": 1,
+    "matched": true,
+    "reason": "  cascade test  ",
+    "revisions": 3
+   },
+   "delegator_revokes_own": {
+    "epoch": null,
+    "hold": null,
+    "replayed": false,
+    "state": "COMMITTED"
+   },
+   "member_without_authority": "42501:authority held",
+   "other_tenant": "23503:grant_not_in_tenant",
+   "read_revoke": {
+    "revoke": "COMMITTED",
+    "staff_reads": "42501:authority held"
+   },
+   "reason_required": "23514:revocation_reason_required",
+   "replay": true,
+   "revoked_parent_cannot_delegate": "23514:parent_grant_not_current",
+   "unknown_grant": "23503:grant_not_in_tenant"
+  },
+  "roles": {
+   "api_definer_owned_pinned": 4,
+   "app_reader_executable": 0,
+   "app_table_privileges": 0,
+   "app_writer_executable": "add_member,choose_first_owner_actions,grant_authority,revoke_authority",
+   "definer_outside_api": 3,
+   "definer_registry_writes": 0,
+   "forced_rls": true,
+   "public_execute": 0,
+   "writer_calls_bootstrap": "42501:permission denied for schema iam",
+   "writer_reads_registry": "42501:permission denied for schema iam",
+   "writer_registers_action": "42501:permission denied for schema iam"
+  }
+ },
  "subject_binding_postgres": {
   "accepted_variants": {
    "audience_array_with": "OK",
@@ -2312,11 +2713,11 @@
     "settings_append": "42501:authority held"
    },
    "not_covered": {},
-   "refused_at_guard": 71,
+   "refused_at_guard": 76,
    "replay_next_transaction": "42501",
    "required": true,
    "same_token_new_transaction": 1,
-   "subject_functions": 74,
+   "subject_functions": 79,
    "unbound_workspaces_reader": "42501",
    "unbound_workspaces_writer": "42501"
   }
@@ -3148,7 +3549,7 @@
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/388",
+   "fk_unvalidated_over_total": "0/402",
    "history_immutable_after_restore": "refused",
    "owner_acl_policy_census_equal": true,
    "platform_resume_after_restore": "42501:platform_authority_not_current",

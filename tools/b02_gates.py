@@ -2,6 +2,7 @@
 Every required scenario must be present AND have the exact expected value. Unknown extra scenarios are allowed only
 if they are themselves passing strings; structured values are validated by name, never ignored. Adding a scenario to a
 suite without adding it here fails the gate (strict key sets)."""
+import json
 import re
 
 PASS = 'pass'
@@ -465,7 +466,7 @@ REFUSED_TOKENS = {'expired': 'expired', 'not_yet_valid': 'not_yet_valid', 'issue
 def _subject_coverage(e, g):
     if not isinstance(e, dict) or e.get('required') is not True or e.get('not_covered') != {}:
         raise ValueError(g + ': an api function that takes a subject is not covered by the binding guard')
-    if e['refused_at_guard'] + len(e['input_refused_before_subject_use']) != e['subject_functions'] or e['subject_functions'] < 74:  # 36 at M040, +5 at M042, +16 at M043/M044, +4 at M045, +13 at M046/M047
+    if e['refused_at_guard'] + len(e['input_refused_before_subject_use']) != e['subject_functions'] or e['subject_functions'] < 79:  # 36 at M040, +5 at M042, +16 at M043/M044, +4 at M045, +13 at M046/M047, +5 at M048
         raise ValueError(g + ': subject function census does not add up')
     if e['input_refused_before_subject_use'] != {'cast_review': '42501:authority held', '_open_request': '23514:review_request_invalid', 'settings_append': '42501:authority held'}:
         raise ValueError(g + ': unexpected input-first refusals')
@@ -1281,7 +1282,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/388',
+ 'fk_unvalidated_over_total': '0/402',  # 388 through 047; +14 FKs at 048
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -1803,8 +1804,401 @@ register('support_platform_branch_postgres', [], {
     'audit_codes': _eq(['ACTIVE_GRANT', 'CONSENT_AUTHORITY_ENDED', 'GRANTER_AUTHORITY_ENDED', 'OUT_OF_SCOPE', 'REVOKED', 'SITE_PAUSED', 'TENANT_NOT_ACTIVE'])
 })
 
+# 048 slice A staff authority core (C10-DEC-0013): roles, H1, bootstrap, AddMember, GrantAuthority, RevokeAuthority, epochs, R-04 graph lock and races; exact
+register('staff_authority_postgres', [], {
+    'roles': _eq({'api_definer_owned_pinned': 4,
+ 'app_reader_executable': 0,
+ 'app_table_privileges': 0,
+ 'app_writer_executable': 'add_member,choose_first_owner_actions,grant_authority,revoke_authority',
+ 'definer_outside_api': 3,
+ 'definer_registry_writes': 0,
+ 'forced_rls': True,
+ 'public_execute': 0,
+ 'writer_calls_bootstrap': '42501:permission denied for schema iam',
+ 'writer_reads_registry': '42501:permission denied for schema iam',
+ 'writer_registers_action': '42501:permission denied for schema iam'}),
+    'h1_compat': _eq({'add_member': '55000:HELD: provider-signed subject binding is not configured',
+ 'choose': '55000:HELD: provider-signed subject binding is not configured',
+ 'grant': '55000:HELD: provider-signed subject binding is not configured',
+ 'nothing_written': 0,
+ 'provision_bootstrap_leg': '55000:HELD: provider-signed subject binding is not configured',
+ 'revoke': '55000:HELD: provider-signed subject binding is not configured'}),
+    'h1_bound': _eq({'other_subject': '42501:subject is not verified in this transaction',
+ 'unbound_choose': '42501:subject is not verified in this transaction',
+ 'unbound_grant': '42501:subject is not verified in this transaction'}),
+    'bootstrap': _eq({'a': {'actions': 'AddMember,approval_settings.propose,approval_settings.read,approval_settings.withdraw,GrantAuthority,RevokeAuthority',
+       'memberships': 1,
+       'owner_is_bootstrap_principal': True,
+       'revisions': 'GRANT:1,GRANT:2,GRANT:3,GRANT:4,GRANT:5,GRANT:6',
+       'shape': True,
+       'src': 'FIXED_B02_ADMIN'},
+ 'a_after_replay_memberships': 1,
+ 'c': {'actions': 'AddMember,approval_settings.read,CreateSite,GrantAuthority,RevokeAuthority',
+       'memberships': 1,
+       'owner_is_bootstrap_principal': True,
+       'revisions': 'GRANT:1,GRANT:2,GRANT:3,GRANT:4,GRANT:5',
+       'shape': True,
+       'src': 'OWNER_CHOICE'},
+ 'choose': {'epoch': None, 'hold': None, 'replayed': False, 'state': 'RECORDED'},
+ 'choose_after_bootstrap': '23514:first_owner_already_bootstrapped',
+ 'choose_again_other_list': '23505:first_owner_choice_already_recorded',
+ 'choose_refusals': {'duplicate': '23514:first_owner_choice_invalid',
+                     'empty': '23514:first_owner_choice_invalid',
+                     'held_action': '23514:action_not_grantable: held',
+                     'not_bootstrap_principal': '42501:first_owner_choice_requires_bootstrap_principal',
+                     'platform_action': '23514:action_not_grantable: unknown',
+                     'unknown_action': '23514:action_not_grantable: unknown'},
+ 'choose_replay': {'epoch': None, 'hold': None, 'replayed': True, 'state': 'RECORDED'},
+ 'ineligible': '23514:first_owner_ineligible',
+ 'ineligible_rolled_back': 0,
+ 'legacy': {'bootstrap': None, 'class': 'INDEPENDENT'},
+ 'owner_cannot_publish': '42501:authority held',
+ 'owner_reads': 'OK',
+ 'provision_a': {'class': 'INDEPENDENT', 'replayed': False},
+ 'provision_a_again_other_key': '23505:provisioning_review_already_consumed',
+ 'provision_a_replay': True,
+ 'race': {'bootstraps': 1, 'outcomes': ['23505:provisioning_review_already_consumed', 'OK']}}),
+    'add_member': _eq({'duplicate': '23505:member_already_current',
+ 'empty_membership_has_no_permission': '42501:authority held',
+ 'inactive_principal': '23514:principal_not_active',
+ 'member_cannot_add': '42501:authority held',
+ 'outsider': '42501:authority held',
+ 'past_valid_to': '23514:membership_interval_invalid',
+ 'replay': {'epoch': None, 'hold': None, 'replayed': True, 'state': 'COMMITTED'},
+ 'same_key_other_payload': '23505:idempotency_key_reused_with_different_payload',
+ 'staff': {'epoch': None, 'hold': None, 'replayed': False, 'state': 'COMMITTED'},
+ 'staff2': {'epoch': None, 'hold': None, 'replayed': False, 'state': 'COMMITTED'},
+ 'staff3': {'epoch': None, 'hold': None, 'replayed': False, 'state': 'COMMITTED'}}),
+    'grant': _eq({'deny': {'grant': {'epoch': 10, 'hold': None, 'replayed': False, 'state': 'COMMITTED'}, 'staff_reads': '42501:authority held'},
+ 'held': {'competency': {'epoch': None,
+                         'hold': 'COMPETENCY_UNSUPPORTED',
+                         'kept': True,
+                         'no_grant': True,
+                         'reason': 'COMPETENCY_UNSUPPORTED',
+                         'replayed': False,
+                         'revisions': 0,
+                         'state': 'HELD',
+                         'stored': 'HELD',
+                         'version': 'CR-B02-048/authority/v1'},
+          'context_rule': {'epoch': None,
+                           'hold': 'CONTEXT_RULE_UNSUPPORTED',
+                           'kept': True,
+                           'no_grant': True,
+                           'reason': 'CONTEXT_RULE_UNSUPPORTED',
+                           'replayed': False,
+                           'revisions': 0,
+                           'state': 'HELD',
+                           'stored': 'HELD',
+                           'version': 'CR-B02-048/authority/v1'},
+          'denied_fields': {'epoch': None,
+                            'hold': 'FIELD_NARROWING_UNSUPPORTED',
+                            'kept': True,
+                            'no_grant': True,
+                            'reason': 'FIELD_NARROWING_UNSUPPORTED',
+                            'replayed': False,
+                            'revisions': 0,
+                            'state': 'HELD',
+                            'stored': 'HELD',
+                            'version': 'CR-B02-048/authority/v1'},
+          'exact_record': {'epoch': None,
+                           'hold': 'RECORD_SELECTOR_NARROWING_UNSUPPORTED',
+                           'kept': True,
+                           'no_grant': True,
+                           'reason': 'RECORD_SELECTOR_NARROWING_UNSUPPORTED',
+                           'replayed': False,
+                           'revisions': 0,
+                           'state': 'HELD',
+                           'stored': 'HELD',
+                           'version': 'CR-B02-048/authority/v1'},
+          'exact_record_missing_ref': '23514:grant_request_invalid',
+          'field_allowlist': {'epoch': None,
+                              'hold': 'FIELD_NARROWING_UNSUPPORTED',
+                              'kept': True,
+                              'no_grant': True,
+                              'reason': 'FIELD_NARROWING_UNSUPPORTED',
+                              'replayed': False,
+                              'revisions': 0,
+                              'state': 'HELD',
+                              'stored': 'HELD',
+                              'version': 'CR-B02-048/authority/v1'},
+          'predicate': {'epoch': None,
+                        'hold': 'RECORD_SELECTOR_NARROWING_UNSUPPORTED',
+                        'kept': True,
+                        'no_grant': True,
+                        'reason': 'RECORD_SELECTOR_NARROWING_UNSUPPORTED',
+                        'replayed': False,
+                        'revisions': 0,
+                        'state': 'HELD',
+                        'stored': 'HELD',
+                        'version': 'CR-B02-048/authority/v1'},
+          'request_preserved': True},
+ 'receipt': {'delete': '23514:authority_command identity is immutable',
+             'terms_update': '23514:grant_terms identity is immutable',
+             'update': '23514:authority_command identity is immutable'},
+ 'refusals': {'backdated': '23514:grant_interval_not_live',
+              'bad_currency': '23514:grant_request_invalid',
+              'bad_key': '23514:grant_request_invalid',
+              'cap_on_nonmonetary': '23514:grant_amount_on_nonmonetary_action',
+              'cap_without_currency': '23514:grant_amount_currency_pair_required',
+              'currency_without_cap': '23514:grant_amount_currency_pair_required',
+              'delegable_deny': '23514:grant_deny_not_delegable',
+              'deny_with_cap': '23514:grant_deny_carries_no_amount',
+              'empty_interval': '23514:grant_interval_invalid',
+              'held_action': '23514:action_not_grantable: held',
+              'member_without_grant_authority': '42501:authority held',
+              'missing_field_mode': '23514:grant_request_invalid',
+              'missing_selector': '23514:grant_request_invalid',
+              'not_member': '23514:grantee_not_current_member',
+              'nothing_written': 0,
+              'other_tenant_scope': '23503:grant_scope_not_in_tenant',
+              'platform_action': '23514:action_not_grantable: unknown',
+              'self_grant': '42501:self_grant_forbidden',
+              'unknown_action': '23514:action_not_grantable: unknown',
+              'unknown_property': '23514:grant_request_invalid'},
+ 'registry_drift': '23514:action_not_grantable: registry_drift',
+ 'registry_unrelated_key_ok': {'epoch': 9, 'hold': None, 'replayed': False, 'state': 'COMMITTED'},
+ 'replay': {'epoch': 7, 'hold': None, 'replayed': True, 'state': 'COMMITTED'},
+ 'root': {'epoch': 7, 'hold': None, 'replayed': False, 'state': 'COMMITTED'},
+ 'same_key_other_payload': '23505:idempotency_key_reused_with_different_payload',
+ 'staff_reads': 'OK',
+ 'zero_cap': {'c': '0.00000000', 'currency': 'XTS'}}),
+    'delegation': _eq({'child': {'epoch': 13, 'hold': None, 'replayed': False, 'state': 'COMMITTED'},
+ 'delegated_leaf_fact': 'UNRESOLVED_DELEGATION',
+ 'grandchild': {'epoch': 14, 'hold': None, 'replayed': False, 'state': 'COMMITTED'},
+ 'grandchild_delegable_amplified': '23514:parent_grant_not_delegable',
+ 'refusals': {'cap_amplified': '23514:delegation_exceeds_parent',
+              'delegated_deny': '23514:delegated_deny_unsupported',
+              'deny_only_parent': '23514:parent_grant_not_allow',
+              'interval_beyond_parent': '23514:delegation_exceeds_parent',
+              'non_delegable_parent': '23514:parent_grant_not_delegable',
+              'non_holder': '42501:delegation_requires_parent_holder',
+              'null_cap_under_capped_parent': '23514:delegation_exceeds_parent',
+              'other_action': '23514:delegation_action_or_scope_mismatch',
+              'self': '42501:self_grant_forbidden',
+              'unknown_parent': '23503:parent_grant_not_in_tenant',
+              'wrong_currency': '23514:delegation_currency_mismatch'}}),
+    'revoke': _eq({'already_revoked': '23514:grant_already_revoked',
+ 'cascade': {'count': 3, 'ids': True, 'replayed': False, 'state': 'COMMITTED'},
+ 'cascade_rows': {'actor': True, 'instants': 1, 'matched': True, 'reason': '  cascade test  ', 'revisions': 3},
+ 'delegator_revokes_own': {'epoch': None, 'hold': None, 'replayed': False, 'state': 'COMMITTED'},
+ 'member_without_authority': '42501:authority held',
+ 'other_tenant': '23503:grant_not_in_tenant',
+ 'read_revoke': {'revoke': 'COMMITTED', 'staff_reads': '42501:authority held'},
+ 'reason_required': '23514:revocation_reason_required',
+ 'replay': True,
+ 'revoked_parent_cannot_delegate': '23514:parent_grant_not_current',
+ 'unknown_grant': '23503:grant_not_in_tenant'}),
+    'review_fixes': _eq({'denied_delegator': '42501:delegator_denied',
+ 'owner': {'deny_owner': '42501:owner_protected',
+           'owner_revokes_own_bootstrap': '42501:owner_bootstrap_grant_protected',
+           'owner_still_grants': 'COMMITTED',
+           'owner_still_reads': 'OK',
+           'revoke_owner_bootstrap': '42501:owner_bootstrap_grant_protected'},
+ 'poison': {'delegate_to_owner': '23514:grantee_holds_root_grant',
+            'owner_fact': 'ROOT_ALLOW_FACT',
+            'owner_still_grants': 'COMMITTED',
+            'root_after_delegation': '23514:grantee_holds_delegation',
+            'scheduled_delegation': 'COMMITTED'},
+ 'scope_below_root': {'epoch': None,
+                      'hold': 'SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED',
+                      'hold_reason': 'SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED',
+                      'kept': True,
+                      'no_grant': True,
+                      'replayed': False,
+                      'state': 'HELD'},
+ 'selector': {'exact_with_predicate': '23514:grant_request_invalid',
+              'nothing_written': 0,
+              'predicate_with_record_ref': '23514:grant_request_invalid',
+              'scope_all_with_predicate': '23514:grant_request_invalid',
+              'scope_all_with_record_ref': '23514:grant_request_invalid'},
+ 'self_deny': {'owner_may_revoke': 'COMMITTED', 'revoke_own_deny': '42501:self_deny_revocation_forbidden', 'still_denied': 'DENY_FACT'}}),
+    'epoch': _eq({'definer_wrong_epoch': '23514:authority revision epoch must be the next epoch of its scope',
+ 'gapless': True,
+ 'superuser_insert': '55000:verified native authority transition unavailable',
+ 'update': '23514:authority_revision identity is immutable',
+ 'writer_insert': '42501:permission denied for schema iam'}),
+    'graph_lock': _eq({'definer_cannot_retarget': '42501:permission denied for table authority_grant',
+ 'definer_rc_child_over_cap': '23514:grant exceeds parent bounds',
+ 'definer_rc_child_within_cap': 'OK:rolled back',
+ 'definer_repeatable_read_child': '25000:grant graph edits require a serializable transaction',
+ 'owner_rc_edit_keeps_009': '25000:grant graph edits require a serializable transaction',
+ 'owner_repeatable_read_edit': '25000:grant graph edits require a serializable transaction',
+ 'owner_serializable_bound': '23514:grant exceeds parent bounds',
+ 'owner_serializable_cycle': '23514:cyclic parent grant',
+ 'writer_repeatable_read': 'C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current '
+                           'authority'}),
+    'concurrency': _eq({'reader_vs_revoke': {'after': '42501:authority held', 'reader': 'OK', 'revoke': 'COMMITTED', 'revoke_waited': True},
+ 'retry_other_connection': True,
+ 'revoke_vs_delegation': {'delegation': '23514:parent_grant_not_current', 'delegation_waited': True, 'no_child': 0, 'no_partial_receipt': 0},
+ 'two_delegations': {'gapless': True, 'outcomes': ['COMMITTED', 'COMMITTED']}})
+})
+
+
+# Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
+# Record and check only: governance/B02.json must keep every Lane C correction row and FE link in its package group, and the
+# stored register snapshot must equal the pinned digest of the Lane C register as read from Drive. Empty list, lost ID or a
+# group that no longer matches the register fails.
+DAP_SOURCE_ROWS_SHA256 = 'a94ea39747532cdd9acf1118b370724bd3221750dfde92912551bb86989a463f'
+DAP_SNAPSHOT_SHA256 = 'b0a1e3790543c26c224de7a0c40da75a8b95e07811bdb669cd3756189d24cb3e'
+DAP_C_IDS = ['C%03d' % i for i in range(1, 50)]
+DAP_FE_IDS = ['FE-%03d' % i for i in range(1, 146)]
+DAP_C_GATES = {'A': 22, 'B': 9, 'C': 9, 'D': 9}
+DAP_FE_GATES = {'A': 13, 'B': 89, 'C': 31, 'D': 12}
+DAP_FE_DISPOSITIONS = {'CLOSED_OPTIONAL_LINK': 100, 'PULL_FORWARD': 20, 'REROUTE': 15, 'HELD': 10}
+DAP_B04_PARTS = ['C003', 'C005', 'C027', 'C029', 'C035', 'C036', 'C045']
+DAP_AP_B03 = ['AP-04', 'AP-05', 'AP-06', 'AP-07']
+DAP_GROUP_GATE = {'before_b02_exit': ('A', 'B02 exit'), 'before_b03_admission': ('B', 'B03 admission'),
+                  'before_b04_admission': ('C', 'B04 admission'), 'later': ('D', None)}
+DAP_RULES = ['DAP-R1', 'DAP-R2']
+DAP_RULES_SHA256 = 'c2fbf67c3819896d9d410bc24806e5e3842419e8edce4467bc9fa66a0740b2cc'
+DAP_RECORD = 'C10-LC-MC04-CORRECTION-ADOPTION-20261207-01'
+# 'later' rows: the package each is needed before, read from the register re-entry text (Owner instruction 2026-12-07)
+DAP_LATER_BEFORE = {'C010': 'B11', 'C013': 'B11', 'C015': 'B12', 'C030': 'B09+B12', 'C040': 'B05', 'C041': 'B05',
+                    'C042': 'B05', 'C047': 'B07+B08', 'C048': 'B07'}
+DAP_LATER_PARTS = {'C049': ('print part', 'each owning package print (B05/B06/B07)')}
+
+
+def _dap_fail(msg):
+    raise ValueError('downstream_admission_preconditions: ' + msg)
+
+
+def _dap_items(items, where):
+    if not isinstance(items, list) or not items:
+        _dap_fail(where + ' is empty')
+    ids = [i.get('id') if isinstance(i, dict) else None for i in items]
+    if len(set(ids)) != len(ids) or None in ids:
+        _dap_fail(where + ' has a missing or duplicate id')
+    for i in items:
+        if not isinstance(i.get('needed_before'), str) or not i['needed_before'].strip():
+            _dap_fail(where + ' ' + str(i.get('id')) + ' has no needed_before')
+    return ids
+
+
+def check_downstream_preconditions(gov):
+    import hashlib, re
+    d = gov.get('downstream_admission_preconditions') if isinstance(gov, dict) else None
+    if not isinstance(d, dict) or not d:
+        _dap_fail('section missing or empty')
+    if d.get('record') != DAP_RECORD:
+        _dap_fail('record must be ' + DAP_RECORD)
+    if not isinstance(d.get('source'), dict):
+        _dap_fail('source missing')
+    snap = d.get('register_snapshot')
+    if not isinstance(snap, dict):
+        _dap_fail('register_snapshot missing')
+    digest = hashlib.sha256(json.dumps(snap, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest()
+    if digest != DAP_SNAPSHOT_SHA256 or d.get('source', {}).get('snapshot_sha256') != DAP_SNAPSHOT_SHA256:
+        _dap_fail('register_snapshot does not match the pinned Lane C register digest')
+    if d['source'].get('normalized_rows_sha256') != DAP_SOURCE_ROWS_SHA256:
+        _dap_fail('source digest differs from the pinned Lane C register rows')
+    C, F = snap.get('C', {}), snap.get('FE', {})
+    if sorted(C) != DAP_C_IDS or sorted(F) != DAP_FE_IDS:
+        _dap_fail('register snapshot lost or gained an ID')
+    def count(rows, key):
+        values = [r[key].split()[0] for r in rows.values()]
+        return {k: values.count(k) for k in set(values)}
+    if count(C, 'gate') != DAP_C_GATES or count(F, 'gate') != DAP_FE_GATES or count(F, 'disposition') != DAP_FE_DISPOSITIONS:
+        _dap_fail('register gate or disposition counts differ')
+    rules = d.get('rules')
+    if not isinstance(rules, list) or [r.get('id') if isinstance(r, dict) else None for r in rules] != DAP_RULES:
+        _dap_fail('rules DAP-R1/DAP-R2 missing')
+    if hashlib.sha256(json.dumps(rules, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest() != DAP_RULES_SHA256:
+        _dap_fail('rules DAP-R1/DAP-R2 text differs from the recorded Owner rule')
+    held = []
+    for group, (gate, before) in DAP_GROUP_GATE.items():
+        g = d.get(group)
+        if not isinstance(g, dict):
+            _dap_fail(group + ' missing')
+        ids = _dap_items(g.get('records'), group + '.records')
+        if sorted(ids) != sorted(c for c in C if C[c]['gate'] == gate):
+            _dap_fail(group + ' records differ from the Lane C register gate ' + gate)
+        for i in g['records']:
+            want = before or DAP_LATER_BEFORE.get(i['id'])
+            if i['needed_before'] != want or i.get('register_re_entry') != C[i['id']]['re_entry']:
+                _dap_fail(group + ' ' + i['id'] + ' does not match the register')
+        held += ids
+    if sorted(held) != DAP_C_IDS:
+        _dap_fail('a register record is not held in exactly one group')
+    b03 = d['before_b03_admission']
+    aps = b03.get('approved_proposals')
+    if _dap_items(aps, 'before_b03_admission.approved_proposals') != DAP_AP_B03 \
+            or any(a.get('decision') != 'C10-DEC-0015' or a['needed_before'] != 'B03 admission' for a in aps):
+        _dap_fail('before_b03_admission must carry AP-04..AP-07 (C10-DEC-0015), needed before B03 admission')
+    parts = d['before_b04_admission'].get('b04_parts')
+    if _dap_items(parts, 'before_b04_admission.b04_parts') != DAP_B04_PARTS:
+        _dap_fail('before_b04_admission.b04_parts differ')
+    for i in parts:
+        if i.get('part') != 'B04 part' or i['needed_before'] != 'B04 admission' or i.get('register_re_entry') != C[i['id']]['re_entry']:
+            _dap_fail('b04 part ' + i['id'] + ' does not match the register')
+        pk = C[i['id']]['pkg']
+        span = re.match(r'B(\d\d)–B(\d\d)$', pk)
+        if 'B04' not in pk.split('/') and not (span and int(span.group(1)) <= 4 <= int(span.group(2))):
+            _dap_fail('b04 part ' + i['id'] + ' has no B04 package in the register')
+    lp = d['later'].get('parts')
+    if _dap_items(lp, 'later.parts') != sorted(DAP_LATER_PARTS):
+        _dap_fail('later.parts must hold the C049 print part')
+    for i in lp:
+        if (i.get('part'), i['needed_before']) != DAP_LATER_PARTS[i['id']] or i.get('register_re_entry') != C[i['id']]['re_entry']:
+            _dap_fail('later part ' + i['id'] + ' does not match the register')
+    fe = d.get('fe_links')
+    if not isinstance(fe, dict) or sorted(fe) != DAP_FE_IDS:
+        _dap_fail('fe_links lost, gained or emptied an FE ID')
+    for f, v in fe.items():
+        m = re.match(r'[A-D] before (B\d\d) (?:exit|admission)', F[f]['gate_text'])
+        if not isinstance(v, dict) or not m or v.get('disposition_before_migration_of') != m.group(1) or v.get('register_gate') != F[f]['gate_text']:
+            _dap_fail(f + ' package differs from the Lane C register')
+    return True
+
+
+def _dap_self_test(gov):
+    """The check must refuse an empty list, a lost ID and a register mismatch; run on copies so the real file is untouched."""
+    import copy
+    def refused(mutate):
+        g = copy.deepcopy(gov)
+        mutate(g['downstream_admission_preconditions'])
+        try:
+            check_downstream_preconditions(g)
+        except ValueError:
+            return True
+        return False
+    cases = {
+        'empty_b03': lambda d: d['before_b03_admission'].__setitem__('records', []),
+        'empty_fe': lambda d: d.__setitem__('fe_links', {}),
+        'lost_c': lambda d: d['before_b04_admission']['records'].pop(),
+        'lost_fe': lambda d: d['fe_links'].pop('FE-145'),
+        'lost_ap': lambda d: d['before_b03_admission']['approved_proposals'].pop(),
+        'moved_group': lambda d: d['later']['records'].append(d['before_b03_admission']['records'].pop()),
+        'wrong_fe_package': lambda d: d['fe_links']['FE-001'].__setitem__('disposition_before_migration_of', 'B03'),
+        'snapshot_edit': lambda d: d['register_snapshot']['C']['C001'].__setitem__('gate', 'D'),
+        'section_missing': lambda d: d.clear(),
+        'record_changed': lambda d: d.__setitem__('record', 'C10-LC-OTHER'),
+        'rule_text': lambda d: d['rules'][0].__setitem__('text_en', 'Admission may be requested at any time.'),
+        'rule_lost': lambda d: d['rules'].pop(),
+        'needed_before_b03': lambda d: d['before_b03_admission']['records'][0].__setitem__('needed_before', 'B12'),
+        'needed_before_later': lambda d: d['later']['records'][0].__setitem__('needed_before', 'B12'),
+        'later_part_before': lambda d: d['later']['parts'][0].__setitem__('needed_before', 'whenever'),
+        're_entry_edit': lambda d: d['before_b04_admission']['records'][0].__setitem__('register_re_entry', 'x'),
+        'ap_before': lambda d: d['before_b03_admission']['approved_proposals'][0].__setitem__('needed_before', 'B12'),
+        'ap_decision': lambda d: d['before_b03_admission']['approved_proposals'][0].__setitem__('decision', 'C10-DEC-0014'),
+        'duplicate_id': lambda d: d['before_b02_exit']['records'].append(dict(d['before_b02_exit']['records'][0])),
+        'extra_fe': lambda d: d['fe_links'].__setitem__('FE-146', dict(d['fe_links']['FE-001'])),
+        'b04_part_lost': lambda d: d['before_b04_admission']['b04_parts'].pop(),
+    }
+    bad = [k for k, m in cases.items() if not refused(m)]
+    if bad:
+        raise ValueError('downstream_admission_preconditions self-test: check accepted ' + ', '.join(bad))
+    return True
+
+
+def _governance():
+    from pathlib import Path
+    return json.loads((Path(__file__).resolve().parents[1] / 'governance' / 'B02.json').read_text(encoding='utf-8'))
+
 
 def validate(receipt):
+    gov = _governance()
+    check_downstream_preconditions(gov)
+    _dap_self_test(gov)
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)
         if not isinstance(entry, dict) or not entry:

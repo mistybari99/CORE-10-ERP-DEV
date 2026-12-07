@@ -359,6 +359,23 @@
         "governance/B02.json"
       ],
       "note": "Merged as PR #19 (merge 37a6c76) at reviewed head 936d309, CI run 47675312257 green on the first run. Four independent reviews; every must-fix and should-fix item fixed. Strict gates resource_mode_postgres and support_platform_branch_postgres; census 74. Deferred D-M047-02; evidence item E-M047-01 closed by a test (a 045 resume restores the REVERSIBLE platform-branch grant). Open Owner questions Q-1, Q-2, Q-3. Not applied to Protected DEV."
+    },
+    "B02-M048-STAFF-AUTHORITY": {
+      "scope": "Slice A (migration 048): owner bootstrap in ProvisionTenant, AddMember, GrantAuthority (R-02 reduced), RevokeAuthority with cascade, native authority-revision epoch producer, R-03 interim registry, R-04 graph lock, H1 part",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "approval": "C10-DEC-0013",
+      "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+      "write_set": [
+        "migrations/048_staff_authority.sql",
+        "tests/b02-staff-authority-postgres.mjs",
+        "tests/postgres.py",
+        "tools/b02_gates.py",
+        "tests/fixtures/b02_receipt_valid.json",
+        "docs/B02_PROTECTED_DEV_RELEASE.md",
+        ".github/workflows/b01.yml",
+        "governance/B02.json"
+      ],
+      "note": "Local and synthetic only. Not applied to Protected DEV."
     }
   },
   "test_plan": [
@@ -374,7 +391,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Owner decision on CR-B02-LEAD-01-FOUNDATION-CLOSURE-APPROVAL-REQUEST-01 (migrations 048-055 and rulings). Without it, B02 exit stays OPEN; slice A (048) is drafted locally only and not merged.",
+  "next_ready_task": "Slice A (048) independent review, CI at the exact head and merge (C10-DEC-0013); slice D drafting in parallel; then B -> C. G admitted (C10-DEC-0014) but starts only after its section-7 preconditions pass.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -382,7 +399,7 @@
     "python3 tools/verify.py"
   ],
   "pending": [
-    "Positive action-specific authority, scoped bootstrap and actual native transitions, proof and independent approval",
+    "Positive action-specific authority: slice A (048) local pending review; scoped resolver (C), proof and independent approval (D/E) under C10-DEC-0013",
     "Remaining B02 DAG workflows, applicable variants and package exit",
     "Owner: whether SetResourceMode needs independent review",
     "Owner: ship the tenant-admin SuspendTenant branch now, or hold it",
@@ -423,42 +440,68 @@
       "A": {
         "proposed_migration": "048",
         "content": "Staff authority core",
-        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+        "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+        "migration": "migrations/048_staff_authority.sql",
+        "suite": "tests/b02-staff-authority-postgres.mjs",
+        "receipt": "staff_authority_postgres",
+        "closes": [
+          "FG-01",
+          "FG-02",
+          "FG-03 (R-02 reduced slice)",
+          "FG-04",
+          "R-05 AddMember",
+          "H1 part for slice A writers and bootstrap"
+        ],
+        "r04_lock_proof": "suite sections graph_lock and concurrency: revoke vs delegation, reader vs revoke, two delegations, retry on another connection; non-definer READ COMMITTED/REPEATABLE READ edits still refused (25000)",
+        "disclosures": {
+          "D-1": "Delegated grants stored and bounded but answer UNRESOLVED_DELEGATION until slice C; capped grants answer UNRESOLVED_CURRENCY until H3 (E/H)",
+          "D-2": "Grants at TENANT root scope only; lower scopes HELD until slice C (R-08)",
+          "D-3": "A tenant that already has a membership when provisioned gets no bootstrap leg (no owner_bootstrap row)",
+          "D-4": "Initial entitlement unchanged (044 subscription transition)",
+          "D-5": "Allowlist covers tenant handlers in 034-048; TransitionCapabilityAssignment stays MONETARY until slice E; platform capabilities never tenant-grantable",
+          "D-6": "GrantAuthority is administrative (R-01 = ga): holder may grant any SUPPORTED action, never to itself; two holders can grant each other; R-10 independent review (D/E) is the mitigation",
+          "D-7": "No owner lock-out: no DENY on the bootstrap owner; bootstrap grants not revocable in slice A; no delegation to a member already holding a root grant for the action, and no root ALLOW to a member holding a delegation of it; no self-release of a DENY; a denied delegator cannot delegate; tenants without a bootstrap leg (D-3) have no protected owner",
+          "D-8": "Live check then writer in one transaction can deadlock (40P01); adapters call writers in their own transaction; HELD requests skip parent checks",
+          "D-9": "A capped root ALLOW on a monetary action makes that member's 009 fact UNRESOLVED_CURRENCY until H3 (E/H): a GrantAuthority holder can withhold the action from another member like a DENY; owner bootstrap grants are never MONETARY (first_owner_default CHECK, first_owner_choice_monetary_unsupported), so none can be shadowed; outside D-7, a monetary action granted to the owner later can be withheld like any member's: the outcome a RevokeAuthority holder can already cause, here reachable with GrantAuthority alone (D-6); the owner, if it holds RevokeAuthority, can undo it by revoking the capped grant; fails closed, not an escalation"
+        },
+        "review": "Independent review of 397b5a4: M-1 (selector widening) fixed; S-2 (owner lock-out, incl. the delegation route found on re-reviews of 2d99781 and 21a9ff9), S-3, S-4 fixed with failing-first tests; S-1 disclosed as D-6 (accepted by the reviewer); S-5 test gaps closed; N-1 withdrawn by the reviewer"
       },
       "B": {
         "proposed_migration": "049",
         "content": "Business hierarchy",
-        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       },
       "C": {
         "proposed_migration": "050",
         "content": "Scoped authority and context",
-        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       },
       "D": {
         "proposed_migration": "051",
         "content": "Evidence, verification and audit chain",
-        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+        "status": "APPROVED_C10_DEC_0013_IN_PROGRESS_LOCAL_DRAFT",
+        "note": "Migration number allocated by the Lead at merge order"
       },
       "E": {
         "proposed_migration": "052",
         "content": "Request lifecycle and typed non-monetary requests",
-        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       },
       "F": {
         "proposed_migration": "053",
         "content": "Capability management and method definitions",
-        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       },
       "G": {
         "proposed_migration": "054",
         "content": "Configuration engine",
-        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+        "status": "ADMITTED_C10_DEC_0014_LOCAL_SYNTHETIC_PRECONDITIONS_PENDING",
+        "note": "Three contracts admitted (ResolveEffectiveConfiguration, PublishConfigurationAssignment, ResetConfigurationAssignment, 0.26r-held-control); SetScopedPresentationPreference stays DEF-B02-08. Starts only after request section 7 preconditions pass and evidence is reported to the Owner (G-4). Pull-forward limited to the six tables in owner_decision_g_rt1."
       },
       "H": {
         "proposed_migration": "055",
         "content": "Quota guard and owned-tenant hold",
-        "status": "PROPOSED_NEEDS_OWNER_APPROVAL"
+        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       }
     },
     "approval_request": "CR-B02-LEAD-01-FOUNDATION-CLOSURE-APPROVAL-REQUEST-01 (rulings R-01..R-12, Q-1..Q-3; routing RT-1..RT-5)",
@@ -1148,6 +1191,2362 @@
         "evidence": "tests/b02-support-site-close-postgres.mjs platform mode (platform_suspension.resume*, resumed_access, resumed_revocations); strict gate support_platform_branch_postgres re-pinned"
       }
     ],
-    "engines": "No EN engine claimed implemented. B02 parts partial: EN-43/44/45/47/49/50/51; X3, X4, X7-X9, X11-X16. Nothing: X1, X2 (RT-3, no owning package), X5, X6, X10. NE-04/05/06/07/08/14/15/18/19/20 approval family only; NE-21 -> FND-B02-14; NE-11 -> DEF-B02-04. All EN-01..75, X1..X16, NE-01..21 IDs preserved."
+    "engines": "No EN engine claimed implemented. B02 parts partial: EN-43/44/45/47/49/50/51; X3, X4, X7-X9, X11-X16. Nothing: X1, X2 (RT-3, no owning package), X5, X6, X10. NE-04/05/06/07/08/14/15/18/19/20 approval family only; NE-21 -> FND-B02-14; NE-11 -> DEF-B02-04. All EN-01..75, X1..X16, NE-01..21 IDs preserved.",
+    "owner_decision": {
+      "id": "C10-DEC-0013",
+      "answers": "CR-B02-LEAD-01-FOUNDATION-CLOSURE-APPROVAL-REQUEST-01",
+      "verbatim_source": "Owner message in the Lead session, 2026-12-07; paste-ready Decision Book entry v2 Drive 183liXs4QMCTYl712gd1Hyz9pKRvQNQDmmsQWjWqE6FQ (supersedes the v1 entry 1dhM0r_faI_cwTpVAmjXDMN-9Y-6DsAR5Og6EacTlPv0, which carried C10-DEC-0012; Decision Book itself is not editable by the Lead connector)",
+      "authorizes": "Milestones A-F and H, local and synthetic only, each closing its part of H1-H3 (H1->A,C; H2->C,D,E; H3->E,H); migrations 048-055 and one suite per slice (tests/b02-<slice>-postgres.mjs) on the CI allow-list",
+      "rulings": {
+        "R-01": "\u0997 (\u0996 remains a setting)",
+        "R-08": "\u0997, switch initially OFF",
+        "R-10": "\u0996 (another person everywhere at first)",
+        "Q-1": "\u0995",
+        "Q-2": "\u0995",
+        "Q-3": "\u0995",
+        "R-06": "\u0995",
+        "Backup": "\u0995 (activation needs a separate schedule approval)"
+      },
+      "does_not_authorize": [
+        "G (configuration engine) until MC04 confirms the source files and the Owner approves its admission record",
+        "Protected DEV, deploy, B03, real root, paid resources, credentials, schedules"
+      ],
+      "execution_order": "A -> B -> C, D in parallel; then E, F, H; at most 3 threads; failing test first, independent review, CI at the exact head",
+      "id_history": "Recorded first as C10-DEC-0012; renumbered to C10-DEC-0013 on 2026-12-07 by Owner instruction, because the 00 Workspace Index (written by ChatGPT) assigns C10-DEC-0013 to the A-H decision"
+    },
+    "mc04_rulings": {
+      "source": "Drive 10_AGENT_WORK_REPORTS: 'CORE10 MC04 rulings on Lead technical items | 2026-12-07 09:17' (1QApSu9lPorT1llwX0qxsxMPmfFs1tsaGfke2MOU_glY)",
+      "applied": {
+        "R-02": "reduced first GrantAuthority slice; unsupported narrowing HELD with the full request preserved in a versioned change scope",
+        "R-03": "interim typed registry + exact handler allowlist + drift refusal",
+        "R-04": "tenant authority graph lock before any read, ordered row locks, every graph mutation under the same protocol; 009 check kept for every non-definer writer; graph writers HELD if unproven",
+        "R-05": "owner bootstrap inside ProvisionTenant plus typed AddMember",
+        "R-07": "pending slice-specific design (later slices)",
+        "R-09": "pending slice-specific design (later slices)",
+        "R-11": "pending slice-specific design (later slices)"
+      }
+    },
+    "owner_decision_g_rt1": {
+      "id": "C10-DEC-0014 (paste-ready entry v2 Drive 1_NnvK-nw5x19s6QKPlWE6z2sHuKLR6pgit61z-XV3pI, superseding v1 1T_9xF3xamgMxQwPIGVC1Tivao7mzj9lnJ0eVx49BC4s; Decision Book not editable by the Lead connector)",
+      "answers": "CR-B02-LEAD-01-G-ADMISSION-AND-RT1-APPROVAL-REQUEST-01 (Drive 1eMh4USgISSsowD0cUUKWnPht3RuLnMNYkIIEozvPRjs)",
+      "verbatim_sha256": "7834559923940e5bb999f0739a35f8a87b8d0e79e18df8c56c0a9e72e8b1d49c",
+      "approved": [
+        "G-1",
+        "G-2 (option ka)",
+        "G-3",
+        "G-4",
+        "RT1-1",
+        "RT1-2",
+        "RT1-3"
+      ],
+      "g_pull_forward_exact": [
+        "sim.impact_preview",
+        "sim.simulation_run",
+        "sim.scenario",
+        "sim.assumption_set",
+        "ops.configuration_source_member",
+        "ops.configuration_consumption_receipt"
+      ],
+      "g_reused_existing": {
+        "ops.command_receipt": "migrations/001_keys.sql",
+        "ops.evidence_artifact": "migrations/011_evidence_facts.sql",
+        "ops.artifact_provenance": "migrations/011_evidence_facts.sql"
+      },
+      "lead_verification": {
+        "existing_tables": "VERIFIED",
+        "held_registry_sha256": "VERIFIED 2026-12-07: Owner-provided verification copy (not a Master) Drive 11N_2MJA3bTBTP2WIODeLYEr0NCB7oNJY, stated byte copy from R02 CP0025; recomputed sha256 ff70ae02c10aa63381433c15bcdb39b5723e065fec097e8a8e48ecce13ecc880, 364626 bytes = MC04 value = 19_EFFECTIVE_CONSUMER_BINDINGS.json /FT09/source_held_registry member_sha256/member_bytes; pinned record /platform_route_candidate sha256 b07ac2b1...0285, 3739 bytes also equal; configuration_controls[0..3] admission HELD_BLUEPRINT_CONTROL_FACADE_NOT_REGISTERED",
+        "fe_rows": "VERIFIED: Annex A sheet 1H5jN7N1WDtwka2Oh65Ds4IkonJ6h5iMF-fjl_73Xf6E rows FE-004, FE-039, FE-007, FE-008"
+      },
+      "does_not_authorize": "Protected DEV, deploy, B03 admission, real root, paid resources, credentials, schedules",
+      "id_history": "Recorded first as proposed C10-DEC-0013; renumbered to C10-DEC-0014 on 2026-12-07 by Owner instruction, because the 00 Workspace Index (written by ChatGPT) assigns C10-DEC-0014 to the G/RT-1 decision"
+    },
+    "rt1_resolution": {
+      "decision": "C10-DEC-0014 RT1-1..RT1-3",
+      "b02_exit_wording": "independent tenant lifecycle excluding the REC export/offboarding/migration-receipt branch (C/103 ExportAndOffboard, C/118 RecordMigrationReceipt; T/375, T/376), HELD for B09/B11 re-entry",
+      "held_ids": [
+        "/103 ExportAndOffboard",
+        "/118 RecordMigrationReceipt",
+        "sas.offboarding_case",
+        "sas.migration_receipt"
+      ],
+      "reentry": "B09: actual REC parents (export job, restore plan/receipt, retention policy with legal review), export, retention/legal hold, restore/cutover evidence, scope, balances, receipt, independent verification; C/118 also needs sas.upgrade_proposal (DEF-B02-11, B11)",
+      "exit_authority": "Owner approval plus independent review of the B02 exit evidence (RT1-2)",
+      "exit_map": "to be recorded in the Exit Map (Owner paste; Lead connector cannot edit it)"
+    },
+    "owner_decision_ap": {
+      "id": "C10-DEC-0015 (next free ID after C10-DEC-0014, searched 2026-12-07 06:11-06:12Z in Decision Book, Workspace Index, Execution Log, Drive full text and every repo branch; paste-ready entry Drive 1YZzsEDYU22SOQMotPfPHDMoZClfrq5O9RrT-nmwHt4w; Decision Book not editable by the Lead connector)",
+      "answers": "CORE10 MC04 correction adoption plan | 2026-12-07 10:50 (Drive 1Sugswt7DSwdbQ6mqxBFxglp7XgfQZ086LlmJBtn6T6I); Lane C append C10-LC-MC04-CORRECTION-ADOPTION-20261207-01",
+      "verbatim_sha256": "a02fcc48f233a269be5526f274a5dfde45fafa3a3f77a6c9ffa2b28dfa847ec3",
+      "approved": [
+        "AP-01 [A] RT-2 franchise actions HELD; phased B02 exit only on independent evidence",
+        "AP-02 [A] typed EnrollDevice, current signed actor, revocation/replay binding",
+        "AP-03 [A] versioned extension: per-item/category tracking, lot/expiry policy shape; no product values",
+        "AP-04 [B] limited COM consent-record prerequisite",
+        "AP-05 [B] limited retention class/provenance, default RETAIN, no deletion",
+        "AP-06 [B] limited rpt read core",
+        "AP-07 [B] reuse existing contracts first; narrow versioned delta only for proven-missing branches (written condition)"
+      ],
+      "binding_conditions": "every AP item needs (i) an exact change delta, (ii) independent non-author review, (iii) its current dependency gate; until then the item's 'no answer' HOLD stays on the affected branch",
+      "does_not_authorize": "B03 admission, real root, deploy/Protected DEV/production, spending/paid/provider, credentials, schedules, business values, the four default-disabled holds, any new migration number or CI allow-list path outside C10-DEC-0013 unless the exact delta names it and the Owner approves it"
+    }
+  },
+  "downstream_admission_preconditions": {
+    "record": "C10-LC-MC04-CORRECTION-ADOPTION-20261207-01",
+    "source": {
+      "lane_c_register": "Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI (CORE 10 - LANE C - START HERE & CORRECTION REGISTER | C10-LC-01), section BEGIN/END LANE C APPEND",
+      "readable_copy": "Drive 1Sugswt7DSwdbQ6mqxBFxglp7XgfQZ086LlmJBtn6T6I (CORE10 MC04 correction adoption plan | 2026-12-07 10:50); its 194 rows are identical to the register after markdown unescaping",
+      "read_at": "2026-12-07 about 07:10Z (UTC), Lead connector read of the Lane C register; plan copy read about 06:11Z",
+      "rows": "49 C10-IA rows (C001-C049) + 145 FE rows (FE-001-FE-145)",
+      "normalized_rows_sha256": "a94ea39747532cdd9acf1118b370724bd3221750dfde92912551bb86989a463f",
+      "normalization": "each row line starting with C10-IA-Cnnn | or FE-nnn |, markdown backslash escapes removed, register order, joined by newline, UTF-8",
+      "snapshot_sha256": "b0a1e3790543c26c224de7a0c40da75a8b95e07811bdb669cd3756189d24cb3e",
+      "snapshot_canonicalization": "register_snapshot as JSON with sorted keys, separators (\",\",\":\"), ASCII escapes"
+    },
+    "scope": "Record and check only; no correction is implemented by this section (Owner instruction 2026-12-07).",
+    "rules": [
+      {
+        "id": "DAP-R1",
+        "text_bn": "\u0995\u09cb\u09a8\u09cb \u09aa\u09cd\u09af\u09be\u0995\u09c7\u099c\u09c7\u09b0 admission request-\u098f \u098f\u0987 \u09a4\u09be\u09b2\u09bf\u0995\u09be\u09b0 \u09aa\u09cd\u09b0\u09a4\u09bf\u099f\u09be record-\u098f\u09b0 \u0985\u09ac\u09b8\u09cd\u09a5\u09be \u09aa\u09cd\u09b0\u09ae\u09be\u09a3\u09b8\u09b9 \u09a8\u09be \u09a5\u09be\u0995\u09b2\u09c7 admission \u099a\u09be\u0993\u09af\u09bc\u09be \u09af\u09be\u09ac\u09c7 \u09a8\u09be\u0964",
+        "text_en": "A package admission request may not be made unless it states, with evidence, the status of every record listed for that package."
+      },
+      {
+        "id": "DAP-R2",
+        "text_bn": "\u09aa\u09cd\u09af\u09be\u0995\u09c7\u099c \u09b6\u09c7\u09b7 \u09b9\u09b2\u09c7 \u09ac\u09be\u0995\u09bf \u09a4\u09be\u09b2\u09bf\u0995\u09be \u09b9\u09c1\u09ac\u09b9\u09c1 \u09aa\u09b0\u09c7\u09b0 \u09aa\u09cd\u09af\u09be\u0995\u09c7\u099c\u09c7\u09b0 governance \u09ab\u09be\u0987\u09b2\u09c7 \u09ac\u09b9\u09a8 \u0995\u09b0\u09a4\u09c7 \u09b9\u09ac\u09c7\u0964",
+        "text_en": "When a package ends, the remaining list is carried verbatim into the next package governance file."
+      }
+    ],
+    "before_b02_exit": {
+      "note": "Gate A rows of the register (needed before B02 exit); listed so that every register row is held in exactly one group",
+      "records": [
+        {
+          "id": "C003",
+          "needed_before": "B02 exit",
+          "register_re_entry": "B03/B07 franchise; B04+ other FE rows"
+        },
+        {
+          "id": "C005",
+          "needed_before": "B02 exit",
+          "register_re_entry": "B03/B04 and later consumer"
+        },
+        {
+          "id": "C007",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Each package; B10 full"
+        },
+        {
+          "id": "C008",
+          "needed_before": "B02 exit",
+          "register_re_entry": "All affected exits"
+        },
+        {
+          "id": "C009",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Each affected exit"
+        },
+        {
+          "id": "C011",
+          "needed_before": "B02 exit",
+          "register_re_entry": "B02 exit; B09/B11 RT1 re-entry"
+        },
+        {
+          "id": "C012",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Before dependent admission"
+        },
+        {
+          "id": "C014",
+          "needed_before": "B02 exit",
+          "register_re_entry": "B02 exit; before affected downstream consumer"
+        },
+        {
+          "id": "C016",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Each package"
+        },
+        {
+          "id": "C017",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Before affected route"
+        },
+        {
+          "id": "C018",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Each package exit"
+        },
+        {
+          "id": "C019",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Before relevant gate"
+        },
+        {
+          "id": "C020",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Existing update cycle"
+        },
+        {
+          "id": "C021",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Existing package gates"
+        },
+        {
+          "id": "C022",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Before each affected migration"
+        },
+        {
+          "id": "C023",
+          "needed_before": "B02 exit",
+          "register_re_entry": "B03/B04 applicable family, B07 full SIM"
+        },
+        {
+          "id": "C024",
+          "needed_before": "B02 exit",
+          "register_re_entry": "B02 exit; B04 money"
+        },
+        {
+          "id": "C027",
+          "needed_before": "B02 exit",
+          "register_re_entry": "B04 native effects; B05/B06/B07/B09 re-entry"
+        },
+        {
+          "id": "C028",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Before B02 consumers, B03+ UX, B07 alerts"
+        },
+        {
+          "id": "C029",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Before B03 item writer and B04 lot/B05 production"
+        },
+        {
+          "id": "C033",
+          "needed_before": "B02 exit",
+          "register_re_entry": "B03 replay; B05 offline POS"
+        },
+        {
+          "id": "C045",
+          "needed_before": "B02 exit",
+          "register_re_entry": "Before first affected B04/B06 operation; B02 hard floor"
+        }
+      ]
+    },
+    "before_b03_admission": {
+      "records": [
+        {
+          "id": "C001",
+          "needed_before": "B03 admission",
+          "register_re_entry": "B03 first capture; later native owner"
+        },
+        {
+          "id": "C002",
+          "needed_before": "B03 admission",
+          "register_re_entry": "B05/B06 use"
+        },
+        {
+          "id": "C006",
+          "needed_before": "B03 admission",
+          "register_re_entry": "Before B04 posting/exit, B09 full restore"
+        },
+        {
+          "id": "C031",
+          "needed_before": "B03 admission",
+          "register_re_entry": "Before bulk B03 evidence, B09 legal archive"
+        },
+        {
+          "id": "C032",
+          "needed_before": "B03 admission",
+          "register_re_entry": "Before B03 affected pack/variant, B04 measured effects"
+        },
+        {
+          "id": "C034",
+          "needed_before": "B03 admission",
+          "register_re_entry": "Before B03 party/contact; B05 consent use"
+        },
+        {
+          "id": "C035",
+          "needed_before": "B03 admission",
+          "register_re_entry": "Before B04 opening posting"
+        },
+        {
+          "id": "C036",
+          "needed_before": "B03 admission",
+          "register_re_entry": "Before B04/B05 report acceptance; B07 full analytics"
+        },
+        {
+          "id": "C049",
+          "needed_before": "B03 admission",
+          "register_re_entry": "Before B03 capture; each owning package print"
+        }
+      ],
+      "approved_proposals": [
+        {
+          "id": "AP-04",
+          "decision": "C10-DEC-0015",
+          "needed_before": "B03 admission"
+        },
+        {
+          "id": "AP-05",
+          "decision": "C10-DEC-0015",
+          "needed_before": "B03 admission"
+        },
+        {
+          "id": "AP-06",
+          "decision": "C10-DEC-0015",
+          "needed_before": "B03 admission"
+        },
+        {
+          "id": "AP-07",
+          "decision": "C10-DEC-0015",
+          "needed_before": "B03 admission"
+        }
+      ]
+    },
+    "before_b04_admission": {
+      "records": [
+        {
+          "id": "C004",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before B04 admission; B05/B06/B07/B08 consumer re-entry"
+        },
+        {
+          "id": "C025",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before B04 posting, B05\u201307 consumers/B09 recovery"
+        },
+        {
+          "id": "C026",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before B04 regulated writer, B07 pack, B12 operation"
+        },
+        {
+          "id": "C037",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before first B04 posting and B06/B07 consolidation"
+        },
+        {
+          "id": "C038",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before B04 tender, B05 counter, B08 adapter"
+        },
+        {
+          "id": "C039",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before B04 admission/interface; B05 manufacture"
+        },
+        {
+          "id": "C043",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before B04 recall interface, B05 food use, B09 export"
+        },
+        {
+          "id": "C044",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before B04 PAY port and B06 payroll"
+        },
+        {
+          "id": "C046",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before B04 dependent interface, B05/B06 agreements, B07 domain"
+        }
+      ],
+      "b04_parts": [
+        {
+          "id": "C003",
+          "needed_before": "B04 admission",
+          "register_re_entry": "B03/B07 franchise; B04+ other FE rows",
+          "part": "B04 part"
+        },
+        {
+          "id": "C005",
+          "needed_before": "B04 admission",
+          "register_re_entry": "B03/B04 and later consumer",
+          "part": "B04 part"
+        },
+        {
+          "id": "C027",
+          "needed_before": "B04 admission",
+          "register_re_entry": "B04 native effects; B05/B06/B07/B09 re-entry",
+          "part": "B04 part"
+        },
+        {
+          "id": "C029",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before B03 item writer and B04 lot/B05 production",
+          "part": "B04 part"
+        },
+        {
+          "id": "C035",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before B04 opening posting",
+          "part": "B04 part"
+        },
+        {
+          "id": "C036",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before B04/B05 report acceptance; B07 full analytics",
+          "part": "B04 part"
+        },
+        {
+          "id": "C045",
+          "needed_before": "B04 admission",
+          "register_re_entry": "Before first affected B04/B06 operation; B02 hard floor",
+          "part": "B04 part"
+        }
+      ]
+    },
+    "later": {
+      "records": [
+        {
+          "id": "C010",
+          "needed_before": "B11",
+          "register_re_entry": "B11 scale, before any paid exception"
+        },
+        {
+          "id": "C013",
+          "needed_before": "B11",
+          "register_re_entry": "Before any optional automated PR trigger/B11"
+        },
+        {
+          "id": "C015",
+          "needed_before": "B12",
+          "register_re_entry": "Before any real pilot/B12 release"
+        },
+        {
+          "id": "C030",
+          "needed_before": "B09+B12",
+          "register_re_entry": "Before first real data/B09 recovery/B12 operational use"
+        },
+        {
+          "id": "C040",
+          "needed_before": "B05",
+          "register_re_entry": "Before B05 admission/first sale, B07 legal report"
+        },
+        {
+          "id": "C041",
+          "needed_before": "B05",
+          "register_re_entry": "Before B05 price/return admission"
+        },
+        {
+          "id": "C042",
+          "needed_before": "B05",
+          "register_re_entry": "Before B05 paint/restaurant profile"
+        },
+        {
+          "id": "C047",
+          "needed_before": "B07+B08",
+          "register_re_entry": "Before B07 alerts, B08 mock and external use separately"
+        },
+        {
+          "id": "C048",
+          "needed_before": "B07",
+          "register_re_entry": "Before B07 model admission"
+        }
+      ],
+      "parts": [
+        {
+          "id": "C049",
+          "needed_before": "each owning package print (B05/B06/B07)",
+          "register_re_entry": "Before B03 capture; each owning package print",
+          "part": "print part"
+        }
+      ]
+    },
+    "fe_links": {
+      "FE-001": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-002": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-003": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-004": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-005": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-006": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-007": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-008": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-009": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-010": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-011": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-012": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-013": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-014": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-015": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-016": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-017": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-018": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-019": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-020": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-021": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-022": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-023": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-024": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-025": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-026": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-027": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-028": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-029": {
+        "disposition_before_migration_of": "B05",
+        "register_gate": "D before B05 admission/first applicable writer"
+      },
+      "FE-030": {
+        "disposition_before_migration_of": "B05",
+        "register_gate": "D before B05 admission/first applicable writer"
+      },
+      "FE-031": {
+        "disposition_before_migration_of": "B05",
+        "register_gate": "D before B05 admission/first applicable writer"
+      },
+      "FE-032": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-033": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-034": {
+        "disposition_before_migration_of": "B06",
+        "register_gate": "D before B06 admission/first applicable writer"
+      },
+      "FE-035": {
+        "disposition_before_migration_of": "B06",
+        "register_gate": "D before B06 admission/first applicable writer"
+      },
+      "FE-036": {
+        "disposition_before_migration_of": "B06",
+        "register_gate": "D before B06 admission/first applicable writer"
+      },
+      "FE-037": {
+        "disposition_before_migration_of": "B06",
+        "register_gate": "D before B06 admission/first applicable writer"
+      },
+      "FE-038": {
+        "disposition_before_migration_of": "B06",
+        "register_gate": "D before B06 admission/first applicable writer"
+      },
+      "FE-039": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-040": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-041": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-042": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-043": {
+        "disposition_before_migration_of": "B02",
+        "register_gate": "A before B02 exit"
+      },
+      "FE-044": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-045": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-046": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-047": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-048": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-049": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-050": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-051": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-052": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-053": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-054": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-055": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-056": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-057": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-058": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-059": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-060": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-061": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-062": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-063": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-064": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-065": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-066": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-067": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-068": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-069": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-070": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-071": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-072": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-073": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-074": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-075": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-076": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-077": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-078": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-079": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-080": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-081": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-082": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-083": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-084": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-085": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-086": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-087": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-088": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-089": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-090": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-091": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-092": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-093": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-094": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-095": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-096": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-097": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-098": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-099": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-100": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-101": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-102": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-103": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-104": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-105": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-106": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-107": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-108": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-109": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-110": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-111": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-112": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-113": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-114": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-115": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-116": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-117": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-118": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-119": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-120": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-121": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-122": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-123": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-124": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-125": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-126": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-127": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-128": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-129": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-130": {
+        "disposition_before_migration_of": "B03",
+        "register_gate": "B before B03 admission"
+      },
+      "FE-131": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-132": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-133": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-134": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-135": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-136": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-137": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-138": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-139": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-140": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-141": {
+        "disposition_before_migration_of": "B04",
+        "register_gate": "C before B04 admission"
+      },
+      "FE-142": {
+        "disposition_before_migration_of": "B05",
+        "register_gate": "D before B05 admission/first applicable writer"
+      },
+      "FE-143": {
+        "disposition_before_migration_of": "B06",
+        "register_gate": "D before B06 admission/first applicable writer"
+      },
+      "FE-144": {
+        "disposition_before_migration_of": "B06",
+        "register_gate": "D before B06 admission/first applicable writer"
+      },
+      "FE-145": {
+        "disposition_before_migration_of": "B06",
+        "register_gate": "D before B06 admission/first applicable writer"
+      }
+    },
+    "register_snapshot": {
+      "C": {
+        "C001": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B02/B03",
+          "gate": "B",
+          "re_entry": "B03 first capture; later native owner"
+        },
+        "C002": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B03/B05/B06",
+          "gate": "B",
+          "re_entry": "B05/B06 use"
+        },
+        "C003": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B02/B03/B04/B05/B06/B07/B09",
+          "gate": "A",
+          "re_entry": "B03/B07 franchise; B04+ other FE rows"
+        },
+        "C004": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B04/B05/B06/B07/B08",
+          "gate": "C",
+          "re_entry": "Before B04 admission; B05/B06/B07/B08 consumer re-entry"
+        },
+        "C005": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B02\u2013B09",
+          "gate": "A",
+          "re_entry": "B03/B04 and later consumer"
+        },
+        "C006": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B01/B03/B04/B09",
+          "gate": "B",
+          "re_entry": "Before B04 posting/exit, B09 full restore"
+        },
+        "C007": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B02\u2013B10",
+          "gate": "A",
+          "re_entry": "Each package; B10 full"
+        },
+        "C008": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B02\u2013B12",
+          "gate": "A",
+          "re_entry": "All affected exits"
+        },
+        "C009": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B02\u2013B12",
+          "gate": "A",
+          "re_entry": "Each affected exit"
+        },
+        "C010": {
+          "state": "NEEDS_OWNER_FLAG; AWAIT_DECISION",
+          "pkg": "B11/B09",
+          "gate": "D",
+          "re_entry": "B11 scale, before any paid exception"
+        },
+        "C011": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B02/B03",
+          "gate": "A",
+          "re_entry": "B02 exit; B09/B11 RT1 re-entry"
+        },
+        "C012": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B00\u2013B12",
+          "gate": "A",
+          "re_entry": "Before dependent admission"
+        },
+        "C013": {
+          "state": "NEEDS_OWNER_FLAG; AWAIT_DECISION",
+          "pkg": "B01/B02/B11",
+          "gate": "D",
+          "re_entry": "Before any optional automated PR trigger/B11"
+        },
+        "C014": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B01/B02",
+          "gate": "A",
+          "re_entry": "B02 exit; before affected downstream consumer"
+        },
+        "C015": {
+          "state": "NEEDS_OWNER_FLAG; AWAIT_DECISION",
+          "pkg": "B12",
+          "gate": "D",
+          "re_entry": "Before any real pilot/B12 release"
+        },
+        "C016": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B02\u2013B12",
+          "gate": "A",
+          "re_entry": "Each package"
+        },
+        "C017": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B02\u2013B12",
+          "gate": "A",
+          "re_entry": "Before affected route"
+        },
+        "C018": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B02\u2013B12",
+          "gate": "A",
+          "re_entry": "Each package exit"
+        },
+        "C019": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B02\u2013B12",
+          "gate": "A",
+          "re_entry": "Before relevant gate"
+        },
+        "C020": {
+          "state": "DUPLICATE_POINTER_ONLY",
+          "pkg": "B00\u2013B12",
+          "gate": "A",
+          "re_entry": "Existing update cycle"
+        },
+        "C021": {
+          "state": "DUPLICATE_POINTER_ONLY",
+          "pkg": "B00\u2013B12",
+          "gate": "A",
+          "re_entry": "Existing package gates"
+        },
+        "C022": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B02\u2013B09",
+          "gate": "A",
+          "re_entry": "Before each affected migration"
+        },
+        "C023": {
+          "state": "OPEN_LINKED_APPROVAL_SUBSET; RESIDUAL_HELD_IF_UNAPPROVED",
+          "pkg": "B02/B03/B04/B07",
+          "gate": "A",
+          "re_entry": "B03/B04 applicable family, B07 full SIM"
+        },
+        "C024": {
+          "state": "OPEN_LINKED_APPROVAL_SUBSET; RESIDUAL_HELD_IF_UNAPPROVED",
+          "pkg": "B02/B04",
+          "gate": "A",
+          "re_entry": "B02 exit; B04 money"
+        },
+        "C025": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B04/B05/B06/B07/B09",
+          "gate": "C",
+          "re_entry": "Before B04 posting, B05\u201307 consumers/B09 recovery"
+        },
+        "C026": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B04/B07/B12",
+          "gate": "C",
+          "re_entry": "Before B04 regulated writer, B07 pack, B12 operation"
+        },
+        "C027": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B02/B04/B05/B06/B07/B09",
+          "gate": "A",
+          "re_entry": "B04 native effects; B05/B06/B07/B09 re-entry"
+        },
+        "C028": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B02\u2013B12",
+          "gate": "A",
+          "re_entry": "Before B02 consumers, B03+ UX, B07 alerts"
+        },
+        "C029": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B02/B03/B04/B05",
+          "gate": "A",
+          "re_entry": "Before B03 item writer and B04 lot/B05 production"
+        },
+        "C030": {
+          "state": "NEEDS_OWNER_FLAG; AWAIT_DECISION",
+          "pkg": "B01/B09/B12",
+          "gate": "D",
+          "re_entry": "Before first real data/B09 recovery/B12 operational use"
+        },
+        "C031": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B01/B03/B09",
+          "gate": "B",
+          "re_entry": "Before bulk B03 evidence, B09 legal archive"
+        },
+        "C032": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B03/B04",
+          "gate": "B",
+          "re_entry": "Before B03 affected pack/variant, B04 measured effects"
+        },
+        "C033": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B02/B03/B05",
+          "gate": "A",
+          "re_entry": "B03 replay; B05 offline POS"
+        },
+        "C034": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B03/B05",
+          "gate": "B",
+          "re_entry": "Before B03 party/contact; B05 consent use"
+        },
+        "C035": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B03/B04",
+          "gate": "B",
+          "re_entry": "Before B04 opening posting"
+        },
+        "C036": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B03/B04/B05/B07",
+          "gate": "B",
+          "re_entry": "Before B04/B05 report acceptance; B07 full analytics"
+        },
+        "C037": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B04/B06/B07",
+          "gate": "C",
+          "re_entry": "Before first B04 posting and B06/B07 consolidation"
+        },
+        "C038": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B04/B05/B08",
+          "gate": "C",
+          "re_entry": "Before B04 tender, B05 counter, B08 adapter"
+        },
+        "C039": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B04/B05",
+          "gate": "C",
+          "re_entry": "Before B04 admission/interface; B05 manufacture"
+        },
+        "C040": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B05/B07",
+          "gate": "D",
+          "re_entry": "Before B05 admission/first sale, B07 legal report"
+        },
+        "C041": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B05/B04",
+          "gate": "D",
+          "re_entry": "Before B05 price/return admission"
+        },
+        "C042": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B05",
+          "gate": "D",
+          "re_entry": "Before B05 paint/restaurant profile"
+        },
+        "C043": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B04/B05/B09",
+          "gate": "C",
+          "re_entry": "Before B04 recall interface, B05 food use, B09 export"
+        },
+        "C044": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B04/B06",
+          "gate": "C",
+          "re_entry": "Before B04 PAY port and B06 payroll"
+        },
+        "C045": {
+          "state": "NEEDS_OWNER_FLAG; AWAIT_DECISION",
+          "pkg": "B02/B04/B06",
+          "gate": "A",
+          "re_entry": "Before first affected B04/B06 operation; B02 hard floor"
+        },
+        "C046": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B04/B05/B06/B07",
+          "gate": "C",
+          "re_entry": "Before B04 dependent interface, B05/B06 agreements, B07 domain"
+        },
+        "C047": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B07/B08",
+          "gate": "D",
+          "re_entry": "Before B07 alerts, B08 mock and external use separately"
+        },
+        "C048": {
+          "state": "IMPACT_SCOPED",
+          "pkg": "B07",
+          "gate": "D",
+          "re_entry": "Before B07 model admission"
+        },
+        "C049": {
+          "state": "AWAIT_DECISION",
+          "pkg": "B03/B05/B06/B07",
+          "gate": "B",
+          "re_entry": "Before B03 capture; each owning package print"
+        }
+      },
+      "FE": {
+        "FE-001": {
+          "disposition": "HELD PROPOSED / OPEN_LINKED_APPROVAL",
+          "pkg": "B02\u2192B03",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B03 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-002": {
+          "disposition": "HELD PROPOSED / OPEN_LINKED_APPROVAL",
+          "pkg": "B02\u2192B03",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B03 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-003": {
+          "disposition": "HELD PROPOSED / OPEN_LINKED_APPROVAL",
+          "pkg": "B02\u2192B03",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B03 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-004": {
+          "disposition": "PULL_FORWARD PROPOSED / OPEN_LINKED_APPROVAL",
+          "pkg": "B02\u2192B07",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B07 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-005": {
+          "disposition": "HELD PROPOSED / OPEN_LINKED_APPROVAL",
+          "pkg": "B02\u2192B07",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B07 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-006": {
+          "disposition": "HELD PROPOSED / OPEN_LINKED_APPROVAL",
+          "pkg": "B02\u2192B07",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B07 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-007": {
+          "disposition": "HELD PROPOSED / OPEN_LINKED_APPROVAL",
+          "pkg": "B02\u2192B09",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B09 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-008": {
+          "disposition": "HELD PROPOSED / OPEN_LINKED_APPROVAL",
+          "pkg": "B02\u2192B09",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B09 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-009": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B05",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B05 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-010": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B05",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B05 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-011": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B05",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B05 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-012": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B05",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B05 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-013": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B05",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B05 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-014": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B05",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B05 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-015": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-016": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-017": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-018": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-019": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-020": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-021": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-022": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-023": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-024": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B07",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B07 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-025": {
+          "disposition": "HELD PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B07",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B07 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-026": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B07",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B07 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-027": {
+          "disposition": "REROUTE PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B07",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B07 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-028": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B04\u2192B07",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B07 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-029": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B05\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B05 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B05 consumer (or exact approved later route below)"
+        },
+        "FE-030": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B05\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B05 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B05 consumer (or exact approved later route below)"
+        },
+        "FE-031": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B05\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B05 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B05 consumer (or exact approved later route below)"
+        },
+        "FE-032": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B06\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B06 consumer (or exact approved later route below)"
+        },
+        "FE-033": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B06\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B06 consumer (or exact approved later route below)"
+        },
+        "FE-034": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B06\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B06 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B06 consumer (or exact approved later route below)"
+        },
+        "FE-035": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B06\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B06 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B06 consumer (or exact approved later route below)"
+        },
+        "FE-036": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B06\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B06 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B06 consumer (or exact approved later route below)"
+        },
+        "FE-037": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B06\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B06 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B06 consumer (or exact approved later route below)"
+        },
+        "FE-038": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B06\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B06 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B06 consumer (or exact approved later route below)"
+        },
+        "FE-039": {
+          "disposition": "PULL_FORWARD PROPOSED / OPEN_LINKED_APPROVAL",
+          "pkg": "B02\u2192B03",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B03 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-040": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B02\u2192B05",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B05 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-041": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B02\u2192B08",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B08 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-042": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B02\u2192B08",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B08 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-043": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B02\u2192B09",
+          "gate": "A",
+          "gate_text": "A before B02 exit",
+          "re_entry": "B09 admitted parent before first applicable B02 consumer (or exact approved later route below)"
+        },
+        "FE-044": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-045": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-046": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-047": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-048": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-049": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-050": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-051": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-052": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-053": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-054": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-055": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-056": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-057": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-058": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-059": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-060": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-061": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-062": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-063": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-064": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-065": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-066": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-067": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-068": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-069": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-070": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-071": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-072": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-073": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-074": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-075": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-076": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-077": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-078": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-079": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-080": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B04",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B04 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-081": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-082": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-083": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-084": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-085": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-086": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-087": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-088": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-089": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-090": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-091": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-092": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-093": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-094": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-095": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B05",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B05 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-096": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-097": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-098": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-099": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-100": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-101": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-102": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-103": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-104": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-105": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-106": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-107": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-108": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-109": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-110": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-111": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-112": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-113": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-114": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-115": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-116": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-117": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-118": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B06",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B06 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-119": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B07",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B07 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-120": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B07",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B07 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-121": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B07",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B07 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-122": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B07",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B07 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-123": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B07",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B07 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-124": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B07",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B07 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-125": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B07",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B07 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-126": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B08",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B08 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-127": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B08",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B08 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-128": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B03\u2192B09",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B09 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-129": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B03\u2192B09",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B09 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-130": {
+          "disposition": "PULL_FORWARD PROPOSED / AWAIT_DECISION",
+          "pkg": "B03\u2192B09",
+          "gate": "B",
+          "gate_text": "B before B03 admission",
+          "re_entry": "B09 admitted parent before first applicable B03 consumer (or exact approved later route below)"
+        },
+        "FE-131": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B04\u2192B05",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B05 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-132": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B04\u2192B05",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B05 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-133": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B04\u2192B05",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B05 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-134": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-135": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-136": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B04\u2192B06",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B06 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-137": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B04\u2192B07",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B07 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-138": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B04\u2192B07",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B07 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-139": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B04\u2192B07",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B07 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-140": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B04\u2192B07",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B07 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-141": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B04\u2192B08",
+          "gate": "C",
+          "gate_text": "C before B04 admission",
+          "re_entry": "B08 admitted parent before first applicable B04 consumer (or exact approved later route below)"
+        },
+        "FE-142": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B05\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B05 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B05 consumer (or exact approved later route below)"
+        },
+        "FE-143": {
+          "disposition": "CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED",
+          "pkg": "B06\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B06 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B06 consumer (or exact approved later route below)"
+        },
+        "FE-144": {
+          "disposition": "HELD PROPOSED / AWAIT_DECISION",
+          "pkg": "B06\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B06 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B06 consumer (or exact approved later route below)"
+        },
+        "FE-145": {
+          "disposition": "HELD PROPOSED / AWAIT_DECISION",
+          "pkg": "B06\u2192B07",
+          "gate": "D",
+          "gate_text": "D before B06 admission/first applicable writer",
+          "re_entry": "B07 admitted parent before first applicable B06 consumer (or exact approved later route below)"
+        }
+      }
+    }
   }
 }
