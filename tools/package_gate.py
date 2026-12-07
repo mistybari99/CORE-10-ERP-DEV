@@ -22,8 +22,9 @@ ADMISSION <pkg> fails when (Owner items 1-7):
   A2 a table of this package has a foreign key to a table of an EARLIER package that no migration has created, and no decision.
      Comments, strings and function bodies create nothing; DROP TABLE, ALTER TABLE .. RENAME TO / SET SCHEMA and DROP SCHEMA remove
      tables wherever they appear, ALTER SCHEMA .. RENAME removes its schema's tables; a CREATE TABLE or a removal the parser cannot
-     read exactly (quoted, unqualified, built by format()/||, DROP OWNED), a SELECT .. INTO, a CREATE inside a body and a file name the
-     migration chain refuses are findings (fail closed);
+     read exactly (quoted, unqualified, built by format()/||, DROP OWNED), a SELECT .. INTO, a CREATE inside a body, any table
+     removal inside a function or DO body (a function runs when called, not where defined), and a file name the migration chain
+     refuses are findings (fail closed);
   A3 a foreign key goes to a LATER (or unrouted) package's table that does not exist yet, and neither the Lane C register (an FE row
      whose disposition is in its accepted form, e.g. "CLOSED_OPTIONAL_LINK APPROVED C10-DEC-nnnn", and a HELD one with a real
      re-entry) nor the admission record holds a
@@ -119,6 +120,10 @@ DISPOSITION_FORM = re.compile(r'(CLOSED_OPTIONAL_LINK|PULL_FORWARD|REROUTE|HELD|
 PLACEHOLDER_TOKENS = re.compile(r'(?<![A-Za-z0-9])(TBD|TBA|TBC|TODO|WIP|UNDECIDED|UNKNOWN|TO_BE_DECIDED|NOT_DECIDED|AWAIT[A-Z_]*|NEEDS_[A-Z_]+)(?![A-Za-z0-9])')
 PLACEHOLDER_WORDS = {'NA', 'NONE', 'NULL', 'NIL', 'PENDING', 'LATER', 'PLACEHOLDER', 'WIP', 'TBC', 'TBD', 'TBA', 'TODO', 'UNKNOWN', 'UNDECIDED',
                      'SOON', 'EMPTY', 'FIXME', 'XXX', 'DUMMY', 'SAMPLE', 'TEST', 'NOTHING'}
+PLACEHOLDER_PHRASES = {'to be decided', 'to be determined', 'to be confirmed', 'to be defined', 'pending decision', 'decision pending',
+                       'not yet', 'not yet decided', 'not decided', 'not decided yet', 'decide later', 'will decide later', 'later on', 'tbd later',
+                       'no decision', 'no reason', 'n a', 'not applicable', 'see later', 'coming soon', 'in progress',
+                       'পরে', 'বাকি', 'নেই', 'নাই', 'অজানা', 'পরে দেখা হবে', 'পরে জানানো হবে', 'পরে ঠিক হবে', 'এখনো ঠিক হয়নি', 'ঠিক হয়নি'}
 PLACEHOLDER_BN = ('প্রস্তাবিত', 'অনির্ধারিত', 'সিদ্ধান্ত বাকি')
 HELD_WORD = re.compile(r'(?:^|[^A-Z])HELD(?:$|[^A-Z])')
 HELD_BN = 'স্থগিত'
@@ -130,7 +135,8 @@ WORKFLOW_SCHEDULE = re.compile(r'''(?:^|[\s{,\[])["']?schedule["']?\s*:''', re.M
 SQL_SCHEDULE = re.compile(r'(?:\b|")cron"?\s*\.\s*"?(?:schedule\w*|job)\b|\bCREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?"?pg_cron\b', re.I)
 CODE_SCHEDULE = re.compile(r'\bcron\s*\.\s*schedule\s*\(|\bDeno\s*\.\s*cron\s*\(|\bnew\s+CronJob\s*\(|\bschedule\s*\.\s*every\s*\('
                            r'|\bscheduleJob\s*\(|\bagenda\s*\.\s*every\s*\(|\badd_job\s*\([^)]*["\']cron["\']|@Cron\s*\('
-                           r'|\bscheduled\s*\(\s*_?(?:event|controller|evt)\b'
+                           r'|\bscheduled\s*\(\s*_?(?:event|controller|evt|ev|e)\b|\bscheduled\s*:\s*(?:async\b|function\b|\()'
+                           r'|\basync\s+scheduled\s*\(|addEventListener\s*\(\s*["\']scheduled["\']'
                            r'|\bscheduled\s*\(\s*(?:event|controller)|\bconfig\s*=\s*\{[^}]*\bschedule\s*:')
 CONFIG_SCHEDULE = re.compile(r'''["']?crons?["']?\s*[:=]\s*\[\s*["'{]|^\s*schedule\s*=\s*["']|\bkind\s*:\s*["']?CronJob\b''', re.M | re.I)
 
@@ -280,13 +286,17 @@ def load_master(text=None, pin=None):
 
 
 # ------------------------------------------------------------------ the current commit
+class NotText(Exception):
+    """A file at HEAD that is not UTF-8 text (an image, a font). Not a GateError: only a caller that may skip such a file catches it."""
+
+
 class Repo:
     """A read-only view of git HEAD."""
 
     def __init__(self, root='.'):
         self.root = str(root)
         self.head = self._git('rev-parse', 'HEAD').strip()
-        self.files = set(self._git('ls-tree', '-r', '--name-only', 'HEAD').split('\n')) - {''}
+        self.files = set(self._git('ls-tree', '-r', '-z', '--name-only', 'HEAD').split('\0')) - {''}
 
     def _git(self, *args, check=True):
         r = subprocess.run(['git', '-C', self.root, *args], capture_output=True, text=True)
@@ -303,7 +313,7 @@ class Repo:
         try:
             return r.stdout.decode('utf-8')
         except UnicodeDecodeError:
-            raise GateError('%s is not UTF-8 text' % path)
+            raise NotText('%s is not UTF-8 text' % path)
 
     def is_ancestor(self, commit):
         if not isinstance(commit, str) or not COMMIT.fullmatch(commit):
@@ -312,7 +322,10 @@ class Repo:
 
 
 def governance(repo, pkg):
-    text = repo.read('governance/%s.json' % pkg)
+    try:
+        text = repo.read('governance/%s.json' % pkg)
+    except NotText as e:
+        raise GateError(str(e))
     if text is None:
         return None
     if isinstance(text, bytes):
@@ -443,8 +456,15 @@ SELECT_INTO = re.compile(r'\bSELECT\b(?:(?!\b(?:INSERT|MERGE|COPY)\b)[^;])*?\bIN
 REMOVALS = re.compile(r'\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?P<drop>[^;]+)'
                       r'|\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?P<alter>' + QNAME + r')\s+(?:RENAME\s+TO|SET\s+SCHEMA)\b'
                       r'|\bDROP\s+SCHEMA\s+(?:IF\s+EXISTS\s+)?(?P<schema>[^;]+)'
-                      r'|\bALTER\s+SCHEMA\s+(?P<schema_rename>[^;\s]+)\s+RENAME\s+TO\b'
+                      r'|\bALTER\s+SCHEMA\s+(?P<schema_rename>"[^"]*"|[^;\s]+)\s+RENAME\s+TO\b'
                       r'|\bDROP\s+OWNED\b(?P<owned>)', re.I)
+SAFE_OBJECTS = ('TRIGGER', 'POLICY', 'FUNCTION', 'PROCEDURE', 'INDEX', 'VIEW', 'CONSTRAINT', 'ROLE', 'TYPE', 'SEQUENCE', 'COLUMN',
+                'DEFAULT', 'NOT', 'RULE', 'AGGREGATE', 'OPERATOR', 'DOMAIN', 'CAST', 'EXTENSION', 'PUBLICATION', 'SUBSCRIPTION', 'STATISTICS')
+# Inside a body (fourth review): a DROP whose object type is not one known to leave tables alone (so DROP TABLE/SCHEMA/OWNED, or a
+# type built by format()/||), an ALTER whose object type is not written out, and any RENAME TO or SET SCHEMA cannot be placed.
+# ALTER TABLE %s ENABLE/FORCE ROW LEVEL SECURITY and DROP TRIGGER/POLICY/FUNCTION remove no table.
+UNREAD_DDL = re.compile(r'\bDROP\b(?!\s+(?:%s)\b)|\bALTER\b(?!\s+(?:%s|TABLE|SCHEMA)\b)|\bRENAME\s+TO\b|\bSET\s+SCHEMA\b'
+                        % ('|'.join(SAFE_OBJECTS), '|'.join(SAFE_OBJECTS)), re.I)
 PLAIN_QNAME = re.compile(r'[a-z_][a-z0-9_$]*\.[a-z_][a-z0-9_$]*', re.I)
 PLAIN_IDENT = re.compile(r'[a-z_][a-z0-9_$]*', re.I)
 
@@ -499,11 +519,12 @@ def sql_tables(texts):
         for off, body in bodies:
             if ANY_CREATE_TABLE.search(body):
                 problems.append('%s:%d: a CREATE TABLE inside a function or DO body' % (f, line(off)))
+            # fourth review: a function body runs when it is called, not where it is defined, and EXECUTE builds statements from
+            # pieces; so a table removal inside any body, or a DROP/ALTER whose object type is not written out, cannot be placed
+            if REMOVALS.search(body) or UNREAD_DDL.search(body):
+                problems.append('%s:%d: a DROP/RENAME/SET SCHEMA inside a function or DO body (the check cannot tell when or what it removes)' % (f, line(off)))
         for m in REMOVALS.finditer(code):
             events.append((m.start(), 1, m))
-        for off, body in bodies:
-            for m in REMOVALS.finditer(body):
-                events.append((off, 1, m))
         for off, kind, x in sorted(events, key=lambda e: (e[0], e[1])):
             if kind == 0:
                 created[x] = (f, line(off))
@@ -540,8 +561,8 @@ def scheduled_files(repo):
             continue
         try:
             text = repo.read(f) or ''
-        except GateError:
-            continue  # not UTF-8 text (an image, a font): it declares no schedule
+        except NotText:
+            continue  # not UTF-8 text (an image, a font): it declares no schedule; any other read failure is a tool error
         if isinstance(text, bytes):
             try:
                 text = text.decode('utf-8')
@@ -577,7 +598,10 @@ def is_real_text(text):
     if not isinstance(text, str):
         return False
     core = ''.join(ch for ch in text if ch.isalnum() or '\u0980' <= ch <= '\u09ff')
-    if not core or (len(core) > 1 and len(set(core.lower())) == 1):
+    if len(core) < 2 or len(set(core.lower())) == 1:
+        return False
+    words = ' '.join(re.sub(r'[^\w\u0980-\u09ff]+', ' ', text.lower()).split())
+    if words in PLACEHOLDER_PHRASES:
         return False
     if core.upper() in PLACEHOLDER_WORDS or re.sub(r'[\s\W_]+', '', text).upper() in PLACEHOLDER_WORDS:
         return False
@@ -651,7 +675,9 @@ def carried_items(dap):
             for r in rows:
                 if not isinstance(r, dict) or not isinstance(r.get('id'), str) or not r['id'].strip():
                     raise GateError('downstream_admission_preconditions.%s.%s has a record without an id' % (group, sub))
-                items[r['id'] + suffix] = first_package(r.get('needed_before'))
+                key, due = r['id'] + suffix, first_package(r.get('needed_before'))
+                # fourth review: an id listed twice keeps its EARLIEST due point (a later copy cannot postpone it)
+                items[key] = due if key not in items or ORDER[due] < ORDER[items[key]] else items[key]
     links = dap.get('fe_links') or {}
     if not isinstance(links, dict):
         raise GateError('downstream_admission_preconditions.fe_links is not an object')
@@ -747,7 +773,7 @@ def _admission(pkg, master, repo):
 
     f, n, fe_disp = [], 0, {}
     snap, pin = {}, master.get('register_snapshot_sha256', REGISTER_SNAPSHOT_SHA256)
-    for name, g in [(pkg, gov)] + [(d, governance(repo, d)) for d in P['depends_on']]:
+    for name, g in [(pkg, gov)] + [(d, governance(repo, d)) for d in ancestors(pkg, master)]:
         s = section(g, 'downstream_admission_preconditions', 'register_snapshot')
         if s and snapshot_digest(s) != pin:
             f.append('governance/%s.json register_snapshot is not the pinned Lane C register; its dispositions give no credit' % name)
@@ -924,7 +950,12 @@ def is_partial_mark(m):
     if not hit:
         return False
     rest = hit.group(1).strip()
-    return is_real_text(rest) and not re.match(r'(?i:NOT|NO)\b|নয়|নয়|না(?![\u0980-\u09ff])', rest)
+    lead = re.sub(r'^[\W_]+', '', rest)
+    if re.match(r'(?i:NOT|NO|NONE|NEVER)\b|নয়|নয়|নেই|নাই|না(?![\u0980-\u09ff])', lead):
+        return False
+    if re.search(r'(?i:\b(?:NOT|NO)\s+PARTIAL\b)|আংশিক\s*(?:নয়|নয়|না)', rest):
+        return False
+    return is_real_text(rest)
 
 
 def has_held(s):
@@ -933,7 +964,8 @@ def has_held(s):
 
 def is_held_key(k):
     """A key that names held things: 'held', 'held_ids', 'HELD', 'held_actions', 'স্থগিত' ... (not 'withheld')."""
-    return bool(re.search(r'(?:^|_)held(?:_|$)', str(k), re.I)) or HELD_BN in str(k)
+    words = re.findall(r'[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+', str(k))
+    return any(w.lower() == 'held' for w in words) or HELD_BN in str(k)
 
 
 PACKAGE_GATE_RECORDS = ('admission', 'exit', 'exit_receipt')
@@ -1319,6 +1351,48 @@ def self_test():
         cases.append(('T12 malformed %s is a tool error' % name, got == 'GateError', got, 'GateError'))
     case('T13 A3 a DEFERRED register disposition without a reason is not a decision', 'admission', 'B03',
          lambda m, d: (snapfe(d)['FE-901'].update(disposition='DEFERRED', re_entry=''), _repin(m, d)), (B, ['A3']))
+    # fourth review (23f2fdb), failing first
+    case('U1 A2 a quoted ALTER SCHEMA rename', 'admission', 'B03',
+         lambda m, d: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', 'CREATE TABLE s2.q (id int);\nALTER SCHEMA "s2" RENAME TO s2_old;')), (B, ['A2']))
+    for text in ('x', 'a', '1', 'x.', 'to be decided', 'pending decision', 'not yet', 'পরে', 'বাকি', 'নেই'):
+        case('U3 A2 placeholder reason %r' % text, 'admission', 'B03',
+             lambda m, d, t=text: adm(d)['earlier_table_decisions']['s2.q'].__setitem__('reason', t), (B, ['A2']))
+    case('U3 E3 a one-letter re-entry', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].__setitem__('writers', 'x'), (B, ['E3']))
+    for text in ('আংশিক: নেই', 'PARTIAL: (no)', 'PARTIAL: - not partial', 'PARTIAL: complete here, not partial'):
+        case('U4 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
+    case('U4 E2 a statement that mentions "not" later is still a mark', 'exit', 'B02',
+         lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'PARTIAL: B03 adds the count; B02 does not post it'), (P, []))
+    for label, text in (('format DROP %s', "CREATE TABLE s2.q (id int);\nDO $$BEGIN EXECUTE format('DROP %s %I.%I','TABLE','s2','q'); END$$;"),
+                        ('DROP built by ||', "CREATE TABLE s2.q (id int);\nDO $$BEGIN EXECUTE 'DROP ' || 'TABLE s2.q'; END$$;"),
+                        ('a function body that drops a table created later', "CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $$ DROP TABLE s2.q $$;\nCREATE TABLE s2.q (id int);\nSELECT f();")):
+        case('U5 A2 %s' % label, 'admission', 'B03',
+             lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', t)), (B, ['A2']))
+    case('U5 A2 a dynamic DROP TRIGGER is not a table removal', 'admission', 'B03',
+         lambda m, d: d.__setitem__('migrations/002_b.sql', "DO $$BEGIN EXECUTE format('DROP TRIGGER IF EXISTS t ON %I.%I', 's2', 'p'); END$$;"), (P, []))
+    for key in ('heldItems', 'HeldContracts'):
+        case('U6 E3 camelCase held key %s' % key, 'exit', 'B02', lambda m, d, k=key: b02(d).__setitem__(k, ['importers']), (B, ['E3']))
+    case('V1 A4 a duplicate id cannot postpone its earlier due point', 'admission', 'B03',
+         lambda m, d: (b02(d)['downstream_admission_preconditions']['later']['records'].append({'id': 'AP-90', 'needed_before': 'B11'}),
+                       adm(d)['carried_records'].pop('AP-90')), (B, ['A4']))
+    for label, fname, text in (('scheduled: async', 'src/worker.js', 'export default { scheduled: async (ev, env) => {} }'),
+                               ('addEventListener scheduled', 'src/worker.js', "addEventListener('scheduled', (e) => e.waitUntil(run()));"),
+                               ('async scheduled(ev', 'src/worker.ts', 'export default { async scheduled(ev, env, ctx) {} }')):
+        case('V5 A7 %s' % label, 'admission', 'B03', lambda m, d, f=fname, t=text: d.__setitem__(f, t), (B, ['A7']))
+    # U2: a file with a non-ASCII name at a real git HEAD is read (git ls-tree quotes such names unless -z)
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        wf = Path(tmp) / '.github' / 'workflows'
+        wf.mkdir(parents=True)
+        (wf / 'নাইটলি.yml').write_text('on:\n  schedule:\n    - cron: "0 0 * * *"\n', encoding='utf-8')
+        (Path(tmp) / 'logo.png').write_bytes(b'\x89PNG\r\n\x1a\n\xff\xfe')
+        for args in (['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 't']):
+            subprocess.run(['git', '-C', tmp, *args], check=True, capture_output=True)
+        try:
+            got = scheduled_files(Repo(tmp))
+        except GateError as e:
+            got = 'GateError: %s' % e
+        cases.append(('U2 A7 a workflow with a non-ASCII file name at a real HEAD is seen (a binary file is skipped)',
+                      got == ['.github/workflows/নাইটলি.yml'], got, ['.github/workflows/নাইটলি.yml']))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
@@ -1390,6 +1464,8 @@ def main(argv):
             return 0 if r['status'] == 'PASS' else 1
         if cmd == 'show':
             for spec in argv[1:]:
+                if not re.fullmatch(r'B\d\d:(admission|exit)', spec):
+                    raise GateError('show takes <package>:admission or <package>:exit, not %r' % spec)
                 pkg, gate = spec.split(':')
                 r = (admission if gate == 'admission' else exit_)(pkg, master, repo)
                 print(summary(r, limit=12)); print()

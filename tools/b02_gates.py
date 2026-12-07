@@ -2258,12 +2258,12 @@ def check_support_tables(storage, texts, master_tables, exists):
             _support_fail(n + ' writers are missing, or its sole writer is not among them')
         if e['sole_writer'] is not None and len(e['writers']) != 1:
             _support_fail('%s names a sole writer but lists %d writers' % (n, len(e['writers'])))
-        if e['sole_writer'] is None and not (isinstance(e.get('writer_note'), str) and e['writer_note'].strip()):
+        if e['sole_writer'] is None and not real(e.get('writer_note')):
             _support_fail(n + ' has no sole writer and no writer_note saying why')
         if not (isinstance(e['tests'], list) and e['tests']) or any(not (isinstance(t, str) and re.fullmatch(r'tests/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*', t)
                                                                          and '..' not in t.split('/') and exists(t)) for t in e['tests']):
             _support_fail(n + ' has no covering test, or names a test that is not an existing file under tests/')
-        if 'mc04_review' in e and not (isinstance(e['mc04_review'], str) and e['mc04_review'].strip()):
+        if 'mc04_review' in e and not real(e['mc04_review']):
             _support_fail(n + ' has an empty mc04_review mark')
     return True
 
@@ -2326,6 +2326,11 @@ def _support_self_test(storage, texts, master, exists):
         'empty_master_basis': refused(lambda s: s['tables'][some].__setitem__('master_basis', [''])),
         'test_path_traversal': refused(lambda s: s['tables'][some].__setitem__('tests', ['tests/../README.md'])),
         'mc04_review_count_wrong': refused(lambda s: s.__setitem__('mc04_review_count', 999)),
+        # fourth review of 23f2fdb (failing first)
+        'placeholder_mc04_review': refused(lambda s: [e.__setitem__('mc04_review', 'TBD') for n, e in s['tables'].items() if 'mc04_review' in e][:1]),
+        'placeholder_writer_note': refused(lambda s: [e.__setitem__('writer_note', 'TBD') for n, e in s['tables'].items() if e['sole_writer'] is None][:1]),
+        'one_letter_purpose': refused(lambda s: s['tables'][some].__setitem__('purpose', 'x')),
+        'quoted_schema_rename': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'ALTER SCHEMA "%s" RENAME TO zz_old;' % some.split('.')[0])),
         'unqualified_drop_of_a_listed_table': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'SET search_path = %s; DROP TABLE %s;' % tuple(some.split('.')))),
     }
     bad = [k for k, ok in cases.items() if not ok]
