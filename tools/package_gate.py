@@ -45,8 +45,8 @@ EXIT <pkg> fails when:
   E1 a part of the exit gate has no evidence in the current commit (each named file exists at HEAD; the evidence commit is HEAD or an
      ancestor of it);
   E2 a workflow that spans this package and a later one is not marked partial: the value is "PARTIAL" or "আংশিক", a separator
-     (: or a dash) and a real statement of what comes later; a negation ("NOT PARTIAL", "আংশিক নয়"), a bare marker or a placeholder
-     is no mark;
+     (: or a dash) and a real statement of what comes later that names a later package (B03, B-03); a negation ("NOT PARTIAL",
+     "আংশিক নয়", "B03 adds nothing", "B03 untouched"), a bare marker or a placeholder is no mark;
   E3 a HELD item has no real re-entry condition (a placeholder such as TBD or AWAIT_DECISION is none). Items: every string or object
      in a list under a key containing 'held', every object with HELD or স্থগিত in one of its own text fields, every other text with
      HELD or স্থগিত (keyed by its path; list positions carry the element's id, so duplicates never collapse), the DAG held contracts,
@@ -405,7 +405,7 @@ def sql_lex(text, keep_idents=False, strings=None):
             j = text.find(tag, i + len(tag))
             if j < 0:
                 raise GateError('unterminated dollar-quoted body ' + tag)
-            bodies.append((i, strip_comments_keep_strings(text[i + len(tag):j])))
+            bodies.append((i, text[i + len(tag):j]))
             blank(i, j + len(tag))
             i = j + len(tag)
         elif c == '"':
@@ -499,22 +499,49 @@ def text_before(code, off):
     return code[max(0, i - 60):i]
 
 
-def body_unreadable(body):
-    """True when a function or DO body holds a table removal or a DROP/ALTER the check cannot read (seventh review: judged like the top
-    level, so a 'DROP' or 'ALTER' value inside the body, an enum label or a CASE branch, is data, while a string that is a DROP/ALTER
-    statement for EXECUTE is not). Nested bodies are read the same way; a body the lexer cannot read counts as unreadable."""
+RENAME_PIECE = re.compile(r'\bRENAME\s+TO\b|\bSET\s+SCHEMA\b', re.I)
+MESSAGE_CONTEXT = re.compile(r'\bRAISE(?:\s+(?:EXCEPTION|NOTICE|WARNING|INFO|LOG|DEBUG))?$|\b(?:MESSAGE|DETAIL|HINT)\s*=$', re.I)
+
+
+def statement_text_unreadable(content):
+    """A piece of text that may be run as SQL (a string literal, a dollar-quoted piece): one of its statements is a DROP/ALTER the check
+    cannot read, or it holds a RENAME TO / SET SCHEMA piece anywhere (eighth review: 'ALTER TABLE s2.' || x || ' RENAME TO ' || y)."""
+    content = strip_comments_keep_strings(content)
+    return bool(RENAME_PIECE.search(content)) or any(DDL_STRING.match(seg) and ddl_unreadable(seg) for seg in content.split(';'))
+
+
+def body_scan(body, depth=0):
+    """(creates, unreadable) for a function or DO body, judged like the top level (seventh and eighth reviews): DDL in the body's own
+    code; string literals and nested dollar-quoted pieces that may be run as SQL (a RAISE/ASSERT message or USING MESSAGE/DETAIL/HINT
+    is prose, a 'DROP' value is data); nested pieces that lex as SQL are read the same way. A body the lexer cannot read is unreadable;
+    a nested piece that does not lex as SQL is judged as text only. Nesting past 40 levels is unreadable (never a crash)."""
+    if depth > 40:
+        return True, True
     lits = []
     try:
         code, inner = sql_lex(body, strings=lits)
     except GateError:
-        return True
-    if REMOVALS.search(code) or ddl_unreadable(code):
-        return True
-    for _, lit, esc in lits:
-        content = strip_comments_keep_strings(decode_literal(lit, esc))
-        if any(DDL_STRING.match(seg) and ddl_unreadable(seg) for seg in content.split(';')):
-            return True
-    return any(body_unreadable(b) for _, b in inner)
+        return bool(ANY_CREATE_TABLE.search(body)), True
+    creates = bool(ANY_CREATE_TABLE.search(code))
+    unreadable = bool(REMOVALS.search(code)) or ddl_unreadable(code)
+    pieces = [(off, decode_literal(lit, esc)) for off, lit, esc in lits] + list(inner)
+    for off, content in pieces:
+        if MESSAGE_CONTEXT.search(text_before(code, off - 1 if off and code[off - 1] in 'eE' else off)):
+            continue
+        creates = creates or bool(ANY_CREATE_TABLE.search(strip_comments_keep_strings(content)))
+        unreadable = unreadable or statement_text_unreadable(content)
+    for _, piece in inner:
+        try:
+            sql_lex(piece)
+        except GateError:
+            continue
+        c, u = body_scan(piece, depth + 1)
+        creates, unreadable = creates or c, unreadable or u
+    return creates, unreadable
+
+
+def body_unreadable(body):
+    return body_scan(body)[1]
 
 
 def ddl_unreadable(text):
@@ -585,24 +612,27 @@ def sql_tables(texts):
             problems.append('%s:%d: a psql meta-command (%s) the check cannot follow' % (f, line(m.start()), m.group(0).strip()))
         for off, lit, esc in strings:
             before = text_before(code, off - 1 if esc else off)
-            content = strip_comments_keep_strings(decode_literal(lit, esc))
-            if re.search(r'\b(?:DO|AS)$|\bDO\s+LANGUAGE\s+\S+$', before, re.I):
-                # sixth and seventh reviews: a single-quoted DO (also DO LANGUAGE x '...') or function body is a body like a dollar-quoted one
-                if ANY_CREATE_TABLE.search(content) or body_unreadable(content):
+            content = decode_literal(lit, esc)
+            if re.search(r'\b(?:DO|AS)$|\bDO\s+LANGUAGE(?:\s+(?:"[^"]*"|\S+))?$', before, re.I):
+                # sixth to eighth reviews: a single-quoted DO (also DO LANGUAGE x / 'x' / "x" '...') or function body is a body like a
+                # dollar-quoted one
+                creates, unreadable = body_scan(content)
+                if creates or unreadable:
                     problems.append('%s:%d: a quoted function or DO body with a CREATE/DROP/RENAME the check cannot place' % (f, line(off)))
                 continue
             if re.search(r'\bIS$', before, re.I):
                 continue  # COMMENT ON .. IS '...': prose
-            if any(DDL_STRING.match(seg) and ddl_unreadable(seg) for seg in content.split(';')):
+            if statement_text_unreadable(content):
                 problems.append('%s:%d: a string that is a DROP/ALTER statement (run by EXECUTE or \\gexec) the check cannot place' % (f, line(off)))
         for m in SELECT_INTO.finditer(code):
             problems.append('%s:%d: a top-level SELECT ... INTO creates a table the check cannot read' % (f, line(m.start())))
         for off, body in bodies:
-            if ANY_CREATE_TABLE.search(body):
+            creates, unreadable = body_scan(body)
+            if creates:
                 problems.append('%s:%d: a CREATE TABLE inside a function or DO body' % (f, line(off)))
             # fourth review: a function body runs when it is called, not where it is defined, and EXECUTE builds statements from
             # pieces; so a table removal inside any body, or a DROP/ALTER whose object type is not written out, cannot be placed
-            if body_unreadable(body):
+            if unreadable:
                 problems.append('%s:%d: a DROP/RENAME/SET SCHEMA inside a function or DO body (the check cannot tell when or what it removes)' % (f, line(off)))
         for m in REMOVALS.finditer(code):
             events.append((m.start(), 1, m))
@@ -641,6 +671,15 @@ def created_tables(repo):
     return set(sql_tables(migration_texts(repo))[0])
 
 
+def body_schedules(body, depth=0):
+    """A body (or nested piece) schedules a job: in its code, or (when it does not lex as SQL) anywhere in its text."""
+    try:
+        code, inner = sql_lex(body, keep_idents=True)
+    except GateError:
+        return bool(SQL_SCHEDULE.search(body))
+    return bool(SQL_SCHEDULE.search(code)) or (depth < 40 and any(body_schedules(b, depth + 1) for _, b in inner))
+
+
 def scheduled_files(repo):
     """Every product file at HEAD that declares a schedule, judged by the kind of file (review R3 and the second review)."""
     out = []
@@ -663,7 +702,7 @@ def scheduled_files(repo):
             hit = WORKFLOW_SCHEDULE.search(text)
         elif f.endswith('.sql'):
             code, bodies = sql_lex(text, keep_idents=True)
-            hit = SQL_SCHEDULE.search(code) or any(SQL_SCHEDULE.search(b) for _, b in bodies)
+            hit = SQL_SCHEDULE.search(code) or any(body_schedules(b) for _, b in bodies)
         elif re.search(r'\.([cm]?[jt]sx?|py|sh)$', f) or re.search(r'(^|/)Dockerfile$', f):
             hit = CODE_SCHEDULE.search(text) or re.search(r'\bcrontab\b', text)
         elif re.search(r'\.(ya?ml|jsonc?|toml)$', f):
@@ -1050,9 +1089,10 @@ def is_partial_mark(m, pkg='B02'):
         return False
     if re.match(r'(?i:NOT|NO|NONE|NEVER)\b|নয়|নয়|নেই|নাই|না(?![\u0980-\u09ff])', lead):
         return False
-    if re.search(r'(?i:\b(?:NOT|NO)\s+PARTIAL\b|\bnothing\s+(?:for|in|left)\b|\bno\s+(?:part|work)\b)|আংশিক\s*(?:নয়|নয়|না)', rest):
+    if re.search(r'(?i:\b(?:NOT|NO)\s+PARTIAL\b|\bnothing\b|\bno\s+(?:part|work|B-?\d)|\bnot\s+(?:involved|needed|affected)\b|\buntouched\b'
+                 r'|\bnone\b)|আংশিক\s*(?:নয়|নয়|না)|কিছু\s*নেই', rest):
         return False
-    later = [x.upper() for x in re.findall(r'(?<![A-Za-z0-9])B(?:0\d|1[0-2])(?!\d)', rest, re.I) if ORDER[x.upper()] > ORDER.get(pkg, 0)]
+    later = ['B%02d' % int(n) for n in re.findall(r'(?<![A-Za-z0-9])[Bb]-?(\d{1,2})(?!\d)', rest) if int(n) <= 12 and int(n) > ORDER.get(pkg, 0)]
     return bool(later) and is_real_text(rest)
 
 
@@ -1571,6 +1611,31 @@ def self_test():
         case('Y2 A2 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/002_b.sql', t), (P, []))
     for text in ('PARTIAL: complete in B02', 'PARTIAL: false (complete in B02)', 'PARTIAL: complete — nothing for B03', 'PARTIAL: done in this package'):
         case('Y3 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
+    # eighth review (47f110d), failing first
+    for label, text in (('a RENAME built with || in a body', "CREATE TABLE s2.q (id int);\nDO $$ BEGIN EXECUTE 'ALTER TABLE s2.' || quote_ident('q') || ' RENAME TO ' || quote_ident('q_old'); END $$;"),
+                        ('a SET SCHEMA built with || in a body', "CREATE TABLE s2.q (id int);\nDO $$ BEGIN EXECUTE 'ALTER TABLE s2.q' || ' SET SCHEMA archive'; END $$;"),
+                        ('a RENAME built with concat() in a body', "CREATE TABLE s2.q (id int);\nDO $$ BEGIN EXECUTE concat('ALTER TABLE s2.q ', 'RENAME TO q_old'); END $$;"),
+                        ('a RENAME built with || at the top level', "CREATE TABLE s2.q (id int);\nSELECT run_sql('ALTER TABLE s2.q' || ' RENAME TO q_old');"),
+                        ('DO LANGUAGE with a quoted language name', "CREATE TABLE s2.q (id int);\nDO LANGUAGE 'plpgsql' 'BEGIN DROP TABLE s2.q; END';"),
+                        ('DO LANGUAGE with a double-quoted language name', "CREATE TABLE s2.q (id int);\nDO LANGUAGE \"plpgsql\" 'BEGIN DROP TABLE s2.q; END';")):
+        case('Z1 A2 %s' % label, 'admission', 'B03',
+             lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', t)), (B, ['A2']))
+    for label, text in (('dollar-quoted RAISE text with an apostrophe', "CREATE FUNCTION s2.note(msg text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RAISE NOTICE $n$Owner's note: %$n$, msg; RAISE NOTICE '--------'; END $$;"),
+                        ("an E'' string with an escaped quote", "CREATE FUNCTION s2.n2(name text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN RAISE NOTICE E'Can\\'t find %', name; RAISE NOTICE '-- end --'; END $$;"),
+                        ('a RAISE message starting with DROP', "CREATE FUNCTION s2.g() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'DROP TABLE is not allowed'; END $$;"),
+                        ('a RAISE USING MESSAGE', "CREATE FUNCTION s2.h() RETURNS void LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION USING MESSAGE = 'Drop materialized view refused'; END $$;")):
+        case('Z2 A2 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/002_b.sql', t), (P, []))
+    for text in ('PARTIAL: done - no B03 part', 'PARTIAL: B03 adds nothing', 'PARTIAL: complete in B02; B03 not involved', 'PARTIAL: complete (B03 untouched)'):
+        case('Z3 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
+    case('Z3 E2 "B-03" names a later package', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'PARTIAL: B-03 adds the posting'), (P, []))
+    try:
+        got = sql_tables({'migrations/001_a.sql': 'DO ' + ''.join('$t%d$ ' % i for i in range(1200)) + ''.join(' $t%d$' % i for i in reversed(range(1200))) + ';'})
+        got = 'ok' if isinstance(got, tuple) else got
+    except GateError:
+        got = 'GateError'
+    except BaseException as e:  # noqa: BLE001
+        got = 'crash: %s' % type(e).__name__
+    cases.append(('Z4 deeply nested bodies are no crash', got in ('ok', 'GateError'), got, 'ok or GateError'))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
