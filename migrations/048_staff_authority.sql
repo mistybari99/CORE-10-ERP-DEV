@@ -40,7 +40,8 @@
 --       slices D/E) is the mitigation, and until then every grant is attributable through its immutable receipt and revision.
 --   D-7 No owner lock-out: nobody may DENY the bootstrap owner, and the owner's bootstrap grants cannot be revoked in slice A, not even by
 --       the owner (owner transfer and recovery are later contracts); a member holding a current or scheduled root grant for an action
---       cannot receive a delegation of it (a delegation would turn its 009 fact into UNRESOLVED_DELEGATION). A DENY is never lifted by the
+--       cannot receive a delegation of it, and a member holding a current or scheduled delegation cannot receive a root ALLOW for it (a
+--       delegation turns its 009 fact into UNRESOLVED_DELEGATION; a root DENY stays possible). A DENY is never lifted by the
 --       member it denies; a delegator with a current DENY for the action cannot delegate it. A tenant provisioned without a bootstrap
 --       leg (D-3) has no protected owner.
 --   D-8 A transaction that calls a live check (shared barrier) and then a slice-A writer (exclusive barrier) can deadlock against a twin;
@@ -602,6 +603,11 @@ BEGIN
                WHEN r->>'field_mode'<>'REGISTERED_ACTION_DEFAULT' OR r ? 'allowed_field_paths' OR r ? 'denied_field_paths' THEN 'FIELD_NARROWING_UNSUPPORTED'
                WHEN r ? 'competency_id' THEN 'COMPETENCY_UNSUPPORTED'
                WHEN r ? 'context_rule_ref' THEN 'CONTEXT_RULE_UNSUPPORTED' END;
+    -- the symmetric rule: a root ALLOW for a member holding a current or scheduled delegation of the action at that scope would be shadowed by
+    -- it (009 answers UNRESOLVED_DELEGATION), so it is refused rather than reported COMMITTED and silently ineffective
+    IF hold IS NULL AND v_parent IS NULL AND v_eff='ALLOW' AND EXISTS (SELECT FROM iam.authority_grant x WHERE x.tenant_id=p_tenant AND x.membership_id=gm
+           AND x.parent_grant_id IS NOT NULL AND x.action_key=v_action AND x.scope_id=v_scope AND x.revoked_at IS NULL AND (x.valid_to IS NULL OR at<x.valid_to)) THEN
+        RAISE EXCEPTION 'grantee_holds_delegation' USING ERRCODE='23514'; END IF;
     IF hold IS NULL AND v_parent IS NOT NULL THEN
         IF v_eff<>'ALLOW' THEN RAISE EXCEPTION 'delegated_deny_unsupported' USING ERRCODE='23514'; END IF;
         IF par.effect<>'ALLOW' THEN RAISE EXCEPTION 'parent_grant_not_allow' USING ERRCODE='23514'; END IF;
@@ -620,7 +626,7 @@ BEGIN
            OR (par.amount_cap IS NOT NULL AND (v_cap IS NULL OR v_cap>par.amount_cap)) THEN
             RAISE EXCEPTION 'delegation_exceeds_parent' USING ERRCODE='23514'; END IF;
         -- a delegation never shrinks existing root authority: 009 answers UNRESOLVED_DELEGATION for a member holding a delegated grant, so a
-        -- member that already holds a current root grant (ALLOW or DENY) for this action and scope cannot receive a delegation of it
+        -- member that already holds a current or scheduled root grant (ALLOW or DENY) for this action and scope cannot receive a delegation of it
         IF EXISTS (SELECT FROM iam.authority_grant x WHERE x.tenant_id=p_tenant AND x.membership_id=gm AND x.parent_grant_id IS NULL
                       AND x.action_key=par.action_key AND x.scope_id=par.scope_id AND x.revoked_at IS NULL AND (x.valid_to IS NULL OR at<x.valid_to)) THEN
             RAISE EXCEPTION 'grantee_holds_root_grant' USING ERRCODE='23514'; END IF;

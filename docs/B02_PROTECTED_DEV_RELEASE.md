@@ -407,7 +407,8 @@ Disclosed, not hidden:
   is the mitigation. Every grant has an immutable receipt and revision.
 - **D-7:** no owner lock-out: nobody may DENY the bootstrap owner (`owner_protected`); the owner's bootstrap grants cannot be revoked in
   slice A, not even by the owner (`owner_bootstrap_grant_protected`); a member holding a current or scheduled root grant for an action
-  cannot receive a delegation of it (`grantee_holds_root_grant`), because 009 would then answer UNRESOLVED_DELEGATION for that member.
+  cannot receive a delegation of it (`grantee_holds_root_grant`), and a member holding a current or scheduled delegation cannot receive a
+  root ALLOW for it (`grantee_holds_delegation`), because 009 answers UNRESOLVED_DELEGATION for a member holding a delegation.
   A DENY is never lifted by the member it denies (`self_deny_revocation_forbidden`); a delegator with a current DENY for the action
   cannot delegate it (`delegator_denied`). A tenant provisioned without a bootstrap leg (D-3) has no protected owner.
 - **D-8:** a transaction that runs a live check and then a slice-A writer can deadlock against a twin (PostgreSQL reports 40P01); runtime
