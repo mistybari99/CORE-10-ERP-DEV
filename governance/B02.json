@@ -410,7 +410,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Package gate (tools/package_gate.py) review, CI and merge; then slice D (049, with the B-15 exact-release fix) independent review, CI at the exact head and merge (C10-DEC-0013); then B (050) -> C (051). G admitted (C10-DEC-0014) but starts only after its section-7 preconditions pass.",
+  "next_ready_task": "Slice D (049, with the B-15 exact-release fix): independent review, CI at the exact head and merge (C10-DEC-0013). Package gate merge waits for the MC04 ruling on must-fix M1 (Owner 2026-12-07, P-5). Then B (050), E (052) and H (054) in parallel under the thread contracts K-1..K-7 (C10-DEC-0016); C (051), F (053), G (055) follow in number order.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -503,7 +503,7 @@
         "migration": "migrations/049_evidence_verification_audit.sql",
         "suite": "tests/b02-evidence-verification-postgres.mjs",
         "receipt": "evidence_verification_postgres",
-        "note": "Numbers allocated by the Lead at merge order: D merges before B and C, so D is 049, B 050, C 051; E-H unchanged.",
+        "note": "Numbers per Owner decision C10-DEC-0016 (P-2, 2026-12-07): D 049, B 050, C 051, E 052, F 053, H 054, G 055; merge order follows the numbers.",
         "b15": {
           "owner_instruction": "2026-12-07: ActivateProfile opens only with a PASS of the exact release, bound to its aud.release_identity; a PASS of another release of the same tenant never opens it (MC04 R-11: D FND-14 PASS/FAIL evidence with exact release)",
           "failing_first": "tests/b02-profile-activation-postgres.mjs activate_other_release_pass, activate_mixed_release_pass, pack_proof_other_release: ALLOWED on the 049 draft before section 9b",
@@ -527,13 +527,13 @@
         "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       },
       "G": {
-        "proposed_migration": "054",
+        "proposed_migration": "055",
         "content": "Configuration engine",
         "status": "ADMITTED_C10_DEC_0014_LOCAL_SYNTHETIC_PRECONDITIONS_PENDING",
         "note": "Three contracts admitted (ResolveEffectiveConfiguration, PublishConfigurationAssignment, ResetConfigurationAssignment, 0.26r-held-control); SetScopedPresentationPreference stays DEF-B02-08. Starts only after request section 7 preconditions pass and evidence is reported to the Owner (G-4). Pull-forward limited to the six tables in owner_decision_g_rt1."
       },
       "H": {
-        "proposed_migration": "055",
+        "proposed_migration": "054",
         "content": "Quota guard and owned-tenant hold",
         "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       }
