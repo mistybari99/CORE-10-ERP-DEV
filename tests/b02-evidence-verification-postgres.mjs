@@ -134,7 +134,13 @@ await section('roles',async ro=>{
   ro.global_registry_policies=(await admin`SELECT array_agg(tablename||':'||cmd||':'||qual ORDER BY tablename) a FROM pg_policies WHERE schemaname='aud' AND tablename IN ('evidence_subject_kind','verification_work_kind')`)[0].a;
   ro.unscoped_new_policies=(await admin`SELECT count(*)::int n FROM pg_policies WHERE schemaname='aud' AND tablename = ANY(${TABLES.map(t=>t.split('.')[1])}::text[])
     AND tablename NOT IN ('evidence_subject_kind','verification_work_kind') AND coalesce(qual,'')||coalesce(with_check,'') NOT LIKE '%rls_tenant()%'`)[0].n;
-  ro.writer_context_reset=(await admin`SELECT count(*)::int n FROM unnest(${FNS}::text[]) f JOIN pg_proc p ON p.oid=f::regprocedure WHERE p.proconfig @> ARRAY['c10.aud_tenant=']`)[0].n;
+  // H2/R10: each public writer saves the caller's context, clears it on entry and restores it on every return (no SET clause: the hosted
+  // non-superuser migration owner may not set a custom parameter in a function SET clause)
+  ro.writer_context_reset=(await admin`SELECT count(*)::int n FROM unnest(${FNS}::text[]) f JOIN pg_proc p ON p.oid=f::regprocedure
+    WHERE NOT coalesce(array_to_string(p.proconfig,',') LIKE '%c10.aud_tenant%',false)
+      AND p.prosrc LIKE '%ctx0 text := current_setting(''c10.aud_tenant'', true)%' AND p.prosrc LIKE '%PERFORM set_config(''c10.aud_tenant'', '''', true)%'
+      AND (length(p.prosrc)-length(replace(p.prosrc,'RETURN;','')))/7 + 1
+          = (length(p.prosrc)-length(replace(p.prosrc,'set_config(''c10.aud_tenant'', coalesce(ctx0, ''''), true)','')))/length('set_config(''c10.aud_tenant'', coalesce(ctx0, ''''), true)')`)[0].n;
   ro.receipt_insert_policy=(await admin`SELECT with_check FROM pg_policies WHERE schemaname='aud' AND tablename='evidence_receipt' AND cmd='INSERT'`)[0]?.with_check??null;
   ro.writer_reads_table=await refusal(()=>w`SELECT count(*) FROM aud.audit_record`);
   ro.writer_calls_internal=await refusal(()=>w`SELECT api._aud_context(${A.T}::uuid)`);

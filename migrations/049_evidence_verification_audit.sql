@@ -41,8 +41,10 @@
 --               - UPDATE/DELETE/TRUNCATE are refused.
 --             aud.verify_audit_chain(tenant) re-walks the chain and returns (ok, length, head_hash, first_broken_seq).
 --   H2        every new tenant table has FORCE RLS with c10_definer policies scoped by tenant_id = aud.rls_tenant(). The api writers set that
---             context (transaction-local, through api._aud_context) only AFTER the actor is proved relationally. Every public writer carries
---             SET c10.aud_tenant='' so a value preset by the caller is invisible inside and is restored on exit. With no context the definer
+--             context (transaction-local, through api._aud_context) only AFTER the actor is proved relationally. Every public writer saves the
+--             caller's c10.aud_tenant, clears it on entry and restores it on each return, so a value preset by the caller is invisible inside
+--             (an error rolls the change back with its (sub)transaction). Not a SET clause: on the hosted platform the non-superuser migration
+--             owner may not put a custom parameter in a function SET clause (permission denied to set parameter). With no context the definer
 --             sees no tenant row. The two global registries hold no tenant data and are read-only to the definer (equivalent control).
 --             Authorization is still never a session variable: the context only NARROWS what the definer can see or write, after api._prove.
 --   B-15      (Owner 2026-12-07; MC04 R-11 FND-14) ActivateProfile (043, redefined in section 9b) opens only when every proof and every
@@ -158,8 +160,8 @@ END $$;
 CREATE FUNCTION aud.rls_tenant() RETURNS uuid LANGUAGE sql STABLE PARALLEL SAFE SET search_path=pg_catalog
 AS $$ SELECT nullif(current_setting('c10.aud_tenant', true), '')::uuid $$;
 
--- Set only after api._prove/_mint succeeded. No SET clause on this helper, so the value lives until the calling public writer returns (each
--- public writer carries SET c10.aud_tenant='' and therefore restores the caller's value on exit).
+-- Set only after api._prove/_mint succeeded. The value lives until the calling public writer returns (each public writer saves the caller's
+-- value, clears it on entry and restores it on every return; see H2).
 CREATE FUNCTION api._aud_context(p_tenant uuid) RETURNS void LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
     IF p_tenant IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
@@ -623,11 +625,12 @@ END $$;
 CREATE FUNCTION api.record_evidence(p_subject text, p_tenant uuid, p_scope uuid, p_subject_kind text, p_subject_id uuid, p_environment text,
     p_artifact_hash text, p_test_id text, p_result text, p_artifact_ref uuid, p_idempotency_key text)
 RETURNS TABLE (evidence_receipt_id uuid, command_receipt_id uuid, result text, release_identity_id uuid, audit_seq bigint, replayed boolean)
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET c10.aud_tenant='' AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE w record; pl jsonb; h char(64); prior ops.command_receipt; e aud.evidence_receipt; a ops.evidence_artifact; at timestamptz; s bigint;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); w record; pl jsonb; h char(64); prior ops.command_receipt; e aud.evidence_receipt; a ops.evidence_artifact; at timestamptz; s bigint;
         occ uuid:=gen_random_uuid(); rcp uuid:=gen_random_uuid(); eid uuid:=gen_random_uuid();
 BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);   -- R10: the caller's context is invisible inside and restored on return
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
     IF p_subject_kind IS NULL OR p_subject_kind COLLATE "C" !~ '^[a-z_]{1,32}\.[a-z_]{1,63}$' OR p_subject_id IS NULL
@@ -652,7 +655,7 @@ BEGIN
             RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
         RETURN QUERY SELECT e.id, prior.id, e.result, e.release_identity_id,
             (SELECT r.seq FROM aud.audit_record r WHERE (r.tenant_id,r.subject_table,r.subject_id)=(p_tenant,'aud.evidence_receipt',e.id)), true;
-        RETURN;
+        PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
     at := clock_timestamp();
     PERFORM aud.evidence_subject_check(p_tenant, p_subject_kind, p_subject_id, p_environment, p_result, at);
@@ -676,16 +679,18 @@ BEGIN
       VALUES (eid,p_tenant,1,at,at,p_subject_id,p_environment,p_test_id,p_artifact_hash,p_result,p_artifact_ref,p_subject_kind,p_scope,rcp,pl,w.authority_decision_id);
     s := api._append_audit(p_tenant, p_scope, w.actor_id, occ, 'RecordEvidence', 'aud.evidence_receipt', eid, h);
     RETURN QUERY SELECT eid, rcp, p_result, CASE WHEN p_subject_kind='aud.release_identity' THEN p_subject_id END, s, false;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
 -- ConfigureVerificationIndependence (R-10 option খ; D7). The DEFAULT needs no row; a mandatory floor is never lowered.
 CREATE FUNCTION api.set_verification_independence(p_subject text, p_tenant uuid, p_scope uuid, p_work_kind text, p_mode text, p_expected_seq bigint,
     p_reason text, p_idempotency_key text)
 RETURNS TABLE (setting_id uuid, seq bigint, mode text, replayed boolean)
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET c10.aud_tenant='' AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE w record; h char(64); prior aud.verification_independence_setting; cur bigint; last text; at timestamptz; sid uuid:=gen_random_uuid();
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); w record; h char(64); prior aud.verification_independence_setting; cur bigint; last text; at timestamptz; sid uuid:=gen_random_uuid();
 BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);   -- R10: the caller's context is invisible inside and restored on return
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
     IF p_work_kind IS NULL OR p_work_kind COLLATE "C" !~ '^[A-Z][A-Z0-9_]{0,159}$' OR p_mode IS NULL OR p_mode NOT IN ('ANOTHER_PERSON','SELF_CHECK_ALLOWED')
@@ -701,7 +706,7 @@ BEGIN
     IF FOUND THEN
         IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
         IF prior.payload_hash<>h THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
-        RETURN QUERY SELECT prior.id, prior.seq, prior.mode, true; RETURN;
+        RETURN QUERY SELECT prior.id, prior.seq, prior.mode, true; PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('aud.verification_independence_setting:'||p_tenant::text||':'||p_work_kind, 0));
     IF p_mode='SELF_CHECK_ALLOWED' AND EXISTS (SELECT FROM aud.verification_work_kind k WHERE k.work_kind=p_work_kind AND k.mandatory_separation) THEN
@@ -715,17 +720,19 @@ BEGIN
       VALUES (sid,p_tenant,p_work_kind,cur+1,p_mode,p_scope,w.actor_id,w.authority_decision_id,p_reason,p_idempotency_key,h,at);
     PERFORM api._append_audit(p_tenant, p_scope, w.actor_id, NULL, 'ConfigureVerificationIndependence', 'aud.verification_independence_setting', sid, h);
     RETURN QUERY SELECT sid, cur+1, p_mode, false;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
 -- AssignIndependentCheck (/commands/112). Request fields only: population_ref, population_cutoff, sample_rule, observer_id (D3, D4).
 CREATE FUNCTION api.assign_independent_check(p_subject text, p_tenant uuid, p_scope uuid, p_population_ref uuid, p_population_cutoff timestamptz,
     p_sample_rule text, p_observer_id uuid, p_idempotency_key text)
 RETURNS TABLE (verification_case_id uuid, state text, work_kind text, independence text, mode_source text, sample_digest char(64), replayed boolean)
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET c10.aud_tenant='' AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE w record; h char(64); prior aud.verification_case; a ops.evidence_artifact; v ops.artifact_provenance; eff record; ind text; at timestamptz;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); w record; h char(64); prior aud.verification_case; a ops.evidence_artifact; v ops.artifact_provenance; eff record; ind text; at timestamptz;
         cid uuid:=gen_random_uuid();
 BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);   -- R10: the caller's context is invisible inside and restored on return
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
     IF p_population_ref IS NULL OR p_population_cutoff IS NULL OR NOT isfinite(p_population_cutoff) OR p_sample_rule IS NULL
@@ -741,7 +748,7 @@ BEGIN
     IF FOUND THEN
         IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
         IF prior.payload_hash<>h THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
-        RETURN QUERY SELECT prior.id, prior.state, prior.work_kind, prior.independence, prior.mode_source, prior.sample_digest, true; RETURN;
+        RETURN QUERY SELECT prior.id, prior.state, prior.work_kind, prior.independence, prior.mode_source, prior.sample_digest, true; PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
     SELECT * INTO a FROM ops.evidence_artifact x WHERE (x.tenant_id,x.id)=(p_tenant,p_population_ref);
     IF NOT FOUND THEN RAISE EXCEPTION 'population_not_in_tenant' USING ERRCODE='23503'; END IF;
@@ -759,16 +766,18 @@ BEGIN
         w.actor_id,w.authority_decision_id,p_idempotency_key,h);
     PERFORM api._append_audit(p_tenant, p_scope, w.actor_id, NULL, 'AssignIndependentCheck', 'aud.verification_case', cid, h);
     RETURN QUERY SELECT cid, 'ASSIGNED'::text, v.kind, ind, eff.mode_source, aud.sample_digest(a.content_hash,p_population_cutoff,p_sample_rule), false;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
 -- ResolveDiscrepancy (/commands/113). Request fields only: discrepancy_id, resolution_kind, correction_receipt_ids[<=1000], evidence_ids[<=1000].
 CREATE FUNCTION api.resolve_discrepancy(p_subject text, p_tenant uuid, p_scope uuid, p_discrepancy_id uuid, p_resolution_kind text,
     p_correction_receipt_ids uuid[], p_evidence_ids uuid[], p_idempotency_key text)
 RETURNS TABLE (discrepancy_id uuid, state text, resolution_id uuid, replayed boolean)
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET c10.aud_tenant='' AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE w record; h char(64); prior aud.discrepancy_resolution; d aud.discrepancy; ev uuid[]; co uuid[]; x uuid; at timestamptz; rid uuid:=gen_random_uuid();
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); w record; h char(64); prior aud.discrepancy_resolution; d aud.discrepancy; ev uuid[]; co uuid[]; x uuid; at timestamptz; rid uuid:=gen_random_uuid();
 BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);   -- R10: the caller's context is invisible inside and restored on return
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
     IF p_discrepancy_id IS NULL OR p_resolution_kind IS NULL OR p_resolution_kind NOT IN ('CORRECTED','NO_CORRECTION_REQUIRED')
@@ -794,7 +803,7 @@ BEGIN
     IF FOUND THEN
         IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
         IF prior.payload_hash<>h THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
-        RETURN QUERY SELECT prior.discrepancy_id, 'RESOLVED'::text, prior.id, true; RETURN;
+        RETURN QUERY SELECT prior.discrepancy_id, 'RESOLVED'::text, prior.id, true; PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
     -- serialise resolutions of one discrepancy with an advisory lock, then read through the SELECT policy (FOR UPDATE would apply the
     -- UPDATE policy, state='OPEN', and a RESOLVED discrepancy would read as absent instead of not open)
@@ -812,6 +821,7 @@ BEGIN
     UPDATE aud.discrepancy y SET state='RESOLVED', version=y.version+1, updated_at=at WHERE (y.tenant_id,y.id)=(p_tenant,p_discrepancy_id);
     PERFORM api._append_audit(p_tenant, p_scope, w.actor_id, NULL, 'ResolveDiscrepancy', 'aud.discrepancy_resolution', rid, h);
     RETURN QUERY SELECT p_discrepancy_id, 'RESOLVED'::text, rid, false;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
 -- ---------------------------------------------------------------- 9b. B-15 exact release for profile activation (Owner 2026-12-07)
@@ -853,15 +863,16 @@ BEGIN
     RETURN NEW;
 END $$;
 
--- 043 api.activate_profile; changed lines: the SET c10.aud_tenant clause, the variable rel, the B-15 exact-release block, release_identity_id=rel
+-- 043 api.activate_profile; changed lines: the c10.aud_tenant save/clear/restore (H2), the variable rel, the B-15 exact-release block, release_identity_id=rel
 CREATE OR REPLACE FUNCTION api.activate_profile(p_subject text, p_tenant uuid, p_scope uuid, p_activation_plan_id uuid, p_preview_hash text,
     p_proof_ids uuid[], p_effective_from timestamptz, p_supersede_review_id uuid, p_supersede_policy_version_id uuid, p_disposition_plan_id uuid)
 RETURNS TABLE (activation_plan_id uuid, state text, assignment_ids uuid[], superseded_plan_id uuid, withdrawn_assignment_ids uuid[], replayed boolean)
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET c10.aud_tenant='' AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE w record; p pro.activation_plan; old pro.activation_plan; at timestamptz; m jsonb; b jsonb; mm pro.activation_method_member; ids uuid[]:='{}'; wd uuid[]:='{}';
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); w record; p pro.activation_plan; old pro.activation_plan; at timestamptz; m jsonb; b jsonb; mm pro.activation_method_member; ids uuid[]:='{}'; wd uuid[]:='{}';
         aid uuid; bad text; mode text; c record; occ uuid; tid uuid; dg char(64); a record; lk uuid[]; xid uuid; rel uuid;
 BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);   -- R10: the caller's context is invisible inside and restored on return
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
     IF p_activation_plan_id IS NULL OR p_preview_hash IS NULL OR p_preview_hash COLLATE "C" !~ '^[a-f0-9]{64}$' OR p_effective_from IS NULL
@@ -874,7 +885,7 @@ BEGIN
     IF p.state IN ('ACTIVE','RETIRED') AND p.preview_hash=p_preview_hash AND p.activated_by=w.actor_id AND p.effective_from=p_effective_from AND p.proof_ids=p_proof_ids THEN
         SELECT coalesce(array_agg(x.id ORDER BY x.id),'{}') INTO ids FROM pro.capability_assignment x
           JOIN pro.activation_method_member y ON (y.tenant_id,y.id)=(x.tenant_id,x.activation_method_member_id) WHERE y.activation_plan_id=p.id;
-        RETURN QUERY SELECT p.id, p.state, ids, NULL::uuid, '{}'::uuid[], true; RETURN;
+        RETURN QUERY SELECT p.id, p.state, ids, NULL::uuid, '{}'::uuid[], true; PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
     IF p.state<>'PREVIEWED' THEN RAISE EXCEPTION 'activation_requires_PREVIEWED_plan' USING ERRCODE='23514'; END IF;
     at := clock_timestamp();
@@ -943,6 +954,7 @@ BEGIN
     UPDATE pro.activation_plan x SET version=x.version+1, updated_at=at, state='ACTIVE', effective_from=p_effective_from, activated_by=w.actor_id,
            activation_decision_id=w.authority_decision_id, proof_ids=p_proof_ids, release_identity_id=rel WHERE (x.tenant_id,x.id)=(p_tenant,p.id);
     RETURN QUERY SELECT p.id, 'ACTIVE'::text, ids, old.id, wd, false;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
 -- ---------------------------------------------------------------- 10. privileges, RLS (H2)
