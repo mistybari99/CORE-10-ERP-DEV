@@ -402,4 +402,5 @@ Disclosed, not hidden:
 - **D-5:** the allowlist covers tenant-side handlers in 034–048; TransitionCapabilityAssignment stays MONETARY until slice E; platform
   capabilities are never tenant-grantable.
 
-Evidence: `tests/b02-staff-authority-postgres.mjs` (receipt gate `staff_authority_postgres`, exact).
+Evidence: `tests/b02-staff-authority-postgres.mjs` (receipt gate `staff_authority_postgres`, exact); the subject-binding census
+(+5 subject functions, all refused at the verified-subject guard); the 045 restore FK census is re-pinned to 0/402 (+14 FKs at 048).
