@@ -35,6 +35,15 @@
 --   D-4 The initial entitlement is unchanged: an INDEPENDENT tenant's free entitlement still comes from 044's subscription transition.
 --   D-5 The R-03 allowlist names tenant-side handlers present in 034–048. TransitionCapabilityAssignment stays MONETARY (its 043 workaround
 --       is removed in slice E). Platform capabilities are never tenant-grantable.
+--   D-6 GrantAuthority is an administrative capability (R-01 = গ): its holder may grant any SUPPORTED action without holding it, never to
+--       itself. Two GrantAuthority holders can therefore grant each other any SUPPORTED action; the independent-review control (R-10 = খ,
+--       slices D/E) is the mitigation, and until then every grant is attributable through its immutable receipt and revision.
+--   D-7 No owner lock-out: nobody may DENY the bootstrap owner, and the owner's bootstrap grants cannot be revoked in slice A, not even by
+--       the owner (owner transfer and recovery are later contracts). A DENY is never lifted by the member it denies; a delegator with a
+--       current DENY for the action cannot delegate it.
+--   D-8 A transaction that calls a live check (shared barrier) and then a slice-A writer (exclusive barrier) can deadlock against a twin;
+--       PostgreSQL detects it (40P01). Runtime adapters must call writers in their own transaction. A HELD request skips the parent
+--       checks (nothing is granted); any re-entry under a new key re-validates everything.
 
 DO $$ BEGIN
     IF to_regclass('sas.independent_provisioning') IS NULL OR to_regprocedure('api._require_verified_subject(text)') IS NULL THEN
@@ -354,6 +363,9 @@ BEGIN
     END LOOP;
     IF r->>'record_selector_kind'='EXACT_RECORD' AND NOT r ? 'record_ref' THEN RETURN 'record_ref'; END IF;
     IF r->>'record_selector_kind'='REGISTERED_PREDICATE' AND NOT r ? 'predicate_version_ref' THEN RETURN 'predicate_version_ref'; END IF;
+    -- a selector reference that does not belong to its selector kind is invalid: it is never dropped (R-02: a selector is never widened)
+    IF r->>'record_selector_kind'<>'EXACT_RECORD' AND r ? 'record_ref' THEN RETURN 'record_ref'; END IF;
+    IF r->>'record_selector_kind'<>'REGISTERED_PREDICATE' AND r ? 'predicate_version_ref' THEN RETURN 'predicate_version_ref'; END IF;
     IF r->>'field_mode'='EXPLICIT_ALLOWLIST' AND NOT r ? 'allowed_field_paths' THEN RETURN 'allowed_field_paths'; END IF;
     RETURN NULL;
 END $$;
@@ -574,6 +586,9 @@ BEGIN
      WHERE m.tenant_id=p_tenant AND m.principal_id=v_subject AND m.scope_id=actor.root_id AND m.state='ACTIVE' AND p.state='ACTIVE'
        AND m.valid_from<=at AND (m.valid_to IS NULL OR at<m.valid_to);
     IF gm IS NULL THEN RAISE EXCEPTION 'grantee_not_current_member' USING ERRCODE='23514'; END IF;
+    -- no owner lock-out: nobody may DENY the tenant's bootstrap owner (owner transfer and recovery are later contracts)
+    IF v_eff='DENY' AND EXISTS (SELECT FROM iam.owner_bootstrap b WHERE b.tenant_id=p_tenant AND b.membership_id=gm) THEN
+        RAISE EXCEPTION 'owner_protected' USING ERRCODE='42501'; END IF;
     IF v_from<at-interval '5 seconds' THEN RAISE EXCEPTION 'grant_interval_not_live' USING ERRCODE='23514'; END IF;
     IF v_to<=v_from THEN RAISE EXCEPTION 'grant_interval_invalid' USING ERRCODE='23514'; END IF;
     IF v_cap IS NOT NULL AND skind<>'MONETARY' THEN RAISE EXCEPTION 'grant_amount_on_nonmonetary_action' USING ERRCODE='23514'; END IF;
@@ -588,6 +603,11 @@ BEGIN
     IF hold IS NULL AND v_parent IS NOT NULL THEN
         IF v_eff<>'ALLOW' THEN RAISE EXCEPTION 'delegated_deny_unsupported' USING ERRCODE='23514'; END IF;
         IF par.effect<>'ALLOW' THEN RAISE EXCEPTION 'parent_grant_not_allow' USING ERRCODE='23514'; END IF;
+        -- DENY wins in delegation too: a delegator with a current DENY for the parent's action at its scope cannot pass it on
+        IF EXISTS (SELECT FROM iam.authority_grant d WHERE d.tenant_id=p_tenant AND d.membership_id=actor.membership_id AND d.effect='DENY'
+                      AND d.action_key=par.action_key AND d.scope_id=par.scope_id AND d.revoked_at IS NULL
+                      AND d.valid_from<=at AND (d.valid_to IS NULL OR at<d.valid_to)) THEN
+            RAISE EXCEPTION 'delegator_denied' USING ERRCODE='42501'; END IF;
         IF NOT iam.grant_chain_current(p_tenant,par.id,at) THEN RAISE EXCEPTION 'parent_grant_not_current' USING ERRCODE='23514'; END IF;
         SELECT * INTO pt FROM iam.grant_terms t WHERE (t.tenant_id,t.grant_id)=(p_tenant,par.id);
         IF pt.grant_id IS NULL OR NOT pt.delegable THEN RAISE EXCEPTION 'parent_grant_not_delegable' USING ERRCODE='23514'; END IF;
@@ -652,6 +672,12 @@ BEGIN
         PERFORM 1 FROM api._prove(p_subject,p_tenant,actor.root_id,'RevokeAuthority');
     END IF;
     IF g.revoked_at IS NOT NULL THEN RAISE EXCEPTION 'grant_already_revoked' USING ERRCODE='23514'; END IF;
+    -- no owner lock-out: the owner's bootstrap grants are not revocable in slice A, not even by the owner (transfer/recovery come later)
+    IF EXISTS (SELECT FROM iam.owner_bootstrap b JOIN iam.grant_terms t ON (t.tenant_id,t.command_id)=(b.tenant_id,b.command_id)
+                WHERE b.tenant_id=p_tenant AND t.grant_id=p_grant_id) THEN
+        RAISE EXCEPTION 'owner_bootstrap_grant_protected' USING ERRCODE='42501'; END IF;
+    -- no self-release: a DENY is never lifted by the member it denies
+    IF g.effect='DENY' AND g.membership_id=actor.membership_id THEN RAISE EXCEPTION 'self_deny_revocation_forbidden' USING ERRCODE='42501'; END IF;
     ids:=ARRAY(SELECT y.id FROM iam.authority_grant y WHERE y.tenant_id=p_tenant AND y.id=ANY(ids) AND y.revoked_at IS NULL
                ORDER BY (y.id<>p_grant_id), y.id);
     UPDATE iam.authority_grant y SET revoked_at=at, version=y.version+1, updated_at=at WHERE y.tenant_id=p_tenant AND y.id=ANY(ids);

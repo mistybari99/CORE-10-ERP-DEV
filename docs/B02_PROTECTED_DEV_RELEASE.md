@@ -381,7 +381,8 @@ Database only: no HTTP route, runtime adapter or UI is added. MC04 rulings 2026-
 * **GrantAuthority (FG-03, R-02 reduced slice):** effect ALLOW/DENY, verified subject and current member grantee, exact registered action,
   tenant-root scope, live interval, cap with typed currency (only on monetary actions), delegable, parent lineage, authority revision,
   immutable receipt. No self-grant. Unsupported narrowing (record selector, field lists, competency, context rule, scope below the tenant
-  root) is HELD with the complete request preserved in a versioned change scope (`CR-B02-048/authority/v1`). A delegation must come from the
+  root) is HELD with the complete request preserved in a versioned change scope (`CR-B02-048/authority/v1`); a selector reference that
+  does not belong to its selector kind is invalid, never dropped. A delegation must come from the
   parent's holder, stay within the parent's action, scope, interval, currency and cap, and is always ALLOW; DENY is never delegable.
 * **RevokeAuthority (FG-04):** reason required; the whole unrevoked subtree is revoked at one instant with one REVOKE revision per grant.
 * **Native revision epoch producer (FG-02):** the 014 insert hold is lifted only for `c10_definer`, only for the next gap-free epoch of the
@@ -401,6 +402,14 @@ Disclosed, not hidden:
 - **D-4:** the initial entitlement is unchanged (044 subscription transition).
 - **D-5:** the allowlist covers tenant-side handlers in 034–048; TransitionCapabilityAssignment stays MONETARY until slice E; platform
   capabilities are never tenant-grantable.
+- **D-6:** GrantAuthority is an administrative capability (R-01 = গ): its holder may grant any SUPPORTED action without holding it, never
+  to itself. Two GrantAuthority holders can grant each other any SUPPORTED action; the independent-review control (R-10 = খ, slices D/E)
+  is the mitigation. Every grant has an immutable receipt and revision.
+- **D-7:** no owner lock-out: nobody may DENY the bootstrap owner (`owner_protected`); the owner's bootstrap grants cannot be revoked in
+  slice A, not even by the owner (`owner_bootstrap_grant_protected`). A DENY is never lifted by the member it denies
+  (`self_deny_revocation_forbidden`); a delegator with a current DENY for the action cannot delegate it (`delegator_denied`).
+- **D-8:** a transaction that runs a live check and then a slice-A writer can deadlock against a twin (PostgreSQL reports 40P01); runtime
+  adapters call writers in their own transaction. A HELD request skips the parent checks (nothing is granted); a re-entry re-validates.
 
 Evidence: `tests/b02-staff-authority-postgres.mjs` (receipt gate `staff_authority_postgres`, exact); the subject-binding census
 (+5 subject functions, all refused at the verified-subject guard); the 045 restore FK census is re-pinned to 0/402 (+14 FKs at 048).
