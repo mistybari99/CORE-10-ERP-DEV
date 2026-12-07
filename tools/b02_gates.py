@@ -2020,6 +2020,12 @@ DAP_AP_B03 = ['AP-04', 'AP-05', 'AP-06', 'AP-07']
 DAP_GROUP_GATE = {'before_b02_exit': ('A', 'B02 exit'), 'before_b03_admission': ('B', 'B03 admission'),
                   'before_b04_admission': ('C', 'B04 admission'), 'later': ('D', None)}
 DAP_RULES = ['DAP-R1', 'DAP-R2']
+DAP_RULES_SHA256 = 'c2fbf67c3819896d9d410bc24806e5e3842419e8edce4467bc9fa66a0740b2cc'
+DAP_RECORD = 'C10-LC-MC04-CORRECTION-ADOPTION-20261207-01'
+# 'later' rows: the package each is needed before, read from the register re-entry text (Owner instruction 2026-12-07)
+DAP_LATER_BEFORE = {'C010': 'B11', 'C013': 'B11', 'C015': 'B12', 'C030': 'B09+B12', 'C040': 'B05', 'C041': 'B05',
+                    'C042': 'B05', 'C047': 'B07+B08', 'C048': 'B07'}
+DAP_LATER_PARTS = {'C049': ('print part', 'each owning package print (B05/B06/B07)')}
 
 
 def _dap_fail(msg):
@@ -2043,6 +2049,10 @@ def check_downstream_preconditions(gov):
     d = gov.get('downstream_admission_preconditions') if isinstance(gov, dict) else None
     if not isinstance(d, dict) or not d:
         _dap_fail('section missing or empty')
+    if d.get('record') != DAP_RECORD:
+        _dap_fail('record must be ' + DAP_RECORD)
+    if not isinstance(d.get('source'), dict):
+        _dap_fail('source missing')
     snap = d.get('register_snapshot')
     if not isinstance(snap, dict):
         _dap_fail('register_snapshot missing')
@@ -2059,8 +2069,11 @@ def check_downstream_preconditions(gov):
         return {k: values.count(k) for k in set(values)}
     if count(C, 'gate') != DAP_C_GATES or count(F, 'gate') != DAP_FE_GATES or count(F, 'disposition') != DAP_FE_DISPOSITIONS:
         _dap_fail('register gate or disposition counts differ')
-    if [r.get('id') for r in d.get('rules', [])] != DAP_RULES or not all(r.get('text_bn') and r.get('text_en') for r in d['rules']):
+    rules = d.get('rules')
+    if not isinstance(rules, list) or [r.get('id') if isinstance(r, dict) else None for r in rules] != DAP_RULES:
         _dap_fail('rules DAP-R1/DAP-R2 missing')
+    if hashlib.sha256(json.dumps(rules, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest() != DAP_RULES_SHA256:
+        _dap_fail('rules DAP-R1/DAP-R2 text differs from the recorded Owner rule')
     held = []
     for group, (gate, before) in DAP_GROUP_GATE.items():
         g = d.get(group)
@@ -2070,14 +2083,17 @@ def check_downstream_preconditions(gov):
         if sorted(ids) != sorted(c for c in C if C[c]['gate'] == gate):
             _dap_fail(group + ' records differ from the Lane C register gate ' + gate)
         for i in g['records']:
-            if (before and i['needed_before'] != before) or i.get('register_re_entry') != C[i['id']]['re_entry']:
+            want = before or DAP_LATER_BEFORE.get(i['id'])
+            if i['needed_before'] != want or i.get('register_re_entry') != C[i['id']]['re_entry']:
                 _dap_fail(group + ' ' + i['id'] + ' does not match the register')
         held += ids
     if sorted(held) != DAP_C_IDS:
         _dap_fail('a register record is not held in exactly one group')
     b03 = d['before_b03_admission']
-    if [a.get('id') for a in b03.get('approved_proposals', [])] != DAP_AP_B03 or any(a.get('decision') != 'C10-DEC-0015' for a in b03['approved_proposals']):
-        _dap_fail('before_b03_admission must carry AP-04..AP-07 (C10-DEC-0015)')
+    aps = b03.get('approved_proposals')
+    if _dap_items(aps, 'before_b03_admission.approved_proposals') != DAP_AP_B03 \
+            or any(a.get('decision') != 'C10-DEC-0015' or a['needed_before'] != 'B03 admission' for a in aps):
+        _dap_fail('before_b03_admission must carry AP-04..AP-07 (C10-DEC-0015), needed before B03 admission')
     parts = d['before_b04_admission'].get('b04_parts')
     if _dap_items(parts, 'before_b04_admission.b04_parts') != DAP_B04_PARTS:
         _dap_fail('before_b04_admission.b04_parts differ')
@@ -2089,8 +2105,11 @@ def check_downstream_preconditions(gov):
         if 'B04' not in pk.split('/') and not (span and int(span.group(1)) <= 4 <= int(span.group(2))):
             _dap_fail('b04 part ' + i['id'] + ' has no B04 package in the register')
     lp = d['later'].get('parts')
-    if _dap_items(lp, 'later.parts') != ['C049'] or lp[0].get('part') != 'print part':
+    if _dap_items(lp, 'later.parts') != sorted(DAP_LATER_PARTS):
         _dap_fail('later.parts must hold the C049 print part')
+    for i in lp:
+        if (i.get('part'), i['needed_before']) != DAP_LATER_PARTS[i['id']] or i.get('register_re_entry') != C[i['id']]['re_entry']:
+            _dap_fail('later part ' + i['id'] + ' does not match the register')
     fe = d.get('fe_links')
     if not isinstance(fe, dict) or sorted(fe) != DAP_FE_IDS:
         _dap_fail('fe_links lost, gained or emptied an FE ID')
@@ -2122,6 +2141,18 @@ def _dap_self_test(gov):
         'wrong_fe_package': lambda d: d['fe_links']['FE-001'].__setitem__('disposition_before_migration_of', 'B03'),
         'snapshot_edit': lambda d: d['register_snapshot']['C']['C001'].__setitem__('gate', 'D'),
         'section_missing': lambda d: d.clear(),
+        'record_changed': lambda d: d.__setitem__('record', 'C10-LC-OTHER'),
+        'rule_text': lambda d: d['rules'][0].__setitem__('text_en', 'Admission may be requested at any time.'),
+        'rule_lost': lambda d: d['rules'].pop(),
+        'needed_before_b03': lambda d: d['before_b03_admission']['records'][0].__setitem__('needed_before', 'B12'),
+        'needed_before_later': lambda d: d['later']['records'][0].__setitem__('needed_before', 'B12'),
+        'later_part_before': lambda d: d['later']['parts'][0].__setitem__('needed_before', 'whenever'),
+        're_entry_edit': lambda d: d['before_b04_admission']['records'][0].__setitem__('register_re_entry', 'x'),
+        'ap_before': lambda d: d['before_b03_admission']['approved_proposals'][0].__setitem__('needed_before', 'B12'),
+        'ap_decision': lambda d: d['before_b03_admission']['approved_proposals'][0].__setitem__('decision', 'C10-DEC-0014'),
+        'duplicate_id': lambda d: d['before_b02_exit']['records'].append(dict(d['before_b02_exit']['records'][0])),
+        'extra_fe': lambda d: d['fe_links'].__setitem__('FE-146', dict(d['fe_links']['FE-001'])),
+        'b04_part_lost': lambda d: d['before_b04_admission']['b04_parts'].pop(),
     }
     bad = [k for k, m in cases.items() if not refused(m)]
     if bad:
