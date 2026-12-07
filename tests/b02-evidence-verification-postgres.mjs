@@ -80,12 +80,13 @@ A=await world(admin,P,PLAN,'ev-a',['owner','rec','rec2','asg','res','obs','cfg',
 B=await world(admin,P,PLAN,'ev-b',['bowner','bobs','bmaker']);
 for(const a of ACTIONS){await A.grant('owner',a);await B.grant('bowner',a);}
 await A.grant('rec','RecordEvidence');await A.grant('rec2','RecordEvidence');await A.grant('res','RecordEvidence');await A.grant('res','ResolveDiscrepancy');
+await A.grant('maker','RecordEvidence');await A.grant('maker','ResolveDiscrepancy');
 await A.grant('asg','AssignIndependentCheck');await A.grant('cfg','ConfigureVerificationIndependence');
 // N-5: documentary artifacts (B01 path). The worker of an artifact is its registering actor (maker / maker2 / bmaker).
 const old=new Date(Date.now()-3600_000);
 const fA=makeFixtures(admin,P.maker),fA2=makeFixtures(admin,P.maker2),fB=makeFixtures(admin,P.bmaker);
 const art=(f,X,tag)=>f.seedEvidence(X.T,X.R,old,{key:'ev-'+tag+'-'+run,body:JSON.stringify({ev:tag,run})});
-for(const t of ['out1','out2','out3','out4','out5','out6','out7','out8','pop1','pop2','exp1'])fx[t]=await art(fA,A,t);
+for(const t of ['out1','out2','out3','out4','out5','out6','out7','out8','out9','pop1','pop2','exp1'])fx[t]=await art(fA,A,t);
 fx.pop3=await art(fA2,A,'pop3');
 for(const t of ['bout1','bpop1','bexp1'])fx[t]=await art(fB,B,t);
 // N-1: release identities (deployment-owned; no writer).
@@ -160,7 +161,8 @@ await section('registry',async r=>{
 
 // ================================================================= evidence (F1/NE-21) =====================================================
 await section('evidence',async e=>{
-  const ok=r=>pick(r,['result','release_identity_id','replayed']);
+  const label=id=>id==null?null:id===rel.a1?'a1':id===rel.a2?'a2':id===rel.b1?'b1':'other';
+  const ok=r=>r&&{...pick(r,['result','replayed']),release:label(r.release_identity_id)};
   const pass=await recordEvidence('rec',A,{subject:rel.a1,hash:fx.out1.hash,artifact:fx.out1.artifact,key:'ev-pass-1'});
   ev.pass1=pass.evidence_receipt_id;
   e.pass=ok(pass);e.pass_release_is_a1=pass.release_identity_id===rel.a1;e.pass_audit_seq=Number(pass.audit_seq);
@@ -205,7 +207,7 @@ await section('evidence',async e=>{
   const COLS='tenant_id,version,created_at,updated_at,subject_ref,environment,test_id,artifact_hash,artifact_ref,subject_ref_kind,scope_id,source_receipt_id,occurrence_id,origin_actor_id,origin_namespace,origin_id,origin_occurred_at,origin_submitted_at,recorded_at,source_payload,source_result';
   e.owner_verdict_without_decision=await refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
     await tx.unsafe(`INSERT INTO aud.evidence_receipt (id,result,authority_decision_id,${COLS}) SELECT gen_random_uuid(),'PASS',NULL,${COLS} FROM aud.evidence_receipt WHERE id=$1`,[ev.fail1]);}));
-  // 043 consumers (ActivateProfile / pack proofs) read any same-tenant PASS receipt: disclosed in the migration header (B-15 effect)
+  // same-tenant PASS receipts; since 049 section 9b ActivateProfile and every pack proof accept only a PASS of the exact activation release (B-15)
   e.pass_receipts_visible_to_043=(await admin`SELECT count(*)::int n FROM aud.evidence_receipt WHERE tenant_id=${A.T} AND result='PASS'`)[0].n;
 });
 
@@ -318,6 +320,8 @@ await section('discrepancy',async d=>{
   const recon=await recordEvidence('rec',A,{subject:rel.a1,hash:fx.out5.hash,artifact:fx.out5.artifact,test:'recon.d1'});ev.recon=recon.evidence_receipt_id;
   ev.reconByRes=(await recordEvidence('res',A,{subject:rel.a1,hash:fx.out6.hash,artifact:fx.out6.artifact,test:'recon.self'})).evidence_receipt_id;
   ev.reconFail=(await recordEvidence('rec',A,{subject:rel.a1,hash:fx.out7.hash,artifact:fx.out7.artifact,test:'recon.fail',result:'FAIL'})).evidence_receipt_id;
+  // the WORKER of the checked population (maker registered pop1) records a PASS after the discrepancy
+  ev.reconByWorker=(await recordEvidence('maker',A,{subject:rel.a1,hash:fx.out9.hash,artifact:fx.out9.artifact,test:'recon.worker'})).evidence_receipt_id;
   const [bbr]=await admin`INSERT INTO aud.release_identity (id,tenant_id,version,created_at,updated_at,release_key,repository_artifact_hash,commit_ref,build_manifest_hash,environment)
     VALUES (${uuid()},${B.T},1,now(),now(),'rb-2',${sha('rb')},${sha('rbc').slice(0,40)},${sha('rbb')},'SYNTH-STAGING') RETURNING id`;
   ev.bpass=(await recordEvidence('bowner',B,{subject:bbr.id,hash:fx.bout1.hash,artifact:fx.bout1.artifact,test:'recon.b'})).evidence_receipt_id;
@@ -338,6 +342,10 @@ await section('discrepancy',async d=>{
   d.evidence_fail=await refusal(()=>resolve('res',A,{discrepancy:disc.d1,corrections:[corr.c1],evidence:[ev.reconFail]}));
   d.evidence_before_discrepancy=await refusal(()=>resolve('res',A,{discrepancy:disc.d1,corrections:[corr.c1],evidence:[ev.pass1]}));
   d.evidence_by_resolver=await refusal(()=>resolve('res',A,{discrepancy:disc.d1,corrections:[corr.c1],evidence:[ev.reconByRes]}));
+  // ANOTHER_PERSON: neither the reconciling evidence nor the resolution may come from the worker whose work is checked
+  d.evidence_by_worker=await refusal(()=>resolve('res',A,{discrepancy:disc.d1,corrections:[corr.c1],evidence:[ev.reconByWorker]}));
+  d.resolver_is_worker=await refusal(()=>resolve('maker',A,{discrepancy:disc.d1,corrections:[corr.c1],evidence:[ev.recon]}));
+  d.resolver_is_worker_other_case=await refusal(()=>resolve('maker',A,{discrepancy:disc.d2,kind:'NO_CORRECTION_REQUIRED',corrections:[],evidence:[ev.recon]}));
   d.evidence_unknown=await refusal(()=>resolve('res',A,{discrepancy:disc.d1,corrections:[corr.c1],evidence:[uuid()]}));
   d.correction_aud_action=await refusal(()=>resolve('res',A,{discrepancy:disc.d1,corrections:[corr.aud],evidence:[ev.recon]}));
   d.correction_before_discrepancy=await refusal(()=>resolve('res',A,{discrepancy:disc.d1,corrections:[preCorr],evidence:[ev.recon]}));
@@ -562,13 +570,13 @@ const EXPECT=[
   ['registry.release_update','23514:release_identity identity is immutable'],['registry.release_delete','23514:release_identity identity is immutable'],
   ['registry.release_future','23514:release_identity_not_yet_registered'],['registry.release_bad_commit',s=>s.startsWith('23514:')],
   ['registry.release_duplicate',s=>s.startsWith('23505:')],['registry.app_writer_release','42501:permission denied for schema aud'],
-  ['evidence.pass',{result:'PASS',release_identity_id:get('evidence.pass.release_identity_id'),replayed:false}],['evidence.pass_release_is_a1',true],
-  ['evidence.replay.replayed',true],['evidence.replay_same_receipt',true],
+  ['evidence.pass',{result:'PASS',replayed:false,release:'a1'}],['evidence.pass_release_is_a1',true],
+  ['evidence.replay.replayed',true],['evidence.replay.release','a1'],['evidence.fail.release','a1'],['evidence.prod_pass.release','a2'],['evidence.replay_same_receipt',true],
   ['evidence.same_key_other_payload','23505:idempotency_key_reused_with_different_payload'],['evidence.same_key_other_actor','23505:idempotency_key_reused_by_another_actor'],
   ['evidence.fail.result','FAIL'],['evidence.prod_pass.result','PASS'],
   ['evidence.environment_not_release_environment','23514:evidence_environment_not_release_environment'],
   ['evidence.verdict_on_documentary_subject','55000:HELD: a PASS/FAIL verdict binds a registered release identity; ops.evidence_artifact records OPEN or NOT_RUN only'],
-  ['evidence.open_on_artifact',{result:'OPEN',release_identity_id:null,replayed:false}],
+  ['evidence.open_on_artifact',{result:'OPEN',replayed:false,release:null}],
   ['evidence.held_kind','55000:HELD: evidence subject kind hr.worker has no admitted subject table'],['evidence.unknown_kind','23514:evidence_subject_kind_unknown'],
   ['evidence.invalid_result','23514:evidence_request_invalid'],['evidence.invalid_environment','23514:evidence_request_invalid'],['evidence.null_subject','23514:evidence_request_invalid'],
   ['evidence.artifact_hash_mismatch','23514:evidence_artifact_mismatch'],['evidence.unknown_release','23503:evidence_subject_not_in_tenant'],
@@ -617,7 +625,8 @@ const EXPECT=[
   ['discrepancy.no_grant',H42],['discrepancy.unknown_discrepancy','23503:discrepancy_not_found'],
   ['discrepancy.evidence_documentary_not_run','23514:reconciliation_not_verified'],['discrepancy.evidence_open','23514:reconciliation_not_verified'],
   ['discrepancy.evidence_fail','23514:reconciliation_not_verified'],['discrepancy.evidence_before_discrepancy','23514:reconciliation_precedes_discrepancy'],
-  ['discrepancy.evidence_by_resolver','42501:reconciliation_not_independent'],['discrepancy.evidence_unknown','23503:evidence_reference_not_in_tenant'],
+  ['discrepancy.evidence_by_resolver','42501:reconciliation_not_independent'],['discrepancy.evidence_by_worker','42501:reconciliation_not_independent'],
+  ['discrepancy.resolver_is_worker','42501:resolver_not_independent'],['discrepancy.resolver_is_worker_other_case','42501:resolver_not_independent'],['discrepancy.evidence_unknown','23503:evidence_reference_not_in_tenant'],
   ['discrepancy.correction_aud_action','23514:correction_not_owning_domain'],['discrepancy.correction_before_discrepancy','23514:correction_precedes_discrepancy'],
   ['discrepancy.correction_unknown','23503:correction_receipt_not_in_tenant'],['discrepancy.nothing_written',0],
   ['discrepancy.resolved',{state:'RESOLVED',replayed:false}],['discrepancy.resolved_id',true],['discrepancy.replay',{state:'RESOLVED',replayed:true}],

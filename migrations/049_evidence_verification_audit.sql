@@ -490,7 +490,7 @@ CREATE TRIGGER check_discrepancy BEFORE INSERT OR UPDATE ON aud.discrepancy FOR 
 CREATE TRIGGER retain_discrepancy BEFORE DELETE OR TRUNCATE ON aud.discrepancy FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
 
 -- Verified reconciliation: every evidence id is a native PASS of this tenant, recorded after the discrepancy. Under ANOTHER_PERSON (DEFAULT or
--- floor) for the case's work kind, its recorder is not the resolver.
+-- floor) for the case's work kind, neither the resolver nor any evidence recorder is the case's worker, and no recorder is the resolver.
 CREATE FUNCTION aud.check_discrepancy_resolution() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
 DECLARE d aud.discrepancy; c aud.verification_case; eff record; e aud.evidence_receipt; x uuid;
 BEGIN
@@ -502,12 +502,13 @@ BEGIN
         RAISE EXCEPTION 'discrepancy_resolution_invalid' USING ERRCODE='23514'; END IF;
     SELECT * INTO c FROM aud.verification_case y WHERE (y.tenant_id,y.id)=(d.tenant_id,d.verification_case_id);
     SELECT * INTO eff FROM aud.effective_independence(NEW.tenant_id, c.work_kind);
+    IF eff.mode='ANOTHER_PERSON' AND NEW.actor_id=c.worker_id THEN RAISE EXCEPTION 'resolver_not_independent' USING ERRCODE='42501'; END IF;
     FOREACH x IN ARRAY NEW.evidence_ids LOOP
         SELECT * INTO e FROM aud.evidence_receipt y WHERE (y.tenant_id,y.id)=(NEW.tenant_id,x);
         IF NOT FOUND THEN RAISE EXCEPTION 'evidence_reference_not_in_tenant' USING ERRCODE='23503'; END IF;
         IF e.result<>'PASS' OR e.authority_decision_id IS NULL THEN RAISE EXCEPTION 'reconciliation_not_verified' USING ERRCODE='23514'; END IF;
         IF e.recorded_at<=d.created_at OR e.recorded_at>NEW.resolved_at THEN RAISE EXCEPTION 'reconciliation_precedes_discrepancy' USING ERRCODE='23514'; END IF;
-        IF eff.mode='ANOTHER_PERSON' AND e.origin_actor_id=NEW.actor_id THEN RAISE EXCEPTION 'reconciliation_not_independent' USING ERRCODE='42501'; END IF;
+        IF eff.mode='ANOTHER_PERSON' AND e.origin_actor_id IN (NEW.actor_id, c.worker_id) THEN RAISE EXCEPTION 'reconciliation_not_independent' USING ERRCODE='42501'; END IF;
     END LOOP;
     IF NOT EXISTS (SELECT FROM iam.scope_decision y WHERE (y.tenant_id,y.id)=(NEW.tenant_id,NEW.authority_decision_id) AND y.allowed
                      AND y.action_key='ResolveDiscrepancy' AND y.scope_id=NEW.scope_id AND y.principal_id=NEW.actor_id AND y.decided_at<=NEW.resolved_at) THEN

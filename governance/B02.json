@@ -394,7 +394,15 @@
         ".github/workflows/b01.yml",
         "governance/B02.json"
       ],
-      "note": "Local and synthetic only. Not applied to Protected DEV. New allow-list paths are the approved 049 migration and its suite (C10-DEC-0013 range 048-055). tests/b02-subject-binding-postgres.mjs: the ES256 off-curve probe flipped the last byte to 7 and stayed on the curve whenever y already ended in 0x07 (1 run in 256, seen on the 1dac2d3 full run); it now flips the lowest bit (proved with a key whose y ends in 0x07)."
+      "note": "Local and synthetic only. Not applied to Protected DEV. New allow-list paths are the approved 049 migration and its suite (C10-DEC-0013 range 048-055). tests/b02-subject-binding-postgres.mjs: the ES256 off-curve probe flipped the last byte to 7 and stayed on the curve whenever y already ended in 0x07 (1 run in 256, seen on the 1dac2d3 full run); it now flips the lowest bit (proved with a key whose y ends in 0x07).",
+      "review_round_1": {
+        "verdict": "NO-GO: 2 must-fix, 5 should-fix, 3 nits (independent non-author review of 3e6b99c)",
+        "must_fix_fixed": [
+          "M1 receipt gate pinned run-generated release ids: the suite now reports the fixture label (a1/a2/b1); unit test test_no_run_generated_id_pinned failed first; two independent live runs validate",
+          "M2 the worker of a checked population could reconcile or resolve its own discrepancy under ANOTHER_PERSON: aud.check_discrepancy_resolution refuses resolver = worker (resolver_not_independent) and evidence recorded by the worker (reconciliation_not_independent); suite cases evidence_by_worker, resolver_is_worker, resolver_is_worker_other_case were ALLOWED on 3e6b99c"
+        ],
+        "should_fix_register": "Drive: CORE10 B02 slice D should-fix register 2026-12-07 (reconciling evidence not tied to the discrepancy; activation release ignores environment; a later FAIL of the same release does not block activation; writers rely on a pinned provider key for subject identity; stale test comment fixed)"
+      }
     }
   },
   "test_plan": [

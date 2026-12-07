@@ -765,7 +765,7 @@
    "unknown_population": "23503:population_not_in_tenant"
   },
   "audit": {
-   "actions_A": "AssignIndependentCheck=5,ConfigureVerificationIndependence=2,RecordEvidence=7,ResolveDiscrepancy=3",
+   "actions_A": "AssignIndependentCheck=5,ConfigureVerificationIndependence=2,RecordEvidence=8,ResolveDiscrepancy=3",
    "delete": "23514:audit_record identity is immutable",
    "every_write_audited": true,
    "forge_fork": "23514:audit_chain_link_mismatch",
@@ -774,7 +774,7 @@
    "fork_with_triggers_off": "23505:duplicate key value violates unique constraint \"audit_record_tenant_id_seq_key\"",
    "hash_ignores_timezone": true,
    "links": true,
-   "native_writes_A": "17",
+   "native_writes_A": "18",
    "second_genesis_with_triggers_off": "23505:duplicate key value violates unique constraint \"audit_record_tenant_id_seq_key\"",
    "subjects_resolve": true,
    "tamper_rehashed": {
@@ -787,7 +787,7 @@
    "verify_A": {
     "first_broken_seq": null,
     "head": true,
-    "length": 17,
+    "length": 18,
     "ok": true
    },
    "verify_B": {
@@ -834,6 +834,7 @@
    "evidence_1001": "23514:discrepancy_resolution_invalid",
    "evidence_before_discrepancy": "23514:reconciliation_precedes_discrepancy",
    "evidence_by_resolver": "42501:reconciliation_not_independent",
+   "evidence_by_worker": "42501:reconciliation_not_independent",
    "evidence_documentary_not_run": "23514:reconciliation_not_verified",
    "evidence_fail": "23514:reconciliation_not_verified",
    "evidence_open": "23514:reconciliation_not_verified",
@@ -873,6 +874,8 @@
     "state": "RESOLVED"
    },
    "resolved_id": true,
+   "resolver_is_worker": "42501:resolver_not_independent",
+   "resolver_is_worker_other_case": "42501:resolver_not_independent",
    "same_key_other_actor": "23505:idempotency_key_reused_by_another_actor",
    "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
    "states": "RESOLVED,RESOLVED,OPEN,RESOLVED",
@@ -894,11 +897,11 @@
   "evidence": {
    "artifact_hash_mismatch": "23514:evidence_artifact_mismatch",
    "decision_used_once": 1,
-   "documentary_rows_unchanged": 12,
+   "documentary_rows_unchanged": 13,
    "duplicate_tuple": "23505:evidence_already_recorded",
    "environment_not_release_environment": "23514:evidence_environment_not_release_environment",
    "fail": {
-    "release_identity_id": "28ee7839-732e-4a13-a925-2b2f14686503",
+    "release": "a1",
     "replayed": false,
     "result": "FAIL"
    },
@@ -910,7 +913,7 @@
    "no_grant": "42501:authority held",
    "null_subject": "23514:evidence_request_invalid",
    "open_on_artifact": {
-    "release_identity_id": null,
+    "release": null,
     "replayed": false,
     "result": "OPEN"
    },
@@ -919,7 +922,7 @@
    "owner_flip_native": "23514:evidence_receipt identity is immutable",
    "owner_verdict_without_decision": "23514:new row for relation \"evidence_receipt\" violates check constraint \"evidence_receipt_check\"",
    "pass": {
-    "release_identity_id": "28ee7839-732e-4a13-a925-2b2f14686503",
+    "release": "a1",
     "replayed": false,
     "result": "PASS"
    },
@@ -927,12 +930,12 @@
    "pass_receipts_visible_to_043": 2,
    "pass_release_is_a1": true,
    "prod_pass": {
-    "release_identity_id": "d760c154-4e63-485d-a946-479a649e82e8",
+    "release": "a2",
     "replayed": false,
     "result": "PASS"
    },
    "replay": {
-    "release_identity_id": "28ee7839-732e-4a13-a925-2b2f14686503",
+    "release": "a1",
     "replayed": true,
     "result": "PASS"
    },
@@ -961,7 +964,7 @@
    "verdict_on_documentary_subject": "55000:HELD: a PASS/FAIL verdict binds a registered release identity; ops.evidence_artifact records OPEN or NOT_RUN only"
   },
   "fixture": {
-   "artifacts": 15,
+   "artifacts": 16,
    "releases": 3
   },
   "h2": {
@@ -980,7 +983,7 @@
     "verification_independence_setting": 0
    },
    "definer_context_A_own": {
-    "audit_record": 26,
+    "audit_record": 27,
     "discrepancy": 4,
     "discrepancy_correction": 2,
     "discrepancy_resolution": 3,
@@ -1010,7 +1013,7 @@
    "evidence_foreign_release": "23503:evidence_subject_not_in_tenant",
    "evidence_other_tenant_authority": "42501:authority held",
    "owner_sees": {
-    "audit_record": 29,
+    "audit_record": 30,
     "discrepancy": 5,
     "discrepancy_correction": 2,
     "discrepancy_resolution": 3,
