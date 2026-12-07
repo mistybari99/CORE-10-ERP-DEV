@@ -39,8 +39,10 @@
 --       itself. Two GrantAuthority holders can therefore grant each other any SUPPORTED action; the independent-review control (R-10 = খ,
 --       slices D/E) is the mitigation, and until then every grant is attributable through its immutable receipt and revision.
 --   D-7 No owner lock-out: nobody may DENY the bootstrap owner, and the owner's bootstrap grants cannot be revoked in slice A, not even by
---       the owner (owner transfer and recovery are later contracts). A DENY is never lifted by the member it denies; a delegator with a
---       current DENY for the action cannot delegate it.
+--       the owner (owner transfer and recovery are later contracts); a member holding a current or scheduled root grant for an action
+--       cannot receive a delegation of it (a delegation would turn its 009 fact into UNRESOLVED_DELEGATION). A DENY is never lifted by the
+--       member it denies; a delegator with a current DENY for the action cannot delegate it. A tenant provisioned without a bootstrap
+--       leg (D-3) has no protected owner.
 --   D-8 A transaction that calls a live check (shared barrier) and then a slice-A writer (exclusive barrier) can deadlock against a twin;
 --       PostgreSQL detects it (40P01). Runtime adapters must call writers in their own transaction. A HELD request skips the parent
 --       checks (nothing is granted); any re-entry under a new key re-validates everything.
@@ -617,6 +619,11 @@ BEGIN
         IF v_from<par.valid_from OR (par.valid_to IS NOT NULL AND v_to>par.valid_to)
            OR (par.amount_cap IS NOT NULL AND (v_cap IS NULL OR v_cap>par.amount_cap)) THEN
             RAISE EXCEPTION 'delegation_exceeds_parent' USING ERRCODE='23514'; END IF;
+        -- a delegation never shrinks existing root authority: 009 answers UNRESOLVED_DELEGATION for a member holding a delegated grant, so a
+        -- member that already holds a current root grant (ALLOW or DENY) for this action and scope cannot receive a delegation of it
+        IF EXISTS (SELECT FROM iam.authority_grant x WHERE x.tenant_id=p_tenant AND x.membership_id=gm AND x.parent_grant_id IS NULL
+                      AND x.action_key=par.action_key AND x.scope_id=par.scope_id AND x.revoked_at IS NULL AND (x.valid_to IS NULL OR at<x.valid_to)) THEN
+            RAISE EXCEPTION 'grantee_holds_root_grant' USING ERRCODE='23514'; END IF;
     END IF;
     INSERT INTO ops.occurrence(id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
       VALUES (occ,p_tenant,1,at,at,'iam.authority_command',cid::text,h,actor.principal_id,at,at,CASE WHEN hold IS NULL THEN 'RECORDED' ELSE 'HELD' END);
