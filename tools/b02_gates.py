@@ -2,6 +2,7 @@
 Every required scenario must be present AND have the exact expected value. Unknown extra scenarios are allowed only
 if they are themselves passing strings; structured values are validated by name, never ignored. Adding a scenario to a
 suite without adding it here fails the gate (strict key sets)."""
+import json
 import re
 
 PASS = 'pass'
@@ -2003,7 +2004,140 @@ register('staff_authority_postgres', [], {
 })
 
 
+# Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
+# Record and check only: governance/B02.json must keep every Lane C correction row and FE link in its package group, and the
+# stored register snapshot must equal the pinned digest of the Lane C register as read from Drive. Empty list, lost ID or a
+# group that no longer matches the register fails.
+DAP_SOURCE_ROWS_SHA256 = 'a94ea39747532cdd9acf1118b370724bd3221750dfde92912551bb86989a463f'
+DAP_SNAPSHOT_SHA256 = 'b0a1e3790543c26c224de7a0c40da75a8b95e07811bdb669cd3756189d24cb3e'
+DAP_C_IDS = ['C%03d' % i for i in range(1, 50)]
+DAP_FE_IDS = ['FE-%03d' % i for i in range(1, 146)]
+DAP_C_GATES = {'A': 22, 'B': 9, 'C': 9, 'D': 9}
+DAP_FE_GATES = {'A': 13, 'B': 89, 'C': 31, 'D': 12}
+DAP_FE_DISPOSITIONS = {'CLOSED_OPTIONAL_LINK': 100, 'PULL_FORWARD': 20, 'REROUTE': 15, 'HELD': 10}
+DAP_B04_PARTS = ['C003', 'C005', 'C027', 'C029', 'C035', 'C036', 'C045']
+DAP_AP_B03 = ['AP-04', 'AP-05', 'AP-06', 'AP-07']
+DAP_GROUP_GATE = {'before_b02_exit': ('A', 'B02 exit'), 'before_b03_admission': ('B', 'B03 admission'),
+                  'before_b04_admission': ('C', 'B04 admission'), 'later': ('D', None)}
+DAP_RULES = ['DAP-R1', 'DAP-R2']
+
+
+def _dap_fail(msg):
+    raise ValueError('downstream_admission_preconditions: ' + msg)
+
+
+def _dap_items(items, where):
+    if not isinstance(items, list) or not items:
+        _dap_fail(where + ' is empty')
+    ids = [i.get('id') if isinstance(i, dict) else None for i in items]
+    if len(set(ids)) != len(ids) or None in ids:
+        _dap_fail(where + ' has a missing or duplicate id')
+    for i in items:
+        if not isinstance(i.get('needed_before'), str) or not i['needed_before'].strip():
+            _dap_fail(where + ' ' + str(i.get('id')) + ' has no needed_before')
+    return ids
+
+
+def check_downstream_preconditions(gov):
+    import hashlib, re
+    d = gov.get('downstream_admission_preconditions') if isinstance(gov, dict) else None
+    if not isinstance(d, dict) or not d:
+        _dap_fail('section missing or empty')
+    snap = d.get('register_snapshot')
+    if not isinstance(snap, dict):
+        _dap_fail('register_snapshot missing')
+    digest = hashlib.sha256(json.dumps(snap, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest()
+    if digest != DAP_SNAPSHOT_SHA256 or d.get('source', {}).get('snapshot_sha256') != DAP_SNAPSHOT_SHA256:
+        _dap_fail('register_snapshot does not match the pinned Lane C register digest')
+    if d['source'].get('normalized_rows_sha256') != DAP_SOURCE_ROWS_SHA256:
+        _dap_fail('source digest differs from the pinned Lane C register rows')
+    C, F = snap.get('C', {}), snap.get('FE', {})
+    if sorted(C) != DAP_C_IDS or sorted(F) != DAP_FE_IDS:
+        _dap_fail('register snapshot lost or gained an ID')
+    def count(rows, key):
+        values = [r[key].split()[0] for r in rows.values()]
+        return {k: values.count(k) for k in set(values)}
+    if count(C, 'gate') != DAP_C_GATES or count(F, 'gate') != DAP_FE_GATES or count(F, 'disposition') != DAP_FE_DISPOSITIONS:
+        _dap_fail('register gate or disposition counts differ')
+    if [r.get('id') for r in d.get('rules', [])] != DAP_RULES or not all(r.get('text_bn') and r.get('text_en') for r in d['rules']):
+        _dap_fail('rules DAP-R1/DAP-R2 missing')
+    held = []
+    for group, (gate, before) in DAP_GROUP_GATE.items():
+        g = d.get(group)
+        if not isinstance(g, dict):
+            _dap_fail(group + ' missing')
+        ids = _dap_items(g.get('records'), group + '.records')
+        if sorted(ids) != sorted(c for c in C if C[c]['gate'] == gate):
+            _dap_fail(group + ' records differ from the Lane C register gate ' + gate)
+        for i in g['records']:
+            if (before and i['needed_before'] != before) or i.get('register_re_entry') != C[i['id']]['re_entry']:
+                _dap_fail(group + ' ' + i['id'] + ' does not match the register')
+        held += ids
+    if sorted(held) != DAP_C_IDS:
+        _dap_fail('a register record is not held in exactly one group')
+    b03 = d['before_b03_admission']
+    if [a.get('id') for a in b03.get('approved_proposals', [])] != DAP_AP_B03 or any(a.get('decision') != 'C10-DEC-0015' for a in b03['approved_proposals']):
+        _dap_fail('before_b03_admission must carry AP-04..AP-07 (C10-DEC-0015)')
+    parts = d['before_b04_admission'].get('b04_parts')
+    if _dap_items(parts, 'before_b04_admission.b04_parts') != DAP_B04_PARTS:
+        _dap_fail('before_b04_admission.b04_parts differ')
+    for i in parts:
+        if i.get('part') != 'B04 part' or i['needed_before'] != 'B04 admission' or i.get('register_re_entry') != C[i['id']]['re_entry']:
+            _dap_fail('b04 part ' + i['id'] + ' does not match the register')
+        pk = C[i['id']]['pkg']
+        span = re.match(r'B(\d\d)–B(\d\d)$', pk)
+        if 'B04' not in pk.split('/') and not (span and int(span.group(1)) <= 4 <= int(span.group(2))):
+            _dap_fail('b04 part ' + i['id'] + ' has no B04 package in the register')
+    lp = d['later'].get('parts')
+    if _dap_items(lp, 'later.parts') != ['C049'] or lp[0].get('part') != 'print part':
+        _dap_fail('later.parts must hold the C049 print part')
+    fe = d.get('fe_links')
+    if not isinstance(fe, dict) or sorted(fe) != DAP_FE_IDS:
+        _dap_fail('fe_links lost, gained or emptied an FE ID')
+    for f, v in fe.items():
+        m = re.match(r'[A-D] before (B\d\d) (?:exit|admission)', F[f]['gate_text'])
+        if not isinstance(v, dict) or not m or v.get('disposition_before_migration_of') != m.group(1) or v.get('register_gate') != F[f]['gate_text']:
+            _dap_fail(f + ' package differs from the Lane C register')
+    return True
+
+
+def _dap_self_test(gov):
+    """The check must refuse an empty list, a lost ID and a register mismatch; run on copies so the real file is untouched."""
+    import copy
+    def refused(mutate):
+        g = copy.deepcopy(gov)
+        mutate(g['downstream_admission_preconditions'])
+        try:
+            check_downstream_preconditions(g)
+        except ValueError:
+            return True
+        return False
+    cases = {
+        'empty_b03': lambda d: d['before_b03_admission'].__setitem__('records', []),
+        'empty_fe': lambda d: d.__setitem__('fe_links', {}),
+        'lost_c': lambda d: d['before_b04_admission']['records'].pop(),
+        'lost_fe': lambda d: d['fe_links'].pop('FE-145'),
+        'lost_ap': lambda d: d['before_b03_admission']['approved_proposals'].pop(),
+        'moved_group': lambda d: d['later']['records'].append(d['before_b03_admission']['records'].pop()),
+        'wrong_fe_package': lambda d: d['fe_links']['FE-001'].__setitem__('disposition_before_migration_of', 'B03'),
+        'snapshot_edit': lambda d: d['register_snapshot']['C']['C001'].__setitem__('gate', 'D'),
+        'section_missing': lambda d: d.clear(),
+    }
+    bad = [k for k, m in cases.items() if not refused(m)]
+    if bad:
+        raise ValueError('downstream_admission_preconditions self-test: check accepted ' + ', '.join(bad))
+    return True
+
+
+def _governance():
+    from pathlib import Path
+    return json.loads((Path(__file__).resolve().parents[1] / 'governance' / 'B02.json').read_text(encoding='utf-8'))
+
+
 def validate(receipt):
+    gov = _governance()
+    check_downstream_preconditions(gov)
+    _dap_self_test(gov)
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)
         if not isinstance(entry, dict) or not entry:
