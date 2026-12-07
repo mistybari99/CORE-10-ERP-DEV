@@ -512,7 +512,18 @@
       "B": {
         "proposed_migration": "050",
         "content": "Business hierarchy",
-        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
+        "status": "INDEPENDENT_REVIEWED_INTEGRATION_PENDING_EXACT_HEAD_CI",
+        "migration": "migrations/050_business_hierarchy.sql",
+        "suite": "tests/b02-business-hierarchy-postgres.mjs",
+        "receipt": "business_hierarchy_postgres",
+        "k1_actions": {
+          "keys": ["ProvisionLegalEntity", "ProvisionBusiness", "ConfigureLocation", "TransitionBusinessLifecycle", "ProvisionBusinessHierarchy", "PublishLocalePolicy"],
+          "class": "non-monetary tenant actions; subject is a verified tenant member (api._require_verified_subject); authority through api._mint, except PublishLocalePolicy, which takes an APPROVE review of an APPROVED request (B-4) and refuses every review until slice E",
+          "grantable": "not inserted in iam.grantable_action (049 precedent), so not tenant-grantable yet and fail closed; registration comes with the first slice that needs them granted (B-SF-05)",
+          "work_class": "MANDATORY through the 046 five-argument reader (K-5); 054 registers them in sas.action_work_class"
+        },
+        "support_tables": "org.language_profile, org.location_custodian (both marked for MC04 review), org.business_lifecycle: registered in governance/storage-sources.json at integration; the support check refused exactly these three before the entries (Owner order 2026-12-08)",
+        "review": "Independent non-author review of ce10b89: GO, no must-fix; should-fix B-SF-01..08 recorded in the slice B register (Drive)"
       },
       "C": {
         "proposed_migration": "051",
@@ -522,7 +533,8 @@
       "D": {
         "proposed_migration": "049",
         "content": "Evidence, verification and audit chain",
-        "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+        "status": "MERGED_SCOPED_COMPONENT",
+        "merge": "PR #22 merged at bd068d1 into ccr-8b686ba2-vitt45 after independent review and CI at the exact head; it merged before the package gate, against the order of MC04 ruling D-1 and C10-DEC-0016. The Owner kept it (no revert) and the deviation is disclosed to MC04 (Owner 2026-12-08)",
         "migration": "migrations/049_evidence_verification_audit.sql",
         "suite": "tests/b02-evidence-verification-postgres.mjs",
         "receipt": "evidence_verification_postgres",
