@@ -461,7 +461,8 @@
           "D-5": "Allowlist covers tenant handlers in 034-048; TransitionCapabilityAssignment stays MONETARY until slice E; platform capabilities never tenant-grantable",
           "D-6": "GrantAuthority is administrative (R-01 = ga): holder may grant any SUPPORTED action, never to itself; two holders can grant each other; R-10 independent review (D/E) is the mitigation",
           "D-7": "No owner lock-out: no DENY on the bootstrap owner; bootstrap grants not revocable in slice A; no delegation to a member already holding a root grant for the action, and no root ALLOW to a member holding a delegation of it; no self-release of a DENY; a denied delegator cannot delegate; tenants without a bootstrap leg (D-3) have no protected owner",
-          "D-8": "Live check then writer in one transaction can deadlock (40P01); adapters call writers in their own transaction; HELD requests skip parent checks"
+          "D-8": "Live check then writer in one transaction can deadlock (40P01); adapters call writers in their own transaction; HELD requests skip parent checks",
+          "D-9": "A capped root ALLOW on a monetary action makes that member's 009 fact UNRESOLVED_CURRENCY until H3 (E/H): a GrantAuthority holder can withhold the action from another member like a DENY; owner bootstrap grants are never MONETARY, so none can be shadowed (a monetary action granted to the owner later can be); fails closed, not an escalation"
         },
         "review": "Independent review of 397b5a4: M-1 (selector widening) fixed; S-2 (owner lock-out, incl. the delegation route found on re-reviews of 2d99781 and 21a9ff9), S-3, S-4 fixed with failing-first tests; S-1 disclosed as D-6 (accepted by the reviewer); S-5 test gaps closed; N-1 withdrawn by the reviewer"
       },

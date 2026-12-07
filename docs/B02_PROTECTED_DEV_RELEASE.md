@@ -413,6 +413,10 @@ Disclosed, not hidden:
   cannot delegate it (`delegator_denied`). A tenant provisioned without a bootstrap leg (D-3) has no protected owner.
 - **D-8:** a transaction that runs a live check and then a slice-A writer can deadlock against a twin (PostgreSQL reports 40P01); runtime
   adapters call writers in their own transaction. A HELD request skips the parent checks (nothing is granted); a re-entry re-validates.
+- **D-9:** a capped root ALLOW on a monetary action makes that member's 009 fact UNRESOLVED_CURRENCY until H3 (slices E/H), so a
+  GrantAuthority holder can withhold the action from another member as surely as with a DENY. The owner's bootstrap grants are never
+  MONETARY (`first_owner_monetary_unsupported`), so no capped grant can shadow them; a monetary action granted to the owner later can be
+  withheld like any member's. The withheld action fails closed (no escalation).
 
 Evidence: `tests/b02-staff-authority-postgres.mjs` (receipt gate `staff_authority_postgres`, exact); the subject-binding census
 (+5 subject functions, all refused at the verified-subject guard); the 045 restore FK census is re-pinned to 0/402 (+14 FKs at 048).

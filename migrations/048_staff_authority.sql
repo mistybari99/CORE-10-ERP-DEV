@@ -47,6 +47,10 @@
 --   D-8 A transaction that calls a live check (shared barrier) and then a slice-A writer (exclusive barrier) can deadlock against a twin;
 --       PostgreSQL detects it (40P01). Runtime adapters must call writers in their own transaction. A HELD request skips the parent
 --       checks (nothing is granted); any re-entry under a new key re-validates everything.
+--   D-9 A capped root ALLOW on a monetary action turns that member's 009 fact into UNRESOLVED_CURRENCY until H3 (slices E/H), so a
+--       GrantAuthority holder can withhold that action from another member as surely as with a DENY. The owner's bootstrap grants are
+--       never MONETARY (first_owner_monetary_unsupported), so no capped grant can shadow them; a monetary action granted to the owner later
+--       can be withheld like any member's. The withheld action fails closed; it is not an escalation.
 
 DO $$ BEGIN
     IF to_regclass('sas.independent_provisioning') IS NULL OR to_regprocedure('api._require_verified_subject(text)') IS NULL THEN
