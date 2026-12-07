@@ -22,9 +22,14 @@ FUNCTION_SNAPSHOT = """SELECT coalesce(json_object_agg(k, v), '{}') FROM (
          json_build_array(p.oid, md5(p.prosrc), p.probin, pg_get_userbyid(p.proowner), p.proacl::text, p.proconfig, p.prosecdef, p.provolatile,
                           obj_description(p.oid, 'pg_proc'), p.prokind, p.proisstrict, p.proleakproof, p.proparallel, p.prorettype::regtype::text,
                           p.proargnames, md5(coalesce(p.prosqlbody::text, '')),
-                          CASE WHEN p.prokind IN ('f','p') THEN md5(pg_get_functiondef(p.oid)) END) AS v
+                          CASE WHEN p.prokind IN ('f','p') THEN md5(pg_get_functiondef(p.oid)) END,
+                          (SELECT string_agg(d.deptype::text||':'||d.refobjid::text, ',' ORDER BY d.deptype, d.refobjid) FROM pg_depend d
+                            WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype IN ('e','x'))) AS v
     FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-   WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname !~ '^pg_(toast|temp_)') q;"""
+   WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname !~ '^pg_(toast|temp_)'
+  UNION ALL
+  SELECT '#event_triggers', coalesce((SELECT json_agg(json_build_array(e.evtname, e.evtevent, e.evtfoid::regprocedure::text, e.evtenabled, e.evttags)
+                                               ORDER BY e.evtname) FROM pg_event_trigger e), '[]'::json)) q;"""
 def function_ownership(psql, directory, db='b02_function_owner'):
     """K-3 runtime backstop (C10-DEC-0016): on a clean database apply the chain up to 048 at once, then each migration from 049 on by
     itself; around each, snapshot every non-system function (schema.name(identity args): OID, md5(prosrc), probin, owner, ACL, config,

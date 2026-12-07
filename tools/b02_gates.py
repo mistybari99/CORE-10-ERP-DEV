@@ -2667,6 +2667,9 @@ def _k3_scan(text, found, depth=0):
         head = w(0)
         for j in range(len(st)):
             word = w(j)
+            if word in ('create', 'alter', 'drop') and w(j + 1) == 'event' and w(j + 2) == 'trigger':
+                found['refusals'].append('%s EVENT TRIGGER: an event trigger changes functions that other migrations create' % word.upper())
+                continue
             if word == 'create':
                 k = j + 1
                 if w(k) == 'or' and w(k + 1) == 'replace':
@@ -2907,6 +2910,9 @@ def _k3_owners(gov):
     return k3['migrations'], {n: s for s, names in k3['may_replace'].items() for n in names}
 
 
+EVENT_TRIGGER_KEY = '#event_triggers'  # pseudo key of the runtime snapshot: every event trigger; any change from 049 on is a violation
+
+
 def function_ownership_changes(gov, migration, before, after):
     """K-3 runtime backstop. before/after: {schema.name(identity args): [attributes]} snapshots of every non-system function around one
     migration from 049 on (tests/postgres.py function_ownership). Every function present before that changed (body, binary, owner, ACL,
@@ -2914,9 +2920,11 @@ def function_ownership_changes(gov, migration, before, after):
     (sorted changed keys, sorted violation strings)."""
     slices, owner_of = _k3_owners(gov)
     s = slices.get(migration[:3])
-    changed = sorted(k for k in before if after.get(k) != before[k])
+    changed = sorted(k for k in before if k != EVENT_TRIGGER_KEY and after.get(k) != before[k])
     violations = ['%s (slice %s) changed %s%s' % (migration, s or '-', k, ', owned by ' + owner_of[k.split('(', 1)[0]] if k.split('(', 1)[0] in owner_of
                   else ', listed for no slice') for k in changed if not s or owner_of.get(k.split('(', 1)[0]) != s]
+    if before.get(EVENT_TRIGGER_KEY) != after.get(EVENT_TRIGGER_KEY):
+        violations.append('%s (slice %s) created, changed or dropped an event trigger (round-2 review M1)' % (migration, s or '-'))
     return changed, violations
 
 
@@ -3077,6 +3085,10 @@ def _k3_self_test():
         'alter_default_privileges': add(50, 'ALTER DEFAULT PRIVILEGES IN SCHEMA api GRANT EXECUTE ON FUNCTIONS TO c10_app;'),
         'update_pg_proc': add(50, "UPDATE pg_catalog.pg_proc SET prosrc='SELECT 2' WHERE proname='old_b';"),
         'rename_schema': add(50, 'ALTER SCHEMA api RENAME TO api_old;'),
+        # round-2 review M1 (2026-12-08): an event trigger in one slice changes functions that later migrations create
+        'event_trigger': add(50, 'CREATE EVENT TRIGGER harden ON ddl_command_end EXECUTE FUNCTION api.b_new();'),
+        'event_trigger_alter': add(50, 'ALTER EVENT TRIGGER harden ENABLE ALWAYS;'),
+        'event_trigger_dynamic': add(50, "DO $$ BEGIN EXECUTE 'CREATE EVENT TRIGGER harden ON ddl_command_end EXECUTE FUNCTION api.b_new()'; END $$;"),
     }
     accepted = {
         'own_list': add(50, 'REVOKE ALL ON FUNCTION api.b_new(), org.b_two(int) FROM PUBLIC;'),
