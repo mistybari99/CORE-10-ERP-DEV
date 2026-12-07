@@ -2500,6 +2500,144 @@ def _governance():
     return json.loads((Path(__file__).resolve().parents[1] / 'governance' / 'B02.json').read_text(encoding='utf-8'))
 
 
+# K-3 thread contract (Owner decision C10-DEC-0016, 2026-12-07): a migration from 049 on may change a function created in an earlier
+# migration only when that function is listed for its own slice; every function has at most one owner slice.
+import re
+
+K3_FIRST = 49  # the check governs migrations 049 and later (C10-DEC-0016 allocation 049-055)
+_IDENT = r'(?:"[^"]+"|[A-Za-z_][A-Za-z0-9_$]*)'
+_NAME = r'(%s(?:\s*\.\s*%s)?)' % (_IDENT, _IDENT)
+_KIND = r'(?:FUNCTION|PROCEDURE|ROUTINE)'
+K3_CREATE = re.compile(r'\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\s+' + _NAME, re.I)
+K3_TOUCH = re.compile(r'\b(?:ALTER\s+%s|DROP\s+%s(?:\s+IF\s+EXISTS)?|COMMENT\s+ON\s+%s|(?:GRANT|REVOKE)\b[^;]*?\bON\s+%s)\s+%s'
+                      % (_KIND, _KIND, _KIND, _KIND, _NAME), re.I | re.S)
+K3_ALL = re.compile(r'\bALL\s+(?:FUNCTIONS|PROCEDURES|ROUTINES)\s+IN\s+SCHEMA\b', re.I)
+
+
+def _k3_fail(msg):
+    raise ValueError('thread_contracts K-3 (function owner): ' + msg)
+
+
+def _k3_norm(raw):
+    parts = [p.strip() for p in re.split(r'\s*\.\s*(?=(?:"|[A-Za-z_]))', raw.strip(), maxsplit=1)]
+    parts = [p[1:-1] if p.startswith('"') else p.lower() for p in parts]
+    return '.'.join(parts if len(parts) == 2 else ['public'] + parts)
+
+
+def check_function_ownership(gov, migrations):
+    """migrations: {number: sql text}. Every migration from 049 on belongs to one slice (thread_contracts.K-3.migrations); it may
+    CREATE OR REPLACE, ALTER, DROP, COMMENT ON, GRANT or REVOKE on a function first created in an EARLIER migration only when that
+    function is listed for its slice in K-3.may_replace. Each listed function has exactly one owner slice and must exist earlier."""
+    tc = gov.get('thread_contracts') if isinstance(gov, dict) else None
+    k3 = tc.get('K-3') if isinstance(tc, dict) else None
+    if not isinstance(k3, dict):
+        _k3_fail('section missing')
+    slices, owners = k3.get('migrations'), k3.get('may_replace')
+    if not isinstance(slices, dict) or not isinstance(owners, dict) or not slices:
+        _k3_fail('migrations and may_replace must be objects')
+    if any(not (isinstance(v, list) and all(isinstance(x, str) for x in v)) for v in owners.values()):
+        _k3_fail('may_replace values must be lists of schema.function names')
+    if set(owners) - set(slices.values()):
+        _k3_fail('may_replace names a slice that has no migration: ' + ', '.join(sorted(set(owners) - set(slices.values()))))
+    owner_of = {}
+    for s, names in owners.items():
+        for n in names:
+            if n != _k3_norm(n):
+                _k3_fail('%s lists %r: write it as schema.function in lower case' % (s, n))
+            if n in owner_of:
+                _k3_fail('%s is listed for two slices (%s, %s); a function has one owner' % (n, owner_of[n], s))
+            owner_of[n] = s
+    first = {}
+    for num in sorted(migrations):
+        for m in K3_CREATE.finditer(migrations[num]):
+            first.setdefault(_k3_norm(m.group(1)), num)
+    slice_num = {}
+    for k, s in slices.items():
+        if not (isinstance(k, str) and re.fullmatch(r'[0-9]{3}', k) and int(k) >= K3_FIRST and isinstance(s, str) and s):
+            _k3_fail('migration key %r must be a three-digit number from 049 with a slice letter' % (k,))
+        if s in slice_num:
+            _k3_fail('slice %s has two migrations' % s)
+        slice_num[s] = int(k)
+    for n, s in owner_of.items():
+        if s in slice_num and not (n in first and first[n] < slice_num[s]):
+            _k3_fail('%s is listed for slice %s but no earlier migration creates it' % (n, s))
+    for num in sorted(migrations):
+        if num < K3_FIRST:
+            continue
+        s = slices.get('%03d' % num)
+        if not s:
+            _k3_fail('migration %03d has no slice in K-3.migrations' % num)
+        sql = migrations[num]
+        if K3_ALL.search(sql):
+            _k3_fail('migration %03d (slice %s) acts on ALL FUNCTIONS IN SCHEMA' % (num, s))
+        touched = {_k3_norm(m.group(1)) for m in K3_CREATE.finditer(sql)} | {_k3_norm(m.group(1)) for m in K3_TOUCH.finditer(sql)}
+        for n in sorted(touched):
+            earlier = n not in first or first[n] < num
+            if earlier and owner_of.get(n) != s:
+                _k3_fail('migration %03d (slice %s) changes %s, %s' % (num, s, n,
+                         'created in migration %03d and not listed for %s' % (first[n], s) if n in first else 'which no migration creates'))
+    return True
+
+
+def _k3_self_test():
+    """The check must refuse each way of changing another slice's function; run on synthetic texts only."""
+    import copy
+    base_gov = {'thread_contracts': {'K-3': {'migrations': {'049': 'D', '050': 'B', '052': 'E'},
+                                             'may_replace': {'D': ['api.old_a'], 'B': [], 'E': ['api.b_new']}}}}
+    base = {48: 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;\n'
+                'CREATE FUNCTION api.old_b() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;\nCREATE FUNCTION public.legacy() RETURNS int AS $$ SELECT 1 $$;',
+            49: 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int LANGUAGE sql AS $$ SELECT 2 $$;\nCREATE FUNCTION aud.d_new() RETURNS int AS $$ SELECT 1 $$;',
+            50: 'CREATE FUNCTION api.b_new() RETURNS int AS $$ SELECT 1 $$;\nGRANT EXECUTE ON FUNCTION api.b_new() TO c10_app;',
+            52: 'CREATE OR REPLACE FUNCTION api.b_new() RETURNS int AS $$ SELECT 2 $$;'}
+
+    def run(mig_edit=None, gov_edit=None):
+        g, m = copy.deepcopy(base_gov), dict(base)
+        if gov_edit:
+            gov_edit(g['thread_contracts']['K-3'])
+        if mig_edit:
+            mig_edit(m)
+        try:
+            return check_function_ownership(g, m)
+        except ValueError:
+            return False
+    if run() is not True:
+        raise ValueError('K-3 self-test: the valid layout was refused')
+    add = lambda n, t: (lambda m: m.__setitem__(n, m[n] + '\n' + t))
+    refused = {
+        'replace_unlisted': add(50, 'CREATE OR REPLACE FUNCTION api.old_b() RETURNS int AS $$ SELECT 3 $$;'),
+        'replace_other_slice_listed': add(50, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 3 $$;'),
+        'alter': add(50, 'ALTER FUNCTION api.old_b() SECURITY DEFINER;'),
+        'alter_procedure': add(50, 'ALTER ROUTINE api.old_b() OWNER TO x;'),
+        'drop': add(50, 'DROP FUNCTION IF EXISTS api.old_b();'),
+        'comment': add(50, "COMMENT ON FUNCTION api.old_b() IS 'x';"),
+        'grant': add(50, 'GRANT EXECUTE ON FUNCTION api.old_b() TO c10_app;'),
+        'revoke_multiline': add(50, 'REVOKE ALL\n  ON FUNCTION\n  api.old_b() FROM PUBLIC;'),
+        'quoted_mixed_case': add(50, 'CREATE OR REPLACE FUNCTION "api" . "old_b"() RETURNS int AS $$ SELECT 3 $$;'),
+        'upper_case': add(50, 'create or replace function API.OLD_B() returns int as $$ select 3 $$;'),
+        'schema_less': add(50, 'CREATE OR REPLACE FUNCTION legacy() RETURNS int AS $$ SELECT 3 $$;'),
+        'all_in_schema': add(50, 'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA api FROM PUBLIC;'),
+        'later_slice_unlisted': add(52, 'CREATE OR REPLACE FUNCTION aud.d_new() RETURNS int AS $$ SELECT 3 $$;'),
+        'touch_unknown': add(50, 'ALTER FUNCTION api.nowhere() OWNER TO x;'),
+        'unmapped_migration': lambda m: m.__setitem__(51, 'SELECT 1;'),
+    }
+    gov_refused = {
+        'two_owners': lambda k: k['may_replace']['B'].append('api.old_a'),
+        'listed_missing': lambda k: k['may_replace']['B'].append('api.nowhere'),
+        'listed_not_earlier': lambda k: k['may_replace']['D'].append('api.b_new'),
+        'not_normalized': lambda k: k['may_replace']['B'].append('API.Old_B'),
+        'unknown_slice': lambda k: k['may_replace'].__setitem__('Z', []),
+        'bad_key': lambda k: k['migrations'].__setitem__('48', 'A'),
+        'slice_twice': lambda k: k['migrations'].__setitem__('055', 'B'),
+        'section_missing': lambda k: k.clear(),
+        'not_a_list': lambda k: k['may_replace'].__setitem__('B', 'api.old_b'),
+    }
+    bad = [k for k, e in refused.items() if run(mig_edit=e) is not False]
+    bad += [k for k, e in gov_refused.items() if run(gov_edit=e) is not False]
+    if bad:
+        raise ValueError('K-3 self-test: check accepted ' + ', '.join(bad))
+    return True
+
+
 def check_no_run_generated_ids(text=None):
     """A suite creates its ids with randomUUID() on every run: a gate that pins one fails every real run (slice D review, M1).
     Refuse any UUID literal in this gate's own source, in any letter case."""
@@ -2515,6 +2653,10 @@ def check_no_run_generated_ids(text=None):
 def validate(receipt):
     check_no_run_generated_ids()
     gov = _governance()
+    from pathlib import Path
+    migs = {int(m.name[:3]): m.read_text(encoding='utf-8') for m in (Path(__file__).resolve().parents[1] / 'migrations').glob('[0-9][0-9][0-9]_*.sql')}
+    check_function_ownership(gov, migs)
+    _k3_self_test()
     check_downstream_preconditions(gov)
     _dap_self_test(gov)
     for gate, spec in SPEC.items():

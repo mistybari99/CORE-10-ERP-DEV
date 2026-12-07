@@ -3590,5 +3590,90 @@
         }
       }
     }
+  },
+  "thread_contracts": {
+    "decision": "C10-DEC-0016 (Owner 2026-12-07: P-1, P-3, P-4, P-5 approved; P-2 allocation D 049, B 050, C 051, E 052, F 053, H 054, G 055; K-3 check required)",
+    "owner": "CLAUDE-B02-LEAD-01 (sole writer of these contracts; a thread asks the Lead, never edits them)",
+    "design_rulings": "MC04 \"CORE10 MC04 rulings on Lead technical items | 2026-12-07 09:17\" (R-02..R-12, RT-1..RT-5); slices design to them; only a genuinely new question goes to Drive as a request",
+    "threads": "at most 3 build threads at once and at most 2 reviewers (P-4); only the Lead merges, in migration-number order",
+    "K-1": {
+      "rule": "Each new action key is added as a row of the interim action registry (048 iam.grantable_action / pol.action_subject_kind, MC04 R-03), never by changing a registry function. The thread hands the Lead each key with: monetary or not, tenant-grantable or platform-only, subject kind, work class.",
+      "owner": "Lead"
+    },
+    "K-2": {
+      "rule": "Every new table is a Master T/n or is first listed in governance/storage-sources.json support_tables with its owner slice and sole writer function; FK direction is fixed in the thread card (e.g. C role tables -> B scopes).",
+      "owner": "Lead"
+    },
+    "K-3": {
+      "rule": "A migration from 049 on may CREATE OR REPLACE, ALTER, DROP, COMMENT ON, GRANT or REVOKE on a function created in an earlier migration only when that function is listed for its own slice below. One owner per function. A later slice that needs another slice's behaviour calls that owner's helper. Checked by tools/b02_gates.py check_function_ownership on every receipt validation.",
+      "migrations": {
+        "049": "D",
+        "050": "B",
+        "051": "C",
+        "052": "E",
+        "053": "F",
+        "054": "H",
+        "055": "G"
+      },
+      "may_replace": {
+        "D": [
+          "api.activate_profile",
+          "pro.require_plan_progression"
+        ],
+        "B": [],
+        "C": [],
+        "E": [
+          "api.cast_review",
+          "api._open_request",
+          "api._open_proposal",
+          "api.request_effect_approval",
+          "api.request_definition_registration",
+          "api.request_policy_publication",
+          "pol.require_native_request",
+          "pol.require_ordinary_review",
+          "pol.require_request_transition",
+          "api.enforce_effect",
+          "api._consume_effect_approval"
+        ],
+        "F": [],
+        "H": [
+          "sas.resource_admission",
+          "api.suspend_tenant",
+          "api.resume_tenant",
+          "api.platform_suspend_tenant",
+          "api.set_resource_mode",
+          "api.request_resource_policy",
+          "api.review_resource_policy",
+          "api.apply_resource_policy",
+          "api.provision_independent_tenant",
+          "api.publish_platform_plan",
+          "api.issue_platform_invoice",
+          "api.record_platform_settlement",
+          "api.renew_platform_subscription",
+          "api.transition_platform_subscription",
+          "api.transition_activation_lane",
+          "api.review_platform_command",
+          "api.platform_grant_support",
+          "api.platform_revoke_support",
+          "api.consent_platform_support",
+          "api.withdraw_platform_support_consent"
+        ],
+        "G": []
+      }
+    },
+    "K-4": {
+      "rule": "Lock order: (1) tenant row, (2) tenant authority graph lock (048, R-04), (3) scope locks TENANT -> ENTITY -> BUSINESS -> LOCATION/SITE by ascending id (incl. 038 org.lock_business_scopes), (4) resource admission (H), (5) request/review/evidence domain advisory lock (tenant + id), (6) last the audit chain lock aud.audit_record:<tenant> (049). Each suite has a concurrency test for its own writers; R-04: unproven lock method keeps graph writers HELD."
+    },
+    "K-5": {
+      "rule": "Resource admission: every new writer calls sas.resource_admission after the authority check and before any effect, with its work class from the K-1 list. H owns the registry and its own share of existing writers only."
+    },
+    "K-6": {
+      "rule": "web/locales.json is Lead-owned. Key prefixes: b02.business.* (B), b02.scope.* (C), b02.request.* (E), b02.capability.* (F), b02.guard.* (H), b02.config.* (G). Each key comes with BN, ENG_BNG and EN text in the handoff; the existing language system is unchanged."
+    },
+    "K-7": {
+      "rule": "tests/b02-synthetic-harness.mjs and tests/lib-synthetic-root.mjs are Lead-owned; a thread keeps its helpers inside its own suite."
+    },
+    "preflight": "Before any review: the thread (or the Lead) runs the CI allow-list check, applies the migrations on the Supabase image as the non-superuser postgres role (deploy/release-check.py database part) and runs its suite; review starts only on a head that passes these.",
+    "handoff": "A thread commits only its migration and its suite; shared files (tests/postgres.py, tools/b02_gates.py, fixture, b01.yml, governance, docs, web/locales.json) come as an integration patch the Lead applies."
   }
 }
