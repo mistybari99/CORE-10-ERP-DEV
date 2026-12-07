@@ -88,6 +88,7 @@ USAGE
   python3 tools/package_gate.py dump-extract
 It writes nothing, admits nothing and changes no file.
 """
+import bisect
 import csv
 import hashlib
 import io
@@ -1183,19 +1184,29 @@ def is_partial_mark(m, pkg='B02'):
     rest = re.sub(r'((?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d))\s*\(([^()]*)\)', r'\1: \2', rest)
     # sixteenth review: a bracket around packages only ("posting (B03), approval (B04)") belongs to the words before it
     rest = re.sub(r'\(\s*((?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d)(?:\s*(?:[,/&+]|\band\b|\bor\b)\s*[Bb]-?\d{1,2}(?!\d))*)\s*\)', r' \1', rest)
+    clauses = []
     for cut in list(re.finditer(r'[;,()]|।|\.(?:\s|$)', rest)) + [None]:
         end = cut.start() if cut else len(rest)
-        clause, start = rest[start:end], cut.end() if cut else len(rest)
-        if re.match(r'\s*(?i:see|cf|refer|ref)\b', clause):
+        clauses.append(rest[start:end])
+        start = cut.end() if cut else len(rest)
+    low = ORDER.get(pkg, 0)
+    for i, clause in enumerate(clauses):
+        if POINTER.match(clause):
             continue
-        # sixteenth review: packages that share one part ("B03/B04/B05: none") get one answer, and the first later package with a part
-        # decides, so a clause with thousands of package names is read once
+        # seventeenth review: the clause before a clause that is only packages gives them its text ("GL posting, B03"), unless it names a
+        # package itself ("B03 adds posting, B04") or says nothing ("none, B03")
+        prev = clauses[i - 1] if i and not PKG_NAME.search(clauses[i - 1]) else None
+        cuts = [(c.start(), c.end()) for c in DASH_CUT.finditer(clause)]
+        # sixteenth and seventeenth reviews: packages that share one part ("B03/B04/B05: none", "B03-B05: none") get one answer; only a
+        # later package is read, and the first one with a part decides, so a clause with thousands of package names is read once
         group_end, group_empty = -1, True
-        for hit in re.finditer(r'(?<![A-Za-z0-9])[Bb]-?(\d{1,2})(?!\d)', clause):
+        for hit in PKG_HIT.finditer(clause):
             n = int(hit.group(1))
+            if not low < n <= 12:
+                continue
             if hit.start() >= group_end:
-                group_empty, group_end = later_part_empty(clause, hit)
-            if ORDER.get(pkg, 0) < n <= 12 and not group_empty:
+                group_empty, group_end = later_part_empty(clause, hit, cuts, prev)
+            if not group_empty:
                 return is_real_text(rest)
     return False
 
@@ -1231,7 +1242,12 @@ EN_EMPTY_SHORT = re.compile(r"\s*" + EN_CORE + EN_TRAIL, re.I)
 EMPTY_BEFORE = re.compile(r"\s*(?:no|not|nothing|none|never|n(?:/|\.\s?)?a\.?|nil|out\s+of\s+scope)"
                           r"(?:\s+(?!(?:until|till|before|after|once|when|unless|without|but)\b)\S+){0,3}?\s+", re.I)
 # several packages sharing one part ("B03/B04: none", "B03 and B04 not affected", "none for B03 or B04")
-JOIN = r'(?:\s*(?:/|&|\+|\band\b|\bor\b|এবং|ও)\s*(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d))'
+# seventeenth review: ranges ("B03-B05", "B03 to B05", "B03 থেকে B05") and plain lists ("B03 B04", "B03|B04") share a part too
+JOIN = (r'(?:(?:\s*(?:/|&|\+|\||-{1,2}|[–—]|\band\b|\bor\b|\bto\b|\bthrough\b|\bthru\b|এবং|ও|থেকে)\s*|\s+)'
+        r'(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d))')
+# the packages sharing the part, and an open end ("B03 and later", "B03 onwards", "B03+", "B03 etc")
+GROUP = re.compile(r'(?:' + JOIN + r')*(?:\s*\+|\s+(?:and|or)\s+(?:later|after|beyond|onwards?|others|so\s+on)\b|\s+onwards?\b|\s+etc\b\.?)?',
+                   re.I)
 # a package's own progress with a CLOSED state word ("B03 is not done yet", "B03 not yet scheduled", "B03 এখনো চালু নেই") is no empty
 # part; "not needed yet", "not yet", "এখনো দরকার নেই" are empty
 _STATE = (r"(?:done|built|finished|complete|completed|scheduled|deployed|released|started|begun|ready|available|live|open|planned"
@@ -1271,11 +1287,59 @@ UNDECIDED_BN = re.compile(BN_POST + r'(?:এখনো\s+|এখনও\s+)?(?:(?:
                           + r'নি|বাকি|নেই)|ঠিক\s+হ' + _Y + r'নি|পরে\s+(?:ঠিক|জানানো|দেখা)\s+হবে|সিদ্ধান্ত\s+পরে|পরে\s+সিদ্ধান্ত(?:\s+(?:হবে|নেও' + _Y
                           + r'া\s+হবে))?|অনির্ধারিত|অজানা)' + BN_W + r'\W*')
 # a head made only of packages and joining words ("B03, B04", "B03 and B04"): the clause gives these packages no text of their own
-PKG_ONLY = re.compile(r'(?:\s|[^\w\s]|(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d)|\band\b|\bor\b|এবং|ও)*', re.I)
+PKG_ONLY = re.compile(r'(?:\s|[^\w\s]|(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d)|\band\b|\bor\b|\bto\b|\bthrough\b|\bthru\b|এবং|ও|থেকে)*', re.I)
+PKG_HIT = re.compile(r'(?<![A-Za-z0-9])[Bb]-?(\d{1,2})(?!\d)')
 POINTER = re.compile(r'\s*(?i:see|cf|refer|ref)\b')
 PKG_NAME = re.compile(r'(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d)')
 # a closed empty phrase is short; a longer part is prose, a decision (and long parts are never matched, so no clause is slow)
 EMPTY_MAX = 300
+# seventeenth review: a part made only of the tool's own filler words and decision words says no decision exists ("decision later",
+# "waiting on Owner decision", "Owner to decide", "ঠিক করা হয়নি", "সিদ্ধান্ত নেওয়া হবে"); only a bare "later", "পরে", "বাকি" (with
+# "part", "আছে", "থাকবে") says when or where the package's part comes ("B03 part later") and stays a decision
+_PUNCT = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~।—–…“”‘’'
+_YA = ('\u09af\u09bc', '\u09df')
+UNDECIDED_WORDS = {w.lower().replace(*_YA) for w in FILLER_WORDS} | {w.replace(*_YA) for w in (
+    'awaiting', 'await', 'awaits', 'waiting', 'wait', 'for', 'on', 'owner', "owner's", 'mc04', 'needed', 'required', 'needs', 'need', 'a',
+    'an', 'the', 'decision', 'decisions', 'decide', 'decided', 'determine', 'determined', 'finalize', 'finalise', 'finalized', 'finalised',
+    'discuss', 'discussed', 'discussion', 'clarify', 'clarified', 'under', 'question', 'unclear', 'open', 'pending', 'tba', 'by', 'of', 'it',
+    'is', 'are', 'still', 'undetermined', 'no', 'unsure', 'sure', 'করা', 'নেওয়া', 'নেয়া', 'হবে', 'হয়নি', 'জানাবো', 'জানাব', 'যাবে', 'জানা',
+    'নির্ধারিত', 'আলোচনা', 'চলছে', 'অনিশ্চিত', 'নিয়ে', 'সিদ্ধান্ত', 'ঠিক', 'দেখা', 'জানানো', 'এখনো', 'এখনও', 'নেই', 'বাকি', 'পরে',
+    'decides', 'undefined', 'from', 'approval', 'জানি', 'না', 'টিবিডি', 'এর', 'এ', 'তে', 'ব্যাপারে')}
+WHERE_WORDS = {'later', 'পরে', 'বাকি', 'আছে', 'থাকবে', 'part'}
+# a dash piece after an empty part counts only with a word of its own ("- joins at posting"), not with filler, timing or agreement
+# words ("- for now", "- per Owner", "- ok", "- xx")
+DASH_WEAK = UNDECIDED_WORDS | {'now', 'later', 'confirmed', 'agreed', 'per', 'as', 'discussed', 'ok', 'okay', 'fine', 'noted', 'done',
+                               'approved', 'final', 'finally', 'so', 'far', 'currently', 'here', 'there', 'too', 'also', 'only', 'this',
+                               'that', 'with', 'in', 'at', 'to', 'be', 'will', 'its', "it's", 'all', 'good', 'same', 'agreement'}
+
+
+def _words(text):
+    return [w for w in (x.strip(_PUNCT).lower().replace(*_YA) for x in text.split()) if w]
+
+
+# a word that says the decision is missing; "later", "needed", "required" and "হবে" say so only next to a decision word ("decision
+# later", "needs a decision", "সিদ্ধান্ত নেওয়া হবে"); "B03: needed", "B03: decided", "B03 (Owner)" are decisions
+UNDECIDED_SIGNALS = {w.replace(*_YA) for w in (
+    'awaiting', 'await', 'awaits', 'waiting', 'wait', 'pending', 'open', 'undecided', 'undetermined', 'unknown', 'unclear', 'unsure', 'tbd',
+    'tba', 'tbc', 'discuss', 'discussion', 'finalize', 'finalise', 'question', 'not', 'no', 'yet', 'decide', 'হয়নি', 'অনিশ্চিত', 'আলোচনা',
+    'জানাবো', 'জানাব', 'যাবে', 'নেই', 'অজানা', 'অনির্ধারিত', 'undefined', 'জানি', 'টিবিডি')}
+_DECISION_WORDS = {'decision', 'decisions', 'decide', 'decided', 'decides', 'সিদ্ধান্ত', 'ঠিক', 'be'}
+_DECISION_LATER = {'later', 'needed', 'needs', 'need', 'required', 'discussed', 'finalized', 'finalised', 'clarified', 'হবে', 'পরে'}
+
+
+def undecided_words(part):
+    if STATE_NOT.match(part) or BN_STATE.match(part):
+        return False
+    words = _words(part)
+    if not words or all(w in WHERE_WORDS for w in words) or not all(w in UNDECIDED_WORDS for w in words):
+        return False
+    ws = set(words)
+    return bool(ws & UNDECIDED_SIGNALS) or bool(ws & _DECISION_WORDS and ws & _DECISION_LATER)
+
+
+def dash_piece_counts(piece):
+    return (is_real_text(piece) and not piece_empty(' ' + piece.strip(), True) and not undecided_words(piece)
+            and any(len(w) >= 3 and w not in DASH_WEAK for w in _words(piece)))
 
 
 PART_SEP = r'(?:=>|->|[:：=|/→]|-{1,2}(?!(?:এর|এ|তে)' + BN_W + r')|[—–])'
@@ -1292,40 +1356,68 @@ def piece_empty(part, short):
     return bool((EN_EMPTY_SHORT if short else EN_EMPTY).fullmatch(part) or BN_EMPTY.fullmatch(part))
 
 
-def later_part_empty(clause, hit):
+_TAIL_PART = re.compile(r"(?:'s)?(?:\s+(?:part|parts|portion|share|work|scope|role))?", re.I)
+_TAIL_BN = re.compile(r'\s*(?:-?(?:এর|এ|তে))?\s*(?:অংশ|কাজ|ভূমিকা)(?=\s*' + PART_SEP + ')')
+_LEAD = re.compile(r'\s*' + PART_SEP + r'\s*')
+_EMPTY_HEAD_PART = re.compile(JOIN + r"*(?:\s+(?:part|parts|work|scope|change|changes))?(?:\s+(?:yet|here|for\s+now))?\W*", re.I)
+HEAD_MAX = 400
+
+
+def _no_text(text):
+    """A piece that gives nothing: packages only, a pointer, or the closed empty vocabulary."""
+    t = text.strip()
+    return (not t or bool(PKG_ONLY.fullmatch(t)) or bool(POINTER.match(t)) or piece_empty(' ' + t, True) or undecided_words(t)
+            or not is_real_text(t))
+
+
+def later_part_empty(clause, hit, cuts=(), prev=None):
     """(empty, end): empty is True when the part the clause gives the package at hit is empty: a closed phrase (EN_CORE, BN_EMPTY,
-    UNDECIDED_EN, UNDECIDED_BN) right after the package (after packages that share it, filler verbs, its separator or "part"), a closed
-    negation ending at the package ("nothing for B03 or B04"), or no text at all ("B03, B04: none", "PARTIAL: B03"); a dash piece after
-    an empty part counts only if it is real text that names no other package ("B03 not involved yet - joins at posting"). end is where
-    the packages sharing this part end (they all get the same answer); see is_partial_mark."""
-    after = clause[hit.end():]
-    end = hit.end()
-    joined = re.match(JOIN + '+', after)
-    if joined:
-        after, end = after[joined.end():], hit.end() + joined.end()
-    after = re.sub(r"^(?:'s)?(?:\s+(?:part|parts|portion|share|work|scope|role))?", '', after, flags=re.I)
-    after = re.sub(r'^\s*(?:-?(?:এর|এ|তে))?\s*(?:অংশ|কাজ|ভূমিকা)(?=\s*' + PART_SEP + ')', '', after)
-    head = DASH_CUT.split(clause[:hit.start()])[-1]
-    pkg_only = bool(PKG_ONLY.fullmatch(head))
+    UNDECIDED_EN, UNDECIDED_BN, undecided_words) right after the package (after packages that share it, filler verbs, its separator or
+    "part"), a closed negation ending at the package ("nothing for B03 or B04"), a pointer ("see B03"), or no text at all ("B03, B04:
+    none", "PARTIAL: B03", "N/A - B03"). A bare package takes the text before its dash or comma ("GL posting - B03", "GL posting, B03").
+    A dash piece after an empty part counts only with words of its own and no other package ("B03 not involved yet - joins at posting").
+    cuts are the clause's dash cuts; prev is the clause before, when it names no package. end is where the packages sharing this part
+    end (they all get the same answer); see is_partial_mark."""
+    pos = GROUP.match(clause, hit.end()).end()
+    end = pos
+    pos = _TAIL_PART.match(clause, pos).end()
+    bn = _TAIL_BN.match(clause, pos)
+    if bn:
+        pos = bn.end()
+    # the dash cuts around the package are found by bisection and every slice is bounded, so each package is read in its own pieces
+    i = bisect.bisect_left(cuts, (hit.start() + 1,))
+    seg_start, prev_seg = 0, prev
+    if i and cuts[i - 1][1] <= hit.start():
+        seg_start = cuts[i - 1][1]
+        prev_start = cuts[i - 2][1] if i > 1 else 0
+        prev_seg = clause[max(prev_start, cuts[i - 1][0] - HEAD_MAX - 1):cuts[i - 1][0]]
+    long_head = hit.start() - seg_start > HEAD_MAX
+    head = '' if long_head else clause[seg_start:hit.start()]
+    pkg_only = not long_head and bool(PKG_ONLY.fullmatch(head))
+    if not long_head and POINTER.match(head):
+        return True, end
     # a separator right after the package ("B03: none", "B03 -- n/a", "B03 = none", "B03 → nothing"); "B03-এ" is a Bangla ending
-    lead = re.match(r'\s*' + PART_SEP + r'\s*', after)
-    pieces = DASH_CUT.split(after[lead.end():] if lead else after)
-    part = pieces[0]
+    lead = _LEAD.match(clause, pos)
+    p = lead.end() if lead else pos
+    j = bisect.bisect_left(cuts, (p,))
+    part = clause[p:min(cuts[j][0] if j < len(cuts) else len(clause), p + EMPTY_MAX + 1)]
     if lead:
         part = ' ' + part.strip()
-        empty = part.strip() == '' or piece_empty(part, True)
+        empty = part.strip() == '' or bool(POINTER.match(part)) or (len(part) <= EMPTY_MAX and (piece_empty(part, True) or undecided_words(part)))
     elif re.fullmatch(r'[\W_]*', part) and pkg_only:
-        empty = True
-    elif EMPTY_BEFORE.fullmatch(head) and re.fullmatch(JOIN + r"*(?:\s+(?:part|parts|work|scope|change|changes))?(?:\s+(?:yet|here|for\s+now))?\W*",
-                                                       part, re.I):
+        # a bare package: the text before its dash or comma is its part, if it says something
+        return (not prev_seg or _no_text(prev_seg)), end
+    elif not long_head and EMPTY_BEFORE.fullmatch(head) and _EMPTY_HEAD_PART.fullmatch(part):
         empty = True
     else:
-        empty = (pkg_only and len(part) <= EMPTY_MAX and bool(UNDECIDED_EN.fullmatch(part) or UNDECIDED_BN.fullmatch(part))) \
-            or piece_empty(part, False)
+        empty = (pkg_only and len(part) <= EMPTY_MAX and bool(UNDECIDED_EN.fullmatch(part) or UNDECIDED_BN.fullmatch(part)
+                                                             or undecided_words(part))) or piece_empty(part, False)
     if empty:
-        for piece in pieces[1:]:
-            text = piece.strip()
-            if text and not POINTER.match(text) and not PKG_NAME.search(text) and not piece_empty(' ' + text, True):
+        for k in range(j, len(cuts)):
+            piece = clause[cuts[k][1]:min(cuts[k + 1][0] if k + 1 < len(cuts) else len(clause), cuts[k][1] + HEAD_MAX)]
+            if PKG_NAME.search(piece) or POINTER.match(piece):
+                break
+            if dash_piece_counts(piece):
                 return False, end
     return empty, end
 
@@ -2045,12 +2137,42 @@ def self_test():
     for text in ('PARTIAL: B03 not involved yet - joins at posting', 'PARTIAL: B03: none for now - adds posting later',
                  'PARTIAL: B03, B04 adds GL posting', 'PARTIAL: B03 adds posting, B04', 'PARTIAL: posting is added in B03, B04 adds approval',
                  'PARTIAL: invoices are posted to the GL by B03 later', 'PARTIAL: B03 (posting)', 'PARTIAL: B03 later adds posting',
-                 'PARTIAL: B03: later', 'PARTIAL: B03: pending', 'PARTIAL: B03 part later', 'আংশিক: B03 এ বাকি', 'PARTIAL: posting (B03), approval (B04)',
+                 'PARTIAL: B03: later', 'PARTIAL: B03 part later', 'আংশিক: B03 এ বাকি', 'PARTIAL: posting (B03), approval (B04)',
                  'PARTIAL: posting (B03 and B04)'):
         case('AH2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
     for label, text in (('15000 package names in one clause', 'PARTIAL: ' + 'B03 ' * 15000), ('15000 joined package names', 'PARTIAL: ' + 'B03/' * 15000),
                         ('15000 comma-listed package names', 'PARTIAL: ' + 'B03, ' * 15000 + 'B04: none')):
         case('AH3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
+    # seventeenth review (8a16f44), failing first
+    for text in ('PARTIAL: B03: none - for now', 'PARTIAL: B03: none - yet', 'PARTIAL: B03: none - later', 'PARTIAL: B03: n/a - pending',
+                 'PARTIAL: B03: none - confirmed', 'PARTIAL: B03: none - per Owner', 'PARTIAL: B03: none - as discussed', 'PARTIAL: B03: none - ok',
+                 'PARTIAL: B03: n/a - xx', 'PARTIAL: B03-B05: none', 'PARTIAL: B03–B05: none', 'PARTIAL: B03 - B05: none', 'PARTIAL: B03-B05 n/a',
+                 'PARTIAL: B03 to B05: none', 'PARTIAL: B03 through B05: n/a', 'PARTIAL: B03 to B05 not affected', 'আংশিক: B03-B05: নেই',
+                 'আংশিক: B03 থেকে B05: নেই', 'PARTIAL: B03: yet to be decided', 'PARTIAL: B03: waiting for decision',
+                 'PARTIAL: B03: waiting on Owner decision', 'PARTIAL: B03: pending Owner decision', 'PARTIAL: B03: decision later',
+                 'PARTIAL: B03: decision needed', 'PARTIAL: B03: needs a decision', 'PARTIAL: B03: not determined', 'PARTIAL: B03: not yet determined',
+                 'আংশিক: B03: ঠিক করা হয়নি', 'আংশিক: B03: পরে ঠিক করা হবে', 'আংশিক: B03: সিদ্ধান্ত নেওয়া হবে', 'PARTIAL: B03: open',
+                 'PARTIAL: B03: pending', 'PARTIAL: B03: to be discussed', 'PARTIAL: B03: Owner to decide', 'PARTIAL: B03: TBD by Owner',
+                 'আংশিক: B03: পরে জানাবো', 'আংশিক: B03: জানা নেই', 'PARTIAL: B03 and later', 'PARTIAL: B03 onwards: none', 'PARTIAL: B03+: none',
+                 'PARTIAL: B03 and later: none', 'PARTIAL: none for B03 and later', 'PARTIAL: B03 B04: none', 'PARTIAL: B03|B04: none',
+                 'PARTIAL: B03 - see notes', 'PARTIAL: posting - see B03', 'PARTIAL: B03: none - see B04 notes', 'PARTIAL: N/A - B03',
+                 'PARTIAL: none - B03', 'PARTIAL: B03: none - no change', 'PARTIAL: B03: decided later', 'PARTIAL: B03: pending Owner approval',
+                 'PARTIAL: B03: to be finalized', 'PARTIAL: B03: awaiting decision from Owner', 'আংশিক: B03: এখনো জানি না',
+                 'আংশিক: B03 এর সিদ্ধান্ত পরে হবে'):
+        case('AI1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
+    for text in ('PARTIAL: invoice posting - B03, approval - B04', 'PARTIAL: GL posting - B03', 'PARTIAL: GL posting — B03', 'PARTIAL: GL posting -- B03',
+                 'PARTIAL: posting - B03/B04', 'PARTIAL: posting – B03 and B04', 'PARTIAL: posting - B03; approval - B04', 'PARTIAL: rest - B03',
+                 'PARTIAL: the rest — B03', 'আংশিক: পোস্টিং - B03', 'PARTIAL: GL posting, B03', 'PARTIAL: approval workflow, B03',
+                 'PARTIAL: GL posting, B03 and B04', 'PARTIAL: B03-B05 add posting, approval, reports', 'PARTIAL: B03 to B05 add the rest',
+                 'PARTIAL: posting moves from B03 to B04', 'PARTIAL: B03: none for capture - adds posting', 'PARTIAL: B03: no change - it adds posting',
+                 'PARTIAL: B03 is not open yet; GL posting goes there', 'PARTIAL: B03: needed', 'PARTIAL: B03 by Owner decision',
+                 'PARTIAL: B03: decided', 'PARTIAL: B03 (Owner)'):
+        case('AI2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
+    for label, text in (('5000 earlier package names', 'PARTIAL: ' + 'B02 ' * 5000), ('6500 short package names', 'PARTIAL: ' + 'B1 ' * 6500),
+                        ('5000 earlier packages with colons', 'PARTIAL: ' + 'B02:' * 5000), ('5000 earlier packages with marks', 'PARTIAL: ' + 'B02!' * 5000),
+                        ('4000 Bangla earlier packages', 'আংশিক: ' + 'B02 এ ' * 4000), ('1660 empty dash parts', 'PARTIAL: ' + 'B03: none - ' * 1660),
+                        ('2000 n/a dash parts', 'PARTIAL: ' + 'B04 n/a - ' * 2000), ('5000 package ranges', 'PARTIAL: ' + 'B03-' * 5000 + 'B04: none')):
+        case('AI3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
