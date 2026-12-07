@@ -1,7 +1,35 @@
 {
   "task_id": "CORE10-B01-LEAD-20261203T160557Z",
   "package_id": "B01",
-  "status": "ADMITTED_LOCAL_ISOLATED",
+  "status": "EXITED",
+  "status_history": [
+    {
+      "status": "ADMITTED_LOCAL_ISOLATED",
+      "recorded_in": "f7b44297868258c252d3865cd1b1922cb38b6423 (Record verified B00 custody and local B01 admission)",
+      "until": "2026-12-03T21:56:04Z (B01_ACCEPTED record created)"
+    },
+    {
+      "status": "EXITED",
+      "since": "2026-12-03 (milestone B01_ACCEPTED, CR-B01-MOBILE-AUTH-COMPLETED-05)",
+      "recorded": "2026-12-07 by CLAUDE-B02-LEAD-01 on the Owner instruction (\u0996) of 2026-12-07 (verbatim sha256 caf4854cf91ca353e7668ff1acc830fa97172af80714c6a4575ecc34d3554795); the old status is kept here as history"
+    }
+  ],
+  "package_exit": true,
+  "exit_receipt": {
+    "milestone": "B01_ACCEPTED",
+    "event": "CR-B01-MOBILE-AUTH-COMPLETED-05",
+    "receipt": "https://drive.google.com/file/d/1JQtx4bNSzuW7JII-Wo6DuUV_tBtiW5kL/view",
+    "receipt_bytes": 600,
+    "receipt_sha256": "8e7298b39401c1a3662c4896549aa7a3d635d6aad3d30a26681d9b4b14182a91 (as recorded by the B01_ACCEPTED record)",
+    "acceptance_record": "https://drive.google.com/file/d/1qWoDKCx4G0E85cQ1lvSXXCxoT8Y-hE4E/view",
+    "canonical_product_commit": "2f3ec7e09678f16d6b5f50bb5db7ce7baf5c8d78",
+    "commit": "68282d7e98d4ea3937ea5decc0465ddf07c73252",
+    "commit_note": "ci_commit of the acceptance record and the B02 integration_base; both commits are ancestors of the current mainline",
+    "ci_job": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/47195757005/job/144573301847",
+    "independent_qa": "https://drive.google.com/file/d/1djj7T67-V0mDzADS_wE_Rk2pR4vVaBeV/view",
+    "dev_migration": "20261203194157",
+    "referenced_by": "governance/B02.json dependency_receipts.B01 and .activation"
+  },
   "owner_actual_session": "6b113eb4-4758-83ee-8105-0ad8ae9a60f2",
   "reviewer_actual_session": null,
   "authority": "Sentinel_2ab5a9a851d88191bfaa6d14d43a567c",
