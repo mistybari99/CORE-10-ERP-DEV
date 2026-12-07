@@ -1155,21 +1155,33 @@ REENTRY_FIELDS = ('re_entry', 're_entry_condition', 'reentry')
 LABEL_FIELDS = ('id', 'action', 'task_id', 'name')
 
 
-_LIST_ITEM = r'(?:[-*•·]|\d{1,3}[.)]|[০-৯]{1,3}[.)])'
-_BULLET_LINE = re.compile(r'[ \t]*' + _LIST_ITEM + r'[ \t]')
-_PKG_LINE = re.compile(r'[ \t]*(?:' + _LIST_ITEM + r'[ \t]*)?(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d)')
-_OPEN_END = re.compile(r'(?:[:：=→—–-]|->|=>)[ \t]*$')
+# eighteenth to twenty-first reviews: a mark written over lines is read line by line. A list marker or heading mark ("- ", "* ", "1. ",
+# "১) ", "### ", "> ") is not text and is dropped; blank lines are skipped. A line continues the part of the last line only when that
+# line opens one: it ends with a separator ("B03:", "Deferred to B03 -") or with a later package ("### B03", "B03 scope", "B03 এ যাবে").
+# Every other line is a clause of its own ("B03: none\nNo other package affected.", "1. B03: none\n2. B04: none").
+_LINE_MARK = re.compile(r'[ \t]*(?:(?:#{1,6}|[-*•·>]|\d{1,3}[.)]|[০-৯]{1,3}[.)])[ \t]+)*')
+_OPEN_END = re.compile(r'(?:[:：=→—–-]|->|=>)\s*$')
+_PKG_END = re.compile(r'(?<![A-Za-z0-9])[Bb]-?(\d{1,2})(?!\d)(?:\'s)?(?:\s+(?:part|parts|portion|share|work|scope|role))?'
+                      r'(?:\s*-?(?:এর|এ|তে)(?![\u0980-\u09ff]))?(?:\s+(?:অংশ|কাজ|যাবে|যাচ্ছে|আসবে|থাকবে|হবে)(?![\u0980-\u09ff]))?\s*$', re.I)
+LINE_TAIL = 80
 
 
-def _join_lines(text):
-    """Eighteenth to twentieth reviews: every line is a clause ("B03: none\\nNo other package affected", "1. B03: none\\n2. B04: none"),
-    except a line under a separator ("B03:\\n- GL posting", "B03 -\\nGL posting") or a list item that names no package, which continue
-    the part."""
-    lines = re.split(r'\r\n|[\r\n\u2028\u2029]', text)
-    out = [lines[0]]
-    for before, line in zip(lines, lines[1:]):
-        joins = not _PKG_LINE.match(line) and (bool(_OPEN_END.search(before[-20:])) or bool(_BULLET_LINE.match(line)))
-        out.append((' ' if joins else '; ') + line)
+def _opens_part(line, low):
+    tail = line[-LINE_TAIL:]
+    if _OPEN_END.search(tail):
+        return True
+    end = _PKG_END.search(tail)
+    return bool(end) and int(end.group(1)) > low
+
+
+def _join_lines(text, low=0):
+    out, last = [], None
+    for line in re.split(r'\r\n|[\r\n\u2028\u2029]', text):
+        line = line[_LINE_MARK.match(line).end():]
+        if not line.strip():
+            continue
+        out.append(line if last is None else ((' ' if _opens_part(last, low) else '; ') + line))
+        last = line
     return ''.join(out)
 
 
@@ -1182,7 +1194,7 @@ def is_partial_mark(m, pkg='B02'):
     if not hit:
         return False
     # fifteenth review: whitespace runs (spaces, tabs, no-break spaces) are one space, so no pattern below backtracks over them
-    rest = re.sub(r'\s+', ' ', _join_lines(hit.group(1).strip())).strip()
+    rest = re.sub(r'\s+', ' ', _join_lines(hit.group(1).strip(), ORDER.get(pkg, 0))).strip()
     lead = re.sub(r'^[\W_]+', '', rest)
     # sixth review: 'false', 'done', 'complete' ... deny only as the whole statement ("PARTIAL: done for order capture; B05 ..." is real)
     if re.fullmatch(r'(?i:FALSE|NOPE|NAH|COMPLETE|COMPLETED|FULL|FULLY|DONE|WHOLE|YES|TRUE)\W*', lead):
@@ -2323,6 +2335,23 @@ def self_test():
                         ('3000 bullet lines after a colon', 'PARTIAL: B03:' + '\n- x' * 3000), ('3000 lines ending in a colon', 'PARTIAL: ' + 'B03:\n' * 3000),
                         ('2000 earlier packages in a part', 'PARTIAL: B03: none ' + 'B02 ' * 2000)):
         case('AL3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
+    # twenty-first review (d33b20e), failing first
+    for text in ('PARTIAL: B03:\n- none', 'PARTIAL: B03:\n- n/a', 'PARTIAL: B03:\n* none', 'PARTIAL: B03:\n1. none', 'PARTIAL:\n- B03:\n  - none',
+                 'PARTIAL:\n- B03: none\n- No other package affected.', 'PARTIAL:\n- B03: none\n- B04: none\n- No other package affected.',
+                 'PARTIAL:\n1. B03: none\n2. Checked with Owner on 2026-12-01', 'PARTIAL:\n- B03: decision pending\n- Owner to decide by Friday',
+                 'আংশিক:\n১. B03: নেই\n২. Owner এর সাথে আলোচনা করা হয়েছে', 'PARTIAL: B03:\n- none\n- n/a', 'PARTIAL:\nOrder capture stays in B02\nnone',
+                 'আংশিক:\n১) B03: নেই\n২) B04: নেই', 'PARTIAL:\nB03: none\nNo other package affected.', 'PARTIAL:\n1. B03: none\n2. B04: none'):
+        case('AM1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
+    for text in ('PARTIAL: B03:\n\nGL posting', 'PARTIAL:\nB03:\r\n\r\nGL posting', 'PARTIAL:\nB03 -\n\nGL posting',
+                 'PARTIAL:\nDeferred to B03:\n\nGL posting and approvals', 'PARTIAL:\n1. B03:\n\n   GL posting\n2. B04: none', 'PARTIAL:\nB03\n\n- GL posting',
+                 'আংশিক:\nB03 এ যাবে:\n\nজিএল পোস্টিং', 'PARTIAL:\n### B03\nGL posting', 'PARTIAL:\nB03\nGL posting', 'PARTIAL:\nB03 scope\nGL posting',
+                 'আংশিক:\nB03 এ যাবে\nজিএল পোস্টিং', 'PARTIAL:\nB03: \nGL posting', 'PARTIAL: B03:\n- GL posting\n- approvals',
+                 'PARTIAL: See design doc\nGL posting moves to B03', 'PARTIAL:\nOrder capture stays in B02\nGL posting - B03', 'PARTIAL: B03 -\nGL posting',
+                 'PARTIAL:\n> B03: GL posting'):
+        case('AM2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
+    for label, text in (('3000 blank lines under a heading', 'PARTIAL: B03:' + '\n' * 3000 + 'GL posting'), ('3000 heading lines', 'PARTIAL:\n' + '### B03\n' * 3000),
+                        ('3000 list items under a heading', 'PARTIAL: B03:' + '\n- none' * 3000), ('3000 Bangla numbered lines', 'আংশিক:\n' + '১. B03: নেই\n' * 3000)):
+        case('AM3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
