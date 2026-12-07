@@ -2500,7 +2500,20 @@ def _governance():
     return json.loads((Path(__file__).resolve().parents[1] / 'governance' / 'B02.json').read_text(encoding='utf-8'))
 
 
+def check_no_run_generated_ids(text=None):
+    """A suite creates its ids with randomUUID() on every run: a gate that pins one fails every real run (slice D review, M1).
+    Refuse any UUID literal in this gate's own source, in any letter case."""
+    import re
+    from pathlib import Path
+    src = Path(__file__).read_text(encoding='utf-8') if text is None else text
+    hits = re.findall(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', src, re.I)
+    if hits:
+        raise ValueError('a gate pins a run-generated id: ' + ', '.join(sorted(set(hits))[:5]))
+    return True
+
+
 def validate(receipt):
+    check_no_run_generated_ids()
     gov = _governance()
     check_downstream_preconditions(gov)
     _dap_self_test(gov)
