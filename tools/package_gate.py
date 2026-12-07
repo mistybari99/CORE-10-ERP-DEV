@@ -45,8 +45,8 @@ EXIT <pkg> fails when:
   E1 a part of the exit gate has no evidence in the current commit (each named file exists at HEAD; the evidence commit is HEAD or an
      ancestor of it);
   E2 a workflow that spans this package and a later one is not marked partial: the value is "PARTIAL" or "আংশিক", a separator
-     (: or a dash) and a real statement of what comes later that names a later package (B03, B-03); a negation ("NOT PARTIAL",
-     "আংশিক নয়", "B03 adds nothing", "B03 untouched"), a bare marker or a placeholder is no mark;
+     (: or a dash) and a real statement with a clause that names a later package (B03, B-03) without negating it; "NOT PARTIAL",
+     "আংশিক নয়", "B03 adds nothing", "no B03 part", "B03 untouched", a bare marker or a placeholder is no mark;
   E3 a HELD item has no real re-entry condition (a placeholder such as TBD or AWAIT_DECISION is none). Items: every string or object
      in a list under a key containing 'held', every object with HELD or স্থগিত in one of its own text fields, every other text with
      HELD or স্থগিত (keyed by its path; list positions carry the element's id, so duplicates never collapse), the DAG held contracts,
@@ -499,15 +499,21 @@ def text_before(code, off):
     return code[max(0, i - 60):i]
 
 
-RENAME_PIECE = re.compile(r'\bRENAME\s+TO\b|\bSET\s+SCHEMA\b', re.I)
-MESSAGE_CONTEXT = re.compile(r'\bRAISE(?:\s+(?:EXCEPTION|NOTICE|WARNING|INFO|LOG|DEBUG))?$|\b(?:MESSAGE|DETAIL|HINT)\s*=$', re.I)
+# ninth review: RENAME TO / SET SCHEMA counts only as SQL: in a text that also holds ALTER, or as a bare upper-case piece
+# (' RENAME TO ', 'RENAME TO q_old', ' SET SCHEMA archive'); "Rename to a new account name" is prose
+RENAME_WORDS = re.compile(r'\bRENAME\s+TO\b|\bSET\s+SCHEMA\b', re.I)
+RENAME_ONLY_PIECE = re.compile(r'\s*(?:RENAME\s+TO|SET\s+SCHEMA)(?:\s+(?:[A-Za-z_][\w$]*(?:\.[A-Za-z_][\w$]*)?|"[^"]*"|%[ILs]))?\s*')
+MESSAGE_CONTEXT = re.compile(r'\bRAISE(?:\s+(?:EXCEPTION|NOTICE|WARNING|INFO|LOG|DEBUG))?$|\bUSING\b[^;]*\b(?:MESSAGE|DETAIL|HINT)\s*=$'
+                             r'|\bASSERT\b[^;]*,$', re.I)
 
 
 def statement_text_unreadable(content):
     """A piece of text that may be run as SQL (a string literal, a dollar-quoted piece): one of its statements is a DROP/ALTER the check
     cannot read, or it holds a RENAME TO / SET SCHEMA piece anywhere (eighth review: 'ALTER TABLE s2.' || x || ' RENAME TO ' || y)."""
     content = strip_comments_keep_strings(content)
-    return bool(RENAME_PIECE.search(content)) or any(DDL_STRING.match(seg) and ddl_unreadable(seg) for seg in content.split(';'))
+    if RENAME_WORDS.search(content) and (re.search(r'\bALTER\b', content, re.I) or RENAME_ONLY_PIECE.fullmatch(content)):
+        return True
+    return any(DDL_STRING.match(seg) and ddl_unreadable(seg) for seg in content.split(';'))
 
 
 def body_scan(body, depth=0):
@@ -525,12 +531,16 @@ def body_scan(body, depth=0):
     creates = bool(ANY_CREATE_TABLE.search(code))
     unreadable = bool(REMOVALS.search(code)) or ddl_unreadable(code)
     pieces = [(off, decode_literal(lit, esc)) for off, lit, esc in lits] + list(inner)
+    prose = set()
     for off, content in pieces:
         if MESSAGE_CONTEXT.search(text_before(code, off - 1 if off and code[off - 1] in 'eE' else off)):
+            prose.add(off)
             continue
         creates = creates or bool(ANY_CREATE_TABLE.search(strip_comments_keep_strings(content)))
         unreadable = unreadable or statement_text_unreadable(content)
-    for _, piece in inner:
+    for off, piece in inner:
+        if off in prose:
+            continue
         try:
             sql_lex(piece)
         except GateError:
@@ -672,12 +682,19 @@ def created_tables(repo):
 
 
 def body_schedules(body, depth=0):
-    """A body (or nested piece) schedules a job: in its code, or (when it does not lex as SQL) anywhere in its text."""
+    """SQL text schedules a job: in its code, in a string literal (an EXECUTE or helper string; a COMMENT .. IS text is prose), or in a
+    nested body; a text that does not lex as SQL is searched whole. Comments never schedule anything (ninth review)."""
+    lits = []
     try:
-        code, inner = sql_lex(body, keep_idents=True)
+        code, inner = sql_lex(body, keep_idents=True, strings=lits)
     except GateError:
         return bool(SQL_SCHEDULE.search(body))
-    return bool(SQL_SCHEDULE.search(code)) or (depth < 40 and any(body_schedules(b, depth + 1) for _, b in inner))
+    if SQL_SCHEDULE.search(code):
+        return True
+    for off, lit, esc in lits:
+        if not re.search(r'\bIS$', text_before(code, off - 1 if esc else off), re.I) and SQL_SCHEDULE.search(strip_comments_keep_strings(decode_literal(lit, esc))):
+            return True
+    return depth < 40 and any(body_schedules(b, depth + 1) for _, b in inner)
 
 
 def scheduled_files(repo):
@@ -701,8 +718,7 @@ def scheduled_files(repo):
         elif re.fullmatch(r'\.github/workflows/[^/]+\.ya?ml', f):
             hit = WORKFLOW_SCHEDULE.search(text)
         elif f.endswith('.sql'):
-            code, bodies = sql_lex(text, keep_idents=True)
-            hit = SQL_SCHEDULE.search(code) or any(body_schedules(b) for _, b in bodies)
+            hit = body_schedules(text)
         elif re.search(r'\.([cm]?[jt]sx?|py|sh)$', f) or re.search(r'(^|/)Dockerfile$', f):
             hit = CODE_SCHEDULE.search(text) or re.search(r'\bcrontab\b', text)
         elif re.search(r'\.(ya?ml|jsonc?|toml)$', f):
@@ -1089,10 +1105,15 @@ def is_partial_mark(m, pkg='B02'):
         return False
     if re.match(r'(?i:NOT|NO|NONE|NEVER)\b|নয়|নয়|নেই|নাই|না(?![\u0980-\u09ff])', lead):
         return False
-    if re.search(r'(?i:\b(?:NOT|NO)\s+PARTIAL\b|\bnothing\b|\bno\s+(?:part|work|B-?\d)|\bnot\s+(?:involved|needed|affected)\b|\buntouched\b'
-                 r'|\bnone\b)|আংশিক\s*(?:নয়|নয়|না)|কিছু\s*নেই', rest):
+    if re.search(r'(?i:\b(?:NOT|NO)\s+PARTIAL\b)|আংশিক\s*(?:নয়|নয়|না)', rest):
         return False
-    later = ['B%02d' % int(n) for n in re.findall(r'(?<![A-Za-z0-9])[Bb]-?(\d{1,2})(?!\d)', rest) if int(n) <= 12 and int(n) > ORDER.get(pkg, 0)]
+    # ninth review: the mark needs one clause that names a later package and does not negate it ("B03 adds posting" yes; "B03 adds
+    # nothing", "no B03 part", "B03 untouched / not involved" no); negations in other clauses ("nothing else changes in B02") are fine
+    later = []
+    for clause in re.split(r'[;,()]|\s[—–-]\s|।', rest):
+        named = [int(n) for n in re.findall(r'(?<![A-Za-z0-9])[Bb]-?(\d{1,2})(?!\d)', clause) if ORDER.get(pkg, 0) < int(n) <= 12]
+        if named and not re.search(r'(?i:\b(?:nothing|none|untouched|no|not|never)\b)|কিছু\s*নেই|নেই|নয়|নয়', clause):
+            later += named
     return bool(later) and is_real_text(rest)
 
 
@@ -1636,6 +1657,23 @@ def self_test():
     except BaseException as e:  # noqa: BLE001
         got = 'crash: %s' % type(e).__name__
     cases.append(('Z4 deeply nested bodies are no crash', got in ('ok', 'GateError'), got, 'ok or GateError'))
+    # ninth review (4cf2533), failing first
+    for text in ('PARTIAL: B03 adds GL posting; nothing else changes in B02', 'PARTIAL: B03 adds the approval step; none of the B02 screens change',
+                 'PARTIAL: B03 adds posting; B02 order data stays untouched', 'PARTIAL: B05 adds stock reservation; B03 not involved',
+                 'আংশিক: B03 এ পোস্টিং যোগ হবে, এখন লেজারে কিছু নেই'):
+        case('AA1 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
+    for label, text in (('a seed label "Rename to ..."', "INSERT INTO s2.p (id) SELECT 1 WHERE 'Rename to a new account name' IS NOT NULL;"),
+                        ('a seed label "Set schema defaults"', "INSERT INTO s2.p (id) SELECT 1 WHERE 'Set schema defaults' IS NOT NULL;"),
+                        ('a body message "rename to"', "CREATE FUNCTION s2.m() RETURNS text LANGUAGE plpgsql AS $$ DECLARE msg text := 'Please rename to a unique code'; BEGIN RETURN msg; END $$;"),
+                        ('an ASSERT message', "CREATE FUNCTION s2.a(n int) RETURNS void LANGUAGE plpgsql AS $$ BEGIN ASSERT n > 0, 'Drop table guard failed'; END $$;"),
+                        ('a dollar-quoted RAISE text that reads as SQL', "CREATE FUNCTION s2.r() RETURNS void LANGUAGE plpgsql AS $$ BEGIN RAISE NOTICE $m$drop table s2.q refused$m$; END $$;")):
+        case('AA2 A2 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/002_b.sql', t), (P, []))
+    case('AA2 A2 a variable named message hides no removal', 'admission', 'B03',
+         lambda m, d: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', "CREATE TABLE s2.q (id int);\nDO $$ DECLARE message text; BEGIN message = 'DROP TABLE s2.q'; EXECUTE message; END $$;")), (B, ['A2']))
+    for label, text in (('a pg_cron schedule string in a body', "DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname='pg_cron') THEN EXECUTE format('SELECT cron.schedule(%L, %L, %L)', 'close-day', '5 0 * * *', 'CALL s2.close_day()'); END IF; END $$;"),
+                        ('CREATE EXTENSION pg_cron in an EXECUTE string', "DO $$ BEGIN EXECUTE 'CREATE EXTENSION IF NOT EXISTS pg_cron'; END $$;"),
+                        ('a top-level helper string scheduling a job', "SELECT run_sql('SELECT cron.schedule(''x'', ''0 0 * * *'', ''SELECT 1'')');")):
+        case('AA3 A7 %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/009_job.sql', t), (B, ['A7']))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
