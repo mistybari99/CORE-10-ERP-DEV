@@ -491,6 +491,32 @@ def decode_literal(lit, esc):
     return lit
 
 
+def text_before(code, off):
+    """The last 60 characters of code before off, trailing whitespace (blanked comments included) skipped: linear in that space only."""
+    i = off
+    while i > 0 and code[i - 1].isspace():
+        i -= 1
+    return code[max(0, i - 60):i]
+
+
+def body_unreadable(body):
+    """True when a function or DO body holds a table removal or a DROP/ALTER the check cannot read (seventh review: judged like the top
+    level, so a 'DROP' or 'ALTER' value inside the body, an enum label or a CASE branch, is data, while a string that is a DROP/ALTER
+    statement for EXECUTE is not). Nested bodies are read the same way; a body the lexer cannot read counts as unreadable."""
+    lits = []
+    try:
+        code, inner = sql_lex(body, strings=lits)
+    except GateError:
+        return True
+    if REMOVALS.search(code) or ddl_unreadable(code):
+        return True
+    for _, lit, esc in lits:
+        content = strip_comments_keep_strings(decode_literal(lit, esc))
+        if any(DDL_STRING.match(seg) and ddl_unreadable(seg) for seg in content.split(';')):
+            return True
+    return any(body_unreadable(b) for _, b in inner)
+
+
 def ddl_unreadable(text):
     """True when a body (or a top-level statement string) holds DDL that may remove a table and cannot be read exactly. RAISE and
     ASSERT messages are prose. Inside ALTER TABLE only RENAME TO and SET SCHEMA remove a table (ALTER col / DROP col / DROP IDENTITY
@@ -558,13 +584,11 @@ def sql_tables(texts):
         for m in PSQL_META.finditer(code):
             problems.append('%s:%d: a psql meta-command (%s) the check cannot follow' % (f, line(m.start()), m.group(0).strip()))
         for off, lit, esc in strings:
-            before = code[max(0, off - 4000):off].rstrip()
-            if esc:
-                before = before[:-1].rstrip()
+            before = text_before(code, off - 1 if esc else off)
             content = strip_comments_keep_strings(decode_literal(lit, esc))
-            if re.search(r'\b(?:DO|AS)$', before, re.I):
-                # sixth review: a single-quoted DO or function body is a body like a dollar-quoted one
-                if ANY_CREATE_TABLE.search(content) or REMOVALS.search(content) or ddl_unreadable(content):
+            if re.search(r'\b(?:DO|AS)$|\bDO\s+LANGUAGE\s+\S+$', before, re.I):
+                # sixth and seventh reviews: a single-quoted DO (also DO LANGUAGE x '...') or function body is a body like a dollar-quoted one
+                if ANY_CREATE_TABLE.search(content) or body_unreadable(content):
                     problems.append('%s:%d: a quoted function or DO body with a CREATE/DROP/RENAME the check cannot place' % (f, line(off)))
                 continue
             if re.search(r'\bIS$', before, re.I):
@@ -578,7 +602,7 @@ def sql_tables(texts):
                 problems.append('%s:%d: a CREATE TABLE inside a function or DO body' % (f, line(off)))
             # fourth review: a function body runs when it is called, not where it is defined, and EXECUTE builds statements from
             # pieces; so a table removal inside any body, or a DROP/ALTER whose object type is not written out, cannot be placed
-            if REMOVALS.search(body) or ddl_unreadable(body):
+            if body_unreadable(body):
                 problems.append('%s:%d: a DROP/RENAME/SET SCHEMA inside a function or DO body (the check cannot tell when or what it removes)' % (f, line(off)))
         for m in REMOVALS.finditer(code):
             events.append((m.start(), 1, m))
@@ -958,7 +982,7 @@ def _exit(pkg, master, repo):
             m = marks.get(wf)
             # reviews R5 and 2: the value is the marker, a separator and a real statement of what is partial ("PARTIAL — B03 adds the
             # rest"); "NOT PARTIAL", a bare "PARTIAL", "PARTIALLY? no" and a negated statement are not partial marks
-            if not is_partial_mark(m):
+            if not is_partial_mark(m, pkg):
                 f.append('%s (owner %s, packages %s) is not marked partial' % (wf, own, '/'.join(required)))
     checks.append(check('E2', 'cross-package workflows marked partial', f, cross_package_workflows=len(cross)))
 
@@ -1011,8 +1035,9 @@ REENTRY_FIELDS = ('re_entry', 're_entry_condition', 'reentry')
 LABEL_FIELDS = ('id', 'action', 'task_id', 'name')
 
 
-def is_partial_mark(m):
-    """'PARTIAL' (any case) or 'আংশিক', a separator, then a real statement that is not a negation (second review)."""
+def is_partial_mark(m, pkg='B02'):
+    """'PARTIAL' (any case) or 'আংশিক', a separator, then a real statement that is not a negation and names a later package than pkg
+    (second and seventh reviews: "PARTIAL — B03 adds the rest"; "PARTIAL: complete in B02" or "done in this package" is no mark)."""
     if not isinstance(m, str):
         return False
     hit = re.fullmatch(r'(?:(?i:PARTIAL)|আংশিক)\s*[:：—–-]\s*(.+)', m.strip(), re.S)
@@ -1025,9 +1050,10 @@ def is_partial_mark(m):
         return False
     if re.match(r'(?i:NOT|NO|NONE|NEVER)\b|নয়|নয়|নেই|নাই|না(?![\u0980-\u09ff])', lead):
         return False
-    if re.search(r'(?i:\b(?:NOT|NO)\s+PARTIAL\b)|আংশিক\s*(?:নয়|নয়|না)', rest):
+    if re.search(r'(?i:\b(?:NOT|NO)\s+PARTIAL\b|\bnothing\s+(?:for|in|left)\b|\bno\s+(?:part|work)\b)|আংশিক\s*(?:নয়|নয়|না)', rest):
         return False
-    return is_real_text(rest)
+    later = [x.upper() for x in re.findall(r'(?<![A-Za-z0-9])B(?:0\d|1[0-2])(?!\d)', rest, re.I) if ORDER[x.upper()] > ORDER.get(pkg, 0)]
+    return bool(later) and is_real_text(rest)
 
 
 def has_held(s):
@@ -1534,6 +1560,17 @@ def self_test():
                         ('psql \\set variable', "CREATE TABLE s2.q (id int);\n\\set d DROP\n:d TABLE s2.q;")):
         case('X4 A2 %s' % label, 'admission', 'B03',
              lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', t)), (B, ['A2']))
+    # seventh review (b53ca08), failing first
+    for label, text in (('DO LANGUAGE plpgsql with a quoted body', "CREATE TABLE s2.q (id int);\nDO LANGUAGE plpgsql 'BEGIN DROP TABLE s2.q; END';"),
+                        ('DO LANGUAGE plpgsql with an E-quoted body', "CREATE TABLE s2.q (id int);\nDO LANGUAGE plpgsql E'BEGIN\\n DROP TABLE s2.q;\\nEND';")):
+        case('Y1 A2 %s' % label, 'admission', 'B03',
+             lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', t)), (B, ['A2']))
+    for label, text in (('a DROP label in a plpgsql body', "CREATE FUNCTION s2.fee(m text) RETURNS int LANGUAGE plpgsql AS $$BEGIN IF m = 'DROP' THEN RETURN 1; END IF; RETURN 0; END$$;"),
+                        ('an ALTER label in a CASE', "CREATE FUNCTION s2.k(k text) RETURNS int LANGUAGE sql AS $$ SELECT CASE k WHEN 'SEW' THEN 7 WHEN 'ALTER' THEN 2 ELSE 3 END $$;"),
+                        ('a label in a single-quoted body', "CREATE FUNCTION s2.l() RETURNS text LANGUAGE sql AS 'SELECT ''Drop-off point''::text';")):
+        case('Y2 A2 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/002_b.sql', t), (P, []))
+    for text in ('PARTIAL: complete in B02', 'PARTIAL: false (complete in B02)', 'PARTIAL: complete — nothing for B03', 'PARTIAL: done in this package'):
+        case('Y3 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
