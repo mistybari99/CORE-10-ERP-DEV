@@ -364,3 +364,42 @@ Deferred (cosmetic):
   `c10_definer` could pre-claim a decision (denial of service only; a decision is never used twice). Hardening: a deferred constraint
   trigger that checks the named record exists.
 - **E-M047-01 (closed by a test only):** the support suite's platform mode now covers a 045 resume of tenant C. Tenant C holds an ACTIVE FREE term from the native 044 writers. It is resumed with a tenant-specific ResumeTenant grant, a review registered after the suspension by neither actor, and one reconciliation. After the resume, the REVERSIBLE platform-branch grant answers ACTIVE_GRANT again without being re-issued and has no revocation row. The TERMINAL one stays REVOKED and keeps its single revocation row. No product code changed. The strict gate `support_platform_branch_postgres` is re-pinned.
+
+## 11. Staff authority core: owner bootstrap, AddMember, GrantAuthority, RevokeAuthority (migration 048, slice A, Owner decision C10-DEC-0012)
+
+Local and synthetic only: 048 is not applied to Protected DEV or any hosted database and needs its own release approval.
+Database only: no HTTP route, runtime adapter or UI is added. MC04 rulings 2026-12-07 09:17 (R-02, R-03, R-04, R-05) are applied.
+
+* **H1 (slice A part):** every slice-A writer and the bootstrap leg refuse the compatibility stage (no provider key pinned) with
+  `55000 HELD: provider-signed subject binding is not configured`; once a key is pinned the 040 per-transaction binding is required.
+* **Owner bootstrap inside ProvisionTenant (FG-01, R-05, R-01 = গ):** the first owner's membership at the tenant root, its delegable root
+  ALLOW grants and one GRANT revision per grant commit in the same transaction as the INDEPENDENT provisioning record, or nothing commits.
+  The default set is the fixed B02 administrative set (`iam.grantable_action.first_owner_default`: GrantAuthority, RevokeAuthority,
+  AddMember, approval_settings.read/propose/withdraw). খ stays a setting: the tenant's bootstrap principal may record its own list before
+  provisioning (`api.choose_first_owner_actions`; monetary actions refused). An inactive principal is refused (`first_owner_ineligible`).
+* **AddMember (R-05):** a typed membership writer; a membership is never an action authorization.
+* **GrantAuthority (FG-03, R-02 reduced slice):** effect ALLOW/DENY, verified subject and current member grantee, exact registered action,
+  tenant-root scope, live interval, cap with typed currency (only on monetary actions), delegable, parent lineage, authority revision,
+  immutable receipt. No self-grant. Unsupported narrowing (record selector, field lists, competency, context rule, scope below the tenant
+  root) is HELD with the complete request preserved in a versioned change scope (`CR-B02-048/authority/v1`). A delegation must come from the
+  parent's holder, stay within the parent's action, scope, interval, currency and cap, and is always ALLOW; DENY is never delegable.
+* **RevokeAuthority (FG-04):** reason required; the whole unrevoked subtree is revoked at one instant with one REVOKE revision per grant.
+* **Native revision epoch producer (FG-02):** the 014 insert hold is lifted only for `c10_definer`, only for the next gap-free epoch of the
+  (tenant, scope). Every other writer still gets 55000.
+* **R-03 interim registry:** `iam.grantable_action` (typed kind + exact allowlisted handler, written only by the migration owner). Unknown,
+  HELD (SuspendTenant tenant-administrator branch, Q-1 = ক), handler-missing and drifted actions are refused by name.
+* **R-04 graph lock:** every writer takes the tenant authority barrier (exclusive) before it reads any grant, ancestor, scope, membership
+  or revision; involved grants are row-locked in id order; live checks hold the shared side. 009's SERIALIZABLE requirement is kept
+  unchanged for every writer except the restricted definer, which runs the same cycle and bound checks under the lock in READ COMMITTED.
+  The suite proves revoke-vs-delegation, reader-vs-revoke, two concurrent delegations and retry on another connection.
+
+Disclosed, not hidden:
+- **D-1:** delegated grants are stored and bounded but still answer UNRESOLVED_DELEGATION until the scoped resolver (slice C); capped grants
+  answer UNRESOLVED_CURRENCY until the native amount proof (H3, slices E/H).
+- **D-2:** grants are written at the TENANT root scope only; lower scopes are HELD until slice C (R-08).
+- **D-3:** a tenant that already has a membership when it is provisioned gets no bootstrap leg; the absence of `iam.owner_bootstrap` records it.
+- **D-4:** the initial entitlement is unchanged (044 subscription transition).
+- **D-5:** the allowlist covers tenant-side handlers in 034–048; TransitionCapabilityAssignment stays MONETARY until slice E; platform
+  capabilities are never tenant-grantable.
+
+Evidence: `tests/b02-staff-authority-postgres.mjs` (receipt gate `staff_authority_postgres`, exact).
