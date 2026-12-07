@@ -2203,30 +2203,31 @@ def _support_fail(msg):
 
 
 def migration_tables(texts):
-    """{schema.table: (file, line)} for the tables the migrations leave created, in file order. Comments are blanked (line numbers kept),
-    so a commented-out statement creates nothing; DROP TABLE removes a table."""
-    import re
-    out = {}
-    ddl = re.compile(r'\b(?:CREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)'
-                     r'|DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([^;]+))', re.I)
-    for f in sorted(texts):
-        t = re.sub(r'/\*.*?\*/', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), texts[f], flags=re.S)
-        t = re.sub(r'--[^\n]*', '', t)
-        for m in ddl.finditer(t):
-            if m.group(1):
-                out[m.group(1).lower()] = (f, t.count('\n', 0, m.start()) + 1)
-            else:
-                for n in re.findall(r'[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*', m.group(2), re.I):
-                    out.pop(n.lower(), None)
-    return out
+    """{schema.table: (file, line)} for the tables the migrations leave created, read by tools/package_gate.py sql_tables (the one SQL
+    reader of both gates): comments, strings and function bodies create nothing; DROP TABLE, ALTER TABLE .. RENAME TO / SET SCHEMA and
+    DROP SCHEMA remove tables. Anything it cannot read exactly (a quoted or unqualified CREATE TABLE, FOREIGN/TEMP, SELECT .. INTO,
+    a CREATE TABLE inside a body, a file name the migration chain refuses, an unterminated quote) fails the check (second review)."""
+    import sys
+    from pathlib import Path
+    tools = str(Path(__file__).resolve().parent)
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import package_gate
+    try:
+        created, problems = package_gate.sql_tables(texts)
+    except package_gate.GateError as e:
+        _support_fail('migrations cannot be read: %s' % e)
+    if problems:
+        _support_fail('migrations the check cannot read exactly: ' + '; '.join(problems))
+    return created
 
 
 def check_support_tables(storage, texts, master_tables, exists):
     created = migration_tables(texts)
     sec = storage.get('support_tables') if isinstance(storage, dict) else None
-    tables = sec.get('tables') if isinstance(sec, dict) else None
-    if not isinstance(tables, dict):
-        tables = {}
+    if not isinstance(sec, dict) or not isinstance(sec.get('tables'), dict):
+        _support_fail('governance/storage-sources.json has no support_tables.tables object')
+    tables = sec['tables']
     unlisted = sorted(n for n in created if n not in master_tables and n not in tables)
     if unlisted:
         _support_fail('%d table(s) created by migrations are neither Master tables nor listed: %s' % (len(unlisted), ', '.join(unlisted)))
@@ -2249,10 +2250,12 @@ def check_support_tables(storage, texts, master_tables, exists):
             _support_fail(n + ' has no package or no synthetic/test flag')
         if not (isinstance(e['writers'], list) and e['writers']) or (e['sole_writer'] is not None and e['sole_writer'] not in e['writers']):
             _support_fail(n + ' writers are missing, or its sole writer is not among them')
+        if e['sole_writer'] is not None and len(e['writers']) != 1:
+            _support_fail('%s names a sole writer but lists %d writers' % (n, len(e['writers'])))
         if e['sole_writer'] is None and not (isinstance(e.get('writer_note'), str) and e['writer_note'].strip()):
             _support_fail(n + ' has no sole writer and no writer_note saying why')
-        if not (isinstance(e['tests'], list) and e['tests']) or any(not exists(t) for t in e['tests']):
-            _support_fail(n + ' has no covering test, or names a test file that does not exist')
+        if not (isinstance(e['tests'], list) and e['tests']) or any(not (isinstance(t, str) and t.startswith('tests/') and exists(t)) for t in e['tests']):
+            _support_fail(n + ' has no covering test, or names a test that is not an existing file under tests/')
         if 'mc04_review' in e and not (isinstance(e['mc04_review'], str) and e['mc04_review'].strip()):
             _support_fail(n + ' has an empty mc04_review mark')
     return True
@@ -2295,6 +2298,19 @@ def _support_self_test(storage, texts, master, exists):
         'no_writer': refused(lambda s: s['tables'][some].__setitem__('writers', [])),
         'section_missing': refused(lambda s: s.clear()),
         'count_wrong': refused(lambda s: s.__setitem__('count', 0)),
+        # second review of 843ce45 (failing first): CREATE TABLE forms the check must not miss, and record rules
+        'quoted_identifier': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE TABLE "zz"."x" (id int);')),
+        'half_quoted': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE TABLE zz."x" (id int);')),
+        'unqualified_under_search_path': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'SET search_path=zz;\nCREATE TABLE x (id int);')),
+        'comment_trick': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', '-- note /* x\nCREATE TABLE zz.y (id int);\n-- */')),
+        'foreign_table': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE FOREIGN TABLE zz.f (id int) SERVER s;')),
+        'select_into': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'SELECT 1 AS id INTO zz.s;')),
+        'dynamic_create': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', "DO $d$ BEGIN EXECUTE format('CREATE TABLE zz.%I (id int)', 'd'); END $d$;")),
+        'rename_listed': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'ALTER TABLE %s RENAME TO renamed;' % some)),
+        'set_schema_listed': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'ALTER TABLE %s SET SCHEMA other;' % some)),
+        'drop_in_a_string_is_not_a_drop': not refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', "COMMENT ON TABLE %s IS 'DROP TABLE %s';" % (some, some))),
+        'sole_writer_with_two_writers': refused(lambda s: s['tables'][some].update(writers=['a.one', 'a.two'], sole_writer='a.one')),
+        'test_outside_tests': refused(lambda s: s['tables'][some].__setitem__('tests', ['README.md'])),
     }
     bad = [k for k, ok in cases.items() if not ok]
     if bad:

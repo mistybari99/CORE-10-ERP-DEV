@@ -49,10 +49,10 @@
   "support_tables": {
     "record": "Owner instruction 2026-12-07 (ক), recorded verbatim by the Lead (sha256 caf4854cf91ca353e7668ff1acc830fa97172af80714c6a4575ecc34d3554795)",
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
-    "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only; tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
+    "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
     "count": 42,
-    "mc04_review_count": 21,
+    "mc04_review_count": 22,
     "tables": {
       "foundation.synthetic_isolation_marker": {
         "migration": "migrations/039_synthetic_isolation_guard.sql",
@@ -258,15 +258,17 @@
         ],
         "package": "B02",
         "writers": [
-          "api.register_action"
+          "api.register_action",
+          "src/settings-lifecycle-postgres.ts:31"
         ],
-        "sole_writer": "api.register_action",
+        "sole_writer": null,
         "synthetic_or_test_only": false,
         "tests": [
           "tests/restricted-runtime-postgres.mjs",
           "tests/settings-workflow-postgres.mjs"
         ],
-        "mc04_review": "second action registry? overlaps iam.grantable_action.subject_kind (048) for the same action keys"
+        "mc04_review": "second action registry? overlaps iam.grantable_action.subject_kind (048) for the same action keys; second writer: the TypeScript adapter src/settings-lifecycle-postgres.ts:31 also inserts it",
+        "writer_note": "two writers: the database function api.register_action and the TypeScript PostgreSQL adapter (src/settings-lifecycle-postgres.ts:31) that inserts the same table directly; MC04 to rule which one is the single writer"
       },
       "pol.approval_origination_receipt": {
         "migration": "migrations/027_approval_settings_and_origination_state.sql",
@@ -283,8 +285,7 @@
         "writer_note": "Trusted server adapter (no SQL api function)",
         "synthetic_or_test_only": false,
         "tests": [
-          "tests/approval-state-postgres.mjs",
-          "tests/native-approval-origination.test.mjs"
+          "tests/approval-state-postgres.mjs"
         ],
         "mc04_review": "second command-receipt store? per-step receipt with idempotency_key/command_digest alongside T/272 ops.command_receipt"
       },
@@ -305,8 +306,7 @@
         "writer_note": "Trusted server adapter (no SQL api function)",
         "synthetic_or_test_only": false,
         "tests": [
-          "tests/approval-state-postgres.mjs",
-          "tests/native-approval-origination.test.mjs"
+          "tests/approval-state-postgres.mjs"
         ],
         "mc04_review": "stage projection (REGISTERED/PUBLISHED/ADOPTED) of facts the Master keeps in T/315 pol.registered_definition and T/314 pol.policy_version"
       },
@@ -319,9 +319,10 @@
         ],
         "package": "B02",
         "writers": [
-          "api.settings_append"
+          "api.settings_append",
+          "src/approval-settings-postgres.ts:32"
         ],
-        "sole_writer": "api.settings_append",
+        "sole_writer": null,
         "synthetic_or_test_only": false,
         "tests": [
           "tests/approval-state-postgres.mjs",
@@ -329,7 +330,8 @@
           "tests/settings-authority-postgres.mjs",
           "tests/settings-workflow-postgres.mjs"
         ],
-        "mc04_review": "second audit chain? its own hash chain beside T/30 aud.audit_record"
+        "mc04_review": "second audit chain? its own hash chain beside T/30 aud.audit_record; second writer: the TypeScript adapter src/approval-settings-postgres.ts:32 also inserts it",
+        "writer_note": "two writers: the database function api.settings_append and the TypeScript PostgreSQL adapter (src/approval-settings-postgres.ts:32) that inserts the same table directly; MC04 to rule which one is the single writer"
       },
       "pol.approval_settings_version": {
         "migration": "migrations/027_approval_settings_and_origination_state.sql",
@@ -342,9 +344,10 @@
         ],
         "package": "B02",
         "writers": [
-          "api.settings_append"
+          "api.settings_append",
+          "src/approval-settings-postgres.ts:28"
         ],
-        "sole_writer": "api.settings_append",
+        "sole_writer": null,
         "synthetic_or_test_only": false,
         "tests": [
           "tests/approval-state-postgres.mjs",
@@ -354,7 +357,8 @@
           "tests/settings-authority-postgres.mjs",
           "tests/settings-workflow-postgres.mjs"
         ],
-        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G"
+        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G; second writer: the TypeScript adapter src/approval-settings-postgres.ts:28 also inserts it",
+        "writer_note": "two writers: the database function api.settings_append and the TypeScript PostgreSQL adapter (src/approval-settings-postgres.ts:28) that inserts the same table directly; MC04 to rule which one is the single writer"
       },
       "pol.effect_enforcement": {
         "migration": "migrations/035_policy_lifecycle_and_enforcement.sql",
@@ -435,16 +439,18 @@
         ],
         "package": "B02",
         "writers": [
-          "api.adopt_settings"
+          "api.adopt_settings",
+          "src/settings-lifecycle-postgres.ts:62"
         ],
-        "sole_writer": "api.adopt_settings",
+        "sole_writer": null,
         "synthetic_or_test_only": false,
         "tests": [
           "tests/restricted-runtime-postgres.mjs",
           "tests/settings-e2e-provider.mjs",
           "tests/settings-workflow-postgres.mjs"
         ],
-        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G"
+        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G; second writer: the TypeScript adapter src/settings-lifecycle-postgres.ts:62 also inserts it",
+        "writer_note": "two writers: the database function api.adopt_settings and the TypeScript PostgreSQL adapter (src/settings-lifecycle-postgres.ts:62) that inserts the same table directly; MC04 to rule which one is the single writer"
       },
       "pol.settings_publication": {
         "migration": "migrations/032_settings_policy_linkage.sql",
@@ -457,9 +463,10 @@
         ],
         "package": "B02",
         "writers": [
-          "api.publish_settings"
+          "api.publish_settings",
+          "src/settings-lifecycle-postgres.ts:48"
         ],
-        "sole_writer": "api.publish_settings",
+        "sole_writer": null,
         "synthetic_or_test_only": false,
         "tests": [
           "tests/remediation-postgres.mjs",
@@ -467,7 +474,8 @@
           "tests/settings-e2e-provider.mjs",
           "tests/settings-workflow-postgres.mjs"
         ],
-        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G"
+        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G; second writer: the TypeScript adapter src/settings-lifecycle-postgres.ts:48 also inserts it",
+        "writer_note": "two writers: the database function api.publish_settings and the TypeScript PostgreSQL adapter (src/settings-lifecycle-postgres.ts:48) that inserts the same table directly; MC04 to rule which one is the single writer"
       },
       "pol.settings_termination": {
         "migration": "migrations/035_policy_lifecycle_and_enforcement.sql",
@@ -566,10 +574,11 @@
           "api.provision_independent_tenant"
         ],
         "sole_writer": "api.provision_independent_tenant",
-        "synthetic_or_test_only": false,
+        "synthetic_or_test_only": true,
         "tests": [
           "tests/b02-staff-authority-postgres.mjs"
-        ]
+        ],
+        "synthetic_note": "migrations/044_platform_commercial_lifecycle.sql header line 12: every 044 platform writer and reviewer needs a grant classified under the live synthetic marker; an operational root or grant is refused"
       },
       "sas.plan_publication": {
         "migration": "migrations/044_platform_commercial_lifecycle.sql",
@@ -585,10 +594,11 @@
           "api.publish_platform_plan"
         ],
         "sole_writer": "api.publish_platform_plan",
-        "synthetic_or_test_only": false,
+        "synthetic_or_test_only": true,
         "tests": [
           "tests/b02-commercial-lifecycle-postgres.mjs"
-        ]
+        ],
+        "synthetic_note": "migrations/044_platform_commercial_lifecycle.sql header line 12: every 044 platform writer and reviewer needs a grant classified under the live synthetic marker; an operational root or grant is refused"
       },
       "sas.platform_command_review": {
         "migration": "migrations/044_platform_commercial_lifecycle.sql",
@@ -605,11 +615,12 @@
           "api.review_platform_command"
         ],
         "sole_writer": "api.review_platform_command",
-        "synthetic_or_test_only": false,
+        "synthetic_or_test_only": true,
         "tests": [
           "tests/b02-commercial-lifecycle-postgres.mjs"
         ],
-        "mc04_review": "second platform review store? same role as T/415 sas.platform_activation_review (independent review binding an exact payload digest)"
+        "mc04_review": "second platform review store? same role as T/415 sas.platform_activation_review (independent review binding an exact payload digest)",
+        "synthetic_note": "migrations/044_platform_commercial_lifecycle.sql header line 12: every 044 platform writer and reviewer needs a grant classified under the live synthetic marker; an operational root or grant is refused"
       },
       "sas.platform_subscription_renewal": {
         "migration": "migrations/044_platform_commercial_lifecycle.sql",
@@ -626,10 +637,11 @@
           "api.renew_platform_subscription"
         ],
         "sole_writer": "api.renew_platform_subscription",
-        "synthetic_or_test_only": false,
+        "synthetic_or_test_only": true,
         "tests": [
           "tests/b02-tenant-suspension-postgres.mjs"
-        ]
+        ],
+        "synthetic_note": "migrations/044_platform_commercial_lifecycle.sql header line 12: every 044 platform writer and reviewer needs a grant classified under the live synthetic marker; an operational root or grant is refused"
       },
       "sas.platform_support_consent": {
         "migration": "migrations/047_platform_support_branch.sql",
@@ -648,7 +660,8 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b02-support-site-close-postgres.mjs"
-        ]
+        ],
+        "mc04_review": "possible second consent store next to T/55 com.consent_record (C/125 RecordConsent)"
       },
       "sas.platform_support_consent_withdrawal": {
         "migration": "migrations/047_platform_support_branch.sql",
@@ -806,10 +819,11 @@
           "api.transition_platform_subscription"
         ],
         "sole_writer": "api.transition_platform_subscription",
-        "synthetic_or_test_only": false,
+        "synthetic_or_test_only": true,
         "tests": [
           "tests/b02-tenant-suspension-postgres.mjs"
-        ]
+        ],
+        "synthetic_note": "migrations/044_platform_commercial_lifecycle.sql header line 12: every 044 platform writer and reviewer needs a grant classified under the live synthetic marker; an operational root or grant is refused"
       },
       "sas.support_access_audit": {
         "migration": "migrations/038_site_and_support_lifecycle.sql",
@@ -940,8 +954,8 @@
           "sas.record_trust_classification",
           "migration 039 backfill"
         ],
-        "sole_writer": "sas.record_trust_classification",
-        "writer_note": "AFTER INSERT trigger on sas.platform_root_trust_record, sas.platform_trust_key and sas.platform_authority_grant; 039 backfilled existing rows as operational",
+        "sole_writer": null,
+        "writer_note": "two writers: the AFTER INSERT trigger function sas.record_trust_classification on sas.platform_root_trust_record, sas.platform_trust_key and sas.platform_authority_grant, and the one-time backfill of migration 039 that classified the rows existing then as operational",
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b02-isolation-guard-postgres.mjs",

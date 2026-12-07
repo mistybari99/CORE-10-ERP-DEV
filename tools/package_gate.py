@@ -19,28 +19,39 @@ ADMISSION <pkg> fails when (Owner items 1-7):
   A1 a predecessor (DAG depends_on) has no exit receipt: package_exit is not true, or package_gate.exit_receipt has no commit that is
      the current commit or an ancestor of it, or evidence that is not a file at HEAD (or a Drive receipt link), or the predecessor's
      own EXIT check (below) does not pass at the current commit;
-  A2 a table of this package has a foreign key to a table of an EARLIER package that no migration has created (comments ignored,
-     DROP TABLE honoured), and no decision;
+  A2 a table of this package has a foreign key to a table of an EARLIER package that no migration has created, and no decision.
+     Comments, strings and function bodies create nothing; DROP TABLE, ALTER TABLE .. RENAME TO / SET SCHEMA and DROP SCHEMA remove
+     tables wherever they appear; a CREATE TABLE the parser cannot read exactly, a SELECT .. INTO, a CREATE inside a body and a file
+     name the migration chain refuses are findings (fail closed);
   A3 a foreign key goes to a LATER (or unrouted) package's table that does not exist yet, and neither the Lane C register (an FE row
-     whose disposition is a decision: no PROPOSED/AWAIT word, and a HELD one with its re-entry) nor the admission record holds a
+     whose disposition is in its accepted form, e.g. "CLOSED_OPTIONAL_LINK APPROVED C10-DEC-nnnn", and a HELD one with a real
+     re-entry) nor the admission record holds a
      disposition. Only a register snapshot equal to the pinned Lane C register (REGISTER_SNAPSHOT_SHA256) is read;
   A4 a record of the carried list (downstream_admission_preconditions items due at or before this package) has no state. The
-     predecessor's list is always read; a successor copy that drops any of its records fails (DAP-R2);
-  A5 the exit-gate parts, the DoD clauses or the command test list are not prepared in advance;
+     predecessor's list is always read and wins; a successor copy that drops any of its records or changes its due package fails
+     (DAP-R2);
+  A5 the exit-gate parts, the DoD clauses or the command test list are not prepared in advance (a test list is a non-empty list of
+     real names: no placeholder, no empty or one-letter name);
   A6 there is no Owner approval Decision ID (C10-DEC-nnnn);
   A7 a mandatory rule is not ON (security, tenant isolation, truthful accounting, synthetic only, external connections off, no unauthorized
-     schedule), or a workflow file at the current commit has a schedule that no Owner decision authorizes.
+     schedule), or a product file at the current commit declares a schedule (judged by file kind: workflow YAML, SQL code outside
+     comments, JS/TS/Python/shell code, YAML/JSON/TOML config) that no Owner decision authorizes.
 EXIT <pkg> fails when:
   E1 a part of the exit gate has no evidence in the current commit (each named file exists at HEAD; the evidence commit is HEAD or an
      ancestor of it);
-  E2 a workflow that spans this package and a later one is not marked partial (the value starts with "PARTIAL" or "আংশিক");
-  E3 a HELD item has no re-entry condition: every item of a 'held'/'held_ids' list, every object whose state, status, class,
-     milestone or disposition carries the word HELD, the DAG held contracts, and this package's HELD rows of the Lane C register.
+  E2 a workflow that spans this package and a later one is not marked partial: the value is "PARTIAL" or "আংশিক", a separator
+     (: or a dash) and a real statement of what comes later; a negation ("NOT PARTIAL", "আংশিক নয়"), a bare marker or a placeholder
+     is no mark;
+  E3 a HELD item has no real re-entry condition (a placeholder such as TBD or AWAIT_DECISION is none). Items: every string or object
+     in a list under a key containing 'held', every object with HELD or স্থগিত in one of its own text fields, every other text with
+     HELD or স্থগিত (keyed by its path; list positions carry the element's id, so duplicates never collapse), the DAG held contracts,
+     and this package's HELD rows of the Lane C register.
 
-DECISIONS. The gate only checks that a decision exists. A record is decided when it has a non-empty 'state' that is not a proposal or an
-open question (PROPOSED, AWAIT..., PENDING, OPEN, TBD, UNDECIDED, UNKNOWN, DRAFT) and either 'evidence' or, for a deferral state
-(DEFERRED, HELD, NOT_APPLICABLE), a non-empty 'reason'. So a record deferred with its reason passes. Malformed governance is a tool
-error (exit 2), never a pass.
+DECISIONS. The gate only checks that a decision exists. A record is decided when its 'state' is exactly one accepted word (DECIDED_STATES
+or a deferral DEFERRED/HELD/NOT_APPLICABLE), optionally followed by its C10-DEC id; every other word (PROPOSED, AWAIT_DECISION,
+NEEDS_OWNER_FLAG, TODO, IN_REVIEW, Bengali "proposed" ...) is not. A decided state needs real 'evidence'; a deferral needs a real
+'reason' (not a placeholder). So a record deferred with its reason passes. Malformed governance (a governance file or section of the
+wrong shape) is a tool error (exit 2), never a crash and never a pass.
 
 RECORD SHAPE (governance/<pkg>.json; nothing here creates it):
   "package_gate": {
@@ -54,7 +65,7 @@ RECORD SHAPE (governance/<pkg>.json; nothing here creates it):
                   "mandatory_controls": {"SECURITY": "ON", ...},
                   "authorized_schedules": {"<workflow file>": "C10-DEC-nnnn"}},
     "exit": {"exit_gate_evidence": {"<pkg>-EG-nn": {"evidence": ["<path at HEAD>"], "commit": "<sha>"}},
-             "workflows": {"<WF-ID>": "PARTIAL: ..."},
+             "workflows": {"<WF-ID>": "PARTIAL: <what a later package adds>"},
              "held_reentry": {"<held key>": "<condition>"}},
     "exit_receipt": {"commit": "<sha>", "evidence": ["..."]}}
   <decision> = {"state": "...", "evidence": "..."} or {"state": "DEFERRED|HELD|NOT_APPLICABLE", "reason": "..."}
@@ -90,18 +101,27 @@ MANDATORY_CONTROLS = {
     'EXTERNAL_CONNECTIONS_OFF': 'external connections off (বাইরের সংযোগ OFF)',
     'NO_UNAUTHORIZED_SCHEDULE': 'no unauthorized schedule (অনুমতিহীন schedule নেই)',
 }
-PARTIAL_MARKERS = ('PARTIAL', 'আংশিক')
-# A state or disposition carrying any of these words is a proposal or an open question, never a decision (review R1/R2 of 245b128).
-NON_DECISION = re.compile(r'(?:^|[^A-Z])(PROPOSED|PROPOSAL|AWAIT[A-Z_]*|PENDING|OPEN|TBD|UNDECIDED|UNKNOWN|DRAFT)(?:$|[^A-Z])')
+# What counts as a decision (second review of 843ce45): a state is ONE accepted word, optionally followed by its Decision ID; a Lane C FE
+# disposition is one accepted disposition word, optionally APPROVED/ACCEPTED and a Decision ID. Every other word (PROPOSED,
+# AWAIT_DECISION, NEEDS_OWNER_FLAG, TODO, IN_REVIEW, Bengali text ...) is not a decision. Free text (a reason, a re-entry condition, a
+# test name) must not be a placeholder.
+DECIDED_STATES = ('DONE', 'PASS', 'PASSED', 'VERIFIED', 'ACCEPTED', 'APPROVED', 'CLOSED', 'RESOLVED', 'IMPLEMENTED', 'MERGED',
+                  'COMPLETE', 'COMPLETED', 'DECIDED', 'SATISFIED')
+STATE_FORM = re.compile(r'(%s)(?: C10-DEC-\d{4})?' % '|'.join(DECIDED_STATES + DEFER_STATES))
+DISPOSITION_FORM = re.compile(r'(CLOSED_OPTIONAL_LINK|PULL_FORWARD|REROUTE|HELD|NOT_APPLICABLE|DEFERRED)(?: (?:APPROVED|ACCEPTED))?(?: C10-DEC-\d{4})?')
+PLACEHOLDER_TOKENS = re.compile(r'(?:^|[^A-Z])(TBD|TBA|TODO|UNDECIDED|UNKNOWN|TO_BE_DECIDED|NOT_DECIDED|AWAIT[A-Z_]*|NEEDS_[A-Z_]+)(?:$|[^A-Z])')
+PLACEHOLDER_BN = ('প্রস্তাবিত', 'অনির্ধারিত', 'সিদ্ধান্ত বাকি')
 HELD_WORD = re.compile(r'(?:^|[^A-Z])HELD(?:$|[^A-Z])')
+HELD_BN = 'স্থগিত'
 # The Lane C register snapshot that governance/B02.json carries; equal to tools/b02_gates.py DAP_SNAPSHOT_SHA256. A snapshot with any
 # other digest gives no credit (A3).
 REGISTER_SNAPSHOT_SHA256 = 'b0a1e3790543c26c224de7a0c40da75a8b95e07811bdb669cd3756189d24cb3e'
-# Schedules anywhere in the product (A7): workflow schedule keys in any YAML form, cron trigger lists (wrangler toml/json), cron jobs
-# in SQL or code (pg_cron, node-cron), Kubernetes CronJobs. Tests, docs and governance hold no runnable schedule and are not read.
+# Schedules in product files (A7), judged by the kind of file. Tests, docs and governance hold no runnable schedule and are not read.
 WORKFLOW_SCHEDULE = re.compile(r'''(?:^|[\s{,\[])["']?schedule["']?\s*:''', re.M)
-CRON_PATTERNS = (re.compile(r'''["']?crons?["']?\s*[:=]\s*\[''', re.I), re.compile(r'\bcron\s*\.\s*schedule', re.I),
-                 re.compile(r'\bpg_cron\b', re.I), re.compile(r'''\bkind\s*:\s*["']?CronJob\b'''))
+SQL_SCHEDULE = re.compile(r'\bcron\s*\.\s*(?:schedule\w*|job)\b|\bCREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?"?pg_cron\b', re.I)
+CODE_SCHEDULE = re.compile(r'\bcron\s*\.\s*schedule\s*\(|\bDeno\s*\.\s*cron\s*\(|\bnew\s+CronJob\s*\(|\bschedule\s*\.\s*every\s*\('
+                           r'|\bscheduled\s*\(\s*(?:event|controller)|\bconfig\s*=\s*\{[^}]*\bschedule\s*:')
+CONFIG_SCHEDULE = re.compile(r'''["']?crons?["']?\s*[:=]\s*\[\s*["']|^\s*schedule\s*=\s*["']|\bkind\s*:\s*["']?CronJob\b''', re.M | re.I)
 
 # Source files of the extract, by basename, with their sha256. The DAG, table and command pins equal governance/B02.json selected_sources.
 SOURCE_PINS = {
@@ -277,42 +297,208 @@ def governance(repo, pkg):
     if text is None:
         return None
     try:
-        return json.loads(text)
+        g = json.loads(text)
     except ValueError as e:
         raise GateError('governance/%s.json is not JSON: %s' % (pkg, e))
+    if not isinstance(g, dict):
+        raise GateError('malformed governance: governance/%s.json is not a JSON object' % pkg)
+    return g
 
 
-def strip_sql_comments(text):
-    """Remove block and line comments, so a commented-out statement creates nothing (review R4)."""
-    return re.sub(r'--[^\n]*', ' ', re.sub(r'/\*.*?\*/', ' ', text, flags=re.S))
+def sql_lex(text):
+    """Split SQL into (code, bodies): code is the text with comments, string literals and dollar-quoted bodies blanked (newlines kept, so
+    offsets keep their line numbers; quoted identifiers stay); bodies is [(offset, body text with its comments blanked, strings kept)].
+    Raises GateError on an unterminated comment, string, quoted identifier or body."""
+    out, bodies, i, n = list(text), [], 0, len(text)
+
+    def blank(a, b):
+        for k in range(a, b):
+            if out[k] != '\n':
+                out[k] = ' '
+    while i < n:
+        c = text[i]
+        if text.startswith('--', i):
+            j = text.find('\n', i)
+            j = n if j < 0 else j
+            blank(i, j)
+            i = j
+        elif text.startswith('/*', i):
+            depth, j = 1, i + 2
+            while depth and j < n:
+                if text.startswith('/*', j):
+                    depth, j = depth + 1, j + 2
+                elif text.startswith('*/', j):
+                    depth, j = depth - 1, j + 2
+                else:
+                    j += 1
+            if depth:
+                raise GateError('unterminated block comment')
+            blank(i, j)
+            i = j
+        elif c == "'":
+            esc = i > 0 and text[i - 1] in 'eE' and (i < 2 or not (text[i - 2].isalnum() or text[i - 2] == '_'))
+            j = i + 1
+            while True:
+                if j >= n:
+                    raise GateError('unterminated string literal')
+                if esc and text[j] == '\\':
+                    j += 2
+                    continue
+                if text[j] == "'":
+                    if text.startswith("''", j):
+                        j += 2
+                        continue
+                    break
+                j += 1
+            blank(i, j + 1)
+            i = j + 1
+        elif c == '$' and not (i > 0 and (text[i - 1].isalnum() or text[i - 1] == '_')):
+            m = re.match(r'\$([A-Za-z_][A-Za-z0-9_]*)?\$', text[i:])
+            if not m:
+                i += 1
+                continue
+            tag = m.group(0)
+            j = text.find(tag, i + len(tag))
+            if j < 0:
+                raise GateError('unterminated dollar-quoted body ' + tag)
+            bodies.append((i, strip_comments_keep_strings(text[i + len(tag):j])))
+            blank(i, j + len(tag))
+            i = j + len(tag)
+        elif c == '"':
+            j = i + 1
+            while True:
+                if j >= n:
+                    raise GateError('unterminated quoted identifier')
+                if text[j] == '"':
+                    if text.startswith('""', j):
+                        j += 2
+                        continue
+                    break
+                j += 1
+            i = j + 1
+        else:
+            i += 1
+    return ''.join(out), bodies
 
 
-TABLE_NAME = r'([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)'
-TABLE_DDL = re.compile(r'\b(?:CREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?' + TABLE_NAME + r'|DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([^;]+))', re.I)
+def strip_comments_keep_strings(text):
+    """Blank -- and /* */ comments of a body but keep its strings (EXECUTE 'DROP TABLE ...' runs)."""
+    out, i, n, quote = list(text), 0, len(text), None
+    while i < n:
+        if quote:
+            if text[i] == quote:
+                quote = None
+            i += 1
+        elif text[i] in '\'"':
+            quote = text[i]
+            i += 1
+        elif text.startswith('--', i):
+            j = text.find('\n', i)
+            j = n if j < 0 else j
+            for k in range(i, j):
+                out[k] = ' '
+            i = j
+        elif text.startswith('/*', i):
+            j = text.find('*/', i + 2)
+            j = n if j < 0 else j + 2
+            for k in range(i, j):
+                if out[k] != '\n':
+                    out[k] = ' '
+            i = j
+        else:
+            i += 1
+    return ''.join(out)
+
+
+IDENT = r'(?:[a-z_][a-z0-9_$]*|"(?:[^"]|"")+")'
+QNAME = IDENT + r'(?:\s*\.\s*' + IDENT + r')?'
+ANY_CREATE_TABLE = re.compile(r'\bCREATE\s+(?:(?:GLOBAL|LOCAL|TEMP|TEMPORARY|UNLOGGED|FOREIGN)\s+)*TABLE\b', re.I)
+PLAIN_CREATE_TABLE = re.compile(r'CREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)(?=[\s(])', re.I)
+SELECT_INTO = re.compile(r'\bSELECT\b[^;]*?\bINTO\b', re.I)
+REMOVALS = re.compile(r'\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?P<drop>[^;]+)'
+                      r'|\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?P<alter>' + QNAME + r')\s+(?:RENAME\s+TO|SET\s+SCHEMA)\b'
+                      r'|\bDROP\s+SCHEMA\s+(?:IF\s+EXISTS\s+)?(?P<schema>[^;]+)', re.I)
+
+
+def norm_name(raw):
+    parts = re.findall(IDENT, raw.strip(), re.I)
+    return '.'.join(p[1:-1].replace('""', '"') if p.startswith('"') else p.lower() for p in parts)
+
+
+def sql_tables(texts):
+    """({schema.table: (file, line)}, problems) for the migrations in file order: the tables left created. Comments, strings and function
+    bodies create nothing; DROP TABLE, ALTER TABLE .. RENAME TO / SET SCHEMA and DROP SCHEMA remove tables wherever they appear (top
+    level or a body), so a removal is never missed. Problems: a CREATE TABLE this parser cannot read exactly (quoted, unqualified,
+    FOREIGN/TEMP), a top-level SELECT ... INTO, a CREATE TABLE inside a body (EXECUTE), a file name the migration chain refuses."""
+    created, problems = {}, []
+    for f in sorted(texts):
+        if not re.fullmatch(r'migrations/\d{3}_[a-z0-9_]+\.sql', f):
+            problems.append('%s: not a migration file name the chain accepts (NNN_name.sql)' % f)
+        code, bodies = sql_lex(texts[f])
+
+        def line(off, code=code):
+            return code.count('\n', 0, off) + 1
+        events = []
+        for m in ANY_CREATE_TABLE.finditer(code):
+            pm = PLAIN_CREATE_TABLE.match(code, m.start())
+            if pm:
+                events.append((m.start(), 0, '%s.%s' % (pm.group(1).lower(), pm.group(2).lower())))
+            else:
+                problems.append('%s:%d: a CREATE TABLE the check cannot read exactly (quoted, unqualified, FOREIGN or TEMP)' % (f, line(m.start())))
+        for m in SELECT_INTO.finditer(code):
+            problems.append('%s:%d: a top-level SELECT ... INTO creates a table the check cannot read' % (f, line(m.start())))
+        for off, body in bodies:
+            if ANY_CREATE_TABLE.search(body):
+                problems.append('%s:%d: a CREATE TABLE inside a function or DO body' % (f, line(off)))
+        for m in REMOVALS.finditer(code):
+            events.append((m.start(), 1, m))
+        for off, body in bodies:
+            for m in REMOVALS.finditer(body):
+                events.append((off, 1, m))
+        for off, kind, x in sorted(events, key=lambda e: (e[0], e[1])):
+            if kind == 0:
+                created[x] = (f, line(off))
+                continue
+            if x.group('drop'):
+                gone = {norm_name(n) for n in re.sub(r'\b(CASCADE|RESTRICT)\b', '', x.group('drop'), flags=re.I).split(',')}
+            elif x.group('alter'):
+                gone = {norm_name(x.group('alter'))}
+            else:
+                schemas = {norm_name(n) for n in re.sub(r'\b(CASCADE|RESTRICT)\b', '', x.group('schema'), flags=re.I).split(',')}
+                gone = {t for t in created if t.split('.')[0] in schemas}
+            for t in gone:
+                created.pop(t, None)
+    return created, problems
+
+
+def migration_texts(repo):
+    return {f: repo.read(f) for f in repo.files if re.fullmatch(r'migrations/[^/]+\.sql', f)}
 
 
 def created_tables(repo):
-    """Tables that exist after the migrations at HEAD run in order: comments ignored, a DROP TABLE removes a table."""
-    out = set()
-    for f in sorted(repo.files):
-        if re.fullmatch(r'migrations/\d{3}_[a-z0-9_]+\.sql', f):
-            for m in TABLE_DDL.finditer(strip_sql_comments(repo.read(f))):
-                if m.group(1):
-                    out.add('%s.%s' % (m.group(1).lower(), m.group(2).lower()))
-                else:
-                    out -= {'%s.%s' % (a.lower(), b.lower()) for a, b in re.findall(TABLE_NAME, m.group(3), re.I)}
-    return out
+    """Tables left created by the migrations at HEAD (sql_tables); a CREATE the parser cannot read counts as not created (fail closed)."""
+    return set(sql_tables(migration_texts(repo))[0])
 
 
 def scheduled_files(repo):
-    """Every product file at HEAD that declares a schedule (review R3)."""
+    """Every product file at HEAD that declares a schedule, judged by the kind of file (review R3 and the second review)."""
     out = []
     for f in sorted(repo.files):
-        if f == 'tools/package_gate.py' or f.split('/')[0] in ('tests', 'docs', 'governance') or f.endswith('.md') \
-                or not re.search(r'(\.(ya?ml|jsonc?|toml|sql|[cm]?[jt]s|py|sh)|(^|/)Dockerfile)$', f):
+        if f == 'tools/package_gate.py' or f.split('/')[0] in ('tests', 'docs', 'governance') or f.endswith('.md'):
             continue
         text = repo.read(f) or ''
-        if (re.search(r'\.ya?ml$', f) and WORKFLOW_SCHEDULE.search(text)) or any(p.search(text) for p in CRON_PATTERNS):
+        if re.fullmatch(r'\.github/workflows/[^/]+\.ya?ml', f):
+            hit = WORKFLOW_SCHEDULE.search(text)
+        elif f.endswith('.sql'):
+            code, bodies = sql_lex(text)
+            hit = SQL_SCHEDULE.search(code) or any(SQL_SCHEDULE.search(b) for _, b in bodies)
+        elif re.search(r'\.([cm]?[jt]sx?|py|sh)$', f) or re.search(r'(^|/)Dockerfile$', f):
+            hit = CODE_SCHEDULE.search(text) or re.search(r'\bcrontab\b', text)
+        elif re.search(r'\.(ya?ml|jsonc?|toml)$', f):
+            hit = CONFIG_SCHEDULE.search(text)
+        else:
+            hit = None
+        if hit:
             out.append(f)
     return out
 
@@ -321,8 +507,22 @@ def snapshot_digest(snap):
     return hashlib.sha256(json.dumps(snap, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest()
 
 
-def is_decision_word(text):
-    return isinstance(text, str) and bool(text.strip()) and not NON_DECISION.search(text.upper())
+def is_real_text(text):
+    """A non-empty text that is not a placeholder (TBD, TODO, AWAIT..., NEEDS_..., '-', '?', Bengali 'proposed'/'undecided')."""
+    if not isinstance(text, str) or text.strip().strip('.') in ('', '-', '?', 'N/A', 'NA'):
+        return False
+    return not PLACEHOLDER_TOKENS.search(text.upper()) and not any(w in text for w in PLACEHOLDER_BN)
+
+
+def is_decided_disposition(row):
+    d = row.get('disposition') if isinstance(row, dict) else None
+    if not (isinstance(d, str) and DISPOSITION_FORM.fullmatch(d.strip())):
+        return False
+    return not d.strip().startswith('HELD') or is_real_text(row.get('re_entry'))
+
+
+def is_test_list(v):
+    return isinstance(v, list) and bool(v) and all(is_real_text(x) and len(x.strip()) >= 3 for x in v)
 
 
 # ------------------------------------------------------------------ helpers
@@ -338,12 +538,12 @@ def decided(v):
         return 'no decision'
     if not isinstance(v, dict) or not isinstance(v.get('state'), str) or not v['state'].strip():
         return 'no state'
-    if not is_decision_word(v['state']):
-        return 'state %r is not a decision' % v['state']
-    if v['state'].strip().split()[0].upper() in DEFER_STATES:
-        return None if isinstance(v.get('reason'), str) and v['reason'].strip() else 'deferred without a reason'
+    if not STATE_FORM.fullmatch(v['state'].strip()):
+        return 'state %r is not a decision (one of %s, optionally with its C10-DEC id)' % (v['state'], '/'.join(DECIDED_STATES + DEFER_STATES))
+    if v['state'].strip().split()[0] in DEFER_STATES:
+        return None if is_real_text(v.get('reason')) else 'deferred without a reason'
     ev = v.get('evidence')
-    return None if (isinstance(ev, str) and ev.strip()) or (isinstance(ev, list) and ev and all(isinstance(x, str) and x.strip() for x in ev)) else 'no evidence'
+    return None if is_real_text(ev) or (isinstance(ev, list) and ev and all(is_real_text(x) for x in ev)) else 'no evidence'
 
 
 def first_package(text):
@@ -394,14 +594,15 @@ def check(cid, title, findings, **counts):
 
 
 # ------------------------------------------------------------------ admission
-def admission(pkg, master, repo):
+def _admission(pkg, master, repo):
     if pkg not in master['packages'] or ORDER[pkg] < 3:
         raise GateError('admission is checked for B03..B12 only, not ' + str(pkg))
     P = master['packages'][pkg]
     gov = governance(repo, pkg)
     req = section(gov, 'package_gate', 'admission')
     absent = [] if req else ['no admission request: governance/%s.json %s' % (pkg, 'has no package_gate.admission' if gov else 'does not exist')]
-    owner, made = owner_of(master), created_tables(repo)
+    owner = owner_of(master)
+    made, sql_problems = sql_tables(migration_texts(repo))
     checks = []
 
     f = []
@@ -443,6 +644,8 @@ def admission(pkg, master, repo):
         why = decided(dec.get(target))
         if why:
             f.append('%s (%s, needed by %s) is not created and has %s' % (target, owner[target], ', '.join(sorted(need[target])), why))
+    # second review: a migration the parser cannot read exactly fails closed, never counted as creating or not creating
+    f += ['migrations: ' + x for x in sql_problems]
     checks.append(check('A2', 'earlier tables this package depends on', f, earlier_tables_not_created=len(need)))
 
     f, n, fe_disp = [], 0, {}
@@ -455,8 +658,8 @@ def admission(pkg, master, repo):
             snap.update(s.get('FE') or {})
     for fe, (src, cols, target) in master['fe_edges'].items():
         row = snap.get(fe) or {}
-        # review R1: a disposition is a decision only when it carries no proposal word; a deferral (HELD) also needs its re-entry
-        if is_decision_word(row.get('disposition')) and (not HELD_WORD.search(row['disposition'].upper()) or is_decision_word(row.get('re_entry'))):
+        # reviews R1 and 2: a disposition is a decision only in its accepted form; a deferral (HELD) also needs a real re-entry
+        if is_decided_disposition(row):
             fe_disp[(src, cols, target)] = fe
     dec = req.get('forward_fk_dispositions') or {}
     for src in P['tables']:
@@ -480,8 +683,14 @@ def admission(pkg, master, repo):
         lost = sorted(k for k in theirs if own and k not in own)
         if lost:
             f.append('governance/%s.json carried list drops %d record(s) of %s: %s' % (pkg, len(lost), d, ', '.join(lost)))
-        items.update(theirs)
+        # second review: a successor copy may not move a predecessor record's due package (postponing it past this admission)
+        moved = sorted(k for k in theirs if k in own and own[k] != theirs[k])
+        if moved:
+            f.append('governance/%s.json carried list changes the due package of %d record(s) of %s: %s' % (
+                pkg, len(moved), d, ', '.join('%s (%s -> %s)' % (k, theirs[k], own[k]) for k in moved)))
     items.update(own)
+    for d in P['depends_on']:
+        items.update(carried_items(section(governance(repo, d), 'downstream_admission_preconditions')))
     if not items:
         f.append('no carried list: downstream_admission_preconditions is in neither governance/%s.json nor its predecessors' % pkg)
     due = sorted(k for k, p in items.items() if p and ORDER[p] <= ORDER[pkg])
@@ -494,14 +703,14 @@ def admission(pkg, master, repo):
     f = []
     plan = req.get('exit_gate_plan') or {}
     for pid, text in gate_parts(pkg, P['exit_gate']):
-        if not (isinstance(plan.get(pid), dict) and plan[pid].get('tests')):
+        if not (isinstance(plan.get(pid), dict) and is_test_list(plan[pid].get('tests'))):
             f.append('exit gate part %s has no planned tests: %s' % (pid, text))
     dod = req.get('dod_plan') or {}
     bad = ['%s (%s)' % (i, decided(dod.get(i))) for i in master['dod_ids'] if decided(dod.get(i))]
     if bad:
         f.append('DoD clauses not prepared: ' + ', '.join(bad))
     tests = req.get('command_tests') or {}
-    bad = [a for a in P['actions'] if not (isinstance(tests.get(a), list) and tests[a])]
+    bad = [a for a in P['actions'] if not is_test_list(tests.get(a))]
     if bad:
         f.append('%d of %d commands have no test list: %s' % (len(bad), len(P['actions']), ', '.join(bad)))
     checks.append(check('A5', 'exit gate, DoD and command test lists prepared', absent + f,
@@ -525,7 +734,7 @@ def admission(pkg, master, repo):
 
 
 # ------------------------------------------------------------------ exit
-def exit_(pkg, master, repo):
+def _exit(pkg, master, repo):
     if pkg not in master['packages'] or ORDER[pkg] < 2:
         raise GateError('exit is checked for B02..B12 only, not ' + str(pkg))
     P = master['packages'][pkg]
@@ -554,8 +763,9 @@ def exit_(pkg, master, repo):
         if pkg in required and any(ORDER[r] > ORDER[pkg] for r in required):
             cross.append(wf)
             m = marks.get(wf)
-            # review R5: the value must START with the marker ("NOT PARTIAL" is not partial)
-            if not (isinstance(m, str) and any(m.strip().upper().startswith(x) if x.isascii() else m.strip().startswith(x) for x in PARTIAL_MARKERS)):
+            # reviews R5 and 2: the value is the marker, a separator and a real statement of what is partial ("PARTIAL — B03 adds the
+            # rest"); "NOT PARTIAL", a bare "PARTIAL", "PARTIALLY? no" and a negated statement are not partial marks
+            if not is_partial_mark(m):
                 f.append('%s (owner %s, packages %s) is not marked partial' % (wf, own, '/'.join(required)))
     checks.append(check('E2', 'cross-package workflows marked partial', f, cross_package_workflows=len(cross)))
 
@@ -569,42 +779,96 @@ def exit_(pkg, master, repo):
             if pkg in src.split('/') and HELD_WORD.search(str(r.get(field, '')).upper()):
                 held[rid] = r.get('re_entry')
     re_entry = rec.get('held_reentry') or {}
+    if not isinstance(re_entry, dict):
+        raise GateError('malformed governance: package_gate.exit.held_reentry is not an object')
     for k in sorted(held):
-        cond = re_entry.get(k) or held[k]
-        if not (isinstance(cond, str) and cond.strip()):
+        cond = re_entry.get(k) if is_real_text(re_entry.get(k)) else held[k]
+        if not is_real_text(cond):
             f.append('HELD item without a re-entry condition: ' + k)
     checks.append(check('E3', 'HELD items have re-entry conditions', f, held_items=len(held)))
     return report('exit', pkg, repo, checks)
 
 
-HELD_FIELDS = ('state', 'status', 'class', 'milestone', 'disposition')
+def _guarded(fn, pkg, master, repo):
+    """A governance record of the wrong shape (a list where an object belongs, a number where a text belongs) is a tool error (exit 2),
+    never a crash and never a PASS (second review)."""
+    try:
+        return fn(pkg, master, repo)
+    except GateError:
+        raise
+    except (AttributeError, KeyError, TypeError, IndexError) as e:
+        raise GateError('malformed governance for %s: %s: %s' % (pkg, type(e).__name__, e))
+
+
+def admission(pkg, master, repo):
+    return _guarded(_admission, pkg, master, repo)
+
+
+def exit_(pkg, master, repo):
+    return _guarded(_exit, pkg, master, repo)
+
+
 REENTRY_FIELDS = ('re_entry', 're_entry_condition', 'reentry')
+LABEL_FIELDS = ('id', 'action', 'task_id', 'name')
+
+
+def is_partial_mark(m):
+    """'PARTIAL' (any case) or 'আংশিক', a separator, then a real statement that is not a negation (second review)."""
+    if not isinstance(m, str):
+        return False
+    hit = re.fullmatch(r'(?:(?i:PARTIAL)|আংশিক)\s*[:：—–-]\s*(.+)', m.strip(), re.S)
+    if not hit:
+        return False
+    rest = hit.group(1).strip()
+    return is_real_text(rest) and not re.match(r'(?i:NOT|NO)\b|নয়|না\b|না$', rest)
+
+
+def has_held(s):
+    return isinstance(s, str) and (bool(HELD_WORD.search(s.upper())) or HELD_BN in s)
 
 
 def held_items(gov):
-    """Every HELD item the governance file records (review R6): strings in any 'held'/'held_ids' list, and every object whose state,
-    status, class, milestone or disposition carries the word HELD (ACTIVATION_HELD, RESIDUAL_HELD_IF_UNAPPROVED, "HELD B-14 ..."). The
-    Lane C register snapshot is read separately, filtered to this package. Keyed by the list item or by the object's path."""
+    """Every HELD item the governance file records (second review: wherever it is written). Walks the whole file except the Lane C
+    register snapshot (read separately, filtered to this package) and the package_gate section (the records this gate reads):
+    - a string in a list under a key containing 'held' is an item (top-level 'held' keeps the string itself as its key);
+    - an object with HELD or স্থগিত in one of its own string fields is one item, whose condition is its re_entry field;
+    - any other string carrying HELD or স্থগিত is an item keyed by its path.
+    List positions are labelled by the element's id/action/task_id/name when it has one, so duplicates never collapse."""
     out = {}
 
-    def walk(o, path):
+    def label(o, i):
         if isinstance(o, dict):
+            name = next((o[k] for k in LABEL_FIELDS if isinstance(o.get(k), str) and o[k].strip()), None)
+            if name:
+                return '%d:%s' % (i, name)
+        return str(i)
+
+    def put(key, cond):
+        k, n = key, 2
+        while k in out:
+            k, n = '%s#%d' % (key, n), n + 1
+        out[k] = cond
+
+    def walk(o, path, under_held=False, item=False):
+        if isinstance(o, dict):
+            own = [k for k, v in o.items() if k not in REENTRY_FIELDS and has_held(v)]
+            if path and (own or item):
+                cond = next((o[k] for k in REENTRY_FIELDS if isinstance(o.get(k), str)), None)
+                put('.'.join(path), cond)
             for k, v in o.items():
-                if k == 'register_snapshot':
+                if (not path and k in ('register_snapshot', 'package_gate')) or k == 'register_snapshot' or k in own or k in REENTRY_FIELDS:
                     continue
-                p = path + [str(k)]
-                if k in ('held', 'held_ids') and isinstance(v, list):
-                    for h in v:
-                        out[str(h) if k == 'held' and not path else 'held_id:' + '.'.join(p) + ':' + str(h)] = None
-                    continue
-                walk(v, p)
-            if path and any(isinstance(o.get(k), str) and HELD_WORD.search(o[k].upper()) for k in HELD_FIELDS):
-                cond = next((o[k] for k in REENTRY_FIELDS if isinstance(o.get(k), str) and o[k].strip()), None)
-                name = next((o[k] for k in ('id', 'action', 'task_id') if isinstance(o.get(k), str) and o[k].strip()), None)
-                out['.'.join(path[:-1] + [name]) if name and path[-1].isdigit() else '.'.join(path)] = cond
+                walk(v, path + [str(k)], 'held' in str(k).lower())
         elif isinstance(o, list):
             for i, v in enumerate(o):
-                walk(v, path + [str(i)])
+                if under_held and isinstance(v, str):
+                    put(v if path == ['held'] else '.'.join(path + [str(i)]) + ':' + v, None)
+                else:
+                    walk(v, path + [label(v, i)], under_held, under_held and isinstance(v, dict))
+        elif has_held(o) and path:
+            put('.'.join(path), None)
+    if not isinstance(gov, dict):
+        raise GateError('malformed governance: the file is not a JSON object')
     walk(gov, [])
     return out
 
@@ -670,9 +934,9 @@ def _fixture():
         'earlier_table_decisions': {'s2.q': {'state': 'DEFERRED', 'reason': 'built in slice later; FK added then'}},
         'forward_fk_dispositions': {'s3.a.y_id->s4.y': {'state': 'NOT_APPLICABLE', 'reason': 'optional link, closed'}},
         'carried_records': {k: dict(ok) for k in ('C900', 'C901', 'AP-90', 'FE-901')},
-        'exit_gate_plan': {'B03-EG-01': {'tests': ['t1']}, 'B03-EG-02': {'tests': ['t2']}},
+        'exit_gate_plan': {'B03-EG-01': {'tests': ['tests/one.mjs']}, 'B03-EG-02': {'tests': ['tests/two.mjs']}},
         'dod_plan': {'1': dict(ok), '2': {'state': 'NOT_APPLICABLE', 'reason': 'no UI'}},
-        'command_tests': {'DoA': ['t1'], 'DoB': ['t2']},
+        'command_tests': {'DoA': ['tests/one.mjs'], 'DoB': ['tests/two.mjs']},
         'mandatory_controls': {k: 'ON' for k in MANDATORY_CONTROLS}}}}
     files = {'governance/B02.json': b02, 'governance/B03.json': b03, 'tests/e.mjs': 'x',
              'migrations/001_a.sql': 'CREATE TABLE s2.p (id int); CREATE TABLE IF NOT EXISTS s4.z (id int);',
@@ -687,7 +951,7 @@ def _repin(m, d):
 
 
 def _run(gate, pkg, m, files, ancestors=('a' * 40,)):
-    text = {k: (json.dumps(v) if isinstance(v, dict) else v) for k, v in files.items()}
+    text = {k: (json.dumps(v) if isinstance(v, (dict, list)) else v) for k, v in files.items()}
     r = (admission if gate == 'admission' else exit_)(pkg, m, FakeRepo(text, ancestors))
     return r['status'], sorted(c['id'] for c in r['checks'] if not c['ok'])
 
@@ -741,7 +1005,7 @@ def self_test():
     case('E1 evidence file not in the current commit', 'exit', 'B02', lambda m, d: d.pop('tests/e.mjs'), (B, ['E1']))
     case('E1 evidence commit not an ancestor', 'exit', 'B02', lambda m, d: None, (B, ['E1']), ancestors=())
     case('E2 cross-package workflow not marked partial', 'exit', 'B02', lambda m, d: ext(d)['workflows'].pop('WF-SPAN'), (B, ['E2']))
-    case('E2 Bengali marker accepted, single-package workflow free', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'আংশিক'), (P, []))
+    case('E2 Bengali marker accepted, single-package workflow free', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'আংশিক: B03 অংশ পরে'), (P, []))
     case('E3 governance HELD item without re-entry', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].pop('writers'), (B, ['E3']))
     case('E3 held contract without re-entry', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].pop('held_contract:HeldThing@v1'), (B, ['E3']))
     case('E3 register HELD row with empty re-entry', 'exit', 'B02',
@@ -788,6 +1052,61 @@ def self_test():
          lambda m, d: b02(d)['package_gate']['exit']['workflows'].pop('WF-SPAN'), (B, ['A1']))
     case('R7 A1 receipt evidence must exist at the current commit', 'admission', 'B03',
          lambda m, d: b02(d)['package_gate']['exit_receipt'].__setitem__('evidence', ['no/such/file.md']), (B, ['A1']))
+    # second review (843ce45), failing first
+    case('S1 A4 a successor copy cannot postpone a predecessor record', 'admission', 'B03',
+         lambda m, d: d['governance/B03.json'].__setitem__('downstream_admission_preconditions', dict(
+             copy.deepcopy(b02(d)['downstream_admission_preconditions']),
+             before_b03_admission={'records': [{'id': 'C901', 'needed_before': 'B11'}], 'approved_proposals': [{'id': 'AP-90', 'needed_before': 'later'}]}))
+         or [adm(d)['carried_records'].pop(k) for k in ('C901', 'AP-90')], (B, ['A4']))
+    for label, state in (('NEEDS_OWNER_FLAG', 'NEEDS_OWNER_FLAG'), ('TODO', 'TODO'), ('Bengali proposed', 'প্রস্তাবিত'), ('IN_REVIEW', 'IN_REVIEW')):
+        case('S4 A4 state %s is not a decision' % label, 'admission', 'B03',
+             lambda m, d, state=state: adm(d)['carried_records'].__setitem__('C901', {'state': state, 'evidence': 'tests/e.mjs'}), (B, ['A4']))
+    for label, text in (('Bengali negation', 'আংশিক নয় — B02-তেই সম্পূর্ণ'), ('PARTIALLY? no', 'PARTIALLY? no: fully complete'), ('bare marker', 'PARTIAL')):
+        case('S2 E2 %s is not partial' % label, 'exit', 'B02', lambda m, d, text=text: ext(d)['workflows'].__setitem__('WF-SPAN', text), (B, ['E2']))
+    case('S2 E2 marker with its later part passes', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'PARTIAL — B03 adds the rest'), (P, []))
+    case('S3 E3 a placeholder re-entry is no condition', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].__setitem__('writers', 'TBD'), (B, ['E3']))
+    case('S3 E3 AWAIT_DECISION re-entry is no condition', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].__setitem__('writers', 'AWAIT_DECISION'), (B, ['E3']))
+    case('S3 E3 HELD in any field', 'exit', 'B02', lambda m, d: b02(d).__setitem__('x', {'items': [{'id': 'X1', 'decision': 'HELD until B05'}]}), (B, ['E3']))
+    case('S3 E3 a held_actions list', 'exit', 'B02', lambda m, d: b02(d).__setitem__('held_actions', ['ChangeEntitlement']), (B, ['E3']))
+    case('S3 E3 Bengali held', 'exit', 'B02', lambda m, d: b02(d).__setitem__('x', {'note': 'ফ্র্যাঞ্চাইজ কাজ স্থগিত'}), (B, ['E3']))
+    case('S3 E3 HELD inside free text of a record', 'exit', 'B02',
+         lambda m, d: b02(d).__setitem__('owner_decision_ap', {'approved': 'AP-01 RT-2 franchise actions HELD; phased exit'}), (B, ['E3']))
+    case('S3 E3 duplicate ids do not hide a missing re-entry', 'exit', 'B02',
+         lambda m, d: b02(d).__setitem__('x', {'items': [{'id': 'X1', 'state': 'HELD'}, {'id': 'X1', 'state': 'HELD', 're_entry': 'B05 admission'}]}), (B, ['E3']))
+    for label, fname, text in (('line comment hiding a block opener', 'migrations/002_b.sql', 'CREATE TABLE s2.q (id int);\n-- legacy /* note\nDROP TABLE s2.q;\n-- */'),
+                               ('rename', 'migrations/002_b.sql', 'CREATE TABLE s2.q (id int);\nALTER TABLE s2.q RENAME TO q_old;'),
+                               ('set schema', 'migrations/002_b.sql', 'CREATE TABLE s2.q (id int);\nALTER TABLE IF EXISTS s2.q SET SCHEMA old;'),
+                               ('drop schema cascade', 'migrations/002_b.sql', 'CREATE TABLE s2.q (id int);\nDROP SCHEMA s2 CASCADE;'),
+                               ('create inside a function body', 'migrations/002_b.sql', "CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $f$ CREATE TABLE s2.q (id int) $f$;"),
+                               ('create inside a string', 'migrations/002_b.sql', "COMMENT ON SCHEMA s2 IS 'CREATE TABLE s2.q (id int)';"),
+                               ('drop in a file the name filter skipped', 'migrations/0005_r.sql', 'DROP TABLE s2.p;')):
+        case('S5 A2 %s' % label, 'admission', 'B03',
+             (lambda m, d, f=fname, t=text: d.__setitem__(f, t)) if 'skipped' in label else
+             (lambda m, d, f=fname, t=text: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__(f, t))), (B, ['A2']))
+    case('S7 A5 placeholder test list', 'admission', 'B03', lambda m, d: adm(d)['exit_gate_plan'].__setitem__('B03-EG-02', {'tests': 'TBD'}), (B, ['A5']))
+    case('S7 A5 empty test name', 'admission', 'B03', lambda m, d: adm(d)['command_tests'].__setitem__('DoB', ['']), (B, ['A5']))
+    for label, fname, text in (('Deno.cron', 'src/job.ts', "Deno.cron('nightly', '0 0 * * *', () => {});"),
+                               ('npm CronJob', 'src/job.mjs', "new CronJob('0 0 * * *', run).start();"),
+                               ('cron.job insert', 'migrations/009_job.sql', "INSERT INTO cron.job (schedule, command) VALUES ('0 0 * * *', 'SELECT 1');"),
+                               ('pg_cron extension', 'migrations/009_job.sql', 'CREATE EXTENSION IF NOT EXISTS pg_cron;'),
+                               ('netlify schedule', 'netlify.toml', '[functions."nightly"]\nschedule = "@daily"\n')):
+        case('S8 A7 %s' % label, 'admission', 'B03', lambda m, d, f=fname, t=text: d.__setitem__(f, t), (B, ['A7']))
+    for label, fname, text in (('a SQL comment naming pg_cron', 'migrations/009_c.sql', '-- pg_cron is not used; no cron.schedule here\nSELECT 1;'),
+                               ('a roster YAML schedule key', 'deploy/roster.yml', 'staff:\n  schedule: weekdays\n'),
+                               ('an empty cron list', 'src/x.ts', 'const crons = [];\n')):
+        case('S8 A7 not a schedule: %s' % label, 'admission', 'B03', lambda m, d, f=fname, t=text: d.__setitem__(f, t), (P, []))
+    for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
+                         ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
+                         ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
+        m, files = _fixture()
+        mutate(files)
+        try:
+            got = _run('admission', 'B03', m, files)
+        except GateError:
+            got = 'GateError'
+        except Exception as e:  # noqa: BLE001
+            got = 'crash: %s' % type(e).__name__
+        cases.append((name, got == 'GateError', got, 'GateError'))
     for name, mutate in (('malformed admission section is a tool error', lambda d: d['governance/B03.json']['package_gate'].__setitem__('admission', 'yes')),
                          ('carried record without an id is a tool error', lambda d: b02(d)['downstream_admission_preconditions']['later']['records'].append({'needed_before': 'B11'}))):
         m, files = _fixture()
