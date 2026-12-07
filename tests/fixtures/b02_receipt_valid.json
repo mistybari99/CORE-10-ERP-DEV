@@ -2351,6 +2351,7 @@
     "competency": {
      "epoch": null,
      "hold": "COMPETENCY_UNSUPPORTED",
+     "kept": true,
      "no_grant": true,
      "reason": "COMPETENCY_UNSUPPORTED",
      "replayed": false,
@@ -2362,6 +2363,7 @@
     "context_rule": {
      "epoch": null,
      "hold": "CONTEXT_RULE_UNSUPPORTED",
+     "kept": true,
      "no_grant": true,
      "reason": "CONTEXT_RULE_UNSUPPORTED",
      "replayed": false,
@@ -2373,6 +2375,7 @@
     "denied_fields": {
      "epoch": null,
      "hold": "FIELD_NARROWING_UNSUPPORTED",
+     "kept": true,
      "no_grant": true,
      "reason": "FIELD_NARROWING_UNSUPPORTED",
      "replayed": false,
@@ -2384,6 +2387,7 @@
     "exact_record": {
      "epoch": null,
      "hold": "RECORD_SELECTOR_NARROWING_UNSUPPORTED",
+     "kept": true,
      "no_grant": true,
      "reason": "RECORD_SELECTOR_NARROWING_UNSUPPORTED",
      "replayed": false,
@@ -2396,6 +2400,7 @@
     "field_allowlist": {
      "epoch": null,
      "hold": "FIELD_NARROWING_UNSUPPORTED",
+     "kept": true,
      "no_grant": true,
      "reason": "FIELD_NARROWING_UNSUPPORTED",
      "replayed": false,
@@ -2407,6 +2412,7 @@
     "predicate": {
      "epoch": null,
      "hold": "RECORD_SELECTOR_NARROWING_UNSUPPORTED",
+     "kept": true,
      "no_grant": true,
      "reason": "RECORD_SELECTOR_NARROWING_UNSUPPORTED",
      "replayed": false,
@@ -2493,6 +2499,44 @@
    "nothing_written": 0,
    "provision_bootstrap_leg": "55000:HELD: provider-signed subject binding is not configured",
    "revoke": "55000:HELD: provider-signed subject binding is not configured"
+  },
+  "review_fixes": {
+   "denied_delegator": "42501:delegator_denied",
+   "owner": {
+    "deny_owner": "42501:owner_protected",
+    "owner_revokes_own_bootstrap": "42501:owner_bootstrap_grant_protected",
+    "owner_still_grants": "COMMITTED",
+    "owner_still_reads": "OK",
+    "revoke_owner_bootstrap": "42501:owner_bootstrap_grant_protected"
+   },
+   "poison": {
+    "delegate_to_owner": "23514:grantee_holds_root_grant",
+    "owner_fact": "ROOT_ALLOW_FACT",
+    "owner_still_grants": "COMMITTED",
+    "root_after_delegation": "23514:grantee_holds_delegation",
+    "scheduled_delegation": "COMMITTED"
+   },
+   "scope_below_root": {
+    "epoch": null,
+    "hold": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+    "hold_reason": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+    "kept": true,
+    "no_grant": true,
+    "replayed": false,
+    "state": "HELD"
+   },
+   "selector": {
+    "exact_with_predicate": "23514:grant_request_invalid",
+    "nothing_written": 0,
+    "predicate_with_record_ref": "23514:grant_request_invalid",
+    "scope_all_with_predicate": "23514:grant_request_invalid",
+    "scope_all_with_record_ref": "23514:grant_request_invalid"
+   },
+   "self_deny": {
+    "owner_may_revoke": "COMMITTED",
+    "revoke_own_deny": "42501:self_deny_revocation_forbidden",
+    "still_denied": "DENY_FACT"
+   }
   },
   "revoke": {
    "already_revoked": "23514:grant_already_revoked",
