@@ -139,6 +139,10 @@ REGISTER_SNAPSHOT_SHA256 = 'b0a1e3790543c26c224de7a0c40da75a8b95e07811bdb669cd37
 # Schedules in product files (A7), judged by the kind of file. Tests, docs and governance hold no runnable schedule and are not read.
 WORKFLOW_SCHEDULE = re.compile(r'''(?:^|[\s{,\[])["']?schedule["']?\s*:''', re.M)
 SQL_SCHEDULE = re.compile(r'(?:\b|")cron"?\s*\.\s*"?(?:schedule\w*|job)\b|\bCREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?"?pg_cron\b', re.I)
+# tenth review: inside a string literal only a call (cron.schedule(...), INSERT INTO cron.job) or CREATE EXTENSION pg_cron schedules;
+# a note that names cron.schedule is prose
+LITERAL_SCHEDULE = re.compile(r'(?:\b|")cron"?\s*\.\s*"?(?:schedule\w*|alter_job|unschedule)"?\s*\(|\b(?:INSERT\s+INTO|UPDATE)\s+"?cron"?\s*\.'
+                              r'|\bCREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?"?pg_cron\b', re.I)
 CODE_SCHEDULE = re.compile(r'\bcron\s*\.\s*schedule\s*\(|\bDeno\s*\.\s*cron\s*\(|\bnew\s+CronJob\s*\(|\bschedule\s*\.\s*every\s*\('
                            r'|\bscheduleJob\s*\(|\bagenda\s*\.\s*every\s*\(|\badd_job\s*\([^)]*["\']cron["\']|@Cron\s*\('
                            r'|\bscheduled\s*\(\s*_?(?:event|controller|evt|ev|e)\b|\bscheduled\s*:\s*(?:async\b|function\b|\()'
@@ -502,7 +506,17 @@ def text_before(code, off):
 # ninth review: RENAME TO / SET SCHEMA counts only as SQL: in a text that also holds ALTER, or as a bare upper-case piece
 # (' RENAME TO ', 'RENAME TO q_old', ' SET SCHEMA archive'); "Rename to a new account name" is prose
 RENAME_WORDS = re.compile(r'\bRENAME\s+TO\b|\bSET\s+SCHEMA\b', re.I)
-RENAME_ONLY_PIECE = re.compile(r'\s*(?:RENAME\s+TO|SET\s+SCHEMA)(?:\s+(?:[A-Za-z_][\w$]*(?:\.[A-Za-z_][\w$]*)?|"[^"]*"|%[ILs]))?\s*')
+RENAME_ONLY_PIECE = re.compile(r'\s*(?:RENAME\s+TO|SET\s+SCHEMA)(?:\s+(?:[A-Za-z_][\w$]*(?:\.[A-Za-z_][\w$]*)?|"[^"]*"?|%[ILs]))?\s*;?\s*')
+# tenth review: a RENAME TO / SET SCHEMA piece (any case) in the same statement as a piece that starts with ALTER is one statement
+# built from pieces ('alter table s2.' || t || ' set schema archive;')
+ALTER_PIECE = re.compile(r'\s*ALTER\s', re.I)
+
+
+def pieces_rename(pieces):
+    """pieces: (statement index, text) of the strings that may run as SQL; True when one statement joins an ALTER piece and a
+    RENAME TO / SET SCHEMA piece."""
+    alters = {i for i, t in pieces if ALTER_PIECE.match(strip_comments_keep_strings(t))}
+    return any(i in alters and RENAME_WORDS.search(strip_comments_keep_strings(t)) for i, t in pieces)
 MESSAGE_CONTEXT = re.compile(r'\bRAISE(?:\s+(?:EXCEPTION|NOTICE|WARNING|INFO|LOG|DEBUG))?$|\bUSING\b[^;]*\b(?:MESSAGE|DETAIL|HINT)\s*=$'
                              r'|\bASSERT\b[^;]*,$', re.I)
 
@@ -538,6 +552,7 @@ def body_scan(body, depth=0):
             continue
         creates = creates or bool(ANY_CREATE_TABLE.search(strip_comments_keep_strings(content)))
         unreadable = unreadable or statement_text_unreadable(content)
+    unreadable = unreadable or pieces_rename([(code.count(';', 0, off), c) for off, c in pieces if off not in prose])
     for off, piece in inner:
         if off in prose:
             continue
@@ -620,6 +635,7 @@ def sql_tables(texts):
         # that is a DDL statement (handed to an EXECUTE helper) can remove tables the check cannot see; COMMENT ON .. IS texts are prose
         for m in PSQL_META.finditer(code):
             problems.append('%s:%d: a psql meta-command (%s) the check cannot follow' % (f, line(m.start()), m.group(0).strip()))
+        sql_pieces = []
         for off, lit, esc in strings:
             before = text_before(code, off - 1 if esc else off)
             content = decode_literal(lit, esc)
@@ -632,8 +648,11 @@ def sql_tables(texts):
                 continue
             if re.search(r'\bIS$', before, re.I):
                 continue  # COMMENT ON .. IS '...': prose
+            sql_pieces.append((code.count(';', 0, off), content))
             if statement_text_unreadable(content):
                 problems.append('%s:%d: a string that is a DROP/ALTER statement (run by EXECUTE or \\gexec) the check cannot place' % (f, line(off)))
+        if pieces_rename(sql_pieces):
+            problems.append('%s: strings joined into an ALTER .. RENAME TO / SET SCHEMA statement the check cannot place' % f)
         for m in SELECT_INTO.finditer(code):
             problems.append('%s:%d: a top-level SELECT ... INTO creates a table the check cannot read' % (f, line(m.start())))
         for off, body in bodies:
@@ -692,7 +711,10 @@ def body_schedules(body, depth=0):
     if SQL_SCHEDULE.search(code):
         return True
     for off, lit, esc in lits:
-        if not re.search(r'\bIS$', text_before(code, off - 1 if esc else off), re.I) and SQL_SCHEDULE.search(strip_comments_keep_strings(decode_literal(lit, esc))):
+        before = text_before(code, off - 1 if esc else off)
+        if re.search(r'\bIS$', before, re.I) or MESSAGE_CONTEXT.search(before):
+            continue
+        if LITERAL_SCHEDULE.search(strip_comments_keep_strings(decode_literal(lit, esc))):
             return True
     return depth < 40 and any(body_schedules(b, depth + 1) for _, b in inner)
 
@@ -1103,18 +1125,40 @@ def is_partial_mark(m, pkg='B02'):
     # sixth review: 'false', 'done', 'complete' ... deny only as the whole statement ("PARTIAL: done for order capture; B05 ..." is real)
     if re.fullmatch(r'(?i:FALSE|NOPE|NAH|COMPLETE|COMPLETED|FULL|FULLY|DONE|WHOLE|YES|TRUE)\W*', lead):
         return False
-    if re.match(r'(?i:NOT|NO|NONE|NEVER)\b|নয়|নয়|নেই|নাই|না(?![\u0980-\u09ff])', lead):
+    # tenth review: a leading negation refuses only as a word on its own ("No - ...", "None; ..."); "no approval yet - B04 adds it" is real
+    if re.match(r'(?i:NOT|NO|NONE|NEVER)\s*(?:[:,;.!—–-]|$)|নয়|নয়|নেই|নাই|না(?![\u0980-\u09ff])', lead):
         return False
     if re.search(r'(?i:\b(?:NOT|NO)\s+PARTIAL\b)|আংশিক\s*(?:নয়|নয়|না)', rest):
         return False
     # ninth review: the mark needs one clause that names a later package and does not negate it ("B03 adds posting" yes; "B03 adds
     # nothing", "no B03 part", "B03 untouched / not involved" no); negations in other clauses ("nothing else changes in B02") are fine
+    # ninth and tenth reviews: the mark needs one clause that names a later package without negating it. A negation counts only where
+    # it governs the package ("B03 adds nothing", "no B03 part", "nothing for B03", "B03 won't change", "B03 এ কিছু যোগ হবে না");
+    # "not posted until B03", "B03 adds posting so no manual journal", "B02 does not have" name B03 as the package that adds the part.
+    # A bare pointer ("see B04 notes") names no part.
     later = []
-    for clause in re.split(r'[;,()]|\s[—–-]\s|।', rest):
-        named = [int(n) for n in re.findall(r'(?<![A-Za-z0-9])[Bb]-?(\d{1,2})(?!\d)', clause) if ORDER.get(pkg, 0) < int(n) <= 12]
-        if named and not re.search(r'(?i:\b(?:nothing|none|untouched|no|not|never)\b)|কিছু\s*নেই|নেই|নয়|নয়', clause):
-            later += named
+    for clause in re.split(r'[;,()]|\s[—–-]\s|।|\.(?:\s|$)', rest):
+        if re.match(r'\s*(?i:see|cf\b|refer|ref\b)', clause):
+            continue
+        for n in re.findall(r'(?<![A-Za-z0-9])[Bb]-?(\d{1,2})(?!\d)', clause):
+            if ORDER.get(pkg, 0) < int(n) <= 12 and not package_negated(clause, n):
+                later.append(int(n))
     return bool(later) and is_real_text(rest)
+
+
+NEG_BEFORE = r"\b(?:no|not|nothing|none|never)(?:\s+(?:left|work|part|parts|change|changes|needed|required|for|in|by|from|to|any|a|the))*\s+"
+NEG_AFTER = (r"(?:'s)?(?:\s+(?:part|parts|work|scope|is|are|will|adds?|changes?|does|has|needs?|stays?|remains?|left|here))*\s+"
+             r"(?:nothing|none|no|not|never|untouched|unchanged|won't|wont|doesn't|doesnt|don't|isn't|will\s+not|does\s+not)\b")
+
+
+def package_negated(clause, n):
+    """True when a negation in the clause governs the named package n (a word right before it, or right after it with only
+    filler words such as 'adds', 'is', 'part' between; Bangla: নেই/নয়/না right after it, or কিছু .. না/নেই after it)."""
+    pkg = r'(?<![A-Za-z0-9])[Bb]-?0?%d(?!\d)' % int(n)
+    if re.search(r'(?i:%s)%s' % (NEG_BEFORE, pkg), clause) or re.search(r'%s(?i:%s)' % (pkg, NEG_AFTER), clause):
+        return True
+    return bool(re.search(pkg + r'\s*(?:-?এ|-?এর|-?তে)?\s*(?:নেই|নয়|নয়|না)(?![\u0980-\u09ff])', clause)
+                or re.search(pkg + r'[^।]*কিছু[^।]*(?:নেই|না)(?![\u0980-\u09ff])', clause))
 
 
 def has_held(s):
@@ -1674,6 +1718,30 @@ def self_test():
                         ('CREATE EXTENSION pg_cron in an EXECUTE string', "DO $$ BEGIN EXECUTE 'CREATE EXTENSION IF NOT EXISTS pg_cron'; END $$;"),
                         ('a top-level helper string scheduling a job', "SELECT run_sql('SELECT cron.schedule(''x'', ''0 0 * * *'', ''SELECT 1'')');")):
         case('AA3 A7 %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/009_job.sql', t), (B, ['A7']))
+    # tenth review (5d604a6), failing first
+    for label, text in (('a SET SCHEMA piece with a trailing semicolon', "DO $$ DECLARE r record; BEGIN FOR r IN SELECT tablename FROM pg_tables WHERE schemaname='s2' LOOP EXECUTE 'ALTER TABLE s2.' || quote_ident(r.tablename) || ' SET SCHEMA archive;'; END LOOP; END $$;"),
+                        ('a RENAME TO piece with a trailing semicolon', "DO $$ BEGIN EXECUTE 'ALTER TABLE s2.q' || ' RENAME TO s2_q_backup;'; END $$;"),
+                        ('an E-string RENAME TO piece with a newline', "DO $$ DECLARE t text := 'q'; BEGIN EXECUTE 'ALTER TABLE s2.' || t || E' RENAME TO q_old;\\n'; END $$;"),
+                        ('a RENAME TO piece opening a quoted name', "DO $$ DECLARE t text := 'q'; BEGIN EXECUTE 'ALTER TABLE s2.' || quote_ident(t) || ' RENAME TO \"' || t || '_archive\"'; END $$;"),
+                        ('lower-case set schema pieces', "DO $$ DECLARE t text := 'q'; BEGIN EXECUTE 'alter table s2.' || t || ' set schema archive'; END $$;"),
+                        ('lower-case rename to pieces', "DO $$ BEGIN EXECUTE 'alter table s2.q' || ' rename to q_old'; END $$;"),
+                        ('a top-level helper with SET SCHEMA pieces', "SELECT s2.run_ddl('ALTER TABLE s2.q' || ' SET SCHEMA archive;');")):
+        case('AB1 A2 %s' % label, 'admission', 'B03',
+             lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', 'CREATE TABLE s2.q (id int);\n' + t)), (B, ['A2']))
+    for text in ('PARTIAL: invoices are not posted to the GL until B03', 'PARTIAL: GL posting is not available until B03 adds the posting engine',
+                 'PARTIAL: B03 adds GL posting so no manual journal is needed', 'PARTIAL: B04 adds the approval step that B02 does not have',
+                 'PARTIAL: posting is never automatic before B03', 'আংশিক: B03 আসার আগে জিএল পোস্টিং নেই',
+                 'PARTIAL: B03 adds posting. Nothing else changes.'):
+        case('AB2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
+    for text in ("PARTIAL: B03 won't change this workflow", "PARTIAL: B03 doesn't add anything here", 'আংশিক: B03 এ কিছু যোগ হবে না',
+                 'PARTIAL: B03 adds nothing; see B04 notes'):
+        case('AB3 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
+    for label, text in (('a RAISE message naming cron.schedule', "DO $$ BEGIN RAISE NOTICE 'pg_cron not installed; skipping cron.schedule'; END $$;"),
+                        ('a seed text naming cron.schedule', "INSERT INTO s2.p (code, note) VALUES ('CLOSE_DAY', 'scheduled outside the DB; never via cron.schedule');")):
+        case('AB4 A7 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/009_job.sql', t), (P, []))
+    case('AB5 E2 real mark starting with "no"', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'PARTIAL: no approval yet — B04 adds it'), (P, []))
+    for text in ('PARTIAL: No — B03 adds the rest', 'PARTIAL: None; B03 later', 'PARTIAL: never, B03 owns it'):
+        case('AB5 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
