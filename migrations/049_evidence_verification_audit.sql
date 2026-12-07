@@ -5,7 +5,8 @@
 -- Sources: 02_COMMAND_DESIGN_CANDIDATE.json /commands/111 RecordEvidence, /112 AssignIndependentCheck, /113 ResolveDiscrepancy (contract
 -- 0.4-semantic-audit-candidate); 01_TABLE_DESIGN_CANDIDATE.json tables[30] aud.audit_record, [31] aud.discrepancy, [32] aud.evidence_receipt,
 -- [36] aud.release_identity, [37] aud.verification_case; governance/B02.json FND-B02-14/15/16 (milestone D).
--- Acceptance IDs: F1/NE-21, F2 (WF-VERIFY), R-10, F3/X7, H2. Suite: tests/b02-evidence-verification-postgres.mjs.
+-- Acceptance IDs: F1/NE-21, F2 (WF-VERIFY), R-10, F3/X7, H2, B-15 exact release. Suites: tests/b02-evidence-verification-postgres.mjs;
+-- tests/b02-profile-activation-postgres.mjs (B-15).
 --
 -- WHAT THIS DOES
 --   F1/NE-21  aud.evidence_subject_kind is the typed registry of evidence subjects: the 11 design kinds plus aud.release_identity, each
@@ -44,6 +45,9 @@
 --             SET c10.aud_tenant='' so a value preset by the caller is invisible inside and is restored on exit. With no context the definer
 --             sees no tenant row. The two global registries hold no tenant data and are read-only to the definer (equivalent control).
 --             Authorization is still never a session variable: the context only NARROWS what the definer can see or write, after api._prove.
+--   B-15      (Owner 2026-12-07; MC04 R-11 FND-14) ActivateProfile (043, redefined in section 9b) opens only when every proof and every
+--             included pack's proof is a native PASS of the activation release (the tenant's newest registered aud.release_identity). The
+--             plan records that release (pro.activation_plan.release_identity_id, frozen with the activation).
 --   Every writer is api.* SECURITY DEFINER, owned by c10_definer, SET search_path=pg_catalog, pg_temp. Each one:
 --     - calls api._require_verified_subject(p_subject) first, then pol.require_read_committed();
 --     - proves the actor with api._mint;
@@ -76,10 +80,12 @@
 --   H-f an external anchor for the audit chain head (see residual R2).
 --
 -- RESIDUAL RISKS (disclosed, not hidden)
---   R1 B-15 effect. 043 ActivateProfile and pack proofs accept ANY same-tenant PASS receipt. Once this migration is applied, a native
---      release PASS exists in a faithful database. That PASS satisfies 043's proof test although it is evidence about a release, not
---      about a profile or pack. B-2 (pol.capability CHECK(false)) still blocks every capability assignment, so no capability can be
---      activated. Narrowing 043 to a proof kind is a 043 change for the Lead/Owner.
+--   R1 B-15 (fixed in section 9b, Owner 2026-12-07). Without 9b, 043 ActivateProfile and pack proofs would accept ANY same-tenant PASS, and
+--      this migration makes a native release PASS possible. 9b admits only a native PASS of the activation release = the tenant's newest
+--      registered release. Which release is actually deployed is deployment-owned (HELD H-a): the newest REGISTERED release stands for it,
+--      so a registration that is not the deployed build, or a rollback to an older build, is a deployment matter (an older build needs a
+--      new registration). ComposeProfile/PreviewActivation keep 043's any-PASS pack check (no effect); the exact release is enforced where
+--      activation opens. B-2 (pol.capability CHECK(false)) still blocks every capability assignment.
 --   R2 The chain is tamper-EVIDENT against every role. It is tamper-PROOF against the application roles and the definer. A superuser can
 --      still rewrite the chain consistently with triggers off; verify_audit_chain then breaks at the next link, but a rewrite of the head
 --      (or of a whole tail) is detectable only against an external copy of head_hash (H-f).
@@ -101,13 +107,14 @@
 --      under the caller's role.
 --
 -- OPEN OWNER/LEAD QUESTIONS
---   Q1 Should 043 activation/pack proofs require a specific evidence subject kind (R1)?
+--   Q1 (answered by the Owner 2026-12-07: activation proofs bind the exact release; see R1 and section 9b.)
 --   Q2 Which work kinds carry a mandatory legal/safety separation (H-b)?
 --   Q3 Confirm the resolution_kind vocabulary (D5) and the worker = artifact registrant rule (D3).
 --   Q4 Where is the audit chain head anchored externally (H-f)?
 --
--- GATE IMPACT: profile_activation_postgres faithful.holds.receipt_result_check changes from the 011 text to the D1 text below. The B-15
--- lifted fixture still works: dropping evidence_receipt_result_check by NAME lifts the hold as before.
+-- GATE IMPACT: profile_activation_postgres changes: faithful.holds (receipt_result_check is the D1 text below; pass_receipts 2), the faithful
+-- and lifted exact-release cases (section 9b), and the lifted fixture (its PASS rows are release PASS rows). Dropping
+-- evidence_receipt_result_check by NAME still lifts the hold.
 -- RESTORE SAFETY: record_hash and sample_digest depend only on stored values (uuid text, epoch microseconds, hex), never on TimeZone or
 -- search_path. Every function pins its search_path. pg_dump restores the CHECKs with the table, then the data, then the FKs (including
 -- the chain self-FK) and the triggers; no trigger fires during the restore. The RLS context is never needed by a restore.
@@ -133,6 +140,16 @@ DO $$ BEGIN
                               'evidence_receipt_result_check=CHECK ((result = ANY (ARRAY[''OPEN''::text, ''NOT_RUN''::text])))',
                               'evidence_receipt_subject_ref_kind_check=CHECK ((subject_ref_kind = ''ops.evidence_artifact''::text))'] THEN
         RAISE EXCEPTION 'evidence/verification precondition: aud.evidence_receipt CHECKs differ from their pinned 011 definitions';
+    END IF;
+    -- B-15 (section 9b) redefines two 043 functions: they must still be exactly as 043 wrote them, and no plan is ACTIVE or RETIRED yet
+    IF to_regprocedure('api.activate_profile(text,uuid,uuid,uuid,text,uuid[],timestamptz,uuid,uuid,uuid)') IS NULL OR to_regprocedure('pro.require_plan_progression()') IS NULL
+       OR (SELECT array_agg(md5(p.prosrc) ORDER BY p.proname) FROM pg_proc p
+            WHERE p.oid IN ('api.activate_profile(text,uuid,uuid,uuid,text,uuid[],timestamptz,uuid,uuid,uuid)'::regprocedure,'pro.require_plan_progression()'::regprocedure))
+          IS DISTINCT FROM ARRAY['a0fb2d8d14d196843f89929f5736e3b1','6987bdb3a9d8e920c45ea09414564ae7'] THEN
+        RAISE EXCEPTION 'evidence/verification precondition: the 043 activation functions differ from 043 as shipped';
+    END IF;
+    IF EXISTS (SELECT FROM pro.activation_plan WHERE state IN ('ACTIVE','RETIRED')) THEN
+        RAISE EXCEPTION 'evidence/verification precondition: an activation plan is already ACTIVE or RETIRED (B-15 said none could be)';
     END IF;
 END $$;
 
@@ -794,6 +811,137 @@ BEGIN
     UPDATE aud.discrepancy y SET state='RESOLVED', version=y.version+1, updated_at=at WHERE (y.tenant_id,y.id)=(p_tenant,p_discrepancy_id);
     PERFORM api._append_audit(p_tenant, p_scope, w.actor_id, NULL, 'ResolveDiscrepancy', 'aud.discrepancy_resolution', rid, h);
     RETURN QUERY SELECT p_discrepancy_id, 'RESOLVED'::text, rid, false;
+END $$;
+
+-- ---------------------------------------------------------------- 9b. B-15 exact release for profile activation (Owner 2026-12-07)
+-- Owner: "profile চালু করার জন্য PASS প্রমাণ হতে হবে ঠিক ওই release-এর, তার aud.release_identity-র সাথে বাঁধা। একই tenant-এর অন্য কোনো PASS
+-- দিয়ে যেন চালু না হয়।" (MC04 R-11: "D FND-14 PASS/FAIL evidence with exact release".)
+-- The activation release is the tenant's newest registered aud.release_identity (registration is deployment-owned, HELD H-a). Two
+-- releases registered at the same instant name no single release: activation stays HELD. ActivateProfile (043, redefined below with the
+-- 043 body unchanged except the marked lines) opens only when EVERY proof and EVERY included pack's proof is a native PASS (a decision
+-- recorded) of exactly that release; the plan records the release it was activated on, frozen with the rest of the activation.
+CREATE FUNCTION aud.activation_release(p_tenant uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+    SELECT CASE WHEN count(*)=1 THEN min(r.id::text)::uuid END
+      FROM aud.release_identity r
+     WHERE r.tenant_id=p_tenant AND r.created_at=(SELECT max(x.created_at) FROM aud.release_identity x WHERE x.tenant_id=p_tenant)
+$$;
+CREATE FUNCTION pro.is_release_pass(p_tenant uuid, p_receipt uuid, p_release uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+    SELECT p_release IS NOT NULL AND EXISTS (SELECT FROM aud.evidence_receipt e WHERE (e.tenant_id,e.id)=(p_tenant,p_receipt) AND e.result='PASS'
+                                                AND e.authority_decision_id IS NOT NULL AND e.release_identity_id=p_release)
+$$;
+REVOKE ALL ON FUNCTION aud.activation_release(uuid), pro.is_release_pass(uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION aud.activation_release(uuid), pro.is_release_pass(uuid,uuid,uuid) TO c10_definer;
+
+ALTER TABLE pro.activation_plan ADD COLUMN release_identity_id uuid,
+    ADD CONSTRAINT activation_plan_release_fkey FOREIGN KEY (tenant_id,release_identity_id) REFERENCES aud.release_identity(tenant_id,id) ON DELETE RESTRICT,
+    ADD CONSTRAINT activation_plan_release_bound CHECK ((state IN ('ACTIVE','RETIRED'))=(release_identity_id IS NOT NULL));
+
+-- 043 pro.require_plan_progression with release_identity_id added to the activation fields (set once at PREVIEWED->ACTIVE, then frozen)
+CREATE OR REPLACE FUNCTION pro.require_plan_progression() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+    IF NEW.version<>OLD.version+1
+       OR (to_jsonb(NEW)-ARRAY['version','updated_at','state','preview_hash','effective_from','activated_by','activation_decision_id','proof_ids','release_identity_id'])
+          IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['version','updated_at','state','preview_hash','effective_from','activated_by','activation_decision_id','proof_ids','release_identity_id'])
+       OR NOT ((OLD.state,NEW.state) IN (('COMPATIBLE','PREVIEWED'),('PREVIEWED','PREVIEWED'),('PREVIEWED','ACTIVE'),('ACTIVE','RETIRED')))
+       OR (OLD.state IN ('ACTIVE','RETIRED') AND (NEW.preview_hash,NEW.effective_from,NEW.activated_by,NEW.activation_decision_id,NEW.proof_ids,NEW.release_identity_id)
+           IS DISTINCT FROM (OLD.preview_hash,OLD.effective_from,OLD.activated_by,OLD.activation_decision_id,OLD.proof_ids,OLD.release_identity_id)) THEN
+        RAISE EXCEPTION 'activation plan changes only by its state progression' USING ERRCODE='55000'; END IF;
+    RETURN NEW;
+END $$;
+
+-- 043 api.activate_profile; changed lines: the SET c10.aud_tenant clause, the variable rel, the B-15 exact-release block, release_identity_id=rel
+CREATE OR REPLACE FUNCTION api.activate_profile(p_subject text, p_tenant uuid, p_scope uuid, p_activation_plan_id uuid, p_preview_hash text,
+    p_proof_ids uuid[], p_effective_from timestamptz, p_supersede_review_id uuid, p_supersede_policy_version_id uuid, p_disposition_plan_id uuid)
+RETURNS TABLE (activation_plan_id uuid, state text, assignment_ids uuid[], superseded_plan_id uuid, withdrawn_assignment_ids uuid[], replayed boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET c10.aud_tenant='' AS $$
+#variable_conflict use_column
+DECLARE w record; p pro.activation_plan; old pro.activation_plan; at timestamptz; m jsonb; b jsonb; mm pro.activation_method_member; ids uuid[]:='{}'; wd uuid[]:='{}';
+        aid uuid; bad text; mode text; c record; occ uuid; tid uuid; dg char(64); a record; lk uuid[]; xid uuid; rel uuid;
+BEGIN
+    PERFORM api._require_verified_subject(p_subject);
+    PERFORM pol.require_read_committed();
+    IF p_activation_plan_id IS NULL OR p_preview_hash IS NULL OR p_preview_hash COLLATE "C" !~ '^[a-f0-9]{64}$' OR p_effective_from IS NULL
+       OR p_proof_ids IS NULL OR cardinality(p_proof_ids)<1 OR cardinality(p_proof_ids)>100 THEN
+        RAISE EXCEPTION 'activation_request_invalid' USING ERRCODE='23514'; END IF;
+    SELECT * INTO w FROM api._mint(p_subject, p_tenant, p_scope, 'ActivateProfile');
+    SELECT * INTO p FROM pro.activation_plan x WHERE (x.tenant_id,x.id)=(p_tenant,p_activation_plan_id) FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'activation_plan_not_found' USING ERRCODE='23503'; END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('pro.business_activation:'||p_tenant::text||':'||p.business_id::text, 0));
+    IF p.state IN ('ACTIVE','RETIRED') AND p.preview_hash=p_preview_hash AND p.activated_by=w.actor_id AND p.effective_from=p_effective_from AND p.proof_ids=p_proof_ids THEN
+        SELECT coalesce(array_agg(x.id ORDER BY x.id),'{}') INTO ids FROM pro.capability_assignment x
+          JOIN pro.activation_method_member y ON (y.tenant_id,y.id)=(x.tenant_id,x.activation_method_member_id) WHERE y.activation_plan_id=p.id;
+        RETURN QUERY SELECT p.id, p.state, ids, NULL::uuid, '{}'::uuid[], true; RETURN;
+    END IF;
+    IF p.state<>'PREVIEWED' THEN RAISE EXCEPTION 'activation_requires_PREVIEWED_plan' USING ERRCODE='23514'; END IF;
+    at := clock_timestamp();
+    PERFORM api._live_instant(p_effective_from, at);
+    -- exact preview: the catalog, eligibility, open obligations and the reactivation situation must still produce the stored and presented hash
+    m := pro.compile_manifest(p_tenant, p.business_id, p.profile_version_id, p.request_pack_ids, p.request_method_ids, at);
+    IF api._payload_hash(m)<>p.manifest_hash THEN RAISE EXCEPTION 'preview_stale: catalog changed' USING ERRCODE='40001'; END IF;
+    b := pro.preview_basis(p_tenant, p.business_id, p.scope_id, m, at);
+    IF p_preview_hash<>p.preview_hash THEN RAISE EXCEPTION 'preview_mismatch' USING ERRCODE='40001'; END IF;
+    IF api._payload_hash(b)<>p.preview_hash THEN RAISE EXCEPTION 'preview_stale: eligibility, obligations or reactivation setting changed' USING ERRCODE='40001'; END IF;
+    -- D-09 (held): a conditional method has no selected predicate evaluator; it is never activated by default.
+    IF EXISTS (SELECT FROM pro.activation_method_member x WHERE (x.tenant_id,x.activation_plan_id)=(p_tenant,p.id) AND x.decision='HELD') THEN
+        RAISE EXCEPTION 'HELD: conditional method activation is held (D-09)' USING ERRCODE='55000'; END IF;
+    -- test evidence: every proof is a same-tenant PASS receipt. None can exist in a faithful database (B-15).
+    SELECT string_agg(x::text,',' ORDER BY x) INTO bad FROM unnest(p_proof_ids) x
+     WHERE NOT EXISTS (SELECT FROM aud.evidence_receipt e WHERE (e.tenant_id,e.id)=(p_tenant,x) AND e.result='PASS');
+    IF bad IS NOT NULL THEN RAISE EXCEPTION 'HELD: activation proof is not a PASS evidence receipt' USING ERRCODE='55000'; END IF;
+    -- B-15 exact release (049): every activation proof and every included pack's proof is a native PASS of the activation release
+    PERFORM api._aud_context(p_tenant);
+    rel := aud.activation_release(p_tenant);
+    IF rel IS NULL OR EXISTS (SELECT FROM unnest(p_proof_ids) x WHERE NOT pro.is_release_pass(p_tenant, x, rel)) THEN
+        RAISE EXCEPTION 'HELD: activation proof is not a PASS of the activation release' USING ERRCODE='55000'; END IF;
+    IF EXISTS (SELECT FROM pro.activation_pack_member pm JOIN pro.pack_version pk ON (pk.tenant_id,pk.id)=(pm.tenant_id,pm.pack_version_id)
+                WHERE (pm.tenant_id,pm.activation_plan_id)=(p_tenant,p.id) AND NOT pro.is_release_pass(p_tenant, pk.proof_ref, rel)) THEN
+        RAISE EXCEPTION 'HELD: pack proof is not a PASS of the activation release' USING ERRCODE='55000'; END IF;
+    IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id=p_tenant AND t.state='ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
+    SELECT string_agg(e->>'action_key',',' ORDER BY e->>'action_key') INTO bad FROM jsonb_array_elements(b->'eligibility') e WHERE NOT (e->>'eligible')::boolean;
+    IF bad IS NOT NULL THEN RAISE EXCEPTION 'HELD: entitlement not eligible for %', bad USING ERRCODE='55000'; END IF;
+    -- D-06
+    SELECT * INTO old FROM pro.activation_plan x WHERE (x.tenant_id,x.business_id)=(p_tenant,p.business_id) AND x.state='ACTIVE' FOR UPDATE;
+    IF FOUND THEN
+        mode := pro.business_reactivation_mode(p_tenant, p.business_id);
+        IF mode IS NULL THEN RAISE EXCEPTION 'business_reactivation_not_configured' USING ERRCODE='23514'; END IF;
+        IF mode='REFUSE' THEN RAISE EXCEPTION 'business_has_an_active_plan' USING ERRCODE='23514'; END IF;
+        IF p_supersede_review_id IS NULL OR p_supersede_policy_version_id IS NULL OR p_disposition_plan_id IS NULL THEN
+            RAISE EXCEPTION 'supersede_requires_review_policy_and_disposition' USING ERRCODE='23514'; END IF;
+        PERFORM api._tenant_artifact(p_tenant, p_disposition_plan_id);
+        -- Lock every assignment the batch closes (the per-assignment lock C-293 and RetirePack take), in id order, then re-read under the locks.
+        SELECT coalesce(array_agg(x.id ORDER BY x.id),'{}') INTO lk FROM pro.capability_assignment x
+          JOIN pro.activation_method_member y ON (y.tenant_id,y.id)=(x.tenant_id,x.activation_method_member_id)
+         WHERE x.tenant_id=p_tenant AND y.activation_plan_id=old.id AND x.valid_to IS NULL;
+        FOREACH xid IN ARRAY lk LOOP
+            PERFORM pg_advisory_xact_lock(hashtextextended('pro.capability_assignment:'||p_tenant::text||':'||xid::text, 0)); END LOOP;
+        dg := pro.supersede_digest(p_tenant, old.id, p.id, p_disposition_plan_id);
+        SELECT * INTO c FROM api._consume_effect_approval(p_subject, p_tenant, p_scope, 'TransitionCapabilityAssignment', p_supersede_review_id, p_supersede_policy_version_id, dg);
+        occ := gen_random_uuid(); tid := gen_random_uuid();
+        INSERT INTO ops.occurrence(id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
+          VALUES (occ,p_tenant,1,at,at,'pro.capability_transition',tid::text,dg,w.actor_id,at,at,'RECORDED');
+        INSERT INTO pro.capability_transition VALUES (tid,p_tenant,p_scope,'SUPERSEDE',w.actor_id,w.authority_decision_id,p_supersede_review_id,p_supersede_policy_version_id,
+            p_disposition_plan_id,c.enforcement_id,occ,'activate:'||p.id::text,dg,p_effective_from,at);
+        FOR a IN SELECT x.id FROM pro.capability_assignment x JOIN pro.activation_method_member y ON (y.tenant_id,y.id)=(x.tenant_id,x.activation_method_member_id)
+                 WHERE x.tenant_id=p_tenant AND y.activation_plan_id=old.id AND x.id=ANY(lk) AND x.valid_to IS NULL ORDER BY x.id LOOP
+            INSERT INTO pro.capability_assignment_event VALUES (gen_random_uuid(),p_tenant,a.id,
+                (SELECT count(*)+1 FROM pro.capability_assignment_event e WHERE (e.tenant_id,e.assignment_id)=(p_tenant,a.id)),
+                'WITHDRAW',p_effective_from,p_supersede_review_id,p_supersede_policy_version_id,p_disposition_plan_id,occ,tid);
+            UPDATE pro.capability_assignment x SET valid_to=p_effective_from, version=x.version+1, updated_at=at WHERE (x.tenant_id,x.id)=(p_tenant,a.id);
+            wd := wd||a.id;
+        END LOOP;
+        UPDATE pro.activation_plan x SET version=x.version+1, updated_at=at, state='RETIRED' WHERE (x.tenant_id,x.id)=(p_tenant,old.id);
+    END IF;
+    FOR mm IN SELECT * FROM pro.activation_method_member x WHERE (x.tenant_id,x.activation_plan_id)=(p_tenant,p.id) AND x.decision='ELIGIBLE' ORDER BY x.action_key LOOP
+        aid := gen_random_uuid();
+        INSERT INTO pro.capability_assignment VALUES (aid,p_tenant,1,at,at,p.business_id,mm.capability_id,mm.method_version_ref,p_effective_from,NULL,mm.id);
+        ids := ids||aid;
+    END LOOP;
+    UPDATE pro.activation_plan x SET version=x.version+1, updated_at=at, state='ACTIVE', effective_from=p_effective_from, activated_by=w.actor_id,
+           activation_decision_id=w.authority_decision_id, proof_ids=p_proof_ids, release_identity_id=rel WHERE (x.tenant_id,x.id)=(p_tenant,p.id);
+    RETURN QUERY SELECT p.id, 'ACTIVE'::text, ids, old.id, wd, false;
 END $$;
 
 -- ---------------------------------------------------------------- 10. privileges, RLS (H2)
