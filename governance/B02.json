@@ -386,6 +386,7 @@
         "migrations/049_evidence_verification_audit.sql",
         "tests/b02-evidence-verification-postgres.mjs",
         "tests/b02-profile-activation-postgres.mjs",
+        "tests/b02-subject-binding-postgres.mjs",
         "tests/postgres.py",
         "tools/b02_gates.py",
         "tests/fixtures/b02_receipt_valid.json",
@@ -393,7 +394,7 @@
         ".github/workflows/b01.yml",
         "governance/B02.json"
       ],
-      "note": "Local and synthetic only. Not applied to Protected DEV. New allow-list paths are the approved 049 migration and its suite (C10-DEC-0013 range 048-055)."
+      "note": "Local and synthetic only. Not applied to Protected DEV. New allow-list paths are the approved 049 migration and its suite (C10-DEC-0013 range 048-055). tests/b02-subject-binding-postgres.mjs: the ES256 off-curve probe flipped the last byte to 7 and stayed on the curve whenever y already ended in 0x07 (1 run in 256, seen on the 1dac2d3 full run); it now flips the lowest bit (proved with a key whose y ends in 0x07)."
     }
   },
   "test_plan": [
