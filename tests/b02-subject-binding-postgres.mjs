@@ -83,10 +83,13 @@ try {
         const hex = v => Buffer.from(v.toString(16).padStart(64, '0'), 'hex');
         const {publicKey} = generateKeyPairSync('ec', {namedCurve: 'P-256'}); const j = publicKey.export({format: 'jwk'});
         const x = Buffer.from(j.x, 'base64url'), y = Buffer.from(j.y, 'base64url');
+        // Off-curve probe: flip the lowest bit of y (always a different y; the other on-curve y for this x is p - y, never y ^ 1).
+        // The earlier probe set the last byte to 7, which left the point ON the curve whenever y already ended in 0x07 (1 run in 256).
+        const yOff = Buffer.from(y); yOff[31] ^= 1;
         const [e] = await admin`SELECT iam.p256_verify('\\x00',${Buffer.concat([hex(0n), hex(1n)])},${x},${y}) AS r0,
                                        iam.p256_verify('\\x00',${Buffer.concat([hex(n), hex(1n)])},${x},${y}) AS rn,
                                        iam.p256_verify('\\x00',${Buffer.concat([hex(1n), hex(0n)])},${x},${y}) AS s0,
-                                       iam.p256_on_curve(${x},${y}) AS on, iam.p256_on_curve(${x},${Buffer.from(y).fill(7, 31)}) AS off`;
+                                       iam.p256_on_curve(${x},${y}) AS on, iam.p256_on_curve(${x},${yOff}) AS off`;
         results.es256_verifier = {valid_accepted: `${good}/${N}`, forged_accepted: forged, r_zero: e.r0, r_equal_n: e.rn, s_zero: e.s0,
                                   point_on_curve: e.on, point_off_curve: e.off};
     }
