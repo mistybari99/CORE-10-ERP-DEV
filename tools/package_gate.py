@@ -874,7 +874,7 @@ def decided(v):
         if not ok:
             return '%s record without %s' % (st, k)
     ev = v.get('evidence')
-    if ev is not None and not (_filled(ev) or (isinstance(ev, list) and ev and all(_filled(e) for e in ev))):
+    if 'evidence' in v and not (_filled(ev) or (isinstance(ev, list) and ev and all(_filled(e) for e in ev))):
         return '%s record with an empty evidence field' % st
     if 'decision_id' in v and not (isinstance(v['decision_id'], str) and DECISION_ID.fullmatch(v['decision_id'])):
         return '%s record with a decision_id that is not C10-DEC-nnnn' % st
@@ -1797,7 +1797,8 @@ def self_test():
            ('a field outside the form', {'state': 'CLOSED', 'evidence': ev, 'note': 'see notes'}),
            ('a reason on a CLOSED record', {'state': 'CLOSED', 'evidence': ev, 'reason': 'done in slice A'}),
            ('a malformed decision_id', {'state': 'APPROVED', 'evidence': ev, 'decision_id': 'C10-DEC-12'}),
-           ('a DEFERRED_WITH_REASON record with empty evidence', {'state': 'DEFERRED_WITH_REASON', 'reason': 'GL posting', 're_entry': 'B03 admission', 'evidence': ''}))
+           ('a DEFERRED_WITH_REASON record with empty evidence', {'state': 'DEFERRED_WITH_REASON', 'reason': 'GL posting', 're_entry': 'B03 admission', 'evidence': ''}),
+           ('a DEFERRED_WITH_REASON record with null evidence', {'state': 'DEFERRED_WITH_REASON', 'reason': 'GL posting', 're_entry': 'B03 admission', 'evidence': None}))
     for cid, gate, pkg, get, key in kinds:
         for label, value in bad:
             case('FS1 %s %s is no record' % (cid, label), gate, pkg, lambda m, d, g=get, k=key, v=value: g(d).__setitem__(k, copy.deepcopy(v)), (B, [cid]))
