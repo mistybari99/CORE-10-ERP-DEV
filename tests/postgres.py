@@ -17,6 +17,38 @@ docker=['docker','--host=unix:///var/run/docker.sock']
 env = {k:v for k,v in os.environ.items() if k not in ('DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH')}
 def invoke(args, **kwargs):
     return subprocess.run(args,check=True,capture_output=True,text=True,env=env,**kwargs)
+FUNCTION_SNAPSHOT = """SELECT coalesce(json_object_agg(k, v), '{}') FROM (
+  SELECT n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' AS k,
+         json_build_array(p.oid, md5(p.prosrc), p.probin, pg_get_userbyid(p.proowner), p.proacl::text, p.proconfig, p.prosecdef, p.provolatile,
+                          obj_description(p.oid, 'pg_proc'), p.prokind, p.proisstrict, p.proleakproof, p.proparallel, p.prorettype::regtype::text,
+                          p.proargnames, md5(coalesce(p.prosqlbody::text, '')),
+                          CASE WHEN p.prokind IN ('f','p') THEN md5(pg_get_functiondef(p.oid)) END) AS v
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+   WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname !~ '^pg_(toast|temp_)') q;"""
+def function_ownership(psql, directory, db='b02_function_owner'):
+    """K-3 runtime backstop (C10-DEC-0016): on a clean database apply the chain up to 048 at once, then each migration from 049 on by
+    itself; around each, snapshot every non-system function (schema.name(identity args): OID, md5(prosrc), probin, owner, ACL, config,
+    SECURITY DEFINER, volatility, comment, kind, strictness, return type, argument names, SQL body, full definition). Every function that
+    existed before and changed, was dropped or was renamed must be listed for that migration's slice (tools/b02_gates.py)."""
+    import b02_gates
+    files = sorted(Path(directory).glob('*.sql'))
+    governed = [i for i, f in enumerate(files) if int(f.name[:3]) >= b02_gates.K3_FIRST]
+    def through(count):
+        with TemporaryDirectory() as folder:
+            for f in files[:count]: shutil.copy(f, folder)
+            return migration_sql(Path(folder))
+    gov = b02_gates._governance()
+    psql(f'CREATE DATABASE {db}')
+    psql(through(governed[0] if governed else len(files)), db=db)
+    result = {'checked_migrations': [], 'violations': [], 'changed': {}}
+    for i in governed:
+        before = json.loads(psql(FUNCTION_SNAPSHOT, db=db))
+        psql(through(i + 1), db=db)
+        changed, violations = b02_gates.function_ownership_changes(gov, files[i].name, before, json.loads(psql(FUNCTION_SNAPSHOT, db=db)))
+        result['checked_migrations'].append(files[i].name)
+        result['changed'][files[i].name] = changed
+        result['violations'] += violations
+    return result
 def suite():
     # A private parent restricts access to the bind-mounted Unix sockets.
     with TemporaryDirectory(prefix='core10-pg-') as tmp:
@@ -444,7 +476,8 @@ def run_suite(socket_dir):
         psql(r'\set seed_legal_entity false' + '\n' + entities, db='b01_restore')
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
-        return dict(provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, isolation_guard_postgres=isolation, subject_binding_postgres=subject_binding, quorum_policy_postgres=quorum_policy, support_site_close_postgres=support_site_close, profile_activation_postgres=profile_activation, commercial_lifecycle_postgres=commercial_lifecycle, tenant_suspension_postgres=tenant_suspension, resource_mode_postgres=resource_mode, support_platform_branch_postgres=support_platform_branch, staff_authority_postgres=staff_authority, evidence_verification_postgres=evidence_verification, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        function_owner = function_ownership(psql, root/'migrations')
+        return dict(function_ownership=function_owner, provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, isolation_guard_postgres=isolation, subject_binding_postgres=subject_binding, quorum_policy_postgres=quorum_policy, support_site_close_postgres=support_site_close, profile_activation_postgres=profile_activation, commercial_lifecycle_postgres=commercial_lifecycle, tenant_suspension_postgres=tenant_suspension, resource_mode_postgres=resource_mode, support_platform_branch_postgres=support_platform_branch, staff_authority_postgres=staff_authority, evidence_verification_postgres=evidence_verification, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':
