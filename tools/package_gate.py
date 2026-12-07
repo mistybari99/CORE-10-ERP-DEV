@@ -12,15 +12,20 @@ WHAT IT READS
             the forward-edge (FE) rows of the Lane C register. `verify-extract` re-derives it from the source files and checks every pin.
   Repo      everything else at the CURRENT COMMIT (git HEAD, never the working tree): governance/<package>.json of the package and of its
             predecessors (their 'package_gate' and 'downstream_admission_preconditions' sections), the tables created by migrations/*.sql,
-            the schedules in .github/workflows/*.yml and the evidence files named by an exit record.
+            the schedules declared in product files (workflows in any YAML form, cron trigger lists, pg_cron/node-cron jobs, CronJobs;
+            tests, docs and governance excluded) and the evidence files named by an exit record.
 
 ADMISSION <pkg> fails when (Owner items 1-7):
   A1 a predecessor (DAG depends_on) has no exit receipt: package_exit is not true, or package_gate.exit_receipt has no commit that is
-     the current commit or an ancestor of it, or no evidence;
-  A2 a table of this package has a foreign key to a table of an EARLIER package that no migration has created, and no decision;
-  A3 a foreign key goes to a LATER (or unrouted) package's table that does not exist yet, and neither the Lane C register (FE row with a
-     disposition) nor the admission record holds a disposition;
-  A4 a record of the carried list (downstream_admission_preconditions items due at or before this package) has no state;
+     the current commit or an ancestor of it, or evidence that is not a file at HEAD (or a Drive receipt link), or the predecessor's
+     own EXIT check (below) does not pass at the current commit;
+  A2 a table of this package has a foreign key to a table of an EARLIER package that no migration has created (comments ignored,
+     DROP TABLE honoured), and no decision;
+  A3 a foreign key goes to a LATER (or unrouted) package's table that does not exist yet, and neither the Lane C register (an FE row
+     whose disposition is a decision: no PROPOSED/AWAIT word, and a HELD one with its re-entry) nor the admission record holds a
+     disposition. Only a register snapshot equal to the pinned Lane C register (REGISTER_SNAPSHOT_SHA256) is read;
+  A4 a record of the carried list (downstream_admission_preconditions items due at or before this package) has no state. The
+     predecessor's list is always read; a successor copy that drops any of its records fails (DAP-R2);
   A5 the exit-gate parts, the DoD clauses or the command test list are not prepared in advance;
   A6 there is no Owner approval Decision ID (C10-DEC-nnnn);
   A7 a mandatory rule is not ON (security, tenant isolation, truthful accounting, synthetic only, external connections off, no unauthorized
@@ -28,11 +33,14 @@ ADMISSION <pkg> fails when (Owner items 1-7):
 EXIT <pkg> fails when:
   E1 a part of the exit gate has no evidence in the current commit (each named file exists at HEAD; the evidence commit is HEAD or an
      ancestor of it);
-  E2 a workflow that spans this package and a later one is not marked partial ("PARTIAL" or "আংশিক");
-  E3 a HELD item has no re-entry condition.
+  E2 a workflow that spans this package and a later one is not marked partial (the value starts with "PARTIAL" or "আংশিক");
+  E3 a HELD item has no re-entry condition: every item of a 'held'/'held_ids' list, every object whose state, status, class,
+     milestone or disposition carries the word HELD, the DAG held contracts, and this package's HELD rows of the Lane C register.
 
-DECISIONS. The gate only checks that a decision exists. A record is decided when it has a non-empty 'state' and either 'evidence' or, for
-a deferral state (DEFERRED, HELD, NOT_APPLICABLE), a non-empty 'reason'. So a record deferred with its reason passes.
+DECISIONS. The gate only checks that a decision exists. A record is decided when it has a non-empty 'state' that is not a proposal or an
+open question (PROPOSED, AWAIT..., PENDING, OPEN, TBD, UNDECIDED, UNKNOWN, DRAFT) and either 'evidence' or, for a deferral state
+(DEFERRED, HELD, NOT_APPLICABLE), a non-empty 'reason'. So a record deferred with its reason passes. Malformed governance is a tool
+error (exit 2), never a pass.
 
 RECORD SHAPE (governance/<pkg>.json; nothing here creates it):
   "package_gate": {
@@ -83,6 +91,17 @@ MANDATORY_CONTROLS = {
     'NO_UNAUTHORIZED_SCHEDULE': 'no unauthorized schedule (অনুমতিহীন schedule নেই)',
 }
 PARTIAL_MARKERS = ('PARTIAL', 'আংশিক')
+# A state or disposition carrying any of these words is a proposal or an open question, never a decision (review R1/R2 of 245b128).
+NON_DECISION = re.compile(r'(?:^|[^A-Z])(PROPOSED|PROPOSAL|AWAIT[A-Z_]*|PENDING|OPEN|TBD|UNDECIDED|UNKNOWN|DRAFT)(?:$|[^A-Z])')
+HELD_WORD = re.compile(r'(?:^|[^A-Z])HELD(?:$|[^A-Z])')
+# The Lane C register snapshot that governance/B02.json carries; equal to tools/b02_gates.py DAP_SNAPSHOT_SHA256. A snapshot with any
+# other digest gives no credit (A3).
+REGISTER_SNAPSHOT_SHA256 = 'b0a1e3790543c26c224de7a0c40da75a8b95e07811bdb669cd3756189d24cb3e'
+# Schedules anywhere in the product (A7): workflow schedule keys in any YAML form, cron trigger lists (wrangler toml/json), cron jobs
+# in SQL or code (pg_cron, node-cron), Kubernetes CronJobs. Tests, docs and governance hold no runnable schedule and are not read.
+WORKFLOW_SCHEDULE = re.compile(r'''(?:^|[\s{,\[])["']?schedule["']?\s*:''', re.M)
+CRON_PATTERNS = (re.compile(r'''["']?crons?["']?\s*[:=]\s*\[''', re.I), re.compile(r'\bcron\s*\.\s*schedule', re.I),
+                 re.compile(r'\bpg_cron\b', re.I), re.compile(r'''\bkind\s*:\s*["']?CronJob\b'''))
 
 # Source files of the extract, by basename, with their sha256. The DAG, table and command pins equal governance/B02.json selected_sources.
 SOURCE_PINS = {
@@ -263,18 +282,47 @@ def governance(repo, pkg):
         raise GateError('governance/%s.json is not JSON: %s' % (pkg, e))
 
 
+def strip_sql_comments(text):
+    """Remove block and line comments, so a commented-out statement creates nothing (review R4)."""
+    return re.sub(r'--[^\n]*', ' ', re.sub(r'/\*.*?\*/', ' ', text, flags=re.S))
+
+
+TABLE_NAME = r'([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)'
+TABLE_DDL = re.compile(r'\b(?:CREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?' + TABLE_NAME + r'|DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([^;]+))', re.I)
+
+
 def created_tables(repo):
+    """Tables that exist after the migrations at HEAD run in order: comments ignored, a DROP TABLE removes a table."""
     out = set()
     for f in sorted(repo.files):
         if re.fullmatch(r'migrations/\d{3}_[a-z0-9_]+\.sql', f):
-            for m in re.finditer(r'CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z_][a-z0-9_]*)\.([a-z_][a-z0-9_]*)', repo.read(f), re.I):
-                out.add('%s.%s' % (m.group(1).lower(), m.group(2).lower()))
+            for m in TABLE_DDL.finditer(strip_sql_comments(repo.read(f))):
+                if m.group(1):
+                    out.add('%s.%s' % (m.group(1).lower(), m.group(2).lower()))
+                else:
+                    out -= {'%s.%s' % (a.lower(), b.lower()) for a, b in re.findall(TABLE_NAME, m.group(3), re.I)}
     return out
 
 
-def scheduled_workflows(repo):
-    return sorted(f for f in repo.files if re.fullmatch(r'\.github/workflows/[^/]+\.ya?ml', f)
-                  and re.search(r'^\s*schedule\s*:', repo.read(f), re.M))
+def scheduled_files(repo):
+    """Every product file at HEAD that declares a schedule (review R3)."""
+    out = []
+    for f in sorted(repo.files):
+        if f == 'tools/package_gate.py' or f.split('/')[0] in ('tests', 'docs', 'governance') or f.endswith('.md') \
+                or not re.search(r'(\.(ya?ml|jsonc?|toml|sql|[cm]?[jt]s|py|sh)|(^|/)Dockerfile)$', f):
+            continue
+        text = repo.read(f) or ''
+        if (re.search(r'\.ya?ml$', f) and WORKFLOW_SCHEDULE.search(text)) or any(p.search(text) for p in CRON_PATTERNS):
+            out.append(f)
+    return out
+
+
+def snapshot_digest(snap):
+    return hashlib.sha256(json.dumps(snap, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode()).hexdigest()
+
+
+def is_decision_word(text):
+    return isinstance(text, str) and bool(text.strip()) and not NON_DECISION.search(text.upper())
 
 
 # ------------------------------------------------------------------ helpers
@@ -290,6 +338,8 @@ def decided(v):
         return 'no decision'
     if not isinstance(v, dict) or not isinstance(v.get('state'), str) or not v['state'].strip():
         return 'no state'
+    if not is_decision_word(v['state']):
+        return 'state %r is not a decision' % v['state']
     if v['state'].strip().split()[0].upper() in DEFER_STATES:
         return None if isinstance(v.get('reason'), str) and v['reason'].strip() else 'deferred without a reason'
     ev = v.get('evidence')
@@ -308,11 +358,21 @@ def carried_items(dap):
         return items
     for group in ('before_b02_exit', 'before_b03_admission', 'before_b04_admission', 'later'):
         g = dap.get(group) or {}
+        if not isinstance(g, dict):
+            raise GateError('downstream_admission_preconditions.%s is not an object' % group)
         for sub, suffix in (('records', ''), ('approved_proposals', ''), ('b04_parts', '#B04-part'), ('parts', '#print-part')):
-            for r in g.get(sub) or []:
+            rows = g.get(sub) or []
+            if not isinstance(rows, list):
+                raise GateError('downstream_admission_preconditions.%s.%s is not a list' % (group, sub))
+            for r in rows:
+                if not isinstance(r, dict) or not isinstance(r.get('id'), str) or not r['id'].strip():
+                    raise GateError('downstream_admission_preconditions.%s.%s has a record without an id' % (group, sub))
                 items[r['id'] + suffix] = first_package(r.get('needed_before'))
-    for fe, link in (dap.get('fe_links') or {}).items():
-        items[fe] = first_package(link.get('disposition_before_migration_of'))
+    links = dap.get('fe_links') or {}
+    if not isinstance(links, dict):
+        raise GateError('downstream_admission_preconditions.fe_links is not an object')
+    for fe, link in links.items():
+        items[fe] = first_package(link.get('disposition_before_migration_of') if isinstance(link, dict) else None)
     return items
 
 
@@ -324,6 +384,8 @@ def section(gov, *path):
     cur = gov
     for k in path:
         cur = cur.get(k) if isinstance(cur, dict) else None
+    if cur is not None and not isinstance(cur, dict):
+        raise GateError('%s is not an object' % '.'.join(path))
     return cur if cur is not None else {}
 
 
@@ -355,8 +417,19 @@ def admission(pkg, master, repo):
         else:
             if not repo.is_ancestor(rc.get('commit')):
                 f.append('%s: exit receipt commit is not the current commit or an ancestor of it' % dep)
-            if not rc.get('evidence'):
+            ev = rc.get('evidence')
+            ev = [ev] if isinstance(ev, str) else ev
+            if not isinstance(ev, list) or not ev:
                 f.append('%s: exit receipt has no evidence' % dep)
+            else:
+                gone = [x for x in ev if not (isinstance(x, str) and (x.split('#')[0] in repo.files or x.startswith('https://drive.google.com/')))]
+                if gone:
+                    f.append('%s: exit receipt evidence not in the current commit: %s' % (dep, ', '.join(map(str, gone))))
+        # review R7: the receipt counts only while the predecessor's own exit gate passes at the current commit
+        if dep in master['packages'] and ORDER[dep] >= 2:
+            er = exit_(dep, master, repo)
+            if er['status'] != 'PASS':
+                f.append('%s: its exit gate does not pass at the current commit (%s)' % (dep, ', '.join(c['id'] for c in er['checks'] if not c['ok'])))
     checks.append(check('A1', 'predecessor exit receipt', f))
 
     f, need = [], {}
@@ -373,12 +446,17 @@ def admission(pkg, master, repo):
     checks.append(check('A2', 'earlier tables this package depends on', f, earlier_tables_not_created=len(need)))
 
     f, n, fe_disp = [], 0, {}
-    snap = {}
-    for g in [gov] + [governance(repo, d) for d in P['depends_on']]:
-        snap.update(section(g, 'downstream_admission_preconditions', 'register_snapshot', 'FE'))
+    snap, pin = {}, master.get('register_snapshot_sha256', REGISTER_SNAPSHOT_SHA256)
+    for name, g in [(pkg, gov)] + [(d, governance(repo, d)) for d in P['depends_on']]:
+        s = section(g, 'downstream_admission_preconditions', 'register_snapshot')
+        if s and snapshot_digest(s) != pin:
+            f.append('governance/%s.json register_snapshot is not the pinned Lane C register; its dispositions give no credit' % name)
+        elif s:
+            snap.update(s.get('FE') or {})
     for fe, (src, cols, target) in master['fe_edges'].items():
-        disp = (snap.get(fe) or {}).get('disposition')
-        if isinstance(disp, str) and disp.strip():
+        row = snap.get(fe) or {}
+        # review R1: a disposition is a decision only when it carries no proposal word; a deferral (HELD) also needs its re-entry
+        if is_decision_word(row.get('disposition')) and (not HELD_WORD.search(row['disposition'].upper()) or is_decision_word(row.get('re_entry'))):
             fe_disp[(src, cols, target)] = fe
     dec = req.get('forward_fk_dispositions') or {}
     for src in P['tables']:
@@ -391,13 +469,19 @@ def admission(pkg, master, repo):
                     continue
                 why = decided(dec.get(key))
                 if why:
-                    f.append('%s (to %s) has no Lane C FE disposition and the admission record has %s' % (key, tp or 'an unrouted table', why))
+                    f.append('%s (to %s) has no decided Lane C FE disposition and the admission record has %s' % (key, tp or 'an unrouted table', why))
     checks.append(check('A3', 'foreign keys to later packages', f, forward_fks_to_absent_tables=n))
 
     f, items = [], {}
-    sources = [gov] if gov and gov.get('downstream_admission_preconditions') else [governance(repo, d) for d in P['depends_on']]
-    for g in sources:
-        items.update(carried_items(section(g, 'downstream_admission_preconditions')))
+    own = carried_items(section(gov, 'downstream_admission_preconditions'))
+    for d in P['depends_on']:
+        theirs = carried_items(section(governance(repo, d), 'downstream_admission_preconditions'))
+        # review R2: the predecessor's list is always read; a successor copy must carry every record of it (DAP-R2, verbatim)
+        lost = sorted(k for k in theirs if own and k not in own)
+        if lost:
+            f.append('governance/%s.json carried list drops %d record(s) of %s: %s' % (pkg, len(lost), d, ', '.join(lost)))
+        items.update(theirs)
+    items.update(own)
     if not items:
         f.append('no carried list: downstream_admission_preconditions is in neither governance/%s.json nor its predecessors' % pkg)
     due = sorted(k for k, p in items.items() if p and ORDER[p] <= ORDER[pkg])
@@ -433,7 +517,7 @@ def admission(pkg, master, repo):
         if mc.get(k) != 'ON':
             f.append('mandatory rule %s is %s' % (label, 'not declared' if k not in mc else 'not ON (%r)' % mc.get(k)))
     auth = req.get('authorized_schedules') or {}
-    for wf in scheduled_workflows(repo):
+    for wf in scheduled_files(repo):
         if not (isinstance(auth.get(wf), str) and DECISION_ID.fullmatch(auth[wf])):
             f.append('%s has a schedule that no Owner decision authorizes' % wf)
     checks.append(check('A7', 'mandatory rules ON', absent + f if req else absent + [x for x in f if 'schedule that' in x]))
@@ -456,7 +540,7 @@ def exit_(pkg, master, repo):
     for pid, text in gate_parts(pkg, P['exit_gate']):
         e = ev.get(pid)
         if not isinstance(e, dict) or not isinstance(e.get('evidence'), list) or not e['evidence']:
-            f.append('%s has no evidence: %s' % (pid, text)); continue
+            f.append('%s has no exit-gate evidence recorded in package_gate.exit: %s' % (pid, text)); continue
         gone = [x for x in e['evidence'] if not isinstance(x, str) or x.split('#')[0] not in repo.files]
         if gone:
             f.append('%s evidence not in the current commit: %s' % (pid, ', '.join(map(str, gone))))
@@ -470,20 +554,19 @@ def exit_(pkg, master, repo):
         if pkg in required and any(ORDER[r] > ORDER[pkg] for r in required):
             cross.append(wf)
             m = marks.get(wf)
-            if not (isinstance(m, str) and any(x in m.upper() if x.isascii() else x in m for x in PARTIAL_MARKERS)):
+            # review R5: the value must START with the marker ("NOT PARTIAL" is not partial)
+            if not (isinstance(m, str) and any(m.strip().upper().startswith(x) if x.isascii() else m.strip().startswith(x) for x in PARTIAL_MARKERS)):
                 f.append('%s (owner %s, packages %s) is not marked partial' % (wf, own, '/'.join(required)))
     checks.append(check('E2', 'cross-package workflows marked partial', f, cross_package_workflows=len(cross)))
 
-    f, held = [], {}
-    for h in gov.get('held') or []:
-        held[str(h)] = None
+    f, held = [], held_items(gov)
     for h in P['held_contracts']:
         held['held_contract:' + h] = None
     snap = section(gov, 'downstream_admission_preconditions', 'register_snapshot')
     for kind, field in (('C', 'state'), ('FE', 'disposition')):
         for rid, r in (snap.get(kind) or {}).items():
             src = (r.get('pkg') or '').split('→')[0]
-            if pkg in src.split('/') and str(r.get(field, '')).upper().startswith('HELD'):
+            if pkg in src.split('/') and HELD_WORD.search(str(r.get(field, '')).upper()):
                 held[rid] = r.get('re_entry')
     re_entry = rec.get('held_reentry') or {}
     for k in sorted(held):
@@ -492,6 +575,38 @@ def exit_(pkg, master, repo):
             f.append('HELD item without a re-entry condition: ' + k)
     checks.append(check('E3', 'HELD items have re-entry conditions', f, held_items=len(held)))
     return report('exit', pkg, repo, checks)
+
+
+HELD_FIELDS = ('state', 'status', 'class', 'milestone', 'disposition')
+REENTRY_FIELDS = ('re_entry', 're_entry_condition', 'reentry')
+
+
+def held_items(gov):
+    """Every HELD item the governance file records (review R6): strings in any 'held'/'held_ids' list, and every object whose state,
+    status, class, milestone or disposition carries the word HELD (ACTIVATION_HELD, RESIDUAL_HELD_IF_UNAPPROVED, "HELD B-14 ..."). The
+    Lane C register snapshot is read separately, filtered to this package. Keyed by the list item or by the object's path."""
+    out = {}
+
+    def walk(o, path):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k == 'register_snapshot':
+                    continue
+                p = path + [str(k)]
+                if k in ('held', 'held_ids') and isinstance(v, list):
+                    for h in v:
+                        out[str(h) if k == 'held' and not path else 'held_id:' + '.'.join(p) + ':' + str(h)] = None
+                    continue
+                walk(v, p)
+            if path and any(isinstance(o.get(k), str) and HELD_WORD.search(o[k].upper()) for k in HELD_FIELDS):
+                cond = next((o[k] for k in REENTRY_FIELDS if isinstance(o.get(k), str) and o[k].strip()), None)
+                name = next((o[k] for k in ('id', 'action', 'task_id') if isinstance(o.get(k), str) and o[k].strip()), None)
+                out['.'.join(path[:-1] + [name]) if name and path[-1].isdigit() else '.'.join(path)] = cond
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                walk(v, path + [str(i)])
+    walk(gov, [])
+    return out
 
 
 def report(gate, pkg, repo, checks):
@@ -544,7 +659,7 @@ def _fixture():
            'later': {'records': [{'id': 'C903', 'needed_before': 'B11'}], 'parts': [{'id': 'C904', 'needed_before': 'each (B05/B06)'}]},
            'fe_links': {'FE-901': {'disposition_before_migration_of': 'B03'}, 'FE-902': {'disposition_before_migration_of': 'B04'}},
            'register_snapshot': {'C': {'C900': {'state': 'HELD x', 'pkg': 'B02/B03', 're_entry': 'B03 first use'}},
-                                 'FE': {'FE-901': {'disposition': 'HELD PROPOSED', 'pkg': 'B03→B04', 're_entry': 'B04 parent'}}}}
+                                 'FE': {'FE-901': {'disposition': 'HELD', 'pkg': 'B03→B04', 're_entry': 'B04 parent'}}}}
     b02 = {'package_exit': True, 'held': ['writers'], 'downstream_admission_preconditions': dap,
            'package_gate': {'exit_receipt': {'commit': 'a' * 40, 'evidence': ['tests/e.mjs']},
                             'exit': {'exit_gate_evidence': {i: {'evidence': ['tests/e.mjs'], 'commit': 'a' * 40} for i in ('B02-EG-01', 'B02-EG-02', 'B02-EG-03')},
@@ -562,7 +677,13 @@ def _fixture():
     files = {'governance/B02.json': b02, 'governance/B03.json': b03, 'tests/e.mjs': 'x',
              'migrations/001_a.sql': 'CREATE TABLE s2.p (id int); CREATE TABLE IF NOT EXISTS s4.z (id int);',
              '.github/workflows/ci.yml': 'on:\n  push:\n'}
+    m['register_snapshot_sha256'] = snapshot_digest(dap['register_snapshot'])
     return m, files
+
+
+def _repin(m, d):
+    """Re-pin the fixture snapshot after a case edits it, so the case tests its own point and not the pin."""
+    m['register_snapshot_sha256'] = snapshot_digest(d['governance/B02.json']['downstream_admission_preconditions']['register_snapshot'])
 
 
 def _run(gate, pkg, m, files, ancestors=('a' * 40,)):
@@ -595,7 +716,7 @@ def self_test():
          lambda m, d: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', 'create table s2.q (id int);')), (P, []))
     case('A3 forward FK without any disposition', 'admission', 'B03', lambda m, d: adm(d)['forward_fk_dispositions'].clear(), (B, ['A3']))
     case('A3 FE disposition removed from the register', 'admission', 'B03',
-         lambda m, d: d['governance/B02.json']['downstream_admission_preconditions']['register_snapshot']['FE']['FE-901'].update(disposition=''), (B, ['A3']))
+         lambda m, d: (d['governance/B02.json']['downstream_admission_preconditions']['register_snapshot']['FE']['FE-901'].update(disposition=''), _repin(m, d)), (B, ['A3']))
     case('A3 target already created needs no disposition', 'admission', 'B03',
          lambda m, d: (adm(d)['forward_fk_dispositions'].clear(), d.__setitem__('migrations/003_c.sql', 'CREATE TABLE s4.y (id int);')), (P, []))
     case('A3 unrouted target needs a disposition', 'admission', 'B03', lambda m, d: m['fk_cross']['s3.a'].append(['w_id', 'zz.unrouted']), (B, ['A3']))
@@ -625,6 +746,59 @@ def self_test():
     case('E3 held contract without re-entry', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].pop('held_contract:HeldThing@v1'), (B, ['E3']))
     case('E3 register HELD row with empty re-entry', 'exit', 'B02',
          lambda m, d: d['governance/B02.json']['downstream_admission_preconditions']['register_snapshot']['C']['C900'].update(re_entry=''), (B, ['E3']))
+    # review findings of 245b128 (failing first): each is a way the gate said PASS or "ok" where the Owner's rule says fail
+    b02 = lambda d: d['governance/B02.json']
+    snapfe = lambda d: b02(d)['downstream_admission_preconditions']['register_snapshot']['FE']
+    case('R1 A3 a PROPOSED register disposition is not a decision', 'admission', 'B03',
+         lambda m, d: (snapfe(d)['FE-901'].update(disposition='CLOSED_OPTIONAL_LINK PROPOSED / AWAIT_DECISION'), _repin(m, d)), (B, ['A3']))
+    case('R1 A3 a HELD register disposition without its re-entry is not a decision', 'admission', 'B03',
+         lambda m, d: (snapfe(d)['FE-901'].update(re_entry=''), _repin(m, d)), (B, ['A3']))
+    case('R1 A3 a decided register disposition passes', 'admission', 'B03',
+         lambda m, d: (snapfe(d)['FE-901'].update(disposition='CLOSED_OPTIONAL_LINK'), _repin(m, d)), (P, []))
+    case('R1 A3 a register snapshot that is not the pinned register is not read', 'admission', 'B03',
+         lambda m, d: b02(d)['downstream_admission_preconditions']['register_snapshot'].__setitem__('C', {}), (B, ['A3']))
+    case('R2 A4 the successor list cannot drop the predecessor records', 'admission', 'B03',
+         lambda m, d: d['governance/B03.json'].__setitem__('downstream_admission_preconditions', {'later': {'records': [{'id': 'C999', 'needed_before': 'B11'}]}})
+         or adm(d)['carried_records'].pop('C901'), (B, ['A4']))
+    case('R2 A4 an AWAIT_DECISION state is not a decision', 'admission', 'B03',
+         lambda m, d: adm(d)['carried_records'].__setitem__('C901', {'state': 'AWAIT_DECISION', 'evidence': 'tests/e.mjs'}), (B, ['A4']))
+    case('R3 A7 flow-style workflow schedule', 'admission', 'B03',
+         lambda m, d: d.__setitem__('.github/workflows/ci.yml', 'on: { schedule: [ { cron: "0 0 * * *" } ] }\n'), (B, ['A7']))
+    case('R3 A7 quoted schedule key', 'admission', 'B03',
+         lambda m, d: d.__setitem__('.github/workflows/ci.yml', '"on":\n  "schedule":\n    - "cron": "0 0 * * *"\n'), (B, ['A7']))
+    case('R3 A7 worker cron trigger', 'admission', 'B03',
+         lambda m, d: d.__setitem__('deploy/worker/wrangler.jsonc', '{ "triggers": { "crons": ["0 0 * * *"] } }'), (B, ['A7']))
+    case('R3 A7 database cron job', 'admission', 'B03',
+         lambda m, d: d.__setitem__('migrations/009_job.sql', "SELECT cron.schedule('nightly', '0 0 * * *', 'SELECT 1');"), (B, ['A7']))
+    case('R4 A2 a commented-out CREATE TABLE creates nothing', 'admission', 'B03',
+         lambda m, d: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', '-- CREATE TABLE s2.q (id int);\n/* CREATE TABLE s2.q (x int); */')), (B, ['A2']))
+    case('R4 A2 a dropped table is not created', 'admission', 'B03',
+         lambda m, d: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', 'CREATE TABLE s2.q (id int);'),
+                       d.__setitem__('migrations/003_c.sql', 'DROP TABLE s2.q;')), (B, ['A2']))
+    case('R5 E2 a negated marker is not partial', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'NOT PARTIAL - complete in B02'), (B, ['E2']))
+    case('R6 E3 a HELD foundation action without re-entry', 'exit', 'B02',
+         lambda m, d: b02(d).__setitem__('foundation_closure_register', {'actions': {'ChangeEntitlement': {'milestone': 'HELD B-14 writer', 'reason': 'needs B-14'}}}), (B, ['E3']))
+    case('R6 E3 an ACTIVATION_HELD class without re-entry', 'exit', 'B02',
+         lambda m, d: b02(d).__setitem__('foundation_closure_register', {'actions': {'IssuePlatformInvoice': {'class': 'ACTIVATION_HELD'}}}), (B, ['E3']))
+    case('R6 E3 held_ids without re-entry', 'exit', 'B02', lambda m, d: b02(d).__setitem__('rt1_resolution', {'held_ids': ['RT-1-OFFBOARD']}), (B, ['E3']))
+    case('R6 E3 a register row whose state contains HELD later in the word', 'exit', 'B02',
+         lambda m, d: b02(d)['downstream_admission_preconditions']['register_snapshot']['C'].__setitem__(
+             'C905', {'state': 'RESIDUAL_HELD_IF_UNAPPROVED', 'pkg': 'B02', 're_entry': ''}), (B, ['E3']))
+    case('R7 A1 the predecessor exit gate must pass at the current commit', 'admission', 'B03',
+         lambda m, d: b02(d)['package_gate']['exit']['workflows'].pop('WF-SPAN'), (B, ['A1']))
+    case('R7 A1 receipt evidence must exist at the current commit', 'admission', 'B03',
+         lambda m, d: b02(d)['package_gate']['exit_receipt'].__setitem__('evidence', ['no/such/file.md']), (B, ['A1']))
+    for name, mutate in (('malformed admission section is a tool error', lambda d: d['governance/B03.json']['package_gate'].__setitem__('admission', 'yes')),
+                         ('carried record without an id is a tool error', lambda d: b02(d)['downstream_admission_preconditions']['later']['records'].append({'needed_before': 'B11'}))):
+        m, files = _fixture()
+        mutate(files)
+        try:
+            got = _run('admission', 'B03', m, files)
+        except GateError:
+            got = 'GateError'
+        except Exception as e:  # noqa: BLE001 - the case is that it must not crash
+            got = 'crash: %s' % type(e).__name__
+        cases.append((name, got == 'GateError', got, 'GateError'))
     # the tool's own integrity: the embedded extract and its pin, and gate splitting as the compass does it
     try:
         load_master(MASTER_EXTRACT.replace('"B03"', '"B33"', 1))
