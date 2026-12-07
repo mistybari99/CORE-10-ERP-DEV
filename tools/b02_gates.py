@@ -2661,14 +2661,25 @@ def check_no_run_generated_ids(text=None):
     return True
 
 
+_SUPPORT_CHECKED = set()
+
+
 def validate(receipt):
     check_no_run_generated_ids()
     gov = _governance()
     check_downstream_preconditions(gov)
     _dap_self_test(gov)
     support = _repo_support_inputs()
-    check_support_tables(*support)
-    _support_self_test(*support)
+    # The support check and its self-test read only the committed repository, never the receipt: run them once per
+    # process for the same repository content (the key covers the register, every migration text and the Master
+    # table set); any change of content runs them again. Without this every receipt test repeats ~10 s of work.
+    import hashlib
+    key = hashlib.sha256(json.dumps([support[0], sorted(support[1].items()), sorted(support[2])],
+                                    sort_keys=True, ensure_ascii=True).encode('utf-8')).hexdigest()
+    if key not in _SUPPORT_CHECKED:
+        check_support_tables(*support)
+        _support_self_test(*support)
+        _SUPPORT_CHECKED.add(key)
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)
         if not isinstance(entry, dict) or not entry:
