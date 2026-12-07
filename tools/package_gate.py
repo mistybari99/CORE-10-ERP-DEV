@@ -393,7 +393,7 @@ def sql_lex(text, keep_idents=False, strings=None):
                     break
                 j += 1
             if strings is not None:
-                strings.append((i, text[i + 1:j]))
+                strings.append((i, text[i + 1:j], esc))
             blank(i, j + 1)
             i = j + 1
         elif c == '$' and not (i > 0 and (text[i - 1].isalnum() or text[i - 1] == '_')):
@@ -473,9 +473,22 @@ SAFE_OBJECTS = ('TRIGGER', 'POLICY', 'FUNCTION', 'PROCEDURE', 'INDEX', 'VIEW', '
 # ALTER TABLE %s ENABLE/FORCE ROW LEVEL SECURITY and DROP TRIGGER/POLICY/FUNCTION remove no table.
 UNREAD_DDL = re.compile(r'\bDROP\b(?!\s+(?:%s)\b)|\bALTER\b(?!\s+(?:%s|TABLE|SCHEMA)\b)|\bRENAME\s+TO\b|\bSET\s+SCHEMA\b'
                         % ('|'.join(SAFE_OBJECTS), '|'.join(SAFE_OBJECTS)), re.I)
-PSQL_META = re.compile(r'(?m)\\(?:gexec|gset|g|i|ir|include|include_relative|o|out|copy|!|connect|c)(?![A-Za-z])')
-DDL_STRING = re.compile(r'\s*(?:DROP|ALTER)(?:\s*$|\s+(?:%%|(?:TABLE|SCHEMA|OWNED|MATERIALIZED|FOREIGN|%s)\b))' % '|'.join(SAFE_OBJECTS), re.I)
+# any psql meta-command outside strings and comments (\\gexec, \\i, \\set, \\if ...): a migration needs none, and the chain runner
+# (tools/migrate.py) wraps each file in its own \\if guard
+PSQL_META = re.compile(r'\\[A-Za-z!]+')
+# a string that reads as a DROP/ALTER statement: the verb with trailing space (a piece of 'DROP ' || ...), a format() placeholder, or
+# an object type followed by a name, a placeholder or trailing space; a bare 'DROP' or 'ALTER TABLE' (an enum label, a CHECK value) is not
+DDL_STRING = re.compile(r'\s*(?:DROP|ALTER)(?:\s+$|\s+%%|\s+(?:TABLE|SCHEMA|OWNED|MATERIALIZED|FOREIGN|%s)(?:\s+$|\s+[%%A-Za-z_"]))'
+                        % '|'.join(SAFE_OBJECTS), re.I)
 RAISE_TEXT = re.compile(r"\b(?:RAISE|ASSERT)\b(?:'(?:[^']|'')*'|[^;'])*", re.I)
+
+
+def decode_literal(lit, esc):
+    """The text of a string literal: '' is a quote; in an E'' string, backslash escapes are decoded (\\t, \\n, \\r, others literal)."""
+    lit = lit.replace("''", "'")
+    if esc:
+        lit = re.sub(r'\\(.)', lambda m: {'t': '\t', 'n': '\n', 'r': '\r', 'b': ' ', 'f': ' '}.get(m.group(1), m.group(1)), lit, flags=re.S)
+    return lit
 
 
 def ddl_unreadable(text):
@@ -544,8 +557,19 @@ def sql_tables(texts):
         # that is a DDL statement (handed to an EXECUTE helper) can remove tables the check cannot see; COMMENT ON .. IS texts are prose
         for m in PSQL_META.finditer(code):
             problems.append('%s:%d: a psql meta-command (%s) the check cannot follow' % (f, line(m.start()), m.group(0).strip()))
-        for off, lit in strings:
-            if not re.search(r'\bIS\s*$', code[max(0, off - 40):off], re.I) and DDL_STRING.match(lit) and ddl_unreadable(lit):
+        for off, lit, esc in strings:
+            before = code[max(0, off - 4000):off].rstrip()
+            if esc:
+                before = before[:-1].rstrip()
+            content = strip_comments_keep_strings(decode_literal(lit, esc))
+            if re.search(r'\b(?:DO|AS)$', before, re.I):
+                # sixth review: a single-quoted DO or function body is a body like a dollar-quoted one
+                if ANY_CREATE_TABLE.search(content) or REMOVALS.search(content) or ddl_unreadable(content):
+                    problems.append('%s:%d: a quoted function or DO body with a CREATE/DROP/RENAME the check cannot place' % (f, line(off)))
+                continue
+            if re.search(r'\bIS$', before, re.I):
+                continue  # COMMENT ON .. IS '...': prose
+            if any(DDL_STRING.match(seg) and ddl_unreadable(seg) for seg in content.split(';')):
                 problems.append('%s:%d: a string that is a DROP/ALTER statement (run by EXECUTE or \\gexec) the check cannot place' % (f, line(off)))
         for m in SELECT_INTO.finditer(code):
             problems.append('%s:%d: a top-level SELECT ... INTO creates a table the check cannot read' % (f, line(m.start())))
@@ -996,7 +1020,10 @@ def is_partial_mark(m):
         return False
     rest = hit.group(1).strip()
     lead = re.sub(r'^[\W_]+', '', rest)
-    if re.match(r'(?i:NOT|NO|NONE|NEVER|FALSE|NOPE|NAH|COMPLETE|COMPLETED|FULL|FULLY|DONE|WHOLE)\b|নয়|নয়|নেই|নাই|না(?![\u0980-\u09ff])', lead):
+    # sixth review: 'false', 'done', 'complete' ... deny only as the whole statement ("PARTIAL: done for order capture; B05 ..." is real)
+    if re.fullmatch(r'(?i:FALSE|NOPE|NAH|COMPLETE|COMPLETED|FULL|FULLY|DONE|WHOLE|YES|TRUE)\W*', lead):
+        return False
+    if re.match(r'(?i:NOT|NO|NONE|NEVER)\b|নয়|নয়|নেই|নাই|না(?![\u0980-\u09ff])', lead):
         return False
     if re.search(r'(?i:\b(?:NOT|NO)\s+PARTIAL\b)|আংশিক\s*(?:নয়|নয়|না)', rest):
         return False
@@ -1488,6 +1515,25 @@ def self_test():
         except BaseException as e:  # noqa: BLE001
             got = 'crash: %s' % type(e).__name__
         cases.append(('W1 a migration that is not UTF-8 is a tool error, not a crash', got == 'GateError', got, 'GateError'))
+    # sixth review (ff392e1), failing first
+    for label, text in (('an enum label DROP', "CREATE TYPE s2.delivery_mode AS ENUM ('PICKUP','DROP');"),
+                        ('a CHECK list with ALTER', "CREATE TABLE s2.k (kind text CHECK (kind IN ('SEW','ALTER','REPAIR')));"),
+                        ('a CHECK list of DDL tags', "CREATE TABLE s2.t (tag text CHECK (tag IN ('CREATE TABLE','ALTER TABLE','DROP TABLE')));"),
+                        ('an E-string COMMENT', "COMMENT ON TABLE s2.p IS E'Drop table rows only via archive.\\nNever by hand.';"),
+                        ('a COMMENT after a long line comment', "COMMENT ON TABLE s2.p IS -- a long explanatory line comment that runs past forty characters\n'Drop table rows only via archive.';")):
+        case('X1 A2 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(),
+             d.__setitem__('migrations/001_a.sql', d['migrations/001_a.sql'] + '\nCREATE TABLE s2.q (id int);\n' + t)), (P, []))
+    for text in ('PARTIAL: done for order capture; B05 adds stock reservation', 'PARTIAL: complete for draft and approve; posting in B05',
+                 'PARTIAL: full header capture here, lines in B05', 'PARTIAL: false positive alerts handled in B06'):
+        case('X3 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
+    for label, text in (('a single-quoted DO body', "CREATE TABLE s2.q (id int);\nDO 'BEGIN DROP TABLE s2.q; END';"),
+                        ('an E-quoted DO body with EXECUTE', "CREATE TABLE s2.q (id int);\nDO E'BEGIN EXECUTE ''DROP TABLE s2.q''; END';"),
+                        ('a helper string with a second statement', "CREATE TABLE s2.q (id int);\nSELECT run_sql('SET search_path = s2; DROP TABLE q');"),
+                        ('a helper string starting with a comment', "CREATE TABLE s2.q (id int);\nSELECT run_sql(' /* x */ DROP TABLE s2.q');"),
+                        ('a helper E-string with a tab escape', "CREATE TABLE s2.q (id int);\nSELECT run_sql(E'DROP\\tTABLE s2.q');"),
+                        ('psql \\set variable', "CREATE TABLE s2.q (id int);\n\\set d DROP\n:d TABLE s2.q;")):
+        case('X4 A2 %s' % label, 'admission', 'B03',
+             lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', t)), (B, ['A2']))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
