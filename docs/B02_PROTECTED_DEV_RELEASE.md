@@ -422,3 +422,53 @@ Disclosed, not hidden:
 
 Evidence: `tests/b02-staff-authority-postgres.mjs` (receipt gate `staff_authority_postgres`, exact); the subject-binding census
 (+5 subject functions, all refused at the verified-subject guard); the 045 restore FK census is re-pinned to 0/402 (+14 FKs at 048).
+
+## 12. Evidence, independent verification and the audit chain (migration 049, slice D, Owner decision C10-DEC-0013)
+
+Local and synthetic only: 049 is not applied to Protected DEV or any hosted database and needs its own release approval.
+Database only: no HTTP route, runtime adapter or UI is added. Drafted as 051 and renumbered 049 at merge order (D before B and C);
+B is now 050 and C 051. MC04 ruling R-10 = খ is applied.
+
+* **F1/NE-21 RecordEvidence:** `aud.evidence_subject_kind` is the typed subject registry (the 11 design kinds plus
+  `aud.release_identity`, each ADMITTED or HELD). `aud.release_identity` (repository artifact hash, commit, build manifest hash,
+  environment) is deployment-owned and immutable. `aud.evidence_receipt` is extended in place, so every 011/043 reader keeps working;
+  `api.record_evidence` writes the occurrence, the command receipt and the evidence receipt with the actor's own RecordEvidence decision.
+  PASS/FAIL is admitted only for a registered release, only in that release's own environment; other admitted kinds record OPEN/NOT_RUN;
+  HELD kinds and any other verdict are refused with 55000. The 011 documentary path is unchanged.
+* **F2 AssignIndependentCheck and ResolveDiscrepancy:** a verification case is created ASSIGNED. A discrepancy resolves only through
+  owning-domain receipts (one use each, never an audit or evidence action, never older than the discrepancy) and at least one native
+  PASS recorded after it by someone other than the resolver when the work kind requires it. Nothing is overwritten.
+* **R-10 (খ) verification independence:** append-only per-tenant, per-work-kind settings; with no setting the mode is ANOTHER_PERSON.
+  A deployment-owned mandatory floor can only be raised, never lowered by a setting, a direct insert or the owner.
+* **F3/X7 audit chain:** each successful native writer appends exactly one hash-chained `aud.audit_record` (a replay appends none);
+  the hash text is canonical, versioned and TimeZone-independent and a CHECK enforces it; contiguous sequence, self-FK on the previous
+  hash, UNIQUE (tenant, seq) and (tenant, previous_hash), a per-tenant advisory lock, and no UPDATE/DELETE/TRUNCATE.
+  `aud.verify_audit_chain(tenant)` re-walks the chain.
+* **H2 (slice D part):** every new tenant table is FORCE RLS for `c10_definer`, scoped by `aud.rls_tenant()`; the writers set that
+  context only after the actor is proved, and every public writer resets it on entry and exit. The context only narrows; authorization
+  is never a session variable.
+* **B-15 exact release (Owner 2026-12-07; MC04 R-11 FND-14):** ActivateProfile opens only when every activation proof and every
+  included pack's proof is a native PASS, carrying an authority decision, of the activation release: the tenant's newest registered
+  `aud.release_identity` (two registered at the same instant stay HELD). A PASS of another release of the same tenant never opens it
+  (`55000 HELD: activation proof is not a PASS of the activation release` / `... pack proof ...`). The plan records that release in
+  `pro.activation_plan.release_identity_id`, frozen with the activation. The failing-first test (`activate_other_release_pass`,
+  `activate_mixed_release_pass`, `pack_proof_other_release`) answered ALLOWED on the 049 draft before the fix.
+
+HELD: release identity, subject-kind and work-kind writers (deployment-owned); which work kinds are legally mandatory; the discrepancy
+producer and every verification-case state after ASSIGNED; subject kinds without a table; an external anchor for the chain head.
+
+Disclosed, not hidden:
+- **R1:** the newest registered release stands for the deployed one; a registration that is not the deployed build, or a rollback to
+  an older build, is a deployment matter (an older build needs a new registration). ComposeProfile and PreviewActivation keep the 043
+  any-PASS pack check; they have no effect, and the exact release is enforced where activation opens.
+- **R2:** the chain is tamper-evident against every role and tamper-proof against the application roles and the definer; a superuser
+  rewrite of the head is detectable only against an external copy of the head hash (HELD).
+- **R3:** the 011 evidence table keeps its definer SELECT USING(true) policy; the new definer INSERT policy is tenant-scoped.
+- **R4/R10:** the RLS context is a custom GUC that only definer code sets; a session that can become the definer could already do more.
+- **R5:** "owning domain" is checked negatively (no registry maps an observed kind to its owning actions).
+- **R6:** a floor raised during one AssignIndependentCheck applies from the next call.
+- **R8:** the database owner can insert a resolution row it never projects; the discrepancy then stays OPEN.
+- **R9:** RecordEvidence idempotency shares the 011 receipt key space.
+
+Evidence: `tests/b02-evidence-verification-postgres.mjs` (receipt gate `evidence_verification_postgres`, exact) and
+`tests/b02-profile-activation-postgres.mjs` (receipt gate `profile_activation_postgres`, re-pinned for the 049 hold text and B-15).
