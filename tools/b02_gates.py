@@ -2808,23 +2808,173 @@ def _dap_self_test(gov):
     return True
 
 
+# ------------------------------------------------------------------ support tables (Owner instruction 2026-12-07, ক)
+# Every CREATE TABLE in migrations/ is either a Master table (01_TABLE_DESIGN_CANDIDATE.json, read through the pinned extract of
+# tools/package_gate.py) or listed in governance/storage-sources.json "support_tables"; a listed table must exist in migrations/.
+# Owner's words (sha256 caf4854c...): "migrations-এর প্রতিটা CREATE TABLE হয় মাস্টারের টেবিল হবে, নয়তো support_tables-এ থাকবে; নইলে
+# check ব্যর্থ হবে; support_tables-এ এমন কোনো টেবিল থাকলে যা migrations-এ নেই, তাতেও check ব্যর্থ হবে।"
+SUPPORT_FIELDS = ('migration', 'line', 'purpose', 'master_basis', 'package', 'writers', 'sole_writer', 'synthetic_or_test_only', 'tests')
+
+
+def _support_fail(msg):
+    raise ValueError('support_tables: ' + msg)
+
+
+def migration_tables(texts):
+    """{schema.table: (file, line)} for the tables the migrations leave created, read by tools/package_gate.py sql_tables (the one SQL
+    reader of both gates): comments, strings and function bodies create nothing; DROP TABLE, ALTER TABLE .. RENAME TO / SET SCHEMA and
+    DROP SCHEMA remove tables. Anything it cannot read exactly (a quoted or unqualified CREATE TABLE, FOREIGN/TEMP, SELECT .. INTO,
+    a CREATE TABLE inside a body, a file name the migration chain refuses, an unterminated quote) fails the check (second review)."""
+    import sys
+    from pathlib import Path
+    tools = str(Path(__file__).resolve().parent)
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import package_gate
+    try:
+        created, problems = package_gate.sql_tables(texts)
+    except package_gate.GateError as e:
+        _support_fail('migrations cannot be read: %s' % e)
+    if problems:
+        _support_fail('migrations the check cannot read exactly: ' + '; '.join(problems))
+    return created
+
+
+def check_support_tables(storage, texts, master_tables, exists):
+    import re
+    created = migration_tables(texts)
+    sec = storage.get('support_tables') if isinstance(storage, dict) else None
+    if not isinstance(sec, dict) or not isinstance(sec.get('tables'), dict):
+        _support_fail('governance/storage-sources.json has no support_tables.tables object')
+    tables = sec['tables']
+    unlisted = sorted(n for n in created if n not in master_tables and n not in tables)
+    if unlisted:
+        _support_fail('%d table(s) created by migrations are neither Master tables nor listed: %s' % (len(unlisted), ', '.join(unlisted)))
+    absent = sorted(n for n in tables if n not in created)
+    if absent:
+        _support_fail('listed but not created by any migration: ' + ', '.join(absent))
+    master = sorted(n for n in tables if n in master_tables)
+    if master:
+        _support_fail('listed tables that are Master tables: ' + ', '.join(master))
+    if sec.get('count') != len(tables):
+        _support_fail('count %r differs from the %d listed tables' % (sec.get('count'), len(tables)))
+    marked = sum(1 for e in tables.values() if isinstance(e, dict) and 'mc04_review' in e)
+    if sec.get('mc04_review_count') != marked:
+        _support_fail('mc04_review_count %r differs from the %d entries marked for MC04 review' % (sec.get('mc04_review_count'), marked))
+    import package_gate
+    real = package_gate.is_real_text
+    for n, e in sorted(tables.items()):
+        if not isinstance(e, dict) or any(k not in e for k in SUPPORT_FIELDS):
+            _support_fail(n + ' lacks one of ' + ', '.join(SUPPORT_FIELDS))
+        if (e['migration'], e['line']) != created[n]:
+            _support_fail('%s is created at %s:%s, not %s:%s' % (n, created[n][0], created[n][1], e['migration'], e['line']))
+        if not real(e['purpose']) or not (isinstance(e['master_basis'], list) and e['master_basis'] and all(real(x) for x in e['master_basis'])):
+            _support_fail(n + ' has no purpose or no Master basis')
+        if not (isinstance(e['package'], str) and re.fullmatch(r'B(0\d|1[0-2])', e['package'])) or not isinstance(e['synthetic_or_test_only'], bool):
+            _support_fail(n + ' has no package or no synthetic/test flag')
+        if not (isinstance(e['writers'], list) and e['writers'] and all(real(w) for w in e['writers'])) or (e['sole_writer'] is not None and e['sole_writer'] not in e['writers']):
+            _support_fail(n + ' writers are missing, or its sole writer is not among them')
+        if e['sole_writer'] is not None and len(e['writers']) != 1:
+            _support_fail('%s names a sole writer but lists %d writers' % (n, len(e['writers'])))
+        if e['sole_writer'] is None and not real(e.get('writer_note')):
+            _support_fail(n + ' has no sole writer and no writer_note saying why')
+        if not (isinstance(e['tests'], list) and e['tests']) or any(not (isinstance(t, str) and re.fullmatch(r'tests/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*', t)
+                                                                         and '..' not in t.split('/') and exists(t)) for t in e['tests']):
+            _support_fail(n + ' has no covering test, or names a test that is not an existing file under tests/')
+        if 'mc04_review' in e and not real(e['mc04_review']):
+            _support_fail(n + ' has an empty mc04_review mark')
+    return True
+
+
+def _repo_support_inputs():
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / 'tools'))
+    import package_gate
+    master = set()
+    for p in package_gate.load_master()['packages'].values():
+        master |= set(p['tables'])
+    # third review: read the current commit (git HEAD) like the package gate, never the working tree
+    repo = package_gate.Repo(root)
+    storage = json.loads(repo.read('governance/storage-sources.json') or 'null')
+    return storage, package_gate.migration_texts(repo), master, (lambda t: t in repo.files)
+
+
+def _support_self_test(storage, texts, master, exists):
+    """The check must refuse an unlisted table, a listed table no migration creates, a wrong line and a missing test; on copies."""
+    import copy
+    some = sorted(storage['support_tables']['tables'])[0]
+    def refused(mutate_storage=None, mutate_texts=None):
+        st, tx = copy.deepcopy(storage), dict(texts)
+        if mutate_storage: mutate_storage(st['support_tables'])
+        if mutate_texts: mutate_texts(tx)
+        try:
+            check_support_tables(st, tx, master, exists)
+        except ValueError:
+            return True
+        return False
+    cases = {
+        'unlisted_table': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE TABLE zz.unlisted (id int);')),
+        'listed_not_created': refused(lambda s: (s['tables'].__setitem__('zz.ghost', dict(s['tables'][some])), s.__setitem__('count', s['count'] + 1))),
+        'dropped_still_listed': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'DROP TABLE %s;' % some)),
+        'commented_create': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', '-- CREATE TABLE zz.c (id int);')) is False,
+        'wrong_line': refused(lambda s: s['tables'][some].__setitem__('line', s['tables'][some]['line'] + 1)),
+        'missing_test': refused(lambda s: s['tables'][some].__setitem__('tests', ['tests/no_such_test.mjs'])),
+        'no_writer': refused(lambda s: s['tables'][some].__setitem__('writers', [])),
+        'section_missing': refused(lambda s: s.clear()),
+        'count_wrong': refused(lambda s: s.__setitem__('count', 0)),
+        # second review of 843ce45 (failing first): CREATE TABLE forms the check must not miss, and record rules
+        'quoted_identifier': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE TABLE "zz"."x" (id int);')),
+        'half_quoted': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE TABLE zz."x" (id int);')),
+        'unqualified_under_search_path': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'SET search_path=zz;\nCREATE TABLE x (id int);')),
+        'comment_trick': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', '-- note /* x\nCREATE TABLE zz.y (id int);\n-- */')),
+        'foreign_table': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE FOREIGN TABLE zz.f (id int) SERVER s;')),
+        'select_into': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'SELECT 1 AS id INTO zz.s;')),
+        'dynamic_create': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', "DO $d$ BEGIN EXECUTE format('CREATE TABLE zz.%I (id int)', 'd'); END $d$;")),
+        'rename_listed': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'ALTER TABLE %s RENAME TO renamed;' % some)),
+        'set_schema_listed': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'ALTER TABLE %s SET SCHEMA other;' % some)),
+        'drop_in_a_string_is_not_a_drop': not refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', "COMMENT ON TABLE %s IS 'DROP TABLE %s';" % (some, some))),
+        'sole_writer_with_two_writers': refused(lambda s: s['tables'][some].update(writers=['a.one', 'a.two'], sole_writer='a.one')),
+        'test_outside_tests': refused(lambda s: s['tables'][some].__setitem__('tests', ['README.md'])),
+        # third review of d0c6968 (failing first): record fields that said nothing were accepted
+        'empty_writer_names': refused(lambda s: s['tables'][some].update(writers=[''], sole_writer='')),
+        'bogus_package': refused(lambda s: s['tables'][some].__setitem__('package', 'Bogus')),
+        'placeholder_purpose': refused(lambda s: s['tables'][some].__setitem__('purpose', 'TBD')),
+        'empty_master_basis': refused(lambda s: s['tables'][some].__setitem__('master_basis', [''])),
+        'test_path_traversal': refused(lambda s: s['tables'][some].__setitem__('tests', ['tests/../README.md'])),
+        'mc04_review_count_wrong': refused(lambda s: s.__setitem__('mc04_review_count', 999)),
+        # fourth review of 23f2fdb (failing first)
+        'placeholder_mc04_review': refused(lambda s: [e.__setitem__('mc04_review', 'TBD') for n, e in s['tables'].items() if 'mc04_review' in e][:1]),
+        'placeholder_writer_note': refused(lambda s: [e.__setitem__('writer_note', 'TBD') for n, e in s['tables'].items() if e['sole_writer'] is None][:1]),
+        'one_letter_purpose': refused(lambda s: s['tables'][some].__setitem__('purpose', 'x')),
+        'quoted_schema_rename': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'ALTER SCHEMA "%s" RENAME TO zz_old;' % some.split('.')[0])),
+        'unqualified_drop_of_a_listed_table': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'SET search_path = %s; DROP TABLE %s;' % tuple(some.split('.')))),
+    }
+    bad = [k for k, ok in cases.items() if not ok]
+    if bad:
+        raise ValueError('support_tables self-test: check accepted ' + ', '.join(bad))
+    return True
+
+
 def _governance():
     from pathlib import Path
     return json.loads((Path(__file__).resolve().parents[1] / 'governance' / 'B02.json').read_text(encoding='utf-8'))
 
 
 # K-3 thread contract (Owner decision C10-DEC-0016, 2026-12-07): a migration from 049 on may change a function created in an earlier
-# migration only when that function is listed for its own slice; every function has at most one owner slice.
-import re
-
+# migration only when that function is listed for its own slice; every function has at most one owner slice. Two layers: this static
+# check (a comment-aware SQL lexer; every name of a list; DO blocks and EXECUTE bodies may name only own functions) and the runtime
+# backstop of tests/postgres.py (function_ownership: pg_proc snapshot before and after each migration from 049 on), gated below.
 K3_FIRST = 49  # the check governs migrations 049 and later (C10-DEC-0016 allocation 049-055)
-_IDENT = r'(?:"[^"]+"|[A-Za-z_][A-Za-z0-9_$]*)'
-_NAME = r'(%s(?:\s*\.\s*%s)?)' % (_IDENT, _IDENT)
-_KIND = r'(?:FUNCTION|PROCEDURE|ROUTINE)'
-K3_CREATE = re.compile(r'\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\s+' + _NAME, re.I)
-K3_TOUCH = re.compile(r'\b(?:ALTER\s+%s|DROP\s+%s(?:\s+IF\s+EXISTS)?|COMMENT\s+ON\s+%s|(?:GRANT|REVOKE)\b[^;]*?\bON\s+%s)\s+%s'
-                      % (_KIND, _KIND, _KIND, _KIND, _NAME), re.I | re.S)
-K3_ALL = re.compile(r'\bALL\s+(?:FUNCTIONS|PROCEDURES|ROUTINES)\s+IN\s+SCHEMA\b', re.I)
+_K3_KINDS = {'function', 'procedure', 'routine', 'aggregate'}
+_K3_KINDS_ALL = {'functions', 'procedures', 'routines'}
+_K3_VERBS = {'create', 'alter', 'drop', 'comment', 'grant', 'revoke', 'security', 'reassign'}
+_K3_IDENT_START = re.compile(r'[A-Za-z_\u0080-￿]')
+_K3_IDENT = re.compile(r'[A-Za-z0-9_$\u0080-￿]*')
+_K3_DOLLAR = re.compile(r'\$([A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$')
+_K3_OPCHARS = set('+-*/<>=~!@#%^&|`?')
+_K3_PASSED = set()
 
 
 def _k3_fail(msg):
@@ -2837,14 +2987,307 @@ def _k3_norm(raw):
     return '.'.join(parts if len(parts) == 2 else ['public'] + parts)
 
 
+def _k3_lex(text):
+    """SQL / PL/pgSQL tokens with every comment removed: ('id', lower-cased word), ('qid', quoted identifier), ('str', string content of a
+    '...', E'...' or $tag$...$tag$ literal), ('op', operator or punctuation), ('num', number). Comment markers inside literals and quoted
+    identifiers are data, never comments; a dollar-quoted string ends only at its own tag. U& literals and identifiers are refused."""
+    out, i, n, escape_at = [], 0, len(text), -1
+    while i < n:
+        c = text[i]
+        if c.isspace():
+            i += 1
+        elif text.startswith('--', i):
+            j = text.find('\n', i)
+            i = n if j < 0 else j + 1
+        elif text.startswith('/*', i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if text.startswith('/*', i):
+                    depth, i = depth + 1, i + 2
+                elif text.startswith('*/', i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+        elif c == "'":
+            escape = escape_at == i
+            buf, i = [], i + 1
+            while i < n:
+                if escape and text[i] == '\\' and i + 1 < n:
+                    buf.append(text[i + 1]); i += 2
+                elif text[i] == "'":
+                    if text.startswith("''", i):
+                        buf.append("'"); i += 2
+                    else:
+                        i += 1
+                        break
+                else:
+                    buf.append(text[i]); i += 1
+            out.append(('str', ''.join(buf)))
+        elif c == '"':
+            buf, i = [], i + 1
+            while i < n:
+                if text.startswith('""', i):
+                    buf.append('"'); i += 2
+                elif text[i] == '"':
+                    i += 1
+                    break
+                else:
+                    buf.append(text[i]); i += 1
+            out.append(('qid', ''.join(buf)))
+        elif c == '$' and _K3_DOLLAR.match(text, i):
+            tag = _K3_DOLLAR.match(text, i).group(0)
+            j = text.find(tag, i + len(tag))
+            end = n if j < 0 else j
+            out.append(('str', text[i + len(tag):end]))
+            i = n if j < 0 else j + len(tag)
+        elif _K3_IDENT_START.match(c):
+            m = _K3_IDENT.match(text, i + 1)
+            word = text[i:m.end()].lower()
+            if word == 'u' and text.startswith('&', m.end()):
+                _k3_fail('a Unicode-escape (U&) literal or identifier is not allowed in a governed migration')
+            i = m.end()
+            if word in ('e', 'b', 'x', 'n') and i < n and text[i] == "'":
+                escape_at = i if word == 'e' else -1
+            else:
+                out.append(('id', word))
+        elif c.isdigit():
+            m = re.compile(r'[0-9][0-9._]*(?:[eE][+-]?[0-9]+)?').match(text, i)
+            out.append(('num', m.group(0)))
+            i = m.end()
+        elif c in _K3_OPCHARS:
+            j = i
+            while j < n and text[j] in _K3_OPCHARS and not text.startswith('--', j) and not text.startswith('/*', j):
+                j += 1
+            out.append(('op', text[i:max(j, i + 1)]))
+            i = max(j, i + 1)
+        else:
+            out.append(('op', c))
+            i += 1
+    return out
+
+
+def _k3_word(toks, j):
+    return toks[j][1] if 0 <= j < len(toks) and toks[j][0] == 'id' else None
+
+
+def _k3_name(toks, j):
+    """A possibly qualified name at toks[j]: ((schema or None, name), next index), or (None, j) when no complete name is there
+    (a placeholder such as %s, or a name cut by concatenation)."""
+    if j >= len(toks) or toks[j][0] not in ('id', 'qid'):
+        return None, j
+    parts = [toks[j][1]]
+    j += 1
+    while j + 1 < len(toks) and toks[j] == ('op', '.') and toks[j + 1][0] in ('id', 'qid'):
+        parts.append(toks[j + 1][1])
+        j += 2
+    if j < len(toks) and toks[j] == ('op', '.'):
+        return None, j
+    return ((parts[-2] if len(parts) > 1 else None), parts[-1]), j
+
+
+def _k3_skip_args(toks, j):
+    if j < len(toks) and toks[j] == ('op', '('):
+        depth = 0
+        while j < len(toks):
+            if toks[j] == ('op', '('):
+                depth += 1
+            elif toks[j] == ('op', ')'):
+                depth -= 1
+                if depth == 0:
+                    return j + 1
+            j += 1
+    return j
+
+
+def _k3_statements(toks):
+    stmt = []
+    for t in toks:
+        if t == ('op', ';'):
+            if stmt:
+                yield stmt
+            stmt = []
+        else:
+            stmt.append(t)
+    if stmt:
+        yield stmt
+
+
+def _k3_literals(content):
+    """Every string literal nested in a piece of code (a DO or function body), at any depth."""
+    for t in _k3_lex(content):
+        if t[0] == 'str':
+            yield t[1]
+            yield from _k3_literals(t[1])
+
+
+def _k3_scan(text, found, depth=0):
+    """Collect into found: creates / touches / renamed-to names (schema or None, name), refusals, and, for each top-level statement
+    that runs function DDL dynamically, a unit {'literals': [...], 'problems': [...]}. String literals are scanned as SQL too
+    (PL/pgSQL bodies, EXECUTE strings), except the text of COMMENT ... IS / SECURITY LABEL ... IS, which is data."""
+    for st in _k3_statements(_k3_lex(text)):
+        w = lambda j: _k3_word(st, j)
+        head = w(0)
+        for j in range(len(st)):
+            word = w(j)
+            if word in ('create', 'alter', 'drop') and w(j + 1) == 'event' and w(j + 2) == 'trigger':
+                found['refusals'].append('%s EVENT TRIGGER: an event trigger changes functions that other migrations create' % word.upper())
+                continue
+            if word == 'create':
+                k = j + 1
+                if w(k) == 'or' and w(k + 1) == 'replace':
+                    k += 2
+                if w(k) in _K3_KINDS:
+                    name, _ = _k3_name(st, k + 1)
+                    if name:
+                        found['creates'].append(name)
+            elif word == 'alter' and w(j + 1) in _K3_KINDS:
+                name, k = _k3_name(st, j + 2)
+                if name:
+                    found['touches'].append(name)
+                    k = _k3_skip_args(st, k)
+                    for m in range(k, len(st)):
+                        if w(m) == 'rename' and w(m + 1) == 'to' and m + 2 < len(st) and st[m + 2][0] in ('id', 'qid'):
+                            found['renamed_to'].append((name[0], st[m + 2][1]))
+                        if w(m) == 'set' and w(m + 1) == 'schema' and m + 2 < len(st) and st[m + 2][0] in ('id', 'qid'):
+                            found['renamed_to'].append((st[m + 2][1], name[1]))
+            elif word == 'drop' and w(j + 1) in _K3_KINDS:
+                k = j + 2
+                if w(k) == 'if' and w(k + 1) == 'exists':
+                    k += 2
+                k = _k3_list(st, k, found)
+            elif word == 'on' and w(j + 1) in _K3_KINDS:
+                _k3_list(st, j + 2, found)
+            elif word == 'on' and w(j + 1) == 'all' and w(j + 2) in _K3_KINDS_ALL:
+                found['refusals'].append('acts on ALL %s IN SCHEMA' % w(j + 2).upper())
+            elif word in ('drop', 'reassign') and w(j + 1) == 'owned':
+                found['refusals'].append('uses %s OWNED' % word.upper())
+            elif word == 'cascade' and head in ('drop', 'alter') and w(j - 1) not in ('delete', 'update'):
+                found['refusals'].append('uses %s ... CASCADE, which can drop functions of other slices' % head.upper())
+            elif word == 'alter' and w(j + 1) == 'extension' and any(w(m) in ('add', 'drop') and w(m + 1) in _K3_KINDS for m in range(j, len(st))):
+                found['refusals'].append('moves a function into or out of an extension (ALTER EXTENSION ... ADD/DROP FUNCTION)')
+            elif word == 'alter' and w(j + 1) == 'schema' and 'rename' in [w(m) for m in range(j, len(st))]:
+                found['refusals'].append('renames a schema, which renames every function in it')
+            elif word == 'alter' and w(j + 1) == 'default' and w(j + 2) == 'privileges' and any(w(m) in _K3_KINDS_ALL for m in range(j, len(st))):
+                found['refusals'].append('uses ALTER DEFAULT PRIVILEGES on functions')
+            elif word == 'update' or (word in ('into', 'from') and w(j - 1) in ('insert', 'delete', 'merge')):
+                name, _ = _k3_name(st, j + 1)
+                if name and (name[0] == 'pg_catalog' or name[1].startswith('pg_')):
+                    found['refusals'].append('writes the system catalog %s directly' % '.'.join(x for x in name if x))
+        is_text = head == 'comment' or (head == 'security' and w(1) == 'label')
+        for k, t in enumerate(st):
+            if t[0] == 'str' and not (is_text and w(k - 1) == 'is'):
+                _k3_scan(t[1], found, depth + 1)
+        if depth == 0:
+            unit = _k3_dynamic_unit(st, head, is_text)
+            if unit:
+                found['units'].append(unit)
+
+
+def _k3_list(st, k, found):
+    """name [(args)] {, name [(args)]}: every name of the list is touched."""
+    while True:
+        name, k = _k3_name(st, k)
+        if not name:
+            return k
+        found['touches'].append(name)
+        k = _k3_skip_args(st, k)
+        if k < len(st) and st[k] == ('op', ','):
+            k += 1
+            continue
+        return k
+
+
+def _k3_has_ddl(toks):
+    """Function DDL in a token list: a DDL verb followed, in the same statement, by FUNCTION / PROCEDURE / ROUTINE / AGGREGATE (or
+    their plural), except a trigger's EXECUTE FUNCTION."""
+    for st in _k3_statements(toks):
+        verb = False
+        for j in range(len(st)):
+            word = _k3_word(st, j)
+            if word in _K3_VERBS:
+                verb = True
+            elif verb and word in (_K3_KINDS | _K3_KINDS_ALL) and _k3_word(st, j - 1) != 'execute':
+                return True
+    return False
+
+
+def _k3_dynamic_unit(st, head, is_text):
+    """A top-level statement that can run function DDL built at run time: a DO block or a function body whose code or literals hold
+    function DDL, or any other statement whose string literal does. Returns its literals and its pg_proc selection problems, or None."""
+    strs = [t[1] for k, t in enumerate(st) if t[0] == 'str' and not (is_text and _k3_word(st, k - 1) == 'is')]
+    if not strs:
+        return None
+    if head == 'do' or (head == 'create' and any(_k3_word(st, k) in ('function', 'procedure') for k in range(1, 4))):
+        code = [t for s in strs for t in _k3_lex(s)]
+        literals = [x for s in strs for x in _k3_literals(s)]
+        if not (_k3_has_ddl(code) or any(_k3_has_ddl(_k3_lex(x)) for x in literals)):
+            return None
+    else:
+        code = list(st)
+        literals = [x for s in strs for x in [s] + list(_k3_literals(s))]
+        if not any(_k3_has_ddl(_k3_lex(x)) for x in literals):
+            return None
+    return {'literals': literals, 'problems': _k3_catalog_selection(code)}
+
+
+def _k3_catalog_selection(code):
+    """Function DDL driven by a pg_proc query must select by an exact name list: every proname is compared with = 'name' or
+    IN ('name', ...); LIKE, ILIKE, SIMILAR, regular expressions, NOT, <> and a missing name list are refused."""
+    problems = []
+    w = lambda j: _k3_word(code, j)
+    for j in range(len(code)):
+        if w(j) in ('pg_proc', 'pg_get_functiondef') or (w(j) == 'information_schema'):
+            start = max((k for k in range(j) if w(k) == 'select'), default=0)
+            end = next((k for k in range(j, len(code)) if w(k) in ('loop',) or code[k] == ('op', ';')), len(code))
+            seg = code[start:end]
+            sw = lambda k: _k3_word(seg, k)
+            if w(j) == 'information_schema':
+                problems.append('selects functions from information_schema')
+                continue
+            where = next((k for k in range(len(seg)) if sw(k) == 'where'), len(seg))
+            names = [k for k in range(where, len(seg)) if sw(k) == 'proname']
+            if not names:
+                problems.append('selects functions from pg_proc without a proname list')
+            for k in names:
+                if seg[k + 1:k + 2] == [('op', '=')] and k + 2 < len(seg) and seg[k + 2][0] == 'str' and \
+                        (k + 3 >= len(seg) or seg[k + 3][0] != 'op' or seg[k + 3][1] in (')', ',')):
+                    continue
+                if sw(k + 1) == 'in' and seg[k + 2:k + 3] == [('op', '(')]:
+                    m = k + 3
+                    while m + 1 < len(seg) and seg[m][0] == 'str' and seg[m + 1] in (('op', ','), ('op', ')')):
+                        if seg[m + 1] == ('op', ')'):
+                            break
+                        m += 2
+                    if m + 1 < len(seg) and seg[m][0] == 'str' and seg[m + 1] == ('op', ')'):
+                        continue
+                problems.append('selects functions from pg_proc by a pattern or an open condition (proname must be = or IN a list of literals)')
+            for k in range(len(seg)):
+                if sw(k) in ('like', 'ilike', 'similar', 'not') or (seg[k][0] == 'op' and ('~' in seg[k][1] or seg[k][1] in ('<>', '!='))):
+                    problems.append('selects functions from pg_proc with %s' % seg[k][1].upper())
+            if sum(1 for k in range(len(seg)) if sw(k) == 'select') > 1:
+                problems.append('selects functions from pg_proc through a subquery')
+    return problems
+
+
+def _k3_full(name):
+    return '.'.join((name[0] or 'public', name[1]))
+
+
 def check_function_ownership(gov, migrations):
     """migrations: {number: sql text}. Every migration from 049 on belongs to one slice (thread_contracts.K-3.migrations); it may
-    CREATE OR REPLACE, ALTER, DROP, COMMENT ON, GRANT or REVOKE on a function first created in an EARLIER migration only when that
-    function is listed for its slice in K-3.may_replace. Each listed function has exactly one owner slice and must exist earlier."""
+    CREATE OR REPLACE, ALTER (incl. RENAME / SET SCHEMA: old and new name), DROP, COMMENT ON, SECURITY LABEL ON, GRANT or REVOKE on a
+    function first created in an EARLIER migration only when that function is listed for its slice in K-3.may_replace; every name of a
+    list counts. A DO block, a function body with EXECUTE, or any statement whose literal holds function DDL may name (in its literals)
+    only functions created in the same migration or owned by its slice, and selects from pg_proc only by an exact name list. A bare
+    name counts for every function of that name in any schema. Each listed function has exactly one owner slice and must exist earlier."""
     tc = gov.get('thread_contracts') if isinstance(gov, dict) else None
     k3 = tc.get('K-3') if isinstance(tc, dict) else None
     if not isinstance(k3, dict):
         _k3_fail('section missing')
+    import hashlib
+    key = hashlib.sha256(json.dumps([k3, sorted(migrations.items())], sort_keys=True, default=str).encode()).hexdigest()
+    if key in _K3_PASSED:  # the same contracts and texts already passed in this process (validate runs once per receipt)
+        return True
     slices, owners = k3.get('migrations'), k3.get('may_replace')
     if not isinstance(slices, dict) or not isinstance(owners, dict) or not slices:
         _k3_fail('migrations and may_replace must be objects')
@@ -2860,10 +3303,20 @@ def check_function_ownership(gov, migrations):
             if n in owner_of:
                 _k3_fail('%s is listed for two slices (%s, %s); a function has one owner' % (n, owner_of[n], s))
             owner_of[n] = s
-    first = {}
+    scans, first = {}, {}
     for num in sorted(migrations):
-        for m in K3_CREATE.finditer(migrations[num]):
-            first.setdefault(_k3_norm(m.group(1)), num)
+        found = {'creates': [], 'touches': [], 'renamed_to': [], 'refusals': [], 'units': []}
+        try:
+            _k3_scan(migrations[num], found)
+        except ValueError as e:
+            if num >= K3_FIRST:
+                raise ValueError(str(e) + ' (migration %03d)' % num)
+        scans[num] = found
+        for name in found['creates'] + found['renamed_to']:
+            first.setdefault(_k3_full(name), num)
+    by_bare = {}
+    for full in first:
+        by_bare.setdefault(full.split('.', 1)[1], set()).add(full)
     slice_num = {}
     for k, s in slices.items():
         if not (isinstance(k, str) and re.fullmatch(r'[0-9]{3}', k) and int(k) >= K3_FIRST and isinstance(s, str) and s):
@@ -2874,34 +3327,145 @@ def check_function_ownership(gov, migrations):
     for n, s in owner_of.items():
         if s in slice_num and not (n in first and first[n] < slice_num[s]):
             _k3_fail('%s is listed for slice %s but no earlier migration creates it' % (n, s))
+
+    def resolve(name):
+        """Every known function a name can mean: a bare name means public.name and that name in every schema."""
+        full = _k3_full(name)
+        return {full} | (by_bare.get(name[1], set()) if name[0] is None else set())
+
     for num in sorted(migrations):
         if num < K3_FIRST:
             continue
         s = slices.get('%03d' % num)
         if not s:
             _k3_fail('migration %03d has no slice in K-3.migrations' % num)
-        sql = migrations[num]
-        if K3_ALL.search(sql):
-            _k3_fail('migration %03d (slice %s) acts on ALL FUNCTIONS IN SCHEMA' % (num, s))
-        touched = {_k3_norm(m.group(1)) for m in K3_CREATE.finditer(sql)} | {_k3_norm(m.group(1)) for m in K3_TOUCH.finditer(sql)}
-        for n in sorted(touched):
-            earlier = n not in first or first[n] < num
-            if earlier and owner_of.get(n) != s:
+        found = scans[num]
+        if found['refusals']:
+            _k3_fail('migration %03d (slice %s) %s' % (num, s, found['refusals'][0]))
+        ok = lambda n: first.get(n) == num or owner_of.get(n) == s
+        touched = {(n, 'touch') for name in found['creates'] + found['touches'] for n in resolve(name)}
+        touched |= {(n, 'rename') for name in found['renamed_to'] for n in resolve(name)}
+        for n, how in sorted(touched):
+            if how == 'rename' and n not in first:
+                continue
+            if not ok(n):
                 _k3_fail('migration %03d (slice %s) changes %s, %s' % (num, s, n,
                          'created in migration %03d and not listed for %s' % (first[n], s) if n in first else 'which no migration creates'))
+        for unit in found['units']:
+            if unit['problems']:
+                _k3_fail('migration %03d (slice %s) runs function DDL dynamically and %s' % (num, s, unit['problems'][0]))
+            for lit in unit['literals']:
+                toks, j = _k3_lex(lit), 0
+                while j < len(toks):
+                    name, k = _k3_name(toks, j)
+                    j = max(k, j + 1)
+                    for n in sorted(resolve(name) & set(first)) if name else ():
+                        if not ok(n):
+                            _k3_fail('migration %03d (slice %s) runs function DDL dynamically and names %s (created in migration %03d, '
+                                     'not listed for %s)' % (num, s, n, first[n], s))
+    _K3_PASSED.add(key)
+    return True
+
+
+def _k3_owners(gov):
+    k3 = gov['thread_contracts']['K-3']
+    return k3['migrations'], {n: s for s, names in k3['may_replace'].items() for n in names}
+
+
+EVENT_TRIGGER_KEY = '#event_triggers'  # pseudo key of the runtime snapshot: every event trigger; any change from 049 on is a violation
+
+
+def function_ownership_changes(gov, migration, before, after):
+    """K-3 runtime backstop. before/after: {schema.name(identity args): [attributes]} snapshots of every non-system function around one
+    migration from 049 on (tests/postgres.py function_ownership). Every function present before that changed (body, binary, owner, ACL,
+    config, security, volatility, comment, OID, ...), was dropped or was renamed must be listed for that migration's slice. Returns
+    (sorted changed keys, sorted violation strings)."""
+    slices, owner_of = _k3_owners(gov)
+    s = slices.get(migration[:3])
+    changed = sorted(k for k in before if k != EVENT_TRIGGER_KEY and after.get(k) != before[k])
+    violations = ['%s (slice %s) changed %s%s' % (migration, s or '-', k, ', owned by ' + owner_of[k.split('(', 1)[0]] if k.split('(', 1)[0] in owner_of
+                  else ', listed for no slice') for k in changed if not s or owner_of.get(k.split('(', 1)[0]) != s]
+    if before.get(EVENT_TRIGGER_KEY) != after.get(EVENT_TRIGGER_KEY):
+        violations.append('%s (slice %s) created, changed or dropped an event trigger (round-2 review M1)' % (migration, s or '-'))
+    return changed, violations
+
+
+def check_function_ownership_receipt(entry, gov, migration_names):
+    """Receipt section function_ownership (tests/postgres.py): checked_migrations is exactly the migrations present from 049 on,
+    violations is empty, and every function a migration changed is listed for its slice. Nothing run-generated is pinned."""
+    def fail(msg):
+        raise ValueError('function_ownership (K-3 runtime backstop): ' + msg)
+    expected = sorted(n for n in migration_names if int(n[:3]) >= K3_FIRST)
+    if not isinstance(entry, dict) or set(entry) != {'checked_migrations', 'violations', 'changed'}:
+        fail('section missing or its keys differ from checked_migrations, violations, changed')
+    if entry['checked_migrations'] != expected:
+        fail('checked %r, expected the migrations from 049 on %r' % (entry['checked_migrations'], expected))
+    if entry['violations'] != []:
+        fail('violations reported: %r' % (entry['violations'],))
+    changed = entry['changed']
+    if not isinstance(changed, dict) or set(changed) - set(expected) or any(not isinstance(v, list) for v in changed.values()):
+        fail('changed must map checked migrations to lists of functions')
+    slices, owner_of = _k3_owners(gov)
+    for m, keys in changed.items():
+        for k in keys:
+            if not isinstance(k, str) or owner_of.get(k.split('(', 1)[0]) != slices.get(m[:3]):
+                fail('%s changed %r, which is not listed for its slice' % (m, k))
+    return True
+
+
+def _function_ownership_self_test(gov, migration_names):
+    import copy
+    names = sorted(n for n in migration_names if int(n[:3]) >= K3_FIRST)
+    if not names:
+        return True
+    valid = {'checked_migrations': names, 'violations': [], 'changed': {names[0]: []}}
+    check_function_ownership_receipt(valid, gov, migration_names)
+    slices, owner_of = _k3_owners(gov)
+    other = next((n for n, s in sorted(owner_of.items()) if s != slices.get(names[0][:3])), None)
+    cases = {
+        'missing': lambda e: e.clear(),
+        'violation': lambda e: e['violations'].append(names[0] + ' (slice -) changed api.x(), listed for no slice'),
+        'migration_unchecked': lambda e: e['checked_migrations'].pop(),
+        'extra_migration': lambda e: e['checked_migrations'].append('999_x.sql'),
+        'extra_key': lambda e: e.__setitem__('note', 'x'),
+        'other_slice_change': lambda e: e['changed'][names[0]].append((other or 'api.x') + '()'),
+        'unlisted_change': lambda e: e['changed'][names[0]].append('api.nowhere()'),
+    }
+    for k, mutate in cases.items():
+        e = copy.deepcopy(valid)
+        mutate(e)
+        try:
+            check_function_ownership_receipt(e, gov, migration_names)
+        except ValueError:
+            continue
+        raise ValueError('function_ownership self-test: gate accepted ' + k)
+    before = {'api.x()': [1, 'a'], 'api.y(int)': [2, 'b']}
+    if function_ownership_changes(gov, names[0], before, {'api.x()': [1, 'a'], 'api.y(int)': [2, 'b'], 'api.z()': [3, 'c']}) != ([], []):
+        raise ValueError('function_ownership self-test: an unchanged snapshot reported a change')
+    for after in ({'api.x()': [1, 'a']}, {'api.x()': [1, 'a'], 'api.y(int)': [2, 'B']}, {'api.x()': [1, 'a'], 'api.y(int)': [9, 'b']}):
+        if not function_ownership_changes(gov, names[0], before, after)[1]:
+            raise ValueError('function_ownership self-test: a drop or change of an unlisted function was not a violation')
     return True
 
 
 def _k3_self_test():
-    """The check must refuse each way of changing another slice's function; run on synthetic texts only."""
+    """The check must refuse each way of changing another slice's function; run on synthetic texts only (the review attacks of
+    2026-12-07 included: comma lists, DO/EXECUTE loops, comments between tokens, renames, CASCADE, catalog writes)."""
     import copy
     base_gov = {'thread_contracts': {'K-3': {'migrations': {'049': 'D', '050': 'B', '052': 'E'},
-                                             'may_replace': {'D': ['api.old_a'], 'B': [], 'E': ['api.b_new']}}}}
+                                             'may_replace': {'D': ['api.old_a'], 'B': [], 'E': ['api.b_new', 'api.e_fn']}}}}
     base = {48: 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;\n'
-                'CREATE FUNCTION api.old_b() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;\nCREATE FUNCTION public.legacy() RETURNS int AS $$ SELECT 1 $$;',
+                'CREATE FUNCTION api.old_b() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;\nCREATE FUNCTION public.legacy() RETURNS int AS $$ SELECT 1 $$;\n'
+                'CREATE FUNCTION api.e_fn(p text, q uuid) RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;\n'
+                'CREATE FUNCTION "api"."Weird.Name"() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;',
             49: 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int LANGUAGE sql AS $$ SELECT 2 $$;\nCREATE FUNCTION aud.d_new() RETURNS int AS $$ SELECT 1 $$;',
-            50: 'CREATE FUNCTION api.b_new() RETURNS int AS $$ SELECT 1 $$;\nGRANT EXECUTE ON FUNCTION api.b_new() TO c10_app;',
-            52: 'CREATE OR REPLACE FUNCTION api.b_new() RETURNS int AS $$ SELECT 2 $$;'}
+            50: '-- slice B: we never ALTER FUNCTION api.e_fn(text,uuid) here; /* nor DROP FUNCTION api.old_b() */\n'
+                "CREATE FUNCTION api.b_new() RETURNS int AS $$ SELECT 1 $$;\nCREATE FUNCTION org.b_two(int) RETURNS int AS $$ SELECT api.e_fn('--', null) $$;\n"
+                'GRANT EXECUTE ON FUNCTION api.b_new(), org.b_two(int) TO c10_app;\n'
+                "DO $$ DECLARE r record; f text; BEGIN\n  FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace\n"
+                "           WHERE n.nspname='api' AND p.proname IN ('b_new') LOOP\n    EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);\n  END LOOP;\n"
+                "  FOREACH f IN ARRAY ARRAY['org.b_two(int)'] LOOP EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f); END LOOP;\nEND $$;",
+            52: 'CREATE OR REPLACE FUNCTION api.b_new() RETURNS int AS $$ SELECT 2 $$;\nALTER FUNCTION api.e_fn(text, uuid) SECURITY DEFINER;'}
 
     def run(mig_edit=None, gov_edit=None):
         g, m = copy.deepcopy(base_gov), dict(base)
@@ -2913,9 +3477,9 @@ def _k3_self_test():
             return check_function_ownership(g, m)
         except ValueError:
             return False
-    if run() is not True:
-        raise ValueError('K-3 self-test: the valid layout was refused')
+    wrong = [] if run() is True else ['the valid layout']
     add = lambda n, t: (lambda m: m.__setitem__(n, m[n] + '\n' + t))
+    do = lambda body: add(50, 'DO $do$ DECLARE r record; f text; BEGIN ' + body + ' END $do$;')
     refused = {
         'replace_unlisted': add(50, 'CREATE OR REPLACE FUNCTION api.old_b() RETURNS int AS $$ SELECT 3 $$;'),
         'replace_other_slice_listed': add(50, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 3 $$;'),
@@ -2932,11 +3496,73 @@ def _k3_self_test():
         'later_slice_unlisted': add(52, 'CREATE OR REPLACE FUNCTION aud.d_new() RETURNS int AS $$ SELECT 3 $$;'),
         'touch_unknown': add(50, 'ALTER FUNCTION api.nowhere() OWNER TO x;'),
         'unmapped_migration': lambda m: m.__setitem__(51, 'SELECT 1;'),
+        # review 2026-12-07 must-fix 1: every name of a comma list
+        'revoke_list_second': add(50, 'REVOKE ALL ON FUNCTION api.b_new(), api.e_fn(text,uuid) FROM PUBLIC;'),
+        'grant_list_second': add(50, 'GRANT EXECUTE ON FUNCTION org.b_two(int), api.e_fn(text, uuid) TO PUBLIC;'),
+        'grant_list_third_procedure': add(50, 'GRANT EXECUTE ON PROCEDURE api.b_new(), org.b_two(numeric(10,2)), api.old_b() TO x;'),
+        'drop_list_second_bare': add(50, 'DROP FUNCTION api.b_new(), api.old_a;'),
+        'drop_list_if_exists': add(50, 'DROP FUNCTION IF EXISTS api.b_new(), api.e_fn(text,uuid) RESTRICT;'),
+        # must-fix 2(a): dynamic SQL in DO blocks and function bodies
+        'do_alter_owner_loop': do("FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
+                                  "WHERE n.nspname='api' AND p.proname IN ('b_new','e_fn') LOOP EXECUTE format('ALTER FUNCTION %s OWNER TO postgres', r.sig); END LOOP;"),
+        'do_foreach_array': do("FOREACH f IN ARRAY ARRAY['api.e_fn(text,uuid)'] LOOP EXECUTE format('REVOKE ALL ON FUNCTION %s FROM c10_definer', f); END LOOP;"),
+        'do_pattern_like': do("FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc WHERE proname LIKE 'e%' LOOP EXECUTE format('ALTER FUNCTION %s OWNER TO x', r.sig); END LOOP;"),
+        'do_pattern_regex': do("FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc WHERE proname ~ '^e_' LOOP EXECUTE format('ALTER FUNCTION %s OWNER TO x', r.sig); END LOOP;"),
+        'do_pattern_similar': do("FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc WHERE proname SIMILAR TO 'e%' LOOP EXECUTE format('ALTER FUNCTION %s OWNER TO x', r.sig); END LOOP;"),
+        'do_no_name_list': do("FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc WHERE pronamespace='api'::regnamespace LOOP "
+                              "EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig); END LOOP;"),
+        'do_name_concatenated': do("EXECUTE 'GRANT EXECUTE ON FUNCTION ' || (SELECT min(p.oid::regprocedure::text) FROM pg_proc p WHERE p.proname = 'e' || '_fn') || ' TO PUBLIC';"),
+        'do_not_in': do("FOR r IN SELECT oid::regprocedure AS sig FROM pg_proc WHERE proname NOT IN ('b_new') LOOP EXECUTE format('ALTER FUNCTION %s OWNER TO x', r.sig); END LOOP;"),
+        'do_format_ident': do("EXECUTE format('CREATE OR REPLACE FUNCTION %I.%I(int) RETURNS int LANGUAGE sql AS ''SELECT 2''', 'api', 'old_b');"),
+        'do_concat': do("EXECUTE 'CREATE OR REPLACE FUNCTION api.' || 'old_b() RETURNS int LANGUAGE sql AS ''SELECT 2''';"),
+        'do_static_plpgsql_ddl': do('ALTER FUNCTION api.e_fn(text,uuid) SECURITY DEFINER;'),
+        'do_single_quoted_body': add(50, "DO 'BEGIN EXECUTE ''ALTER FUNCTION api.e_fn(text,uuid) OWNER TO x''; END';"),
+        'function_body_execute': add(50, "CREATE FUNCTION org.b_exec() RETURNS void LANGUAGE plpgsql AS $f$ BEGIN "
+                                         "EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO PUBLIC', 'api.e_fn(text,uuid)'); END $f$;\nSELECT org.b_exec();"),
+        'helper_called_with_ddl': add(50, "SELECT foundation.run('ALTER FUNCTION api.old_b() OWNER TO x');"),
+        # the shape of a real slice-B 050 touching an E-owned function, once through a list and once through a DO loop
+        'repo_style_050_list': add(50, 'REVOKE ALL ON FUNCTION org.b_two(int), api.e_fn(text,uuid) FROM PUBLIC;\nGRANT EXECUTE ON FUNCTION org.b_two(int) TO c10_definer;'),
+        'repo_style_050_do': do("FOR r IN SELECT p.oid::regprocedure AS sig, p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api'\n"
+                                "  AND p.proname IN ('b_new','e_fn') LOOP\n EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);\n"
+                                "  IF left(r.proname,1)<>'_' THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_writer', r.sig); END IF;\n END LOOP;"),
+        # should-fix: comments cannot hide a change, and literals cannot fake a comment
+        'block_comment_between_tokens': add(50, 'CREATE OR REPLACE /* x */ FUNCTION api.old_b() RETURNS int AS $$ SELECT 2 $$;'),
+        'line_comment_between_tokens': add(50, 'CREATE OR REPLACE --x\n FUNCTION api.old_b() RETURNS int AS $$ SELECT 2 $$;'),
+        'comment_between_schema_dot': add(50, 'CREATE OR REPLACE FUNCTION api/**/.old_b() RETURNS int AS $$ SELECT 2 $$;'),
+        'nested_block_comment': add(50, 'ALTER /* a /* b */ c */ FUNCTION api.old_b() OWNER TO x;'),
+        'dash_in_literal_then_change': add(50, "SELECT '--';\nALTER FUNCTION api.e_fn(text,uuid) OWNER TO x;"),
+        'block_comment_in_dollar_string': add(50, 'SELECT $x$ /* $x$;\nALTER FUNCTION api.e_fn(text,uuid) OWNER TO x;\nSELECT $x$ */ $x$;'),
+        'escape_string_quote': add(50, "SELECT E'\\' --';\nALTER FUNCTION api.e_fn(text,uuid) OWNER TO x;"),
+        'quoted_dot_ident': add(50, 'ALTER FUNCTION "api"."Weird.Name"() OWNER TO x;'),
+        'unicode_escape_ident': add(50, 'CREATE OR REPLACE FUNCTION api.U&"old\\005f_b"() RETURNS int AS $$ SELECT 2 $$;'),
+        'security_label': add(50, "SECURITY LABEL ON FUNCTION api.old_b() IS 'x';"),
+        'rename_away': add(50, 'ALTER FUNCTION api.old_b() RENAME TO old_b_gone;'),
+        'rename_own_into_other': add(50, 'ALTER FUNCTION api.b_new() RENAME TO e_fn;'),
+        'set_schema_away': add(50, 'ALTER FUNCTION api.old_b() SET SCHEMA org;'),
+        'alter_extension_add': add(50, 'ALTER EXTENSION pgcrypto ADD FUNCTION api.b_new();'),
+        'drop_schema_cascade': add(50, 'DROP SCHEMA org CASCADE;'),
+        'drop_type_cascade': add(50, 'DROP TYPE org.kind CASCADE;'),
+        'drop_owned': add(50, 'DROP OWNED BY c10_definer;'),
+        'reassign_owned': add(50, 'REASSIGN OWNED BY c10_definer TO postgres;'),
+        'alter_default_privileges': add(50, 'ALTER DEFAULT PRIVILEGES IN SCHEMA api GRANT EXECUTE ON FUNCTIONS TO c10_app;'),
+        'update_pg_proc': add(50, "UPDATE pg_catalog.pg_proc SET prosrc='SELECT 2' WHERE proname='old_b';"),
+        'rename_schema': add(50, 'ALTER SCHEMA api RENAME TO api_old;'),
+        # round-2 review M1 (2026-12-08): an event trigger in one slice changes functions that later migrations create
+        'event_trigger': add(50, 'CREATE EVENT TRIGGER harden ON ddl_command_end EXECUTE FUNCTION api.b_new();'),
+        'event_trigger_alter': add(50, 'ALTER EVENT TRIGGER harden ENABLE ALWAYS;'),
+        'event_trigger_dynamic': add(50, "DO $$ BEGIN EXECUTE 'CREATE EVENT TRIGGER harden ON ddl_command_end EXECUTE FUNCTION api.b_new()'; END $$;"),
+    }
+    accepted = {
+        'own_list': add(50, 'REVOKE ALL ON FUNCTION api.b_new(), org.b_two(int) FROM PUBLIC;'),
+        'rename_own_to_fresh': add(50, 'ALTER FUNCTION org.b_two(int) RENAME TO b_three;'),
+        'call_other_slice_function': add(50, 'SELECT api.e_fn(null, null);\nCREATE TRIGGER t BEFORE INSERT ON org.x FOR EACH ROW EXECUTE FUNCTION api.e_fn();'),
+        'fk_on_delete_cascade': add(50, 'ALTER TABLE org.x ADD CONSTRAINT x_fk FOREIGN KEY (a) REFERENCES org.y(a) ON DELETE CASCADE;'),
+        'comment_text_names_other': add(50, "COMMENT ON FUNCTION api.b_new() IS 'unlike ALTER FUNCTION api.old_b this one is pure';"),
     }
     gov_refused = {
         'two_owners': lambda k: k['may_replace']['B'].append('api.old_a'),
         'listed_missing': lambda k: k['may_replace']['B'].append('api.nowhere'),
-        'listed_not_earlier': lambda k: k['may_replace']['D'].append('api.b_new'),
+        'listed_not_earlier': lambda k: k['may_replace']['D'].append('aud.d_new'),
         'not_normalized': lambda k: k['may_replace']['B'].append('API.Old_B'),
         'unknown_slice': lambda k: k['may_replace'].__setitem__('Z', []),
         'bad_key': lambda k: k['migrations'].__setitem__('48', 'A'),
@@ -2946,8 +3572,9 @@ def _k3_self_test():
     }
     bad = [k for k, e in refused.items() if run(mig_edit=e) is not False]
     bad += [k for k, e in gov_refused.items() if run(gov_edit=e) is not False]
-    if bad:
-        raise ValueError('K-3 self-test: check accepted ' + ', '.join(bad))
+    wrong += [k for k, e in accepted.items() if run(mig_edit=e) is not True]
+    if bad or wrong:
+        raise ValueError('K-3 self-test: check accepted ' + (', '.join(bad) or 'nothing') + ('; refused valid ' + ', '.join(wrong) if wrong else ''))
     return True
 
 
@@ -2963,6 +3590,9 @@ def check_no_run_generated_ids(text=None):
     return True
 
 
+_SUPPORT_CHECKED = set()
+
+
 def validate(receipt):
     check_no_run_generated_ids()
     gov = _governance()
@@ -2970,8 +3600,22 @@ def validate(receipt):
     migs = {int(m.name[:3]): m.read_text(encoding='utf-8') for m in (Path(__file__).resolve().parents[1] / 'migrations').glob('[0-9][0-9][0-9]_*.sql')}
     check_function_ownership(gov, migs)
     _k3_self_test()
+    names = [m.name for m in (Path(__file__).resolve().parents[1] / 'migrations').glob('[0-9][0-9][0-9]_*.sql')]
+    _function_ownership_self_test(gov, names)
+    check_function_ownership_receipt(receipt.get('function_ownership'), gov, names)
     check_downstream_preconditions(gov)
     _dap_self_test(gov)
+    support = _repo_support_inputs()
+    # The support check and its self-test read only the committed repository, never the receipt: run them once per
+    # process for the same repository content (the key covers the register, every migration text and the Master
+    # table set); any change of content runs them again. Without this every receipt test repeats ~10 s of work.
+    import hashlib
+    key = hashlib.sha256(json.dumps([support[0], sorted(support[1].items()), sorted(support[2])],
+                                    sort_keys=True, ensure_ascii=True).encode('utf-8')).hexdigest()
+    if key not in _SUPPORT_CHECKED:
+        check_support_tables(*support)
+        _support_self_test(*support)
+        _SUPPORT_CHECKED.add(key)
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)
         if not isinstance(entry, dict) or not entry:

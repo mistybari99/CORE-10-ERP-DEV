@@ -1666,6 +1666,18 @@
    "guard_first": 4
   }
  },
+ "function_ownership": {
+  "checked_migrations": [
+   "049_evidence_verification_audit.sql"
+  ],
+  "violations": [],
+  "changed": {
+   "049_evidence_verification_audit.sql": [
+    "api.activate_profile(p_subject text, p_tenant uuid, p_scope uuid, p_activation_plan_id uuid, p_preview_hash text, p_proof_ids uuid[], p_effective_from timestamp with time zone, p_supersede_review_id uuid, p_supersede_policy_version_id uuid, p_disposition_plan_id uuid)",
+    "pro.require_plan_progression()"
+   ]
+  }
+ },
  "genesis_coordinator_postgres": {
   "atomic_revalidation": {
    "authority_revoked_between_verify_and_write": "23514",
