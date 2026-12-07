@@ -417,7 +417,8 @@ Disclosed, not hidden:
   GrantAuthority holder can withhold the action from another member as surely as with a DENY. The owner's bootstrap grants are never
   MONETARY (the `first_owner_default` CHECK and `first_owner_choice_monetary_unsupported`), so no capped grant can shadow them. D-7
   protects only the bootstrap grants and the owner against a DENY: a monetary action granted to the owner later can be withheld this way
-  like any member's, which is no more than RevokeAuthority can already do. The withheld action fails closed (no escalation).
+  like any member's: the same outcome a RevokeAuthority holder can already cause, here reachable with GrantAuthority alone (see D-6); the
+  owner, if it holds RevokeAuthority, can undo it by revoking the capped grant. The withheld action fails closed (no escalation).
 
 Evidence: `tests/b02-staff-authority-postgres.mjs` (receipt gate `staff_authority_postgres`, exact); the subject-binding census
 (+5 subject functions, all refused at the verified-subject guard); the 045 restore FK census is re-pinned to 0/402 (+14 FKs at 048).

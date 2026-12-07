@@ -51,8 +51,9 @@
 --       GrantAuthority holder can withhold that action from another member as surely as with a DENY. The owner's bootstrap grants are
 --       never MONETARY (the first_owner_default CHECK and first_owner_choice_monetary_unsupported), so no capped grant can shadow them.
 --       D-7 protects only the bootstrap grants and the owner against a DENY: a monetary action granted to the owner later can be withheld
---       this way like any member's, which is no more than RevokeAuthority can already do (such a grant is revocable). The withheld action
---       fails closed; it is not an escalation.
+--       this way like any member's: the same outcome a RevokeAuthority holder can already cause (such a grant is revocable), here reachable
+--       with GrantAuthority alone (see D-6); the owner, if it holds RevokeAuthority, can undo it by revoking the capped grant. The withheld
+--       action fails closed; it is not an escalation.
 
 DO $$ BEGIN
     IF to_regclass('sas.independent_provisioning') IS NULL OR to_regprocedure('api._require_verified_subject(text)') IS NULL THEN
