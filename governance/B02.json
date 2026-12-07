@@ -1271,6 +1271,22 @@
       "reentry": "B09: actual REC parents (export job, restore plan/receipt, retention policy with legal review), export, retention/legal hold, restore/cutover evidence, scope, balances, receipt, independent verification; C/118 also needs sas.upgrade_proposal (DEF-B02-11, B11)",
       "exit_authority": "Owner approval plus independent review of the B02 exit evidence (RT1-2)",
       "exit_map": "to be recorded in the Exit Map (Owner paste; Lead connector cannot edit it)"
+    },
+    "owner_decision_ap": {
+      "id": "C10-DEC-0015 (next free ID after C10-DEC-0014, searched 2026-12-07 06:11-06:12Z in Decision Book, Workspace Index, Execution Log, Drive full text and every repo branch; paste-ready entry Drive 1YZzsEDYU22SOQMotPfPHDMoZClfrq5O9RrT-nmwHt4w; Decision Book not editable by the Lead connector)",
+      "answers": "CORE10 MC04 correction adoption plan | 2026-12-07 10:50 (Drive 1Sugswt7DSwdbQ6mqxBFxglp7XgfQZ086LlmJBtn6T6I); Lane C append C10-LC-MC04-CORRECTION-ADOPTION-20261207-01",
+      "verbatim_sha256": "a02fcc48f233a269be5526f274a5dfde45fafa3a3f77a6c9ffa2b28dfa847ec3",
+      "approved": [
+        "AP-01 [A] RT-2 franchise actions HELD; phased B02 exit only on independent evidence",
+        "AP-02 [A] typed EnrollDevice, current signed actor, revocation/replay binding",
+        "AP-03 [A] versioned extension: per-item/category tracking, lot/expiry policy shape; no product values",
+        "AP-04 [B] limited COM consent-record prerequisite",
+        "AP-05 [B] limited retention class/provenance, default RETAIN, no deletion",
+        "AP-06 [B] limited rpt read core",
+        "AP-07 [B] reuse existing contracts first; narrow versioned delta only for proven-missing branches (written condition)"
+      ],
+      "binding_conditions": "every AP item needs (i) an exact change delta, (ii) independent non-author review, (iii) its current dependency gate; until then the item's 'no answer' HOLD stays on the affected branch",
+      "does_not_authorize": "B03 admission, real root, deploy/Protected DEV/production, spending/paid/provider, credentials, schedules, business values, the four default-disabled holds, any new migration number or CI allow-list path outside C10-DEC-0013 unless the exact delta names it and the Owner approves it"
     }
   }
 }

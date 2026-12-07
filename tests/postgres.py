@@ -417,7 +417,7 @@ def run_suite(socket_dir):
         psql('CREATE DATABASE b02_support_platform'); psql(migration, db='b02_support_platform')
         support_platform_branch = json.loads(subprocess.run(['node', str(root/'tests/b02-support-site-close-postgres.mjs'), 'platform', str(socket_dir), 'b02_support_platform'],
             check=True, capture_output=True, text=True, env=fixture_env).stdout)
-        # Slice A (048) staff authority core (Owner decision C10-DEC-0012; MC04 R-02..R-05; C024 H1 part): first-owner bootstrap inside
+        # Slice A (048) staff authority core (Owner decision C10-DEC-0013; MC04 R-02..R-05; C024 H1 part): first-owner bootstrap inside
         # ProvisionTenant, GrantAuthority, RevokeAuthority, AddMember, the epoch producer and the R-04 graph lock (receipt key staff_authority_postgres).
         psql('CREATE DATABASE b02_staff_authority'); psql(migration, db='b02_staff_authority')
         assert len(arm('b02_staff_authority')) == 36

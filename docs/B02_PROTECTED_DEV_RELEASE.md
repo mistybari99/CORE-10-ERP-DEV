@@ -365,7 +365,7 @@ Deferred (cosmetic):
   trigger that checks the named record exists.
 - **E-M047-01 (closed by a test only):** the support suite's platform mode now covers a 045 resume of tenant C. Tenant C holds an ACTIVE FREE term from the native 044 writers. It is resumed with a tenant-specific ResumeTenant grant, a review registered after the suspension by neither actor, and one reconciliation. After the resume, the REVERSIBLE platform-branch grant answers ACTIVE_GRANT again without being re-issued and has no revocation row. The TERMINAL one stays REVOKED and keeps its single revocation row. No product code changed. The strict gate `support_platform_branch_postgres` is re-pinned.
 
-## 11. Staff authority core: owner bootstrap, AddMember, GrantAuthority, RevokeAuthority (migration 048, slice A, Owner decision C10-DEC-0012)
+## 11. Staff authority core: owner bootstrap, AddMember, GrantAuthority, RevokeAuthority (migration 048, slice A, Owner decision C10-DEC-0013)
 
 Local and synthetic only: 048 is not applied to Protected DEV or any hosted database and needs its own release approval.
 Database only: no HTTP route, runtime adapter or UI is added. MC04 rulings 2026-12-07 09:17 (R-02, R-03, R-04, R-05) are applied.

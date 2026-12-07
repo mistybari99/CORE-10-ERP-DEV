@@ -1803,7 +1803,7 @@ register('support_platform_branch_postgres', [], {
     'audit_codes': _eq(['ACTIVE_GRANT', 'CONSENT_AUTHORITY_ENDED', 'GRANTER_AUTHORITY_ENDED', 'OUT_OF_SCOPE', 'REVOKED', 'SITE_PAUSED', 'TENANT_NOT_ACTIVE'])
 })
 
-# 048 slice A staff authority core (C10-DEC-0012): roles, H1, bootstrap, AddMember, GrantAuthority, RevokeAuthority, epochs, R-04 graph lock and races; exact
+# 048 slice A staff authority core (C10-DEC-0013): roles, H1, bootstrap, AddMember, GrantAuthority, RevokeAuthority, epochs, R-04 graph lock and races; exact
 register('staff_authority_postgres', [], {
     'roles': _eq({'api_definer_owned_pinned': 4,
  'app_reader_executable': 0,

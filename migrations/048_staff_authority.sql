@@ -1,4 +1,4 @@
--- 048: slice A, staff authority core (CR-B02-LEAD-01-FOUNDATION-CLOSURE; Owner decision C10-DEC-0012; MC04 rulings 2026-12-07 09:17).
+-- 048: slice A, staff authority core (CR-B02-LEAD-01-FOUNDATION-CLOSURE; Owner decision C10-DEC-0013; MC04 rulings 2026-12-07 09:17).
 -- LOCAL CANDIDATE: local and SYNTHETIC only until reviewed, CI-green at the exact head and merged; no hosted apply is authorized by this file.
 --   FG-01 tenant-owner bootstrap inside ProvisionTenant (R-05): the first owner's principal eligibility, membership at the tenant root, bounded
 --         first grants and their GRANT revisions commit atomically with the INDEPENDENT provisioning record, or nothing commits.
