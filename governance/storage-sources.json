@@ -51,8 +51,8 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 42,
-    "mc04_review_count": 22,
+    "count": 47,
+    "mc04_review_count": 24,
     "tables": {
       "foundation.synthetic_isolation_marker": {
         "migration": "migrations/039_synthetic_isolation_guard.sql",
@@ -962,6 +962,110 @@
           "tests/b02-support-site-close-postgres.mjs",
           "tests/b02-tenant-suspension-postgres.mjs",
           "tests/lib-synthetic-root.mjs"
+        ]
+      },
+      "aud.evidence_subject_kind": {
+        "migration": "migrations/049_evidence_verification_audit.sql",
+        "line": 208,
+        "purpose": "Typed registry of evidence subject kinds (11 design kinds plus aud.release_identity), each ADMITTED or HELD, with whether a PASS/FAIL verdict is admitted",
+        "master_basis": [
+          "C/111 RecordEvidence",
+          "T/32 aud.evidence_receipt",
+          "FND-B02-14 (milestone D, F1/NE-21)",
+          "C10-DEC-0013"
+        ],
+        "package": "B02",
+        "writers": [
+          "database owner (049 seed)"
+        ],
+        "sole_writer": null,
+        "writer_note": "Deployment-owned (049 HELD H-a): seeded by the migration owner only; no api writer",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-evidence-verification-postgres.mjs"
+        ]
+      },
+      "aud.verification_work_kind": {
+        "migration": "migrations/049_evidence_verification_audit.sql",
+        "line": 288,
+        "purpose": "Deployment-owned floor per work kind: whether a legal/safety separation forces ANOTHER_PERSON verification",
+        "master_basis": [
+          "C/112 AssignIndependentCheck",
+          "T/37 aud.verification_case",
+          "MC04 R-10 (option kha)",
+          "C10-DEC-0013"
+        ],
+        "package": "B02",
+        "writers": [
+          "database owner"
+        ],
+        "sole_writer": null,
+        "writer_note": "Deployment-owned (049 HELD H-a/H-b): no row is seeded and no api writer exists; only the database owner inserts, and the floor can only be raised",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-evidence-verification-postgres.mjs"
+        ]
+      },
+      "aud.verification_independence_setting": {
+        "migration": "migrations/049_evidence_verification_audit.sql",
+        "line": 307,
+        "purpose": "Append-only per-tenant, per-work-kind verification independence setting (ConfigureVerificationIndependence); no row means ANOTHER_PERSON",
+        "master_basis": [
+          "C/112 AssignIndependentCheck",
+          "MC04 R-10 (option kha)",
+          "CR-OWNER-CONFIGURABLE-END-TO-END-20261206-01",
+          "C10-DEC-0013"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.set_verification_independence"
+        ],
+        "sole_writer": "api.set_verification_independence",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-evidence-verification-postgres.mjs"
+        ],
+        "mc04_review": "possible second configuration engine: a per-family settings table outside the G configuration engine (T/476 pol.configuration_assignment_event), like the other per-family settings tables"
+      },
+      "aud.discrepancy_resolution": {
+        "migration": "migrations/049_evidence_verification_audit.sql",
+        "line": 436,
+        "purpose": "One resolution per discrepancy (CORRECTED or NO_CORRECTION_REQUIRED) with its verified PASS evidence ids, resolver and authority decision; the discrepancy state is projected from it",
+        "master_basis": [
+          "C/113 ResolveDiscrepancy",
+          "T/31 aud.discrepancy",
+          "FND-B02-15 (milestone D, F2)",
+          "C10-DEC-0013"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.resolve_discrepancy"
+        ],
+        "sole_writer": "api.resolve_discrepancy",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-evidence-verification-postgres.mjs"
+        ],
+        "mc04_review": "possible second copy of T/31 aud.discrepancy resolution fields: the resolution lives in this side table and the design's state/correction columns are a guarded projection (049 D5/D6)"
+      },
+      "aud.discrepancy_correction": {
+        "migration": "migrations/049_evidence_verification_audit.sql",
+        "line": 454,
+        "purpose": "The owning-domain correction receipts of a CORRECTED resolution (up to 1000, each receipt used once)",
+        "master_basis": [
+          "C/113 ResolveDiscrepancy",
+          "T/31 aud.discrepancy (correction_receipt_ref kept NULL, 049 D6)",
+          "T/272 ops.command_receipt",
+          "C10-DEC-0013"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.resolve_discrepancy"
+        ],
+        "sole_writer": "api.resolve_discrepancy",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-evidence-verification-postgres.mjs"
         ]
       }
     }
