@@ -12,7 +12,7 @@
 // SYNTHETIC principals, tenants and evidence. Usage:
 //   node tests/b02-profile-activation-postgres.mjs local <unix-socket-dir> <faithful-database> <lifted-database>
 import assert from 'node:assert/strict';
-import {randomUUID as uuid} from 'node:crypto';
+import {createHash,randomUUID as uuid} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
 import postgres from 'postgres';
 import {makeFixtures} from './lib-pg-fixtures.mjs';
@@ -34,6 +34,11 @@ const live=()=>new Date(Date.now()-50);                    // the database clock
 const until=()=>new Date(Date.now()+DAY);
 const census=async db=>(await db`SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace s ON s.oid=p.pronamespace WHERE p.prosecdef AND s.nspname<>'api'`)[0].n;
 const results={};
+const sha=v=>createHash('sha256').update(v).digest('hex');
+// N-1 (049): aud.release_identity is deployment-owned (no writer, HELD H-a); the database owner registers it, ageMs before now.
+const registerRelease=async(admin,T,k,ageMs,env='SYNTH-STAGING')=>{const id=uuid(),at=new Date(Date.now()-ageMs);
+  await admin`INSERT INTO aud.release_identity (id,tenant_id,version,created_at,updated_at,release_key,repository_artifact_hash,commit_ref,build_manifest_hash,environment)
+    VALUES (${id},${T},1,${at},${at},${k},${sha('repo-'+k)},${sha('commit-'+k).slice(0,40)},${sha('build-'+k)},${env})`;return id;};
 // The pinned receipt (observed on c43pg, PostgreSQL image sha256:1eff563f..., then fixed here): every branch and refusal, exact SQLSTATE and text.
 const EXPECTED={
   "faithful":{"compose_invalid": "23514:compose_request_invalid", "compose_no_grant": "42501:authority held", "compose_unknown_business": "23503:compose_subject_not_found", "compose_alpha": {"result": "REJECTED", "reasons": ["capability_not_registered:cap.alpha", "method_version_unresolved:cap.alpha"], "replayed": false}, "compose_duplicate_pack": "23514:compose_duplicate_pack_version", "compose_replay": true, "compose_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload", "compose_key_reused_other_actor": "23505:idempotency_key_reused_by_another_actor", "preview_rejected_plan": "23514:activation_plan_not_previewable", "preview_unknown_plan": "23503:activation_plan_not_found", "compose_empty": {"result": "COMPATIBLE", "reasons": []}, "preview_empty": {"eligibility": [], "open_obligations": [], "reactivation_mode": null}, "activate_invalid": "23514:activation_request_invalid", "activate_wrong_preview": "40001:preview_mismatch", "activate_not_live": "23514:effective_time_not_live", "activate_without_pass_proof": "55000:HELD: activation proof is not a PASS evidence receipt", "activate_no_grant": "42501:authority held", "mode_initially": null, "mode_invalid": "23514:reactivation_setting_invalid", "mode_no_grant": "42501:authority held", "mode_unknown_business": "23503:business_not_found", "mode_stale": "40001:stale_expected_version", "mode_set": {"seq": "1", "mode": "REFUSE", "replayed": false}, "mode_replay": true, "mode_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload", "mode_key_reused_other_actor": "23505:idempotency_key_reused_by_another_actor", "mode_unchanged": "23514:reactivation_mode_unchanged", "mode_switch": "SUPERSEDE", "mode_history": "1=REFUSE,2=SUPERSEDE", "mode_row_update": "23514:business_reactivation_setting identity is immutable", "mode_row_delete": "23514:business_reactivation_setting identity is immutable", "mode_out_of_order_insert": "23514:reactivation settings are contiguous", "mode_app_role_insert": "42501:permission denied for schema pro", "transition_activate": "23514:activate_is_recorded_by_activate_profile_only", "transition_invalid": "23514:capability_transition_invalid", "transition_without_review": "23514:capability_transition_invalid", "transition_no_grant": "42501:authority held", "transition_unknown_assignment": "23503:assignment_not_found", "retire_unknown_assignment": "23503:assignment_not_found", "holds": {"capability_check": 1, "receipt_result_check": "CHECK ((result = ANY (ARRAY['OPEN'::text, 'NOT_RUN'::text])))", "capability_rows": 0, "pass_receipts": 0}, "superuser_capability_insert": "23514:new row for relation \"capability\" violates check constraint \"capability_platform_attestation_dependency\"", "superuser_pass_receipt": "23514:evidence_receipt identity is immutable", "superuser_assignment_insert": "23503:insert or update on table \"capability_assignment\" violates foreign key constraint \"capability_assignment_capability_id_fkey\"", "plans": "f-1=REJECTED,f-2=PREVIEWED", "assignments": 0, "security_definer_outside_api": 3},
@@ -115,6 +120,21 @@ try {
   f.activate_not_live=await refusal(()=>x.activate(ce.activation_plan_id,pe.preview_hash,[notRun.receipt],new Date(Date.now()-60_000)));
   f.activate_without_pass_proof=await refusal(()=>x.activate(ce.activation_plan_id,pe.preview_hash,[notRun.receipt],live()));
   f.activate_no_grant=await refusal(()=>x.activate(ce.activation_plan_id,pe.preview_hash,[notRun.receipt],live(),{},'outsider'));
+  // B-15 (Owner 2026-12-07; MC04 R-11 "D FND-14 PASS/FAIL evidence with exact release"): with 049 a native PASS exists faithfully, but only a
+  // PASS of the activation release opens ActivateProfile: the tenant's newest registered release. Another release's PASS of the SAME tenant,
+  // alone or mixed with the right one, never opens it.
+  await A.grant('op','RecordEvidence');
+  const relOld=await registerRelease(admin,A.T,'pa-r1',1800_000),relNew=await registerRelease(admin,A.T,'pa-r2',1200_000);
+  const verdict=async(rel,tag,result='PASS')=>{const a=await seedEvidence(A.T,A.R,A.vf,{key:'release-proof-'+tag,body:JSON.stringify({release_proof:tag})});
+    return (await w`SELECT * FROM api.record_evidence(${S('op')},${A.T}::uuid,${A.R}::uuid,'aud.release_identity',${rel}::uuid,'SYNTH-STAGING',${a.hash},
+      ${'pa.release.'+tag},${result},${a.artifact}::uuid,${'pa-ev-'+tag})`)[0].evidence_receipt_id;};
+  const passOld=await verdict(relOld,'old'),passNew=await verdict(relNew,'new'),failNew=await verdict(relNew,'fail','FAIL');
+  f.activate_other_release_pass=await refusal(()=>x.activate(ce.activation_plan_id,pe.preview_hash,[passOld],live()));
+  f.activate_mixed_release_pass=await refusal(()=>x.activate(ce.activation_plan_id,pe.preview_hash,[passNew,passOld],live()));
+  f.activate_fail_verdict=await refusal(()=>x.activate(ce.activation_plan_id,pe.preview_hash,[failNew],live()));
+  f.activate_exact_release_pass=await (async()=>{try{const r=(await x.activate(ce.activation_plan_id,pe.preview_hash,[passNew],live()))[0];
+    return {state:r.state,assignments:r.assignment_ids.length,replayed:r.replayed};}catch(e){return `${e.code}:${e.message}`;}})();
+  f.activation_release_bound=await admin`SELECT release_identity_id=${relNew}::uuid AS b FROM pro.activation_plan WHERE id=${ce.activation_plan_id}`.then(r=>r[0].b,e=>`${e.code}:${e.message}`);
   // D-06 setting writer: authorized, audited, append-only, compare-and-swap, no default
   f.mode_initially=(await admin`SELECT pro.business_reactivation_mode(${A.T}::uuid,${B1}::uuid) m`)[0].m;
   f.mode_invalid=await refusal(()=>x.setMode(B1,'ASK',0,'m-1'));
@@ -193,16 +213,18 @@ try {
     return {requestId:rq.requestId,review:last.decisionId,policy};
   }
   // ---- the lift: ONLY the two hold CHECKs, then the rows no admitted writer can produce, with triggers off
-  const ID={passPack:uuid(),passAct:uuid(),capA:uuid(),capB:uuid(),capC:uuid(),capX:uuid(),mvA:uuid(),mvB:uuid(),mvC:uuid(),mvX:uuid(),pack:uuid(),rule:uuid()};
+  const relOld=await registerRelease(admin,A.T,'pa-l1',1800_000),relNew=await registerRelease(admin,A.T,'pa-l2',1200_000);
+  const ID={passPack:uuid(),passAct:uuid(),passOld:uuid(),pack2:uuid(),rule2:uuid(),capA:uuid(),capB:uuid(),capC:uuid(),capX:uuid(),mvA:uuid(),mvB:uuid(),mvC:uuid(),mvX:uuid(),pack:uuid(),rule:uuid()};
   await admin.begin(async tx=>{
     await tx`ALTER TABLE aud.evidence_receipt DROP CONSTRAINT evidence_receipt_result_check`;
     await tx`ALTER TABLE pol.capability DROP CONSTRAINT capability_platform_attestation_dependency`;
     await tx`SET LOCAL session_replication_role = replica`;
-    for(const [id,t] of [[ID.passPack,'pack.proof'],[ID.passAct,'activation.proof']])
+    // PASS receipts of a release (the 049 verdict shape: subject aud.release_identity, a decision id), written with triggers off
+    for(const [id,t,rel] of [[ID.passPack,'pack.proof',relNew],[ID.passAct,'activation.proof',relNew],[ID.passOld,'old.release.proof',relOld]])
       await tx`INSERT INTO aud.evidence_receipt (id,tenant_id,version,created_at,updated_at,subject_ref,environment,test_id,artifact_hash,result,artifact_ref,subject_ref_kind,scope_id,source_receipt_id,
-          occurrence_id,origin_actor_id,origin_namespace,origin_id,origin_occurred_at,origin_submitted_at,recorded_at,source_payload,source_result)
-        VALUES (${id},${A.T},1,now(),now(),${id},'TEST',${t},${'a'.repeat(64)},'PASS',${id},'ops.evidence_artifact',${A.R},${uuid()},
-          ${uuid()},${P.maker},'hold_lifted_preview',${t},now(),now(),now(),${tx.json({fixture:'hold_lifted_preview'})},'{}')`;
+          occurrence_id,origin_actor_id,origin_namespace,origin_id,origin_occurred_at,origin_submitted_at,recorded_at,source_payload,source_result,authority_decision_id)
+        VALUES (${id},${A.T},1,now(),now(),${rel},'SYNTH-STAGING',${t},${'a'.repeat(64)},'PASS',${id},'aud.release_identity',${A.R},${uuid()},
+          ${uuid()},${P.maker},'hold_lifted_preview',${t},now(),now(),now(),${tx.json({fixture:'hold_lifted_preview'})},'{}',${uuid()})`;
     for(const [id,k] of [[ID.capA,'cap.alpha'],[ID.capB,'cap.beta'],[ID.capC,'cap.cond'],[ID.capX,'cap_x']])
       await tx`INSERT INTO pol.capability (id,version,created_at,updated_at,action_key,handler_key,schema_version,proof_ref,state,proof_ref_kind,proof_tenant_id)
         VALUES (${id},1,now(),now(),${k},${'handler.'+k},'v1',${ID.passPack},'ACTIVE','aud.evidence_receipt',${A.T})`;
@@ -220,6 +242,12 @@ try {
       parameters:{pack_key:'pack1',action_keys:['cap.beta'],required_pack_ids:[],exclusive_pack_ids:[],proof_id:ID.passPack}})},${ID.passPack},'PUBLISHED','aud.evidence_receipt')`;
   await admin`INSERT INTO pro.compatibility_rule (id,tenant_id,version,created_at,updated_at,profile_version_id,pack_version_id,rule_kind,definition,state)
     VALUES (${ID.rule},${A.T},1,now(),now(),${PROFILE.alpha},${ID.pack},'COMPATIBLE',${admin.json({family:'COMPATIBILITY_RULE',schema_version:'rule.v1',artifact_hash:'f'.repeat(64),effective_from:'2026-01-01T00:00:00Z',parameters:{}})},'ACTIVE')`;
+  // pack2: a published pack whose proof is a PASS of ANOTHER (older) release of the same tenant
+  await admin`INSERT INTO pro.pack_version (id,tenant_id,version,created_at,updated_at,pack_key,revision,definition,proof_ref,state,proof_ref_kind)
+    VALUES (${ID.pack2},${A.T},1,now(),now(),'pack2',1,${admin.json({family:'PACK',schema_version:'pack.v1',artifact_hash:'f'.repeat(64),effective_from:'2026-01-01T00:00:00Z',
+      parameters:{pack_key:'pack2',action_keys:['cap.beta'],required_pack_ids:[],exclusive_pack_ids:[],proof_id:ID.passOld}})},${ID.passOld},'PUBLISHED','aud.evidence_receipt')`;
+  await admin`INSERT INTO pro.compatibility_rule (id,tenant_id,version,created_at,updated_at,profile_version_id,pack_version_id,rule_kind,definition,state)
+    VALUES (${ID.rule2},${A.T},1,now(),now(),${PROFILE.alpha},${ID.pack2},'COMPATIBLE',${admin.json({family:'COMPATIBILITY_RULE',schema_version:'rule.v1',artifact_hash:'f'.repeat(64),effective_from:'2026-01-01T00:00:00Z',parameters:{}})},'ACTIVE')`;
   const disp=await seedEvidence(A.T,A.R,A.vf,{key:'disposition-plan',body:'{"disposition":"synthetic"}'});
   const notRun=await seedEvidence(A.T,A.R,A.vf,{key:'activation-proof',body:'{"proof":"not-run"}'});
   const B1=await business('l1',PROFILE.alpha),B4=await business('l4',PROFILE.alpha);
@@ -236,6 +264,11 @@ try {
   L.compose={result:p1.result,members:(await admin`SELECT string_agg(action_key||':'||method_class||':'||decision,',' ORDER BY action_key) s FROM pro.activation_method_member WHERE activation_plan_id=${p1.plan}`)[0].s};
   L.preview={eligibility:p1.p.eligibility,open_obligations:p1.p.open_obligations.length,reactivation:p1.p.reactivation};
   L.activate_not_pass_proof=await refusal(()=>x.activate(p1.plan,p1.ph,[notRun.receipt],live()));
+  // B-15 exact release: another release's PASS (same tenant) opens neither the activation nor, as a pack proof, the pack
+  L.activate_other_release_pass=await refusal(()=>x.activate(p1.plan,p1.ph,[ID.passOld],live()));
+  L.activate_mixed_release_pass=await refusal(()=>x.activate(p1.plan,p1.ph,[ID.passAct,ID.passOld],live()));
+  {const B8=await business('l8',PROFILE.alpha);const c=(await x.compose(B8,PROFILE.alpha,[ID.pack2],methods,'l-8'))[0];const pv=(await x.preview(c.activation_plan_id))[0];
+   L.pack_proof_other_release={compose:c.result,activate:await refusal(()=>x.activate(c.activation_plan_id,pv.preview_hash,[ID.passAct],live()))};}
   const eff1=live();
   L.activate=shapeA((await x.activate(p1.plan,p1.ph,[ID.passAct],eff1))[0]);
   L.activate_replay=shapeA((await x.activate(p1.plan,p1.ph,[ID.passAct],eff1))[0]);

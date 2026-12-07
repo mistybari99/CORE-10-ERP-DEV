@@ -1,7 +1,7 @@
 -- Evidence registry, independent verification and the per-tenant audit chain (B02 slice D; DRAFT by a child thread of CLAUDE-B02-LEAD-01,
--- 2026-12-07). The sequence number in the file name is PROVISIONAL (051 when drafted). Nothing in this file refers to its own number or
--- name, so renumbering is a file rename.
--- Owner decision C10-DEC-0012; MC04 rulings 2026-12-07 09:17 (R-10 = option খ; Q-2 is unrelated and is not touched here).
+-- 2026-12-07). Drafted as 051 and renumbered 049, the next free number after 048 (slice A). Nothing in this file refers to its own
+-- number or name.
+-- Owner decision C10-DEC-0013 (the A-H decision; it was numbered C10-DEC-0012 when this was drafted); MC04 rulings 2026-12-07 09:17 (R-10 = option খ; Q-2 is unrelated and is not touched here).
 -- Sources: 02_COMMAND_DESIGN_CANDIDATE.json /commands/111 RecordEvidence, /112 AssignIndependentCheck, /113 ResolveDiscrepancy (contract
 -- 0.4-semantic-audit-candidate); 01_TABLE_DESIGN_CANDIDATE.json tables[30] aud.audit_record, [31] aud.discrepancy, [32] aud.evidence_receipt,
 -- [36] aud.release_identity, [37] aud.verification_case; governance/B02.json FND-B02-14/15/16 (milestone D).
@@ -204,7 +204,7 @@ END $$;
 CREATE TRIGGER check_evidence_subject_kind BEFORE INSERT ON aud.evidence_subject_kind FOR EACH ROW EXECUTE FUNCTION aud.check_evidence_subject_kind();
 CREATE TRIGGER immutable_evidence_subject_kind BEFORE UPDATE OR DELETE OR TRUNCATE ON aud.evidence_subject_kind FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
 INSERT INTO aud.evidence_subject_kind (kind,state,verdict_admitted,basis) VALUES
-    ('aud.release_identity','ADMITTED',true,'registered release: PASS/FAIL binds exact commit, build manifest and environment (C10-DEC-0012 F1/NE-21)'),
+    ('aud.release_identity','ADMITTED',true,'registered release: PASS/FAIL binds exact commit, build manifest and environment (C10-DEC-0013 F1/NE-21)'),
     ('ops.evidence_artifact','ADMITTED',false,'011 documentary subject; OPEN/NOT_RUN'),
     ('ops.occurrence','ADMITTED',false,'design subject kind; OPEN/NOT_RUN'),
     ('org.business','ADMITTED',false,'design subject kind; OPEN/NOT_RUN'),

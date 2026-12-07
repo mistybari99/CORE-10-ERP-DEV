@@ -1,5 +1,5 @@
-// B02 slice D: evidence, independent verification and the audit chain (migration 051, DRAFT; the number is provisional and renumbering
-// is a file rename). Owner decision C10-DEC-0012; MC04 rulings 2026-12-07 09:17. Run on real PostgreSQL through an ACTUAL restricted
+// B02 slice D: evidence, independent verification and the audit chain (migration 049; drafted as 051 and renumbered).
+// Owner decision C10-DEC-0013; MC04 rulings 2026-12-07 09:17. Run on real PostgreSQL through an ACTUAL restricted
 // LOGIN role (a member of c10_app_writer) and the real api.* functions. Acceptance IDs this suite pins:
 //   F1/NE-21  a typed evidence-subject registry (aud.evidence_subject_kind). RecordEvidence (/commands/111) records PASS/FAIL only when the
 //             subject is a registered aud.release_identity (exact commit, build manifest and environment). OPEN/NOT_RUN for the other
