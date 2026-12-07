@@ -2495,6 +2495,155 @@ def _dap_self_test(gov):
     return True
 
 
+# ------------------------------------------------------------------ support tables (Owner instruction 2026-12-07, ক)
+# Every CREATE TABLE in migrations/ is either a Master table (01_TABLE_DESIGN_CANDIDATE.json, read through the pinned extract of
+# tools/package_gate.py) or listed in governance/storage-sources.json "support_tables"; a listed table must exist in migrations/.
+# Owner's words (sha256 caf4854c...): "migrations-এর প্রতিটা CREATE TABLE হয় মাস্টারের টেবিল হবে, নয়তো support_tables-এ থাকবে; নইলে
+# check ব্যর্থ হবে; support_tables-এ এমন কোনো টেবিল থাকলে যা migrations-এ নেই, তাতেও check ব্যর্থ হবে।"
+SUPPORT_FIELDS = ('migration', 'line', 'purpose', 'master_basis', 'package', 'writers', 'sole_writer', 'synthetic_or_test_only', 'tests')
+
+
+def _support_fail(msg):
+    raise ValueError('support_tables: ' + msg)
+
+
+def migration_tables(texts):
+    """{schema.table: (file, line)} for the tables the migrations leave created, read by tools/package_gate.py sql_tables (the one SQL
+    reader of both gates): comments, strings and function bodies create nothing; DROP TABLE, ALTER TABLE .. RENAME TO / SET SCHEMA and
+    DROP SCHEMA remove tables. Anything it cannot read exactly (a quoted or unqualified CREATE TABLE, FOREIGN/TEMP, SELECT .. INTO,
+    a CREATE TABLE inside a body, a file name the migration chain refuses, an unterminated quote) fails the check (second review)."""
+    import sys
+    from pathlib import Path
+    tools = str(Path(__file__).resolve().parent)
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    import package_gate
+    try:
+        created, problems = package_gate.sql_tables(texts)
+    except package_gate.GateError as e:
+        _support_fail('migrations cannot be read: %s' % e)
+    if problems:
+        _support_fail('migrations the check cannot read exactly: ' + '; '.join(problems))
+    return created
+
+
+def check_support_tables(storage, texts, master_tables, exists):
+    import re
+    created = migration_tables(texts)
+    sec = storage.get('support_tables') if isinstance(storage, dict) else None
+    if not isinstance(sec, dict) or not isinstance(sec.get('tables'), dict):
+        _support_fail('governance/storage-sources.json has no support_tables.tables object')
+    tables = sec['tables']
+    unlisted = sorted(n for n in created if n not in master_tables and n not in tables)
+    if unlisted:
+        _support_fail('%d table(s) created by migrations are neither Master tables nor listed: %s' % (len(unlisted), ', '.join(unlisted)))
+    absent = sorted(n for n in tables if n not in created)
+    if absent:
+        _support_fail('listed but not created by any migration: ' + ', '.join(absent))
+    master = sorted(n for n in tables if n in master_tables)
+    if master:
+        _support_fail('listed tables that are Master tables: ' + ', '.join(master))
+    if sec.get('count') != len(tables):
+        _support_fail('count %r differs from the %d listed tables' % (sec.get('count'), len(tables)))
+    marked = sum(1 for e in tables.values() if isinstance(e, dict) and 'mc04_review' in e)
+    if sec.get('mc04_review_count') != marked:
+        _support_fail('mc04_review_count %r differs from the %d entries marked for MC04 review' % (sec.get('mc04_review_count'), marked))
+    import package_gate
+    real = package_gate.is_real_text
+    for n, e in sorted(tables.items()):
+        if not isinstance(e, dict) or any(k not in e for k in SUPPORT_FIELDS):
+            _support_fail(n + ' lacks one of ' + ', '.join(SUPPORT_FIELDS))
+        if (e['migration'], e['line']) != created[n]:
+            _support_fail('%s is created at %s:%s, not %s:%s' % (n, created[n][0], created[n][1], e['migration'], e['line']))
+        if not real(e['purpose']) or not (isinstance(e['master_basis'], list) and e['master_basis'] and all(real(x) for x in e['master_basis'])):
+            _support_fail(n + ' has no purpose or no Master basis')
+        if not (isinstance(e['package'], str) and re.fullmatch(r'B(0\d|1[0-2])', e['package'])) or not isinstance(e['synthetic_or_test_only'], bool):
+            _support_fail(n + ' has no package or no synthetic/test flag')
+        if not (isinstance(e['writers'], list) and e['writers'] and all(real(w) for w in e['writers'])) or (e['sole_writer'] is not None and e['sole_writer'] not in e['writers']):
+            _support_fail(n + ' writers are missing, or its sole writer is not among them')
+        if e['sole_writer'] is not None and len(e['writers']) != 1:
+            _support_fail('%s names a sole writer but lists %d writers' % (n, len(e['writers'])))
+        if e['sole_writer'] is None and not real(e.get('writer_note')):
+            _support_fail(n + ' has no sole writer and no writer_note saying why')
+        if not (isinstance(e['tests'], list) and e['tests']) or any(not (isinstance(t, str) and re.fullmatch(r'tests/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*', t)
+                                                                         and '..' not in t.split('/') and exists(t)) for t in e['tests']):
+            _support_fail(n + ' has no covering test, or names a test that is not an existing file under tests/')
+        if 'mc04_review' in e and not real(e['mc04_review']):
+            _support_fail(n + ' has an empty mc04_review mark')
+    return True
+
+
+def _repo_support_inputs():
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / 'tools'))
+    import package_gate
+    master = set()
+    for p in package_gate.load_master()['packages'].values():
+        master |= set(p['tables'])
+    # third review: read the current commit (git HEAD) like the package gate, never the working tree
+    repo = package_gate.Repo(root)
+    storage = json.loads(repo.read('governance/storage-sources.json') or 'null')
+    return storage, package_gate.migration_texts(repo), master, (lambda t: t in repo.files)
+
+
+def _support_self_test(storage, texts, master, exists):
+    """The check must refuse an unlisted table, a listed table no migration creates, a wrong line and a missing test; on copies."""
+    import copy
+    some = sorted(storage['support_tables']['tables'])[0]
+    def refused(mutate_storage=None, mutate_texts=None):
+        st, tx = copy.deepcopy(storage), dict(texts)
+        if mutate_storage: mutate_storage(st['support_tables'])
+        if mutate_texts: mutate_texts(tx)
+        try:
+            check_support_tables(st, tx, master, exists)
+        except ValueError:
+            return True
+        return False
+    cases = {
+        'unlisted_table': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE TABLE zz.unlisted (id int);')),
+        'listed_not_created': refused(lambda s: (s['tables'].__setitem__('zz.ghost', dict(s['tables'][some])), s.__setitem__('count', s['count'] + 1))),
+        'dropped_still_listed': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'DROP TABLE %s;' % some)),
+        'commented_create': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', '-- CREATE TABLE zz.c (id int);')) is False,
+        'wrong_line': refused(lambda s: s['tables'][some].__setitem__('line', s['tables'][some]['line'] + 1)),
+        'missing_test': refused(lambda s: s['tables'][some].__setitem__('tests', ['tests/no_such_test.mjs'])),
+        'no_writer': refused(lambda s: s['tables'][some].__setitem__('writers', [])),
+        'section_missing': refused(lambda s: s.clear()),
+        'count_wrong': refused(lambda s: s.__setitem__('count', 0)),
+        # second review of 843ce45 (failing first): CREATE TABLE forms the check must not miss, and record rules
+        'quoted_identifier': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE TABLE "zz"."x" (id int);')),
+        'half_quoted': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE TABLE zz."x" (id int);')),
+        'unqualified_under_search_path': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'SET search_path=zz;\nCREATE TABLE x (id int);')),
+        'comment_trick': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', '-- note /* x\nCREATE TABLE zz.y (id int);\n-- */')),
+        'foreign_table': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE FOREIGN TABLE zz.f (id int) SERVER s;')),
+        'select_into': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'SELECT 1 AS id INTO zz.s;')),
+        'dynamic_create': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', "DO $d$ BEGIN EXECUTE format('CREATE TABLE zz.%I (id int)', 'd'); END $d$;")),
+        'rename_listed': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'ALTER TABLE %s RENAME TO renamed;' % some)),
+        'set_schema_listed': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'ALTER TABLE %s SET SCHEMA other;' % some)),
+        'drop_in_a_string_is_not_a_drop': not refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', "COMMENT ON TABLE %s IS 'DROP TABLE %s';" % (some, some))),
+        'sole_writer_with_two_writers': refused(lambda s: s['tables'][some].update(writers=['a.one', 'a.two'], sole_writer='a.one')),
+        'test_outside_tests': refused(lambda s: s['tables'][some].__setitem__('tests', ['README.md'])),
+        # third review of d0c6968 (failing first): record fields that said nothing were accepted
+        'empty_writer_names': refused(lambda s: s['tables'][some].update(writers=[''], sole_writer='')),
+        'bogus_package': refused(lambda s: s['tables'][some].__setitem__('package', 'Bogus')),
+        'placeholder_purpose': refused(lambda s: s['tables'][some].__setitem__('purpose', 'TBD')),
+        'empty_master_basis': refused(lambda s: s['tables'][some].__setitem__('master_basis', [''])),
+        'test_path_traversal': refused(lambda s: s['tables'][some].__setitem__('tests', ['tests/../README.md'])),
+        'mc04_review_count_wrong': refused(lambda s: s.__setitem__('mc04_review_count', 999)),
+        # fourth review of 23f2fdb (failing first)
+        'placeholder_mc04_review': refused(lambda s: [e.__setitem__('mc04_review', 'TBD') for n, e in s['tables'].items() if 'mc04_review' in e][:1]),
+        'placeholder_writer_note': refused(lambda s: [e.__setitem__('writer_note', 'TBD') for n, e in s['tables'].items() if e['sole_writer'] is None][:1]),
+        'one_letter_purpose': refused(lambda s: s['tables'][some].__setitem__('purpose', 'x')),
+        'quoted_schema_rename': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'ALTER SCHEMA "%s" RENAME TO zz_old;' % some.split('.')[0])),
+        'unqualified_drop_of_a_listed_table': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'SET search_path = %s; DROP TABLE %s;' % tuple(some.split('.')))),
+    }
+    bad = [k for k, ok in cases.items() if not ok]
+    if bad:
+        raise ValueError('support_tables self-test: check accepted ' + ', '.join(bad))
+    return True
+
+
 def _governance():
     from pathlib import Path
     return json.loads((Path(__file__).resolve().parents[1] / 'governance' / 'B02.json').read_text(encoding='utf-8'))
@@ -3128,6 +3277,9 @@ def check_no_run_generated_ids(text=None):
     return True
 
 
+_SUPPORT_CHECKED = set()
+
+
 def validate(receipt):
     check_no_run_generated_ids()
     gov = _governance()
@@ -3140,6 +3292,17 @@ def validate(receipt):
     check_function_ownership_receipt(receipt.get('function_ownership'), gov, names)
     check_downstream_preconditions(gov)
     _dap_self_test(gov)
+    support = _repo_support_inputs()
+    # The support check and its self-test read only the committed repository, never the receipt: run them once per
+    # process for the same repository content (the key covers the register, every migration text and the Master
+    # table set); any change of content runs them again. Without this every receipt test repeats ~10 s of work.
+    import hashlib
+    key = hashlib.sha256(json.dumps([support[0], sorted(support[1].items()), sorted(support[2])],
+                                    sort_keys=True, ensure_ascii=True).encode('utf-8')).hexdigest()
+    if key not in _SUPPORT_CHECKED:
+        check_support_tables(*support)
+        _support_self_test(*support)
+        _SUPPORT_CHECKED.add(key)
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)
         if not isinstance(entry, dict) or not entry:
