@@ -286,6 +286,8 @@ def gate_parts(pkg, text):
 
 def decided(v):
     """None when v is a decision; otherwise the reason it is not."""
+    if v is None:
+        return 'no decision'
     if not isinstance(v, dict) or not isinstance(v.get('state'), str) or not v['state'].strip():
         return 'no state'
     if v['state'].strip().split()[0].upper() in DEFER_STATES:
@@ -329,13 +331,167 @@ def check(cid, title, findings, **counts):
     return {'id': cid, 'title': title, 'ok': not findings, 'findings': findings, **counts}
 
 
-# ------------------------------------------------------------------ admission (NOT YET IMPLEMENTED: failing-first stub)
+# ------------------------------------------------------------------ admission
 def admission(pkg, master, repo):
-    return report('admission', pkg, repo, [check(c, c, []) for c in ('A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7')])
+    if pkg not in master['packages'] or ORDER[pkg] < 3:
+        raise GateError('admission is checked for B03..B12 only, not ' + str(pkg))
+    P = master['packages'][pkg]
+    gov = governance(repo, pkg)
+    req = section(gov, 'package_gate', 'admission')
+    absent = [] if req else ['no admission request: governance/%s.json %s' % (pkg, 'has no package_gate.admission' if gov else 'does not exist')]
+    owner, made = owner_of(master), created_tables(repo)
+    checks = []
+
+    f = []
+    for dep in P['depends_on']:
+        dg = governance(repo, dep)
+        if dg is None:
+            f.append('%s: governance/%s.json does not exist' % (dep, dep)); continue
+        if dg.get('package_exit') is not True:
+            f.append('%s: package_exit is not true' % dep)
+        rc = section(dg, 'package_gate', 'exit_receipt')
+        if not rc:
+            f.append('%s: no package_gate.exit_receipt' % dep)
+        else:
+            if not repo.is_ancestor(rc.get('commit')):
+                f.append('%s: exit receipt commit is not the current commit or an ancestor of it' % dep)
+            if not rc.get('evidence'):
+                f.append('%s: exit receipt has no evidence' % dep)
+    checks.append(check('A1', 'predecessor exit receipt', f))
+
+    f, need = [], {}
+    for src in P['tables']:
+        for cols, target in master['fk_cross'].get(src, []):
+            tp = owner.get(target)
+            if tp and ORDER[tp] < ORDER[pkg] and target not in made:
+                need.setdefault(target, []).append('%s.%s' % (src, cols))
+    dec = req.get('earlier_table_decisions') or {}
+    for target in sorted(need):
+        why = decided(dec.get(target))
+        if why:
+            f.append('%s (%s, needed by %s) is not created and has %s' % (target, owner[target], ', '.join(sorted(need[target])), why))
+    checks.append(check('A2', 'earlier tables this package depends on', f, earlier_tables_not_created=len(need)))
+
+    f, n, fe_disp = [], 0, {}
+    snap = {}
+    for g in [gov] + [governance(repo, d) for d in P['depends_on']]:
+        snap.update(section(g, 'downstream_admission_preconditions', 'register_snapshot', 'FE'))
+    for fe, (src, cols, target) in master['fe_edges'].items():
+        disp = (snap.get(fe) or {}).get('disposition')
+        if isinstance(disp, str) and disp.strip():
+            fe_disp[(src, cols, target)] = fe
+    dec = req.get('forward_fk_dispositions') or {}
+    for src in P['tables']:
+        for cols, target in master['fk_cross'].get(src, []):
+            tp = owner.get(target)
+            if (tp is None or ORDER[tp] > ORDER[pkg]) and target not in made:
+                n += 1
+                key = '%s.%s->%s' % (src, cols, target)
+                if (src, cols, target) in fe_disp:
+                    continue
+                why = decided(dec.get(key))
+                if why:
+                    f.append('%s (to %s) has no Lane C FE disposition and the admission record has %s' % (key, tp or 'an unrouted table', why))
+    checks.append(check('A3', 'foreign keys to later packages', f, forward_fks_to_absent_tables=n))
+
+    f, items = [], {}
+    sources = [gov] if gov and gov.get('downstream_admission_preconditions') else [governance(repo, d) for d in P['depends_on']]
+    for g in sources:
+        items.update(carried_items(section(g, 'downstream_admission_preconditions')))
+    if not items:
+        f.append('no carried list: downstream_admission_preconditions is in neither governance/%s.json nor its predecessors' % pkg)
+    due = sorted(k for k, p in items.items() if p and ORDER[p] <= ORDER[pkg])
+    rec = req.get('carried_records') or {}
+    missing = [k for k in due if decided(rec.get(k))]
+    if missing:
+        f.append('%d of %d carried records have no stated state: %s' % (len(missing), len(due), ', '.join(missing)))
+    checks.append(check('A4', 'carried list states', absent + f, carried_due=len(due)))
+
+    f = []
+    plan = req.get('exit_gate_plan') or {}
+    for pid, text in gate_parts(pkg, P['exit_gate']):
+        if not (isinstance(plan.get(pid), dict) and plan[pid].get('tests')):
+            f.append('exit gate part %s has no planned tests: %s' % (pid, text))
+    dod = req.get('dod_plan') or {}
+    bad = ['%s (%s)' % (i, decided(dod.get(i))) for i in master['dod_ids'] if decided(dod.get(i))]
+    if bad:
+        f.append('DoD clauses not prepared: ' + ', '.join(bad))
+    tests = req.get('command_tests') or {}
+    bad = [a for a in P['actions'] if not (isinstance(tests.get(a), list) and tests[a])]
+    if bad:
+        f.append('%d of %d commands have no test list: %s' % (len(bad), len(P['actions']), ', '.join(bad)))
+    checks.append(check('A5', 'exit gate, DoD and command test lists prepared', absent + f,
+                        exit_gate_parts=len(gate_parts(pkg, P['exit_gate'])), dod_clauses=len(master['dod_ids']), commands=len(P['actions'])))
+
+    oid = req.get('owner_decision_id')
+    checks.append(check('A6', 'Owner approval Decision ID', absent + ([] if isinstance(oid, str) and DECISION_ID.fullmatch(oid) else
+                                                                     ['no Owner approval Decision ID (C10-DEC-nnnn)'] if req else [])))
+
+    f = []
+    mc = req.get('mandatory_controls') or {}
+    for k, label in MANDATORY_CONTROLS.items():
+        if mc.get(k) != 'ON':
+            f.append('mandatory rule %s is %s' % (label, 'not declared' if k not in mc else 'not ON (%r)' % mc.get(k)))
+    auth = req.get('authorized_schedules') or {}
+    for wf in scheduled_workflows(repo):
+        if not (isinstance(auth.get(wf), str) and DECISION_ID.fullmatch(auth[wf])):
+            f.append('%s has a schedule that no Owner decision authorizes' % wf)
+    checks.append(check('A7', 'mandatory rules ON', absent + f if req else absent + [x for x in f if 'schedule that' in x]))
+    return report('admission', pkg, repo, checks)
 
 
+# ------------------------------------------------------------------ exit
 def exit_(pkg, master, repo):
-    return report('exit', pkg, repo, [check(c, c, []) for c in ('E1', 'E2', 'E3')])
+    if pkg not in master['packages'] or ORDER[pkg] < 2:
+        raise GateError('exit is checked for B02..B12 only, not ' + str(pkg))
+    P = master['packages'][pkg]
+    gov = governance(repo, pkg)
+    if gov is None:
+        raise GateError('governance/%s.json does not exist at the current commit' % pkg)
+    rec = section(gov, 'package_gate', 'exit')
+    checks = []
+
+    f = []
+    ev = rec.get('exit_gate_evidence') or {}
+    for pid, text in gate_parts(pkg, P['exit_gate']):
+        e = ev.get(pid)
+        if not isinstance(e, dict) or not isinstance(e.get('evidence'), list) or not e['evidence']:
+            f.append('%s has no evidence: %s' % (pid, text)); continue
+        gone = [x for x in e['evidence'] if not isinstance(x, str) or x.split('#')[0] not in repo.files]
+        if gone:
+            f.append('%s evidence not in the current commit: %s' % (pid, ', '.join(map(str, gone))))
+        if not repo.is_ancestor(e.get('commit')):
+            f.append('%s evidence commit is not the current commit or an ancestor of it' % pid)
+    checks.append(check('E1', 'exit gate evidence at the current commit', f, exit_gate_parts=len(gate_parts(pkg, P['exit_gate']))))
+
+    f, cross = [], []
+    marks = rec.get('workflows') or {}
+    for wf, (own, required) in sorted(master['workflows'].items()):
+        if pkg in required and any(ORDER[r] > ORDER[pkg] for r in required):
+            cross.append(wf)
+            m = marks.get(wf)
+            if not (isinstance(m, str) and any(x in m.upper() if x.isascii() else x in m for x in PARTIAL_MARKERS)):
+                f.append('%s (owner %s, packages %s) is not marked partial' % (wf, own, '/'.join(required)))
+    checks.append(check('E2', 'cross-package workflows marked partial', f, cross_package_workflows=len(cross)))
+
+    f, held = [], {}
+    for h in gov.get('held') or []:
+        held[str(h)] = None
+    for h in P['held_contracts']:
+        held['held_contract:' + h] = None
+    snap = section(gov, 'downstream_admission_preconditions', 'register_snapshot')
+    for kind, field in (('C', 'state'), ('FE', 'disposition')):
+        for rid, r in (snap.get(kind) or {}).items():
+            src = (r.get('pkg') or '').split('→')[0]
+            if pkg in src.split('/') and str(r.get(field, '')).upper().startswith('HELD'):
+                held[rid] = r.get('re_entry')
+    re_entry = rec.get('held_reentry') or {}
+    for k in sorted(held):
+        cond = re_entry.get(k) or held[k]
+        if not (isinstance(cond, str) and cond.strip()):
+            f.append('HELD item without a re-entry condition: ' + k)
+    checks.append(check('E3', 'HELD items have re-entry conditions', f, held_items=len(held)))
+    return report('exit', pkg, repo, checks)
 
 
 def report(gate, pkg, repo, checks):
