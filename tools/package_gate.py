@@ -44,23 +44,23 @@ ADMISSION <pkg> fails when (Owner items 1-7):
 EXIT <pkg> fails when:
   E1 a part of the exit gate has no evidence in the current commit (each named file exists at HEAD; the evidence commit is HEAD or an
      ancestor of it);
-  E2 a workflow that spans this package and a later one is not marked partial: the value is "PARTIAL" or "আংশিক", a separator
-     (: or a dash) and a real statement that names a later package (B03, B-03) with a part that is not empty; "NOT PARTIAL",
-     "আংশিক নয়", a bare marker, a placeholder, and the closed empty forms ("B03: none", "B03 adds nothing", "no B03 part", "B03 is
-     out of scope", "B03 এ কোনো কাজ নেই") are no mark. The lock checks that the decision exists; longer prose is MC04's review;
-  E3 a HELD item has no real re-entry condition (a placeholder such as TBD or AWAIT_DECISION is none). Items: every string or object
+  E2 a workflow that spans this package and a later one has no record in the fixed form (see DECISIONS); free text such as
+     "PARTIAL: B03 adds the rest" is no record;
+  E3 a HELD item has no record in the fixed form in package_gate.exit.held_reentry (HELD or DEFERRED_WITH_REASON need a reason and
+     a re-entry condition). Items: every string or object
      in a list under a key containing 'held', every object with HELD or স্থগিত in one of its own text fields, every other text with
      HELD or স্থগিত (keyed by its path; list positions carry the element's id, so duplicates never collapse), the DAG held contracts,
      and this package's HELD rows of the Lane C register, which is read only when it equals the pinned register (B02 must carry it).
      Not read for HELD items: the register snapshot itself and the gate's own records (package_gate.admission/exit/exit_receipt).
 
-DECISIONS. The gate only checks that a decision exists. A record is decided when its 'state' is exactly one accepted word (DECIDED_STATES
-or a deferral DEFERRED/HELD/NOT_APPLICABLE), optionally followed by its C10-DEC id; every other word (PROPOSED, AWAIT_DECISION,
-NEEDS_OWNER_FLAG, TODO, IN_REVIEW, Bengali "proposed" ...) is not. A decided state needs real 'evidence'; a deferral needs a real
-'reason' (not a placeholder). So a record deferred with its reason passes. Malformed governance (a governance file or section of the
-wrong shape, nested too deep, not UTF-8) is a tool error (exit 2), never a crash and never a pass. A real text is not only
-punctuation, not one repeated character, not a placeholder word as the whole text (n/a, none, pending, later, WIP ...) and carries no
-capital placeholder marker; lower-case words inside names ("unknown", "todo") are real.
+DECISIONS (Owner decision 2026-12-07, paste-ready C10-DEC-0016). The gate reads no free text. Every record it decides on is an
+object whose "state" is exactly one of APPROVED, CLOSED, HELD, DEFERRED_WITH_REASON. APPROVED and CLOSED carry "evidence" (a filled text
+or a list of filled texts); HELD and DEFERRED_WITH_REASON carry "reason" and "re_entry" (filled texts); any record may also carry
+"evidence" and a "decision_id" (C10-DEC-nnnn). Any other state, any other field, a text instead of an object, or an empty field
+blocks. The gate checks that the fields are there and filled (not empty, not exactly a placeholder value such as n/a, TBD, পরে); what they say is MC04's review. Malformed governance (a governance file
+or section of the wrong shape, nested too deep, not UTF-8) is a tool error (exit 2), never a crash and never a pass. Free text is still
+read only where it can add work, never where it could pass: HELD and স্থগিত words anywhere in governance make more HELD items (E3),
+and a carried record's due point is the first package its "needed_before" names, or now when it names none (A4).
 
 RECORD SHAPE (governance/<pkg>.json; nothing here creates it):
   "package_gate": {
@@ -74,10 +74,11 @@ RECORD SHAPE (governance/<pkg>.json; nothing here creates it):
                   "mandatory_controls": {"SECURITY": "ON", ...},
                   "authorized_schedules": {"<workflow file>": "C10-DEC-nnnn"}},
     "exit": {"exit_gate_evidence": {"<pkg>-EG-nn": {"evidence": ["<path at HEAD>"], "commit": "<sha>"}},
-             "workflows": {"<WF-ID>": "PARTIAL: <what a later package adds>"},
-             "held_reentry": {"<held key>": "<condition>"}},
+             "workflows": {"<WF-ID>": <decision>},
+             "held_reentry": {"<held key>": <decision>}},
     "exit_receipt": {"commit": "<sha>", "evidence": ["..."]}}
-  <decision> = {"state": "...", "evidence": "..."} or {"state": "DEFERRED|HELD|NOT_APPLICABLE", "reason": "..."}
+  <decision> = {"state": "APPROVED|CLOSED", "evidence": "..." or ["..."], "decision_id"?: "C10-DEC-nnnn"}
+             or {"state": "HELD|DEFERRED_WITH_REASON", "reason": "...", "re_entry": "...", "evidence"?: ..., "decision_id"?: ...}
 
 USAGE
   python3 tools/package_gate.py admission B03        report; exit 0 PASS, 1 BLOCKED, 2 tool error
@@ -88,7 +89,6 @@ USAGE
   python3 tools/package_gate.py dump-extract
 It writes nothing, admits nothing and changes no file.
 """
-import bisect
 import csv
 import hashlib
 import io
@@ -96,12 +96,10 @@ import json
 import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 PACKAGES = ['B%02d' % i for i in range(13)]
 ORDER = {p: i for i, p in enumerate(PACKAGES)}
-DEFER_STATES = ('DEFERRED', 'HELD', 'NOT_APPLICABLE')
 DECISION_ID = re.compile(r'C10-DEC-\d{4}')
 COMMIT = re.compile(r'[0-9a-f]{40}')
 MANDATORY_CONTROLS = {
@@ -116,9 +114,6 @@ MANDATORY_CONTROLS = {
 # disposition is one accepted disposition word, optionally APPROVED/ACCEPTED and a Decision ID. Every other word (PROPOSED,
 # AWAIT_DECISION, NEEDS_OWNER_FLAG, TODO, IN_REVIEW, Bengali text ...) is not a decision. Free text (a reason, a re-entry condition, a
 # test name) must not be a placeholder.
-DECIDED_STATES = ('DONE', 'PASS', 'PASSED', 'VERIFIED', 'ACCEPTED', 'APPROVED', 'CLOSED', 'RESOLVED', 'IMPLEMENTED', 'MERGED',
-                  'COMPLETE', 'COMPLETED', 'DECIDED', 'SATISFIED')
-STATE_FORM = re.compile(r'(%s)(?: C10-DEC-\d{4})?' % '|'.join(DECIDED_STATES + DEFER_STATES))
 DISPOSITION_FORM = re.compile(r'(CLOSED_OPTIONAL_LINK|PULL_FORWARD|REROUTE|HELD|NOT_APPLICABLE|DEFERRED)(?: (?:APPROVED|ACCEPTED))?(?: C10-DEC-\d{4})?')
 # Placeholder markers are written in capitals (TBD, AWAIT_DECISION ...); in lower case they are ordinary words inside real names
 # ("tests/b03-unknown-vs-measured-zero.test.mjs"), so only the capital marker counts, plus a whole text that is a placeholder word.
@@ -821,7 +816,7 @@ def is_decided_disposition(row):
     if not (isinstance(d, str) and DISPOSITION_FORM.fullmatch(d.strip())):
         return False
     if d.strip().split()[0] in ('HELD', 'DEFERRED', 'NOT_APPLICABLE'):
-        return is_real_text(row.get('re_entry')) or is_real_text(row.get('reason'))
+        return _filled(row.get('re_entry')) or _filled(row.get('reason'))
     return True
 
 
@@ -836,18 +831,54 @@ def gate_parts(pkg, text):
     return [('%s-EG-%02d' % (pkg, i), p) for i, p in enumerate(parts, 1)]
 
 
+# Owner decision of 2026-12-07 (paste-ready C10-DEC-0016): the gate reads no free text. Every record the gate decides on (earlier table
+# decisions, forward FK dispositions, carried records, DoD plan, cross-package workflows, HELD re-entry) is an object whose "state" is
+# exactly one of four values; HELD and DEFERRED_WITH_REASON also carry a reason and a re-entry condition, APPROVED and CLOSED carry
+# evidence. Any other state, any other field, a text instead of an object, or an empty field blocks. The gate checks that the fields are
+# there and filled; what they say is MC04's review, not the gate's.
+STATES = ('APPROVED', 'CLOSED', 'HELD', 'DEFERRED_WITH_REASON')
+STATE_NEEDS = {'APPROVED': ('evidence',), 'CLOSED': ('evidence',), 'HELD': ('reason', 're_entry'),
+               'DEFERRED_WITH_REASON': ('reason', 're_entry')}
+STATE_MAY = ('evidence', 'decision_id')
+
+
+def _filled(v):
+    """A filled field: a text with at least two letters or digits, not one character repeated, and not exactly a placeholder value
+    (n/a, none, TBD, pending, later, পরে, বাকি ... as the WHOLE value, in any case). Only whole-value equality with this closed list:
+    the words of a longer text are not read."""
+    if not isinstance(v, str):
+        return False
+    t = ' '.join(v.split())
+    core = ''.join(ch for ch in t if ch.isalnum() or '\u0980' <= ch <= '\u09ff')
+    if len(core) < 2 or len(set(core.lower())) == 1:
+        return False
+    return (t.lower().strip(' .') not in PLACEHOLDER_PHRASES and t.upper().strip(' .') not in PLACEHOLDER_WORDS
+            and core.upper() not in PLACEHOLDER_WORDS)
+
+
 def decided(v):
-    """None when v is a decision; otherwise the reason it is not."""
+    """None when v is a record in the fixed form; otherwise the reason it is not."""
     if v is None:
-        return 'no decision'
-    if not isinstance(v, dict) or not isinstance(v.get('state'), str) or not v['state'].strip():
-        return 'no state'
-    if not STATE_FORM.fullmatch(v['state'].strip()):
-        return 'state %r is not a decision (one of %s, optionally with its C10-DEC id)' % (v['state'], '/'.join(DECIDED_STATES + DEFER_STATES))
-    if v['state'].strip().split()[0] in DEFER_STATES:
-        return None if is_real_text(v.get('reason')) else 'deferred without a reason'
+        return 'no record'
+    if not isinstance(v, dict):
+        return 'a %s, not a record {"state": one of %s}' % (type(v).__name__, '/'.join(STATES))
+    st = v.get('state')
+    if not (isinstance(st, str) and st in STATES):
+        return 'state %r is not one of %s' % (st, '/'.join(STATES))
+    other = sorted(str(k) for k in v if k != 'state' and k not in STATE_NEEDS[st] + STATE_MAY)
+    if other:
+        return '%s record has fields outside its form: %s' % (st, ', '.join(other))
+    for k in STATE_NEEDS[st]:
+        x = v.get(k)
+        ok = _filled(x) or (k == 'evidence' and isinstance(x, list) and bool(x) and all(_filled(e) for e in x))
+        if not ok:
+            return '%s record without %s' % (st, k)
     ev = v.get('evidence')
-    return None if is_real_text(ev) or (isinstance(ev, list) and ev and all(is_real_text(x) for x in ev)) else 'no evidence'
+    if ev is not None and not (_filled(ev) or (isinstance(ev, list) and ev and all(_filled(e) for e in ev))):
+        return '%s record with an empty evidence field' % st
+    if 'decision_id' in v and not (isinstance(v['decision_id'], str) and DECISION_ID.fullmatch(v['decision_id'])):
+        return '%s record with a decision_id that is not C10-DEC-nnnn' % st
+    return None
 
 
 def first_package(text):
@@ -1099,12 +1130,11 @@ def _exit(pkg, master, repo):
     for wf, (own, required) in sorted(master['workflows'].items()):
         if pkg in required and any(ORDER[r] > ORDER[pkg] for r in required):
             cross.append(wf)
-            m = marks.get(wf)
-            # reviews R5 and 2: the value is the marker, a separator and a real statement of what is partial ("PARTIAL — B03 adds the
-            # rest"); "NOT PARTIAL", a bare "PARTIAL", "PARTIALLY? no" and a negated statement are not partial marks
-            if not is_partial_mark(m, pkg):
-                f.append('%s (owner %s, packages %s) is not marked partial' % (wf, own, '/'.join(required)))
-    checks.append(check('E2', 'cross-package workflows marked partial', f, cross_package_workflows=len(cross)))
+            # Owner decision 2026-12-07: the workflow's record has a fixed state; free text ("PARTIAL: ...") is no record
+            why = decided(marks.get(wf))
+            if why:
+                f.append('%s (owner %s, packages %s) has %s' % (wf, own, '/'.join(required), why))
+    checks.append(check('E2', 'cross-package workflows have a fixed-state record', f, cross_package_workflows=len(cross)))
 
     f, held = [], held_items(gov)
     for h in P['held_contracts']:
@@ -1125,10 +1155,10 @@ def _exit(pkg, master, repo):
     if not isinstance(re_entry, dict):
         raise GateError('malformed governance: package_gate.exit.held_reentry is not an object')
     for k in sorted(held):
-        cond = re_entry.get(k) if is_real_text(re_entry.get(k)) else held[k]
-        if not is_real_text(cond):
-            f.append('HELD item without a re-entry condition: ' + k)
-    checks.append(check('E3', 'HELD items have re-entry conditions', f, held_items=len(held)))
+        why = decided(re_entry.get(k))
+        if why:
+            f.append('HELD item %s has %s' % (k, why))
+    checks.append(check('E3', 'HELD items have a fixed-state record with re-entry', f, held_items=len(held)))
     return report('exit', pkg, repo, checks)
 
 
@@ -1153,375 +1183,6 @@ def exit_(pkg, master, repo):
 
 REENTRY_FIELDS = ('re_entry', 're_entry_condition', 'reentry')
 LABEL_FIELDS = ('id', 'action', 'task_id', 'name')
-
-
-# eighteenth to twenty-first reviews: a mark written over lines is read line by line. A list marker or heading mark ("- ", "* ", "1. ",
-# "১) ", "### ", "> ") is not text and is dropped; blank lines are skipped. A line continues the part of the last line only when that
-# line opens one: it ends with a separator ("B03:", "Deferred to B03 -") or with a later package ("### B03", "B03 scope", "B03 এ যাবে").
-# Every other line is a clause of its own ("B03: none\nNo other package affected.", "1. B03: none\n2. B04: none").
-_LINE_MARK = re.compile(r'[ \t]*(?:(?:#{1,6}|[-*•·>]|\d{1,3}[.)]|[০-৯]{1,3}[.)])[ \t]+)*')
-_OPEN_END = re.compile(r'(?:[:：=→—–-]|->|=>)\s*$')
-_PKG_END = re.compile(r'(?<![A-Za-z0-9])[Bb]-?(\d{1,2})(?!\d)(?:\'s)?(?:\s+(?:part|parts|portion|share|work|scope|role))?'
-                      r'(?:\s*-?(?:এর|এ|তে)(?![\u0980-\u09ff]))?(?:\s+(?:অংশ|কাজ|যাবে|যাচ্ছে|আসবে|থাকবে|হবে)(?![\u0980-\u09ff]))?\s*$', re.I)
-LINE_TAIL = 80
-
-
-def _opens_part(line, low):
-    tail = line[-LINE_TAIL:]
-    if _OPEN_END.search(tail):
-        return True
-    end = _PKG_END.search(tail)
-    return bool(end) and int(end.group(1)) > low
-
-
-def _join_lines(text, low=0):
-    out, last = [], None
-    for line in re.split(r'\r\n|[\r\n\u2028\u2029]', text):
-        line = line[_LINE_MARK.match(line).end():]
-        if not line.strip():
-            continue
-        out.append(line if last is None else ((' ' if _opens_part(last, low) else '; ') + line))
-        last = line
-    return ''.join(out)
-
-
-def is_partial_mark(m, pkg='B02'):
-    """'PARTIAL' (any case) or 'আংশিক', a separator, then a real statement that is not a negation and names a later package than pkg
-    (second and seventh reviews: "PARTIAL — B03 adds the rest"; "PARTIAL: complete in B02" or "done in this package" is no mark)."""
-    if not isinstance(m, str):
-        return False
-    hit = re.fullmatch(r'(?:(?i:PARTIAL)|আংশিক)\s*[:：—–-]\s*(.+)', m.strip(), re.S)
-    if not hit:
-        return False
-    # fifteenth review: whitespace runs (spaces, tabs, no-break spaces) are one space, so no pattern below backtracks over them
-    rest = re.sub(r'\s+', ' ', _join_lines(hit.group(1).strip(), ORDER.get(pkg, 0))).strip()
-    lead = re.sub(r'^[\W_]+', '', rest)
-    # sixth review: 'false', 'done', 'complete' ... deny only as the whole statement ("PARTIAL: done for order capture; B05 ..." is real)
-    if re.fullmatch(r'(?i:FALSE|NOPE|NAH|COMPLETE|COMPLETED|FULL|FULLY|DONE|WHOLE|YES|TRUE)\W*', lead):
-        return False
-    # tenth review: a leading negation refuses only as a word on its own ("No - ...", "None; ..."); "no approval yet - B04 adds it" is real
-    if re.match(r'(?i:NOT|NO|NONE|NEVER)(?:\s*[:,;.!—–]|\s+-|\s*$)|নয়|নয়|নেই|নাই|না(?![\u0980-\u09ff])', lead):
-        return False
-    if re.search(r'(?i:\b(?:NOT|NO)\s+PARTIAL\b)|আংশিক\s*(?:নয়|নয়|না)', rest):
-        return False
-    # twelfth review (Owner: the lock only checks that a decision exists): the mark must name a later package with a part that is not
-    # empty. A part is empty only in closed short forms: right after the package a colon or dash and an empty word ("B03: none",
-    # "B03 - nothing to add"), a short negation closing the clause ("B03 adds nothing", "B03 requires no change", "B03 is out of
-    # scope", "B03 এ কোনো কাজ নেই", "B03 লাগবে না"), or a negation that ends at the package ("nothing for B03", "Not applicable to B03").
-    # Longer prose ("not posted until B03", "B03 - not in B02", "B03 আসা পর্যন্ত পোস্টিং হবে না") is a decision; its meaning is MC04's
-    # review, not the lock's. A bare pointer ("see B04 notes") names no part.
-    start = 0
-    rest = re.sub(r'((?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d))\s*\(([^()]*)\)', r'\1: \2', rest)
-    # sixteenth review: a bracket around packages only ("posting (B03), approval (B04)") belongs to the words before it
-    rest = re.sub(r'\(\s*((?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d)(?:\s*(?:[,/&+]|\band\b|\bor\b)\s*[Bb]-?\d{1,2}(?!\d))*)\s*\)', r' \1', rest)
-    clauses = []
-    # nineteenth and twentieth reviews: "cf. B04" is one pointer clause; "CF." (cash flow) ends a sentence
-    for cut in list(re.finditer(r'[;,()]|।|(?<!(?<![A-Za-z])(?:cf|Cf))\.(?:\s|$)', rest)) + [None]:
-        end = cut.start() if cut else len(rest)
-        clauses.append(rest[start:end])
-        start = cut.end() if cut else len(rest)
-    low = ORDER.get(pkg, 0)
-    for i, clause in enumerate(clauses):
-        if POINTER.match(clause):
-            continue
-        # seventeenth review: the clause before a clause that is only packages gives them its text ("GL posting, B03"), unless it names a
-        # package itself ("B03 adds posting, B04") or says nothing ("none, B03")
-        # eighteenth review: a bracket leaves a blank clause ("GL posting (journal entries), B03"); up to three blank clauses are skipped
-        k = i - 1
-        while k > 0 and k > i - 4 and not clauses[k].strip():
-            k -= 1
-        prev = clauses[k] if i and not PKG_NAME.search(clauses[k]) else None
-        cuts = [(c.start(), c.end()) for c in DASH_CUT.finditer(clause)]
-        # sixteenth and seventeenth reviews: packages that share one part ("B03/B04/B05: none", "B03-B05: none") get one answer; only a
-        # later package is read, and the first one with a part decides, so a clause with thousands of package names is read once
-        group_end, group_empty = -1, True
-        for hit in PKG_HIT.finditer(clause):
-            n = int(hit.group(1))
-            if not low < n <= 12:
-                continue
-            if hit.start() >= group_end:
-                group_empty, group_end = later_part_empty(clause, hit, cuts, prev, low)
-            if not group_empty:
-                return is_real_text(rest)
-    return False
-
-
-DASH_CUT = re.compile(r'\s(?:-{1,2}|[—–])\s')
-# fourteenth and fifteenth reviews: the empty part is a CLOSED vocabulary, the same after the package, after its separator or bracket,
-# and in Bangla; a few words of prose with their own noun ("B03 needs no manual journals", "B03: ম্যানুয়াল জার্নাল নেই") are a
-# statement, never empty
-_NOUN = (r'(?:change|changes|impact|action|actions|work|part|parts|effect|role|update|updates|step|steps|scope|involvement|follow-?ups?'
-         r'|tasks?|items?|plans?|dependenc(?:y|ies)|difference|relevance)')
-_NEG_VERB = r"(?:won't|wont|will\s+not|doesn't|does\s+not|don't|do\s+not|cannot|can't)"
-_NOT_WORD = (r"(?:needed|required|necessary|applicable|involved|affected|impacted|relevant|used|touched|changed|decided|in\s+scope"
-             r"|part\s+of\s+(?:this|it|the\s+flow|this\s+(?:workflow|flow)))")
-EN_CORE = (r"(?:nothing(?:\s+(?:new|more|else|here|pending|planned|left|further|remaining|outstanding|whatsoever))?"
-           r"(?:\s+(?:needed|required|necessary|to\s+(?:add|do|change)))?"
-           r"|none(?:\s+(?:needed|required|necessary|planned|pending|here|at\s+all|whatsoever))?"
-           r"|nada|zero|0|\?+|empty|blank|unnecessary|irrelevant|not\s+sure|as\s+is|same\s+as\s+before|no\s+need\s+for\s+changes?"
-           r"|not\s+(?:for\s+)?this\s+(?:one|workflow|flow)"
-           r"|n(?:/|\.\s?)?a\.?|nil|no|nope|no-op|tbd|undecided|pending\s+decision|to\s+be\s+(?:decided|confirmed|defined)|-+|[—–]"
-           r"|no(?:\s+(?:further|extra|additional|more|new|real|pending|remaining|outstanding))?\s+" + _NOUN +
-           r"(?:\s+(?:needed|required|necessary|expected|planned|left|pending|whatsoever|on\s+(?:this|the)\s+(?:workflow|flow)))?"
-           r"|(?:not|isn't|aren't)\s+(?:yet\s+)?(?:" + _NOT_WORD + r"|yet)"
-           r"|untouched|unchanged|unaffected|out\s+of\s+scope"
-           r"|(?:need\s+not|needn't)\s+(?:change|be\s+changed)|no\s+need(?:\s+(?:to\s+change|for\s+(?:it|change)))?"
-           r"|" + _NEG_VERB + r"\s+(?:need|require)\s+(?:any\s+)?(?:changes?|work|anything)"
-           r"|" + _NEG_VERB + r"\s+(?:add|change|touch|apply|affect|need|be\s+(?:involved|needed|affected|touched|changed))"
-           r"(?:\s+(?:anything|it|this(?:\s+(?:workflow|flow))?))?)")
-EN_TRAIL = (r"(?:\s+(?:here|yet|at\s+all|for\s+now|currently|right\s+now|at\s+present|at\s+the\s+moment|at\s+this\s+(?:stage|point|time)|(?:for|to|in)\s+(?:this|it)(?:\s+(?:workflow|flow|one))?))?"
-            r"(?:\s+yet)?\W*")
-EN_FILL = r"(?:\s+(?:is|are|will|has|have|needs?|requires?|makes?|brings?|plays?|adds?|changes?|does|stays?|remains?|gets?))*"
-EN_EMPTY = re.compile(EN_FILL + r"\s+" + EN_CORE + EN_TRAIL, re.I)
-EN_EMPTY_SHORT = re.compile(r"\s*" + EN_CORE + EN_TRAIL, re.I)
-EMPTY_BEFORE = re.compile(r"\s*(?:no|not|nothing|none|never|n(?:/|\.\s?)?a\.?|nil|out\s+of\s+scope)"
-                          r"(?:\s+(?!(?:until|till|before|after|once|when|unless|without|but)\b)\S+){0,3}?\s+", re.I)
-# several packages sharing one part ("B03/B04: none", "B03 and B04 not affected", "none for B03 or B04")
-# seventeenth review: ranges ("B03-B05", "B03 to B05", "B03 থেকে B05") and plain lists ("B03 B04", "B03|B04") share a part too
-JOIN = (r'(?:(?:\s*(?:/|&|\+|\||-{1,2}|[–—]|\band\b|\bor\b|\bto\b|\bthrough\b|\bthru\b|এবং|ও|থেকে)\s*|\s+)'
-        r'(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d))')
-# the packages sharing the part, and an open end ("B03 and later", "B03 onwards", "B03+", "B03 etc")
-GROUP = re.compile(r'(?:' + JOIN + r')*(?:\s*\+|\s+(?:and|or)\s+(?:later|after|beyond|onwards?|others|so\s+on)\b|\s+onwards?\b|\s+etc\b\.?)?',
-                   re.I)
-# a package's own progress with a CLOSED state word ("B03 is not done yet", "B03 not yet scheduled", "B03 এখনো চালু নেই") is no empty
-# part; "not needed yet", "not yet", "এখনো দরকার নেই" are empty
-_STATE = (r"(?:done|built|finished|complete|completed|scheduled|deployed|released|started|begun|ready|available|live|open|planned"
-          r"|admitted|approved|merged|implemented|designed|exist|exists|in\s+place)")
-STATE_NOT = re.compile(r"(?:\s+(?:is|are|has|have|does|do|was))?(?:\s+not|n't|\s+never)\s+(?:yet\s+)?(?:been\s+)?" + _STATE + r"\b", re.I)
-CONDITION = re.compile(r'\b(?:until|till|before|after|once|when|unless|without|if|except|other\s+than|apart\s+from)\b'
-                       r'|(?<![A-Za-z0-9])[Bb]-?\d|আগে|পর্যন্ত|পরে|ছাড়া|ছাড়া|বাদে|হলে|আসলে', re.I)
-# fifteenth review: one way to read each whitespace run (no two adjacent \s* around an optional group), so no backtracking blow-up
-BN_POST = r'(?:\s*-?(?:এর|এ|তে)(?![\u0980-\u09ff]))?(?:\s+(?:জন্য|সাথে|কাছে|ক্ষেত্রে)(?![\u0980-\u09ff]))?\s*'
-BN_W = r'(?![ঀ-৿])'
-BN_NEG = r'(?:নেই|নাই|নয়|নয়|না)' + BN_W
-_BN_NOUN = r'(?:কাজ|পরিবর্তন|চেঞ্জ|আপডেট|অংশ|বাকি|প্রভাব|দরকার|প্রয়োজন|প্রয়োজন|ভূমিকা|সম্পর্ক|প্রযোজ্য)(?:ের|এর|র)?' + BN_W
-_BN_VERB = r'(?:\s+(?:দরকার|প্রয়োজন|প্রয়োজন|বাকি|হবে|লাগবে|থাকবে|পড়বে|পড়বে))?'
-_BN_KICHU_BEFORE = r'(?:(?:আর|নতুন|এখনো|এখনও|অন্য|বাকি)\s+|(?:যোগ\s+)?করার\s+মতো\s+)*'
-_BN_KICHU_AFTER = (r'(?:\s+(?:করার|করতে|যোগ|যুক্ত|বদলানোর|বদলাতে|বদলাবে|বদলানো|হবে|লাগবে|আসবে|থাকবে|হচ্ছে|করা|দরকার|প্রয়োজন|প্রয়োজন'
-                   r'|নতুন|বাকি))*')
-BN_EMPTY = re.compile(BN_POST + r'(?:আর\s+|এখনো\s+|এখনও\s+)?(?:'
-                      + _BN_KICHU_BEFORE + r'(?:কিছু|কিছুই)' + BN_W + _BN_KICHU_AFTER + r'\s+' + BN_NEG +
-                      r'|(?:কোনো|কোনও|কোন)' + BN_W + r'\s+' + _BN_NOUN + _BN_VERB + r'\s+' + BN_NEG +
-                      r'|(?:কোনোটাই|কোনোটিই|কোনটাই|কোনটিই)\s+' + BN_NEG +
-                      r'|' + _BN_NOUN + _BN_VERB + r'\s+' + BN_NEG +
-                      r'|(?:এই\s+\S+\s+)?(?:(?:যোগ|যুক্ত)\s+হবে\s+|আসবে\s+|থাকবে\s+|লাগবে\s+)?' + BN_NEG + r')\W*')
-BN_STATE = re.compile(BN_POST + r'(?:এখনো|এখনও)\s+(?:চালু|শুরু|তৈরি|শেষ|প্রস্তুত|অনুমোদিত|মার্জ|লাইভ)\S*\s+\S+')
-
-
-# sixteenth review: a part that says the decision does not exist yet (a bare "later", "pending", "পরে" or "বাকি" says when or where
-# the package's part comes, "B03 part later", and is a decision) ("B03: decision pending", "B03: awaiting decision",
-# "B03 এ সিদ্ধান্ত হয়নি", "B03: পরে ঠিক হবে") is empty; this is exactly what the lock checks
-_UND_EN = (r"(?:no\s+decision(?:\s+(?:made|taken))?|(?:the\s+)?decision\s+(?:(?:is|still)\s+)*(?:pending|open|outstanding|awaited|unknown"
-           r"|not\s+(?:yet\s+)?(?:made|taken))|(?:still\s+)?await(?:s|ing)?\s+(?:an?\s+|the\s+)?(?:[\w-]+\s+)?decision"
-           r"|(?:to|will)\s+be\s+(?:decided|determined|confirmed|defined|agreed)(?:\s+later)?|(?:will\s+)?decide\s+later"
-           r"|undecided|undetermined|unknown|tbd|tbc|tba)")
-UNDECIDED_EN = re.compile(r"(?:\s+(?:is|are|still))*\s*" + _UND_EN
-                          + r"(?:\s+(?:yet|for\s+now|at\s+(?:this\s+(?:stage|point|time)|the\s+moment|present)))?\W*", re.I)
-_Y = '(?:য়|য়)'
-UNDECIDED_BN = re.compile(BN_POST + r'(?:এখনো\s+|এখনও\s+)?(?:(?:কোনো\s+|কোনও\s+)?সিদ্ধান্ত\s+(?:হ' + _Y + r'নি|নেও' + _Y + r'া\s+হ' + _Y
-                          + r'নি|বাকি|নেই)|ঠিক\s+হ' + _Y + r'নি|পরে\s+(?:ঠিক|জানানো|দেখা)\s+হবে|সিদ্ধান্ত\s+পরে|পরে\s+সিদ্ধান্ত(?:\s+(?:হবে|নেও' + _Y
-                          + r'া\s+হবে))?|অনির্ধারিত|অজানা)' + BN_W + r'\W*')
-# a head made only of packages and joining words ("B03, B04", "B03 and B04"): the clause gives these packages no text of their own
-PKG_ONLY = re.compile(r'(?:\s|[^\w\s]|(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d)|\band\b|\bor\b|\bto\b|\bthrough\b|\bthru\b|এবং|ও|থেকে)*', re.I)
-PKG_HIT = re.compile(r'(?<![A-Za-z0-9])[Bb]-?(\d{1,2})(?!\d)')
-# eighteenth review: "CF" alone is a word (cash flow); "cf." or "cf B04" is a pointer
-POINTER = re.compile(r'\s*(?i:see\b|refer\b|ref\b|cf\.|cf(?=\s*:|\s+[Bb]-?\d))')
-PKG_NAME = re.compile(r'(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d)')
-# a closed empty phrase is short; a longer part is prose, a decision (and long parts are never matched, so no clause is slow)
-EMPTY_MAX = 300
-# seventeenth review: a part made only of the tool's own filler words and decision words says no decision exists ("decision later",
-# "waiting on Owner decision", "Owner to decide", "ঠিক করা হয়নি", "সিদ্ধান্ত নেওয়া হবে"); only a bare "later", "পরে", "বাকি" (with
-# "part", "আছে", "থাকবে") says when or where the package's part comes ("B03 part later") and stays a decision
-_PUNCT = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~।—–…“”‘’'
-_YA = ('\u09af\u09bc', '\u09df')
-UNDECIDED_WORDS = {w.lower().replace(*_YA) for w in FILLER_WORDS} | {w.replace(*_YA) for w in (
-    'awaiting', 'await', 'awaits', 'waiting', 'wait', 'for', 'on', 'owner', "owner's", 'mc04', 'needed', 'required', 'needs', 'need', 'a',
-    'an', 'the', 'decision', 'decisions', 'decide', 'decided', 'determine', 'determined', 'finalize', 'finalise', 'finalized', 'finalised',
-    'discuss', 'discussed', 'discussion', 'clarify', 'clarified', 'under', 'question', 'unclear', 'open', 'pending', 'tba', 'by', 'of', 'it',
-    'is', 'are', 'still', 'undetermined', 'no', 'unsure', 'sure', 'করা', 'নেওয়া', 'নেয়া', 'হবে', 'হয়নি', 'জানাবো', 'জানাব', 'যাবে', 'জানা',
-    'নির্ধারিত', 'আলোচনা', 'চলছে', 'অনিশ্চিত', 'নিয়ে', 'সিদ্ধান্ত', 'ঠিক', 'দেখা', 'জানানো', 'এখনো', 'এখনও', 'নেই', 'বাকি', 'পরে',
-    'decides', 'undefined', 'from', 'approval', 'জানি', 'না', 'টিবিডি', 'এর', 'এ', 'তে', 'ব্যাপারে',
-    # eighteenth review
-    'requires', 'require', 'confirm', 'confirms', 'confirmation', 'review', 'will', 'be', 'to', 'সিদ্ধান্তের', 'অপেক্ষায়', 'অপেক্ষা',
-    'নিশ্চিত', 'confirmed', 'করবেন', 'করবে', 'reviewed', 'with')}
-WHERE_WORDS = {'later', 'পরে', 'বাকি', 'আছে', 'থাকবে', 'part'}
-# a dash piece after an empty part counts only with a word of its own ("- joins at posting"), not with filler, timing or agreement
-# words ("- for now", "- per Owner", "- ok", "- xx")
-DASH_WEAK = UNDECIDED_WORDS | {'now', 'later', 'confirmed', 'agreed', 'per', 'as', 'discussed', 'ok', 'okay', 'fine', 'noted', 'done',
-                               'approved', 'final', 'finally', 'so', 'far', 'currently', 'here', 'there', 'too', 'also', 'only', 'this',
-                               'that', 'with', 'in', 'at', 'to', 'be', 'will', 'its', "it's", 'all', 'good', 'same', 'agreement',
-                               # eighteenth review
-                               'design', 'intentionally', 'intentional', 'intended', 'deliberately', 'deliberate', 'checked', 'verified',
-                               'said', 'says', 'plan', 'planned', 'nothing', 'moves', 'move', 'fully', 'listed', 'listing', 'mentioned',
-                               'before', 'previous', 'previously', 'usual', 'earlier', 'above', 'below'} | {w.replace(*_YA) for w in ('অনুযায়ী', 'মতো', 'মত')}
-
-
-def _words(text):
-    return [w for w in (x.strip(_PUNCT).lower().replace(*_YA) for x in text.split()) if w]
-
-
-# a word that says the decision is missing; "later", "needed", "required" and "হবে" say so only next to a decision word ("decision
-# later", "needs a decision", "সিদ্ধান্ত নেওয়া হবে"); "B03: needed", "B03: decided", "B03 (Owner)" are decisions
-UNDECIDED_SIGNALS = {w.replace(*_YA) for w in (
-    'awaiting', 'await', 'awaits', 'waiting', 'wait', 'pending', 'open', 'undecided', 'undetermined', 'unknown', 'unclear', 'unsure', 'tbd',
-    'tba', 'tbc', 'discuss', 'discussion', 'finalize', 'finalise', 'question', 'not', 'no', 'yet', 'decide', 'হয়নি', 'অনিশ্চিত', 'আলোচনা',
-    'জানাবো', 'জানাব', 'যাবে', 'নেই', 'অজানা', 'অনির্ধারিত', 'undefined', 'জানি', 'টিবিডি', 'under', 'অপেক্ষায়', 'অপেক্ষা', 'না')}
-# nineteenth review: "review", "confirmation", "নিশ্চিত" are a decision step ("B03: Owner review" is real); next to "needs", "to", "will",
-# "হবে", "করবেন" they say it has not happened ("B03: needs review", "to be confirmed by Owner", "পরে নিশ্চিত করা হবে")
-_DECISION_WORDS = {w.replace(*_YA) for w in ('decision', 'decisions', 'decide', 'decided', 'decides', 'সিদ্ধান্ত', 'সিদ্ধান্তের', 'ঠিক', 'be',
-                                              'review', 'reviewed', 'confirm', 'confirmed', 'confirmation', 'নিশ্চিত')}
-_DECISION_LATER = {w.replace(*_YA) for w in ('later', 'needed', 'needs', 'need', 'required', 'requires', 'require', 'discussed', 'finalized',
-                                              'finalised', 'clarified', 'হবে', 'পরে', 'will', 'to', 'করবেন', 'করবে', 'for')}
-
-
-def undecided_words(part):
-    if STATE_NOT.match(part) or BN_STATE.match(part):
-        return False
-    words = _words(part)
-    if not words or all(w in WHERE_WORDS for w in words) or not all(w in UNDECIDED_WORDS for w in words):
-        return False
-    ws = set(words)
-    return bool(ws & UNDECIDED_SIGNALS) or bool(ws & _DECISION_WORDS and ws & _DECISION_LATER)
-
-
-# eighteenth review: a capital acronym of two letters is a word of its own ("FX - B03"); "approval" and "review" are workflow steps there
-_OWN_WEAK = DASH_WEAK - {'approval', 'review'}
-
-
-def dash_piece_counts(piece):
-    return (is_real_text(piece) and not piece_empty(' ' + piece.strip(), True) and not undecided_words(piece)
-            and any(w.lower().replace(*_YA) not in _OWN_WEAK
-                    and (len(w) >= 3 or (len(w) == 2 and ((w.isupper() and w.isalpha()) or all('\u0980' <= c <= '\u09ff' for c in w))))
-                    for w in (x.strip(_PUNCT) for x in piece.split())))
-
-
-PART_SEP = r'(?:=>|->|[:：=|/→]|-{1,2}(?!(?:এর|এ|তে)' + BN_W + r')|[—–])'
-
-
-def piece_empty(part, short):
-    """A part (or a dash piece) in the closed empty vocabulary; see later_part_empty."""
-    if len(part) > EMPTY_MAX:
-        return False
-    if short and (UNDECIDED_EN.fullmatch(part) or UNDECIDED_BN.fullmatch(part)):
-        return True
-    if STATE_NOT.match(part) or BN_STATE.match(part) or CONDITION.search(part):
-        return False
-    return bool((EN_EMPTY_SHORT if short else EN_EMPTY).fullmatch(part) or BN_EMPTY.fullmatch(part))
-
-
-_TAIL_PART = re.compile(r"(?:'s)?(?:\s+(?:part|parts|portion|share|work|scope|role))?", re.I)
-_TAIL_BN = re.compile(r'\s*(?:-?(?:এর|এ|তে))?\s*(?:অংশ|কাজ|ভূমিকা)(?=\s*' + PART_SEP + ')')
-_LEAD = re.compile(r'\s*' + PART_SEP + r'\s*')
-_EMPTY_HEAD_PART = re.compile(JOIN + r"*(?:\s+(?:part|parts|work|scope|change|changes))?(?:\s+(?:yet|here|for\s+now))?\W*", re.I)
-HEAD_MAX = 400
-_JOIN_MARKS = '/&+|=-–— \t'
-_JOIN_WORDS = ('and', 'or', 'এবং', 'ও')
-
-
-def _strip_trail_join(text):
-    # nineteenth and twentieth reviews: one backward pass, not a regex, so a run of dashes, bars or "and"s is read once
-    n = len(text)
-    while True:
-        while n and text[n - 1] in _JOIN_MARKS:
-            n -= 1
-        for w in _JOIN_WORDS:
-            k = n - len(w)
-            if k >= 0 and text[k:n].lower() == w and (k == 0 or not (text[k - 1].isalnum() or '\u0980' <= text[k - 1] <= '\u09ff')):
-                n = k
-                break
-        else:
-            return text[:n]
-
-
-def _no_text(text):
-    """A piece that gives nothing: packages only, a pointer, or the closed empty vocabulary."""
-    t = text.strip()
-    return (not t or bool(PKG_ONLY.fullmatch(t)) or bool(POINTER.match(t)) or piece_empty(' ' + t, True) or undecided_words(t)
-            or not is_real_text(t))
-
-
-# eighteenth review: the text before a bare package needs a word of its own, the same test as a dash piece ("GL posting - B03"; not
-# "as discussed - B03", "per Owner, B03", "done in B02 - B03"); a bare "rest", "বাকি", "later" says where the rest goes
-_REST_WORDS = WHERE_WORDS | {'rest', 'remainder', 'remaining', 'the', 'অংশ'}
-
-
-def _gives_text(text):
-    t = text.strip()
-    if not t or PKG_NAME.search(t) or POINTER.match(t):
-        return False
-    words = _words(t)
-    if words and all(w in _REST_WORDS for w in words) and set(words) - {'the', 'part'}:
-        return True
-    return not _no_text(t) and dash_piece_counts(t)
-
-
-def _joined_before(text):
-    text = text.rstrip()
-    core = _strip_trail_join(text)
-    return len(core) < len(text) and bool(core.strip(' :;,.'))
-
-
-def later_part_empty(clause, hit, cuts=(), prev=None, low=0):
-    """(empty, end): empty is True when the part the clause gives the package at hit is empty: a closed phrase (EN_CORE, BN_EMPTY,
-    UNDECIDED_EN, UNDECIDED_BN, undecided_words) right after the package (after packages that share it, filler verbs, its separator or
-    "part"), a closed negation ending at the package ("nothing for B03 or B04"), a pointer ("see B03"), or no text at all ("B03, B04:
-    none", "PARTIAL: B03", "N/A - B03"). A bare package takes the text before its dash or comma ("GL posting - B03", "GL posting, B03").
-    A dash piece after an empty part counts only with words of its own and no other package ("B03 not involved yet - joins at posting").
-    cuts are the clause's dash cuts; prev is the clause before, when it names no package. end is where the packages sharing this part
-    end (they all get the same answer); see is_partial_mark."""
-    pos = GROUP.match(clause, hit.end()).end()
-    end = pos
-    pos = _TAIL_PART.match(clause, pos).end()
-    bn = _TAIL_BN.match(clause, pos)
-    if bn:
-        pos = bn.end()
-    # the dash cuts around the package are found by bisection and every slice is bounded, so each package is read in its own pieces
-    i = bisect.bisect_left(cuts, (hit.start() + 1,))
-    seg_start, prev_seg = 0, prev
-    if i and cuts[i - 1][1] <= hit.start():
-        seg_start = cuts[i - 1][1]
-        prev_start = cuts[i - 2][1] if i > 1 else 0
-        prev_seg = clause[max(prev_start, cuts[i - 1][0] - HEAD_MAX - 1):cuts[i - 1][0]]
-        if i == 1 and not prev_seg.strip():
-            # eighteenth review: a dash opening the clause ("GL posting (journal entries) - B03") takes the clause before
-            prev_seg = prev
-    long_head = hit.start() - seg_start > HEAD_MAX
-    head = '' if long_head else clause[seg_start:hit.start()]
-    pkg_only = not long_head and bool(PKG_ONLY.fullmatch(head))
-    if not long_head and POINTER.match(head):
-        return True, end
-    # a separator right after the package ("B03: none", "B03 -- n/a", "B03 = none", "B03 → nothing"); "B03-এ" is a Bangla ending
-    lead = _LEAD.match(clause, pos)
-    p = lead.end() if lead else pos
-    j = bisect.bisect_left(cuts, (p,))
-    part_end = min(cuts[j][0] if j < len(cuts) else len(clause), p + EMPTY_MAX + 1)
-    # eighteenth review: the part ends at the next package and its joining word ("B03: none and B04: none", "B03 n/a | B04 n/a")
-    # nineteenth and twentieth reviews: the part ends at a later package, or at an earlier one joined to it ("B03: none and B02: GL
-    # posting"); an earlier package inside the part is its text ("B03: B02 orders get GL posting", "B03 (not B02) owns posting")
-    nxt = next((h for h in PKG_HIT.finditer(clause, p, part_end) if int(h.group(1)) > low or _joined_before(clause[p:h.start()])), None)
-    if nxt:
-        part = _strip_trail_join(clause[p:nxt.start()])
-    else:
-        part = clause[p:part_end]
-    if lead:
-        part = ' ' + part.strip()
-        empty = part.strip() == '' or bool(POINTER.match(part)) or (len(part) <= EMPTY_MAX and (piece_empty(part, True) or undecided_words(part)))
-    elif re.fullmatch(r'[\W_]*', part) and pkg_only:
-        # a bare package: the text before its dash or comma is its part, if it says something
-        return not (prev_seg and _gives_text(prev_seg)), end
-    elif not long_head and EMPTY_BEFORE.fullmatch(head) and _EMPTY_HEAD_PART.fullmatch(part):
-        empty = True
-    else:
-        empty = (pkg_only and len(part) <= EMPTY_MAX and bool(UNDECIDED_EN.fullmatch(part) or UNDECIDED_BN.fullmatch(part)
-                                                             or undecided_words(part))) or piece_empty(part, False)
-    if empty:
-        for k in range(j, len(cuts)):
-            piece = clause[cuts[k][1]:min(cuts[k + 1][0] if k + 1 < len(cuts) else len(clause), cuts[k][1] + HEAD_MAX)]
-            if PKG_NAME.search(piece) or POINTER.match(piece):
-                break
-            if dash_piece_counts(piece):
-                return False, end
-    return empty, end
 
 
 def has_held(s):
@@ -1646,7 +1307,7 @@ def _fixture():
     m['packages']['B02'].update(depends_on=['B01'], exit_gate='alpha, beta; gamma.', tables=['s2.p', 's2.q'], held_contracts=['HeldThing@v1'])
     m['packages']['B03'].update(depends_on=['B02'], exit_gate='one, two', tables=['s3.a'], actions=['DoA', 'DoB'])
     m['packages']['B04'].update(depends_on=['B03'], tables=['s4.x', 's4.y', 's4.z'])
-    ok = {'state': 'DONE', 'evidence': 'tests/e.mjs'}
+    ok = {'state': 'CLOSED', 'evidence': 'tests/e.mjs'}
     dap = {'before_b02_exit': {'records': [{'id': 'C900', 'needed_before': 'B02 exit'}]},
            'before_b03_admission': {'records': [{'id': 'C901', 'needed_before': 'B03 admission'}],
                                     'approved_proposals': [{'id': 'AP-90', 'needed_before': 'B03 admission'}]},
@@ -1658,15 +1319,18 @@ def _fixture():
     b02 = {'package_exit': True, 'held': ['writers'], 'downstream_admission_preconditions': dap,
            'package_gate': {'exit_receipt': {'commit': 'a' * 40, 'evidence': ['tests/e.mjs']},
                             'exit': {'exit_gate_evidence': {i: {'evidence': ['tests/e.mjs'], 'commit': 'a' * 40} for i in ('B02-EG-01', 'B02-EG-02', 'B02-EG-03')},
-                                     'workflows': {'WF-SPAN': 'PARTIAL: B03 part later', 'WF-LATER': 'আংশিক: B04 part later'},
-                                     'held_reentry': {'writers': 'after their dependency', 'held_contract:HeldThing@v1': 'B05 admission'}}}}
+                                     'workflows': {'WF-SPAN': {'state': 'DEFERRED_WITH_REASON', 'reason': 'GL posting is B03', 're_entry': 'B03 admission'},
+                                                   'WF-LATER': {'state': 'DEFERRED_WITH_REASON', 'reason': 'stock is B04', 're_entry': 'B04 admission'}},
+                                     'held_reentry': {'writers': {'state': 'HELD', 'reason': 'needs authority', 're_entry': 'after their dependency'},
+                                                      'held_contract:HeldThing@v1': {'state': 'HELD', 'reason': 'contract v1', 're_entry': 'B05 admission'},
+                                                      'C900': {'state': 'HELD', 'reason': 'register row', 're_entry': 'B03 first use'}}}}}
     b03 = {'package_gate': {'admission': {
         'owner_decision_id': 'C10-DEC-0099',
-        'earlier_table_decisions': {'s2.q': {'state': 'DEFERRED', 'reason': 'built in slice later; FK added then'}},
-        'forward_fk_dispositions': {'s3.a.y_id->s4.y': {'state': 'NOT_APPLICABLE', 'reason': 'optional link, closed'}},
+        'earlier_table_decisions': {'s2.q': {'state': 'DEFERRED_WITH_REASON', 'reason': 'built in slice later', 're_entry': 'FK added then'}},
+        'forward_fk_dispositions': {'s3.a.y_id->s4.y': {'state': 'DEFERRED_WITH_REASON', 'reason': 'optional link', 're_entry': 'B04 adds s4.y'}},
         'carried_records': {k: dict(ok) for k in ('C900', 'C901', 'AP-90', 'FE-901')},
         'exit_gate_plan': {'B03-EG-01': {'tests': ['tests/one.mjs']}, 'B03-EG-02': {'tests': ['tests/two.mjs']}},
-        'dod_plan': {'1': dict(ok), '2': {'state': 'NOT_APPLICABLE', 'reason': 'no UI'}},
+        'dod_plan': {'1': dict(ok), '2': {'state': 'DEFERRED_WITH_REASON', 'reason': 'no UI', 're_entry': 'first UI package'}},
         'command_tests': {'DoA': ['tests/one.mjs'], 'DoB': ['tests/two.mjs']},
         'mandatory_controls': {k: 'ON' for k in MANDATORY_CONTROLS}}}}
     files = {'governance/B02.json': b02, 'governance/B03.json': b03, 'tests/e.mjs': 'x',
@@ -1718,7 +1382,7 @@ def self_test():
     case('A4 carried record missing', 'admission', 'B03', lambda m, d: adm(d)['carried_records'].pop('AP-90'), (B, ['A4']))
     case('A4 carried state without evidence', 'admission', 'B03', lambda m, d: adm(d)['carried_records']['C900'].pop('evidence'), (B, ['A4']))
     case('A4 carried record deferred with a reason passes', 'admission', 'B03',
-         lambda m, d: adm(d)['carried_records'].__setitem__('C901', {'state': 'DEFERRED', 'reason': 'B04 part'}), (P, []))
+         lambda m, d: adm(d)['carried_records'].__setitem__('C901', {'state': 'DEFERRED_WITH_REASON', 'reason': 'B04 part', 're_entry': 'B04 admission'}), (P, []))
     case('A4 later records are not due yet', 'admission', 'B03', lambda m, d: [adm(d)['carried_records'].pop(k, None) for k in ('C902', 'C903', 'FE-902')], (P, []))
     case('A5 exit gate part without tests', 'admission', 'B03', lambda m, d: adm(d)['exit_gate_plan'].pop('B03-EG-02'), (B, ['A5']))
     case('A5 DoD N/A without a reason', 'admission', 'B03', lambda m, d: adm(d)['dod_plan']['2'].pop('reason'), (B, ['A5']))
@@ -1735,8 +1399,7 @@ def self_test():
     case('E1 exit gate part without evidence', 'exit', 'B02', lambda m, d: ext(d)['exit_gate_evidence'].pop('B02-EG-03'), (B, ['E1']))
     case('E1 evidence file not in the current commit', 'exit', 'B02', lambda m, d: d.pop('tests/e.mjs'), (B, ['E1']))
     case('E1 evidence commit not an ancestor', 'exit', 'B02', lambda m, d: None, (B, ['E1']), ancestors=())
-    case('E2 cross-package workflow not marked partial', 'exit', 'B02', lambda m, d: ext(d)['workflows'].pop('WF-SPAN'), (B, ['E2']))
-    case('E2 Bengali marker accepted, single-package workflow free', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'আংশিক: B03 অংশ পরে'), (P, []))
+    case('E2 cross-package workflow without a record', 'exit', 'B02', lambda m, d: ext(d)['workflows'].pop('WF-SPAN'), (B, ['E2']))
     case('E3 governance HELD item without re-entry', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].pop('writers'), (B, ['E3']))
     case('E3 held contract without re-entry', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].pop('held_contract:HeldThing@v1'), (B, ['E3']))
     case('E3 register HELD row with empty re-entry', 'exit', 'B02',
@@ -1771,7 +1434,6 @@ def self_test():
     case('R4 A2 a dropped table is not created', 'admission', 'B03',
          lambda m, d: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', 'CREATE TABLE s2.q (id int);'),
                        d.__setitem__('migrations/003_c.sql', 'DROP TABLE s2.q;')), (B, ['A2']))
-    case('R5 E2 a negated marker is not partial', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'NOT PARTIAL - complete in B02'), (B, ['E2']))
     case('R6 E3 a HELD foundation action without re-entry', 'exit', 'B02',
          lambda m, d: b02(d).__setitem__('foundation_closure_register', {'actions': {'ChangeEntitlement': {'milestone': 'HELD B-14 writer', 'reason': 'needs B-14'}}}), (B, ['E3']))
     case('R6 E3 an ACTIVATION_HELD class without re-entry', 'exit', 'B02',
@@ -1793,9 +1455,6 @@ def self_test():
     for label, state in (('NEEDS_OWNER_FLAG', 'NEEDS_OWNER_FLAG'), ('TODO', 'TODO'), ('Bengali proposed', 'প্রস্তাবিত'), ('IN_REVIEW', 'IN_REVIEW')):
         case('S4 A4 state %s is not a decision' % label, 'admission', 'B03',
              lambda m, d, state=state: adm(d)['carried_records'].__setitem__('C901', {'state': state, 'evidence': 'tests/e.mjs'}), (B, ['A4']))
-    for label, text in (('Bengali negation', 'আংশিক নয় — B02-তেই সম্পূর্ণ'), ('PARTIALLY? no', 'PARTIALLY? no: fully complete'), ('bare marker', 'PARTIAL')):
-        case('S2 E2 %s is not partial' % label, 'exit', 'B02', lambda m, d, text=text: ext(d)['workflows'].__setitem__('WF-SPAN', text), (B, ['E2']))
-    case('S2 E2 marker with its later part passes', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'PARTIAL — B03 adds the rest'), (P, []))
     case('S3 E3 a placeholder re-entry is no condition', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].__setitem__('writers', 'TBD'), (B, ['E3']))
     case('S3 E3 AWAIT_DECISION re-entry is no condition', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].__setitem__('writers', 'AWAIT_DECISION'), (B, ['E3']))
     case('S3 E3 HELD in any field', 'exit', 'B02', lambda m, d: b02(d).__setitem__('x', {'items': [{'id': 'X1', 'decision': 'HELD until B05'}]}), (B, ['E3']))
@@ -1834,8 +1493,6 @@ def self_test():
     for text in ('n/a', '???', 'xxx', '---', 'tbc'):
         case('T1 A5 placeholder test name %r' % text, 'admission', 'B03', lambda m, d, t=text: adm(d)['command_tests'].__setitem__('DoB', [t]), (B, ['A5']))
     case('T1 A4 placeholder evidence', 'admission', 'B03', lambda m, d: adm(d)['carried_records']['C900'].__setitem__('evidence', 'n/a'), (B, ['A4']))
-    for text in ('PARTIAL: n/a', 'PARTIAL: none', 'PARTIAL: --', 'আংশিক: না, পরে কিছু নেই', 'PARTIAL: না, কিছু নেই', 'PARTIAL: নয়'):
-        case('T2 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     for label, mutate in (('top-level HELD text', lambda d: b02(d).__setitem__('status', 'HELD pending B-14')),
                           ('a string under a held key', lambda d: b02(d).__setitem__('rt1', {'held_ids': 'RT-1-OFFBOARD'})),
                           ('a dict under a held key', lambda d: b02(d).__setitem__('held_actions', {'ChangeEntitlement': {'why': 'needs B-14'}})),
@@ -1924,10 +1581,6 @@ def self_test():
         case('U3 A2 placeholder reason %r' % text, 'admission', 'B03',
              lambda m, d, t=text: adm(d)['earlier_table_decisions']['s2.q'].__setitem__('reason', t), (B, ['A2']))
     case('U3 E3 a one-letter re-entry', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].__setitem__('writers', 'x'), (B, ['E3']))
-    for text in ('আংশিক: নেই', 'PARTIAL: (no)', 'PARTIAL: - not partial', 'PARTIAL: complete here, not partial'):
-        case('U4 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    case('U4 E2 a statement that mentions "not" later is still a mark', 'exit', 'B02',
-         lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'PARTIAL: B03 adds the count; B02 does not post it'), (P, []))
     for label, text in (('format DROP %s', "CREATE TABLE s2.q (id int);\nDO $$BEGIN EXECUTE format('DROP %s %I.%I','TABLE','s2','q'); END$$;"),
                         ('DROP built by ||', "CREATE TABLE s2.q (id int);\nDO $$BEGIN EXECUTE 'DROP ' || 'TABLE s2.q'; END$$;"),
                         ('a function body that drops a table created later', "CREATE FUNCTION f() RETURNS void LANGUAGE sql AS $$ DROP TABLE s2.q $$;\nCREATE TABLE s2.q (id int);\nSELECT f();")):
@@ -1971,11 +1624,10 @@ def self_test():
                         ('ALTER TABLE .. DROP IDENTITY and DROP without COLUMN', "DO $$ BEGIN EXECUTE 'ALTER TABLE s2.p ALTER id DROP IDENTITY'; EXECUTE 'ALTER TABLE s2.p DROP c'; END $$;"),
                         ('a seed text that mentions drop', "INSERT INTO s2.p (id) SELECT 1 WHERE 'drop shipment' IS NOT NULL;")):
         case('W4 A2 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/002_b.sql', t), (P, []))
-    for text in ('PARTIAL: false', 'PARTIAL: nope', 'PARTIAL: complete'):
-        case('W5 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     for text in ('পরে হবে', 'বাকি আছে', 'সিদ্ধান্ত: পরে'):
-        case('W5 A2 placeholder reason %r' % text, 'admission', 'B03',
-             lambda m, d, t=text: adm(d)['earlier_table_decisions']['s2.q'].__setitem__('reason', t), (B, ['A2']))
+        # Owner decision 2026-12-07: the words of a reason are not read; only an exact placeholder value blocks (MC04 reviews meaning)
+        case('W5 A2 a reason in words is not read: %r' % text, 'admission', 'B03',
+             lambda m, d, t=text: adm(d)['earlier_table_decisions']['s2.q'].__setitem__('reason', t), (P, []))
     for text in ('UI নেই', 'B05', 'যৌথ মালিকানা পরে B05-এ'):
         case('W5 A2 real short reason %r' % text, 'admission', 'B03',
              lambda m, d, t=text: adm(d)['earlier_table_decisions']['s2.q'].__setitem__('reason', t), (P, []))
@@ -2017,9 +1669,6 @@ def self_test():
                         ('a COMMENT after a long line comment', "COMMENT ON TABLE s2.p IS -- a long explanatory line comment that runs past forty characters\n'Drop table rows only via archive.';")):
         case('X1 A2 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(),
              d.__setitem__('migrations/001_a.sql', d['migrations/001_a.sql'] + '\nCREATE TABLE s2.q (id int);\n' + t)), (P, []))
-    for text in ('PARTIAL: done for order capture; B05 adds stock reservation', 'PARTIAL: complete for draft and approve; posting in B05',
-                 'PARTIAL: full header capture here, lines in B05', 'PARTIAL: false positive alerts handled in B06'):
-        case('X3 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
     for label, text in (('a single-quoted DO body', "CREATE TABLE s2.q (id int);\nDO 'BEGIN DROP TABLE s2.q; END';"),
                         ('an E-quoted DO body with EXECUTE', "CREATE TABLE s2.q (id int);\nDO E'BEGIN EXECUTE ''DROP TABLE s2.q''; END';"),
                         ('a helper string with a second statement', "CREATE TABLE s2.q (id int);\nSELECT run_sql('SET search_path = s2; DROP TABLE q');"),
@@ -2037,8 +1686,6 @@ def self_test():
                         ('an ALTER label in a CASE', "CREATE FUNCTION s2.k(k text) RETURNS int LANGUAGE sql AS $$ SELECT CASE k WHEN 'SEW' THEN 7 WHEN 'ALTER' THEN 2 ELSE 3 END $$;"),
                         ('a label in a single-quoted body', "CREATE FUNCTION s2.l() RETURNS text LANGUAGE sql AS 'SELECT ''Drop-off point''::text';")):
         case('Y2 A2 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/002_b.sql', t), (P, []))
-    for text in ('PARTIAL: complete in B02', 'PARTIAL: false (complete in B02)', 'PARTIAL: complete — nothing for B03', 'PARTIAL: done in this package'):
-        case('Y3 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     # eighth review (47f110d), failing first
     for label, text in (('a RENAME built with || in a body', "CREATE TABLE s2.q (id int);\nDO $$ BEGIN EXECUTE 'ALTER TABLE s2.' || quote_ident('q') || ' RENAME TO ' || quote_ident('q_old'); END $$;"),
                         ('a SET SCHEMA built with || in a body', "CREATE TABLE s2.q (id int);\nDO $$ BEGIN EXECUTE 'ALTER TABLE s2.q' || ' SET SCHEMA archive'; END $$;"),
@@ -2053,9 +1700,6 @@ def self_test():
                         ('a RAISE message starting with DROP', "CREATE FUNCTION s2.g() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'DROP TABLE is not allowed'; END $$;"),
                         ('a RAISE USING MESSAGE', "CREATE FUNCTION s2.h() RETURNS void LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION USING MESSAGE = 'Drop materialized view refused'; END $$;")):
         case('Z2 A2 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/002_b.sql', t), (P, []))
-    for text in ('PARTIAL: done - no B03 part', 'PARTIAL: B03 adds nothing', 'PARTIAL: complete in B02; B03 not involved', 'PARTIAL: complete (B03 untouched)'):
-        case('Z3 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    case('Z3 E2 "B-03" names a later package', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'PARTIAL: B-03 adds the posting'), (P, []))
     try:
         got = sql_tables({'migrations/001_a.sql': 'DO ' + ''.join('$t%d$ ' % i for i in range(1200)) + ''.join(' $t%d$' % i for i in reversed(range(1200))) + ';'})
         got = 'ok' if isinstance(got, tuple) else got
@@ -2065,10 +1709,6 @@ def self_test():
         got = 'crash: %s' % type(e).__name__
     cases.append(('Z4 deeply nested bodies are no crash', got in ('ok', 'GateError'), got, 'ok or GateError'))
     # ninth review (4cf2533), failing first
-    for text in ('PARTIAL: B03 adds GL posting; nothing else changes in B02', 'PARTIAL: B03 adds the approval step; none of the B02 screens change',
-                 'PARTIAL: B03 adds posting; B02 order data stays untouched', 'PARTIAL: B05 adds stock reservation; B03 not involved',
-                 'আংশিক: B03 এ পোস্টিং যোগ হবে, এখন লেজারে কিছু নেই'):
-        case('AA1 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
     for label, text in (('a seed label "Rename to ..."', "INSERT INTO s2.p (id) SELECT 1 WHERE 'Rename to a new account name' IS NOT NULL;"),
                         ('a seed label "Set schema defaults"', "INSERT INTO s2.p (id) SELECT 1 WHERE 'Set schema defaults' IS NOT NULL;"),
                         ('a body message "rename to"', "CREATE FUNCTION s2.m() RETURNS text LANGUAGE plpgsql AS $$ DECLARE msg text := 'Please rename to a unique code'; BEGIN RETURN msg; END $$;"),
@@ -2091,20 +1731,9 @@ def self_test():
                         ('a top-level helper with SET SCHEMA pieces', "SELECT s2.run_ddl('ALTER TABLE s2.q' || ' SET SCHEMA archive;');")):
         case('AB1 A2 %s' % label, 'admission', 'B03',
              lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', 'CREATE TABLE s2.q (id int);\n' + t)), (B, ['A2']))
-    for text in ('PARTIAL: invoices are not posted to the GL until B03', 'PARTIAL: GL posting is not available until B03 adds the posting engine',
-                 'PARTIAL: B03 adds GL posting so no manual journal is needed', 'PARTIAL: B04 adds the approval step that B02 does not have',
-                 'PARTIAL: posting is never automatic before B03', 'আংশিক: B03 আসার আগে জিএল পোস্টিং নেই',
-                 'PARTIAL: B03 adds posting. Nothing else changes.'):
-        case('AB2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for text in ("PARTIAL: B03 won't change this workflow", "PARTIAL: B03 doesn't add anything here", 'আংশিক: B03 এ কিছু যোগ হবে না',
-                 'PARTIAL: B03 adds nothing; see B04 notes'):
-        case('AB3 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     for label, text in (('a RAISE message naming cron.schedule', "DO $$ BEGIN RAISE NOTICE 'pg_cron not installed; skipping cron.schedule'; END $$;"),
                         ('a seed text naming cron.schedule', "INSERT INTO s2.p (code, note) VALUES ('CLOSE_DAY', 'scheduled outside the DB; never via cron.schedule');")):
         case('AB4 A7 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/009_job.sql', t), (P, []))
-    case('AB5 E2 real mark starting with "no"', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'PARTIAL: no approval yet — B04 adds it'), (P, []))
-    for text in ('PARTIAL: No — B03 adds the rest', 'PARTIAL: None; B03 later', 'PARTIAL: never, B03 owns it'):
-        case('AB5 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     # eleventh review (4543dec), failing first
     for label, text in (('an event-trigger guard on ALTER TABLE renames', "CREATE FUNCTION s2.guard() RETURNS event_trigger LANGUAGE plpgsql AS $$ BEGIN IF tg_tag = 'ALTER TABLE' AND current_query() ~* 'rename to|set schema' THEN RAISE EXCEPTION 'renames are blocked'; END IF; END $$;"),
                         ('a DDL policy seed row', "INSERT INTO s2.ddl_policy(command_tag, rule_text) VALUES ('ALTER TABLE', 'RENAME TO and SET SCHEMA are blocked on posted ledgers');"),
@@ -2113,25 +1742,11 @@ def self_test():
         case('AC1 A2 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/002_b.sql', t), (P, []))
     case('AC1 A2 concat() pieces of a rename', 'admission', 'B03',
          lambda m, d: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', "CREATE TABLE s2.q (id int);\nDO $$ BEGIN EXECUTE concat('alter table s2.', 'q', ' rename to q_old'); END $$;")), (B, ['A2']))
-    for text in ('PARTIAL: seed data for tax codes is loaded in B03', 'PARTIAL: Seed accounts load in B03', 'PARTIAL: reference data loads in B03',
-                 'PARTIAL: Referential checks on GL accounts come with B03', 'PARTIAL: Not-posted invoices wait for B03',
-                 'আংশিক: B03 আসার আগে পোস্টিং হবে না'):
-        case('AC2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for text in ('PARTIAL: B03: nothing to add', 'PARTIAL: B03: none', 'PARTIAL: B03: no change', 'PARTIAL: B03 - none', 'PARTIAL: B03 — nothing',
-                 'PARTIAL: B03 n/a', 'PARTIAL: B03 is out of scope', 'PARTIAL: B03 cannot add anything here',
-                 'আংশিক: B03 এ কোনো কাজ নেই', 'আংশিক: B03 এ কোনো পরিবর্তন নেই', 'আংশিক: B03 এর কোনো অংশ নেই', 'আংশিক: B03 এ কোনো কাজ বাকি নেই',
-                 'আংশিক: B03 লাগবে না'):
-        case('AC3 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     for label, text in (('rename pieces carried in a variable', "DO $$ DECLARE t text := 'q'; stmt text; BEGIN stmt := 'alter table s2.' || t; stmt := stmt || ' rename to q_old'; EXECUTE stmt; END $$;"),
                         ('an ALTER piece in a declared variable', "DO $$ DECLARE t text := 'q'; pre text := 'alter table s2.'; BEGIN EXECUTE pre || t || ' set schema archive'; END $$;"),
                         ('a RENAME piece in a declared variable', "DO $$ DECLARE t text := 'q'; v text := ' rename to '; BEGIN EXECUTE 'ALTER TABLE s2.' || t || v || 'q_old'; END $$;")):
         case('AC4 A2 %s' % label, 'admission', 'B03',
              lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', 'CREATE TABLE s2.q (id int);\n' + t)), (B, ['A2']))
-    for text in ("PARTIAL: B03 doesn't exist yet. It will add posting.", 'PARTIAL: B03 is not built yet; GL posting waits for it',
-                 'PARTIAL: B03 has not started, so posting is deferred to it', 'PARTIAL: B03 will not only post but also reverse invoices'):
-        case('AC5 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for text in ('PARTIAL: B03 will not add anything',):
-        case('AC5 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     # twelfth review (90292e0), failing first
     guard = ("CREATE FUNCTION s2.block_ledger_moves() RETURNS event_trigger LANGUAGE plpgsql AS $$\nDECLARE r record;\nBEGIN\n"
              "  FOR r IN SELECT * FROM pg_event_trigger_ddl_commands() LOOP\n    IF r.command_tag = 'ALTER TABLE' AND current_query() ~* 'rename to|set schema' THEN\n"
@@ -2144,214 +1759,55 @@ def self_test():
                         ('format() arguments in a body', "DO $$ BEGIN PERFORM s2.run_ddl(format('alter table s2.q %s', 'set schema archive')); END $$;")):
         case('AD2 A2 %s' % label, 'admission', 'B03',
              lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', 'CREATE TABLE s2.q (id int);\n' + t)), (B, ['A2']))
-    for text in ('PARTIAL: GL posting comes in B03 - not in B02', 'PARTIAL: invoice posting goes to B03 – not this package',
-                 'PARTIAL: approval step is added in B04 - not needed for draft invoices', 'PARTIAL: posting is added by B03 - not before',
-                 'PARTIAL: B03 - no more manual journals; GL posting is automatic',
-                 'আংশিক: B03 চালু না হওয়া পর্যন্ত জিএল পোস্টিং হবে না', 'আংশিক: B03 আসা পর্যন্ত পোস্টিং হবে না', 'আংশিক: B03 ছাড়া জিএল পোস্টিং হবে না',
-                 'আংশিক: B03 শুরু না হলে পোস্টিং হবে না', 'আংশিক: B03 যোগ হলে ম্যানুয়াল জার্নাল লাগবে না',
-                 'PARTIAL: B03 is not admitted yet; GL posting comes with it'):
-        case('AD3 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for text in ('আংশিক: B03 এর অংশ নেই', 'আংশিক: B03 প্রযোজ্য নয়', 'আংশিক: B03 এর দরকার নেই', 'আংশিক: B03 এ কাজ বাকি নেই',
-                 'PARTIAL: Not applicable to B03', 'PARTIAL: B03 requires no change', 'PARTIAL: B03 makes no change',
-                 'PARTIAL: no changes expected in B03', 'PARTIAL: Out of scope for B03'):
-        case('AD4 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    for text in ('PARTIAL: B03 cannot be skipped; it adds GL posting', 'PARTIAL: the B03 part is not yet built'):
-        case('AD5 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for text in ('PARTIAL: B03 brings no change to this flow', 'PARTIAL: B03 is not required for this workflow', 'আংশিক: B03 এ যোগ করার মতো কিছু নেই'):
-        case('AD5 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     # thirteenth review (a6652d3), failing first
-    for text in ('আংশিক: B03: নেই', 'আংশিক: B03: কিছু না', 'আংশিক: B03 - প্রযোজ্য নয়', 'আংশিক: B03: কোনো কাজ নেই', 'আংশিক: B03-এ কোনো কাজ নেই',
-                 'আংশিক: B03-এ লাগবে না', 'আংশিক: B03-তে কিছু নেই', 'PARTIAL: B03: not needed', 'PARTIAL: B03 - not required',
-                 'PARTIAL: B03: nothing to do', 'PARTIAL: B03: no changes needed', 'PARTIAL: B03: unchanged', 'PARTIAL: B03 - untouched',
-                 'PARTIAL: B03 (n/a)', 'PARTIAL: B03 (none)', 'PARTIAL: B03 NA', 'PARTIAL: B03: N.A.', 'PARTIAL: B03: -',
-                 "PARTIAL: B03's part: none", 'PARTIAL: no B03 changes'):
-        case('AE1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    for text in ('PARTIAL: B03 is not done yet; it adds GL posting', 'PARTIAL: B03 is not finished yet; it adds posting',
-                 'PARTIAL: B03 not yet scheduled; GL posting comes with it', 'PARTIAL: B03 not deployed yet; posting lands there',
-                 'PARTIAL: B03 not released yet; posting lands there', 'আংশিক: B03 এখনো চালু নেই; পোস্টিং সেখানে আসবে',
-                 'PARTIAL: B03: no more manual journals, posting becomes automatic', 'PARTIAL: B03 (i.e. the GL engine) adds posting',
-                 'আংশিক: B03-এ জিএল পোস্টিং আসবে'):
-        case('AE2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
     case('AE3 A2 harmless SQL: a body EXECUTing ADD COLUMN and seeding Title-case labels', 'admission', 'B03',
          lambda m, d: d.__setitem__('migrations/002_b.sql', "DO $$ BEGIN EXECUTE 'ALTER TABLE s2.gl_entry ADD COLUMN note text'; INSERT INTO s2.ui_text(key, en) VALUES ('dlg.rename.title','Rename to'), ('dlg.move.title','Set schema'); END $$;"),
          (P, []))
-    for text in ('PARTIAL: B03: no manual journals; posting is automatic', 'PARTIAL: B03 - no manual approval, rules decide'):
-        case('AE4 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for text in ('PARTIAL: B03: no impact', 'PARTIAL: B03 - no action needed', 'PARTIAL: B03: not in scope', 'PARTIAL: B03: none needed'):
-        case('AE4 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     # fourteenth review (3e69887), failing first
-    for text in ('PARTIAL: B03 nothing yet', 'PARTIAL: B03 none yet', 'PARTIAL: B03 has nothing yet', 'PARTIAL: B03 not yet', 'আংশিক: B03 এ এখনো কিছু নেই',
-                 'আংশিক: B03 এখনো না', 'PARTIAL: B03: nothing yet', 'PARTIAL: B03: none yet', 'PARTIAL: B03 - not yet', 'PARTIAL: B03 (nothing yet)',
-                 'আংশিক: B03: এখনো কিছু নেই', 'PARTIAL: n/a for B03', 'PARTIAL: N/A in B03', 'PARTIAL: nil for B03', 'PARTIAL: B03 part - none',
-                 'PARTIAL: B03 part — none', 'PARTIAL: B03 scope - none', 'PARTIAL: B03 -- none', 'PARTIAL: B03 -- n/a', 'PARTIAL: B03: not needed here',
-                 'PARTIAL: B03: no further changes', 'PARTIAL: B03: no extra work', 'PARTIAL: B03: none at all', 'PARTIAL: B03 is unaffected',
-                 'PARTIAL: B03 unaffected'):
-        case('AF1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    for text in ('আংশিক: B03: ম্যানুয়াল জার্নাল নেই', 'আংশিক: B03-এ ম্যানুয়াল অনুমোদন নেই, নিয়মে পোস্টিং', 'আংশিক: B03-এ ডাবল পোস্টিং হবে না',
-                 'আংশিক: B03-এ হাতে পোস্টিং করতে হবে না; স্বয়ংক্রিয় পোস্টিং আসবে', 'আংশিক: B03: ম্যানুয়াল জার্নাল লাগবে না',
-                 'PARTIAL: B03 needs no manual journals; it posts automatically', 'PARTIAL: B03 requires no manual approval',
-                 'PARTIAL: B03 NA posting', 'আংশিক: B03 এ ম্যানুয়াল জার্নাল থাকবে না',
-                 'আংশিক: B03 এ জিএল পোস্টিং যোগ হবে না'):
-        case('AF2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for text in ('PARTIAL: B03 / none', 'PARTIAL: B03 = n/a', 'PARTIAL: B03 => none', 'PARTIAL: B03 | none', 'PARTIAL: B03 → nothing', 'PARTIAL: B03 -> none',
-                 'আংশিক: B03 = নেই', 'আংশিক: B03 → নেই', 'PARTIAL: B03: no', 'PARTIAL: B03 portion: none', 'PARTIAL: B03 share: none', 'PARTIAL: B03 work: none',
-                 'আংশিক: B03 এর অংশ: নেই', 'আংশিক: B03 বাকি নেই', 'আংশিক: B03-এ পরিবর্তন লাগবে না', 'আংশিক: B03 এর ক্ষেত্রে প্রযোজ্য নয়',
-                 'আংশিক: B03 এ এই ওয়ার্কফ্লো থাকবে না'):
-        case('AF3 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    for text in ('PARTIAL: B03 / B04 share the posting engine', 'PARTIAL: B03 = GL posting', 'PARTIAL: B03 → GL posting of approved invoices'):
-        case('AF3 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
     # fifteenth review (cb004c2), failing first
-    for text in ('PARTIAL: B03 is not impacted', 'PARTIAL: B03 not impacted', 'PARTIAL: B03 needs nothing further', 'PARTIAL: B03 has nothing more to do',
-                 'PARTIAL: B03 will not need any change', "PARTIAL: B03 won't need any changes", "PARTIAL: B03 doesn't require any change",
-                 'PARTIAL: B03 need not change', 'PARTIAL: B03 is not part of this', 'PARTIAL: B03: not impacted', 'PARTIAL: B03 (not impacted)',
-                 'PARTIAL: B03: nothing further needed', 'PARTIAL: B03: nothing outstanding',
-                 'আংশিক: B03 এ কোনো পরিবর্তন লাগবে না', 'আংশিক: B03-এ কোনো কাজ লাগবে না', 'আংশিক: B03 এ কোনো কাজ থাকবে না',
-                 'আংশিক: B03 এ কোনো পরিবর্তনের দরকার নেই', 'আংশিক: B03 এ পরিবর্তনের প্রয়োজন নেই', 'আংশিক: B03-এ কোনো কাজের দরকার নেই', 'আংশিক: B03: কোনোটাই না',
-                 'PARTIAL: B03: not needed yet', 'PARTIAL: B03 not required yet', 'PARTIAL: B03 not yet needed', 'PARTIAL: B03 not affected yet',
-                 'PARTIAL: B03 is not involved yet', 'আংশিক: B03 এ এখনো দরকার নেই', 'আংশিক: B03 এ এখনো কাজ নেই', 'PARTIAL: nothing for B03 yet',
-                 'PARTIAL: B03/B04: none', 'PARTIAL: B03 and B04: none', 'PARTIAL: none for B03 or B04', 'PARTIAL: B03 & B04 not affected',
-                 'PARTIAL: B03: no-op', 'PARTIAL: B03: none whatsoever', 'PARTIAL: B03: no pending work', 'PARTIAL: B03: not required at this stage',
-                 'PARTIAL: B03: not decided yet', 'PARTIAL: B03: tbd'):
-        case('AG1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    for text in ('আংশিক: B03 এ কিছু রিপোর্ট লাগবে না, নতুন পোস্টিং আসবে', 'আংশিক: B03 এ কিছু ধাপ লাগবে না, বাকিটা স্বয়ংক্রিয়',
-                 'আংশিক: B03 এ পোস্টিং বাদে কিছু নেই', 'PARTIAL: B03: nothing except posting', 'PARTIAL: B03 is not done yet; it adds GL posting',
-                 'আংশিক: B03 এখনো চালু নেই; পোস্টিং সেখানে আসবে', 'PARTIAL: B03 / B04 share the posting engine', 'PARTIAL: B03 and B04 add GL posting'):
-        case('AG2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
 
-    def timed_mark(text):
-        t0 = time.time()
-        is_partial_mark(text)
-        return time.time() - t0 < 1.0
-    for label, text in (('20000 spaces after the package', 'PARTIAL: B03' + ' ' * 20000 + 'x'), ('4000 tabs', 'PARTIAL: B03' + '\t' * 4000 + 'x'),
-                        ('4000 no-break spaces', 'PARTIAL: B03' + ' ' * 4000 + 'x')):
-        case('AG3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
-    case('AG4 E2 "আংশিক: B03 তে বাকি কিছু নেই" is not partial', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'আংশিক: B03 তে বাকি কিছু নেই'), (B, ['E2']))
-    case('AG4 E2 real mark "আংশিক: B03 এ কিছু পুরনো ফিল্ড থাকবে না"', 'exit', 'B02', lambda m, d: ext(d)['workflows'].__setitem__('WF-SPAN', 'আংশিক: B03 এ কিছু পুরনো ফিল্ড থাকবে না'), (P, []))
     # sixteenth review (2b010b4), failing first
-    for text in ('PARTIAL: B03, B04: none', 'PARTIAL: B03, B04 n/a', 'PARTIAL: B03, B04 not affected', 'PARTIAL: B03, B04, B05: not applicable',
-                 'PARTIAL: B03,B04: none', 'PARTIAL: B03', 'PARTIAL: B03.', "PARTIAL: B03's part", 'PARTIAL: B03 and B04',
-                 'PARTIAL: B03: decision pending', 'PARTIAL: B03: no decision yet', 'PARTIAL: B03: awaiting decision',
-                 'আংশিক: B03: এখনো ঠিক হয়নি', 'আংশিক: B03: পরে ঠিক হবে', 'আংশিক: B03 এ সিদ্ধান্ত হয়নি', 'PARTIAL: B03 decision pending', 'PARTIAL: B03: to be determined', 'আংশিক: B03: সিদ্ধান্ত বাকি',
-                 'PARTIAL: B03: none at this time', 'PARTIAL: B03: not applicable at this time', 'PARTIAL: B03: no need',
-                 'PARTIAL: B03: not necessary', "PARTIAL: B03 needn't change", 'আংশিক: B03 এ কোনো চেঞ্জ নেই', 'আংশিক: B03 এ আপডেট নেই',
-                 'PARTIAL: B03: none - see notes'):
-        case('AH1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    for text in ('PARTIAL: B03 not involved yet - joins at posting', 'PARTIAL: B03: none for now - adds posting later',
-                 'PARTIAL: B03, B04 adds GL posting', 'PARTIAL: B03 adds posting, B04', 'PARTIAL: posting is added in B03, B04 adds approval',
-                 'PARTIAL: invoices are posted to the GL by B03 later', 'PARTIAL: B03 (posting)', 'PARTIAL: B03 later adds posting',
-                 'PARTIAL: B03: later', 'PARTIAL: B03 part later', 'আংশিক: B03 এ বাকি', 'PARTIAL: posting (B03), approval (B04)',
-                 'PARTIAL: posting (B03 and B04)'):
-        case('AH2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for label, text in (('15000 package names in one clause', 'PARTIAL: ' + 'B03 ' * 15000), ('15000 joined package names', 'PARTIAL: ' + 'B03/' * 15000),
-                        ('15000 comma-listed package names', 'PARTIAL: ' + 'B03, ' * 15000 + 'B04: none')):
-        case('AH3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
     # seventeenth review (8a16f44), failing first
-    for text in ('PARTIAL: B03: none - for now', 'PARTIAL: B03: none - yet', 'PARTIAL: B03: none - later', 'PARTIAL: B03: n/a - pending',
-                 'PARTIAL: B03: none - confirmed', 'PARTIAL: B03: none - per Owner', 'PARTIAL: B03: none - as discussed', 'PARTIAL: B03: none - ok',
-                 'PARTIAL: B03: n/a - xx', 'PARTIAL: B03-B05: none', 'PARTIAL: B03–B05: none', 'PARTIAL: B03 - B05: none', 'PARTIAL: B03-B05 n/a',
-                 'PARTIAL: B03 to B05: none', 'PARTIAL: B03 through B05: n/a', 'PARTIAL: B03 to B05 not affected', 'আংশিক: B03-B05: নেই',
-                 'আংশিক: B03 থেকে B05: নেই', 'PARTIAL: B03: yet to be decided', 'PARTIAL: B03: waiting for decision',
-                 'PARTIAL: B03: waiting on Owner decision', 'PARTIAL: B03: pending Owner decision', 'PARTIAL: B03: decision later',
-                 'PARTIAL: B03: decision needed', 'PARTIAL: B03: needs a decision', 'PARTIAL: B03: not determined', 'PARTIAL: B03: not yet determined',
-                 'আংশিক: B03: ঠিক করা হয়নি', 'আংশিক: B03: পরে ঠিক করা হবে', 'আংশিক: B03: সিদ্ধান্ত নেওয়া হবে', 'PARTIAL: B03: open',
-                 'PARTIAL: B03: pending', 'PARTIAL: B03: to be discussed', 'PARTIAL: B03: Owner to decide', 'PARTIAL: B03: TBD by Owner',
-                 'আংশিক: B03: পরে জানাবো', 'আংশিক: B03: জানা নেই', 'PARTIAL: B03 and later', 'PARTIAL: B03 onwards: none', 'PARTIAL: B03+: none',
-                 'PARTIAL: B03 and later: none', 'PARTIAL: none for B03 and later', 'PARTIAL: B03 B04: none', 'PARTIAL: B03|B04: none',
-                 'PARTIAL: B03 - see notes', 'PARTIAL: posting - see B03', 'PARTIAL: B03: none - see B04 notes', 'PARTIAL: N/A - B03',
-                 'PARTIAL: none - B03', 'PARTIAL: B03: none - no change', 'PARTIAL: B03: decided later', 'PARTIAL: B03: pending Owner approval',
-                 'PARTIAL: B03: to be finalized', 'PARTIAL: B03: awaiting decision from Owner', 'আংশিক: B03: এখনো জানি না',
-                 'আংশিক: B03 এর সিদ্ধান্ত পরে হবে'):
-        case('AI1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    for text in ('PARTIAL: invoice posting - B03, approval - B04', 'PARTIAL: GL posting - B03', 'PARTIAL: GL posting — B03', 'PARTIAL: GL posting -- B03',
-                 'PARTIAL: posting - B03/B04', 'PARTIAL: posting – B03 and B04', 'PARTIAL: posting - B03; approval - B04', 'PARTIAL: rest - B03',
-                 'PARTIAL: the rest — B03', 'আংশিক: পোস্টিং - B03', 'PARTIAL: GL posting, B03', 'PARTIAL: approval workflow, B03',
-                 'PARTIAL: GL posting, B03 and B04', 'PARTIAL: B03-B05 add posting, approval, reports', 'PARTIAL: B03 to B05 add the rest',
-                 'PARTIAL: posting moves from B03 to B04', 'PARTIAL: B03: none for capture - adds posting', 'PARTIAL: B03: no change - it adds posting',
-                 'PARTIAL: B03 is not open yet; GL posting goes there', 'PARTIAL: B03: needed', 'PARTIAL: B03 by Owner decision',
-                 'PARTIAL: B03: decided', 'PARTIAL: B03 (Owner)'):
-        case('AI2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for label, text in (('5000 earlier package names', 'PARTIAL: ' + 'B02 ' * 5000), ('6500 short package names', 'PARTIAL: ' + 'B1 ' * 6500),
-                        ('5000 earlier packages with colons', 'PARTIAL: ' + 'B02:' * 5000), ('5000 earlier packages with marks', 'PARTIAL: ' + 'B02!' * 5000),
-                        ('4000 Bangla earlier packages', 'আংশিক: ' + 'B02 এ ' * 4000), ('1660 empty dash parts', 'PARTIAL: ' + 'B03: none - ' * 1660),
-                        ('2000 n/a dash parts', 'PARTIAL: ' + 'B04 n/a - ' * 2000), ('5000 package ranges', 'PARTIAL: ' + 'B03-' * 5000 + 'B04: none')):
-        case('AI3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
     # eighteenth review (1626038), failing first
-    for text in ('PARTIAL: as discussed - B03', 'PARTIAL: per Owner - B03', 'PARTIAL: Owner approved - B03', 'PARTIAL: agreed - B03',
-                 'PARTIAL: ok, B03', 'PARTIAL: for now, B03', 'PARTIAL: MC04 - B03', 'আংশিক: আলোচনা অনুযায়ী - B03', 'PARTIAL: same as before - B03',
-                 'PARTIAL: B03: none and B04: none', 'PARTIAL: B03 n/a and B04 n/a', 'PARTIAL: B03: none | B04: none', 'PARTIAL: B03 = none / B04 = none',
-                 'PARTIAL:\nB03: none\nB04: none', 'PARTIAL:\nB03: pending\nB04: pending', 'আংশিক:\nB03: নেই\nB04: নেই',
-                 'PARTIAL: B03: requires a decision', 'PARTIAL: B03: will be decided by Owner', 'PARTIAL: B03: Owner to confirm',
-                 'PARTIAL: B03: pending review', 'আংশিক: B03: সিদ্ধান্তের অপেক্ষায়', 'আংশিক: B03: নিশ্চিত না', 'PARTIAL: B03: none - by design',
-                 'PARTIAL: B03: none - intentionally', 'PARTIAL: B03: none - checked', 'PARTIAL: B03: none - verified', 'PARTIAL: B03: none - Owner said so',
-                 'PARTIAL: B03: none - per the plan', 'PARTIAL: B03: none - nothing moves', 'PARTIAL: B03: none - fully done',
-                 'PARTIAL: B03 not involved - listed only', 'PARTIAL: done in B02 - B03', 'PARTIAL: complete in B02 - B03', 'PARTIAL: ok - B03',
-                 'PARTIAL: OK - B03', 'PARTIAL: B03: none - OK', 'PARTIAL: B03: under review', 'PARTIAL: B03: awaiting confirmation'):
-        case('AJ1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    for text in ('PARTIAL: capture done - CF statement in B04', 'PARTIAL: GL posting (journal entries), B03', 'PARTIAL: GL posting (journal entries) - B03',
-                 'আংশিক: বাকি - B03', 'আংশিক: বাকি, B03', 'PARTIAL: B03: none and B04 adds posting', 'PARTIAL:\nGL posting\nB03',
-                 'PARTIAL:\nB03: adds GL posting\nB04: none', 'PARTIAL: B03: decided by Owner', 'PARTIAL: B03: none - joins at posting',
-                 'PARTIAL: FX - B03', 'PARTIAL: FX, B03', 'PARTIAL: approval - B03', 'PARTIAL: GL posting, approval - B03', 'PARTIAL: later - B03'):
-        case('AJ2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for label, text in (('3000 empty parts joined by and', 'PARTIAL: ' + 'B03: none and ' * 3000), ('3000 lines of empty parts', 'PARTIAL:\n' + 'B03: none\n' * 3000),
-                        ('3000 bracketed parts before a package', 'PARTIAL: ' + 'x (y), B03 ' * 3000)):
-        case('AJ3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
     # nineteenth review (748d948), failing first
-    for text in ('PARTIAL: B03: to be decided by Owner', 'PARTIAL: B03: to be confirmed by Owner', 'PARTIAL: cf. B04 notes',
-                 'আংশিক: B03: পরে নিশ্চিত করা হবে', 'আংশিক: B03: Owner নিশ্চিত করবেন', 'PARTIAL: as above - B03', 'PARTIAL: as noted above, B03',
-                 'PARTIAL: B03: needs review', 'PARTIAL: B03: Owner to confirm', 'PARTIAL: B03: under review', 'PARTIAL: B03: awaiting confirmation',
-                 'PARTIAL: B03: none and B04: none', 'PARTIAL:\nB03: none\nB04: none', 'PARTIAL:\r\nB03: none\r\nB04: none',
-                 'PARTIAL: B03: to be reviewed', 'PARTIAL: B03: to be confirmed with Owner', 'PARTIAL: B03: will confirm with Owner'):
-        case('AK1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    for text in ('PARTIAL: B03:\n- GL posting\n- approvals', 'PARTIAL: B03:\nGL posting and approvals', 'PARTIAL: Moved to B03:\n- GL posting\n- approval routing',
-                 'PARTIAL: B03 -\nGL posting', 'আংশিক: B03:\n- জিএল পোস্টিং\n- অনুমোদন', 'আংশিক: B03 এ যাবে:\n- জিএল পোস্টিং',
-                 'PARTIAL: B03: review', 'PARTIAL: B03: Owner review', 'PARTIAL: B03: confirmation', 'PARTIAL: B03: Owner confirmation', 'PARTIAL: B03 - review',
-                 'PARTIAL: review - B03', 'PARTIAL: B03: B02 orders get GL posting', 'PARTIAL: B03: B02-side GL posting', 'আংশিক: কর - B03',
-                 'PARTIAL:\nGL posting\nB03', 'PARTIAL: FX - B03', 'PARTIAL: B03: reviewed', 'PARTIAL: B03: confirmed with Owner',
-                 'PARTIAL: B03 with GL posting'):
-        case('AK2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for label, text in (('a 30-dash rule before the next package', 'PARTIAL: B03: GL posting ' + '-' * 30 + ' see notes B04'),
-                        ('20 empty table cells before the next package', 'PARTIAL: B03 | GL posting ' + '| ' * 20 + '| done | B04 | approvals'),
-                        ('21 slashes before the next package', 'PARTIAL: B03: x ' + '/ ' * 21 + 'y B04'),
-                        ('21 ands before the next package', 'PARTIAL: B03: x ' + 'and ' * 21 + 'y B04'),
-                        ('21 ampersands before the next package', 'PARTIAL: B03: x ' + '& ' * 21 + 'y B04'),
-                        ('3000 line breaks', 'PARTIAL: B03: x' + '\n' * 3000 + 'B04'), ('3000 bullet lines', 'PARTIAL: B03:' + '\n- x' * 3000)):
-        case('AK3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
     # twentieth review (7b6febc), failing first
-    for text in ('PARTIAL:\nB03: none\nNo other package affected.', 'PARTIAL:\nB03: none\nB04: none\nChecked with Owner on 2026-12-01',
-                 'PARTIAL:\nB03: decision pending\nOwner to decide by Friday', 'PARTIAL:\nB03 - none\nOwner confirmed',
-                 'আংশিক:\nB03: নেই\nOwner এর সাথে আলোচনা করা হয়েছে', 'PARTIAL:\n1. B03: none\n2. B04: none', 'PARTIAL:\n1) B03: none\n2) B04: none',
-                 'PARTIAL:\n- B03: none\n- B04: none', 'PARTIAL: B03: none and B02: GL posting', 'PARTIAL: B03: none / B01 posting',
-                 'PARTIAL: B03: for review', 'PARTIAL: B03: for Owner confirmation', 'PARTIAL: B03 - for review', 'PARTIAL: for review - B03',
-                 'PARTIAL: B03: for Owner decision', 'PARTIAL: B03 (B04): none', 'PARTIAL: B03: B04: none'):
-        case('AL1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    for text in ('PARTIAL: See design doc\nGL posting moves to B03', 'PARTIAL: Ref MC04 note 7\nGL posting moves to B03',
-                 'PARTIAL:\nOrder capture stays in B02\nGL posting - B03', 'PARTIAL:\nIn B02: order capture\nGL posting - B03',
-                 'আংশিক:\nB02 তে অর্ডার\nজিএল পোস্টিং - B03', 'PARTIAL: B02 keeps AR, AP, CF. B03 adds GL posting.', 'PARTIAL: GL posting, CF. B03 adds both',
-                 'PARTIAL: B03:\n- GL posting\n- approvals', 'PARTIAL: B03 -\nGL posting', 'আংশিক: B03 এ যাবে:\n- জিএল পোস্টিং',
-                 'PARTIAL:\n- B03: GL posting\n- B04: none', 'PARTIAL: B03: B02 orders get GL posting', 'PARTIAL: B03: adds posting for B02 orders',
-                 'PARTIAL: B03: Owner review', 'PARTIAL: B03 (not B02) owns posting'):
-        case('AL2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for label, text in (('3000 numbered lines', 'PARTIAL:\n' + ''.join('%d. B03: none\n' % k for k in range(3000))),
-                        ('3000 bullet lines after a colon', 'PARTIAL: B03:' + '\n- x' * 3000), ('3000 lines ending in a colon', 'PARTIAL: ' + 'B03:\n' * 3000),
-                        ('2000 earlier packages in a part', 'PARTIAL: B03: none ' + 'B02 ' * 2000)):
-        case('AL3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
     # twenty-first review (d33b20e), failing first
-    for text in ('PARTIAL: B03:\n- none', 'PARTIAL: B03:\n- n/a', 'PARTIAL: B03:\n* none', 'PARTIAL: B03:\n1. none', 'PARTIAL:\n- B03:\n  - none',
-                 'PARTIAL:\n- B03: none\n- No other package affected.', 'PARTIAL:\n- B03: none\n- B04: none\n- No other package affected.',
-                 'PARTIAL:\n1. B03: none\n2. Checked with Owner on 2026-12-01', 'PARTIAL:\n- B03: decision pending\n- Owner to decide by Friday',
-                 'আংশিক:\n১. B03: নেই\n২. Owner এর সাথে আলোচনা করা হয়েছে', 'PARTIAL: B03:\n- none\n- n/a', 'PARTIAL:\nOrder capture stays in B02\nnone',
-                 'আংশিক:\n১) B03: নেই\n২) B04: নেই', 'PARTIAL:\nB03: none\nNo other package affected.', 'PARTIAL:\n1. B03: none\n2. B04: none'):
-        case('AM1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
-    for text in ('PARTIAL: B03:\n\nGL posting', 'PARTIAL:\nB03:\r\n\r\nGL posting', 'PARTIAL:\nB03 -\n\nGL posting',
-                 'PARTIAL:\nDeferred to B03:\n\nGL posting and approvals', 'PARTIAL:\n1. B03:\n\n   GL posting\n2. B04: none', 'PARTIAL:\nB03\n\n- GL posting',
-                 'আংশিক:\nB03 এ যাবে:\n\nজিএল পোস্টিং', 'PARTIAL:\n### B03\nGL posting', 'PARTIAL:\nB03\nGL posting', 'PARTIAL:\nB03 scope\nGL posting',
-                 'আংশিক:\nB03 এ যাবে\nজিএল পোস্টিং', 'PARTIAL:\nB03: \nGL posting', 'PARTIAL: B03:\n- GL posting\n- approvals',
-                 'PARTIAL: See design doc\nGL posting moves to B03', 'PARTIAL:\nOrder capture stays in B02\nGL posting - B03', 'PARTIAL: B03 -\nGL posting',
-                 'PARTIAL:\n> B03: GL posting'):
-        case('AM2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for label, text in (('3000 blank lines under a heading', 'PARTIAL: B03:' + '\n' * 3000 + 'GL posting'), ('3000 heading lines', 'PARTIAL:\n' + '### B03\n' * 3000),
-                        ('3000 list items under a heading', 'PARTIAL: B03:' + '\n- none' * 3000), ('3000 Bangla numbered lines', 'আংশিক:\n' + '১. B03: নেই\n' * 3000)):
-        case('AM3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
+    # Owner decision 2026-12-07 (paste-ready C10-DEC-0016): every record has a fixed state; free text and any other value block
+    kinds = (('A2', 'admission', 'B03', lambda d: adm(d)['earlier_table_decisions'], 's2.q'),
+             ('A3', 'admission', 'B03', lambda d: adm(d)['forward_fk_dispositions'], 's3.a.y_id->s4.y'),
+             ('A4', 'admission', 'B03', lambda d: adm(d)['carried_records'], 'C901'),
+             ('A5', 'admission', 'B03', lambda d: adm(d)['dod_plan'], '2'),
+             ('E2', 'exit', 'B02', lambda d: ext(d)['workflows'], 'WF-SPAN'),
+             ('E3', 'exit', 'B02', lambda d: ext(d)['held_reentry'], 'writers'))
+    ev = 'tests/e.mjs'
+    bad = (('free text', 'PARTIAL: B03 adds GL posting'), ('a bare state word', 'CLOSED'), ('a list', ['CLOSED']), ('a number', 42),
+           ('the old word DONE', {'state': 'DONE', 'evidence': ev}), ('the old word DEFERRED', {'state': 'DEFERRED', 'reason': 'GL posting', 're_entry': 'B03'}),
+           ('the old word NOT_APPLICABLE', {'state': 'NOT_APPLICABLE', 'reason': 'no UI'}), ('a lower-case state', {'state': 'closed', 'evidence': ev}),
+           ('a state with its decision id', {'state': 'APPROVED C10-DEC-0016', 'evidence': ev}), ('a state with a space', {'state': ' CLOSED', 'evidence': ev}),
+           ('a state with a note', {'state': 'HELD until B05', 'reason': 'needs B05', 're_entry': 'B05 admission'}),
+           ('a state that is a list', {'state': ['CLOSED'], 'evidence': ev}), ('no state', {'evidence': ev}), ('a null state', {'state': None, 'evidence': ev}),
+           ('DEFERRED_WITH_REASON without re_entry', {'state': 'DEFERRED_WITH_REASON', 'reason': 'GL posting is B03'}),
+           ('DEFERRED_WITH_REASON without reason', {'state': 'DEFERRED_WITH_REASON', 're_entry': 'B03 admission'}),
+           ('HELD without re_entry', {'state': 'HELD', 'reason': 'needs authority'}), ('HELD with an empty re_entry', {'state': 'HELD', 'reason': 'needs authority', 're_entry': ' '}),
+           ('HELD with a TBD re_entry', {'state': 'HELD', 'reason': 'needs authority', 're_entry': 'TBD'}),
+           ('DEFERRED_WITH_REASON with an n/a reason', {'state': 'DEFERRED_WITH_REASON', 'reason': 'n/a', 're_entry': 'B03 admission'}),
+           ('a re_entry that is not text', {'state': 'HELD', 'reason': 'needs authority', 're_entry': ['B05']}),
+           ('CLOSED without evidence', {'state': 'CLOSED'}), ('CLOSED with an empty evidence list', {'state': 'CLOSED', 'evidence': []}),
+           ('CLOSED with an empty evidence entry', {'state': 'CLOSED', 'evidence': [ev, '']}), ('APPROVED with evidence n/a', {'state': 'APPROVED', 'evidence': 'n/a'}),
+           ('a field outside the form', {'state': 'CLOSED', 'evidence': ev, 'note': 'see notes'}),
+           ('a reason on a CLOSED record', {'state': 'CLOSED', 'evidence': ev, 'reason': 'done in slice A'}),
+           ('a malformed decision_id', {'state': 'APPROVED', 'evidence': ev, 'decision_id': 'C10-DEC-12'}),
+           ('a DEFERRED_WITH_REASON record with empty evidence', {'state': 'DEFERRED_WITH_REASON', 'reason': 'GL posting', 're_entry': 'B03 admission', 'evidence': ''}))
+    for cid, gate, pkg, get, key in kinds:
+        for label, value in bad:
+            case('FS1 %s %s is no record' % (cid, label), gate, pkg, lambda m, d, g=get, k=key, v=value: g(d).__setitem__(k, copy.deepcopy(v)), (B, [cid]))
+        for label, value in (('APPROVED with evidence and decision', {'state': 'APPROVED', 'evidence': ev, 'decision_id': 'C10-DEC-0016'}),
+                             ('CLOSED with an evidence list', {'state': 'CLOSED', 'evidence': [ev]}),
+                             ('HELD with reason and re-entry', {'state': 'HELD', 'reason': 'needs authority', 're_entry': 'after slice B'}),
+                             ('DEFERRED_WITH_REASON with evidence', {'state': 'DEFERRED_WITH_REASON', 'reason': 'GL posting is B03', 're_entry': 'B03 admission', 'evidence': ev})):
+            case('FS2 %s %s passes' % (cid, label), gate, pkg, lambda m, d, g=get, k=key, v=value: g(d).__setitem__(k, copy.deepcopy(v)), (P, []))
+    case('FS3 E3 a HELD register row needs its own record (its free-text re_entry is not read)', 'exit', 'B02', lambda m, d: ext(d)['held_reentry'].pop('C900'), (B, ['E3']))
+    case('FS3 E2 a missing workflow record', 'exit', 'B02', lambda m, d: ext(d)['workflows'].pop('WF-LATER'), (B, ['E2']))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
