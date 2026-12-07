@@ -553,7 +553,7 @@ def pieces_rename(code, pieces, execute=False):
     alters = [off for off, t in pieces if ALTER_PIECE.match(strip_comments_keep_strings(t))]
     renames = [off for off, t in pieces if RENAME_WORDS.search(strip_comments_keep_strings(t))]
     if execute and any(ALTER_HEAD.match(strip_comments_keep_strings(t)) for _, t in pieces) \
-            and any(RENAME_FRAGMENT.fullmatch(strip_comments_keep_strings(t)) for _, t in pieces):
+            and any(RENAME_FRAGMENT.fullmatch(strip_comments_keep_strings(t)) and not re.match(r'\s*(?:Rename|Set)\b', t) for _, t in pieces):
         return True
     return any(x < y and pieces_joined(code, x, y) for x in alters for y in renames)
 
@@ -1178,6 +1178,7 @@ def is_partial_mark(m, pkg='B02'):
     # Longer prose ("not posted until B03", "B03 - not in B02", "B03 আসা পর্যন্ত পোস্টিং হবে না") is a decision; its meaning is MC04's
     # review, not the lock's. A bare pointer ("see B04 notes") names no part.
     later, start = [], 0
+    rest = re.sub(r'((?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d))\s*\(([^()]*)\)', r'\1: \2', rest)
     for cut in list(re.finditer(r'[;,()]|।|\.(?:\s|$)', rest)) + [None]:
         end = cut.start() if cut else len(rest)
         clause, start = rest[start:end], cut.end() if cut else len(rest)
@@ -1191,17 +1192,33 @@ def is_partial_mark(m, pkg='B02'):
 
 
 DASH_CUT = re.compile(r'\s[—–-]\s')
-EMPTY_WORD = re.compile(r"(?:nothing|none|n/?a|nil|no|no\s+(?:part|change|changes|work|more\s+work)|nothing\s+(?:to\s+add|more|else|here|new)"
+EMPTY_WORD = re.compile(r"(?:nothing|none|n(?:/|\.\s?)?a\.?|nil|no|-+|[—–]|no\s+(?:part|change|changes|work|more\s+work)"
+                        r"|nothing\s+(?:to\s+(?:add|do|change)|more|else|here|new)"
                         r"|not\s+applicable|out\s+of\s+scope)\W*", re.I)
-EMPTY_AFTER = re.compile(r"(?:'s\s+part)?(?:\s+\S+){0,2}?\s+(?:nothing|none|n/a|untouched|unchanged|out\s+of\s+scope"
-                         r"|(?:no|not|never|won't|wont|doesn't|doesnt|don't|isn't|cannot|can't)\s+(?!only\b|be\b)\S+)(?:\s+\S+){0,3}\W*", re.I)
+
+
+def empty_after(trailing):
+    """A short negation that is the whole part: up to two words, the negation, then at most `trailing` words."""
+    return re.compile(r"(?:\s+\S+){0,2}?\s+(?:nothing|none|n(?:/|\.\s?)?a\.?|untouched|unchanged|out\s+of\s+scope"
+                      r"|(?:no|not|never|won't|wont|doesn't|doesnt|don't|isn't|cannot|can't)\s+(?!only\b|be\b)\S+)(?:\s+\S+){0,%d}\W*" % trailing, re.I)
+
+
+EMPTY_AFTER = empty_after(3)
+# thirteenth review: after the package's own colon or dash the part is empty only as a closed phrase ("B03: no changes needed",
+# "B03 - not required", "B03: no impact"); "B03: no manual journals", "B03 - not this package" are statements
+EMPTY_SHORT = re.compile(r"(?:(?:nothing|none)(?:\s+(?:needed|required|pending|planned|left|to\s+(?:add|do|change)))?"
+                         r"|no\s+(?:change|changes|impact|action|work|part|effect|role|update|updates|step|steps|scope)"
+                         r"(?:\s+(?:needed|required|expected|planned|here))?"
+                         r"|not\s+(?:needed|required|applicable|involved|affected|relevant|used|in\s+scope|part\s+of\s+it)"
+                         r"|untouched|unchanged|unaffected|out\s+of\s+scope)\W*", re.I)
 EMPTY_BEFORE = re.compile(r"\s*(?:no|not|nothing|none|never|out\s+of\s+scope)(?:\s+(?!(?:until|till|before|after|once|when|unless|without|but)\b)\S+){0,3}?\s+",
                           re.I)
 # a package's own state ("B03 is not built yet", "B03 doesn't exist yet", "B03 has not started", "B03 is not admitted yet") is no
 # negation of its part
 STATE_NOT = re.compile(r"(?:'s)?(?:\s+part)?(?:\s+(?:is|are|has|have|does|do|was))?(?:\s+not|n't|\s+never)\s+(?:yet\s+)?(?:been\s+)?"
                        r"(?:exist|exists|built|started|begun|ready|available|live|in\s+place|admitted|approved|merged|implemented)\b", re.I)
-CONDITION = re.compile(r'\b(?:until|till|before|after|once|when|unless|without|if)\b|(?<![A-Za-z0-9])[Bb]-?\d|আগে|পর্যন্ত|পরে|ছাড়া|হলে|আসলে', re.I)
+# thirteenth review: "yet" / এখনো states the package's own progress ("B03 is not done yet", "B03 এখনো চালু নেই"), not an empty part
+CONDITION = re.compile(r'\b(?:until|till|before|after|once|when|unless|without|if|yet)\b|এখনো|এখনও|(?<![A-Za-z0-9])[Bb]-?\d|আগে|পর্যন্ত|পরে|ছাড়া|হলে|আসলে', re.I)
 BN_POST = r'\s*(?:-?(?:এ|এর|তে))?\s*'
 BN_END = r'(?![ঀ-৿])\W*'
 BN_EMPTY = re.compile(BN_POST + r'(?:(?:\S+\s+){0,4}?(?:কোনো|কোনও|কোন|কিছুই|কিছু)\s+)?(?:\S+\s+){0,2}?(?:নেই|নাই|নয়|নয়|না)' + BN_END)
@@ -1210,14 +1227,19 @@ BN_VERB_NOT = re.compile(BN_POST + r'(?:\S+\s+)*(?:হবে|লাগবে|ক
 
 def later_part_empty(clause, hit):
     """True when the part the clause gives the package at hit is empty (closed short forms only; see is_partial_mark)."""
-    after = clause[hit.end():]
-    lead = re.match(r'\s*[:：—–-]\s*', after)
-    if lead and not re.match(r"\s*'s", after):
-        rem = DASH_CUT.split(after[lead.end():], 1)[0]
-        return bool(EMPTY_WORD.fullmatch(rem.strip()))
+    after = re.sub(r"^'s(?:\s+part)?", '', clause[hit.end():])
+    # a colon or a dash right after the package ("B03: none", "B03 - n/a"); "B03-এ", "B03-তে" is a Bangla ending, not a dash
+    lead = re.match(r'\s*[:：—–-](?!(?:এর|এ|তে)(?![ঀ-৿]))\s*', after)
+    if lead:
+        rem = DASH_CUT.split(after[lead.end():], 1)[0].strip()
+        if not rem or EMPTY_WORD.fullmatch(rem):
+            return True
+        if STATE_NOT.match(' ' + rem) or CONDITION.search(rem):
+            return False
+        return bool(EMPTY_SHORT.fullmatch(rem) or BN_EMPTY.fullmatch(' ' + rem) or BN_VERB_NOT.fullmatch(' ' + rem))
     tail = DASH_CUT.split(after, 1)[0]
     head = DASH_CUT.split(clause[:hit.start()])[-1]
-    if EMPTY_BEFORE.fullmatch(head) and re.fullmatch(r"(?:\s+(?:part|parts|work|scope))?\W*", tail, re.I):
+    if EMPTY_BEFORE.fullmatch(head) and re.fullmatch(r"(?:\s+(?:part|parts|work|scope|change|changes))?\W*", tail, re.I):
         return True
     if STATE_NOT.match(tail) or CONDITION.search(tail):
         return False
@@ -1830,7 +1852,7 @@ def self_test():
     for text in ("PARTIAL: B03 doesn't exist yet. It will add posting.", 'PARTIAL: B03 is not built yet; GL posting waits for it',
                  'PARTIAL: B03 has not started, so posting is deferred to it', 'PARTIAL: B03 will not only post but also reverse invoices'):
         case('AC5 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
-    for text in ('PARTIAL: B03 will not add anything', 'PARTIAL: B03 is not involved yet'):
+    for text in ('PARTIAL: B03 will not add anything',):
         case('AC5 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     # twelfth review (90292e0), failing first
     guard = ("CREATE FUNCTION s2.block_ledger_moves() RETURNS event_trigger LANGUAGE plpgsql AS $$\nDECLARE r record;\nBEGIN\n"
@@ -1859,6 +1881,26 @@ def self_test():
         case('AD5 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
     for text in ('PARTIAL: B03 brings no change to this flow', 'PARTIAL: B03 is not required for this workflow', 'আংশিক: B03 এ যোগ করার মতো কিছু নেই'):
         case('AD5 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
+    # thirteenth review (a6652d3), failing first
+    for text in ('আংশিক: B03: নেই', 'আংশিক: B03: কিছু না', 'আংশিক: B03 - প্রযোজ্য নয়', 'আংশিক: B03: কোনো কাজ নেই', 'আংশিক: B03-এ কোনো কাজ নেই',
+                 'আংশিক: B03-এ লাগবে না', 'আংশিক: B03-তে কিছু নেই', 'PARTIAL: B03: not needed', 'PARTIAL: B03 - not required',
+                 'PARTIAL: B03: nothing to do', 'PARTIAL: B03: no changes needed', 'PARTIAL: B03: unchanged', 'PARTIAL: B03 - untouched',
+                 'PARTIAL: B03 (n/a)', 'PARTIAL: B03 (none)', 'PARTIAL: B03 NA', 'PARTIAL: B03: N.A.', 'PARTIAL: B03: -',
+                 "PARTIAL: B03's part: none", 'PARTIAL: no B03 changes'):
+        case('AE1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
+    for text in ('PARTIAL: B03 is not done yet; it adds GL posting', 'PARTIAL: B03 is not finished yet; it adds posting',
+                 'PARTIAL: B03 not yet scheduled; GL posting comes with it', 'PARTIAL: B03 not deployed yet; posting lands there',
+                 'PARTIAL: B03 not released yet; posting lands there', 'আংশিক: B03 এখনো চালু নেই; পোস্টিং সেখানে আসবে',
+                 'PARTIAL: B03: no more manual journals, posting becomes automatic', 'PARTIAL: B03 (i.e. the GL engine) adds posting',
+                 'আংশিক: B03-এ জিএল পোস্টিং আসবে', 'PARTIAL: B03 is not involved yet'):
+        case('AE2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
+    case('AE3 A2 harmless SQL: a body EXECUTing ADD COLUMN and seeding Title-case labels', 'admission', 'B03',
+         lambda m, d: d.__setitem__('migrations/002_b.sql', "DO $$ BEGIN EXECUTE 'ALTER TABLE s2.gl_entry ADD COLUMN note text'; INSERT INTO s2.ui_text(key, en) VALUES ('dlg.rename.title','Rename to'), ('dlg.move.title','Set schema'); END $$;"),
+         (P, []))
+    for text in ('PARTIAL: B03: no manual journals; posting is automatic', 'PARTIAL: B03 - no manual approval, rules decide'):
+        case('AE4 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
+    for text in ('PARTIAL: B03: no impact', 'PARTIAL: B03 - no action needed', 'PARTIAL: B03: not in scope', 'PARTIAL: B03: none needed'):
+        case('AE4 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
