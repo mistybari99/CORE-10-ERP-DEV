@@ -23,14 +23,16 @@ ADMISSION <pkg> fails when (Owner items 1-7):
      Comments, strings and function bodies create nothing; DROP TABLE, ALTER TABLE .. RENAME TO / SET SCHEMA and DROP SCHEMA remove
      tables wherever they appear, ALTER SCHEMA .. RENAME removes its schema's tables; a CREATE TABLE or a removal the parser cannot
      read exactly (quoted, unqualified, built by format()/||, DROP OWNED), a SELECT .. INTO, a CREATE inside a body, any table
-     removal inside a function or DO body (a function runs when called, not where defined), and a file name the migration chain
-     refuses are findings (fail closed);
+     removal inside a function or DO body (a function runs when called, not where defined), a top-level string that is a DROP/ALTER
+     statement (handed to an EXECUTE helper; COMMENT texts and RAISE messages are prose), a psql meta-command such as backslash-gexec or backslash-i,
+     and a file name the migration chain refuses are findings (fail closed); a migration that is not UTF-8 is a tool error;
   A3 a foreign key goes to a LATER (or unrouted) package's table that does not exist yet, and neither the Lane C register (an FE row
      whose disposition is in its accepted form, e.g. "CLOSED_OPTIONAL_LINK APPROVED C10-DEC-nnnn", and a HELD one with a real
      re-entry) nor the admission record holds a
      disposition. Only a register snapshot equal to the pinned Lane C register (REGISTER_SNAPSHOT_SHA256) is read;
   A4 a record of the carried list (downstream_admission_preconditions items due at or before this package) has no state. The
-     list of every ancestor package (depends_on, transitively) is always read and wins; a successor copy that drops any of its records
+     list of every ancestor package (depends_on, transitively) is always read, and a record listed more than once (in one list or
+     several files) is due at its EARLIEST due point; a successor copy that drops any of its records
      or changes its due package fails (DAP-R2); a due point naming no package is due now; a list section or key the gate does not know
      is a tool error, so no record is skipped;
   A5 the exit-gate parts, the DoD clauses or the command test list are not prepared in advance (a test list is a non-empty list of
@@ -124,6 +126,10 @@ PLACEHOLDER_PHRASES = {'to be decided', 'to be determined', 'to be confirmed', '
                        'not yet', 'not yet decided', 'not decided', 'not decided yet', 'decide later', 'will decide later', 'later on', 'tbd later',
                        'no decision', 'no reason', 'n a', 'not applicable', 'see later', 'coming soon', 'in progress',
                        'পরে', 'বাকি', 'নেই', 'নাই', 'অজানা', 'পরে দেখা হবে', 'পরে জানানো হবে', 'পরে ঠিক হবে', 'এখনো ঠিক হয়নি', 'ঠিক হয়নি'}
+# a text made only of these words says nothing ("পরে হবে", "বাকি আছে", "সিদ্ধান্ত: পরে", "not yet decided")
+FILLER_WORDS = {'পরে', 'হবে', 'বাকি', 'আছে', 'সিদ্ধান্ত', 'নেই', 'নাই', 'এখনো', 'এখনও', 'ঠিক', 'হয়নি', 'হয়নি', 'দেখা', 'জানানো', 'অজানা', 'হবে।',
+                'to', 'be', 'decided', 'determined', 'confirmed', 'later', 'pending', 'decision', 'not', 'yet', 'tbd', 'tbc', 'none', 'n', 'a',
+                'na', 'soon', 'will', 'decide', 'see', 'unknown', 'undecided', 'open', 'wip', 'todo'}
 PLACEHOLDER_BN = ('প্রস্তাবিত', 'অনির্ধারিত', 'সিদ্ধান্ত বাকি')
 HELD_WORD = re.compile(r'(?:^|[^A-Z])HELD(?:$|[^A-Z])')
 HELD_BN = 'স্থগিত'
@@ -341,7 +347,7 @@ def governance(repo, pkg):
     return g
 
 
-def sql_lex(text, keep_idents=False):
+def sql_lex(text, keep_idents=False, strings=None):
     """Split SQL into (code, bodies): code is the text with comments, string literals and dollar-quoted bodies blanked (newlines kept, so
     offsets keep their line numbers; the inside of a quoted identifier is blanked too, its quotes kept, unless keep_idents); bodies is [(offset, body text with its comments blanked, strings kept)].
     Raises GateError on an unterminated comment, string, quoted identifier or body."""
@@ -386,6 +392,8 @@ def sql_lex(text, keep_idents=False):
                         continue
                     break
                 j += 1
+            if strings is not None:
+                strings.append((i, text[i + 1:j]))
             blank(i, j + 1)
             i = j + 1
         elif c == '$' and not (i > 0 and (text[i - 1].isalnum() or text[i - 1] == '_')):
@@ -459,12 +467,29 @@ REMOVALS = re.compile(r'\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?P<drop>[^;]+)'
                       r'|\bALTER\s+SCHEMA\s+(?P<schema_rename>"[^"]*"|[^;\s]+)\s+RENAME\s+TO\b'
                       r'|\bDROP\s+OWNED\b(?P<owned>)', re.I)
 SAFE_OBJECTS = ('TRIGGER', 'POLICY', 'FUNCTION', 'PROCEDURE', 'INDEX', 'VIEW', 'CONSTRAINT', 'ROLE', 'TYPE', 'SEQUENCE', 'COLUMN',
-                'DEFAULT', 'NOT', 'RULE', 'AGGREGATE', 'OPERATOR', 'DOMAIN', 'CAST', 'EXTENSION', 'PUBLICATION', 'SUBSCRIPTION', 'STATISTICS')
+                'DEFAULT', 'NOT', 'RULE', 'IDENTITY', 'EXPRESSION', 'ATTRIBUTE', 'AGGREGATE', 'OPERATOR', 'DOMAIN', 'CAST', 'EXTENSION', 'PUBLICATION', 'SUBSCRIPTION', 'STATISTICS')
 # Inside a body (fourth review): a DROP whose object type is not one known to leave tables alone (so DROP TABLE/SCHEMA/OWNED, or a
 # type built by format()/||), an ALTER whose object type is not written out, and any RENAME TO or SET SCHEMA cannot be placed.
 # ALTER TABLE %s ENABLE/FORCE ROW LEVEL SECURITY and DROP TRIGGER/POLICY/FUNCTION remove no table.
 UNREAD_DDL = re.compile(r'\bDROP\b(?!\s+(?:%s)\b)|\bALTER\b(?!\s+(?:%s|TABLE|SCHEMA)\b)|\bRENAME\s+TO\b|\bSET\s+SCHEMA\b'
                         % ('|'.join(SAFE_OBJECTS), '|'.join(SAFE_OBJECTS)), re.I)
+PSQL_META = re.compile(r'(?m)\\(?:gexec|gset|g|i|ir|include|include_relative|o|out|copy|!|connect|c)(?![A-Za-z])')
+DDL_STRING = re.compile(r'\s*(?:DROP|ALTER)(?:\s*$|\s+(?:%%|(?:TABLE|SCHEMA|OWNED|MATERIALIZED|FOREIGN|%s)\b))' % '|'.join(SAFE_OBJECTS), re.I)
+RAISE_TEXT = re.compile(r"\b(?:RAISE|ASSERT)\b(?:'(?:[^']|'')*'|[^;'])*", re.I)
+
+
+def ddl_unreadable(text):
+    """True when a body (or a top-level statement string) holds DDL that may remove a table and cannot be read exactly. RAISE and
+    ASSERT messages are prose. Inside ALTER TABLE only RENAME TO and SET SCHEMA remove a table (ALTER col / DROP col / DROP IDENTITY
+    change columns); any other DROP/ALTER needs an object type known to leave tables alone."""
+    for stmt in RAISE_TEXT.sub(' ', text).split(';'):
+        stmt = re.sub(r'\bALTER\s+TABLE\b.*', lambda m: 'ALTER TABLE x' + (' RENAME TO' if re.search(r'\bRENAME\s+TO\b|\bSET\s+SCHEMA\b', m.group(0), re.I) else ''),
+                      stmt, flags=re.I | re.S)
+        if UNREAD_DDL.search(stmt):
+            return True
+    return False
+
+
 PLAIN_QNAME = re.compile(r'[a-z_][a-z0-9_$]*\.[a-z_][a-z0-9_$]*', re.I)
 PLAIN_IDENT = re.compile(r'[a-z_][a-z0-9_$]*', re.I)
 
@@ -503,7 +528,8 @@ def sql_tables(texts):
     for f in sorted(texts):
         if not re.fullmatch(r'migrations/\d{3}_[a-z0-9_]+\.sql', f):
             problems.append('%s: not a migration file name the chain accepts (NNN_name.sql)' % f)
-        code, bodies = sql_lex(texts[f])
+        strings = []
+        code, bodies = sql_lex(texts[f], strings=strings)
 
         def line(off, code=code):
             return code.count('\n', 0, off) + 1
@@ -514,6 +540,13 @@ def sql_tables(texts):
                 events.append((m.start(), 0, '%s.%s' % (pm.group(1).lower(), pm.group(2).lower())))
             else:
                 problems.append('%s:%d: a CREATE TABLE the check cannot read exactly (quoted, unqualified, FOREIGN or TEMP)' % (f, line(m.start())))
+        # fifth review: a psql meta-command (\gexec runs the rows of a query as statements, \i includes a file) and a top-level string
+        # that is a DDL statement (handed to an EXECUTE helper) can remove tables the check cannot see; COMMENT ON .. IS texts are prose
+        for m in PSQL_META.finditer(code):
+            problems.append('%s:%d: a psql meta-command (%s) the check cannot follow' % (f, line(m.start()), m.group(0).strip()))
+        for off, lit in strings:
+            if not re.search(r'\bIS\s*$', code[max(0, off - 40):off], re.I) and DDL_STRING.match(lit) and ddl_unreadable(lit):
+                problems.append('%s:%d: a string that is a DROP/ALTER statement (run by EXECUTE or \\gexec) the check cannot place' % (f, line(off)))
         for m in SELECT_INTO.finditer(code):
             problems.append('%s:%d: a top-level SELECT ... INTO creates a table the check cannot read' % (f, line(m.start())))
         for off, body in bodies:
@@ -521,7 +554,7 @@ def sql_tables(texts):
                 problems.append('%s:%d: a CREATE TABLE inside a function or DO body' % (f, line(off)))
             # fourth review: a function body runs when it is called, not where it is defined, and EXECUTE builds statements from
             # pieces; so a table removal inside any body, or a DROP/ALTER whose object type is not written out, cannot be placed
-            if REMOVALS.search(body) or UNREAD_DDL.search(body):
+            if REMOVALS.search(body) or ddl_unreadable(body):
                 problems.append('%s:%d: a DROP/RENAME/SET SCHEMA inside a function or DO body (the check cannot tell when or what it removes)' % (f, line(off)))
         for m in REMOVALS.finditer(code):
             events.append((m.start(), 1, m))
@@ -545,7 +578,14 @@ def sql_tables(texts):
 
 
 def migration_texts(repo):
-    return {f: repo.read(f) for f in repo.files if re.fullmatch(r'migrations/[^/]+\.sql', f)}
+    out = {}
+    for f in repo.files:
+        if re.fullmatch(r'migrations/[^/]+\.sql', f):
+            try:
+                out[f] = repo.read(f)
+            except NotText as e:
+                raise GateError('malformed migration: %s' % e)
+    return out
 
 
 def created_tables(repo):
@@ -601,7 +641,7 @@ def is_real_text(text):
     if len(core) < 2 or len(set(core.lower())) == 1:
         return False
     words = ' '.join(re.sub(r'[^\w\u0980-\u09ff]+', ' ', text.lower()).split())
-    if words in PLACEHOLDER_PHRASES:
+    if words in PLACEHOLDER_PHRASES or all(w in FILLER_WORDS for w in words.split()):
         return False
     if core.upper() in PLACEHOLDER_WORDS or re.sub(r'[\s\W_]+', '', text).upper() in PLACEHOLDER_WORDS:
         return False
@@ -675,15 +715,20 @@ def carried_items(dap):
             for r in rows:
                 if not isinstance(r, dict) or not isinstance(r.get('id'), str) or not r['id'].strip():
                     raise GateError('downstream_admission_preconditions.%s.%s has a record without an id' % (group, sub))
-                key, due = r['id'] + suffix, first_package(r.get('needed_before'))
                 # fourth review: an id listed twice keeps its EARLIEST due point (a later copy cannot postpone it)
-                items[key] = due if key not in items or ORDER[due] < ORDER[items[key]] else items[key]
+                merge_due(items, r['id'] + suffix, first_package(r.get('needed_before')))
     links = dap.get('fe_links') or {}
     if not isinstance(links, dict):
         raise GateError('downstream_admission_preconditions.fe_links is not an object')
     for fe, link in links.items():
-        items[fe] = first_package(link.get('disposition_before_migration_of') if isinstance(link, dict) else None)
+        merge_due(items, fe, first_package(link.get('disposition_before_migration_of') if isinstance(link, dict) else None))
     return items
+
+
+def merge_due(items, key, due):
+    """Record key as due at `due` unless it is already due earlier (fifth review: across lists, sections and files)."""
+    if key not in items or ORDER[due] < ORDER[items[key]]:
+        items[key] = due
 
 
 def ancestors(pkg, master):
@@ -812,9 +857,9 @@ def _admission(pkg, master, repo):
         if moved:
             f.append('governance/%s.json carried list changes the due package of %d record(s) of %s: %s' % (
                 pkg, len(moved), d, ', '.join('%s (%s -> %s)' % (k, theirs[k], own[k]) for k in moved)))
-    items.update(own)
-    for d in reversed(ancestors(pkg, master)):
-        items.update(carried_items(section(governance(repo, d), 'downstream_admission_preconditions')))
+    for src in [own] + [carried_items(section(governance(repo, d), 'downstream_admission_preconditions')) for d in ancestors(pkg, master)]:
+        for k, due in src.items():
+            merge_due(items, k, due)
     if not items:
         f.append('no carried list: downstream_admission_preconditions is in neither governance/%s.json nor its predecessors' % pkg)
     due = sorted(k for k, p in items.items() if p and ORDER[p] <= ORDER[pkg])
@@ -951,7 +996,7 @@ def is_partial_mark(m):
         return False
     rest = hit.group(1).strip()
     lead = re.sub(r'^[\W_]+', '', rest)
-    if re.match(r'(?i:NOT|NO|NONE|NEVER)\b|নয়|নয়|নেই|নাই|না(?![\u0980-\u09ff])', lead):
+    if re.match(r'(?i:NOT|NO|NONE|NEVER|FALSE|NOPE|NAH|COMPLETE|COMPLETED|FULL|FULLY|DONE|WHOLE)\b|নয়|নয়|নেই|নাই|না(?![\u0980-\u09ff])', lead):
         return False
     if re.search(r'(?i:\b(?:NOT|NO)\s+PARTIAL\b)|আংশিক\s*(?:নয়|নয়|না)', rest):
         return False
@@ -1393,6 +1438,56 @@ def self_test():
             got = 'GateError: %s' % e
         cases.append(('U2 A7 a workflow with a non-ASCII file name at a real HEAD is seen (a binary file is skipped)',
                       got == ['.github/workflows/নাইটলি.yml'], got, ['.github/workflows/নাইটলি.yml']))
+    # fifth review (c0d66fb), failing first
+    for label, text in (('psql \\gexec of a format()ed DROP', "CREATE TABLE s2.q (id int);\nSELECT format('DROP TABLE %I.%I','s2','q') \\gexec"),
+                        ('psql \\gexec of a DROP string', "CREATE TABLE s2.q (id int);\nSELECT 'DROP TABLE s2.q' \\gexec"),
+                        ('an EXECUTE helper called with a DROP', "CREATE TABLE s2.q (id int);\nCREATE FUNCTION run_sql(cmd text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN EXECUTE cmd; END $$;\nSELECT run_sql('DROP TABLE s2.q');"),
+                        ('a procedure called with a RENAME', "CREATE TABLE s2.q (id int);\nCREATE PROCEDURE p(t text) LANGUAGE plpgsql AS $$ BEGIN EXECUTE t; END $$;\nCALL p('ALTER TABLE s2.q RENAME TO gone');")):
+        case('W2 A2 %s' % label, 'admission', 'B03',
+             lambda m, d, t=text: (adm(d)['earlier_table_decisions'].clear(), d.__setitem__('migrations/002_b.sql', t)), (B, ['A2']))
+    for label, text in (('a RAISE message saying drop', "CREATE FUNCTION g() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'cannot drop a posted row; no ALTER here'; END $$;"),
+                        ('ALTER TABLE .. ALTER without COLUMN', "DO $$ BEGIN EXECUTE format('ALTER TABLE %I.%I ALTER id SET NOT NULL', 's2', 'p'); END $$;"),
+                        ('ALTER TABLE .. DROP IDENTITY and DROP without COLUMN', "DO $$ BEGIN EXECUTE 'ALTER TABLE s2.p ALTER id DROP IDENTITY'; EXECUTE 'ALTER TABLE s2.p DROP c'; END $$;"),
+                        ('a seed text that mentions drop', "INSERT INTO s2.p (id) SELECT 1 WHERE 'drop shipment' IS NOT NULL;")):
+        case('W4 A2 harmless SQL: %s' % label, 'admission', 'B03', lambda m, d, t=text: d.__setitem__('migrations/002_b.sql', t), (P, []))
+    for text in ('PARTIAL: false', 'PARTIAL: nope', 'PARTIAL: complete'):
+        case('W5 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
+    for text in ('পরে হবে', 'বাকি আছে', 'সিদ্ধান্ত: পরে'):
+        case('W5 A2 placeholder reason %r' % text, 'admission', 'B03',
+             lambda m, d, t=text: adm(d)['earlier_table_decisions']['s2.q'].__setitem__('reason', t), (B, ['A2']))
+    for text in ('UI নেই', 'B05', 'যৌথ মালিকানা পরে B05-এ'):
+        case('W5 A2 real short reason %r' % text, 'admission', 'B03',
+             lambda m, d, t=text: adm(d)['earlier_table_decisions']['s2.q'].__setitem__('reason', t), (P, []))
+
+    def copy_postpones(m, d):
+        b04_admission(m, d)
+        d['governance/B04.json'].pop('downstream_admission_preconditions')
+        d['governance/B04.json']['package_gate']['admission']['carried_records'] = {k: {'state': 'DONE', 'evidence': 'tests/e.mjs'} for k in ('C900', 'C901', 'C902', 'FE-901', 'FE-902', 'C901#B04-part')}
+        d['governance/B03.json']['downstream_admission_preconditions'] = {'later': {'approved_proposals': [{'id': 'AP-90', 'needed_before': 'B11'}]}}
+    m5, f5 = _fixture()
+    copy_postpones(m5, f5)
+    got = _run('admission', 'B04', m5, f5)
+    cases.append(('W3 A4 a copy in another file cannot postpone a carried record (earliest due point wins)', 'A4' in got[1], got, 'A4 in the failed checks'))
+    m6, f6 = _fixture()
+    f6['governance/B02.json']['downstream_admission_preconditions']['before_b03_admission']['records'].append({'id': 'FE-901', 'needed_before': 'B03 admission'})
+    f6['governance/B02.json']['downstream_admission_preconditions']['fe_links']['FE-901'] = {'disposition_before_migration_of': 'B11'}
+    _repin(m6, f6)
+    f6['governance/B03.json']['package_gate']['admission']['carried_records'].pop('FE-901')
+    got = _run('admission', 'B03', m6, f6)
+    cases.append(('W3 A4 an fe_links copy cannot postpone a record of the same id', 'A4' in got[1], got, 'A4 in the failed checks'))
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'migrations').mkdir()
+        (Path(tmp) / 'migrations' / '001_a.sql').write_bytes(b'-- caf\xe9\nCREATE TABLE s2.p (id int);\n')
+        for args in (['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 't']):
+            subprocess.run(['git', '-C', tmp, *args], check=True, capture_output=True)
+        try:
+            migration_texts(Repo(tmp))
+            got = 'read'
+        except GateError:
+            got = 'GateError'
+        except BaseException as e:  # noqa: BLE001
+            got = 'crash: %s' % type(e).__name__
+        cases.append(('W1 a migration that is not UTF-8 is a tool error, not a crash', got == 'GateError', got, 'GateError'))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
@@ -1470,7 +1565,7 @@ def main(argv):
                 r = (admission if gate == 'admission' else exit_)(pkg, master, repo)
                 print(summary(r, limit=12)); print()
             return 0
-    except GateError as e:
+    except (GateError, NotText) as e:
         print('package_gate: tool error: %s' % e, file=sys.stderr)
         return 2
     print(__doc__); return 2
