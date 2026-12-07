@@ -2190,6 +2190,118 @@ def _dap_self_test(gov):
     return True
 
 
+# ------------------------------------------------------------------ support tables (Owner instruction 2026-12-07, ক)
+# Every CREATE TABLE in migrations/ is either a Master table (01_TABLE_DESIGN_CANDIDATE.json, read through the pinned extract of
+# tools/package_gate.py) or listed in governance/storage-sources.json "support_tables"; a listed table must exist in migrations/.
+# Owner's words (sha256 caf4854c...): "migrations-এর প্রতিটা CREATE TABLE হয় মাস্টারের টেবিল হবে, নয়তো support_tables-এ থাকবে; নইলে
+# check ব্যর্থ হবে; support_tables-এ এমন কোনো টেবিল থাকলে যা migrations-এ নেই, তাতেও check ব্যর্থ হবে।"
+SUPPORT_FIELDS = ('migration', 'line', 'purpose', 'master_basis', 'package', 'writers', 'sole_writer', 'synthetic_or_test_only', 'tests')
+
+
+def _support_fail(msg):
+    raise ValueError('support_tables: ' + msg)
+
+
+def migration_tables(texts):
+    """{schema.table: (file, line)} for the tables the migrations leave created, in file order. Comments are blanked (line numbers kept),
+    so a commented-out statement creates nothing; DROP TABLE removes a table."""
+    import re
+    out = {}
+    ddl = re.compile(r'\b(?:CREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)'
+                     r'|DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([^;]+))', re.I)
+    for f in sorted(texts):
+        t = re.sub(r'/\*.*?\*/', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), texts[f], flags=re.S)
+        t = re.sub(r'--[^\n]*', '', t)
+        for m in ddl.finditer(t):
+            if m.group(1):
+                out[m.group(1).lower()] = (f, t.count('\n', 0, m.start()) + 1)
+            else:
+                for n in re.findall(r'[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*', m.group(2), re.I):
+                    out.pop(n.lower(), None)
+    return out
+
+
+def check_support_tables(storage, texts, master_tables, exists):
+    created = migration_tables(texts)
+    sec = storage.get('support_tables') if isinstance(storage, dict) else None
+    tables = sec.get('tables') if isinstance(sec, dict) else None
+    if not isinstance(tables, dict):
+        tables = {}
+    unlisted = sorted(n for n in created if n not in master_tables and n not in tables)
+    if unlisted:
+        _support_fail('%d table(s) created by migrations are neither Master tables nor listed: %s' % (len(unlisted), ', '.join(unlisted)))
+    absent = sorted(n for n in tables if n not in created)
+    if absent:
+        _support_fail('listed but not created by any migration: ' + ', '.join(absent))
+    master = sorted(n for n in tables if n in master_tables)
+    if master:
+        _support_fail('listed tables that are Master tables: ' + ', '.join(master))
+    if sec.get('count') != len(tables):
+        _support_fail('count %r differs from the %d listed tables' % (sec.get('count'), len(tables)))
+    for n, e in sorted(tables.items()):
+        if not isinstance(e, dict) or any(k not in e for k in SUPPORT_FIELDS):
+            _support_fail(n + ' lacks one of ' + ', '.join(SUPPORT_FIELDS))
+        if (e['migration'], e['line']) != created[n]:
+            _support_fail('%s is created at %s:%s, not %s:%s' % (n, created[n][0], created[n][1], e['migration'], e['line']))
+        if not (isinstance(e['purpose'], str) and e['purpose'].strip()) or not (isinstance(e['master_basis'], list) and e['master_basis']):
+            _support_fail(n + ' has no purpose or no Master basis')
+        if not (isinstance(e['package'], str) and e['package'][:1] == 'B') or not isinstance(e['synthetic_or_test_only'], bool):
+            _support_fail(n + ' has no package or no synthetic/test flag')
+        if not (isinstance(e['writers'], list) and e['writers']) or (e['sole_writer'] is not None and e['sole_writer'] not in e['writers']):
+            _support_fail(n + ' writers are missing, or its sole writer is not among them')
+        if e['sole_writer'] is None and not (isinstance(e.get('writer_note'), str) and e['writer_note'].strip()):
+            _support_fail(n + ' has no sole writer and no writer_note saying why')
+        if not (isinstance(e['tests'], list) and e['tests']) or any(not exists(t) for t in e['tests']):
+            _support_fail(n + ' has no covering test, or names a test file that does not exist')
+        if 'mc04_review' in e and not (isinstance(e['mc04_review'], str) and e['mc04_review'].strip()):
+            _support_fail(n + ' has an empty mc04_review mark')
+    return True
+
+
+def _repo_support_inputs():
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root / 'tools'))
+    import package_gate
+    master = set()
+    for p in package_gate.load_master()['packages'].values():
+        master |= set(p['tables'])
+    storage = json.loads((root / 'governance' / 'storage-sources.json').read_text(encoding='utf-8'))
+    texts = {'migrations/' + p.name: p.read_text(encoding='utf-8') for p in sorted((root / 'migrations').glob('*.sql'))}
+    return storage, texts, master, (lambda t: (root / t).is_file())
+
+
+def _support_self_test(storage, texts, master, exists):
+    """The check must refuse an unlisted table, a listed table no migration creates, a wrong line and a missing test; on copies."""
+    import copy
+    some = sorted(storage['support_tables']['tables'])[0]
+    def refused(mutate_storage=None, mutate_texts=None):
+        st, tx = copy.deepcopy(storage), dict(texts)
+        if mutate_storage: mutate_storage(st['support_tables'])
+        if mutate_texts: mutate_texts(tx)
+        try:
+            check_support_tables(st, tx, master, exists)
+        except ValueError:
+            return True
+        return False
+    cases = {
+        'unlisted_table': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'CREATE TABLE zz.unlisted (id int);')),
+        'listed_not_created': refused(lambda s: (s['tables'].__setitem__('zz.ghost', dict(s['tables'][some])), s.__setitem__('count', s['count'] + 1))),
+        'dropped_still_listed': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'DROP TABLE %s;' % some)),
+        'commented_create': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', '-- CREATE TABLE zz.c (id int);')) is False,
+        'wrong_line': refused(lambda s: s['tables'][some].__setitem__('line', s['tables'][some]['line'] + 1)),
+        'missing_test': refused(lambda s: s['tables'][some].__setitem__('tests', ['tests/no_such_test.mjs'])),
+        'no_writer': refused(lambda s: s['tables'][some].__setitem__('writers', [])),
+        'section_missing': refused(lambda s: s.clear()),
+        'count_wrong': refused(lambda s: s.__setitem__('count', 0)),
+    }
+    bad = [k for k, ok in cases.items() if not ok]
+    if bad:
+        raise ValueError('support_tables self-test: check accepted ' + ', '.join(bad))
+    return True
+
+
 def _governance():
     from pathlib import Path
     return json.loads((Path(__file__).resolve().parents[1] / 'governance' / 'B02.json').read_text(encoding='utf-8'))
@@ -2199,6 +2311,9 @@ def validate(receipt):
     gov = _governance()
     check_downstream_preconditions(gov)
     _dap_self_test(gov)
+    support = _repo_support_inputs()
+    check_support_tables(*support)
+    _support_self_test(*support)
     for gate, spec in SPEC.items():
         entry = receipt.get(gate)
         if not isinstance(entry, dict) or not entry:

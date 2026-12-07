@@ -376,6 +376,21 @@
         "governance/B02.json"
       ],
       "note": "Local and synthetic only. Not applied to Protected DEV."
+    },
+    "B02-PACKAGE-GATE-SUPPORT-TABLES": {
+      "scope": "tools/package_gate.py (one admission/exit lock for B03-B12 built from the pinned Master extract; a check only, admits nothing); support_tables register in governance/storage-sources.json (42 support tables, 21 marked for MC04 review) with tools/b02_gates.py check_support_tables; governance/B01.json status EXITED with its receipt",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "approval": "Owner instructions 2026-12-07 (package gate, verbatim sha256 e98ca6e21dd2e7d971dc178bee80823f8759bfb96cd32cbf9b68f981123eddf0; support tables and B01 status, verbatim sha256 caf4854cf91ca353e7668ff1acc830fa97172af80714c6a4575ecc34d3554795)",
+      "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+      "write_set": [
+        "tools/package_gate.py",
+        "tools/b02_gates.py",
+        "governance/storage-sources.json",
+        "governance/B01.json",
+        "governance/B02.json",
+        ".github/workflows/b01.yml"
+      ],
+      "note": "No migration, no table, no rename, no deletion. New CI allow-list paths tools/package_gate.py, governance/storage-sources.json and governance/B01.json are named by the Owner instructions."
     }
   },
   "test_plan": [

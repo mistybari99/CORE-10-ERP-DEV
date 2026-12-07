@@ -45,5 +45,911 @@
       "pol.action_request"
     ]
   ],
-  "scope": "B01 storage only. An unavailable nullable dependency is constrained to NULL until its selected target, controls and migration are admitted. TENANT test scope only. No receipt/business writer or domain records are activated."
+  "scope": "B01 storage only. An unavailable nullable dependency is constrained to NULL until its selected target, controls and migration are admitted. TENANT test scope only. No receipt/business writer or domain records are activated.",
+  "support_tables": {
+    "record": "Owner instruction 2026-12-07 (ক), recorded verbatim by the Lead (sha256 caf4854cf91ca353e7668ff1acc830fa97172af80714c6a4575ecc34d3554795)",
+    "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
+    "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only; tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
+    "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
+    "count": 42,
+    "mc04_review_count": 21,
+    "tables": {
+      "foundation.synthetic_isolation_marker": {
+        "migration": "migrations/039_synthetic_isolation_guard.sql",
+        "line": 46,
+        "purpose": "Singleton marker that this database is a disposable synthetic test database (G1 synthetic isolation guard)",
+        "master_basis": [
+          "CR-B02-LEAD-01-SYNTHETIC-FIRST-APPROVAL-REQUEST-01 M039 (G1)",
+          "CR-MC04-B02-SYNTHETIC-FIRST-DISPOSITION-01 item (4)",
+          "C/197 RegisterFixture guard",
+          "T/461 sas.platform_root_trust_record writer contract"
+        ],
+        "package": "B02",
+        "writers": [
+          "role c10_synthetic_provisioner (direct INSERT; stamped by trigger foundation.stamp_synthetic_marker)"
+        ],
+        "sole_writer": null,
+        "writer_note": "No api writer: written only by the c10_synthetic_provisioner role in a disposable synthetic database (tests/lib-synthetic-root.mjs); never on a hosted database",
+        "synthetic_or_test_only": true,
+        "tests": [
+          "tests/b02-isolation-guard-postgres.mjs",
+          "tests/lib-synthetic-root.mjs"
+        ]
+      },
+      "iam.authority_command": {
+        "migration": "migrations/048_staff_authority.sql",
+        "line": 130,
+        "purpose": "Idempotent command record (request, state COMMITTED/HELD, hold reason) of the slice A authority writers and the owner bootstrap",
+        "master_basis": [
+          "C/0 GrantAuthority",
+          "C/1 RevokeAuthority",
+          "AddMember (MC04 R-05; no Master command)",
+          "C10-DEC-0013 slice A (FG-01..FG-04)",
+          "CR-B02-048/authority/v1 change scope"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.grant_authority",
+          "api.revoke_authority",
+          "api.add_member",
+          "iam._bootstrap_first_owner"
+        ],
+        "sole_writer": null,
+        "writer_note": "One row per command; each command is its own writer (action_key GrantAuthority/RevokeAuthority/AddMember/BootstrapOwner); iam._bootstrap_first_owner runs only inside api.provision_independent_tenant",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-staff-authority-postgres.mjs"
+        ],
+        "mc04_review": "second command-receipt store? carries the T/272 ops.command_receipt shape (action_key, idempotency_key, payload_hash, state, actor, occurrence) while slice A writes no ops.command_receipt row"
+      },
+      "iam.first_owner_choice": {
+        "migration": "migrations/048_staff_authority.sql",
+        "line": 188,
+        "purpose": "The tenant bootstrap principal's own list of first-owner actions recorded before provisioning (R-01 option kha setting)",
+        "master_basis": [
+          "C10-DEC-0013 slice A FG-01 (R-01 = ga, kha stays a setting)",
+          "C/99 ProvisionTenant"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.choose_first_owner_actions"
+        ],
+        "sole_writer": "api.choose_first_owner_actions",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-staff-authority-postgres.mjs"
+        ]
+      },
+      "iam.grant_terms": {
+        "migration": "migrations/048_staff_authority.sql",
+        "line": 162,
+        "purpose": "Slice A terms of one authority grant: delegable flag, cap currency, record-selector and field mode",
+        "master_basis": [
+          "C/0 GrantAuthority (R-02 reduced slice)",
+          "T/150 iam.authority_grant",
+          "T/152 iam.delegation"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.grant_authority",
+          "iam._bootstrap_first_owner"
+        ],
+        "sole_writer": null,
+        "writer_note": "api.grant_authority for granted rows; iam._bootstrap_first_owner (inside api.provision_independent_tenant) for the owner bootstrap grants",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-staff-authority-postgres.mjs"
+        ],
+        "mc04_review": "side table of T/150 iam.authority_grant: holds grant attributes (delegable, currency) the Master grant lacks, and delegation is a flag plus parent_grant_id instead of T/152 iam.delegation"
+      },
+      "iam.grantable_action": {
+        "migration": "migrations/048_staff_authority.sql",
+        "line": 73,
+        "purpose": "R-03 interim registry of tenant-grantable actions: typed subject kind, allowlisted handler, SUPPORTED/HELD, first-owner default",
+        "master_basis": [
+          "MC04 ruling R-03 (interim registry)",
+          "C10-DEC-0013 slice A",
+          "C/0 GrantAuthority"
+        ],
+        "package": "B02",
+        "writers": [
+          "migration 048 seed (database owner)"
+        ],
+        "sole_writer": null,
+        "writer_note": "Deployment-owned: seeded by migration 048 only; no api writer",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-staff-authority-postgres.mjs"
+        ],
+        "mc04_review": "second action registry? its subject_kind MONETARY/NONMONETARY duplicates pol.action_subject_kind (032, per tenant) for the same action keys"
+      },
+      "iam.owner_bootstrap": {
+        "migration": "migrations/048_staff_authority.sql",
+        "line": 198,
+        "purpose": "One record per tenant of the first-owner bootstrap (membership, action set source, command) committed with INDEPENDENT provisioning",
+        "master_basis": [
+          "C10-DEC-0013 slice A FG-01",
+          "MC04 ruling R-05",
+          "C/99 ProvisionTenant"
+        ],
+        "package": "B02",
+        "writers": [
+          "iam._bootstrap_first_owner"
+        ],
+        "sole_writer": "iam._bootstrap_first_owner",
+        "writer_note": "Internal helper; reached only from api.provision_independent_tenant",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-staff-authority-postgres.mjs"
+        ]
+      },
+      "iam.subject_binding": {
+        "migration": "migrations/040_verified_subject_binding.sql",
+        "line": 193,
+        "purpose": "Per-transaction binding of a verified provider-signed subject (audit of every verified subject use)",
+        "master_basis": [
+          "C/3 ResolveScope guard (signed actor)",
+          "S05C-0002 C10-DETAIL-GOV-001-signed-actor-resolution",
+          "CR-B02-LEAD-01-SYNTHETIC-FIRST-APPROVAL-REQUEST-01 section C (M040)",
+          "CR-MC04-B02-SYNTHETIC-FIRST-DISPOSITION-01 item 5"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.bind_subject"
+        ],
+        "sole_writer": "api.bind_subject",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-subject-binding-postgres.mjs"
+        ]
+      },
+      "iam.subject_trust_key": {
+        "migration": "migrations/040_verified_subject_binding.sql",
+        "line": 154,
+        "purpose": "Pinned identity-provider public keys (ES256) used to verify subject assertions; ACTIVE -> RETIRED only",
+        "master_basis": [
+          "CR-B02-LEAD-01-SYNTHETIC-FIRST-APPROVAL-REQUEST-01 section C (M040)",
+          "CR-MC04-B02-SYNTHETIC-FIRST-DISPOSITION-01 item 5",
+          "S05C-0002 C10-DETAIL-GOV-001-signed-actor-resolution"
+        ],
+        "package": "B02",
+        "writers": [
+          "database owner"
+        ],
+        "sole_writer": null,
+        "writer_note": "Deployment-owned: written only by the database owner; no api writer",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-staff-authority-postgres.mjs",
+          "tests/b02-subject-binding-postgres.mjs",
+          "tests/b02-tenant-suspension-postgres.mjs"
+        ]
+      },
+      "org.site_lifecycle": {
+        "migration": "migrations/038_site_and_support_lifecycle.sql",
+        "line": 115,
+        "purpose": "Append-only PAUSE/RESUME (and 042 CLOSE path) history from which a site's state is derived",
+        "master_basis": [
+          "C/14 PauseSite",
+          "C/280 ResumeSite",
+          "CloseSite (Owner-approved contract amendment, 042)",
+          "T/291 org.site",
+          "CR-B02-LEAD-01-EXIT-BATCH-01"
+        ],
+        "package": "B02",
+        "writers": [
+          "api._site_event"
+        ],
+        "sole_writer": "api._site_event",
+        "writer_note": "Internal helper behind api.pause_site, api.resume_site and api.close_site",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-exit-postgres.mjs",
+          "tests/b02-support-site-close-postgres.mjs"
+        ],
+        "mc04_review": "T/291 org.site.state is frozen at ACTIVE (CHECK state='ACTIVE'); the Master state column's later values live only in this history (org.site_state derives them)"
+      },
+      "pol.action_subject_kind": {
+        "migration": "migrations/032_settings_policy_linkage.sql",
+        "line": 32,
+        "purpose": "Per-tenant authoritative subject kind (MONETARY/NONMONETARY) of an action key",
+        "master_basis": [
+          "CR-B02-MC-CP06-CLOSURE-01 R2/R5 (032)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.register_action"
+        ],
+        "sole_writer": "api.register_action",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/restricted-runtime-postgres.mjs",
+          "tests/settings-workflow-postgres.mjs"
+        ],
+        "mc04_review": "second action registry? overlaps iam.grantable_action.subject_kind (048) for the same action keys"
+      },
+      "pol.approval_origination_receipt": {
+        "migration": "migrations/027_approval_settings_and_origination_state.sql",
+        "line": 120,
+        "purpose": "Per-step receipt (ORIGINATE/REGISTER/PUBLISH/ADOPT) of the approval origination lifecycle",
+        "master_basis": [
+          "CR-B02-MC-CLAUDE-ORIGIN-026-01 items 1 and 4 (027)"
+        ],
+        "package": "B02",
+        "writers": [
+          "src/native-approval-origination-postgres.ts"
+        ],
+        "sole_writer": null,
+        "writer_note": "Trusted server adapter (no SQL api function)",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/approval-state-postgres.mjs",
+          "tests/native-approval-origination.test.mjs"
+        ],
+        "mc04_review": "second command-receipt store? per-step receipt with idempotency_key/command_digest alongside T/272 ops.command_receipt"
+      },
+      "pol.approval_origination_record": {
+        "migration": "migrations/027_approval_settings_and_origination_state.sql",
+        "line": 102,
+        "purpose": "Lifecycle record of one approval-rule release from ORIGINATED to ADOPTED",
+        "master_basis": [
+          "CR-B02-MC-CLAUDE-ORIGIN-026-01 items 1 and 4 (027)",
+          "T/315 pol.registered_definition",
+          "T/314 pol.policy_version"
+        ],
+        "package": "B02",
+        "writers": [
+          "src/native-approval-origination-postgres.ts"
+        ],
+        "sole_writer": null,
+        "writer_note": "Trusted server adapter (no SQL api function)",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/approval-state-postgres.mjs",
+          "tests/native-approval-origination.test.mjs"
+        ],
+        "mc04_review": "stage projection (REGISTERED/PUBLISHED/ADOPTED) of facts the Master keeps in T/315 pol.registered_definition and T/314 pol.policy_version"
+      },
+      "pol.approval_settings_audit": {
+        "migration": "migrations/027_approval_settings_and_origination_state.sql",
+        "line": 37,
+        "purpose": "Hash-chained audit of approval-settings proposal events (PROPOSED/WITHDRAWN)",
+        "master_basis": [
+          "CR-B02-MC-CLAUDE-ORIGIN-026-01 items 1 and 4 (027)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.settings_append"
+        ],
+        "sole_writer": "api.settings_append",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/approval-state-postgres.mjs",
+          "tests/restricted-runtime-postgres.mjs",
+          "tests/settings-authority-postgres.mjs",
+          "tests/settings-workflow-postgres.mjs"
+        ],
+        "mc04_review": "second audit chain? its own hash chain beside T/30 aud.audit_record"
+      },
+      "pol.approval_settings_version": {
+        "migration": "migrations/027_approval_settings_and_origination_state.sql",
+        "line": 11,
+        "purpose": "Versioned Owner-configurable approval-settings proposals per scope and action (PROPOSED/WITHDRAWN)",
+        "master_basis": [
+          "CR-B02-MC-CLAUDE-ORIGIN-026-01 items 1 and 4 (027)",
+          "CR-OWNER-CONFIGURABLE-END-TO-END-20261206-01",
+          "T/314 pol.policy_version"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.settings_append"
+        ],
+        "sole_writer": "api.settings_append",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/approval-state-postgres.mjs",
+          "tests/b02-quorum-policy-postgres.mjs",
+          "tests/remediation-postgres.mjs",
+          "tests/restricted-runtime-postgres.mjs",
+          "tests/settings-authority-postgres.mjs",
+          "tests/settings-workflow-postgres.mjs"
+        ],
+        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G"
+      },
+      "pol.effect_enforcement": {
+        "migration": "migrations/035_policy_lifecycle_and_enforcement.sql",
+        "line": 91,
+        "purpose": "Immutable record that a native effect was permitted below threshold or with a consumed approval (one per effect digest and approval)",
+        "master_basis": [
+          "035 item 3 transaction-boundary enforcement contract",
+          "T/309 pol.action_request",
+          "T/314 pol.policy_version"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.enforce_effect"
+        ],
+        "sole_writer": "api.enforce_effect",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/enforcement-postgres.mjs",
+          "tests/remediation-postgres.mjs",
+          "tests/settings-e2e-provider.mjs"
+        ],
+        "mc04_review": "single use of an approval for one effect overlaps T/460 pol.review_intent_consumption (one apply per review binding)"
+      },
+      "pol.genesis_route": {
+        "migration": "migrations/028_genesis_route_g2.sql",
+        "line": 18,
+        "purpose": "Single-use genesis route allowing the first APPROVAL rule definition of a scope (Owner option G2)",
+        "master_basis": [
+          "CR-B02-MC-GENESIS-028-01 item 1",
+          "Owner-authorized option G2",
+          "CR-B02-GENESIS-028/G2/v1"
+        ],
+        "package": "B02",
+        "writers": [
+          "src/genesis-coordinator-postgres.ts"
+        ],
+        "sole_writer": null,
+        "writer_note": "Trusted server adapter (no SQL api function)",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/approval-state-postgres.mjs",
+          "tests/b02-synthetic-harness.mjs",
+          "tests/genesis-coordinator-postgres.mjs",
+          "tests/genesis-route-postgres.mjs",
+          "tests/lib-settings-flow.mjs",
+          "tests/policy-lifecycle-postgres.mjs",
+          "tests/restricted-runtime-postgres.mjs",
+          "tests/settings-workflow-postgres.mjs"
+        ]
+      },
+      "pol.genesis_route_revocation": {
+        "migration": "migrations/028_genesis_route_g2.sql",
+        "line": 45,
+        "purpose": "Append-only revocation fact of a genesis route",
+        "master_basis": [
+          "CR-B02-MC-GENESIS-028-01 item 1",
+          "CR-B02-GENESIS-028/G2/v1"
+        ],
+        "package": "B02",
+        "writers": [
+          "no application writer at HEAD"
+        ],
+        "sole_writer": null,
+        "writer_note": "No api function or src adapter inserts it; only test fixtures insert rows (tests/genesis-route-postgres.mjs, tests/policy-lifecycle-postgres.mjs)",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/genesis-route-postgres.mjs",
+          "tests/policy-lifecycle-postgres.mjs"
+        ]
+      },
+      "pol.settings_adoption": {
+        "migration": "migrations/032_settings_policy_linkage.sql",
+        "line": 102,
+        "purpose": "Qualified adoption of published approval settings and their business-scope assignment",
+        "master_basis": [
+          "CR-B02-MC-CP06-CLOSURE-01 R2/R5 (032)",
+          "T/314 pol.policy_version"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.adopt_settings"
+        ],
+        "sole_writer": "api.adopt_settings",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/restricted-runtime-postgres.mjs",
+          "tests/settings-e2e-provider.mjs",
+          "tests/settings-workflow-postgres.mjs"
+        ],
+        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G"
+      },
+      "pol.settings_publication": {
+        "migration": "migrations/032_settings_policy_linkage.sql",
+        "line": 57,
+        "purpose": "Link of one approval-settings version to the policy version it was published as",
+        "master_basis": [
+          "CR-B02-MC-CP06-CLOSURE-01 R2/R5 (032)",
+          "C/4 PublishPolicy",
+          "T/314 pol.policy_version"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.publish_settings"
+        ],
+        "sole_writer": "api.publish_settings",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/remediation-postgres.mjs",
+          "tests/restricted-runtime-postgres.mjs",
+          "tests/settings-e2e-provider.mjs",
+          "tests/settings-workflow-postgres.mjs"
+        ],
+        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G"
+      },
+      "pol.settings_termination": {
+        "migration": "migrations/035_policy_lifecycle_and_enforcement.sql",
+        "line": 11,
+        "purpose": "Versioned append-only REVOKE/SUSPEND/RESUME events ending or pausing adopted settings",
+        "master_basis": [
+          "035 item 5 controlled policy lifecycle"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.end_settings"
+        ],
+        "sole_writer": "api.end_settings",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/enforcement-postgres.mjs",
+          "tests/settings-e2e-provider.mjs"
+        ],
+        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G"
+      },
+      "pro.business_reactivation_setting": {
+        "migration": "migrations/043_pack_catalog_and_profile_activation.sql",
+        "line": 239,
+        "purpose": "Per-business REFUSE/SUPERSEDE reactivation setting (D-06), append-only, no default",
+        "master_basis": [
+          "C/106 ActivateProfile",
+          "D-06 (043)",
+          "CR-OWNER-CONFIGURABLE-END-TO-END-20261206-01"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.set_business_reactivation"
+        ],
+        "sole_writer": "api.set_business_reactivation",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-profile-activation-postgres.mjs"
+        ],
+        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G"
+      },
+      "pro.capability_transition": {
+        "migration": "migrations/043_pack_catalog_and_profile_activation.sql",
+        "line": 181,
+        "purpose": "One reviewed transition batch (PAUSE/RESUME/WITHDRAW/SUPERSEDE/RETIRE_PACK) per approval; per-assignment events go to pro.capability_assignment_event",
+        "master_basis": [
+          "C/293 TransitionCapabilityAssignment (B-5)",
+          "C/107 RetirePack",
+          "C/106 ActivateProfile",
+          "T/320 pro.capability_assignment_event"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.activate_profile",
+          "api.retire_pack",
+          "api.transition_capability_assignment"
+        ],
+        "sole_writer": null,
+        "writer_note": "One batch row per command; each command is its own writer",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-profile-activation-postgres.mjs"
+        ]
+      },
+      "sas.grant_support_decision_use": {
+        "migration": "migrations/047_platform_support_branch.sql",
+        "line": 103,
+        "purpose": "Single-use claim of a GrantSupport decision by a support grant, platform consent or consent withdrawal",
+        "master_basis": [
+          "C/101 GrantSupport",
+          "CR-B02-LEAD-01-OWNER-APPROVAL-M042-M047-RECORD-01 (047)"
+        ],
+        "package": "B02",
+        "writers": [
+          "sas.require_platform_support_branch",
+          "sas.require_platform_support_consent",
+          "sas.require_platform_consent_withdrawal",
+          "migration 047 backfill"
+        ],
+        "sole_writer": null,
+        "writer_note": "Written only by BEFORE INSERT triggers on sas.support_grant, sas.platform_support_consent and sas.platform_support_consent_withdrawal (fired by api.grant_support, api.consent_platform_support, api.withdraw_platform_support_consent); the 047 migration backfilled existing grants",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-support-site-close-postgres.mjs"
+        ]
+      },
+      "sas.independent_provisioning": {
+        "migration": "migrations/044_platform_commercial_lifecycle.sql",
+        "line": 251,
+        "purpose": "Provisioning record of an INDEPENDENT tenant (reviewed, consented, platform grant) committed with the tenant class",
+        "master_basis": [
+          "C/99 ProvisionTenant (INDEPENDENT branch, B-13)",
+          "T/387 sas.tenant_class_history"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.provision_independent_tenant"
+        ],
+        "sole_writer": "api.provision_independent_tenant",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-staff-authority-postgres.mjs"
+        ]
+      },
+      "sas.plan_publication": {
+        "migration": "migrations/044_platform_commercial_lifecycle.sql",
+        "line": 362,
+        "purpose": "Publication record of a platform plan version (publisher, platform grant, single-use review)",
+        "master_basis": [
+          "C/274 PublishPlatformPlan",
+          "T/377 sas.plan_version",
+          "D-04 (044)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.publish_platform_plan"
+        ],
+        "sole_writer": "api.publish_platform_plan",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-commercial-lifecycle-postgres.mjs"
+        ]
+      },
+      "sas.platform_command_review": {
+        "migration": "migrations/044_platform_commercial_lifecycle.sql",
+        "line": 88,
+        "purpose": "One independent platform review of one exact request digest, valid for at most 24 hours (provisional B-6 store)",
+        "master_basis": [
+          "C/274 PublishPlatformPlan",
+          "C/283 TransitionActivationLane",
+          "C/99 ProvisionTenant",
+          "platform renewal branch (Lead decision, 044)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.review_platform_command"
+        ],
+        "sole_writer": "api.review_platform_command",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-commercial-lifecycle-postgres.mjs"
+        ],
+        "mc04_review": "second platform review store? same role as T/415 sas.platform_activation_review (independent review binding an exact payload digest)"
+      },
+      "sas.platform_subscription_renewal": {
+        "migration": "migrations/044_platform_commercial_lifecycle.sql",
+        "line": 535,
+        "purpose": "Platform-owner renewal of a suspended tenant's subscription, approved by a single-use independent platform review",
+        "master_basis": [
+          "C/275 TransitionPlatformSubscription",
+          "T/381 sas.platform_subscription",
+          "T/384 sas.subscription_term_history",
+          "Lead decision for the M045 resume deadlock"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.renew_platform_subscription"
+        ],
+        "sole_writer": "api.renew_platform_subscription",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-tenant-suspension-postgres.mjs"
+        ]
+      },
+      "sas.platform_support_consent": {
+        "migration": "migrations/047_platform_support_branch.sql",
+        "line": 53,
+        "purpose": "Tenant consent allowing the platform-owner support branch (scope, principal, 72 h ceiling)",
+        "master_basis": [
+          "C/101 GrantSupport (platform owner or consented tenant administrator)",
+          "C/125 RecordConsent",
+          "CR-B02-LEAD-01-OWNER-APPROVAL-M042-M047-RECORD-01"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.consent_platform_support"
+        ],
+        "sole_writer": "api.consent_platform_support",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-support-site-close-postgres.mjs"
+        ]
+      },
+      "sas.platform_support_consent_withdrawal": {
+        "migration": "migrations/047_platform_support_branch.sql",
+        "line": 85,
+        "purpose": "Final withdrawal of a platform support consent (one per consent)",
+        "master_basis": [
+          "C/101 GrantSupport",
+          "CR-B02-LEAD-01-OWNER-APPROVAL-M042-M047-RECORD-01"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.withdraw_platform_support_consent"
+        ],
+        "sole_writer": "api.withdraw_platform_support_consent",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-support-site-close-postgres.mjs"
+        ]
+      },
+      "sas.platform_trust_key": {
+        "migration": "migrations/030_platform_trust_keys.sql",
+        "line": 14,
+        "purpose": "Enrolled platform public keys (Ed25519 SPKI) under a root ceremony record; no private material",
+        "master_basis": [
+          "CR-B02-MC-GENESIS-028-01 item 3 (030)",
+          "T/461 sas.platform_root_trust_record"
+        ],
+        "package": "B02",
+        "writers": [
+          "src/trust-anchor-postgres.ts"
+        ],
+        "sole_writer": null,
+        "writer_note": "Trusted server adapter (no SQL api function)",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-isolation-guard-postgres.mjs",
+          "tests/genesis-coordinator-postgres.mjs",
+          "tests/trust-anchor-postgres.mjs",
+          "tests/trust-setup-postgres.mjs"
+        ]
+      },
+      "sas.platform_trust_key_event": {
+        "migration": "migrations/030_platform_trust_keys.sql",
+        "line": 31,
+        "purpose": "Hash-linked lifecycle chain of a platform key: ENROLLED, VERIFIED (witness), ACTIVATED, ROTATED, REVOKED",
+        "master_basis": [
+          "CR-B02-MC-GENESIS-028-01 item 3 (030)",
+          "T/461 sas.platform_root_trust_record"
+        ],
+        "package": "B02",
+        "writers": [
+          "src/trust-anchor-postgres.ts"
+        ],
+        "sole_writer": null,
+        "writer_note": "Trusted server adapter (no SQL api function)",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-isolation-guard-postgres.mjs",
+          "tests/genesis-coordinator-postgres.mjs",
+          "tests/trust-anchor-postgres.mjs",
+          "tests/trust-setup-postgres.mjs"
+        ]
+      },
+      "sas.resource_degradation_policy": {
+        "migration": "migrations/046_resource_budget_and_mode.sql",
+        "line": 195,
+        "purpose": "Applied versions of the RESOURCE_DEGRADATION configuration family (warn/restrict/critical thresholds, measurement age, reviewer count)",
+        "master_basis": [
+          "C/115 EvaluateResourceBudget",
+          "C/116 SetResourceMode",
+          "CR-OWNER-CONFIGURABLE-END-TO-END-20261206-01",
+          "CR-MC04-B02-SYNTHETIC-FIRST-DISPOSITION-01 item (3)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.apply_resource_policy"
+        ],
+        "sole_writer": "api.apply_resource_policy",
+        "synthetic_or_test_only": true,
+        "tests": [
+          "tests/b02-resource-mode-postgres.mjs"
+        ],
+        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G"
+      },
+      "sas.resource_measurement_evidence": {
+        "migration": "migrations/046_resource_budget_and_mode.sql",
+        "line": 133,
+        "purpose": "Synthetic, fixture-only measurement evidence object (bytes and hash) for one project's resource metrics; verified provider measurement is B11 and HELD",
+        "master_basis": [
+          "C/115 EvaluateResourceBudget",
+          "T/382 sas.resource_budget",
+          "CR-MC04-B02-SYNTHETIC-FIRST-DISPOSITION-01 item (3)"
+        ],
+        "package": "B02",
+        "writers": [
+          "database owner (test fixture)"
+        ],
+        "sole_writer": null,
+        "writer_note": "Fixture-only: inserted by the test harness as the database owner; no api writer",
+        "synthetic_or_test_only": true,
+        "tests": [
+          "tests/b02-resource-mode-postgres.mjs"
+        ],
+        "mc04_review": "second evidence store? object bytes and content hash beside T/275 ops.evidence_artifact and T/32 aud.evidence_receipt"
+      },
+      "sas.resource_policy_request": {
+        "migration": "migrations/046_resource_budget_and_mode.sql",
+        "line": 170,
+        "purpose": "Request to change the RESOURCE_DEGRADATION policy, awaiting independent platform review",
+        "master_basis": [
+          "C/116 SetResourceMode",
+          "CR-OWNER-CONFIGURABLE-END-TO-END-20261206-01"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.request_resource_policy"
+        ],
+        "sole_writer": "api.request_resource_policy",
+        "synthetic_or_test_only": true,
+        "tests": [
+          "tests/b02-resource-mode-postgres.mjs"
+        ],
+        "mc04_review": "second request store? a platform request beside T/309 pol.action_request"
+      },
+      "sas.resource_policy_review": {
+        "migration": "migrations/046_resource_budget_and_mode.sql",
+        "line": 184,
+        "purpose": "Independent platform review (APPROVE/REJECT) of a resource policy request",
+        "master_basis": [
+          "C/116 SetResourceMode",
+          "CR-OWNER-CONFIGURABLE-END-TO-END-20261206-01"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.review_resource_policy"
+        ],
+        "sole_writer": "api.review_resource_policy",
+        "synthetic_or_test_only": true,
+        "tests": [
+          "tests/b02-resource-mode-postgres.mjs"
+        ],
+        "mc04_review": "second review store? beside T/316 pol.review_decision and T/415 sas.platform_activation_review"
+      },
+      "sas.subscription_transition": {
+        "migration": "migrations/044_platform_commercial_lifecycle.sql",
+        "line": 491,
+        "purpose": "One reviewed platform subscription transition per approval, with its term-history row and effects",
+        "master_basis": [
+          "C/275 TransitionPlatformSubscription",
+          "T/381 sas.platform_subscription",
+          "T/384 sas.subscription_term_history"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.transition_platform_subscription"
+        ],
+        "sole_writer": "api.transition_platform_subscription",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-tenant-suspension-postgres.mjs"
+        ]
+      },
+      "sas.support_access_audit": {
+        "migration": "migrations/038_site_and_support_lifecycle.sql",
+        "line": 200,
+        "purpose": "Record of every support access check (allowed or refused, with reason code)",
+        "master_basis": [
+          "C/101 GrantSupport",
+          "T/385 sas.support_grant",
+          "CR-B02-LEAD-01-EXIT-BATCH-01 (038)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.support_access"
+        ],
+        "sole_writer": "api.support_access",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-exit-postgres.mjs",
+          "tests/b02-support-site-close-postgres.mjs",
+          "tests/b02-tenant-suspension-postgres.mjs"
+        ],
+        "mc04_review": "second audit trail? support access events kept apart from T/30 aud.audit_record"
+      },
+      "sas.support_lifecycle_setting": {
+        "migration": "migrations/042_support_revocation_and_site_scope_close.sql",
+        "line": 31,
+        "purpose": "Applied versions of the SUPPORT_LIFECYCLE configuration family (suspension mode REVERSIBLE/TERMINAL)",
+        "master_basis": [
+          "C/101 GrantSupport",
+          "RevokeSupport (Owner-approved contract amendment, 042)",
+          "CR-B02-LEAD-01-OWNER-APPROVAL-M042-M047-RECORD-01 recommendations 1 and 2",
+          "CR-OWNER-CONFIGURABLE-END-TO-END-20261206-01"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.apply_support_lifecycle"
+        ],
+        "sole_writer": "api.apply_support_lifecycle",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-support-site-close-postgres.mjs"
+        ],
+        "mc04_review": "second configuration engine? a per-family settings store outside the G configuration engine (T/476 pol.configuration_assignment_event, T/466 ops.configuration_source_member); MC04 to rule whether it folds into G"
+      },
+      "sas.support_revocation": {
+        "migration": "migrations/042_support_revocation_and_site_scope_close.sql",
+        "line": 196,
+        "purpose": "Final revocation history of a support grant (consent withdrawn, site closed or paused, tenant suspended, platform branch)",
+        "master_basis": [
+          "RevokeSupport (Owner-approved contract amendment, 042)",
+          "C/101 GrantSupport",
+          "T/385 sas.support_grant",
+          "C/102 SuspendTenant"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.revoke_support",
+          "api._revoke_support",
+          "api.platform_revoke_support"
+        ],
+        "sole_writer": null,
+        "writer_note": "One row per grant; api.revoke_support (tenant branch, CONSENT_WITHDRAWN), api._revoke_support (site close/pause via api._revoke_site_support, and tenant suspension), api.platform_revoke_support (platform branch)",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-support-site-close-postgres.mjs",
+          "tests/b02-tenant-suspension-postgres.mjs"
+        ]
+      },
+      "sas.synthetic_lane_transition": {
+        "migration": "migrations/044_platform_commercial_lifecycle.sql",
+        "line": 152,
+        "purpose": "Synthetic-only producer record of an activation-lane transition (marker, platform grant, single-use review)",
+        "master_basis": [
+          "C/283 TransitionActivationLane (B-1)",
+          "T/367 sas.activation_policy_version"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.transition_activation_lane"
+        ],
+        "sole_writer": "api.transition_activation_lane",
+        "synthetic_or_test_only": true,
+        "tests": [
+          "tests/b02-commercial-lifecycle-postgres.mjs",
+          "tests/b02-staff-authority-postgres.mjs",
+          "tests/b02-support-site-close-postgres.mjs",
+          "tests/b02-tenant-suspension-postgres.mjs"
+        ]
+      },
+      "sas.tenant_lifecycle": {
+        "migration": "migrations/045_tenant_suspension.sql",
+        "line": 92,
+        "purpose": "Append-only SUSPEND/RESUME history of a tenant (tenant or platform branch) with the tenant version after each event",
+        "master_basis": [
+          "C/102 SuspendTenant",
+          "C/282 ResumeTenant",
+          "C10-DETAIL-GOV-001-tenant-lifecycle",
+          "T/386 sas.tenant",
+          "T/387 sas.tenant_class_history"
+        ],
+        "package": "B02",
+        "writers": [
+          "api._tenant_transition"
+        ],
+        "sole_writer": "api._tenant_transition",
+        "writer_note": "Internal helper behind api.suspend_tenant, api.platform_suspend_tenant and api.resume_tenant",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-exit-postgres.mjs",
+          "tests/b02-support-site-close-postgres.mjs",
+          "tests/b02-tenant-suspension-postgres.mjs",
+          "tests/legal_entity.sql",
+          "tests/membership.sql",
+          "tests/owned-portfolio.mjs"
+        ]
+      },
+      "sas.trust_isolation_class": {
+        "migration": "migrations/039_synthetic_isolation_guard.sql",
+        "line": 110,
+        "purpose": "Classification of each root ceremony, platform key and platform grant as operational or synthetic (bound to the marker)",
+        "master_basis": [
+          "CR-B02-LEAD-01-SYNTHETIC-FIRST-APPROVAL-REQUEST-01 M039 (G1)",
+          "T/461 sas.platform_root_trust_record",
+          "T/413 sas.platform_authority_grant"
+        ],
+        "package": "B02",
+        "writers": [
+          "sas.record_trust_classification",
+          "migration 039 backfill"
+        ],
+        "sole_writer": "sas.record_trust_classification",
+        "writer_note": "AFTER INSERT trigger on sas.platform_root_trust_record, sas.platform_trust_key and sas.platform_authority_grant; 039 backfilled existing rows as operational",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-isolation-guard-postgres.mjs",
+          "tests/b02-support-site-close-postgres.mjs",
+          "tests/b02-tenant-suspension-postgres.mjs",
+          "tests/lib-synthetic-root.mjs"
+        ]
+      }
+    }
+  }
 }
