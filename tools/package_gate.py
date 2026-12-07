@@ -1164,8 +1164,9 @@ def is_partial_mark(m, pkg='B02'):
     if not hit:
         return False
     # fifteenth review: whitespace runs (spaces, tabs, no-break spaces) are one space, so no pattern below backtracks over them
-    # eighteenth review: a line break ends a clause ("PARTIAL:\nB03: none\nB04: none" is one part per line)
-    rest = re.sub(r'\s+', ' ', re.sub(r'[\r\n\u2028\u2029]', ';', hit.group(1).strip())).strip()
+    # eighteenth and nineteenth reviews: a line that starts with a package starts a clause ("PARTIAL:\nB03: none\nB04: none"); other
+    # lines continue the part ("B03:\n- GL posting\n- approvals")
+    rest = re.sub(r'\s+', ' ', re.sub(r'[\r\n\u2028\u2029](?=[ \t*•·-]*(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d))', ';', hit.group(1).strip())).strip()
     lead = re.sub(r'^[\W_]+', '', rest)
     # sixth review: 'false', 'done', 'complete' ... deny only as the whole statement ("PARTIAL: done for order capture; B05 ..." is real)
     if re.fullmatch(r'(?i:FALSE|NOPE|NAH|COMPLETE|COMPLETED|FULL|FULLY|DONE|WHOLE|YES|TRUE)\W*', lead):
@@ -1186,7 +1187,7 @@ def is_partial_mark(m, pkg='B02'):
     # sixteenth review: a bracket around packages only ("posting (B03), approval (B04)") belongs to the words before it
     rest = re.sub(r'\(\s*((?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d)(?:\s*(?:[,/&+]|\band\b|\bor\b)\s*[Bb]-?\d{1,2}(?!\d))*)\s*\)', r' \1', rest)
     clauses = []
-    for cut in list(re.finditer(r'[;,()]|।|\.(?:\s|$)', rest)) + [None]:
+    for cut in list(re.finditer(r'[;,()]|।|(?<!(?<![A-Za-z])[Cc][Ff])\.(?:\s|$)', rest)) + [None]:
         end = cut.start() if cut else len(rest)
         clauses.append(rest[start:end])
         start = cut.end() if cut else len(rest)
@@ -1210,7 +1211,7 @@ def is_partial_mark(m, pkg='B02'):
             if not low < n <= 12:
                 continue
             if hit.start() >= group_end:
-                group_empty, group_end = later_part_empty(clause, hit, cuts, prev)
+                group_empty, group_end = later_part_empty(clause, hit, cuts, prev, low)
             if not group_empty:
                 return is_real_text(rest)
     return False
@@ -1313,7 +1314,7 @@ UNDECIDED_WORDS = {w.lower().replace(*_YA) for w in FILLER_WORDS} | {w.replace(*
     'decides', 'undefined', 'from', 'approval', 'জানি', 'না', 'টিবিডি', 'এর', 'এ', 'তে', 'ব্যাপারে',
     # eighteenth review
     'requires', 'require', 'confirm', 'confirms', 'confirmation', 'review', 'will', 'be', 'to', 'সিদ্ধান্তের', 'অপেক্ষায়', 'অপেক্ষা',
-    'নিশ্চিত')}
+    'নিশ্চিত', 'confirmed', 'করবেন', 'করবে', 'reviewed', 'with')}
 WHERE_WORDS = {'later', 'পরে', 'বাকি', 'আছে', 'থাকবে', 'part'}
 # a dash piece after an empty part counts only with a word of its own ("- joins at posting"), not with filler, timing or agreement
 # words ("- for now", "- per Owner", "- ok", "- xx")
@@ -1323,7 +1324,7 @@ DASH_WEAK = UNDECIDED_WORDS | {'now', 'later', 'confirmed', 'agreed', 'per', 'as
                                # eighteenth review
                                'design', 'intentionally', 'intentional', 'intended', 'deliberately', 'deliberate', 'checked', 'verified',
                                'said', 'says', 'plan', 'planned', 'nothing', 'moves', 'move', 'fully', 'listed', 'listing', 'mentioned',
-                               'before', 'previous', 'previously', 'usual', 'earlier'} | {w.replace(*_YA) for w in ('অনুযায়ী', 'মতো', 'মত')}
+                               'before', 'previous', 'previously', 'usual', 'earlier', 'above', 'below'} | {w.replace(*_YA) for w in ('অনুযায়ী', 'মতো', 'মত')}
 
 
 def _words(text):
@@ -1335,11 +1336,13 @@ def _words(text):
 UNDECIDED_SIGNALS = {w.replace(*_YA) for w in (
     'awaiting', 'await', 'awaits', 'waiting', 'wait', 'pending', 'open', 'undecided', 'undetermined', 'unknown', 'unclear', 'unsure', 'tbd',
     'tba', 'tbc', 'discuss', 'discussion', 'finalize', 'finalise', 'question', 'not', 'no', 'yet', 'decide', 'হয়নি', 'অনিশ্চিত', 'আলোচনা',
-    'জানাবো', 'জানাব', 'যাবে', 'নেই', 'অজানা', 'অনির্ধারিত', 'undefined', 'জানি', 'টিবিডি', 'confirm', 'confirmation', 'review',
-    'অপেক্ষায়', 'অপেক্ষা', 'না')}
-_DECISION_WORDS = {'decision', 'decisions', 'decide', 'decided', 'decides', 'সিদ্ধান্ত', 'সিদ্ধান্তের', 'ঠিক', 'be'}
-_DECISION_LATER = {'later', 'needed', 'needs', 'need', 'required', 'requires', 'require', 'discussed', 'finalized', 'finalised', 'clarified',
-                   'হবে', 'পরে', 'will'}
+    'জানাবো', 'জানাব', 'যাবে', 'নেই', 'অজানা', 'অনির্ধারিত', 'undefined', 'জানি', 'টিবিডি', 'under', 'অপেক্ষায়', 'অপেক্ষা', 'না')}
+# nineteenth review: "review", "confirmation", "নিশ্চিত" are a decision step ("B03: Owner review" is real); next to "needs", "to", "will",
+# "হবে", "করবেন" they say it has not happened ("B03: needs review", "to be confirmed by Owner", "পরে নিশ্চিত করা হবে")
+_DECISION_WORDS = {w.replace(*_YA) for w in ('decision', 'decisions', 'decide', 'decided', 'decides', 'সিদ্ধান্ত', 'সিদ্ধান্তের', 'ঠিক', 'be',
+                                              'review', 'reviewed', 'confirm', 'confirmed', 'confirmation', 'নিশ্চিত')}
+_DECISION_LATER = {w.replace(*_YA) for w in ('later', 'needed', 'needs', 'need', 'required', 'requires', 'require', 'discussed', 'finalized',
+                                              'finalised', 'clarified', 'হবে', 'পরে', 'will', 'to', 'করবেন', 'করবে')}
 
 
 def undecided_words(part):
@@ -1358,7 +1361,8 @@ _OWN_WEAK = DASH_WEAK - {'approval', 'review'}
 
 def dash_piece_counts(piece):
     return (is_real_text(piece) and not piece_empty(' ' + piece.strip(), True) and not undecided_words(piece)
-            and any(w.lower().replace(*_YA) not in _OWN_WEAK and (len(w) >= 3 or (len(w) == 2 and w.isupper() and w.isalpha()))
+            and any(w.lower().replace(*_YA) not in _OWN_WEAK
+                    and (len(w) >= 3 or (len(w) == 2 and ((w.isupper() and w.isalpha()) or all('\u0980' <= c <= '\u09ff' for c in w))))
                     for w in (x.strip(_PUNCT) for x in piece.split())))
 
 
@@ -1381,7 +1385,21 @@ _TAIL_BN = re.compile(r'\s*(?:-?(?:এর|এ|তে))?\s*(?:অংশ|কাজ
 _LEAD = re.compile(r'\s*' + PART_SEP + r'\s*')
 _EMPTY_HEAD_PART = re.compile(JOIN + r"*(?:\s+(?:part|parts|work|scope|change|changes))?(?:\s+(?:yet|here|for\s+now))?\W*", re.I)
 HEAD_MAX = 400
-_TRAIL_JOIN = re.compile(r'(?:\s*(?:/|&|\+|\||=|-{1,2}|[–—]|\band\b|\bor\b|এবং|ও(?![\u0980-\u09ff]))\s*)*$', re.I)
+_JOIN_MARKS = '/&+|=-–— \t'
+_JOIN_WORDS = ('and', 'or', 'এবং', 'ও')
+
+
+def _strip_trail_join(text):
+    # nineteenth review: a plain loop, not a regex, so a run of dashes, bars or "and"s is read once
+    while True:
+        text = text.rstrip(_JOIN_MARKS)
+        low = text.lower()
+        for w in _JOIN_WORDS:
+            if low.endswith(w) and (len(low) == len(w) or not (low[-len(w) - 1].isalnum() or '\u0980' <= low[-len(w) - 1] <= '\u09ff')):
+                text = text[:-len(w)]
+                break
+        else:
+            return text
 
 
 def _no_text(text):
@@ -1406,7 +1424,7 @@ def _gives_text(text):
     return not _no_text(t) and dash_piece_counts(t)
 
 
-def later_part_empty(clause, hit, cuts=(), prev=None):
+def later_part_empty(clause, hit, cuts=(), prev=None, low=0):
     """(empty, end): empty is True when the part the clause gives the package at hit is empty: a closed phrase (EN_CORE, BN_EMPTY,
     UNDECIDED_EN, UNDECIDED_BN, undecided_words) right after the package (after packages that share it, filler verbs, its separator or
     "part"), a closed negation ending at the package ("nothing for B03 or B04"), a pointer ("see B03"), or no text at all ("B03, B04:
@@ -1441,9 +1459,9 @@ def later_part_empty(clause, hit, cuts=(), prev=None):
     j = bisect.bisect_left(cuts, (p,))
     part_end = min(cuts[j][0] if j < len(cuts) else len(clause), p + EMPTY_MAX + 1)
     # eighteenth review: the part ends at the next package and its joining word ("B03: none and B04: none", "B03 n/a | B04 n/a")
-    nxt = PKG_NAME.search(clause, p, part_end)
+    nxt = next((h for h in PKG_HIT.finditer(clause, p, part_end) if int(h.group(1)) > low), None)
     if nxt:
-        part = _TRAIL_JOIN.sub('', clause[p:nxt.start()])
+        part = _strip_trail_join(clause[p:nxt.start()])
     else:
         part = clause[p:part_end]
     if lead:
@@ -2238,6 +2256,27 @@ def self_test():
     for label, text in (('3000 empty parts joined by and', 'PARTIAL: ' + 'B03: none and ' * 3000), ('3000 lines of empty parts', 'PARTIAL:\n' + 'B03: none\n' * 3000),
                         ('3000 bracketed parts before a package', 'PARTIAL: ' + 'x (y), B03 ' * 3000)):
         case('AJ3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
+    # nineteenth review (748d948), failing first
+    for text in ('PARTIAL: B03: to be decided by Owner', 'PARTIAL: B03: to be confirmed by Owner', 'PARTIAL: cf. B04 notes',
+                 'আংশিক: B03: পরে নিশ্চিত করা হবে', 'আংশিক: B03: Owner নিশ্চিত করবেন', 'PARTIAL: as above - B03', 'PARTIAL: as noted above, B03',
+                 'PARTIAL: B03: needs review', 'PARTIAL: B03: Owner to confirm', 'PARTIAL: B03: under review', 'PARTIAL: B03: awaiting confirmation',
+                 'PARTIAL: B03: none and B04: none', 'PARTIAL:\nB03: none\nB04: none', 'PARTIAL:\r\nB03: none\r\nB04: none',
+                 'PARTIAL: B03: to be reviewed', 'PARTIAL: B03: to be confirmed with Owner', 'PARTIAL: B03: will confirm with Owner'):
+        case('AK1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
+    for text in ('PARTIAL: B03:\n- GL posting\n- approvals', 'PARTIAL: B03:\nGL posting and approvals', 'PARTIAL: Moved to B03:\n- GL posting\n- approval routing',
+                 'PARTIAL: B03 -\nGL posting', 'আংশিক: B03:\n- জিএল পোস্টিং\n- অনুমোদন', 'আংশিক: B03 এ যাবে:\n- জিএল পোস্টিং',
+                 'PARTIAL: B03: review', 'PARTIAL: B03: Owner review', 'PARTIAL: B03: confirmation', 'PARTIAL: B03: Owner confirmation', 'PARTIAL: B03 - review',
+                 'PARTIAL: review - B03', 'PARTIAL: B03: B02 orders get GL posting', 'PARTIAL: B03: B02-side GL posting', 'আংশিক: কর - B03',
+                 'PARTIAL:\nGL posting\nB03', 'PARTIAL: FX - B03', 'PARTIAL: B03: reviewed', 'PARTIAL: B03: confirmed with Owner',
+                 'PARTIAL: B03 with GL posting'):
+        case('AK2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
+    for label, text in (('a 30-dash rule before the next package', 'PARTIAL: B03: GL posting ' + '-' * 30 + ' see notes B04'),
+                        ('20 empty table cells before the next package', 'PARTIAL: B03 | GL posting ' + '| ' * 20 + '| done | B04 | approvals'),
+                        ('21 slashes before the next package', 'PARTIAL: B03: x ' + '/ ' * 21 + 'y B04'),
+                        ('21 ands before the next package', 'PARTIAL: B03: x ' + 'and ' * 21 + 'y B04'),
+                        ('21 ampersands before the next package', 'PARTIAL: B03: x ' + '& ' * 21 + 'y B04'),
+                        ('3000 line breaks', 'PARTIAL: B03: x' + '\n' * 3000 + 'B04'), ('3000 bullet lines', 'PARTIAL: B03:' + '\n- x' * 3000)):
+        case('AK3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
