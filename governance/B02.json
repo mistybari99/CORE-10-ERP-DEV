@@ -364,7 +364,7 @@
       "scope": "Slice A (migration 048): owner bootstrap in ProvisionTenant, AddMember, GrantAuthority (R-02 reduced), RevokeAuthority with cascade, native authority-revision epoch producer, R-03 interim registry, R-04 graph lock, H1 part",
       "owner": "CLAUDE-B02-LEAD-01",
       "approval": "C10-DEC-0013",
-      "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+      "status": "MERGED_SCOPED_COMPONENT",
       "write_set": [
         "migrations/048_staff_authority.sql",
         "tests/b02-staff-authority-postgres.mjs",
@@ -375,7 +375,25 @@
         ".github/workflows/b01.yml",
         "governance/B02.json"
       ],
-      "note": "Local and synthetic only. Not applied to Protected DEV."
+      "note": "Local and synthetic only. Merged as PR #21 (e14dc96). Not applied to Protected DEV."
+    },
+    "B02-M049-EVIDENCE-VERIFICATION-AUDIT": {
+      "scope": "Slice D (migration 049): evidence receipts with authority decision, immutable deployment-owned release identity, verification and audit chain, H2 part; B-15 exact-release ActivateProfile",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "approval": "C10-DEC-0013",
+      "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+      "write_set": [
+        "migrations/049_evidence_verification_audit.sql",
+        "tests/b02-evidence-verification-postgres.mjs",
+        "tests/b02-profile-activation-postgres.mjs",
+        "tests/postgres.py",
+        "tools/b02_gates.py",
+        "tests/fixtures/b02_receipt_valid.json",
+        "docs/B02_PROTECTED_DEV_RELEASE.md",
+        ".github/workflows/b01.yml",
+        "governance/B02.json"
+      ],
+      "note": "Local and synthetic only. Not applied to Protected DEV. New allow-list paths are the approved 049 migration and its suite (C10-DEC-0013 range 048-055)."
     }
   },
   "test_plan": [
@@ -391,7 +409,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Slice A (048) independent review, CI at the exact head and merge (C10-DEC-0013); slice D drafting in parallel; then B -> C. G admitted (C10-DEC-0014) but starts only after its section-7 preconditions pass.",
+  "next_ready_task": "Package gate (tools/package_gate.py) review, CI and merge; then slice D (049, with the B-15 exact-release fix) independent review, CI at the exact head and merge (C10-DEC-0013); then B (050) -> C (051). G admitted (C10-DEC-0014) but starts only after its section-7 preconditions pass.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -440,7 +458,7 @@
       "A": {
         "proposed_migration": "048",
         "content": "Staff authority core",
-        "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+        "status": "MERGED_SCOPED_COMPONENT_LOCAL_SYNTHETIC",
         "migration": "migrations/048_staff_authority.sql",
         "suite": "tests/b02-staff-authority-postgres.mjs",
         "receipt": "staff_authority_postgres",
@@ -464,23 +482,38 @@
           "D-8": "Live check then writer in one transaction can deadlock (40P01); adapters call writers in their own transaction; HELD requests skip parent checks",
           "D-9": "A capped root ALLOW on a monetary action makes that member's 009 fact UNRESOLVED_CURRENCY until H3 (E/H): a GrantAuthority holder can withhold the action from another member like a DENY; owner bootstrap grants are never MONETARY (first_owner_default CHECK, first_owner_choice_monetary_unsupported), so none can be shadowed; outside D-7, a monetary action granted to the owner later can be withheld like any member's: the outcome a RevokeAuthority holder can already cause, here reachable with GrantAuthority alone (D-6); the owner, if it holds RevokeAuthority, can undo it by revoking the capped grant; fails closed, not an escalation"
         },
-        "review": "Independent review of 397b5a4: M-1 (selector widening) fixed; S-2 (owner lock-out, incl. the delegation route found on re-reviews of 2d99781 and 21a9ff9), S-3, S-4 fixed with failing-first tests; S-1 disclosed as D-6 (accepted by the reviewer); S-5 test gaps closed; N-1 withdrawn by the reviewer"
+        "review": "Independent review of 397b5a4: M-1 (selector widening) fixed; S-2 (owner lock-out, incl. the delegation route found on re-reviews of 2d99781 and 21a9ff9), S-3, S-4 fixed with failing-first tests; S-1 disclosed as D-6 (accepted by the reviewer); S-5 test gaps closed; N-1 withdrawn by the reviewer",
+        "merge": "PR #21 merged at e14dc96 into ccr-8b686ba2-vitt45 after independent review and CI at the exact head"
       },
       "B": {
-        "proposed_migration": "049",
+        "proposed_migration": "050",
         "content": "Business hierarchy",
         "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       },
       "C": {
-        "proposed_migration": "050",
+        "proposed_migration": "051",
         "content": "Scoped authority and context",
         "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       },
       "D": {
-        "proposed_migration": "051",
+        "proposed_migration": "049",
         "content": "Evidence, verification and audit chain",
-        "status": "APPROVED_C10_DEC_0013_IN_PROGRESS_LOCAL_DRAFT",
-        "note": "Migration number allocated by the Lead at merge order"
+        "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+        "migration": "migrations/049_evidence_verification_audit.sql",
+        "suite": "tests/b02-evidence-verification-postgres.mjs",
+        "receipt": "evidence_verification_postgres",
+        "note": "Numbers allocated by the Lead at merge order: D merges before B and C, so D is 049, B 050, C 051; E-H unchanged.",
+        "b15": {
+          "owner_instruction": "2026-12-07: ActivateProfile opens only with a PASS of the exact release, bound to its aud.release_identity; a PASS of another release of the same tenant never opens it (MC04 R-11: D FND-14 PASS/FAIL evidence with exact release)",
+          "failing_first": "tests/b02-profile-activation-postgres.mjs activate_other_release_pass, activate_mixed_release_pass, pack_proof_other_release: ALLOWED on the 049 draft before section 9b",
+          "fix": "049 section 9b: aud.activation_release (the tenant newest registered release; a tie stays HELD), pro.is_release_pass (native PASS with an authority decision of exactly that release) for every activation proof and every included pack proof; pro.activation_plan.release_identity_id frozen at activation",
+          "residual": "The newest registered release stands for the deployed one: a rollback or a missing registration is the residual risk; compose and preview keep the 043 any-PASS pack check"
+        },
+        "closes": [
+          "FND-14 (exact-release PASS/FAIL evidence)",
+          "H2 part for slice D",
+          "B-15 exact-release activation"
+        ]
       },
       "E": {
         "proposed_migration": "052",
