@@ -2223,6 +2223,7 @@ def migration_tables(texts):
 
 
 def check_support_tables(storage, texts, master_tables, exists):
+    import re
     created = migration_tables(texts)
     sec = storage.get('support_tables') if isinstance(storage, dict) else None
     if not isinstance(sec, dict) or not isinstance(sec.get('tables'), dict):
@@ -2239,22 +2240,28 @@ def check_support_tables(storage, texts, master_tables, exists):
         _support_fail('listed tables that are Master tables: ' + ', '.join(master))
     if sec.get('count') != len(tables):
         _support_fail('count %r differs from the %d listed tables' % (sec.get('count'), len(tables)))
+    marked = sum(1 for e in tables.values() if isinstance(e, dict) and 'mc04_review' in e)
+    if sec.get('mc04_review_count') != marked:
+        _support_fail('mc04_review_count %r differs from the %d entries marked for MC04 review' % (sec.get('mc04_review_count'), marked))
+    import package_gate
+    real = package_gate.is_real_text
     for n, e in sorted(tables.items()):
         if not isinstance(e, dict) or any(k not in e for k in SUPPORT_FIELDS):
             _support_fail(n + ' lacks one of ' + ', '.join(SUPPORT_FIELDS))
         if (e['migration'], e['line']) != created[n]:
             _support_fail('%s is created at %s:%s, not %s:%s' % (n, created[n][0], created[n][1], e['migration'], e['line']))
-        if not (isinstance(e['purpose'], str) and e['purpose'].strip()) or not (isinstance(e['master_basis'], list) and e['master_basis']):
+        if not real(e['purpose']) or not (isinstance(e['master_basis'], list) and e['master_basis'] and all(real(x) for x in e['master_basis'])):
             _support_fail(n + ' has no purpose or no Master basis')
-        if not (isinstance(e['package'], str) and e['package'][:1] == 'B') or not isinstance(e['synthetic_or_test_only'], bool):
+        if not (isinstance(e['package'], str) and re.fullmatch(r'B(0\d|1[0-2])', e['package'])) or not isinstance(e['synthetic_or_test_only'], bool):
             _support_fail(n + ' has no package or no synthetic/test flag')
-        if not (isinstance(e['writers'], list) and e['writers']) or (e['sole_writer'] is not None and e['sole_writer'] not in e['writers']):
+        if not (isinstance(e['writers'], list) and e['writers'] and all(real(w) for w in e['writers'])) or (e['sole_writer'] is not None and e['sole_writer'] not in e['writers']):
             _support_fail(n + ' writers are missing, or its sole writer is not among them')
         if e['sole_writer'] is not None and len(e['writers']) != 1:
             _support_fail('%s names a sole writer but lists %d writers' % (n, len(e['writers'])))
         if e['sole_writer'] is None and not (isinstance(e.get('writer_note'), str) and e['writer_note'].strip()):
             _support_fail(n + ' has no sole writer and no writer_note saying why')
-        if not (isinstance(e['tests'], list) and e['tests']) or any(not (isinstance(t, str) and t.startswith('tests/') and exists(t)) for t in e['tests']):
+        if not (isinstance(e['tests'], list) and e['tests']) or any(not (isinstance(t, str) and re.fullmatch(r'tests/(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*', t)
+                                                                         and '..' not in t.split('/') and exists(t)) for t in e['tests']):
             _support_fail(n + ' has no covering test, or names a test that is not an existing file under tests/')
         if 'mc04_review' in e and not (isinstance(e['mc04_review'], str) and e['mc04_review'].strip()):
             _support_fail(n + ' has an empty mc04_review mark')
@@ -2270,9 +2277,10 @@ def _repo_support_inputs():
     master = set()
     for p in package_gate.load_master()['packages'].values():
         master |= set(p['tables'])
-    storage = json.loads((root / 'governance' / 'storage-sources.json').read_text(encoding='utf-8'))
-    texts = {'migrations/' + p.name: p.read_text(encoding='utf-8') for p in sorted((root / 'migrations').glob('*.sql'))}
-    return storage, texts, master, (lambda t: (root / t).is_file())
+    # third review: read the current commit (git HEAD) like the package gate, never the working tree
+    repo = package_gate.Repo(root)
+    storage = json.loads(repo.read('governance/storage-sources.json') or 'null')
+    return storage, package_gate.migration_texts(repo), master, (lambda t: t in repo.files)
 
 
 def _support_self_test(storage, texts, master, exists):
@@ -2311,6 +2319,14 @@ def _support_self_test(storage, texts, master, exists):
         'drop_in_a_string_is_not_a_drop': not refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', "COMMENT ON TABLE %s IS 'DROP TABLE %s';" % (some, some))),
         'sole_writer_with_two_writers': refused(lambda s: s['tables'][some].update(writers=['a.one', 'a.two'], sole_writer='a.one')),
         'test_outside_tests': refused(lambda s: s['tables'][some].__setitem__('tests', ['README.md'])),
+        # third review of d0c6968 (failing first): record fields that said nothing were accepted
+        'empty_writer_names': refused(lambda s: s['tables'][some].update(writers=[''], sole_writer='')),
+        'bogus_package': refused(lambda s: s['tables'][some].__setitem__('package', 'Bogus')),
+        'placeholder_purpose': refused(lambda s: s['tables'][some].__setitem__('purpose', 'TBD')),
+        'empty_master_basis': refused(lambda s: s['tables'][some].__setitem__('master_basis', [''])),
+        'test_path_traversal': refused(lambda s: s['tables'][some].__setitem__('tests', ['tests/../README.md'])),
+        'mc04_review_count_wrong': refused(lambda s: s.__setitem__('mc04_review_count', 999)),
+        'unqualified_drop_of_a_listed_table': refused(mutate_texts=lambda t: t.__setitem__('migrations/999_x.sql', 'SET search_path = %s; DROP TABLE %s;' % tuple(some.split('.')))),
     }
     bad = [k for k, ok in cases.items() if not ok]
     if bad:
