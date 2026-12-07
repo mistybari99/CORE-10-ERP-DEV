@@ -1155,6 +1155,24 @@ REENTRY_FIELDS = ('re_entry', 're_entry_condition', 'reentry')
 LABEL_FIELDS = ('id', 'action', 'task_id', 'name')
 
 
+_LIST_ITEM = r'(?:[-*•·]|\d{1,3}[.)]|[০-৯]{1,3}[.)])'
+_BULLET_LINE = re.compile(r'[ \t]*' + _LIST_ITEM + r'[ \t]')
+_PKG_LINE = re.compile(r'[ \t]*(?:' + _LIST_ITEM + r'[ \t]*)?(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d)')
+_OPEN_END = re.compile(r'(?:[:：=→—–-]|->|=>)[ \t]*$')
+
+
+def _join_lines(text):
+    """Eighteenth to twentieth reviews: every line is a clause ("B03: none\\nNo other package affected", "1. B03: none\\n2. B04: none"),
+    except a line under a separator ("B03:\\n- GL posting", "B03 -\\nGL posting") or a list item that names no package, which continue
+    the part."""
+    lines = re.split(r'\r\n|[\r\n\u2028\u2029]', text)
+    out = [lines[0]]
+    for before, line in zip(lines, lines[1:]):
+        joins = not _PKG_LINE.match(line) and (bool(_OPEN_END.search(before[-20:])) or bool(_BULLET_LINE.match(line)))
+        out.append((' ' if joins else '; ') + line)
+    return ''.join(out)
+
+
 def is_partial_mark(m, pkg='B02'):
     """'PARTIAL' (any case) or 'আংশিক', a separator, then a real statement that is not a negation and names a later package than pkg
     (second and seventh reviews: "PARTIAL — B03 adds the rest"; "PARTIAL: complete in B02" or "done in this package" is no mark)."""
@@ -1164,9 +1182,7 @@ def is_partial_mark(m, pkg='B02'):
     if not hit:
         return False
     # fifteenth review: whitespace runs (spaces, tabs, no-break spaces) are one space, so no pattern below backtracks over them
-    # eighteenth and nineteenth reviews: a line that starts with a package starts a clause ("PARTIAL:\nB03: none\nB04: none"); other
-    # lines continue the part ("B03:\n- GL posting\n- approvals")
-    rest = re.sub(r'\s+', ' ', re.sub(r'[\r\n\u2028\u2029](?=[ \t*•·-]*(?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d))', ';', hit.group(1).strip())).strip()
+    rest = re.sub(r'\s+', ' ', _join_lines(hit.group(1).strip())).strip()
     lead = re.sub(r'^[\W_]+', '', rest)
     # sixth review: 'false', 'done', 'complete' ... deny only as the whole statement ("PARTIAL: done for order capture; B05 ..." is real)
     if re.fullmatch(r'(?i:FALSE|NOPE|NAH|COMPLETE|COMPLETED|FULL|FULLY|DONE|WHOLE|YES|TRUE)\W*', lead):
@@ -1187,7 +1203,8 @@ def is_partial_mark(m, pkg='B02'):
     # sixteenth review: a bracket around packages only ("posting (B03), approval (B04)") belongs to the words before it
     rest = re.sub(r'\(\s*((?<![A-Za-z0-9])[Bb]-?\d{1,2}(?!\d)(?:\s*(?:[,/&+]|\band\b|\bor\b)\s*[Bb]-?\d{1,2}(?!\d))*)\s*\)', r' \1', rest)
     clauses = []
-    for cut in list(re.finditer(r'[;,()]|।|(?<!(?<![A-Za-z])[Cc][Ff])\.(?:\s|$)', rest)) + [None]:
+    # nineteenth and twentieth reviews: "cf. B04" is one pointer clause; "CF." (cash flow) ends a sentence
+    for cut in list(re.finditer(r'[;,()]|।|(?<!(?<![A-Za-z])(?:cf|Cf))\.(?:\s|$)', rest)) + [None]:
         end = cut.start() if cut else len(rest)
         clauses.append(rest[start:end])
         start = cut.end() if cut else len(rest)
@@ -1342,7 +1359,7 @@ UNDECIDED_SIGNALS = {w.replace(*_YA) for w in (
 _DECISION_WORDS = {w.replace(*_YA) for w in ('decision', 'decisions', 'decide', 'decided', 'decides', 'সিদ্ধান্ত', 'সিদ্ধান্তের', 'ঠিক', 'be',
                                               'review', 'reviewed', 'confirm', 'confirmed', 'confirmation', 'নিশ্চিত')}
 _DECISION_LATER = {w.replace(*_YA) for w in ('later', 'needed', 'needs', 'need', 'required', 'requires', 'require', 'discussed', 'finalized',
-                                              'finalised', 'clarified', 'হবে', 'পরে', 'will', 'to', 'করবেন', 'করবে')}
+                                              'finalised', 'clarified', 'হবে', 'পরে', 'will', 'to', 'করবেন', 'করবে', 'for')}
 
 
 def undecided_words(part):
@@ -1390,16 +1407,18 @@ _JOIN_WORDS = ('and', 'or', 'এবং', 'ও')
 
 
 def _strip_trail_join(text):
-    # nineteenth review: a plain loop, not a regex, so a run of dashes, bars or "and"s is read once
+    # nineteenth and twentieth reviews: one backward pass, not a regex, so a run of dashes, bars or "and"s is read once
+    n = len(text)
     while True:
-        text = text.rstrip(_JOIN_MARKS)
-        low = text.lower()
+        while n and text[n - 1] in _JOIN_MARKS:
+            n -= 1
         for w in _JOIN_WORDS:
-            if low.endswith(w) and (len(low) == len(w) or not (low[-len(w) - 1].isalnum() or '\u0980' <= low[-len(w) - 1] <= '\u09ff')):
-                text = text[:-len(w)]
+            k = n - len(w)
+            if k >= 0 and text[k:n].lower() == w and (k == 0 or not (text[k - 1].isalnum() or '\u0980' <= text[k - 1] <= '\u09ff')):
+                n = k
                 break
         else:
-            return text
+            return text[:n]
 
 
 def _no_text(text):
@@ -1422,6 +1441,12 @@ def _gives_text(text):
     if words and all(w in _REST_WORDS for w in words) and set(words) - {'the', 'part'}:
         return True
     return not _no_text(t) and dash_piece_counts(t)
+
+
+def _joined_before(text):
+    text = text.rstrip()
+    core = _strip_trail_join(text)
+    return len(core) < len(text) and bool(core.strip(' :;,.'))
 
 
 def later_part_empty(clause, hit, cuts=(), prev=None, low=0):
@@ -1459,7 +1484,9 @@ def later_part_empty(clause, hit, cuts=(), prev=None, low=0):
     j = bisect.bisect_left(cuts, (p,))
     part_end = min(cuts[j][0] if j < len(cuts) else len(clause), p + EMPTY_MAX + 1)
     # eighteenth review: the part ends at the next package and its joining word ("B03: none and B04: none", "B03 n/a | B04 n/a")
-    nxt = next((h for h in PKG_HIT.finditer(clause, p, part_end) if int(h.group(1)) > low), None)
+    # nineteenth and twentieth reviews: the part ends at a later package, or at an earlier one joined to it ("B03: none and B02: GL
+    # posting"); an earlier package inside the part is its text ("B03: B02 orders get GL posting", "B03 (not B02) owns posting")
+    nxt = next((h for h in PKG_HIT.finditer(clause, p, part_end) if int(h.group(1)) > low or _joined_before(clause[p:h.start()])), None)
     if nxt:
         part = _strip_trail_join(clause[p:nxt.start()])
     else:
@@ -2277,6 +2304,25 @@ def self_test():
                         ('21 ampersands before the next package', 'PARTIAL: B03: x ' + '& ' * 21 + 'y B04'),
                         ('3000 line breaks', 'PARTIAL: B03: x' + '\n' * 3000 + 'B04'), ('3000 bullet lines', 'PARTIAL: B03:' + '\n- x' * 3000)):
         case('AK3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
+    # twentieth review (7b6febc), failing first
+    for text in ('PARTIAL:\nB03: none\nNo other package affected.', 'PARTIAL:\nB03: none\nB04: none\nChecked with Owner on 2026-12-01',
+                 'PARTIAL:\nB03: decision pending\nOwner to decide by Friday', 'PARTIAL:\nB03 - none\nOwner confirmed',
+                 'আংশিক:\nB03: নেই\nOwner এর সাথে আলোচনা করা হয়েছে', 'PARTIAL:\n1. B03: none\n2. B04: none', 'PARTIAL:\n1) B03: none\n2) B04: none',
+                 'PARTIAL:\n- B03: none\n- B04: none', 'PARTIAL: B03: none and B02: GL posting', 'PARTIAL: B03: none / B01 posting',
+                 'PARTIAL: B03: for review', 'PARTIAL: B03: for Owner confirmation', 'PARTIAL: B03 - for review', 'PARTIAL: for review - B03',
+                 'PARTIAL: B03: for Owner decision', 'PARTIAL: B03 (B04): none', 'PARTIAL: B03: B04: none'):
+        case('AL1 E2 %r is not partial' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (B, ['E2']))
+    for text in ('PARTIAL: See design doc\nGL posting moves to B03', 'PARTIAL: Ref MC04 note 7\nGL posting moves to B03',
+                 'PARTIAL:\nOrder capture stays in B02\nGL posting - B03', 'PARTIAL:\nIn B02: order capture\nGL posting - B03',
+                 'আংশিক:\nB02 তে অর্ডার\nজিএল পোস্টিং - B03', 'PARTIAL: B02 keeps AR, AP, CF. B03 adds GL posting.', 'PARTIAL: GL posting, CF. B03 adds both',
+                 'PARTIAL: B03:\n- GL posting\n- approvals', 'PARTIAL: B03 -\nGL posting', 'আংশিক: B03 এ যাবে:\n- জিএল পোস্টিং',
+                 'PARTIAL:\n- B03: GL posting\n- B04: none', 'PARTIAL: B03: B02 orders get GL posting', 'PARTIAL: B03: adds posting for B02 orders',
+                 'PARTIAL: B03: Owner review', 'PARTIAL: B03 (not B02) owns posting'):
+        case('AL2 E2 real mark %r' % text, 'exit', 'B02', lambda m, d, t=text: ext(d)['workflows'].__setitem__('WF-SPAN', t), (P, []))
+    for label, text in (('3000 numbered lines', 'PARTIAL:\n' + ''.join('%d. B03: none\n' % k for k in range(3000))),
+                        ('3000 bullet lines after a colon', 'PARTIAL: B03:' + '\n- x' * 3000), ('3000 lines ending in a colon', 'PARTIAL: ' + 'B03:\n' * 3000),
+                        ('2000 earlier packages in a part', 'PARTIAL: B03: none ' + 'B02 ' * 2000)):
+        case('AL3 E2 a mark with %s is judged in under a second' % label, 'exit', 'B02', lambda m, d, t=text: (None if timed_mark(t) else ext(d)['workflows'].__setitem__('WF-SPAN', 'slow')), (P, []))
     for name, mutate in (('malformed held_reentry is a tool error', lambda d: b02(d)['package_gate']['exit'].__setitem__('held_reentry', ['writers'])),
                          ('malformed mandatory_controls is a tool error', lambda d: d['governance/B03.json']['package_gate']['admission'].__setitem__('mandatory_controls', ['ON'])),
                          ('a governance file that is a list is a tool error', lambda d: d.__setitem__('governance/B03.json', [1]))):
