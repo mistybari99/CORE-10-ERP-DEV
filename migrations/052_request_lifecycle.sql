@@ -22,18 +22,27 @@
 --                           ReviewAction RETURN; a separate RETURN transition is not decided.
 --   api._adopt_request      C/6 + T/460: the FIRST pol.review_intent_consumption writer. Private: called by the OWNING-DOMAIN writer inside
 --                           its own transaction (T/460 writer contract "owning domain handler invokes private POL verification ... atomic
---                           with the business effect"). Under the request lock it rechecks the actor (the requester, with current authority
---                           for the requested action), approval of every stage, the review window, the payload hash and the expected
---                           version, then writes the target's COMMITTED receipt (request_ref = the request, effect_refs = the owning
---                           writer's effect ids), the consumption row and the request state ADOPTED. One consumption per binding; the same
---                           key replays the original receipt; a withdrawn, expired, rejected, stale or already adopted request is refused.
---   api.adopt_request       C/6 public surface. Runs every check of _adopt_request and then HOLDS (55000): no owning-domain handler is
---                           registered for any typed action yet, and adoption happens only inside the owning writer. A replay of an
---                           adoption made by the owning writer returns its original receipt. exception_assignment_id (E7) is HELD.
+--                           with the business effect"). The writer passes ITS OWN action key and the digest (api._payload_hash) of the
+--                           effect payload it writes. Under the request lock it refuses another action's writer (42501 adopt_action_mismatch)
+--                           and an effect digest other than the digest of the approved requested_payload (23514 adopt_effect_digest_mismatch):
+--                           an approval is never reused for another action or payload (MC04; C/6 E5/E8 "exact same target digest"). It also
+--                           rechecks the actor (the requester, with current authority for the requested action), approval of every stage,
+--                           the review window, the payload hash and the expected version, then writes the target's COMMITTED receipt
+--                           (request_ref = the request, effect_refs = the owning writer's effect ids), the consumption row and the request
+--                           state ADOPTED, and returns the approved payload. The receipt payload hash and the consumption's
+--                           normalized_apply_digest both cover request, expected version, request payload hash, action key and effect
+--                           digest. One consumption per binding; the same key replays the original receipt; a withdrawn, expired, rejected,
+--                           stale or already adopted request is refused.
+--   api.adopt_request       C/6 public surface. Runs every check of _adopt_request (binding the request's own action and approved payload
+--                           digest) and then HOLDS (55000): no owning-domain handler is registered for any typed action yet, and adoption
+--                           happens only inside the owning writer. A replay of an adoption made by the owning writer returns its original
+--                           receipt. exception_assignment_id (E7) is HELD.
 --
 -- REPLACED (K-3, slice E list only; each from its latest definition, every guard kept)
---   api.cast_review                031->036 body unchanged except the K-4 lock order: the request is read without a lock, the reviewer
---                                  authority is minted (authority graph lock) and only then the request domain lock and row lock are taken.
+--   api.cast_review                031->036 body unchanged except (1) the K-4 lock order: the request is read without a lock, the reviewer
+--                                  authority is minted (authority graph lock) and only then the request domain lock and row lock are taken;
+--                                  (2) a TYPED request is refused (23514 typed_request_requires_review_action): it is reviewed only through
+--                                  api.review_action, with its receipt, audit record, expected version and payload hash.
 --   pol.require_native_request     042 body + one typed branch (payload family NONMONETARY_REQUEST on a NONMONETARY registration).
 --   pol.require_ordinary_review    042 body + typed requests get the same independence guard.
 --   pol.require_request_transition 031 body + WITHDRAWN/EXPIRED (backed by their pol.request_transition row, no pending stage) and ADOPTED
@@ -289,7 +298,7 @@ BEGIN
     RETURN NEW;
 END $$;
 
--- ---------------------------------------------------------------- 4. api.cast_review (036 body; K-4 lock order)
+-- ---------------------------------------------------------------- 4. api.cast_review (036 body; K-4 lock order; typed requests refused)
 CREATE OR REPLACE FUNCTION api.cast_review(p_subject text, p_tenant uuid, p_request uuid, p_decision text, p_reason text)
 RETURNS TABLE (decision_id uuid, stage_state text, request_state text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -305,6 +314,8 @@ BEGIN
     SELECT * INTO w FROM api._mint(p_subject,p_tenant,sc,'ReviewAction');    -- reviewer authority in the REQUEST's tenant and scope, at the database clock (K-4: authority graph first)
     PERFORM pg_advisory_xact_lock(hashtextextended('pol.action_request:'||p_tenant::text||':'||p_request::text, 0));   -- K-4 (5): request domain lock
     SELECT * INTO r FROM pol.action_request x WHERE x.tenant_id=p_tenant AND x.id=p_request FOR UPDATE;
+    IF EXISTS (SELECT FROM pol.review_intent_binding b WHERE (b.tenant_id,b.request_id)=(p_tenant,r.id) AND b.intent_version='CR-B02-REQUEST-LIFECYCLE-E/v1') THEN
+        RAISE EXCEPTION 'typed_request_requires_review_action' USING ERRCODE='23514'; END IF;   -- no receipt/audit/version/hash path for a typed request
     SELECT * INTO s FROM pol.approval_stage_assignment a WHERE a.tenant_id=p_tenant AND a.request_id=r.id AND a.state='PENDING' ORDER BY a.stage_order LIMIT 1;
     IF NOT FOUND THEN RAISE EXCEPTION 'review_stage_unavailable' USING ERRCODE='23514'; END IF;
     IF w.actor_id=r.requested_by THEN RAISE EXCEPTION 'the requester cannot review their own request' USING ERRCODE='23514'; END IF;
@@ -571,11 +582,14 @@ END $$;
 
 -- ---------------------------------------------------------------- 8. AdoptRequest (C/6) and the first review_intent_consumption writer (T/460)
 -- PRIVATE. Called by the owning-domain writer inside its transaction, BEFORE it writes the effect rows whose ids it passes as p_effect_refs
--- (all in one transaction: the receipt, the consumption and the effect commit or roll back together). p_effect_refs NULL = check only: every
--- check runs, then HELD (the public AdoptRequest has no handler). The replay key is the owning writer's idempotency key.
-CREATE FUNCTION api._adopt_request(p_subject text, p_tenant uuid, p_request uuid, p_expected_request_version bigint, p_request_payload_hash text,
-    p_effect_refs uuid[], p_result_projection jsonb, p_idempotency_key text)
-RETURNS TABLE (request_id uuid, target_receipt_id uuid, consumption_id uuid, state text, request_version bigint, audit_seq bigint, replayed boolean)
+-- (all in one transaction: the receipt, the consumption and the effect commit or roll back together). p_action_key is the WRITER's own
+-- action (a constant of that writer, never the request's), p_effect_digest = api._payload_hash(<the effect payload it writes>); both must
+-- equal the request's action and the digest of its approved requested_payload. p_effect_refs NULL = check only: every check runs, then HELD
+-- (the public AdoptRequest has no handler). The replay key is the owning writer's idempotency key.
+CREATE FUNCTION api._adopt_request(p_subject text, p_tenant uuid, p_request uuid, p_action_key text, p_expected_request_version bigint,
+    p_request_payload_hash text, p_effect_digest text, p_effect_refs uuid[], p_result_projection jsonb, p_idempotency_key text)
+RETURNS TABLE (request_id uuid, target_receipt_id uuid, consumption_id uuid, state text, request_version bigint, audit_seq bigint, replayed boolean,
+               approved_payload jsonb)
 LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE w record; h char(64); prior ops.command_receipt; r pol.action_request; b pol.review_intent_binding; d pol.review_decision; c pol.review_intent_consumption;
@@ -584,14 +598,16 @@ BEGIN
     PERFORM api._require_verified_subject(p_subject);
     PERFORM pol.require_read_committed();
     IF p_request IS NULL OR p_expected_request_version IS NULL OR p_expected_request_version<0
+       OR p_action_key IS NULL OR p_action_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$'
        OR p_request_payload_hash IS NULL OR p_request_payload_hash COLLATE "C" !~ '^[a-f0-9]{64}$'
+       OR p_effect_digest IS NULL OR p_effect_digest COLLATE "C" !~ '^[a-f0-9]{64}$'
        OR (p_effect_refs IS NOT NULL AND (coalesce(array_ndims(p_effect_refs),0)<>1 OR array_position(p_effect_refs,NULL) IS NOT NULL
            OR cardinality(p_effect_refs) NOT BETWEEN 1 AND 1000 OR (SELECT count(DISTINCT y) FROM unnest(p_effect_refs) y)<>cardinality(p_effect_refs)))
        OR (p_result_projection IS NOT NULL AND jsonb_typeof(p_result_projection) IS DISTINCT FROM 'object')
        OR p_idempotency_key IS NULL OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'adopt_request_invalid' USING ERRCODE='23514'; END IF;
-    h := api._payload_hash(jsonb_build_object('action','AdoptRequest','request_id',p_request,'expected_request_version',p_expected_request_version,
-            'request_payload_hash',p_request_payload_hash));
+    h := api._payload_hash(jsonb_build_object('action','AdoptRequest','request_id',p_request,'action_key',p_action_key,
+            'expected_request_version',p_expected_request_version,'request_payload_hash',p_request_payload_hash,'effect_digest',p_effect_digest));
     SELECT x.scope_id, x.action_key INTO sc, ak FROM pol.action_request x WHERE x.tenant_id=p_tenant AND x.id=p_request;
     IF NOT FOUND THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     SELECT * INTO w FROM api._mint(p_subject, p_tenant, sc, ak);   -- current authority for the requested action, rechecked now
@@ -608,13 +624,16 @@ BEGIN
         SELECT * INTO c FROM pol.review_intent_consumption x WHERE (x.tenant_id,x.apply_receipt_id)=(p_tenant,prior.id);
         RETURN QUERY SELECT p_request, prior.id, c.id, 'ADOPTED'::text,
             (SELECT x.version FROM pol.action_request x WHERE (x.tenant_id,x.id)=(p_tenant,p_request)),
-            (SELECT a.seq FROM aud.audit_record a WHERE (a.tenant_id,a.subject_table,a.subject_id)=(p_tenant,'pol.review_intent_consumption',c.id)), true;
+            (SELECT a.seq FROM aud.audit_record a WHERE (a.tenant_id,a.subject_table,a.subject_id)=(p_tenant,'pol.review_intent_consumption',c.id)), true,
+            (SELECT x.payload->'requested_payload' FROM pol.action_request x WHERE (x.tenant_id,x.id)=(p_tenant,p_request));
         RETURN;
     END IF;
     SELECT * INTO r FROM pol.action_request x WHERE x.tenant_id=p_tenant AND x.id=p_request FOR UPDATE;
     SELECT * INTO b FROM pol.review_intent_binding x WHERE (x.tenant_id,x.request_id)=(p_tenant,r.id);
     IF b.id IS NULL OR b.intent_version<>'CR-B02-REQUEST-LIFECYCLE-E/v1' OR b.mode<>'APPLY_AFTER_REVIEW' THEN
         RAISE EXCEPTION 'request_not_adoptable' USING ERRCODE='23514'; END IF;
+    IF p_action_key<>r.action_key OR p_action_key<>b.intent_key THEN   -- MC04: an approval is never consumed by another action's writer
+        RAISE EXCEPTION 'adopt_action_mismatch' USING ERRCODE='42501'; END IF;
     IF r.state='ADOPTED' OR EXISTS (SELECT FROM pol.review_intent_consumption x WHERE (x.tenant_id,x.binding_id)=(p_tenant,b.id)) THEN
         RAISE EXCEPTION 'request_already_adopted' USING ERRCODE='23505'; END IF;   -- one committed apply per binding
     IF r.state='WITHDRAWN' THEN RAISE EXCEPTION 'request_withdrawn' USING ERRCODE='23514'; END IF;   -- no replay after withdrawal
@@ -622,6 +641,8 @@ BEGIN
     IF r.state<>'APPROVED' OR NOT pol.request_fully_approved(p_tenant,r.id) THEN RAISE EXCEPTION 'request_not_approved' USING ERRCODE='23514'; END IF;
     IF r.version<>p_expected_request_version THEN RAISE EXCEPTION 'stale_expected_version' USING ERRCODE='40001'; END IF;
     IF r.payload_hash<>p_request_payload_hash THEN RAISE EXCEPTION 'request_payload_mismatch' USING ERRCODE='23514'; END IF;
+    IF jsonb_typeof(r.payload->'requested_payload') IS DISTINCT FROM 'object' OR p_effect_digest<>api._payload_hash(r.payload->'requested_payload') THEN
+        RAISE EXCEPTION 'adopt_effect_digest_mismatch' USING ERRCODE='23514'; END IF;   -- MC04: the effect is exactly the approved payload
     IF w.actor_id<>r.requested_by THEN RAISE EXCEPTION 'adopter_not_requester' USING ERRCODE='42501'; END IF;
     at := clock_timestamp();
     IF at >= b.valid_until THEN RAISE EXCEPTION 'review_window_closed' USING ERRCODE='23514'; END IF;
@@ -644,16 +665,18 @@ BEGIN
       VALUES (cid,p_tenant,b.id,d.id,rcp,h,stages);
     UPDATE pol.action_request x SET state='ADOPTED', version=x.version+1, updated_at=at WHERE x.tenant_id=p_tenant AND x.id=r.id;
     sq := api._append_audit(p_tenant, r.scope_id, w.actor_id, occ, 'AdoptRequest', 'pol.review_intent_consumption', cid, h);
-    RETURN QUERY SELECT r.id, rcp, cid, 'ADOPTED'::text, r.version+1, sq, false;
+    RETURN QUERY SELECT r.id, rcp, cid, 'ADOPTED'::text, r.version+1, sq, false, r.payload->'requested_payload';
 END $$;
 
 -- PUBLIC C/6 surface: every check, then HELD (no owning-domain handler yet), or the replay of an owning writer's adoption with this key.
+-- C/6 names no target action or effect: the public surface binds the request's own action and the digest of its approved payload, which is
+-- exactly what an owning writer's adoption had to bind (so its replay matches).
 CREATE FUNCTION api.adopt_request(p_subject text, p_tenant uuid, p_request uuid, p_expected_request_version bigint, p_request_payload_hash text,
     p_evidence_ids uuid[], p_occurrence_id uuid, p_exception_assignment_id uuid, p_idempotency_key text)
 RETURNS TABLE (request_id uuid, target_receipt_id uuid, state text, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); a record;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); a record; ak text; dg text;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM api._require_verified_subject(p_subject);
@@ -662,7 +685,11 @@ BEGIN
         RAISE EXCEPTION 'adopt_request_invalid' USING ERRCODE='23514'; END IF;
     IF p_exception_assignment_id IS NOT NULL THEN
         RAISE EXCEPTION 'HELD: bounded exceptions (E7) are not built; an adoption that names one is held' USING ERRCODE='55000'; END IF;
-    SELECT * INTO a FROM api._adopt_request(p_subject, p_tenant, p_request, p_expected_request_version, p_request_payload_hash, NULL, NULL, p_idempotency_key);
+    SELECT x.action_key, api._payload_hash(coalesce(x.payload->'requested_payload','null'::jsonb)) INTO ak, dg FROM pol.action_request x
+     WHERE x.tenant_id=p_tenant AND x.id=p_request;
+    IF NOT FOUND THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;   -- as _adopt_request: unknown = not adoptable by this caller
+    SELECT * INTO a FROM api._adopt_request(p_subject, p_tenant, p_request, ak, p_expected_request_version, p_request_payload_hash, dg, NULL, NULL,
+        p_idempotency_key);
     -- reached only for a replay (a new adoption without a handler is HELD inside _adopt_request)
     IF EXISTS (SELECT FROM unnest(p_evidence_ids) e WHERE NOT EXISTS (SELECT FROM ops.evidence_artifact x WHERE (x.tenant_id,x.id)=(p_tenant,e)))
        OR (p_occurrence_id IS NOT NULL AND NOT EXISTS (SELECT FROM ops.occurrence x WHERE (x.tenant_id,x.id)=(p_tenant,p_occurrence_id))) THEN
@@ -680,12 +707,12 @@ REVOKE ALL ON FUNCTION pol.require_request_transition_basis(), ops.require_typed
 REVOKE ALL ON FUNCTION api.request_action(text,uuid,uuid,text,jsonb,text,uuid[],bigint,timestamptz,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.review_action(text,uuid,uuid,text,text,uuid[],bigint,text,text,uuid,uuid,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.transition_request(text,uuid,uuid,text,text,bigint,text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION api._adopt_request(text,uuid,uuid,bigint,text,uuid[],jsonb,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api._adopt_request(text,uuid,uuid,text,bigint,text,text,uuid[],jsonb,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION api.adopt_request(text,uuid,uuid,bigint,text,uuid[],uuid,uuid,text) FROM PUBLIC;
 ALTER FUNCTION api.request_action(text,uuid,uuid,text,jsonb,text,uuid[],bigint,timestamptz,text) OWNER TO c10_definer;
 ALTER FUNCTION api.review_action(text,uuid,uuid,text,text,uuid[],bigint,text,text,uuid,uuid,text) OWNER TO c10_definer;
 ALTER FUNCTION api.transition_request(text,uuid,uuid,text,text,bigint,text) OWNER TO c10_definer;
-ALTER FUNCTION api._adopt_request(text,uuid,uuid,bigint,text,uuid[],jsonb,text) OWNER TO c10_definer;
+ALTER FUNCTION api._adopt_request(text,uuid,uuid,text,bigint,text,text,uuid[],jsonb,text) OWNER TO c10_definer;
 ALTER FUNCTION api.adopt_request(text,uuid,uuid,bigint,text,uuid[],uuid,uuid,text) OWNER TO c10_definer;
 GRANT EXECUTE ON FUNCTION api.request_action(text,uuid,uuid,text,jsonb,text,uuid[],bigint,timestamptz,text) TO c10_app_writer;
 GRANT EXECUTE ON FUNCTION api.review_action(text,uuid,uuid,text,text,uuid[],bigint,text,text,uuid,uuid,text) TO c10_app_writer;

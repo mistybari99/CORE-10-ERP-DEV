@@ -7,16 +7,23 @@
 //                           refused for a typed request), AdoptRequest (/commands/6) and the first pol.review_intent_consumption writer (T/460).
 //   MC04                    the M041 reviewer floor (quorum from the policy, never stated, never zero; the requester never reviews), one
 //                           decision per reviewer and stage, no approval reused, D-N-02 whitespace-only reasons refused.
+//   MC04 binding            an approval is never reused for another action or payload: the owning writer passes its own action key and
+//                           the digest of the effect it writes; another action's writer, or the same action with another effect digest,
+//                           is refused under the request lock, and both values are in the consumption's normalized apply digest.
+//                           The legacy 5-argument cast_review refuses a typed request (a typed request is reviewed only through ReviewAction,
+//                           with its receipt, audit record, expected version and payload hash).
 //   K-4                     one concurrency test per writer: RequestAction same key, ReviewAction ACKNOWLEDGE vs WITHDRAW (both orders),
-//                           legacy cast_review vs WITHDRAW (the replaced cast_review now takes the request lock after the authority graph),
+//                           legacy cast_review vs WITHDRAW on a monetary request (the replaced cast_review takes the request lock after the
+//                           authority graph),
 //                           double consumption of one review intent (two keys) and the same key twice.
 //   H2                      the new tenant table pol.request_transition is FORCE RLS with tenant-scoped definer policies; cross-tenant ids
 //                           are refused; a caller-preset tenant context is ignored inside and restored on return.
 // Sections: roles, request, review, transition, adopt, concurrency, audit, h2, read_committed, held.
 // FIXTURES. Native wherever a writer exists. NON-NATIVE rows, each disclosed where it is written:
-//   N-1 e_fixture.adopt_note: a synthetic OWNING-DOMAIN writer (SECURITY DEFINER, owner c10_definer) created by the database owner in this
-//       throwaway database only. No domain writer adopts a typed request yet (the public AdoptRequest is HELD); this fixture shows the T/460
-//       contract: it calls the private api._adopt_request and writes its own effect row in the same transaction (p_fail proves atomicity).
+//   N-1 e_fixture.adopt_note: a synthetic OWNING-DOMAIN writer for action fixture.note.publish (SECURITY DEFINER, owner c10_definer) created
+//       by the database owner in this throwaway database only. No domain writer adopts a typed request yet (the public AdoptRequest is HELD);
+//       this fixture shows the T/460 contract: it calls the private api._adopt_request with ITS OWN action key and the digest of the effect it
+//       writes, then writes that effect row in the same transaction (p_fail proves atomicity).
 //   N-2 the route policy (tests/b02-synthetic-harness.mjs routePolicy, quorum 2) and evidence artifacts (lib-pg-fixtures seedEvidence) go
 //       through their legitimate writers with every trigger on; grants are inserted by the database owner as in every B02 suite.
 //   N-3 the DB-guard probes insert or update rows directly as the database owner (rolled back) to show that each guard holds for every writer.
@@ -53,14 +60,15 @@ const section=async(name,f)=>{const r={};results[name]=r;try{await f(r);}catch(e
 let nk=0;const key=t=>`rl-${t}-${++nk}`;
 const ROLLBACK=new Error('rollback');
 const rolledBack=async f=>{let out;try{await admin.begin(async tx=>{out=await f(tx);throw ROLLBACK;});}catch(e){if(e!==ROLLBACK)return e?.code?`${e.code}:${e.message}`:String(e?.message);}return out;};
-const NOTE='fixture.note.publish',MONEY='fixture.route.policy',H0='0'.repeat(64);
+const NOTE='fixture.note.publish',NOTE2='fixture.note.other',MONEY='fixture.route.policy',H0='0'.repeat(64);
+const NOTE_PAYLOAD={note:'synthetic note',n:1};
 const HELD_TR='55000:HELD: a TransitionRequest RETURN is not decided; a reviewer returns a request with ReviewAction RETURN';
 const HELD_AD=`55000:HELD: no owning-domain handler adopts action ${NOTE}; an adoption happens only inside the owning writer`;
 
 let A,B,ev={};
 // ---- API wrappers (restricted LOGIN role)
 const reqAction=(who,o={},db=w)=>db`SELECT * FROM api.request_action(${S(who)},${o.T??A.T}::uuid,${o.R??A.R}::uuid,${o.action??NOTE},
-  ${'payload' in o?o.payload:{note:'synthetic note',n:1}}::jsonb,${'reason' in o?o.reason:'synthetic request'},${o.evidence??[]}::uuid[],
+  ${'payload' in o?o.payload:NOTE_PAYLOAD}::jsonb,${'reason' in o?o.reason:'synthetic request'},${o.evidence??[]}::uuid[],
   ${o.sev??null}::bigint,${o.until??new Date(Date.now()+DAY)}::timestamptz,${'key' in o?o.key:key('ra')})`.then(r=>r[0]);
 const info=async id=>(await admin`SELECT r.version::int v, r.payload_hash::text h, r.state, s.id stage, s.stage_key sk,
     coalesce(s.genesis_route_id,s.policy_version_id) route FROM pol.action_request r JOIN pol.approval_stage_assignment s ON (s.tenant_id,s.request_id)=(r.tenant_id,r.id)
@@ -72,8 +80,11 @@ const transition=async(who,id,o={},db=w)=>{const v='v' in o?o.v:(await info(id))
   ${o.t??'WITHDRAW'},${'reason' in o?o.reason:'synthetic transition'},${v}::bigint,${'key' in o?o.key:key('tr')})`.then(r=>r[0]);};
 const adoptPublic=async(who,id,o={},db=w)=>{const i=await info(id);return db`SELECT * FROM api.adopt_request(${S(who)},${o.T??A.T}::uuid,${id}::uuid,${'v' in o?o.v:i.v}::bigint,
   ${o.h??i.h},${o.evidence??[]}::uuid[],${o.occ??null}::uuid,${o.exc??null}::uuid,${'key' in o?o.key:key('ap')})`.then(r=>r[0]);};
+// the fixture writer writes the effect it is given (default: exactly the approved NOTE payload)
 const adoptOwner=async(who,id,o={},db=w)=>{const i=await info(id);return db`SELECT * FROM e_fixture.adopt_note(${S(who)},${o.T??A.T}::uuid,${id}::uuid,${'v' in o?o.v:i.v}::bigint,
-  ${o.h??i.h},${o.note??'synthetic effect'},${'key' in o?o.key:key('ad')},${o.fail??false})`.then(r=>r[0]);};
+  ${o.h??i.h},${o.effect??NOTE_PAYLOAD}::jsonb,${'key' in o?o.key:key('ad')},${o.fail??false})`.then(r=>r[0]);};
+const money=async(digest='b'.repeat(64))=>(await w`SELECT * FROM api.request_effect_approval(${S('req')},${A.T}::uuid,${A.R}::uuid,${MONEY},'1500','XTS',${digest},
+  ${new Date(Date.now()+DAY)}::timestamptz,NULL)`)[0].request_id;
 const castReview=(who,id,db=w)=>db`SELECT * FROM api.cast_review(${S(who)},${A.T}::uuid,${id}::uuid,'APPROVE','synthetic legacy review')`.then(r=>r[0]);
 const approve=async id=>{await review('rev1',id);return review('rev2',id);};
 const state=async id=>(await admin`SELECT state||':'||version AS s FROM pol.action_request WHERE id=${id}`)[0].s;
@@ -91,6 +102,8 @@ const route=await H.routePolicy({quorum:2});
 await H.grant('owner','approval_settings.register_action');
 await rt.life.registerActionSubject({authorization:tok('owner'),tenantId:A.T,scopeId:A.R,actionKey:NOTE,subjectKind:'NONMONETARY'});
 for(const k of ['req','req2'])await H.grant(k,NOTE);
+await rt.life.registerActionSubject({authorization:tok('owner'),tenantId:A.T,scopeId:A.R,actionKey:NOTE2,subjectKind:'NONMONETARY'});
+await H.grant('req',NOTE2);
 for(const k of ['req','rev3','owner'])await H.grant(k,'TransitionRequest');
 for(const k of ['rev3','owner','req'])await H.grant(k,'ReviewAction');
 await H.grant('req',MONEY);await H.grant('req','fixture.unregistered');
@@ -100,23 +113,26 @@ ev.a2=await seedEvidence(A.T,A.R,old,{key:'rl-a2',body:'{"rl":"a2"}'});
 ev.b1=await seedEvidence(B.T,B.R,old,{key:'rl-b1',body:'{"rl":"b1"}'});
 // N-1: the synthetic owning-domain writer (see the header).
 await admin.unsafe(`CREATE SCHEMA e_fixture;
-CREATE TABLE e_fixture.effect (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, request_id uuid NOT NULL, note text NOT NULL);
+CREATE TABLE e_fixture.effect (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, request_id uuid NOT NULL, effect jsonb NOT NULL);
 GRANT USAGE ON SCHEMA e_fixture TO c10_app_writer, c10_definer; GRANT SELECT, INSERT ON e_fixture.effect TO c10_definer;
-CREATE FUNCTION e_fixture.adopt_note(p_subject text, p_tenant uuid, p_request uuid, p_version bigint, p_hash text, p_note text, p_key text, p_fail boolean)
-RETURNS TABLE (state text, version bigint, replayed boolean, effects integer, receipt_id uuid, consumption_id uuid)
+CREATE FUNCTION e_fixture.adopt_note(p_subject text, p_tenant uuid, p_request uuid, p_version bigint, p_hash text, p_effect jsonb, p_key text, p_fail boolean)
+RETURNS TABLE (state text, version bigint, replayed boolean, effects integer, receipt_id uuid, consumption_id uuid, approved_payload jsonb)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $f$
 #variable_conflict use_column
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); eid uuid := gen_random_uuid(); a record;
 BEGIN
-    SELECT * INTO a FROM api._adopt_request(p_subject, p_tenant, p_request, p_version, p_hash, ARRAY[eid], jsonb_build_object('note_id', eid::text), p_key);
-    IF NOT a.replayed THEN INSERT INTO e_fixture.effect VALUES (eid, p_tenant, p_request, p_note); END IF;
+    -- this writer owns ONE action and binds the exact effect it writes
+    SELECT * INTO a FROM api._adopt_request(p_subject, p_tenant, p_request, 'fixture.note.publish', p_version, p_hash, api._payload_hash(p_effect),
+        ARRAY[eid], jsonb_build_object('note_id', eid::text), p_key);
+    IF NOT a.replayed THEN INSERT INTO e_fixture.effect VALUES (eid, p_tenant, p_request, p_effect); END IF;
     IF p_fail THEN RAISE EXCEPTION 'fixture effect failed' USING ERRCODE='P0001'; END IF;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
-    RETURN QUERY SELECT a.state, a.request_version, a.replayed, (SELECT count(*)::int FROM e_fixture.effect e WHERE e.request_id=p_request), a.target_receipt_id, a.consumption_id;
+    RETURN QUERY SELECT a.state, a.request_version, a.replayed, (SELECT count(*)::int FROM e_fixture.effect e WHERE e.request_id=p_request), a.target_receipt_id, a.consumption_id,
+        a.approved_payload;
 END $f$;
-ALTER FUNCTION e_fixture.adopt_note(text,uuid,uuid,bigint,text,text,text,boolean) OWNER TO c10_definer;
-REVOKE ALL ON FUNCTION e_fixture.adopt_note(text,uuid,uuid,bigint,text,text,text,boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION e_fixture.adopt_note(text,uuid,uuid,bigint,text,text,text,boolean) TO c10_app_writer;`);
+ALTER FUNCTION e_fixture.adopt_note(text,uuid,uuid,bigint,text,jsonb,text,boolean) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION e_fixture.adopt_note(text,uuid,uuid,bigint,text,jsonb,text,boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION e_fixture.adopt_note(text,uuid,uuid,bigint,text,jsonb,text,boolean) TO c10_app_writer;`);
 results.fixture={route_quorum:route.quorum,evidence:Object.keys(ev).length};
 
 // ================================================================= roles =================================================================
@@ -125,7 +141,7 @@ await section('roles',async ro=>{
     'api.review_action(text,uuid,uuid,text,text,uuid[],bigint,text,text,uuid,uuid,text)',
     'api.transition_request(text,uuid,uuid,text,text,bigint,text)',
     'api.adopt_request(text,uuid,uuid,bigint,text,uuid[],uuid,uuid,text)'];
-  const INTERNAL=['api._adopt_request(text,uuid,uuid,bigint,text,uuid[],jsonb,text)'];
+  const INTERNAL=['api._adopt_request(text,uuid,uuid,text,bigint,text,text,uuid[],jsonb,text)'];
   const TABLE='pol.request_transition';
   ro.functions_present=(await admin`SELECT count(*)::int n FROM unnest(${[...FNS,...INTERNAL]}::text[]) f WHERE to_regprocedure(f) IS NOT NULL`)[0].n;
   ro.table_present=(await admin`SELECT to_regclass(${TABLE}) IS NOT NULL AS t`)[0].t;
@@ -154,7 +170,7 @@ await section('roles',async ro=>{
     WHERE p.prosecdef AND n.nspname NOT IN ('api','e_fixture')`)[0].f;
   ro.registry=(await admin`SELECT action_key||':'||subject_kind||':'||handler||':'||handler_migration||':'||state||':'||first_owner_default r FROM iam.grantable_action WHERE action_key IN ('TransitionRequest','AdoptRequest','RequestAction')`).map(x=>x.r);
   ro.writer_reads_table=await refusal(()=>w`SELECT 1 FROM pol.request_transition`);
-  ro.writer_calls_internal=await refusal(()=>w`SELECT * FROM api._adopt_request('x',${A.T}::uuid,${uuid()}::uuid,1,${H0},NULL,NULL,'k')`);
+  ro.writer_calls_internal=await refusal(()=>w`SELECT * FROM api._adopt_request('x',${A.T}::uuid,${uuid()}::uuid,${NOTE},1,${H0},${H0},NULL,NULL,'k')`);
   ro.receipt_constraints=(await admin`SELECT array_agg(conname ORDER BY conname) c FROM pg_constraint WHERE conrelid='ops.command_receipt'::regclass
     AND conname IN ('b01_receipt_evidence','command_receipt_request_ref_check','command_receipt_intent_ref_check','command_receipt_request_fk')`)[0].c;
 });
@@ -246,10 +262,21 @@ await section('review',async rv=>{
   rv.receipts=(await admin`SELECT count(*)::int n FROM ops.command_receipt c WHERE c.tenant_id=${A.T} AND c.action_key='ReviewAction' AND c.result_projection->>'review_id' IN
       (SELECT id::text FROM pol.review_decision WHERE request_id=${R1})`)[0].n;
   rv.ack_evidence=(await admin`SELECT jsonb_array_length(result_projection->'evidence_ids') n FROM ops.command_receipt WHERE action_key='ReviewAction' AND result_projection->>'review_id'=${ack.review_id}`)[0].n;
-  // the 5-argument cast_review (K-3 replaced: lock order only) still reviews a typed request
+  // S1: the 5-argument cast_review refuses a typed request (no ReviewAction receipt, audit, expected version or payload hash on that path);
+  // nothing is written. It still reviews the requests it was built for (here a monetary effect approval).
   const r2=await reqAction('req');R2=r2.request_id;
-  rv.legacy_cast_review=[(await castReview('rev1',R2)).request_state,(await castReview('rev2',R2)).request_state];
-  rv.legacy_self_review=await refusal(async()=>{const r=await reqAction('req');return castReview('req',r.request_id);});
+  const counts=async()=>(await admin`SELECT (SELECT count(*)::int FROM pol.review_decision WHERE request_id=${R2}) AS decisions,
+      (SELECT count(*)::int FROM ops.command_receipt WHERE tenant_id=${A.T} AND action_key='ReviewAction') AS receipts,
+      (SELECT count(*)::int FROM aud.audit_record WHERE tenant_id=${A.T}) AS audits`)[0];
+  const c0=await counts();
+  rv.legacy_cast_review_typed=await refusal(async()=>JSON.stringify(await castReview('rev1',R2)));
+  rv.legacy_cast_review_typed_second=await refusal(async()=>JSON.stringify(await castReview('rev2',R2)));
+  const c1=await counts();
+  rv.legacy_cast_review_typed_wrote={state:await state(R2),decisions:c1.decisions-c0.decisions,receipts:c1.receipts-c0.receipts,audits:c1.audits-c0.audits};
+  await approve(R2);
+  const mr=await money('d'.repeat(64));
+  rv.legacy_cast_review=[(await castReview('rev1',mr)).request_state,(await castReview('rev2',mr)).request_state];
+  rv.legacy_self_review=await refusal(async()=>castReview('req',await money('e'.repeat(64))));
   // DB guard (every writer): the requester's own ACKNOWLEDGE on a typed request is refused by the review trigger
   const r3=(await reqAction('req')).request_id,i3=await info(r3);
   rv.owner_self_acknowledge=await rolledBack(async tx=>{const [d]=await tx`INSERT INTO iam.scope_decision (id,tenant_id,version,created_at,updated_at,principal_id,membership_id,scope_id,action_key,allowed,reason_code,policy_version_id,decided_at)
@@ -298,8 +325,6 @@ await section('transition',async tr=>{
   tr.withdraw_approved_typed=shape(await transition('req',RAW));
   tr.adopt_withdrawn_approved=await refusal(()=>adoptOwner('req',RAW));
   // a non-typed request: WITHDRAW while pending is allowed; an APPROVED monetary approval is resolved (its consumer does not read the state)
-  const money=async()=>(await w`SELECT * FROM api.request_effect_approval(${S('req')},${A.T}::uuid,${A.R}::uuid,${MONEY},'1500','XTS',${'b'.repeat(64)},
-    ${new Date(Date.now()+DAY)}::timestamptz,NULL)`)[0].request_id;
   const m1=await money();
   tr.withdraw_pending_monetary=shape(await transition('req',m1));
   const m2=await money();await castReview('rev1',m2);await castReview('rev2',m2);
@@ -332,18 +357,33 @@ await section('adopt',async ad=>{
   ad.stale_version=await refusal(()=>adoptOwner('req',RA,{v:1}));
   ad.payload_mismatch=await refusal(()=>adoptOwner('req',RA,{h:H0}));
   ad.invalid_key=await refusal(()=>adoptOwner('req',RA,{key:'bad key'}));
+  // M1: an approval binds ONE action and ONE payload. The NOTE writer cannot consume an approval given for NOTE2, even with NOTE2's exact
+  // approved payload digest; the NOTE writer cannot write an effect other than the approved payload. Nothing is written by either refusal.
+  const RO=(await reqAction('req',{action:NOTE2,payload:{grant:'something else entirely'}})).request_id;await approve(RO);
+  ad.other_action_writer=await refusal(async()=>JSON.stringify(shape(await adoptOwner('req',RO,{effect:{grant:'something else entirely'}}))));
+  ad.other_action_writer_other_effect=await refusal(async()=>JSON.stringify(shape(await adoptOwner('req',RO,{effect:{note:'arbitrary note not in the approved payload'}}))));
+  const RD=(await reqAction('req')).request_id;await approve(RD);
+  ad.other_effect_digest=await refusal(async()=>JSON.stringify(shape(await adoptOwner('req',RD,{effect:{note:'arbitrary note not in the approved payload'}}))));
+  ad.other_effect_digest_extra_key=await refusal(async()=>JSON.stringify(shape(await adoptOwner('req',RD,{effect:{...NOTE_PAYLOAD,extra:true}}))));
+  ad.binding_refusals_wrote=(await admin`SELECT (SELECT string_agg(state||':'||version,',' ORDER BY id) FROM pol.action_request WHERE id IN (${RO},${RD})) AS requests,
+      (SELECT count(*)::int FROM ops.command_receipt WHERE request_ref IN (${RO},${RD})) AS receipts,
+      (SELECT count(*)::int FROM pol.review_intent_consumption c JOIN pol.review_intent_binding b ON b.id=c.binding_id WHERE b.request_id IN (${RO},${RD})) AS consumptions,
+      (SELECT count(*)::int FROM e_fixture.effect WHERE request_id IN (${RO},${RD})) AS effects`)[0];
   ad.atomic_failure=await refusal(()=>adoptOwner('req',RA,{fail:true}));
   ad.after_failure=(await admin`SELECT (SELECT state||':'||version FROM pol.action_request WHERE id=${RA}) AS request,
       (SELECT count(*)::int FROM pol.review_intent_consumption c JOIN pol.review_intent_binding b ON b.id=c.binding_id WHERE b.request_id=${RA}) AS consumptions,
       (SELECT count(*)::int FROM ops.command_receipt WHERE request_ref=${RA}) AS receipts, (SELECT count(*)::int FROM e_fixture.effect WHERE request_id=${RA}) AS effects`)[0];
   const kA=key('ad');
   const a=await adoptOwner('req',RA,{key:kA});
-  ad.adopted=shape(a);
+  ad.adopted={...shape(a),approved_payload:a.approved_payload};
   ad.stored=(await admin`SELECT r.state||':'||r.version AS request, c.state AS receipt_state, c.action_key=r.action_key AS receipt_is_target_action, c.contract_version,
       c.request_ref=r.id AS request_ref, c.committed_at IS NOT NULL AS committed, c.occurrence_id IS NOT NULL AS occurrence, c.actor_id=r.requested_by AS actor_is_requester,
       c.effect_refs=jsonb_build_array((SELECT e.id::text FROM e_fixture.effect e WHERE e.request_id=r.id)) AS effect_refs_exact,
       x.binding_id=b.id AS binding, x.apply_receipt_id=c.id AS receipt, d.decision||':'||(d.request_id=r.id) AS final_decision,
-      x.normalized_apply_digest=c.payload_hash AS apply_digest, length(x.approved_stage_set_digest) AS stage_digest_length
+      x.normalized_apply_digest=c.payload_hash AS apply_digest, length(x.approved_stage_set_digest) AS stage_digest_length,
+      x.normalized_apply_digest=api._payload_hash(jsonb_build_object('action','AdoptRequest','request_id',r.id,'action_key',${NOTE}::text,'expected_request_version',2,
+        'request_payload_hash',r.payload_hash,'effect_digest',api._payload_hash(r.payload->'requested_payload'))) AS apply_digest_binds_action_and_effect,
+      (SELECT e.effect FROM e_fixture.effect e WHERE e.request_id=r.id)=r.payload->'requested_payload' AS effect_is_approved_payload
     FROM pol.action_request r JOIN pol.review_intent_binding b ON b.request_id=r.id JOIN pol.review_intent_consumption x ON x.binding_id=b.id
     JOIN ops.command_receipt c ON c.id=x.apply_receipt_id JOIN pol.review_decision d ON d.id=x.final_review_decision_id WHERE r.id=${RA}`)[0];
   const rp=await adoptOwner('req',RA,{key:kA,v:2});
@@ -389,7 +429,7 @@ await section('adopt',async ad=>{
 // ================================================================= concurrency (K-4) =================================================================
 const waiting=async()=>(await admin`SELECT count(*)::int n FROM pg_locks l JOIN pg_stat_activity a ON a.pid=l.pid WHERE NOT l.granted AND a.usename=${W}`)[0].n;
 const race=async(first,second,hold=900)=>{
-  const p1=w2.begin(async tx=>{const r=await first(tx);await sleep(hold);return r;});
+  const p1=w2.begin(async tx=>{const r=await first(tx);await sleep(hold);return r;});p1.catch(()=>{});   // handled below; no unhandled rejection if it fails fast
   await sleep(250);const p2=refusal(()=>w3.begin(tx=>second(tx)));await sleep(300);
   const waited=await waiting();
   const [a,b]=await Promise.all([p1.then(r=>r,e=>({error:e?.code?`${e.code}:${e.message}`:String(e?.message)})),p2]);
@@ -410,8 +450,8 @@ await section('concurrency',async cc=>{
   o=await race(tx=>transition('req',r2,{v:1},tx),tx=>review('rev3',r2,{decision:'ACKNOWLEDGE',v:1},tx).then(r=>r.request_status));
   cc.withdraw_then_acknowledge={waited:o.waited>=1,withdraw:o.a.state,acknowledge:o.b,final:await state(r2),
     decisions:(await admin`SELECT count(*)::int n FROM pol.review_decision WHERE request_id=${r2}`)[0].n};
-  // legacy cast_review (final approval) first: WITHDRAW waits on the same request lock, then refused as stale
-  const r3=(await reqAction('req')).request_id;await review('rev1',r3);
+  // legacy cast_review (final approval of a monetary request) first: WITHDRAW waits on the same request lock, then refused as stale
+  const r3=await money('f'.repeat(64));await castReview('rev1',r3);
   o=await race(tx=>castReview('rev2',r3,tx),tx=>transition('req',r3,{v:1},tx).then(r=>r.state));
   cc.cast_review_then_withdraw={waited:o.waited>=1,cast_review:o.a.request_state,withdraw:o.b,final:await state(r3)};
   // double consumption of one review intent: two keys, one adoption
@@ -571,6 +611,9 @@ const EXPECT=[
   ['review.decisions',"ACKNOWLEDGE,APPROVE,APPROVE"],
   ['review.receipts',3],
   ['review.ack_evidence',1],
+  ['review.legacy_cast_review_typed',"23514:typed_request_requires_review_action"],
+  ['review.legacy_cast_review_typed_second',"23514:typed_request_requires_review_action"],
+  ['review.legacy_cast_review_typed_wrote',{"state":"SUBMITTED:1","decisions":0,"receipts":0,"audits":0}],
   ['review.legacy_cast_review',["SUBMITTED","APPROVED"]],
   ['review.legacy_self_review',"23514:the requester cannot review their own request"],
   ['review.owner_self_acknowledge',"23514:review requires an independent, currently authorized reviewer, a pending stage and the exact request binding"],
@@ -588,7 +631,7 @@ const EXPECT=[
   ['transition.stored',{"request":"WITHDRAWN:2","stages":"EXPIRED","row":"WITHDRAW:SUBMITTED:1->WITHDRAWN:2","actor_is_requester":true,"receipt":"TransitionRequest:RECORDED:CR-B02-REQUEST-LIFECYCLE-E/v1"}],
   ['transition.review_after_withdraw',"23514:request_not_reviewable"],
   ['transition.review_after_withdraw_old_version',"40001:stale_expected_version"],
-  ['transition.cast_review_after_withdraw',"23514:review_stage_unavailable"],
+  ['transition.cast_review_after_withdraw',"23514:typed_request_requires_review_action"],
   ['transition.withdraw_again',"23514:request_transition_not_allowed"],
   ['transition.adopt_after_withdraw',"23514:request_withdrawn"],
   ['transition.review_after_window',"23514:review_window_closed"],
@@ -614,10 +657,15 @@ const EXPECT=[
   ['adopt.stale_version',"40001:stale_expected_version"],
   ['adopt.payload_mismatch',"23514:request_payload_mismatch"],
   ['adopt.invalid_key',"23514:adopt_request_invalid"],
+  ['adopt.other_action_writer',"42501:adopt_action_mismatch"],
+  ['adopt.other_action_writer_other_effect',"42501:adopt_action_mismatch"],
+  ['adopt.other_effect_digest',"23514:adopt_effect_digest_mismatch"],
+  ['adopt.other_effect_digest_extra_key',"23514:adopt_effect_digest_mismatch"],
+  ['adopt.binding_refusals_wrote',{"requests":"APPROVED:2,APPROVED:2","receipts":0,"consumptions":0,"effects":0}],
   ['adopt.atomic_failure',"P0001:fixture effect failed"],
   ['adopt.after_failure',{"request":"APPROVED:2","consumptions":0,"receipts":0,"effects":0}],
-  ['adopt.adopted',{"state":"ADOPTED","version":3,"replayed":false,"effects":1}],
-  ['adopt.stored',{"request":"ADOPTED:3","receipt_state":"COMMITTED","receipt_is_target_action":true,"contract_version":"CR-B02-REQUEST-LIFECYCLE-E/adopt.v1","request_ref":true,"committed":true,"occurrence":true,"actor_is_requester":true,"effect_refs_exact":true,"binding":true,"receipt":true,"final_decision":"APPROVE:true","apply_digest":true,"stage_digest_length":64}],
+  ['adopt.adopted',{"state":"ADOPTED","version":3,"replayed":false,"effects":1,"approved_payload":{"n":1,"note":"synthetic note"}}],
+  ['adopt.stored',{"request":"ADOPTED:3","receipt_state":"COMMITTED","receipt_is_target_action":true,"contract_version":"CR-B02-REQUEST-LIFECYCLE-E/adopt.v1","request_ref":true,"committed":true,"occurrence":true,"actor_is_requester":true,"effect_refs_exact":true,"binding":true,"receipt":true,"final_decision":"APPROVE:true","apply_digest":true,"stage_digest_length":64,"apply_digest_binds_action_and_effect":true,"effect_is_approved_payload":true}],
   ['adopt.replay',{"state":"ADOPTED","version":3,"replayed":true,"effects":1,"same_receipt":true,"same_consumption":true}],
   ['adopt.public_replay',{"replayed":true,"state":"ADOPTED","same_receipt":true}],
   ['adopt.same_key_other_payload',"23505:idempotency_key_reused_with_different_payload"],
