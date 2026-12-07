@@ -1,5 +1,5 @@
 // Slice A (migration 048, staff authority core) on real PostgreSQL through an ACTUAL restricted LOGIN role and the real api.* functions.
-// Owner decision C10-DEC-0012 (A–H with conditions; R-01 গ with খ as a setting; H1 closed inside A/C) and the MC04 rulings of 2026-12-07 09:17
+// Owner decision C10-DEC-0013 (A–H with conditions; R-01 গ with খ as a setting; H1 closed inside A/C) and the MC04 rulings of 2026-12-07 09:17
 // (R-02 / R-03 / R-04 / R-05 ACCEPT[-MODIFIED]). Acceptance IDs proven here: FG-01 tenant-owner bootstrap, FG-02 native authority-revision epoch
 // producer, FG-03 GrantAuthority root + bounded delegation, FG-04 RevokeAuthority with descendant cascade, R-05 AddMember, H1 (provider-signed
 // subject binding on every slice-A path; no compatibility-stage bypass).

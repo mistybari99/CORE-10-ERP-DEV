@@ -363,7 +363,7 @@
     "B02-M048-STAFF-AUTHORITY": {
       "scope": "Slice A (migration 048): owner bootstrap in ProvisionTenant, AddMember, GrantAuthority (R-02 reduced), RevokeAuthority with cascade, native authority-revision epoch producer, R-03 interim registry, R-04 graph lock, H1 part",
       "owner": "CLAUDE-B02-LEAD-01",
-      "approval": "C10-DEC-0012",
+      "approval": "C10-DEC-0013",
       "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
       "write_set": [
         "migrations/048_staff_authority.sql",
@@ -391,7 +391,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Slice A (048) independent review, CI at the exact head and merge (C10-DEC-0012); slice D drafting in parallel; then B -> C. G admitted (C10-DEC-0013) but starts only after its section-7 preconditions pass.",
+  "next_ready_task": "Slice A (048) independent review, CI at the exact head and merge (C10-DEC-0013); slice D drafting in parallel; then B -> C. G admitted (C10-DEC-0014) but starts only after its section-7 preconditions pass.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -399,7 +399,7 @@
     "python3 tools/verify.py"
   ],
   "pending": [
-    "Positive action-specific authority: slice A (048) local pending review; scoped resolver (C), proof and independent approval (D/E) under C10-DEC-0012",
+    "Positive action-specific authority: slice A (048) local pending review; scoped resolver (C), proof and independent approval (D/E) under C10-DEC-0013",
     "Remaining B02 DAG workflows, applicable variants and package exit",
     "Owner: whether SetResourceMode needs independent review",
     "Owner: ship the tenant-admin SuspendTenant branch now, or hold it",
@@ -468,39 +468,39 @@
       "B": {
         "proposed_migration": "049",
         "content": "Business hierarchy",
-        "status": "APPROVED_C10_DEC_0012_NOT_STARTED"
+        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       },
       "C": {
         "proposed_migration": "050",
         "content": "Scoped authority and context",
-        "status": "APPROVED_C10_DEC_0012_NOT_STARTED"
+        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       },
       "D": {
         "proposed_migration": "051",
         "content": "Evidence, verification and audit chain",
-        "status": "APPROVED_C10_DEC_0012_IN_PROGRESS_LOCAL_DRAFT",
+        "status": "APPROVED_C10_DEC_0013_IN_PROGRESS_LOCAL_DRAFT",
         "note": "Migration number allocated by the Lead at merge order"
       },
       "E": {
         "proposed_migration": "052",
         "content": "Request lifecycle and typed non-monetary requests",
-        "status": "APPROVED_C10_DEC_0012_NOT_STARTED"
+        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       },
       "F": {
         "proposed_migration": "053",
         "content": "Capability management and method definitions",
-        "status": "APPROVED_C10_DEC_0012_NOT_STARTED"
+        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       },
       "G": {
         "proposed_migration": "054",
         "content": "Configuration engine",
-        "status": "ADMITTED_C10_DEC_0013_LOCAL_SYNTHETIC_PRECONDITIONS_PENDING",
+        "status": "ADMITTED_C10_DEC_0014_LOCAL_SYNTHETIC_PRECONDITIONS_PENDING",
         "note": "Three contracts admitted (ResolveEffectiveConfiguration, PublishConfigurationAssignment, ResetConfigurationAssignment, 0.26r-held-control); SetScopedPresentationPreference stays DEF-B02-08. Starts only after request section 7 preconditions pass and evidence is reported to the Owner (G-4). Pull-forward limited to the six tables in owner_decision_g_rt1."
       },
       "H": {
         "proposed_migration": "055",
         "content": "Quota guard and owned-tenant hold",
-        "status": "APPROVED_C10_DEC_0012_NOT_STARTED"
+        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
       }
     },
     "approval_request": "CR-B02-LEAD-01-FOUNDATION-CLOSURE-APPROVAL-REQUEST-01 (rulings R-01..R-12, Q-1..Q-3; routing RT-1..RT-5)",
@@ -1192,9 +1192,9 @@
     ],
     "engines": "No EN engine claimed implemented. B02 parts partial: EN-43/44/45/47/49/50/51; X3, X4, X7-X9, X11-X16. Nothing: X1, X2 (RT-3, no owning package), X5, X6, X10. NE-04/05/06/07/08/14/15/18/19/20 approval family only; NE-21 -> FND-B02-14; NE-11 -> DEF-B02-04. All EN-01..75, X1..X16, NE-01..21 IDs preserved.",
     "owner_decision": {
-      "id": "C10-DEC-0012",
+      "id": "C10-DEC-0013",
       "answers": "CR-B02-LEAD-01-FOUNDATION-CLOSURE-APPROVAL-REQUEST-01",
-      "verbatim_source": "Owner message in the Lead session, 2026-12-07; paste-ready Decision Book entry Drive 1dhM0r_faI_cwTpVAmjXDMN-9Y-6DsAR5Og6EacTlPv0 (Decision Book itself is not editable by the Lead connector)",
+      "verbatim_source": "Owner message in the Lead session, 2026-12-07; paste-ready Decision Book entry v2 Drive 183liXs4QMCTYl712gd1Hyz9pKRvQNQDmmsQWjWqE6FQ (supersedes the v1 entry 1dhM0r_faI_cwTpVAmjXDMN-9Y-6DsAR5Og6EacTlPv0, which carried C10-DEC-0012; Decision Book itself is not editable by the Lead connector)",
       "authorizes": "Milestones A-F and H, local and synthetic only, each closing its part of H1-H3 (H1->A,C; H2->C,D,E; H3->E,H); migrations 048-055 and one suite per slice (tests/b02-<slice>-postgres.mjs) on the CI allow-list",
       "rulings": {
         "R-01": "\u0997 (\u0996 remains a setting)",
@@ -1210,7 +1210,8 @@
         "G (configuration engine) until MC04 confirms the source files and the Owner approves its admission record",
         "Protected DEV, deploy, B03, real root, paid resources, credentials, schedules"
       ],
-      "execution_order": "A -> B -> C, D in parallel; then E, F, H; at most 3 threads; failing test first, independent review, CI at the exact head"
+      "execution_order": "A -> B -> C, D in parallel; then E, F, H; at most 3 threads; failing test first, independent review, CI at the exact head",
+      "id_history": "Recorded first as C10-DEC-0012; renumbered to C10-DEC-0013 on 2026-12-07 by Owner instruction, because the 00 Workspace Index (written by ChatGPT) assigns C10-DEC-0013 to the A-H decision"
     },
     "mc04_rulings": {
       "source": "Drive 10_AGENT_WORK_REPORTS: 'CORE10 MC04 rulings on Lead technical items | 2026-12-07 09:17' (1QApSu9lPorT1llwX0qxsxMPmfFs1tsaGfke2MOU_glY)",
@@ -1225,7 +1226,7 @@
       }
     },
     "owner_decision_g_rt1": {
-      "id": "C10-DEC-0013 (proposed ID; paste-ready entry Drive 1T_9xF3xamgMxQwPIGVC1Tivao7mzj9lnJ0eVx49BC4s, Decision Book not editable by the Lead connector)",
+      "id": "C10-DEC-0014 (paste-ready entry v2 Drive 1_NnvK-nw5x19s6QKPlWE6z2sHuKLR6pgit61z-XV3pI, superseding v1 1T_9xF3xamgMxQwPIGVC1Tivao7mzj9lnJ0eVx49BC4s; Decision Book not editable by the Lead connector)",
       "answers": "CR-B02-LEAD-01-G-ADMISSION-AND-RT1-APPROVAL-REQUEST-01 (Drive 1eMh4USgISSsowD0cUUKWnPht3RuLnMNYkIIEozvPRjs)",
       "verbatim_sha256": "7834559923940e5bb999f0739a35f8a87b8d0e79e18df8c56c0a9e72e8b1d49c",
       "approved": [
@@ -1252,13 +1253,14 @@
       },
       "lead_verification": {
         "existing_tables": "VERIFIED",
-        "held_registry_sha256": "NOT_VERIFIED_BLOCKED: Drive connector 10 MB download limit; R02 archive 58,141,930 bytes; MC04 value ff70ae02...ecc880 stands as quoted",
+        "held_registry_sha256": "VERIFIED 2026-12-07: Owner-provided verification copy (not a Master) Drive 11N_2MJA3bTBTP2WIODeLYEr0NCB7oNJY, stated byte copy from R02 CP0025; recomputed sha256 ff70ae02c10aa63381433c15bcdb39b5723e065fec097e8a8e48ecce13ecc880, 364626 bytes = MC04 value = 19_EFFECTIVE_CONSUMER_BINDINGS.json /FT09/source_held_registry member_sha256/member_bytes; pinned record /platform_route_candidate sha256 b07ac2b1...0285, 3739 bytes also equal; configuration_controls[0..3] admission HELD_BLUEPRINT_CONTROL_FACADE_NOT_REGISTERED",
         "fe_rows": "VERIFIED: Annex A sheet 1H5jN7N1WDtwka2Oh65Ds4IkonJ6h5iMF-fjl_73Xf6E rows FE-004, FE-039, FE-007, FE-008"
       },
-      "does_not_authorize": "Protected DEV, deploy, B03 admission, real root, paid resources, credentials, schedules"
+      "does_not_authorize": "Protected DEV, deploy, B03 admission, real root, paid resources, credentials, schedules",
+      "id_history": "Recorded first as proposed C10-DEC-0013; renumbered to C10-DEC-0014 on 2026-12-07 by Owner instruction, because the 00 Workspace Index (written by ChatGPT) assigns C10-DEC-0014 to the G/RT-1 decision"
     },
     "rt1_resolution": {
-      "decision": "C10-DEC-0013 RT1-1..RT1-3",
+      "decision": "C10-DEC-0014 RT1-1..RT1-3",
       "b02_exit_wording": "independent tenant lifecycle excluding the REC export/offboarding/migration-receipt branch (C/103 ExportAndOffboard, C/118 RecordMigrationReceipt; T/375, T/376), HELD for B09/B11 re-entry",
       "held_ids": [
         "/103 ExportAndOffboard",
