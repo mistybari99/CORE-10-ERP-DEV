@@ -3693,7 +3693,11 @@
           "api.enforce_effect",
           "api._consume_effect_approval"
         ],
-        "F": [],
+        "F": [
+          "iam.action_registration_state",
+          "api.preview_activation",
+          "pro.preview_basis"
+        ],
         "H": [
           "sas.resource_admission",
           "api.suspend_tenant",
