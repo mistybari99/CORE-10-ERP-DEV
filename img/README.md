@@ -59,7 +59,11 @@ What this means for the work here:
   branch the IMG Lead is the only writer, and only under `img/`. Where a CORE 10 skill or document says otherwise, this README wins
   for this branch.
 - Do not use Google Drive, Supabase, Cloudflare or any other connector; every source you need is in `img/sources/`.
-- Do not change `migrations/`, `governance/`, `tools/`, `tests/`, `src/`, `web/`, `deploy/` or `.github/`.
+- Do not change `migrations/`, `governance/`, `tools/`, `tests/`, `src/`, `web/`, `deploy/` or `.github/` yourself. The only way
+  these paths change here is by merging the canonical branch `ccr-8b686ba2-vitt45` into this branch, one direction only, and only at a
+  commit whose exact-head CI run succeeded. Start by doing that once, so the base includes all merged B02 slices; repeat it when you
+  need a newer base. Never merge this branch into any other branch.
+- The branch name `img/codex-workspace` is an old name for the first commit of this branch. Do not use it.
 - No GitHub workflow, no schedule.
 - Synthetic data only. No real IMG data, no real names or phone numbers, no passwords, keys or tokens.
 - No Supabase, Cloudflare, hosted environment, production, paid service or outside connection.
