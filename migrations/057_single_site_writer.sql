@@ -3,29 +3,33 @@
 --   C10-OWNER-STANDING-2026-12-08-70361b8e188f (a technical correction: the Lead proposes, MC04 rules; no Owner question). Thread contract
 --   K-3: this migration is slice S; it replaces exactly api.create_site (038, before K-3) and api.provision_business_hierarchy (050, slice B).
 --   Nothing in this file refers to its own number or name. Suite: tests/b02-site-writer-postgres.mjs (receipt key site_writer_postgres).
--- Sources: 038_site_and_support_lifecycle.sql:301-340 (api.create_site, never replaced before this migration) and
---   050_business_hierarchy.sql:851-975 (api.provision_business_hierarchy, never replaced before this migration); FG-09 (050:26-29: "written
+-- Sources: 038_site_and_support_lifecycle.sql:301-341 (api.create_site, never replaced before this migration) and
+--   050_business_hierarchy.sql:851-978 (api.provision_business_hierarchy, never replaced before this migration); FG-09 (050:26-29: "written
 --   through the same internal writers as the single commands (no nested public dispatch)").
 --
 -- WHAT THIS CHANGES
 --   * NEW api._create_native_site: the ONLY function body that inserts org.site or a SITE scope (one atomic pair). Private: owner
 --     c10_definer, SECURITY DEFINER, search_path pg_catalog, pg_temp; no EXECUTE for c10_app_writer, c10_app_reader or PUBLIC. It takes only
---     server-minted context from its two callers and rechecks: READ COMMITTED (C1E03), complete context (23514 site_writer_context_missing),
---     an NFC site name (23514 site_name_not_normalized), an allowed authority decision of this tenant and actor for CreateSite or
---     ProvisionBusinessHierarchy (42501 site_writer_authority_not_current), then the per-business lock
+--     server-minted context from its two callers and rechecks: READ COMMITTED (C1E03), the server-minted context present (23514
+--     site_writer_context_missing: tenant, actor, decision, payload hash), an NFC site name (23514 site_name_not_normalized), an allowed
+--     authority decision of this tenant and actor for CreateSite or ProvisionBusinessHierarchy minted in the current transaction (42501
+--     site_writer_authority_not_current), then the per-business lock
 --     (org.lock_business_scopes; K-4: before the clock and the BUSINESS scope are read), a live effective time on the clock read after the
 --     lock (23514 effective_time_not_live), and an ACTIVE same-tenant business whose BUSINESS scope (with its entity and tenant root) is
 --     current and covers the effective time (23503 site_business_not_active_in_tenant). The SITE scope ends with that BUSINESS scope. Site
 --     code uniqueness and every table constraint, RLS policy and the 038 SITE/BUSINESS scope trigger stay as they are.
 --   * api.create_site (CreateSite, public): verbatim 038 except that its per-business lock, clock re-read, BUSINESS scope read and two
---     INSERTs are the helper call (same order, same refusals and messages). Its authorization, payload hash, idempotency lock and replay are
+--     INSERTs are the helper call (same order, same refusals and messages for every public request, a missing request value included). Its authorization, payload hash, idempotency lock and replay are
 --     unchanged.
 --   * api.provision_business_hierarchy (ProvisionBusinessHierarchy, public): verbatim 050 except that its two inline INSERTs per site are
 --     the helper call, with this command's own site idempotency key ('hierarchy:'||occurrence||':'||site_code) and payload hash, as before.
 --     Its validation before the first write, authorization, receipts, audit record and result manifest (built from the written rows) are
 --     unchanged. The helper adds, for these sites, the per-business lock, the live effective time on a later clock read, and the current
---     BUSINESS scope check that CreateSite already had. Disclosed difference: a hierarchy site row's created_at is the helper's clock read
+--     BUSINESS scope check that CreateSite already had. Disclosed differences: (1) a hierarchy site row's created_at is the helper's clock read
 --     after that lock (no longer the command's first clock read); it is not part of the manifest, the receipts or the replay identity.
+--     (2) each site's effective time is rechecked live (5 s, api._live_instant) on that later clock read, after the earlier business, site
+--     and location rows of the same command: a hierarchy whose site insert comes more than 5 s after its effective_from is now refused
+--     23514 effective_time_not_live and rolls back as a whole (the 050 command checked it once at its start).
 --   * Owner, SECURITY DEFINER, search_path and the c10_app_writer grant of both public writers are kept (CREATE OR REPLACE); a fail-closed
 --     self-check below asserts them, the helper's privileges, and that no other function body inserts org.site or a SITE scope.
 --   * No table, column, constraint, trigger, policy, grantable action (K-1), work class (K-5) or support table (K-2) is added or changed.
@@ -40,15 +44,17 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp A
 DECLARE b record; at timestamptz; sid uuid := gen_random_uuid(); scid uuid := gen_random_uuid();
 BEGIN
     PERFORM pol.require_read_committed();
-    IF p_tenant IS NULL OR p_business IS NULL OR p_site_code IS NULL OR p_site_name IS NULL OR p_site_kind IS NULL OR p_actor IS NULL
-       OR p_authority_decision IS NULL OR p_idempotency_key IS NULL OR p_payload_hash IS NULL THEN
+    -- the server-minted context only; a missing request value (business, code, name, kind, key) keeps the refusal the 038 writer gave:
+    -- 23503 site_business_not_active_in_tenant for no business, the table's NOT NULL (23502) for the others
+    IF p_tenant IS NULL OR p_actor IS NULL OR p_authority_decision IS NULL OR p_payload_hash IS NULL THEN
         RAISE EXCEPTION 'site_writer_context_missing' USING ERRCODE='23514'; END IF;
     -- the caller hashed the NFC form; a different stored name would not be the name its payload hash binds
     IF p_site_name IS DISTINCT FROM normalize(p_site_name, NFC) THEN RAISE EXCEPTION 'site_name_not_normalized' USING ERRCODE='23514'; END IF;
-    -- server-minted context only (the calling wrapper's own api._mint): an allowed authority decision of this tenant and this actor for one of
-    -- the two site-creating actions; never a decision of another tenant, actor or action, nor a refusal
+    -- server-minted context only (the calling wrapper's own api._mint in THIS transaction: decided_at is its clock read, never before the
+    -- transaction start): an allowed authority decision of this tenant and this actor for one of the two site-creating actions; never a
+    -- decision of another tenant, actor or action, a refusal, or a decision recorded by an earlier transaction
     IF NOT EXISTS (SELECT FROM iam.scope_decision d WHERE (d.tenant_id,d.id)=(p_tenant,p_authority_decision) AND d.principal_id=p_actor AND d.allowed
-                     AND d.action_key IN ('CreateSite','ProvisionBusinessHierarchy')) THEN
+                     AND d.action_key IN ('CreateSite','ProvisionBusinessHierarchy') AND d.decided_at >= now()) THEN
         RAISE EXCEPTION 'site_writer_authority_not_current' USING ERRCODE='42501'; END IF;
     -- K-4 order: the per-business lock (the lock the SITE/BUSINESS scope trigger and every business scope writer take), THEN the clock
     -- and the BUSINESS scope are read: a concurrent close or delete either committed first (and is seen) or waits for this pair

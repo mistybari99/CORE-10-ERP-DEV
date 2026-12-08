@@ -5324,7 +5324,7 @@
                   "receipt:b02_exit_postgres",
                   "receipt:scoped_authority_postgres",
                   "migrations/057_single_site_writer.sql (api._create_native_site: sole INSERT path of org.site and its SITE scope)",
-                  "tests/b02-site-writer-postgres.mjs#census,direct,composite,collision,negatives,helper,concurrency,rollback,audit",
+                  "tests/b02-site-writer-postgres.mjs#census,direct,composite,collision,negatives,interval,helper,concurrency,rollback,audit",
                   "receipt:site_writer_postgres"
                 ]
               },
@@ -5462,7 +5462,7 @@
                   "tests/b02-business-hierarchy-postgres.mjs#hierarchy",
                   "receipt:business_hierarchy_postgres",
                   "migrations/057_single_site_writer.sql (api._create_native_site: sole INSERT path of org.site and its SITE scope)",
-                  "tests/b02-site-writer-postgres.mjs#census,direct,composite,collision,negatives,helper,concurrency,rollback,audit",
+                  "tests/b02-site-writer-postgres.mjs#census,direct,composite,collision,negatives,interval,helper,concurrency,rollback,audit",
                   "receipt:site_writer_postgres"
                 ],
                 "note": "sites written through api._create_native_site (057), the same helper as CreateSite; the C017 duplicate producer is closed (history in C017)"
@@ -6859,7 +6859,7 @@
                 "state": "PASS",
                 "evidence": [
                   "tests/postgres.py (receipt assembly)",
-                  "tools/b02_gates.py (33 registered receipt keys)",
+                  "tools/b02_gates.py (34 registered receipt keys; 33 before site_writer_postgres)",
                   "governance/B02.json#package_gate.exit.exit_gate_evidence (exact-head CI ids)"
                 ],
                 "held_part": "exact-head CI obtained: b01.yml 48049831733 success at 03669438 (PR #34, merge 85d5005) and 48076252092 success at 58d5f45 (PR #35 candidate), read back by MC04; a CI result never transfers to a changed commit: the corrected evidence head of the MC04 B02 exit readback carries its own exact-head CI, cited in the exit_receipt",
@@ -6886,7 +6886,7 @@
                 "state": "PASS",
                 "evidence": [
                   "migrations/057_single_site_writer.sql",
-                  "tests/b02-site-writer-postgres.mjs#census (one writer of org.site and its SITE scope; fail-first at 056)",
+                  "tests/b02-site-writer-postgres.mjs#census (one writer of org.site and its SITE scope; fail-first at 001-056: two writers, evidence https://drive.google.com/file/d/1Zm3JbBwhg8jRdX9ceov_ZXXikKFml8zd/view (sha256 abcf194cd4605fbb9199c622c5b55f409dbd0ac4ca42ad1ff8039fae90916f22))",
                   "receipt:site_writer_postgres",
                   "tests/b02-profile-activation-postgres.mjs#faithful retire_no_grant,retire_invalid,retire_nothing_written (RetirePack held boundary: refuses, writes nothing)",
                   "receipt:profile_activation_postgres",
@@ -6895,7 +6895,7 @@
                 "history": "HELD with no evidence until the C017 fix and the RetirePack no-write proof; MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: NOT MET, REQUIRE CHANGE BEFORE exit_receipt; earlier reason: FND-B02-22, FND-B02-23, F5, Q-E1, Q-E3 and 26 HELD actions (C008) remain; MC04 final check/Owner exit approval pending",
                 "scope": "admitted synthetic B02 scope only, re-evaluated after the MC04 B02 exit readback corrections; not a global DoD24 PASS and not production acceptance",
                 "held_part": "every branch not admitted in B02 stays HELD with its exact re-entry: FND-B02-22, FND-B02-23, F5, Q-E1, Q-E3, the 24 HELD actions of C008 and the held sub-branches of the EVIDENCED ones (package_gate.exit.held_reentry); none is claimed by this PASS",
-                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: evaluate no mandatory implementation gaps for the admitted synthetic scope only after the C017 fix and the truthful RetirePack held boundary; independent review of this evaluation before the final receipt"
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: evaluate no mandatory implementation gaps for the admitted synthetic scope only after the C017 fix and the truthful RetirePack held boundary; independent review of this evaluation before the final receipt; to be re-confirmed by MC04 at the receipt step on the reviewed corrected head and its exact-head CI"
               },
               {
                 "dod_id": 25,
@@ -6922,7 +6922,7 @@
               "independent non-author reviewer re-runs tests/postgres.py at the exit commit and checks each cited receipt key passes tools/b02_gates.py strict validation",
               "confirm each section#name cited exists in the receipt and asserts the clause (not only a refusal)",
               "confirm held_part items are governance HELD with re-entry (package_gate.exit.held_reentry), else downgrade PASS to HELD",
-              "confirm no N/A is claimed (none here) and the 11 HELD are accepted for B02 exit by MC04/Owner",
+              "confirm no N/A is claimed (none here) and the 10 HELD (11 before the MC04 B02 exit readback re-evaluated row 24) are accepted for B02 exit by MC04 as scope-qualified carries",
               "done: RevokeDevice and faithful ActivateProfile reclassified per MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.2 (C008 history kept)"
             ],
             "state_rule": "PASS = backend synthetic scope with a named test and a registered strict receipt key; a listed held_part is NOT claimed by the PASS; HELD = an uncovered B02 path that stays held (MC04 A3: keep that path HELD or prove it before receipt); production suitability is closed by the standing rules. MC04 B02 exit readback 2026-12-08 section 3.4 accepts this rule: a PASS is package-level evidence for the admitted synthetic backend and the named test/receipt only, never the whole command, all 58 actions, the full feature DoD or production; each held_part stays outside its PASS; the 25/25 source clauses stay applicable and the source status FUTURE_ACCEPTANCE_NOT_CERTIFIED is unchanged"
@@ -7071,7 +7071,7 @@
                 "duplicate_writer": false,
                 "evidence": [
                   "migrations/057_single_site_writer.sql (api._create_native_site; both wrappers call it; its fail-closed DO block refuses any other function body that inserts org.site or a SITE scope)",
-                  "tests/b02-site-writer-postgres.mjs#census (fail-first: two writers at 056; one writer at 057), receipt:site_writer_postgres (strict gate in tools/b02_gates.py; restore census equal)"
+                  "tests/b02-site-writer-postgres.mjs#census (fail-first at 001-056: two writers, api.create_site and api.provision_business_hierarchy, evidence https://drive.google.com/file/d/1Zm3JbBwhg8jRdX9ceov_ZXXikKFml8zd/view (sha256 abcf194cd4605fbb9199c622c5b55f409dbd0ac4ca42ad1ff8039fae90916f22); the same follows from a static scan of 038:336/338 and 050:933/938; one writer at 057), receipt:site_writer_postgres (strict gate in tools/b02_gates.py; restore census equal)"
                 ],
                 "note": "single producer of the CreateSite effect since 057; org.locale_policy initial (_provision_business) vs successor (_publish_locale) is same slice B and intended (R-07)",
                 "duplicate_writer_history": "true until migration 057: migrations/038_site_and_support_lifecycle.sql: api.create_site INSERT INTO org.site + iam.scope_registry SITE | migrations/050_business_hierarchy.sql:933 api.provision_business_hierarchy INSERT INTO org.site + iam.scope_registry SITE inline (not via api.create_site), although its header (lines 26-29) says sites are written 'through the same internal writers as the single commands' | org.site is not in storage-sources support_tables (Master T/291), so no sole_writer record covers it",
@@ -7250,7 +7250,7 @@
             "mc04_exit_ruling": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view",
             "note": "B02 evidence outside the repo, cited; future package traces carry",
             "mc04_exit_readback": "https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit",
-            "readback_note": "MC04 B02 exit readback 2026-12-08: NOT MET until the C017 fix and the record corrections; the corrective delta and the final receipt reference are appended here"
+            "readback_note": "MC04 B02 exit readback 2026-12-08: NOT MET until the C017 fix and the record corrections; the corrective delta reference and the final receipt reference are to be appended here at the receipt step"
           },
           "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
         },
@@ -7618,7 +7618,17 @@
           "EG_re_anchor": "B02-EG-03, B02-EG-05, B02-EG-08 and B02-EG-09 (site-bearing evidence) are re-anchored to the reviewed corrected evidence head in the exit_receipt rebase, older anchors kept as history (a commit cannot cite its own CI)",
           "FE-041_FE-042": "B03 carry changes on the B03 admission branch (PR #37), not B02 exit blockers"
         },
-        "next": "independent review, package_gate exit B02, full strict suite, unit tests, self-test, release rehearsal and exact-head CI on the corrected head; then the receipt candidate is rebased onto it, MC04 bounded readback, readback MET, final receipt review, CI and pure merge; package_exit stays false until then"
+        "next": "independent review, package_gate exit B02, full strict suite, unit tests, self-test, release rehearsal and exact-head CI on the corrected head; then the receipt candidate is rebased onto it, MC04 bounded readback, readback MET, final receipt review, CI and pure merge; package_exit stays false until then",
+        "fail_first": "https://drive.google.com/file/d/1Zm3JbBwhg8jRdX9ceov_ZXXikKFml8zd/view (sha256 abcf194cd4605fbb9199c622c5b55f409dbd0ac4ca42ad1ff8039fae90916f22)",
+        "behaviour_changes_disclosed": [
+          "a hierarchy site row created_at is the helper clock read after the per-business lock (not in the manifest, receipts or replay identity)",
+          "each hierarchy site effective time is rechecked live (5 s) on that later clock read: a hierarchy whose site insert comes more than 5 s after its effective_from is refused 23514 effective_time_not_live and rolls back as a whole",
+          "public CreateSite refusals unchanged, missing request values included (the same cases give the same SQLSTATE and text on 001-056 and 001-057)"
+        ],
+        "coverage_note": "concurrency: same-key CreateSite race, CreateSite racing ARCHIVE of its business, cross-route same-code race; a CreateSite replay racing CloseSite of that same site is not raced in this suite (disclosed for the MC04 readback)",
+        "independent_review": [
+          "round 1 (non-author, read-only) of 55c383b..30e2a6b: 1 must-fix (wrong-scope proof missing), 6 should-fix, 6 nits; all addressed in the following commit (wrong-scope cases on both public writers, request-value refusals kept as 038, decision bound to the current transaction, bounded validity interval case, disclosure of the 5 s per-site recheck, fail-first evidence stored, stale texts, lock-order tokens present)"
+        ]
       }
     }
   }

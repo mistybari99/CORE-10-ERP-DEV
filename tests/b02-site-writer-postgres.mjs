@@ -3,7 +3,7 @@
 // Run on real PostgreSQL through an ACTUAL restricted LOGIN role (a member of c10_app_writer) and the real api.* functions.
 // What it proves (receipt key site_writer_postgres):
 //   census       exactly one function body inserts org.site and exactly one inserts a SITE scope, and it is the same private writer
-//                api._create_native_site; both public writers (CreateSite C/?, ProvisionBusinessHierarchy C/291) call it; owner, SECURITY
+//                api._create_native_site; both public writers (CreateSite C/13, ProvisionBusinessHierarchy C/291) call it; owner, SECURITY
 //                DEFINER, pinned search_path; no app writer / app reader / PUBLIC EXECUTE on the helper; no direct table privilege; K-4 order
 //                inside the helper (per-business lock -> clock -> BUSINESS scope read -> INSERT) and in both wrappers (their own locks first).
 //   direct       CreateSite: one site + one SITE scope (entity, business, interval of the current BUSINESS scope); same-key replay returns the
@@ -11,9 +11,13 @@
 //   composite    ProvisionBusinessHierarchy with two sites: each site has exactly one SITE scope; this command's own site idempotency key and
 //                payload hash; the result manifest lists exactly the written rows; replay returns the first receipt.
 //   collision    the same site_code across the two routes refuses (23505), sequentially and concurrently; one row per code.
-//   negatives    wrong tenant business, no grant, stale and future effective time, paused business, archived business (BUSINESS scope ended).
+//   negatives    wrong tenant business, wrong scope (another tenant's root, an unknown scope, a BUSINESS scope that does not cover the
+//                business) on both public writers, no grant, stale and future effective time, paused business, archived business (BUSINESS
+//                scope ended); a missing request value keeps the refusal the 038 writer gave (the same cases run unchanged on 001-056).
+//   interval     a SITE scope takes a bounded BUSINESS valid_to (fixture bound, rolled back).
 //   helper       called as c10_definer with forged context: missing context, non-NFC name, authority decision of another tenant / actor /
-//                action / a refused decision, REPEATABLE READ, stale time, other tenant business: refused and nothing written.
+//                action / a refused decision / a decision recorded by an earlier transaction, REPEATABLE READ, stale time, other tenant
+//                business: refused and nothing written.
 //   concurrency  same-key CreateSite race (one row, one replay); CreateSite racing ARCHIVE of its business (never both; no SITE scope
 //                outlives its BUSINESS scope); cross-route same code race.
 //   rollback     a fault after the site pair inside ProvisionBusinessHierarchy, and a fault on the SITE scope insert inside CreateSite: no
@@ -106,7 +110,7 @@ for(const t of ['review','recon','legal'])fx[t]=await fA.seedEvidence(A.T,A.R,ol
 fx.legalB=await fA.seedEvidence(B.T,B.R,old,{key:'sw-legalb-'+run,body:JSON.stringify({sw:'legalb',run})});
 ENT=(await entity('owner',A,{key:key('le'),evidence:fx.legal.artifact})).entity_id;
 ENTB=(await entity('bowner',B,{key:key('le'),evidence:fx.legalB.artifact})).entity_id;
-for(const t of ['main','race','paused','archived','arch_race'])biz[t]=(await business('owner',A,{entity:ENT,key:key('b-'+t),name:'Synthetic '+t})).business_id;
+for(const t of ['main','race','paused','archived','arch_race','bounded'])biz[t]=(await business('owner',A,{entity:ENT,key:key('b-'+t),name:'Synthetic '+t})).business_id;
 biz.b=(await business('bowner',B,{entity:ENTB,key:key('b-b')})).business_id;
 
 // ================================================================= census =================================================================
@@ -128,15 +132,19 @@ await section('census',async c=>{
   c.direct_site_insert=await refusal(()=>w`INSERT INTO org.site (id) VALUES (${uuid()})`);
   c.direct_scope_insert=await refusal(()=>w`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,valid_from) VALUES (${uuid()},${A.T},'SITE',now())`);
   // K-4 order in the helper and in both wrappers (positions in the function body)
+  // every token present (strpos>0) and in order
   const [o]=await admin`SELECT
-      strpos(h.prosrc,'pol.require_read_committed()') < strpos(h.prosrc,'org.lock_business_scopes(p_tenant, p_business)')
+      strpos(h.prosrc,'pol.require_read_committed()')>0
+      AND strpos(h.prosrc,'pol.require_read_committed()') < strpos(h.prosrc,'org.lock_business_scopes(p_tenant, p_business)')
       AND strpos(h.prosrc,'org.lock_business_scopes(p_tenant, p_business)') < strpos(h.prosrc,'at := clock_timestamp()')
       AND strpos(h.prosrc,'at := clock_timestamp()') < strpos(h.prosrc,'api._live_instant(p_effective_from, at)')
       AND strpos(h.prosrc,'api._live_instant(p_effective_from, at)') < strpos(h.prosrc,'FROM iam.scope_registry r')
       AND strpos(h.prosrc,'FROM iam.scope_registry r') < strpos(h.prosrc,'INSERT INTO org.site') helper,
-      strpos(c.prosrc,'api._mint(') < strpos(c.prosrc,'pg_advisory_xact_lock(hashtextextended(''org.site:''')
+      strpos(c.prosrc,'api._mint(')>0
+      AND strpos(c.prosrc,'api._mint(') < strpos(c.prosrc,'pg_advisory_xact_lock(hashtextextended(''org.site:''')
       AND strpos(c.prosrc,'pg_advisory_xact_lock(hashtextextended(''org.site:''') < strpos(c.prosrc,'api._create_native_site(') create_site,
-      strpos(y.prosrc,'pol.take_authority_barrier(p_tenant)') < strpos(y.prosrc,'org.entity_scope:')
+      strpos(y.prosrc,'pol.take_authority_barrier(p_tenant)')>0
+      AND strpos(y.prosrc,'pol.take_authority_barrier(p_tenant)') < strpos(y.prosrc,'org.entity_scope:')
       AND strpos(y.prosrc,'org.entity_scope:') < strpos(y.prosrc,'sas.resource_admission(')
       AND strpos(y.prosrc,'sas.resource_admission(') < strpos(y.prosrc,'api._provision_business(')
       AND strpos(y.prosrc,'api._provision_business(') < strpos(y.prosrc,'api._create_native_site(') hierarchy
@@ -214,7 +222,37 @@ await section('negatives',async n=>{
   n.hierarchy_stale=await refusal(async()=>hierarchy('owner',A,await withDigest(H({key:'sw-hs-'+run,bkey:'hs',at:new Date(Date.now()-60_000),
     sites:[{site_code:'N-8-'+run,site_name:'Stale',site_kind:'SHOP',locations:[]}]}))));
   n.hierarchy_no_grant=await refusal(async()=>hierarchy('staff',A,await withDigest(H({key:'sw-hn-'+run,bkey:'hn',sites:[{site_code:'N-9-'+run,site_name:'No grant',site_kind:'SHOP',locations:[]}]}))));
+  // wrong scope on both public writers (MC04 readback 3.1 "wrong tenant/scope/actor")
+  const raceScope=(await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='BUSINESS' AND business_id=${biz.race}`)[0].id;
+  n.other_tenant_scope=await refusal(()=>createSite('owner',{...A,R:B.R},{business:biz.main,code:'N-10-'+run,key:key('site')}));
+  n.unknown_scope=await refusal(()=>createSite('owner',{...A,R:uuid()},{business:biz.main,code:'N-11-'+run,key:key('site')}));
+  n.scope_not_covering_business=await refusal(()=>createSite('owner',{...A,R:raceScope},{business:biz.main,code:'N-12-'+run,key:key('site')}));
+  n.hierarchy_other_tenant_scope=await refusal(async()=>hierarchy('owner',{...A,R:B.R},await withDigest(H({key:'sw-ht-'+run,bkey:'ht',sites:[{site_code:'N-13-'+run,site_name:'Other scope',site_kind:'SHOP',locations:[]}]}))));
+  n.hierarchy_unknown_scope=await refusal(async()=>hierarchy('owner',{...A,R:uuid()},await withDigest(H({key:'sw-hu-'+run,bkey:'hu',sites:[{site_code:'N-14-'+run,site_name:'Unknown scope',site_kind:'SHOP',locations:[]}]}))));
+  n.hierarchy_scope_not_root=await refusal(async()=>hierarchy('owner',{...A,R:raceScope},await withDigest(H({key:'sw-hr-'+run,bkey:'hr',sites:[{site_code:'N-15-'+run,site_name:'Business scope',site_kind:'SHOP',locations:[]}]}))));
+  // a missing request value: the refusal of the 038 writer (this section runs unchanged on 001-056 for the comparison)
+  const raw=(o)=>w`SELECT * FROM api.create_site(${S('owner')},${A.T}::uuid,${A.R}::uuid,${o.business}::uuid,${o.name},${o.kind},${live()}::timestamptz,${o.code},${o.key})`;
+  const ok={business:biz.main,name:'Synthetic Site',kind:'SHOP',code:'N-16-'+run};
+  n.null_business=await refusal(()=>raw({...ok,business:null,key:key('site')}));
+  n.null_name=await refusal(()=>raw({...ok,name:null,key:key('site')}));
+  n.null_kind=await refusal(()=>raw({...ok,kind:null,key:key('site')}));
+  n.null_code=await refusal(()=>raw({...ok,code:null,key:key('site')}));
+  n.null_key=await refusal(()=>raw({...ok,key:null}));
   n.written=(await admin`SELECT count(*)::int n FROM org.site WHERE site_code LIKE ${'N-%-'+run}`)[0].n;
+});
+
+// ================================================================= interval (bounded BUSINESS scope) =======================================
+await section('interval',async v=>{
+  // no native writer gives an ACTIVE business a future end; the fixture bounds one site-less business scope (as postgres, rolled back)
+  v.bounded=await rolledBack(async tx=>{
+    const [b]=await tx`UPDATE iam.scope_registry SET valid_to=date_trunc('second',now())+interval '30 days'
+      WHERE tenant_id=${A.T} AND scope_kind='BUSINESS' AND business_id=${biz.bounded} RETURNING valid_to`;
+    await tx.unsafe('SET LOCAL ROLE '+W);
+    const r=(await tx`SELECT * FROM api.create_site(${S('owner')},${A.T}::uuid,${A.R}::uuid,${biz.bounded}::uuid,'Bounded','SHOP',${live()}::timestamptz,${'V-1-'+run},${key('site')})`)[0];
+    await tx`RESET ROLE`;
+    const [x]=await tx`SELECT valid_to=${b.valid_to}::timestamptz same_end, valid_to IS NOT NULL bounded FROM iam.scope_registry WHERE id=${r.site_scope_id}`;
+    return {site_scope_ends_with_business:x.same_end,bounded:x.bounded};});
+  v.after=(await admin`SELECT count(*)::int n FROM org.site WHERE site_code=${'V-1-'+run}`)[0].n;
 });
 
 // ================================================================= helper (forged context, as c10_definer) ================================
@@ -245,6 +283,8 @@ await section('helper',async h=>{
   h.stale_time=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','CreateSite');return call(tx,{actor:m.actor_id,decision:m.authority_decision_id,at:new Date(Date.now()-60_000)});});
   h.other_tenant_business=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','CreateSite');return call(tx,{actor:m.actor_id,decision:m.authority_decision_id,business:biz.b});});
   h.decision_tenant_mismatch=await asDefiner(async(tx,mint)=>{const m=await mint(B,'bowner','CreateSite');return call(tx,{tenant:B.T,business:biz.main,actor:m.actor_id,decision:m.authority_decision_id});});
+  h.earlier_transaction_decision=await asDefiner(async tx=>{const [d]=await tx`SELECT actor_id,authority_decision_id FROM org.site WHERE tenant_id=${A.T} AND site_code=${'D-1-'+run}`;
+    return call(tx,{actor:d.actor_id,decision:d.authority_decision_id});});
   h.repeatable_read=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','CreateSite');return call(tx,{actor:m.actor_id,decision:m.authority_decision_id});},'REPEATABLE READ');
 });
 
@@ -271,6 +311,7 @@ await section('concurrency',async c=>{
 await section('rollback',async r=>{
   const req=await withDigest(H({key:'sw-rb-'+run,bkey:'rb',sites:[{site_code:'R-1-'+run,site_name:'Rollback',site_kind:'SHOP',locations:[{location_code:'R-ROOM',location_kind:'STORE_ROOM'}]}]}));
   const before=(await admin`SELECT count(*)::int n FROM aud.audit_record WHERE tenant_id=${A.T}`)[0].n;
+  const siteScopesBefore=(await admin`SELECT count(*)::int n FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE'`)[0].n;
   r.hierarchy_fault_after_site=await rolledBack(async tx=>{
     await tx`CREATE FUNCTION pg_temp.sw_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected fault after site pair' USING ERRCODE='P0001'; END $$`;
     await tx`CREATE TRIGGER sw_fault BEFORE INSERT ON org.location FOR EACH ROW EXECUTE FUNCTION pg_temp.sw_fault()`;
@@ -278,7 +319,7 @@ await section('rollback',async r=>{
     const e=await refusal(()=>tx.savepoint(sp=>sp`SELECT * FROM api.provision_business_hierarchy(${S('owner')},${A.T}::uuid,${A.R}::uuid,${tx.json(req)}::jsonb)`));
     await tx`RESET ROLE`;
     const [n]=await tx`SELECT (SELECT count(*) FROM org.site WHERE site_code=${'R-1-'+run})::int sites,
-      (SELECT count(*) FROM iam.scope_registry s JOIN org.business b ON b.id=s.business_id WHERE b.setup_key LIKE ${'sw-rb-'+run+':%'})::int scopes,
+      (SELECT count(*) FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE')::int-${siteScopesBefore}::int scopes,
       (SELECT count(*) FROM org.business WHERE setup_key LIKE ${'sw-rb-'+run+':%'})::int businesses,
       (SELECT count(*) FROM org.hierarchy_setup_receipt WHERE setup_key=${'sw-rb-'+run})::int receipts,
       (SELECT count(*) FROM aud.audit_record WHERE tenant_id=${A.T})::int audit`;
@@ -330,7 +371,15 @@ const EXPECTED={
     stale_effective:'23514:effective_time_not_live',future_effective:'23514:effective_time_not_live',
     paused_business:'23503:site_business_not_active_in_tenant',archived_business:'23503:site_business_not_active_in_tenant',
     unknown_business:'23503:site_business_not_active_in_tenant',hierarchy_stale:'23514:effective_time_not_live',
-    hierarchy_no_grant:'42501:authority held',written:0},
+    hierarchy_no_grant:'42501:authority held',
+    other_tenant_scope:'42501:authority held',unknown_scope:'42501:authority held',scope_not_covering_business:'42501:authority held',
+    hierarchy_other_tenant_scope:'42501:authority held',hierarchy_unknown_scope:'42501:authority held',hierarchy_scope_not_root:'42501:authority held',
+    null_business:'23503:site_business_not_active_in_tenant',
+    null_name:'23502:null value in column "name" of relation "site" violates not-null constraint',
+    null_kind:'23502:null value in column "site_kind" of relation "site" violates not-null constraint',
+    null_code:'23502:null value in column "site_code" of relation "site" violates not-null constraint',
+    null_key:'23502:null value in column "idempotency_key" of relation "site" violates not-null constraint',written:0},
+  interval:{bounded:{site_scope_ends_with_business:true,bounded:true},after:0},
   helper:{positive:{refusal:'OK',written:1},
     missing_context:{refusal:'23514:site_writer_context_missing',written:0},not_nfc:{refusal:'23514:site_name_not_normalized',written:0},
     forged_decision:{refusal:'42501:site_writer_authority_not_current',written:0},other_tenant_decision:{refusal:'42501:site_writer_authority_not_current',written:0},
@@ -338,6 +387,7 @@ const EXPECTED={
     refused_decision:{refusal:'42501:site_writer_authority_not_current',written:0},stale_time:{refusal:'23514:effective_time_not_live',written:0},
     other_tenant_business:{refusal:'23503:site_business_not_active_in_tenant',written:0},
     decision_tenant_mismatch:{refusal:'23503:site_business_not_active_in_tenant',written:0},
+    earlier_transaction_decision:{refusal:'42501:site_writer_authority_not_current',written:0},
     repeatable_read:{refusal:RC,written:0}},
   concurrency:{same_key:['OK','REPLAYED'],same_key_rows:1,archive_race:[true,true,true,true,true],orphan_site_scopes:0,sites_without_scope:0},
   rollback:{hierarchy_fault_after_site:{refusal:'P0001:injected fault after site pair',sites:0,scopes:0,businesses:0,receipts:0,audit_unchanged:true},
