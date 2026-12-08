@@ -433,7 +433,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Merged in number order: package gate (PR #23), thread contracts (PR #24), D 049 (PR #22), B 050 (PR #25), C 051 (PR #26, d07c813), E 052 (PR #27, a02ab6a), F 053 (PR #28, 14d5a84), H 054 (PR #29, 288fdca). Next: G 055 partial start (Owner 2026-12-08) is implemented and independently reviewed on branch claude/b02-slice-g (design frozen after two reviews; code review round 2 slice GO); exact-head CI and merge. EnableTracking commit HELD (re-entry before B04 admission, TR-01..TR-08 of mc04_rulings_2026_12_08); four DefineAttribute branches HELD with named B03 re-entries (S3a, S3b). Then Q-E2 (mc04_rulings_2026_12_08): the exact delta is prepared (Drive doc 1KrAzO3vjKmaXo_7hd_Qpx81wEQ43ICObFsX6VO1VFuE); its placement (migration name 056 and one test path) waits for the Owner; Part B (plan price as native basis) goes to MC04. Then the B02 exit reconciliation (package gate fixed-state records; DAP-R1/R2 with evidence for every before-B02-exit register row, including C029 and FND-B02-22; F5 HELD with its MC04 re-entry). B03 stays design-only until B02 exit and a separate Owner admission.",
+  "next_ready_task": "All B02 slices are merged in number order: package gate (PR #23), thread contracts (PR #24), D 049 (PR #22), B 050 (PR #25), C 051 (PR #26), E 052 (PR #27), F 053 (PR #28), H 054 (PR #29), G 055 (PR #30, with the release-check fix PR #31), Q-E2 056 Part A and Part B (PR #32, 19857ec). Next: this exit record (package_gate.exit) merged with python3 tools/package_gate.py exit B02 PASS and exact-head CI success, then the Drive B02 exit packet, the MC04 final check and exit_receipt under the Owner standing instruction of 2026-12-08 item 4 (Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f). B03 stays design-only until B02 exit and its own admission.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -708,6 +708,48 @@
       "mc04_questions": "Q-E1, Q-E2, Q-E3 and Q-H1 went to MC04 (ChatGPT); H and G did not wait for them (Owner condition 2). Rulings arrived 2026-12-08 10:14 Asia/Dhaka: foundation_closure_register.mc04_rulings_2026_12_08.",
       "not_authorized": "Protected DEV, deploy, B03 admission, real root, paid resources, credentials or schedules: none."
     },
+    "owner_decision_b02_exit_path_2026_12_08": {
+      "record": "Owner instruction 2026-12-08 (B02 exit final path), recorded verbatim by the Lead (sha256 d2760d233a8fde74d79d59d5ff42462590a1413d04d1a2b8133c652b94c1181d of the UTF-8 text without a trailing newline)",
+      "owner_verbatim": "B02 exit-এর চূড়ান্ত পথ। এর বাইরে নতুন কাজ বা পূর্ণ review নয়; একসাথে যতটা সম্ভব চালাও।\n\nOwner-এর দুটো সিদ্ধান্ত (verbatim রেকর্ড করো):\n(ক) Q-E2-এর delta যাবে নতুন একটা migration 056 আর তার নিজের suite-এ। এই দুটো ফাইলের নাম তুমি ঠিক করবে, রেকর্ড করবে, আর CI allow-list-এ শুধু এই দুটো যোগ হবে। G (055) অপরিবর্তিত থাকবে।\n(খ) F5 (OWNED_EMPIRE security/operational hold) B02 exit-এ HELD থাকবে। re-entry: প্রথম owned-tenant hold/resume বা আসল operational activation-এর আগে, যেটা আগে আসে (MC04 Q-H1 রায় অনুযায়ী)।\n\nকাজ:\n১. G (055): independent review → exact-head CI → merge। কিছু যোগ করবে না।\n২. Q-E2 (056): Part A এখনই, failing-first; একবার independent review, তারপর exact-head CI, তারপর merge। Part B (subscription-এর basis) শুধু MC04 O-2/O-3 ACCEPT করলে; REJECT করলে Part A একাই যাবে আর subscription transition HELD হবে।\n৩. Exit রেকর্ড, এক commit-এ: governance/B02.json package_gate.exit-এ ৯টা exit_gate_evidence (b02-exit-postgres.mjs সহ বিদ্যমান suite), ৮টা workflow, আর ৭৪টা held_reentry (fixed state, reason, re_entry); downstream_admission_preconditions-এর ২২টা gate-A record-এর অবস্থা প্রমাণসহ (DAP-R1)। যেখানে \"HELD\" শব্দ শুধু লেখায় আছে কিন্তু আসলে HELD নয় (যেমন next_ready_task, thread_contracts), সেখানে CLOSED-এর প্রমাণ দাও অথবা লেখাটা ঠিক করো। রেকর্ডগুলোর একবার হালকা review, checklist ধরে।\n৪. শেষে `python3 tools/package_gate.py exit B02` exact head-এ PASS আর CI success হতে হবে। তারপর Drive-এ একটা B02 exit packet: সহজ বাংলায় B02 কী দিল, কী HELD আর কবে খুলবে; বাকি তালিকা governance/B03.json-এ বহন করার প্রস্তুতি (DAP-R2), কিন্তু B03 admission নয়। MC04-এর একবার চূড়ান্ত যাচাই, তারপর Owner-এর অনুমোদন, তারপর exit_receipt।\n\nনিয়ম: কোনো review দুই দফার বেশি নয়। নতুন Owner প্রশ্ন শুধু সত্যিকারের নতুন বড় বিষয় হলে, আর সেটাও শেষের packet-এ একসাথে। প্রতিটা merge-এর পর Drive checkpoint দেবে। Protected DEV, deploy, B03 admission বা code, আসল root, টাকা খরচ, credential বা schedule — কোনোটাই নয়।",
+      "decision_ka_qe2": {
+        "decision": "The Q-E2 delta (mc04_rulings_2026_12_08/Q-E2) goes into a new migration 056 with its own suite; the CI allow-list adds only these two files; G (055) stays unchanged.",
+        "files_named_by_lead": [
+          "migrations/056_effect_basis_hold.sql",
+          "tests/b02-effect-basis-postgres.mjs"
+        ],
+        "k3": "slice Q owns migration 056; api.enforce_effect and api._consume_effect_approval pass from E (052, merged) to Q by K-3 handover",
+        "scope": "Part A now, failing first, one independent review, exact-head CI, merge. Part B (subscription effect basis) only if MC04 accepts O-2/O-3; if rejected, Part A alone and TransitionPlatformSubscription stays HELD."
+      },
+      "decision_kha_f5": {
+        "decision": "F5 (OWNED_EMPIRE security/operational hold, FND-B02-26 / H-45-3) stays HELD at B02 exit.",
+        "reentry": "before the first owned-tenant hold/resume or real operational activation, whichever comes first (MC04 Q-H1 ruling)"
+      },
+      "not_authorized": "Protected DEV, deploy, B03 admission or code, real root, paid resources, credentials or schedules: none. No review beyond two rounds; any new Owner question only in the final exit packet."
+    },
+    "owner_standing_instruction_2026_12_08": {
+      "record": "Owner standing instruction 2026-12-08, recorded verbatim by the Lead (sha256 70361b8e188f2b995872e9fe372153c0dbc0b346cea9ae03d18388f5e11d74cd of the UTF-8 owner_verbatim text without a trailing newline). Decision ID: C10-OWNER-STANDING-2026-12-08-70361b8e188f. Where this repeats an earlier decision it is the same decision, not a new one.",
+      "owner_verbatim": "কোনো কিছুর তথ্য দিতে পারবো না, সব কিছু দেওয়া আছে। কোনো কিছুর জন্য তো অপশন দিয়ে লক করা যাবে না। সিদ্ধান্ত যখনই লাগবে তখন ওই সিদ্ধান্ত যেটার জন্য থাকবে ওইটাও থাকবে, উল্টোটাও থাকবে। আমি বাস্তব লাইফে যেটা ব্যবহার করবো সেটাই, ঠিক আছে? কোনো ধরনের আমি সিদ্ধান্ত দেবো না, কোনো কিছুর জন্য আর যেন না আটকায়।",
+      "application_as_given_by_owner": [
+        "1. No question to the Owner for a business value or preference. Every such choice is a configurable setting with both directions available; no value is invented; until a value is set the safest default applies. B03 OD-A1..A6 follow the same rule.",
+        "2. Mandatory rules (security, tenant isolation, true accounting, independent approval where required, provenance, protected information) are never optional.",
+        "3. Technical and ordering decisions: the Lead proposes, MC04 rules; no Owner vote is needed. Q-E2 goes into 056; F5 stays on hold (the existing record owner_decision_b02_exit_path_2026_12_08.decision_kha_f5 and its re-entry record in package_gate.exit).",
+        "4. Package exit and the next admission: package gate PASS, exact-head CI success and MC04 verification together make this instruction the Owner's approval (the A6 Decision ID is this record's Decision ID). The Owner is only informed, in plain Bengali.",
+        "5. Not opened by this instruction: Protected DEV or hosted, deploy, production, real data, spending money, credentials, schedules, the real root."
+      ],
+      "g055_sequence_deviation": "G 055 PR #30 was merged at 3041d78 after the exact-head CI of 9618c27 had failed (run 47998930776: release rehearsal failure; run 48002181486: dispatch identity failure on the fix head before the dispatch branch was aligned). Recorded as a sequence deviation. Fix 513348f: exact-head CI 48002240213 success, independent review GO, merged as PR #31 (2bc1889) only after the conclusion was checked. From now on no merge without the Lead itself checking the CI conclusion is success.",
+      "img_boundary": "IMG is built by a separate IMG Lead session on branch img/workspace (img/ only). The B02 Lead does not touch or merge img/workspace and does not touch img/codex-workspace (old name). When IMG is READY_FOR_INTEGRATION and verified by the Claude analyst, the Lead places it in the correct package by the rules (number, review, CI)."
+    },
+    "owner_decision_b03_prebuild_branch_2026_12_08": {
+      "record": "Owner instruction 2026-12-08 (B03 pre-build branch), recorded verbatim by the Lead (sha256 9b636454ef8de6708b233d18cb24baf16b010559989c2485ac1716d27e7ba65e of the UTF-8 owner_verbatim text without a trailing newline).",
+      "owner_verbatim": "B03 এখনই আলাদাভাবে বানিয়ে রাখার জন্য branch b03/workspace তৈরি হয়েছে (2bc1889 থেকে; শুধু b03/ ফোল্ডার)। একটা আলাদা Claude Code session (B03 pre-build thread) সেখানে কাজ করবে, তোমার B03 design-only bundle-এর slice ক্রম আর তোমার build-thread নিয়ম মেনে: প্রতি slice-এ একটা migration আর একটা suite, shared ফাইলের বদল handoff patch হিসেবে। migration নম্বর 057 থেকে সাময়িক, কারণ 056 তোমার Q-E2-এর জন্য। তুমি ওই branch ছোঁবে না। B02 exit আর B03 admission gate PASS হলে slice-এর পর slice ওর handoff নিয়ে independent review, exact-head CI আর merge করবে; B03 নতুন করে আবার বানাবে না। তোমার B02 exit-এর কাজ আগের মতোই চলবে।",
+      "lead_reading": [
+        "Branch b03/workspace (from 2bc1889, b03/ folder only) is worked by a separate B03 pre-build thread, following the slice order of the Lead's B03 design-only bundle and the build-thread rules: one migration and one suite per slice, shared-file changes as handoff patches.",
+        "Its migration numbers from 057 are provisional; 056 is Q-E2 (merged as PR #32).",
+        "The B02 Lead does not touch b03/workspace.",
+        "Only after B02 exit and a B03 admission gate PASS does the Lead take its handoffs slice by slice through independent review, exact-head CI and merge; the Lead does not rebuild B03 from scratch.",
+        "This instruction admits nothing for B03 now; B02 exit work continues unchanged."
+      ]
+    },
     "mc04_rulings_2026_12_08": {
         "record": "MC04 bounded technical rulings, 2026-12-08 10:14 Asia/Dhaka (Drive doc 1rXInFhC9ohs5ET6yeDNuGQ9dK2WuXhzJiLzUVluhKco). Read against base 14d5a84; the rulings admit nothing (no implementation, migration allocation, B02 exit certification, package admission or new C10-DEC ID). Recorded by the Lead; the rulings are summarised, the source is the Drive document.",
         "Q-E1": {
@@ -718,7 +760,14 @@
         "Q-E2": {
           "ruling": "REJECT option (b): a caller-supplied amount, even capped, is not an effect basis. Option (a): with no real native effect-basis producer and no exact qualified approval/apply basis, HELD 55000 before any effect or committed receipt; (c) only where the single owning writer derives amount, currency and digest server-side from durable native facts in its locked transaction.",
           "repo_state_at_288fdca": "NOT YET MET: api.enforce_effect (035; K-3 owner E 052, merged) is still callable by c10_app_writer with a caller-supplied amount and can return PERMITTED_BELOW_THRESHOLD. Existing remediation, quorum and enforcement tests that expect ALLOW from a caller amount must prove HELD instead.",
-          "next": "Lead prepares the exact delta (inventory, classification, SQL, test flips, fail-first tests from the ruling's list). It changes a merged slice-E function, so it needs a forward migration: a migration number beyond 055 or a K-3 handover is an Owner decision (standing rule; the ruling repeats that bounded approval comes first). No H3 PASS for the affected path until then."
+          "next": "Lead prepares the exact delta (inventory, classification, SQL, test flips, fail-first tests from the ruling's list). It changes a merged slice-E function, so it needs a forward migration: a migration number beyond 055 or a K-3 handover is an Owner decision (standing rule; the ruling repeats that bounded approval comes first). No H3 PASS for the affected path until then.",
+          "part_b_ruling": {
+            "record": "CORE10 MC04 ruling Q-E2 Part B and support-table review | 2026-12-08 12:06 Asia/Dhaka (Drive doc 1sJCr8kO1ZGk2Jmjp7zSbxNW1HjFLXP7XW2OAin5c6QI). Recorded by the Lead; the source is the Drive document.",
+            "disposition": "ACCEPT conditional",
+            "conditions": "O-2 native basis = the exact digest-bound, published, immutable sas.plan_version price and currency (FREE 0; PROPOSE_PAID the PAID_CANDIDATE declared price), never monthly_cost, payload, caller amount, rounding or fallback; O-3 same-tenant binding of tenant, subscription, expected version, transition and exact plan version under the existing locks, cross-tenant or unpublished sources fail closed, exception only for this P6 binding; O-8 canonical decimal up to 6 fractional digits (trim_scale drops trailing zeros only), 7-8 fractional or more than 18 integer digits C1E01 INPUT_INVALID, exact currency; private consumer with no app EXECUTE; one transaction; K-3 handover H -> Q of api.transition_platform_subscription",
+            "repo_state": "Implemented in migration 056 (Part B: api._consume_native_effect_approval, api.transition_platform_subscription) with fail-first tests in tests/b02-effect-basis-postgres.mjs; K-3 handover H -> Q recorded under thread_contracts.K-3.handover.",
+            "support_tables": "The 34 support-table rulings of the same document are design-only (no repository work) and are carried to the B02 exit packet."
+          }
         },
         "Q-E3": {
           "ruling": "ACCEPT-MODIFIED: the one typed CR-B02-REQUEST-LIFECYCLE-E/adopt.v1 branch in ops.command_receipt (no second receipt table); effect refs and result only from the actual owning native writer, atomic with the receipt, consumption, ADOPTED state and audit.",
@@ -3802,13 +3851,29 @@
         "052": "E",
         "053": "F",
         "054": "H",
-        "055": "G"
+        "055": "G",
+        "056": "Q"
       },
       "handover": {
         "pol.require_native_request": {
           "from": "E",
           "to": "F",
           "reason": "Lead amendment 2026-12-08: E (052) merged first (PR #27, a02ab6a); slice F (053) continues the same function in number order for FND-B02-20 (RegisterRuleDefinition must not be forced to the APPROVAL family). A function keeps one owner otherwise; two owners are refused without this entry (tools/b02_gates.py _k3_owner_sets, self-test handover cases)."
+        },
+        "api.enforce_effect": {
+          "from": "E",
+          "to": "Q",
+          "reason": "Owner decision 2026-12-08 (owner_decision_b02_exit_path_2026_12_08, ka): the MC04 Q-E2 delta goes into migration 056 (slice Q) after E (052) merged"
+        },
+        "api._consume_effect_approval": {
+          "from": "E",
+          "to": "Q",
+          "reason": "Owner decision 2026-12-08 (owner_decision_b02_exit_path_2026_12_08, ka): the MC04 Q-E2 delta goes into migration 056 (slice Q) after E (052) merged"
+        },
+        "api.transition_platform_subscription": {
+          "from": "H",
+          "to": "Q",
+          "reason": "Lead-approved exact K-3 handover 2026-12-08 under the MC04 Q-E2 Part B ruling (ACCEPT conditional, Drive doc 1sJCr8kO1ZGk2Jmjp7zSbxNW1HjFLXP7XW2OAin5c6QI): H (054) merged first; migration 056 (slice Q) replaces this one function so the writer derives its effect basis (plan price and currency) and consumes the approval through api._consume_native_effect_approval"
         }
       },
       "may_replace": {
@@ -3863,7 +3928,12 @@
           "api.consent_platform_support",
           "api.withdraw_platform_support_consent"
         ],
-        "G": []
+        "G": [],
+        "Q": [
+          "api.enforce_effect",
+          "api._consume_effect_approval",
+          "api.transition_platform_subscription"
+        ]
       }
     },
     "K-4": {
@@ -3910,5 +3980,1100 @@
       }
     ],
     "not_authorized": "This record admits nothing: no B03 admission, Build GO, migration number for B03, Protected DEV, deploy, real root, paid resource, credential or schedule. The full B03 plan is prepared later, while C, F and G run (Owner 2026-12-08)."
+  },
+  "package_gate": {
+    "exit": {
+      "record": "B02 exit record, Owner instruction 2026-12-08 item 3 (owner_decision_b02_exit_path_2026_12_08), drafted for CLAUDE-B02-LEAD-01 in one commit. It admits nothing: package_exit stays false until MC04 final check, Owner approval and exit_receipt.",
+      "counts": {
+        "exit_gate_evidence": 9,
+        "workflows": 8,
+        "held_reentry": 87,
+        "held_items_read_by_gate": 84,
+        "held_reentry_after_056": 3,
+        "carried_records_gate_a": 22
+      },
+      "count_note": "The Owner instruction names 74 held_reentry entries; tools/package_gate.py exit B02 reads 84 HELD items at this commit (85 before the exit record; next_ready_task was reworded because it parks nothing). Prose items whose HELD names a value or another record carry CLOSED with evidence. 3 further records are written against names that migration 056 touches: ActivateProfile SUPERSEDE and TransitionCapabilityAssignment stay parked; TransitionPlatformSubscription is parked only for its four paid branches (Part B gives the FREE and approved PROPOSE_PAID branches their native basis).",
+      "depends_on_merge": "Both merges are done and the records are reconciled: G 055 as PR #30 (3041d78; its exact-head CI 47998930776 had failed, recorded as a sequence deviation) with the release-check fix PR #31 (2bc1889, exact-head CI 48002240213 success); Q-E2 056 (Part A and Part B) as PR #32 (19857ec, reviewed head 9a1f05c, exact-head CI 48012787671 success).",
+      "exit_gate_evidence": {
+        "B02-EG-01": {
+          "part": "Owner direct vs staff delegated",
+          "evidence": [
+            "tests/b02-staff-authority-postgres.mjs#bootstrap (first owner direct grants inside ProvisionTenant), GrantAuthority root grant and bounded delegation, RevokeAuthority cascade (FG-01, FG-03, FG-04)",
+            "tests/b02-scoped-authority-postgres.mjs#delegation below the tenant root: exact scope only, DENY at the scope or an ancestor wins, a deny-only parent never delegates (FND-B02-11)",
+            "migrations/048_staff_authority.sql",
+            "migrations/051_scoped_authority.sql",
+            "tests/postgres.py#receipt keys staff_authority_postgres, scoped_authority_postgres",
+            "tools/b02_gates.py#strict receipt gates of both keys"
+          ],
+          "receipt_keys": [
+            "staff_authority_postgres",
+            "scoped_authority_postgres"
+          ],
+          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+        },
+        "B02-EG-02": {
+          "part": "revocation",
+          "evidence": [
+            "tests/b02-staff-authority-postgres.mjs#RevokeAuthority with descendant cascade, revoke vs delegation and reader vs revoke races (FG-04, R-04)",
+            "tests/b02-support-site-close-postgres.mjs#RevokeSupport: explicit, immediate, final, idempotent, audited",
+            "tests/b02-exit-postgres.mjs#support access ends with the tenant, the scope or the granter authority",
+            "tests/b02-guards-postgres.mjs#RevokeDevice advances the replay epoch (AP-02)",
+            "tests/postgres.py#receipt keys staff_authority_postgres, support_site_close_postgres, b02_exit_postgres, guards_postgres"
+          ],
+          "receipt_keys": [
+            "staff_authority_postgres",
+            "support_site_close_postgres",
+            "b02_exit_postgres",
+            "guards_postgres"
+          ],
+          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+        },
+        "B02-EG-03": {
+          "part": "cross-tenant read/write negative",
+          "evidence": [
+            "tests/b02-isolation-guard-postgres.mjs#default deny, forged marker, cross-scope use, leakage probes on restricted roles",
+            "tests/b02-exit-postgres.mjs#CreateSite cross_tenant_business refused 23503 through an actual restricted role",
+            "tests/b02-evidence-verification-postgres.mjs#tenant RLS context of the audit chain and evidence (H2 part D)",
+            "tests/postgres.py#checks cross-tenant FK, forced RLS, deny direct SQL; receipt keys isolation_guard_postgres, b02_exit_postgres, evidence_verification_postgres"
+          ],
+          "receipt_keys": [
+            "isolation_guard_postgres",
+            "b02_exit_postgres",
+            "evidence_verification_postgres"
+          ],
+          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+        },
+        "B02-EG-04": {
+          "part": "profile activation preview",
+          "evidence": [
+            "tests/b02-profile-activation-postgres.mjs#PreviewActivation, preview_stale on catalog or setting change, exact-release PASS activation (B-15)",
+            "tests/b02-capability-method-postgres.mjs#C/105 PreviewActivation diff against the ACTIVE plan, no effect (FND-B02-21)",
+            "migrations/043_pack_catalog_and_profile_activation.sql",
+            "migrations/053_capability_and_method_definitions.sql",
+            "tests/postgres.py#receipt keys profile_activation_postgres, capability_method_postgres"
+          ],
+          "receipt_keys": [
+            "profile_activation_postgres",
+            "capability_method_postgres"
+          ],
+          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+        },
+        "B02-EG-05": {
+          "part": "support expiry",
+          "evidence": [
+            "tests/b02-exit-postgres.mjs#GrantSupport bounded expiry: past_expiry and over_72_hours refused, EXPIRED grant gives no access against the database clock, expiry cannot be extended",
+            "tests/b02-support-site-close-postgres.mjs#D1 REVERSIBLE/TERMINAL support lifecycle, pause, close and revoke end access",
+            "migrations/038_site_and_support_lifecycle.sql#GrantSupport",
+            "tests/postgres.py#receipt keys b02_exit_postgres, support_site_close_postgres, support_platform_branch_postgres"
+          ],
+          "receipt_keys": [
+            "b02_exit_postgres",
+            "support_site_close_postgres",
+            "support_platform_branch_postgres"
+          ],
+          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+        },
+        "B02-EG-06": {
+          "part": "tenant suspension",
+          "evidence": [
+            "tests/b02-tenant-suspension-postgres.mjs#SuspendTenant / ResumeTenant: platform branch and the tenant-administrator branch as built in 045 (not tenant-grantable, Owner Q-1), support effects, review independence, entitlement re-check, no revival, concurrency",
+            "migrations/045_tenant_suspension.sql",
+            "tests/postgres.py#receipt key tenant_suspension_postgres"
+          ],
+          "receipt_keys": [
+            "tenant_suspension_postgres"
+          ],
+          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+        },
+        "B02-EG-07": {
+          "part": "quota guard",
+          "evidence": [
+            "tests/b02-guards-postgres.mjs#F4: per-action work class registry, admission in every K-3 writer, UNAVAILABLE holds MANDATORY work, CONTROL never throttled, unregistered action refused",
+            "tests/b02-resource-mode-postgres.mjs#hard quota, unknown or stale never zero, thresholds on the actual quota",
+            "migrations/054_guards.sql",
+            "migrations/046_resource_budget_and_mode.sql",
+            "tests/postgres.py#receipt keys guards_postgres, resource_mode_postgres"
+          ],
+          "receipt_keys": [
+            "guards_postgres",
+            "resource_mode_postgres"
+          ],
+          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+        },
+        "B02-EG-08": {
+          "part": "no implicit IMG inheritance",
+          "evidence": [
+            "tests/b02-exit-postgres.mjs#a new tenant sees no scope, authority, site, support access or data of a synthetic IMG tenant that has a site and a support grant",
+            "tests/b02-isolation-guard-postgres.mjs#synthetic authority resolves only under its own live marker",
+            "tests/postgres.py#receipt keys b02_exit_postgres, isolation_guard_postgres"
+          ],
+          "receipt_keys": [
+            "b02_exit_postgres",
+            "isolation_guard_postgres"
+          ],
+          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+        },
+        "B02-EG-09": {
+          "part": "certify own empire independent of commercial billing and full independent tenant lifecycle on synthetic data",
+          "evidence": [
+            "tests/owned-provisioning-postgres.mjs#OWNED_EMPIRE provisioning: certified portfolio membership, OWNED_FULL entitlements with no plan version (no commercial billing), immutable receipts, restore",
+            "tests/b02-commercial-lifecycle-postgres.mjs#INDEPENDENT ProvisionTenant behind the synthetic lane, PublishPlatformPlan, FREE subscription lifecycle; paid branches refused",
+            "tests/b02-tenant-suspension-postgres.mjs#COMMERCIAL suspension and resume of an INDEPENDENT tenant, lapsed term; platform suspension of an OWNED tenant refused",
+            "tests/b02-profile-activation-postgres.mjs#ledger_or_grant_side_effects: platform_billing_rows 0",
+            "governance/B02.json#foundation_closure_register.rt1_resolution: C10-DEC-0014 RT1 excludes the REC export/offboarding/migration-receipt branch (C/103, C/118), parked for B09/B11 in package_gate.exit.held_reentry",
+            "tests/postgres.py#receipt keys owned_provisioning_postgres, commercial_lifecycle_postgres, tenant_suspension_postgres, profile_activation_postgres"
+          ],
+          "receipt_keys": [
+            "owned_provisioning_postgres",
+            "commercial_lifecycle_postgres",
+            "tenant_suspension_postgres",
+            "profile_activation_postgres"
+          ],
+          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+        }
+      },
+      "workflows": {
+        "WF-SETUP": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Owner B02, packages B02/B03. The B02 steps are built and tested on real PostgreSQL: ProvisionTenant with first-owner bootstrap (048), PublishPlatformPlan and TransitionPlatformSubscription FREE (044), ComposeProfile/PreviewActivation/ActivateProfile (043/049/053), ProvisionLegalEntity/ProvisionBusiness/ConfigureLocation/ProvisionBusinessHierarchy (050), CreateSite (038), RegisterRuleDefinition (053), PublishPolicy. The opening steps StageOpening and ApproveOpening belong to B03, so the workflow cannot run end to end in B02. Master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json (selected source, status PLANNED_NOT_RUN; end-to-end proof is B10)",
+          "re_entry": "B03 admission: StageOpening and ApproveOpening (B03) complete the workflow; end-to-end proof in B10",
+          "evidence": [
+            "tests/b02-staff-authority-postgres.mjs",
+            "tests/b02-business-hierarchy-postgres.mjs",
+            "tests/b02-commercial-lifecycle-postgres.mjs",
+            "tests/b02-profile-activation-postgres.mjs",
+            "tests/b02-exit-postgres.mjs"
+          ]
+        },
+        "WF-SITE-PAUSE": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Owner B02, packages B02/B07. The B02 steps PauseSite and ResumeSite (038, with CloseSite and D1 support effects in 042) are built and tested; the read step ReadScopedProjection is B07. Master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json (selected source, status PLANNED_NOT_RUN; end-to-end proof is B10)",
+          "re_entry": "B07 admission: ReadScopedProjection (B07) completes the workflow; end-to-end proof in B10",
+          "evidence": [
+            "tests/b02-exit-postgres.mjs",
+            "tests/b02-support-site-close-postgres.mjs",
+            "migrations/038_site_and_support_lifecycle.sql",
+            "migrations/042_support_revocation_and_site_scope_close.sql"
+          ]
+        },
+        "WF-GROUP": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Owner B02, packages B02/B04/B07. The B02 step ChangeGroup with org.reporting_group and org.group_membership is not built: register row DEF-B02-01 (safe defer candidate; nothing references these tables). DefineConsolidationPerimeter, MatchIntercompany and GenerateConsolidatedClose are B04, ReadScopedProjection is B07. Master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json (selected source, status PLANNED_NOT_RUN; end-to-end proof is B10)",
+          "re_entry": "WF-GROUP admission or B04 DefineConsolidationPerimeter, whichever comes first (DEF-B02-01 re-entry trigger)"
+        },
+        "WF-CLOSE": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Owner B04, packages B02/B04/B07. The only B02 step, ResolveDiscrepancy, is built and tested (049, slice D); ManageCashShift, RecordCashHandover, RecordCount and ClosePeriod are B04 and ReadScopedProjection is B07. Master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json (selected source, status PLANNED_NOT_RUN; end-to-end proof is B10)",
+          "re_entry": "B04 admission (owner package B04); end-to-end proof in B10",
+          "evidence": [
+            "tests/b02-evidence-verification-postgres.mjs",
+            "migrations/049_evidence_verification_audit.sql"
+          ]
+        },
+        "WF-COUNT": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Owner B04, packages B02/B04/B07. The only B02 step, AssignIndependentCheck, is built and tested (049, slice D); RecordCount and ApproveCountAdjustment are B04 and ReadScopedProjection is B07. Master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json (selected source, status PLANNED_NOT_RUN; end-to-end proof is B10)",
+          "re_entry": "B04 admission (owner package B04); end-to-end proof in B10",
+          "evidence": [
+            "tests/b02-evidence-verification-postgres.mjs",
+            "migrations/049_evidence_verification_audit.sql"
+          ]
+        },
+        "WF-QUALITY": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Owner B04, packages B02/B04. The only B02 step, RecordEvidence (PASS/FAIL bound to aud.release_identity), is built and tested (049, slice D); RecordInspection, PlaceQualityHold and ReleaseQuality are B04. Master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json (selected source, status PLANNED_NOT_RUN; end-to-end proof is B10)",
+          "re_entry": "B04 admission (owner package B04); end-to-end proof in B10",
+          "evidence": [
+            "tests/b02-evidence-verification-postgres.mjs",
+            "migrations/049_evidence_verification_audit.sql"
+          ]
+        },
+        "WF-CONTINUITY": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Owner B06, packages B02/B06. The only B02 step, GrantAuthority (root and bounded, scoped delegation with expiry), is built and tested (048, 051); AssignCoverage is B06. Master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json (selected source, status PLANNED_NOT_RUN; end-to-end proof is B10)",
+          "re_entry": "B06 admission (owner package B06); end-to-end proof in B10",
+          "evidence": [
+            "tests/b02-staff-authority-postgres.mjs",
+            "tests/b02-scoped-authority-postgres.mjs"
+          ]
+        },
+        "WF-OPS-GUIDE": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Owner B07, packages B02/B07. The only B02 step, PublishPolicy (approved effective policy versions), is in place (ACTIVE_COMMITTED in the foundation register); GenerateGuide is B07. Master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json (selected source, status PLANNED_NOT_RUN; end-to-end proof is B10)",
+          "re_entry": "B07 admission (owner package B07, GenerateGuide); end-to-end proof in B10",
+          "evidence": [
+            "tests/policy-lifecycle-postgres.mjs",
+            "governance/B02.json#foundation_closure_register.actions PublishPolicy ACTIVE_COMMITTED"
+          ]
+        }
+      },
+      "held_reentry": {
+        "All business writers until their exact dependencies pass": {
+          "state": "HELD",
+          "reason": "Top-level hold of the B02 governance: a business writer runs only when its exact dependencies (admitted parents, approvals, evidence) pass.",
+          "re_entry": "Per writer, at the package gate that admits it (tools/package_gate.py admission of B03..B12) once its exact dependencies pass"
+        },
+        "C023": {
+          "state": "HELD",
+          "reason": "Register OPEN_LINKED_APPROVAL_SUBSET; RESIDUAL_HELD_IF_UNAPPROVED (configuration controls). Publish/ResetConfigurationAssignment, CreateImpactPreview and the historical view refuse 55000; FND-B02-22 is not closed by G (055 header).",
+          "re_entry": "B03/B04 applicable family, B07 full SIM (register C023)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "C024": {
+          "state": "HELD",
+          "reason": "Register OPEN_LINKED_APPROVAL_SUBSET; RESIDUAL_HELD_IF_UNAPPROVED. H1 closed for slice A and C writers; H3 E part: migration 056 (PR #32, 19857ec) refuses 55000 in the public api.enforce_effect and api._consume_effect_approval without a native effect basis; only TransitionPlatformSubscription has its native basis (Part B), its paid branches still refused.",
+          "re_entry": "B02 exit; B04 money (register C024): before the first B04 money writer, a native effect basis derived server-side by the owning writer (MC04 Q-E2 option c)",
+          "evidence": [
+            "migrations/048_staff_authority.sql",
+            "migrations/051_scoped_authority.sql"
+          ]
+        },
+        "Downstream B03–B12 package gates": {
+          "state": "HELD",
+          "reason": "B03..B12 are not admitted; B02 exit admits nothing (Owner 2026-12-08: no B03 admission).",
+          "re_entry": "Each package at its own admission check (tools/package_gate.py admission) and a separate Owner admission; B03 not before the B02 exit_receipt"
+        },
+        "External activation, production, paid services, protected IMG and PaperOps remain separately governed": {
+          "state": "HELD",
+          "reason": "Top-level hold: external activation, production, paid services, protected IMG and PaperOps are outside B02 (synthetic, local only).",
+          "re_entry": "Master 14_RELEASE_AND_HOLD_GATES: G-EXTERNAL (separate consent, verified terms, sandbox proof), G-RELEASE (production), G-PAID (Owner approval of price, plan and scope), G-IMG (separate Owner authorization and parity evidence), G-PAPER (PaperOps certification if requested)"
+        },
+        "FE-001": {
+          "state": "HELD",
+          "reason": "Register FE disposition HELD PROPOSED / OPEN_LINKED_APPROVAL. RT-2 franchise route: AP-01 [A] keeps the franchise actions parked; no B02 writer of this table exists and no B02 consumer reads it.",
+          "re_entry": "B03 admitted parent before first applicable B02 consumer (or exact approved later route below) (register FE-001)",
+          "decision_id": "C10-DEC-0015"
+        },
+        "FE-002": {
+          "state": "HELD",
+          "reason": "Register FE disposition HELD PROPOSED / OPEN_LINKED_APPROVAL. RT-2 franchise route: AP-01 [A] keeps the franchise actions parked; no B02 writer of this table exists and no B02 consumer reads it.",
+          "re_entry": "B03 admitted parent before first applicable B02 consumer (or exact approved later route below) (register FE-002)",
+          "decision_id": "C10-DEC-0015"
+        },
+        "FE-003": {
+          "state": "HELD",
+          "reason": "Register FE disposition HELD PROPOSED / OPEN_LINKED_APPROVAL. RT-2 franchise route: AP-01 [A] keeps the franchise actions parked; no B02 writer of this table exists and no B02 consumer reads it.",
+          "re_entry": "B03 admitted parent before first applicable B02 consumer (or exact approved later route below) (register FE-003)",
+          "decision_id": "C10-DEC-0015"
+        },
+        "FE-005": {
+          "state": "HELD",
+          "reason": "Register FE disposition HELD PROPOSED / OPEN_LINKED_APPROVAL. RT-2 franchise route: AP-01 [A] keeps the franchise actions parked; no B02 writer of this table exists and no B02 consumer reads it.",
+          "re_entry": "B07 admitted parent before first applicable B02 consumer (or exact approved later route below) (register FE-005)",
+          "decision_id": "C10-DEC-0015"
+        },
+        "FE-006": {
+          "state": "HELD",
+          "reason": "Register FE disposition HELD PROPOSED / OPEN_LINKED_APPROVAL. RT-2 franchise route: AP-01 [A] keeps the franchise actions parked; no B02 writer of this table exists and no B02 consumer reads it.",
+          "re_entry": "B07 admitted parent before first applicable B02 consumer (or exact approved later route below) (register FE-006)",
+          "decision_id": "C10-DEC-0015"
+        },
+        "FE-007": {
+          "state": "HELD",
+          "reason": "Register FE disposition HELD PROPOSED / OPEN_LINKED_APPROVAL. RT1 (C10-DEC-0014): the REC export/offboarding/migration-receipt branch is excluded from the B02 exit and parked for B09/B11.",
+          "re_entry": "B09 admitted parent before first applicable B02 consumer (or exact approved later route below) (register FE-007)",
+          "decision_id": "C10-DEC-0014"
+        },
+        "FE-008": {
+          "state": "HELD",
+          "reason": "Register FE disposition HELD PROPOSED / OPEN_LINKED_APPROVAL. RT1 (C10-DEC-0014): the REC export/offboarding/migration-receipt branch is excluded from the B02 exit and parked for B09/B11.",
+          "re_entry": "B09 admitted parent before first applicable B02 consumer (or exact approved later route below) (register FE-008)",
+          "decision_id": "C10-DEC-0014"
+        },
+        "b02_exit_required_foundations": {
+          "state": "CLOSED",
+          "evidence": [
+            "migrations/054_guards.sql",
+            "tests/b02-guards-postgres.mjs",
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs",
+            "governance/B02.json#foundation_closure_register.owner_decision_g_partial_start_2026_12_08",
+            "note: the rule itself; both required tables are built and tested, the four parked DefineAttribute branches are covered by the Owner decision G partial start (decision_2_b02_exit); re-check after the G merge"
+          ]
+        },
+        "b02_exit_required_foundations.tables.0": {
+          "state": "CLOSED",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs",
+            "governance/B02.json#foundation_closure_register.owner_decision_g_partial_start_2026_12_08",
+            "note: pol.attribute_schema built (055), written by api.define_attribute for its admitted cases and tested (configuration_engine_postgres); its four parked branches have their own records; re-check after the G merge"
+          ]
+        },
+        "b02_exit_required_foundations.tables.1": {
+          "state": "CLOSED",
+          "evidence": [
+            "migrations/054_guards.sql",
+            "tests/b02-guards-postgres.mjs",
+            "note: iam.enrolled_device merged in PR #29 (288fdca), exact-head CI 47984876609; the text says not HELD"
+          ]
+        },
+        "downstream_admission_preconditions.before_b02_exit": {
+          "state": "CLOSED",
+          "evidence": [
+            "tools/b02_gates.py#check_downstream_preconditions",
+            "governance/B02.json#package_gate.exit.carried_records",
+            "note: the note uses held in the sense of kept in one group; the 22 gate-A rows have their status in package_gate.exit.carried_records"
+          ]
+        },
+        "foundation_closure_register.actions.35:ChangeEntitlement": {
+          "state": "HELD",
+          "reason": "B-14: no selected executor applies a future-effective plan change; 044 refuses 55000 (renewal onto another plan version, scheduled change).",
+          "re_entry": "When an executor for future-effective plan changes is selected and admitted by Owner decision (B-14 keeps it refused until then); paid plans also need G-PAID",
+          "evidence": [
+            "migrations/044_platform_commercial_lifecycle.sql"
+          ]
+        },
+        "foundation_closure_register.actions.54:IssuePlatformInvoice": {
+          "state": "HELD",
+          "reason": "ACTIVATION_HELD (B-8/B-9, FIN/PAY): no issuer binding or commercial activation review writer is admitted; NO_PAYABLE plans answer NOT_APPLICABLE, every other branch refuses 55000.",
+          "re_entry": "Master 14_RELEASE_AND_HOLD_GATES G-PAID: explicit Owner approval of price, plan and scope, no auto-upgrade; B-8/B-9 issuer binding and FIN/PAY parents (B04)",
+          "evidence": [
+            "migrations/044_platform_commercial_lifecycle.sql",
+            "tests/b02-commercial-lifecycle-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.actions.55:RecordPlatformSettlement": {
+          "state": "HELD",
+          "reason": "ACTIVATION_HELD (B-8/B-9): paid, manual and provider settlement refused 55000 with the lanes OFF and ON.",
+          "re_entry": "Master 14_RELEASE_AND_HOLD_GATES G-PAID: explicit Owner approval of price, plan and scope, no auto-upgrade; provider settlement also G-EXTERNAL",
+          "evidence": [
+            "migrations/044_platform_commercial_lifecycle.sql",
+            "tests/b02-commercial-lifecycle-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.actions.57:TransitionActivationLane": {
+          "state": "HELD",
+          "reason": "ACTIVATION_HELD (registered basis): only the B-1 synthetic-only lane producer exists; a real lane has no admitted executable producer (55000).",
+          "re_entry": "Per lane at its release gate (Master 14_RELEASE_AND_HOLD_GATES: G-PAID for PAID_INFRA/COMMERCIAL_BILLING, G-EXTERNAL for PROVIDER, G-IMG for IMG_BRIDGE, G-RELEASE for operation) with a registered basis",
+          "evidence": [
+            "migrations/044_platform_commercial_lifecycle.sql",
+            "tests/b02-commercial-lifecycle-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.foundation_required_now.21:FND-B02-22": {
+          "state": "HELD",
+          "reason": "FOUNDATION_REQUIRED_NOW, milestone G: configuration assignment control (Publish/ResetConfigurationAssignment) refuses 55000 before authority; pol.configuration_assignment_event exists with FE-004 (preview_id) to sim.impact_preview; 055 header flags it as not closed by G.",
+          "re_entry": "B03/B04 applicable family, B07 full SIM (register C023, R-12); CreateImpactPreview with B07 (FE-004 PULL_FORWARD)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.mc04_rulings.applied": {
+          "state": "HELD",
+          "reason": "R-04 is proven in 048 (graph lock and concurrency sections). R-02 residual: GrantAuthority narrowing beyond the reduced slice (amount/currency, record or field paths) is refused with the full request preserved.",
+          "re_entry": "With ResolveScope amount/currency (H3: a native effect basis per MC04 Q-E2 option c) and record/field paths when their owning records are admitted (B03 and later)",
+          "evidence": [
+            "migrations/048_staff_authority.sql",
+            "tests/b02-staff-authority-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.mc04_rulings_2026_12_08.Q-E1": {
+          "state": "HELD",
+          "reason": "Q-E1 interim (c): the FND-B02-18 TransitionCapabilityAssignment path refuses 55000; the governed append-only successor of the iam.grantable_action row is the technical direction only.",
+          "re_entry": "When the exact Q-E1 successor delta is independently reviewed and admitted in an authorized write set (mc04_rulings_2026_12_08.Q-E1 interim)"
+        },
+        "foundation_closure_register.mc04_rulings_2026_12_08.Q-E2": {
+          "state": "HELD",
+          "reason": "Q-E2 option (a): migration 056 (migrations/056_effect_basis_hold.sql, suite tests/b02-effect-basis-postgres.mjs; slice Q, K-3 handovers E to Q and H to Q), merged as PR #32 (merge 19857ec, reviewed head 9a1f05c, exact-head CI 48012787671 success). api.enforce_effect and api._consume_effect_approval refuse 55000 with no native effect basis; ActivateProfile SUPERSEDE and TransitionCapabilityAssignment stay parked. TransitionPlatformSubscription has its native basis (Part B).",
+          "re_entry": "Q-E2 option (c) for every other owning writer: the single owning writer derives amount, currency and digest server-side from durable native facts in its locked transaction"
+        },
+        "foundation_closure_register.mc04_rulings_2026_12_08.Q-E3": {
+          "state": "HELD",
+          "reason": "Q-E3: public AdoptRequest has no owning handler; fresh adoption refuses until an owning writer is admitted (052 matches the ruling).",
+          "re_entry": "When an owning writer is admitted for the adoption (mc04_rulings_2026_12_08.Q-E3)",
+          "evidence": [
+            "migrations/052_request_lifecycle.sql",
+            "tests/b02-request-lifecycle-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.mc04_rulings_2026_12_08.Q-H1": {
+          "state": "HELD",
+          "reason": "Q-H1: F5 OWNED_EMPIRE security/operational hold fails closed in B02; no capability, policy-family or portfolio-owner authority inferred; F5 is not a b02_exit_required_foundations table.",
+          "re_entry": "before the first owned-tenant hold/resume or real operational activation, whichever comes first (Owner decision 2026-12-08 kha, MC04 Q-H1 ruling)"
+        },
+        "foundation_closure_register.mc04_rulings_2026_12_08.tracking": {
+          "state": "HELD",
+          "reason": "EnableTracking commit refuses 55000 PREVIEW_CHAIN_HELD before any native tracking-version write, committed receipt or approval consumption; the Owner G-4 Option A stands.",
+          "re_entry": "TR-01..TR-08 (source/selection, qualified formula genesis, native source snapshot, read-only preview chain, acceptance, native commit, downstream B04 gate, release evidence) all pass before B04 admission is requested",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.A.disclosures": {
+          "state": "CLOSED",
+          "evidence": [
+            "migrations/051_scoped_authority.sql",
+            "tests/b02-scoped-authority-postgres.mjs",
+            "note: D-2 (lower scopes until slice C) is lifted by 051 (GrantAuthority accepts a scope below the root, PR #26); D-8 describes refusal behaviour, not a parked item"
+          ]
+        },
+        "foundation_closure_register.milestones.C": {
+          "state": "CLOSED",
+          "evidence": [
+            "migrations/051_scoped_authority.sql",
+            "tests/b02-staff-authority-postgres.mjs",
+            "note: k3_may_replace text: the D-2 refusal was re-pinned to COMMITTED; the parked parts of C have their own records (milestones.C.held)"
+          ]
+        },
+        "foundation_closure_register.milestones.C.held.0:R-08 ancestor-scope inheritance: switch present, OFF, fail closed; any other value refused (55000) until MC04 decides": {
+          "state": "HELD",
+          "reason": "R-08 ancestor-scope inheritance: the switch exists, is OFF (Owner R-08 = ga, switch OFF at start) and fails closed; any other value refuses 55000.",
+          "re_entry": "When MC04 decides R-08 inheritance ON and the delta is reviewed and admitted (milestones.C.held: until MC04 decides)",
+          "evidence": [
+            "migrations/051_scoped_authority.sql",
+            "tests/b02-scoped-authority-postgres.mjs"
+          ],
+          "decision_id": "C10-DEC-0013"
+        },
+        "foundation_closure_register.milestones.C.held.1:ResolveScope with amount/currency, record or field paths": {
+          "state": "HELD",
+          "reason": "ResolveScope answers UNRESOLVED_CURRENCY for capped grants (H3) and does not resolve record or field paths.",
+          "re_entry": "Amount/currency with a native effect basis (MC04 Q-E2 option c, B04 money); record and field paths when their owning records are admitted (B03 and later)",
+          "evidence": [
+            "tests/b02-scoped-authority-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.C.held.2:the H1 compatibility stage on the eight older writers (034-050 _prove/_mint still require a TENANT-scope membership)": {
+          "state": "HELD",
+          "reason": "H1 compatibility stage: the eight older writers (034-050 _prove/_mint) still require a TENANT-scope membership (fail closed: no below-root authority for them).",
+          "re_entry": "Before any of the eight older writers must accept a below-root scoped grant: a K-3-owned replacement of api._prove/api._mint, reviewed and admitted",
+          "evidence": [
+            "migrations/051_scoped_authority.sql"
+          ]
+        },
+        "foundation_closure_register.milestones.D.b15": {
+          "state": "CLOSED",
+          "evidence": [
+            "migrations/049_evidence_verification_audit.sql#section 9b",
+            "tests/b02-profile-activation-postgres.mjs",
+            "note: B-15 exact-release activation delivered; a release tie refuses activation (fail closed), recorded as residual risk"
+          ]
+        },
+        "foundation_closure_register.milestones.E.k1_actions.held:public AdoptRequest (no owning handler; Q-E3), the TransitionRequest RETURN branch, FND-B02-18 and the H3 E part (Q-E1, Q-E2)": {
+          "state": "HELD",
+          "reason": "Slice E parked parts: public AdoptRequest (Q-E3), TransitionRequest RETURN branch, FND-B02-18 (Q-E1) and the H3 E part (Q-E2, migration 056).",
+          "re_entry": "AdoptRequest when an owning writer is admitted (Q-E3); FND-B02-18 when the Q-E1 successor delta is admitted; H3 by Q-E2 option (c); RETURN with its own reviewed delta",
+          "evidence": [
+            "migrations/052_request_lifecycle.sql",
+            "tests/b02-request-lifecycle-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.F.held.0:RegisterCapability and the method family in any database without a live synthetic marker (B-2)": {
+          "state": "HELD",
+          "reason": "B-2: pol.capability CHECK(false) stays for every non-synthetic row; RegisterCapability works only under a live synthetic marker.",
+          "re_entry": "When real root trust exists (R-11: operational roots keep CHECK(false) until then) and the Owner admits it (G-RELEASE)",
+          "evidence": [
+            "migrations/053_capability_and_method_definitions.sql",
+            "tests/b02-capability-method-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.F.held.1:keys with no selected schema, held capabilities (A-01.01, E-10.02, G-02.05, I-06.07) and provider/paid keys": {
+          "state": "HELD",
+          "reason": "Keys with no selected schema, the held capabilities A-01.01, E-10.02, G-02.05, I-06.07 and provider/paid keys are refused by RegisterCapability.",
+          "re_entry": "Per key when its schema is selected and admitted; provider keys at G-EXTERNAL, paid keys at G-PAID (Master 14_RELEASE_AND_HOLD_GATES)",
+          "evidence": [
+            "tests/b02-capability-method-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.F.held.2:screens and roles in the preview diff (no registry binds them to a plan)": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "PreviewActivation diff shows capabilities only; no registry binds screens and roles to a plan in B02.",
+          "re_entry": "When a registry binding screens and roles to a plan is admitted (workspace layout DEF-B02-03 with B07 guides)",
+          "evidence": [
+            "tests/b02-capability-method-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.F.k1_actions": {
+          "state": "CLOSED",
+          "evidence": [
+            "migrations/053_capability_and_method_definitions.sql",
+            "tests/b02-capability-method-postgres.mjs",
+            "note: RegisterCapability keys are platform-restricted by design (not tenant-grantable); the parked capability parts have their own records (milestones.F.held)"
+          ]
+        },
+        "foundation_closure_register.milestones.G": {
+          "state": "CLOSED",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs",
+            "governance/B02.json#foundation_closure_register.owner_decision_g_partial_start_2026_12_08",
+            "note: descriptive text of slice G; each parked part has its own record (milestones.G.held); re-check after the G merge"
+          ]
+        },
+        "foundation_closure_register.milestones.G.held.0:EnableTracking commit: 55000 PREVIEW_CHAIN_HELD at validation; re-entry before B04 admission (TR-01..TR-08 of mc04_rulings_2026_12_08)": {
+          "state": "HELD",
+          "reason": "EnableTracking commit: 55000 PREVIEW_CHAIN_HELD at validation (Owner decision G partial start, condition 1).",
+          "re_entry": "B04 admission-এর আগে (before B04 admission): TR-01..TR-08 of mc04_rulings_2026_12_08",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.G.held.1:DefineAttribute REFERENCE: B03 S3b": {
+          "state": "HELD",
+          "reason": "DefineAttribute REFERENCE value type: ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED.",
+          "re_entry": "B03 S3b (item, variant, barcode, catalog, retirement) (Owner decision G partial start)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.G.held.2:DefineAttribute rule_handler: B03 S3a (C/301 -> C/299 -> POL review -> C/278; family producer conditional on B03 material decision E-2)": {
+          "state": "HELD",
+          "reason": "DefineAttribute rule_handler: ATTRIBUTE_RULE_HANDLER_NOT_CERTIFIED.",
+          "re_entry": "B03 S3a (private unit, category and policy genesis): C/301 -> C/299 -> POL review -> C/278 (AP07-D2; family producer conditional on B03 material decision E-2)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.G.held.3:DefineAttribute units: B03 S3a (T248 mdm.unit)": {
+          "state": "HELD",
+          "reason": "DefineAttribute units: ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED.",
+          "re_entry": "B03 S3a: T248 mdm.unit (private unit genesis, precision 0..12)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.G.held.4:DefineAttribute entity kinds other than mdm.party / mdm.item_variant: B03 S3b": {
+          "state": "HELD",
+          "reason": "DefineAttribute entity kinds other than mdm.party / mdm.item_variant: ATTRIBUTE_SUBJECT_REGISTRY_NOT_FOUND.",
+          "re_entry": "B03 S3b: the item, variant, barcode and catalog subject kinds are created there",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.G.held.5:ResolveEffectiveConfiguration historical view (separate authority per source; opens with its own action key in a later approved delta)": {
+          "state": "HELD",
+          "reason": "ResolveEffectiveConfiguration historical view: separate authority per source; no historical action key in G.",
+          "re_entry": "Opens with its own action key in a later approved delta (milestones.G.held)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.G.held.6:ITEM and ITEM_CLASS tracking selectors, CreateImpactPreview, Publish and Reset configuration assignment (stubs refuse 55000 before authority; no grantable or work-class rows)": {
+          "state": "HELD",
+          "reason": "ITEM and ITEM_CLASS tracking selectors, CreateImpactPreview, Publish and Reset configuration assignment: stubs refuse 55000 before authority; no grantable or work-class rows.",
+          "re_entry": "ITEM/ITEM_CLASS selectors with B03 S3a/S3b item and category; CreateImpactPreview with B07 SIM (FE-004); Publish/Reset assignment with FND-B02-22 (register C023: B03/B04 applicable family, B07 full SIM)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.G.k1_actions": {
+          "state": "CLOSED",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs",
+            "note: EnableTracking grant has no effect while its commit is parked (record milestones.G.held.0); re-check after the G merge"
+          ]
+        },
+        "foundation_closure_register.milestones.H": {
+          "state": "CLOSED",
+          "evidence": [
+            "migrations/054_guards.sql",
+            "tests/b02-guards-postgres.mjs",
+            "note: descriptive text of slice H (merged PR #29); each parked part has its own record (milestones.H.held)"
+          ]
+        },
+        "foundation_closure_register.milestones.H.held.0:Q-1 tenant-administrator suspension not grantable": {
+          "state": "HELD",
+          "reason": "Q-1: the tenant-administrator SuspendTenant branch stays not grantable (iam.grantable_action HELD); Owner C10-DEC-0013 Q-1 = ka keeps it.",
+          "re_entry": "Only by a new Owner decision on Q-1 (C10-DEC-0013 keeps the branch parked; no date set)",
+          "evidence": [
+            "migrations/054_guards.sql",
+            "tests/b02-tenant-suspension-postgres.mjs"
+          ],
+          "decision_id": "C10-DEC-0013"
+        },
+        "foundation_closure_register.milestones.H.held.1:Q-2 resume review independence": {
+          "state": "HELD",
+          "reason": "Q-2 = ka (C10-DEC-0013): the suspender cannot approve the resume; 045 refuses a review registered by the suspender or the resumer (42501); the full proof needs a signed reviewer identity (H1).",
+          "re_entry": "When the 045 resume path carries the H1 provider-signed reviewer identity (with milestones.C.held.2, the H1 stage of the older writers)",
+          "evidence": [
+            "tests/b02-tenant-suspension-postgres.mjs"
+          ],
+          "decision_id": "C10-DEC-0013"
+        },
+        "foundation_closure_register.milestones.H.held.2:Q-3 SetResourceMode has no review": {
+          "state": "HELD",
+          "reason": "Q-3 = ka (C10-DEC-0013) asks an independent review for a major SetResourceMode change inside slice H; 054 did not add it (SetResourceMode still has no review); SetResourceMode runs only under synthetic platform authority (046).",
+          "re_entry": "Before any SetResourceMode under non-synthetic platform authority: a reviewed delta adding the independent review of major mode changes (C10-DEC-0013 Q-3)",
+          "evidence": [
+            "migrations/046_resource_budget_and_mode.sql",
+            "migrations/054_guards.sql"
+          ],
+          "decision_id": "C10-DEC-0013"
+        },
+        "foundation_closure_register.milestones.H.held.3:F5 owned-tenant hold basis": {
+          "state": "HELD",
+          "reason": "F5 / H-45-3 OWNED_EMPIRE security/operational hold: no F5 entry point in 054; platform SuspendTenant of an owned tenant refuses 55000 (045).",
+          "re_entry": "before the first owned-tenant hold/resume or real operational activation, whichever comes first (Owner decision 2026-12-08 kha, MC04 Q-H1 ruling)",
+          "evidence": [
+            "migrations/054_guards.sql",
+            "tests/b02-guards-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.H.held.4:resource project binding operational (provider measurement B11 held; fixture only)": {
+          "state": "HELD",
+          "reason": "Resource project binding exists only as a synthetic fixture; provider measurement evidence is parked (B11); unarmed databases admit MANDATORY work with no binding.",
+          "re_entry": "B11 provider measurement, with G-EXTERNAL for a live provider",
+          "evidence": [
+            "tests/b02-guards-postgres.mjs",
+            "tests/b02-resource-mode-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.milestones.H.held.5:H3 shared guard (E part waits on MC04 Q-E1/Q-E2)": {
+          "state": "HELD",
+          "reason": "H3 shared guard, E part: waits on MC04 Q-E1/Q-E2; migration 056, merged as PR #32 (merge 19857ec, reviewed head 9a1f05c, exact-head CI 48012787671 success), makes the public effect path refuse 55000 (only the subscription writer has a native basis).",
+          "re_entry": "Q-E2 option (c) native effect basis per owning writer; Q-E1 successor delta for FND-B02-18"
+        },
+        "foundation_closure_register.owner_decision_ap.approved.0": {
+          "state": "HELD",
+          "reason": "AP-01 [A]: RT-2 franchise actions (BindFranchiseOutlet, PublishFranchiseTerms, TransitionFranchiseOutlet) parked; phased B02 exit only on independent evidence.",
+          "re_entry": "RT-2 route: B03 admitted parent (mdm.party) and B07 agreements before the first franchise writer (register FE-001..003, FE-005, FE-006)",
+          "decision_id": "C10-DEC-0015"
+        },
+        "foundation_closure_register.owner_decision_b02_exit_path_2026_12_08": {
+          "state": "CLOSED",
+          "evidence": [
+            "governance/B02.json#foundation_closure_register.owner_decision_b02_exit_path_2026_12_08",
+            "note: Owner decision recorded verbatim (sha256 d2760d23); its two parked consequences have their own records (decision_ka_qe2, decision_kha_f5)"
+          ]
+        },
+        "foundation_closure_register.owner_decision_b02_exit_path_2026_12_08.decision_ka_qe2": {
+          "state": "CLOSED",
+          "evidence": [
+            "migrations/056_effect_basis_hold.sql",
+            "tests/b02-effect-basis-postgres.mjs",
+            "Owner decision ka carried out: migration 056 with its own suite, Part A and Part B (MC04 accepted O-2/O-3/O-8 on 2026-12-08 12:06), merged as PR #32 (merge 19857ec, reviewed head 9a1f05c, exact-head CI 48012787671 success); the CI allow-list gained only these two files; G 055 unchanged"
+          ]
+        },
+        "foundation_closure_register.owner_decision_b02_exit_path_2026_12_08.decision_kha_f5": {
+          "state": "HELD",
+          "reason": "Owner decision kha: F5 (OWNED_EMPIRE security/operational hold, FND-B02-26 / H-45-3) stays HELD at B02 exit.",
+          "re_entry": "before the first owned-tenant hold/resume or real operational activation, whichever comes first (MC04 Q-H1 ruling)"
+        },
+        "foundation_closure_register.owner_decision_g_partial_start_2026_12_08": {
+          "state": "CLOSED",
+          "evidence": [
+            "governance/B02.json#foundation_closure_register.owner_decision_g_partial_start_2026_12_08",
+            "note: Owner decision recorded verbatim (sha256 fe75fa43); each parked part has its own record (held_with_reentry)"
+          ]
+        },
+        "foundation_closure_register.owner_decision_g_partial_start_2026_12_08.held_with_reentry.0": {
+          "state": "HELD",
+          "reason": "EnableTracking commit (FND-B02-23; tracking rows) parked by the Owner decision G partial start.",
+          "re_entry": "B04 admission-এর আগে (before B04 admission): B04 stock lot and expiry stand on it (Owner condition 1)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.owner_decision_g_partial_start_2026_12_08.held_with_reentry.0#2": {
+          "state": "HELD",
+          "reason": "EnableTracking commit (FND-B02-23; tracking rows): 55000 PREVIEW_CHAIN_HELD (the preview chain needs formula_version_ref, whose producer the source holds).",
+          "re_entry": "B04 admission-এর আগে (before B04 admission): B04 stock lot and expiry stand on it (Owner condition 1)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.owner_decision_g_partial_start_2026_12_08.held_with_reentry.1": {
+          "state": "HELD",
+          "reason": "DefineAttribute REFERENCE value type: ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED.",
+          "re_entry": "B03 S3b (item, variant, barcode, catalog, retirement): the reference targets party (S2), unit (S3a) and item / variant / category (S3a/S3b) all exist only after S3b",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.owner_decision_g_partial_start_2026_12_08.held_with_reentry.2": {
+          "state": "HELD",
+          "reason": "DefineAttribute rule_handler: ATTRIBUTE_RULE_HANDLER_NOT_CERTIFIED.",
+          "re_entry": "B03 S3a (private unit, category and policy genesis): the rule-genesis chain C/301 -> C/299 -> POL review -> C/278 lands there (AP07-D2; the family producer is conditional on B03 material decision E-2)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.owner_decision_g_partial_start_2026_12_08.held_with_reentry.3": {
+          "state": "HELD",
+          "reason": "DefineAttribute units: ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED.",
+          "re_entry": "B03 S3a: T248 mdm.unit (private unit genesis, precision 0..12) is created there",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.owner_decision_g_partial_start_2026_12_08.held_with_reentry.4": {
+          "state": "HELD",
+          "reason": "DefineAttribute entity kinds other than mdm.party / mdm.item_variant: ATTRIBUTE_SUBJECT_REGISTRY_NOT_FOUND.",
+          "re_entry": "B03 S3b: the item, variant, barcode and catalog subject kinds are created there (the canonical subject registry is not found in source; it is adopted when found)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "foundation_closure_register.owner_decision_g_rt1.lead_verification": {
+          "state": "CLOSED",
+          "evidence": [
+            "governance/B02.json#foundation_closure_register.owner_decision_g_rt1",
+            "note: verification record (VERIFIED); the quoted source state code refers to the held contracts, which have their own records"
+          ]
+        },
+        "foundation_closure_register.rt1_resolution": {
+          "state": "HELD",
+          "reason": "C10-DEC-0014 RT1: the independent tenant lifecycle at B02 exit excludes the REC export/offboarding/migration-receipt branch (C/103, C/118; T/375, T/376).",
+          "re_entry": "B09: actual REC parents (export job, restore plan/receipt, retention policy with legal review), export, retention/legal hold, restore/cutover evidence, scope, balances, receipt, independent verification; C/118 also needs sas.upgrade_proposal (DEF-B02-11, B11)",
+          "decision_id": "C10-DEC-0014"
+        },
+        "foundation_closure_register.rt1_resolution.held_ids.0:/103 ExportAndOffboard": {
+          "state": "HELD",
+          "reason": "ExportAndOffboard (C/103) excluded from the B02 exit by RT1.",
+          "re_entry": "B09: REC export job, retention policy with legal review, export and legal hold evidence (rt1_resolution.reentry)",
+          "decision_id": "C10-DEC-0014"
+        },
+        "foundation_closure_register.rt1_resolution.held_ids.1:/118 RecordMigrationReceipt": {
+          "state": "HELD",
+          "reason": "RecordMigrationReceipt (C/118) excluded from the B02 exit by RT1.",
+          "re_entry": "B09 restore plan/receipt and cutover evidence; also sas.upgrade_proposal (DEF-B02-11, B11) (rt1_resolution.reentry)",
+          "decision_id": "C10-DEC-0014"
+        },
+        "foundation_closure_register.rt1_resolution.held_ids.2:sas.offboarding_case": {
+          "state": "HELD",
+          "reason": "sas.offboarding_case (T/375) not created in B02 (RT1).",
+          "re_entry": "B09 with ExportAndOffboard (rt1_resolution.reentry; FE-008 retention policy parent)",
+          "decision_id": "C10-DEC-0014"
+        },
+        "foundation_closure_register.rt1_resolution.held_ids.3:sas.migration_receipt": {
+          "state": "HELD",
+          "reason": "sas.migration_receipt (T/376) not created in B02 (RT1).",
+          "re_entry": "B09 with RecordMigrationReceipt (rt1_resolution.reentry; FE-007 restore receipt parent)",
+          "decision_id": "C10-DEC-0014"
+        },
+        "held_contract:PublishBoundedException@0.26r-held-exception-direct": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "DEF-B02-07: no current rule family has an exception branch; without the contract the action is refused.",
+          "re_entry": "First rule family with an exception branch, before B04 (DEF-B02-07)"
+        },
+        "held_contract:PublishConfigurationAssignment@0.26r-held-control": {
+          "state": "HELD",
+          "reason": "055 stub refuses 55000 before authority (FND-B02-22 not closed by G).",
+          "re_entry": "B03/B04 applicable family, B07 full SIM (register C023, R-12); after CreateImpactPreview (FE-004, B07)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "held_contract:RequestAction@0.26r-held-review-intent-request": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "The B02 request path is the typed non-monetary RequestAction (CR-B02-REQUEST-LIFECYCLE-E/v1, 052); the 0.26r review-request registry contract is not admitted.",
+          "re_entry": "When a consumer needs the 0.26r review-request registry and its delta is reviewed and admitted (B02 uses 052 until then)",
+          "evidence": [
+            "migrations/052_request_lifecycle.sql",
+            "tests/b02-request-lifecycle-postgres.mjs"
+          ]
+        },
+        "held_contract:ResetConfigurationAssignment@0.26r-held-control": {
+          "state": "HELD",
+          "reason": "055 stub refuses 55000 before authority (FND-B02-22 not closed by G).",
+          "re_entry": "B03/B04 applicable family, B07 full SIM (register C023, R-12); with PublishConfigurationAssignment",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "held_contract:ResolveEffectiveConfiguration@0.26r-held-control": {
+          "state": "HELD",
+          "reason": "The current-view read is built in 055 under the Owner decision G partial start, merged as PR #30 (3041d78) with the release-check fix PR #31 (2bc1889, exact-head CI 48002240213 success); the held contract version as a whole is not closed: its historical view has no action key yet.",
+          "re_entry": "Historical view with its own action key in a later approved delta (milestones.G.held.5)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "held_contract:ReviewWarrantyCoverage@0.24r-held-review-intent": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "DEF-B02-09: review-only intents never execute; the consumer is B06.",
+          "re_entry": "B06 RecordWarrantyClaim, the first consumer writer (DEF-B02-09)"
+        },
+        "held_contract:SetScopedPresentationPreference@0.26r-held-control": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "DEF-B02-08: UI-only, no layout writer in B02.",
+          "re_entry": "When the layout writer lands, with DEF-B02-03 / B12 (DEF-B02-08)"
+        },
+        "held_contract:TransitionActivationLane@0.15-e15-design": {
+          "state": "HELD",
+          "reason": "Only the B-1 synthetic-only producer is admitted (044); the 0.15 platform route descriptor has no actual route.",
+          "re_entry": "Per lane at its release gate (G-PAID, G-EXTERNAL, G-IMG, G-RELEASE) with a registered basis",
+          "evidence": [
+            "migrations/044_platform_commercial_lifecycle.sql"
+          ]
+        },
+        "tasks.B02-IAM-RESOLVE-CONTRACT": {
+          "state": "CLOSED",
+          "evidence": [
+            "src/resolve-scope.ts",
+            "tests/resolve-scope.test.mjs",
+            "note: task INTEGRATED_LOCAL_COMPONENT_PASS; held names the fail-closed result of the resolver when authority is missing"
+          ]
+        },
+        "tasks.B02-M043-M044-PACKS-COMMERCIAL": {
+          "state": "HELD",
+          "reason": "D-09: a CONDITIONAL method member refuses 55000 at activation; no predicate evaluator is selected (no default). D-M044-01/02 are cosmetic tracked items.",
+          "re_entry": "When a conditional-method predicate evaluator is selected and admitted by Owner decision (D-09)",
+          "evidence": [
+            "migrations/043_pack_catalog_and_profile_activation.sql",
+            "tests/b02-profile-activation-postgres.mjs"
+          ]
+        },
+        "thread_contracts.K-1": {
+          "state": "CLOSED",
+          "evidence": [
+            "governance/B02.json#thread_contracts.K-1 (merged PR #24)",
+            "tools/b02_gates.py#K-3 check",
+            "note: HELD names a classification value of iam.grantable_action; each key classified so has its own record here"
+          ]
+        },
+        "thread_contracts.K-4": {
+          "state": "CLOSED",
+          "evidence": [
+            "tests/b02-staff-authority-postgres.mjs#graph_lock and concurrency sections",
+            "migrations/048_staff_authority.sql",
+            "note: R-04 conditional rule; the graph lock method is proven in 048 (r04_lock_proof), so no graph writer is parked by it"
+          ]
+        },
+        "thread_contracts.K-5": {
+          "state": "CLOSED",
+          "evidence": [
+            "tests/b02-guards-postgres.mjs#admission",
+            "migrations/054_guards.sql",
+            "note: HELD names a result value of sas.resource_admission that writers refuse with 55000"
+          ]
+        },
+        "Q-E2:ActivateProfile SUPERSEDE": {
+          "state": "HELD",
+          "reason": "Migration 056 Part A: the SUPERSEDE branch consumes an effect approval through api._consume_effect_approval, which refuses 55000 with no native effect basis.",
+          "re_entry": "Q-E2 option (c): the owning writer derives the effect basis server-side from durable native facts"
+        },
+        "Q-E2:TransitionCapabilityAssignment": {
+          "state": "HELD",
+          "reason": "Migration 056 Part A and Q-E1 interim (c): refuses 55000 (FND-B02-18).",
+          "re_entry": "Q-E1 successor delta admitted and Q-E2 option (c) effect basis"
+        },
+        "Q-E2:TransitionPlatformSubscription": {
+          "state": "HELD",
+          "reason": "Q-E2 Part B is built in migration 056, merged as PR #32 (merge 19857ec, reviewed head 9a1f05c, exact-head CI 48012787671 success), under the MC04 ruling of 2026-12-08 12:06 (O-2/O-3/O-8 accepted, conditional). The FREE branches and an approved PROPOSE_PAID take their amount, currency and digest from the bound published plan version. ACTIVATE_PAID, RENEW_PAID, RESUME_PAID and SCHEDULE_PLAN_CHANGE stay refused by the unchanged 044/054 paid-branch gates; this record covers those four branches only.",
+          "re_entry": "the existing 044/054 paid-branch re-entry (real billing and payment provider admission), unchanged by 056; the plan-version basis already applies"
+        }
+      },
+      "residuals_disclosed": [
+        "B01 CP07 baseline: tests/enforcement-postgres.mjs (outside the CI allow-list, unchanged) runs on a 001-055 ledger in tests/postgres.py and in deploy/release-check.py (enforcement_ledger); tests/b02-effect-basis-postgres.mjs re-proves each of its paths HELD on 001-056.",
+        "056 review round 2 residual (a): the c293 capability state-machine probes pin 40001 because PAUSE is HELD; the guards are re-proved at the Q-E1 re-entry.",
+        "056 review round 2 residual (b): single use of an approval on the native subscription path rests on the 035 unique key and the digest binding (race shows consumed=1); an explicit same-approval new-key test is not yet written.",
+        "056 header limit (b): the grant amount_cap case and a separate new-policy-version test are not covered.",
+        "Test schema inventories without sim (non-gating): tests/postgres.py:311/315, tests/database.sql:8, tests/restricted-runtime-postgres.mjs:105.",
+        "MC04 support-table rulings of 2026-12-08 12:06 (34 tables: 8 KEEP, 23 CHANGE, 3 HELD) are design-only; not built in B02; carried to the B03 carry-forward (DAP-R2).",
+        "G 055 sequence deviation: PR #30 merged after failed exact-head CI 47998930776 (and identity failure 48002181486 on the fix head before alignment); fixed forward by PR #31; recorded in owner_standing_instruction_2026_12_08.g055_sequence_deviation."
+      ],
+      "carried_records_note": "DAP-R1 status of the 22 gate-A records of downstream_admission_preconditions.before_b02_exit at the exit record. Every row also names later packages, so none is marked CLOSED: the B02 part is evidenced where the repo holds it and the rest is carried verbatim to governance/B03.json (DAP-R2). Register states are as pinned in register_snapshot.",
+      "carried_records": {
+        "C003": {
+          "state": "HELD",
+          "decision_id": "C10-DEC-0015",
+          "reason": "Register AWAIT_DECISION (group C, B04-linked). B02 part: the franchise route RT-2 (FE-001..003, FE-005, FE-006) stays parked by AP-01 [A] (C10-DEC-0015); no franchise writer or agreement-version FK exists in B02.",
+          "re_entry": "B03/B07 franchise; B04+ other FE rows (register C003)",
+          "evidence": [
+            "governance/B02.json#foundation_closure_register.owner_decision_ap AP-01"
+          ]
+        },
+        "C005": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Register AWAIT_DECISION. B02 part: every forward FK of the B02 migrations has an FE row in the pinned register and the gate reads it (A3); no B02 writer stands on an unadmitted parent (forward FK columns constrained to NULL in 055).",
+          "re_entry": "B03/B04 and later consumer (register C005)",
+          "evidence": [
+            "tools/package_gate.py#A2/A3 FK checks against the pinned register",
+            "tests/postgres.py#restored FK census 0/n"
+          ]
+        },
+        "C007": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. B02 part: each of the 8 cross-package workflows has a fixed-state record with its B02 step evidence in package_gate.exit.workflows, checked by package_gate E2; the mandatory exit is not moved.",
+          "re_entry": "Each package; B10 full (register C007)",
+          "evidence": [
+            "governance/B02.json#package_gate.exit.workflows",
+            "tools/package_gate.py#E2"
+          ]
+        },
+        "C008": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. B02 suites pin their acceptance IDs in their headers and strict receipt gates, but the action/version to source acceptance-ID crosswalk the row asks for (651 acceptance, 310 base commands) is not in the repo at this commit.",
+          "re_entry": "All affected exits (register C008)",
+          "evidence": [
+            "tools/b02_gates.py#strict receipt gates per suite"
+          ]
+        },
+        "C009": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. No B02 feature/DoD applicability matrix (per criterion applicable/pass/fail/parked/N/A with reviewer) is in the repo at this commit; package_gate requires a dod_plan only at admission of B03 and later.",
+          "re_entry": "Each affected exit (register C009)"
+        },
+        "C011": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. B02 part: the synthetic foundation is built and tested under the synthetic isolation marker; the RT1 qualified exclusion (C10-DEC-0014) is recorded; operational root stays off; no B02 exit is declared by this record.",
+          "re_entry": "B02 exit; B09/B11 RT1 re-entry (register C011)",
+          "evidence": [
+            "tests/b02-isolation-guard-postgres.mjs",
+            "governance/B02.json#foundation_closure_register.rt1_resolution"
+          ]
+        },
+        "C012": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. Owner decisions C10-DEC-0013/0014/0015 and the 2026-12-08 decisions are recorded verbatim in this governance file with sha256; their Decision Book append is paste-ready in Drive because the Lead connector cannot edit the Decision Book.",
+          "re_entry": "Before dependent admission (register C012)",
+          "evidence": [
+            "governance/B02.json#foundation_closure_register.owner_decision, owner_decision_ap, owner_decision_g_rt1, owner_decision_g_partial_start_2026_12_08, owner_decision_b02_exit_path_2026_12_08"
+          ]
+        },
+        "C014": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. B02 part: every CREATE TABLE in migrations/ is a Master table or a listed support table with provenance (Owner instruction 2026-12-07, check_support_tables); no rename or drop.",
+          "re_entry": "B02 exit; before affected downstream consumer (register C014)",
+          "evidence": [
+            "tools/b02_gates.py#check_support_tables",
+            "governance/storage-sources.json#support_tables"
+          ]
+        },
+        "C016": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. The historical and current denominators (520/268 vs 651/310) are not reconciled in a repo report at this commit.",
+          "re_entry": "Each package (register C016)"
+        },
+        "C017": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. The versioned namespace/domain/native-owner crosswalk is not in the repo at this commit; governance/storage-sources.json maps base definitions and support tables only.",
+          "re_entry": "Before affected route (register C017)",
+          "evidence": [
+            "governance/storage-sources.json"
+          ]
+        },
+        "C018": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. The owner-readable Bengali exit trace is the Drive B02 exit packet of the Owner instruction 2026-12-08 item 4, which follows this record.",
+          "re_entry": "Each package exit (register C018); for B02 the Drive exit packet before exit_receipt"
+        },
+        "C019": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. One consolidated request (CR-B02-LEAD-01-FOUNDATION-CLOSURE-APPROVAL-REQUEST-01) and its answers are recorded; later Owner questions go only into the final exit packet (Owner 2026-12-08).",
+          "re_entry": "Before relevant gate (register C019)",
+          "evidence": [
+            "governance/B02.json#foundation_closure_register.approval_request, owner_decision"
+          ]
+        },
+        "C020": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "DUPLICATE_POINTER_ONLY: no new change by design; the status surface is the existing Record Hub space outside this repo.",
+          "re_entry": "Existing update cycle (register C020)"
+        },
+        "C021": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "DUPLICATE_POINTER_ONLY: the five-category policy is applied in the existing foundation register (actions with class ACTIVE_COMMITTED / FOUNDATION_REQUIRED_NOW / SAFE_DEFER_CANDIDATE / ACTIVATION_HELD / BLOCKED).",
+          "re_entry": "Existing package gates (register C021)",
+          "evidence": [
+            "governance/B02.json#foundation_closure_register.actions, safe_defer_candidates"
+          ]
+        },
+        "C022": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. B02 part: the dependency check reads both FK formats of the B02 migrations and refuses an unrouted forward FK (A2/A3); the restored FK census is pinned.",
+          "re_entry": "Before each affected migration (register C022)",
+          "evidence": [
+            "tools/package_gate.py#A2/A3",
+            "tools/b02_gates.py#restored foreign-key census 0 unvalidated (_fk)"
+          ]
+        },
+        "C023": {
+          "state": "HELD",
+          "reason": "OPEN_LINKED_APPROVAL_SUBSET; RESIDUAL_HELD_IF_UNAPPROVED. Configuration controls: ResolveEffectiveConfiguration (current view) and DefineAttribute built in 055; Publish/ResetConfigurationAssignment, CreateImpactPreview and the historical view refuse 55000 (FND-B02-22 not closed by G).",
+          "re_entry": "B03/B04 applicable family, B07 full SIM (register C023)",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "tests/b02-configuration-engine-postgres.mjs"
+          ]
+        },
+        "C024": {
+          "state": "HELD",
+          "reason": "OPEN_LINKED_APPROVAL_SUBSET; RESIDUAL_HELD_IF_UNAPPROVED. H1 closed for slice A and C writers (048, 051); H2 parts in C, D, E; H3: migration 056 (PR #32, 19857ec) makes the public api.enforce_effect and api._consume_effect_approval refuse 55000 with no native effect basis, so ActivateProfile SUPERSEDE and TransitionCapabilityAssignment stay parked; Q-E2 Part B gives TransitionPlatformSubscription its native plan-version basis, and it stays parked only for ACTIVATE_PAID, RENEW_PAID, RESUME_PAID and SCHEDULE_PLAN_CHANGE.",
+          "re_entry": "B02 exit; B04 money (register C024): before the first B04 money writer, a native effect basis derived server-side by the owning writer (MC04 Q-E2 option c)",
+          "evidence": [
+            "migrations/048_staff_authority.sql#H1 part",
+            "migrations/051_scoped_authority.sql#H1/H2 part",
+            "migrations/056_effect_basis_hold.sql#H3 (Part A hold, Part B subscription basis)",
+            "tests/b02-effect-basis-postgres.mjs"
+          ]
+        },
+        "C027": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Register AWAIT_DECISION. B02 has no money, payroll or refund effect writer; the B02 suites prove no ledger or billing side effect.",
+          "re_entry": "B04 native effects; B05/B06/B07/B09 re-entry (register C027)",
+          "evidence": [
+            "tests/b02-profile-activation-postgres.mjs#ledger_or_grant_side_effects"
+          ]
+        },
+        "C028": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "IMPACT_SCOPED. Severity semantics and contextual UX/help census are not verified in the repo at this commit (RT-3 technical route).",
+          "re_entry": "Before B02 consumers, B03+ UX, B07 alerts (register C028)"
+        },
+        "C029": {
+          "state": "HELD",
+          "decision_id": "C10-DEC-0015",
+          "reason": "Register AWAIT_DECISION; AP-03 [A]. EnableTracking validation is built in 055 but its commit refuses 55000 PREVIEW_CHAIN_HELD (Owner decision 2026-12-08 G partial start, MC04 tracking ruling); 055 header: C029 is not closed by G.",
+          "re_entry": "Before B03 item writer and B04 lot/B05 production (register C029); TR-01..TR-08 of mc04_rulings_2026_12_08 before B04 admission",
+          "evidence": [
+            "migrations/055_configuration_engine.sql",
+            "governance/B02.json#foundation_closure_register.mc04_rulings_2026_12_08.tracking"
+          ]
+        },
+        "C033": {
+          "state": "DEFERRED_WITH_REASON",
+          "decision_id": "C10-DEC-0015",
+          "reason": "Register AWAIT_DECISION; AP-02 [A] approved. B02 part built: typed EnrollDevice / RevokeDevice / online revalidation on iam.enrolled_device (054, merged PR #29); ReplayEnvelope stays B03 (H-54-1).",
+          "re_entry": "B03 replay; B05 offline POS (register C033)",
+          "evidence": [
+            "migrations/054_guards.sql",
+            "tests/b02-guards-postgres.mjs"
+          ]
+        },
+        "C045": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Register NEEDS_OWNER_FLAG; AWAIT_DECISION. B02 hard floor: policy-derived quorum (041) and R-10 another-person verification by default (049) are mandatory; no self-review bypass.",
+          "re_entry": "Before first affected B04/B06 operation; B02 hard floor (register C045)",
+          "evidence": [
+            "tests/b02-quorum-policy-postgres.mjs",
+            "tests/b02-evidence-verification-postgres.mjs"
+          ]
+        }
+      }
+    }
   }
 }
