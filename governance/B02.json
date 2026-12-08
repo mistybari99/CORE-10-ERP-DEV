@@ -433,7 +433,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Package gate merged (PR #23, 981a3be, MC04 ruling D-1). Thread contracts K-1..K-7 merge next; then B (050), E (052), H (054) in number order, each after the gate with its support tables registered and the support check passing (Owner 2026-12-08); C (051), F (053), G (055) follow in number order. B02 exit also requires pol.attribute_schema (G 055) and iam.enrolled_device (H 054) built and not HELD (b02_exit_required_foundations).",
+  "next_ready_task": "Merged in number order: package gate (PR #23), thread contracts (PR #24), D 049 (PR #22), B 050 (PR #25), C 051 (PR #26, d07c813), E 052 (PR #27, a02ab6a). Next: F 053 (built, independent review running; integration on branch claude/b02-slice-f), then H 054, then G 055. G starts only after the W2-A01/AP03 tracking (FND-B02-23) and FND-B02-24 attribute-shape design deltas are frozen and every G request section 7 precondition passes with evidence reported to the Owner first (G-4; MC04 Final Readiness Handoff 2026-12-08 07:43). B02 exit also requires pol.attribute_schema (G 055) and iam.enrolled_device (H 054) built and not HELD (b02_exit_required_foundations). B03 stays design-only until B02 exit and a separate Owner admission.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -572,7 +572,8 @@
       "E": {
         "proposed_migration": "052",
         "content": "Request lifecycle and typed non-monetary requests",
-        "status": "INDEPENDENT_REVIEWED_INTEGRATION_PENDING_EXACT_HEAD_CI",
+        "status": "MERGED_SCOPED_COMPONENT",
+        "merge": "PR #27 merged at a02ab6a into ccr-8b686ba2-vitt45 after two review rounds (round 2 GO), the full suite, strict live-receipt validation (FK census re-pinned 0/498, function_ownership through 052) and CI run 47963687308 at the exact head 42642bb",
         "migration": "migrations/052_request_lifecycle.sql",
         "suite": "tests/b02-request-lifecycle-postgres.mjs",
         "receipt": "request_lifecycle_postgres",
@@ -589,7 +590,19 @@
       "F": {
         "proposed_migration": "053",
         "content": "Capability management and method definitions",
-        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
+        "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+        "migration": "migrations/053_capability_and_method_definitions.sql",
+        "suite": "tests/b02-capability-method-postgres.mjs",
+        "receipt": "capability_method_postgres",
+        "closes": ["FND-B02-19 RegisterCapability (C/9) synthetic-marker-only under exact environment identity, synthetic attestation, typed handler/schema, dependency DAG and exact-release PASS proof (R-11); B-2 kept for every non-synthetic row", "FND-B02-19 / R-03 reconciliation: iam.action_registration_state resolves each registered key through its DAG; forged, cyclic, dead-marker or changed-environment rows answer REGISTRY_DRIFT", "FND-B02-20 method_version_ref family producer (RegisterRuleDefinition C/278) through RequestAction/ReviewAction, synthetic only", "FND-B02-21 PreviewActivation (C/105) before/after diff against the ACTIVE plan, no effect"],
+        "k1_actions": {
+          "keys": ["RegisterCapability", "ReviewCapabilityRegistration"],
+          "class": "non-monetary, platform-restricted; inserted in iam.grantable_action as HELD so no tenant can grant them; RegisterRuleDefinition reuses its existing key",
+          "work_class": "MANDATORY through the 046 five-argument reader (K-5)"
+        },
+        "held": ["RegisterCapability and the method family in any database without a live synthetic marker (B-2)", "keys with no selected schema, held capabilities (A-01.01, E-10.02, G-02.05, I-06.07) and provider/paid keys", "screens and roles in the preview diff (no registry binds them to a plan)"],
+        "k3": "may_replace iam.action_registration_state, api.preview_activation, pro.preview_basis, pol.require_native_definition, and pol.require_native_request by K-3 handover from E (Lead amendment 2026-12-08 after E merged; tools/b02_gates.py handover rule, failing-first self-test)",
+        "support_tables": "pol.capability_handler_schema, pol.capability_registration_review, pol.capability_dependency, pol.method_definition_command (MC04 review marks where flagged): the support check refused exactly these tables before their entries (fint/support_failing_first.txt)"
       },
       "G": {
         "proposed_migration": "055",
