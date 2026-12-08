@@ -1670,7 +1670,9 @@
   "checked_migrations": [
    "049_evidence_verification_audit.sql",
    "050_business_hierarchy.sql",
-   "051_scoped_authority.sql"
+   "051_scoped_authority.sql",
+   "052_request_lifecycle.sql",
+   "053_capability_and_method_definitions.sql"
   ],
   "violations": [],
   "changed": {
@@ -1682,6 +1684,17 @@
    "051_scoped_authority.sql": [
     "api.grant_authority(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "iam.require_scope_audit_producer()"
+   ],
+   "052_request_lifecycle.sql": [
+    "api.cast_review(p_subject text, p_tenant uuid, p_request uuid, p_decision text, p_reason text)",
+    "pol.require_native_request()",
+    "pol.require_ordinary_review()",
+    "pol.require_request_transition()"
+   ],
+   "053_capability_and_method_definitions.sql": [
+    "api.preview_activation(p_subject text, p_tenant uuid, p_scope uuid, p_activation_plan_id uuid)",
+    "iam.action_registration_state(p_tenant uuid, p_action text)",
+    "pro.preview_basis(p_tenant uuid, p_business uuid, p_scope uuid, p_manifest jsonb, p_at timestamp with time zone)"
    ]
   }
  },
@@ -5874,5 +5887,275 @@
     "SwitchContext"
    ]
   }
+ },
+ "capability_method_postgres": {
+  "plain": {
+   "no_live_marker": true,
+   "register": "55000:HELD: RegisterCapability has no admitted producer outside a live synthetic isolation context (B-2)",
+   "operational_review": "42501:platform_authority_not_current",
+   "superuser_operational_insert": "23514:new row for relation \"capability\" violates check constraint \"capability_platform_attestation_dependency\"",
+   "superuser_synthetic_claim": "42501:capability_registration_requires_the_native_writer",
+   "capability_rows": 0
+  },
+  "boundary": {
+   "check_def": "CHECK (((NOT (attestation_class IS DISTINCT FROM 'SYNTHETIC'::text)) AND (state = 'REGISTERED'::text) AND (version = 1) AND (updated_at = created_at) AND (synthetic_marker_id IS NOT NULL) AND (environment_digest IS NOT NULL) AND (release_identity_id IS NOT NULL) AND (release_environment IS NOT NULL) AND (registered_by IS NOT NULL) AND (platform_grant_id IS NOT NULL) AND (review_id IS NOT NULL) AND (idempotency_key IS NOT NULL) AND (payload_hash IS NOT NULL)))",
+   "rows_before": 0,
+   "superuser_operational_insert": "23514:new row for relation \"capability\" violates check constraint \"capability_platform_attestation_dependency\"",
+   "replica_operational_insert": "23514:new row for relation \"capability\" violates check constraint \"capability_platform_attestation_dependency\"",
+   "superuser_synthetic_claim": "42501:capability_registration_requires_the_native_writer",
+   "definer_wrong_environment": "42501:capability_environment_identity_mismatch",
+   "definer_other_marker": "42501:capability_synthetic_marker_not_live",
+   "app_role_insert": "42501:permission denied for schema pol",
+   "grantable_rows": 34
+  },
+  "register": {
+   "invalid_key": "23514:capability_request_invalid",
+   "duplicate_dependency": "23514:capability_request_invalid",
+   "dynamic_handler": "23514:capability_request_invalid",
+   "no_review": "23514:capability_request_invalid",
+   "no_platform_grant": "42501:platform_authority_not_current",
+   "reviewer_grant_only": "42501:platform_authority_not_current",
+   "unknown_action": "23514:capability_action_not_registered",
+   "held_in_registry": "55000:HELD: action SuspendTenant is held in the registry",
+   "held_four": {
+    "A-01.01": "55000:HELD: capability A-01.01 is one of the four held capabilities",
+    "E-10.02": "55000:HELD: capability E-10.02 is one of the four held capabilities",
+    "G-02.05": "55000:HELD: capability G-02.05 is one of the four held capabilities",
+    "I-06.07": "55000:HELD: capability I-06.07 is one of the four held capabilities"
+   },
+   "provider_paid": {
+    "PublishPlatformPlan": "55000:HELD: provider or paid capability PublishPlatformPlan is not registrable (B-8/B-9)",
+    "TransitionPlatformSubscription": "55000:HELD: provider or paid capability TransitionPlatformSubscription is not registrable (B-8/B-9)",
+    "IssuePlatformInvoice": "55000:HELD: provider or paid capability IssuePlatformInvoice is not registrable (B-8/B-9)",
+    "RecordPlatformSettlement": "55000:HELD: provider or paid capability RecordPlatformSettlement is not registrable (B-8/B-9)",
+    "TransitionActivationLane": "55000:HELD: provider or paid capability TransitionActivationLane is not registrable (B-8/B-9)",
+    "ProvisionTenant": "55000:HELD: provider or paid capability ProvisionTenant is not registrable (B-8/B-9)",
+    "RenewPlatformSubscription": "55000:HELD: provider or paid capability RenewPlatformSubscription is not registrable (B-8/B-9)"
+   },
+   "no_selected_schema": "55000:HELD: no selected typed schema for action AddMember",
+   "wrong_handler": "23514:capability_handler_not_allowlisted",
+   "wrong_schema": "23514:capability_schema_not_selected",
+   "proof_other_tenant": "23503:capability_proof_not_in_tenant",
+   "proof_unknown": "23503:capability_proof_not_in_tenant",
+   "proof_not_run": "55000:HELD: capability proof is not a PASS of the exact current release",
+   "proof_fail": "55000:HELD: capability proof is not a PASS of the exact current release",
+   "proof_old_release": "55000:HELD: capability proof is not a PASS of the exact current release",
+   "dependency_unknown": "23514:capability_dependency_not_current",
+   "review_of_other_request": "42501:capability_review_not_independent_synthetic_approval",
+   "review_reject": "42501:capability_review_not_independent_synthetic_approval",
+   "self_review": "42501:capability_review_not_independent_synthetic_approval",
+   "reviewer_without_grant": "42501:platform_authority_not_current",
+   "review_over_24h": "23514:platform_review_invalid",
+   "review_invalid_decision": "23514:platform_review_invalid",
+   "review_replay": {
+    "same_id": true,
+    "first": false,
+    "second": true
+   },
+   "review_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "review_key_reused_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "expired_review": "42501:platform_review_expired",
+   "revoked_reviewer": "42501:platform_review_reviewer_not_current",
+   "positive": {
+    "state": "REGISTERED",
+    "replayed": false
+   },
+   "row": {
+    "action_key": "SwitchContext",
+    "handler_key": "api.switch_context",
+    "schema_version": "0.4-semantic-audit-candidate",
+    "state": "REGISTERED",
+    "attestation_class": "SYNTHETIC",
+    "marker_live": true,
+    "release_is_current": true,
+    "release_environment": "SYNTH-STAGING",
+    "proof_tenant": true,
+    "environment_digest_matches": true
+   },
+   "replay": {
+    "same_id": true,
+    "replayed": true
+   },
+   "key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "other_actor_same_key": "23505:idempotency_key_reused_by_another_actor",
+   "already_registered": "23505:capability_already_registered",
+   "row_update": "23514:capability identity is immutable",
+   "row_delete": "23514:capability identity is immutable",
+   "no_tenant_effect": {
+    "grants": 0,
+    "entitlements": 0,
+    "assignments": 0,
+    "definitions": 0,
+    "platform_grants": 0,
+    "active_capabilities": 0
+   }
+  },
+  "dag": {
+   "with_dependency": "REGISTERED",
+   "dependency_edges": "CreateSite->SwitchContext",
+   "dependency_on_unregistered_id": "23514:capability_dependency_not_current",
+   "dependency_row_update": "23514:capability_dependency identity is immutable",
+   "dependency_app_insert": "42501:permission denied for schema pol",
+   "dependency_superuser_insert": "42501:capability_dependency_requires_the_native_writer",
+   "forged_cycle": {
+    "SwitchContext": "REGISTRY_DRIFT",
+    "CreateSite": "REGISTRY_DRIFT"
+   }
+  },
+  "reconcile": {
+   "states": {
+    "SwitchContext": "NONMONETARY",
+    "CreateSite": "NONMONETARY",
+    "GrantAuthority": "NONMONETARY",
+    "SuspendTenant": "HELD",
+    "NoSuchAction": "UNKNOWN",
+    "AddMember": "NONMONETARY"
+   },
+   "facts": {
+    "SwitchContext": "ROOT_ALLOW_FACT",
+    "CreateSite": "ROOT_ALLOW_FACT"
+   },
+   "forged_handler": {
+    "state": "REGISTRY_DRIFT",
+    "fact": "ACTION_NOT_REGISTERED"
+   },
+   "forged_operational_marker_row": "REGISTRY_DRIFT",
+   "after_rollback": {
+    "SwitchContext": "NONMONETARY",
+    "PauseSite": "NONMONETARY"
+   },
+   "no_automatic_grant": 0
+  },
+  "concurrency": {
+   "outcomes": [
+    "23505:capability_already_registered",
+    "REGISTERED"
+   ],
+   "rows": 1
+  },
+  "method_family": {
+   "stopped": "K-3",
+   "superuser_method_definition": "55000:qualified native definition writer unavailable for this family",
+   "method_family_request": "23514:RegisterRuleDefinition request requires the APPROVAL family, a definition hash and the requester's current authority"
+  },
+  "preview": {
+   "registration_alone_does_not_activate": {
+    "result": "REJECTED",
+    "reasons": [
+     "capability_not_registered:SwitchContext",
+     "method_version_unresolved:SwitchContext"
+    ]
+   },
+   "p1_diff": {
+    "against_active_plan": false,
+    "capabilities": {
+     "kept": [],
+     "added": [],
+     "removed": []
+    },
+    "methods": {
+     "added": [],
+     "changed": [],
+     "removed": []
+    },
+    "packs": {
+     "added": [],
+     "removed": [],
+     "kept": []
+    },
+    "obligations": {
+     "outstanding": [],
+     "of_active_plan": []
+    },
+    "screens": "HELD: no screen registry is bound to an activation plan",
+    "roles": "HELD: no role binding is part of an activation plan"
+   },
+   "p1_activate": "ACTIVE",
+   "p2_compose": "COMPATIBLE",
+   "p2_diff": {
+    "against_active_plan": true,
+    "capabilities": {
+     "kept": [],
+     "added": [],
+     "removed": []
+    },
+    "methods": {
+     "added": [],
+     "changed": [],
+     "removed": []
+    },
+    "packs": {
+     "added": [
+      "cm-pack/1"
+     ],
+     "removed": [],
+     "kept": []
+    },
+    "obligations": {
+     "outstanding": [],
+     "of_active_plan": []
+    },
+    "screens": "HELD: no screen registry is bound to an activation plan",
+    "roles": "HELD: no role binding is part of an activation plan"
+   },
+   "p2_hash_stable": true,
+   "no_effect": {
+    "plans": 0,
+    "plan_states_changed": 1,
+    "method_members": 0,
+    "pack_members": 0,
+    "assignments": 0,
+    "entitlements": 0,
+    "grants": 0,
+    "capabilities": 0,
+    "definitions": 0
+   },
+   "crafted_manifest_diff": {
+    "capabilities": {
+     "kept": [],
+     "added": [
+      "SwitchContext"
+     ],
+     "removed": []
+    },
+    "methods": {
+     "added": [
+      "SwitchContext:REQUIRED:ELIGIBLE"
+     ],
+     "removed": [],
+     "changed": []
+    }
+   },
+   "redacted": {
+    "capability_id": false,
+    "entitlement": false
+   },
+   "cross_tenant_plan": "23503:activation_plan_not_found",
+   "non_member": "42501:authority held"
+  },
+  "stale_release": {
+   "register_with_old_pass": "55000:HELD: capability proof is not a PASS of the exact current release",
+   "existing_state": "NONMONETARY"
+  },
+  "marker_death": {
+   "live_marker": "dead",
+   "states": {
+    "SwitchContext": "REGISTRY_DRIFT",
+    "CreateSite": "REGISTRY_DRIFT",
+    "GrantAuthority": "NONMONETARY"
+   },
+   "fact": "ACTION_NOT_REGISTERED",
+   "register": "55000:HELD: RegisterCapability has no admitted producer outside a live synthetic isolation context (B-2)",
+   "review": "42501:platform_authority_not_current",
+   "live_again": true,
+   "states_again": {
+    "SwitchContext": "NONMONETARY",
+    "CreateSite": "NONMONETARY"
+   }
+  },
+  "security_definer_outside_api": 3,
+  "api_functions_owned_by_definer": 4,
+  "app_writer_executable": "preview_activation,register_capability,review_capability_registration",
+  "forced_rls": 3
  }
 }
