@@ -22,3 +22,8 @@ pinned sources (`img/sources/SHA256SUMS`); to re-check one, load the file, follo
 | [MC-IMG-13](MC-IMG-13.md) | gap | business choices without a value in the Master become protected settings with both directions |
 | [MC-IMG-14](MC-IMG-14.md) | contradiction | CFG-50 dispatches bind img.bridge_proposal as the basis of RegisterBaselineEvidence and RecordParityEvidence |
 | [MC-IMG-15](MC-IMG-15.md) | gap | command request schemas lack scope, idempotency, expected versions and the review reference |
+
+## R2 rulings (MC04, 2026-12-08 16:08)
+
+ADOPT: MC-IMG-01, 03, 04, 05, 06 (note: exact environment identity), 12, 14. AMEND: MC-IMG-02, 07, 08, 09, 10, 11, 13 (with Part B3), 15.
+Each file ends with an `R2` section: what changed on `img/workspace-r2` and what stays HELD. Summary: img/reports/MC04_NOTE_R2.md.

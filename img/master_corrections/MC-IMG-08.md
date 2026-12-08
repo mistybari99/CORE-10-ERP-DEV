@@ -78,3 +78,15 @@ contradicts the column's own semantic_reference_contract.
 ## Implemented and tested in
 
 img/sql/01_img_tables.sql section 4; test IMG-04
+
+## R2 — MC04 ruling 2026-12-08: AMEND
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+- `approval_ref` → `pol.review_decision` only (FK), unchanged kind;
+- rollback reference is candidate evidence only: `bridge_proposal.rollback_evidence_status` CHECK = `CANDIDATE_ONLY`; no PASS claim anywhere; the protected read reports `rollback_evidence = CANDIDATE_ONLY`;
+- REC backup/restore stays HELD (`rec_backup_restore = HELD` in the read).
+
+Tested in: IMG-04, IMG-05 (img/reports/test_run.json).
+
+Stays HELD: REC backup/restore and the protected artifact namespace (R-IMG-4). Re-entry: the B09 backup/restore slice (`rec.*`).

@@ -70,3 +70,13 @@ proposing and certifying the "separate owner approval".
 ## Implemented and tested in
 
 img/sql/01_img_tables.sql section 2; api.img_propose_scope_binding / img_certify_scope_binding / img_revoke_scope_binding; tests IMG-02, IMG-07
+
+## R2 — MC04 ruling 2026-12-08: ADOPT
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+No change beyond R1 (append-only binding chain, certifier ≠ proposer). Schema keys added to the payload hashes.
+
+Tested in: IMG-02, IMG-07 (img/reports/test_run.json).
+
+Nothing of this item stays HELD.

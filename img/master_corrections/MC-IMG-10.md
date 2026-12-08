@@ -70,3 +70,16 @@ Without a count a deleted or missing member is undetectable; the open text colum
 ## Implemented and tested in
 
 img/sql/01_img_tables.sql sections 6-7; img._config_receipt; test IMG-09
+
+## R2 — MC04 ruling 2026-12-08: AMEND
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+- Closed dispatch list includes `IMG-CAND-ProposeImgProtectedSetting` and `IMG-CAND-ConfigureImgProtectedSetting`; a post-check trigger binds dispatch to the receipt action and the authority decision to the same action and scope;
+- closed member schema: `projection_schema_key = source_kind || '.projection.v1'`, member kinds closed (incl. the two setting kinds), contiguous ordinals ≤ member_count;
+- one configuration receipt per writer call: `UNIQUE (tenant_id, command_receipt_id)` and `UNIQUE (tenant_id, custodian_decision_id)`, `decision_ordinal = 1`;
+- snapshot ids assigned by the server: `source_snapshot_ref` is a generated column (`img-snap:<receipt>:<ordinal>`), not a writer input.
+
+Tested in: IMG-09 (img/reports/test_run.json).
+
+Nothing of this item stays HELD.

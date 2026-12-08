@@ -71,3 +71,13 @@ setting with both directions and the safe default.
 ## Implemented and tested in
 
 api.img_register_baseline_evidence; test IMG-01
+
+## R2 — MC04 ruling 2026-12-08: ADOPT
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+No change beyond R1 (`legacy_key`; BASELINED; rebaseline governed by `baseline.rebaseline`, now a versioned B3 setting).
+
+Tested in: IMG-01 (img/reports/test_run.json).
+
+Nothing of this item stays HELD.

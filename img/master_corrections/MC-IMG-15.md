@@ -109,3 +109,16 @@ root grants never inherit into a protected scope.
 ## Implemented and tested in
 
 img/sql/02_img_writers.sql; tests IMG-01..IMG-05
+
+## R2 — MC04 ruling 2026-12-08: AMEND
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+- Typed, versioned request schemas: every writer payload hash carries `schema = img.<command>.request.v2`;
+- immutable `img.command_schema` registry labels all 11 `api.img_*` functions: 8 WRITER, 1 WRITER_HELD (ProposeBridge), 1 READ, 1 STUB_HELD (activation). Counts reconciled: 10 registry rows (`iam.grantable_action`, handler = function name) = 9 writers + 1 read; the stub has no row;
+- the second-review setting path is the versioned `protected_setting.second_reviewer` (MC-IMG-13);
+- no direct public helper grants: R1's EXECUTE on `img.bridge_payload` and USAGE on schema img are removed; no `first_owner_default` grants.
+
+Tested in: IMG-13, IMG-12 (img/reports/test_run.json).
+
+Nothing of this item stays HELD.

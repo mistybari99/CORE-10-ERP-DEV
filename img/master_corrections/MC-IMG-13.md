@@ -32,3 +32,18 @@ default to the safest state. These three behaviours are not decided anywhere in 
 ## Implemented and tested in
 
 img/sql/01_img_tables.sql section 8; api.img_configure_protected_setting; tests IMG-01, IMG-03, IMG-04
+
+## R2 — MC04 ruling 2026-12-08: AMEND (MC04 Part B3)
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+Four versioned protected settings with safe defaults:
+- `baseline.rebaseline` BLOCKED | ALLOWED;
+- `parity.recorder_separation` ANOTHER_PERSON | SELF_ALLOWED;
+- `bridge.parity_gate` ALL_PASS | ALL_RECORDED;
+- `protected_setting.second_reviewer` REQUIRED | NOT_REQUIRED_FOR_NON_SAFETY_CHANGE.
+Two steps: `api.img_propose_protected_setting` (exact old and new value, scope, `expected_seq`, reason, `change_digest` over the typed payload) then `api.img_configure_protected_setting` (CAS `40001`, one apply per proposal, receipt, configuration receipt, audit). Every **relaxation** (rank 0 → 1) needs a 052 RequestAction whose effect digest is exactly the proposal's `change_digest`, approved by independent reviewers (requester can never review), adopted by the requester; `approval_ref` = the final `pol.review_decision`. The R1 path that relaxed with no review is removed (`42501 relaxation_requires_independent_review`). A tightening needs a second person unless `second_reviewer` was itself relaxed by review.
+
+Tested in: IMG-11, IMG-01, IMG-03, IMG-04 (img/reports/test_run.json).
+
+Nothing of this item stays HELD.

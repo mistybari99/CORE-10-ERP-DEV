@@ -177,3 +177,13 @@ registry admits PASS/FAIL only for an aud.release_identity in its own environmen
 ## Implemented and tested in
 
 img/sql/01_img_tables.sql section 3; api.img_open_parity_case / api.img_record_parity_evidence; test IMG-03
+
+## R2 — MC04 ruling 2026-12-08: ADOPT
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+No change beyond R1. `parity.recorder_separation` is now a versioned B3 setting; SELF_ALLOWED never overrides a mandatory 049 separation rule for `IMG_PARITY_RECORDING`.
+
+Tested in: IMG-03 (img/reports/test_run.json).
+
+Nothing of this item stays HELD.

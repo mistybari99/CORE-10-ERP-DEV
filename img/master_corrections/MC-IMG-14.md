@@ -181,3 +181,13 @@ copy of the ProposeBridge binding.
 ## Implemented and tested in
 
 img._config_receipt; test IMG-09
+
+## R2 — MC04 ruling 2026-12-08: ADOPT
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+No change beyond R1: each CFG-50 dispatch binds its own produced row, not `img.bridge_proposal`.
+
+Tested in: IMG-09 (img/reports/test_run.json).
+
+Nothing of this item stays HELD.

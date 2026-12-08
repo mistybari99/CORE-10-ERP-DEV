@@ -50,3 +50,14 @@ fabricated values. The intent of the invariant (nothing hidden) is kept by the w
 ## Implemented and tested in
 
 img/sql/01_img_tables.sql section 5; api.img_propose_bridge; test IMG-04
+
+## R2 — MC04 ruling 2026-12-08: AMEND
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+- The required parity set must come from a versioned release manifest, not from the opened cases. That manifest does not exist yet, so the read reports `parity_required_set = HELD` and ProposeBridge is HELD (MC-IMG-07). Meanwhile the preconditions keep the opened-set floor (every opened case of the manifest and release must be bound; cherry-pick refused) and refuse a case of another release (`23503`).
+- `ALL_RECORDED` can only yield a diagnostic: `bridge_proposal` CHECKs `diagnostic = (parity_gate = ALL_RECORDED)` and `NOT activation_eligible`; the precondition result under ALL_RECORDED is `{state: PROPOSED, diagnostic: true, activation_eligible: false}`.
+
+Tested in: IMG-04 (img/reports/test_run.json).
+
+Stays HELD: Versioned canonical release parity manifest. Re-entry: B09 release-manifest producer.

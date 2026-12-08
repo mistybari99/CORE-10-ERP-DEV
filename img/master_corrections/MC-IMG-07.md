@@ -60,3 +60,17 @@ optional approval_ref lets a proposal exist without review. No later state has a
 ## Implemented and tested in
 
 img/sql/01_img_tables.sql section 4; api.img_propose_bridge; test IMG-04
+
+## R2 — MC04 ruling 2026-12-08: AMEND
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+Protected request visibility is not yet provable: 052 `RequestAction` is tenant-root based, so a ProposeBridge request (ids and hashes) would be visible to generic root readers. Therefore **ProposeBridge stays HELD**:
+- registry state `HELD` (not grantable);
+- `api.img_propose_bridge` validates request shape, then raises `55000 HELD: PROPOSE_BRIDGE_HELD` **before** any authority call or protected read, for every caller; nothing is written; no root request is created;
+- the preconditions (certified binding, manifest, artifacts, release membership, full opened set, gate) are kept in the private `img._bridge_preconditions` (definer only, no app EXECUTE) and proven directly in IMG-04.
+The requester-cannot-review rule is proven where the review lifecycle is used today (protected-setting relaxation, IMG-11: `reviewer_not_independent`).
+
+Tested in: IMG-04, IMG-11 (img/reports/test_run.json).
+
+Stays HELD: ProposeBridge writer. Re-entry: B09 admission of a scoped protected RequestAction lifecycle (request visible only at the protected scope; requester cannot review), then registry SUPPORTED.

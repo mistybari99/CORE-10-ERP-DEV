@@ -45,3 +45,13 @@ tested. FAIL is retained (the old case stays), the new release gets its own case
 ## Implemented and tested in
 
 img/sql/01_img_tables.sql section 3; test IMG-03
+
+## R2 — MC04 ruling 2026-12-08: ADOPT (with note: exact environment identity)
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+The parity case key is now `UNIQUE (tenant_id, manifest_id, candidate_release_id, environment, test_key)`, and the OPEN de-duplication in `api.img_open_parity_case` uses the same exact environment. The same test in two environments is two cases.
+
+Tested in: IMG-03 (img/reports/test_run.json).
+
+Nothing of this item stays HELD.

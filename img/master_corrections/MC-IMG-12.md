@@ -67,3 +67,13 @@ no attestation and no producer anywhere in the Master (09 contract seven_lanes r
 ## Implemented and tested in
 
 api.img_request_bridge_activation; test IMG-10
+
+## R2 — MC04 ruling 2026-12-08: ADOPT
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+No change: IMG_BRIDGE stays HELD; `api.img_request_bridge_activation` always `55000 HELD`; no activation producer.
+
+Tested in: IMG-10 (img/reports/test_run.json).
+
+Stays HELD: IMG_BRIDGE activation (unchanged HELD).

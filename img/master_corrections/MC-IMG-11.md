@@ -31,3 +31,13 @@ protected configuration to ordinary readers.
 ## Implemented and tested in
 
 img/sql/01_img_tables.sql section 8; test IMG-10 (setting key absent)
+
+## R2 — MC04 ruling 2026-12-08: AMEND
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+`img.bridge` is never served by the general resolver, search, analytics, support or snapshots: no resolver key, no snapshot kind, no view, no publication, no generic or support function that touches img, no app EXECUTE on img helpers, no schema USAGE. The one adapter is the exact-scope `api.img_read_protected_status`; there is no second authority engine (authority = `api._mint_scoped`).
+
+Tested in: IMG-12, IMG-05 (img/reports/test_run.json).
+
+Nothing of this item stays HELD.

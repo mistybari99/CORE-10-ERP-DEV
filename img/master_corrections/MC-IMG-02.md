@@ -48,3 +48,17 @@ One protected source identity therefore has exactly one holder, across tenants.
 ## Implemented and tested in
 
 img/sql/01_img_tables.sql (protected_source_claimed_once); test IMG-06
+
+## R2 — MC04 ruling 2026-12-08: AMEND
+
+Branch `img/workspace-r2` (base `85d5005`).
+
+Kept: tenant key `UNIQUE (tenant_id, legacy_key, source_sha)` and the global `protected_source_claimed_once UNIQUE (source_sha)` (no copy). Added:
+- custodian source identity: `source_ref` must be a canonical `custodian:<key>/<path>` (table CHECK and writer);
+- canonical hashing: the stored artifact must be, byte for byte, `img.canonical_source_manifest(legacy_key, source_ref, source_sha)` (`img.source_manifest.v1`, LF-terminated `key=value` lines), with the claimed content hash;
+- one uniform refusal: every source outcome that does not admit (not canonical, no such artifact, not the canonical manifest, digest mismatch, already held here or in **any** other tenant) returns the same row `(REFUSED, PROTECTED_SOURCE_NOT_ADMITTED, NULL, NULL, NULL, NULL, false)`. The old `23505 protected_source_already_claimed` is gone, so the caller cannot tell whether a source exists elsewhere;
+- authority and rate guard: exact-scope authority first (a caller without the grant gets `42501 authority held` and learns nothing); then an actor with 5 refusals in the rolling 24 h of its own tenant is held `42501 protected_source_claim_rate_limited`, even for a valid claim. Each refusal is a tenant-local `img.protected_source_refusal` row with occurrence and audit (D-IMG-26).
+
+Tested in: IMG-01, IMG-06 (img/reports/test_run.json).
+
+Nothing of this item stays HELD.
