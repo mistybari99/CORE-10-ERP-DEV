@@ -1,7 +1,7 @@
 // Slice G (migration 055, configuration engine; Owner partial start 2026-12-08, governance/B02.json
 // foundation_closure_register.owner_decision_g_partial_start_2026_12_08 and mc04_rulings_2026_12_08) on real PostgreSQL through an ACTUAL
-// restricted LOGIN role (member of c10_app_writer). The frozen G design (Revision 3, independent review round 2: FREEZE) lists 76 tests:
-//   P  PASS-in-G (52)        runs and passes in G
+// restricted LOGIN role (member of c10_app_writer). The frozen G design (Revision 3, independent review round 2: FREEZE) lists 76 tests; code review G round 1 adds D07 (P): 77:
+//   P  PASS-in-G (53)        runs and passes in G
 //   H  HELD-refusal (11)     asserts 55000, the exact hold key and its Owner/source re-entry phrase, the nothing-written census and key reuse
 //   N  NOT-RUN-re-entry (13) written for a re-entry; recorded as not_run_reentry with its TR item or re-entry, never as a pass
 // What G builds: DefineAttribute on pol.attribute_schema (TEXT, DECIMAL, INTEGER, BOOLEAN, DATE, ENUM at TENANT and BUSINESS), the CURRENT view
@@ -126,12 +126,12 @@ const NOT_RUN={A04:'TR-01 (dimension list / floor class lookup)',A06:'TR-06 (Ena
   H08:'first UI surface, K-6 (b02.config.* keys in BN, ENG_BNG, EN)'};
 const CLASS={};
 for(const id of ['R01','R02','R03','H1-01','H1-02','O01','A02','A03','A05','A09','A10','A11','A12','A13','A14','A15','A16','A17','B01','B02','B03','B04',
-  'B05','B06','C01','C03','C04','D01','D02','D03','D04','D05','E02','E03','E04','F03','F06','F07','F08','F09','F10','F11','G05','G06','G09','H01','H04',
+  'B05','B06','C01','C03','C04','D01','D02','D03','D04','D05','D07','E02','E03','E04','F03','F06','F07','F08','F09','F10','F11','G05','G06','G09','H01','H04',
   'H05','H06','H09','K01','K02'])CLASS[id]='P';
 for(const id of ['A01','C02','E01','G01','G02','G03','G04','G07','G08','G10','G11'])CLASS[id]='H';
 for(const id of Object.keys(NOT_RUN))CLASS[id]='N';
 const CANON=['R01','R02','R03','H1-01','H1-02','O01','A01','A02','A03','A04','A05','A06','A07','A08','A09','A10','A11','A12','A13','A14','A15','A16','A17',
-  'B01','B02','B03','B04','B05','B06','C01','C02','C03','C04','D01','D02','D03','D04','D05','D06','E01','E02','E03','E04','F01','F02','F03','F04','F05',
+  'B01','B02','B03','B04','B05','B06','C01','C02','C03','C04','D01','D02','D03','D04','D05','D06','D07','E01','E02','E03','E04','F01','F02','F03','F04','F05',
   'F06','F07','F08','F09','F10','F11','G01','G02','G03','G04','G05','G06','G07','G08','G09','G10','G11','H01','H02','H03','H04','H05','H06','H07','H08',
   'H09','K01','K02'];
 const test=async(id,f)=>{
@@ -629,6 +629,23 @@ await test('D05',async(o,ok)=>{
   ok(o.receipts===0&&o.admitted.version===1&&o.admitted.replayed===false,'the key then commits an admitted TEXT request');
 });
 
+// review G round 1 M1: a client retry more than 5 seconds after its commit replays the original result (the live-time check runs after the
+// replay read, as every earlier writer does); a backdated NEW request is still refused (B02, A17)
+await test('D07',async(o,ok)=>{
+  const ik=key('d07'),f=live();const a=await define('adm',A,{scope:H.B2s,key:'d07',ik,from:f});
+  await sleep(6500);
+  o.retry=await refusal(async()=>{const b=await define('adm',A,{scope:H.B2s,key:'d07',ik,from:f});
+    o.replay={replayed:b.replayed,same_row:b.attribute_schema_id===a.attribute_schema_id,same_receipt:b.command_receipt_id===a.command_receipt_id,
+      same_audit:Number(b.audit_seq)===Number(a.audit_seq),same_hash:b.definition_hash===a.definition_hash,version:Number(b.version)};});
+  o.rows=(await admin`SELECT count(*)::int n FROM pol.attribute_schema WHERE tenant_id=${A.T} AND attribute_key='d07'`)[0].n;
+  o.receipts=await receipts(A,'DefineAttribute',ik);
+  o.new_backdated=await refusal(()=>define('adm',A,{scope:H.B2s,key:'d07.new',from:f}));
+  ok(o.retry==='OK','retry after more than 5 s is not refused');
+  ok(o.replay&&o.replay.replayed===true&&o.replay.same_row&&o.replay.same_receipt&&o.replay.same_audit&&o.replay.same_hash&&o.replay.version===1,'replayed=true, original row, receipt, audit and hash');
+  ok(o.rows===1&&o.receipts===1,'no second row or receipt');
+  ok(o.new_backdated==='23514:effective_time_not_live','a new request with that backdated effective_from is still refused');
+});
+
 // ================================================================= E: effects ===============================================================
 await test('E02',async(o,ok)=>{
   const a=await census();const r=await define('adm',A,{scope:H.B2s,key:'e02'});const b=await census();
@@ -856,7 +873,7 @@ const receipt={configuration_engine_postgres:{setup,counts:{total:CANON.length,
 process.stdout.write(JSON.stringify(receipt)+'\n');
 const c=receipt.configuration_engine_postgres.counts;
 console.error(`configuration_engine_postgres: ${CANON.length} tests: P ${c.P.pass} pass / ${c.P.fail} fail; H ${c.H.pass} pass / ${c.H.fail} fail; N ${c.N.not_run} not run`);
-if(c.P.fail||c.H.fail||c.P.pass+c.H.pass!==63||c.N.not_run!==13)process.exitCode=1;
+if(c.P.fail||c.H.fail||c.P.pass+c.H.pass!==64||c.N.not_run!==13)process.exitCode=1;
 } catch(e){console.error('SUITE ABORTED: '+fmt(e)+'\n'+(e?.stack??''));process.exitCode=1;
 } finally {
   await w.end();await w2.end();
