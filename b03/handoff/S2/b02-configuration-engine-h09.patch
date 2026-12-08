@@ -1,0 +1,13 @@
+--- a/tests/b02-configuration-engine-postgres.mjs
++++ b/tests/b02-configuration-engine-postgres.mjs
+@@ -264,7 +264,9 @@
+   o.k3_foreign_refs=(await admin`SELECT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~ '(pol\\.attribute_schema|pol\\.tracking_version|pol\\.configuration_assignment_event|\\msim\\.|ops\\.configuration_source_member|ops\\.configuration_consumption_receipt|api\\.define_attribute|api\\.resolve_effective_configuration|api\\.enable_tracking|api\\.create_impact_preview|api\\.publish_configuration_assignment|api\\.reset_configuration_assignment)'
+        AND NOT ((n.nspname='api' AND p.proname IN ('define_attribute','resolve_effective_configuration','enable_tracking','create_impact_preview','publish_configuration_assignment','reset_configuration_assignment','_resolve_attribute_schema','_resolve_tracking_dimension'))
+-                OR (n.nspname='pol' AND p.proname IN ('valid_attribute_definition','guard_configuration_insert'))) ORDER BY 1`).map(r=>r.f);
++                OR (n.nspname='pol' AND p.proname IN ('valid_attribute_definition','guard_configuration_insert'))
++                -- B03 S2 (059, provisional) reads T311 by design (bundle 3.10 K-2 R: T311); a reader, not a K-3 owner (b03 D-26, D-38)
++                OR (n.nspname='api' AND p.proname='publish_master_attribute')) ORDER BY 1`).map(r=>r.f);
+   ok(o.k3_foreign_refs.length===0,'no earlier function refers to a G object');
+   ok(d.length>0&&r.length>0,'functions exist');
+ });
