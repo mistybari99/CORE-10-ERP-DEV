@@ -1670,7 +1670,8 @@
   "checked_migrations": [
    "049_evidence_verification_audit.sql",
    "050_business_hierarchy.sql",
-   "051_scoped_authority.sql"
+   "051_scoped_authority.sql",
+   "052_request_lifecycle.sql"
   ],
   "violations": [],
   "changed": {
@@ -1682,6 +1683,12 @@
    "051_scoped_authority.sql": [
     "api.grant_authority(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "iam.require_scope_audit_producer()"
+   ],
+   "052_request_lifecycle.sql": [
+    "api.cast_review(p_subject text, p_tenant uuid, p_request uuid, p_decision text, p_reason text)",
+    "pol.require_native_request()",
+    "pol.require_ordinary_review()",
+    "pol.require_request_transition()"
    ]
   }
  },
@@ -4951,7 +4958,7 @@
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/491",
+   "fk_unvalidated_over_total": "0/498",
    "history_immutable_after_restore": "refused",
    "owner_acl_policy_census_equal": true,
    "platform_resume_after_restore": "42501:platform_authority_not_current",
