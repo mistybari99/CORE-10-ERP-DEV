@@ -51,8 +51,8 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 54,
-    "mc04_review_count": 28,
+    "count": 58,
+    "mc04_review_count": 31,
     "tables": {
       "foundation.synthetic_isolation_marker": {
         "migration": "migrations/039_synthetic_isolation_guard.sql",
@@ -1207,6 +1207,93 @@
         "tests": [
           "tests/b02-scoped-authority-postgres.mjs"
         ]
+      },
+      "pol.capability_handler_schema": {
+        "migration": "migrations/053_capability_and_method_definitions.sql",
+        "line": 48,
+        "purpose": "Migration-seeded immutable allowlist: per SUPPORTED R-03 registry key with a Master command, the selected typed handler (api.<handler>) and schema version (the Master contract version) a capability may register",
+        "master_basis": [
+          "C/9 RegisterCapability (guard: registered typed handler, target schema/version)",
+          "T/312 pol.capability (handler_key, schema_version)",
+          "MC04 R-03 F part, R-11",
+          "C10-DEC-0016 FND-B02-19 (F = 053)"
+        ],
+        "package": "B02",
+        "writers": [
+          "migration 053 seed (database owner)"
+        ],
+        "sole_writer": null,
+        "writer_note": "Deployment-owned: seeded by migration 053 only from iam.grantable_action and the Master contract versions; no api writer",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-capability-method-postgres.mjs"
+        ],
+        "mc04_review": "second action registry? it selects a handler and schema per iam.grantable_action key (048 R-03 interim registry); overlaps T/313 pol.capability_blueprint (target action, schema artifact)"
+      },
+      "pol.capability_registration_review": {
+        "migration": "migrations/053_capability_and_method_definitions.sql",
+        "line": 73,
+        "purpose": "One independent synthetic platform review of one exact RegisterCapability request digest, valid for at most 24 hours, consumed once",
+        "master_basis": [
+          "C/9 RegisterCapability (guard: explicit platform-restricted review of proof_tenant_id and exact scoped evidence)",
+          "MC04 R-11 (current review/proof)",
+          "C10-DEC-0016 FND-B02-19 (F = 053)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.review_capability_registration"
+        ],
+        "sole_writer": "api.review_capability_registration",
+        "synthetic_or_test_only": true,
+        "synthetic_note": "migrations/053 header: the reviewer needs a platform grant classified under the live synthetic marker and the row stores that marker; an operational database has no live marker",
+        "tests": [
+          "tests/b02-capability-method-postgres.mjs"
+        ],
+        "mc04_review": "second platform review store? same role as 044 sas.platform_command_review and T/415 sas.platform_activation_review (independent review binding an exact payload digest)"
+      },
+      "pol.capability_dependency": {
+        "migration": "migrations/053_capability_and_method_definitions.sql",
+        "line": 148,
+        "purpose": "Dependency edges of a registered capability (C/9 dependency_ids), only to older capabilities, written with the capability",
+        "master_basis": [
+          "C/9 RegisterCapability (dependency_ids; guard: dependency DAG)",
+          "T/312 pol.capability",
+          "C10-DEC-0016 FND-B02-19 (F = 053)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.register_capability"
+        ],
+        "sole_writer": "api.register_capability",
+        "synthetic_or_test_only": true,
+        "synthetic_note": "edges exist only for SYNTHETIC capabilities (B-2 refuses every other pol.capability row)",
+        "tests": [
+          "tests/b02-capability-method-postgres.mjs"
+        ]
+      },
+      "pol.method_definition_command": {
+        "migration": "migrations/053_capability_and_method_definitions.sql",
+        "line": 593,
+        "purpose": "Idempotency key, payload hash, actor and live synthetic marker of each method_version_ref RequestMethodDefinition / RegisterMethodDefinition command, with the request and the registered definition it produced (replay source)",
+        "master_basis": [
+          "C/278 RegisterRuleDefinition (method_version_ref family; idempotency, replay)",
+          "T/315 pol.registered_definition",
+          "T/309 pol.action_request (RegisterRuleDefinition request)",
+          "C10-DEC-0016 FND-B02-20 (F = 053, K-3 amended 57b9944)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.request_method_definition",
+          "api.register_method_definition"
+        ],
+        "sole_writer": null,
+        "writer_note": "Two api writers of the same family: the request command and the registration command; RLS insert policy requires the live synthetic marker",
+        "synthetic_or_test_only": true,
+        "synthetic_note": "migrations/053 section 9: every row stores the live synthetic marker (RLS WITH CHECK marker_id = sas.live_synthetic_marker()); an operational database has no live marker, so the method family is HELD there",
+        "tests": [
+          "tests/b02-capability-method-postgres.mjs"
+        ],
+        "mc04_review": "second command-receipt store? idempotency_key/payload_hash per method-family command beside T/272 ops.command_receipt (the request also writes an ops.command_receipt through api._open_request)"
       }
     }
   }

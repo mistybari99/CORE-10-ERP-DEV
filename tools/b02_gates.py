@@ -1291,7 +1291,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/498',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052
+ 'fk_unvalidated_over_total': '0/514',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -3148,6 +3148,212 @@ register('request_lifecycle_postgres', [], {
  'transition_return': '55000:HELD: a TransitionRequest RETURN is not decided; a reviewer returns a request with ReviewAction RETURN'})
 })
 
+
+# 053 slice F capability registration (C10-DEC-0016 FND-B02-19, FND-19 / R-03, FND-B02-21; MC04 R-11, R-03 F part, R-12): synthetic-only C/9
+# RegisterCapability under the live marker and exact environment identity (B-2 kept for every non-synthetic row), registry reconciliation
+# (REGISTRY_DRIFT), C/105 PreviewActivation diff against the ACTIVE plan; FND-B02-20 (K-3 amended 57b9944): the method_version_ref family
+# producer (RegisterRuleDefinition C/278 request, independent review, registration) under the same synthetic boundary; 031/052 guards replaced.
+register('capability_method_postgres', [], {
+    'plain': _eq({'capability_rows': 0,
+ 'method_request': '55000:HELD: the method_version_ref family has no admitted producer outside a live synthetic isolation context (B-2)',
+ 'no_live_marker': True,
+ 'operational_review': '42501:platform_authority_not_current',
+ 'register': '55000:HELD: RegisterCapability has no admitted producer outside a live synthetic isolation context (B-2)',
+ 'superuser_method_definition': '42501:method_definition_requires_the_native_writer',
+ 'superuser_operational_insert': '23514:new row for relation "capability" violates check constraint "capability_platform_attestation_dependency"',
+ 'superuser_synthetic_claim': '42501:capability_registration_requires_the_native_writer'}),
+    'boundary': _eq({'app_role_insert': '42501:permission denied for schema pol',
+ 'check_def': "CHECK (((NOT (attestation_class IS DISTINCT FROM 'SYNTHETIC'::text)) AND (state = 'REGISTERED'::text) AND (version = 1) AND "
+              '(updated_at = created_at) AND (synthetic_marker_id IS NOT NULL) AND (environment_digest IS NOT NULL) AND (release_identity_id IS NOT '
+              'NULL) AND (release_environment IS NOT NULL) AND (registered_by IS NOT NULL) AND (platform_grant_id IS NOT NULL) AND (review_id IS NOT '
+              'NULL) AND (idempotency_key IS NOT NULL) AND (payload_hash IS NOT NULL)))',
+ 'definer_other_marker': '42501:capability_synthetic_marker_not_live',
+ 'definer_wrong_environment': '42501:capability_environment_identity_mismatch',
+ 'grantable_rows': 34,
+ 'replica_operational_insert': '23514:new row for relation "capability" violates check constraint "capability_platform_attestation_dependency"',
+ 'rows_before': 0,
+ 'superuser_operational_insert': '23514:new row for relation "capability" violates check constraint "capability_platform_attestation_dependency"',
+ 'superuser_synthetic_claim': '42501:capability_registration_requires_the_native_writer'}),
+    'register': _eq({'already_registered': '23505:capability_already_registered',
+ 'dependency_unknown': '23514:capability_dependency_not_current',
+ 'duplicate_dependency': '23514:capability_request_invalid',
+ 'dynamic_handler': '23514:capability_request_invalid',
+ 'expired_review': '42501:platform_review_expired',
+ 'held_four': {'A-01.01': '55000:HELD: capability A-01.01 is one of the four held capabilities',
+               'E-10.02': '55000:HELD: capability E-10.02 is one of the four held capabilities',
+               'G-02.05': '55000:HELD: capability G-02.05 is one of the four held capabilities',
+               'I-06.07': '55000:HELD: capability I-06.07 is one of the four held capabilities'},
+ 'held_in_registry': '55000:HELD: action SuspendTenant is held in the registry',
+ 'invalid_key': '23514:capability_request_invalid',
+ 'key_reused_other_payload': '23505:idempotency_key_reused_with_different_payload',
+ 'no_platform_grant': '42501:platform_authority_not_current',
+ 'no_review': '23514:capability_request_invalid',
+ 'no_selected_schema': '55000:HELD: no selected typed schema for action AddMember',
+ 'no_tenant_effect': {'active_capabilities': 0, 'assignments': 0, 'definitions': 0, 'entitlements': 0, 'grants': 0, 'platform_grants': 0},
+ 'other_actor_same_key': '23505:idempotency_key_reused_by_another_actor',
+ 'positive': {'replayed': False, 'state': 'REGISTERED'},
+ 'proof_fail': '55000:HELD: capability proof is not a PASS of the exact current release',
+ 'proof_not_run': '55000:HELD: capability proof is not a PASS of the exact current release',
+ 'proof_old_release': '55000:HELD: capability proof is not a PASS of the exact current release',
+ 'proof_other_tenant': '23503:capability_proof_not_in_tenant',
+ 'proof_unknown': '23503:capability_proof_not_in_tenant',
+ 'provider_paid': {'IssuePlatformInvoice': '55000:HELD: provider or paid capability IssuePlatformInvoice is not registrable (B-8/B-9)',
+                   'ProvisionTenant': '55000:HELD: provider or paid capability ProvisionTenant is not registrable (B-8/B-9)',
+                   'PublishPlatformPlan': '55000:HELD: provider or paid capability PublishPlatformPlan is not registrable (B-8/B-9)',
+                   'RecordPlatformSettlement': '55000:HELD: provider or paid capability RecordPlatformSettlement is not registrable (B-8/B-9)',
+                   'RenewPlatformSubscription': '55000:HELD: provider or paid capability RenewPlatformSubscription is not registrable (B-8/B-9)',
+                   'TransitionActivationLane': '55000:HELD: provider or paid capability TransitionActivationLane is not registrable (B-8/B-9)',
+                   'TransitionPlatformSubscription': '55000:HELD: provider or paid capability TransitionPlatformSubscription is not registrable '
+                                                     '(B-8/B-9)'},
+ 'replay': {'replayed': True, 'same_id': True},
+ 'review_invalid_decision': '23514:platform_review_invalid',
+ 'review_key_reused_other_actor': '23505:idempotency_key_reused_by_another_actor',
+ 'review_key_reused_other_payload': '23505:idempotency_key_reused_with_different_payload',
+ 'review_of_other_request': '42501:capability_review_not_independent_synthetic_approval',
+ 'review_over_24h': '23514:platform_review_invalid',
+ 'review_reject': '42501:capability_review_not_independent_synthetic_approval',
+ 'review_replay': {'first': False, 'same_id': True, 'second': True},
+ 'reviewer_grant_only': '42501:platform_authority_not_current',
+ 'reviewer_without_grant': '42501:platform_authority_not_current',
+ 'revoked_reviewer': '42501:platform_review_reviewer_not_current',
+ 'row': {'action_key': 'SwitchContext',
+         'attestation_class': 'SYNTHETIC',
+         'environment_digest_matches': True,
+         'handler_key': 'api.switch_context',
+         'marker_live': True,
+         'proof_tenant': True,
+         'release_environment': 'SYNTH-STAGING',
+         'release_is_current': True,
+         'schema_version': '0.4-semantic-audit-candidate',
+         'state': 'REGISTERED'},
+ 'row_delete': '23514:capability identity is immutable',
+ 'row_update': '23514:capability identity is immutable',
+ 'self_review': '42501:capability_review_not_independent_synthetic_approval',
+ 'unknown_action': '23514:capability_action_not_registered',
+ 'wrong_handler': '23514:capability_handler_not_allowlisted',
+ 'wrong_schema': '23514:capability_schema_not_selected'}),
+    'dag': _eq({'dependency_app_insert': '42501:permission denied for schema pol',
+ 'dependency_edges': 'CreateSite->SwitchContext',
+ 'dependency_on_unregistered_id': '23514:capability_dependency_not_current',
+ 'dependency_row_update': '23514:capability_dependency identity is immutable',
+ 'dependency_superuser_insert': '42501:capability_dependency_requires_the_native_writer',
+ 'forged_cycle': {'CreateSite': 'REGISTRY_DRIFT', 'SwitchContext': 'REGISTRY_DRIFT'},
+ 'with_dependency': 'REGISTERED'}),
+    'reconcile': _eq({'after_rollback': {'PauseSite': 'NONMONETARY', 'SwitchContext': 'NONMONETARY'},
+ 'facts': {'CreateSite': 'ROOT_ALLOW_FACT', 'SwitchContext': 'ROOT_ALLOW_FACT'},
+ 'forged_handler': {'fact': 'ACTION_NOT_REGISTERED', 'state': 'REGISTRY_DRIFT'},
+ 'forged_operational_marker_row': 'REGISTRY_DRIFT',
+ 'no_automatic_grant': 0,
+ 'states': {'AddMember': 'NONMONETARY',
+            'CreateSite': 'NONMONETARY',
+            'GrantAuthority': 'NONMONETARY',
+            'NoSuchAction': 'UNKNOWN',
+            'SuspendTenant': 'HELD',
+            'SwitchContext': 'NONMONETARY'}}),
+    'concurrency': _eq({'outcomes': ['23505:capability_already_registered', 'REGISTERED'], 'rows': 1}),
+    'method_family': _eq({'approval_family_request_unchanged': "23514:RegisterRuleDefinition request requires the APPROVAL family, a definition hash and the requester's "
+                                      'current authority',
+ 'definer_method_definition_without_approval': '23514:definition registration requires an approved, independently reviewed RegisterRuleDefinition '
+                                               'request for exactly this definition',
+ 'definition_row': {'approval': True,
+                    'artifact': True,
+                    'family_key': 'method_version_ref',
+                    'hash_ok': True,
+                    'open_ended': True,
+                    'schema_version': '0.4-semantic-audit-candidate',
+                    'version_key': 'SwitchContext/1'},
+ 'definition_row_update': '23514:registered_definition identity is immutable',
+ 'no_grant_or_activation': {'active': 0, 'assignments': 0},
+ 'other_family_definition_unchanged': '55000:qualified native definition writer unavailable for this family',
+ 'register': {'audit': True, 'replayed': False, 'state': 'REGISTERED'},
+ 'register_approval_reused': '23505:approval_already_consumed',
+ 'register_backdated': '23514:method_definition_effective_window_invalid',
+ 'register_before_approval': '23514:review_request_unknown',
+ 'register_key_reused_other_payload': '23505:idempotency_key_reused_with_different_payload',
+ 'register_not_requester': '42501:authority held',
+ 'register_overlap': '23514:method_version_overlaps_an_applicable_version',
+ 'register_window_invalid': '23514:method_definition_request_invalid',
+ 'request': {'audit': True, 'replayed': False, 'required_reviewers': 2},
+ 'request_hash_mismatch': '23514:method_definition_evidence_mismatch',
+ 'request_intent_expired': '23514:method_definition_evidence_mismatch',
+ 'request_intent_of_other_version': '23514:method_definition_evidence_mismatch',
+ 'request_invalid_version': '23514:method_definition_request_invalid',
+ 'request_key_reused_other_actor': '23505:idempotency_key_reused_by_another_actor',
+ 'request_key_reused_other_payload': '23505:idempotency_key_reused_with_different_payload',
+ 'request_no_authority': '42501:authority held',
+ 'request_parameters_invalid': '23514:method_definition_parameters_invalid',
+ 'request_replay': {'replayed': True, 'same': True},
+ 'request_row': {'action_key': 'RegisterRuleDefinition',
+                 'family': 'method_version_ref',
+                 'keys': ['action_key',
+                          'definition_artifact_id',
+                          'definition_hash',
+                          'evidence_intent_id',
+                          'family_key',
+                          'schema_version',
+                          'version_key'],
+                 'state': 'SUBMITTED'},
+ 'request_state_after_review': 'APPROVED',
+ 'request_unknown_artifact': '23503:evidence_reference_not_in_tenant',
+ 'request_unknown_intent': '23503:evidence_reference_not_in_tenant',
+ 'request_unregistered_action': '55000:HELD: action GrantAuthority has no reconciled synthetic capability; a method version needs one',
+ 'request_version_already_registered': '23505:method_version_already_registered',
+ 'request_version_of_other_action': '23514:method_definition_request_invalid',
+ 'request_wrong_schema': '23514:method_definition_schema_not_selected',
+ 'requester_cannot_review': '42501:authority held',
+ 'route_quorum': 2,
+ 'superuser_method_definition': '42501:method_definition_requires_the_native_writer',
+ 'superuser_request_bad_payload': '23514:a method_version_ref RegisterRuleDefinition request requires exactly its typed payload, a live synthetic '
+                                  "isolation context and the requester's current authority"}),
+    'preview': _eq({'crafted_manifest_diff': {'capabilities': {'added': ['SwitchContext'], 'kept': [], 'removed': []},
+                           'methods': {'added': ['SwitchContext:REQUIRED:ELIGIBLE'], 'changed': [], 'removed': []}},
+ 'cross_tenant_plan': '23503:activation_plan_not_found',
+ 'method_resolved_capability_still_held': {'reasons': ['capability_not_registered:SwitchContext'], 'result': 'REJECTED'},
+ 'no_effect': {'assignments': 0,
+               'capabilities': 0,
+               'definitions': 0,
+               'entitlements': 0,
+               'grants': 0,
+               'method_members': 0,
+               'pack_members': 0,
+               'plan_states_changed': 1,
+               'plans': 0},
+ 'non_member': '42501:authority held',
+ 'p1_activate': 'ACTIVE',
+ 'p1_diff': {'against_active_plan': False,
+             'capabilities': {'added': [], 'kept': [], 'removed': []},
+             'methods': {'added': [], 'changed': [], 'removed': []},
+             'obligations': {'of_active_plan': [], 'outstanding': []},
+             'packs': {'added': [], 'kept': [], 'removed': []},
+             'roles': 'HELD: no role binding is part of an activation plan',
+             'screens': 'HELD: no screen registry is bound to an activation plan'},
+ 'p2_compose': 'COMPATIBLE',
+ 'p2_diff': {'against_active_plan': True,
+             'capabilities': {'added': [], 'kept': [], 'removed': []},
+             'methods': {'added': [], 'changed': [], 'removed': []},
+             'obligations': {'of_active_plan': [], 'outstanding': []},
+             'packs': {'added': ['cm-pack/1'], 'kept': [], 'removed': []},
+             'roles': 'HELD: no role binding is part of an activation plan',
+             'screens': 'HELD: no screen registry is bound to an activation plan'},
+ 'p2_hash_stable': True,
+ 'redacted': {'capability_id': False, 'entitlement': False},
+ 'registration_alone_does_not_activate': {'reasons': ['capability_not_registered:SwitchContext', 'method_version_unresolved:SwitchContext'],
+                                          'result': 'REJECTED'}}),
+    'stale_release': _eq({'existing_state': 'NONMONETARY', 'register_with_old_pass': '55000:HELD: capability proof is not a PASS of the exact current release'}),
+    'marker_death': _eq({'fact': 'ACTION_NOT_REGISTERED',
+ 'live_again': True,
+ 'live_marker': 'dead',
+ 'method_request': '55000:HELD: the method_version_ref family has no admitted producer outside a live synthetic isolation context (B-2)',
+ 'register': '55000:HELD: RegisterCapability has no admitted producer outside a live synthetic isolation context (B-2)',
+ 'review': '42501:platform_authority_not_current',
+ 'states': {'CreateSite': 'REGISTRY_DRIFT', 'GrantAuthority': 'NONMONETARY', 'SwitchContext': 'REGISTRY_DRIFT'},
+ 'states_again': {'CreateSite': 'NONMONETARY', 'SwitchContext': 'NONMONETARY'}}),
+    'security_definer_outside_api': _eq(3),
+    'api_functions_owned_by_definer': _eq(6),
+    'app_writer_executable': _eq('preview_activation,register_capability,register_method_definition,request_method_definition,review_capability_registration'),
+    'forced_rls': _eq(4),
+})
+
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
 # Record and check only: governance/B02.json must keep every Lane C correction row and FE link in its package group, and the
 # stored register snapshot must equal the pinned digest of the Lane C register as read from Drive. Empty list, lost ID or a
@@ -3791,14 +3997,7 @@ def check_function_ownership(gov, migrations):
         _k3_fail('may_replace values must be lists of schema.function names')
     if set(owners) - set(slices.values()):
         _k3_fail('may_replace names a slice that has no migration: ' + ', '.join(sorted(set(owners) - set(slices.values()))))
-    owner_of = {}
-    for s, names in owners.items():
-        for n in names:
-            if n != _k3_norm(n):
-                _k3_fail('%s lists %r: write it as schema.function in lower case' % (s, n))
-            if n in owner_of:
-                _k3_fail('%s is listed for two slices (%s, %s); a function has one owner' % (n, owner_of[n], s))
-            owner_of[n] = s
+    owner_of = _k3_owner_sets(k3)
     scans, first = {}, {}
     for num in sorted(migrations):
         found = {'creates': [], 'touches': [], 'renamed_to': [], 'refusals': [], 'units': []}
@@ -3820,9 +4019,13 @@ def check_function_ownership(gov, migrations):
         if s in slice_num:
             _k3_fail('slice %s has two migrations' % s)
         slice_num[s] = int(k)
-    for n, s in owner_of.items():
-        if s in slice_num and not (n in first and first[n] < slice_num[s]):
-            _k3_fail('%s is listed for slice %s but no earlier migration creates it' % (n, s))
+    for n, ss in owner_of.items():
+        for s in sorted(ss):
+            if s in slice_num and not (n in first and first[n] < slice_num[s]):
+                _k3_fail('%s is listed for slice %s but no earlier migration creates it' % (n, s))
+    for n, h in (k3.get('handover') or {}).items():
+        if not (h['from'] in slice_num and h['to'] in slice_num and slice_num[h['from']] < slice_num[h['to']]):
+            _k3_fail('handover of %s must go from an earlier slice to a later one (%s -> %s)' % (n, h['from'], h['to']))
 
     def resolve(name):
         """Every known function a name can mean: a bare name means public.name and that name in every schema."""
@@ -3838,7 +4041,7 @@ def check_function_ownership(gov, migrations):
         found = scans[num]
         if found['refusals']:
             _k3_fail('migration %03d (slice %s) %s' % (num, s, found['refusals'][0]))
-        ok = lambda n: first.get(n) == num or owner_of.get(n) == s
+        ok = lambda n: first.get(n) == num or s in owner_of.get(n, ())
         touched = {(n, 'touch') for name in found['creates'] + found['touches'] for n in resolve(name)}
         touched |= {(n, 'rename') for name in found['renamed_to'] for n in resolve(name)}
         for n, how in sorted(touched):
@@ -3863,9 +4066,33 @@ def check_function_ownership(gov, migrations):
     return True
 
 
+def _k3_owner_sets(k3):
+    """{function: set of slices}. A function has one owner slice; it may have two only through an explicit K-3.handover entry
+    {function: {from, to, reason}} naming exactly those two slices (Lead amendment 2026-12-08: the earlier slice merged first, the later
+    one continues the same function in number order; slice F FND-B02-20)."""
+    owners, hand = k3.get('may_replace'), k3.get('handover', {})
+    if not isinstance(hand, dict):
+        _k3_fail('handover must be an object')
+    owner_of = {}
+    for s, names in owners.items():
+        for n in names:
+            if n != _k3_norm(n):
+                _k3_fail('%s lists %r: write it as schema.function in lower case' % (s, n))
+            owner_of.setdefault(n, set()).add(s)
+    for n, h in hand.items():
+        if not (isinstance(h, dict) and set(h) == {'from', 'to', 'reason'} and all(isinstance(h[x], str) and h[x].strip() for x in h)):
+            _k3_fail('handover of %s must name from, to and a reason, nothing else' % n)
+        if owner_of.get(n) != {h['from'], h['to']} or h['from'] == h['to']:
+            _k3_fail('handover of %s must name exactly the two slices that list it (%s)' % (n, ', '.join(sorted(owner_of.get(n, ())))))
+    for n, ss in owner_of.items():
+        if len(ss) > 1 and n not in hand:
+            _k3_fail('%s is listed for two slices (%s); a function has one owner' % (n, ', '.join(sorted(ss))))
+    return owner_of
+
+
 def _k3_owners(gov):
     k3 = gov['thread_contracts']['K-3']
-    return k3['migrations'], {n: s for s, names in k3['may_replace'].items() for n in names}
+    return k3['migrations'], _k3_owner_sets(k3)
 
 
 EVENT_TRIGGER_KEY = '#event_triggers'  # pseudo key of the runtime snapshot: every event trigger; any change from 049 on is a violation
@@ -3879,8 +4106,8 @@ def function_ownership_changes(gov, migration, before, after):
     slices, owner_of = _k3_owners(gov)
     s = slices.get(migration[:3])
     changed = sorted(k for k in before if k != EVENT_TRIGGER_KEY and after.get(k) != before[k])
-    violations = ['%s (slice %s) changed %s%s' % (migration, s or '-', k, ', owned by ' + owner_of[k.split('(', 1)[0]] if k.split('(', 1)[0] in owner_of
-                  else ', listed for no slice') for k in changed if not s or owner_of.get(k.split('(', 1)[0]) != s]
+    violations = ['%s (slice %s) changed %s%s' % (migration, s or '-', k, ', owned by ' + '/'.join(sorted(owner_of[k.split('(', 1)[0]]))
+                  if k.split('(', 1)[0] in owner_of else ', listed for no slice') for k in changed if not s or s not in owner_of.get(k.split('(', 1)[0], ())]
     if before.get(EVENT_TRIGGER_KEY) != after.get(EVENT_TRIGGER_KEY):
         violations.append('%s (slice %s) created, changed or dropped an event trigger (round-2 review M1)' % (migration, s or '-'))
     return changed, violations
@@ -3904,7 +4131,7 @@ def check_function_ownership_receipt(entry, gov, migration_names):
     slices, owner_of = _k3_owners(gov)
     for m, keys in changed.items():
         for k in keys:
-            if not isinstance(k, str) or owner_of.get(k.split('(', 1)[0]) != slices.get(m[:3]):
+            if not isinstance(k, str) or slices.get(m[:3]) not in owner_of.get(k.split('(', 1)[0], ()):
                 fail('%s changed %r, which is not listed for its slice' % (m, k))
     return True
 
@@ -3917,7 +4144,7 @@ def _function_ownership_self_test(gov, migration_names):
     valid = {'checked_migrations': names, 'violations': [], 'changed': {names[0]: []}}
     check_function_ownership_receipt(valid, gov, migration_names)
     slices, owner_of = _k3_owners(gov)
-    other = next((n for n, s in sorted(owner_of.items()) if s != slices.get(names[0][:3])), None)
+    other = next((n for n, s in sorted(owner_of.items()) if slices.get(names[0][:3]) not in s), None)
     cases = {
         'missing': lambda e: e.clear(),
         'violation': lambda e: e['violations'].append(names[0] + ' (slice -) changed api.x(), listed for no slice'),
@@ -4066,9 +4293,33 @@ def _k3_self_test():
         'section_missing': lambda k: k.clear(),
         'not_a_list': lambda k: k['may_replace'].__setitem__('B', 'api.old_b'),
     }
+    # Lead amendment 2026-12-08 (slice F, FND-B02-20): a function may pass from an earlier slice to a later one only through an explicit
+    # handover entry, after the earlier slice merged; without the entry, two owners stay refused.
+    def handover(frm, to, name='api.old_a', reason='E merged first; F needs it for FND-B02-20'):
+        def edit(k):
+            if name not in k['may_replace'][to]:
+                k['may_replace'][to].append(name)
+            k['handover'] = {name: {'from': frm, 'to': to, 'reason': reason}}
+        return edit
+    replace_old_a_in_050 = add(50, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 3 $$;')
+    handover_accepted = {'handover_d_to_b': (replace_old_a_in_050, handover('D', 'B'))}
+    handover_refused = {
+        # both B and D list the function, so only the slice order refuses a later-to-earlier entry (review F round 1, M1)
+        'handover_backward': (replace_old_a_in_050, lambda k: (k['may_replace']['B'].append('api.old_a'), handover('B', 'D')(k))),
+        # three slices list the function and the entry names two of them: still refused (a handover has exactly two owners)
+        'handover_three_owners': (replace_old_a_in_050, lambda k: (handover('D', 'B')(k), k['may_replace']['E'].append('api.old_a'))),
+        'handover_unlisted_from': (replace_old_a_in_050, handover('E', 'B')),
+        'handover_no_reason': (replace_old_a_in_050, handover('D', 'B', reason='')),
+        'handover_unknown_slice': (replace_old_a_in_050, lambda k: (handover('D', 'B')(k), k['handover']['api.old_a'].__setitem__('to', 'Z'))),
+        'handover_not_listed_to': (replace_old_a_in_050, lambda k: k.__setitem__('handover', {'api.old_a': {'from': 'D', 'to': 'B', 'reason': 'x'}})),
+        'handover_extra_key': (replace_old_a_in_050, lambda k: (handover('D', 'B')(k), k['handover']['api.old_a'].__setitem__('also', 'E'))),
+        'handover_third_slice_touch': (add(52, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 4 $$;'), handover('D', 'B')),
+    }
     bad = [k for k, e in refused.items() if run(mig_edit=e) is not False]
     bad += [k for k, e in gov_refused.items() if run(gov_edit=e) is not False]
+    bad += [k for k, (m, g) in handover_refused.items() if run(mig_edit=m, gov_edit=g) is not False]
     wrong += [k for k, e in accepted.items() if run(mig_edit=e) is not True]
+    wrong += [k for k, (m, g) in handover_accepted.items() if run(mig_edit=m, gov_edit=g) is not True]
     if bad or wrong:
         raise ValueError('K-3 self-test: check accepted ' + (', '.join(bad) or 'nothing') + ('; refused valid ' + ', '.join(wrong) if wrong else ''))
     return True

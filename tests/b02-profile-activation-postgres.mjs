@@ -87,8 +87,11 @@ function api(w,A){
   const retire=(assignment,eff,disposition,who='op')=>w`SELECT * FROM api.retire_pack(${S(who)},${A.T}::uuid,${A.R}::uuid,${assignment}::uuid,${eff}::timestamptz,${disposition}::uuid)`;
   return {compose,preview,activate,setMode,transition,retire};
 }
+// B-2 (M053, slice F): the 013 CHECK (false) became the equivalent explicit fail-closed operational restriction: false for every row that is
+// not a complete SYNTHETIC registration (the 013 refusal text of an operational row is unchanged).
+const B2_CAPABILITY_CHECK="CHECK (((NOT (attestation_class IS DISTINCT FROM 'SYNTHETIC'::text)) AND (state = 'REGISTERED'::text) AND (version = 1) AND (updated_at = created_at) AND (synthetic_marker_id IS NOT NULL) AND (environment_digest IS NOT NULL) AND (release_identity_id IS NOT NULL) AND (release_environment IS NOT NULL) AND (registered_by IS NOT NULL) AND (platform_grant_id IS NOT NULL) AND (review_id IS NOT NULL) AND (idempotency_key IS NOT NULL) AND (payload_hash IS NOT NULL)))";
 const holdsStanding=async admin=>({
-  capability_check:(await admin`SELECT count(*)::int n FROM pg_constraint WHERE conrelid='pol.capability'::regclass AND conname='capability_platform_attestation_dependency' AND pg_get_constraintdef(oid)='CHECK (false)'`)[0].n,
+  capability_check:(await admin`SELECT count(*)::int n FROM pg_constraint WHERE conrelid='pol.capability'::regclass AND conname='capability_platform_attestation_dependency' AND pg_get_constraintdef(oid)=${B2_CAPABILITY_CHECK}`)[0].n,
   receipt_result_check:(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='aud.evidence_receipt'::regclass AND conname='evidence_receipt_result_check'`)[0]?.d??null,
   capability_rows:(await admin`SELECT count(*)::int n FROM pol.capability`)[0].n,
   pass_receipts:(await admin`SELECT count(*)::int n FROM aud.evidence_receipt WHERE result='PASS'`)[0].n});
