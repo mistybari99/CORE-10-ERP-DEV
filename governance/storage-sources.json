@@ -51,8 +51,8 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 53,
-    "mc04_review_count": 27,
+    "count": 54,
+    "mc04_review_count": 28,
     "tables": {
       "foundation.synthetic_isolation_marker": {
         "migration": "migrations/039_synthetic_isolation_guard.sql",
@@ -1129,6 +1129,27 @@
         "tests": [
           "tests/b02-business-hierarchy-postgres.mjs"
         ]
+      },
+      "pol.request_transition": {
+        "migration": "migrations/052_request_lifecycle.sql",
+        "line": 112,
+        "purpose": "Append-only history of request WITHDRAW and EXPIRE transitions (one per request) with from/to state and version, reason, actor, authority decision and command receipt",
+        "master_basis": [
+          "C/189 TransitionRequest",
+          "T/309 pol.action_request",
+          "FND-B02 milestone E",
+          "C10-DEC-0016 (E = 052)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.transition_request"
+        ],
+        "sole_writer": "api.transition_request",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-request-lifecycle-postgres.mjs"
+        ],
+        "mc04_review": "possible second copy of T/309 pol.action_request lifecycle fields (state, version) kept in a transition history side table"
       },
       "iam.role_key": {
         "migration": "migrations/051_scoped_authority.sql",

@@ -528,7 +528,8 @@
       "C": {
         "proposed_migration": "051",
         "content": "Scoped authority and context",
-        "status": "INDEPENDENT_REVIEWED_INTEGRATION_PENDING_EXACT_HEAD_CI",
+        "status": "MERGED_SCOPED_COMPONENT",
+        "merge": "PR #26 merged at d07c813 into ccr-8b686ba2-vitt45 after independent review, the full suite, strict live-receipt validation and CI run 47961625315 at the exact head 1feb7cf",
         "migration": "migrations/051_scoped_authority.sql",
         "suite": "tests/b02-scoped-authority-postgres.mjs",
         "receipt": "scoped_authority_postgres",
@@ -571,7 +572,19 @@
       "E": {
         "proposed_migration": "052",
         "content": "Request lifecycle and typed non-monetary requests",
-        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
+        "status": "INDEPENDENT_REVIEWED_INTEGRATION_PENDING_EXACT_HEAD_CI",
+        "migration": "migrations/052_request_lifecycle.sql",
+        "suite": "tests/b02-request-lifecycle-postgres.mjs",
+        "receipt": "request_lifecycle_postgres",
+        "k1_actions": {
+          "keys": ["TransitionRequest", "RequestAction", "ReviewAction", "AdoptRequest"],
+          "class": "non-monetary typed requests; subject is a verified tenant member; ReviewAction never counts the requester; ACKNOWLEDGE never counts toward quorum",
+          "work_class": "MANDATORY through the 046 five-argument reader (K-5); 054 registers TransitionRequest",
+          "held": "public AdoptRequest (no owning handler; Q-E3), the TransitionRequest RETURN branch, FND-B02-18 and the H3 E part (Q-E1, Q-E2)"
+        },
+        "support_tables": "pol.request_transition (marked for MC04 review): registered at integration; the support check refused exactly this table before the entry (Owner order 2026-12-08)",
+        "b_sf_07": "B-SF-07 (the public PublishLocalePolicy success path) stays DEFERRED_WITH_REASON: 052 does not admit PublishLocalePolicy in pol.require_native_request, so no approval request for it can open yet; re-entry when the owning typed request kind is admitted",
+        "review": "Round 1 independent review of cc065d2: NO-GO, must-fix E-M1 (api._adopt_request did not bind the writer's action key or the effect to the approved payload). Fixed failing-first in ead4580, together with S1 (cast_review refuses typed requests). Round 2 confirmation review of cc065d2..80f1cd6: GO. Should-fix E-SF-02..06 recorded in the slice E register (Drive)"
       },
       "F": {
         "proposed_migration": "053",

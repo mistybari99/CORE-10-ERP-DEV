@@ -1640,6 +1640,138 @@
    "EN": "The version changed after you opened this. Reload and try again.",
    "BN": "আপনি খোলার পর ভার্সন বদলে গেছে। রিলোড করে আবার চেষ্টা করুন।",
    "ENG_BNG": "আপনি খোলার পর Version বদলে গেছে। Reload করে আবার চেষ্টা করুন।"
+  },
+  "b02.request.submitted": {
+   "type": "message",
+   "terms": [
+    "LT-REVIEWER"
+   ],
+   "EN": "Request submitted. Nothing changes until the required independent reviewers approve it and the owning workflow applies it.",
+   "BN": "অনুরোধ জমা হয়েছে। প্রয়োজনীয় স্বাধীন রিভিউয়াররা অ্যাপ্রুভ করে মূল কাজের ধাপে প্রয়োগ না হওয়া পর্যন্ত কিছুই বদলাবে না।",
+   "ENG_BNG": "Request Submit হয়েছে। প্রয়োজনীয় Independent Reviewer-রা Approve করে Owning Workflow-এ Apply না হওয়া পর্যন্ত কিছুই Change হবে না।"
+  },
+  "b02.request.acknowledged": {
+   "type": "message",
+   "terms": [
+    "LT-REVIEW"
+   ],
+   "EN": "Acknowledgement recorded in the review. It does not count as an approval and changes nothing.",
+   "BN": "রিভিউতে আপনার প্রাপ্তিস্বীকার রেকর্ড হয়েছে। এটি অ্যাপ্রুভ হিসেবে গণ্য হয় না এবং কিছুই বদলায় না।",
+   "ENG_BNG": "Review-এ আপনার Acknowledgement Record হয়েছে। এটি Approve হিসেবে গণ্য হয় না এবং কিছুই Change করে না।"
+  },
+  "b02.request.approved": {
+   "type": "message",
+   "terms": [],
+   "EN": "Request approved. It is applied only by the workflow that owns this action, by the person who requested it.",
+   "BN": "অনুরোধ অ্যাপ্রুভ হয়েছে। এই কাজের মূল ধাপেই, যিনি অনুরোধ করেছেন তিনি এটি প্রয়োগ করবেন।",
+   "ENG_BNG": "Request Approve হয়েছে। এই Action-এর Owning Workflow-এ, যিনি Request করেছেন তিনিই এটি Apply করবেন।"
+  },
+  "b02.request.withdrawn": {
+   "type": "message",
+   "terms": [],
+   "EN": "Request withdrawn. Its open review stage is closed and nothing was applied.",
+   "BN": "অনুরোধ ফিরিয়ে নেওয়া হয়েছে। খোলা রিভিউ ধাপটি বন্ধ হয়েছে, কিছুই প্রয়োগ হয়নি।",
+   "ENG_BNG": "Request Withdraw করা হয়েছে। খোলা Review Stage বন্ধ হয়েছে, কিছুই Apply হয়নি।"
+  },
+  "b02.request.expired": {
+   "type": "message",
+   "terms": [],
+   "EN": "The review deadline passed and the request expired. Nothing was applied; submit a new request if it is still needed.",
+   "BN": "রিভিউয়ের শেষ সময় পেরিয়ে অনুরোধের মেয়াদ শেষ হয়েছে। কিছুই প্রয়োগ হয়নি; এখনও দরকার হলে নতুন অনুরোধ করুন।",
+   "ENG_BNG": "Review Deadline পেরিয়ে Request Expire হয়েছে। কিছুই Apply হয়নি; এখনও দরকার হলে নতুন Request করুন।"
+  },
+  "b02.request.adopted": {
+   "type": "message",
+   "terms": [],
+   "EN": "The approved request was applied once. It cannot be applied, withdrawn or reviewed again.",
+   "BN": "অ্যাপ্রুভ হওয়া অনুরোধটি একবার প্রয়োগ হয়েছে। এটি আর প্রয়োগ, ফিরিয়ে নেওয়া বা রিভিউ করা যাবে না।",
+   "ENG_BNG": "Approve হওয়া Request-টি একবার Apply হয়েছে। এটি আর Apply, Withdraw বা Review করা যাবে না।"
+  },
+  "b02.request.staleVersion": {
+   "type": "error",
+   "terms": [
+    "LT-VERSION"
+   ],
+   "EN": "This request changed after you opened it (version is out of date). Reload it and decide again.",
+   "BN": "আপনি খোলার পরে অনুরোধটি বদলেছে (ভার্সন পুরোনো)। আবার লোড করে নতুন করে সিদ্ধান্ত নিন।",
+   "ENG_BNG": "আপনি খোলার পরে Request-টি Change হয়েছে (Version পুরোনো)। আবার Load করে নতুন করে সিদ্ধান্ত নিন।"
+  },
+  "b02.request.notReviewable": {
+   "type": "error",
+   "terms": [
+    "LT-REVIEW"
+   ],
+   "EN": "This request is no longer open for review. Nothing was recorded.",
+   "BN": "এই অনুরোধ আর রিভিউয়ের জন্য খোলা নেই। কিছুই রেকর্ড হয়নি।",
+   "ENG_BNG": "এই Request আর Review-এর জন্য খোলা নেই। কিছুই Record হয়নি।"
+  },
+  "b02.request.reviewerNotIndependent": {
+   "type": "error",
+   "terms": [
+    "LT-REVIEWER"
+   ],
+   "EN": "You requested this change, so you cannot be its reviewer. Another independent reviewer must decide.",
+   "BN": "এই পরিবর্তনের অনুরোধ আপনিই করেছেন, তাই আপনি এর রিভিউয়ার হতে পারবেন না। অন্য একজন স্বাধীন রিভিউয়ারকে সিদ্ধান্ত নিতে হবে।",
+   "ENG_BNG": "এই Change-এর Request আপনিই করেছেন, তাই আপনি এর Reviewer হতে পারবেন না। অন্য একজন Independent Reviewer-কে সিদ্ধান্ত নিতে হবে।"
+  },
+  "b02.request.alreadyDecided": {
+   "type": "error",
+   "terms": [
+    "LT-REVIEW"
+   ],
+   "EN": "You have already recorded your review for this stage. Each reviewer decides once.",
+   "BN": "এই ধাপে আপনার রিভিউ আগেই রেকর্ড হয়েছে। প্রত্যেক রিভিউয়ার একবারই সিদ্ধান্ত দেন।",
+   "ENG_BNG": "এই Stage-এ আপনার Review আগেই Record হয়েছে। প্রত্যেক Reviewer একবারই সিদ্ধান্ত দেন।"
+  },
+  "b02.request.windowClosed": {
+   "type": "error",
+   "terms": [
+    "LT-REVIEW"
+   ],
+   "EN": "The review deadline has passed. Nothing was recorded or applied.",
+   "BN": "রিভিউয়ের শেষ সময় পেরিয়ে গেছে। কিছুই রেকর্ড বা প্রয়োগ হয়নি।",
+   "ENG_BNG": "Review Deadline পেরিয়ে গেছে। কিছুই Record বা Apply হয়নি।"
+  },
+  "b02.request.notExpired": {
+   "type": "error",
+   "terms": [
+    "LT-REVIEW"
+   ],
+   "EN": "The review deadline has not passed yet, so the request cannot be expired.",
+   "BN": "রিভিউয়ের শেষ সময় এখনও পেরোয়নি, তাই অনুরোধটির মেয়াদ শেষ করা যাবে না।",
+   "ENG_BNG": "Review Deadline এখনও পেরোয়নি, তাই Request-টি Expire করা যাবে না।"
+  },
+  "b02.request.reasonRequired": {
+   "type": "error",
+   "terms": [
+    "LT-AUDIT"
+   ],
+   "EN": "Write a reason. Spaces alone are not a reason; it is kept in the audit.",
+   "BN": "একটি কারণ লিখুন। শুধু ফাঁকা জায়গা কারণ নয়; এটি অডিটে থাকবে।",
+   "ENG_BNG": "একটি Reason লিখুন। শুধু ফাঁকা জায়গা Reason নয়; এটি Audit-এ থাকবে।"
+  },
+  "b02.request.alreadyAdopted": {
+   "type": "error",
+   "terms": [],
+   "EN": "This request has already been applied. Applying it again is not possible.",
+   "BN": "এই অনুরোধ আগেই প্রয়োগ হয়েছে। আবার প্রয়োগ করা যাবে না।",
+   "ENG_BNG": "এই Request আগেই Apply হয়েছে। আবার Apply করা যাবে না।"
+  },
+  "b02.request.adoptionHeld": {
+   "type": "status",
+   "terms": [],
+   "EN": "Applying an approved request from here is not available yet. It is applied only inside the workflow that owns the action.",
+   "BN": "এখান থেকে অ্যাপ্রুভ হওয়া অনুরোধ প্রয়োগ করা এখনও চালু নয়। এটি কেবল সংশ্লিষ্ট কাজের মূল ধাপের ভেতরেই প্রয়োগ হয়।",
+   "ENG_BNG": "এখান থেকে Approve হওয়া Request Apply করা এখনও চালু নয়। এটি কেবল সংশ্লিষ্ট Action-এর Owning Workflow-এর ভেতরেই Apply হয়।"
+  },
+  "b02.request.returnHeld": {
+   "type": "status",
+   "terms": [
+    "LT-REVIEWER"
+   ],
+   "EN": "Returning a request is not available as a request transition yet. A reviewer can return it in the review.",
+   "BN": "অনুরোধ ফেরত পাঠানো এখনও আলাদা ধাপ হিসেবে চালু নয়। একজন রিভিউয়ার রিভিউতে এটি ফেরত দিতে পারেন।",
+   "ENG_BNG": "Request Return করা এখনও আলাদা Transition হিসেবে চালু নয়। একজন Reviewer Review-এ এটি Return করতে পারেন।"
   }
  }
 }
