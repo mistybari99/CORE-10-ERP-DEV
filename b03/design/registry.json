@@ -48,7 +48,8 @@
    "state": "SUPPORTED_AFTER_SLICE_GATE",
    "held": [
     "C029/AP03 item writer: tracking extension (B02) -> item/variant branch HELD until re-entry",
-    "C032 pack/variant (AP07)"
+    "C032 pack/variant (AP07)",
+    "admission marker HELD_FOR_ADMISSION on C029: built and gate-tested only; the Lead admits the writer when MC04 Q-3 is ruled (D-09, D-32)"
    ]
   },
   {
@@ -133,7 +134,9 @@
    "held": [
     "non-empty evidence_ids HELD (E-1)",
     "selected scan/measurement branch DENY_NO_BUILD (E-2)",
-    "C049 form reuse"
+    "C049 form reuse",
+    "REFERENCE values HELD (no reference-kind dispatch) and sensitive-field values HELD (no privacy / retention rule) (D-37)",
+    "works only against synthetic-marker forms until C049 closes (D-34)"
    ]
   },
   {
@@ -149,10 +152,11 @@
    ],
    "work_class_candidate": "MANDATORY",
    "locale_prefix": "b03.offline",
-   "state": "SUPPORTED_AFTER_SLICE_GATE",
+   "state": "HELD_NO_ROUTE",
    "held": [
     "targets whose native owner is not admitted refused HELD",
-    "C033/AP02 live-scope and stale replay proof"
+    "C033/AP02 live-scope and stale replay proof",
+    "not routed in B03 (D-35): OD-A6 safe default OFF; no api function, no K-1 / K-5 row; the B02 pin b03_replay_envelope = 0 stays true until the AP02 proof and a B02 pin handover"
    ]
   },
   {
@@ -168,7 +172,8 @@
    "locale_prefix": "b03.dedup",
    "state": "SUPPORTED_AFTER_SLICE_GATE",
    "held": [
-    "evidence-backed decisions HELD (E-1)"
+    "evidence-backed decisions HELD (E-1)",
+    "UNRESOLVED does not resolve (23514); SAME_OCCURRENCE / DISTINCT_OCCURRENCE with empty evidence_ids resolve (bundle 3.8 as 3.6) (D-36)"
    ]
   },
   {
@@ -182,10 +187,11 @@
    ],
    "work_class_candidate": "OPTIONAL",
    "locale_prefix": "b03.form",
-   "state": "SUPPORTED_AFTER_SLICE_GATE",
+   "state": "HELD",
    "held": [
-    "print-mapping branch HELD (C049/AP07)",
-    "selected branch DENY_NO_BUILD (E-2)"
+    "every valid request HELD before authority: field_schema.print_template_version_id is required and no print template registry is admitted (C049 AWAIT_DECISION, AP07) (D-34)",
+    "selected branch (selected_form_key) DENY_NO_BUILD (E-2, OD-A5 NONE)",
+    "forms exist only under the live synthetic isolation marker through the private api._publish_synthetic_form_version (D-34)"
    ]
   },
   {
@@ -326,6 +332,22 @@
    "slice": "S1",
    "state": "HELD",
    "re_entry": "E-1: exact versioned pair admission per pair, non-author review, separate held admission"
+  },
+  {
+   "name": "PublishMetricDefinition",
+   "source": "C/192",
+   "version": "0.4",
+   "slice": "S1R",
+   "state": "HELD",
+   "re_entry": "E-2 (MC04 Q-2): C/278 admits formula_ref; private writer only, no public route in B03"
+  },
+  {
+   "name": "PublishReport",
+   "source": "C/75",
+   "version": "0.4",
+   "slice": "S1R",
+   "state": "HELD",
+   "re_entry": "E-2 (MC04 Q-2) and a published metric definition; private writer only"
   }
  ],
  "settings": [
@@ -392,5 +414,74 @@
   }
  ],
  "exit_gate": "Unknown vs measured zero and not applicable; collision rejection, paper/online dedup, stale offline authorization; no false committed receipt.",
- "recovery_rule": "Keep sealed facts and conflict queue; revert configuration by new version; no destructive history deletion."
+ "recovery_rule": "Keep sealed facts and conflict queue; revert configuration by new version; no destructive history deletion.",
+ "slice_tables": {
+  "S0": [],
+  "S1": [
+   "ops.committed_effect_slot",
+   "ops.effect_binding",
+   "ops.configuration_consumption_effect"
+  ],
+  "S1R": [
+   "rpt.metric_definition",
+   "rpt.projection_cursor",
+   "rpt.report_definition",
+   "rpt.source_snapshot"
+  ],
+  "S2": [
+   "mdm.party",
+   "mdm.party_role",
+   "mdm.attribute_version",
+   "mdm.party_contact",
+   "com.consent_record"
+  ],
+  "S3a": [
+   "mdm.unit"
+  ],
+  "S3b": [
+   "mdm.item",
+   "mdm.item_variant",
+   "mdm.conversion",
+   "mdm.barcode_alias",
+   "mdm.master_retirement"
+  ],
+  "S4": [
+   "ops.paper_form_version",
+   "ops.offline_envelope",
+   "ops.offline_dependency",
+   "ops.dedup_case"
+  ],
+  "S5": [
+   "mdm.opening_batch",
+   "mdm.import_row",
+   "mdm.legacy_identity_source_manifest",
+   "mdm.identity_crosswalk",
+   "mdm.identity_crosswalk_typed_target"
+  ]
+ },
+ "reads_and_jobs": [
+  {
+   "source": "C/190",
+   "action_key": "ReadScopedProjection",
+   "version": "0.9-part02-e7 (selected 0.2-r2-fmc where qualified)",
+   "slice": "S1R",
+   "k1": true,
+   "subject_kind": "NONMONETARY",
+   "work_class_candidate": "MANDATORY",
+   "state": "SUPPORTED_UNKNOWN_ONLY",
+   "note": "read; no command receipt; live grant recheck; while E-2 holds every definition, every key returns coverage UNKNOWN, never zero"
+  },
+  {
+   "source": "C/74",
+   "action_key": "RefreshProjection",
+   "version": "0.11-part02-e10-design-candidate",
+   "slice": "S1R",
+   "k1": false,
+   "state": "PRIVATE_JOB_UNKNOWN_ONLY",
+   "note": "private server job (not tenant-dispatched, not scheduled); caller manifest or hash refused; returns UNKNOWN while no report definition exists"
+  }
+ ],
+ "lifecycle_tables": {
+  "ops.dedup_case": "OPEN v1 -> RESOLVED v2 only, by the definer (compare-and-swap); no delete, no truncate (D-36)"
+ }
 }
