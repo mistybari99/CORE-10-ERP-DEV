@@ -1210,7 +1210,7 @@
       },
       "pol.capability_handler_schema": {
         "migration": "migrations/053_capability_and_method_definitions.sql",
-        "line": 43,
+        "line": 48,
         "purpose": "Migration-seeded immutable allowlist: per SUPPORTED R-03 registry key with a Master command, the selected typed handler (api.<handler>) and schema version (the Master contract version) a capability may register",
         "master_basis": [
           "C/9 RegisterCapability (guard: registered typed handler, target schema/version)",
@@ -1232,7 +1232,7 @@
       },
       "pol.capability_registration_review": {
         "migration": "migrations/053_capability_and_method_definitions.sql",
-        "line": 68,
+        "line": 73,
         "purpose": "One independent synthetic platform review of one exact RegisterCapability request digest, valid for at most 24 hours, consumed once",
         "master_basis": [
           "C/9 RegisterCapability (guard: explicit platform-restricted review of proof_tenant_id and exact scoped evidence)",
@@ -1253,7 +1253,7 @@
       },
       "pol.capability_dependency": {
         "migration": "migrations/053_capability_and_method_definitions.sql",
-        "line": 143,
+        "line": 148,
         "purpose": "Dependency edges of a registered capability (C/9 dependency_ids), only to older capabilities, written with the capability",
         "master_basis": [
           "C/9 RegisterCapability (dependency_ids; guard: dependency DAG)",
@@ -1273,7 +1273,7 @@
       },
       "pol.method_definition_command": {
         "migration": "migrations/053_capability_and_method_definitions.sql",
-        "line": 588,
+        "line": 593,
         "purpose": "Idempotency key, payload hash, actor and live synthetic marker of each method_version_ref RequestMethodDefinition / RegisterMethodDefinition command, with the request and the registered definition it produced (replay source)",
         "master_basis": [
           "C/278 RegisterRuleDefinition (method_version_ref family; idempotency, replay)",
