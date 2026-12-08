@@ -1,6 +1,7 @@
 // Slice G (migration 055, configuration engine; Owner partial start 2026-12-08, governance/B02.json
 // foundation_closure_register.owner_decision_g_partial_start_2026_12_08 and mc04_rulings_2026_12_08) on real PostgreSQL through an ACTUAL
-// restricted LOGIN role (member of c10_app_writer). The frozen G design (Revision 3, independent review round 2: FREEZE) lists 76 tests; code review G round 1 adds D07 (P): 77:
+// restricted LOGIN role (member of c10_app_writer). The frozen G design (Revision 3, independent review round 2: FREEZE) lists 76 tests; code review G round 1 adds D07 (P): 77;
+// round 1 also adds an ungranted actor to A01/G07/G08 and pins the A14 TRUNCATE refusal (exact text, trigger tgtype, rolled-back CASCADE):
 //   P  PASS-in-G (53)        runs and passes in G
 //   H  HELD-refusal (11)     asserts 55000, the exact hold key and its Owner/source re-entry phrase, the nothing-written census and key reuse
 //   N  NOT-RUN-re-entry (13) written for a re-entry; recorded as not_run_reentry with its TR item or re-entry, never as a pass
@@ -304,14 +305,17 @@ await test('H1-02',async(o,ok)=>{
 const trkReq=(scope,o={})=>({scope_id:scope,dimension:'synthetic.lot',mode:'REQUIRED',effective_from:new Date(Date.now()+HOUR).toISOString(),policy_version_id:uuid(),...o});
 await test('A01',async(o,ok)=>{
   o.cases={};
-  for(const [name,req] of [['v04_business',trkReq(H.B1s)],['v05_business',trkReq(H.B1s,{selector:{kind:'SCOPE'},expected_version:0})],
+  // trk holds EnableTracking at B1s and S1s; nob holds no grant: the hold comes before any authority read (review G round 1)
+  for(const who of ['trk','nob'])
+  for(const [base,req] of [['v04_business',trkReq(H.B1s)],['v05_business',trkReq(H.B1s,{selector:{kind:'SCOPE'},expected_version:0})],
                            ['v04_site',trkReq(H.S1s)],['v05_site',trkReq(H.S1s,{selector:{kind:'SCOPE'}})]]){
-    const ik=key('a01');const r=await nw(()=>enableTracking('trk',A,req,ik));
-    const again=await nw(()=>enableTracking('trk',A,{...req,mode:'OPTIONAL'},ik));
+    const name=who+'.'+base,ik=key('a01');const r=await nw(()=>enableTracking(who,A,req,ik));
+    const again=await nw(()=>enableTracking(who,A,{...req,mode:'OPTIONAL'},ik));
     o.cases[name]={out:r.out,changed:r.changed,receipts:await receipts(A,'EnableTracking',ik),reuse:again.out,reuse_changed:again.changed};
     ok(isHold(r.out,HOLD.TRACKING),name+': PREVIEW_CHAIN_HELD with the Owner re-entry');ok(empty(r.changed),name+': NW census');
     ok(o.cases[name].receipts===0&&again.out===r.out&&empty(again.changed),name+': key reuse');
   }
+  ok(['v04_business','v05_business','v04_site','v05_site'].every(n=>o.cases['nob.'+n].out===o.cases['trk.'+n].out),'ungranted text identical to granted text');
 });
 await test('A02',async(o,ok)=>{
   const base=trkReq(H.B1s);const {mode:_m,...missing}=base;
@@ -330,18 +334,22 @@ await test('A03',async(o,ok)=>{
 });
 await test('G07',async(o,ok)=>{
   o.cases={};
-  for(const [name,id] of [['valid',uuid()],['unknown',uuid()],['foreign',B.R]]){
-    const ik=key('g07');const r=await nw(()=>enableTracking('trk',A,trkReq(H.S1s,{selector:{kind:'ITEM',item_id:id}}),ik));
-    const again=await refusal(()=>enableTracking('trk',A,trkReq(H.S1s,{selector:{kind:'ITEM',item_id:uuid()},mode:'OPTIONAL'}),ik));
+  for(const who of ['trk','nob'])
+  for(const [base,id] of [['valid',uuid()],['unknown',uuid()],['foreign',B.R]]){
+    const name=who+'.'+base,ik=key('g07');const r=await nw(()=>enableTracking(who,A,trkReq(H.S1s,{selector:{kind:'ITEM',item_id:id}}),ik));
+    const again=await refusal(()=>enableTracking(who,A,trkReq(H.S1s,{selector:{kind:'ITEM',item_id:uuid()},mode:'OPTIONAL'}),ik));
     o.cases[name]={out:r.out,changed:r.changed,receipts:await receipts(A,'EnableTracking',ik),reuse:again};
     ok(isHold(r.out,HOLD.ITEM),name+': ITEM hold');ok(empty(r.changed),name+': NW');ok(o.cases[name].receipts===0&&again===r.out,name+': key reuse');}
-  ok(new Set(Object.values(o.cases).map(c=>c.out)).size===1,'identical text in every case');
+  ok(new Set(Object.values(o.cases).map(c=>c.out)).size===1,'identical text in every case, granted (trk) and ungranted (nob)');
 });
 await test('G08',async(o,ok)=>{
-  const ik=key('g08');const r=await nw(()=>enableTracking('trk',A,trkReq(H.B1s,{selector:{kind:'ITEM_CLASS',item_class_version_ref:uuid()}}),ik));
-  const again=await refusal(()=>enableTracking('trk',A,trkReq(H.B1s,{selector:{kind:'ITEM_CLASS',item_class_version_ref:uuid()}}),ik));
-  Object.assign(o,{out:r.out,changed:r.changed,receipts:await receipts(A,'EnableTracking',ik),reuse:again});
-  ok(isHold(r.out,HOLD.ITEM_CLASS),'ITEM_CLASS hold');ok(empty(r.changed),'NW');ok(o.receipts===0&&again===r.out,'key reuse');
+  o.cases={};
+  for(const who of ['trk','nob']){
+    const ik=key('g08');const r=await nw(()=>enableTracking(who,A,trkReq(H.B1s,{selector:{kind:'ITEM_CLASS',item_class_version_ref:uuid()}}),ik));
+    const again=await refusal(()=>enableTracking(who,A,trkReq(H.B1s,{selector:{kind:'ITEM_CLASS',item_class_version_ref:uuid()}}),ik));
+    const c=o.cases[who]={out:r.out,changed:r.changed,receipts:await receipts(A,'EnableTracking',ik),reuse:again};
+    ok(isHold(c.out,HOLD.ITEM_CLASS),who+': ITEM_CLASS hold');ok(empty(c.changed),who+': NW');ok(c.receipts===0&&again===c.out,who+': key reuse');}
+  ok(o.cases.nob.out===o.cases.trk.out,'ungranted (nob) text identical to granted (trk) text');
 });
 
 // ================================================================= E/G: stubs ============================================================
@@ -437,7 +445,7 @@ await test('A13',async(o,ok)=>{
     ok(r.out==='23514:attribute_scope_kind_not_allowed'&&empty(r.changed),n+': 23514, NW');}
 });
 await test('A14',async(o,ok)=>{
-  o.app={};o.owner={};
+  o.app={};o.owner={};o.trigger={};o.cascade={};
   for(const t of NINE){
     o.app[t]=[await refusal(()=>w.unsafe(`INSERT INTO ${t} (id) VALUES (gen_random_uuid())`)),await refusal(()=>w.unsafe(`UPDATE ${t} SET id=id`)),
       await refusal(()=>w.unsafe(`DELETE FROM ${t}`)),await refusal(()=>w.unsafe(`TRUNCATE ${t}`))];
@@ -446,7 +454,16 @@ await test('A14',async(o,ok)=>{
     ok(o.app[t].every(v=>v.startsWith('42501:')),t+': app writer refused (42501)');
     ok(o.owner[t][0].startsWith('55000:HELD:'),t+': owner INSERT refused by the producer guard');
     ok(o.owner[t].slice(1,3).every(v=>v.startsWith('23514:')&&v.endsWith('identity is immutable')),t+': owner UPDATE/DELETE refused (append-only trigger)');
-    ok(o.owner[t][3]!=='OK',t+': owner TRUNCATE refused (append-only trigger, or the FK reference check that PostgreSQL runs before it)');}
+    ok(o.owner[t][3]==='0A000:cannot truncate a table referenced in a foreign key constraint'||(o.owner[t][3].startsWith('23514:')&&o.owner[t][3].endsWith('identity is immutable')),
+      t+': owner TRUNCATE refused by exactly the FK reference check (which PostgreSQL runs first) or the append-only trigger');
+    // the FK check cannot hide the trigger: the trigger carries the TRUNCATE bit, and TRUNCATE ... CASCADE (rolled back) passes the FK check and must hit it
+    o.trigger[t]=(await admin.unsafe(`SELECT tgname,tgtype FROM pg_trigger WHERE tgrelid=$1::regclass AND NOT tgisinternal AND tgfoid='iam.reject_identity_retarget'::regproc`,[t]))
+      .map(r=>({name:r.tgname,tgtype:Number(r.tgtype)}));
+    ok(o.trigger[t].length===1&&o.trigger[t][0].name==='preserve_configuration_history'&&(o.trigger[t][0].tgtype&(32|16|8|2))===(32|16|8|2)&&(o.trigger[t][0].tgtype&1)===0,
+      t+': append-only trigger is BEFORE UPDATE OR DELETE OR TRUNCATE, FOR EACH STATEMENT (tgtype bits)');
+    let cascade;try{await admin.begin(async tx=>{try{await tx.unsafe(`TRUNCATE ${t} CASCADE`);cascade='OK';}catch(e){cascade=fmt(e);}throw ROLLBACK;});}catch(e){if(e!==ROLLBACK)cascade=fmt(e);}
+    o.cascade[t]=cascade;
+    ok(cascade.startsWith('23514:')&&cascade.endsWith('identity is immutable'),t+': owner TRUNCATE ... CASCADE (rolled back) refused by the append-only trigger');}
 });
 // constraint probes: table owner, rolled back, session_replication_role=replica (producer guard and FK triggers off; CHECKs on)
 const probe=async(sql,params=[])=>{let out;try{await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
