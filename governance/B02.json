@@ -1,6 +1,6 @@
 {
   "package_id": "B02",
-  "status": "IN_PROGRESS",
+  "status": "EXITED",
   "goal": "GP-CORE10-CONTINUOUS-B02-B12-20261203",
   "amendment": "CR-FAST-BUILD-PIPELINE-20261204-01",
   "baseline_sha256": "21c49eb90d5aa1429613a0d4318b2ae1d33b964a0fc6bddd2e0434aaa7c174d6",
@@ -433,8 +433,8 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "All B02 slices are merged in number order: package gate (PR #23), thread contracts (PR #24), D 049 (PR #22), B 050 (PR #25), C 051 (PR #26), E 052 (PR #27), F 053 (PR #28), H 054 (PR #29), G 055 (PR #30, with the release-check fix PR #31), Q-E2 056 Part A and Part B (PR #32, 19857ec). Next: this exit record (package_gate.exit) merged with python3 tools/package_gate.py exit B02 PASS and exact-head CI success, then the Drive B02 exit packet, the MC04 final check and exit_receipt under the Owner standing instruction of 2026-12-08 item 4 (Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f). B03 stays design-only until B02 exit and its own admission.",
-  "package_exit": false,
+  "next_ready_task": "B02 exit receipt (package_gate.exit_receipt, commit 8622825, the merged corrected canonical commit of PR #39; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f) awaits the MC04 bounded readback before it merges. Next: B03 admission A1-A7 (MC04 B02 exit ruling Part C), prepared on separate branches (PRs #36, #37, #38) and merged only after this receipt; B03 stays NOT_ADMITTED until A1-A7 PASS, exact-head CI success and MC04 verification.",
+  "package_exit": true,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
     "npm ci --ignore-scripts --no-audit --no-fund",
@@ -4061,16 +4061,29 @@
             "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)",
             "note": "historical corroboration only (MC04 B02 exit ruling A1)"
           },
-          "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
-          "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+          "commit": "7e797d90cbb52f314d8a6c312204f3717d47bf04",
+          "ci": "exact-head CI b01.yml 48161497454 success at 7e797d9 (PR #39, merge 8622825): full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate incl. site_writer_postgres, 132 unit tests, commit secret scan) and release rehearsal on the 001-057 ledger",
           "e1_anchor": {
-            "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
-            "merge": "9082e35 (PR #33)",
-            "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
-            "reconfirmed_by": "to be the MC04 BEFORE batch head and its exact-head CI, once recorded in package_gate.exit_receipt (not yet recorded)"
+            "commit": "7e797d90cbb52f314d8a6c312204f3717d47bf04",
+            "merge": "8622825 (PR #39)",
+            "ci": "exact-head CI b01.yml 48161497454 success at 7e797d9 (PR #39, merge 8622825): full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate incl. site_writer_postgres, 132 unit tests, commit secret scan) and release rehearsal on the 001-057 ledger",
+            "reconfirmed_by": "exit_receipt rebase onto 8622825 (MC04 readback 2026-12-08: re-anchor of the site-bearing parts)"
           },
           "evidence_kind": "faithful: every cited receipt key runs with all guards enabled; no acceptance:false section is cited",
-          "mc04": "A1 ACCEPT at stated scope; BEFORE re-anchor to the latest full strict 055+056 run (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
+          "mc04": "A1 ACCEPT at stated scope; BEFORE re-anchor to the latest full strict 055+056 run (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)",
+          "anchor_history": [
+            {
+              "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+              "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+              "e1_anchor": {
+                "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+                "merge": "9082e35 (PR #33)",
+                "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+                "reconfirmed_by": "to be the MC04 BEFORE batch head and its exact-head CI, once recorded in package_gate.exit_receipt (not yet recorded)"
+              }
+            }
+          ],
+          "re_anchor": "MC04 readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit): site-bearing part re-anchored to the reviewed corrected head 7e797d9 (merge 8622825), whose full strict run includes 057 and tests/b02-site-writer-postgres.mjs; the cited receipt keys are unchanged and still pass on that run"
         },
         "B02-EG-04": {
           "part": "profile activation preview",
@@ -4127,8 +4140,15 @@
             "support_site_close_postgres",
             "support_platform_branch_postgres"
           ],
-          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
-          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+          "commit": "7e797d90cbb52f314d8a6c312204f3717d47bf04",
+          "ci": "exact-head CI b01.yml 48161497454 success at 7e797d9 (PR #39, merge 8622825): full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate incl. site_writer_postgres, 132 unit tests, commit secret scan) and release rehearsal on the 001-057 ledger",
+          "anchor_history": [
+            {
+              "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+              "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+            }
+          ],
+          "re_anchor": "MC04 readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit): site-bearing part re-anchored to the reviewed corrected head 7e797d9 (merge 8622825), whose full strict run includes 057 and tests/b02-site-writer-postgres.mjs; the cited receipt keys are unchanged and still pass on that run"
         },
         "B02-EG-06": {
           "part": "tenant suspension",
@@ -4196,8 +4216,15 @@
             "b02_exit_postgres",
             "isolation_guard_postgres"
           ],
-          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
-          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+          "commit": "7e797d90cbb52f314d8a6c312204f3717d47bf04",
+          "ci": "exact-head CI b01.yml 48161497454 success at 7e797d9 (PR #39, merge 8622825): full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate incl. site_writer_postgres, 132 unit tests, commit secret scan) and release rehearsal on the 001-057 ledger",
+          "anchor_history": [
+            {
+              "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+              "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+            }
+          ],
+          "re_anchor": "MC04 readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit): site-bearing part re-anchored to the reviewed corrected head 7e797d9 (merge 8622825), whose full strict run includes 057 and tests/b02-site-writer-postgres.mjs; the cited receipt keys are unchanged and still pass on that run"
         },
         "B02-EG-09": {
           "part": "certify own empire independent of commercial billing and full independent tenant lifecycle on synthetic data",
@@ -4222,13 +4249,13 @@
             "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)",
             "note": "historical corroboration only (MC04 B02 exit ruling A1)"
           },
-          "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
-          "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+          "commit": "7e797d90cbb52f314d8a6c312204f3717d47bf04",
+          "ci": "exact-head CI b01.yml 48161497454 success at 7e797d9 (PR #39, merge 8622825): full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate incl. site_writer_postgres, 132 unit tests, commit secret scan) and release rehearsal on the 001-057 ledger",
           "e1_anchor": {
-            "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
-            "merge": "9082e35 (PR #33)",
-            "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
-            "reconfirmed_by": "to be the MC04 BEFORE batch head and its exact-head CI, once recorded in package_gate.exit_receipt (not yet recorded)"
+            "commit": "7e797d90cbb52f314d8a6c312204f3717d47bf04",
+            "merge": "8622825 (PR #39)",
+            "ci": "exact-head CI b01.yml 48161497454 success at 7e797d9 (PR #39, merge 8622825): full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate incl. site_writer_postgres, 132 unit tests, commit secret scan) and release rehearsal on the 001-057 ledger",
+            "reconfirmed_by": "exit_receipt rebase onto 8622825 (MC04 readback 2026-12-08: re-anchor of the site-bearing parts)"
           },
           "evidence_kind": {
             "faithful": [
@@ -4243,7 +4270,20 @@
             ],
             "rule": "hold-lifted sections are diagnostic only and are not counted as PASS evidence of this part"
           },
-          "mc04": "A1 ACCEPT at stated scope; BEFORE re-anchor to the latest full strict 055+056 run (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
+          "mc04": "A1 ACCEPT at stated scope; BEFORE re-anchor to the latest full strict 055+056 run (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)",
+          "anchor_history": [
+            {
+              "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+              "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+              "e1_anchor": {
+                "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+                "merge": "9082e35 (PR #33)",
+                "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+                "reconfirmed_by": "to be the MC04 BEFORE batch head and its exact-head CI, once recorded in package_gate.exit_receipt (not yet recorded)"
+              }
+            }
+          ],
+          "re_anchor": "MC04 readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit): site-bearing part re-anchored to the reviewed corrected head 7e797d9 (merge 8622825), whose full strict run includes 057 and tests/b02-site-writer-postgres.mjs; the cited receipt keys are unchanged and still pass on that run"
         }
       },
       "workflows": {
@@ -7250,7 +7290,7 @@
             "mc04_exit_ruling": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view",
             "note": "B02 evidence outside the repo, cited; future package traces carry",
             "mc04_exit_readback": "https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit",
-            "readback_note": "MC04 B02 exit readback 2026-12-08: NOT MET until the C017 fix and the record corrections; the corrective delta reference and the final receipt reference are to be appended here at the receipt step"
+            "readback_note": "MC04 B02 exit readback 2026-12-08: NOT MET until the C017 fix and the record corrections. Corrective delta: PR #39, reviewed head 7e797d9, merge 8622825, exact-head CI 48161497454 success, gate report https://drive.google.com/file/d/1ZlbOtHoho3H4rKaAVDdvj4UJEGci6qGV/view, checkpoint https://docs.google.com/document/d/13JQFkokoO_CzNikDEtvqUrnUj1jEh2H7dhQdisLffaM/edit. Final receipt: package_gate.exit_receipt (commit 8622825), awaiting the MC04 bounded readback before it merges"
           },
           "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
         },
@@ -7615,10 +7655,10 @@
           "WF-SETUP": "B03 staging subject to E-1, B04 C22 posting, B10 E2E",
           "C018": "readback appended",
           "C012_C020": "verification carries to B03 admission (unchanged)",
-          "EG_re_anchor": "B02-EG-03, B02-EG-05, B02-EG-08 and B02-EG-09 (site-bearing evidence) are re-anchored to the reviewed corrected evidence head in the exit_receipt rebase, older anchors kept as history (a commit cannot cite its own CI)",
+          "EG_re_anchor": "done in the exit_receipt rebase onto 8622825: B02-EG-03, B02-EG-05, B02-EG-08 and B02-EG-09 cite 7e797d9 and exact-head CI 48161497454; the earlier anchors are kept under anchor_history",
           "FE-041_FE-042": "B03 carry changes on the B03 admission branch (PR #37), not B02 exit blockers"
         },
-        "next": "independent review, package_gate exit B02, full strict suite, unit tests, self-test, release rehearsal and exact-head CI on the corrected head; then the receipt candidate is rebased onto it, MC04 bounded readback, readback MET, final receipt review, CI and pure merge; package_exit stays false until then",
+        "next": "MC04 bounded readback of the receipt rebased onto 8622825; then a final commit sets before_conditions \"A0 (3) MC04 readback of actual evidence\" to MET with the readback reference, and that final head gets its own review and exact-head CI before a pure merge",
         "fail_first": "https://drive.google.com/file/d/1Zm3JbBwhg8jRdX9ceov_ZXXikKFml8zd/view (sha256 abcf194cd4605fbb9199c622c5b55f409dbd0ac4ca42ad1ff8039fae90916f22)",
         "behaviour_changes_disclosed": [
           "a hierarchy site row created_at is the helper clock read after the per-business lock (not in the manifest, receipts or replay identity)",
@@ -7629,8 +7669,228 @@
         "independent_review": [
           "round 1 (non-author, read-only) of 55c383b..30e2a6b: 1 must-fix (wrong-scope proof missing), 6 should-fix, 6 nits; addressed or disclosed in f0189e6: wrong-scope cases on both public writers, request-value refusals kept as 038, decision bound to the current transaction, bounded validity interval case, fail-first evidence stored, stale texts, lock-order tokens present; disclosed, not tested: the 5 s per-site recheck in a hierarchy and a CreateSite replay racing CloseSite",
           "round 2 (final; same reviewer, read-only) of 30e2a6b..f0189e6: no must-fix; every round-1 finding FIXED or FIXED by disclosure; 2 should-fix (review wording, storage of the 001-056 comparison) and 3 nits (case name scope_not_root, backward clock step disclosed in the 057 header, interval fixture labelled) addressed in the next commit; no third review round (Owner rule: at most two)"
-        ]
+        ],
+        "corrective_delta": {
+          "pr": 39,
+          "reviewed_head": "7e797d90cbb52f314d8a6c312204f3717d47bf04",
+          "merge": "86228255b8f8fd1d66dcadd8de366e96fcec9b37",
+          "parents": [
+            "85d5005b9917c2a583917fffe8e712ecea3a2906",
+            "7e797d90cbb52f314d8a6c312204f3717d47bf04"
+          ],
+          "tree": "4cbe8e05fefadd90e91f204de34674b0e5e08053",
+          "identity": "pure merge: the merge tree equals the tree of the reviewed head that CI ran",
+          "ci": {
+            "run": 48161497454,
+            "job": 147814920907,
+            "url": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/48161497454/job/147814920907",
+            "head_sha": "7e797d90cbb52f314d8a6c312204f3717d47bf04",
+            "conclusion": "success",
+            "completed_at": "2026-12-08T21:25:16Z",
+            "read_by": "the Lead read the run and every step conclusion before merging PR #39"
+          },
+          "superseded_ci": "run 48157838197 on d5ac0d4 failed at the commit secret scan (one key-shaped comparison in the new test); 7e797d9 parenthesised it, no behaviour change; the failed run is not used as evidence",
+          "gate_report": "https://drive.google.com/file/d/1ZlbOtHoho3H4rKaAVDdvj4UJEGci6qGV/view",
+          "checkpoint": "https://docs.google.com/document/d/13JQFkokoO_CzNikDEtvqUrnUj1jEh2H7dhQdisLffaM/edit"
+        }
       }
+    },
+    "exit_receipt": {
+      "commit": "86228255b8f8fd1d66dcadd8de366e96fcec9b37",
+      "decision_id": "C10-OWNER-STANDING-2026-12-08-70361b8e188f",
+      "decision_basis": "Owner standing instruction 2026-12-08 item 4: package gate PASS + exact-head CI success + MC04 verification is the Owner's approval; no separate Owner question",
+      "reviewed_head": "7e797d90cbb52f314d8a6c312204f3717d47bf04",
+      "identity": "8622825 is the pure merge of PR #39 (parents 85d5005b9917c2a583917fffe8e712ecea3a2906 and the reviewed head 7e797d90cbb52f314d8a6c312204f3717d47bf04); tree 4cbe8e05fefadd90e91f204de34674b0e5e08053 is identical at both, so the exact-head CI on 7e797d9 covers the tree of 8622825",
+      "ci": {
+        "workflow": ".github/workflows/b01.yml",
+        "run": 48161497454,
+        "job": 147814920907,
+        "url": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/48161497454/job/147814920907",
+        "head_sha": "7e797d90cbb52f314d8a6c312204f3717d47bf04",
+        "conclusion": "success",
+        "completed_at": "2026-12-08T21:25:16Z",
+        "steps_success": [
+          "Check dispatch and runner identity",
+          "Confirm independently tested candidate tree",
+          "Package gate self-test and B02 exit / B03 admission report",
+          "Verify B02 (tools/verify.py: full strict suite, b02_gates.validate, tests.test_b02_gates, scan self-test, commit secret scan)",
+          "Build and typecheck the Worker adapter (dry run)",
+          "Supabase release rehearsal and Worker equivalence (deploy/release-check.py)"
+        ],
+        "read_by": "the Lead read the run and every step conclusion before merging PR #39 (no stale result: run 48157838197 on d5ac0d4 failed at the commit secret scan and is not used)",
+        "steps_success_note": "step names abbreviated; every step of job 147814920907 concluded success"
+      },
+      "gate_report": {
+        "command": "python3 tools/package_gate.py exit B02",
+        "commit": "7e797d90cbb52f314d8a6c312204f3717d47bf04",
+        "commit_note": "tree identical to 8622825",
+        "status": "PASS",
+        "exit_code": 0,
+        "checks": {
+          "E1": "ok, exit_gate_parts=9",
+          "E2": "ok, cross_package_workflows=8",
+          "E3": "ok, held_items=84"
+        },
+        "master_extract_sha256": "03dcc2c461044dea7ce506425d9dee4993f2c1e393bf01a4058bd0f54876298d",
+        "bytes": 992,
+        "sha256": "ee6b6b4846c8b491c6e81564df4975595b09573b7e51a77cf9c7d56aeb95962e",
+        "stored": "https://drive.google.com/file/d/1ZlbOtHoho3H4rKaAVDdvj4UJEGci6qGV/view",
+        "self_test": "python3 tools/package_gate.py self-test: 454 cases, 0 failed (locally and in CI run 48161497454)"
+      },
+      "mc04_ruling": {
+        "verdict": "B02 EXIT: ACCEPT_WITH_CONDITIONS (2026-12-08 16:08 Asia/Dhaka)",
+        "link": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view"
+      },
+      "mc04_readback": {
+        "first": {
+          "verdict": "B02 READBACK: NOT MET",
+          "link": "https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit",
+          "record": "governance/B02.json#package_gate.exit.mc04_exit_readback_2026_12_08"
+        },
+        "corrective_delta": "PR #39, merge 8622825 (governance/B02.json#package_gate.exit.mc04_exit_readback_2026_12_08.corrective_delta)",
+        "bounded_readback": "PENDING_MC04"
+      },
+      "before_conditions": {
+        "A0 (1) / A4 056 (b) same approval, new key": {
+          "state": "MET",
+          "evidence": [
+            "tests/b02-effect-basis-postgres.mjs#reuse_*",
+            "tests/b02-effect-basis-postgres.mjs#native_*",
+            "tools/b02_gates.py#effect_basis_postgres",
+            "governance/B02.json#package_gate.exit.mc04_exit_ruling_2026_12_08.part_a_before_batch"
+          ],
+          "note": "public path: one approval with distinct valid keys is refused sequentially, concurrently and after a holder rollback, with no second consumption/transition/term; these public-path refusals are the writer's version/digest precondition (40001 stale_expected_version, 42501 for the next version's digest), not approval one-use. One-use is proved at the native consumer: 23505 on UNIQUE (tenant, scope, action, digest) (twice in one transaction, and after a committed transition) and on UNIQUE (tenant_id, approval_request_id) alone (owner probe with another digest); constraint set read from pg_constraint"
+        },
+        "A0 (1) / A4 056 (c) cap and new policy version": {
+          "state": "MET",
+          "evidence": [
+            "tests/b02-effect-basis-postgres.mjs#cap",
+            "tests/b02-effect-basis-postgres.mjs#policy_*"
+          ],
+          "note": "capped grant above/equal/below and currency mismatch: 42501 authority held, nothing consumed (one path; full cap semantics carried to B04); new policy version invalidates the prior approval, changed-policy commit-time guard C1E02 SETTINGS_CHANGED"
+        },
+        "A0 (1) / A4 sim inventory": {
+          "state": "MET",
+          "evidence": [
+            "tests/postgres.py#sim_inventory",
+            "tools/b02_gates.py#configuration_engine_postgres"
+          ],
+          "note": "ownership, ACL, forced RLS, policies, column ACLs, triggers, types, indexes, FKs, rows; direct SQL refused for both app roles; pg_dump restore equal. tests/database.sql and tests/restricted-runtime-postgres.mjs remain intentionally scoped B01 lists"
+        },
+        "A1 E1 re-anchor EG-03/04/06/07/09": {
+          "state": "MET",
+          "evidence": [
+            "governance/B02.json#package_gate.exit.exit_gate_evidence"
+          ],
+          "note": "anchored to the full strict 055+056 run 23dc8b4 / CI 48016557469 with faithful vs hold-lifted (acceptance:false) marked; 66aa9fb historical only; re-confirmed on the batch head by CI 48049831733 (full strict suite); the site-bearing parts EG-03/05/08/09 re-anchored to 7e797d9 / CI 48161497454 by this rebase (MC04 readback)"
+        },
+        "A2 held_reentry wording and 19 CLOSED anchors": {
+          "state": "MET",
+          "evidence": [
+            "governance/B02.json#package_gate.exit.held_reentry"
+          ],
+          "note": "clarified triggers in the exit evidence (pinned Lane C snapshot unchanged), partial CLOSED parents scoped 'parent bookkeeping/partial admitted scope only', K-1 registry check cited, all 19 CLOSED anchors resolve (gate E3 PASS)"
+        },
+        "A0 (2) / A3 Gate-A B02-specific evidence": {
+          "state": "MET_PENDING_MC04_BOUNDED_READBACK",
+          "evidence": [
+            "governance/B02.json#package_gate.exit.carried_records",
+            "governance/B02.json#package_gate.exit.carried_records.C017",
+            "governance/B02.json#package_gate.exit.carried_records.C009",
+            "governance/B02.json#package_gate.exit.mc04_exit_readback_2026_12_08"
+          ],
+          "note": "C008 crosswalk 34 EVIDENCED / 24 HELD, C009 DoD matrix 15 PASS / 10 HELD (held_part scoped by state_rule, accepted by the MC04 readback), C016 denominator 241 rows / 58 commands from the selected source, C017 writer scan with one native writer of org.site and its SITE scope (057, duplicate-writer finding CLOSED)",
+          "history": {
+            "receipt_candidate": "58d5f45 (on 85d5005)",
+            "state": "MET_EXCEPT_DISCLOSED_PENDING_MC04_DISPOSITION",
+            "open_for_mc04": [
+              "C017: duplicate writer of org.site and its SITE scope row (038 api.create_site and 050 api.provision_business_hierarchy inline INSERT), against the 050 header FG-09: disclosed, not fixed and not HELD; MC04 to dispose (accept as disclosed, or require the 050 inline path HELD / a single writer before the receipt merges)",
+              "C009: the 11 HELD DoD rows (and PASS rows whose held_part is scoped by state_rule) need MC04 acceptance for B02 exit; the review list in carried_records.C009.b02_portion.review is open until then"
+            ]
+          },
+          "dispositions": {
+            "C017": "REQUIRE CHANGE done by 057: api._create_native_site is the only writer; fail-first at 001-056 https://drive.google.com/file/d/1Zm3JbBwhg8jRdX9ceov_ZXXikKFml8zd/view",
+            "C009": "state_rule accepted by the MC04 readback; rows 20, 22 and 24 corrected; ten HELD rows carried with re-entry"
+          }
+        },
+        "A3 CARRY rulings": {
+          "state": "RECORDED",
+          "evidence": [
+            "governance/B02.json#package_gate.exit.mc04_exit_ruling_2026_12_08.carry"
+          ],
+          "note": "Q-3, R-06, four absent tables (B03 A2), audit records, 34 support-table rulings, 056 (a), residual 1"
+        },
+        "A6 workflows": {
+          "state": "MET",
+          "evidence": [
+            "governance/B02.json#package_gate.exit.workflows"
+          ],
+          "note": "WF-GROUP B02 step NOT BUILT (DEF-B02-01); each of the 8 workflows has a concrete B10 end-to-end checkpoint; none marked end-to-end complete"
+        },
+        "A0 (3) re-run on the reviewed commit": {
+          "state": "MET",
+          "evidence": [
+            "https://drive.google.com/file/d/1ZlbOtHoho3H4rKaAVDdvj4UJEGci6qGV/view"
+          ],
+          "note": "package_gate exit B02 PASS (E1 9, E2 8, E3 84), full strict suite with site_writer_postgres, 132 unit tests, gate self-test (454 cases), commit secret scan and release rehearsal in exact-head CI 48161497454 on 7e797d9 (tree identical to 8622825); independent review two rounds, all findings fixed",
+          "ci_run": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/48161497454",
+          "history": {
+            "evidence": [
+              "https://drive.google.com/file/d/1FVXe40XE6Akmy6RLMTjMuzgjwRr49SoI/view"
+            ],
+            "note": "package_gate exit B02 PASS, full strict suite, release rehearsal and gate self-test in exact-head CI 48049831733 on 0366943 (tree identical to 85d5005); independent review two rounds, all findings fixed",
+            "ci_run": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/48049831733"
+          }
+        },
+        "A0 (3) MC04 readback of actual evidence": {
+          "state": "PENDING_MC04_READBACK",
+          "note": "the first readback (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) read NOT MET; the corrective delta merged as 8622825. This receipt PR is not merged before the MC04 bounded readback of the rebased receipt; the final readback commit sets this entry to MET, and the receipt PR itself has its own independent review and exact-head CI on that final head",
+          "first_readback": {
+            "verdict": "B02 READBACK: NOT MET",
+            "link": "https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit",
+            "record": "governance/B02.json#package_gate.exit.mc04_exit_readback_2026_12_08"
+          }
+        }
+      },
+      "disclosed_to_mc04": [
+        "C017 closed by 057: one native writer api._create_native_site; three behaviour changes disclosed in the 057 header (hierarchy created_at, per-site 5 s live recheck, backward clock step fails closed)",
+        "classification corrected: RevokeDevice and ActivateProfile (BASIC branch) IMPLEMENTED_SYNTHETIC_VERIFIED, RetirePack BLOCKED with a faithful no-write refusal proof, PublishPolicy origin B01 031 with the B02 extension in 041",
+        "40P01 (deadlock) untested: accepted disclosed, carried to B03 S4",
+        "C009 PASS rows that carry a held_part are scoped by state_rule (accepted by the MC04 readback)",
+        "coverage: a CreateSite replay racing CloseSite of that same site is not raced in the site-writer suite"
+      ],
+      "history": {
+        "receipt_candidate": {
+          "commit": "58d5f45608add4f0217b24ea4e572d8e0c262ad9",
+          "on": "85d5005b9917c2a583917fffe8e712ecea3a2906",
+          "receipt_commit": "85d5005b9917c2a583917fffe8e712ecea3a2906",
+          "ci_run": 48049831733,
+          "gate_report": "https://drive.google.com/file/d/1FVXe40XE6Akmy6RLMTjMuzgjwRr49SoI/view",
+          "note": "first receipt candidate (PR #35 before the rebase); MC04 readback NOT MET on that basis; superseded by this rebase"
+        }
+      },
+      "not_changed": "no migration in this receipt, no CI allow-list path, no hosted/Protected DEV action, deploy, production, real data, money, credential, schedule or real root; B03 not admitted",
+      "evidence": [
+        "governance/B02.json#package_gate.exit",
+        "governance/B02.json#package_gate.exit.mc04_exit_readback_2026_12_08",
+        "migrations/057_single_site_writer.sql",
+        "tests/b02-site-writer-postgres.mjs",
+        "tests/b02-effect-basis-postgres.mjs",
+        "tests/postgres.py",
+        "tools/b02_gates.py",
+        "tools/package_gate.py",
+        "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view",
+        "https://drive.google.com/file/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/view",
+        "https://drive.google.com/file/d/1ZlbOtHoho3H4rKaAVDdvj4UJEGci6qGV/view",
+        "https://drive.google.com/file/d/13JQFkokoO_CzNikDEtvqUrnUj1jEh2H7dhQdisLffaM/view",
+        "https://drive.google.com/file/d/1Zm3JbBwhg8jRdX9ceov_ZXXikKFml8zd/view",
+        "https://drive.google.com/file/d/17PAe2ZFaD7O9N8wViQo92cYhTp5kPAU6rcFgwT6DDjA/view",
+        "governance/B02.json#package_gate.exit.carried_records.C017",
+        "governance/B02.json#package_gate.exit.carried_records.C009",
+        "governance/B02.json#package_gate.exit.mc04_exit_ruling_2026_12_08.carry"
+      ],
+      "merge_precondition": "This receipt takes effect only when this PR merges. It is not merged before the MC04 bounded readback of the rebased receipt: after the readback a final commit sets before_conditions \"A0 (3) MC04 readback of actual evidence\" to MET and mc04_readback.bounded_readback to the readback reference; that final head then gets independent review and exact-head CI and is the head that merges (pure merge). Until then package_exit true and status EXITED exist only on this unmerged branch; the canonical branch keeps package_exit false",
+      "commit_note": "commit is the pure merge of PR #39 holding all reviewed, corrected exit evidence (the exit state commit); the commit that sets package_exit true is the merged head of this receipt PR, a descendant of it"
     }
   }
 }
