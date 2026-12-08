@@ -1291,7 +1291,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/434',  # 388 through 047; +14 FKs at 048; +32 FKs at 049
+ 'fk_unvalidated_over_total': '0/471',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',

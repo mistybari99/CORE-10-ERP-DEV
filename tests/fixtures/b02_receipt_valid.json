@@ -1668,14 +1668,16 @@
  },
  "function_ownership": {
   "checked_migrations": [
-   "049_evidence_verification_audit.sql"
+   "049_evidence_verification_audit.sql",
+   "050_business_hierarchy.sql"
   ],
   "violations": [],
   "changed": {
    "049_evidence_verification_audit.sql": [
     "api.activate_profile(p_subject text, p_tenant uuid, p_scope uuid, p_activation_plan_id uuid, p_preview_hash text, p_proof_ids uuid[], p_effective_from timestamp with time zone, p_supersede_review_id uuid, p_supersede_policy_version_id uuid, p_disposition_plan_id uuid)",
     "pro.require_plan_progression()"
-   ]
+   ],
+   "050_business_hierarchy.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -4525,7 +4527,7 @@
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/434",
+   "fk_unvalidated_over_total": "0/471",
    "history_immutable_after_restore": "refused",
    "owner_acl_policy_census_equal": true,
    "platform_resume_after_restore": "42501:platform_authority_not_current",
