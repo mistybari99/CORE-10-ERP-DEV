@@ -130,7 +130,10 @@ await approveBy(e1.requestId,['rev1','rev2']);eff.two_of_three=await stageState(
 eff.same_reviewer_twice=(await refusal(()=>vote('rev2',e1.requestId))).split(':')[0];
 eff.three_of_three=(await vote('rev3',e1.requestId)).requestState;
 await sleep(200);
-eff.enforced=(await w.begin(q=>q`SELECT * FROM api.enforce_effect(${sub('buyer')},${A.T}::uuid,${A.R}::uuid,${ACTION}::text,'5000','XTS',false,${sha('e-1')},${e1.requestId}::uuid)`))[0].outcome;
+// M056 (MC04 Q-E2): the approved request (derived quorum 3/3) is only a basis; the caller-basis stub is HELD before any write (was PERMITTED_WITH_APPROVAL)
+const enfBefore=(await admin`SELECT count(*)::int n FROM pol.effect_enforcement`)[0].n;
+eff.enforced=await refusal(()=>w.begin(q=>q`SELECT * FROM api.enforce_effect(${sub('buyer')},${A.T}::uuid,${A.R}::uuid,${ACTION}::text,'5000','XTS',false,${sha('e-1')},${e1.requestId}::uuid)`));
+assert.equal((await admin`SELECT count(*)::int n FROM pol.effect_enforcement`)[0].n,enfBefore,'a HELD enforcement leaves no enforcement row');
 results.effect=eff;
 
 // ================= another action (setup for `lowering`): SECOND, count 1, is published AFTER ACTION (count 3) =================
@@ -221,7 +224,7 @@ assert.deepEqual(results.parse,{one:1,two:2,twenty:20,zero:null,twenty_one:null,
 assert.deepEqual(results.roles,{c10_app_writer:0,c10_app_reader:0,public:0,writer_calls_require:'42501',definer_or_foreign_owned:0});
 assert.deepEqual(results.genesis,{register_stated_other:Q('mismatch'),register_required:3,register_short_of_quorum:'PENDING',register_at_quorum:'APPROVED',publish_stated_other:Q('mismatch'),publish_stated_equal:'OK',publish_required:3});
 assert.deepEqual(results.second_action,{register_required:3,publish_required:3});
-assert.deepEqual(results.effect,{stated_lower:Q('mismatch'),stated_higher:Q('mismatch'),stated_equal_required:3,derived_required:3,requester_votes:'23514:the requester cannot review their own request',two_of_three:'PENDING',same_reviewer_twice:'23505',three_of_three:'APPROVED',enforced:'PERMITTED_WITH_APPROVAL'});
+assert.deepEqual(results.effect,{stated_lower:Q('mismatch'),stated_higher:Q('mismatch'),stated_equal_required:3,derived_required:3,requester_votes:'23514:the requester cannot review their own request',two_of_three:'PENDING',same_reviewer_twice:'23505',three_of_three:'APPROVED',enforced:'55000:HELD: effect_basis_not_native'});
 assert.deepEqual(results.lowering,{route_governed_by_second_action:true,publish_stated_other:Q('mismatch'),register_required:3,publish_required:3,register_stated_proposal_count:Q('mismatch'),register_stated_two:Q('mismatch'),register_short_of_quorum:'PENDING'});
 assert.deepEqual(results.switch,{new_required:1,new_one_vote:'APPROVED',open_required:3,open_two_votes:'PENDING',open_third_vote:'APPROVED',requester_votes_at_one:'23514:the requester cannot review their own request'});
 assert.deepEqual(results.raising,{register_required:4,stated_in_force:Q('mismatch'),proposal_without_count:Q('not_configured')});

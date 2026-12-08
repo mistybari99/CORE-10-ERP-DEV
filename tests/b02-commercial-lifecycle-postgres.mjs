@@ -18,6 +18,12 @@
 // voiding, B-14 renewal plan change, marker death covering subscriptions and PLAN eligibility, named tenant-wide overlap refusal.
 // Second review of 44f1ab4 pinned here: M1 (suspended_tenant: a cancelled / suspended subscription stays so after its span and the platform
 // renewal refuses it), S1 (lane_revision), S2 (renewal R3), C1 (suspended_tenant cut-over before the term start), C2 (renewal replay state).
+// M056 (MC04 Q-E2, Part A): every approved TransitionPlatformSubscription is HELD 55000 at its approval consumer (recorded as such). The
+// subscription state later tests stand on (invoicing, the platform renewal branch, cut-over / version / overlap / superuser probes,
+// eligibility) is a DISCLOSED NON-NATIVE fixture written after each HELD call (fixtureSubscription / fixtureCutOver in
+// tests/b02-synthetic-harness.mjs: superuser, triggers off, the rows the writer would have written, no subscription_transition); state reads
+// in subscription, d04, renewal, switch_off, marker_death and suspended_tenant therefore read fixture rows. 044's platform renewal branch
+// (api.renew_platform_subscription), invoicing, settlement, lanes and plans stay native.
 // SYNTHETIC principals, tenants and evidence in throwaway databases. Usage:
 //   node tests/b02-commercial-lifecycle-postgres.mjs local <unix-socket-dir> <armed-database> <plain-database>
 import assert from 'node:assert/strict';
@@ -31,6 +37,7 @@ import {SETTINGS_ACTION_KEYS as K} from '../src/approval-settings-postgres.ts';
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../src/restricted-runtime-postgres.ts';
 import {seedPlan,world,decideFor,seedGenesisRoute,DAY} from './lib-settings-flow.mjs';
 import {syntheticRoot,platformGrant,ceremonyRoot} from './lib-synthetic-root.mjs';
+import {fixtureSubscription,fixtureCutOver} from './b02-synthetic-harness.mjs';
 
 const [mode,socketDir,database,plainDatabase]=process.argv.slice(2);
 if(mode!=='local'||!socketDir||!database||!plainDatabase)throw new Error('usage: local <socket-dir> <armed-database> <plain-database>');
@@ -61,20 +68,22 @@ const lanesOn=async(db=admin)=>Object.fromEntries(await Promise.all(LANES.map(as
 const census=async db=>(await db`SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace s ON s.oid=p.pronamespace WHERE p.prosecdef AND s.nspname<>'api'`)[0].n;
 const results={};
 // The pinned receipt (observed on c43pg, PostgreSQL image sha256:1eff563f..., then fixed here): every branch and refusal, exact SQLSTATE and text.
+// M056: subscription, d04, renewal, switch_off and suspended_tenant re-pinned from a run on 001-056 (same image): the HELD values, subscription.key_reused_other_payload
+// (40001: no idempotency record can be committed) and the new suspended_tenant.xa_activate / xb_activate keys; nothing else changed.
 const EXPECTED={
   "plain":{"no_live_marker": true, "lane_producer": "55000:TransitionActivationLane has no admitted executable producer", "lanes_on": {"OWNED_OPERATION": false, "INDEPENDENT_ONBOARDING": false, "COMMERCIAL_BILLING": false, "PUBLIC_CHANNEL": false, "PROVIDER": false, "PAID_INFRA": false, "IMG_BRIDGE": false}, "superuser_lane_insert": "55000:TransitionActivationLane has no admitted executable producer", "superuser_independent_class": "55000:qualified native class writer unavailable for this class", "publish_without_platform_grant": "42501:platform_authority_not_current", "operational_root": "OPERATIONAL", "operational_review": "42501:platform_authority_not_current", "operational_publish": "42501:platform_authority_not_current", "operational_rows": 0, "lane_rows": 0, "security_definer_outside_api": 3},
   "lanes":{"before": {"OWNED_OPERATION": false, "INDEPENDENT_ONBOARDING": false, "COMMERCIAL_BILLING": false, "PUBLIC_CHANNEL": false, "PROVIDER": false, "PAID_INFRA": false, "IMG_BRIDGE": false}, "no_producer_for_lane": "55000:HELD: no synthetic producer for this lane", "invalid_state": "23514:lane_request_invalid", "no_platform_grant": "42501:platform_authority_not_current", "review_of_other_request": "42501:lane_review_not_independent_synthetic_approval", "self_review": "42501:lane_review_not_independent_synthetic_approval", "reviewer_without_grant": "42501:platform_authority_not_current", "on": {"lane": "INDEPENDENT_ONBOARDING", "state": "ACTIVE", "revision": "1", "replayed": false}, "replay": true, "key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload", "review_reused_new_key": "40001:stale_expected_revision", "other_actor_same_key": "23505:idempotency_key_reused_by_another_actor", "operator_without_grant": "42501:platform_authority_not_current", "after_on": true, "superuser_insert_still_held": "55000:TransitionActivationLane has no admitted executable producer", "app_role_insert": "42501:permission denied for schema sas", "lane_row_update": "23514:activation_policy_version identity is immutable"},
   "provision":{"lane_off": "55000:HELD: INDEPENDENT_ONBOARDING lane is not ACTIVE", "no_grant": "42501:platform_authority_not_current", "review_of_other_request": "42501:provisioning_review_not_independent_approval_of_this_request", "self_review": "42501:provisioning_review_not_independent_approval_of_this_request", "positive": {"tenant_class": "INDEPENDENT", "replayed": false}, "replay": true, "key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload", "review_reused_new_key": "23505:provisioning_review_already_consumed", "already_classified": "23514:tenant_already_classified", "consent_from_other_tenant": "23503:evidence_reference_not_in_tenant", "class_now": "INDEPENDENT", "superuser_independent_class": "55000:qualified native class writer unavailable for this class", "class_row_update": "23514:tenant_class_history identity is immutable"},
   "plans":{"free_no_payable": {"state": "PUBLISHED_CANDIDATE", "replayed": false}, "replay": true, "key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload", "review_reused_new_key": "23505:plan_review_already_consumed", "free_zero_informational": "PUBLISHED_CANDIDATE", "free_not_configured": "PUBLISHED_CANDIDATE", "paid_candidate": "PUBLISHED_CANDIDATE", "free_nonzero_price": "23514:plan_price_floor", "paid_zero_price": "23514:plan_price_floor", "paid_with_free_statement": "23514:free_statement_only_on_free_plan", "unknown_free_statement": "23514:plan_request_invalid", "held_capability": "55000:HELD: held capability cannot be published in a plan", "review_of_other_request": "42501:plan_review_not_independent_approval_of_this_request", "self_review": "42501:plan_review_not_independent_approval_of_this_request", "no_grant": "42501:platform_authority_not_current", "review_validity_over_24h": "23514:platform_review_invalid", "review_validity_past": "23514:platform_review_invalid", "expired_review": "42501:platform_review_expired", "revoked_reviewer": "42501:platform_review_reviewer_not_current", "published_plan_update": "55000:published plan version is immutable", "unpublished_fixture_plan_update": "ALLOWED", "free_statement_by_version": {"free-a/1": "NO_PAYABLE", "free-n/1": "UNSET", "free-z/1": "ZERO_INFORMATIONAL", "paid-std/1": "UNSET"}},
-  "subscription":{"eligible_before": false, "unclassified_tenant": "55000:HELD: platform subscription requires a current INDEPENDENT tenant class", "no_grant": "42501:authority held", "paid_plan_on_free_transition": "23514:free_transition_requires_zero_price_plan", "invalid_interval": "23514:subscription_request_invalid", "unknown_transition": "23514:subscription_request_invalid", "activate_paid_lane_off": "55000:HELD: COMMERCIAL_BILLING lane is not ACTIVE", "renew_paid_without_commercial_review": "23514:subscription_request_invalid", "schedule_plan_change": "55000:HELD: no selected executor applies a future-effective plan change (B-14)", "unapproved": "42501:review_not_an_approval_of_this_effect", "approval_of_other_transition": "42501:review_not_an_approval_of_this_effect", "policy_mismatch": "23514:review_policy_version_mismatch", "activate": {"state": "ACTIVE", "effects": 3, "replayed": false}, "replay": {"state": "ACTIVE", "effects": 3, "replayed": true}, "key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload", "stale_version": "40001:stale_expected_version", "approval_reused_directly": "23505:duplicate key value violates unique constraint \"effect_enforcement_tenant_id_scope_id_action_key_effect_dig_key\"", "eligible_after_activate": {"alpha": true, "beta": true, "uncovered": false}, "plan_entitlements": 2, "self_approval": "C1E01:enforcement_held:APPROVAL_INVALID", "suspend": {"state": "SUSPENDED", "effects": 1, "replayed": false}, "eligible_after_suspend": false, "resume": {"state": "ACTIVE", "effects": 3, "replayed": false}, "eligible_after_resume": true, "propose_paid": {"state": "ACTIVE", "effects": 1, "replayed": false}, "eligible_after_proposal": true, "cancel": {"state": "CANCELLED", "effects": 1, "replayed": false}, "eligible_after_cancel": false, "state_now": "CANCELLED", "term_states": "ACTIVE,SUSPENDED,ACTIVE,CANCELLED,PROPOSED", "superuser_subscription_insert": "55000:qualified native entitlement writer unavailable", "superuser_plan_entitlement": "55000:qualified native entitlement writer unavailable for this source", "superuser_entitlement_rewrite": "55000:qualified native entitlement writer unavailable", "superuser_term_rewrite": "55000:qualified native entitlement writer unavailable", "app_role_term_insert": "42501:permission denied for schema sas"},
-  "d04":{"option_a_no_payable": "NOT_APPLICABLE:FREE plan: no payable, no document (D-04 NO_PAYABLE)", "option_b_zero_informational": "55000:HELD: zero informational statement needs an issuer binding; no issuer binding writer is admitted (B-8)", "concurrent_overlapping_subscription": "23514:tenant_has_an_overlapping_subscription_term", "option_b_cancelled": "CANCELLED", "not_configured": "23514:free_statement_not_configured", "not_configured_cancelled": "CANCELLED", "switch_published": "PUBLISHED_CANDIDATE", "switch_existing_subscription_keeps_version": "NOT_APPLICABLE:FREE plan: no payable, no document (D-04 NO_PAYABLE)", "switch_new_subscription": "55000:HELD: zero informational statement needs an issuer binding; no issuer binding writer is admitted (B-8)", "configure_published": "PUBLISHED_CANDIDATE", "unset_version_subscription_still_refused": "23514:free_statement_not_configured", "configured_version_subscription": "NOT_APPLICABLE:FREE plan: no payable, no document (D-04 NO_PAYABLE)", "open_obligations": 0, "paid_proposal_new_subscription": {"state": "PROPOSED", "effects": 1, "replayed": false}, "paid_proposal_access": false, "paid_invoice_lane_off": "55000:HELD: COMMERCIAL_BILLING lane is not ACTIVE", "no_grant": "42501:platform_authority_not_current", "unknown_subscription": "23503:subscription_not_found"},
-  "renewal":{"renew": {"state": "ACTIVE", "effects": 2, "replayed": false}, "renew_row_not_switched": {"term_kept": true, "plan_kept": true, "state": "ACTIVE", "version": 2}, "renewed_state_after_original_end": "ACTIVE", "renewed_eligible_after_original_end": true, "renew_twice_from_original_end": "23514:renewal_must_continue_the_active_term", "renew_onto_other_plan": "55000:HELD: a renewal onto another plan version is a future-effective plan change (B-14)", "cancel_up_to_original_end_only": "23514:cut_over_must_keep_term_end_and_plan", "cancel": {"state": "CANCELLED", "effects": 3, "replayed": false}, "cancelled_eligible_now": false, "cancelled_state_after_original_end": "CANCELLED", "cancelled_eligible_after_original_end": false, "cancelled_terms": "ACTIVE,CANCELLED,CANCELLED", "cancelled_entitlements": "ACTIVE,VOID", "suspend": {"state": "SUSPENDED", "effects": 3, "replayed": false}, "suspended_eligible_now": false, "suspended_state_after_original_end": "SUSPENDED", "suspended_eligible_after_original_end": false, "resume_to_original_end_only": "23514:resume_restores_exactly_the_suspended_span", "resume": {"state": "ACTIVE", "effects": 2, "replayed": false}, "resumed_eligible_now": true, "resumed_state_after_original_end": "ACTIVE", "resumed_eligible_after_original_end": true, "resumed_terms": "ACTIVE,SUSPENDED,ACTIVE,CANCELLED", "final_cancel": {"state": "CANCELLED", "effects": 1, "replayed": false}, "final_state_after_original_end": "CANCELLED", "final_terms": "ACTIVE,SUSPENDED,ACTIVE,CANCELLED,CANCELLED", "final_entitlements": "ACTIVE,ACTIVE,VOID", "renew_from_voided_instant": {"state": "ACTIVE", "effects": 2, "replayed": false}, "voided_and_live_at_that_instant": "ACTIVE,VOID", "renewed_y_cancelled": "CANCELLED", "superuser_void_rewrite": "55000:qualified native entitlement writer unavailable"},
+  "subscription":{"eligible_before": false, "unclassified_tenant": "55000:HELD: platform subscription requires a current INDEPENDENT tenant class", "no_grant": "42501:authority held", "paid_plan_on_free_transition": "23514:free_transition_requires_zero_price_plan", "invalid_interval": "23514:subscription_request_invalid", "unknown_transition": "23514:subscription_request_invalid", "activate_paid_lane_off": "55000:HELD: COMMERCIAL_BILLING lane is not ACTIVE", "renew_paid_without_commercial_review": "23514:subscription_request_invalid", "schedule_plan_change": "55000:HELD: no selected executor applies a future-effective plan change (B-14)", "unapproved": "55000:HELD: effect_basis_not_native", "approval_of_other_transition": "55000:HELD: effect_basis_not_native", "policy_mismatch": "55000:HELD: effect_basis_not_native", "activate": "55000:HELD: effect_basis_not_native", "replay": "55000:HELD: effect_basis_not_native", "key_reused_other_payload": "40001:stale_expected_version", "stale_version": "40001:stale_expected_version", "approval_reused_directly": "55000:HELD: effect_basis_not_native", "eligible_after_activate": {"alpha": true, "beta": true, "uncovered": false}, "plan_entitlements": 2, "self_approval": "55000:HELD: effect_basis_not_native", "suspend": "55000:HELD: effect_basis_not_native", "eligible_after_suspend": false, "resume": "55000:HELD: effect_basis_not_native", "eligible_after_resume": true, "propose_paid": "55000:HELD: effect_basis_not_native", "eligible_after_proposal": true, "cancel": "55000:HELD: effect_basis_not_native", "eligible_after_cancel": false, "state_now": "CANCELLED", "term_states": "ACTIVE,SUSPENDED,ACTIVE,CANCELLED,PROPOSED", "superuser_subscription_insert": "55000:qualified native entitlement writer unavailable", "superuser_plan_entitlement": "55000:qualified native entitlement writer unavailable for this source", "superuser_entitlement_rewrite": "55000:qualified native entitlement writer unavailable", "superuser_term_rewrite": "55000:qualified native entitlement writer unavailable", "app_role_term_insert": "42501:permission denied for schema sas"},
+  "d04":{"option_a_no_payable": "NOT_APPLICABLE:FREE plan: no payable, no document (D-04 NO_PAYABLE)", "option_b_zero_informational": "55000:HELD: zero informational statement needs an issuer binding; no issuer binding writer is admitted (B-8)", "concurrent_overlapping_subscription": "55000:HELD: effect_basis_not_native", "option_b_cancelled": "55000:HELD: effect_basis_not_native", "not_configured": "23514:free_statement_not_configured", "not_configured_cancelled": "55000:HELD: effect_basis_not_native", "switch_published": "PUBLISHED_CANDIDATE", "switch_existing_subscription_keeps_version": "NOT_APPLICABLE:FREE plan: no payable, no document (D-04 NO_PAYABLE)", "switch_new_subscription": "55000:HELD: zero informational statement needs an issuer binding; no issuer binding writer is admitted (B-8)", "configure_published": "PUBLISHED_CANDIDATE", "unset_version_subscription_still_refused": "23514:free_statement_not_configured", "configured_version_subscription": "NOT_APPLICABLE:FREE plan: no payable, no document (D-04 NO_PAYABLE)", "open_obligations": 0, "paid_proposal_new_subscription": "55000:HELD: effect_basis_not_native", "paid_proposal_access": false, "paid_invoice_lane_off": "55000:HELD: COMMERCIAL_BILLING lane is not ACTIVE", "no_grant": "42501:platform_authority_not_current", "unknown_subscription": "23503:subscription_not_found"},
+  "renewal":{"renew": "55000:HELD: effect_basis_not_native", "renew_row_not_switched": {"term_kept": true, "plan_kept": true, "state": "ACTIVE", "version": 2}, "renewed_state_after_original_end": "ACTIVE", "renewed_eligible_after_original_end": true, "renew_twice_from_original_end": "23514:renewal_must_continue_the_active_term", "renew_onto_other_plan": "55000:HELD: a renewal onto another plan version is a future-effective plan change (B-14)", "cancel_up_to_original_end_only": "23514:cut_over_must_keep_term_end_and_plan", "cancel": "55000:HELD: effect_basis_not_native", "cancelled_eligible_now": false, "cancelled_state_after_original_end": "CANCELLED", "cancelled_eligible_after_original_end": false, "cancelled_terms": "ACTIVE,CANCELLED,CANCELLED", "cancelled_entitlements": "ACTIVE,VOID", "suspend": "55000:HELD: effect_basis_not_native", "suspended_eligible_now": false, "suspended_state_after_original_end": "SUSPENDED", "suspended_eligible_after_original_end": false, "resume_to_original_end_only": "23514:resume_restores_exactly_the_suspended_span", "resume": "55000:HELD: effect_basis_not_native", "resumed_eligible_now": true, "resumed_state_after_original_end": "ACTIVE", "resumed_eligible_after_original_end": true, "resumed_terms": "ACTIVE,SUSPENDED,ACTIVE,CANCELLED", "final_cancel": "55000:HELD: effect_basis_not_native", "final_state_after_original_end": "CANCELLED", "final_terms": "ACTIVE,SUSPENDED,ACTIVE,CANCELLED,CANCELLED", "final_entitlements": "ACTIVE,ACTIVE,VOID", "renew_from_voided_instant": "55000:HELD: effect_basis_not_native", "voided_and_live_at_that_instant": "ACTIVE,VOID", "renewed_y_cancelled": "55000:HELD: effect_basis_not_native", "superuser_void_rewrite": "55000:qualified native entitlement writer unavailable"},
   "settlement":{"lanes_off": {"provider_receipt": "55000:HELD: PROVIDER lane is not ACTIVE (no activated adapter)", "cash_receipt": "55000:HELD: COMMERCIAL_BILLING lane is not ACTIVE", "manual_bank_refund": "55000:HELD: COMMERCIAL_BILLING lane is not ACTIVE", "credit_note": "55000:HELD: COMMERCIAL_BILLING lane is not ACTIVE"}, "refund_without_original": "23514:settlement_request_invalid", "credit_note_with_channel": "23514:settlement_request_invalid", "zero_amount": "23514:settlement_amount_must_be_positive (FREE yields no payable)", "no_grant": "42501:platform_authority_not_current", "billing_direct_insert": {"issuer_binding": "55000:HELD: platform billing writer not admitted (commercial gate, issuer binding, FIN/PAY posting)", "platform_invoice": "55000:HELD: platform billing writer not admitted (commercial gate, issuer binding, FIN/PAY posting)", "platform_invoice_line": "55000:HELD: platform billing writer not admitted (commercial gate, issuer binding, FIN/PAY posting)", "platform_settlement": "55000:HELD: platform billing writer not admitted (commercial gate, issuer binding, FIN/PAY posting)", "issuer_posting_receipt": "55000:HELD: platform billing writer not admitted (commercial gate, issuer binding, FIN/PAY posting)"}},
   "lanes_on":{"COMMERCIAL_BILLING": "ACTIVE", "PROVIDER": "ACTIVE", "lanes": {"OWNED_OPERATION": false, "INDEPENDENT_ONBOARDING": true, "COMMERCIAL_BILLING": true, "PUBLIC_CHANNEL": false, "PROVIDER": true, "PAID_INFRA": false, "IMG_BRIDGE": false}, "activate_paid": "55000:HELD: no admitted issuer binding / commercial activation review writer (B-8)", "paid_invoice": "55000:HELD: issuer binding and FIN/PAY posting not admitted (B-8, B-9)", "settlement": {"provider_receipt": "23503:platform_invoice_not_found", "cash_receipt": "23503:platform_invoice_not_found", "manual_bank_refund": "23503:platform_invoice_not_found", "credit_note": "23503:platform_invoice_not_found"}},
-  "switch_off":{"disabled": "2", "lane_on": false, "new_onboarding": "55000:HELD: INDEPENDENT_ONBOARDING lane is not ACTIVE", "existing_class": "INDEPENDENT", "existing_tenant_can_still_subscribe": "ACTIVE", "lane_revisions": "COMMERCIAL_BILLING#1=ACTIVE,INDEPENDENT_ONBOARDING#1=ACTIVE,INDEPENDENT_ONBOARDING#2=DISABLED,PROVIDER#1=ACTIVE"},
+  "switch_off":{"disabled": "2", "lane_on": false, "new_onboarding": "55000:HELD: INDEPENDENT_ONBOARDING lane is not ACTIVE", "existing_class": "INDEPENDENT", "existing_tenant_can_still_subscribe": "55000:HELD: effect_basis_not_native", "lane_revisions": "COMMERCIAL_BILLING#1=ACTIVE,INDEPENDENT_ONBOARDING#1=ACTIVE,INDEPENDENT_ONBOARDING#2=DISABLED,PROVIDER#1=ACTIVE"},
   "lane_revision":{"disable": "2", "stale_approval_old_revision": "40001:stale_expected_revision", "stale_approval_current_revision": "42501:lane_review_not_independent_synthetic_approval", "lane_still_off": false, "same_reviewer_reapproves": "3", "lane_on_again": true},
   "marker_death":{"live_marker": "dead", "lanes": {"OWNED_OPERATION": false, "INDEPENDENT_ONBOARDING": false, "COMMERCIAL_BILLING": false, "PUBLIC_CHANNEL": false, "PROVIDER": false, "PAID_INFRA": false, "IMG_BRIDGE": false}, "lane_producer": "55000:TransitionActivationLane has no admitted executable producer", "publish": "42501:platform_authority_not_current", "plan_eligible": false, "activate": "55000:HELD: platform commercial state requires the live synthetic marker", "renew": "55000:HELD: platform commercial state requires the live synthetic marker", "history_kept": "ACTIVE", "live_again": true, "lanes_again": true, "plan_eligible_again": true},
-  "suspended_tenant":{"s6_cancelled": "CANCELLED", "cancel_cut_before_current_term_start": "23514:cut_over_must_follow_the_current_term_start", "xa_cancel": {"state": "CANCELLED", "effects": 1, "replayed": false}, "suspend_cut_before_current_term_start": "23514:cut_over_must_follow_the_current_term_start", "xb_suspend": {"state": "SUSPENDED", "effects": 1, "replayed": false}, "short_term": {"state": "ACTIVE", "effects": 3, "replayed": false}, "platform_branch_for_active_tenant": "55000:HELD: the platform renewal branch serves only a SUSPENDED tenant; an ACTIVE tenant renews through TransitionPlatformSubscription", "lapsed_state": "EXPIRED", "cancelled_state_after_span": "CANCELLED", "suspended_state_after_span": "SUSPENDED", "tenant_renew_after_cancelled_span": "23514:renewal_must_continue_the_active_term", "tenant_admin_renew_while_suspended": "42501:authority held", "tenant_admin_activate_while_suspended": "42501:authority held", "platform_no_grant": "42501:platform_authority_not_current", "platform_renew_cancelled": "23514:platform_renewal_refused_for_a_cancelled_or_suspended_subscription", "platform_renew_suspended": "23514:platform_renewal_refused_for_a_cancelled_or_suspended_subscription", "cancelled_terms": "ACTIVE,CANCELLED", "suspended_terms": "ACTIVE,SUSPENDED", "eligible_after_refusals": false, "platform_self_review": "42501:platform_renewal_review_not_independent_approval_of_this_request", "platform_other_plan": "55000:HELD: a renewal onto another plan version is a future-effective plan change (B-14)", "platform_renew": {"state": "ACTIVE", "renewal_kind": "LAPSED", "effects": 3, "replayed": false}, "platform_replay": {"state": "ACTIVE", "renewal_kind": "LAPSED", "effects": 3, "replayed": true}, "platform_review_reused": "23505:platform_renewal_review_already_consumed", "state_now": "ACTIVE", "plan_eligible": true, "term_link": true, "platform_renew_continue": {"state": "ACTIVE", "renewal_kind": "CONTINUE", "effects": 3, "replayed": false}, "terms": "ACTIVE,ACTIVE,ACTIVE", "tenant_state": {"state": "SUSPENDED", "unchanged": true}, "xl_cancel": "CANCELLED", "platform_replay_after_cancel": {"state": "CANCELLED", "renewal_kind": "LAPSED", "effects": 3, "replayed": true}},
+  "suspended_tenant":{"s6_cancelled": "55000:HELD: effect_basis_not_native", "cancel_cut_before_current_term_start": "23514:cut_over_must_follow_the_current_term_start", "xa_cancel": "55000:HELD: effect_basis_not_native", "suspend_cut_before_current_term_start": "23514:cut_over_must_follow_the_current_term_start", "xb_suspend": "55000:HELD: effect_basis_not_native", "short_term": "55000:HELD: effect_basis_not_native", "platform_branch_for_active_tenant": "55000:HELD: the platform renewal branch serves only a SUSPENDED tenant; an ACTIVE tenant renews through TransitionPlatformSubscription", "lapsed_state": "EXPIRED", "cancelled_state_after_span": "CANCELLED", "suspended_state_after_span": "SUSPENDED", "tenant_renew_after_cancelled_span": "23514:renewal_must_continue_the_active_term", "tenant_admin_renew_while_suspended": "42501:authority held", "tenant_admin_activate_while_suspended": "42501:authority held", "platform_no_grant": "42501:platform_authority_not_current", "platform_renew_cancelled": "23514:platform_renewal_refused_for_a_cancelled_or_suspended_subscription", "platform_renew_suspended": "23514:platform_renewal_refused_for_a_cancelled_or_suspended_subscription", "cancelled_terms": "ACTIVE,CANCELLED", "suspended_terms": "ACTIVE,SUSPENDED", "eligible_after_refusals": false, "platform_self_review": "42501:platform_renewal_review_not_independent_approval_of_this_request", "platform_other_plan": "55000:HELD: a renewal onto another plan version is a future-effective plan change (B-14)", "platform_renew": {"state": "ACTIVE", "renewal_kind": "LAPSED", "effects": 3, "replayed": false}, "platform_replay": {"state": "ACTIVE", "renewal_kind": "LAPSED", "effects": 3, "replayed": true}, "platform_review_reused": "23505:platform_renewal_review_already_consumed", "state_now": "ACTIVE", "plan_eligible": true, "term_link": true, "platform_renew_continue": {"state": "ACTIVE", "renewal_kind": "CONTINUE", "effects": 3, "replayed": false}, "terms": "ACTIVE,ACTIVE,ACTIVE", "tenant_state": {"state": "SUSPENDED", "unchanged": true}, "xl_cancel": "55000:HELD: effect_basis_not_native", "platform_replay_after_cancel": {"state": "CANCELLED", "renewal_kind": "LAPSED", "effects": 3, "replayed": true}, "xa_activate": "55000:HELD: effect_basis_not_native", "xb_activate": "55000:HELD: effect_basis_not_native"},
   "security_definer_outside_api":3,
   "api_functions_owned_by_definer":17,
   "app_writer_executable":"issue_platform_invoice,provision_independent_tenant,publish_platform_plan,record_platform_settlement,renew_platform_subscription,review_platform_command,transition_activation_lane,transition_platform_subscription",
@@ -265,6 +274,16 @@ const tps=(T,R,o,ap,key,who='buyer')=>w`SELECT * FROM api.transition_platform_su
 const shape=r=>({state:r.state,effects:r.effect_refs.length,replayed:r.replayed});
 const eligible=async(cap='cap.alpha',T=I.T,R=I.R)=>(await admin`SELECT sas.entitlement_eligible(${T}::uuid,${R}::uuid,${cap},clock_timestamp()) e`)[0].e;
 const NOAP={review:uuid(),policy:uuid()};
+// M056 (MC04 Q-E2): TransitionPlatformSubscription is HELD 55000 at its approval consumer (the request payload is not an effect basis): every
+// approved call below that committed before 056 is recorded HELD. Where a LATER test of another writer or guard stands on a subscription
+// (invoicing, the platform renewal branch, eligibility, cut-over / version / superuser probes), the rows that call would have written are a
+// DISCLOSED NON-NATIVE fixture (fixtureSubscription / fixtureCutOver, tests/b02-synthetic-harness.mjs: superuser, triggers off, no
+// subscription_transition, citing the APPROVE decision of the HELD call's approval). TPS's own lifecycle results (renewal, voiding) get no
+// fixture: they are re-pinned to what the HELD calls leave (nothing).
+const fxActivate=(sub,plan,start,end,ap,state='ACTIVE',T=I.T,R=I.R)=>fixtureSubscription(admin,{tenant:T,scope:R,sub,plan,start,end,state,review:ap.review});
+const fxCut=(sub,cut,state,ap,T=I.T,R=I.R)=>fixtureCutOver(admin,{tenant:T,scope:R,sub,cut,state,review:ap.review});
+const fxRenew=(sub,plan,start,end,ap)=>fixtureSubscription(admin,{tenant:I.T,scope:I.R,sub,plan,start,end,review:ap.review,renewal:true});
+const cutNow=async()=>{await sleep(150);return live();};   // a cut-over instant safely after the fixture term it follows
 const S1=uuid(),END=new Date(Date.now()+30*DAY);
 sb.eligible_before=await eligible();
 sb.unclassified_tenant=await refusal(()=>tps(A.T,A.R,{sub:uuid(),tr:'ACTIVATE_FREE',plan:plans.freeA1,start:live(),end:END,ver:0},NOAP,'a-1'));
@@ -281,8 +300,11 @@ sb.unapproved=await refusal(()=>tps(I.T,I.R,{...act,start:live()},NOAP,'s-1'));
 sb.approval_of_other_transition=await refusal(async()=>{const other=await approve(sha('other'));return tps(I.T,I.R,{...act,start:live()},other,'s-1');});
 sb.policy_mismatch=await refusal(()=>tps(I.T,I.R,{...act,start:live()},{...apAct,policy:uuid()},'s-1'));
 const st1=live();
-sb.activate=shape((await tps(I.T,I.R,{...act,start:st1},apAct,'s-1'))[0]);
-sb.replay=shape((await tps(I.T,I.R,{...act,start:st1},apAct,'s-1'))[0]);
+sb.activate=await refusal(async()=>shape((await tps(I.T,I.R,{...act,start:st1},apAct,'s-1'))[0]));
+sb.replay=await refusal(async()=>shape((await tps(I.T,I.R,{...act,start:st1},apAct,'s-1'))[0]));
+// M056 fixture: S1 ACTIVE v1, the rows sb.activate would have written; each later S1 step is likewise HELD and then the disclosed fixture, so
+// the version, eligibility, term-state and superuser probes below read FIXTURE rows (not 044's writes)
+await fxActivate(S1,plans.freeA1,st1,END,apAct);
 sb.key_reused_other_payload=await refusal(()=>tps(I.T,I.R,{...act,start:live()},apAct,'s-1'));
 sb.stale_version=await refusal(()=>tps(I.T,I.R,{...act,start:live()},apAct,'s-again'));
 sb.approval_reused_directly=await refusal(async()=>w`SELECT * FROM api.enforce_effect(${S('buyer')},${I.T}::uuid,${I.R}::uuid,${ACTION},'0','XTS',true,${await digest(I.T,act)},${apAct.requestId}::uuid)`);
@@ -292,16 +314,18 @@ sb.plan_entitlements=(await admin`SELECT count(*)::int n FROM sas.entitlement WH
 const sus={sub:S1,tr:'SUSPEND',plan:plans.freeA1,end:END,ver:1};
 sb.self_approval=await refusal(async()=>tps(I.T,I.R,{...sus,start:live()},await approve(await digest(I.T,sus),{requester:'req',reviewers:['buyer','rev2']}),'s-2'));
 const apSus=await approve(await digest(I.T,sus));
-sb.suspend=shape((await tps(I.T,I.R,{...sus,start:live()},apSus,'s-2'))[0]);
+{const cut=await cutNow();sb.suspend=await refusal(async()=>shape((await tps(I.T,I.R,{...sus,start:cut},apSus,'s-2'))[0]));await fxCut(S1,cut,'SUSPENDED',apSus);}
 sb.eligible_after_suspend=await eligible();
 const res={sub:S1,tr:'RESUME_FREE',plan:plans.freeA1,end:END,ver:2};
-sb.resume=shape((await tps(I.T,I.R,{...res,start:live()},await approve(await digest(I.T,res)),'s-3'))[0]);
+{const ap=await approve(await digest(I.T,res)),cut=await cutNow();sb.resume=await refusal(async()=>shape((await tps(I.T,I.R,{...res,start:cut},ap,'s-3'))[0]));await fxCut(S1,cut,'ACTIVE',ap);}
 sb.eligible_after_resume=await eligible();
 const prop={sub:S1,tr:'PROPOSE_PAID',plan:plans.paid,start:new Date(END.getTime()),end:new Date(END.getTime()+30*DAY),ver:3};
-sb.propose_paid=shape((await tps(I.T,I.R,prop,await approve(await digest(I.T,prop)),'s-4'))[0]);
+{const ap=await approve(await digest(I.T,prop));sb.propose_paid=await refusal(async()=>shape((await tps(I.T,I.R,prop,ap,'s-4'))[0]));
+ await fxActivate(S1,plans.paid,prop.start,prop.end,ap,'PROPOSED');}
 sb.eligible_after_proposal=await eligible();
 const can={sub:S1,tr:'CANCEL',plan:plans.freeA1,end:END,ver:4};
-sb.cancel=shape((await tps(I.T,I.R,{...can,start:live()},await approve(await digest(I.T,can)),'s-5'))[0]);
+{const ap=await approve(await digest(I.T,can)),cut=await cutNow();sb.cancel=await refusal(async()=>shape((await tps(I.T,I.R,{...can,start:cut},ap,'s-5'))[0]));
+ await fxCut(S1,cut,'CANCELLED',ap);}
 sb.eligible_after_cancel=await eligible();
 sb.state_now=(await admin`SELECT sas.subscription_state_at(${I.T}::uuid,${S1}::uuid,clock_timestamp()) s`)[0].s;
 sb.term_states=(await admin`SELECT string_agg(state,',' ORDER BY term_start,effective_at) s FROM sas.subscription_term_history WHERE subscription_id=${S1}`)[0].s;
@@ -318,13 +342,15 @@ results.subscription=sb;
 const d4={};
 const invoice=(T,sub,who='invoicer')=>w`SELECT * FROM api.issue_platform_invoice(${S(who)},${T}::uuid,${sub}::uuid,${new Date(Date.now()-DAY)},${new Date()},'inv-1',${uuid()}::uuid,${uuid()}::uuid,${uuid()}::uuid)`;
 const inv=async(T,sub)=>{try{const [r]=await invoice(T,sub);return `${r.state}:${r.reason}`;}catch(e){return `${e.code}:${e.message}`;}};
-const activate=async(plan,key)=>{const sub=uuid();const o={sub,tr:'ACTIVATE_FREE',plan,end:END,ver:0};const ap=await approve(await digest(I.T,o));
-  return {sub,r:shape((await tps(I.T,I.R,{...o,start:live()},ap,key))[0])};};
+// M056: activate() records the HELD call and then (fx) writes the disclosed fixture; cancel() records the HELD call and cuts the fixture.
+const activate=async(plan,key,fx=true)=>{const sub=uuid();const o={sub,tr:'ACTIVATE_FREE',plan,end:END,ver:0};const ap=await approve(await digest(I.T,o));const start=live();
+  const held=await refusal(async()=>shape((await tps(I.T,I.R,{...o,start},ap,key))[0]));if(fx)await fxActivate(sub,plan,start,END,ap);return {sub,held,ap};};
 // One FREE subscription holds a capability at a time (025 exclusion per tenant, scope, capability and source): each fixture ends its own.
-const cancel=async({sub},plan,key,ver=1)=>{const o={sub,tr:'CANCEL',plan,end:END,ver};return shape((await tps(I.T,I.R,{...o,start:live()},await approve(await digest(I.T,o)),key))[0]).state;};
+const cancel=async({sub},plan,key,ver=1)=>{const o={sub,tr:'CANCEL',plan,end:END,ver};const ap=await approve(await digest(I.T,o));const cut=live();
+  const held=await refusal(async()=>shape((await tps(I.T,I.R,{...o,start:cut},ap,key))[0]).state);await fxCut(sub,cut,'CANCELLED',ap);return held;};
 d4.option_a_no_payable=await inv(I.T,S1);
 const SZ=await activate(plans.freeZ,'d4-z');d4.option_b_zero_informational=await inv(I.T,SZ.sub);
-d4.concurrent_overlapping_subscription=await refusal(()=>activate(plans.freeN,'d4-overlap'));
+d4.concurrent_overlapping_subscription=(await activate(plans.freeN,'d4-overlap',false)).held;   // M056: HELD at the consumer, before the overlap check
 d4.option_b_cancelled=await cancel(SZ,plans.freeZ,'d4-z-end');
 const SN=await activate(plans.freeN,'d4-n');d4.not_configured=await inv(I.T,SN.sub);
 d4.not_configured_cancelled=await cancel(SN,plans.freeN,'d4-n-end');
@@ -343,7 +369,9 @@ await cancel(SN2,plans.freeN2,'d4-n2-end');
 d4.open_obligations=(await admin`SELECT ((SELECT count(*) FROM sas.platform_invoice)+(SELECT count(*) FROM sas.platform_settlement)+(SELECT count(*) FROM sas.issuer_binding)+(SELECT count(*) FROM sas.issuer_posting_receipt))::int n`)[0].n;
 const SP=uuid();
 const pp={sub:SP,tr:'PROPOSE_PAID',plan:plans.paid,start:new Date(END.getTime()),end:new Date(END.getTime()+30*DAY),ver:0};
-d4.paid_proposal_new_subscription=shape((await tps(I.T,I.R,pp,await approve(await digest(I.T,pp)),'d4-paid'))[0]);
+const apPP=await approve(await digest(I.T,pp));
+d4.paid_proposal_new_subscription=await refusal(async()=>shape((await tps(I.T,I.R,pp,apPP,'d4-paid'))[0]));
+await fxActivate(SP,plans.paid,pp.start,pp.end,apPP,'PROPOSED');  // M056 fixture: the PROPOSED subscription the invoice probes read
 d4.paid_proposal_access=await eligible('cap.alpha');
 d4.paid_invoice_lane_off=await inv(I.T,SP);
 d4.no_grant=await refusal(()=>invoice(I.T,S1,'outsider'));
@@ -354,16 +382,21 @@ results.d04=d4;
 const rn={};
 const stateAt=async(sub,at)=>(await admin`SELECT sas.subscription_state_at(${I.T}::uuid,${sub}::uuid,${at}::timestamptz) s`)[0].s;
 const eligAt=async(cap,at)=>(await admin`SELECT sas.entitlement_eligible(${I.T}::uuid,${I.R}::uuid,${cap},${at}::timestamptz) e`)[0].e;
-const run1=async(o,key)=>shape((await tps(I.T,I.R,o,await approve(await digest(I.T,o)),key))[0]);
+// M056: every run1 is HELD at the consumer; lastAp keeps its approval for a fixture (suspended-tenant section only)
+let lastAp=null;
+const run1=async(o,key)=>{lastAp=await approve(await digest(I.T,o));return refusal(async()=>shape((await tps(I.T,I.R,o,lastAp,key))[0]));};
 const terms=async sub=>(await admin`SELECT string_agg(state,',' ORDER BY term_start,effective_at) s FROM sas.subscription_term_history WHERE subscription_id=${sub}`)[0].s;
 const ents=async sub=>(await admin`SELECT string_agg(e.state,',' ORDER BY e.valid_from) s FROM sas.entitlement e JOIN sas.subscription_term_history h ON h.id=e.subscription_term_history_id WHERE h.subscription_id=${sub}`)[0].s;
 await publishOk('freeR',{key:'free-r',rev:'1',caps:['cap.zeta'],fs:'NO_PAYABLE',from:live()},'pub-free-r-1');
 await publishOk('freeR2',{key:'free-r2',rev:'1',caps:['cap.eta'],fs:'NO_PAYABLE',from:live()},'pub-free-r2-1');
 const R1E1=new Date(Date.now()+DAY);
+// M056: each R step is HELD at the consumer; the state each step would have produced is the disclosed fixture (fxActivate / fxRenew / fxCut),
+// so the pre-consumer guards below (renew_twice_*, renew_onto_other_plan, cancel_up_to_original_end_only, resume_to_original_end_only) still
+// meet the state they guard. The state reads in R1-R3 (row, states, eligibility, terms, entitlements) read those FIXTURE rows, not 044's writes.
 { // R1: activate, renew (positive), then CANCEL after the renewal
   const X=uuid(),E1=R1E1,E2=new Date(Date.now()+2*DAY),later=new Date(E1.getTime()+3600_000);
-  await run1({sub:X,tr:'ACTIVATE_FREE',plan:plans.freeR,start:live(),end:E1,ver:0},'rn1-a');
-  rn.renew=await run1({sub:X,tr:'RENEW_FREE',plan:plans.freeR,start:E1,end:E2,ver:1},'rn1-r');
+  {const st=live();await run1({sub:X,tr:'ACTIVATE_FREE',plan:plans.freeR,start:st,end:E1,ver:0},'rn1-a');await fxActivate(X,plans.freeR,st,E1,lastAp);}
+  rn.renew=await run1({sub:X,tr:'RENEW_FREE',plan:plans.freeR,start:E1,end:E2,ver:1},'rn1-r');await fxRenew(X,plans.freeR,E1,E2,lastAp);
   const row=(await admin`SELECT term_end=${E1}::timestamptz AS term_kept, plan_version_id=${plans.freeR}::uuid AS plan_kept, state, version::int FROM sas.platform_subscription WHERE id=${X}`)[0];
   rn.renew_row_not_switched={...row};
   rn.renewed_state_after_original_end=await stateAt(X,later);
@@ -371,7 +404,7 @@ const R1E1=new Date(Date.now()+DAY);
   rn.renew_twice_from_original_end=await refusal(()=>tps(I.T,I.R,{sub:X,tr:'RENEW_FREE',plan:plans.freeR,start:E1,end:new Date(E2.getTime()+DAY),ver:2},NOAP,'rn1-r2'));
   rn.renew_onto_other_plan=await refusal(()=>tps(I.T,I.R,{sub:X,tr:'RENEW_FREE',plan:plans.freeR2,start:E2,end:new Date(E2.getTime()+DAY),ver:2},NOAP,'rn1-r3'));
   rn.cancel_up_to_original_end_only=await refusal(()=>tps(I.T,I.R,{sub:X,tr:'CANCEL',plan:plans.freeR,start:live(),end:E1,ver:2},NOAP,'rn1-c0'));
-  rn.cancel=await run1({sub:X,tr:'CANCEL',plan:plans.freeR,start:live(),end:E2,ver:2},'rn1-c');
+  {const cut=await cutNow();rn.cancel=await run1({sub:X,tr:'CANCEL',plan:plans.freeR,start:cut,end:E2,ver:2},'rn1-c');await fxCut(X,cut,'CANCELLED',lastAp);}
   rn.cancelled_eligible_now=await eligible('cap.zeta');
   rn.cancelled_state_after_original_end=await stateAt(X,later);
   rn.cancelled_eligible_after_original_end=await eligAt('cap.zeta',later);
@@ -379,28 +412,30 @@ const R1E1=new Date(Date.now()+DAY);
 }
 { // R2: activate, renew, SUSPEND after the renewal, RESUME_FREE (restores the whole suspended span), then CANCEL
   const X=uuid(),E1=new Date(Date.now()+DAY),E2=new Date(Date.now()+2*DAY),later=new Date(E1.getTime()+3600_000);
-  await run1({sub:X,tr:'ACTIVATE_FREE',plan:plans.freeR,start:live(),end:E1,ver:0},'rn2-a');
-  await run1({sub:X,tr:'RENEW_FREE',plan:plans.freeR,start:E1,end:E2,ver:1},'rn2-r');
-  rn.suspend=await run1({sub:X,tr:'SUSPEND',plan:plans.freeR,start:live(),end:E2,ver:2},'rn2-s');
+  {const st=live();await run1({sub:X,tr:'ACTIVATE_FREE',plan:plans.freeR,start:st,end:E1,ver:0},'rn2-a');await fxActivate(X,plans.freeR,st,E1,lastAp);}
+  await run1({sub:X,tr:'RENEW_FREE',plan:plans.freeR,start:E1,end:E2,ver:1},'rn2-r');await fxRenew(X,plans.freeR,E1,E2,lastAp);
+  {const cut=await cutNow();rn.suspend=await run1({sub:X,tr:'SUSPEND',plan:plans.freeR,start:cut,end:E2,ver:2},'rn2-s');await fxCut(X,cut,'SUSPENDED',lastAp);}
   rn.suspended_eligible_now=await eligible('cap.zeta');
   rn.suspended_state_after_original_end=await stateAt(X,later);
   rn.suspended_eligible_after_original_end=await eligAt('cap.zeta',later);
   rn.resume_to_original_end_only=await refusal(()=>tps(I.T,I.R,{sub:X,tr:'RESUME_FREE',plan:plans.freeR,start:live(),end:E1,ver:3},NOAP,'rn2-u0'));
-  rn.resume=await run1({sub:X,tr:'RESUME_FREE',plan:plans.freeR,start:live(),end:E2,ver:3},'rn2-u');
+  {const cut=await cutNow();rn.resume=await run1({sub:X,tr:'RESUME_FREE',plan:plans.freeR,start:cut,end:E2,ver:3},'rn2-u');await fxCut(X,cut,'ACTIVE',lastAp);}
   rn.resumed_eligible_now=await eligible('cap.zeta');
   rn.resumed_state_after_original_end=await stateAt(X,later);
   rn.resumed_eligible_after_original_end=await eligAt('cap.zeta',later);
   rn.resumed_terms=await terms(X);
-  rn.final_cancel=await run1({sub:X,tr:'CANCEL',plan:plans.freeR,start:live(),end:E2,ver:4},'rn2-c');
+  {const cut=await cutNow();rn.final_cancel=await run1({sub:X,tr:'CANCEL',plan:plans.freeR,start:cut,end:E2,ver:4},'rn2-c');await fxCut(X,cut,'CANCELLED',lastAp);}
   rn.final_state_after_original_end=await stateAt(X,later);
   rn.final_terms=await terms(X);rn.final_entitlements=await ents(X);
 }
 { // R3 (second review S2): a new subscription renews from the exact instant R1's voided renewal started; VOID rows hold no uniqueness slot
   const Y=uuid();
-  await run1({sub:Y,tr:'ACTIVATE_FREE',plan:plans.freeR,start:live(),end:R1E1,ver:0},'rn3-a');
+  {const st=live();await run1({sub:Y,tr:'ACTIVATE_FREE',plan:plans.freeR,start:st,end:R1E1,ver:0},'rn3-a');await fxActivate(Y,plans.freeR,st,R1E1,lastAp);}
   rn.renew_from_voided_instant=await run1({sub:Y,tr:'RENEW_FREE',plan:plans.freeR,start:R1E1,end:new Date(R1E1.getTime()+DAY),ver:1},'rn3-r');
+  await fxRenew(Y,plans.freeR,R1E1,new Date(R1E1.getTime()+DAY),lastAp);
   rn.voided_and_live_at_that_instant=(await admin`SELECT string_agg(e.state,',' ORDER BY e.state) s FROM sas.entitlement e WHERE e.tenant_id=${I.T} AND e.capability_key='cap.zeta' AND e.valid_from=${R1E1}::timestamptz`)[0].s;
-  rn.renewed_y_cancelled=(await run1({sub:Y,tr:'CANCEL',plan:plans.freeR,start:live(),end:new Date(R1E1.getTime()+DAY),ver:2},'rn3-c')).state;
+  {const cut=await cutNow();rn.renewed_y_cancelled=await run1({sub:Y,tr:'CANCEL',plan:plans.freeR,start:cut,end:new Date(R1E1.getTime()+DAY),ver:2},'rn3-c');
+   await fxCut(Y,cut,'CANCELLED',lastAp);}
 }
 rn.superuser_void_rewrite=await refusal(()=>admin`UPDATE sas.subscription_term_history SET state='ACTIVE' WHERE state='CANCELLED'`);
 results.renewal=rn;
@@ -440,7 +475,7 @@ off.lane_on=(await lanesOn()).INDEPENDENT_ONBOARDING;
 const consent2=await seedEvidence(I2.T,I2.R,new Date(Date.now()-3600_000),{key:'i2-consent',body:'{"consent":"i2"}'});
 off.new_onboarding=await refusal(async()=>provision(I2.T,await provReview(I2.T,consent2.artifact),consent2.artifact,'prov-i2'));
 off.existing_class=(await admin`SELECT sas.current_tenant_class(${I.T}::uuid,clock_timestamp()) c`)[0].c;
-const S6=await activate(plans.freeA2,'off-a2');off.existing_tenant_can_still_subscribe=S6.r.state;
+const S6=await activate(plans.freeA2,'off-a2');off.existing_tenant_can_still_subscribe=S6.held;   // M056: HELD at the consumer (fixture S6 follows)
 off.lane_revisions=(await admin`SELECT string_agg(lane_key||'#'||revision||'='||state,',' ORDER BY lane_key,revision) s FROM sas.activation_policy_version`)[0].s;
 results.switch_off=off;
 
@@ -484,18 +519,18 @@ su.s6_cancelled=await cancel(S6,plans.freeA2,'su-s6-end');
 // second review M1/C1 fixtures: XA is CANCELLED and XB SUSPENDED, both with short spans that end before the tenant is suspended. A cut-over
 // at the current row's start (inside the live tolerance and the plan's effective window, also on a fast runner) is refused by name, with a valid approval that is then used for the real cut.
 const XA=uuid(),endA=new Date(Date.now()+30000),stA=live();
-await run1({sub:XA,tr:'ACTIVATE_FREE',plan:plans.freeA2,start:stA,end:endA,ver:0},'su-xa-a');
+su.xa_activate=await run1({sub:XA,tr:'ACTIVATE_FREE',plan:plans.freeA2,start:stA,end:endA,ver:0},'su-xa-a');await fxActivate(XA,plans.freeA2,stA,endA,lastAp);
 const cA={sub:XA,tr:'CANCEL',plan:plans.freeA2,end:endA,ver:1},apA=await approve(await digest(I.T,cA));
 su.cancel_cut_before_current_term_start=await refusal(()=>tps(I.T,I.R,{...cA,start:stA},apA,'su-xa-c0'));
-su.xa_cancel=shape((await tps(I.T,I.R,{...cA,start:live()},apA,'su-xa-c'))[0]);
+{const cut=live();su.xa_cancel=await refusal(async()=>shape((await tps(I.T,I.R,{...cA,start:cut},apA,'su-xa-c'))[0]));await fxCut(XA,cut,'CANCELLED',apA);}
 const XB=uuid(),endB=new Date(Date.now()+25000),stB=live();
-await run1({sub:XB,tr:'ACTIVATE_FREE',plan:plans.freeA2,start:stB,end:endB,ver:0},'su-xb-a');
+su.xb_activate=await run1({sub:XB,tr:'ACTIVATE_FREE',plan:plans.freeA2,start:stB,end:endB,ver:0},'su-xb-a');await fxActivate(XB,plans.freeA2,stB,endB,lastAp);
 const sB={sub:XB,tr:'SUSPEND',plan:plans.freeA2,end:endB,ver:1},apB=await approve(await digest(I.T,sB));
 su.suspend_cut_before_current_term_start=await refusal(()=>tps(I.T,I.R,{...sB,start:stB},apB,'su-xb-s0'));
-su.xb_suspend=shape((await tps(I.T,I.R,{...sB,start:live()},apB,'su-xb-s'))[0]);
+{const cut=live();su.xb_suspend=await refusal(async()=>shape((await tps(I.T,I.R,{...sB,start:cut},apB,'su-xb-s'))[0]));await fxCut(XB,cut,'SUSPENDED',apB);}
 await sleep(Math.max(0,endB.getTime()-Date.now()+300));      // C-275: XB's suspended span is live until endB
 const XL=uuid(),endL=new Date(Date.now()+15000);
-su.short_term=await run1({sub:XL,tr:'ACTIVATE_FREE',plan:plans.freeA2,start:live(),end:endL,ver:0},'su-a');
+{const stL=live();su.short_term=await run1({sub:XL,tr:'ACTIVATE_FREE',plan:plans.freeA2,start:stL,end:endL,ver:0},'su-a');await fxActivate(XL,plans.freeA2,stL,endL,lastAp);}
 const prDigest=async o=>(await admin`SELECT api._platform_renewal_digest(${I.T}::uuid,${o.sub}::uuid,${o.plan}::uuid,${o.end}::timestamptz,${o.ver}::bigint)::text d`)[0].d;
 const prReview=async(o,who='renewRev')=>(await w`SELECT review_id FROM api.review_platform_command(${S(who)},'RenewPlatformSubscription',${await prDigest(o)},'APPROVE','synthetic renewal review',${rvUntil()})`)[0].review_id;
 const prenew=(o,review,key,who='renewer')=>w`SELECT * FROM api.renew_platform_subscription(${S(who)},${I.T}::uuid,${o.sub}::uuid,${o.plan}::uuid,${o.end}::timestamptz,${o.ver}::bigint,${review}::uuid,${key})`;
@@ -564,7 +599,7 @@ su.tenant_state={state:tAfter.state,unchanged:tAfter.version===tBefore.version&&
   const cs=(await admin`SELECT max(term_start) t FROM sas.subscription_term_history WHERE subscription_id=${XL} AND term_start<=now()`)[0].t;
   await sleep(Math.max(0,new Date(cs).getTime()+250-Date.now()));
 }
-su.xl_cancel=(await run1({sub:XL,tr:'CANCEL',plan:plans.freeA2,start:live(),end:oC.end,ver:3},'su-xl-c')).state;
+{const cut=live();su.xl_cancel=await run1({sub:XL,tr:'CANCEL',plan:plans.freeA2,start:cut,end:oC.end,ver:3},'su-xl-c');await fxCut(XL,cut,'CANCELLED',lastAp);}
 su.platform_replay_after_cancel=prShape((await prenew(oR,rvR,'pr-1'))[0]);
 results.suspended_tenant=su;
 
@@ -590,7 +625,7 @@ results.forced_rls=(await admin`SELECT count(*)::int n FROM pg_class c JOIN pg_n
     }else if(!util.isDeepStrictEqual(x,y))out.push(path+': got '+JSON.stringify(x)+' expected '+JSON.stringify(y));
     return out;};
   const d=diff(JSON.parse(JSON.stringify(results)),EXPECTED,'results',[]);
-  if(d.length)console.error('commercial lifecycle mismatch:\n'+d.join('\n'));
+  if(d.length)console.error('commercial lifecycle mismatch:\n'+d.join('\n')+'\nOBSERVED '+JSON.stringify(results));
 }
 assert.deepEqual(results,EXPECTED);
 console.log(JSON.stringify(results));

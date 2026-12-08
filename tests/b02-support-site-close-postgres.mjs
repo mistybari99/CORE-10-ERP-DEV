@@ -20,7 +20,7 @@ import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {createApprovalSettingsService} from '../src/approval-settings.ts';
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../src/restricted-runtime-postgres.ts';
 import {seedPlan,world,DAY,decideFor} from './lib-settings-flow.mjs';
-import {supportHarness} from './b02-synthetic-harness.mjs';
+import {supportHarness,fixtureSubscription} from './b02-synthetic-harness.mjs';
 import {provisionIsolation,syntheticRoot,ceremonyRoot,platformGrant,PROVISIONER} from './lib-synthetic-root.mjs';
 
 const [mode,socketDir,database]=process.argv.slice(2);
@@ -862,8 +862,11 @@ ps.tenant_class=(await w`SELECT * FROM api.provision_independent_tenant(${S('pro
 // Tenant A too: 045 (review fix S3) holds a tenant-administrator SuspendTenant of a class-unresolved tenant, and the suspension section below uses one.
 const provDigestA=(await admin`SELECT api._independent_provisioning_digest(${A.T}::uuid,${ev.consent.artifact}::uuid)::text d`)[0].d;
 ps.tenant_a_class=(await w`SELECT * FROM api.provision_independent_tenant(${S('prov')},${A.T}::uuid,${await pReview('ProvisionTenant',provDigestA,'provRev')}::uuid,${ev.consent.artifact}::uuid,${key('prov')})`)[0].tenant_class;
-// E-M047-01: C holds an ACTIVE FREE term through the native 044 writers (PublishPlatformPlan, TransitionPlatformSubscription approved on C's own
-// route policy), so the 045 ResumeTenant below re-proves a current PLAN entitlement, as in the M045 suite.
+// E-M047-01: C holds an ACTIVE FREE term, so the 045 ResumeTenant below re-proves a current PLAN entitlement, as in the M045 suite. The plan is
+// native (PublishPlatformPlan) and the subscription transition is approved on C's own route policy; since M056 (MC04 Q-E2) the transition is
+// HELD 55000 at its approval consumer, so the HELD refusal is recorded and the subscription, term and PLAN entitlement are a DISCLOSED NON-NATIVE
+// fixture (fixtureSubscription, tests/b02-synthetic-harness.mjs: superuser, triggers off, the rows the writer would have written, no
+// subscription_transition, citing that approval's APPROVE decision).
 await sleep(300);                                                               // the plan starts after the provisioning it follows
 const planFrom=live();
 const planDigest=(await admin`SELECT api._plan_request_digest('ps-free','1',ARRAY['cap.alpha']::text[],'FREE','0','XTS',${planFrom}::timestamptz,'NONE','FIXED_TERM','NO_PAYABLE')::text d`)[0].d;
@@ -876,8 +879,11 @@ const subRq=await rt.life.requestEffectApproval({authorization:tok('buyer'),tena
   reviewUntil:new Date(Date.now()+DAYMS)});
 let subReview;for(const k of ['rev1','rev2'])subReview=(await rt.life.castReview({authorization:tok(k),tenantId:C.T,requestId:subRq.requestId,decision:'APPROVE',reason:'synthetic review'})).decisionId;
 await sleep(300);                                                               // the term starts after the plan and the class it follows
-ps.subscription=(await w`SELECT * FROM api.transition_platform_subscription(${S('buyer')},${C.T}::uuid,${C.R}::uuid,${SUBC}::uuid,'ACTIVATE_FREE',${FREE}::uuid,${live()}::timestamptz,
-  ${ENDC}::timestamptz,${subReview}::uuid,${cPolicy}::uuid,0::bigint,NULL::uuid,NULL::timestamptz,${key('sub-c')})`)[0].state;
+const subStart=live();
+ps.subscription=await refusal(()=>w`SELECT * FROM api.transition_platform_subscription(${S('buyer')},${C.T}::uuid,${C.R}::uuid,${SUBC}::uuid,'ACTIVATE_FREE',${FREE}::uuid,${subStart}::timestamptz,
+  ${ENDC}::timestamptz,${subReview}::uuid,${cPolicy}::uuid,0::bigint,NULL::uuid,NULL::timestamptz,${key('sub-c')})`);
+await fixtureSubscription(admin,{tenant:C.T,scope:C.R,sub:SUBC,plan:FREE,start:subStart,end:ENDC,review:subReview});
+ps.subscription_fixture=(await admin`SELECT state FROM sas.platform_subscription WHERE tenant_id=${C.T} AND id=${SUBC}`)[0].state;
 const cConsent=(principal,o={})=>consent({T:C.T,root:C.R,scope:C.R,principal,evidence:evC.artifact,...o});
 const cGrant=async principal=>pgrant('plat',C.R,{T:C.T,principal,consent:(await cConsent(principal)).consent_id});
 const cAccess=async who=>{const r=await access(who,C.R,C.T);return r.allowed?'ACTIVE_GRANT':(await admin`SELECT reason_code FROM sas.support_access_audit WHERE tenant_id=${C.T} ORDER BY observed_at DESC LIMIT 1`)[0].reason_code;};
@@ -1031,7 +1037,7 @@ const EXPECT=[['unarmed.platform_grant',H42],['unarmed.platform_revoke',H42],['u
   ['platform_suspension.terminal_access','REVOKED'],['platform_suspension.reversible_revocations',0],['platform_suspension.reversible_access','TENANT_NOT_ACTIVE'],
   ['platform_suspension.platform_grant_on_suspended_tenant','23514:tenant_not_active'],
   // E-M047-01: a 045 resume of an INDEPENDENT tenant restores the REVERSIBLE platform-branch grant; the TERMINAL one stays revoked
-  ['platform_suspension.subscription','ACTIVE'],['platform_suspension.resume',{state:'ACTIVE',version_next:true,effects:0,replayed:false}],
+  ['platform_suspension.subscription','55000:HELD: effect_basis_not_native'],['platform_suspension.subscription_fixture','ACTIVE'],['platform_suspension.resume',{state:'ACTIVE',version_next:true,effects:0,replayed:false}],
   ['platform_suspension.resume_event',{kind:'RESUME',branch:'PLATFORM',resume_basis_kind:'SUBSCRIPTION_TERM',by_platform_grant:true}],
   ['platform_suspension.resumed_access',{reversible:'ACTIVE_GRANT',terminal:'REVOKED'}],['platform_suspension.resumed_revocations',{reversible:0,terminal:1}],
   ['db_guard.definer_tenant_grant_decision_of_consent','23514:support_grant_decision_already_used'],

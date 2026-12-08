@@ -345,8 +345,9 @@ await section('subscription',async r=>{
   r.activate_free=await held('subscription_activate_free',()=>tps({...act,start:st},apAct,'eb-s-1'));
   r.activate_free_retry=await held('subscription_activate_free_retry',()=>tps({...act,start:st},apAct,'eb-s-1'));
   const prop={sub:uuid(),tr:'PROPOSE_PAID',plan:PAID,start:new Date(END.getTime()),end:new Date(END.getTime()+30*DAY),ver:0};
-  r.propose_paid_understated=await held('subscription_propose_paid_understated',async()=>tps(prop,await approve(await digest(prop),'10'),'eb-s-2'));
-  r.propose_paid_true_price=await held('subscription_propose_paid_true_price',async()=>tps(prop,await approve(await digest(prop),'100'),'eb-s-3'));
+  const ap10=await approve(await digest(prop),'10'),ap100=await approve(await digest(prop),'100');
+  r.propose_paid_understated=await held('subscription_propose_paid_understated',()=>tps(prop,ap10,'eb-s-2'));
+  r.propose_paid_true_price=await held('subscription_propose_paid_true_price',()=>tps(prop,ap100,'eb-s-3'));
   r.subscriptions=(await admin`SELECT count(*)::int n FROM sas.platform_subscription WHERE tenant_id=${I.T}`)[0].n;
   r.eligible=(await admin`SELECT sas.entitlement_eligible(${I.T}::uuid,${I.R}::uuid,'cap.alpha',clock_timestamp()) e`)[0].e;
 });
@@ -442,7 +443,7 @@ results.census={
 results.written=written;
 
 // ---- exact expectations (Q-E2 Part A; the gate re-pins this receipt) ----
-const NOT_RC='C1E03:enforcement_held:READ_COMMITTED_REQUIRED';
+const NOT_RC='C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority';
 const EXPECTED={
   roles:{functions:{
       _consume_effect_approval:'owner=c10_definer definer=true config={"search_path=pg_catalog, pg_temp"} app_writer=false app_reader=false public=false',
