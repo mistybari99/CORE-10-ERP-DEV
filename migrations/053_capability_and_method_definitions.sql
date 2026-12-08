@@ -18,9 +18,10 @@
 -- 2. FND-19 / R-03: iam.action_registration_state (051; K-3) resolves a registered key to its exact synthetic capability, handler, schema,
 --    proof release and environment, with its whole dependency DAG; any mismatch (forged row, cycle, dead marker, changed environment) is
 --    REGISTRY_DRIFT. A key with no capability row keeps the 048/051 answer (no rename, no automatic grant, no second authority store).
--- 3. FND-B02-20 (method_version_ref family producer): STOPPED, not built here. The 031 trigger pol.require_native_definition refuses every
---    family but APPROVAL and the 052 pol.require_native_request forces RegisterRuleDefinition to APPROVAL; neither is in F's K-3 list.
---    The Lead amends K-3 (or rules) first; the suite pins both refusals.
+-- 3. FND-B02-20 (method_version_ref family producer; K-3 amended 57b9944, section 9): RegisterRuleDefinition (C/278) for the method family,
+--    synthetic-only (live marker, reconciled synthetic capability), evidence intent + verified artifact, ordinary policy review and quorum,
+--    independent review, registration by the requester only, no overlapping version. pol.require_native_request (052, handed over from E)
+--    and pol.require_native_definition (031) are replaced: the method family is admitted only as above; every other family is unchanged.
 -- 4. PreviewActivation (C/105; K-3 api.preview_activation, pro.preview_basis): the preview basis carries a before/after diff against the
 --    business's ACTIVE plan (capabilities, methods, packs, obligations); screens and roles are HELD (no registry binds them to a plan).
 --    Redaction: no capability id, no entitlement detail. The diff is deterministic, so ActivateProfile (049) recomputes the same hash.
@@ -434,3 +435,335 @@ GRANT EXECUTE ON FUNCTION api.review_capability_registration(text,text,text,text
 INSERT INTO iam.grantable_action VALUES
     ('RegisterCapability','NONMONETARY','register_capability','053','HELD',false),
     ('ReviewCapabilityRegistration','NONMONETARY','review_capability_registration','053','HELD',false);
+
+-- ---------------------------------------------------------------- 9. FND-B02-20: the method_version_ref family producer (K-3 amended 57b9944)
+-- RegisterRuleDefinition (C/278) for the method_version_ref family, under the same synthetic boundary as RegisterCapability: nothing is admitted
+-- outside this database's LIVE synthetic isolation marker (HELD 55000), and a method version needs a RECONCILED synthetic capability of its action.
+-- Request (api.request_method_definition): typed payload; the requester's current RegisterRuleDefinition authority (no new K-1 key); the
+-- capability's selected schema; an unexpired OpenEvidenceIntent (RULE_DEFINITION, target method_version_ref, exactly this version and hash) and its
+-- artifact (hash recomputed from the stored bytes, linked to the intent) whose JSON is exactly the method parameters, the handler being the
+-- capability's; the tenant root's ordinary policy review route and its policy-derived quorum (M041); a genesis route is never a method route.
+-- Review: the existing independent review (api.cast_review). Register (api.register_method_definition): only the requester, only an APPROVED
+-- request, the fields copied from it (036 precedent), a start not before the approval nor in the past, no overlap with another version of the
+-- same action in the tenant. Registration creates no grant, no entitlement, no assignment and no ACTIVE capability (C/278, RT-5).
+
+-- 052 body + the method_version_ref branch (K-3: handed over from E). Every other family and action is unchanged.
+CREATE OR REPLACE FUNCTION pol.require_native_request() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE native boolean:=NEW.action_key IN ('initial_owned_empire_classification','RegisterRuleDefinition','PublishPolicy','ConfigureSupportLifecycle');
+        typed boolean;
+BEGIN
+    typed := NOT native AND NEW.payload->>'family_key' IS NOT DISTINCT FROM 'NONMONETARY_REQUEST'
+             AND EXISTS (SELECT 1 FROM pol.action_subject_kind k WHERE k.tenant_id=NEW.tenant_id AND k.action_key=NEW.action_key AND k.scope_id=NEW.scope_id AND k.subject_kind='NONMONETARY');
+    IF NOT native AND NOT typed AND NOT EXISTS (SELECT 1 FROM pol.action_subject_kind k WHERE k.tenant_id=NEW.tenant_id AND k.action_key=NEW.action_key AND k.scope_id=NEW.scope_id AND k.subject_kind='MONETARY') THEN
+        RAISE EXCEPTION 'qualified native POL writer unavailable for this action' USING ERRCODE='55000';
+    END IF;
+    IF NEW.version<>1 OR NEW.state NOT IN ('SUBMITTED','PENDING') OR NEW.updated_at<>NEW.created_at OR NEW.created_at>clock_timestamp() THEN
+        RAISE EXCEPTION 'a new request must be version 1, SUBMITTED/PENDING and not future-dated' USING ERRCODE='23514';
+    END IF;
+    IF NEW.action_key='RegisterRuleDefinition' AND NEW.payload->>'family_key' IS NOT DISTINCT FROM 'method_version_ref' THEN
+        -- 053 (FND-B02-20): the method_version_ref family, only under the live synthetic isolation marker (B-2), with exactly its typed payload
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: the method_version_ref family has no admitted producer outside a live synthetic isolation context (B-2)' USING ERRCODE='55000';
+        END IF;
+        IF jsonb_typeof(NEW.payload) IS DISTINCT FROM 'object'
+           OR NOT (NEW.payload ?& ARRAY['family_key','action_key','version_key','schema_version','definition_artifact_id','definition_hash','evidence_intent_id'])
+           OR NEW.payload - ARRAY['family_key','action_key','version_key','schema_version','definition_artifact_id','definition_hash','evidence_intent_id'] <> '{}'::jsonb
+           OR EXISTS (SELECT 1 FROM jsonb_each(NEW.payload) e WHERE jsonb_typeof(e.value) IS DISTINCT FROM 'string')
+           OR (NEW.payload->>'action_key') COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$'
+           OR (NEW.payload->>'version_key') COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$'
+           OR left(NEW.payload->>'version_key', char_length(NEW.payload->>'action_key')+1) COLLATE "C" <> ((NEW.payload->>'action_key')||'/') COLLATE "C"
+           OR substr(NEW.payload->>'version_key', char_length(NEW.payload->>'action_key')+2) COLLATE "C" !~ '^[1-9][0-9]{0,8}$'
+           OR (NEW.payload->>'schema_version') COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$'
+           OR (NEW.payload->>'definition_artifact_id') COLLATE "C" !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           OR (NEW.payload->>'definition_hash') COLLATE "C" !~ '^[a-f0-9]{64}$'
+           OR (NEW.payload->>'evidence_intent_id') COLLATE "C" !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           OR NOT pol.authorized_at(NEW.tenant_id,NEW.requested_by,NEW.scope_id,NEW.action_key,NEW.created_at) THEN
+            RAISE EXCEPTION 'a method_version_ref RegisterRuleDefinition request requires exactly its typed payload, a live synthetic isolation context and the requester''s current authority' USING ERRCODE='23514';
+        END IF;
+    ELSIF NEW.action_key='RegisterRuleDefinition' THEN
+        IF NEW.payload->>'family_key' IS DISTINCT FROM 'APPROVAL' OR (NEW.payload->>'definition_hash') IS NULL
+           OR (NEW.payload->>'definition_hash') COLLATE "C" !~ '^[a-f0-9]{64}$'
+           OR NOT pol.authorized_at(NEW.tenant_id,NEW.requested_by,NEW.scope_id,NEW.action_key,NEW.created_at) THEN
+            RAISE EXCEPTION 'RegisterRuleDefinition request requires the APPROVAL family, a definition hash and the requester''s current authority' USING ERRCODE='23514';
+        END IF;
+    ELSIF NEW.action_key='PublishPolicy' THEN
+        IF NEW.payload->>'family_key' IS DISTINCT FROM 'APPROVAL'
+           OR (NEW.payload->>'definition_hash') IS NULL OR (NEW.payload->>'definition_hash') COLLATE "C" !~ '^[a-f0-9]{64}$'
+           OR (NEW.payload->>'rule_definition_id') IS NULL OR (NEW.payload->>'rule_definition_id') COLLATE "C" !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           OR (NEW.payload->>'proof_id') IS NULL OR (NEW.payload->>'proof_id') COLLATE "C" !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           OR (NEW.payload->>'policy_kind') IS NULL OR (NEW.payload->>'policy_kind') COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$'
+           OR (NEW.payload->>'effective_from') IS NULL
+           OR NOT pol.authorized_at(NEW.tenant_id,NEW.requested_by,NEW.scope_id,NEW.action_key,NEW.created_at) THEN
+            RAISE EXCEPTION 'PublishPolicy request requires the APPROVAL family, definition, rule definition, proof, kind, start and the requester''s current authority' USING ERRCODE='23514';
+        END IF;
+    ELSIF NEW.action_key='ConfigureSupportLifecycle' THEN
+        IF jsonb_typeof(NEW.payload) IS DISTINCT FROM 'object' OR NOT (NEW.payload ?& ARRAY['family_key','suspension_mode'])
+           OR NEW.payload - ARRAY['family_key','suspension_mode','prior_setting_id'] <> '{}'::jsonb
+           OR NEW.payload->>'family_key' IS DISTINCT FROM 'SUPPORT_LIFECYCLE'
+           OR coalesce(NEW.payload->>'suspension_mode','') NOT IN ('REVERSIBLE','TERMINAL')
+           OR (NEW.payload ? 'prior_setting_id' AND (jsonb_typeof(NEW.payload->'prior_setting_id') IS DISTINCT FROM 'string'
+               OR (NEW.payload->>'prior_setting_id') COLLATE "C" !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'))
+           OR NOT EXISTS (SELECT 1 FROM iam.scope_registry s WHERE s.tenant_id=NEW.tenant_id AND s.id=NEW.scope_id AND s.scope_kind='TENANT')
+           OR NOT pol.authorized_at(NEW.tenant_id,NEW.requested_by,NEW.scope_id,NEW.action_key,NEW.created_at) THEN
+            RAISE EXCEPTION 'ConfigureSupportLifecycle request requires exactly the SUPPORT_LIFECYCLE family, a mode, the prior setting, the tenant root and the requester''s current authority' USING ERRCODE='23514';
+        END IF;
+    ELSIF typed THEN
+        -- exactly the typed family: target payload, reason (not blank), evidence (unique uuids), optional source version; NO amount/currency
+        IF NOT (NEW.payload ?& ARRAY['family_key','action_key','requested_payload','reason','evidence_ids'])
+           OR NEW.payload - ARRAY['family_key','action_key','requested_payload','reason','evidence_ids','source_expected_version'] <> '{}'::jsonb
+           OR NEW.payload->>'action_key' IS DISTINCT FROM NEW.action_key
+           OR jsonb_typeof(NEW.payload->'requested_payload') IS DISTINCT FROM 'object' OR octet_length((NEW.payload->'requested_payload')::text) > 65536
+           OR jsonb_typeof(NEW.payload->'reason') IS DISTINCT FROM 'string' OR char_length(NEW.payload->>'reason') NOT BETWEEN 1 AND 4000
+           OR (NEW.payload->>'reason') !~ '[^[:space:]]'
+           OR jsonb_typeof(NEW.payload->'evidence_ids') IS DISTINCT FROM 'array' OR jsonb_array_length(NEW.payload->'evidence_ids') > 1000
+           OR EXISTS (SELECT 1 FROM jsonb_array_elements(NEW.payload->'evidence_ids') e
+                       WHERE jsonb_typeof(e) IS DISTINCT FROM 'string' OR (e#>>'{}') COLLATE "C" !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+           OR (SELECT count(DISTINCT e) FROM jsonb_array_elements(NEW.payload->'evidence_ids') e) <> jsonb_array_length(NEW.payload->'evidence_ids')
+           OR (NEW.payload ? 'source_expected_version' AND (jsonb_typeof(NEW.payload->'source_expected_version') IS DISTINCT FROM 'string'
+               OR (NEW.payload->>'source_expected_version') COLLATE "C" !~ '^(0|[1-9][0-9]{0,18})$'))
+           OR EXISTS (SELECT 1 FROM iam.grantable_action g WHERE g.action_key=NEW.action_key AND g.subject_kind<>'NONMONETARY')
+           OR NOT pol.authorized_at(NEW.tenant_id,NEW.requested_by,NEW.scope_id,NEW.action_key,NEW.created_at) THEN
+            RAISE EXCEPTION 'a typed non-monetary request requires exactly its typed payload (no amount), a reason, unique evidence ids and the requester''s current authority' USING ERRCODE='23514';
+        END IF;
+    ELSIF NOT native THEN
+        IF (NEW.payload->>'amount') IS NULL OR (NEW.payload->>'amount') COLLATE "C" !~ '^[0-9]{1,18}(\.[0-9]{1,6})?$'
+           OR (NEW.payload->>'currency') IS NULL OR (NEW.payload->>'currency') COLLATE "C" !~ '^[A-Za-z0-9._-]{1,16}$'
+           OR (NEW.payload->>'effect_digest') IS NULL OR (NEW.payload->>'effect_digest') COLLATE "C" !~ '^[a-f0-9]{64}$'
+           OR NOT pol.authorized_at(NEW.tenant_id,NEW.requested_by,NEW.scope_id,NEW.action_key,NEW.created_at) THEN
+            RAISE EXCEPTION 'an effect approval request requires the exact amount, currency, effect digest and the requester''s current authority for the action' USING ERRCODE='23514';
+        END IF;
+    END IF;
+    RETURN NEW;
+END $$;
+
+
+-- 031 body + the method_version_ref family (K-3). APPROVAL is unchanged; every other family keeps the 55000 refusal. The 031 declaration
+-- SET row_security=off is not restated: 034 reset it on this guard, so the live function had only search_path, as here.
+CREATE OR REPLACE FUNCTION pol.require_native_definition() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE d pol.review_decision%ROWTYPE; r pol.action_request%ROWTYPE; s pol.approval_stage_assignment%ROWTYPE; g pol.genesis_route%ROWTYPE;
+BEGIN
+    IF NEW.family_key NOT IN ('APPROVAL','method_version_ref') THEN
+        RAISE EXCEPTION 'qualified native definition writer unavailable for this family' USING ERRCODE='55000';
+    END IF;
+    IF NEW.family_key='method_version_ref' THEN   -- 053 (FND-B02-20): only the native writer, only under the live synthetic isolation marker (B-2)
+        IF current_user<>'c10_definer' THEN
+            RAISE EXCEPTION 'method_definition_requires_the_native_writer' USING ERRCODE='42501';
+        END IF;
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: the method_version_ref family has no admitted producer outside a live synthetic isolation context (B-2)' USING ERRCODE='55000';
+        END IF;
+    END IF;
+    SELECT * INTO d FROM pol.review_decision WHERE tenant_id=NEW.tenant_id AND id=NEW.approval_id;
+    SELECT * INTO r FROM pol.action_request WHERE tenant_id=NEW.tenant_id AND id=d.request_id;
+    SELECT * INTO s FROM pol.approval_stage_assignment WHERE tenant_id=NEW.tenant_id AND id=d.stage_assignment_id;
+    IF d.id IS NULL OR r.id IS NULL OR d.decision<>'APPROVE' OR r.action_key<>'RegisterRuleDefinition' OR r.scope_id<>NEW.scope_id
+       OR r.payload->>'family_key' IS DISTINCT FROM NEW.family_key OR r.payload->>'definition_hash' IS DISTINCT FROM NEW.definition_hash
+       OR r.state<>'APPROVED' OR NOT pol.request_fully_approved(r.tenant_id,r.id)
+       OR d.reviewer_id=r.requested_by OR NEW.effective_from<d.reviewed_at
+       OR EXISTS (SELECT 1 FROM pol.registered_definition o JOIN pol.review_decision od ON (od.tenant_id,od.id)=(o.tenant_id,o.approval_id)
+                  WHERE o.tenant_id=NEW.tenant_id AND od.request_id=d.request_id) THEN
+        RAISE EXCEPTION 'definition registration requires an approved, independently reviewed RegisterRuleDefinition request for exactly this definition' USING ERRCODE='23514';
+    END IF;
+    IF NEW.family_key='method_version_ref' AND (s.genesis_route_id IS NOT NULL
+       OR r.payload->>'version_key' IS DISTINCT FROM NEW.version_key OR r.payload->>'schema_version' IS DISTINCT FROM NEW.schema_version
+       OR r.payload->>'definition_artifact_id' IS DISTINCT FROM NEW.definition_artifact_id::text
+       OR pol.capability_reconciliation(r.payload->>'action_key') IS DISTINCT FROM 'RECONCILED') THEN
+        RAISE EXCEPTION 'a method_version_ref definition requires exactly the reviewed version, schema and artifact, an ordinary review route and a reconciled synthetic capability' USING ERRCODE='23514';
+    END IF;
+    IF s.genesis_route_id IS NOT NULL THEN
+        PERFORM pg_advisory_xact_lock(hashtextextended('genesis-route|'||s.genesis_route_id,0));
+        SELECT * INTO g FROM pol.genesis_route WHERE tenant_id=NEW.tenant_id AND id=s.genesis_route_id;
+        IF g.id IS NULL OR g.scope_id<>NEW.scope_id OR g.family_key<>NEW.family_key OR g.definition_hash::text<>NEW.definition_hash
+           OR pol.genesis_route_state(g.tenant_id,g.id,clock_timestamp())<>'OPEN'
+           OR EXISTS (SELECT 1 FROM pol.registered_definition o WHERE o.tenant_id=NEW.tenant_id AND o.scope_id=NEW.scope_id AND o.family_key=NEW.family_key) THEN
+            RAISE EXCEPTION 'genesis definition requires an OPEN route for exactly this scope, family and hash and no prior definition' USING ERRCODE='23514';
+        END IF;
+    END IF;
+    RETURN NEW;
+END $$;
+
+-- idempotency, replay and the marker of every method-family command (a support table; facts stay in pol.action_request / pol.registered_definition)
+CREATE TABLE pol.method_definition_command (
+    id uuid PRIMARY KEY,
+    tenant_id uuid NOT NULL REFERENCES sas.tenant(id) ON DELETE RESTRICT,
+    command text NOT NULL CHECK (command IN ('RequestMethodDefinition','RegisterMethodDefinition')),
+    idempotency_key text NOT NULL CHECK (idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
+    payload_hash char(64) NOT NULL CHECK (payload_hash COLLATE "C" ~ '^[a-f0-9]{64}$'),
+    actor_id uuid NOT NULL REFERENCES iam.principal(id) ON DELETE RESTRICT,
+    marker_id uuid NOT NULL REFERENCES foundation.synthetic_isolation_marker(id) ON DELETE RESTRICT,
+    request_id uuid NOT NULL,
+    definition_id uuid,
+    recorded_at timestamptz NOT NULL CHECK (isfinite(recorded_at)),
+    UNIQUE (tenant_id, command, idempotency_key),
+    FOREIGN KEY (tenant_id, request_id) REFERENCES pol.action_request(tenant_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (tenant_id, definition_id) REFERENCES pol.registered_definition(tenant_id, id) ON DELETE RESTRICT,
+    CHECK ((command='RegisterMethodDefinition')=(definition_id IS NOT NULL))
+);
+CREATE INDEX method_definition_command_actor ON pol.method_definition_command(actor_id);
+CREATE INDEX method_definition_command_marker ON pol.method_definition_command(marker_id);
+CREATE INDEX method_definition_command_request ON pol.method_definition_command(tenant_id, request_id);
+CREATE INDEX method_definition_command_definition ON pol.method_definition_command(tenant_id, definition_id);
+CREATE TRIGGER immutable_method_definition_command BEFORE UPDATE OR DELETE ON pol.method_definition_command
+    FOR EACH ROW EXECUTE FUNCTION iam.reject_identity_retarget();
+CREATE TRIGGER immutable_method_definition_command_truncate BEFORE TRUNCATE ON pol.method_definition_command
+    FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
+ALTER TABLE pol.method_definition_command ENABLE ROW LEVEL SECURITY;
+ALTER TABLE pol.method_definition_command FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON pol.method_definition_command FROM PUBLIC;
+GRANT SELECT, INSERT ON pol.method_definition_command TO c10_definer;
+CREATE POLICY c10_definer_select ON pol.method_definition_command FOR SELECT TO c10_definer USING (tenant_id=aud.rls_tenant());
+CREATE POLICY c10_definer_insert ON pol.method_definition_command FOR INSERT TO c10_definer
+    WITH CHECK (tenant_id=aud.rls_tenant() AND marker_id=sas.live_synthetic_marker());
+
+CREATE FUNCTION api.request_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_action_key text, p_version_key text, p_schema_version text,
+    p_definition_artifact_id uuid, p_definition_hash text, p_evidence_intent_id uuid, p_review_until timestamptz, p_idempotency_key text)
+RETURNS TABLE (request_id uuid, stage_id uuid, required_reviewers integer, audit_seq bigint, replayed boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+#variable_conflict use_column
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); pat constant text := '^[A-Za-z0-9_.:/-]{1,160}$';
+        w record; mk uuid; pl jsonb; h char(64); prior pol.method_definition_command; ps pol.approval_stage_assignment; cap pol.capability;
+        it ops.evidence_intent; ar ops.evidence_artifact; body jsonb; rt record; q integer; o record; occ uuid; s bigint;
+BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);   -- R10 (049): the caller's context is invisible inside and restored on return
+    PERFORM api._require_verified_subject(p_subject);
+    PERFORM pol.require_read_committed();
+    IF p_tenant IS NULL OR p_scope IS NULL OR p_action_key IS NULL OR p_action_key COLLATE "C" !~ pat
+       OR p_version_key IS NULL OR p_version_key COLLATE "C" !~ pat
+       OR left(p_version_key, char_length(p_action_key)+1) COLLATE "C" <> (p_action_key||'/') COLLATE "C"
+       OR substr(p_version_key, char_length(p_action_key)+2) COLLATE "C" !~ '^[1-9][0-9]{0,8}$'
+       OR p_schema_version IS NULL OR p_schema_version COLLATE "C" !~ pat OR p_definition_artifact_id IS NULL
+       OR p_definition_hash IS NULL OR p_definition_hash COLLATE "C" !~ '^[a-f0-9]{64}$' OR p_evidence_intent_id IS NULL
+       OR p_review_until IS NULL OR NOT isfinite(p_review_until) OR p_review_until<=clock_timestamp()
+       OR p_idempotency_key IS NULL OR p_idempotency_key COLLATE "C" !~ pat THEN
+        RAISE EXCEPTION 'method_definition_request_invalid' USING ERRCODE='23514'; END IF;
+    mk := sas.live_synthetic_marker();
+    IF mk IS NULL THEN
+        RAISE EXCEPTION 'HELD: the method_version_ref family has no admitted producer outside a live synthetic isolation context (B-2)' USING ERRCODE='55000'; END IF;
+    SELECT * INTO w FROM api._mint(p_subject, p_tenant, p_scope, 'RegisterRuleDefinition');   -- actor first: nothing stored is disclosed without authority
+    PERFORM api._aud_context(p_tenant);
+    IF sas.resource_admission(NULL, NULL, NULL, 'MANDATORY', clock_timestamp()) NOT IN ('ADMIT','WARN') THEN
+        RAISE EXCEPTION 'HELD: resource admission did not admit RegisterRuleDefinition' USING ERRCODE='55000'; END IF;
+    pl := jsonb_build_object('family_key','method_version_ref','action_key',p_action_key,'version_key',p_version_key,'schema_version',p_schema_version,
+            'definition_artifact_id',p_definition_artifact_id::text,'definition_hash',p_definition_hash,'evidence_intent_id',p_evidence_intent_id::text);
+    h := api._payload_hash(jsonb_build_object('command','RequestMethodDefinition','scope_id',p_scope,'payload',pl,'review_until',api._instant(p_review_until)));
+    PERFORM pg_advisory_xact_lock(hashtextextended('pol.method_definition_command:'||p_tenant::text||':RequestMethodDefinition:'||p_idempotency_key, 0));
+    SELECT * INTO prior FROM pol.method_definition_command c WHERE (c.tenant_id,c.command,c.idempotency_key)=(p_tenant,'RequestMethodDefinition',p_idempotency_key);
+    IF FOUND THEN
+        IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
+        IF prior.payload_hash<>h THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
+        SELECT * INTO ps FROM pol.approval_stage_assignment x WHERE (x.tenant_id,x.request_id)=(p_tenant,prior.request_id) ORDER BY x.stage_order LIMIT 1;
+        RETURN QUERY SELECT prior.request_id, ps.id, ps.required_reviewer_count::integer,
+            (SELECT a.seq FROM aud.audit_record a WHERE (a.tenant_id,a.subject_table,a.subject_id)=(p_tenant,'pol.action_request',prior.request_id)), true;
+        PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
+    END IF;
+    IF pol.capability_reconciliation(p_action_key)<>'RECONCILED' THEN
+        RAISE EXCEPTION 'HELD: action % has no reconciled synthetic capability; a method version needs one', p_action_key USING ERRCODE='55000'; END IF;
+    SELECT * INTO cap FROM pol.capability c WHERE c.action_key=p_action_key;
+    IF p_schema_version<>cap.schema_version THEN RAISE EXCEPTION 'method_definition_schema_not_selected' USING ERRCODE='23514'; END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('pol.method_version:'||p_tenant::text||':'||p_action_key, 0));
+    IF EXISTS (SELECT FROM pol.registered_definition d WHERE (d.tenant_id,d.scope_id,d.family_key,d.version_key)=(p_tenant,p_scope,'method_version_ref',p_version_key)) THEN
+        RAISE EXCEPTION 'method_version_already_registered' USING ERRCODE='23505'; END IF;
+    SELECT * INTO it FROM ops.evidence_intent x WHERE (x.tenant_id,x.id)=(p_tenant,p_evidence_intent_id);
+    SELECT * INTO ar FROM ops.evidence_artifact x WHERE (x.tenant_id,x.id)=(p_tenant,p_definition_artifact_id);
+    IF it.id IS NULL OR ar.id IS NULL THEN RAISE EXCEPTION 'evidence_reference_not_in_tenant' USING ERRCODE='23503'; END IF;
+    IF it.scope_id<>p_scope OR it.intent_kind<>'RULE_DEFINITION' OR it.target_key<>'method_version_ref' OR it.version_key IS DISTINCT FROM p_version_key
+       OR it.target_digest::text<>p_definition_hash OR it.expires_at<=clock_timestamp()
+       OR ar.content_hash::text<>p_definition_hash OR ar.object_bytes IS NULL OR encode(sha256(ar.object_bytes),'hex')<>p_definition_hash
+       OR NOT EXISTS (SELECT FROM ops.artifact_provenance pv JOIN ops.artifact_typed_subject ts ON (ts.tenant_id,ts.provenance_id)=(pv.tenant_id,pv.id)
+                       WHERE pv.tenant_id=p_tenant AND pv.artifact_id=ar.id AND pv.subject_ref=it.id AND ts.rule_definition_intent_id=it.id) THEN
+        RAISE EXCEPTION 'method_definition_evidence_mismatch' USING ERRCODE='23514'; END IF;
+    BEGIN body := convert_from(ar.object_bytes, 'UTF8')::jsonb; EXCEPTION WHEN others THEN body := NULL; END;
+    IF body IS DISTINCT FROM jsonb_build_object('family_key','method_version_ref','action_key',p_action_key,'version_key',p_version_key,
+                                               'handler_key',cap.handler_key,'schema_version',p_schema_version) THEN
+        RAISE EXCEPTION 'method_definition_parameters_invalid' USING ERRCODE='23514'; END IF;
+    SELECT * INTO rt FROM pol.review_route(p_tenant, p_scope, p_definition_hash, clock_timestamp());
+    IF NOT FOUND OR rt.policy_version_id IS NULL OR rt.genesis_route_id IS NOT NULL THEN
+        RAISE EXCEPTION 'review_route_unavailable' USING ERRCODE='23514'; END IF;   -- a method version is never reviewed on an Owner genesis route
+    q := pol.require_quorum(pol.policy_quorum(p_tenant, rt.policy_version_id), NULL);   -- M041: derived from the policy, never stated by the client
+    IF q < 1 OR q > 20 THEN RAISE EXCEPTION 'review_quorum_not_configured' USING ERRCODE='23514'; END IF;
+    SELECT * INTO o FROM api._open_request(p_subject, p_tenant, p_scope, 'RegisterRuleDefinition', pl, p_review_until, q, rt.policy_version_id, NULL, rt.route_digest);
+    SELECT c.occurrence_id INTO occ FROM pol.review_intent_binding b JOIN ops.command_receipt c ON (c.tenant_id,c.id)=(b.tenant_id,b.creation_receipt_id)
+     WHERE (b.tenant_id,b.request_id)=(p_tenant,o.request_id);
+    INSERT INTO pol.method_definition_command (id,tenant_id,command,idempotency_key,payload_hash,actor_id,marker_id,request_id,definition_id,recorded_at)
+      VALUES (gen_random_uuid(),p_tenant,'RequestMethodDefinition',p_idempotency_key,h,w.actor_id,mk,o.request_id,NULL,clock_timestamp());
+    s := api._append_audit(p_tenant, p_scope, w.actor_id, occ, 'RegisterRuleDefinition', 'pol.action_request', o.request_id, h);
+    RETURN QUERY SELECT o.request_id, o.stage_id, q, s, false;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+END $$;
+
+CREATE FUNCTION api.register_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_approval_id uuid, p_effective_from timestamptz,
+    p_effective_to timestamptz, p_idempotency_key text)
+RETURNS TABLE (definition_id uuid, state text, audit_seq bigint, replayed boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+#variable_conflict use_column
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); pat constant text := '^[A-Za-z0-9_.:/-]{1,160}$';
+        w record; mk uuid; h char(64); prior pol.method_definition_command; d pol.review_decision; r pol.action_request; cap pol.capability;
+        act text; did uuid:=gen_random_uuid(); s bigint;
+BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);
+    PERFORM api._require_verified_subject(p_subject);
+    PERFORM pol.require_read_committed();
+    IF p_tenant IS NULL OR p_scope IS NULL OR p_approval_id IS NULL OR p_effective_from IS NULL OR NOT isfinite(p_effective_from)
+       OR (p_effective_to IS NOT NULL AND (NOT isfinite(p_effective_to) OR p_effective_to<=p_effective_from))
+       OR p_idempotency_key IS NULL OR p_idempotency_key COLLATE "C" !~ pat THEN
+        RAISE EXCEPTION 'method_definition_request_invalid' USING ERRCODE='23514'; END IF;
+    mk := sas.live_synthetic_marker();
+    IF mk IS NULL THEN
+        RAISE EXCEPTION 'HELD: the method_version_ref family has no admitted producer outside a live synthetic isolation context (B-2)' USING ERRCODE='55000'; END IF;
+    SELECT * INTO w FROM api._mint(p_subject, p_tenant, p_scope, 'RegisterRuleDefinition');
+    PERFORM api._aud_context(p_tenant);
+    IF sas.resource_admission(NULL, NULL, NULL, 'MANDATORY', clock_timestamp()) NOT IN ('ADMIT','WARN') THEN
+        RAISE EXCEPTION 'HELD: resource admission did not admit RegisterRuleDefinition' USING ERRCODE='55000'; END IF;
+    h := api._payload_hash(jsonb_build_object('command','RegisterMethodDefinition','scope_id',p_scope,'approval_id',p_approval_id,
+            'effective_from',api._instant(p_effective_from),'effective_to',CASE WHEN p_effective_to IS NULL THEN NULL ELSE api._instant(p_effective_to) END));
+    PERFORM pg_advisory_xact_lock(hashtextextended('pol.method_definition_command:'||p_tenant::text||':RegisterMethodDefinition:'||p_idempotency_key, 0));
+    SELECT * INTO prior FROM pol.method_definition_command c WHERE (c.tenant_id,c.command,c.idempotency_key)=(p_tenant,'RegisterMethodDefinition',p_idempotency_key);
+    IF FOUND THEN
+        IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
+        IF prior.payload_hash<>h THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
+        RETURN QUERY SELECT prior.definition_id, 'REGISTERED'::text,
+            (SELECT a.seq FROM aud.audit_record a WHERE (a.tenant_id,a.subject_table,a.subject_id)=(p_tenant,'pol.registered_definition',prior.definition_id)), true;
+        PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
+    END IF;
+    SELECT * INTO d FROM pol.review_decision x WHERE (x.tenant_id,x.id)=(p_tenant,p_approval_id);
+    SELECT * INTO r FROM pol.action_request x WHERE (x.tenant_id,x.id)=(p_tenant,d.request_id);
+    IF d.id IS NULL OR r.id IS NULL OR r.action_key<>'RegisterRuleDefinition' OR r.payload->>'family_key' IS DISTINCT FROM 'method_version_ref'
+       OR r.scope_id<>p_scope OR d.decision<>'APPROVE' OR r.state<>'APPROVED' THEN
+        RAISE EXCEPTION 'review_request_unknown' USING ERRCODE='23514'; END IF;
+    IF w.actor_id<>r.requested_by THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    act := r.payload->>'action_key';
+    PERFORM pg_advisory_xact_lock(hashtextextended('pol.method_version:'||p_tenant::text||':'||act, 0));
+    IF EXISTS (SELECT FROM pol.registered_definition x JOIN pol.review_decision xd ON (xd.tenant_id,xd.id)=(x.tenant_id,x.approval_id)
+                WHERE x.tenant_id=p_tenant AND (x.approval_id=p_approval_id OR xd.request_id=r.id)) THEN
+        RAISE EXCEPTION 'approval_already_consumed' USING ERRCODE='23505'; END IF;
+    IF p_effective_from<d.reviewed_at OR p_effective_from<clock_timestamp() THEN
+        RAISE EXCEPTION 'method_definition_effective_window_invalid' USING ERRCODE='23514'; END IF;
+    IF pol.capability_reconciliation(act)<>'RECONCILED' THEN
+        RAISE EXCEPTION 'HELD: action % has no reconciled synthetic capability; a method version needs one', act USING ERRCODE='55000'; END IF;
+    SELECT * INTO cap FROM pol.capability c WHERE c.action_key=act;
+    IF r.payload->>'schema_version' IS DISTINCT FROM cap.schema_version THEN RAISE EXCEPTION 'method_definition_schema_not_selected' USING ERRCODE='23514'; END IF;
+    IF NOT EXISTS (SELECT FROM ops.evidence_intent x WHERE x.tenant_id=p_tenant AND x.id::text=r.payload->>'evidence_intent_id' AND x.expires_at>clock_timestamp()) THEN
+        RAISE EXCEPTION 'method_definition_evidence_mismatch' USING ERRCODE='23514'; END IF;
+    IF EXISTS (SELECT FROM pol.registered_definition x WHERE x.tenant_id=p_tenant AND x.family_key='method_version_ref'
+                 AND left(x.version_key, char_length(act)+1) COLLATE "C" = (act||'/') COLLATE "C"
+                 AND substr(x.version_key, char_length(act)+2) COLLATE "C" ~ '^[1-9][0-9]{0,8}$'
+                 AND tstzrange(x.effective_from, x.effective_to, '[)') && tstzrange(p_effective_from, p_effective_to, '[)')) THEN
+        RAISE EXCEPTION 'method_version_overlaps_an_applicable_version' USING ERRCODE='23514'; END IF;
+    INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
+      VALUES (did,p_tenant,'method_version_ref',r.payload->>'version_key',p_scope,r.payload->>'schema_version',(r.payload->>'definition_artifact_id')::uuid,
+              r.payload->>'definition_hash',p_approval_id,p_effective_from,p_effective_to);
+    INSERT INTO pol.method_definition_command (id,tenant_id,command,idempotency_key,payload_hash,actor_id,marker_id,request_id,definition_id,recorded_at)
+      VALUES (gen_random_uuid(),p_tenant,'RegisterMethodDefinition',p_idempotency_key,h,w.actor_id,mk,r.id,did,clock_timestamp());
+    s := api._append_audit(p_tenant, p_scope, w.actor_id, NULL, 'RegisterRuleDefinition', 'pol.registered_definition', did, h);
+    RETURN QUERY SELECT did, 'REGISTERED'::text, s, false;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+END $$;
+
+ALTER FUNCTION api.request_method_definition(text,uuid,uuid,text,text,text,uuid,text,uuid,timestamptz,text) OWNER TO c10_definer;
+ALTER FUNCTION api.register_method_definition(text,uuid,uuid,uuid,timestamptz,timestamptz,text) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION api.request_method_definition(text,uuid,uuid,text,text,text,uuid,text,uuid,timestamptz,text),
+    api.register_method_definition(text,uuid,uuid,uuid,timestamptz,timestamptz,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.request_method_definition(text,uuid,uuid,text,text,text,uuid,text,uuid,timestamptz,text),
+    api.register_method_definition(text,uuid,uuid,uuid,timestamptz,timestamptz,text) TO c10_app_writer;
