@@ -1291,7 +1291,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/498',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052
+ 'fk_unvalidated_over_total': '0/514',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -4581,7 +4581,10 @@ def _k3_self_test():
     replace_old_a_in_050 = add(50, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 3 $$;')
     handover_accepted = {'handover_d_to_b': (replace_old_a_in_050, handover('D', 'B'))}
     handover_refused = {
-        'handover_backward': (replace_old_a_in_050, handover('B', 'D')),
+        # both B and D list the function, so only the slice order refuses a later-to-earlier entry (review F round 1, M1)
+        'handover_backward': (replace_old_a_in_050, lambda k: (k['may_replace']['B'].append('api.old_a'), handover('B', 'D')(k))),
+        # three slices list the function and the entry names two of them: still refused (a handover has exactly two owners)
+        'handover_three_owners': (replace_old_a_in_050, lambda k: (handover('D', 'B')(k), k['may_replace']['E'].append('api.old_a'))),
         'handover_unlisted_from': (replace_old_a_in_050, handover('E', 'B')),
         'handover_no_reason': (replace_old_a_in_050, handover('D', 'B', reason='')),
         'handover_unknown_slice': (replace_old_a_in_050, lambda k: (handover('D', 'B')(k), k['handover']['api.old_a'].__setitem__('to', 'Z'))),
