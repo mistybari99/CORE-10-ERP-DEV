@@ -106,7 +106,23 @@ INSERT INTO sas.action_work_class VALUES
     ('TransitionBusinessLifecycle','MANDATORY','{transition_business_lifecycle}','050','slice B: business lifecycle transition'),
     ('ProvisionBusinessHierarchy','MANDATORY','{provision_business_hierarchy}','050','slice B: provisions a business hierarchy'),
     ('PublishLocalePolicy','MANDATORY','{publish_locale_policy}','050','slice B: publishes a locale policy'),
-    ('TransitionRequest','MANDATORY','{transition_request}','052','slice E: request lifecycle transition');
+    ('TransitionRequest','MANDATORY','{transition_request}','052','slice E: request lifecycle transition'),
+    -- H-SF-05: the remaining earlier-slice writers that call the 046 reader with MANDATORY (C 051, E 052, F 053); class recorded only (K-3)
+    ('ResolveScope','MANDATORY','{resolve_scope}','051','slice C: C/3 scoped resolver'),
+    ('SwitchContext','MANDATORY','{switch_context}','051','slice C: C/2 context selection'),
+    ('RegisterRoleKey','MANDATORY','{register_role_key}','051','slice C: role-key registry'),
+    ('AssignRoleKey','MANDATORY','{assign_role_key}','051','slice C: versioned role assignment'),
+    ('CreateSite','MANDATORY','{command_create_site}','051','slice C: command route of the 038 site writer'),
+    ('PauseSite','MANDATORY','{command_pause_site}','051','slice C: command route of the 042 site writer; reduces access but its writer admits as MANDATORY (register note)'),
+    ('ResumeSite','MANDATORY','{command_resume_site}','051','slice C: command route of the 042 site writer'),
+    ('CloseSite','MANDATORY','{command_close_site}','051','slice C: command route of the 042 site writer; reduces access but its writer admits as MANDATORY (register note)'),
+    ('RequestAction','MANDATORY','{request_action}','052','slice E: RequestAction'),
+    ('ReviewAction','MANDATORY','{review_action}','052','slice E: ReviewAction ACKNOWLEDGE'),
+    ('AdoptRequest','MANDATORY','{_adopt_request}','052','slice E: AdoptRequest (api.adopt_request delegates to api._adopt_request)'),
+    ('RegisterCapability','MANDATORY','{register_capability}','053','slice F: C/9 RegisterCapability, synthetic-only'),
+    ('ReviewCapabilityRegistration','MANDATORY','{review_capability_registration}','053','slice F: review of a capability registration, synthetic-only'),
+    ('PreviewActivation','MANDATORY','{preview_activation}','053','slice F: C/105 preview with diff'),
+    ('RegisterRuleDefinition','MANDATORY','{request_method_definition,register_method_definition}','053','slice F: C/278 method_version_ref family producer (request and register), synthetic-only');
 CREATE TRIGGER preserve_registry BEFORE UPDATE OR DELETE OR TRUNCATE ON sas.action_work_class
     FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
 
