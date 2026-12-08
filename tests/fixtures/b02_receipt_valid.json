@@ -8323,6 +8323,88 @@
      "missing_handlers": []
     }
    }
+  },
+  "sim_inventory": {
+   "schema_owner": "postgres",
+   "schema_acl": "c10_definer:USAGE",
+   "tables": [
+    "assumption_set:postgres:rls=true:force=true",
+    "impact_preview:postgres:rls=true:force=true",
+    "scenario:postgres:rls=true:force=true",
+    "simulation_run:postgres:rls=true:force=true"
+   ],
+   "table_acl": [
+    "assumption_set:c10_definer:SELECT",
+    "impact_preview:c10_definer:SELECT",
+    "scenario:c10_definer:SELECT",
+    "simulation_run:c10_definer:SELECT"
+   ],
+   "policies": [
+    "assumption_set:c10_definer_select:PERMISSIVE:{c10_definer}:SELECT",
+    "impact_preview:c10_definer_select:PERMISSIVE:{c10_definer}:SELECT",
+    "scenario:c10_definer_select:PERMISSIVE:{c10_definer}:SELECT",
+    "simulation_run:c10_definer_select:PERMISSIVE:{c10_definer}:SELECT"
+   ],
+   "functions": 0,
+   "sequences": 0,
+   "app_privileges": 0,
+   "app_schema_usage": 0,
+   "app_column_privileges": 0,
+   "column_acls": 0,
+   "triggers": [
+    "assumption_set:guard_configuration_producer",
+    "assumption_set:preserve_configuration_history",
+    "impact_preview:guard_configuration_producer",
+    "impact_preview:preserve_configuration_history",
+    "scenario:guard_configuration_producer",
+    "scenario:preserve_configuration_history",
+    "simulation_run:guard_configuration_producer",
+    "simulation_run:preserve_configuration_history"
+   ],
+   "types": 0,
+   "indexes": [
+    "assumption_set_formula",
+    "assumption_set_pkey",
+    "assumption_set_tenant_id_id_key",
+    "assumption_set_tenant_id_scenario_id_revision_key",
+    "impact_preview_evidence",
+    "impact_preview_pkey",
+    "impact_preview_run",
+    "impact_preview_tenant_id_id_key",
+    "impact_preview_tenant_id_scope_id_run_id_target_action_key__key",
+    "scenario_owner",
+    "scenario_pkey",
+    "scenario_tenant_id_id_key",
+    "scenario_tenant_id_scope_id_scenario_key_key",
+    "simulation_run_assumption",
+    "simulation_run_pkey",
+    "simulation_run_tenant_id_id_key",
+    "simulation_run_tenant_id_scenario_id_input_hash_key"
+   ],
+   "fks": [
+    "ops.configuration_source_member->sim.assumption_set:configuration_source_member_tenant_id_sim_assumption_set_i_fkey:validated=true",
+    "pol.configuration_assignment_event->sim.impact_preview:configuration_assignment_event_tenant_id_preview_id_fkey:validated=true",
+    "pol.tracking_version->sim.impact_preview:tracking_version_tenant_id_preview_id_fkey:validated=true",
+    "sim.assumption_set->pol.registered_definition:assumption_set_tenant_id_formula_version_ref_fkey:validated=true",
+    "sim.assumption_set->sas.tenant:assumption_set_tenant_id_fkey:validated=true",
+    "sim.assumption_set->sim.scenario:assumption_set_tenant_id_scenario_id_fkey:validated=true",
+    "sim.impact_preview->iam.scope_registry:impact_preview_tenant_id_scope_id_fkey:validated=true",
+    "sim.impact_preview->ops.evidence_artifact:impact_preview_tenant_id_preview_evidence_id_fkey:validated=true",
+    "sim.impact_preview->sas.tenant:impact_preview_tenant_id_fkey:validated=true",
+    "sim.impact_preview->sim.simulation_run:impact_preview_tenant_id_run_id_fkey:validated=true",
+    "sim.scenario->iam.principal:scenario_owner_principal_id_fkey:validated=true",
+    "sim.scenario->iam.scope_registry:scenario_tenant_id_scope_id_fkey:validated=true",
+    "sim.scenario->sas.tenant:scenario_tenant_id_fkey:validated=true",
+    "sim.simulation_run->sas.tenant:simulation_run_tenant_id_fkey:validated=true",
+    "sim.simulation_run->sim.assumption_set:simulation_run_tenant_id_assumption_set_id_fkey:validated=true",
+    "sim.simulation_run->sim.scenario:simulation_run_tenant_id_scenario_id_fkey:validated=true"
+   ],
+   "rows": 0,
+   "direct_sql": {
+    "c10_app_writer": "permission denied for schema sim (5 statements)",
+    "c10_app_reader": "permission denied for schema sim (5 statements)"
+   },
+   "restore_equal": true
   }
  },
  "effect_basis_postgres": {
@@ -8637,6 +8719,118 @@
    },
    "revoked_executor": "42501:authority held",
    "settings_suspended": "C1E01:enforcement_held:SOURCE_MISSING",
+   "reuse_first": {
+    "state": "PROPOSED",
+    "effects": 1,
+    "replayed": false,
+    "amount": "100",
+    "currency": "XTS",
+    "outcome": "PERMITTED_WITH_APPROVAL",
+    "mandatory": true,
+    "approval_matches": true
+   },
+   "reuse_distinct_key": "40001:stale_expected_version",
+   "reuse_distinct_key_next_version": "42501:review_not_an_approval_of_this_effect",
+   "reuse_same_key_replay": {
+    "state": "PROPOSED",
+    "effects": 1,
+    "replayed": true,
+    "amount": "100",
+    "currency": "XTS",
+    "outcome": "PERMITTED_WITH_APPROVAL",
+    "mandatory": true,
+    "approval_matches": true
+   },
+   "reuse_facts": {
+    "consumed": 1,
+    "transitions": 1,
+    "terms": 1
+   },
+   "reuse_refused_keys": 0,
+   "reuse_concurrent": {
+    "first": "PROPOSED",
+    "second": "40001:stale_expected_version",
+    "second_waited": true,
+    "consumed": 1,
+    "transitions": 1,
+    "terms": 1
+   },
+   "reuse_rollback_race": {
+    "first": "22012:division by zero",
+    "second": "PROPOSED",
+    "second_waited": true
+   },
+   "reuse_after_rollback_third": "40001:stale_expected_version",
+   "reuse_rollback_facts": {
+    "consumed": 1,
+    "transitions": 1,
+    "terms": 1
+   },
+   "native_one_use_same_transaction": "23505:duplicate key value violates unique constraint \"effect_enforcement_tenant_id_scope_id_action_key_effect_dig_key\"",
+   "native_one_use_single": "ALLOWED (rolled back)",
+   "native_unconsumed_after_probes": 0,
+   "native_writer_commits": {
+    "state": "PROPOSED",
+    "effects": 1,
+    "replayed": false,
+    "amount": "100",
+    "currency": "XTS",
+    "outcome": "PERMITTED_WITH_APPROVAL",
+    "mandatory": true,
+    "approval_matches": true
+   },
+   "native_after_commit": "23505:duplicate key value violates unique constraint \"effect_enforcement_tenant_id_scope_id_action_key_effect_dig_key\"",
+   "native_consumed": 1,
+   "native_approval_key_other_digest": "23505:duplicate key value violates unique constraint \"effect_enforcement_tenant_id_approval_request_id_key\"",
+   "native_approval_consumed_after_probe": 1,
+   "native_unique_constraints": [
+    "effect_enforcement_tenant_id_approval_request_id_key UNIQUE (tenant_id, approval_request_id)",
+    "effect_enforcement_tenant_id_id_key UNIQUE (tenant_id, id)",
+    "effect_enforcement_tenant_id_scope_id_action_key_effect_dig_key UNIQUE (tenant_id, scope_id, action_key, effect_digest)"
+   ],
+   "cap": {
+    "above": "42501:authority held",
+    "above_consumed": 0,
+    "above_fact": "UNRESOLVED_CURRENCY",
+    "exact": "42501:authority held",
+    "exact_consumed": 0,
+    "exact_fact": "UNRESOLVED_CURRENCY",
+    "over": "42501:authority held",
+    "over_consumed": 0,
+    "over_fact": "UNRESOLVED_CURRENCY",
+    "currency_mismatch": "42501:authority held",
+    "currency_mismatch_consumed": 0,
+    "currency_mismatch_fact": "UNRESOLVED_CURRENCY"
+   },
+   "cap_free_zero": "42501:authority held",
+   "policy_new_version_differs": true,
+   "policy_prior_approval": "C1E01:enforcement_held:APPROVAL_INVALID",
+   "policy_prior_approval_claims_new": "23514:review_policy_version_mismatch",
+   "policy_prior_consumed": 0,
+   "policy_commit_time": "C1E02:enforcement_revalidation_failed:SETTINGS_CHANGED",
+   "policy_commit_time_consumed": 0,
+   "policy_current_approval_commits": {
+    "state": "PROPOSED",
+    "effects": 1,
+    "replayed": false,
+    "amount": "100",
+    "currency": "XTS",
+    "outcome": "PERMITTED_WITH_APPROVAL",
+    "mandatory": true,
+    "approval_matches": true
+   },
+   "policy_v2_approval_after_v3": "C1E01:enforcement_held:APPROVAL_INVALID",
+   "policy_fresh_approval_commits": {
+    "state": "PROPOSED",
+    "effects": 1,
+    "replayed": false,
+    "amount": "100",
+    "currency": "XTS",
+    "outcome": "PERMITTED_WITH_APPROVAL",
+    "mandatory": true,
+    "approval_matches": true
+   },
+   "policy_versions_distinct": 3,
    "below_threshold_rows": 0
   },
   "profile": {
@@ -8661,7 +8855,7 @@
   },
   "census": {
    "below_threshold_rows": 0,
-   "native_rows": 15,
+   "native_rows": 21,
    "rows_not_from_native_writer": 0,
    "rows_without_mandatory_approval": 0,
    "fixture_effects": 0
