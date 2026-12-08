@@ -65,7 +65,7 @@
   "npm test": "exit 0 (fail 0)",
   "tests/browser.py": "exit 0",
   "tools/scan.py --self-test / --commit HEAD": "NOT RUN: the pinned gitleaks image (ghcr.io) cannot be pulled; the environment network policy blocks pkg-containers.githubusercontent.com",
-  "deploy/release-check.py": "see full_postgres_r2.md"
+  "deploy/release-check.py": "database part identical to canonical 85d5005 except the added 057 increment hash: restricted-runtime / enforcement / remediation / settings-workflow identical_to_accepted_receipt; tables_without_forced_rls 0, data_api_schema_usage 0, c10_grants_outside_core 0, data_api_table_grants 0, restricted_role_db_calls 0. worker_equivalence FAILS (\"host did not start: http://127.0.0.1:8787\") identically on the untouched canonical 85d5005 in this container: environmental (local wrangler/workerd host), not IMG"
  },
  "toolchain_deviation": "node v22.23.5 and Python 3.12.3 here (CI pins node v24.22.3, Python 3.12.14); Chrome for Testing 158 (CI 156); python playwright 1.62.0 from .github/ci/b01-browser.lock with hashes"
 }

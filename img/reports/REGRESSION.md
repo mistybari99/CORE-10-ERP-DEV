@@ -19,3 +19,11 @@ H 11 pass, N 13 not run (the N class is not run in either database). So the two 
 Both failures are exact-count pins of the global registries, not behaviour. When the Lead numbers the IMG migration, the same
 change must update `tests/b02-guards-postgres.mjs` (registry rows) and `tests/b02-configuration-engine-postgres.mjs` K01 (total 48). See
 DECISIONS D-IMG-22 and INTEGRATION_PACKET §5. Suites not run here (full `tests/postgres.py`): see INTEGRATION_PACKET §4.
+
+## R2 (branch `img/workspace-r2`, base `85d5005`, 2026-12-08)
+
+The R1 measurement above is history. In R2 the regression check is the **full** `tests/postgres.py` with 057 and the companion patches
+(`img/reports/full_postgres_r2.md`): exit 0, all existing receipt sections pass the strict gates. Exactly three suites pin the registry size
+and needed companion updates: `b02-guards` (work-class rows +10), `b02-configuration-engine` K01 (39 + 10 = 49) and `b02-capability-method`
+`grantable_rows` (39 + 10 = 49; this third pin was not measured in R1). The strict gates also pin the full-chain FK census (0/584 → 0/654).
+Every other suite passes unchanged.
