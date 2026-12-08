@@ -755,6 +755,9 @@ register('profile_activation_postgres', [], {
  'preview_empty': {'eligibility': [], 'open_obligations': [], 'reactivation_mode': None},
  'preview_rejected_plan': '23514:activation_plan_not_previewable',
  'preview_unknown_plan': '23503:activation_plan_not_found',
+ 'retire_invalid': '23514:retire_request_invalid',
+ 'retire_no_grant': '42501:authority held',
+ 'retire_nothing_written': {'assignment_events': 0, 'retire_transitions': 0, 'transition_occurrences': 0},
  'retire_unknown_assignment': '23503:assignment_not_found',
  'security_definer_outside_api': 3,
  'superuser_assignment_insert': '23503:insert or update on table "capability_assignment" violates foreign key constraint '

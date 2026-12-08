@@ -813,8 +813,10 @@
       {
         "action": "RevokeDevice",
         "cmd": "/196",
-        "class": "BLOCKED",
-        "milestone": "BLOCKED RT-4 (no enrolment contract)"
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "H (054, AP-02 C10-DEC-0015)",
+        "reclassified": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.2: IMPLEMENTED_SYNTHETIC_VERIFIED for the admitted 054 contract; B03 ReplayEnvelope and offline stale-device tests carry to B03 S4; no real device or root activation",
+        "history": "class BLOCKED, milestone 'BLOCKED RT-4 (no enrolment contract)' until this readback; the RT-4 decision provenance stays in rt1_resolution and mc04_rulings"
       },
       {
         "action": "CreateSite",
@@ -892,7 +894,8 @@
         "action": "PublishPolicy",
         "cmd": "/4",
         "class": "ACTIVE_COMMITTED",
-        "milestone": "C"
+        "milestone": "C",
+        "readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.2: ACTIVE_COMMITTED kept; origin B01 migration 031 native policy lifecycle, B02 extension 041 policy-derived quorum; the K-1 registered action is request_policy_publication; not a new B02 producer or unrestricted family publisher; the B03 E-2 family producer and other policy extensions stay separate"
       },
       {
         "action": "RequestAction",
@@ -969,14 +972,17 @@
       {
         "action": "ActivateProfile",
         "cmd": "/106",
-        "class": "BLOCKED",
-        "milestone": "F (after D)"
+        "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+        "milestone": "F (after D)",
+        "reclassified": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.2: IMPLEMENTED_SYNTHETIC_VERIFIED for the faithful BASIC branch only (empty/basic profile, exact release PASS); the SUPERSEDE (Q-E2 056), Q-E1 TransitionCapabilityAssignment and D-09 conditional-method branches keep their recorded triggers (package_gate.exit.carried_records.C008, row ActivateProfile); not all methods or capabilities",
+        "history": "class BLOCKED, milestone 'F (after D)' until this readback"
       },
       {
         "action": "RetirePack",
         "cmd": "/107",
         "class": "BLOCKED",
-        "milestone": "F (after D)"
+        "milestone": "F (after D)",
+        "readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.2: class BLOCKED kept; faithful no-write refusal proven in tests/b02-profile-activation-postgres.mjs#faithful (retire_unknown_assignment, retire_no_grant, retire_invalid, retire_nothing_written); positive re-entry is recorded in package_gate.exit.carried_records.C008"
       },
       {
         "action": "ProposeRegulatedPack",
@@ -4243,8 +4249,8 @@
       "workflows": {
         "WF-SETUP": {
           "state": "DEFERRED_WITH_REASON",
-          "reason": "Owner B02, packages B02/B03. The B02 steps are built and tested on real PostgreSQL: ProvisionTenant with first-owner bootstrap (048), PublishPlatformPlan and TransitionPlatformSubscription FREE (044), ComposeProfile/PreviewActivation/ActivateProfile (043/049/053), ProvisionLegalEntity/ProvisionBusiness/ConfigureLocation/ProvisionBusinessHierarchy (050), CreateSite (038), RegisterRuleDefinition (053), PublishPolicy. The opening steps StageOpening and ApproveOpening belong to B03, so the workflow cannot run end to end in B02. Master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json (selected source, status PLANNED_NOT_RUN; end-to-end proof is B10)",
-          "re_entry": "B03 admission: StageOpening and ApproveOpening (B03) complete the workflow; end-to-end proof in B10",
+          "reason": "Owner B02, packages B02/B03. The B02 steps are built and tested on real PostgreSQL: ProvisionTenant with first-owner bootstrap (048), PublishPlatformPlan and TransitionPlatformSubscription FREE (044), ComposeProfile/PreviewActivation/ActivateProfile (043/049/053), ProvisionLegalEntity/ProvisionBusiness/ConfigureLocation/ProvisionBusinessHierarchy (050), CreateSite (038), RegisterRuleDefinition (053), PublishPolicy. The opening steps belong to later packages: B03 staging (StageOpening/ApproveOpening) subject to the E-1 admission, and the actual C22 native INV/FIN posting in B04 (E-1 ruling, ownership not moved), so the workflow cannot run end to end in B02. After 057 CreateSite and ProvisionBusinessHierarchy write sites through one helper; the hierarchy evidence is revalidated by tests/b02-site-writer-postgres.mjs and the existing hierarchy suite. Master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json (selected source, status PLANNED_NOT_RUN; end-to-end proof is B10)",
+          "re_entry": "B03 admission: B03 staging subject to E-1 admission; B04 actual C22 posting; end-to-end proof in B10",
           "evidence": [
             "tests/b02-staff-authority-postgres.mjs",
             "tests/b02-business-hierarchy-postgres.mjs",
@@ -4253,7 +4259,9 @@
             "tests/b02-exit-postgres.mjs",
             "note: B02 part: component evidence only (cited suites), not end-to-end",
             "note: B10 end-to-end checkpoint: B10 admission/exit: one synthetic end-to-end run of WF-SETUP through every step of its admitted packages, with exact-head CI and the package gate; component evidence from B03 and later packages may accrue but never marks WF-SETUP end-to-end complete",
-            "note: MC04 B02 exit ruling A6: CARRY DEFERRED_WITH_REASON (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
+            "note: MC04 B02 exit ruling A6: CARRY DEFERRED_WITH_REASON (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)",
+            "tests/b02-site-writer-postgres.mjs (057 single site writer; hierarchy evidence revalidated)",
+            "note: MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 2 item 8: WF-SETUP wording corrected (B03 staging subject to E-1, B04 C22 posting, B10 E2E)"
           ]
         },
         "WF-SITE-PAUSE": {
@@ -5274,20 +5282,21 @@
               {
                 "action": "RevokeDevice",
                 "cmd": "/196",
-                "class": "BLOCKED",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
                 "version": "0.9-part02-e7-integrated-design-candidate",
                 "acceptance_ids": [
                   "P03-REQ-R024",
                   "P03-REQ-R044",
                   "S05C-0106"
                 ],
-                "state": "HELD",
+                "state": "EVIDENCED",
                 "evidence": [
-                  "migrations/054_guards.sql",
-                  "tests/b02-guards-postgres.mjs#device,device_race",
+                  "migrations/054_guards.sql (SUPPORTED NONMONETARY, K-5 CONTROL, native authority, device version/epoch, receipt)",
+                  "tests/b02-guards-postgres.mjs#device,device_race (direct-mutation refusals; revoke under UNAVAILABLE)",
                   "receipt:guards_postgres"
                 ],
-                "reason": "register class BLOCKED (RT-4) not reclassified although AP-02 (C10-DEC-0015) built it in 054; reviewer to reclassify before claiming EVIDENCED"
+                "carry": "B03 ReplayEnvelope / offline stale-device tests: CARRY B03 S4; no real device or root activation",
+                "history": "state HELD, register class BLOCKED (RT-4, no enrolment contract) until MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.2"
               },
               {
                 "action": "CreateSite",
@@ -5313,7 +5322,10 @@
                   "tests/b02-exit-postgres.mjs#site_lifecycle",
                   "tests/b02-scoped-authority-postgres.mjs#site_routes",
                   "receipt:b02_exit_postgres",
-                  "receipt:scoped_authority_postgres"
+                  "receipt:scoped_authority_postgres",
+                  "migrations/057_single_site_writer.sql (api._create_native_site: sole INSERT path of org.site and its SITE scope)",
+                  "tests/b02-site-writer-postgres.mjs#census,direct,composite,collision,negatives,helper,concurrency,rollback,audit",
+                  "receipt:site_writer_postgres"
                 ]
               },
               {
@@ -5448,9 +5460,12 @@
                 "evidence": [
                   "migrations/050_business_hierarchy.sql",
                   "tests/b02-business-hierarchy-postgres.mjs#hierarchy",
-                  "receipt:business_hierarchy_postgres"
+                  "receipt:business_hierarchy_postgres",
+                  "migrations/057_single_site_writer.sql (api._create_native_site: sole INSERT path of org.site and its SITE scope)",
+                  "tests/b02-site-writer-postgres.mjs#census,direct,composite,collision,negatives,helper,concurrency,rollback,audit",
+                  "receipt:site_writer_postgres"
                 ],
-                "note": "see C017 org.site duplicate producer"
+                "note": "sites written through api._create_native_site (057), the same helper as CreateSite; the C017 duplicate producer is closed (history in C017)"
               },
               {
                 "action": "ProvisionLegalEntity",
@@ -5611,7 +5626,7 @@
                   "receipt:lifecycle_postgres",
                   "receipt:quorum_policy_postgres"
                 ],
-                "note": "handler pre-B02 (031); B02 adds 041 quorum"
+                "note": "origin B01 (031 native policy lifecycle); B02 extension 041 policy-derived quorum; K-1 registered action request_policy_publication; not a new B02 producer or unrestricted family publisher (MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.2)"
               },
               {
                 "action": "RequestAction",
@@ -5932,7 +5947,7 @@
               {
                 "action": "ActivateProfile",
                 "cmd": "/106",
-                "class": "BLOCKED",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
                 "version": "0.4-semantic-audit-candidate",
                 "acceptance_ids": [
                   "P03-REQ-R014",
@@ -5946,7 +5961,7 @@
                   "S05C-0199",
                   "S05C-0486"
                 ],
-                "state": "HELD",
+                "state": "EVIDENCED",
                 "evidence": [
                   "migrations/043_pack_catalog_and_profile_activation.sql",
                   "migrations/049_evidence_verification_audit.sql",
@@ -5955,7 +5970,9 @@
                   "receipt:profile_activation_postgres",
                   "receipt:effect_basis_postgres"
                 ],
-                "reason": "register class BLOCKED F (after D); SUPERSEDE branch 55000 (Q-E2 Part A); D-09 CONDITIONAL member 55000"
+                "scope": "faithful BASIC branch only: empty/basic profile and the exact release PASS path (profile_activation_postgres faithful section); the hold-lifted cases are acceptance:false and are not counted",
+                "held_part": "SUPERSEDE branch 55000 (Q-E2 056, effect_basis_postgres#profile); Q-E1 TransitionCapabilityAssignment; D-09 CONDITIONAL member 55000; each keeps its existing trigger: Q-E1 successor and B03 S3a / B07 conditional-method consumer before the first affected effect; nothing lifted here",
+                "history": "state HELD, register class BLOCKED F (after D) until MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.2"
               },
               {
                 "action": "RetirePack",
@@ -5970,9 +5987,12 @@
                 "state": "HELD",
                 "evidence": [
                   "migrations/043_pack_catalog_and_profile_activation.sql",
-                  "tests/b02-profile-activation-postgres.mjs#hold_lifted_preview (acceptance:false)"
+                  "tests/b02-profile-activation-postgres.mjs#faithful retire_unknown_assignment, retire_no_grant, retire_invalid, retire_nothing_written (faithful no-write refusal: no assignment can exist while pol.capability is empty under B-2, an actor without the grant is refused 42501, an invalid request 23514, and no RETIRE_PACK transition, assignment event, occurrence, receipt or effect is written)",
+                  "receipt:profile_activation_postgres",
+                  "tests/b02-profile-activation-postgres.mjs#hold_lifted_preview (acceptance:false; not counted)"
                 ],
-                "reason": "register class BLOCKED F (after D); exercised only in hold-lifted preview, not an acceptance run (B-2)"
+                "reason": "register class BLOCKED F (after D); faithful route proven to refuse without writing (no fabricated assignment); the positive path runs only in the hold-lifted preview (acceptance:false, B-2)",
+                "re_entry": "Q-E1 successor / B03-B07 applicable pack and capability lifecycle, before the first genuine retirement: qualified native assignment and reviewed disposition, current authority, exact effect basis where required, race/replay/rollback and faithful tests; an admitted positive path needs faithful exact proof and an MC04-scoped ruling"
               },
               {
                 "action": "ProposeRegulatedPack",
@@ -6513,14 +6533,16 @@
             ],
             "summary": {
               "actions": 58,
-              "EVIDENCED": 32,
-              "HELD": 26,
+              "EVIDENCED": 34,
+              "HELD": 24,
               "acceptance_rows_touched_by_EVIDENCED_actions": 190,
               "acceptance_rows_only_on_HELD_actions": 51,
-              "note": "EVIDENCED means repo evidence for the command; source acceptance rows stay PLANNED_NOT_RUN (semantic source-to-handler verification is B10, integration_owner)"
+              "note": "EVIDENCED means repo evidence for the command; source acceptance rows stay PLANNED_NOT_RUN (semantic source-to-handler verification is B10, integration_owner)",
+              "recomputed": "from the rows after MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.2: 241 source acceptance IDs plus 4 engineering-only (P03-ENG); 190 touched by EVIDENCED actions, 51 only on HELD actions (unchanged by the two scoped reclassifications; their IDs overlap other actions); history: 32 EVIDENCED / 26 HELD before the readback"
             }
           },
-          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
+          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit",
+          "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit): RevokeDevice and faithful ActivateProfile reclassified (scoped), RetirePack kept BLOCKED/HELD with faithful no-write proof, PublishPolicy kept ACTIVE_COMMITTED/EVIDENCED; counts recomputed from the rows; source acceptance rows stay PLANNED_NOT_RUN"
         },
         "C009": {
           "state": "DEFERRED_WITH_REASON",
@@ -6532,7 +6554,7 @@
               "sha256": "5341894ae74a9d9f605799a9d69a08475786c286c2ea012fbfa25a554ed8e10f",
               "applicability": "master/engineering/06_FEATURE_LEVEL_TEST_AND_DOD_ASSIGNMENTS.json sha256 3b2ed933eaba2538ca01ea05d1fbbd48b653e13fc4f48ba2981d71c1ee928290"
             },
-            "evaluation_scope": "package level over the 32 EVIDENCED actions of C008; governance-held sub-branches listed in held_part (not FAIL); clause HELD when a required evidence kind is absent",
+            "evaluation_scope": "package level over the 34 EVIDENCED actions of C008 (32 before the MC04 B02 exit readback; RevokeDevice and faithful ActivateProfile scoped); governance-held sub-branches listed in held_part (not FAIL); clause HELD when a required evidence kind is absent",
             "rows": [
               {
                 "dod_id": 1,
@@ -6590,7 +6612,8 @@
                   "tests/b02-scoped-authority-postgres.mjs#resolver,resolve_scope (deny at ancestor wins; inheritance switch OFF fail closed)",
                   "receipt:scoped_authority_postgres"
                 ],
-                "reason": "R-08 ancestor-scope inheritance OFF pending MC04; ResolveEffectiveConfiguration precedence/reset/historical view HELD (milestones.G.held.5/6)"
+                "reason": "R-08 ancestor-scope inheritance OFF pending MC04; ResolveEffectiveConfiguration precedence/reset/historical view HELD (milestones.G.held.5/6)",
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: ACCEPT CARRY B03/B04 scoped authority and B07 configuration, before any inheritance ON / historical / reset consumer; OFF fail-closed, deny precedence, no unqualified fallback; no configuration waiver"
               },
               {
                 "dod_id": 5,
@@ -6599,7 +6622,8 @@
                 "why": "same (06 dod_clause_ids)",
                 "state": "HELD",
                 "evidence": [],
-                "reason": "no B02 screen or HTTP route for B02 api.* commands (src/server.ts routes only approval-settings, trust-setup); UI not implemented (C028)"
+                "reason": "no B02 screen or HTTP route for B02 api.* commands (src/server.ts routes only approval-settings, trust-setup); UI not implemented (C028)",
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: ACCEPT CARRY B03+ UI / native command exposure before each such route: actual current authority, refused states and command receipt shown; B10 end-to-end"
               },
               {
                 "dod_id": 6,
@@ -6624,7 +6648,8 @@
                 "why": "same (06 dod_clause_ids)",
                 "state": "HELD",
                 "evidence": [],
-                "reason": "no end-to-end screen/API/domain fixture for B02 commands; WF end-to-end proof is B10 (package_gate.exit.workflows)"
+                "reason": "no end-to-end screen/API/domain fixture for B02 commands; WF end-to-end proof is B10 (package_gate.exit.workflows)",
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: ACCEPT CARRY B03+ exact frontend/backend vertical slices before the affected UI/command activation; full B10 synthetic end-to-end; component PASS is not end-to-end"
               },
               {
                 "dod_id": 8,
@@ -6681,7 +6706,8 @@
                   "tests/b02-effect-basis-postgres.mjs#enforcement,subscription,profile (forbidden effect, nothing written)",
                   "receipt:effect_basis_postgres"
                 ],
-                "reason": "native effect basis HELD 55000 effect_basis_not_native (Q-E2, 056); permitted effect slots to FIN/PAY and later packages not admitted"
+                "reason": "native effect basis HELD 55000 effect_basis_not_native (Q-E2, 056); permitted effect slots to FIN/PAY and later packages not admitted",
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: ACCEPT CARRY B04 first INV/FIN/PAY or other economic effect: exact native Q-E2 basis, atomic effect/receipt and refusal; later native owning package effects before consumption; current held effect routes cannot commit"
               },
               {
                 "dod_id": 12,
@@ -6697,7 +6723,8 @@
                   "tests/b02-guards-postgres.mjs#device",
                   "receipt:guards_postgres"
                 ],
-                "reason": "negative fixtures evidenced at DB; safe-next-action surface not implemented (b02.* locale texts have no consumer; C028)"
+                "reason": "negative fixtures evidenced at DB; safe-next-action surface not implemented (b02.* locale texts have no consumer; C028)",
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: ACCEPT CARRY B03+ first relevant UX/command adapter: safe next action and error mapping real, authorized and non-leaking before UI exposure; no invented action"
               },
               {
                 "dod_id": 13,
@@ -6708,7 +6735,8 @@
                 "evidence": [
                   "web/locales.json (51 b02.* keys EN/BN/ENG_BNG)"
                 ],
-                "reason": "no consumer surface or test renders B02 help; not implemented (C028)"
+                "reason": "no consumer surface or test renders B02 help; not implemented (C028)",
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: ACCEPT CARRY B03+ localized scoped help/UX and B07 guides/alerts before the affected surfaces, with actual render and permission tests; EN/BN/mixed keys alone are not rendered evidence"
               },
               {
                 "dod_id": 14,
@@ -6745,7 +6773,8 @@
                 "why": "same (06 dod_clause_ids)",
                 "state": "HELD",
                 "evidence": [],
-                "reason": "PublishBoundedException DEF-B02-07 (no rule family has an exception branch); Q-3 SetResourceMode independent review not added"
+                "reason": "PublishBoundedException DEF-B02-07 (no rule family has an exception branch); Q-3 SetResourceMode independent review not added",
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: ACCEPT CARRY DEF-B02-07 first exception family before B04; Q-3 B11 before a non-synthetic resource mode override; mandatory independent review and bounded override never optional"
               },
               {
                 "dod_id": 17,
@@ -6789,7 +6818,8 @@
                   "tests/b02-guards-postgres.mjs#device (receipt state RECORDED, replay same receipt)",
                   "receipt:guards_postgres"
                 ],
-                "reason": "DB receipts evidenced; no exposed status-specific outcome/redacted-effect surface for B02 commands (C028)"
+                "reason": "DB receipts evidenced; no exposed status-specific outcome/redacted-effect surface for B02 commands (C028)",
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: ACCEPT CARRY B03+ native status-specific outcome and redacted effect surfaces before the first exposed command; B10 cross-package outcome proof; no false COMMITTED exposed"
               },
               {
                 "dod_id": 20,
@@ -6805,7 +6835,7 @@
                   "tests/b02-guards-postgres.mjs#race,device_race",
                   "receipt:guards_postgres"
                 ],
-                "held_part": "unknown-provider result: no provider in B02 (B11)"
+                "held_part": "unknown-provider result: no provider in B02 (B11); 40P01 deadlock disclosed and untested (no suite forces or asserts it); CARRY B03 S4 runtime/offline replay and the first concurrent writer adapter, before its admission/use: force an actual deadlock in isolated PostgreSQL with bounded deterministic lock contention, assert 40P01 transaction abort, no partial occurrence/effect/receipt/approval consumption, safe handling of the same idempotency key with a different payload, revalidate authority and expected versions before retry, no blind retry or false COMMITTED, bounded retry/conflict handling with release/rollback; native K-4 order kept, no sleep/retry schedule (MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.3)"
               },
               {
                 "dod_id": 21,
@@ -6832,7 +6862,8 @@
                   "tools/b02_gates.py (33 registered receipt keys)",
                   "governance/B02.json#package_gate.exit.exit_gate_evidence (exact-head CI ids)"
                 ],
-                "held_part": "not re-run by this research agent; reviewer must check the receipt of the exit commit"
+                "held_part": "exact-head CI obtained: b01.yml 48049831733 success at 03669438 (PR #34, merge 85d5005) and 48076252092 success at 58d5f45 (PR #35 candidate), read back by MC04; a CI result never transfers to a changed commit: the corrected evidence head of the MC04 B02 exit readback carries its own exact-head CI, cited in the exit_receipt",
+                "held_part_history": "not re-run by this research agent; reviewer must check the receipt of the exit commit"
               },
               {
                 "dod_id": 23,
@@ -6844,16 +6875,27 @@
                   "governance/B02.json#package_gate.exit.held_reentry (87)",
                   "governance/B02.json#package_gate.exit.residuals_disclosed (7)"
                 ],
-                "reason": "documented, but checked only by tools/package_gate.py exit B02, no registered receipt key; independent review pending"
+                "reason": "documented, but checked only by tools/package_gate.py exit B02, no registered receipt key; independent review pending",
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: ACCEPT the recorded limitation scope for exit, with the final record review and the C017 disclosure corrected before the receipt; full per-feature limitations carry to each affected B03+ gate and B10; documentation is governance evidence, not a runtime receipt; the clause stays HELD for wider feature completion"
               },
               {
                 "dod_id": 24,
                 "clause": "no mandatory implementation gaps",
                 "applies_to_b02": true,
                 "why": "same (06 dod_clause_ids)",
-                "state": "HELD",
-                "evidence": [],
-                "reason": "FND-B02-22, FND-B02-23, F5, Q-E1, Q-E3 and 26 HELD actions (C008) remain; MC04 final check/Owner exit approval pending"
+                "state": "PASS",
+                "evidence": [
+                  "migrations/057_single_site_writer.sql",
+                  "tests/b02-site-writer-postgres.mjs#census (one writer of org.site and its SITE scope; fail-first at 056)",
+                  "receipt:site_writer_postgres",
+                  "tests/b02-profile-activation-postgres.mjs#faithful retire_no_grant,retire_invalid,retire_nothing_written (RetirePack held boundary: refuses, writes nothing)",
+                  "receipt:profile_activation_postgres",
+                  "governance/B02.json#package_gate.exit.carried_records.C008 (34 EVIDENCED / 24 HELD recomputed from the rows)"
+                ],
+                "history": "HELD with no evidence until the C017 fix and the RetirePack no-write proof; MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: NOT MET, REQUIRE CHANGE BEFORE exit_receipt; earlier reason: FND-B02-22, FND-B02-23, F5, Q-E1, Q-E3 and 26 HELD actions (C008) remain; MC04 final check/Owner exit approval pending",
+                "scope": "admitted synthetic B02 scope only, re-evaluated after the MC04 B02 exit readback corrections; not a global DoD24 PASS and not production acceptance",
+                "held_part": "every branch not admitted in B02 stays HELD with its exact re-entry: FND-B02-22, FND-B02-23, F5, Q-E1, Q-E3, the 24 HELD actions of C008 and the held sub-branches of the EVIDENCED ones (package_gate.exit.held_reentry); none is claimed by this PASS",
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: evaluate no mandatory implementation gaps for the admitted synthetic scope only after the C017 fix and the truthful RetirePack held boundary; independent review of this evaluation before the final receipt"
               },
               {
                 "dod_id": 25,
@@ -6862,28 +6904,31 @@
                 "why": "same (06 dod_clause_ids)",
                 "state": "HELD",
                 "evidence": [],
-                "reason": "needs real-world UAT, production/hosted/real data; closed by standing rules (synthetic local only)"
+                "reason": "needs real-world UAT, production/hosted/real data; closed by standing rules (synthetic local only)",
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: ACCEPT CARRY B10 integration/UAT planning and the separate actual release gate (B09-B12 as applicable) before any real operation; real UAT, hosted, production and real data stay closed"
               }
             ],
             "summary": {
               "clauses": 25,
               "applicable": 25,
-              "PASS": 14,
+              "PASS": 15,
               "FAIL": 0,
-              "HELD": 11,
+              "HELD": 10,
               "N/A": 0,
-              "source_status_all": "FUTURE_ACCEPTANCE_NOT_CERTIFIED"
+              "source_status_all": "FUTURE_ACCEPTANCE_NOT_CERTIFIED",
+              "history": "14 PASS / 11 HELD before the MC04 B02 exit readback (row 24 re-evaluated for the admitted synthetic scope)"
             },
             "review": [
               "independent non-author reviewer re-runs tests/postgres.py at the exit commit and checks each cited receipt key passes tools/b02_gates.py strict validation",
               "confirm each section#name cited exists in the receipt and asserts the clause (not only a refusal)",
               "confirm held_part items are governance HELD with re-entry (package_gate.exit.held_reentry), else downgrade PASS to HELD",
               "confirm no N/A is claimed (none here) and the 11 HELD are accepted for B02 exit by MC04/Owner",
-              "reclassify RevokeDevice/ActivateProfile register class (C008 notes) before counting them"
+              "done: RevokeDevice and faithful ActivateProfile reclassified per MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.2 (C008 history kept)"
             ],
-            "state_rule": "PASS = backend synthetic scope with a named test and a registered strict receipt key; a listed held_part is NOT claimed by the PASS; HELD = an uncovered B02 path that stays held (MC04 A3: keep that path HELD or prove it before receipt); production suitability is closed by the standing rules"
+            "state_rule": "PASS = backend synthetic scope with a named test and a registered strict receipt key; a listed held_part is NOT claimed by the PASS; HELD = an uncovered B02 path that stays held (MC04 A3: keep that path HELD or prove it before receipt); production suitability is closed by the standing rules. MC04 B02 exit readback 2026-12-08 section 3.4 accepts this rule: a PASS is package-level evidence for the admitted synthetic backend and the named test/receipt only, never the whole command, all 58 actions, the full feature DoD or production; each held_part stays outside its PASS; the 25/25 source clauses stay applicable and the source status FUTURE_ACCEPTANCE_NOT_CERTIFIED is unchanged"
           },
-          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
+          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit",
+          "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit): matrix accepted as an artifact; state_rule accepted; ten HELD clauses accepted as scope-qualified carries; row 20 discloses 40P01; row 22 cites the actual exact-head CI; row 24 re-evaluated for the admitted synthetic scope after the C017 fix and the RetirePack proof"
         },
         "C011": {
           "state": "DEFERRED_WITH_REASON",
@@ -6980,7 +7025,7 @@
             "governance/storage-sources.json"
           ],
           "b02_portion": {
-            "method": "api.*/schema functions in migrations 038-056 (latest definition per name) scanned for INSERT/UPDATE/DELETE targets (a one-off read-only scan made while preparing this record; the scan script and its output are not stored in the repo); native owner from master 04_CURRENT_BUILD_DAG table_refs (each table in exactly one package); K-3 static check: tools/b02_gates.py check_function_ownership, run by the B02 gate on every verification (tools/verify.py), is the live proof; no result is recorded here",
+            "method": "api.*/schema functions in migrations 038-056 (latest definition per name) scanned for INSERT/UPDATE/DELETE targets (a one-off read-only scan made while preparing this record; the scan script and its output are not stored in the repo); native owner from master 04_CURRENT_BUILD_DAG table_refs (each table in exactly one package); K-3 static check: tools/b02_gates.py check_function_ownership, run by the B02 gate on every verification (tools/verify.py), is the live proof; no result is recorded here; from 057 the org.site writer census is a stored test: tests/b02-site-writer-postgres.mjs#census (receipt key site_writer_postgres)",
             "rows": [
               {
                 "namespace": "iam",
@@ -7012,23 +7057,25 @@
                 "namespace": "org",
                 "native_owner_package": "B02",
                 "b02_writer_functions": [
-                  "api.create_site(038)",
+                  "api._create_native_site(057, sole INSERT path of org.site and its SITE scope row)",
+                  "api.create_site(038; 057 replaces it, slice S, to call the helper)",
                   "api._site_event(042, sole writer org.site_lifecycle)",
                   "api.provision_legal_entity(050)",
                   "api._provision_business(050)",
                   "api.transition_business_lifecycle(050)",
                   "api._create_location(050)",
-                  "api.provision_business_hierarchy(050)",
+                  "api.provision_business_hierarchy(050; 057 replaces it, slice S, to call the helper)",
                   "api._publish_locale(050)"
                 ],
                 "authority_boundary": "tenant: CreateSite/PauseSite/ResumeSite/CloseSite (051 command_* routes), ProvisionLegalEntity, ProvisionBusiness, ConfigureLocation, TransitionBusinessLifecycle, ProvisionBusinessHierarchy, PublishLocalePolicy",
-                "duplicate_writer": true,
+                "duplicate_writer": false,
                 "evidence": [
-                  "migrations/038_site_and_support_lifecycle.sql: api.create_site INSERT INTO org.site + iam.scope_registry SITE",
-                  "migrations/050_business_hierarchy.sql:933 api.provision_business_hierarchy INSERT INTO org.site + iam.scope_registry SITE inline (not via api.create_site), although its header (lines 26-29) says sites are written 'through the same internal writers as the single commands'",
-                  "org.site is not in storage-sources support_tables (Master T/291), so no sole_writer record covers it"
+                  "migrations/057_single_site_writer.sql (api._create_native_site; both wrappers call it; its fail-closed DO block refuses any other function body that inserts org.site or a SITE scope)",
+                  "tests/b02-site-writer-postgres.mjs#census (fail-first: two writers at 056; one writer at 057), receipt:site_writer_postgres (strict gate in tools/b02_gates.py; restore census equal)"
                 ],
-                "note": "two producers of the CreateSite effect in different slices (038 pre-K-3, 050 B); K-3 is function-level and does not catch it; org.locale_policy initial (_provision_business) vs successor (_publish_locale) is same slice B and intended (R-07)"
+                "note": "single producer of the CreateSite effect since 057; org.locale_policy initial (_provision_business) vs successor (_publish_locale) is same slice B and intended (R-07)",
+                "duplicate_writer_history": "true until migration 057: migrations/038_site_and_support_lifecycle.sql: api.create_site INSERT INTO org.site + iam.scope_registry SITE | migrations/050_business_hierarchy.sql:933 api.provision_business_hierarchy INSERT INTO org.site + iam.scope_registry SITE inline (not via api.create_site), although its header (lines 26-29) says sites are written 'through the same internal writers as the single commands' | org.site is not in storage-sources support_tables (Master T/291), so no sole_writer record covers it",
+                "note_history": "two producers of the CreateSite effect in different slices (038 pre-K-3, 050 B); K-3 is function-level and does not catch it; org.locale_policy initial (_provision_business) vs successor (_publish_locale) is same slice B and intended (R-07)"
               },
               {
                 "namespace": "pol",
@@ -7178,7 +7225,7 @@
               ]
             },
             "notes": [
-              "one duplicate producer found (org.site + its SITE scope row); all other multi-writer tables are distinct transitions, branch-partitioned or K-3 handovers",
+              "one duplicate producer found (org.site + its SITE scope row), closed by 057; all other multi-writer tables are distinct transitions, branch-partitioned or K-3 handovers",
               "scan is regex-based: dynamic SQL (EXECUTE) and writes via B01 helpers may be missed; reviewer to confirm"
             ],
             "finding_duplicate_writer": {
@@ -7188,7 +7235,8 @@
                 "migrations/050_business_hierarchy.sql:933 api.provision_business_hierarchy (inline INSERT)"
               ],
               "contradicts": "migrations/050_business_hierarchy.sql header FG-09 (lines 26-29: written through the same internal writers as the single commands)",
-              "disposition": "DISCLOSED, routed to MC04 in the B02 exit readback; both producers are B02 slices of one native owner (org) under the Lead and both are subject to the same org.site triggers, but MC04 A3 asks for no duplicate writer: no claim of a single writer is made; a fix needs a reviewed migration after 056 (Owner rule: beyond 038 needs MC04/standing approval)"
+              "disposition": "CLOSED by migration 057 (slice S) under MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.1: one private definer helper api._create_native_site is the sole INSERT path; api.create_site and api.provision_business_hierarchy keep their own authorization, hash, idempotency, receipt, audit and manifest and call it; no edit to 038 or 050, no new public action",
+              "disposition_history": "DISCLOSED, routed to MC04 in the B02 exit readback; both producers are B02 slices of one native owner (org) under the Lead and both are subject to the same org.site triggers, but MC04 A3 asks for no duplicate writer: no claim of a single writer is made; a fix needs a reviewed migration after 056 (Owner rule: beyond 038 needs MC04/standing approval)"
             }
           },
           "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
@@ -7200,7 +7248,9 @@
           "b02_portion": {
             "bengali_exit_packet": "https://drive.google.com/file/d/17PAe2ZFaD7O9N8wViQo92cYhTp5kPAU6rcFgwT6DDjA/view",
             "mc04_exit_ruling": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view",
-            "note": "B02 evidence outside the repo, cited; future package traces carry"
+            "note": "B02 evidence outside the repo, cited; future package traces carry",
+            "mc04_exit_readback": "https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit",
+            "readback_note": "MC04 B02 exit readback 2026-12-08: NOT MET until the C017 fix and the record corrections; the corrective delta and the final receipt reference are appended here"
           },
           "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
         },
@@ -7402,9 +7452,11 @@
               {
                 "semantics": "C1E01 enforcement held / C1E02 revalidation failed",
                 "verified_by": [
+                  "tests/b02-effect-basis-postgres.mjs#subscription policy_commit_time (056: prior approval under a new governing version C1E01 APPROVAL_INVALID; adoption inside the writer transaction C1E02 SETTINGS_CHANGED at deferred commit, zero consumption) (effect_basis_postgres)",
                   "tests/enforcement-postgres.mjs#revalidation_at_commit (enforcement_postgres)",
                   "tests/b02-commercial-lifecycle-postgres.mjs (commercial_lifecycle_postgres; self_approval C1E01)"
-                ]
+                ],
+                "note": "current anchor is the 056 effect_basis_postgres suite (MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 2 C028); the enforcement_postgres anchor is the historical 001-055 ledger"
               },
               {
                 "semantics": "C1E03 READ COMMITTED required",
@@ -7416,7 +7468,8 @@
               {
                 "semantics": "40P01 deadlock (D-8)",
                 "verified_by": [],
-                "note": "disclosed in governance milestones.A.disclosures D-8, no refusal test; adapters must call writers in own transaction"
+                "note": "disclosed in governance milestones.A.disclosures D-8, no refusal test; adapters must call writers in own transaction",
+                "carry": "ACCEPT DISCLOSED / CARRY B03 S4 (MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.3): runtime/offline replay and the first concurrent writer adapter, before its admission/use: force an actual deadlock in isolated PostgreSQL with bounded deterministic lock contention; assert 40P01 abort, no partial occurrence/effect/receipt/approval consumption, same key with different payload handled safely, authority and expected versions revalidated before retry, no blind retry or false COMMITTED; bounded retry/conflict handling and release/rollback; no new adapter or recovery route is enabled in B02"
               }
             ],
             "not_implemented_ux": [
@@ -7526,6 +7579,46 @@
           "056 (c)": "tests/b02-effect-basis-postgres.mjs#subscription cap (capped grant above / exactly at / below the real amount, plan in another currency, FREE 0: 42501 authority held, root_grant_fact UNRESOLVED_CURRENCY, nothing consumed; full cap semantics carry to B04 before the first money writer) and policy_* (a new governing policy version: prior approval C1E01 APPROVAL_INVALID or 23514 review_policy_version_mismatch; adoption inside the writer transaction C1E02 SETTINGS_CHANGED at commit; a fresh approval under the new version commits)",
           "sim": "tests/postgres.py#sim_inventory (owner_census includes sim; configuration_engine_postgres.sim_inventory: schema / table ACL, forced RLS, policies, no functions, FKs validated, direct SQL refused for c10_app_writer and c10_app_reader, restored copy identical). Intentionally scoped lists kept: tests/database.sql (B01 foundation schemas), tests/restricted-runtime-postgres.mjs (B01 CP07 schemas) and migrations/034 (applied; 055 forces RLS on sim itself); deploy/release-check.py and deploy/supabase/fingerprint.sql already include sim (513348f)"
         }
+      },
+      "mc04_exit_readback_2026_12_08": {
+        "record": "MC04 B02 exit readback 2026-12-08 and the Lead corrective delta",
+        "decision_id": "C10-OWNER-STANDING-2026-12-08-70361b8e188f",
+        "readback": "https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit",
+        "verdict": "B02 READBACK: NOT MET (PR #35 must not merge on its current basis)",
+        "owner_question": "none: technical correction under the standing directive and the authorized exact-path rule (readback section 2 item 10)",
+        "write_set": [
+          "migrations/057_single_site_writer.sql",
+          "tests/b02-site-writer-postgres.mjs",
+          "tests/b02-profile-activation-postgres.mjs",
+          "tests/postgres.py",
+          "tools/b02_gates.py",
+          "tests/fixtures/b02_receipt_valid.json",
+          "governance/B02.json",
+          ".github/workflows/b01.yml"
+        ],
+        "ci_allow_list": "migrations/057_single_site_writer.sql and tests/b02-site-writer-postgres.mjs added under the Owner standing CI allow-list rule (a)-(e) of 2026-12-08 (foundation_closure_register.owner_ci_allowlist_decision_2026_12_08), with a comment line in b01.yml",
+        "k3_handover": {
+          "api.create_site": "created in 038 (before K-3); replaced once by 057 (slice S, listed in K-3.may_replace.S); S becomes its K-3 owner",
+          "api.provision_business_hierarchy": "created in 050 by slice B (its implicit creator owner; a creating slice cannot list its own function, so no K-3.handover entry is possible); replaced once by 057 (slice S, listed in K-3.may_replace.S); S becomes its K-3 owner from 057; slice B keeps the other 050 functions",
+          "api._create_native_site": "created in 057 by slice S"
+        },
+        "dispositions": {
+          "C017": "REQUIRE CHANGE: done by 057 (carried_records.C017)",
+          "RevokeDevice": "IMPLEMENTED_SYNTHETIC_VERIFIED / EVIDENCED (foundation register and C008, history kept); B03 ReplayEnvelope carry B03 S4",
+          "ActivateProfile": "IMPLEMENTED_SYNTHETIC_VERIFIED / EVIDENCED for the faithful BASIC branch; held_part explicit",
+          "RetirePack": "BLOCKED / HELD; faithful no-write refusal proof added",
+          "PublishPolicy": "ACTIVE_COMMITTED / EVIDENCED; origin B01 031, B02 extension 041",
+          "counts": "C008 34 EVIDENCED / 24 HELD of 58; 241 + 4; 190 / 51; C009 15 PASS / 10 HELD",
+          "40P01": "accepted disclosed; carry B03 S4 (C028, C009 row 20)",
+          "C009": "state_rule accepted; rows 20, 22, 24 corrected; ten carries recorded",
+          "C028": "056 effect_basis_postgres anchor on C1E01/C1E02",
+          "WF-SETUP": "B03 staging subject to E-1, B04 C22 posting, B10 E2E",
+          "C018": "readback appended",
+          "C012_C020": "verification carries to B03 admission (unchanged)",
+          "EG_re_anchor": "B02-EG-03, B02-EG-05, B02-EG-08 and B02-EG-09 (site-bearing evidence) are re-anchored to the reviewed corrected evidence head in the exit_receipt rebase, older anchors kept as history (a commit cannot cite its own CI)",
+          "FE-041_FE-042": "B03 carry changes on the B03 admission branch (PR #37), not B02 exit blockers"
+        },
+        "next": "independent review, package_gate exit B02, full strict suite, unit tests, self-test, release rehearsal and exact-head CI on the corrected head; then the receipt candidate is rebased onto it, MC04 bounded readback, readback MET, final receipt review, CI and pure merge; package_exit stays false until then"
       }
     }
   }
