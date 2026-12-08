@@ -62,7 +62,8 @@
 -- LOCK ORDER (K-4). api.define_attribute: bound subject -> read committed -> validation incl. Owner holds -> (no exclusive barrier: a typed
 --   registry definition changes no authority, policy version, support or tenant state; the SHARED barrier is taken inside the authority
 --   proof) -> api._mint_scoped (exact-scope grant, R-08 OFF; writes the ALLOW iam.scope_decision) -> api._aud_context -> step 4 admission ->
---   key lock 'pol.attribute_schema.key:<tenant>:<key>' + replay read -> scope kind (TENANT/BUSINESS) -> scope-FREE domain lock
+--   key lock 'pol.attribute_schema.key:<tenant>:<key>' + replay read -> live effective_from (disclosed limit (j)) -> scope kind
+--   (TENANT/BUSINESS) -> scope-FREE domain lock
 --   'pol.attribute_schema:<tenant>:<entity_kind>:<attribute_key>' (every scope of one key serializes, so the one-type rule is race-free) ->
 --   occurrence, receipt, row, audit (049 lock 'aud.audit_record:<tenant>' last). api.resolve_effective_configuration: bound subject -> read
 --   committed -> validation (historical view HELD here) -> api._prove_scoped (inserts nothing) -> api._aud_context -> admission -> reads; no
@@ -90,6 +91,27 @@
 --   (h) The receipt row is inserted before the attribute row (the row's FK references it), as 054 api.enroll_device; one transaction.
 --   (i) The resolver's DETAIL-free 23503 configuration_selector_unknown is the same for an unknown id and another tenant's id (RLS and the
 --       tenant predicate hide it).
+--   (j) Disclosed deviation from design 5.3 item 4 (code review G round 1, M1): the effective_from live check (older than 5 s -> 23514
+--       effective_time_not_live) runs AFTER the key lock and replay read, not at request validation. Otherwise a client retry of a committed
+--       DefineAttribute more than 5 s after the commit (same key, same payload, same effective_from) is refused instead of answered with the
+--       original result. A new request with a backdated instant is still refused before any write (B02, A17; D07 pins the replay). Precedent:
+--       051 (replay at 406, grant_interval_not_live at 437), 054 (replay 332 -> _live_instant 347; 397 -> 410; 780 -> 784), and 050, which
+--       calls api._live_instant after its replay read. Consequence: an ungranted caller with a backdated instant now gets 42501, not 23514.
+
+-- REGISTER NOTES FOR RE-ENTRY (code review G round 1; comments only, nothing is built for them here)
+--   R-1 pol.guard_configuration_insert is extra hardening beyond the frozen design (the producer guard on the nine). Every re-entry writer
+--       for one of the eight producer-less tables must take it over under K-3 (replace it in its own reviewed migration and say so), not
+--       bypass or silently drop it.
+--   R-2 Resolve: valid_until of an INHERITED (tenant-root) winner does not reflect a BUSINESS row scheduled later at the requested scope,
+--       which will take over at its effective_from. Design gap; to be settled at re-entry of the resolver's later views.
+--   R-3 The six single-column T/466 FKs to platform tables (pro_profile_version_id, sas_activation_policy_version_id, sas_plan_version_id,
+--       sas_resource_budget_id, sas_resource_mode_history_id, sas_tenant_class_history_id: no tenant_id in the key) are declared, but their
+--       columns are CHECK NULL today (disclosed limit (g)), so they constrain nothing yet. Recheck each target and the missing tenant binding
+--       at the T/466 producer re-entry.
+--   R-4 Resolve with a record_ref that names an existing row of a SIBLING scope in the same tenant returns NO_CURRENT_EFFECT, not 23503
+--       configuration_selector_unknown. It reveals only that the uuid exists in the caller's tenant (never another tenant's row).
+--   R-5 Suite G10: the "fixture source member" and "stale review" cases pass random UUIDs; the publish stub refuses at validation before any
+--       read, so these case names claim more than they test. They become real cases only at the PublishConfigurationAssignment re-entry.
 
 DO $$ BEGIN
     IF to_regprocedure('sas.resource_admission(text)') IS NULL OR to_regclass('sas.action_work_class') IS NULL
@@ -537,8 +559,6 @@ BEGIN
     -- 3. type coherence (Lead proposal)
     IF (p_precision IS NOT NULL AND p_value_type <> 'DECIMAL') OR (p_value_type = 'ENUM') <> (av IS NOT NULL) THEN
         RAISE EXCEPTION 'attribute_type_incoherent' USING ERRCODE='23514'; END IF;
-    -- 4. time: not earlier than the database clock minus the 038 tolerance; later instants are scheduled versions
-    IF p_effective_from < clock_timestamp() - interval '5 seconds' THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
     params := jsonb_build_object('entity_kind',p_entity_kind,'attribute_key',p_key,'value_type',p_value_type,'scope_id',p_scope::text,'sensitivity',p_sensitivity)
               || CASE WHEN av IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('allowed_values',to_jsonb(av)) END
               || CASE WHEN p_precision IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('precision',p_precision) END;
@@ -560,6 +580,9 @@ BEGIN
             true;
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
+    -- time (design 5.3 item 4, moved after the replay: disclosed limit (j)): not earlier than the database clock minus the 038 tolerance;
+    -- later instants are scheduled versions
+    IF p_effective_from < clock_timestamp() - interval '5 seconds' THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
     -- scope kind (read after authority: leaks nothing to an unauthorized caller)
     SELECT r.scope_kind INTO kind FROM iam.scope_registry r WHERE r.tenant_id=p_tenant AND r.id=p_scope;
     IF kind IS NULL OR kind NOT IN ('TENANT','BUSINESS') THEN RAISE EXCEPTION 'attribute_scope_kind_not_allowed' USING ERRCODE='23514'; END IF;
