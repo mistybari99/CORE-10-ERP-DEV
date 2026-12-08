@@ -19,8 +19,8 @@
 //                 tenant-administrator decision; C3 the resume payload hash ignores the order of the reconciliation set.
 //                 Probes that the pre-fix code would ACCEPT run inside rolled-back transactions, so the run continues on both versions.
 // FIXTURES. Native wherever a writer exists, every guard on: route policy, D1 configuration, GrantSupport, the INDEPENDENT tenant (044 lane,
-// platform review, ProvisionTenant), the FREE plan (PublishPlatformPlan), the approvals of its subscription transitions (independent), the
-// synthetic root and platform grants (M039 harness). NON-NATIVE rows, each disclosed where it is written:
+// platform review, ProvisionTenant), the FREE plan (PublishPlatformPlan) and its subscription (TransitionPlatformSubscription with independent
+// approvals), the synthetic root and platform grants (M039 harness). NON-NATIVE rows, each disclosed where it is written:
 //   N-1 tenant B's OWNED_EMPIRE class row, its certified portfolio and portfolio membership: no writer produces a portfolio membership
 //       (owned-provisioning-postgres.mjs seeds the same rows the same way); written with session_replication_role=replica, every reference
 //       real (registrar and reviewer grants are native synthetic platform grants of B, the class row cites an APPROVE decision of B), so the
@@ -29,10 +29,6 @@
 //   N-3 the end of B's portfolio membership, inside a transaction that is rolled back: no writer ends a membership; replica;
 //   N-4 tenant L, a tenant row in state SUSPENDED with no history (the shape of a tenant suspended before 045): 045 refuses to create a
 //       tenant SUSPENDED (review fix C1) and no writer produces the pre-045 shape; written with session_replication_role=replica.
-//   N-5 (M056, MC04 Q-E2) tenant A's subscriptions SA1 (ACTIVE, then CANCELLED) and SA2 (ACTIVE short term): TransitionPlatformSubscription is
-//       HELD 55000 at its approval consumer, so each approved call is recorded HELD and the rows it would have written (subscription, term,
-//       PLAN entitlements; never a subscription_transition) are written by fixtureSubscription / fixtureCutOver (tests/b02-synthetic-harness.mjs),
-//       replica, citing the APPROVE decision of that approval; 044's platform renewal (api.renew_platform_subscription) stays native.
 // Every successful resume uses its own review, registered after the suspension it lifts (review fix S1).
 // SYNTHETIC principals, tenants and evidence in throwaway databases. Usage:
 //   node tests/b02-tenant-suspension-postgres.mjs local <unix-socket-dir> <armed-database> <plain-database>
@@ -44,7 +40,7 @@ import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {createApprovalSettingsService} from '../src/approval-settings.ts';
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../src/restricted-runtime-postgres.ts';
 import {seedPlan,world,DAY} from './lib-settings-flow.mjs';
-import {supportHarness,fixtureSubscription,fixtureCutOver} from './b02-synthetic-harness.mjs';
+import {supportHarness} from './b02-synthetic-harness.mjs';
 import {syntheticRoot,ceremonyRoot,platformGrant} from './lib-synthetic-root.mjs';
 
 const [mode,socketDir,database,plainDatabase]=process.argv.slice(2);
@@ -79,7 +75,7 @@ const results={};
 // The pinned receipt (observed on a throwaway PostgreSQL container, 001-045 with the review fixes on 99b44e3): every branch and refusal, exact
 // SQLSTATE and text.
 const EXPECTED={
-  "fixture":{"A_class": "INDEPENDENT", "B_class": "OWNED_EMPIRE", "X_class": null, "A_subscription_transition": "55000:HELD: effect_basis_not_native", "A_subscription": "ACTIVE", "marker_live": true},
+  "fixture":{"A_class": "INDEPENDENT", "B_class": "OWNED_EMPIRE", "X_class": null, "A_subscription": "ACTIVE", "marker_live": true},
   "roles":{"new_security_definer_outside_api": 0, "api_definer_owned_pinned": 7, "app_writer_executable": "platform_suspend_tenant,resume_tenant,suspend_tenant", "app_reader_executable": 0, "public_execute": 0, "forced_rls": true, "app_table_privileges": 0, "app_update_tenant": false, "writer_reads_history": "42501:permission denied for schema sas", "writer_calls_transition": "42501:permission denied for function _tenant_transition", "writer_calls_revoke": "42501:permission denied for function _revoke_support", "writer_calls_actor": "42501:permission denied for function _platform_tenant_actor"},
   "baseline":{"A_s1_terminal": "ACTIVE_GRANT", "A_s2_reversible": "ACTIVE_GRANT", "B_s3_reversible": "ACTIVE_GRANT", "B_s4_legacy": "ACTIVE_GRANT", "X_s5_terminal": "ACTIVE_GRANT"},
   "platform_refusals":{"tenant_member_without_platform_grant": "42501:platform_authority_not_current", "tenant_owner_without_platform_grant": "42501:platform_authority_not_current", "root_principal_holding_grant": "42501:platform_authority_not_current", "resume_only_grant": "42501:platform_authority_not_current", "unknown_subject": "42501:platform_authority_not_current", "null_tenant": "42501:platform_authority_not_current", "nonexistent_tenant": "23503:tenant_not_found", "owned_tenant_held": "55000:HELD: an owned tenant has no commercial suspension; its separate explicit security/operational hold has no contract", "unresolved_class_held": "55000:HELD: tenant class is not resolved; commercial suspension needs a current INDEPENDENT class", "missing_reason": "23514:tenant_suspension_reason_required", "foreign_policy": "23503:tenant_suspension_policy_not_in_force", "absent_policy": "23503:tenant_suspension_policy_not_in_force", "stale_version": "23514:tenant_version_conflict", "backdated": "23514:effective_time_not_live", "future_dated": "23514:effective_time_not_live", "invalid_key": "23514:idempotency_key_invalid", "nothing_written": true},
@@ -92,8 +88,8 @@ const EXPECTED={
   "marker_death":{"live_marker": "dead", "resume_owned": "42501:platform_authority_not_current", "platform_suspend_independent": "42501:platform_authority_not_current", "tenant_branch_unaffected": "SUSPENDED_THEN_ROLLED_BACK", "live_again": true, "A_after": "ACTIVE"},
   "unresolved_class":{"tenant_admin_suspend": "55000:HELD: tenant class is not resolved; a suspension needs a current class to be resumable", "nothing_written": "ACTIVE:null:0"},
   "no_history_suspension":{"resume_writer": "55000:HELD: this suspension has no admitted resolution path", "forged_resume_event": "23514:tenant_lifecycle_basis_not_resumable", "superuser_flip": "23514:tenant_suspension_changes_only_through_its_lifecycle", "state": "SUSPENDED"},
-  "lapsed_term":{"A_state": "ACTIVE", "cancel": "55000:HELD: effect_basis_not_native", "short_term": "55000:HELD: effect_basis_not_native", "suspend": {"state": "SUSPENDED", "version": 6, "evidence": 0, "effects": 0, "replayed": false}, "own_administrators_cannot_renew": "42501:authority held", "term_state_now": "EXPIRED", "resume_after_lapse": "23514:tenant_entitlement_not_current", "cancelled_state_now": "CANCELLED", "platform_renewal_of_cancelled": "23514:platform_renewal_refused_for_a_cancelled_or_suspended_subscription", "platform_renewal": {"state": "ACTIVE", "renewal_kind": "LAPSED", "effects": 2, "replayed": false}, "tenant_still_suspended": "SUSPENDED", "resume_after_platform_renewal": {"state": "ACTIVE", "version": 7, "evidence": 2, "effects": 0, "replayed": false}, "resume_basis_is_renewed_term": true, "A_final": "ACTIVE:SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME"},
-  "integrity":{"superuser_flip_into_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle", "superuser_flip_out_of_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle", "superuser_flip_same_version": "23514:tenant_suspension_changes_only_through_its_lifecycle", "superuser_suspended_to_closed": "23514:tenant_suspension_changes_only_through_its_lifecycle", "definer_flip": "23514:tenant_suspension_changes_only_through_its_lifecycle", "definer_other_state": "42501:new row violates row-level security policy for table \"tenant\"", "history_update": "23514:tenant_lifecycle identity is immutable", "history_delete": "23514:tenant_lifecycle identity is immutable", "history_truncate": "23514:tenant_lifecycle identity is immutable", "forged_tenant_event_without_own_decision": "23514:tenant lifecycle event requires the actor's own SuspendTenant decision at the tenant root", "forged_platform_event_wrong_capability": "23514:tenant lifecycle event requires a current live synthetic platform grant for the exact capability and scope", "forged_commercial_of_owned_class": "23514:new row for relation \"tenant_lifecycle\" violates check constraint \"tenant_lifecycle_branch\"", "forged_resume_self_reviewed": "23514:tenant_resume_review_not_independent", "forged_tenant_suspended_revocation": "23514:support_revocation_cause_mismatch", "tenant_suspended_without_setting": "23514:support_revocation_cause_mismatch", "consent_withdrawn_without_decision": "23514:new row for relation \"support_revocation\" violates check constraint \"support_revocation_authority\"", "tenant_cause_through_site_helper": "23514:support_revocation_cause_invalid", "histories": {"A": "SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME", "B": "SUSPEND,RESUME,SUSPEND", "X": null}, "revocations": {"A": 2, "B": 1, "X": 0}, "memberships_untouched": true, "plan_entitlements_only_from_044": false, "plan_entitlements_not_from_044_are_m056_fixtures": true, "other_tenant_untouched": "ACTIVE:ACTIVE_GRANT"},
+  "lapsed_term":{"A_state": "ACTIVE", "cancel": "CANCELLED", "short_term": "ACTIVE", "suspend": {"state": "SUSPENDED", "version": 6, "evidence": 0, "effects": 0, "replayed": false}, "own_administrators_cannot_renew": "42501:authority held", "term_state_now": "EXPIRED", "resume_after_lapse": "23514:tenant_entitlement_not_current", "cancelled_state_now": "CANCELLED", "platform_renewal_of_cancelled": "23514:platform_renewal_refused_for_a_cancelled_or_suspended_subscription", "platform_renewal": {"state": "ACTIVE", "renewal_kind": "LAPSED", "effects": 2, "replayed": false}, "tenant_still_suspended": "SUSPENDED", "resume_after_platform_renewal": {"state": "ACTIVE", "version": 7, "evidence": 2, "effects": 0, "replayed": false}, "resume_basis_is_renewed_term": true, "A_final": "ACTIVE:SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME"},
+  "integrity":{"superuser_flip_into_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle", "superuser_flip_out_of_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle", "superuser_flip_same_version": "23514:tenant_suspension_changes_only_through_its_lifecycle", "superuser_suspended_to_closed": "23514:tenant_suspension_changes_only_through_its_lifecycle", "definer_flip": "23514:tenant_suspension_changes_only_through_its_lifecycle", "definer_other_state": "42501:new row violates row-level security policy for table \"tenant\"", "history_update": "23514:tenant_lifecycle identity is immutable", "history_delete": "23514:tenant_lifecycle identity is immutable", "history_truncate": "23514:tenant_lifecycle identity is immutable", "forged_tenant_event_without_own_decision": "23514:tenant lifecycle event requires the actor's own SuspendTenant decision at the tenant root", "forged_platform_event_wrong_capability": "23514:tenant lifecycle event requires a current live synthetic platform grant for the exact capability and scope", "forged_commercial_of_owned_class": "23514:new row for relation \"tenant_lifecycle\" violates check constraint \"tenant_lifecycle_branch\"", "forged_resume_self_reviewed": "23514:tenant_resume_review_not_independent", "forged_tenant_suspended_revocation": "23514:support_revocation_cause_mismatch", "tenant_suspended_without_setting": "23514:support_revocation_cause_mismatch", "consent_withdrawn_without_decision": "23514:new row for relation \"support_revocation\" violates check constraint \"support_revocation_authority\"", "tenant_cause_through_site_helper": "23514:support_revocation_cause_invalid", "histories": {"A": "SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME", "B": "SUSPEND,RESUME,SUSPEND", "X": null}, "revocations": {"A": 2, "B": 1, "X": 0}, "memberships_untouched": true, "plan_entitlements_only_from_044": true, "other_tenant_untouched": "ACTIVE:ACTIVE_GRANT"},
   "review_fixes":{"s1_review_older_than_suspension": "23514:tenant_resume_review_not_fresh", "s1_review_is_a_reconciliation": "23514:tenant_resume_review_is_a_reconciliation", "c3_replay_reordered_reconciliations": {"state": "ACTIVE", "version": 3, "evidence": 3, "effects": 0, "replayed": true}, "c3_stored_set_sorted": true, "c2_decision_reused_by_forged_event": "23505:duplicate key value violates unique constraint \"tenant_lifecycle_decision_once\"", "s1_review_already_used": "23505:tenant_resume_review_already_used", "s3_tenant_admin_suspend_of_unclassified": "55000:HELD: tenant class is not resolved; a suspension needs a current class to be resumable", "c1_tenant_created_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle", "s2": {"suspend_1": "SUSPENDED", "renewal_first_resume_wait": "advisory", "renewal_first_renewal": "CONTINUE:ACTIVE", "renewal_first_resume": "ACTIVE", "renewal_first_completion_order": "renewal,resume", "suspend_2": "SUSPENDED", "resume_first_renewal_wait": "advisory", "resume_first_resume": "ACTIVE", "resume_first_renewal": "55000:HELD: the platform renewal branch serves only a SUSPENDED tenant; an ACTIVE tenant renews through TransitionPlatformSubscription", "renewals_recorded": "ts-renew-s2a", "A_final": "ACTIVE:SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME"}, "m1_owner_version_rewind_relift": "23514:tenant_version_must_advance_by_one", "m1_definer_version_rewind_relift": "23514:tenant_version_must_advance_by_one", "m1_owner_version_jump": "23514:tenant_version_must_advance_by_one", "m1_definer_version_rewind": "23514:tenant_version_must_advance_by_one", "m1_B_unchanged": "SUSPENDED:v4"},
   "plain":{"no_live_marker": true, "no_root": "42501:platform_authority_not_current", "root_classification": "OPERATIONAL", "operational_grants_classified": "OPERATIONAL,OPERATIONAL", "operational_root_platform_suspend": "42501:platform_authority_not_current", "operational_root_no_grant": "42501:platform_authority_not_current", "operational_tenant_grant_resume": "42501:platform_authority_not_current", "lifecycle_rows": 0}
 };
@@ -154,17 +150,11 @@ async function approve(digest){
 const tps=(o,ap,key)=>w`SELECT * FROM api.transition_platform_subscription(${S('buyer')},${A.T}::uuid,${A.R}::uuid,${o.sub}::uuid,${o.tr},${FREE}::uuid,${o.start}::timestamptz,
   ${o.end}::timestamptz,${ap.review}::uuid,${ap.policy}::uuid,${o.ver}::bigint,NULL::uuid,NULL::timestamptz,${key})`;
 // the term starts (live(), 50 ms back) safely after the provisioning, plan publication and earlier term it follows, also on a fast runner
-// M056 (MC04 Q-E2): TransitionPlatformSubscription is HELD 55000 at its approval consumer (the request payload is not an effect basis), so
-// subscribe() records the HELD refusal of the real, approved call and returns its approval and start; this suite's later UNRELATED tests
-// (platform suspension, ResumeTenant SUBSCRIPTION_TERM basis, lapse and platform renewal) stand on DISCLOSED NON-NATIVE fixture rows written
-// by fixtureSubscription / fixtureCutOver (tests/b02-synthetic-harness.mjs: superuser, triggers off, the rows the writer would have written,
-// no subscription_transition) under the same approval.
-const subscribe=async(o,key)=>{const ap=await approve(await subDigest(o));await sleep(300);const start=live();
-  return {held:await refusal(()=>tps({...o,start},ap,key)),ap,start};};
+const subscribe=async(o,key)=>{const ap=await approve(await subDigest(o));await sleep(300);return (await tps({...o,start:live()},ap,key))[0];};
 const SA1=uuid(),END1=new Date(Date.now()+30*DAY);
 const act1=await subscribe({sub:SA1,tr:'ACTIVATE_FREE',end:END1,ver:0},'ts-sub-a1');
-assert.equal(act1.held,'55000:HELD: effect_basis_not_native');
-const TERM_A1=(await fixtureSubscription(admin,{tenant:A.T,scope:A.R,sub:SA1,plan:FREE,start:act1.start,end:END1,review:act1.ap.review})).term;
+assert.equal(act1.state,'ACTIVE');
+const TERM_A1=act1.effect_refs[0];                                  // the term history row is the first effect (044)
 
 // ---- tenant B: OWNED_EMPIRE. NON-NATIVE N-1 (disclosed above): class row, certified portfolio and membership, triggers off. ----
 const PORTFOLIO=uuid(),MEMBERSHIP=uuid(),LEGACY=uuid();
@@ -187,8 +177,7 @@ await admin.begin(async tx=>{
 });
 fx.B.g.legacy=LEGACY;
 const cls=async n=>(await admin`SELECT sas.current_tenant_class(${T[n].T}::uuid,clock_timestamp()) c`)[0].c;
-results.fixture={A_class:await cls('A'),B_class:await cls('B'),X_class:await cls('X'),A_subscription_transition:act1.held,
-  A_subscription:(await admin`SELECT state FROM sas.platform_subscription WHERE tenant_id=${A.T} AND id=${SA1}`)[0].state,marker_live:true};
+results.fixture={A_class:await cls('A'),B_class:await cls('B'),X_class:await cls('X'),A_subscription:act1.state,marker_live:true};
 
 // ---- probe helpers ----
 const ver=async n=>Number((await admin`SELECT version FROM sas.tenant WHERE id=${T[n].T}`)[0].version);
@@ -489,12 +478,9 @@ results.no_history_suspension=nh;
 // =================== lapsed term: a suspended INDEPENDENT tenant whose term lapsed (needs the final 044's platform renewal branch) ===================
 const lt={};
 lt.A_state=await state('A');
-// M056: both HELD at the consumer; the cancellation and the short term are then the disclosed fixtures under the same approvals
-const cA1=await subscribe({sub:SA1,tr:'CANCEL',end:END1,ver:1},'ts-sub-a1-cancel');lt.cancel=cA1.held;
-await fixtureCutOver(admin,{tenant:A.T,sub:SA1,cut:cA1.start,state:'CANCELLED',review:cA1.ap.review});
+lt.cancel=(await subscribe({sub:SA1,tr:'CANCEL',end:END1,ver:1},'ts-sub-a1-cancel')).state;
 const SA2=uuid(),END2=new Date(Math.ceil((Date.now()+9000)/1000)*1000);
-const aA2=await subscribe({sub:SA2,tr:'ACTIVATE_FREE',end:END2,ver:0},'ts-sub-a2');lt.short_term=aA2.held;
-await fixtureSubscription(admin,{tenant:A.T,scope:A.R,sub:SA2,plan:FREE,start:aA2.start,end:END2,review:aA2.ap.review});
+lt.short_term=(await subscribe({sub:SA2,tr:'ACTIVATE_FREE',end:END2,ver:0},'ts-sub-a2')).state;
 await settle();
 lt.suspend=shape((await psus('psusp','A',{reason:'term ending',v:await ver('A'),key:'ts-p-3'}))[0]);
 fx.A.review=await freshReview('A','ts-a-review-r3');
@@ -627,11 +613,6 @@ ig.memberships_untouched=(await admin`SELECT bool_and(state='ACTIVE') ok FROM ia
 ig.plan_entitlements_only_from_044=(await admin`SELECT bool_and(EXISTS (SELECT FROM sas.subscription_transition t WHERE t.tenant_id=e.tenant_id AND t.effect_refs @> jsonb_build_array(jsonb_build_object('kind','sas.entitlement','id',e.id::text)))
   OR EXISTS (SELECT FROM sas.platform_subscription_renewal r WHERE r.tenant_id=e.tenant_id AND r.effect_refs @> jsonb_build_array(jsonb_build_object('kind','sas.entitlement','id',e.id::text)))) ok
   FROM sas.entitlement e WHERE e.tenant_id=${A.T} AND e.entitlement_source='PLAN'`)[0].ok;
-// M056: the PLAN entitlements no recorded transition or renewal produced are exactly the disclosed fixtures (above)
-ig.plan_entitlements_not_from_044_are_m056_fixtures=(await admin`SELECT bool_and(e.reason='fixture: TransitionPlatformSubscription HELD (M056)') ok
-  FROM sas.entitlement e WHERE e.tenant_id=${A.T} AND e.entitlement_source='PLAN'
-   AND NOT EXISTS (SELECT FROM sas.subscription_transition t WHERE t.tenant_id=e.tenant_id AND t.effect_refs @> jsonb_build_array(jsonb_build_object('kind','sas.entitlement','id',e.id::text)))
-   AND NOT EXISTS (SELECT FROM sas.platform_subscription_renewal r WHERE r.tenant_id=e.tenant_id AND r.effect_refs @> jsonb_build_array(jsonb_build_object('kind','sas.entitlement','id',e.id::text)))`)[0].ok;
 ig.other_tenant_untouched=`${await state('X')}:${await acc('s5','X')}`;
 results.integrity=ig;
 results.review_fixes=rf;
