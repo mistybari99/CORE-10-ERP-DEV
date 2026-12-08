@@ -4304,7 +4304,10 @@ def _k3_self_test():
     replace_old_a_in_050 = add(50, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 3 $$;')
     handover_accepted = {'handover_d_to_b': (replace_old_a_in_050, handover('D', 'B'))}
     handover_refused = {
-        'handover_backward': (replace_old_a_in_050, handover('B', 'D')),
+        # both B and D list the function, so only the slice order refuses a later-to-earlier entry (review F round 1, M1)
+        'handover_backward': (replace_old_a_in_050, lambda k: (k['may_replace']['B'].append('api.old_a'), handover('B', 'D')(k))),
+        # three slices list the function and the entry names two of them: still refused (a handover has exactly two owners)
+        'handover_three_owners': (replace_old_a_in_050, lambda k: (handover('D', 'B')(k), k['may_replace']['E'].append('api.old_a'))),
         'handover_unlisted_from': (replace_old_a_in_050, handover('E', 'B')),
         'handover_no_reason': (replace_old_a_in_050, handover('D', 'B', reason='')),
         'handover_unknown_slice': (replace_old_a_in_050, lambda k: (handover('D', 'B')(k), k['handover']['api.old_a'].__setitem__('to', 'Z'))),
