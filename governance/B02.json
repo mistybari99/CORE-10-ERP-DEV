@@ -736,7 +736,14 @@
         "Q-E2": {
           "ruling": "REJECT option (b): a caller-supplied amount, even capped, is not an effect basis. Option (a): with no real native effect-basis producer and no exact qualified approval/apply basis, HELD 55000 before any effect or committed receipt; (c) only where the single owning writer derives amount, currency and digest server-side from durable native facts in its locked transaction.",
           "repo_state_at_288fdca": "NOT YET MET: api.enforce_effect (035; K-3 owner E 052, merged) is still callable by c10_app_writer with a caller-supplied amount and can return PERMITTED_BELOW_THRESHOLD. Existing remediation, quorum and enforcement tests that expect ALLOW from a caller amount must prove HELD instead.",
-          "next": "Lead prepares the exact delta (inventory, classification, SQL, test flips, fail-first tests from the ruling's list). It changes a merged slice-E function, so it needs a forward migration: a migration number beyond 055 or a K-3 handover is an Owner decision (standing rule; the ruling repeats that bounded approval comes first). No H3 PASS for the affected path until then."
+          "next": "Lead prepares the exact delta (inventory, classification, SQL, test flips, fail-first tests from the ruling's list). It changes a merged slice-E function, so it needs a forward migration: a migration number beyond 055 or a K-3 handover is an Owner decision (standing rule; the ruling repeats that bounded approval comes first). No H3 PASS for the affected path until then.",
+          "part_b_ruling": {
+            "record": "CORE10 MC04 ruling Q-E2 Part B and support-table review | 2026-12-08 12:06 Asia/Dhaka (Drive doc 1sJCr8kO1ZGk2Jmjp7zSbxNW1HjFLXP7XW2OAin5c6QI). Recorded by the Lead; the source is the Drive document.",
+            "disposition": "ACCEPT conditional",
+            "conditions": "O-2 native basis = the exact digest-bound, published, immutable sas.plan_version price and currency (FREE 0; PROPOSE_PAID the PAID_CANDIDATE declared price), never monthly_cost, payload, caller amount, rounding or fallback; O-3 same-tenant binding of tenant, subscription, expected version, transition and exact plan version under the existing locks, cross-tenant or unpublished sources fail closed, exception only for this P6 binding; O-8 canonical decimal up to 6 fractional digits (trim_scale drops trailing zeros only), 7-8 fractional or more than 18 integer digits C1E01 INPUT_INVALID, exact currency; private consumer with no app EXECUTE; one transaction; K-3 handover H -> Q of api.transition_platform_subscription",
+            "repo_state": "Implemented in migration 056 (Part B: api._consume_native_effect_approval, api.transition_platform_subscription) with fail-first tests in tests/b02-effect-basis-postgres.mjs; K-3 handover H -> Q recorded under thread_contracts.K-3.handover.",
+            "support_tables": "The 34 support-table rulings of the same document are design-only (no repository work) and are carried to the B02 exit packet."
+          }
         },
         "Q-E3": {
           "ruling": "ACCEPT-MODIFIED: the one typed CR-B02-REQUEST-LIFECYCLE-E/adopt.v1 branch in ops.command_receipt (no second receipt table); effect refs and result only from the actual owning native writer, atomic with the receipt, consumption, ADOPTED state and audit.",
@@ -3838,6 +3845,11 @@
           "from": "E",
           "to": "Q",
           "reason": "Owner decision 2026-12-08 (owner_decision_b02_exit_path_2026_12_08, ka): the MC04 Q-E2 delta goes into migration 056 (slice Q) after E (052) merged"
+        },
+        "api.transition_platform_subscription": {
+          "from": "H",
+          "to": "Q",
+          "reason": "Lead-approved exact K-3 handover 2026-12-08 under the MC04 Q-E2 Part B ruling (ACCEPT conditional, Drive doc 1sJCr8kO1ZGk2Jmjp7zSbxNW1HjFLXP7XW2OAin5c6QI): H (054) merged first; migration 056 (slice Q) replaces this one function so the writer derives its effect basis (plan price and currency) and consumes the approval through api._consume_native_effect_approval"
         }
       },
       "may_replace": {
@@ -3895,7 +3907,8 @@
         "G": [],
         "Q": [
           "api.enforce_effect",
-          "api._consume_effect_approval"
+          "api._consume_effect_approval",
+          "api.transition_platform_subscription"
         ]
       }
     },
