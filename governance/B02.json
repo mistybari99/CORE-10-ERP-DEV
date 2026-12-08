@@ -708,6 +708,24 @@
       "mc04_questions": "Q-E1, Q-E2, Q-E3 and Q-H1 went to MC04 (ChatGPT); H and G did not wait for them (Owner condition 2). Rulings arrived 2026-12-08 10:14 Asia/Dhaka: foundation_closure_register.mc04_rulings_2026_12_08.",
       "not_authorized": "Protected DEV, deploy, B03 admission, real root, paid resources, credentials or schedules: none."
     },
+    "owner_decision_b02_exit_path_2026_12_08": {
+      "record": "Owner instruction 2026-12-08 (B02 exit final path), recorded verbatim by the Lead (sha256 d2760d233a8fde74d79d59d5ff42462590a1413d04d1a2b8133c652b94c1181d of the UTF-8 text without a trailing newline)",
+      "owner_verbatim": "B02 exit-এর চূড়ান্ত পথ। এর বাইরে নতুন কাজ বা পূর্ণ review নয়; একসাথে যতটা সম্ভব চালাও।\n\nOwner-এর দুটো সিদ্ধান্ত (verbatim রেকর্ড করো):\n(ক) Q-E2-এর delta যাবে নতুন একটা migration 056 আর তার নিজের suite-এ। এই দুটো ফাইলের নাম তুমি ঠিক করবে, রেকর্ড করবে, আর CI allow-list-এ শুধু এই দুটো যোগ হবে। G (055) অপরিবর্তিত থাকবে।\n(খ) F5 (OWNED_EMPIRE security/operational hold) B02 exit-এ HELD থাকবে। re-entry: প্রথম owned-tenant hold/resume বা আসল operational activation-এর আগে, যেটা আগে আসে (MC04 Q-H1 রায় অনুযায়ী)।\n\nকাজ:\n১. G (055): independent review → exact-head CI → merge। কিছু যোগ করবে না।\n২. Q-E2 (056): Part A এখনই, failing-first; একবার independent review, তারপর exact-head CI, তারপর merge। Part B (subscription-এর basis) শুধু MC04 O-2/O-3 ACCEPT করলে; REJECT করলে Part A একাই যাবে আর subscription transition HELD হবে।\n৩. Exit রেকর্ড, এক commit-এ: governance/B02.json package_gate.exit-এ ৯টা exit_gate_evidence (b02-exit-postgres.mjs সহ বিদ্যমান suite), ৮টা workflow, আর ৭৪টা held_reentry (fixed state, reason, re_entry); downstream_admission_preconditions-এর ২২টা gate-A record-এর অবস্থা প্রমাণসহ (DAP-R1)। যেখানে \"HELD\" শব্দ শুধু লেখায় আছে কিন্তু আসলে HELD নয় (যেমন next_ready_task, thread_contracts), সেখানে CLOSED-এর প্রমাণ দাও অথবা লেখাটা ঠিক করো। রেকর্ডগুলোর একবার হালকা review, checklist ধরে।\n৪. শেষে `python3 tools/package_gate.py exit B02` exact head-এ PASS আর CI success হতে হবে। তারপর Drive-এ একটা B02 exit packet: সহজ বাংলায় B02 কী দিল, কী HELD আর কবে খুলবে; বাকি তালিকা governance/B03.json-এ বহন করার প্রস্তুতি (DAP-R2), কিন্তু B03 admission নয়। MC04-এর একবার চূড়ান্ত যাচাই, তারপর Owner-এর অনুমোদন, তারপর exit_receipt।\n\nনিয়ম: কোনো review দুই দফার বেশি নয়। নতুন Owner প্রশ্ন শুধু সত্যিকারের নতুন বড় বিষয় হলে, আর সেটাও শেষের packet-এ একসাথে। প্রতিটা merge-এর পর Drive checkpoint দেবে। Protected DEV, deploy, B03 admission বা code, আসল root, টাকা খরচ, credential বা schedule — কোনোটাই নয়।",
+      "decision_ka_qe2": {
+        "decision": "The Q-E2 delta (mc04_rulings_2026_12_08/Q-E2) goes into a new migration 056 with its own suite; the CI allow-list adds only these two files; G (055) stays unchanged.",
+        "files_named_by_lead": [
+          "migrations/056_effect_basis_hold.sql",
+          "tests/b02-effect-basis-postgres.mjs"
+        ],
+        "k3": "slice Q owns migration 056; api.enforce_effect and api._consume_effect_approval pass from E (052, merged) to Q by K-3 handover",
+        "scope": "Part A now, failing first, one independent review, exact-head CI, merge. Part B (subscription effect basis) only if MC04 accepts O-2/O-3; if rejected, Part A alone and TransitionPlatformSubscription stays HELD."
+      },
+      "decision_kha_f5": {
+        "decision": "F5 (OWNED_EMPIRE security/operational hold, FND-B02-26 / H-45-3) stays HELD at B02 exit.",
+        "reentry": "before the first owned-tenant hold/resume or real operational activation, whichever comes first (MC04 Q-H1 ruling)"
+      },
+      "not_authorized": "Protected DEV, deploy, B03 admission or code, real root, paid resources, credentials or schedules: none. No review beyond two rounds; any new Owner question only in the final exit packet."
+    },
     "mc04_rulings_2026_12_08": {
         "record": "MC04 bounded technical rulings, 2026-12-08 10:14 Asia/Dhaka (Drive doc 1rXInFhC9ohs5ET6yeDNuGQ9dK2WuXhzJiLzUVluhKco). Read against base 14d5a84; the rulings admit nothing (no implementation, migration allocation, B02 exit certification, package admission or new C10-DEC ID). Recorded by the Lead; the rulings are summarised, the source is the Drive document.",
         "Q-E1": {
@@ -718,7 +736,14 @@
         "Q-E2": {
           "ruling": "REJECT option (b): a caller-supplied amount, even capped, is not an effect basis. Option (a): with no real native effect-basis producer and no exact qualified approval/apply basis, HELD 55000 before any effect or committed receipt; (c) only where the single owning writer derives amount, currency and digest server-side from durable native facts in its locked transaction.",
           "repo_state_at_288fdca": "NOT YET MET: api.enforce_effect (035; K-3 owner E 052, merged) is still callable by c10_app_writer with a caller-supplied amount and can return PERMITTED_BELOW_THRESHOLD. Existing remediation, quorum and enforcement tests that expect ALLOW from a caller amount must prove HELD instead.",
-          "next": "Lead prepares the exact delta (inventory, classification, SQL, test flips, fail-first tests from the ruling's list). It changes a merged slice-E function, so it needs a forward migration: a migration number beyond 055 or a K-3 handover is an Owner decision (standing rule; the ruling repeats that bounded approval comes first). No H3 PASS for the affected path until then."
+          "next": "Lead prepares the exact delta (inventory, classification, SQL, test flips, fail-first tests from the ruling's list). It changes a merged slice-E function, so it needs a forward migration: a migration number beyond 055 or a K-3 handover is an Owner decision (standing rule; the ruling repeats that bounded approval comes first). No H3 PASS for the affected path until then.",
+          "part_b_ruling": {
+            "record": "CORE10 MC04 ruling Q-E2 Part B and support-table review | 2026-12-08 12:06 Asia/Dhaka (Drive doc 1sJCr8kO1ZGk2Jmjp7zSbxNW1HjFLXP7XW2OAin5c6QI). Recorded by the Lead; the source is the Drive document.",
+            "disposition": "ACCEPT conditional",
+            "conditions": "O-2 native basis = the exact digest-bound, published, immutable sas.plan_version price and currency (FREE 0; PROPOSE_PAID the PAID_CANDIDATE declared price), never monthly_cost, payload, caller amount, rounding or fallback; O-3 same-tenant binding of tenant, subscription, expected version, transition and exact plan version under the existing locks, cross-tenant or unpublished sources fail closed, exception only for this P6 binding; O-8 canonical decimal up to 6 fractional digits (trim_scale drops trailing zeros only), 7-8 fractional or more than 18 integer digits C1E01 INPUT_INVALID, exact currency; private consumer with no app EXECUTE; one transaction; K-3 handover H -> Q of api.transition_platform_subscription",
+            "repo_state": "Implemented in migration 056 (Part B: api._consume_native_effect_approval, api.transition_platform_subscription) with fail-first tests in tests/b02-effect-basis-postgres.mjs; K-3 handover H -> Q recorded under thread_contracts.K-3.handover.",
+            "support_tables": "The 34 support-table rulings of the same document are design-only (no repository work) and are carried to the B02 exit packet."
+          }
         },
         "Q-E3": {
           "ruling": "ACCEPT-MODIFIED: the one typed CR-B02-REQUEST-LIFECYCLE-E/adopt.v1 branch in ops.command_receipt (no second receipt table); effect refs and result only from the actual owning native writer, atomic with the receipt, consumption, ADOPTED state and audit.",
@@ -3802,13 +3827,29 @@
         "052": "E",
         "053": "F",
         "054": "H",
-        "055": "G"
+        "055": "G",
+        "056": "Q"
       },
       "handover": {
         "pol.require_native_request": {
           "from": "E",
           "to": "F",
           "reason": "Lead amendment 2026-12-08: E (052) merged first (PR #27, a02ab6a); slice F (053) continues the same function in number order for FND-B02-20 (RegisterRuleDefinition must not be forced to the APPROVAL family). A function keeps one owner otherwise; two owners are refused without this entry (tools/b02_gates.py _k3_owner_sets, self-test handover cases)."
+        },
+        "api.enforce_effect": {
+          "from": "E",
+          "to": "Q",
+          "reason": "Owner decision 2026-12-08 (owner_decision_b02_exit_path_2026_12_08, ka): the MC04 Q-E2 delta goes into migration 056 (slice Q) after E (052) merged"
+        },
+        "api._consume_effect_approval": {
+          "from": "E",
+          "to": "Q",
+          "reason": "Owner decision 2026-12-08 (owner_decision_b02_exit_path_2026_12_08, ka): the MC04 Q-E2 delta goes into migration 056 (slice Q) after E (052) merged"
+        },
+        "api.transition_platform_subscription": {
+          "from": "H",
+          "to": "Q",
+          "reason": "Lead-approved exact K-3 handover 2026-12-08 under the MC04 Q-E2 Part B ruling (ACCEPT conditional, Drive doc 1sJCr8kO1ZGk2Jmjp7zSbxNW1HjFLXP7XW2OAin5c6QI): H (054) merged first; migration 056 (slice Q) replaces this one function so the writer derives its effect basis (plan price and currency) and consumes the approval through api._consume_native_effect_approval"
         }
       },
       "may_replace": {
@@ -3863,7 +3904,12 @@
           "api.consent_platform_support",
           "api.withdraw_platform_support_consent"
         ],
-        "G": []
+        "G": [],
+        "Q": [
+          "api.enforce_effect",
+          "api._consume_effect_approval",
+          "api.transition_platform_subscription"
+        ]
       }
     },
     "K-4": {

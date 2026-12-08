@@ -222,7 +222,7 @@ await section('request',async rq=>{
   rq.nothing_written_by_refusals=(await admin`SELECT count(*)::int n FROM pol.action_request WHERE tenant_id=${A.T} AND action_key<>${NOTE} AND payload->>'family_key'='NONMONETARY_REQUEST'`)[0].n;
   // DB guard (every writer): the typed family is exact; an amount, a blank reason or an untyped NONMONETARY payload is refused.
   const direct=(payload,tx)=>tx`INSERT INTO pol.action_request (id,tenant_id,version,created_at,updated_at,scope_id,action_key,payload_hash,payload,requested_by,occurrence_id,state)
-    VALUES (${uuid()},${A.T},1,clock_timestamp(),clock_timestamp(),${A.R},${NOTE},${H0},${tx.json(payload)},${P.req},NULL,'SUBMITTED')`.then(()=>'OK');
+    VALUES (${uuid()},${A.T},1,statement_timestamp(),statement_timestamp(),${A.R},${NOTE},${H0},${tx.json(payload)},${P.req},NULL,'SUBMITTED')`.then(()=>'OK');
   const base={family_key:'NONMONETARY_REQUEST',action_key:NOTE,requested_payload:{},reason:'synthetic',evidence_ids:[]};
   rq.owner_typed_ok=await rolledBack(tx=>direct(base,tx));
   rq.owner_typed_with_amount=await rolledBack(tx=>direct({...base,amount:'0'},tx));
@@ -283,7 +283,7 @@ await section('review',async rv=>{
       VALUES (${uuid()},${A.T},1,now(),now(),${P.req},${A.m.req},${A.R},'ReviewAction',true,'SYNTHETIC',NULL,now()-interval '1 second') RETURNING id`;
     await tx`INSERT INTO pol.review_decision (id,tenant_id,version,created_at,updated_at,request_id,reviewer_id,decision,reason,policy_version_id,genesis_route_id,stage_assignment_id,
         review_authority_decision_id,request_payload_digest,route_policy_digest,reviewed_at)
-      VALUES (${uuid()},${A.T},1,clock_timestamp(),clock_timestamp(),${r3},${P.req},'ACKNOWLEDGE','synthetic',${i3.route},NULL,${i3.stage},${d.id},${i3.h},pol.ordinary_route_digest(),clock_timestamp())`;return 'OK';});
+      VALUES (${uuid()},${A.T},1,statement_timestamp(),statement_timestamp(),${r3},${P.req},'ACKNOWLEDGE','synthetic',${i3.route},NULL,${i3.stage},${d.id},${i3.h},pol.ordinary_route_digest(),clock_timestamp())`;return 'OK';});
 });
 
 // ================================================================= transition (C/189) =================================================================
@@ -405,7 +405,7 @@ await section('adopt',async ad=>{
   const R8=(await reqAction('req')).request_id;await approve(R8);
   const receipt=(tx,o)=>tx`INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,
       contract_version,correlation_id,committed_at,result_hash,result_projection,request_ref,effect_refs,aggregate_versions)
-    VALUES (${uuid()},${A.T},1,clock_timestamp(),clock_timestamp(),${o.occ},${o.action??NOTE},${uuid()},${H0},'COMMITTED',${o.actor},${A.R},${o.contract??'CR-B02-REQUEST-LIFECYCLE-E/adopt.v1'},
+    VALUES (${uuid()},${A.T},1,statement_timestamp(),statement_timestamp(),${o.occ},${o.action??NOTE},${uuid()},${H0},'COMMITTED',${o.actor},${A.R},${o.contract??'CR-B02-REQUEST-LIFECYCLE-E/adopt.v1'},
       ${uuid()},clock_timestamp(),${H0},'{}',${o.ref},${tx.json([uuid()])},'{}') RETURNING id`.then(r=>r[0].id);
   const occ=async tx=>(await tx`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
       VALUES (${uuid()},${A.T},1,now(),now(),'synthetic','x',${H0},${P.req},now(),now(),'RECORDED') RETURNING id`)[0].id;
