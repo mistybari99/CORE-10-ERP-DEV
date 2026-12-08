@@ -1,0 +1,396 @@
+{
+ "package": "B03",
+ "status": "PRE_BUILD_ISOLATED_NOT_ADMITTED",
+ "branch": "b03/workspace",
+ "migrations_provisional": {
+  "S0": null,
+  "S1": "057",
+  "S1R": "058",
+  "S2": "059",
+  "S3a": "060",
+  "S3b": "061",
+  "S4": "062",
+  "S5": "063"
+ },
+ "suites": {
+  "S0": "tests/b03-s0-postgres.mjs",
+  "S1": "tests/b03-s1-postgres.mjs",
+  "S1R": "tests/b03-s1r-postgres.mjs",
+  "S2": "tests/b03-s2-postgres.mjs",
+  "S3a": "tests/b03-s3a-postgres.mjs",
+  "S3b": "tests/b03-s3b-postgres.mjs",
+  "S4": "tests/b03-s4-postgres.mjs",
+  "S5": "tests/b03-s5-postgres.mjs"
+ },
+ "slice_order": [
+  "S0",
+  "S1",
+  "S1R",
+  "S2",
+  "S3a",
+  "S3b",
+  "S4",
+  "S5"
+ ],
+ "actions": [
+  {
+   "source": "C/18",
+   "action_key": "RegisterItem",
+   "version": "0.4-semantic-audit-candidate",
+   "subject_kind": "NONMONETARY",
+   "slice": "S3b",
+   "writes": [
+    "mdm.item",
+    "mdm.item_variant"
+   ],
+   "work_class_candidate": "MANDATORY",
+   "locale_prefix": "b03.item",
+   "state": "SUPPORTED_AFTER_SLICE_GATE",
+   "held": [
+    "C029/AP03 item writer: tracking extension (B02) -> item/variant branch HELD until re-entry",
+    "C032 pack/variant (AP07)"
+   ]
+  },
+  {
+   "source": "C/19",
+   "action_key": "PublishConversion",
+   "version": "0.4-semantic-audit-candidate",
+   "subject_kind": "NONMONETARY",
+   "slice": "S3b",
+   "writes": [
+    "mdm.conversion"
+   ],
+   "work_class_candidate": "MANDATORY",
+   "locale_prefix": "b03.conversion",
+   "state": "SUPPORTED_AFTER_SLICE_GATE",
+   "held": []
+  },
+  {
+   "source": "C/20",
+   "action_key": "RegisterParty",
+   "version": "0.21r-held-integration-design-candidate",
+   "subject_kind": "NONMONETARY",
+   "slice": "S2",
+   "writes": [
+    "mdm.party",
+    "mdm.party_role"
+   ],
+   "work_class_candidate": "MANDATORY",
+   "locale_prefix": "b03.party",
+   "state": "SUPPORTED_BASE",
+   "held": [
+    "e21r initial-attribute branch (T437) HELD",
+    "contact_ref HELD (AP04)",
+    "franchise parents HELD (AP-01/RT2)"
+   ]
+  },
+  {
+   "source": "C/21",
+   "action_key": "StageOpening",
+   "version": "0.5-part02-e2-candidate",
+   "subject_kind": "NONMONETARY",
+   "slice": "S5",
+   "writes": [
+    "mdm.opening_batch",
+    "mdm.import_row"
+   ],
+   "work_class_candidate": "OPTIONAL",
+   "locale_prefix": "b03.opening",
+   "state": "HELD",
+   "held": [
+    "E-1 opening evidence pair absent (artifact_id NOT NULL)",
+    "C031/AP05 bulk evidence"
+   ]
+  },
+  {
+   "source": "C/22",
+   "action_key": "ApproveOpening",
+   "version": "0.4-semantic-audit-candidate",
+   "subject_kind": "MONETARY",
+   "slice": "S5",
+   "writes": [],
+   "work_class_candidate": "MANDATORY",
+   "locale_prefix": "b03.opening.approve",
+   "state": "HELD",
+   "held": [
+    "native INV/FIN posting is B04 (C035, C006 B04 part)"
+   ]
+  },
+  {
+   "source": "C/81",
+   "action_key": "CaptureOccurrence",
+   "version": "0.4-semantic-audit-candidate (selected 0.1-cp0024-r2-design-captureoccurrence for qualified scan/measurement forms only)",
+   "subject_kind": "NONMONETARY",
+   "slice": "S4",
+   "writes": [
+    "ops.occurrence",
+    "ops.command_receipt",
+    "ops.dedup_case"
+   ],
+   "work_class_candidate": "MANDATORY",
+   "locale_prefix": "b03.capture",
+   "state": "SUPPORTED_AFTER_SLICE_GATE",
+   "held": [
+    "non-empty evidence_ids HELD (E-1)",
+    "selected scan/measurement branch DENY_NO_BUILD (E-2)",
+    "C049 form reuse"
+   ]
+  },
+  {
+   "source": "C/82",
+   "action_key": "ReplayEnvelope",
+   "version": "0.8-part02-e5-semantic-design-candidate",
+   "subject_kind": "NONMONETARY",
+   "slice": "S4",
+   "writes": [
+    "ops.offline_envelope",
+    "ops.offline_dependency",
+    "ops.command_receipt"
+   ],
+   "work_class_candidate": "MANDATORY",
+   "locale_prefix": "b03.offline",
+   "state": "SUPPORTED_AFTER_SLICE_GATE",
+   "held": [
+    "targets whose native owner is not admitted refused HELD",
+    "C033/AP02 live-scope and stale replay proof"
+   ]
+  },
+  {
+   "source": "C/83",
+   "action_key": "ResolveDuplicate",
+   "version": "0.4-semantic-audit-candidate",
+   "subject_kind": "NONMONETARY",
+   "slice": "S4",
+   "writes": [
+    "ops.dedup_case"
+   ],
+   "work_class_candidate": "MANDATORY",
+   "locale_prefix": "b03.dedup",
+   "state": "SUPPORTED_AFTER_SLICE_GATE",
+   "held": [
+    "evidence-backed decisions HELD (E-1)"
+   ]
+  },
+  {
+   "source": "C/84",
+   "action_key": "PublishFormVersion",
+   "version": "0.4-semantic-audit-candidate (selected 0.1-cp0024-r2-design-publishformversion for qualified scan/measurement forms only)",
+   "subject_kind": "NONMONETARY",
+   "slice": "S4",
+   "writes": [
+    "ops.paper_form_version"
+   ],
+   "work_class_candidate": "OPTIONAL",
+   "locale_prefix": "b03.form",
+   "state": "SUPPORTED_AFTER_SLICE_GATE",
+   "held": [
+    "print-mapping branch HELD (C049/AP07)",
+    "selected branch DENY_NO_BUILD (E-2)"
+   ]
+  },
+  {
+   "source": "C/168",
+   "action_key": "PublishMasterAttribute",
+   "version": "0.4-semantic-audit-candidate",
+   "subject_kind": "NONMONETARY",
+   "slice": "S2",
+   "writes": [
+    "mdm.attribute_version"
+   ],
+   "work_class_candidate": "OPTIONAL",
+   "locale_prefix": "b03.attribute",
+   "state": "SUPPORTED_BASE",
+   "held": [
+    "e21r changed branch HELD"
+   ]
+  },
+  {
+   "source": "C/169",
+   "action_key": "RegisterBarcode",
+   "version": "0.4-semantic-audit-candidate (selected 0.2-d07-design-registerbarcode for the qualified scan scheme only)",
+   "subject_kind": "NONMONETARY",
+   "slice": "S3b",
+   "writes": [
+    "mdm.barcode_alias"
+   ],
+   "work_class_candidate": "MANDATORY",
+   "locale_prefix": "b03.barcode",
+   "state": "SUPPORTED_AFTER_SLICE_GATE",
+   "held": [
+    "selected scheme branch DENY_NO_BUILD (E-2)",
+    "pack branch HELD (C032)"
+   ]
+  },
+  {
+   "source": "C/170",
+   "action_key": "RetireMasterIdentity",
+   "version": "0.4-semantic-audit-candidate",
+   "subject_kind": "NONMONETARY",
+   "slice": "S3b",
+   "writes": [
+    "mdm.master_retirement"
+   ],
+   "work_class_candidate": "OPTIONAL",
+   "locale_prefix": "b03.retire",
+   "state": "HELD",
+   "held": [
+    "E-1 retirement evidence pair absent (evidence_id NOT NULL)"
+   ]
+  },
+  {
+   "source": "C/188",
+   "action_key": "RegisterIdentityCrosswalk",
+   "version": "0.9-part02-e7-integrated-design-candidate (write = held 0.26r-held-crosswalk)",
+   "subject_kind": "NONMONETARY",
+   "slice": "S5",
+   "writes": [
+    "mdm.identity_crosswalk",
+    "mdm.identity_crosswalk_typed_target"
+   ],
+   "work_class_candidate": "OPTIONAL",
+   "locale_prefix": "b03.crosswalk",
+   "state": "HELD",
+   "held": [
+    "held contract 0.26r; source access authorization"
+   ]
+  },
+  {
+   "source": "C/191",
+   "action_key": "RegisterPartyContact",
+   "version": "0.4-semantic-audit-candidate",
+   "subject_kind": "NONMONETARY",
+   "slice": "S2",
+   "writes": [
+    "mdm.party_contact"
+   ],
+   "work_class_candidate": "MANDATORY",
+   "locale_prefix": "b03.contact",
+   "state": "SUPPORTED_BASE",
+   "held": [
+    "consent_ref branch HELD until AP04 consent pair (E-1)"
+   ]
+  },
+  {
+   "source": "C/299",
+   "action_key": "RegisterEvidenceArtifact",
+   "version": "0.21r-recall-and-proof-design-candidate (extended held 0.24r-evidence-pair-design)",
+   "subject_kind": "NONMONETARY",
+   "slice": "S1",
+   "writes": [
+    "ops.evidence_artifact",
+    "ops.artifact_provenance",
+    "ops.artifact_typed_subject"
+   ],
+   "work_class_candidate": "MANDATORY",
+   "locale_prefix": "b03.evidence",
+   "state": "HELD_FOR_B03_PAIRS",
+   "held": [
+    "every B03 pair HELD (E-1); B02 pairs unchanged"
+   ]
+  },
+  {
+   "source": "C/301",
+   "action_key": "OpenEvidenceIntent",
+   "version": "0.11-part02-e10-design-candidate",
+   "subject_kind": "NONMONETARY",
+   "slice": "S1",
+   "writes": [
+    "ops.evidence_intent"
+   ],
+   "work_class_candidate": "OPTIONAL",
+   "locale_prefix": "b03.intent",
+   "state": "B02_KINDS_LIVE",
+   "held": [
+    "OPENING_* intent kind HELD (E-1/C009)"
+   ]
+  }
+ ],
+ "held_contracts": [
+  {
+   "name": "PrepareLegacyIdentitySourceManifest",
+   "version": "0.26r-held-legacy-manifest",
+   "slice": "S5",
+   "state": "HELD",
+   "re_entry": "explicit source access authorization; reviewed private producer; T271 legacy-manifest pair (E-1); independent review"
+  },
+  {
+   "name": "RegisterIdentityCrosswalk",
+   "version": "0.26r-held-crosswalk",
+   "slice": "S5",
+   "state": "HELD",
+   "re_entry": "legacy manifest complete; typed target enum only for kinds whose tables exist (HR/ASSET wait for B06); collision HELD; independent review"
+  },
+  {
+   "name": "RegisterEvidenceArtifact",
+   "version": "0.24r-evidence-pair-design",
+   "slice": "S1",
+   "state": "HELD",
+   "re_entry": "E-1: exact versioned pair admission per pair, non-author review, separate held admission"
+  }
+ ],
+ "settings": [
+  {
+   "id": "OD-A1",
+   "key": "b03.tracking.item_group_mode",
+   "directions": [
+    "REQUIRED",
+    "OPTIONAL",
+    "UNTRACKED"
+   ],
+   "safe_default": "UNKNOWN (tracking.dimension BLOCKED: TRACKING_MANDATORY_SOURCE_ABSENT; EnableTracking HELD in G)",
+   "consumer": "S3b item writer (tracking selector ITEM/ITEM_CLASS HELD)"
+  },
+  {
+   "id": "OD-A2",
+   "key": "b03.late_entry.closed_period",
+   "directions": [
+    "ALLOW_WITH_APPROVAL",
+    "REFUSE"
+   ],
+   "safe_default": "REFUSE (no closed-period effect in B03; approval required before any B04/B05 posting)",
+   "consumer": "S4 ReplayEnvelope / CaptureOccurrence"
+  },
+  {
+   "id": "OD-A3",
+   "key": "b03.opening.certifier",
+   "directions": [
+    "INDEPENDENT_REVIEWER_REQUIRED",
+    "SAME_ACTOR_ALLOWED"
+   ],
+   "safe_default": "INDEPENDENT_REVIEWER_REQUIRED; StageOpening HELD (E-1); ApproveOpening HELD (B04)",
+   "consumer": "S5 opening"
+  },
+  {
+   "id": "OD-A4",
+   "key": "b03.contact.consent_required",
+   "directions": [
+    "CONSENT_REQUIRED",
+    "NOT_REQUIRED_FOR_CONTRACTUAL_INTERNAL"
+   ],
+   "safe_default": "CONSENT_REQUIRED; consent_ref branch HELD; null consent_ref means no consent asserted, never opt-in",
+   "consumer": "S2 RegisterPartyContact"
+  },
+  {
+   "id": "OD-A5",
+   "key": "b03.weighed_goods.scheme",
+   "directions": [
+    "QUALIFIED_SCHEME",
+    "NONE"
+   ],
+   "safe_default": "NONE (selected scan/measurement branch DENY_NO_BUILD; parent 0.4 path only)",
+   "consumer": "S3b RegisterBarcode, S4 CaptureOccurrence"
+  },
+  {
+   "id": "OD-A6",
+   "key": "b03.offline.actions_and_paper_books",
+   "directions": [
+    "ENABLED_PER_DEVICE_ROLE_ACTION",
+    "OFF"
+   ],
+   "safe_default": "OFF (no offline action admitted without an enrolled device, live scope and an admitted target)",
+   "consumer": "S4 ReplayEnvelope, PublishFormVersion"
+  }
+ ],
+ "exit_gate": "Unknown vs measured zero and not applicable; collision rejection, paper/online dedup, stale offline authorization; no false committed receipt.",
+ "recovery_rule": "Keep sealed facts and conflict queue; revert configuration by new version; no destructive history deletion."
+}
