@@ -3169,7 +3169,7 @@ register('capability_method_postgres', [], {
               'NULL) AND (idempotency_key IS NOT NULL) AND (payload_hash IS NOT NULL)))',
  'definer_other_marker': '42501:capability_synthetic_marker_not_live',
  'definer_wrong_environment': '42501:capability_environment_identity_mismatch',
- 'grantable_rows': 36,  # 34 through 053; +2 at 054 (EnrollDevice, RevokeDevice)
+ 'grantable_rows': 39,  # 34 through 053; +2 at 054 (EnrollDevice, RevokeDevice); +3 at 055 (DefineAttribute, ResolveEffectiveConfiguration, EnableTracking)
  'replica_operational_insert': '23514:new row for relation "capability" violates check constraint "capability_platform_attestation_dependency"',
  'rows_before': 0,
  'superuser_operational_insert': '23514:new row for relation "capability" violates check constraint "capability_platform_attestation_dependency"',
