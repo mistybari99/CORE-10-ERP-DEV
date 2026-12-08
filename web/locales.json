@@ -1529,6 +1529,117 @@
    "EN": "The review does not approve this exact change.",
    "BN": "রিভিউটি ঠিক এই পরিবর্তনটি অ্যাপ্রুভ করে না।",
    "ENG_BNG": "Review-টি ঠিক এই পরিবর্তনটি Approve করে না।"
+  },
+  "b02.scope.switchContext": {
+   "type": "label",
+   "terms": [],
+   "EN": "Switch context",
+   "BN": "কনটেক্সট বদলান",
+   "ENG_BNG": "Switch Context"
+  },
+  "b02.scope.contextVersion": {
+   "type": "label",
+   "terms": [
+    "LT-VERSION"
+   ],
+   "params": {
+    "version": "count"
+   },
+   "EN": "Context version {version}",
+   "BN": "কনটেক্সট ভার্সন {version}",
+   "ENG_BNG": "Context Version {version}"
+  },
+  "b02.scope.checkAuthority": {
+   "type": "label",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "Check authority at this scope",
+   "BN": "এই স্কোপে অথরিটি যাচাই করুন",
+   "ENG_BNG": "Check Authority at this Scope"
+  },
+  "b02.scope.registerRoleKey": {
+   "type": "label",
+   "terms": [
+    "LT-REGISTER",
+    "LT-ROLE"
+   ],
+   "EN": "Register role key",
+   "BN": "রোল কী রেজিস্টার করুন",
+   "ENG_BNG": "Register Role Key"
+  },
+  "b02.scope.assignRoleKey": {
+   "type": "label",
+   "terms": [
+    "LT-ROLE"
+   ],
+   "EN": "Assign role key",
+   "BN": "রোল কী অ্যাসাইন করুন",
+   "ENG_BNG": "Assign Role Key"
+  },
+  "b02.scope.endRoleAssignment": {
+   "type": "label",
+   "terms": [
+    "LT-ROLE"
+   ],
+   "EN": "End role assignment",
+   "BN": "রোল অ্যাসাইনমেন্ট শেষ করুন",
+   "ENG_BNG": "End Role Assignment"
+  },
+  "b02.scope.notInherited": {
+   "type": "error",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "Authority at a higher level does not apply here. Ask for authority at this exact scope.",
+   "BN": "উপরের লেভেলের অথরিটি এখানে কাজ করে না। ঠিক এই স্কোপের জন্য অথরিটি চান।",
+   "ENG_BNG": "উপরের Level-এর Authority এখানে কাজ করে না। ঠিক এই Scope-এর জন্য Authority চান।"
+  },
+  "b02.scope.denied": {
+   "type": "error",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "Authority is denied at this scope or at a scope above it. A denial always wins.",
+   "BN": "এই স্কোপে বা এর উপরের কোনো স্কোপে অথরিটি নিষেধ করা আছে। নিষেধ সবসময় আগে প্রযোজ্য।",
+   "ENG_BNG": "এই Scope-এ বা এর উপরের কোনো Scope-এ Authority Deny করা আছে। Deny সবসময় আগে প্রযোজ্য।"
+  },
+  "b02.scope.inheritanceHeld": {
+   "type": "error",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "Whether authority passes down between levels is not decided yet, so only the exact scope counts.",
+   "BN": "লেভেলের মধ্যে অথরিটি নিচে যাবে কি না তা এখনো ঠিক হয়নি, তাই শুধু ঠিক এই স্কোপটাই গণ্য হয়।",
+   "ENG_BNG": "Level-এর মধ্যে Authority নিচে যাবে কি না তা এখনো ঠিক হয়নি, তাই শুধু ঠিক এই Scope-টাই গণ্য হয়।"
+  },
+  "b02.scope.roleNotEligible": {
+   "type": "error",
+   "terms": [
+    "LT-ROLE",
+    "LT-REVIEWER"
+   ],
+   "EN": "This person holds no current role at this scope, so they cannot be a reviewer here.",
+   "BN": "এই ব্যক্তির এই স্কোপে বর্তমান কোনো রোল নেই, তাই তিনি এখানে রিভিউয়ার হতে পারবেন না।",
+   "ENG_BNG": "এই ব্যক্তির এই Scope-এ বর্তমান কোনো Role নেই, তাই তিনি এখানে Reviewer হতে পারবেন না।"
+  },
+  "b02.scope.selfAssignment": {
+   "type": "error",
+   "terms": [
+    "LT-ROLE"
+   ],
+   "EN": "You cannot assign a role to yourself.",
+   "BN": "নিজেকে রোল অ্যাসাইন করা যায় না।",
+   "ENG_BNG": "নিজেকে Role Assign করা যায় না।"
+  },
+  "b02.scope.versionConflict": {
+   "type": "error",
+   "terms": [
+    "LT-VERSION"
+   ],
+   "EN": "The version changed after you opened this. Reload and try again.",
+   "BN": "আপনি খোলার পর ভার্সন বদলে গেছে। রিলোড করে আবার চেষ্টা করুন।",
+   "ENG_BNG": "আপনি খোলার পর Version বদলে গেছে। Reload করে আবার চেষ্টা করুন।"
   }
  }
 }
