@@ -5,7 +5,7 @@
 -- Sources: 01_TABLE_DESIGN_CANDIDATE.json (sha256 cae3bc34…) tables img.protected_baseline_manifest (base_tables f9662a58…), img.parity_case
 --   (base_tables 369490a0…), img.bridge_proposal (base_tables 4a416417…), img.protected_scope_binding (07E25R da44846d…), img.bridge_parity_binding
 --   (07E25R 86c67da4…), img.protected_configuration_receipt (07E25R 0b152496…), img.protected_configuration_source_member (07E25R afd4448c…).
--- Every column of the Master design is kept with its name and type. Additions and narrowings are corrections (MC-IMG-01..12), each marked
+-- Every column of the Master design is kept with its name and type. Additions and narrowings are corrections (MC-IMG-01..15), each marked
 -- "MC-IMG-nn" next to the column or constraint. FK targets are only tables that already exist in this branch.
 --
 -- Mandatory controls (never settings): FORCE RLS on every table; no PUBLIC/application privilege; inserts only by c10_definer (the api.img_*
