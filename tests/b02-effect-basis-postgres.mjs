@@ -14,13 +14,19 @@
 //                refuses with nothing written (the TS contract's own refusals keep their reason)
 //   remediation / quorum  the direct-SQL caller amount (READ COMMITTED control, REPEATABLE READ / SERIALIZABLE) and the restricted approval
 //                workflow with a policy-derived quorum: an approved request cannot manufacture an effect
-//   subscription TransitionPlatformSubscription (armed database: synthetic lane, ProvisionTenant, PublishPlatformPlan, approval route):
-//                ACTIVATE_FREE, its same-key retry and PROPOSE_PAID (understated 10 for a plan priced 100, and the true 100) HELD at the
-//                consumer; no subscription, term, entitlement, transition, enforcement or scope decision committed
+//   subscription Q-E2 Part B (MC04 ruling 2026-12-08 12:06, ACCEPT conditional): TransitionPlatformSubscription is the (c) native writer. It
+//                derives amount trim_scale(plan_version.price)::text and the plan currency from the exact, digest-bound, published plan version
+//                and consumes the approval through the PRIVATE api._consume_native_effect_approval. Native tests N1-N13 of design qe2_delta.md
+//                §4.4 on two synthetic INDEPENDENT tenants (I, J): understated / overstated amount, request and plan currency, forged, foreign,
+//                other-digest and unknown reviews, other tenant's scope and subscription, changed term end / plan / version, 0 / threshold /
+//                above threshold with mandatory approval, 6 / 7 / 8 fractional digits and trailing zeros (12.50000000 -> 12.5), same-key replay
+//                (no second consumption) and changed payload, injected rollback (the approval stays unconsumed), first-subscription no-row
+//                concurrency (same id: stale; two ids: overlap), C1E02 authority / settings in the writer's transaction, the shared authority
+//                barrier, C1E03 and revocation / settings suspension between approval and execution
 //   profile      hold_lifted_preview (acceptance:false; the SAME lift as tests/b02-profile-activation-postgres.mjs: ONLY the B-2 and B-15 CHECKs
 //                dropped and the rows no writer can produce today seeded with triggers off, at the END of this run): a first activation is
 //                unaffected (ACTIVE, 2 assignments); ActivateProfile SUPERSEDE and TransitionCapabilityAssignment PAUSE HELD with nothing written
-//   census       no PERMITTED_* enforcement row exists after the run
+//   census       no PERMITTED_BELOW_THRESHOLD row; every enforcement row is PERMITTED_WITH_APPROVAL, mandatory, of the native subscription writer
 // SYNTHETIC principals, tenants and evidence in a throwaway database. Usage (armed database: tests/lib-synthetic-root.mjs first):
 //   node tests/b02-effect-basis-postgres.mjs local <unix-socket-dir> <database>
 import assert from 'node:assert/strict';
@@ -151,12 +157,16 @@ const deny=async(who,action=ACTION,db=admin)=>{const vf=new Date(Date.now()-3*DA
 await section('roles',async r=>{
   const rows=await admin`SELECT p.proname, pg_get_function_identity_arguments(p.oid) args, pg_get_userbyid(p.proowner) owner, p.prosecdef, p.proconfig::text cfg,
       has_function_privilege('c10_app_writer',p.oid,'EXECUTE') w, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') rd, has_function_privilege('public',p.oid,'EXECUTE') pub
-    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.proname IN ('enforce_effect','_consume_effect_approval','_enforce_native_effect') ORDER BY p.proname`;
+    FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.proname IN ('enforce_effect','_consume_effect_approval','_enforce_native_effect','_consume_native_effect_approval') ORDER BY p.proname`;
   r.functions=Object.fromEntries(rows.map(x=>[x.proname,`owner=${x.owner} definer=${x.prosecdef} config=${x.cfg} app_writer=${x.w} app_reader=${x.rd} public=${x.pub}`]));
   r.native_arguments=rows.find(x=>x.proname==='_enforce_native_effect')?.args??null;
   r.native_mandatory_parameter=rows.some(x=>x.proname==='_enforce_native_effect'&&/mandatory/.test(x.args));
   r.direct_native_call=await refusal(()=>w`SELECT * FROM api._enforce_native_effect(${S('buyer')},${A.T}::uuid,${A.R}::uuid,${ACTION},'10','XTS',${sha('x')},NULL::uuid)`);
   r.direct_consume_call=await refusal(()=>w`SELECT * FROM api._consume_effect_approval(${S('buyer')},${A.T}::uuid,${A.R}::uuid,${ACTION},${uuid()}::uuid,${uuid()}::uuid,${sha('x')})`);
+  // Part B (S8/S8b/S8c): the private native consumer has no app, reader or PUBLIC EXECUTE and no mandatory-flag parameter
+  r.consume_native_arguments=rows.find(x=>x.proname==='_consume_native_effect_approval')?.args??null;
+  r.direct_consume_native_call=await refusal(()=>w`SELECT * FROM api._consume_native_effect_approval(${S('buyer')},${A.T}::uuid,${A.R}::uuid,${TPS},${uuid()}::uuid,${uuid()}::uuid,${sha('x')},'0','XTS')`);
+  r.tps_app_execute=(await admin`SELECT has_function_privilege('c10_app_writer','api.transition_platform_subscription(text,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,uuid,uuid,bigint,uuid,timestamptz,text)','EXECUTE') e`)[0].e;
   r.security_definer_outside_api=(await admin`SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace s ON s.oid=p.pronamespace WHERE p.prosecdef AND s.nspname<>'api'`)[0].n;
 });
 
@@ -180,6 +190,10 @@ await section('engine',async r=>{
   r.unknown_approval=await rolledBack(admin,tx=>engine(tx,{amount:'100',approval:uuid(),digest:dU}));
   r.other_digest=await rolledBack(admin,tx=>engine(tx,{amount:'100',approval:apU.requestId,digest:sha('engine-other')}));
   r.repeatable_read=await rolledBack(admin,async tx=>{await tx`SELECT 1`;return engine(tx,{amount:'100',approval:apU.requestId,digest:dU});},'isolation level repeatable read');
+  // O-8: canonical decimal, at most 18 integer and 6 fractional digits; no rounding, truncation or widening
+  r.integer_digits_19=await rolledBack(admin,tx=>engine(tx,{amount:'1234567890123456789',approval:apU.requestId,digest:dU}));
+  r.fraction_digits_7=await rolledBack(admin,tx=>engine(tx,{amount:'0.1234567',approval:apU.requestId,digest:dU}));
+  r.fraction_digits_8=await rolledBack(admin,tx=>engine(tx,{amount:'0.12345678',approval:apU.requestId,digest:dU}));
 });
 
 // ================= ruling: the Q-E2 negatives that apply to Part A =================
@@ -307,49 +321,168 @@ await section('remediation',async r=>{
   r.effect_approval_enforced_mandatory=await held('effect_approval_enforced_mandatory',()=>w.begin(q=>direct(q,{who:'rc',amount:'5000',digest:dg,approval:er.requestId,mandatory:true})));
 });
 
-// ================= subscription: TransitionPlatformSubscription HELD at the request-payload consumer =================
+// ================= subscription: Q-E2 Part B, TransitionPlatformSubscription as the (c) native writer (MC04 Part B ruling) =================
+// The writer derives amount = trim_scale(plan_version.price)::text and currency = plan_version.currency of the exact, digest-bound, published,
+// immutable plan version and passes them with its own digest to the PRIVATE api._consume_native_effect_approval; the approved request is only an
+// independently matching basis. N = native path (real writer, synthetic INDEPENDENT tenants I and J), design qe2_delta.md §4.4.
 await section('subscription',async r=>{
   r.armed=Boolean((await admin`SELECT foundation.live_synthetic_marker() m`)[0].m);
   const root=await syntheticRoot(admin);
   for(const [k,c] of [['laneOp','TransitionActivationLane'],['laneRev','ReviewActivationLane'],['prov','ProvisionTenant'],['provRev','ReviewTenantProvisioning'],
     ['planPub','PublishPlatformPlan'],['planRev','ReviewPlatformPlan']])await platformGrant(admin,root,{principal:P[k],capability:c});
-  const I=await world(admin,P,PLAN,'eb-i',['req','sign','rev1','rev2','owner','publisher','adopter','buyer']);
-  const H=supportHarness({admin,rt,service,seedEvidence,tok,P,A:I});
-  await H.routePolicy({action:TPS});
-  await I.grant('buyer',TPS);
+  const I=await world(admin,P,PLAN,'eb-i',['req','sign','rev1','rev2','owner','publisher','adopter','buyer','op','revoker']);
+  const J=await world(admin,P,PLAN,'eb-j',['req','sign','rev1','rev2','owner','publisher','adopter','buyer']);
   const review=async(action,digest,who)=>(await w`SELECT review_id FROM api.review_platform_command(${S(who)},${action},${digest},'APPROVE','synthetic review',${rvUntil()})`)[0].review_id;
   const laneDigest=(await admin`SELECT api._lane_request_digest('INDEPENDENT_ONBOARDING','ACTIVE',0::bigint)::text d`)[0].d;
   await w`SELECT * FROM api.transition_activation_lane(${S('laneOp')},'INDEPENDENT_ONBOARDING','ACTIVE',0::bigint,${await review('TransitionActivationLane',laneDigest,'laneRev')}::uuid,'eb-lane-on')`;
-  const consent=await seedEvidence(I.T,I.R,new Date(Date.now()-3600_000),{key:'eb-consent',body:'{"consent":true}'});
-  const provDigest=(await admin`SELECT api._independent_provisioning_digest(${I.T}::uuid,${consent.artifact}::uuid)::text d`)[0].d;
-  r.tenant_class=(await w`SELECT * FROM api.provision_independent_tenant(${S('prov')},${I.T}::uuid,${await review('ProvisionTenant',provDigest,'provRev')}::uuid,${consent.artifact}::uuid,'eb-prov')`)[0].tenant_class;
+  const provision=async(X,k)=>{const consent=await seedEvidence(X.T,X.R,new Date(Date.now()-3600_000),{key:'eb-consent-'+k,body:`{"consent":"${k}"}`});
+    const d=(await admin`SELECT api._independent_provisioning_digest(${X.T}::uuid,${consent.artifact}::uuid)::text d`)[0].d;
+    return (await w`SELECT * FROM api.provision_independent_tenant(${S('prov')},${X.T}::uuid,${await review('ProvisionTenant',d,'provRev')}::uuid,${consent.artifact}::uuid,${'eb-prov-'+k})`)[0].tenant_class;};
+  r.tenant_class=await provision(I,'i');r.tenant_class_j=await provision(J,'j');
+  for(const X of [I,J]){await supportHarness({admin,rt,service,seedEvidence,tok,P,A:X}).routePolicy({action:TPS});await X.grant('buyer',TPS);}
+  await I.grant('op',TPS);for(const a of [K.REVOKE,K.RESUME,K.READ])await I.grant('revoker',a);
   await sleep(300);
-  const publish=async(key,kind,price,interval)=>{const from=live();
-    const d=(await admin`SELECT api._plan_request_digest(${key},'1',ARRAY['cap.alpha']::text[],${kind},${price},'XTS',${from}::timestamptz,${interval},'FIXED_TERM',${kind==='FREE'?'NO_PAYABLE':null}::text)::text d`)[0].d;
-    return (await w`SELECT * FROM api.publish_platform_plan(${S('planPub')},${key},'1',ARRAY['cap.alpha']::text[],${kind},${price},'XTS',${from},
+  const publish=async(key,kind,price,interval,currency='XTS')=>{const from=live();
+    const d=(await admin`SELECT api._plan_request_digest(${key},'1',ARRAY['cap.alpha']::text[],${kind},${price},${currency},${from}::timestamptz,${interval},'FIXED_TERM',${kind==='FREE'?'NO_PAYABLE':null}::text)::text d`)[0].d;
+    return (await w`SELECT * FROM api.publish_platform_plan(${S('planPub')},${key},'1',ARRAY['cap.alpha']::text[],${kind},${price},${currency},${from},
       ${await review('PublishPlatformPlan',d,'planRev')}::uuid,${interval},'FIXED_TERM',${kind==='FREE'?'NO_PAYABLE':null}::text,${'eb-pub-'+key})`)[0].subject_ref;};
-  const FREE=await publish('eb-free','FREE','0','NONE'),PAID=await publish('eb-paid','PAID_CANDIDATE','100','MONTH');
-  const digest=async o=>(await admin`SELECT api._subscription_transition_digest(${I.T}::uuid,${o.sub}::uuid,${o.tr},${o.plan}::uuid,${o.start??null}::timestamptz,${o.end}::timestamptz,${o.ver}::bigint,NULL::uuid,NULL::timestamptz)::text d`)[0].d;
-  const approve=async(dg,amount)=>{
-    const rq=await rt.life.requestEffectApproval({authorization:tok('buyer'),tenantId:I.T,scopeId:I.R,actionKey:TPS,amount,currency:'XTS',effectDigest:dg,reviewUntil:until()});
-    let last;for(const k of ['rev1','rev2'])last=await rt.life.castReview({authorization:tok(k),tenantId:I.T,requestId:rq.requestId,decision:'APPROVE',reason:'synthetic review'});
+  const FREE=await publish('eb-free','FREE','0','NONE');
+  const PL={};
+  for(const [k,price,cur] of [['p100','100','XTS'],['p1000','1000','XTS'],['p5000','5000','XTS'],['p12','12.50000000','XTS'],['p6','0.123456','XTS'],
+    ['p7','0.1234567','XTS'],['p8','0.12345678','XTS'],['pxtt','100','XTT']])PL[k]=await publish('eb-'+k,'PAID_CANDIDATE',price,'MONTH',cur);
+  r.plan_prices={};
+  for(const [k,id] of Object.entries(PL)){const [x]=await admin`SELECT p.price::text price, trim_scale(p.price)::text canonical, p.currency::text cur FROM sas.plan_version p WHERE p.id=${id}`;
+    r.plan_prices[k]=`${x.price}|${x.canonical}|${x.cur}`;}
+  const digest=async(X,o)=>(await admin`SELECT api._subscription_transition_digest(${X.T}::uuid,${o.sub}::uuid,${o.tr},${o.plan}::uuid,${o.start??null}::timestamptz,${o.end}::timestamptz,${o.ver}::bigint,NULL::uuid,NULL::timestamptz)::text d`)[0].d;
+  const approve=async(X,dg,amount,{currency='XTS'}={})=>{
+    const rq=await rt.life.requestEffectApproval({authorization:tok('buyer'),tenantId:X.T,scopeId:X.R,actionKey:TPS,amount,currency,effectDigest:dg,reviewUntil:until()});
+    let last;for(const k of ['rev1','rev2'])last=await rt.life.castReview({authorization:tok(k),tenantId:X.T,requestId:rq.requestId,decision:'APPROVE',reason:'synthetic review'});
     const [{policy}]=await admin`SELECT policy_version_id AS policy FROM pol.approval_stage_assignment WHERE request_id=${rq.requestId}`;
-    return {review:last.decisionId,policy,state:last.requestState};};
-  const tps=(o,ap,key)=>w`SELECT * FROM api.transition_platform_subscription(${S('buyer')},${I.T}::uuid,${I.R}::uuid,${o.sub}::uuid,${o.tr},${o.plan}::uuid,${o.start}::timestamptz,
+    return {review:last.decisionId,policy,state:last.requestState,request:rq.requestId};};
+  const tps=(X,o,ap,key,{who='buyer',db=w,scope=X.R}={})=>db`SELECT * FROM api.transition_platform_subscription(${S(who)},${X.T}::uuid,${scope}::uuid,${o.sub}::uuid,${o.tr},${o.plan}::uuid,${o.start}::timestamptz,
     ${o.end}::timestamptz,${ap.review}::uuid,${ap.policy}::uuid,${o.ver}::bigint,NULL::uuid,NULL::timestamptz,${key})`;
+  const err=e=>e?.code?`${e.code}:${e.message}`:String(e?.message??e);
+  // a committed transition: its shape and the enforcement row its subscription_transition names (one transaction: effect, enforcement, receipt)
+  const ok=async(X,o,ap,key,opt)=>{try{const [x]=await tps(X,o,ap,key,opt);
+      const [e]=await admin`SELECT e.amount,e.currency,e.outcome,e.mandatory_review,e.approval_request_id FROM sas.subscription_transition t
+        JOIN pol.effect_enforcement e ON (e.tenant_id,e.id)=(t.tenant_id,t.enforcement_id) WHERE t.tenant_id=${X.T} AND t.idempotency_key=${key}`;
+      return {state:x.state,effects:x.effect_refs.length,replayed:x.replayed,amount:e?.amount??null,currency:e?.currency??null,outcome:e?.outcome??null,
+        mandatory:e?.mandatory_review??null,approval_matches:e?.approval_request_id===ap.request};}catch(e){return err(e);}};
+  const consumed=async ap=>(await admin`SELECT count(*)::int n FROM pol.effect_enforcement WHERE approval_request_id=${ap.request}`)[0].n;
+  const eligible=async X=>(await admin`SELECT sas.entitlement_eligible(${X.T}::uuid,${X.R}::uuid,'cap.alpha',clock_timestamp()) e`)[0].e;
+  const denyIn=async(X,who,db=admin)=>{const vf=new Date(Date.now()-3*DAY);
+    await db`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+      VALUES (${uuid()},${X.T},1,${vf},${vf},${X.m[who]},${TPS},${X.R},NULL,NULL,${new Date(Date.now()-50)},NULL,NULL,'DENY')`;};
   const END=new Date(Date.now()+30*DAY);
-  const act={sub:uuid(),tr:'ACTIVATE_FREE',plan:FREE,end:END,ver:0};
-  const apAct=await approve(await digest(act),'0');r.approval_state=apAct.state;
+
+  // ---- FREE branches: actual amount 0 (the plan price), mandatory approval of exactly '0' XTS ----
+  const S1=uuid(),a1={sub:S1,tr:'ACTIVATE_FREE',plan:FREE,end:END,ver:0},dA1=await digest(I,a1);
+  const ap0=await approve(I,dA1,'0');r.approval_state=ap0.state;
+  const apOne=await approve(I,dA1,'1'),apUsd=await approve(I,dA1,'0',{currency:'USD'}),apZeroScale=await approve(I,dA1,'0.0');
   await sleep(300);
-  const st=live();
-  r.activate_free=await held('subscription_activate_free',()=>tps({...act,start:st},apAct,'eb-s-1'));
-  r.activate_free_retry=await held('subscription_activate_free_retry',()=>tps({...act,start:st},apAct,'eb-s-1'));
-  const prop={sub:uuid(),tr:'PROPOSE_PAID',plan:PAID,start:new Date(END.getTime()),end:new Date(END.getTime()+30*DAY),ver:0};
-  const ap10=await approve(await digest(prop),'10'),ap100=await approve(await digest(prop),'100');
-  r.propose_paid_understated=await held('subscription_propose_paid_understated',()=>tps(prop,ap10,'eb-s-2'));
-  r.propose_paid_true_price=await held('subscription_propose_paid_true_price',()=>tps(prop,ap100,'eb-s-3'));
-  r.subscriptions=(await admin`SELECT count(*)::int n FROM sas.platform_subscription WHERE tenant_id=${I.T}`)[0].n;
-  r.eligible=(await admin`SELECT sas.entitlement_eligible(${I.T}::uuid,${I.R}::uuid,'cap.alpha',clock_timestamp()) e`)[0].e;
+  r.free_no_valid_review=await held('free_no_valid_review',()=>tps(I,{...a1,start:live()},{review:uuid(),policy:ap0.policy},'f-0'));      // N4
+  r.free_amount_not_actual=await held('free_amount_not_actual',()=>tps(I,{...a1,start:live()},apOne,'f-0'));
+  r.free_wrong_currency=await held('free_wrong_currency',()=>tps(I,{...a1,start:live()},apUsd,'f-0'));
+  r.free_non_canonical_zero=await held('free_non_canonical_zero',()=>tps(I,{...a1,start:live()},apZeroScale,'f-0'));
+  r.free_policy_mismatch=await held('free_policy_mismatch',()=>tps(I,{...a1,start:live()},{...ap0,policy:uuid()},'f-0'));
+  r.free_repeatable_read=await held('free_repeatable_read',()=>w.begin('isolation level repeatable read',async q=>{await q`SELECT 1`;return tps(I,{...a1,start:live()},ap0,'f-0',{db:q});}));   // N13
+  r.free_serializable=await held('free_serializable',()=>w.begin('isolation level serializable',async q=>{await q`SELECT 1`;return tps(I,{...a1,start:live()},ap0,'f-0',{db:q});}));
+  r.free_injected_rollback=await held('free_injected_rollback',()=>w.begin(async q=>{await tps(I,{...a1,start:live()},ap0,'f-1',{db:q});await q`SELECT 1/0`;}));   // N10
+  r.free_consumed_after_rollback=await consumed(ap0);
+  const st1=live();
+  r.free_activate=await ok(I,{...a1,start:st1},ap0,'f-1');                       // the same approval in a fresh transaction (nothing was consumed)
+  r.free_replay=await ok(I,{...a1,start:st1},ap0,'f-1');                         // N9
+  r.free_consumed_after_replay=await consumed(ap0);
+  r.free_key_other_payload=await held('free_key_other_payload',async()=>{await sleep(5);return tps(I,{...a1,start:live()},ap0,'f-1');});   // N9b
+  r.free_stale_version=await held('free_stale_version',()=>tps(I,{...a1,start:live()},ap0,'f-2'));                            // N7 (version)
+  r.free_eligible=await eligible(I);
+  const step=async(o,key)=>{const ap=await approve(I,await digest(I,o),'0');await sleep(150);return ok(I,{...o,start:live()},ap,key);};
+  r.free_suspend=await step({sub:S1,tr:'SUSPEND',plan:FREE,end:END,ver:1},'f-s');
+  r.free_eligible_suspended=await eligible(I);
+  r.free_resume=await step({sub:S1,tr:'RESUME_FREE',plan:FREE,end:END,ver:2},'f-r');
+  r.free_cancel=await step({sub:S1,tr:'CANCEL',plan:FREE,end:END,ver:3},'f-c');
+  r.free_eligible_cancelled=await eligible(I);
+
+  // ---- first-subscription no-row concurrency: both transactions see no row; the tenant-wide lock serializes them ----
+  const race=async(oA,oB,kA,kB)=>{
+    const apA=await approve(I,await digest(I,oA),'0'),apB=await approve(I,await digest(I,oB),'0');
+    let release;const gate=new Promise(res=>release=res);
+    const first=w.begin(async q=>{const [x]=await tps(I,{...oA,start:live()},apA,kA,{db:q});await gate;return x.state;}).catch(err);
+    await sleep(400);
+    let doneB=false;
+    const second=w.begin(async q=>(await tps(I,{...oB,start:live()},apB,kB,{db:q}))[0].state).catch(err).finally(()=>{doneB=true;});
+    await sleep(700);const waited=!doneB;release();
+    return {first:await first,second:await second,second_waited:waited,consumed:(await consumed(apA))+(await consumed(apB))};};
+  const S2=uuid(),E2=new Date(Date.now()+20*DAY),o2={sub:S2,tr:'ACTIVATE_FREE',plan:FREE,end:E2,ver:0};
+  r.race_same_new_subscription=await race(o2,o2,'race-1a','race-1b');
+  r.race_cancel=await step({sub:S2,tr:'CANCEL',plan:FREE,end:E2,ver:1},'race-1c');
+  r.race_two_new_subscriptions=await race({sub:uuid(),tr:'ACTIVATE_FREE',plan:FREE,end:E2,ver:0},{sub:uuid(),tr:'ACTIVATE_FREE',plan:FREE,end:E2,ver:0},'race-2a','race-2b');
+
+  // ---- PROPOSE_PAID: actual amount = the PAID_CANDIDATE plan price (canonical text), currency = the plan currency ----
+  const pp=plan=>({sub:uuid(),tr:'PROPOSE_PAID',plan,start:new Date(END.getTime()),end:new Date(END.getTime()+30*DAY),ver:0});
+  const paid=async(plan,amount,opt)=>{const o=pp(plan);return {o,ap:await approve(I,await digest(I,o),amount,opt)};};
+  // N1 understated: real 100, approved 10; then the exact 100
+  {const {o,ap}=await paid(PL.p100,'10');r.paid_understated=await held('paid_understated',()=>tps(I,o,ap,'p-1'));
+   r.paid_understated_consumed=await consumed(ap);
+   const ap100=await approve(I,await digest(I,o),'100');r.paid_true_price=await ok(I,o,ap100,'p-1');
+   {const x=await paid(PL.p100,'1000');r.paid_overstated=await held('paid_overstated',()=>tps(I,x.o,x.ap,'p-1o'));}
+   // cross-tenant subscription: tenant J (INDEPENDENT, own route and approval) addresses I's subscription id as a new subscription of J
+   const oJ={...o,ver:0},apJ=await approve(J,await digest(J,oJ),'100');
+   r.cross_tenant_subscription=await held('cross_tenant_subscription',()=>tps(J,oJ,apJ,'pj-1'));
+   r.cross_tenant_subscription_consumed=await consumed(apJ);}
+  // N2a request currency USD for an XTS plan; N2b plan currency XTT against settings XTS (request XTT)
+  {const {o,ap}=await paid(PL.p100,'100',{currency:'USD'});r.paid_request_currency=await held('paid_request_currency',()=>tps(I,o,ap,'p-2'));}
+  {const {o,ap}=await paid(PL.pxtt,'100',{currency:'XTT'});r.paid_plan_currency=await held('paid_plan_currency',()=>tps(I,o,ap,'p-3'));}
+  // N3 forged / missing approval: unknown review, approval of another digest, another tenant's review, a superuser payload rewrite
+  {const {o,ap}=await paid(PL.p100,'100');
+   r.paid_unknown_review=await held('paid_unknown_review',()=>tps(I,o,{review:uuid(),policy:ap.policy},'p-4'));
+   const other=pp(PL.p100);
+   r.paid_review_of_other_digest=await held('paid_review_of_other_digest',()=>tps(I,other,ap,'p-4'));
+   const [{rid}]=await admin`SELECT id AS rid FROM pol.review_decision WHERE tenant_id=${J.T} AND decision='APPROVE' ORDER BY reviewed_at DESC LIMIT 1`;
+   r.paid_other_tenants_review=await held('paid_other_tenants_review',()=>tps(I,o,{review:rid,policy:ap.policy},'p-4'));
+   r.paid_other_tenants_scope=await held('paid_other_tenants_scope',()=>tps(I,o,ap,'p-4',{scope:J.R}));
+   r.paid_superuser_payload_rewrite=await refusal(()=>admin`UPDATE pol.action_request SET payload=jsonb_set(payload,'{amount}','"10"') WHERE id=${ap.request}`);
+   // N7 changed payload between approval and commit: term end, plan, expected version
+   r.paid_changed_term_end=await held('paid_changed_term_end',()=>tps(I,{...o,end:new Date(o.end.getTime()+DAY)},ap,'p-5'));
+   r.paid_changed_plan=await held('paid_changed_plan',()=>tps(I,{...o,plan:PL.p1000},ap,'p-5'));
+   r.paid_changed_version=await held('paid_changed_version',()=>tps(I,{...o,ver:1},ap,'p-5'));
+   r.paid_unchanged=await ok(I,o,ap,'p-5');}
+  // threshold 1000 with mandatory approval: exactly at, just below the approved basis, above
+  {const {o,ap}=await paid(PL.p1000,'999.99');r.paid_threshold_understated=await held('paid_threshold_understated',()=>tps(I,o,ap,'p-6'));
+   r.paid_at_threshold=await ok(I,o,await approve(I,await digest(I,o),'1000'),'p-6');}
+  {const {o,ap}=await paid(PL.p5000,'5000');r.paid_above_threshold=await ok(I,o,ap,'p-7');}
+  // O-8 canonical decimal: 12.50000000 -> 12.5 (trailing zeros only); 6 fractional digits eligible; 7 and 8 refused before any approval check
+  {const {o,ap}=await paid(PL.p12,'12.50');r.dec_trailing_zero_text_mismatch=await held('dec_trailing_zero_text_mismatch',()=>tps(I,o,ap,'d-1'));
+   r.dec_full_scale_request=await refusal(()=>approve(I,sha('scale'),'12.50000000'));
+   r.dec_canonical=await ok(I,o,await approve(I,await digest(I,o),'12.5'),'d-1');}
+  {const {o,ap}=await paid(PL.p6,'0.123456');r.dec_six=await ok(I,o,ap,'d-2');}
+  {const {o,ap}=await paid(PL.p7,'0.123457');r.dec_seven=await held('dec_seven',()=>tps(I,o,ap,'d-3'));}
+  {const {o,ap}=await paid(PL.p8,'0.123457');r.dec_eight=await held('dec_eight',()=>tps(I,o,ap,'d-4'));}
+  // N11 commit-time revalidation (C1E02) in the writer's own transaction: everything rolls back together
+  {const {o,ap}=await paid(PL.p100,'100');
+   r.c1e02_authority=await held('c1e02_authority',()=>admin.begin(async tx=>{await tps(I,o,ap,'n11-a',{db:tx});await denyIn(I,'buyer',tx);}));
+   r.c1e02_settings=await held('c1e02_settings',()=>admin.begin(async tx=>{await tps(I,o,ap,'n11-b',{db:tx});
+     await tx`SELECT * FROM api.end_settings(${S('revoker')},${I.T}::uuid,${I.R}::uuid,${TPS},'SUSPEND','same-transaction suspension')`;}));
+   r.c1e02_consumed=await consumed(ap);
+   r.c1e02_then_commits=await ok(I,o,ap,'n11-c');}
+  // N12 barrier: an in-flight native transition holds the shared authority barrier; a DENY waits for its commit. N6a: the approval given
+  // before the DENY no longer lets the denied executor act.
+  {const {o:oOp,ap:apOp}=await paid(PL.p100,'100');
+   const {o,ap}=await paid(PL.p100,'100');
+   let release;const gate=new Promise(res=>release=res);
+   const inflight=w.begin(async q=>{const [x]=await tps(I,o,ap,'n12',{db:q});await gate;return x.state;}).catch(err);
+   await sleep(400);
+   let denyDone=false;const revoking=denyIn(I,'op').then(()=>{denyDone=true;});
+   await sleep(700);const waited=!denyDone;release();
+   r.barrier={inflight:await inflight,revocation_waited:waited};await revoking;
+   r.revoked_executor=await held('revoked_executor',()=>tps(I,oOp,apOp,'n6a',{who:'op'}));}
+  // N6b the Owner settings suspended between approval and execution: SOURCE_MISSING; resumed afterwards
+  {const {o,ap}=await paid(PL.p100,'100');
+   const end=kind=>rt.life.endSettings({authorization:tok('revoker'),tenantId:I.T,scopeId:I.R,actionKey:TPS,kind,reason:'synthetic'});
+   await end('SUSPEND');
+   r.settings_suspended=await held('settings_suspended',()=>tps(I,o,ap,'n6b'));
+   await end('RESUME');}
+  r.below_threshold_rows=(await admin`SELECT count(*)::int n FROM pol.effect_enforcement WHERE outcome='PERMITTED_BELOW_THRESHOLD'`)[0].n;
 });
 
 // ================= profile: hold_lifted_preview (acceptance:false); first activation unaffected, SUPERSEDE and C-293 HELD =================
@@ -437,26 +570,37 @@ await section('profile',async r=>{
 
 // ================= census =================
 results.census={
-  permitted_rows:(await admin`SELECT count(*)::int n FROM pol.effect_enforcement WHERE outcome IN ('PERMITTED_BELOW_THRESHOLD','PERMITTED_WITH_APPROVAL')`)[0].n,
-  enforcement_rows:(await admin`SELECT count(*)::int n FROM pol.effect_enforcement`)[0].n,
+  below_threshold_rows:(await admin`SELECT count(*)::int n FROM pol.effect_enforcement WHERE outcome='PERMITTED_BELOW_THRESHOLD'`)[0].n,
+  native_rows:(await admin`SELECT count(*)::int n FROM pol.effect_enforcement`)[0].n,
+  rows_not_from_native_writer:(await admin`SELECT count(*)::int n FROM pol.effect_enforcement e WHERE e.action_key<>${TPS}
+     OR NOT EXISTS (SELECT FROM sas.subscription_transition t WHERE (t.tenant_id,t.enforcement_id)=(e.tenant_id,e.id))`)[0].n,
+  rows_without_mandatory_approval:(await admin`SELECT count(*)::int n FROM pol.effect_enforcement WHERE NOT mandatory_review OR approval_request_id IS NULL OR outcome<>'PERMITTED_WITH_APPROVAL'`)[0].n,
   fixture_effects:(await admin`SELECT count(*)::int n FROM fixture.purchase_effect`)[0].n};
 results.written=written;
 
-// ---- exact expectations (Q-E2 Part A; the gate re-pins this receipt) ----
+// ---- exact expectations (Q-E2 Parts A and B) ----
 const NOT_RC='C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority';
+const INPUT_INVALID='C1E01:enforcement_held:INPUT_INVALID',APPROVAL_INVALID='C1E01:enforcement_held:APPROVAL_INVALID',
+  NOT_APPROVAL='42501:review_not_an_approval_of_this_effect',STALE='40001:stale_expected_version';
+// a committed native transition: PERMITTED_WITH_APPROVAL, mandatory review, the writer-derived amount and XTS, the approval it named
+const OK=(state,effects,amount)=>({state,effects,replayed:false,amount,currency:'XTS',outcome:'PERMITTED_WITH_APPROVAL',mandatory:true,approval_matches:true});
 const EXPECTED={
   roles:{functions:{
       _consume_effect_approval:'owner=c10_definer definer=true config={"search_path=pg_catalog, pg_temp"} app_writer=false app_reader=false public=false',
       _enforce_native_effect:'owner=c10_definer definer=true config={"search_path=pg_catalog, pg_temp"} app_writer=false app_reader=false public=false',
+      _consume_native_effect_approval:'owner=c10_definer definer=true config={"search_path=pg_catalog, pg_temp"} app_writer=false app_reader=false public=false',
       enforce_effect:'owner=c10_definer definer=true config={"search_path=pg_catalog, pg_temp"} app_writer=true app_reader=false public=false'},
     native_arguments:'p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_amount text, p_currency text, p_effect_digest text, p_approval_request uuid',
     native_mandatory_parameter:false,
     direct_native_call:'42501:permission denied for function _enforce_native_effect',
     direct_consume_call:'42501:permission denied for function _consume_effect_approval',
+    consume_native_arguments:'p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_review uuid, p_policy uuid, p_digest text, p_amount text, p_currency text',
+    direct_consume_native_call:'42501:permission denied for function _consume_native_effect_approval',tps_app_execute:true,
     security_definer_outside_api:3},
   engine:{source_missing:'C1E01:enforcement_held:SOURCE_MISSING',no_approval:HELD,input_invalid:'C1E01:enforcement_held:INPUT_INVALID',no_authority:'42501:authority held',
     currency_mismatch:'C1E01:enforcement_held:CURRENCY_MISMATCH',understated_against_approval:'C1E01:enforcement_held:APPROVAL_INVALID',
-    unknown_approval:'C1E01:enforcement_held:APPROVAL_INVALID',other_digest:'C1E01:enforcement_held:APPROVAL_INVALID',repeatable_read:NOT_RC},
+    unknown_approval:'C1E01:enforcement_held:APPROVAL_INVALID',other_digest:'C1E01:enforcement_held:APPROVAL_INVALID',repeatable_read:NOT_RC,
+    integer_digits_19:INPUT_INVALID,fraction_digits_7:INPUT_INVALID,fraction_digits_8:INPUT_INVALID},
   ruling:{understated_below_threshold:HELD,understated_against_approval:HELD,understated_through_native_writer_shape:HELD,true_amount_with_approval:HELD,
     wrong_currency:HELD,missing_basis:HELD,forged_digest:HELD,forged_approval:HELD,exactly_threshold_with_approval:HELD,exactly_threshold_without_approval:HELD,
     just_below_threshold:HELD,same_key_first:HELD,same_key_retry:HELD,injected_rollback:HELD,assert_enforced_unchanged:'C1E01:enforcement_held:NOT_ENFORCED'},
@@ -472,12 +616,33 @@ const EXPECTED={
     app_role_direct_table:'42501:permission denied for schema pol'},
   remediation:{read_committed_control:HELD,repeatable_read_stale:HELD,serializable_stale:HELD,required_reviewers:2,request_state:'APPROVED',
     effect_approval_enforced:HELD,effect_approval_enforced_mandatory:HELD},
-  subscription:{armed:true,tenant_class:'INDEPENDENT',approval_state:'APPROVED',activate_free:HELD,activate_free_retry:HELD,propose_paid_understated:HELD,
-    propose_paid_true_price:HELD,subscriptions:0,eligible:false},
+  subscription:{armed:true,tenant_class:'INDEPENDENT',tenant_class_j:'INDEPENDENT',
+    plan_prices:{p100:'100.00000000|100|XTS',p1000:'1000.00000000|1000|XTS',p5000:'5000.00000000|5000|XTS',p12:'12.50000000|12.5|XTS',p6:'0.12345600|0.123456|XTS',
+      p7:'0.12345670|0.1234567|XTS',p8:'0.12345678|0.12345678|XTS',pxtt:'100.00000000|100|XTT'},
+    approval_state:'APPROVED',free_no_valid_review:NOT_APPROVAL,free_amount_not_actual:APPROVAL_INVALID,free_wrong_currency:APPROVAL_INVALID,
+    free_non_canonical_zero:APPROVAL_INVALID,free_policy_mismatch:'23514:review_policy_version_mismatch',free_repeatable_read:NOT_RC,free_serializable:NOT_RC,
+    free_injected_rollback:'22012:division by zero',free_consumed_after_rollback:0,
+    free_activate:OK('ACTIVE',2,'0'),free_replay:{...OK('ACTIVE',2,'0'),replayed:true},free_consumed_after_replay:1,
+    free_key_other_payload:'23505:idempotency_key_reused_with_different_payload',free_stale_version:STALE,free_eligible:true,
+    free_suspend:OK('SUSPENDED',1,'0'),free_eligible_suspended:false,free_resume:OK('ACTIVE',2,'0'),free_cancel:OK('CANCELLED',1,'0'),free_eligible_cancelled:false,
+    race_same_new_subscription:{first:'ACTIVE',second:STALE,second_waited:true,consumed:1},race_cancel:OK('CANCELLED',1,'0'),
+    race_two_new_subscriptions:{first:'ACTIVE',second:'23514:tenant_has_an_overlapping_subscription_term',second_waited:true,consumed:1},
+    paid_understated:APPROVAL_INVALID,paid_understated_consumed:0,paid_true_price:OK('PROPOSED',1,'100'),paid_overstated:APPROVAL_INVALID,
+    cross_tenant_subscription:'42501:subscription_not_in_tenant',cross_tenant_subscription_consumed:0,
+    paid_request_currency:APPROVAL_INVALID,paid_plan_currency:'C1E01:enforcement_held:CURRENCY_MISMATCH',
+    paid_unknown_review:NOT_APPROVAL,paid_review_of_other_digest:NOT_APPROVAL,paid_other_tenants_review:NOT_APPROVAL,paid_other_tenants_scope:'42501:authority held',
+    paid_superuser_payload_rewrite:'23514:action request basis or version changed outside compare-and-set',
+    paid_changed_term_end:NOT_APPROVAL,paid_changed_plan:NOT_APPROVAL,paid_changed_version:STALE,paid_unchanged:OK('PROPOSED',1,'100'),
+    paid_threshold_understated:APPROVAL_INVALID,paid_at_threshold:OK('PROPOSED',1,'1000'),paid_above_threshold:OK('PROPOSED',1,'5000'),
+    dec_trailing_zero_text_mismatch:APPROVAL_INVALID,dec_full_scale_request:'23514:review_request_invalid',dec_canonical:OK('PROPOSED',1,'12.5'),dec_six:OK('PROPOSED',1,'0.123456'),
+    dec_seven:INPUT_INVALID,dec_eight:INPUT_INVALID,
+    c1e02_authority:'C1E02:enforcement_revalidation_failed:ACTOR_AUTHORITY',c1e02_settings:'C1E02:enforcement_revalidation_failed:SETTINGS_CHANGED',c1e02_consumed:0,
+    c1e02_then_commits:OK('PROPOSED',1,'100'),barrier:{inflight:'PROPOSED',revocation_waited:true},revoked_executor:'42501:authority held',
+    settings_suspended:'C1E01:enforcement_held:SOURCE_MISSING',below_threshold_rows:0},
   profile:{acceptance:false,lifted_holds:['B-2 pol.capability CHECK','B-15 aud.evidence_receipt result CHECK'],
     first_activation:{compose:'COMPATIBLE',state:'ACTIVE',assignments:2,superseded:false,replayed:false},
     supersede:HELD,supersede_retry:HELD,plans_after:'eb-l-1=ACTIVE,eb-l-2=PREVIEWED',capability_pause:HELD,capability_pause_retry:HELD,assignment_state:'ACTIVE'},
-  census:{permitted_rows:0,enforcement_rows:0,fixture_effects:0},
+  census:{below_threshold_rows:0,native_rows:15,rows_not_from_native_writer:0,rows_without_mandatory_approval:0,fixture_effects:0},
   written:[]};
 const diff=(x,y,path,out)=>{
   if(x!==null&&y!==null&&typeof x==='object'&&typeof y==='object'&&Array.isArray(x)===Array.isArray(y)){
