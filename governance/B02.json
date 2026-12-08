@@ -726,6 +726,19 @@
       },
       "not_authorized": "Protected DEV, deploy, B03 admission or code, real root, paid resources, credentials or schedules: none. No review beyond two rounds; any new Owner question only in the final exit packet."
     },
+    "owner_standing_instruction_2026_12_08": {
+      "record": "Owner standing instruction 2026-12-08, recorded verbatim by the Lead (sha256 70361b8e188f2b995872e9fe372153c0dbc0b346cea9ae03d18388f5e11d74cd of the UTF-8 owner_verbatim text without a trailing newline). Decision ID: C10-OWNER-STANDING-2026-12-08-70361b8e188f. Where this repeats an earlier decision it is the same decision, not a new one.",
+      "owner_verbatim": "কোনো কিছুর তথ্য দিতে পারবো না, সব কিছু দেওয়া আছে। কোনো কিছুর জন্য তো অপশন দিয়ে লক করা যাবে না। সিদ্ধান্ত যখনই লাগবে তখন ওই সিদ্ধান্ত যেটার জন্য থাকবে ওইটাও থাকবে, উল্টোটাও থাকবে। আমি বাস্তব লাইফে যেটা ব্যবহার করবো সেটাই, ঠিক আছে? কোনো ধরনের আমি সিদ্ধান্ত দেবো না, কোনো কিছুর জন্য আর যেন না আটকায়।",
+      "application_as_given_by_owner": [
+        "1. No question to the Owner for a business value or preference. Every such choice is a configurable setting with both directions available; no value is invented; until a value is set the safest default applies. B03 OD-A1..A6 follow the same rule.",
+        "2. Mandatory rules (security, tenant isolation, true accounting, independent approval where required, provenance, protected information) are never optional.",
+        "3. Technical and ordering decisions: the Lead proposes, MC04 rules; no Owner vote is needed. Q-E2 goes into 056; F5 stays on hold (the existing record owner_decision_b02_exit_path_2026_12_08.decision_kha_f5 and its re-entry record in package_gate.exit).",
+        "4. Package exit and the next admission: package gate PASS, exact-head CI success and MC04 verification together make this instruction the Owner's approval (the A6 Decision ID is this record's Decision ID). The Owner is only informed, in plain Bengali.",
+        "5. Not opened by this instruction: Protected DEV or hosted, deploy, production, real data, spending money, credentials, schedules, the real root."
+      ],
+      "g055_sequence_deviation": "G 055 PR #30 was merged at 3041d78 after the exact-head CI of 9618c27 had failed (run 47998930776: release rehearsal failure; run 48002181486: dispatch identity failure on the fix head before the dispatch branch was aligned). Recorded as a sequence deviation. Fix 513348f: exact-head CI 48002240213 success, independent review GO, merged as PR #31 (2bc1889) only after the conclusion was checked. From now on no merge without the Lead itself checking the CI conclusion is success.",
+      "img_boundary": "IMG is built by a separate IMG Lead session on branch img/workspace (img/ only). The B02 Lead does not touch or merge img/workspace and does not touch img/codex-workspace (old name). When IMG is READY_FOR_INTEGRATION and verified by the Claude analyst, the Lead places it in the correct package by the rules (number, review, CI)."
+    },
     "mc04_rulings_2026_12_08": {
         "record": "MC04 bounded technical rulings, 2026-12-08 10:14 Asia/Dhaka (Drive doc 1rXInFhC9ohs5ET6yeDNuGQ9dK2WuXhzJiLzUVluhKco). Read against base 14d5a84; the rulings admit nothing (no implementation, migration allocation, B02 exit certification, package admission or new C10-DEC ID). Recorded by the Lead; the rulings are summarised, the source is the Drive document.",
         "Q-E1": {
