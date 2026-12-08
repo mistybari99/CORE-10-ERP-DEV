@@ -3648,7 +3648,10 @@
           "pro.require_plan_progression"
         ],
         "B": [],
-        "C": [],
+        "C": [
+          "api.grant_authority",
+          "iam.require_scope_audit_producer"
+        ],
         "E": [
           "api.cast_review",
           "api._open_request",
