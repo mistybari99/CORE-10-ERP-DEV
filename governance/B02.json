@@ -590,7 +590,7 @@
       "F": {
         "proposed_migration": "053",
         "content": "Capability management and method definitions",
-        "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+        "status": "INDEPENDENT_REVIEWED_LOCAL_COMPONENT_PASS",
         "migration": "migrations/053_capability_and_method_definitions.sql",
         "suite": "tests/b02-capability-method-postgres.mjs",
         "receipt": "capability_method_postgres",
@@ -602,6 +602,7 @@
         },
         "held": ["RegisterCapability and the method family in any database without a live synthetic marker (B-2)", "keys with no selected schema, held capabilities (A-01.01, E-10.02, G-02.05, I-06.07) and provider/paid keys", "screens and roles in the preview diff (no registry binds them to a plan)"],
         "k3": "may_replace iam.action_registration_state, api.preview_activation, pro.preview_basis, pol.require_native_definition, and pol.require_native_request by K-3 handover from E (Lead amendment 2026-12-08 after E merged; tools/b02_gates.py handover rule, failing-first self-test)",
+        "review": "Round 1 independent review of b813ded/de03489: NO-GO, must-fix M1 (the K-3 handover self-test did not reach the slice-order rule or the two-owner equality: mutants removing either survived). Fixed failing-first in 258d069 (mutation evidence fint/k3m/mut_before.out vs mut_after.out). Should-fix 1-3 (proof not bound to the capability; a stale proof stays RECONCILED; REGISTRY_DRIFT enforced only by the 051 resolver, grant_authority and root_grant_fact do not see it) are disclosed limits (a)-(c) in the 053 header (5f6becf, comment only) and routed to MC04 and to the owners of 048/051 (K-3 forbids F changing them); should-fix 4 keeps the MC04 review marks on pol.method_definition_command and pol.capability_handler_schema (overlap with T/313). Open questions answered: method-version overlap is per tenant (as built); a QUARANTINED artifact satisfies artifact hash verified. Round 2 of bf63531: GO (M1 closed; mutants M1/M3 killed by the K-3 self-test, M5 by the runtime self-test; nothing new). Re-pin from the live run: FK census 0/514 (+16 at 053; RED fint/validate_red.txt).",
         "support_tables": "pol.capability_handler_schema, pol.capability_registration_review, pol.capability_dependency, pol.method_definition_command (MC04 review marks where flagged): the support check refused exactly these tables before their entries (fint/support_failing_first.txt)"
       },
       "G": {
