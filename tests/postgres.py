@@ -482,8 +482,9 @@ def run_suite(socket_dir):
         psql('CREATE DATABASE b02_request_lifecycle'); psql(migration, db='b02_request_lifecycle')
         request_lifecycle = json.loads(subprocess.run(['node', str(root/'tests/b02-request-lifecycle-postgres.mjs'), 'local', str(socket_dir), 'b02_request_lifecycle'],
             check=True, capture_output=True, text=True, env=fixture_env).stdout)
-        # Slice F (053) capability registration (C10-DEC-0016 FND-B02-19/21, FND-19 / R-03; MC04 R-11): synthetic-only C/9 RegisterCapability in an
-        # ARMED database and fail-closed in a plain (operational-shaped) one, registry reconciliation, C/105 diff (receipt key capability_method_postgres).
+        # Slice F (053) capability registration (C10-DEC-0016 FND-B02-19/20/21, FND-19 / R-03; MC04 R-11): synthetic-only C/9 RegisterCapability in an
+        # ARMED database and fail-closed in a plain (operational-shaped) one, registry reconciliation, the method_version_ref family producer (C/278,
+        # FND-B02-20, synthetic-only), C/105 diff (receipt key capability_method_postgres).
         for db in ('b02_capability', 'b02_capability_plain'): psql('CREATE DATABASE ' + db); psql(migration, db=db)
         assert len(arm('b02_capability')) == 36
         capability_method = json.loads(subprocess.run(['node', str(root/'tests/b02-capability-method-postgres.mjs'), 'local', str(socket_dir), 'b02_capability', 'b02_capability_plain'],

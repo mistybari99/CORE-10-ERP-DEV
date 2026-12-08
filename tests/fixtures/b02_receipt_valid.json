@@ -1694,6 +1694,8 @@
    "053_capability_and_method_definitions.sql": [
     "api.preview_activation(p_subject text, p_tenant uuid, p_scope uuid, p_activation_plan_id uuid)",
     "iam.action_registration_state(p_tenant uuid, p_action text)",
+    "pol.require_native_definition()",
+    "pol.require_native_request()",
     "pro.preview_basis(p_tenant uuid, p_business uuid, p_scope uuid, p_manifest jsonb, p_at timestamp with time zone)"
    ]
   }
@@ -5895,7 +5897,9 @@
    "operational_review": "42501:platform_authority_not_current",
    "superuser_operational_insert": "23514:new row for relation \"capability\" violates check constraint \"capability_platform_attestation_dependency\"",
    "superuser_synthetic_claim": "42501:capability_registration_requires_the_native_writer",
-   "capability_rows": 0
+   "capability_rows": 0,
+   "method_request": "55000:HELD: the method_version_ref family has no admitted producer outside a live synthetic isolation context (B-2)",
+   "superuser_method_definition": "42501:method_definition_requires_the_native_writer"
   },
   "boundary": {
    "check_def": "CHECK (((NOT (attestation_class IS DISTINCT FROM 'SYNTHETIC'::text)) AND (state = 'REGISTERED'::text) AND (version = 1) AND (updated_at = created_at) AND (synthetic_marker_id IS NOT NULL) AND (environment_digest IS NOT NULL) AND (release_identity_id IS NOT NULL) AND (release_environment IS NOT NULL) AND (registered_by IS NOT NULL) AND (platform_grant_id IS NOT NULL) AND (review_id IS NOT NULL) AND (idempotency_key IS NOT NULL) AND (payload_hash IS NOT NULL)))",
@@ -6034,9 +6038,77 @@
    "rows": 1
   },
   "method_family": {
-   "stopped": "K-3",
-   "superuser_method_definition": "55000:qualified native definition writer unavailable for this family",
-   "method_family_request": "23514:RegisterRuleDefinition request requires the APPROVAL family, a definition hash and the requester's current authority"
+   "route_quorum": 2,
+   "request_invalid_version": "23514:method_definition_request_invalid",
+   "request_version_of_other_action": "23514:method_definition_request_invalid",
+   "request_no_authority": "42501:authority held",
+   "request_unregistered_action": "55000:HELD: action GrantAuthority has no reconciled synthetic capability; a method version needs one",
+   "request_wrong_schema": "23514:method_definition_schema_not_selected",
+   "request_unknown_intent": "23503:evidence_reference_not_in_tenant",
+   "request_unknown_artifact": "23503:evidence_reference_not_in_tenant",
+   "request_hash_mismatch": "23514:method_definition_evidence_mismatch",
+   "request_intent_of_other_version": "23514:method_definition_evidence_mismatch",
+   "request_parameters_invalid": "23514:method_definition_parameters_invalid",
+   "request_intent_expired": "23514:method_definition_evidence_mismatch",
+   "request": {
+    "required_reviewers": 2,
+    "replayed": false,
+    "audit": true
+   },
+   "request_replay": {
+    "same": true,
+    "replayed": true
+   },
+   "request_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "request_key_reused_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "request_row": {
+    "state": "SUBMITTED",
+    "action_key": "RegisterRuleDefinition",
+    "family": "method_version_ref",
+    "keys": [
+     "action_key",
+     "definition_artifact_id",
+     "definition_hash",
+     "evidence_intent_id",
+     "family_key",
+     "schema_version",
+     "version_key"
+    ]
+   },
+   "superuser_request_bad_payload": "23514:a method_version_ref RegisterRuleDefinition request requires exactly its typed payload, a live synthetic isolation context and the requester's current authority",
+   "approval_family_request_unchanged": "23514:RegisterRuleDefinition request requires the APPROVAL family, a definition hash and the requester's current authority",
+   "register_before_approval": "23514:review_request_unknown",
+   "requester_cannot_review": "42501:authority held",
+   "request_state_after_review": "APPROVED",
+   "register_not_requester": "42501:authority held",
+   "register_backdated": "23514:method_definition_effective_window_invalid",
+   "register_window_invalid": "23514:method_definition_request_invalid",
+   "register": {
+    "state": "REGISTERED",
+    "replayed": false,
+    "audit": true
+   },
+   "register_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "register_approval_reused": "23505:approval_already_consumed",
+   "definition_row": {
+    "family_key": "method_version_ref",
+    "version_key": "SwitchContext/1",
+    "schema_version": "0.4-semantic-audit-candidate",
+    "hash_ok": true,
+    "artifact": true,
+    "open_ended": true,
+    "approval": true
+   },
+   "register_overlap": "23514:method_version_overlaps_an_applicable_version",
+   "request_version_already_registered": "23505:method_version_already_registered",
+   "superuser_method_definition": "42501:method_definition_requires_the_native_writer",
+   "definer_method_definition_without_approval": "23514:definition registration requires an approved, independently reviewed RegisterRuleDefinition request for exactly this definition",
+   "other_family_definition_unchanged": "55000:qualified native definition writer unavailable for this family",
+   "definition_row_update": "23514:registered_definition identity is immutable",
+   "no_grant_or_activation": {
+    "active": 0,
+    "assignments": 0
+   }
   },
   "preview": {
    "registration_alone_does_not_activate": {
@@ -6044,6 +6116,12 @@
     "reasons": [
      "capability_not_registered:SwitchContext",
      "method_version_unresolved:SwitchContext"
+    ]
+   },
+   "method_resolved_capability_still_held": {
+    "result": "REJECTED",
+    "reasons": [
+     "capability_not_registered:SwitchContext"
     ]
    },
    "p1_diff": {
@@ -6147,6 +6225,7 @@
    "fact": "ACTION_NOT_REGISTERED",
    "register": "55000:HELD: RegisterCapability has no admitted producer outside a live synthetic isolation context (B-2)",
    "review": "42501:platform_authority_not_current",
+   "method_request": "55000:HELD: the method_version_ref family has no admitted producer outside a live synthetic isolation context (B-2)",
    "live_again": true,
    "states_again": {
     "SwitchContext": "NONMONETARY",
@@ -6154,8 +6233,8 @@
    }
   },
   "security_definer_outside_api": 3,
-  "api_functions_owned_by_definer": 4,
-  "app_writer_executable": "preview_activation,register_capability,review_capability_registration",
-  "forced_rls": 3
+  "api_functions_owned_by_definer": 6,
+  "app_writer_executable": "preview_activation,register_capability,register_method_definition,request_method_definition,review_capability_registration",
+  "forced_rls": 4
  }
 }
