@@ -1,0 +1,328 @@
+diff --git a/.github/workflows/b01.yml b/.github/workflows/b01.yml
+index 427d45c..1af2bed 100644
+--- a/.github/workflows/b01.yml
++++ b/.github/workflows/b01.yml
+@@ -49,7 +49,8 @@ jobs:
+           # CR-B02-LEAD-01-OWNER-APPROVAL-M045-PATHS-01 (Owner-approved 2026-12-06): three legacy tests whose direct SUSPENDED write 045 now refuses, and governance/B02.json.
+           # Owner instruction 2026-12-07 (package gate): tools/package_gate.py, the admission/exit check built from the Master; no migration.
+           # Owner instruction 2026-12-07 (support tables ক, B01 status খ): governance/storage-sources.json support_tables and governance/B01.json; no migration.
+-          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '\.github/workflows/b01\.yml|src/server\.ts|web/shell\.js|migrations/034_restricted_runtime\.sql|deploy/.+|docs/B02_PROTECTED_DEV_RELEASE\.md|migrations/037_owner_preview_reads\.sql|src/approval-settings-route\.ts|src/restricted-runtime-postgres\.ts|web/approval-settings\.js|web/index\.html|web/styles\.css|web/locales\.json|tests/owner-preview\.test\.mjs|tools/b02_gates\.py|tools/package_gate\.py|tests/fixtures/b02_receipt_valid\.json|web/language\.js|tests/shell\.py|tests/session_browser\.py|tests/settings_live\.py|tests/settings_e2e_browser\.py|tests/visibility-lifecycle\.test\.mjs|tests/approval-settings-ui\.test\.mjs|src/approval-policy\.ts|tests/approval-policy\.test\.mjs|tests/approval-settings\.test\.mjs|tests/approval-workflow-route\.test\.mjs|tests/remediation-postgres\.mjs|tests/runtime-compose\.mjs|tests/settings-authority-postgres\.mjs|tests/settings-live-server\.mjs|tests/approval-state-postgres\.mjs|migrations/038_site_and_support_lifecycle\.sql|tests/b02-exit-postgres\.mjs|tests/postgres\.py|migrations/039_synthetic_isolation_guard\.sql|migrations/040_verified_subject_binding\.sql|migrations/041_policy_derived_quorum\.sql|migrations/042_support_revocation_and_site_scope_close\.sql|migrations/043_pack_catalog_and_profile_activation\.sql|migrations/044_platform_commercial_lifecycle\.sql|migrations/045_tenant_suspension\.sql|migrations/046_resource_budget_and_mode\.sql|migrations/047_platform_support_branch\.sql|migrations/048_staff_authority\.sql|tests/lib-synthetic-root\.mjs|tests/b02-synthetic-harness\.mjs|tests/b02-isolation-guard-postgres\.mjs|tests/b02-subject-binding-postgres\.mjs|tests/b02-quorum-policy-postgres\.mjs|tests/b02-support-site-close-postgres\.mjs|tests/b02-profile-activation-postgres\.mjs|tests/b02-commercial-lifecycle-postgres\.mjs|tests/b02-tenant-suspension-postgres\.mjs|tests/b02-resource-mode-postgres\.mjs|tests/b02-staff-authority-postgres\.mjs|src/subject-assertion\.ts|tests/membership\.sql|tests/legal_entity\.sql|tests/owned-portfolio\.mjs|governance/B02\.json|governance/B01\.json|governance/storage-sources\.json|migrations/049_evidence_verification_audit\.sql|tests/b02-evidence-verification-postgres\.mjs|migrations/050_business_hierarchy\.sql|migrations/051_scoped_authority\.sql|migrations/052_request_lifecycle\.sql|migrations/053_capability_and_method_definitions\.sql|migrations/054_guards\.sql|tests/b02-business-hierarchy-postgres\.mjs|tests/b02-scoped-authority-postgres\.mjs|tests/b02-request-lifecycle-postgres\.mjs|tests/b02-capability-method-postgres\.mjs|tests/b02-guards-postgres\.mjs|migrations/055_configuration_engine\.sql|tests/b02-configuration-engine-postgres\.mjs|migrations/056_effect_basis_hold\.sql|tests/b02-effect-basis-postgres\.mjs' || true)"
++          # B09 IMG companion (img/handoff, MC04 ruling 2026-12-08): migration 057, the img/ workspace (its suite runs from tests/postgres.py), and img/sim in the B01 forced-RLS and restricted-runtime schema lists.
++          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '\.github/workflows/b01\.yml|src/server\.ts|web/shell\.js|migrations/034_restricted_runtime\.sql|deploy/.+|docs/B02_PROTECTED_DEV_RELEASE\.md|migrations/037_owner_preview_reads\.sql|src/approval-settings-route\.ts|src/restricted-runtime-postgres\.ts|web/approval-settings\.js|web/index\.html|web/styles\.css|web/locales\.json|tests/owner-preview\.test\.mjs|tools/b02_gates\.py|tools/package_gate\.py|tests/fixtures/b02_receipt_valid\.json|web/language\.js|tests/shell\.py|tests/session_browser\.py|tests/settings_live\.py|tests/settings_e2e_browser\.py|tests/visibility-lifecycle\.test\.mjs|tests/approval-settings-ui\.test\.mjs|src/approval-policy\.ts|tests/approval-policy\.test\.mjs|tests/approval-settings\.test\.mjs|tests/approval-workflow-route\.test\.mjs|tests/remediation-postgres\.mjs|tests/runtime-compose\.mjs|tests/settings-authority-postgres\.mjs|tests/settings-live-server\.mjs|tests/approval-state-postgres\.mjs|migrations/038_site_and_support_lifecycle\.sql|tests/b02-exit-postgres\.mjs|tests/postgres\.py|migrations/039_synthetic_isolation_guard\.sql|migrations/040_verified_subject_binding\.sql|migrations/041_policy_derived_quorum\.sql|migrations/042_support_revocation_and_site_scope_close\.sql|migrations/043_pack_catalog_and_profile_activation\.sql|migrations/044_platform_commercial_lifecycle\.sql|migrations/045_tenant_suspension\.sql|migrations/046_resource_budget_and_mode\.sql|migrations/047_platform_support_branch\.sql|migrations/048_staff_authority\.sql|tests/lib-synthetic-root\.mjs|tests/b02-synthetic-harness\.mjs|tests/b02-isolation-guard-postgres\.mjs|tests/b02-subject-binding-postgres\.mjs|tests/b02-quorum-policy-postgres\.mjs|tests/b02-support-site-close-postgres\.mjs|tests/b02-profile-activation-postgres\.mjs|tests/b02-commercial-lifecycle-postgres\.mjs|tests/b02-tenant-suspension-postgres\.mjs|tests/b02-resource-mode-postgres\.mjs|tests/b02-staff-authority-postgres\.mjs|src/subject-assertion\.ts|tests/membership\.sql|tests/legal_entity\.sql|tests/owned-portfolio\.mjs|governance/B02\.json|governance/B01\.json|governance/storage-sources\.json|migrations/049_evidence_verification_audit\.sql|tests/b02-evidence-verification-postgres\.mjs|migrations/050_business_hierarchy\.sql|migrations/051_scoped_authority\.sql|migrations/052_request_lifecycle\.sql|migrations/053_capability_and_method_definitions\.sql|migrations/054_guards\.sql|tests/b02-business-hierarchy-postgres\.mjs|tests/b02-scoped-authority-postgres\.mjs|tests/b02-request-lifecycle-postgres\.mjs|tests/b02-capability-method-postgres\.mjs|tests/b02-guards-postgres\.mjs|migrations/055_configuration_engine\.sql|tests/b02-configuration-engine-postgres\.mjs|migrations/056_effect_basis_hold\.sql|tests/b02-effect-basis-postgres\.mjs|migrations/057_img_protected_boundary\.sql|img/.+|tests/database\.sql|tests/restricted-runtime-postgres\.mjs' || true)"
+           test -z "$changed" || { printf 'Unexpected change: %s\n' $changed; exit 1; }
+           git diff --stat "$PRODUCT_SHA" HEAD
+           git log -1 --format='Reviewed commit %H tree %T'
+diff --git a/tests/fixtures/b02_receipt_valid.json b/tests/fixtures/b02_receipt_valid.json
+index c3ef2b7..965362e 100644
+--- a/tests/fixtures/b02_receipt_valid.json
++++ b/tests/fixtures/b02_receipt_valid.json
+@@ -1675,7 +1675,8 @@
+    "053_capability_and_method_definitions.sql",
+    "054_guards.sql",
+    "055_configuration_engine.sql",
+-   "056_effect_basis_hold.sql"
++   "056_effect_basis_hold.sql",
++   "057_img_protected_boundary.sql"
+   ],
+   "violations": [],
+   "changed": {
+@@ -1727,7 +1728,8 @@
+     "api._consume_effect_approval(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_review uuid, p_policy uuid, p_digest text)",
+     "api.enforce_effect(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_amount text, p_currency text, p_mandatory boolean, p_effect_digest text, p_approval_request uuid)",
+     "api.transition_platform_subscription(p_subject text, p_tenant uuid, p_scope uuid, p_subscription uuid, p_transition text, p_plan uuid, p_term_start timestamp with time zone, p_term_end timestamp with time zone, p_review uuid, p_policy_version_id uuid, p_expected_version bigint, p_commercial_review uuid, p_change_effective_at timestamp with time zone, p_idempotency_key text)"
+-   ]
++   ],
++   "057_img_protected_boundary.sql": []
+   }
+  },
+  "genesis_coordinator_postgres": {
+@@ -2180,7 +2182,9 @@
+    "rows": [
+     "AdoptRequest:MANDATORY:_adopt_request:052",
+     "AssignRoleKey:MANDATORY:assign_role_key:051",
++    "CertifyProtectedScopeBinding:MANDATORY:img_certify_scope_binding:057",
+     "CloseSite:MANDATORY:command_close_site:051",
++    "ConfigureImgProtectedSetting:MANDATORY:img_configure_protected_setting:057",
+     "ConfigureLocation:MANDATORY:configure_location:050",
+     "ConfigureResourcePolicy:CONTROL:request_resource_policy+review_resource_policy+apply_resource_policy:054",
+     "ConsentPlatformSupport:MANDATORY:consent_platform_support:054",
+@@ -2189,15 +2193,22 @@
+     "EnrollDevice:MANDATORY:enroll_device:054",
+     "GrantSupport:MANDATORY:platform_grant_support:054",
+     "IssuePlatformInvoice:MANDATORY:issue_platform_invoice:054",
++    "OpenParityCase:MANDATORY:img_open_parity_case:057",
+     "PauseSite:MANDATORY:command_pause_site:051",
+     "PreviewActivation:MANDATORY:preview_activation:053",
++    "ProposeBridge:MANDATORY:img_propose_bridge:057",
++    "ProposeImgProtectedSetting:MANDATORY:img_propose_protected_setting:057",
++    "ProposeProtectedScopeBinding:MANDATORY:img_propose_scope_binding:057",
+     "ProvisionBusiness:MANDATORY:provision_business:050",
+     "ProvisionBusinessHierarchy:MANDATORY:provision_business_hierarchy:050",
+     "ProvisionLegalEntity:MANDATORY:provision_legal_entity:050",
+     "ProvisionTenant:MANDATORY:provision_independent_tenant+review_platform_command:054",
+     "PublishLocalePolicy:MANDATORY:publish_locale_policy:050",
+     "PublishPlatformPlan:MANDATORY:publish_platform_plan+review_platform_command:054",
++    "ReadProtectedImg:MANDATORY:img_read_protected_status:057",
++    "RecordParityEvidence:MANDATORY:img_record_parity_evidence:057",
+     "RecordPlatformSettlement:MANDATORY:record_platform_settlement:054",
++    "RegisterBaselineEvidence:MANDATORY:img_register_baseline_evidence:057",
+     "RegisterCapability:MANDATORY:register_capability:053",
+     "RegisterRoleKey:MANDATORY:register_role_key:051",
+     "RegisterRuleDefinition:MANDATORY:request_method_definition+register_method_definition:053",
+@@ -2210,6 +2221,7 @@
+     "ReviewAction:MANDATORY:review_action:052",
+     "ReviewCapabilityRegistration:MANDATORY:review_capability_registration:053",
+     "RevokeDevice:CONTROL:revoke_device:054",
++    "RevokeProtectedScopeBinding:MANDATORY:img_revoke_scope_binding:057",
+     "RevokeSupport:CONTROL:platform_revoke_support:054",
+     "SetResourceMode:CONTROL:set_resource_mode:054",
+     "SuspendTenant:CONTROL:suspend_tenant+platform_suspend_tenant:054",
+@@ -5497,7 +5509,7 @@
+    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
+   },
+   "restore": {
+-   "fk_unvalidated_over_total": "0/584",
++   "fk_unvalidated_over_total": "0/654",
+    "history_immutable_after_restore": "refused",
+    "owner_acl_policy_census_equal": true,
+    "platform_resume_after_restore": "42501:platform_authority_not_current",
+@@ -6441,7 +6453,7 @@
+    "definer_wrong_environment": "42501:capability_environment_identity_mismatch",
+    "definer_other_marker": "42501:capability_synthetic_marker_not_live",
+    "app_role_insert": "42501:permission denied for schema pol",
+-   "grantable_rows": 39
++   "grantable_rows": 49
+   },
+   "register": {
+    "invalid_key": "23514:capability_request_invalid",
+@@ -8308,7 +8320,7 @@
+       "ResolveEffectiveConfiguration": "NONMONETARY",
+       "EnableTracking": "NONMONETARY"
+      },
+-     "total": 39
++     "total": 49
+     }
+    },
+    "K02": {
+@@ -8861,5 +8873,47 @@
+    "fixture_effects": 0
+   },
+   "written": []
++ },
++ "img_postgres": {
++  "summary": {
++   "total": 16,
++   "pass": 16,
++   "fail": 0
++  },
++  "tests": {
++   "IMG-H1a": true,
++   "IMG-H1b": true,
++   "IMG-00": true,
++   "IMG-01": true,
++   "IMG-02": true,
++   "IMG-03": true,
++   "IMG-04": true,
++   "IMG-05": true,
++   "IMG-11": true,
++   "IMG-06": true,
++   "IMG-07": true,
++   "IMG-08": true,
++   "IMG-09": true,
++   "IMG-10": true,
++   "IMG-12": true,
++   "IMG-13": true
++  },
++  "img_inventory": {
++   "tables": 11,
++   "policies": 22,
++   "functions": 24,
++   "api_img": 11,
++   "fks": 70,
++   "triggers": 33,
++   "app_privileges": 0,
++   "app_schema_usage": 0,
++   "registry_rows": 10,
++   "command_schema_rows": 11,
++   "direct_sql": {
++    "c10_app_writer": "permission denied for schema img (5 statements)",
++    "c10_app_reader": "permission denied for schema img (5 statements)"
++   },
++   "restore_equal": true
++  }
+  }
+ }
+\ No newline at end of file
+diff --git a/tests/postgres.py b/tests/postgres.py
+index 352f2f0..2e16e5f 100644
+--- a/tests/postgres.py
++++ b/tests/postgres.py
+@@ -311,11 +311,11 @@ def run_suite(socket_dir):
+         # sim_inventory below (ownership, ACL, RLS, policies, FKs, direct SQL negatives) on the 055 suite's database and its restored copy.
+         owner_census = """SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (
+           SELECT 'fn:'||p.oid::regprocedure::text||':'||pg_get_userbyid(p.proowner)||':'||p.prosecdef||':'||coalesce(array_to_string(p.proconfig,','),'')||':'||coalesce(p.proacl::text,'') AS x
+-            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim')
++            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','img')
+             AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='i') -- implicit range/multirange members: pg_dump never carries their ACLs; schema USAGE (not granted to PUBLIC) is what bounds them
+           UNION ALL SELECT 'policy:'||schemaname||'.'||tablename||':'||policyname||':'||roles::text||':'||cmd||':'||coalesce(qual,'')||':'||coalesce(with_check,'') FROM pg_policies
+           UNION ALL SELECT 'tbl:'||c.oid::regclass::text||':'||pg_get_userbyid(c.relowner)||':'||c.relrowsecurity||':'||c.relforcerowsecurity||':'||coalesce(c.relacl::text,'')
+-            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim')) q;"""
++            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','img')) q;"""
+         def restricted_restore(source, target, census):
+             psql(f'CREATE DATABASE {target}')
+             dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres',source]).stdout  # WITH owners
+@@ -561,6 +561,61 @@ def run_suite(socket_dir):
+         effect_basis = json.loads(subprocess.run(['node', str(root/'tests/b02-effect-basis-postgres.mjs'), 'local', str(socket_dir), 'b02_effect_basis'],
+             check=True, capture_output=True, text=True, env=fixture_env).stdout)
+         assert effect_basis.pop('effect_basis_postgres') == 'pass', effect_basis
++        # B09 IMG (057; img/handoff companion, MC04 ruling 2026-12-08 B4): the IMG candidate suite on 001-057 (receipt key img_postgres), then the
++        # img schema's security / restore census (ownership, schema/table/column ACL, forced RLS, policies, triggers, FKs, direct SQL as the
++        # actual restricted roles and PUBLIC), identical on the restored copy. Synthetic data only.
++        psql('CREATE DATABASE b09_img'); psql(migration, db='b09_img')
++        img_run = subprocess.run(['node', str(root/'img/tests/img-postgres.mjs'), 'local', str(socket_dir), 'b09_img'], capture_output=True, text=True, env=fixture_env)
++        img_report = json.loads(img_run.stdout)
++        assert img_run.returncode == 0 and img_report['setup']['ok'] and img_report['summary']['fail'] == 0, (img_report['summary'], img_report.get('setup'))
++        img_census = """SELECT json_build_object(
++          'schema_owner', (SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='img'),
++          'schema_acl', (SELECT coalesce(json_agg(pg_get_userbyid(a.grantee)||':'||a.privilege_type ORDER BY pg_get_userbyid(a.grantee)||':'||a.privilege_type),'[]') FROM pg_namespace n, aclexplode(n.nspacl) a WHERE n.nspname='img' AND a.grantee<>n.nspowner),
++          'tables', (SELECT json_agg(c.relname||':owner='||pg_get_userbyid(c.relowner)||':rls='||c.relrowsecurity||':force='||c.relforcerowsecurity ORDER BY c.relname)
++              FROM pg_class c WHERE c.relnamespace='img'::regnamespace AND c.relkind IN ('r','p','v','m','f')),
++          'table_acl', (SELECT coalesce(json_agg(c.relname||':'||pg_get_userbyid(a.grantee)||':'||a.privilege_type ORDER BY c.relname||':'||pg_get_userbyid(a.grantee)||':'||a.privilege_type),'[]')
++              FROM pg_class c, aclexplode(c.relacl) a WHERE c.relnamespace='img'::regnamespace AND a.grantee<>c.relowner),
++          'policies', (SELECT json_agg(tablename||':'||policyname||':'||permissive||':'||roles::text||':'||cmd ORDER BY tablename,policyname) FROM pg_policies WHERE schemaname='img'),
++          'functions', (SELECT json_agg(p.oid::regprocedure::text||':'||pg_get_userbyid(p.proowner)||':'||p.prosecdef||':'||coalesce(p.proacl::text,'') ORDER BY p.oid::regprocedure::text)
++              FROM pg_proc p WHERE p.pronamespace='img'::regnamespace),
++          'api_img', (SELECT json_agg(p.oid::regprocedure::text||':'||pg_get_userbyid(p.proowner)||':'||p.prosecdef||':'||coalesce(array_to_string(p.proconfig,','),'')||':'||coalesce(p.proacl::text,'') ORDER BY p.oid::regprocedure::text)
++              FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname LIKE 'img\\_%'),
++          'app_privileges', (SELECT count(*) FROM pg_class c, unnest(ARRAY['c10_app_writer','c10_app_reader','public']) g,
++              unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) k WHERE c.relnamespace='img'::regnamespace AND c.relkind='r' AND has_table_privilege(g,c.oid,k)),
++          'app_schema_usage', (SELECT count(*) FROM unnest(ARRAY['c10_app_writer','c10_app_reader','public']) g WHERE has_schema_privilege(g,'img','USAGE')),
++          'column_acls', (SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid WHERE c.relnamespace='img'::regnamespace AND a.attacl IS NOT NULL),
++          'triggers', (SELECT json_agg(c.relname||':'||t.tgname ORDER BY c.relname,t.tgname) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid WHERE c.relnamespace='img'::regnamespace AND NOT t.tgisinternal),
++          'fks', (SELECT json_agg(conrelid::regclass::text||':'||conname||':validated='||convalidated ORDER BY conrelid::regclass::text, conname) FROM pg_constraint
++              WHERE contype='f' AND (connamespace='img'::regnamespace OR confrelid IN (SELECT c.oid FROM pg_class c WHERE c.relnamespace='img'::regnamespace))),
++          'registry_rows', (SELECT count(*) FROM iam.grantable_action WHERE handler LIKE 'img\\_%'),
++          'command_schema_rows', (SELECT count(*) FROM img.command_schema))::text;"""
++        def img_inventory(db):
++            inv = json.loads(psql(img_census, db=db))
++            inv['direct_sql'] = {}
++            for role in ('c10_app_writer', 'c10_app_reader'):
++                for stmt in ('SELECT count(*) FROM img.protected_baseline_manifest', 'SELECT count(*) FROM img.protected_setting',
++                             'INSERT INTO img.command_schema (function_signature) VALUES (\'x\')', 'DELETE FROM img.parity_case', 'TRUNCATE img.protected_source_refusal'):
++                    psql(f'SET ROLE {role}; {stmt};', db=db, failure='permission denied for schema img')
++                inv['direct_sql'][role] = 'permission denied for schema img (5 statements)'
++            return inv
++        img_source = img_inventory('b09_img')
++        psql('CREATE DATABASE b09_img_restore')
++        img_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','b09_img']).stdout
++        assert 'NOT VALID' not in img_dump and 'session_replication_role' not in img_dump
++        psql(img_dump, db='b09_img_restore')
++        assert psql(owner_census, db='b09_img_restore') == psql(owner_census, db='b09_img')
++        img_restored = img_inventory('b09_img_restore')
++        assert img_restored == img_source, (img_source, img_restored)
++        assert img_source['app_privileges'] == 0 and img_source['app_schema_usage'] == 0 and img_source['column_acls'] == 0 and img_source['schema_acl'] == ['c10_definer:USAGE']
++        assert all(x.split(':')[1] == 'c10_definer' for x in img_source['table_acl']), img_source['table_acl']
++        assert all(t.endswith(':rls=true:force=true') for t in img_source['tables']) and all(f.endswith(':validated=true') for f in img_source['fks'])
++        assert img_source['registry_rows'] == 10 and img_source['command_schema_rows'] == 11
++        img_postgres = {'summary': img_report['summary'], 'tests': {k: v['ok'] for k, v in img_report['tests'].items()},
++                        'img_inventory': {'tables': len(img_source['tables']), 'policies': len(img_source['policies']), 'functions': len(img_source['functions']),
++                                          'api_img': len(img_source['api_img']), 'fks': len(img_source['fks']), 'triggers': len(img_source['triggers']),
++                                          'app_privileges': img_source['app_privileges'], 'app_schema_usage': img_source['app_schema_usage'],
++                                          'registry_rows': img_source['registry_rows'], 'command_schema_rows': img_source['command_schema_rows'],
++                                          'direct_sql': img_source['direct_sql'], 'restore_equal': True}}
+         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
+         dump=dump_database('postgres')
+         psql('CREATE DATABASE b01_restore;')
+@@ -577,7 +632,7 @@ def run_suite(socket_dir):
+         psql(identity_checks, db='b01_restore')
+         restored_contracts = probe(psql, "b01_restore")
+         function_owner = function_ownership(psql, root/'migrations')
+-        return dict(function_ownership=function_owner, provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, isolation_guard_postgres=isolation, subject_binding_postgres=subject_binding, quorum_policy_postgres=quorum_policy, support_site_close_postgres=support_site_close, profile_activation_postgres=profile_activation, commercial_lifecycle_postgres=commercial_lifecycle, tenant_suspension_postgres=tenant_suspension, resource_mode_postgres=resource_mode, support_platform_branch_postgres=support_platform_branch, staff_authority_postgres=staff_authority, evidence_verification_postgres=evidence_verification, business_hierarchy_postgres=business_hierarchy, scoped_authority_postgres=scoped_authority, request_lifecycle_postgres=request_lifecycle, capability_method_postgres=capability_method, guards_postgres=guards, configuration_engine_postgres=configuration_engine, effect_basis_postgres=effect_basis, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
++        return dict(function_ownership=function_owner, provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, isolation_guard_postgres=isolation, subject_binding_postgres=subject_binding, quorum_policy_postgres=quorum_policy, support_site_close_postgres=support_site_close, profile_activation_postgres=profile_activation, commercial_lifecycle_postgres=commercial_lifecycle, tenant_suspension_postgres=tenant_suspension, resource_mode_postgres=resource_mode, support_platform_branch_postgres=support_platform_branch, staff_authority_postgres=staff_authority, evidence_verification_postgres=evidence_verification, business_hierarchy_postgres=business_hierarchy, scoped_authority_postgres=scoped_authority, request_lifecycle_postgres=request_lifecycle, capability_method_postgres=capability_method, guards_postgres=guards, configuration_engine_postgres=configuration_engine, effect_basis_postgres=effect_basis, img_postgres=img_postgres, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+     finally:
+         invoke([*docker,'stop','--time','2',cid])
+ if __name__=='__main__':
+diff --git a/tools/b02_gates.py b/tools/b02_gates.py
+index 3e18f58..d6c3238 100644
+--- a/tools/b02_gates.py
++++ b/tools/b02_gates.py
+@@ -1344,7 +1344,7 @@ register('tenant_suspension_postgres', [], {
+     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
+     'restore': _eq({'owner_acl_policy_census_equal': True,
+  'row_census_equal': True,
+- 'fk_unvalidated_over_total': '0/584',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055
++ 'fk_unvalidated_over_total': '0/654',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; +70 FKs at 057 (IMG)
+  'restricted_behaviour_after_restore': True,
+  'projection_guard_after_restore': 'refused',
+  'version_rewind_after_restore': 'refused',
+@@ -3222,7 +3222,7 @@ register('capability_method_postgres', [], {
+               'NULL) AND (idempotency_key IS NOT NULL) AND (payload_hash IS NOT NULL)))',
+  'definer_other_marker': '42501:capability_synthetic_marker_not_live',
+  'definer_wrong_environment': '42501:capability_environment_identity_mismatch',
+- 'grantable_rows': 39,  # 34 through 053; +2 at 054 (EnrollDevice, RevokeDevice); +3 at 055 (DefineAttribute, ResolveEffectiveConfiguration, EnableTracking)
++ 'grantable_rows': 49,  # 34 through 053; +2 at 054 (EnrollDevice, RevokeDevice); +3 at 055 (DefineAttribute, ResolveEffectiveConfiguration, EnableTracking); +10 at 057 (IMG, MC04 B4)
+  'replica_operational_insert': '23514:new row for relation "capability" violates check constraint "capability_platform_attestation_dependency"',
+  'rows_before': 0,
+  'superuser_operational_insert': '23514:new row for relation "capability" violates check constraint "capability_platform_attestation_dependency"',
+@@ -3951,6 +3951,20 @@ register('effect_basis_postgres', [], {
+     'written': _eq([]),
+ })
+ 
++# B09 IMG candidate (057; img/handoff companion, MC04 ruling 2026-12-08 B4): receipt key img_postgres, img/tests/img-postgres.mjs on 001-057
++# run from tests/postgres.py, then the img schema census identical on its restored copy. Every IMG test must pass; the inventory is pinned
++# from the measured strict receipt (IMG R2 local run on the pinned image, 2026-12-08).
++IMG_TESTS = ['IMG-%02d' % i for i in range(0, 14)] + ['IMG-H1a', 'IMG-H1b']
++def _img_inventory(e, g):
++    if not isinstance(e, dict) or e.get('restore_equal') is not True or e.get('app_privileges') != 0 or e.get('app_schema_usage') != 0 \
++            or e.get('registry_rows') != 10 or e.get('command_schema_rows') != 11:
++        raise ValueError(g + ': img inventory differs: %r' % (e,))
++register('img_postgres', [], {
++    'summary': _eq({'total': 16, 'pass': 16, 'fail': 0}),
++    'tests': _eq({k: True for k in IMG_TESTS}),
++    'img_inventory': lambda e, g: (_img_inventory(e, g), _eq({'tables': 11, 'policies': 22, 'functions': 24, 'api_img': 11, 'fks': 70, 'triggers': 33, 'app_privileges': 0, 'app_schema_usage': 0, 'registry_rows': 10, 'command_schema_rows': 11, 'direct_sql': {'c10_app_writer': 'permission denied for schema img (5 statements)', 'c10_app_reader': 'permission denied for schema img (5 statements)'}, 'restore_equal': True})(e, g))})
++
++
+ register('guards_postgres', [], {
+     'roles': _eq({'api_definer_owned_pinned': 22,
+  'app_table_privileges': 0,
+@@ -3998,7 +4012,9 @@ register('guards_postgres', [], {
+              'missing_handlers': [],
+              'rows': ['AdoptRequest:MANDATORY:_adopt_request:052',
+                       'AssignRoleKey:MANDATORY:assign_role_key:051',
++                      'CertifyProtectedScopeBinding:MANDATORY:img_certify_scope_binding:057',
+                       'CloseSite:MANDATORY:command_close_site:051',
++                      'ConfigureImgProtectedSetting:MANDATORY:img_configure_protected_setting:057',
+                       'ConfigureLocation:MANDATORY:configure_location:050',
+                       'ConfigureResourcePolicy:CONTROL:request_resource_policy+review_resource_policy+apply_resource_policy:054',
+                       'ConsentPlatformSupport:MANDATORY:consent_platform_support:054',
+@@ -4007,15 +4023,22 @@ register('guards_postgres', [], {
+                       'EnrollDevice:MANDATORY:enroll_device:054',
+                       'GrantSupport:MANDATORY:platform_grant_support:054',
+                       'IssuePlatformInvoice:MANDATORY:issue_platform_invoice:054',
++                      'OpenParityCase:MANDATORY:img_open_parity_case:057',
+                       'PauseSite:MANDATORY:command_pause_site:051',
+                       'PreviewActivation:MANDATORY:preview_activation:053',
++                      'ProposeBridge:MANDATORY:img_propose_bridge:057',
++                      'ProposeImgProtectedSetting:MANDATORY:img_propose_protected_setting:057',
++                      'ProposeProtectedScopeBinding:MANDATORY:img_propose_scope_binding:057',
+                       'ProvisionBusiness:MANDATORY:provision_business:050',
+                       'ProvisionBusinessHierarchy:MANDATORY:provision_business_hierarchy:050',
+                       'ProvisionLegalEntity:MANDATORY:provision_legal_entity:050',
+                       'ProvisionTenant:MANDATORY:provision_independent_tenant+review_platform_command:054',
+                       'PublishLocalePolicy:MANDATORY:publish_locale_policy:050',
+                       'PublishPlatformPlan:MANDATORY:publish_platform_plan+review_platform_command:054',
++                      'ReadProtectedImg:MANDATORY:img_read_protected_status:057',
++                      'RecordParityEvidence:MANDATORY:img_record_parity_evidence:057',
+                       'RecordPlatformSettlement:MANDATORY:record_platform_settlement:054',
++                      'RegisterBaselineEvidence:MANDATORY:img_register_baseline_evidence:057',
+                       'RegisterCapability:MANDATORY:register_capability:053',
+                       'RegisterRoleKey:MANDATORY:register_role_key:051',
+                       'RegisterRuleDefinition:MANDATORY:request_method_definition+register_method_definition:053',
+@@ -4028,6 +4051,7 @@ register('guards_postgres', [], {
+                       'ReviewAction:MANDATORY:review_action:052',
+                       'ReviewCapabilityRegistration:MANDATORY:review_capability_registration:053',
+                       'RevokeDevice:CONTROL:revoke_device:054',
++                      'RevokeProtectedScopeBinding:MANDATORY:img_revoke_scope_binding:057',
+                       'RevokeSupport:CONTROL:platform_revoke_support:054',
+                       'SetResourceMode:CONTROL:set_resource_mode:054',
+                       'SuspendTenant:CONTROL:suspend_tenant+platform_suspend_tenant:054',

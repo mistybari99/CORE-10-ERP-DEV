@@ -1,0 +1,122 @@
+diff --git a/governance/B02.json b/governance/B02.json
+index f746758..60f81d0 100644
+--- a/governance/B02.json
++++ b/governance/B02.json
+@@ -3852,7 +3852,8 @@
+         "053": "F",
+         "054": "H",
+         "055": "G",
+-        "056": "Q"
++        "056": "Q",
++        "057": "IMG"
+       },
+       "handover": {
+         "pol.require_native_request": {
+@@ -3933,7 +3934,8 @@
+           "api.enforce_effect",
+           "api._consume_effect_approval",
+           "api.transition_platform_subscription"
+-        ]
++        ],
++        "IMG": []
+       }
+     },
+     "K-4": {
+diff --git a/governance/storage-sources.json b/governance/storage-sources.json
+index 1bf7c40..0f1cddd 100644
+--- a/governance/storage-sources.json
++++ b/governance/storage-sources.json
+@@ -51,8 +51,8 @@
+     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
+     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
+     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
+-    "count": 61,
+-    "mc04_review_count": 34,
++    "count": 65,
++    "mc04_review_count": 36,
+     "tables": {
+       "foundation.synthetic_isolation_marker": {
+         "migration": "migrations/039_synthetic_isolation_guard.sql",
+@@ -1359,6 +1359,82 @@
+           "tests/b02-guards-postgres.mjs"
+         ],
+         "mc04_review": "possible second copy of T/154 iam.enrolled_device lifecycle fields (state, revocation) kept in a revision side table"
++      },
++      "img.protected_setting_proposal": {
++        "migration": "migrations/057_img_protected_boundary.sql",
++        "line": 222,
++        "purpose": "Proposal of one IMG protected-setting change: exact old and new value, scope, change digest and the expected setting version, bound to its command receipt (MC04 B3)",
++        "master_basis": [
++          "MC04 ruling 2026-12-08 Part B3 (four protected IMG settings)",
++          "MC-IMG-13",
++          "B09 protected boundary (Master img tables T/178-184)"
++        ],
++        "package": "B09",
++        "writers": [
++          "api.img_propose_protected_setting"
++        ],
++        "sole_writer": "api.img_propose_protected_setting",
++        "synthetic_or_test_only": false,
++        "tests": [
++          "tests/postgres.py"
++        ],
++        "mc04_review": "IMG-local protected-setting proposal instead of the B02 settings engine (pol.*); reconcile at B09 admission"
++      },
++      "img.protected_setting": {
++        "migration": "migrations/057_img_protected_boundary.sql",
++        "line": 248,
++        "purpose": "Versioned value of the four IMG protected settings (CAS seq, previous value, direction); a relaxation carries its pol.action_request and pol.review_decision (MC04 B3)",
++        "master_basis": [
++          "MC04 ruling 2026-12-08 Part B3 (four protected IMG settings)",
++          "MC-IMG-13",
++          "B09 protected boundary (Master img tables T/178-184)"
++        ],
++        "package": "B09",
++        "writers": [
++          "api.img_configure_protected_setting"
++        ],
++        "sole_writer": "api.img_configure_protected_setting",
++        "synthetic_or_test_only": false,
++        "tests": [
++          "tests/postgres.py"
++        ],
++        "mc04_review": "IMG-local protected-setting store instead of the B02 settings engine (pol.*); reconcile at B09 admission"
++      },
++      "img.protected_source_refusal": {
++        "migration": "migrations/057_img_protected_boundary.sql",
++        "line": 284,
++        "purpose": "Tenant-local record of each uniform protected-source refusal (no reason, no foreign id), the input of the per-actor probe rate guard (MC-IMG-02, R-IMG-2)",
++        "master_basis": [
++          "MC-IMG-02 (uniform refusal, authority/rate guard against cross-tenant probing)",
++          "B09 protected boundary (Master img tables T/178-184)"
++        ],
++        "package": "B09",
++        "writers": [
++          "api.img_register_baseline_evidence"
++        ],
++        "sole_writer": "api.img_register_baseline_evidence",
++        "synthetic_or_test_only": false,
++        "tests": [
++          "tests/postgres.py"
++        ]
++      },
++      "img.command_schema": {
++        "migration": "migrations/057_img_protected_boundary.sql",
++        "line": 441,
++        "purpose": "Immutable typed registry of the eleven api.img_* functions: kind (WRITER, WRITER_HELD, READ, STUB_HELD), action key, versioned request schema key and dispatch key (MC-IMG-15)",
++        "master_basis": [
++          "MC-IMG-15 (typed, versioned request schemas; counts reconciled)",
++          "MC-IMG-10 (closed dispatch)"
++        ],
++        "package": "B09",
++        "writers": [
++          "migration 057 install rows"
++        ],
++        "sole_writer": "migration 057 install rows",
++        "synthetic_or_test_only": false,
++        "tests": [
++          "tests/postgres.py"
++        ]
+       }
+     }
+   }

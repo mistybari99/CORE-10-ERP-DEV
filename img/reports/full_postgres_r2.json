@@ -1,0 +1,71 @@
+{
+ "run": "full tests/postgres.py on base 85d5005 + migrations/057_img_protected_boundary.sql (built from img/sql) + the five companion patches applied locally (img/handoff); never pushed",
+ "img_branch_commit": "05411b8 (img/sql and img/tests identical at the time of the run)",
+ "local_worktree_head": "74aefb5b9b9480bad3601d975975db17c1a8395d (detached, local-only commits; the strict validator reads git HEAD)",
+ "exit_code": 0,
+ "receipt_file": "img/reports/full_postgres_r2_receipt.json",
+ "receipt_sha256": "95af6827c593d9bbf309363ba045ccc88aae75e1cf3405fc2ef47cd70b4d59d6",
+ "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
+ "image": "postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+ "migrations": 57,
+ "migration_head": "57:057_img_protected_boundary.sql:d02be0c96f7b7892634e47a3c63355db100bed71b4de13ee9411aba4d3e55a1e",
+ "receipt_sections": 55,
+ "strict_validator": "tools/b02_gates.validate(receipt) = True (with patch 3 gates)",
+ "gate_unit_tests": "python3 -m unittest tests.test_b02_gates: 132 tests OK",
+ "function_ownership": "057_img_protected_boundary.sql: changed [], violations []",
+ "img_postgres": {
+  "summary": {
+   "total": 16,
+   "pass": 16,
+   "fail": 0
+  },
+  "tests": {
+   "IMG-H1a": true,
+   "IMG-H1b": true,
+   "IMG-00": true,
+   "IMG-01": true,
+   "IMG-02": true,
+   "IMG-03": true,
+   "IMG-04": true,
+   "IMG-05": true,
+   "IMG-11": true,
+   "IMG-06": true,
+   "IMG-07": true,
+   "IMG-08": true,
+   "IMG-09": true,
+   "IMG-10": true,
+   "IMG-12": true,
+   "IMG-13": true
+  },
+  "img_inventory": {
+   "tables": 11,
+   "policies": 22,
+   "functions": 24,
+   "api_img": 11,
+   "fks": 70,
+   "triggers": 33,
+   "app_privileges": 0,
+   "app_schema_usage": 0,
+   "registry_rows": 10,
+   "command_schema_rows": 11,
+   "direct_sql": {
+    "c10_app_writer": "permission denied for schema img (5 statements)",
+    "c10_app_reader": "permission denied for schema img (5 statements)"
+   },
+   "restore_equal": true
+  }
+ },
+ "measured_counts": {
+  "iam.grantable_action": "39 + 10 = 49",
+  "sas.action_work_class": "41 + 10 = 51",
+  "validated_fks_full_chain": "0/584 -> 0/654 (+70 img FKs)"
+ },
+ "other_verify_steps": {
+  "npm run typecheck": "exit 0",
+  "npm test": "exit 0 (fail 0)",
+  "tests/browser.py": "exit 0",
+  "tools/scan.py --self-test / --commit HEAD": "NOT RUN: the pinned gitleaks image (ghcr.io) cannot be pulled; the environment network policy blocks pkg-containers.githubusercontent.com",
+  "deploy/release-check.py": "see full_postgres_r2.md"
+ },
+ "toolchain_deviation": "node v22.23.5 and Python 3.12.3 here (CI pins node v24.22.3, Python 3.12.14); Chrome for Testing 158 (CI 156); python playwright 1.62.0 from .github/ci/b01-browser.lock with hashes"
+}

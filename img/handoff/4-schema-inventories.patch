@@ -1,0 +1,49 @@
+diff --git a/deploy/release-check.py b/deploy/release-check.py
+index 0656008..a313abb 100644
+--- a/deploy/release-check.py
++++ b/deploy/release-check.py
+@@ -107,12 +107,12 @@ try:
+       'c10_roles', (SELECT json_agg(json_build_object('role',rolname,'super',rolsuper,'bypassrls',rolbypassrls,'login',rolcanlogin) ORDER BY rolname) FROM pg_roles WHERE rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
+       'owner_memberships', (SELECT json_agg(json_build_object('role',r.rolname,'admin',a.admin_option,'inherit',a.inherit_option,'set',a.set_option) ORDER BY r.rolname)
+           FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE a.member='postgres'::regrole AND r.rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
+-      'tables_without_forced_rls', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','iam','int','ops','org','pol','pro','sas','sim') AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)),
+-      'data_api_schema_usage', (SELECT count(*) FROM pg_namespace n, unnest(ARRAY['anon','authenticated','service_role']) g WHERE n.nspname IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim') AND has_schema_privilege(g,n.oid,'USAGE')),
+-      'c10_grants_outside_core', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee LIKE 'c10\\_%' AND table_schema NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim'))
+-          + (SELECT count(*) FROM pg_namespace n, aclexplode(n.nspacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE r.rolname LIKE 'c10\\_%' AND n.nspname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim'))
+-          + (SELECT count(*) FROM pg_policies WHERE schemaname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim') AND roles::text LIKE '%c10\\_%'),
+-      'data_api_table_grants', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim')))""").stdout
++      'tables_without_forced_rls', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','iam','int','ops','org','pol','pro','sas','sim','img') AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)),
++      'data_api_schema_usage', (SELECT count(*) FROM pg_namespace n, unnest(ARRAY['anon','authenticated','service_role']) g WHERE n.nspname IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','img') AND has_schema_privilege(g,n.oid,'USAGE')),
++      'c10_grants_outside_core', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee LIKE 'c10\\_%' AND table_schema NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','img'))
++          + (SELECT count(*) FROM pg_namespace n, aclexplode(n.nspacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE r.rolname LIKE 'c10\\_%' AND n.nspname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','img'))
++          + (SELECT count(*) FROM pg_policies WHERE schemaname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','img') AND roles::text LIKE '%c10\\_%'),
++      'data_api_table_grants', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','img')))""").stdout
+     out['facts'] = facts = json.loads(facts)
+     assert all(not (r['super'] or r['bypassrls'] or r['login']) for r in facts['c10_roles']) and len(facts['c10_roles']) == 3
+     assert all(m['admin'] and not m['inherit'] and not m['set'] for m in facts['owner_memberships'])
+diff --git a/tests/database.sql b/tests/database.sql
+index 79bb0f1..4a79ec6 100644
+--- a/tests/database.sql
++++ b/tests/database.sql
+@@ -5,7 +5,7 @@ SELECT 'ops.command_receipt'::regclass, 'int.canonical_event'::regclass,
+ DO $test$
+ BEGIN
+   IF EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+-    WHERE n.nspname IN ('sas','iam','ops','int') AND c.relkind='r'
++    WHERE n.nspname IN ('sas','iam','ops','int','sim','img') AND c.relkind='r'
+     AND NOT (c.relrowsecurity AND c.relforcerowsecurity)) THEN
+     RAISE EXCEPTION 'Every foundation data table needs forced row security';
+   END IF;
+diff --git a/tests/restricted-runtime-postgres.mjs b/tests/restricted-runtime-postgres.mjs
+index ced3c3f..e23bd3c 100644
+--- a/tests/restricted-runtime-postgres.mjs
++++ b/tests/restricted-runtime-postgres.mjs
+@@ -102,7 +102,7 @@ for(const [label,text] of Object.entries({
+ results.ungranted_login=await denied(n,`SELECT * FROM api.workspaces('synthetic-owner')`,'ungranted');
+ // the admin check: no application role owns or can create anything
+ assert.equal((await admin`SELECT count(*)::int c FROM pg_class c JOIN pg_roles o ON o.oid=c.relowner WHERE o.rolname IN (${W},${R},${N},'c10_app_writer','c10_app_reader')`)[0].c,0);
+-assert.equal((await admin`SELECT count(*)::int c FROM information_schema.role_table_grants WHERE grantee IN ('c10_app_writer','c10_app_reader',${W},${R},'PUBLIC') AND table_schema IN ('iam','pol','sas','aud','ops','api')`)[0].c,0,'no table privilege to the application roles or PUBLIC');
++assert.equal((await admin`SELECT count(*)::int c FROM information_schema.role_table_grants WHERE grantee IN ('c10_app_writer','c10_app_reader',${W},${R},'PUBLIC') AND table_schema IN ('iam','pol','sas','aud','ops','api','sim','img')`)[0].c,0,'no table privilege to the application roles or PUBLIC');
+ assert.equal((await admin`SELECT count(*)::int c FROM pg_proc p JOIN pg_namespace s ON s.oid=p.pronamespace WHERE s.nspname='api' AND p.prosecdef AND NOT (p.proconfig::text LIKE '%search_path=pg_catalog, pg_temp%')`)[0].c,0,'every api SECURITY DEFINER function pins its search_path');
+ assert.equal((await admin`SELECT count(*)::int c FROM pg_proc p JOIN pg_namespace s ON s.oid=p.pronamespace WHERE s.nspname='api' AND has_function_privilege('public',p.oid,'EXECUTE')`)[0].c,0,'no api function is executable by PUBLIC');
+ assert.deepEqual((await admin`SELECT p.proname FROM pg_proc p JOIN pg_namespace s ON s.oid=p.pronamespace WHERE s.nspname NOT IN ('pg_catalog','information_schema','api') AND p.prosecdef ORDER BY 1`).map(x=>x.proname),['require_enforcement_current','require_settings_audit','require_settings_audit_matches'],'SECURITY DEFINER outside api is exactly: the two read-only settings-audit pairing checks and the commit-time enforcement revalidation');
