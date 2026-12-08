@@ -51,8 +51,8 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 58,
-    "mc04_review_count": 31,
+    "count": 61,
+    "mc04_review_count": 34,
     "tables": {
       "foundation.synthetic_isolation_marker": {
         "migration": "migrations/039_synthetic_isolation_guard.sql",
@@ -1294,6 +1294,71 @@
           "tests/b02-capability-method-postgres.mjs"
         ],
         "mc04_review": "second command-receipt store? idempotency_key/payload_hash per method-family command beside T/272 ops.command_receipt (the request also writes an ops.command_receipt through api._open_request)"
+      },
+      "sas.action_work_class": {
+        "migration": "migrations/054_guards.sql",
+        "line": 84,
+        "purpose": "Per-action work class (MANDATORY, OPTIONAL, ...) read by the one-argument sas.resource_admission(action); rows are inserted by migrations only, never updated (K-5)",
+        "master_basis": [
+          "FND-B02-25 (AUD F4 quota guard, milestone H)",
+          "K-5 resource admission (C10-DEC-0016)",
+          "C10-DEC-0016 (H = 054)"
+        ],
+        "package": "B02",
+        "writers": [
+          "database owner (054 seed; a later slice inserts its own rows in its migration under K-5)"
+        ],
+        "sole_writer": null,
+        "writer_note": "No api writer; rows come only from migrations (INSERT, never UPDATE)",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-guards-postgres.mjs"
+        ],
+        "mc04_review": "possible second action registry beside iam.grantable_action (048): a per-action table keyed by the same action keys"
+      },
+      "sas.resource_project_binding": {
+        "migration": "migrations/054_guards.sql",
+        "line": 137,
+        "purpose": "Binds a deployment to the provider project whose 046 budget receipts drive resource admission",
+        "master_basis": [
+          "FND-B02-25 (AUD F4 quota guard, milestone H)",
+          "046 resource budget and mode",
+          "C10-DEC-0016 (H = 054)"
+        ],
+        "package": "B02",
+        "writers": [
+          "database owner (synthetic fixture under synthetic platform trust)"
+        ],
+        "sole_writer": null,
+        "writer_note": "No runtime writer; the operational binding is HELD until the deployment identity is decided (FND-B02-25, B open question 2)",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-guards-postgres.mjs"
+        ],
+        "mc04_review": "possible second copy of the provider project identity carried by the 046 budget receipts (project_ref)"
+      },
+      "iam.device_revision": {
+        "migration": "migrations/054_guards.sql",
+        "line": 206,
+        "purpose": "Append-only lifecycle revision of each T/154 iam.enrolled_device change (enrol, revoke) with device version, replay epoch, effective time and receipt (MC04 RT-4)",
+        "master_basis": [
+          "T/154 iam.enrolled_device",
+          "MC04 RT-4 (device lifecycle, replay epoch)",
+          "AP-02 (C10-DEC-0015)",
+          "C10-DEC-0016 (H = 054)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.enroll_device",
+          "api.revoke_device"
+        ],
+        "sole_writer": null,
+        "writer_note": "Two writers of one lifecycle (enrol and revoke), both in 054; direct writes are refused by iam.guard_device_revision",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-guards-postgres.mjs"
+        ],
+        "mc04_review": "possible second copy of T/154 iam.enrolled_device lifecycle fields (state, revocation) kept in a revision side table"
       }
     }
   }
