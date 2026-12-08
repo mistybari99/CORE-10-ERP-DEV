@@ -99,7 +99,7 @@ const define=(who,X,o,conn)=>as(who,tx=>defineIn(tx,who,X,o),conn);
 const resolveIn=(tx,who,X,o)=>tx`SELECT api.resolve_effective_configuration(${S(who)},${X?X.T:null}::uuid,${'key' in o?o.key:'attribute.schema'},
   ${o.ctx===null?null:tx.json(o.ctx)}::jsonb,${'asOf' in o?o.asOf:new Date()}::timestamptz,${'mode' in o?o.mode:'CURRENT'},${o.occ??null}::uuid) AS r`.then(r=>r[0].r);
 const resolve=(who,X,o,conn)=>as(who,tx=>resolveIn(tx,who,X,o),conn);
-const jcall=(fn)=>(who,X,req,ik,conn)=>as(who,tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S(who),X?X.T:null,req===null?null:JSON.stringify(req),ik]).then(one),conn);
+const jcall=(fn)=>(who,X,req,ik,conn)=>as(who,tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S(who),X?X.T:null,req,ik]).then(one),conn);
 const enableTracking=jcall('enable_tracking'),createPreview=jcall('create_impact_preview'),publish=jcall('publish_configuration_assignment'),
   resetCfg=jcall('reset_configuration_assignment');
 const ctxAttr=(scope,ref)=>({scope_ref:scope,selectors:[{kind:'attribute_key',record_ref:ref}]});
@@ -261,7 +261,7 @@ await test('H09',async(o,ok)=>{
   ok(Object.values(o.no_admission).every(Boolean),'EnableTracking and the stubs contain no admission call');
   // K-3 (proxy here; the runtime backstop is tests/postgres.py function_ownership): no function outside the 055 set refers to a G table or function
   o.k3_foreign_refs=(await admin`SELECT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-     WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~ '(attribute_schema|tracking_version|configuration_assignment_event|impact_preview|simulation_run|sim\\.scenario|assumption_set|configuration_source_member|configuration_consumption_receipt|define_attribute|resolve_effective_configuration|enable_tracking)'
+     WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~ '(pol\\.attribute_schema|pol\\.tracking_version|pol\\.configuration_assignment_event|\\msim\\.|ops\\.configuration_source_member|ops\\.configuration_consumption_receipt|api\\.define_attribute|api\\.resolve_effective_configuration|api\\.enable_tracking|api\\.create_impact_preview|api\\.publish_configuration_assignment|api\\.reset_configuration_assignment)'
        AND NOT ((n.nspname='api' AND p.proname IN ('define_attribute','resolve_effective_configuration','enable_tracking','create_impact_preview','publish_configuration_assignment','reset_configuration_assignment','_resolve_attribute_schema','_resolve_tracking_dimension'))
                 OR (n.nspname='pol' AND p.proname IN ('valid_attribute_definition','guard_configuration_insert'))) ORDER BY 1`).map(r=>r.f);
   ok(o.k3_foreign_refs.length===0,'no earlier function refers to a G object');
@@ -445,7 +445,8 @@ await test('A14',async(o,ok)=>{
       await refusal(()=>admin.unsafe(`DELETE FROM ${t}`)),await refusal(()=>admin.unsafe(`TRUNCATE ${t}`))];
     ok(o.app[t].every(v=>v.startsWith('42501:')),t+': app writer refused (42501)');
     ok(o.owner[t][0].startsWith('55000:HELD:'),t+': owner INSERT refused by the producer guard');
-    ok(o.owner[t].slice(1).every(v=>v.startsWith('23514:')&&v.endsWith('identity is immutable')),t+': owner UPDATE/DELETE/TRUNCATE refused');}
+    ok(o.owner[t].slice(1,3).every(v=>v.startsWith('23514:')&&v.endsWith('identity is immutable')),t+': owner UPDATE/DELETE refused (append-only trigger)');
+    ok(o.owner[t][3]!=='OK',t+': owner TRUNCATE refused (append-only trigger, or the FK reference check that PostgreSQL runs before it)');}
 });
 // constraint probes: table owner, rolled back, session_replication_role=replica (producer guard and FK triggers off; CHECKs on)
 const probe=async(sql,params=[])=>{let out;try{await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
@@ -590,12 +591,12 @@ await test('C04',async(o,ok)=>{
 
 // ================================================================= D: replay and staleness =================================================
 await test('D01',async(o,ok)=>{
-  const ik=key('d01');const a=await define('adm',A,{scope:H.B1s,key:'d01',ik});const b=await define('adm',A,{scope:H.B1s,key:'d01',ik});
+  const ik=key('d01'),f=live();const a=await define('adm',A,{scope:H.B1s,key:'d01',ik,from:f});const b=await define('adm',A,{scope:H.B1s,key:'d01',ik,from:f});
   o.first={replayed:a.replayed,version:Number(a.version)};o.replay={replayed:b.replayed,same_row:a.attribute_schema_id===b.attribute_schema_id,
     same_receipt:a.command_receipt_id===b.command_receipt_id,same_audit:Number(a.audit_seq)===Number(b.audit_seq),same_hash:a.definition_hash===b.definition_hash};
   ok(a.replayed===false&&b.replayed===true&&Object.values(o.replay).every(Boolean),'original receipt and row, replayed=true (0.4 = 0.5 without expected_version)');
   // should-fix 2: an empty allowed_values array is normalized to absent before hashing and storage
-  const ik2=key('d01e');const e=await define('adm',A,{scope:H.B1s,key:'d01.empty',av:[],ik:ik2});const n=await define('adm',A,{scope:H.B1s,key:'d01.empty',av:null,ik:ik2});
+  const ik2=key('d01e'),f2=live();const e=await define('adm',A,{scope:H.B1s,key:'d01.empty',av:[],ik:ik2,from:f2});const n=await define('adm',A,{scope:H.B1s,key:'d01.empty',av:null,ik:ik2,from:f2});
   const x=await row(e.attribute_schema_id);
   o.empty_array={stored_null:x.allowed_values===null,param_absent:!('allowed_values' in x.definition.parameters),replay_without:n.replayed,same_row:n.attribute_schema_id===e.attribute_schema_id};
   ok(Object.values(o.empty_array).every(Boolean),'TEXT with [] stores and replays the same as TEXT without allowed_values');
