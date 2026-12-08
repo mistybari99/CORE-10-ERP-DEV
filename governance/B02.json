@@ -433,7 +433,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Slice D (049, with the B-15 exact-release fix): independent review, CI at the exact head and merge (C10-DEC-0013). Package gate merge waits for the MC04 ruling on must-fix M1 (Owner 2026-12-07, P-5). Then B (050), E (052) and H (054) in parallel under the thread contracts K-1..K-7 (C10-DEC-0016); C (051), F (053), G (055) follow in number order.",
+  "next_ready_task": "Package gate merged (PR #23, 981a3be, MC04 ruling D-1). Thread contracts K-1..K-7 merge next; then B (050), E (052), H (054) in number order, each after the gate with its support tables registered and the support check passing (Owner 2026-12-08); C (051), F (053), G (055) follow in number order. B02 exit also requires pol.attribute_schema (G 055) and iam.enrolled_device (H 054) built and not HELD (b02_exit_required_foundations).",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -3702,5 +3702,35 @@
     },
     "preflight": "Before any review: the thread (or the Lead) runs the CI allow-list check, applies the migrations on the Supabase image as the non-superuser postgres role (deploy/release-check.py database part) and runs its suite; review starts only on a head that passes these.",
     "handoff": "A thread commits only its migration and its suite; shared files (tests/postgres.py, tools/b02_gates.py, fixture, b01.yml, governance, docs, web/locales.json) come as an integration patch the Lead applies."
+  },
+  "b02_exit_required_foundations": {
+    "record": "Owner instruction 2026-12-08 (B03 foundations), recorded verbatim by the Lead (sha256 e3992eeb2b3620d73995cdd2ebb002d58e21edb2cba4716ab06fa9f9516470f3 of the UTF-8 text without a trailing newline)",
+    "owner_verbatim": "B03-এর ভিত হিসেবে দুটো table B02-তেই তৈরি হতে হবে, B02 exit-এ এদের কোনোটা HELD থাকতে পারবে না: pol.attribute_schema (G, 055) আর iam.enrolled_device (H, 054)। এই দুটোকে B02 exit-এর আবশ্যিক শর্ত হিসেবে governance-এ লিখে রাখো। বিস্তারিত Drive-এ: \"CORE10 B03 plan draft — Claude analyst input (not a decision) | 2026-12-08 05:55 Asia/Dhaka\"। এখন B02-এর কাজ থামাবে না; B03-এর পূর্ণ পরিকল্পনা পরে, C/F/G চলার সময় বানাবে। Protected DEV, deploy, B03 admission, আসল root, টাকা খরচ, credential বা schedule — কোনোটাই নয়।",
+    "source": "Drive: CORE10 B03 plan draft — Claude analyst input (not a decision) | 2026-12-08 05:55 Asia/Dhaka (doc 1Mzw57SHUJxgMJzFRZfoVMXTiIm8X-e9twclctM3bjXc), entry condition E-2",
+    "rule": "B02 cannot exit (package_exit stays false and the package gate B02:exit is not claimed) unless each table below is created by a merged B02 migration, with its writer built and tested on the real-PostgreSQL suite, and neither the table nor its writer is HELD, DEFERRED_WITH_REASON or a placeholder. A HELD branch inside a writer that leaves the table creatable and writable for its admitted cases does not meet this; any HELD part of these tables or writers needs a new Owner decision before B02 exit.",
+    "tables": [
+      {
+        "table": "pol.attribute_schema",
+        "slice": "G",
+        "migration": "055",
+        "command": "DefineAttribute (C/11; FND-B02-24, milestone G, source gap POL FG-09)",
+        "b03_consumers": [
+          "mdm.attribute_version",
+          "mdm.party_initial_attribute_value"
+        ],
+        "state_2026_12_08": "NOT_STARTED (G follows C 051 and F 053 in number order)"
+      },
+      {
+        "table": "iam.enrolled_device",
+        "slice": "H",
+        "migration": "054",
+        "command": "EnrollDevice, RevokeDevice, RevalidateDevice (api.enroll_device, api.revoke_device, api.revalidate_device; AP-02, C10-DEC-0015)",
+        "b03_consumers": [
+          "ops.offline_envelope"
+        ],
+        "state_2026_12_08": "IMPLEMENTED on claude/b02-slice-h (054 line 155), independent review GO; merges after the package gate in number order"
+      }
+    ],
+    "not_authorized": "This record admits nothing: no B03 admission, Build GO, migration number for B03, Protected DEV, deploy, real root, paid resource, credential or schedule. The full B03 plan is prepared later, while C, F and G run (Owner 2026-12-08)."
   }
 }
