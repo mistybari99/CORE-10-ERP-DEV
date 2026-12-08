@@ -28,11 +28,14 @@
 --     database clock: HELD -> 55000, WARN -> a WARNING and admit. Placement in every writer: after its authority step (after the tenant
 --     barrier where the writer takes one), before any domain lock, replay read or effect. Consequence (disclosed): under UNAVAILABLE a
 --     MANDATORY writer's idempotent replay is HELD too (the replay read sits behind the domain lock, after admission by K-4).
---   * Earlier slices (K-5): this migration also registers the work classes of the earlier slices' actions: B 050 ProvisionLegalEntity,
---     ProvisionBusiness, ConfigureLocation, TransitionBusinessLifecycle, ProvisionBusinessHierarchy, PublishLocalePolicy and E 052
---     TransitionRequest, all MANDATORY. Their writers are not changed (K-3): they keep calling the 046 five-argument reader with MANDATORY;
---     the rows record their class for 055 and later. K-5 names no 049-or-earlier action (the 049 writers are exempt), and no C 051 or F 053
---     action was named for registration; a later row is a later migration's INSERT.
+--   * Earlier slices (K-5): this migration also registers the work classes of every earlier-slice writer that calls the 046 reader: B 050
+--     ProvisionLegalEntity, ProvisionBusiness, ConfigureLocation, TransitionBusinessLifecycle, ProvisionBusinessHierarchy, PublishLocalePolicy;
+--     C 051 ResolveScope, SwitchContext, RegisterRoleKey, AssignRoleKey, CreateSite, PauseSite, ResumeSite, CloseSite; E 052 RequestAction,
+--     ReviewAction, TransitionRequest, AdoptRequest; F 053 RegisterCapability, ReviewCapabilityRegistration, PreviewActivation,
+--     RegisterRuleDefinition (H-SF-05 at integration), all MANDATORY as their writers admit them. Their writers are not changed (K-3): they
+--     keep calling the 046 five-argument reader with MANDATORY; the rows record their class for 055 and later, and the guards suite refuses
+--     any api writer that calls the admission without a row. PauseSite and CloseSite reduce access yet admit as MANDATORY (register note).
+--     K-5 names no 049-or-earlier action (the 049 writers are exempt); a later row is a later migration's INSERT.
 --
 -- AP-02 / C/196 DESIGN
 --   * iam.enrolled_device: the T/154 columns plus a disclosed delta (version, created_at, updated_at, membership_id, scope_id, valid_to NOT NULL)
