@@ -65,10 +65,11 @@ See `img/reports/STATUS.md` for the result table and `img/reports/full_postgres_
 ## 5. Companion changes (patches in `img/handoff/`, not committed to shared files)
 
 1. `tests/b02-guards-postgres.mjs`: pinned `sas.action_work_class` rows = 41 measured + 10 IMG rows (`…:057`).
-2. `tests/b02-configuration-engine-postgres.mjs` K01: `iam.grantable_action` total = measured baseline **39 + 10 IMG rows = 49** (MC04 B4;
-   not a blind 39→48: R2 has 10 rows).
+2. `tests/b02-configuration-engine-postgres.mjs` K01 and `tests/b02-capability-method-postgres.mjs` `grantable_rows`: `iam.grantable_action`
+   total = measured baseline **39 + 10 IMG rows = 49** (MC04 B4; not a blind 39→48: R2 has 10 rows).
 3. `tests/postgres.py`: database `b09_img`, run `img/tests/img-postgres.mjs`, img schema census identical after dump/restore, receipt key
-   `img_postgres`; `tools/b02_gates.py` registers the `img_postgres` gate; `.github/workflows/b01.yml` allow-lists 057, `img/`, and the two
+   `img_postgres`; `tools/b02_gates.py` registers the `img_postgres` gate and re-pins guards rows (+10), `grantable_rows` 49 and the
+   full-chain FK census 0/584 → 0/654; `tests/fixtures/b02_receipt_valid.json` gets the same measured values; `.github/workflows/b01.yml` allow-lists 057, `img/`, and the two
    test files of change 4.
 4. Schema inventories gain `img` (and `sim` where missing): `tests/postgres.py` owner census, `tests/database.sql` forced-RLS list,
    `tests/restricted-runtime-postgres.mjs` table-privilege list, `deploy/release-check.py` core schema lists.
