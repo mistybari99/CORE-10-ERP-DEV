@@ -4,11 +4,11 @@
   "image": "postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
   "migrations_applied": 56,
   "migration_head": "056_effect_basis_hold.sql",
-  "base_commit": "d49314b231aa99f606d8f8245dad419946e3234c",
+  "base_commit": "5bf919e5cfb8f3a7e7ada2c52edca2cacdd377f4",
   "img_sql": [],
   "suite_file": {
     "file": "img/tests/img-postgres.mjs",
-    "sha256": "09818a5a92408eed6017710b2e84b66f31bfb84d59e0d33ac25abfdda53c83f2"
+    "sha256": "8eebb9e6b17ab380b1e7474e4f8cb485da27528d9c2bb030e24e438bc1d87e07"
   },
   "suite_exit_code": 1,
   "suite_stderr_tail": "",
@@ -265,16 +265,19 @@
         "observed": {}
       },
       "IMG-04": {
-        "title": "ProposeBridge: whole opened set and gate checked, then HELD (MC-IMG-07/09); ALL_RECORDED diagnostic only; nothing written",
+        "title": "ProposeBridge HELD before any protected read (registry HELD; MC-IMG-07/09); preconditions proven; ALL_RECORDED diagnostic only",
         "ok": false,
         "checks": 1,
         "failed": [
           "threw 42883:function api.img_propose_protected_setting(unknown, uuid, uuid, unknown, unknown, bigint, unknown, unknown) does not exist"
         ],
         "observed": {
-          "no_grant": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
-          "cherry_pick": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "cust": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "plain": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "intruder": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
           "same_mapping_rollback": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "held_wrote": {},
+          "cherry_pick": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
           "other_release_case": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
           "gate_default": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed"
         }
@@ -431,5 +434,5 @@
       }
     }
   },
-  "generated_at": "2026-12-08T14:14:23Z"
+  "generated_at": "2026-12-08T14:26:45Z"
 }

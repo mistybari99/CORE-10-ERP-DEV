@@ -11,8 +11,9 @@
 //   IMG-02 scope binding (MC-IMG-04): propose -> certify by ANOTHER person -> append-only chain; one live chain per scope
 //   IMG-03 parity (MC-IMG-05/06): OPEN under a certified binding; truthful RecordParityEvidence; FAIL retained; exact release environment;
 //          recorder separation both directions; a mandatory 049 separation floor is never relaxed by SELF_ALLOWED
-//   IMG-04 ProposeBridge (MC-IMG-07/08/09): whole opened set + gate are checked, then HELD (no scoped protected request lifecycle and no
-//          versioned release parity manifest are admitted); ALL_RECORDED is diagnostic only; nothing is written; no root request path
+//   IMG-04 ProposeBridge (MC-IMG-07/08/09): registry HELD, so the writer is HELD for every caller before any protected read (no scoped
+//          protected request lifecycle and no versioned release parity manifest are admitted); its preconditions (whole opened set, gate;
+//          ALL_RECORDED = diagnostic only) are proven on the private helper; nothing is written; no root request path
 //   IMG-05 minimized protected read (MC-IMG-11 single protected adapter): exact grant + certified binding; HELD markers
 //   IMG-11 protected settings (MC-IMG-13, Part B3): four versioned settings, proposal/apply, CAS, reason, receipts, audit; any relaxation
 //          only through an independent POL review of the exact old/new value, scope, digest and version; no unreviewed relaxation path
@@ -416,32 +417,42 @@ await test('IMG-03','parity: OPEN under a certified binding, truthful RecordPari
 });
 
 // ================================================================= IMG-04 ProposeBridge ===================================================
-await test('IMG-04','ProposeBridge: whole opened set and gate checked, then HELD (MC-IMG-07/09); ALL_RECORDED diagnostic only; nothing written',async(o,ok)=>{
+await test('IMG-04','ProposeBridge HELD before any protected read (registry HELD; MC-IMG-07/09); preconditions proven; ALL_RECORDED diagnostic only',async(o,ok)=>{
+  // the HELD registry row makes the action unresolvable for everyone (048/051: a HELD action is never granted nor resolved), so the writer
+  // reads nothing protected: it validates its typed input, then HELD. A direct grant row (inserted by the fixture) does not help.
   const ALL=[ctx.C1,ctx.C2,ctx.C3];const a=await census();
-  o.no_grant=await refusal(()=>proposeBridge('plain',{manifest:ctx.M1,cases:ALL}));
-  o.cherry_pick=await refusal(()=>proposeBridge('cust',{manifest:ctx.M1,cases:[ctx.C1,ctx.C3]}));
+  o.cust=await refusal(()=>proposeBridge('cust',{manifest:ctx.M1,cases:ALL}));
+  o.plain=await refusal(()=>proposeBridge('plain',{manifest:ctx.M1,cases:ALL}));
+  o.intruder=await refusal(()=>proposeBridge('intruder',{T:X.T,scope:BXs,manifest:ctx.M1,cases:ALL}));
   o.same_mapping_rollback=await refusal(()=>proposeBridge('cust',{manifest:ctx.M1,cases:ALL,rollback:EV.mapping.artifact}));
-  o.other_release_case=await refusal(()=>proposeBridge('cust',{manifest:ctx.M1,cases:[...ALL,ctx.C4]}));
-  o.gate_default=await refusal(()=>proposeBridge('cust',{manifest:ctx.M1,cases:ALL}));
-  const before=await census();
+  o.held_wrote=diff(a,await census());
+  // the preconditions the writer will run at re-entry are a private definer helper, proven here (no application surface)
+  const pre=async(o2)=>{try{return JSON.stringify(await admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;
+    return (await tx`SELECT img._bridge_preconditions(${A.T}::uuid,${B1s}::uuid,${ctx.M1}::uuid,${EV.mapping.artifact}::uuid,${EV.rollback.artifact}::uuid,
+      ${REL1}::uuid,${o2.cases}::uuid[]) r`)[0].r;}));}catch(e){return fmt(e);}};
+  o.cherry_pick=await pre({cases:[ctx.C1,ctx.C3]});
+  o.other_release_case=await pre({cases:[...ALL,ctx.C4]});
+  o.gate_default=await pre({cases:ALL});
   o.gate_all_recorded=(await relax({k:'bridge.parity_gate',v:'ALL_RECORDED',seq:0})).a;
-  const mid=await census();
-  o.held=await refusal(()=>proposeBridge('cust',{manifest:ctx.M1,cases:ALL}));
-  o.held_wrote=!same(mid,await census());
+  o.diagnostic=JSON.parse(await pre({cases:ALL}));
+  o.held_after_relax=await refusal(()=>proposeBridge('cust',{manifest:ctx.M1,cases:ALL}));
+  o.app_helper=await refusal(()=>w`SELECT img._bridge_preconditions(${A.T}::uuid,${B1s}::uuid,${ctx.M1}::uuid,${EV.mapping.artifact}::uuid,${EV.rollback.artifact}::uuid,${REL1}::uuid,${ALL}::uuid[])`);
   o.bridge_rows=(await admin`SELECT (SELECT count(*) FROM img.bridge_proposal)::int+(SELECT count(*) FROM img.bridge_parity_binding)::int n`)[0].n;
   o.root_bridge_requests=(await admin`SELECT count(*)::int n FROM pol.action_request WHERE action_key='ProposeBridge'`)[0].n;
   o.root_subject_registered=(await admin`SELECT count(*)::int n FROM pol.action_subject_kind WHERE action_key='ProposeBridge'`)[0].n;
   o.gate_back=(await tighten({k:'bridge.parity_gate',v:'ALL_PASS',seq:1})).a;
   o.checks=(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='img.bridge_proposal'::regclass AND contype='c'`).map(x=>x.d).join(' | ');
-  o.before_relax_wrote=diff(a,before);
-  ok(o.no_grant==='42501:authority held','exact-scope grant required');
-  ok(starts(o.cherry_pick,'23514:parity_case_set_incomplete'),'no cherry-picked parity set');
-  ok(o.same_mapping_rollback==='23514:bridge_request_invalid','mapping and rollback distinct');
-  ok(o.other_release_case==='23503:parity_case_not_in_manifest_release','every case of this manifest and release');
-  ok(starts(o.gate_default,'23514:parity_gate_not_met'),'ALL_PASS gate by default (C2 is FAIL)');ok(same(o.before_relax_wrote,{}),'refusals wrote nothing');
+  const held=v=>starts(v,'55000:HELD: PROPOSE_BRIDGE_HELD')&&v.includes('MC-IMG-07')&&v.includes('MC-IMG-09');
+  ok(held(o.cust)&&held(o.plain)&&held(o.intruder),'every caller HELD (granted, ungranted, other tenant): one answer, nothing protected read');
+  ok(o.same_mapping_rollback==='23514:bridge_request_invalid','typed input validated first (discloses nothing)');
+  ok(same(o.held_wrote,{}),'HELD wrote nothing (not even an authority decision)');
+  ok(starts(o.cherry_pick,'23514:parity_case_set_incomplete'),'precondition: no cherry-picked parity set');
+  ok(o.other_release_case==='23503:parity_case_not_in_manifest_release','precondition: every case of this manifest and release');
+  ok(starts(o.gate_default,'23514:parity_gate_not_met'),'precondition: ALL_PASS gate by default (C2 is FAIL)');
   ok(o.gate_all_recorded?.value==='ALL_RECORDED','gate relaxed to ALL_RECORDED only after independent review');
-  ok(starts(o.held,'55000:HELD: PROPOSE_BRIDGE_HELD')&&o.held.includes('MC-IMG-07')&&o.held.includes('MC-IMG-09'),'then HELD: scoped request lifecycle and release parity manifest not admitted');
-  ok(!o.held_wrote&&o.bridge_rows===0,'nothing written: no bridge proposal exists');
+  ok(o.diagnostic?.parity_gate==='ALL_RECORDED'&&o.diagnostic?.diagnostic===true&&o.diagnostic?.activation_eligible===false&&o.diagnostic?.state==='PROPOSED','ALL_RECORDED: a diagnostic PROPOSED record only, never activation eligible');
+  ok(held(o.held_after_relax),'still HELD after the relaxation');ok(starts(o.app_helper,'42501:permission denied'),'helper not callable by the application');
+  ok(o.bridge_rows===0,'no bridge proposal exists');
   ok(o.root_bridge_requests===0&&o.root_subject_registered===0,'no root ProposeBridge request path (no protected ids at the root)');
   ok(o.gate_back?.value==='ALL_PASS','gate back to ALL_PASS (other direction, second person)');
   ok(o.checks.includes("approval_ref_kind = 'pol.review_decision'")&&o.checks.includes("rollback_evidence_status = 'CANDIDATE_ONLY'")

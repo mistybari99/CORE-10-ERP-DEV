@@ -2,28 +2,29 @@
   "mode": "full",
   "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
   "image": "postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
-  "migrations_applied": 55,
-  "migration_head": "055_configuration_engine.sql",
+  "migrations_applied": 56,
+  "migration_head": "056_effect_basis_hold.sql",
+  "base_commit": "5bf919e5cfb8f3a7e7ada2c52edca2cacdd377f4",
   "img_sql": [
     {
       "file": "img/sql/01_img_tables.sql",
-      "sha256": "00322c70179cb767ab352f47875aa5f93aaeb889938aaf29491cee9adcb16fbb"
+      "sha256": "b10ccb384dda912960e55fc8895c17cdf307adfc6697c7a269d5cd36aa33cf6a"
     },
     {
       "file": "img/sql/02_img_writers.sql",
-      "sha256": "ada25bfeed4371c97ead0dc01b3125205340ea83d15bf29e2f511e9237924679"
+      "sha256": "14ac32dc2145a5911b1f26c2d26ff9789c59fd0fa7b73bfc6ef44cad4eda05b0"
     }
   ],
   "suite_file": {
     "file": "img/tests/img-postgres.mjs",
-    "sha256": "08bb8c7fd79845d5bc91a1e79f467ef5bedf3a85acf8845e3754acde52216a40"
+    "sha256": "8eebb9e6b17ab380b1e7474e4f8cb485da27528d9c2bb030e24e438bc1d87e07"
   },
   "suite_exit_code": 0,
   "suite_stderr_tail": "",
   "suite": {
     "summary": {
-      "total": 13,
-      "pass": 13,
+      "total": 16,
+      "pass": 16,
       "fail": 0
     },
     "setup": {
@@ -39,7 +40,8 @@
         "evidence": "ok",
         "releases": "ok",
         "pin_key": "ok"
-      }
+      },
+      "notes": []
     },
     "tests": {
       "IMG-H1a": {
@@ -67,24 +69,36 @@
       "IMG-00": {
         "title": "structure: Master columns kept, FORCE RLS, no application privilege, definer-owned writers, registry rows",
         "ok": true,
-        "checks": 7,
+        "checks": 8,
         "failed": [],
         "observed": {
           "missing_master_columns": {},
-          "rls": 8,
-          "tables": 8,
+          "rls": 11,
+          "tables": 11,
           "app_privileges": 0,
           "public_privileges": 0,
-          "writers": 10,
-          "private_helpers_app_callable": 0,
-          "registry": 9,
-          "work_class": 9
+          "writers": 11,
+          "api_img_functions": 11,
+          "old_unreviewed_setting_writer": false,
+          "registry": [
+            "CertifyProtectedScopeBinding:SUPPORTED",
+            "ConfigureImgProtectedSetting:SUPPORTED",
+            "OpenParityCase:SUPPORTED",
+            "ProposeBridge:HELD",
+            "ProposeImgProtectedSetting:SUPPORTED",
+            "ProposeProtectedScopeBinding:SUPPORTED",
+            "ReadProtectedImg:SUPPORTED",
+            "RecordParityEvidence:SUPPORTED",
+            "RegisterBaselineEvidence:SUPPORTED",
+            "RevokeProtectedScopeBinding:SUPPORTED"
+          ],
+          "work_class": 10
         }
       },
       "IMG-01": {
-        "title": "RegisterBaselineEvidence: exact BUSINESS scope, truthful artifact, replay, rebaseline setting both directions",
+        "title": "RegisterBaselineEvidence: exact BUSINESS scope, canonical custodian source, uniform refusal, rebaseline setting both directions",
         "ok": true,
-        "checks": 17,
+        "checks": 21,
         "failed": [],
         "observed": {
           "root_grant_at_business": "42501:authority held",
@@ -93,23 +107,46 @@
           "no_grant": "42501:authority held",
           "bad_sha": "23514:baseline_request_invalid",
           "credential_ref": "23514:baseline_request_invalid",
-          "hash_not_artifact": "23503:baseline_artifact_not_found",
-          "refusals_wrote": false,
+          "exceptions_wrote": false,
+          "uniform": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "same_shape": true,
+          "refusal_shape": {
+            "outcome": "REFUSED",
+            "refusal_code": "PROTECTED_SOURCE_NOT_ADMITTED",
+            "manifest_id": null,
+            "command_receipt_id": null,
+            "configuration_receipt_id": null,
+            "audit_seq": null,
+            "replayed": false
+          },
+          "refusal_writes": {
+            "img.protected_source_refusal": 4,
+            "aud.audit_record": 4,
+            "iam.scope_decision": 4
+          },
           "created": {
-            "manifest_id": "0ba3e379-57ce-41a5-82cb-f437f89e5973",
-            "command_receipt_id": "bb7d327b-0557-4fce-a7c9-6e8002165c82",
-            "configuration_receipt_id": "b189d69a-20cc-41ac-95c5-aa1009244009",
-            "audit_seq": "4",
+            "outcome": "BASELINED",
+            "refusal_code": null,
+            "manifest_id": "eead0775-3dc5-4ab0-89b1-2379d83ae099",
+            "command_receipt_id": "8c19e997-cc81-4090-90e4-86965e564adb",
+            "configuration_receipt_id": "698e48e2-0b8f-4051-88cf-a68b635a017e",
+            "audit_seq": "8",
             "replayed": false
           },
           "row": {
             "state": "BASELINED",
             "version": 1,
-            "scope_id": "7b5d616c-0f85-444f-a33d-1329ac0362ff",
-            "registered_by": "5f5c7063-b50b-4564-97d8-df044b9ca0b4",
-            "artifact_id": "dcf3ea80-c3ac-40de-bbed-9e1b5515b318",
-            "command_receipt_id": "bb7d327b-0557-4fce-a7c9-6e8002165c82",
-            "source_sha": "10b731000c510ae9dac19562735be521eb11eb433d5323a7c934c13089b5033e"
+            "scope_id": "0e65f878-cdf3-4fe7-8787-646e5f330aa0",
+            "registered_by": "10f326e8-e1f2-47fc-a3ce-642e25478a38",
+            "artifact_id": "f199aed0-f8d8-46d3-a478-2d7fa09faec5",
+            "command_receipt_id": "8c19e997-cc81-4090-90e4-86965e564adb",
+            "source_sha": "cb70faa39e532e962d3ddf2d784331ed47fd64600a79da1430951e10e83a883c",
+            "source_ref": "custodian:img-vault/legacy-01"
           },
           "replay": {
             "same": true,
@@ -117,25 +154,39 @@
           },
           "key_reuse": "23505:idempotency_key_reused_with_different_payload",
           "rebaseline_default": "23514:rebaseline_blocked_by_setting: baseline.rebaseline is BLOCKED for this protected scope",
-          "cust_sets_setting": "42501:authority held",
+          "cust_proposes_setting": "42501:authority held",
+          "proposal": {
+            "direction": "RELAX",
+            "old": "BLOCKED",
+            "new": "ALLOWED"
+          },
+          "unreviewed_relaxation": "42501:relaxation_requires_independent_review",
           "allow": {
-            "setting_id": "f6953488-d79e-4a08-bf5a-8ca95d255cb4",
+            "setting_id": "0a6388ca-d45e-4766-b34a-4931666f473c",
             "setting_key": "baseline.rebaseline",
             "value": "ALLOWED",
             "seq": "1",
-            "command_receipt_id": "55e71566-5d2c-4006-8e7f-8ec6138bf411",
-            "audit_seq": "5",
+            "direction": "RELAX",
+            "approval_ref": "f3949fda-0271-4b5b-b962-c57db4305377",
+            "command_receipt_id": "aa7cfae7-2ac7-41b6-baff-5601b1e1c491",
+            "configuration_receipt_id": "1186777b-8005-4e21-8fff-715cbf5d9159",
+            "audit_seq": "14",
             "replayed": false
           },
           "stale_seq": "40001:stale_expected_version",
-          "rebaseline_allowed": true,
+          "rebaseline_allowed": "BASELINED",
+          "tighten_direction": "TIGHTEN",
+          "tighten_self": "42501:second_reviewer_required",
           "block": {
-            "setting_id": "2bdfcd99-58d2-4d08-8c64-269552a17d32",
+            "setting_id": "10e7bab0-a82c-4669-9253-3791be1b7a19",
             "setting_key": "baseline.rebaseline",
             "value": "BLOCKED",
             "seq": "2",
-            "command_receipt_id": "16ede1bd-de11-4203-b1be-3da278fbca37",
-            "audit_seq": "7",
+            "direction": "TIGHTEN",
+            "approval_ref": null,
+            "command_receipt_id": "61ec6a3a-eba5-4ae0-a130-645ce3226d47",
+            "configuration_receipt_id": "9e927da5-a2e6-460e-8473-e6438c9ae13d",
+            "audit_seq": "17",
             "replayed": false
           },
           "rebaseline_blocked_again": "23514:rebaseline_blocked_by_setting: baseline.rebaseline is BLOCKED for this protected scope"
@@ -153,10 +204,10 @@
           "past_valid_from": "23514:effective_time_not_live",
           "refusals_wrote": false,
           "proposed": {
-            "binding_id": "600a505b-73ab-460c-b707-b1bb4602c711",
+            "binding_id": "4170fdcb-c35a-482f-b95b-252139de3c28",
             "binding_state": "PROPOSED",
-            "command_receipt_id": "d4fb1052-7d72-4bde-a9b7-e5921d2b7352",
-            "audit_seq": "8",
+            "command_receipt_id": "a28ddf24-881d-4220-875f-b2648b2b99a8",
+            "audit_seq": "18",
             "replayed": false
           },
           "business": true,
@@ -167,10 +218,10 @@
           "no_grant_certify": "42501:authority held",
           "unknown_binding": "42501:authority held",
           "certified": {
-            "binding_id": "3db229a2-9a1d-4625-9fba-0a811597d994",
+            "binding_id": "f26c2512-3a24-43a9-bd73-5f5d73d33a11",
             "binding_state": "CERTIFIED",
-            "command_receipt_id": "a9c0cba1-4cd9-4a93-992f-ba0340c5c320",
-            "audit_seq": "9",
+            "command_receipt_id": "29781bdb-8a0c-4237-a27a-c16af9bc7e8c",
+            "audit_seq": "19",
             "replayed": false
           },
           "certify_not_head": "40001:scope_binding_not_head: a later row of this binding chain exists",
@@ -178,20 +229,20 @@
             {
               "binding_state": "PROPOSED",
               "previous_binding_id": null,
-              "actor_id": "5f5c7063-b50b-4564-97d8-df044b9ca0b4"
+              "actor_id": "10f326e8-e1f2-47fc-a3ce-642e25478a38"
             },
             {
               "binding_state": "CERTIFIED",
-              "previous_binding_id": "600a505b-73ab-460c-b707-b1bb4602c711",
-              "actor_id": "7f27c37f-6e53-418c-9e97-e3767749e92b"
+              "previous_binding_id": "4170fdcb-c35a-482f-b95b-252139de3c28",
+              "actor_id": "0beee43a-1a88-4e60-a77c-abb80c94424d"
             }
           ]
         }
       },
       "IMG-03": {
-        "title": "parity: OPEN under a certified binding, truthful RecordParityEvidence, FAIL retained, separation setting both ways, immutable",
+        "title": "parity: OPEN under a certified binding, truthful RecordParityEvidence, FAIL retained, separation both ways, mandatory floor",
         "ok": true,
-        "checks": 22,
+        "checks": 24,
         "failed": [],
         "observed": {
           "opened": [
@@ -202,6 +253,7 @@
           "duplicate": "23505:parity_case_already_open",
           "unknown_release": "23503:candidate_release_not_found",
           "other_manifest": "55000:HELD: PROTECTED_SCOPE_NOT_CERTIFIED: no current CERTIFIED protected scope binding for this scope and manifest; re-entry ProposeProtectedScopeBinding -> CertifyProtectedScopeBinding (another person)",
+          "env": "SYNTH-PARITY",
           "lie_result": "23514:parity_evidence_not_truthful: the test receipt does not record this release, environment, test, artifact and result",
           "lie_hash": "23514:parity_evidence_not_truthful: the test receipt does not record this release, environment, test, artifact and result",
           "other_test": "23514:parity_evidence_not_truthful: the test receipt does not record this release, environment, test, artifact and result",
@@ -212,164 +264,163 @@
           "stale": "40001:stale_expected_version",
           "refusals_wrote": false,
           "recorded_c1": {
-            "parity_case_id": "29970ed5-9d5d-4403-8d2c-8d511be7aa5a",
+            "parity_case_id": "d15758c6-3a4e-4867-8999-69deee15fb70",
             "state": "RECORDED",
             "result": "PASS",
             "version": "2",
-            "command_receipt_id": "06064be6-1ae2-47b2-b53c-85d42ef38681",
-            "audit_seq": "16",
+            "command_receipt_id": "a1828f8e-fe8e-481b-ada7-8aa428706e0b",
+            "audit_seq": "26",
             "replayed": false
           },
           "replay": true,
           "again": "23514:parity_case_already_recorded",
           "recorded_c2": {
-            "parity_case_id": "385f6a5e-276a-44a4-9835-9a2f9945bed4",
+            "parity_case_id": "e558ebe3-5376-4c97-9e63-37116f9e5079",
             "state": "RECORDED",
             "result": "FAIL",
             "version": "2",
-            "command_receipt_id": "8a840903-d58a-4891-89b4-d208f35880a4",
-            "audit_seq": "17",
+            "command_receipt_id": "9d61d02e-c512-456a-8f67-55fbf6494bce",
+            "audit_seq": "27",
             "replayed": false
           },
           "self_allowed": {
-            "setting_id": "0fc06a3a-8d2f-4125-8dbc-e85f8a2b48ab",
+            "setting_id": "d685a4e3-190f-48ce-beab-8f96f47d3137",
             "setting_key": "parity.recorder_separation",
             "value": "SELF_ALLOWED",
             "seq": "1",
-            "command_receipt_id": "15ca3847-cb56-4844-9952-800f56a14008",
-            "audit_seq": "18",
+            "direction": "RELAX",
+            "approval_ref": "3641b4a9-2beb-4d97-b693-3dca8783094a",
+            "command_receipt_id": "3d528672-b88d-4abd-a928-fd4b5eefe82b",
+            "configuration_receipt_id": "bcd7ac15-7b72-4216-9a51-4d70452901f7",
+            "audit_seq": "33",
             "replayed": false
           },
           "recorded_c3_by_self": {
-            "parity_case_id": "751281c6-1163-458c-8e50-fc6822dda69e",
+            "parity_case_id": "867509b7-8c4c-4ad3-ae83-317985e13b0d",
             "state": "RECORDED",
             "result": "PASS",
             "version": "2",
-            "command_receipt_id": "6c958e21-01c7-4ee5-b442-9d782b31e42a",
-            "audit_seq": "20",
+            "command_receipt_id": "1cbe2da6-3cbd-4187-bcea-876e828a7f1a",
+            "audit_seq": "35",
             "replayed": false
           },
+          "self_under_floor": "42501:parity_recorder_must_be_another_person: parity.recorder_separation is ANOTHER_PERSON",
           "back_to_another": {
-            "setting_id": "b24cfb4a-00da-4dff-a49a-cc3c0d04a617",
+            "setting_id": "3ff04291-b920-415b-8db3-8509e8b39fe4",
             "setting_key": "parity.recorder_separation",
             "value": "ANOTHER_PERSON",
             "seq": "2",
-            "command_receipt_id": "1b6f13fa-fbce-4a96-9131-2fbdf75a11e2",
-            "audit_seq": "21",
+            "direction": "TIGHTEN",
+            "approval_ref": null,
+            "command_receipt_id": "e388dcee-e268-4066-811a-59551ee111f1",
+            "configuration_receipt_id": "4ec48082-5712-4f4e-bdf3-7393c59ca1e4",
+            "audit_seq": "39",
             "replayed": false
           },
           "row_c1": {
             "state": "RECORDED",
             "result": "PASS",
             "version": 2,
-            "test_receipt_id": "bd5ba789-a782-492a-9387-4f09a55b4749",
+            "test_receipt_id": "3ffe8526-aa29-4fb5-ac28-99c4370e2089",
             "ev": true,
-            "recorded_by": "7f27c37f-6e53-418c-9e97-e3767749e92b",
+            "recorded_by": "0beee43a-1a88-4e60-a77c-abb80c94424d",
             "artifact_hash": "842e7a55d986fb4177ffd3141de3ac1a548c12291e7eda95a51a17351e363760"
           },
           "owner_update": "23514:img.parity_case is protected immutable evidence: UPDATE is refused",
-          "app_update": "42501:permission denied for table parity_case",
-          "c2_after": "FAIL"
+          "app_update": "42501:permission denied for schema img",
+          "c2_after": "FAIL",
+          "unique_with_env": 1
         }
       },
       "IMG-04": {
-        "title": "ProposeBridge: independent review (quorum 2), exact payload, whole parity set, parity gate both ways, one adoption",
+        "title": "ProposeBridge HELD before any protected read (registry HELD; MC-IMG-07/09); preconditions proven; ALL_RECORDED diagnostic only",
         "ok": true,
-        "checks": 16,
+        "checks": 14,
         "failed": [],
         "observed": {
-          "cherry_pick": "23514:parity_case_set_incomplete: every parity case of this manifest and candidate release is bound",
+          "cust": "55000:HELD: PROPOSE_BRIDGE_HELD: no bridge proposal is written and nothing protected is read: MC-IMG-07 scoped protected RequestAction lifecycle (protected request visibility, requester cannot review) and MC-IMG-09 versioned canonical release parity manifest (required parity set) are not admitted; re-entry: B09 admission of both parents, then registry SUPPORTED and img._bridge_preconditions after exact-scope authority",
+          "plain": "55000:HELD: PROPOSE_BRIDGE_HELD: no bridge proposal is written and nothing protected is read: MC-IMG-07 scoped protected RequestAction lifecycle (protected request visibility, requester cannot review) and MC-IMG-09 versioned canonical release parity manifest (required parity set) are not admitted; re-entry: B09 admission of both parents, then registry SUPPORTED and img._bridge_preconditions after exact-scope authority",
+          "intruder": "55000:HELD: PROPOSE_BRIDGE_HELD: no bridge proposal is written and nothing protected is read: MC-IMG-07 scoped protected RequestAction lifecycle (protected request visibility, requester cannot review) and MC-IMG-09 versioned canonical release parity manifest (required parity set) are not admitted; re-entry: B09 admission of both parents, then registry SUPPORTED and img._bridge_preconditions after exact-scope authority",
+          "same_mapping_rollback": "23514:bridge_request_invalid",
+          "held_wrote": {},
+          "cherry_pick": "23514:parity_case_set_incomplete: every opened parity case of this manifest and candidate release is bound",
+          "other_release_case": "23503:parity_case_not_in_manifest_release",
           "gate_default": "23514:parity_gate_not_met: bridge.parity_gate is ALL_PASS and a bound case is not PASS",
           "gate_all_recorded": {
-            "setting_id": "dbf86cca-b793-4866-8c8e-dd886163b3ce",
+            "setting_id": "2930c018-bf18-4be8-bb7a-517f50115d4a",
             "setting_key": "bridge.parity_gate",
             "value": "ALL_RECORDED",
             "seq": "1",
-            "command_receipt_id": "40174cea-9d37-4ac2-938a-9b8fe80e7578",
-            "audit_seq": "24",
+            "direction": "RELAX",
+            "approval_ref": "7765b889-f794-4842-ac18-5742e636cd49",
+            "command_receipt_id": "054873a0-e20b-49f4-b8eb-78f738d9946c",
+            "configuration_receipt_id": "d14a03c6-6550-4cfe-aed4-21219b1a2bab",
+            "audit_seq": "45",
             "replayed": false
           },
-          "not_reviewed": "23514:request_not_approved",
-          "self_review": "42501:reviewer_not_independent",
-          "first_review": "SUBMITTED",
-          "one_of_two": "23514:request_not_approved",
-          "second_review": "APPROVED",
-          "payload_mismatch": "23514:adopt_effect_digest_mismatch",
-          "not_requester": "42501:adopter_not_requester",
-          "same_mapping_rollback": "23514:bridge_request_invalid",
-          "refusals_wrote": false,
-          "proposed": {
-            "bridge_proposal_id": "5543bcb4-387f-465b-a9c8-9402e6f32a9b",
+          "diagnostic": {
             "state": "PROPOSED",
-            "approval_ref": "13dbb084-b84a-4e86-97a1-b15c4083e9fb",
-            "command_receipt_id": "f04a7e13-0c20-4efe-aa87-46e615166341",
-            "configuration_receipt_id": "38d3e0b7-7f60-4822-aa65-80b3b27e835e",
-            "audit_seq": "28",
-            "replayed": false
-          },
-          "replay": true,
-          "second_adoption": "23505:request_already_adopted",
-          "row": {
-            "state": "PROPOSED",
+            "diagnostic": true,
+            "parity_gate": "ALL_RECORDED",
             "approval_ref_kind": "pol.review_decision",
-            "rollback_ref_kind": "ops.evidence_artifact",
-            "request_id": "eeea312c-ce4d-407a-9a07-eb2cf5c82bbc",
-            "proposed_by": "5f5c7063-b50b-4564-97d8-df044b9ca0b4",
-            "decision": "APPROVE",
-            "reviewer_id": "f9e5f971-dd5c-436d-a10d-6ba1a1dd9afd",
-            "request_state": "ADOPTED",
-            "receipt_state": "COMMITTED",
-            "request_ref": "eeea312c-ce4d-407a-9a07-eb2cf5c82bbc"
+            "parity_case_count": 3,
+            "activation_eligible": false,
+            "rollback_evidence_status": "CANDIDATE_ONLY"
           },
-          "bindings": [
-            {
-              "test_key": "parity.cash-ledger",
-              "parity_result": "PASS",
-              "same_receipt": true,
-              "same_digest": true,
-              "mapd": true,
-              "rbd": true
-            },
-            {
-              "test_key": "parity.sales-ledger",
-              "parity_result": "PASS",
-              "same_receipt": true,
-              "same_digest": true,
-              "mapd": true,
-              "rbd": true
-            },
-            {
-              "test_key": "parity.stock-ledger",
-              "parity_result": "FAIL",
-              "same_receipt": true,
-              "same_digest": true,
-              "mapd": true,
-              "rbd": true
-            }
-          ],
+          "held_after_relax": "55000:HELD: PROPOSE_BRIDGE_HELD: no bridge proposal is written and nothing protected is read: MC-IMG-07 scoped protected RequestAction lifecycle (protected request visibility, requester cannot review) and MC-IMG-09 versioned canonical release parity manifest (required parity set) are not admitted; re-entry: B09 admission of both parents, then registry SUPPORTED and img._bridge_preconditions after exact-scope authority",
+          "app_helper": "42501:permission denied for schema img",
+          "bridge_rows": 0,
+          "root_bridge_requests": 0,
+          "root_subject_registered": 0,
           "gate_back": {
-            "setting_id": "6e21e048-9b29-48b1-b0f5-0c791ba8ec8f",
+            "setting_id": "26a5d480-2e45-4cf6-b9d6-e8dcaac3c18b",
             "setting_key": "bridge.parity_gate",
             "value": "ALL_PASS",
             "seq": "2",
-            "command_receipt_id": "3713f59f-ffbb-40a2-8b3f-02aac8669d09",
-            "audit_seq": "29",
+            "direction": "TIGHTEN",
+            "approval_ref": null,
+            "command_receipt_id": "80bc2fb8-be42-417d-89f9-3296949b63ee",
+            "configuration_receipt_id": "10f46f0d-796c-4cb5-9527-65a064c0ece0",
+            "audit_seq": "47",
             "replayed": false
-          }
+          },
+          "checks": "CHECK ((NOT activation_eligible)) | CHECK ((approval_ref_kind = 'pol.review_decision'::text)) | CHECK ((updated_at = created_at)) | CHECK ((diagnostic = (parity_gate = 'ALL_RECORDED'::text))) | CHECK ((mapping_artifact_id <> rollback_ref)) | CHECK (isfinite(created_at)) | CHECK ((parity_gate = ANY (ARRAY['ALL_PASS'::text, 'ALL_RECORDED'::text]))) | CHECK (((proposal_digest COLLATE \"C\") ~ '^[0-9a-f]{64}$'::text)) | CHECK ((rollback_evidence_status = 'CANDIDATE_ONLY'::text)) | CHECK ((rollback_ref_kind = 'ops.evidence_artifact'::text)) | CHECK ((state = 'PROPOSED'::text)) | CHECK ((version = 1))"
         }
       },
       "IMG-05": {
-        "title": "protected read: exact grant + certified binding; minimized; root, other scope and plain members refused; lane HELD",
+        "title": "protected read: exact grant + certified binding; minimized; root, other scope and plain members refused; HELD markers",
         "ok": true,
-        "checks": 9,
+        "checks": 10,
         "failed": [],
         "observed": {
           "status": {
-            "manifest": "0ba3e379-57ce-41a5-82cb-f437f89e5973",
-            "cases": 3,
-            "bridges": 1,
+            "manifest": "eead0775-3dc5-4ab0-89b1-2379d83ae099",
+            "cases": 4,
+            "bridges": 0,
             "lane": "HELD",
-            "eligible": false
+            "eligible": false,
+            "propose_bridge": "HELD",
+            "required_set": "HELD",
+            "rollback": "CANDIDATE_ONLY",
+            "rec": "HELD",
+            "settings": {
+              "bridge.parity_gate": {
+                "seq": 2,
+                "value": "ALL_PASS"
+              },
+              "baseline.rebaseline": {
+                "seq": 2,
+                "value": "BLOCKED"
+              },
+              "parity.recorder_separation": {
+                "seq": 2,
+                "value": "ANOTHER_PERSON"
+              },
+              "protected_setting.second_reviewer": {
+                "seq": 0,
+                "value": "REQUIRED"
+              }
+            }
           },
           "no_source_ref": true,
           "root_owner": "42501:authority held",
@@ -380,24 +431,144 @@
           "read_is_attributed": 1
         }
       },
-      "IMG-06": {
-        "title": "B09 exit: protected data never reaches another tenant and is never copied",
+      "IMG-11": {
+        "title": "protected settings: four versioned keys, proposal/apply, CAS, independent review of every relaxation, second reviewer both ways",
         "ok": true,
-        "checks": 11,
+        "checks": 18,
+        "failed": [],
+        "observed": {
+          "defaults": [
+            "baseline.rebaseline=BLOCKED",
+            "parity.recorder_separation=ANOTHER_PERSON",
+            "bridge.parity_gate=ALL_PASS",
+            "protected_setting.second_reviewer=REQUIRED"
+          ],
+          "unknown_key": "23514:img_setting_request_invalid",
+          "bad_value": "23514:img_setting_request_invalid",
+          "unchanged": "23514:setting_unchanged",
+          "stale": "40001:stale_expected_version",
+          "no_reason": "23514:img_setting_request_invalid",
+          "payload_keys": [
+            "expected_seq",
+            "kind",
+            "new_value",
+            "old_value",
+            "proposal_id",
+            "schema_version",
+            "scope_id",
+            "setting_key"
+          ],
+          "digest_ok": true,
+          "direction": "RELAX",
+          "unreviewed": "42501:relaxation_requires_independent_review",
+          "unreviewed_by_other": "42501:relaxation_requires_independent_review",
+          "payload_mismatch": "23514:adopt_effect_digest_mismatch",
+          "self_review": "42501:reviewer_not_independent",
+          "before_review": "23514:request_not_approved",
+          "first": "SUBMITTED",
+          "one_of_two": "23514:request_not_approved",
+          "second": "APPROVED",
+          "generic_adopt": "55000:HELD: no owning-domain handler adopts action ConfigureImgProtectedSetting; an adoption happens only inside the owning writer",
+          "not_requester": "42501:adopter_not_requester",
+          "applied": {
+            "setting_id": "5b075352-d9b1-4e95-95f3-86916eb460cf",
+            "setting_key": "protected_setting.second_reviewer",
+            "value": "NOT_REQUIRED_FOR_NON_SAFETY_CHANGE",
+            "seq": "1",
+            "direction": "RELAX",
+            "approval_ref": "780b3d0a-ee39-4df6-a7a3-608470b713d9",
+            "command_receipt_id": "fcd82b5a-d2a8-4740-89bd-78a97eaa4bcc",
+            "configuration_receipt_id": "6e7e7ab8-ed3a-422c-8072-f802f55c8a6e",
+            "audit_seq": "56",
+            "replayed": false
+          },
+          "replay": true,
+          "second_apply": "23505:setting_proposal_already_applied",
+          "row": {
+            "value": "NOT_REQUIRED_FOR_NON_SAFETY_CHANGE",
+            "seq": 1,
+            "direction": "RELAX",
+            "previous_value": "REQUIRED",
+            "req": true,
+            "decision": "APPROVE",
+            "indep": true,
+            "prop": true
+          },
+          "tighten_self": {
+            "setting_id": "33e15488-ff1a-4b36-be9c-2bace809349c",
+            "setting_key": "protected_setting.second_reviewer",
+            "value": "REQUIRED",
+            "seq": "2",
+            "direction": "TIGHTEN",
+            "approval_ref": null,
+            "command_receipt_id": "6e96a9c9-0d5f-4e49-b092-50f13151d03f",
+            "configuration_receipt_id": "e0c72ae3-202c-4a17-b2f6-e04f35ecfdc7",
+            "audit_seq": "58",
+            "replayed": false
+          },
+          "tight_row": {
+            "nr": true,
+            "na": true,
+            "direction": "TIGHTEN"
+          },
+          "history": [
+            "baseline.rebaseline:1:ALLOWED",
+            "baseline.rebaseline:2:BLOCKED",
+            "bridge.parity_gate:1:ALL_RECORDED",
+            "bridge.parity_gate:2:ALL_PASS",
+            "parity.recorder_separation:1:SELF_ALLOWED",
+            "parity.recorder_separation:2:ANOTHER_PERSON",
+            "protected_setting.second_reviewer:1:NOT_REQUIRED_FOR_NON_SAFETY_CHANGE",
+            "protected_setting.second_reviewer:2:REQUIRED"
+          ],
+          "audited": 0,
+          "direct_update": "23514:img.protected_setting is protected immutable evidence: UPDATE is refused"
+        }
+      },
+      "IMG-06": {
+        "title": "B09 exit: no cross-tenant reach, no copy, one uniform refusal across tenants, probe rate guard",
+        "ok": true,
+        "checks": 14,
         "failed": [],
         "observed": {
           "read_other_tenant": "42501:authority held",
           "read_with_own_tenant": "42501:authority held",
-          "copy_same_source": "23505:protected_source_already_claimed",
-          "copy_same_source_new_key": "23505:protected_source_already_claimed",
+          "copy": {
+            "outcome": "REFUSED",
+            "refusal_code": "PROTECTED_SOURCE_NOT_ADMITTED",
+            "manifest_id": null,
+            "command_receipt_id": null,
+            "configuration_receipt_id": null,
+            "audit_seq": null,
+            "replayed": false
+          },
+          "uniform": [
+            true,
+            true,
+            true
+          ],
+          "same_shape": true,
           "use_a_manifest": "23503:baseline_manifest_not_found_in_scope",
           "record_a_case": "42501:authority held",
           "certify_a_binding": "42501:authority held",
           "revoke_a_binding_in_a": "42501:authority held",
-          "cross_tenant_writes": false,
-          "own_tenant_ok": true,
-          "app_select": "42501:permission denied for table protected_baseline_manifest",
-          "app_insert": "42501:permission denied for table protected_setting",
+          "own": "BASELINED",
+          "prober": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "prober_limited": "42501:protected_source_claim_rate_limited",
+          "no_grant_prober": "42501:authority held",
+          "a_unchanged": true,
+          "refusals": [
+            "A:4",
+            "X:8"
+          ],
+          "app_select": "42501:permission denied for schema img",
+          "app_insert": "42501:permission denied for schema img",
           "definer_other_context": {
             "img.protected_baseline_manifest": 0,
             "img.protected_scope_binding": 0,
@@ -406,7 +577,9 @@
             "img.bridge_parity_binding": 0,
             "img.protected_configuration_receipt": 0,
             "img.protected_configuration_source_member": 0,
-            "img.protected_setting": 0
+            "img.protected_setting": 0,
+            "img.protected_setting_proposal": 0,
+            "img.protected_source_refusal": 0
           },
           "definer_no_context": 0,
           "source_holders": {
@@ -433,9 +606,9 @@
         }
       },
       "IMG-08": {
-        "title": "immutability: no UPDATE, DELETE, TRUNCATE or direct INSERT, even by the database owner",
+        "title": "immutability: no UPDATE, DELETE, TRUNCATE or direct INSERT, even by the database owner or a SET ROLE c10_definer session",
         "ok": true,
-        "checks": 5,
+        "checks": 6,
         "failed": [],
         "observed": {
           "update": {
@@ -446,7 +619,9 @@
             "img.bridge_parity_binding": "23514:img.bridge_parity_binding is protected immutable evidence: UPDATE is refused",
             "img.protected_configuration_receipt": "23514:img.protected_configuration_receipt is protected immutable evidence: UPDATE is refused",
             "img.protected_configuration_source_member": "23514:img.protected_configuration_source_member is protected immutable evidence: UPDATE is refused",
-            "img.protected_setting": "23514:img.protected_setting is protected immutable evidence: UPDATE is refused"
+            "img.protected_setting": "23514:img.protected_setting is protected immutable evidence: UPDATE is refused",
+            "img.protected_setting_proposal": "23514:img.protected_setting_proposal is protected immutable evidence: UPDATE is refused",
+            "img.protected_source_refusal": "23514:img.protected_source_refusal is protected immutable evidence: UPDATE is refused"
           },
           "delete": {
             "img.protected_baseline_manifest": "23514:img.protected_baseline_manifest is protected immutable evidence: DELETE is refused",
@@ -456,7 +631,9 @@
             "img.bridge_parity_binding": "23514:img.bridge_parity_binding is protected immutable evidence: DELETE is refused",
             "img.protected_configuration_receipt": "23514:img.protected_configuration_receipt is protected immutable evidence: DELETE is refused",
             "img.protected_configuration_source_member": "23514:img.protected_configuration_source_member is protected immutable evidence: DELETE is refused",
-            "img.protected_setting": "23514:img.protected_setting is protected immutable evidence: DELETE is refused"
+            "img.protected_setting": "23514:img.protected_setting is protected immutable evidence: DELETE is refused",
+            "img.protected_setting_proposal": "23514:img.protected_setting_proposal is protected immutable evidence: DELETE is refused",
+            "img.protected_source_refusal": "23514:img.protected_source_refusal is protected immutable evidence: DELETE is refused"
           },
           "truncate": {
             "img.protected_baseline_manifest": "23514:img.protected_baseline_manifest is protected immutable evidence: TRUNCATE is refused",
@@ -466,7 +643,9 @@
             "img.bridge_parity_binding": "23514:img.bridge_parity_binding is protected immutable evidence: TRUNCATE is refused",
             "img.protected_configuration_receipt": "23514:img.protected_configuration_receipt is protected immutable evidence: TRUNCATE is refused",
             "img.protected_configuration_source_member": "23514:img.protected_configuration_source_member is protected immutable evidence: TRUNCATE is refused",
-            "img.protected_setting": "23514:img.protected_setting is protected immutable evidence: TRUNCATE is refused"
+            "img.protected_setting": "23514:img.protected_setting is protected immutable evidence: TRUNCATE is refused",
+            "img.protected_setting_proposal": "23514:img.protected_setting_proposal is protected immutable evidence: TRUNCATE is refused",
+            "img.protected_source_refusal": "23514:img.protected_source_refusal is protected immutable evidence: TRUNCATE is refused"
           },
           "insert": {
             "img.protected_baseline_manifest": "55000:HELD: img.protected_baseline_manifest is written only by the api.img_* protected writers",
@@ -476,57 +655,62 @@
             "img.bridge_parity_binding": "55000:HELD: img.bridge_parity_binding is written only by the api.img_* protected writers",
             "img.protected_configuration_receipt": "55000:HELD: img.protected_configuration_receipt is written only by the api.img_* protected writers",
             "img.protected_configuration_source_member": "55000:HELD: img.protected_configuration_source_member is written only by the api.img_* protected writers",
-            "img.protected_setting": "55000:HELD: img.protected_setting is written only by the api.img_* protected writers"
+            "img.protected_setting": "55000:HELD: img.protected_setting is written only by the api.img_* protected writers",
+            "img.protected_setting_proposal": "55000:HELD: img.protected_setting_proposal is written only by the api.img_* protected writers",
+            "img.protected_source_refusal": "55000:HELD: img.protected_source_refusal is written only by the api.img_* protected writers"
           },
+          "definer_insert": "55000:HELD: img.protected_setting is written only by the api.img_* protected writers",
+          "definer_parity_update": "55000:HELD: img.parity_case moves only inside api.img_record_parity_evidence",
           "changed": false
         }
       },
       "IMG-09": {
-        "title": "every IMG write is receipted, member-complete and hash-chain audited",
+        "title": "closed dispatch, one configuration receipt per writer call, server-assigned snapshot ids, minimized receipts, audit chain",
         "ok": true,
-        "checks": 6,
+        "checks": 11,
         "failed": [],
         "observed": {
+          "cmd_without_cfg": 0,
+          "cmd_with_many_cfg": 0,
+          "dispatch_action_mismatch": 0,
+          "decision_mismatch": 0,
           "dispatch": [
-            {
-              "dispatch_key": "CFG-50-ProposeBridge",
-              "n": 1
-            },
-            {
-              "dispatch_key": "CFG-50-RecordParityEvidence",
-              "n": 3
-            },
-            {
-              "dispatch_key": "CFG-50-RegisterBaselineEvidence",
-              "n": 2
-            },
-            {
-              "dispatch_key": "IMG-CAND-CertifyProtectedScopeBinding",
-              "n": 1
-            },
-            {
-              "dispatch_key": "IMG-CAND-OpenParityCase",
-              "n": 3
-            },
-            {
-              "dispatch_key": "IMG-CAND-ProposeProtectedScopeBinding",
-              "n": 2
-            },
-            {
-              "dispatch_key": "IMG-CAND-RevokeProtectedScopeBinding",
-              "n": 1
-            }
+            "CFG-50-RecordParityEvidence:3",
+            "CFG-50-RegisterBaselineEvidence:2",
+            "IMG-CAND-CertifyProtectedScopeBinding:1",
+            "IMG-CAND-ConfigureImgProtectedSetting:8",
+            "IMG-CAND-OpenParityCase:4",
+            "IMG-CAND-ProposeImgProtectedSetting:8",
+            "IMG-CAND-ProposeProtectedScopeBinding:2",
+            "IMG-CAND-RevokeProtectedScopeBinding:1"
           ],
           "member_count_mismatch": 0,
           "ordinal_gaps": 0,
-          "receipt_without_command": 0,
-          "decision_is_custodian": 0,
+          "snapshot_generated": "s",
+          "snapshot_mismatch": 0,
+          "schema_key_mismatch": 0,
+          "member_kinds": [
+            "img.parity_case",
+            "img.protected_baseline_manifest",
+            "img.protected_scope_binding",
+            "img.protected_setting",
+            "img.protected_setting_proposal"
+          ],
+          "dispatch_check": "CHECK ((dispatch_key = ANY (ARRAY['CFG-50-RegisterBaselineEvidence'::text, 'CFG-50-RecordParityEvidence'::text, 'CFG-50-ProposeBridge'::text, 'IMG-CAND-ProposeProtectedScopeBinding'::text, 'IMG-CAND-CertifyProtectedScopeBinding'::text, 'IMG-CAND-RevokeProtectedScopeBinding'::text, 'IMG-CAND-OpenParityCase'::text, 'IMG-CAND-ProposeImgProtectedSetting'::text, 'IMG-CAND-ConfigureImgProtectedSetting'::text])))",
+          "unique_cmd": 2,
+          "receipt_projection_keys": [
+            "action",
+            "kind",
+            "request_id",
+            "state"
+          ],
           "unaudited": {
             "img.protected_baseline_manifest": 0,
             "img.protected_scope_binding": 0,
             "img.parity_case": 0,
-            "img.bridge_proposal": 0,
-            "img.protected_setting": 0
+            "img.protected_setting": 0,
+            "img.protected_setting_proposal": 0,
+            "img.protected_source_refusal": 0
           },
           "chain_breaks": 0,
           "recomputed_mismatch": 0
@@ -545,10 +729,144 @@
           "bridge_states": [
             "CHECK ((state = 'PROPOSED'::text))"
           ],
-          "setting_key_absent": 0
+          "registry": "HELD"
+        }
+      },
+      "IMG-12": {
+        "title": "img is never reached by the general resolver, support, snapshots, views, publications or helpers: one protected adapter",
+        "ok": true,
+        "checks": 5,
+        "failed": [],
+        "observed": {
+          "generic_functions_touching_img": [],
+          "app_img_functions": 0,
+          "app_schema_usage": {
+            "w": false,
+            "r": false
+          },
+          "views_on_img": 0,
+          "publications": 0,
+          "resolver_keys_img": 0,
+          "resolver_call": "23514:configuration_request_invalid",
+          "snapshot_kinds_img": 0,
+          "support_touching_img": 0
+        }
+      },
+      "IMG-13": {
+        "title": "typed, versioned command schemas; writer / read / HELD stub labelled; counts reconciled; no implicit grants",
+        "ok": true,
+        "checks": 7,
+        "failed": [],
+        "observed": {
+          "rows": [
+            {
+              "f": "api.img_certify_scope_binding(text,uuid,uuid,text,text)",
+              "kind": "WRITER",
+              "action_key": "CertifyProtectedScopeBinding",
+              "request_schema_key": "img.certify_protected_scope_binding.request.v2",
+              "dispatch_key": "IMG-CAND-CertifyProtectedScopeBinding"
+            },
+            {
+              "f": "api.img_configure_protected_setting(text,uuid,uuid,bigint,uuid,bigint,text,text)",
+              "kind": "WRITER",
+              "action_key": "ConfigureImgProtectedSetting",
+              "request_schema_key": "img.configure_img_protected_setting.request.v2",
+              "dispatch_key": "IMG-CAND-ConfigureImgProtectedSetting"
+            },
+            {
+              "f": "api.img_open_parity_case(text,uuid,uuid,uuid,uuid,text,text)",
+              "kind": "WRITER",
+              "action_key": "OpenParityCase",
+              "request_schema_key": "img.open_parity_case.request.v2",
+              "dispatch_key": "IMG-CAND-OpenParityCase"
+            },
+            {
+              "f": "api.img_propose_bridge(text,uuid,uuid,uuid,uuid,uuid,uuid,uuid[],text)",
+              "kind": "WRITER_HELD",
+              "action_key": "ProposeBridge",
+              "request_schema_key": "img.propose_bridge.request.v2",
+              "dispatch_key": null
+            },
+            {
+              "f": "api.img_propose_protected_setting(text,uuid,uuid,text,text,bigint,text,text)",
+              "kind": "WRITER",
+              "action_key": "ProposeImgProtectedSetting",
+              "request_schema_key": "img.propose_img_protected_setting.request.v2",
+              "dispatch_key": "IMG-CAND-ProposeImgProtectedSetting"
+            },
+            {
+              "f": "api.img_propose_scope_binding(text,uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,text)",
+              "kind": "WRITER",
+              "action_key": "ProposeProtectedScopeBinding",
+              "request_schema_key": "img.propose_protected_scope_binding.request.v2",
+              "dispatch_key": "IMG-CAND-ProposeProtectedScopeBinding"
+            },
+            {
+              "f": "api.img_read_protected_status(text,uuid,uuid)",
+              "kind": "READ",
+              "action_key": "ReadProtectedImg",
+              "request_schema_key": "img.read_protected_img.request.v2",
+              "dispatch_key": null
+            },
+            {
+              "f": "api.img_record_parity_evidence(text,uuid,uuid,bigint,uuid,text,text,text)",
+              "kind": "WRITER",
+              "action_key": "RecordParityEvidence",
+              "request_schema_key": "img.record_parity_evidence.request.v2",
+              "dispatch_key": "CFG-50-RecordParityEvidence"
+            },
+            {
+              "f": "api.img_register_baseline_evidence(text,uuid,uuid,text,text,text,uuid,text,text)",
+              "kind": "WRITER",
+              "action_key": "RegisterBaselineEvidence",
+              "request_schema_key": "img.register_baseline_evidence.request.v2",
+              "dispatch_key": "CFG-50-RegisterBaselineEvidence"
+            },
+            {
+              "f": "api.img_request_bridge_activation(text,uuid,uuid,text)",
+              "kind": "STUB_HELD",
+              "action_key": null,
+              "request_schema_key": "img.request_bridge_activation.request.v2",
+              "dispatch_key": null
+            },
+            {
+              "f": "api.img_revoke_scope_binding(text,uuid,uuid,text,text)",
+              "kind": "WRITER",
+              "action_key": "RevokeProtectedScopeBinding",
+              "request_schema_key": "img.revoke_protected_scope_binding.request.v2",
+              "dispatch_key": "IMG-CAND-RevokeProtectedScopeBinding"
+            }
+          ],
+          "kinds": {
+            "api.img_certify_scope_binding(text,uuid,uuid,text,text)": "WRITER",
+            "api.img_configure_protected_setting(text,uuid,uuid,bigint,uuid,bigint,text,text)": "WRITER",
+            "api.img_open_parity_case(text,uuid,uuid,uuid,uuid,text,text)": "WRITER",
+            "api.img_propose_bridge(text,uuid,uuid,uuid,uuid,uuid,uuid,uuid[],text)": "WRITER_HELD",
+            "api.img_propose_protected_setting(text,uuid,uuid,text,text,bigint,text,text)": "WRITER",
+            "api.img_propose_scope_binding(text,uuid,uuid,uuid,uuid,text,uuid,timestamptz,timestamptz,text)": "WRITER",
+            "api.img_read_protected_status(text,uuid,uuid)": "READ",
+            "api.img_record_parity_evidence(text,uuid,uuid,bigint,uuid,text,text,text)": "WRITER",
+            "api.img_register_baseline_evidence(text,uuid,uuid,text,text,text,uuid,text,text)": "WRITER",
+            "api.img_request_bridge_activation(text,uuid,uuid,text)": "STUB_HELD",
+            "api.img_revoke_scope_binding(text,uuid,uuid,text,text)": "WRITER"
+          },
+          "unresolved": 0,
+          "schema_keys_bad": 0,
+          "writer_payload_carries_schema": 0,
+          "registry_mismatch": 0,
+          "counts": [
+            "READ:1",
+            "STUB_HELD:1",
+            "WRITER:8",
+            "WRITER_HELD:1"
+          ],
+          "registry_total": 10,
+          "owner_grants_by_default": 0,
+          "schema_update": "23514:img.command_schema is protected immutable evidence: UPDATE is refused",
+          "schema_insert": "23514:img.command_schema is protected immutable evidence: INSERT is refused"
         }
       }
     }
   },
-  "generated_at": "2026-12-08T07:19:36Z"
+  "generated_at": "2026-12-08T14:26:29Z"
 }
