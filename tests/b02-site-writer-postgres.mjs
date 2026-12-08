@@ -11,8 +11,8 @@
 //   composite    ProvisionBusinessHierarchy with two sites: each site has exactly one SITE scope; this command's own site idempotency key and
 //                payload hash; the result manifest lists exactly the written rows; replay returns the first receipt.
 //   collision    the same site_code across the two routes refuses (23505), sequentially and concurrently; one row per code.
-//   negatives    wrong tenant business, wrong scope (another tenant's root, an unknown scope, a BUSINESS scope that does not cover the
-//                business) on both public writers, no grant, stale and future effective time, paused business, archived business (BUSINESS
+//   negatives    wrong tenant business, wrong scope (another tenant's root, an unknown scope, a non-root BUSINESS scope: CreateSite
+//                authority is root-only) on both public writers, no grant, stale and future effective time, paused business, archived business (BUSINESS
 //                scope ended); a missing request value keeps the refusal the 038 writer gave (the same cases run unchanged on 001-056).
 //   interval     a SITE scope takes a bounded BUSINESS valid_to (fixture bound, rolled back).
 //   helper       called as c10_definer with forged context: missing context, non-NFC name, authority decision of another tenant / actor /
@@ -226,7 +226,8 @@ await section('negatives',async n=>{
   const raceScope=(await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='BUSINESS' AND business_id=${biz.race}`)[0].id;
   n.other_tenant_scope=await refusal(()=>createSite('owner',{...A,R:B.R},{business:biz.main,code:'N-10-'+run,key:key('site')}));
   n.unknown_scope=await refusal(()=>createSite('owner',{...A,R:uuid()},{business:biz.main,code:'N-11-'+run,key:key('site')}));
-  n.scope_not_covering_business=await refusal(()=>createSite('owner',{...A,R:raceScope},{business:biz.main,code:'N-12-'+run,key:key('site')}));
+  // CreateSite authority is root-only (api._prove: root membership and root grant), so any non-root scope is refused, covering or not
+  n.scope_not_root=await refusal(()=>createSite('owner',{...A,R:raceScope},{business:biz.main,code:'N-12-'+run,key:key('site')}));
   n.hierarchy_other_tenant_scope=await refusal(async()=>hierarchy('owner',{...A,R:B.R},await withDigest(H({key:'sw-ht-'+run,bkey:'ht',sites:[{site_code:'N-13-'+run,site_name:'Other scope',site_kind:'SHOP',locations:[]}]}))));
   n.hierarchy_unknown_scope=await refusal(async()=>hierarchy('owner',{...A,R:uuid()},await withDigest(H({key:'sw-hu-'+run,bkey:'hu',sites:[{site_code:'N-14-'+run,site_name:'Unknown scope',site_kind:'SHOP',locations:[]}]}))));
   n.hierarchy_scope_not_root=await refusal(async()=>hierarchy('owner',{...A,R:raceScope},await withDigest(H({key:'sw-hr-'+run,bkey:'hr',sites:[{site_code:'N-15-'+run,site_name:'Business scope',site_kind:'SHOP',locations:[]}]}))));
@@ -372,7 +373,7 @@ const EXPECTED={
     paused_business:'23503:site_business_not_active_in_tenant',archived_business:'23503:site_business_not_active_in_tenant',
     unknown_business:'23503:site_business_not_active_in_tenant',hierarchy_stale:'23514:effective_time_not_live',
     hierarchy_no_grant:'42501:authority held',
-    other_tenant_scope:'42501:authority held',unknown_scope:'42501:authority held',scope_not_covering_business:'42501:authority held',
+    other_tenant_scope:'42501:authority held',unknown_scope:'42501:authority held',scope_not_root:'42501:authority held',
     hierarchy_other_tenant_scope:'42501:authority held',hierarchy_unknown_scope:'42501:authority held',hierarchy_scope_not_root:'42501:authority held',
     null_business:'23503:site_business_not_active_in_tenant',
     null_name:'23502:null value in column "name" of relation "site" violates not-null constraint',

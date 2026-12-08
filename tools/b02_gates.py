@@ -4030,7 +4030,7 @@ register('site_writer_postgres', [], {
  'hierarchy_no_grant': '42501:authority held',
  'other_tenant_scope': '42501:authority held',
  'unknown_scope': '42501:authority held',
- 'scope_not_covering_business': '42501:authority held',
+ 'scope_not_root': '42501:authority held',
  'hierarchy_other_tenant_scope': '42501:authority held',
  'hierarchy_unknown_scope': '42501:authority held',
  'hierarchy_scope_not_root': '42501:authority held',

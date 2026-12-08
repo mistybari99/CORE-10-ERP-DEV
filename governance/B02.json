@@ -5324,7 +5324,7 @@
                   "receipt:b02_exit_postgres",
                   "receipt:scoped_authority_postgres",
                   "migrations/057_single_site_writer.sql (api._create_native_site: sole INSERT path of org.site and its SITE scope)",
-                  "tests/b02-site-writer-postgres.mjs#census,direct,composite,collision,negatives,interval,helper,concurrency,rollback,audit",
+                  "tests/b02-site-writer-postgres.mjs#census,direct,composite,collision,negatives,interval (bounded BUSINESS scope by a rolled-back non-native fixture),helper,concurrency,rollback,audit",
                   "receipt:site_writer_postgres"
                 ]
               },
@@ -5462,7 +5462,7 @@
                   "tests/b02-business-hierarchy-postgres.mjs#hierarchy",
                   "receipt:business_hierarchy_postgres",
                   "migrations/057_single_site_writer.sql (api._create_native_site: sole INSERT path of org.site and its SITE scope)",
-                  "tests/b02-site-writer-postgres.mjs#census,direct,composite,collision,negatives,interval,helper,concurrency,rollback,audit",
+                  "tests/b02-site-writer-postgres.mjs#census,direct,composite,collision,negatives,interval (bounded BUSINESS scope by a rolled-back non-native fixture),helper,concurrency,rollback,audit",
                   "receipt:site_writer_postgres"
                 ],
                 "note": "sites written through api._create_native_site (057), the same helper as CreateSite; the C017 duplicate producer is closed (history in C017)"
@@ -7623,11 +7623,12 @@
         "behaviour_changes_disclosed": [
           "a hierarchy site row created_at is the helper clock read after the per-business lock (not in the manifest, receipts or replay identity)",
           "each hierarchy site effective time is rechecked live (5 s) on that later clock read: a hierarchy whose site insert comes more than 5 s after its effective_from is refused 23514 effective_time_not_live and rolls back as a whole",
-          "public CreateSite refusals unchanged, missing request values included (the same cases give the same SQLSTATE and text on 001-056 and 001-057)"
+          "public CreateSite refusals unchanged, missing request values and wrong scopes included: the same cases give the same SQLSTATE and text on 001-056 and 001-057 (separate run of the suite on 001-056, output in section 3 of https://drive.google.com/file/d/1Zm3JbBwhg8jRdX9ceov_ZXXikKFml8zd/view (sha256 abcf194cd4605fbb9199c622c5b55f409dbd0ac4ca42ad1ff8039fae90916f22))"
         ],
         "coverage_note": "concurrency: same-key CreateSite race, CreateSite racing ARCHIVE of its business, cross-route same-code race; a CreateSite replay racing CloseSite of that same site is not raced in this suite (disclosed for the MC04 readback)",
         "independent_review": [
-          "round 1 (non-author, read-only) of 55c383b..30e2a6b: 1 must-fix (wrong-scope proof missing), 6 should-fix, 6 nits; all addressed in the following commit (wrong-scope cases on both public writers, request-value refusals kept as 038, decision bound to the current transaction, bounded validity interval case, disclosure of the 5 s per-site recheck, fail-first evidence stored, stale texts, lock-order tokens present)"
+          "round 1 (non-author, read-only) of 55c383b..30e2a6b: 1 must-fix (wrong-scope proof missing), 6 should-fix, 6 nits; addressed or disclosed in f0189e6: wrong-scope cases on both public writers, request-value refusals kept as 038, decision bound to the current transaction, bounded validity interval case, fail-first evidence stored, stale texts, lock-order tokens present; disclosed, not tested: the 5 s per-site recheck in a hierarchy and a CreateSite replay racing CloseSite",
+          "round 2 (final; same reviewer, read-only) of 30e2a6b..f0189e6: no must-fix; every round-1 finding FIXED or FIXED by disclosure; 2 should-fix (review wording, storage of the 001-056 comparison) and 3 nits (case name scope_not_root, backward clock step disclosed in the 057 header, interval fixture labelled) addressed in the next commit; no third review round (Owner rule: at most two)"
         ]
       }
     }

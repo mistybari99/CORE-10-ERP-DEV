@@ -30,6 +30,8 @@
 --     (2) each site's effective time is rechecked live (5 s, api._live_instant) on that later clock read, after the earlier business, site
 --     and location rows of the same command: a hierarchy whose site insert comes more than 5 s after its effective_from is now refused
 --     23514 effective_time_not_live and rolls back as a whole (the 050 command checked it once at its start).
+--     (3) the decision must be minted in the current transaction (decided_at >= now()); a system clock stepped backwards between the
+--     transaction start and api._mint would refuse a legitimate call 42501 (fails closed; not expected on a monotonic host clock).
 --   * Owner, SECURITY DEFINER, search_path and the c10_app_writer grant of both public writers are kept (CREATE OR REPLACE); a fail-closed
 --     self-check below asserts them, the helper's privileges, and that no other function body inserts org.site or a SITE scope.
 --   * No table, column, constraint, trigger, policy, grantable action (K-1), work class (K-5) or support table (K-2) is added or changed.
