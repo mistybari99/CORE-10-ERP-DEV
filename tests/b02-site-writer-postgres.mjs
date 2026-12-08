@@ -1,0 +1,359 @@
+// C017 single native site writer (the 057 migration; MC04 B02 exit readback 2026-12-08 section 3.1, Drive doc
+// 19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM). Decision basis: the standing Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f.
+// Run on real PostgreSQL through an ACTUAL restricted LOGIN role (a member of c10_app_writer) and the real api.* functions.
+// What it proves (receipt key site_writer_postgres):
+//   census       exactly one function body inserts org.site and exactly one inserts a SITE scope, and it is the same private writer
+//                api._create_native_site; both public writers (CreateSite C/?, ProvisionBusinessHierarchy C/291) call it; owner, SECURITY
+//                DEFINER, pinned search_path; no app writer / app reader / PUBLIC EXECUTE on the helper; no direct table privilege; K-4 order
+//                inside the helper (per-business lock -> clock -> BUSINESS scope read -> INSERT) and in both wrappers (their own locks first).
+//   direct       CreateSite: one site + one SITE scope (entity, business, interval of the current BUSINESS scope); same-key replay returns the
+//                same ids; changed payload / other actor on the same key refuse 23505; nothing else written.
+//   composite    ProvisionBusinessHierarchy with two sites: each site has exactly one SITE scope; this command's own site idempotency key and
+//                payload hash; the result manifest lists exactly the written rows; replay returns the first receipt.
+//   collision    the same site_code across the two routes refuses (23505), sequentially and concurrently; one row per code.
+//   negatives    wrong tenant business, no grant, stale and future effective time, paused business, archived business (BUSINESS scope ended).
+//   helper       called as c10_definer with forged context: missing context, non-NFC name, authority decision of another tenant / actor /
+//                action / a refused decision, REPEATABLE READ, stale time, other tenant business: refused and nothing written.
+//   concurrency  same-key CreateSite race (one row, one replay); CreateSite racing ARCHIVE of its business (never both; no SITE scope
+//                outlives its BUSINESS scope); cross-route same code race.
+//   rollback     a fault after the site pair inside ProvisionBusinessHierarchy, and a fault on the SITE scope insert inside CreateSite: no
+//                orphan site, scope, business, receipt or audit row.
+//   audit        one hierarchy audit record per receipt and an intact chain; manifest digest recomputes.
+// Restore equivalence of the site/scope rows and the writer census is checked by tests/postgres.py on a pg_dump copy of this database.
+// FIXTURES (NON-NATIVE, the house fixtures of the B02 suites): N-1 world() tenants, root scopes, memberships and root grants
+// (tests/lib-settings-flow.mjs); N-2 one READY pro.profile_version; N-3 evidence artifacts through the B01 path (lib-pg-fixtures seedEvidence).
+// SYNTHETIC principals, tenants and data in a throwaway database. Usage:
+//   node tests/b02-site-writer-postgres.mjs local <unix-socket-dir> <database>
+import {randomUUID as uuid} from 'node:crypto';
+import util from 'node:util';
+import postgres from 'postgres';
+import {seedPlan,world} from './lib-settings-flow.mjs';
+import {makeFixtures} from './lib-pg-fixtures.mjs';
+
+const [mode,socketDir,database]=process.argv.slice(2);
+if(mode!=='local'||!socketDir||!database)throw new Error('usage: local <socket-dir> <database>');
+const admin=postgres({host:socketDir,user:'postgres',database,max:4,onnotice:()=>{}});
+const NAMES=['maker','owner','cust','staff','bowner'];
+const P=Object.fromEntries(NAMES.map(n=>[n,uuid()]));
+const PLAN=uuid(),PROFILE=uuid();
+const run=uuid().slice(0,8),W='c10_sw_w_'+run;
+await admin.unsafe(`CREATE ROLE ${W} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer`);
+const w=postgres({host:socketDir,user:W,database,max:4,onnotice:()=>{}});
+const w2=postgres({host:socketDir,user:W,database,max:1,onnotice:()=>{}});
+const w3=postgres({host:socketDir,user:W,database,max:1,onnotice:()=>{}});
+const S=k=>'synthetic-'+k;
+const code=e=>e?.code?`${e.code}:${e.message}`:String(e?.message??e);
+const refusal=async f=>{try{const r=await f();return typeof r==='string'?r:'OK';}catch(e){return code(e);}};
+const results={};
+const section=async(name,f)=>{const r={};results[name]=r;try{await f(r);}catch(e){r.error=code(e);}};
+let nk=0;const key=t=>`sw-${t}-${run}-${++nk}`;
+const live=()=>new Date(Date.now()-20);
+const iso=d=>d.toISOString();
+const ROLLBACK=new Error('rollback');
+const rolledBack=async f=>{let out;try{await admin.begin(async tx=>{out=await f(tx);throw ROLLBACK;});}catch(e){if(e!==ROLLBACK)return code(e);}return out;};
+const settle=ps=>Promise.allSettled(ps).then(rs=>rs.map(r=>r.status==='fulfilled'?(r.value?.replayed?'REPLAYED':'OK'):`${r.reason?.code}:${r.reason?.message}`).sort());
+const HELPER='api._create_native_site(uuid,uuid,text,text,text,timestamptz,uuid,uuid,text,char)';
+const CREATE='api.create_site(text,uuid,uuid,uuid,text,text,timestamptz,text,text)';
+const HIER='api.provision_business_hierarchy(text,uuid,uuid,jsonb)';
+
+// ---- public writers through the restricted LOGIN role
+const entity=(who,X,o,db=w)=>db`SELECT * FROM api.provision_legal_entity(${S(who)},${X.T}::uuid,${X.R}::uuid,'Synthetic Legal Name','XTS','XJ-SYNTH',NULL,${o.key},
+  ${live()}::timestamptz,${o.evidence}::uuid)`.then(r=>r[0]);
+const business=(who,X,o,db=w)=>db`SELECT * FROM api.provision_business(${S(who)},${X.T}::uuid,${X.R}::uuid,${o.entity}::uuid,${o.name??'Synthetic Business'},
+  ${PROFILE}::uuid,'EN','XTS','UTC',${o.key},${live()}::timestamptz)`.then(r=>r[0]);
+const createSite=(who,X,o,db=w)=>db`SELECT * FROM api.create_site(${S(who)},${X.T}::uuid,${X.R}::uuid,${o.business}::uuid,${o.name??'Synthetic Site'},${o.kind??'SHOP'},
+  ${o.at??live()}::timestamptz,${o.code},${o.key})`.then(r=>r[0]);
+const lifecycle=(who,X,o,db=w)=>db`SELECT * FROM api.transition_business_lifecycle(${S(who)},${X.T}::uuid,${X.R}::uuid,${o.business}::uuid,${o.transition},
+  ${live()}::timestamptz,'synthetic reason',${fx.review.artifact}::uuid,${[fx.recon.artifact]}::uuid[],${o.expected}::bigint,${key('lc')})`.then(r=>r[0]);
+const preflight=(who,X,req,db=w)=>db`SELECT * FROM api.preflight_business_hierarchy(${S(who)},${X.T}::uuid,${X.R}::uuid,${db.json(req)}::jsonb)`.then(r=>r[0]);
+const hierarchy=(who,X,req,db=w)=>db`SELECT * FROM api.provision_business_hierarchy(${S(who)},${X.T}::uuid,${X.R}::uuid,${db.json(req)}::jsonb)`.then(r=>r[0]);
+const bversion=async b=>(await admin`SELECT version FROM org.business WHERE id=${b}`)[0].version;
+const H=(o={})=>({entity_selector:{entity_id:o.entity??ENT},setup_key:o.key??'sw-h-'+run,effective_from:iso(o.at??live()),
+  businesses:[{business_key:o.bkey??'shop',business_name:'Synthetic Hierarchy Shop',profile_version_id:PROFILE,locale:'EN',timezone:'UTC',
+    sites:o.sites??[{site_code:'HS-1-'+run,site_name:'Synthetic Hierarchy Site One',site_kind:'SHOP',locations:[{location_code:'H-ROOM',location_kind:'STORE_ROOM'}]},
+                    {site_code:'HS-2-'+run,site_name:'Synthetic Hierarchy Site Two',site_kind:'WAREHOUSE',locations:[]}]}]});
+const withDigest=async req=>({...req,preflight_digest:(await preflight('owner',A,req)).intent_digest});
+// every SITE scope of a site, and whether the pair is well formed (one scope, same entity/business as a BUSINESS scope that covers it)
+const pairs=async sites=>(await admin`SELECT s.id, count(r.id)::int scopes,
+    bool_and(r.entity_id=bs.entity_id AND r.valid_from=s.effective_from AND r.valid_from>=bs.valid_from
+             AND (bs.valid_to IS NULL OR (r.valid_to IS NOT NULL AND r.valid_to<=bs.valid_to))) ok
+  FROM org.site s LEFT JOIN iam.scope_registry r ON r.tenant_id=s.tenant_id AND r.scope_kind='SITE' AND r.site_id=s.id
+  LEFT JOIN iam.scope_registry bs ON bs.tenant_id=s.tenant_id AND bs.scope_kind='BUSINESS' AND bs.business_id=s.business_id
+  WHERE s.id = ANY(${sites}::uuid[]) GROUP BY s.id`).map(r=>({scopes:r.scopes,ok:r.ok}));
+// no SITE scope anywhere outlives (or is not covered by) a BUSINESS scope of its business
+const orphanScopes=async()=>(await admin`SELECT count(*)::int n FROM iam.scope_registry r WHERE r.scope_kind='SITE' AND NOT EXISTS (
+  SELECT FROM iam.scope_registry b WHERE b.tenant_id=r.tenant_id AND b.scope_kind='BUSINESS' AND b.business_id=r.business_id AND b.entity_id=r.entity_id
+    AND b.valid_from<=r.valid_from AND (b.valid_to IS NULL OR (r.valid_to IS NOT NULL AND r.valid_to<=b.valid_to)))`)[0].n;
+const sitesWithoutScope=async()=>(await admin`SELECT count(*)::int n FROM org.site s WHERE NOT EXISTS (SELECT FROM iam.scope_registry r
+  WHERE r.tenant_id=s.tenant_id AND r.scope_kind='SITE' AND r.site_id=s.id)`)[0].n;
+
+let A,B,ENT,ENTB,fx={},biz={};
+try {
+// ================================================================= world =================================================================
+await seedPlan(admin,P,PLAN);
+A=await world(admin,P,PLAN,'sw-a',['owner','cust','staff']);
+B=await world(admin,P,PLAN,'sw-b',['bowner']);
+for(const a of ['ProvisionLegalEntity','ProvisionBusiness','CreateSite','ProvisionBusinessHierarchy','TransitionBusinessLifecycle']){
+  await A.grant('owner',a);await B.grant('bowner',a);}
+await A.grant('cust','CreateSite');
+// N-2
+await admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${PROFILE},1,now(),now(),${'synthetic-sw-'+run},
+  ${admin.json({family:'PROFILE',schema_version:'profile.v1',artifact_hash:'c'.repeat(64),effective_from:'2026-01-01T00:00:00Z',
+    parameters:{profile_key:'synthetic-sw-'+run,required_methods:['fixture'],conditional_methods:[],excluded_methods:[],pack_version_ids:[],proof_id:uuid()}})},'READY')`;
+// N-3
+const old=new Date(Date.now()-3600_000),fA=makeFixtures(admin,P.maker);
+for(const t of ['review','recon','legal'])fx[t]=await fA.seedEvidence(A.T,A.R,old,{key:'sw-'+t+'-'+run,body:JSON.stringify({sw:t,run})});
+fx.legalB=await fA.seedEvidence(B.T,B.R,old,{key:'sw-legalb-'+run,body:JSON.stringify({sw:'legalb',run})});
+ENT=(await entity('owner',A,{key:key('le'),evidence:fx.legal.artifact})).entity_id;
+ENTB=(await entity('bowner',B,{key:key('le'),evidence:fx.legalB.artifact})).entity_id;
+for(const t of ['main','race','paused','archived','arch_race'])biz[t]=(await business('owner',A,{entity:ENT,key:key('b-'+t),name:'Synthetic '+t})).business_id;
+biz.b=(await business('bowner',B,{entity:ENTB,key:key('b-b')})).business_id;
+
+// ================================================================= census =================================================================
+await section('census',async c=>{
+  const fns=await admin`SELECT n.nspname||'.'||p.proname f, p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prolang IN (SELECT oid FROM pg_language WHERE lanname IN ('plpgsql','sql'))`;
+  const site=/insert\s+into\s+org\.site\s*\(/i, scope=/insert\s+into\s+iam\.scope_registry\s*\([^)]*\)\s*values\s*\(\s*[^,]+,\s*[^,]+,\s*'SITE'/i;
+  c.org_site_writers=fns.filter(r=>site.test(r.prosrc)).map(r=>r.f).sort();
+  c.site_scope_writers=fns.filter(r=>scope.test(r.prosrc)).map(r=>r.f).sort();
+  c.callers=fns.filter(r=>r.prosrc.includes('api._create_native_site(')).map(r=>r.f).sort();
+  c.dynamic_sql_mentions=fns.filter(r=>/execute\s/i.test(r.prosrc)&&/org\.site\b/i.test(r.prosrc)&&/insert/i.test(r.prosrc)).map(r=>r.f).sort();
+  const attrs=async f=>(await admin`SELECT pg_get_userbyid(p.proowner) owner, p.prosecdef definer, p.proconfig::text config,
+      has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app_writer, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') app_reader,
+      has_function_privilege('public',p.oid,'EXECUTE') public FROM pg_proc p WHERE p.oid=${f}::regprocedure`)[0];
+  c.helper=await attrs(HELPER);c.create_site=await attrs(CREATE);c.hierarchy=await attrs(HIER);
+  c.table_privileges=(await admin`SELECT array_agg(r||':'||t||':'||p ORDER BY r,t,p) a FROM unnest(ARRAY['c10_app_writer','c10_app_reader']) r,
+    unnest(ARRAY['org.site','iam.scope_registry']) t, unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) p WHERE has_table_privilege(r,t,p)`)[0].a;
+  c.direct_helper_call=await refusal(()=>w`SELECT * FROM api._create_native_site(${A.T}::uuid,${biz.main}::uuid,'X','X','SHOP',now(),${P.owner}::uuid,${uuid()}::uuid,'x',${'0'.repeat(64)})`);
+  c.direct_site_insert=await refusal(()=>w`INSERT INTO org.site (id) VALUES (${uuid()})`);
+  c.direct_scope_insert=await refusal(()=>w`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,valid_from) VALUES (${uuid()},${A.T},'SITE',now())`);
+  // K-4 order in the helper and in both wrappers (positions in the function body)
+  const [o]=await admin`SELECT
+      strpos(h.prosrc,'pol.require_read_committed()') < strpos(h.prosrc,'org.lock_business_scopes(p_tenant, p_business)')
+      AND strpos(h.prosrc,'org.lock_business_scopes(p_tenant, p_business)') < strpos(h.prosrc,'at := clock_timestamp()')
+      AND strpos(h.prosrc,'at := clock_timestamp()') < strpos(h.prosrc,'api._live_instant(p_effective_from, at)')
+      AND strpos(h.prosrc,'api._live_instant(p_effective_from, at)') < strpos(h.prosrc,'FROM iam.scope_registry r')
+      AND strpos(h.prosrc,'FROM iam.scope_registry r') < strpos(h.prosrc,'INSERT INTO org.site') helper,
+      strpos(c.prosrc,'api._mint(') < strpos(c.prosrc,'pg_advisory_xact_lock(hashtextextended(''org.site:''')
+      AND strpos(c.prosrc,'pg_advisory_xact_lock(hashtextextended(''org.site:''') < strpos(c.prosrc,'api._create_native_site(') create_site,
+      strpos(y.prosrc,'pol.take_authority_barrier(p_tenant)') < strpos(y.prosrc,'org.entity_scope:')
+      AND strpos(y.prosrc,'org.entity_scope:') < strpos(y.prosrc,'sas.resource_admission(')
+      AND strpos(y.prosrc,'sas.resource_admission(') < strpos(y.prosrc,'api._provision_business(')
+      AND strpos(y.prosrc,'api._provision_business(') < strpos(y.prosrc,'api._create_native_site(') hierarchy
+    FROM pg_proc h, pg_proc c, pg_proc y WHERE h.oid=${HELPER}::regprocedure AND c.oid=${CREATE}::regprocedure AND y.oid=${HIER}::regprocedure`;
+  c.lock_order=o;
+});
+
+// ================================================================= direct (CreateSite) ====================================================
+await section('direct',async d=>{
+  const at=live(),k=key('site'),o={business:biz.main,code:'D-1-'+run,key:k,at};
+  const r1=await createSite('owner',A,o);
+  d.created={replayed:r1.replayed,pair:await pairs([r1.site_id])};
+  const [row]=await admin`SELECT s.idempotency_key=${k} key, s.name, s.state, s.version, s.actor_id=${P.owner} actor,
+      (SELECT action_key FROM iam.scope_decision x WHERE x.id=s.authority_decision_id) decision_action,
+      r.id=${r1.site_scope_id} scope_id, r.business_id=${biz.main} business, r.valid_to IS NULL open_ended, s.created_at>=s.effective_from created_after_effective
+    FROM org.site s JOIN iam.scope_registry r ON r.site_id=s.id WHERE s.id=${r1.site_id}`;
+  d.row=row;
+  const r2=await createSite('owner',A,o);
+  d.replay={replayed:r2.replayed,same_site:r2.site_id===r1.site_id,same_scope:r2.site_scope_id===r1.site_scope_id};
+  d.changed_payload=await refusal(()=>createSite('owner',A,{...o,name:'Changed'}));
+  d.other_actor=await refusal(()=>createSite('cust',A,o));
+  d.rows=(await admin`SELECT (SELECT count(*) FROM org.site WHERE tenant_id=${A.T} AND business_id=${biz.main})::int sites,
+    (SELECT count(*) FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE' AND business_id=${biz.main})::int scopes`)[0];
+  d.nfc_name=await (async()=>{const r=await createSite('owner',A,{business:biz.main,code:'D-NFC-'+run,key:key('site'),name:'Café Site'});
+    return (await admin`SELECT name=normalize(name,NFC) AND name='Café Site' ok FROM org.site WHERE id=${r.site_id}`)[0].ok;})();
+});
+
+// ================================================================= composite (ProvisionBusinessHierarchy) =================================
+await section('composite',async c=>{
+  const req=await withDigest(H());
+  const r=await hierarchy('owner',A,req);
+  c.created={replayed:r.replayed,businesses:r.business_ids.length,sites:r.site_ids.length,locations:r.location_ids.length,pairs:await pairs(r.site_ids)};
+  const rows=await admin`SELECT s.site_code, s.idempotency_key, s.payload_hash, s.business_id=${r.business_ids[0]} business, s.actor_id=${P.owner} actor,
+      (SELECT action_key FROM iam.scope_decision x WHERE x.id=s.authority_decision_id) decision_action
+    FROM org.site s WHERE s.id = ANY(${r.site_ids}::uuid[]) ORDER BY s.site_code`;
+  const [hr]=await admin`SELECT occurrence_id, intent_digest, result_manifest, result_manifest_digest,
+      result_manifest_digest=encode(sha256(convert_to(result_manifest::text,'UTF8')),'hex') digest_ok FROM org.hierarchy_setup_receipt WHERE id=${r.setup_receipt_id}`;
+  const expHash=async sc=>(await admin`SELECT api._payload_hash(jsonb_build_object('action','ProvisionBusinessHierarchy','intent_digest',${hr.intent_digest}::text,'site_code',${sc}::text)) h`)[0].h;
+  c.site_rows=[];for(const x of rows)c.site_rows.push({key_ok:x.idempotency_key==='hierarchy:'+hr.occurrence_id+':'+x.site_code,hash_ok:x.payload_hash===await expHash(x.site_code),
+    business:x.business,actor:x.actor,decision_action:x.decision_action});
+  const man=hr.result_manifest.businesses[0].sites;
+  c.manifest={digest_ok:hr.digest_ok,
+    sites_match:JSON.stringify(man.map(s=>s.site_id).sort())===JSON.stringify([...r.site_ids].sort()),
+    scopes_match:(await admin`SELECT count(*)::int n FROM iam.scope_registry WHERE scope_kind='SITE' AND id = ANY(${man.map(s=>s.site_scope_id)}::uuid[])
+      AND site_id = ANY(${r.site_ids}::uuid[])`)[0].n===man.length};
+  const again=await hierarchy('owner',A,req);
+  c.replay={replayed:again.replayed,same_receipt:again.setup_receipt_id===r.setup_receipt_id,same_sites:JSON.stringify(again.site_ids)===JSON.stringify(r.site_ids)};
+  c.rows_after_replay=(await admin`SELECT count(*)::int n FROM org.site WHERE id = ANY(${r.site_ids}::uuid[]) OR site_code IN (${'HS-1-'+run},${'HS-2-'+run})`)[0].n;
+});
+
+// ================================================================= collision (cross route) ================================================
+await section('collision',async c=>{
+  c.create_after_hierarchy=await refusal(()=>createSite('owner',A,{business:biz.main,code:'HS-1-'+run,key:key('site')}));
+  c.hierarchy_after_create=await refusal(async()=>hierarchy('owner',A,await withDigest(H({key:'sw-hc-'+run,bkey:'hc',sites:[{site_code:'D-1-'+run,site_name:'Clash',site_kind:'SHOP',locations:[]}]}))));
+  // concurrent: a CreateSite and a hierarchy name the same new code
+  const codeX='X-1-'+run,req=await withDigest(H({key:'sw-hx-'+run,bkey:'hx',sites:[{site_code:codeX,site_name:'Race',site_kind:'SHOP',locations:[]}]}));
+  // which refusal the loser gets depends on timing (the hierarchy pre-check or the table's unique key): both are the same 23505 collision
+  c.concurrent=(await settle([createSite('owner',A,{business:biz.race,code:codeX,key:key('site')},w2),hierarchy('owner',A,req,w3)])).map(x=>x.startsWith('23505:')?'23505':x).sort();
+  c.concurrent_rows=(await admin`SELECT count(*)::int n FROM org.site WHERE tenant_id=${A.T} AND site_code=${codeX}`)[0].n;
+  c.concurrent_pairs=await pairs((await admin`SELECT array_agg(id) a FROM org.site WHERE tenant_id=${A.T} AND site_code=${codeX}`)[0].a??[]);
+  c.receipts_for_failed=(await admin`SELECT count(*)::int n FROM org.hierarchy_setup_receipt WHERE tenant_id=${A.T} AND setup_key IN (${'sw-hc-'+run})`)[0].n;
+});
+
+// ================================================================= negatives (public writers) =============================================
+await section('negatives',async n=>{
+  n.other_tenant_business=await refusal(()=>createSite('owner',A,{business:biz.b,code:'N-1-'+run,key:key('site')}));
+  n.no_grant=await refusal(()=>createSite('staff',A,{business:biz.main,code:'N-2-'+run,key:key('site')}));
+  n.stale_effective=await refusal(()=>createSite('owner',A,{business:biz.main,code:'N-3-'+run,key:key('site'),at:new Date(Date.now()-60_000)}));
+  n.future_effective=await refusal(()=>createSite('owner',A,{business:biz.main,code:'N-4-'+run,key:key('site'),at:new Date(Date.now()+60_000)}));
+  await lifecycle('owner',A,{business:biz.paused,transition:'PAUSE',expected:await bversion(biz.paused)});
+  n.paused_business=await refusal(()=>createSite('owner',A,{business:biz.paused,code:'N-5-'+run,key:key('site')}));
+  await lifecycle('owner',A,{business:biz.archived,transition:'ARCHIVE',expected:await bversion(biz.archived)});
+  n.archived_business=await refusal(()=>createSite('owner',A,{business:biz.archived,code:'N-6-'+run,key:key('site')}));
+  n.unknown_business=await refusal(()=>createSite('owner',A,{business:uuid(),code:'N-7-'+run,key:key('site')}));
+  n.hierarchy_stale=await refusal(async()=>hierarchy('owner',A,await withDigest(H({key:'sw-hs-'+run,bkey:'hs',at:new Date(Date.now()-60_000),
+    sites:[{site_code:'N-8-'+run,site_name:'Stale',site_kind:'SHOP',locations:[]}]}))));
+  n.hierarchy_no_grant=await refusal(async()=>hierarchy('staff',A,await withDigest(H({key:'sw-hn-'+run,bkey:'hn',sites:[{site_code:'N-9-'+run,site_name:'No grant',site_kind:'SHOP',locations:[]}]}))));
+  n.written=(await admin`SELECT count(*)::int n FROM org.site WHERE site_code LIKE ${'N-%-'+run}`)[0].n;
+});
+
+// ================================================================= helper (forged context, as c10_definer) ================================
+await section('helper',async h=>{
+  // each case: c10_definer, a real decision minted in the same transaction (or a forged one), then the private writer; always rolled back
+  const call=(tx,o)=>tx`SELECT * FROM api._create_native_site(${o.tenant??A.T}::uuid,${o.business??biz.main}::uuid,${o.code??'F-'+run},${o.name??'Forged'},'SHOP',
+    ${o.at??live()}::timestamptz,${o.actor}::uuid,${o.decision}::uuid,${o.key??key('f')},${o.hash??'0'.repeat(64)})`;
+  const asDefiner=(f,iso='READ COMMITTED')=>rolledBack(async tx=>{
+    if(iso!=='READ COMMITTED')await tx.unsafe('SET TRANSACTION ISOLATION LEVEL '+iso);
+    const mint=async(X,who,action)=>(await tx`SELECT * FROM api._mint(${S(who)},${X.T}::uuid,${X.R}::uuid,${action})`)[0];
+    // a REFUSED decision row of this tenant (fixture, written as postgres before the role switch: a refused api._mint raises and keeps no row)
+    const [rd]=await tx`INSERT INTO iam.scope_decision (id,tenant_id,version,created_at,updated_at,principal_id,membership_id,scope_id,action_key,allowed,reason_code,policy_version_id,decided_at)
+      VALUES (${uuid()},${A.T},1,now(),now(),${P.staff},${A.m.staff},${A.R},'CreateSite',false,'SYNTHETIC_REFUSED',NULL,now()) RETURNING id`;
+    tx.refusedDecision=rd.id;
+    await tx`SET LOCAL ROLE c10_definer`;
+    const r=await refusal(()=>tx.savepoint(sp=>f(sp,mint,tx.refusedDecision)));
+    await tx`RESET ROLE`;
+    const [c]=await tx`SELECT count(*)::int n FROM org.site WHERE site_code LIKE ${'F-%'+run}`;
+    return {refusal:r,written:c.n};});
+  h.positive=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','CreateSite');const [r]=await call(tx,{actor:m.actor_id,decision:m.authority_decision_id});return r.site_id?'OK':'none';});
+  h.missing_context=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','CreateSite');return call(tx,{actor:m.actor_id,decision:null});});
+  h.not_nfc=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','CreateSite');return call(tx,{actor:m.actor_id,decision:m.authority_decision_id,name:'Café'});});
+  h.forged_decision=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','CreateSite');return call(tx,{actor:m.actor_id,decision:uuid()});});
+  h.other_tenant_decision=await asDefiner(async(tx,mint)=>{const m=await mint(B,'bowner','CreateSite');return call(tx,{actor:m.actor_id,decision:m.authority_decision_id});});
+  h.other_actor=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','CreateSite');return call(tx,{actor:P.cust,decision:m.authority_decision_id});});
+  h.other_action=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','ProvisionBusiness');return call(tx,{actor:m.actor_id,decision:m.authority_decision_id});});
+  h.refused_decision=await asDefiner(async(tx,mint,rd)=>call(tx,{actor:P.staff,decision:rd}));
+  h.stale_time=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','CreateSite');return call(tx,{actor:m.actor_id,decision:m.authority_decision_id,at:new Date(Date.now()-60_000)});});
+  h.other_tenant_business=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','CreateSite');return call(tx,{actor:m.actor_id,decision:m.authority_decision_id,business:biz.b});});
+  h.decision_tenant_mismatch=await asDefiner(async(tx,mint)=>{const m=await mint(B,'bowner','CreateSite');return call(tx,{tenant:B.T,business:biz.main,actor:m.actor_id,decision:m.authority_decision_id});});
+  h.repeatable_read=await asDefiner(async(tx,mint)=>{const m=await mint(A,'owner','CreateSite');return call(tx,{actor:m.actor_id,decision:m.authority_decision_id});},'REPEATABLE READ');
+});
+
+// ================================================================= concurrency ============================================================
+await section('concurrency',async c=>{
+  // same key, same payload: one site, one replay
+  const o={business:biz.race,code:'C-1-'+run,key:key('site'),at:live()};
+  c.same_key=await settle([createSite('owner',A,o,w2),createSite('owner',A,o,w3)]);
+  c.same_key_rows=(await admin`SELECT count(*)::int n FROM org.site WHERE tenant_id=${A.T} AND site_code=${o.code}`)[0].n;
+  // CreateSite racing ARCHIVE of its (site-less) business: never both, five rounds on fresh businesses
+  c.archive_race=[];
+  for(let i=0;i<5;i++){
+    const b=(await business('owner',A,{entity:ENT,key:key('b-ar'),name:'Synthetic race '+i})).business_id;
+    const v=await bversion(b);
+    const out=await settle([createSite('owner',A,{business:b,code:`C-AR-${i}-${run}`,key:key('site')},w2),lifecycle('owner',A,{business:b,transition:'ARCHIVE',expected:v},w3)]);
+    const [s]=await admin`SELECT (SELECT state FROM org.business WHERE id=${b}) state, (SELECT count(*) FROM org.site WHERE business_id=${b})::int sites`;
+    c.archive_race.push(out.includes('OK')&&out.filter(x=>x==='OK').length===1&&((s.state==='ARCHIVED'&&s.sites===0)||(s.state==='ACTIVE'&&s.sites===1)));
+  }
+  c.orphan_site_scopes=await orphanScopes();
+  c.sites_without_scope=await sitesWithoutScope();
+});
+
+// ================================================================= rollback ===============================================================
+await section('rollback',async r=>{
+  const req=await withDigest(H({key:'sw-rb-'+run,bkey:'rb',sites:[{site_code:'R-1-'+run,site_name:'Rollback',site_kind:'SHOP',locations:[{location_code:'R-ROOM',location_kind:'STORE_ROOM'}]}]}));
+  const before=(await admin`SELECT count(*)::int n FROM aud.audit_record WHERE tenant_id=${A.T}`)[0].n;
+  r.hierarchy_fault_after_site=await rolledBack(async tx=>{
+    await tx`CREATE FUNCTION pg_temp.sw_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected fault after site pair' USING ERRCODE='P0001'; END $$`;
+    await tx`CREATE TRIGGER sw_fault BEFORE INSERT ON org.location FOR EACH ROW EXECUTE FUNCTION pg_temp.sw_fault()`;
+    await tx.unsafe('SET LOCAL ROLE '+W);
+    const e=await refusal(()=>tx.savepoint(sp=>sp`SELECT * FROM api.provision_business_hierarchy(${S('owner')},${A.T}::uuid,${A.R}::uuid,${tx.json(req)}::jsonb)`));
+    await tx`RESET ROLE`;
+    const [n]=await tx`SELECT (SELECT count(*) FROM org.site WHERE site_code=${'R-1-'+run})::int sites,
+      (SELECT count(*) FROM iam.scope_registry s JOIN org.business b ON b.id=s.business_id WHERE b.setup_key LIKE ${'sw-rb-'+run+':%'})::int scopes,
+      (SELECT count(*) FROM org.business WHERE setup_key LIKE ${'sw-rb-'+run+':%'})::int businesses,
+      (SELECT count(*) FROM org.hierarchy_setup_receipt WHERE setup_key=${'sw-rb-'+run})::int receipts,
+      (SELECT count(*) FROM aud.audit_record WHERE tenant_id=${A.T})::int audit`;
+    return {refusal:e,sites:n.sites,scopes:n.scopes,businesses:n.businesses,receipts:n.receipts,audit_unchanged:n.audit===before};});
+  r.create_fault_on_scope=await rolledBack(async tx=>{
+    await tx`CREATE FUNCTION pg_temp.sw_fault2() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected fault on the SITE scope' USING ERRCODE='P0001'; END $$`;
+    await tx`CREATE TRIGGER sw_fault2 BEFORE INSERT ON iam.scope_registry FOR EACH ROW WHEN (NEW.scope_kind='SITE') EXECUTE FUNCTION pg_temp.sw_fault2()`;
+    await tx.unsafe('SET LOCAL ROLE '+W);
+    const e=await refusal(()=>tx.savepoint(sp=>sp`SELECT * FROM api.create_site(${S('owner')},${A.T}::uuid,${A.R}::uuid,${biz.main}::uuid,'Fault','SHOP',${live()}::timestamptz,${'R-2-'+run},${key('site')})`));
+    await tx`RESET ROLE`;
+    const [n]=await tx`SELECT count(*)::int sites FROM org.site WHERE site_code=${'R-2-'+run}`;
+    return {refusal:e,sites:n.sites};});
+  r.after=(await admin`SELECT (SELECT count(*) FROM org.site WHERE site_code IN (${'R-1-'+run},${'R-2-'+run}))::int sites`)[0].sites;
+  r.sites_without_scope=await sitesWithoutScope();
+});
+
+// ================================================================= audit ==================================================================
+await section('audit',async a=>{
+  a.chain_A=(await admin`SELECT ok, first_broken_seq FROM aud.verify_audit_chain(${A.T}::uuid)`)[0];
+  a.hierarchy_one_per_receipt=(await admin`SELECT count(*)::int n FROM org.hierarchy_setup_receipt h WHERE h.tenant_id=${A.T}
+    AND (SELECT count(*) FROM aud.audit_record x WHERE x.tenant_id=h.tenant_id AND x.occurrence_id=h.occurrence_id)<>1`)[0].n;
+  a.hierarchy_receipts=(await admin`SELECT count(*)::int n FROM org.hierarchy_setup_receipt WHERE tenant_id=${A.T}`)[0].n;
+});
+
+// ================================================================= expected ===============================================================
+const RC='C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority';
+const PRIV={owner:'c10_definer',definer:true,config:'{"search_path=pg_catalog, pg_temp"}'};
+const EXPECTED={
+  census:{org_site_writers:['api._create_native_site'],site_scope_writers:['api._create_native_site'],
+    callers:['api.create_site','api.provision_business_hierarchy'],dynamic_sql_mentions:[],
+    helper:{...PRIV,app_writer:false,app_reader:false,public:false},create_site:{...PRIV,app_writer:true,app_reader:false,public:false},
+    hierarchy:{...PRIV,app_writer:true,app_reader:false,public:false},table_privileges:null,
+    direct_helper_call:'42501:permission denied for function _create_native_site',
+    direct_site_insert:'42501:permission denied for schema org',direct_scope_insert:'42501:permission denied for schema iam',
+    lock_order:{helper:true,create_site:true,hierarchy:true}},
+  direct:{created:{replayed:false,pair:[{scopes:1,ok:true}]},
+    row:{key:true,name:'Synthetic Site',state:'ACTIVE',version:'1',actor:true,decision_action:'CreateSite',scope_id:true,business:true,open_ended:true,created_after_effective:true},
+    replay:{replayed:true,same_site:true,same_scope:true},changed_payload:'23505:idempotency_key_reused_with_different_payload',
+    other_actor:'23505:idempotency_key_reused_by_another_actor',rows:{sites:1,scopes:1},nfc_name:true},
+  composite:{created:{replayed:false,businesses:1,sites:2,locations:1,pairs:[{scopes:1,ok:true},{scopes:1,ok:true}]},
+    site_rows:[{key_ok:true,hash_ok:true,business:true,actor:true,decision_action:'ProvisionBusinessHierarchy'},
+               {key_ok:true,hash_ok:true,business:true,actor:true,decision_action:'ProvisionBusinessHierarchy'}],
+    manifest:{digest_ok:true,sites_match:true,scopes_match:true},replay:{replayed:true,same_receipt:true,same_sites:true},rows_after_replay:2},
+  collision:{create_after_hierarchy:'23505:duplicate key value violates unique constraint "site_tenant_id_site_code_key"',
+    hierarchy_after_create:'23505:hierarchy_site_code_already_used',
+    concurrent:['23505','OK'],
+    concurrent_rows:1,concurrent_pairs:[{scopes:1,ok:true}],receipts_for_failed:0},
+  negatives:{other_tenant_business:'23503:site_business_not_active_in_tenant',no_grant:'42501:authority held',
+    stale_effective:'23514:effective_time_not_live',future_effective:'23514:effective_time_not_live',
+    paused_business:'23503:site_business_not_active_in_tenant',archived_business:'23503:site_business_not_active_in_tenant',
+    unknown_business:'23503:site_business_not_active_in_tenant',hierarchy_stale:'23514:effective_time_not_live',
+    hierarchy_no_grant:'42501:authority held',written:0},
+  helper:{positive:{refusal:'OK',written:1},
+    missing_context:{refusal:'23514:site_writer_context_missing',written:0},not_nfc:{refusal:'23514:site_name_not_normalized',written:0},
+    forged_decision:{refusal:'42501:site_writer_authority_not_current',written:0},other_tenant_decision:{refusal:'42501:site_writer_authority_not_current',written:0},
+    other_actor:{refusal:'42501:site_writer_authority_not_current',written:0},other_action:{refusal:'42501:site_writer_authority_not_current',written:0},
+    refused_decision:{refusal:'42501:site_writer_authority_not_current',written:0},stale_time:{refusal:'23514:effective_time_not_live',written:0},
+    other_tenant_business:{refusal:'23503:site_business_not_active_in_tenant',written:0},
+    decision_tenant_mismatch:{refusal:'23503:site_business_not_active_in_tenant',written:0},
+    repeatable_read:{refusal:RC,written:0}},
+  concurrency:{same_key:['OK','REPLAYED'],same_key_rows:1,archive_race:[true,true,true,true,true],orphan_site_scopes:0,sites_without_scope:0},
+  rollback:{hierarchy_fault_after_site:{refusal:'P0001:injected fault after site pair',sites:0,scopes:0,businesses:0,receipts:0,audit_unchanged:true},
+    create_fault_on_scope:{refusal:'P0001:injected fault on the SITE scope',sites:0},after:0,sites_without_scope:0},
+  audit:{chain_A:{ok:true,first_broken_seq:null},hierarchy_one_per_receipt:0,hierarchy_receipts:1}};
+const diff=(x,y,path,out)=>{
+  if(y===null)return out;   // recorded, not pinned here (pinned by tools/b02_gates.py where stable)
+  if(x!==null&&y!==null&&typeof x==='object'&&typeof y==='object'&&Array.isArray(x)===Array.isArray(y)){
+    for(const k of new Set([...Object.keys(x),...Object.keys(y)]))diff(x[k],y[k],path+'.'+k,out);
+  }else if(!util.isDeepStrictEqual(x,y))out.push(path+': got '+JSON.stringify(x)+' expected '+JSON.stringify(y));
+  return out;};
+const d=diff(JSON.parse(JSON.stringify(results)),EXPECTED,'site_writer_postgres',[]);
+console.log(JSON.stringify({site_writer_postgres:d.length?'fail':'pass',...results}));
+if(d.length){console.error('site writer mismatch ('+d.length+'):\n'+d.join('\n'));process.exitCode=1;}
+} finally {
+  await w.end().catch(()=>{});await w2.end().catch(()=>{});await w3.end().catch(()=>{});
+  await admin.unsafe(`DROP OWNED BY ${W}`).catch(()=>{});await admin.unsafe(`DROP ROLE IF EXISTS ${W}`).catch(()=>{});
+  await admin.end();
+}

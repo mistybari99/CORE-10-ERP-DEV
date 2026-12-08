@@ -3852,7 +3852,8 @@
         "053": "F",
         "054": "H",
         "055": "G",
-        "056": "Q"
+        "056": "Q",
+        "057": "S"
       },
       "handover": {
         "pol.require_native_request": {
@@ -3933,6 +3934,10 @@
           "api.enforce_effect",
           "api._consume_effect_approval",
           "api.transition_platform_subscription"
+        ],
+        "S": [
+          "api.create_site",
+          "api.provision_business_hierarchy"
         ]
       }
     },
