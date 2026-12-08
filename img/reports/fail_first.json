@@ -2,20 +2,21 @@
   "mode": "without_img_sql (fail-first)",
   "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
   "image": "postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
-  "migrations_applied": 55,
-  "migration_head": "055_configuration_engine.sql",
+  "migrations_applied": 56,
+  "migration_head": "056_effect_basis_hold.sql",
+  "base_commit": "d49314b231aa99f606d8f8245dad419946e3234c",
   "img_sql": [],
   "suite_file": {
     "file": "img/tests/img-postgres.mjs",
-    "sha256": "08bb8c7fd79845d5bc91a1e79f467ef5bedf3a85acf8845e3754acde52216a40"
+    "sha256": "09818a5a92408eed6017710b2e84b66f31bfb84d59e0d33ac25abfdda53c83f2"
   },
   "suite_exit_code": 1,
   "suite_stderr_tail": "",
   "suite": {
     "summary": {
-      "total": 13,
+      "total": 16,
       "pass": 0,
-      "fail": 13
+      "fail": 16
     },
     "setup": {
       "ok": true,
@@ -30,33 +31,89 @@
         "evidence": "ok",
         "releases": "ok",
         "pin_key": "ok"
-      }
+      },
+      "notes": [
+        "no registry row: RegisterBaselineEvidence",
+        "no registry row: ProposeProtectedScopeBinding",
+        "no registry row: CertifyProtectedScopeBinding",
+        "no registry row: OpenParityCase",
+        "no registry row: ProposeBridge",
+        "no registry row: ReadProtectedImg",
+        "no registry row: CertifyProtectedScopeBinding",
+        "no registry row: RevokeProtectedScopeBinding",
+        "no registry row: RecordParityEvidence",
+        "no registry row: ReadProtectedImg",
+        "no registry row: RecordParityEvidence",
+        "no registry row: ReadProtectedImg",
+        "no registry row: ProposeImgProtectedSetting",
+        "no registry row: ProposeImgProtectedSetting",
+        "no registry row: ConfigureImgProtectedSetting",
+        "no registry row: ConfigureImgProtectedSetting",
+        "no registry row: ConfigureImgProtectedSetting",
+        "no registry row: ConfigureImgProtectedSetting",
+        "no registry row: ReadProtectedImg",
+        "no registry row: RegisterBaselineEvidence",
+        "no registry row: ProposeProtectedScopeBinding",
+        "no registry row: CertifyProtectedScopeBinding",
+        "no registry row: RevokeProtectedScopeBinding",
+        "no registry row: OpenParityCase",
+        "no registry row: RecordParityEvidence",
+        "no registry row: ProposeBridge",
+        "no registry row: ProposeImgProtectedSetting",
+        "no registry row: ConfigureImgProtectedSetting",
+        "no registry row: ReadProtectedImg",
+        "no registry row: RegisterBaselineEvidence",
+        "no registry row: ProposeProtectedScopeBinding",
+        "no registry row: CertifyProtectedScopeBinding",
+        "no registry row: RevokeProtectedScopeBinding",
+        "no registry row: OpenParityCase",
+        "no registry row: RecordParityEvidence",
+        "no registry row: ProposeBridge",
+        "no registry row: ProposeImgProtectedSetting",
+        "no registry row: ConfigureImgProtectedSetting",
+        "no registry row: ReadProtectedImg",
+        "no registry row: RegisterBaselineEvidence"
+      ]
     },
     "tests": {
       "IMG-H1a": {
         "title": "IMG writers are HELD until provider-signed subject binding is configured (H1)",
         "ok": false,
-        "checks": 1,
+        "checks": 3,
         "failed": [
-          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+          "register HELD",
+          "read HELD"
         ],
-        "observed": {}
+        "observed": {
+          "register": "42883:function api.img_register_baseline_evidence(unknown, uuid, uuid, unknown, unknown, unknown, uuid, unknown, unknown) does not exist",
+          "read": "42883:function api.img_read_protected_status(unknown, uuid, uuid) does not exist",
+          "changed": false
+        }
       },
       "IMG-H1b": {
         "title": "after the key is pinned: an unbound call and a call bound to another subject are refused",
         "ok": false,
-        "checks": 1,
+        "checks": 3,
         "failed": [
-          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+          "unbound refused",
+          "other subject refused"
         ],
-        "observed": {}
+        "observed": {
+          "unbound": "42883:function api.img_register_baseline_evidence(unknown, uuid, uuid, unknown, unknown, unknown, uuid, unknown, unknown) does not exist",
+          "other_subject": "42883:function api.img_register_baseline_evidence(unknown, uuid, uuid, unknown, unknown, unknown, uuid, unknown, unknown) does not exist",
+          "changed": false
+        }
       },
       "IMG-00": {
         "title": "structure: Master columns kept, FORCE RLS, no application privilege, definer-owned writers, registry rows",
         "ok": false,
-        "checks": 1,
+        "checks": 8,
         "failed": [
-          "threw 3F000:schema \"img\" does not exist"
+          "every Master column kept",
+          "11 img tables, all FORCE RLS",
+          "exactly the 11 api.img_* functions: definer-owned, pinned, app-executable only",
+          "10 registry rows: 9 SUPPORTED + ProposeBridge HELD",
+          "10 work-class rows"
         ],
         "observed": {
           "missing_master_columns": {
@@ -156,29 +213,50 @@
             ]
           },
           "rls": 0,
-          "tables": 0
+          "tables": 0,
+          "app_privileges": 0,
+          "public_privileges": 0,
+          "writers": 0,
+          "api_img_functions": 0,
+          "old_unreviewed_setting_writer": false,
+          "registry": [],
+          "work_class": 0
         }
       },
       "IMG-01": {
-        "title": "RegisterBaselineEvidence: exact BUSINESS scope, truthful artifact, replay, rebaseline setting both directions",
+        "title": "RegisterBaselineEvidence: exact BUSINESS scope, canonical custodian source, uniform refusal, rebaseline setting both directions",
         "ok": false,
         "checks": 1,
         "failed": [
-          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+          "threw 42883:function api.img_register_baseline_evidence(unknown, uuid, uuid, unknown, unknown, unknown, uuid, unknown, unknown) does not exist"
         ],
-        "observed": {}
+        "observed": {
+          "root_grant_at_business": "42883:function api.img_register_baseline_evidence(unknown, uuid, uuid, unknown, unknown, unknown, uuid, unknown, unknown) does not exist",
+          "root_scope": "42883:function api.img_register_baseline_evidence(unknown, uuid, uuid, unknown, unknown, unknown, uuid, unknown, unknown) does not exist",
+          "other_business_scope": "42883:function api.img_register_baseline_evidence(unknown, uuid, uuid, unknown, unknown, unknown, uuid, unknown, unknown) does not exist",
+          "no_grant": "42883:function api.img_register_baseline_evidence(unknown, uuid, uuid, unknown, unknown, unknown, uuid, unknown, unknown) does not exist",
+          "bad_sha": "42883:function api.img_register_baseline_evidence(unknown, uuid, uuid, unknown, unknown, unknown, uuid, unknown, unknown) does not exist",
+          "credential_ref": "42883:function api.img_register_baseline_evidence(unknown, uuid, uuid, unknown, unknown, unknown, uuid, unknown, unknown) does not exist",
+          "exceptions_wrote": false
+        }
       },
       "IMG-02": {
         "title": "scope binding: propose, certify only by another person, append-only chain, one live chain per scope",
         "ok": false,
         "checks": 1,
         "failed": [
-          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+          "threw UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed"
         ],
-        "observed": {}
+        "observed": {
+          "policy_not_in_force": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "digest_not_artifact": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "manifest_other_scope": "42883:function api.img_propose_scope_binding(unknown, uuid, uuid, uuid, uuid, unknown, uuid, timestamp with time zone, timestamp with time zone, unknown) does not exist",
+          "past_valid_from": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "refusals_wrote": false
+        }
       },
       "IMG-03": {
-        "title": "parity: OPEN under a certified binding, truthful RecordParityEvidence, FAIL retained, separation setting both ways, immutable",
+        "title": "parity: OPEN under a certified binding, truthful RecordParityEvidence, FAIL retained, separation both ways, mandatory floor",
         "ok": false,
         "checks": 1,
         "failed": [
@@ -187,16 +265,22 @@
         "observed": {}
       },
       "IMG-04": {
-        "title": "ProposeBridge: independent review (quorum 2), exact payload, whole parity set, parity gate both ways, one adoption",
+        "title": "ProposeBridge: whole opened set and gate checked, then HELD (MC-IMG-07/09); ALL_RECORDED diagnostic only; nothing written",
         "ok": false,
         "checks": 1,
         "failed": [
-          "threw UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed"
+          "threw 42883:function api.img_propose_protected_setting(unknown, uuid, uuid, unknown, unknown, bigint, unknown, unknown) does not exist"
         ],
-        "observed": {}
+        "observed": {
+          "no_grant": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "cherry_pick": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "same_mapping_rollback": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "other_release_case": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "gate_default": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed"
+        }
       },
       "IMG-05": {
-        "title": "protected read: exact grant + certified binding; minimized; root, other scope and plain members refused; lane HELD",
+        "title": "protected read: exact grant + certified binding; minimized; root, other scope and plain members refused; HELD markers",
         "ok": false,
         "checks": 1,
         "failed": [
@@ -204,14 +288,26 @@
         ],
         "observed": {}
       },
-      "IMG-06": {
-        "title": "B09 exit: protected data never reaches another tenant and is never copied",
+      "IMG-11": {
+        "title": "protected settings: four versioned keys, proposal/apply, CAS, independent review of every relaxation, second reviewer both ways",
         "ok": false,
         "checks": 1,
         "failed": [
-          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+          "threw 3F000:schema \"img\" does not exist"
         ],
         "observed": {}
+      },
+      "IMG-06": {
+        "title": "B09 exit: no cross-tenant reach, no copy, one uniform refusal across tenants, probe rate guard",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 42883:function api.img_register_baseline_evidence(unknown, uuid, uuid, unknown, unknown, unknown, uuid, unknown, unknown) does not exist"
+        ],
+        "observed": {
+          "read_other_tenant": "42883:function api.img_read_protected_status(unknown, uuid, uuid) does not exist",
+          "read_with_own_tenant": "42883:function api.img_read_protected_status(unknown, uuid, uuid) does not exist"
+        }
       },
       "IMG-07": {
         "title": "revocation: everything protected HELD again; the correction chain continues",
@@ -225,16 +321,72 @@
         }
       },
       "IMG-08": {
-        "title": "immutability: no UPDATE, DELETE, TRUNCATE or direct INSERT, even by the database owner",
+        "title": "immutability: no UPDATE, DELETE, TRUNCATE or direct INSERT, even by the database owner or a SET ROLE c10_definer session",
         "ok": false,
-        "checks": 1,
+        "checks": 6,
         "failed": [
-          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+          "UPDATE refused",
+          "DELETE refused",
+          "TRUNCATE refused",
+          "direct INSERT refused",
+          "SET ROLE c10_definer outside a writer is refused (R-IMG-1)"
         ],
-        "observed": {}
+        "observed": {
+          "update": {
+            "img.protected_baseline_manifest": "42P01:relation \"img.protected_baseline_manifest\" does not exist",
+            "img.protected_scope_binding": "42P01:relation \"img.protected_scope_binding\" does not exist",
+            "img.parity_case": "42P01:relation \"img.parity_case\" does not exist",
+            "img.bridge_proposal": "42P01:relation \"img.bridge_proposal\" does not exist",
+            "img.bridge_parity_binding": "42P01:relation \"img.bridge_parity_binding\" does not exist",
+            "img.protected_configuration_receipt": "42P01:relation \"img.protected_configuration_receipt\" does not exist",
+            "img.protected_configuration_source_member": "42P01:relation \"img.protected_configuration_source_member\" does not exist",
+            "img.protected_setting": "42P01:relation \"img.protected_setting\" does not exist",
+            "img.protected_setting_proposal": "42P01:relation \"img.protected_setting_proposal\" does not exist",
+            "img.protected_source_refusal": "42P01:relation \"img.protected_source_refusal\" does not exist"
+          },
+          "delete": {
+            "img.protected_baseline_manifest": "42P01:relation \"img.protected_baseline_manifest\" does not exist",
+            "img.protected_scope_binding": "42P01:relation \"img.protected_scope_binding\" does not exist",
+            "img.parity_case": "42P01:relation \"img.parity_case\" does not exist",
+            "img.bridge_proposal": "42P01:relation \"img.bridge_proposal\" does not exist",
+            "img.bridge_parity_binding": "42P01:relation \"img.bridge_parity_binding\" does not exist",
+            "img.protected_configuration_receipt": "42P01:relation \"img.protected_configuration_receipt\" does not exist",
+            "img.protected_configuration_source_member": "42P01:relation \"img.protected_configuration_source_member\" does not exist",
+            "img.protected_setting": "42P01:relation \"img.protected_setting\" does not exist",
+            "img.protected_setting_proposal": "42P01:relation \"img.protected_setting_proposal\" does not exist",
+            "img.protected_source_refusal": "42P01:relation \"img.protected_source_refusal\" does not exist"
+          },
+          "truncate": {
+            "img.protected_baseline_manifest": "3F000:schema \"img\" does not exist",
+            "img.protected_scope_binding": "3F000:schema \"img\" does not exist",
+            "img.parity_case": "3F000:schema \"img\" does not exist",
+            "img.bridge_proposal": "3F000:schema \"img\" does not exist",
+            "img.bridge_parity_binding": "3F000:schema \"img\" does not exist",
+            "img.protected_configuration_receipt": "3F000:schema \"img\" does not exist",
+            "img.protected_configuration_source_member": "3F000:schema \"img\" does not exist",
+            "img.protected_setting": "3F000:schema \"img\" does not exist",
+            "img.protected_setting_proposal": "3F000:schema \"img\" does not exist",
+            "img.protected_source_refusal": "3F000:schema \"img\" does not exist"
+          },
+          "insert": {
+            "img.protected_baseline_manifest": "42P01:relation \"img.protected_baseline_manifest\" does not exist",
+            "img.protected_scope_binding": "42P01:relation \"img.protected_scope_binding\" does not exist",
+            "img.parity_case": "42P01:relation \"img.parity_case\" does not exist",
+            "img.bridge_proposal": "42P01:relation \"img.bridge_proposal\" does not exist",
+            "img.bridge_parity_binding": "42P01:relation \"img.bridge_parity_binding\" does not exist",
+            "img.protected_configuration_receipt": "42P01:relation \"img.protected_configuration_receipt\" does not exist",
+            "img.protected_configuration_source_member": "42P01:relation \"img.protected_configuration_source_member\" does not exist",
+            "img.protected_setting": "42P01:relation \"img.protected_setting\" does not exist",
+            "img.protected_setting_proposal": "42P01:relation \"img.protected_setting_proposal\" does not exist",
+            "img.protected_source_refusal": "42P01:relation \"img.protected_source_refusal\" does not exist"
+          },
+          "definer_insert": "42P01:relation \"img.protected_setting\" does not exist",
+          "definer_parity_update": "42P01:relation \"img.parity_case\" does not exist",
+          "changed": false
+        }
       },
       "IMG-09": {
-        "title": "every IMG write is receipted, member-complete and hash-chain audited",
+        "title": "closed dispatch, one configuration receipt per writer call, server-assigned snapshot ids, minimized receipts, audit chain",
         "ok": false,
         "checks": 1,
         "failed": [
@@ -250,13 +402,34 @@
           "threw 42P01:relation \"img.bridge_proposal\" does not exist"
         ],
         "observed": {
-          "activation": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "activation": "42883:function api.img_request_bridge_activation(unknown, uuid, uuid, unknown) does not exist",
           "lane_producer": "55000:TransitionActivationLane has no admitted executable producer",
           "lane_active": false,
           "lane_rows": 0
         }
+      },
+      "IMG-12": {
+        "title": "img is never reached by the general resolver, support, snapshots, views, publications or helpers: one protected adapter",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 3F000:schema \"img\" does not exist"
+        ],
+        "observed": {
+          "generic_functions_touching_img": [],
+          "app_img_functions": 0
+        }
+      },
+      "IMG-13": {
+        "title": "typed, versioned command schemas; writer / read / HELD stub labelled; counts reconciled; no implicit grants",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 42P01:relation \"img.command_schema\" does not exist"
+        ],
+        "observed": {}
       }
     }
   },
-  "generated_at": "2026-12-08T07:13:56Z"
+  "generated_at": "2026-12-08T14:14:23Z"
 }
