@@ -3983,7 +3983,7 @@
   },
   "package_gate": {
     "exit": {
-      "record": "B02 exit record, Owner instruction 2026-12-08 item 3 (owner_decision_b02_exit_path_2026_12_08), drafted for CLAUDE-B02-LEAD-01 in one commit. It admits nothing: package_exit stays false until MC04 final check, Owner approval and exit_receipt.",
+      "record": "B02 exit record, Owner instruction 2026-12-08 item 3 (owner_decision_b02_exit_path_2026_12_08), drafted for CLAUDE-B02-LEAD-01 in one commit. It admits nothing: package_exit stays false until MC04 final check, Owner approval and exit_receipt. MC04 B02 exit ruling 2026-12-08 16:08 (ACCEPT_WITH_CONDITIONS, https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view) applied by the Part A BEFORE batch; package_exit stays false until the exit_receipt.",
       "counts": {
         "exit_gate_evidence": 9,
         "workflows": 8,
@@ -4036,15 +4036,30 @@
             "tests/b02-isolation-guard-postgres.mjs#default deny, forged marker, cross-scope use, leakage probes on restricted roles",
             "tests/b02-exit-postgres.mjs#CreateSite cross_tenant_business refused 23503 through an actual restricted role",
             "tests/b02-evidence-verification-postgres.mjs#tenant RLS context of the audit chain and evidence (H2 part D)",
-            "tests/postgres.py#checks cross-tenant FK, forced RLS, deny direct SQL; receipt keys isolation_guard_postgres, b02_exit_postgres, evidence_verification_postgres"
+            "tests/postgres.py#checks cross-tenant FK, forced RLS, deny direct SQL; receipt keys isolation_guard_postgres, b02_exit_postgres, evidence_verification_postgres",
+            "tests/b02-effect-basis-postgres.mjs#subscription cross_tenant_subscription, paid_other_tenants_scope, paid_other_tenants_review (056, refused before any approval is consumed)"
           ],
           "receipt_keys": [
             "isolation_guard_postgres",
             "b02_exit_postgres",
-            "evidence_verification_postgres"
+            "evidence_verification_postgres",
+            "effect_basis_postgres"
           ],
-          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
-          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+          "historical_corroboration": {
+            "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+            "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)",
+            "note": "historical corroboration only (MC04 B02 exit ruling A1)"
+          },
+          "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+          "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+          "e1_anchor": {
+            "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+            "merge": "9082e35 (PR #33)",
+            "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+            "reconfirmed_by": "to be the MC04 BEFORE batch head and its exact-head CI, once recorded in package_gate.exit_receipt (not yet recorded)"
+          },
+          "evidence_kind": "faithful: every cited receipt key runs with all guards enabled; no acceptance:false section is cited",
+          "mc04": "A1 ACCEPT at stated scope; BEFORE re-anchor to the latest full strict 055+056 run (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
         },
         "B02-EG-04": {
           "part": "profile activation preview",
@@ -4053,14 +4068,40 @@
             "tests/b02-capability-method-postgres.mjs#C/105 PreviewActivation diff against the ACTIVE plan, no effect (FND-B02-21)",
             "migrations/043_pack_catalog_and_profile_activation.sql",
             "migrations/053_capability_and_method_definitions.sql",
-            "tests/postgres.py#receipt keys profile_activation_postgres, capability_method_postgres"
+            "tests/postgres.py#receipt keys profile_activation_postgres, capability_method_postgres",
+            "tests/b02-effect-basis-postgres.mjs#profile (latest 056 suite: first activation unaffected; ActivateProfile SUPERSEDE and TransitionCapabilityAssignment PAUSE 55000 HELD with nothing written)"
           ],
           "receipt_keys": [
             "profile_activation_postgres",
-            "capability_method_postgres"
+            "capability_method_postgres",
+            "effect_basis_postgres"
           ],
-          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
-          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+          "historical_corroboration": {
+            "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+            "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)",
+            "note": "historical corroboration only (MC04 B02 exit ruling A1)"
+          },
+          "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+          "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+          "e1_anchor": {
+            "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+            "merge": "9082e35 (PR #33)",
+            "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+            "reconfirmed_by": "to be the MC04 BEFORE batch head and its exact-head CI, once recorded in package_gate.exit_receipt (not yet recorded)"
+          },
+          "evidence_kind": {
+            "faithful": [
+              "profile_activation_postgres: PreviewActivation, preview_stale on catalog or setting change, exact-release PASS activation (B-15), compose",
+              "capability_method_postgres: C/105 PreviewActivation diff, no effect",
+              "effect_basis_postgres.profile.first_activation (ACTIVE, 2 assignments) and the SUPERSEDE / C-293 refusals"
+            ],
+            "hold_lifted_acceptance_false": [
+              "profile_activation_postgres.hold_lifted_preview (acceptance:false)",
+              "effect_basis_postgres.profile (acceptance:false; lifted_holds B-2 pol.capability CHECK, B-15 aud.evidence_receipt result CHECK)"
+            ],
+            "rule": "hold-lifted sections are diagnostic only and are not counted as PASS evidence of this part"
+          },
+          "mc04": "A1 ACCEPT at stated scope; BEFORE re-anchor to the latest full strict 055+056 run (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
         },
         "B02-EG-05": {
           "part": "support expiry",
@@ -4088,8 +4129,21 @@
           "receipt_keys": [
             "tenant_suspension_postgres"
           ],
-          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
-          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+          "historical_corroboration": {
+            "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+            "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)",
+            "note": "historical corroboration only (MC04 B02 exit ruling A1)"
+          },
+          "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+          "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+          "e1_anchor": {
+            "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+            "merge": "9082e35 (PR #33)",
+            "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+            "reconfirmed_by": "to be the MC04 BEFORE batch head and its exact-head CI, once recorded in package_gate.exit_receipt (not yet recorded)"
+          },
+          "evidence_kind": "faithful: every cited receipt key runs with all guards enabled; no acceptance:false section is cited",
+          "mc04": "A1 ACCEPT at stated scope; BEFORE re-anchor to the latest full strict 055+056 run (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
         },
         "B02-EG-07": {
           "part": "quota guard",
@@ -4104,8 +4158,21 @@
             "guards_postgres",
             "resource_mode_postgres"
           ],
-          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
-          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+          "historical_corroboration": {
+            "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+            "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)",
+            "note": "historical corroboration only (MC04 B02 exit ruling A1)"
+          },
+          "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+          "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+          "e1_anchor": {
+            "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+            "merge": "9082e35 (PR #33)",
+            "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+            "reconfirmed_by": "to be the MC04 BEFORE batch head and its exact-head CI, once recorded in package_gate.exit_receipt (not yet recorded)"
+          },
+          "evidence_kind": "faithful: every cited receipt key runs with all guards enabled; no acceptance:false section is cited",
+          "mc04": "A1 ACCEPT at stated scope; BEFORE re-anchor to the latest full strict 055+056 run (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
         },
         "B02-EG-08": {
           "part": "no implicit IMG inheritance",
@@ -4129,16 +4196,43 @@
             "tests/b02-tenant-suspension-postgres.mjs#COMMERCIAL suspension and resume of an INDEPENDENT tenant, lapsed term; platform suspension of an OWNED tenant refused",
             "tests/b02-profile-activation-postgres.mjs#ledger_or_grant_side_effects: platform_billing_rows 0",
             "governance/B02.json#foundation_closure_register.rt1_resolution: C10-DEC-0014 RT1 excludes the REC export/offboarding/migration-receipt branch (C/103, C/118), parked for B09/B11 in package_gate.exit.held_reentry",
-            "tests/postgres.py#receipt keys owned_provisioning_postgres, commercial_lifecycle_postgres, tenant_suspension_postgres, profile_activation_postgres"
+            "tests/postgres.py#receipt keys owned_provisioning_postgres, commercial_lifecycle_postgres, tenant_suspension_postgres, profile_activation_postgres",
+            "tests/b02-effect-basis-postgres.mjs#subscription (TransitionPlatformSubscription native basis; paid branches stay refused)"
           ],
           "receipt_keys": [
             "owned_provisioning_postgres",
             "commercial_lifecycle_postgres",
             "tenant_suspension_postgres",
-            "profile_activation_postgres"
+            "profile_activation_postgres",
+            "effect_basis_postgres"
           ],
-          "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
-          "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)"
+          "historical_corroboration": {
+            "commit": "66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716",
+            "ci": "exact-head CI b01.yml 47984876609 success at 66aa9fb (PR #29, merge 288fdca)",
+            "note": "historical corroboration only (MC04 B02 exit ruling A1)"
+          },
+          "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+          "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+          "e1_anchor": {
+            "commit": "23dc8b4a2f42798853f37e2303e5d1a074ff6aee",
+            "merge": "9082e35 (PR #33)",
+            "ci": "exact-head CI b01.yml 48016557469 success at 23dc8b4: the latest full strict run (tools/verify.py: tests/postgres.py with every strict receipt gate, release rehearsal) on a ledger that includes 055 and 056",
+            "reconfirmed_by": "to be the MC04 BEFORE batch head and its exact-head CI, once recorded in package_gate.exit_receipt (not yet recorded)"
+          },
+          "evidence_kind": {
+            "faithful": [
+              "owned_provisioning_postgres",
+              "commercial_lifecycle_postgres",
+              "tenant_suspension_postgres",
+              "profile_activation_postgres (all sections except hold_lifted_preview)",
+              "effect_basis_postgres.subscription (FREE lifecycle and PROPOSE_PAID through the native writer)"
+            ],
+            "hold_lifted_acceptance_false": [
+              "profile_activation_postgres.hold_lifted_preview (acceptance:false)"
+            ],
+            "rule": "hold-lifted sections are diagnostic only and are not counted as PASS evidence of this part"
+          },
+          "mc04": "A1 ACCEPT at stated scope; BEFORE re-anchor to the latest full strict 055+056 run (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
         }
       },
       "workflows": {
@@ -4151,7 +4245,10 @@
             "tests/b02-business-hierarchy-postgres.mjs",
             "tests/b02-commercial-lifecycle-postgres.mjs",
             "tests/b02-profile-activation-postgres.mjs",
-            "tests/b02-exit-postgres.mjs"
+            "tests/b02-exit-postgres.mjs",
+            "note: B02 part: component evidence only (cited suites), not end-to-end",
+            "note: B10 end-to-end checkpoint: B10 admission/exit: one synthetic end-to-end run of WF-SETUP through every step of its admitted packages, with exact-head CI and the package gate; component evidence from B03 and later packages may accrue but never marks WF-SETUP end-to-end complete",
+            "note: MC04 B02 exit ruling A6: CARRY DEFERRED_WITH_REASON (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "WF-SITE-PAUSE": {
@@ -4162,13 +4259,21 @@
             "tests/b02-exit-postgres.mjs",
             "tests/b02-support-site-close-postgres.mjs",
             "migrations/038_site_and_support_lifecycle.sql",
-            "migrations/042_support_revocation_and_site_scope_close.sql"
+            "migrations/042_support_revocation_and_site_scope_close.sql",
+            "note: B02 part: component evidence only (cited suites), not end-to-end",
+            "note: B10 end-to-end checkpoint: B10 admission/exit: one synthetic end-to-end run of WF-SITE-PAUSE through every step of its admitted packages, with exact-head CI and the package gate; component evidence from B07 and later packages may accrue but never marks WF-SITE-PAUSE end-to-end complete",
+            "note: MC04 B02 exit ruling A6: CARRY DEFERRED_WITH_REASON (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "WF-GROUP": {
           "state": "DEFERRED_WITH_REASON",
           "reason": "Owner B02, packages B02/B04/B07. The B02 step ChangeGroup with org.reporting_group and org.group_membership is not built: register row DEF-B02-01 (safe defer candidate; nothing references these tables). DefineConsolidationPerimeter, MatchIntercompany and GenerateConsolidatedClose are B04, ReadScopedProjection is B07. Master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json (selected source, status PLANNED_NOT_RUN; end-to-end proof is B10)",
-          "re_entry": "WF-GROUP admission or B04 DefineConsolidationPerimeter, whichever comes first (DEF-B02-01 re-entry trigger)"
+          "re_entry": "Before B04 DefineConsolidationPerimeter or WF-GROUP admission (DEF-B02-01 re-entry), B07 projection and B10 end-to-end",
+          "evidence": [
+            "note: B02 part: NOT BUILT: the B02 step ChangeGroup with org.reporting_group / org.group_membership is safe-deferred DEF-B02-01; no B02 part of WF-GROUP is proven",
+            "note: B10 end-to-end checkpoint: B10 admission/exit: one synthetic end-to-end run of WF-GROUP through every step of its admitted packages, with exact-head CI and the package gate; component evidence from B04 and later packages may accrue but never marks WF-GROUP end-to-end complete",
+            "note: MC04 B02 exit ruling A6: CARRY DEFERRED_WITH_REASON (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
+          ]
         },
         "WF-CLOSE": {
           "state": "DEFERRED_WITH_REASON",
@@ -4176,7 +4281,10 @@
           "re_entry": "B04 admission (owner package B04); end-to-end proof in B10",
           "evidence": [
             "tests/b02-evidence-verification-postgres.mjs",
-            "migrations/049_evidence_verification_audit.sql"
+            "migrations/049_evidence_verification_audit.sql",
+            "note: B02 part: component evidence only (cited suites), not end-to-end",
+            "note: B10 end-to-end checkpoint: B10 admission/exit: one synthetic end-to-end run of WF-CLOSE through every step of its admitted packages, with exact-head CI and the package gate; component evidence from B04 and later packages may accrue but never marks WF-CLOSE end-to-end complete",
+            "note: MC04 B02 exit ruling A6: CARRY DEFERRED_WITH_REASON (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "WF-COUNT": {
@@ -4185,7 +4293,10 @@
           "re_entry": "B04 admission (owner package B04); end-to-end proof in B10",
           "evidence": [
             "tests/b02-evidence-verification-postgres.mjs",
-            "migrations/049_evidence_verification_audit.sql"
+            "migrations/049_evidence_verification_audit.sql",
+            "note: B02 part: component evidence only (cited suites), not end-to-end",
+            "note: B10 end-to-end checkpoint: B10 admission/exit: one synthetic end-to-end run of WF-COUNT through every step of its admitted packages, with exact-head CI and the package gate; component evidence from B04 and later packages may accrue but never marks WF-COUNT end-to-end complete",
+            "note: MC04 B02 exit ruling A6: CARRY DEFERRED_WITH_REASON (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "WF-QUALITY": {
@@ -4194,7 +4305,10 @@
           "re_entry": "B04 admission (owner package B04); end-to-end proof in B10",
           "evidence": [
             "tests/b02-evidence-verification-postgres.mjs",
-            "migrations/049_evidence_verification_audit.sql"
+            "migrations/049_evidence_verification_audit.sql",
+            "note: B02 part: component evidence only (cited suites), not end-to-end",
+            "note: B10 end-to-end checkpoint: B10 admission/exit: one synthetic end-to-end run of WF-QUALITY through every step of its admitted packages, with exact-head CI and the package gate; component evidence from B04 and later packages may accrue but never marks WF-QUALITY end-to-end complete",
+            "note: MC04 B02 exit ruling A6: CARRY DEFERRED_WITH_REASON (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "WF-CONTINUITY": {
@@ -4203,7 +4317,10 @@
           "re_entry": "B06 admission (owner package B06); end-to-end proof in B10",
           "evidence": [
             "tests/b02-staff-authority-postgres.mjs",
-            "tests/b02-scoped-authority-postgres.mjs"
+            "tests/b02-scoped-authority-postgres.mjs",
+            "note: B02 part: component evidence only (cited suites), not end-to-end",
+            "note: B10 end-to-end checkpoint: B10 admission/exit: one synthetic end-to-end run of WF-CONTINUITY through every step of its admitted packages, with exact-head CI and the package gate; component evidence from B06 and later packages may accrue but never marks WF-CONTINUITY end-to-end complete",
+            "note: MC04 B02 exit ruling A6: CARRY DEFERRED_WITH_REASON (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "WF-OPS-GUIDE": {
@@ -4212,7 +4329,10 @@
           "re_entry": "B07 admission (owner package B07, GenerateGuide); end-to-end proof in B10",
           "evidence": [
             "tests/policy-lifecycle-postgres.mjs",
-            "governance/B02.json#foundation_closure_register.actions PublishPolicy ACTIVE_COMMITTED"
+            "governance/B02.json#foundation_closure_register.actions PublishPolicy ACTIVE_COMMITTED",
+            "note: B02 part: component evidence only (cited suites), not end-to-end",
+            "note: B10 end-to-end checkpoint: B10 admission/exit: one synthetic end-to-end run of WF-OPS-GUIDE through every step of its admitted packages, with exact-head CI and the package gate; component evidence from B07 and later packages may accrue but never marks WF-OPS-GUIDE end-to-end complete",
+            "note: MC04 B02 exit ruling A6: CARRY DEFERRED_WITH_REASON (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         }
       },
@@ -4228,7 +4348,8 @@
           "re_entry": "B03/B04 applicable family, B07 full SIM (register C023)",
           "evidence": [
             "migrations/055_configuration_engine.sql",
-            "tests/b02-configuration-engine-postgres.mjs"
+            "tests/b02-configuration-engine-postgres.mjs",
+            "note: MC04 B02 exit ruling A2, CARRY HELD (trigger clarified): B03/B04: each applicable family before the first writer needing it; B07: full SIM and qualified CreateImpactPreview, then governed publish/reset; no consumer while the chain is missing."
           ]
         },
         "C024": {
@@ -4237,13 +4358,17 @@
           "re_entry": "B02 exit; B04 money (register C024): before the first B04 money writer, a native effect basis derived server-side by the owning writer (MC04 Q-E2 option c)",
           "evidence": [
             "migrations/048_staff_authority.sql",
-            "migrations/051_scoped_authority.sql"
+            "migrations/051_scoped_authority.sql",
+            "note: MC04 B02 exit ruling A2, CARRY HELD (trigger clarified): B02 exit scope 056 already evidenced; B04: before first money writer, native same-tenant amount/currency/digest in locked transaction, scoped authority/cap tests; no caller-basis ALLOW."
           ]
         },
         "Downstream B03–B12 package gates": {
           "state": "HELD",
           "reason": "B03..B12 are not admitted; B02 exit admits nothing (Owner 2026-12-08: no B03 admission).",
-          "re_entry": "Each package at its own admission check (tools/package_gate.py admission) and a separate Owner admission; B03 not before the B02 exit_receipt"
+          "re_entry": "Each package at its own admission check (tools/package_gate.py admission) and a separate Owner admission; B03 not before the B02 exit_receipt",
+          "evidence": [
+            "note: MC04 B02 exit ruling A2, CARRY HELD (trigger clarified): Each named package: all own admission gate parts PASS, exact-head CI and MC04 verification under standing ID; external/real activation separately barred."
+          ]
         },
         "External activation, production, paid services, protected IMG and PaperOps remain separately governed": {
           "state": "HELD",
@@ -4300,7 +4425,10 @@
             "migrations/055_configuration_engine.sql",
             "tests/b02-configuration-engine-postgres.mjs",
             "governance/B02.json#foundation_closure_register.owner_decision_g_partial_start_2026_12_08",
-            "note: the rule itself; both required tables are built and tested, the four parked DefineAttribute branches are covered by the Owner decision G partial start (decision_2_b02_exit); re-check after the G merge"
+            "note: the rule itself; both required tables are built and tested, the four parked DefineAttribute branches are covered by the Owner decision G partial start (decision_2_b02_exit); re-check after the G merge",
+            "note: parent bookkeeping/partial admitted scope only: the four parked DefineAttribute branches and the EnableTracking commit stay parked (milestones.G.held.*)",
+            "note: measured: receipt:configuration_engine_postgres (055) and receipt:effect_basis_postgres (056) of the full strict run at 23dc8b4, exact-head CI b01.yml 48016557469 success (PR #33, merge 9082e35); to be re-confirmed on the MC04 BEFORE batch head and its exact-head CI by package_gate.exit_receipt (not yet recorded)",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "b02_exit_required_foundations.tables.0": {
@@ -4309,7 +4437,10 @@
             "migrations/055_configuration_engine.sql",
             "tests/b02-configuration-engine-postgres.mjs",
             "governance/B02.json#foundation_closure_register.owner_decision_g_partial_start_2026_12_08",
-            "note: pol.attribute_schema built (055), written by api.define_attribute for its admitted cases and tested (configuration_engine_postgres); its four parked branches have their own records; re-check after the G merge"
+            "note: pol.attribute_schema built (055), written by api.define_attribute for its admitted cases and tested (configuration_engine_postgres); its four parked branches have their own records; re-check after the G merge",
+            "note: parent bookkeeping/partial admitted scope only: pol.attribute_schema: four parked DefineAttribute branches (milestones.G.held.1-4)",
+            "note: measured: receipt:configuration_engine_postgres (055) and receipt:effect_basis_postgres (056) of the full strict run at 23dc8b4, exact-head CI b01.yml 48016557469 success (PR #33, merge 9082e35); to be re-confirmed on the MC04 BEFORE batch head and its exact-head CI by package_gate.exit_receipt (not yet recorded)",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "b02_exit_required_foundations.tables.1": {
@@ -4317,7 +4448,9 @@
           "evidence": [
             "migrations/054_guards.sql",
             "tests/b02-guards-postgres.mjs",
-            "note: iam.enrolled_device merged in PR #29 (288fdca), exact-head CI 47984876609; the text says not HELD"
+            "note: iam.enrolled_device merged in PR #29 (288fdca), exact-head CI 47984876609; the text says not HELD",
+            "note: measured: receipt:guards_postgres of the full strict run at 23dc8b4, exact-head CI b01.yml 48016557469 success",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "downstream_admission_preconditions.before_b02_exit": {
@@ -4325,7 +4458,9 @@
           "evidence": [
             "tools/b02_gates.py#check_downstream_preconditions",
             "governance/B02.json#package_gate.exit.carried_records",
-            "note: the note uses held in the sense of kept in one group; the 22 gate-A rows have their status in package_gate.exit.carried_records"
+            "note: the note uses held in the sense of kept in one group; the 22 gate-A rows have their status in package_gate.exit.carried_records",
+            "note: parent bookkeeping/partial admitted scope only: grouping only; the 22 gate-A rows carry their own states in package_gate.exit.carried_records",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.actions.35:ChangeEntitlement": {
@@ -4333,7 +4468,8 @@
           "reason": "B-14: no selected executor applies a future-effective plan change; 044 refuses 55000 (renewal onto another plan version, scheduled change).",
           "re_entry": "When an executor for future-effective plan changes is selected and admitted by Owner decision (B-14 keeps it refused until then); paid plans also need G-PAID",
           "evidence": [
-            "migrations/044_platform_commercial_lifecycle.sql"
+            "migrations/044_platform_commercial_lifecycle.sql",
+            "note: MC04 B02 exit ruling A2, CARRY HELD (trigger clarified): B11/owning commercial lifecycle: before enabling future-effective entitlement change, admit selected scheduler-free executor, exact effective version, idempotence/review and test; commercial payment stays HELD."
           ]
         },
         "foundation_closure_register.actions.54:IssuePlatformInvoice": {
@@ -4419,7 +4555,8 @@
           "evidence": [
             "migrations/051_scoped_authority.sql",
             "tests/b02-scoped-authority-postgres.mjs",
-            "note: D-2 (lower scopes until slice C) is lifted by 051 (GrantAuthority accepts a scope below the root, PR #26); D-8 describes refusal behaviour, not a parked item"
+            "note: D-2 (lower scopes until slice C) is lifted by 051 (GrantAuthority accepts a scope below the root, PR #26); D-8 describes refusal behaviour, not a parked item",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.milestones.C": {
@@ -4427,7 +4564,9 @@
           "evidence": [
             "migrations/051_scoped_authority.sql",
             "tests/b02-staff-authority-postgres.mjs",
-            "note: k3_may_replace text: the D-2 refusal was re-pinned to COMMITTED; the parked parts of C have their own records (milestones.C.held)"
+            "note: k3_may_replace text: the D-2 refusal was re-pinned to COMMITTED; the parked parts of C have their own records (milestones.C.held)",
+            "note: parent bookkeeping/partial admitted scope only: milestones.C.held.0-2 stay parked",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.milestones.C.held.0:R-08 ancestor-scope inheritance: switch present, OFF, fail closed; any other value refused (55000) until MC04 decides": {
@@ -4436,7 +4575,8 @@
           "re_entry": "When MC04 decides R-08 inheritance ON and the delta is reviewed and admitted (milestones.C.held: until MC04 decides)",
           "evidence": [
             "migrations/051_scoped_authority.sql",
-            "tests/b02-scoped-authority-postgres.mjs"
+            "tests/b02-scoped-authority-postgres.mjs",
+            "note: MC04 B02 exit ruling A2, CARRY HELD (trigger clarified): B03/B04 scoped-authority follow-on: configurable OFF/ON only where reviewed scope boundaries permit; OFF safest; ON requires bounded ancestor/descendant policy, deny precedence, no protected IMG inheritance, revocation/concurrency tests. No current ON activation."
           ],
           "decision_id": "C10-DEC-0013"
         },
@@ -4461,7 +4601,8 @@
           "evidence": [
             "migrations/049_evidence_verification_audit.sql#section 9b",
             "tests/b02-profile-activation-postgres.mjs",
-            "note: B-15 exact-release activation delivered; a release tie refuses activation (fail closed), recorded as residual risk"
+            "note: B-15 exact-release activation delivered; a release tie refuses activation (fail closed), recorded as residual risk",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.milestones.E.k1_actions.held:public AdoptRequest (no owning handler; Q-E3), the TransitionRequest RETURN branch, FND-B02-18 and the H3 E part (Q-E1, Q-E2)": {
@@ -4503,7 +4644,9 @@
           "evidence": [
             "migrations/053_capability_and_method_definitions.sql",
             "tests/b02-capability-method-postgres.mjs",
-            "note: RegisterCapability keys are platform-restricted by design (not tenant-grantable); the parked capability parts have their own records (milestones.F.held)"
+            "note: RegisterCapability keys are platform-restricted by design (not tenant-grantable); the parked capability parts have their own records (milestones.F.held)",
+            "note: parent bookkeeping/partial admitted scope only: milestones.F.held.0-2 stay parked",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.milestones.G": {
@@ -4512,7 +4655,10 @@
             "migrations/055_configuration_engine.sql",
             "tests/b02-configuration-engine-postgres.mjs",
             "governance/B02.json#foundation_closure_register.owner_decision_g_partial_start_2026_12_08",
-            "note: descriptive text of slice G; each parked part has its own record (milestones.G.held); re-check after the G merge"
+            "note: descriptive text of slice G; each parked part has its own record (milestones.G.held); re-check after the G merge",
+            "note: parent bookkeeping/partial admitted scope only: milestones.G.held.0-6 stay parked",
+            "note: measured: receipt:configuration_engine_postgres (055) and receipt:effect_basis_postgres (056) of the full strict run at 23dc8b4, exact-head CI b01.yml 48016557469 success (PR #33, merge 9082e35); to be re-confirmed on the MC04 BEFORE batch head and its exact-head CI by package_gate.exit_receipt (not yet recorded)",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.milestones.G.held.0:EnableTracking commit: 55000 PREVIEW_CHAIN_HELD at validation; re-entry before B04 admission (TR-01..TR-08 of mc04_rulings_2026_12_08)": {
@@ -4521,7 +4667,8 @@
           "re_entry": "B04 admission-এর আগে (before B04 admission): TR-01..TR-08 of mc04_rulings_2026_12_08",
           "evidence": [
             "migrations/055_configuration_engine.sql",
-            "tests/b02-configuration-engine-postgres.mjs"
+            "tests/b02-configuration-engine-postgres.mjs",
+            "note: MC04 B02 exit ruling A2, CARRY HELD (trigger clarified): B03 before first affected item writer (no tracking-dependent write without native basis); TR-01..TR-08 fully PASS before B04 admission; stock/lot/expiry blocked until then."
           ]
         },
         "foundation_closure_register.milestones.G.held.1:DefineAttribute REFERENCE: B03 S3b": {
@@ -4566,7 +4713,8 @@
           "re_entry": "Opens with its own action key in a later approved delta (milestones.G.held)",
           "evidence": [
             "migrations/055_configuration_engine.sql",
-            "tests/b02-configuration-engine-postgres.mjs"
+            "tests/b02-configuration-engine-postgres.mjs",
+            "note: MC04 B02 exit ruling A2, CARRY HELD (trigger clarified): B03/B07 before first historical-config consumer: dedicated registered action, source-specific authority, snapshot/version and deny/read-isolation evidence; otherwise HELD."
           ]
         },
         "foundation_closure_register.milestones.G.held.6:ITEM and ITEM_CLASS tracking selectors, CreateImpactPreview, Publish and Reset configuration assignment (stubs refuse 55000 before authority; no grantable or work-class rows)": {
@@ -4583,7 +4731,10 @@
           "evidence": [
             "migrations/055_configuration_engine.sql",
             "tests/b02-configuration-engine-postgres.mjs",
-            "note: EnableTracking grant has no effect while its commit is parked (record milestones.G.held.0); re-check after the G merge"
+            "note: EnableTracking grant has no effect while its commit is parked (record milestones.G.held.0); re-check after the G merge",
+            "note: parent bookkeeping/partial admitted scope only: EnableTracking commit parked (milestones.G.held.0)",
+            "note: measured: receipt:configuration_engine_postgres (055) and receipt:effect_basis_postgres (056) of the full strict run at 23dc8b4, exact-head CI b01.yml 48016557469 success (PR #33, merge 9082e35); to be re-confirmed on the MC04 BEFORE batch head and its exact-head CI by package_gate.exit_receipt (not yet recorded)",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.milestones.H": {
@@ -4591,7 +4742,9 @@
           "evidence": [
             "migrations/054_guards.sql",
             "tests/b02-guards-postgres.mjs",
-            "note: descriptive text of slice H (merged PR #29); each parked part has its own record (milestones.H.held)"
+            "note: descriptive text of slice H (merged PR #29); each parked part has its own record (milestones.H.held)",
+            "note: parent bookkeeping/partial admitted scope only: milestones.H.held.0-5 stay parked",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.milestones.H.held.0:Q-1 tenant-administrator suspension not grantable": {
@@ -4600,7 +4753,8 @@
           "re_entry": "Only by a new Owner decision on Q-1 (C10-DEC-0013 keeps the branch parked; no date set)",
           "evidence": [
             "migrations/054_guards.sql",
-            "tests/b02-tenant-suspension-postgres.mjs"
+            "tests/b02-tenant-suspension-postgres.mjs",
+            "note: MC04 B02 exit ruling A2, CARRY HELD (trigger clarified): B03/B11 authority follow-on before first tenant-admin suspension consumer; default disabled; enable only via registered bounded action and independent review/current authority tests; platform/owned gates unchanged."
           ],
           "decision_id": "C10-DEC-0013"
         },
@@ -4656,7 +4810,9 @@
           "state": "CLOSED",
           "evidence": [
             "governance/B02.json#foundation_closure_register.owner_decision_b02_exit_path_2026_12_08",
-            "note: Owner decision recorded verbatim (sha256 d2760d23); its two parked consequences have their own records (decision_ka_qe2, decision_kha_f5)"
+            "note: Owner decision recorded verbatim (sha256 d2760d23); its two parked consequences have their own records (decision_ka_qe2, decision_kha_f5)",
+            "note: parent bookkeeping/partial admitted scope only: decision_kha_f5 stays parked",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.owner_decision_b02_exit_path_2026_12_08.decision_ka_qe2": {
@@ -4664,7 +4820,8 @@
           "evidence": [
             "migrations/056_effect_basis_hold.sql",
             "tests/b02-effect-basis-postgres.mjs",
-            "Owner decision ka carried out: migration 056 with its own suite, Part A and Part B (MC04 accepted O-2/O-3/O-8 on 2026-12-08 12:06), merged as PR #32 (merge 19857ec, reviewed head 9a1f05c, exact-head CI 48012787671 success); the CI allow-list gained only these two files; G 055 unchanged"
+            "Owner decision ka carried out: migration 056 with its own suite, Part A and Part B (MC04 accepted O-2/O-3/O-8 on 2026-12-08 12:06), merged as PR #32 (merge 19857ec, reviewed head 9a1f05c, exact-head CI 48012787671 success); the CI allow-list gained only these two files; G 055 unchanged",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.owner_decision_b02_exit_path_2026_12_08.decision_kha_f5": {
@@ -4676,7 +4833,9 @@
           "state": "CLOSED",
           "evidence": [
             "governance/B02.json#foundation_closure_register.owner_decision_g_partial_start_2026_12_08",
-            "note: Owner decision recorded verbatim (sha256 fe75fa43); each parked part has its own record (held_with_reentry)"
+            "note: Owner decision recorded verbatim (sha256 fe75fa43); each parked part has its own record (held_with_reentry)",
+            "note: parent bookkeeping/partial admitted scope only: held_with_reentry.0-4 stay parked",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.owner_decision_g_partial_start_2026_12_08.held_with_reentry.0": {
@@ -4737,7 +4896,8 @@
           "state": "CLOSED",
           "evidence": [
             "governance/B02.json#foundation_closure_register.owner_decision_g_rt1",
-            "note: verification record (VERIFIED); the quoted source state code refers to the held contracts, which have their own records"
+            "note: verification record (VERIFIED); the quoted source state code refers to the held contracts, which have their own records",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "foundation_closure_register.rt1_resolution": {
@@ -4808,7 +4968,8 @@
           "re_entry": "Historical view with its own action key in a later approved delta (milestones.G.held.5)",
           "evidence": [
             "migrations/055_configuration_engine.sql",
-            "tests/b02-configuration-engine-postgres.mjs"
+            "tests/b02-configuration-engine-postgres.mjs",
+            "note: MC04 B02 exit ruling A2, CARRY HELD (trigger clarified): B03/B07 before first historical-config consumer: same exact registered action, scoped source authority and immutable historical snapshot tests."
           ]
         },
         "held_contract:ReviewWarrantyCoverage@0.24r-held-review-intent": {
@@ -4834,7 +4995,8 @@
           "evidence": [
             "src/resolve-scope.ts",
             "tests/resolve-scope.test.mjs",
-            "note: task INTEGRATED_LOCAL_COMPONENT_PASS; held names the fail-closed result of the resolver when authority is missing"
+            "note: task INTEGRATED_LOCAL_COMPONENT_PASS; held names the fail-closed result of the resolver when authority is missing",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "tasks.B02-M043-M044-PACKS-COMMERCIAL": {
@@ -4843,7 +5005,8 @@
           "re_entry": "When a conditional-method predicate evaluator is selected and admitted by Owner decision (D-09)",
           "evidence": [
             "migrations/043_pack_catalog_and_profile_activation.sql",
-            "tests/b02-profile-activation-postgres.mjs"
+            "tests/b02-profile-activation-postgres.mjs",
+            "note: MC04 B02 exit ruling A2, CARRY HELD (trigger clarified): B03 S3a/B07 before first conditional-method consumer: selected typed predicate evaluator, registered rule schema/version, native inputs, deterministic/no side effects and fail-closed tests; no invented predicate."
           ]
         },
         "thread_contracts.K-1": {
@@ -4851,7 +5014,14 @@
           "evidence": [
             "governance/B02.json#thread_contracts.K-1 (merged PR #24)",
             "tools/b02_gates.py#K-3 check",
-            "note: HELD names a classification value of iam.grantable_action; each key classified so has its own record here"
+            "note: HELD names a classification value of iam.grantable_action; each key classified so has its own record here",
+            "note: K-1 registry check: tests/b02-staff-authority-postgres.mjs#roles (definer_registry_writes 0, writer_reads_registry / writer_registers_action 42501) and grant.registry_drift (23514 action_not_grantable: registry_drift), grant.refusals unknown / held / platform action",
+            "note: K-1 registry check: tests/b02-guards-postgres.mjs#registry (iam.grantable_action rows of 054 and iam.grantable_action_check)",
+            "note: K-1 registry check: tests/b02-configuration-engine-postgres.mjs#K01/K02 (iam.grantable_action rows of 055, grantable_action_check NONMONETARY)",
+            "note: K-1 registry check: tests/b02-request-lifecycle-postgres.mjs#request.registry_drift (23514 action_subject_kind_drift)",
+            "note: K-1 registry check: receipts staff_authority_postgres, guards_postgres, configuration_engine_postgres, request_lifecycle_postgres of the full strict run at 23dc8b4 (CI 48016557469)",
+            "note: K-1 registry check: tools/b02_gates.py#K-3 function ownership is not K-1 proof (MC04 B02 exit ruling A2)",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "thread_contracts.K-4": {
@@ -4859,7 +5029,8 @@
           "evidence": [
             "tests/b02-staff-authority-postgres.mjs#graph_lock and concurrency sections",
             "migrations/048_staff_authority.sql",
-            "note: R-04 conditional rule; the graph lock method is proven in 048 (r04_lock_proof), so no graph writer is parked by it"
+            "note: R-04 conditional rule; the graph lock method is proven in 048 (r04_lock_proof), so no graph writer is parked by it",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "thread_contracts.K-5": {
@@ -4867,7 +5038,8 @@
           "evidence": [
             "tests/b02-guards-postgres.mjs#admission",
             "migrations/054_guards.sql",
-            "note: HELD names a result value of sas.resource_admission that writers refuse with 55000"
+            "note: HELD names a result value of sas.resource_admission that writers refuse with 55000",
+            "note: MC04 B02 exit ruling A2: ACCEPT CLOSED at stated scope (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)"
           ]
         },
         "Q-E2:ActivateProfile SUPERSEDE": {
@@ -4883,7 +5055,10 @@
         "Q-E2:TransitionPlatformSubscription": {
           "state": "HELD",
           "reason": "Q-E2 Part B is built in migration 056, merged as PR #32 (merge 19857ec, reviewed head 9a1f05c, exact-head CI 48012787671 success), under the MC04 ruling of 2026-12-08 12:06 (O-2/O-3/O-8 accepted, conditional). The FREE branches and an approved PROPOSE_PAID take their amount, currency and digest from the bound published plan version. ACTIVATE_PAID, RENEW_PAID, RESUME_PAID and SCHEDULE_PLAN_CHANGE stay refused by the unchanged 044/054 paid-branch gates; this record covers those four branches only.",
-          "re_entry": "the existing 044/054 paid-branch re-entry (real billing and payment provider admission), unchanged by 056; the plan-version basis already applies"
+          "re_entry": "the existing 044/054 paid-branch re-entry (real billing and payment provider admission), unchanged by 056; the plan-version basis already applies",
+          "evidence": [
+            "note: MC04 B02 exit ruling A2, CARRY HELD (trigger clarified): Commercial lifecycle/ B04 FIN-PAY and B11 provider: ACTIVATE_PAID, RENEW_PAID, RESUME_PAID require issuer + commercial review + G-PAID; SCHEDULE_PLAN_CHANGE needs admitted future-effective executor (B-14). FREE and approved PROPOSE_PAID remain only synthetic qualified paths."
+          ]
         }
       },
       "residuals_disclosed": [
@@ -4930,12 +5105,1780 @@
           "re_entry": "All affected exits (register C008)",
           "evidence": [
             "tools/b02_gates.py#strict receipt gates per suite"
-          ]
+          ],
+          "b02_portion": {
+            "denominator_ref": "C016",
+            "version_source": "master/current/02_COMMAND_DESIGN_CANDIDATE.json commands[].contract_version (sha256 e2870d327e21eb36c239ed6eddb948ea5ccb1ff844522f4bda01b765cd4c5897; equals 06 wire_version)",
+            "acceptance_source": "routing rows with B02 token per command (C016) + 14_ENGINEERING_ONLY P03-ENG ids",
+            "rule": "EVIDENCED = handler in a migration AND a suite whose receipt key is registered in tools/b02_gates.py exercises it (positive path); a governance-held sub-branch is noted, not counted; BLOCKED/SAFE_DEFER/ACTIVATION_HELD = HELD with governance reason",
+            "rows": [
+              {
+                "action": "GrantAuthority",
+                "cmd": "/0",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R011",
+                  "P03-REQ-R014",
+                  "P03-REQ-R022",
+                  "P03-REQ-R024",
+                  "P03-REQ-R025",
+                  "P03-REQ-R026",
+                  "P03-REQ-R062",
+                  "P03-REQ-R064",
+                  "P03-REQ-R069",
+                  "P03-REQ-R070",
+                  "P03-REQ-R077",
+                  "P03-REQ-R119",
+                  "P03-REQ-R124",
+                  "P03-REQ-R125",
+                  "P03-REQ-R129",
+                  "S05C-0007",
+                  "S05C-0017",
+                  "S05C-0033",
+                  "S05C-0044",
+                  "S05C-0142",
+                  "S05C-0461",
+                  "S05C-0462",
+                  "S05C-0470"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/048_staff_authority.sql",
+                  "migrations/051_scoped_authority.sql",
+                  "tests/b02-staff-authority-postgres.mjs#bootstrap,grant,delegation",
+                  "tests/b02-scoped-authority-postgres.mjs#grants",
+                  "receipt:staff_authority_postgres",
+                  "receipt:scoped_authority_postgres"
+                ],
+                "note": "held branch: R-02 narrowing beyond reduced slice (amount/currency H3)"
+              },
+              {
+                "action": "RevokeAuthority",
+                "cmd": "/1",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.8-part02-e5-semantic-design-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R024",
+                  "P03-REQ-R036",
+                  "P03-REQ-R044",
+                  "P03-REQ-R064",
+                  "P03-REQ-R070",
+                  "P03-REQ-R124",
+                  "P03-REQ-R125",
+                  "P03-REQ-R129",
+                  "S05C-0006",
+                  "S05C-0106",
+                  "S05C-0144",
+                  "S05C-0464",
+                  "S05C-0470"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/048_staff_authority.sql",
+                  "tests/b02-staff-authority-postgres.mjs#revoke,concurrency,graph_lock",
+                  "receipt:staff_authority_postgres"
+                ]
+              },
+              {
+                "action": "SwitchContext",
+                "cmd": "/2",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R001",
+                  "P03-REQ-R002",
+                  "P03-REQ-R003",
+                  "P03-REQ-R024",
+                  "P03-REQ-R046",
+                  "P03-REQ-R047",
+                  "P03-REQ-R048",
+                  "P03-REQ-R066",
+                  "P03-REQ-R110",
+                  "S05C-0010",
+                  "S05C-0110",
+                  "S05C-0475",
+                  "S05C-0516"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/051_scoped_authority.sql",
+                  "tests/b02-scoped-authority-postgres.mjs#switch_context",
+                  "receipt:scoped_authority_postgres"
+                ],
+                "note": "held branch: R-08 ancestor inheritance OFF"
+              },
+              {
+                "action": "ResolveScope",
+                "cmd": "/3",
+                "class": "ACTIVE_COMMITTED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R001",
+                  "P03-REQ-R010",
+                  "P03-REQ-R013",
+                  "P03-REQ-R014",
+                  "P03-REQ-R015",
+                  "P03-REQ-R016",
+                  "P03-REQ-R017",
+                  "P03-REQ-R018",
+                  "P03-REQ-R019",
+                  "P03-REQ-R021",
+                  "P03-REQ-R022",
+                  "P03-REQ-R023",
+                  "P03-REQ-R024",
+                  "P03-REQ-R036",
+                  "P03-REQ-R064",
+                  "P03-REQ-R065",
+                  "P03-REQ-R070",
+                  "P03-REQ-R077",
+                  "P03-REQ-R085",
+                  "P03-REQ-R114",
+                  "P03-REQ-R117",
+                  "P03-REQ-R123",
+                  "P03-REQ-R124",
+                  "P03-REQ-R125",
+                  "P03-REQ-R129",
+                  "S05C-0002",
+                  "S05C-0003",
+                  "S05C-0004",
+                  "S05C-0005",
+                  "S05C-0023",
+                  "S05C-0058",
+                  "S05C-0101",
+                  "S05C-0115",
+                  "S05C-0118",
+                  "S05C-0130",
+                  "S05C-0184",
+                  "S05C-0382",
+                  "S05C-0425",
+                  "S05C-0463",
+                  "S05C-0464",
+                  "S05C-0470",
+                  "S05C-0491",
+                  "S05C-0520"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/051_scoped_authority.sql",
+                  "tests/b02-scoped-authority-postgres.mjs#resolver,resolve_scope",
+                  "receipt:scoped_authority_postgres"
+                ],
+                "note": "held branch: amount/currency (H3), record/field paths (milestones.C.held.1)"
+              },
+              {
+                "action": "RevokeDevice",
+                "cmd": "/196",
+                "class": "BLOCKED",
+                "version": "0.9-part02-e7-integrated-design-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R024",
+                  "P03-REQ-R044",
+                  "S05C-0106"
+                ],
+                "state": "HELD",
+                "evidence": [
+                  "migrations/054_guards.sql",
+                  "tests/b02-guards-postgres.mjs#device,device_race",
+                  "receipt:guards_postgres"
+                ],
+                "reason": "register class BLOCKED (RT-4) not reclassified although AP-02 (C10-DEC-0015) built it in 054; reviewer to reclassify before claiming EVIDENCED"
+              },
+              {
+                "action": "CreateSite",
+                "cmd": "/13",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R004",
+                  "P03-REQ-R006",
+                  "P03-REQ-R007",
+                  "P03-REQ-R008",
+                  "P03-REQ-R029",
+                  "P03-REQ-R030",
+                  "P03-REQ-R031",
+                  "P03-REQ-R077",
+                  "S05C-0001",
+                  "S05C-0040"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/038_site_and_support_lifecycle.sql",
+                  "migrations/051_scoped_authority.sql",
+                  "tests/b02-exit-postgres.mjs#site_lifecycle",
+                  "tests/b02-scoped-authority-postgres.mjs#site_routes",
+                  "receipt:b02_exit_postgres",
+                  "receipt:scoped_authority_postgres"
+                ]
+              },
+              {
+                "action": "PauseSite",
+                "cmd": "/14",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-ENG-02"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/038_site_and_support_lifecycle.sql",
+                  "migrations/042_support_revocation_and_site_scope_close.sql",
+                  "tests/b02-exit-postgres.mjs#site_lifecycle",
+                  "tests/b02-support-site-close-postgres.mjs#site,close",
+                  "tests/b02-scoped-authority-postgres.mjs#site_routes",
+                  "receipt:b02_exit_postgres",
+                  "receipt:support_site_close_postgres",
+                  "receipt:scoped_authority_postgres"
+                ]
+              },
+              {
+                "action": "ResumeSite",
+                "cmd": "/280",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-ENG-16"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/038_site_and_support_lifecycle.sql",
+                  "migrations/051_scoped_authority.sql",
+                  "tests/b02-exit-postgres.mjs#site_lifecycle",
+                  "tests/b02-scoped-authority-postgres.mjs#site_routes",
+                  "receipt:b02_exit_postgres",
+                  "receipt:scoped_authority_postgres"
+                ]
+              },
+              {
+                "action": "ChangeGroup",
+                "cmd": "/15",
+                "class": "SAFE_DEFER_CANDIDATE",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-ENG-03"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "SAFE_DEFER_CANDIDATE DEF-B02-01: not built in B02; re-entry per foundation_closure_register.safe_defer_candidates"
+              },
+              {
+                "action": "ConfigureLocation",
+                "cmd": "/187",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R004",
+                  "P03-REQ-R005",
+                  "P03-REQ-R006",
+                  "P03-REQ-R007",
+                  "P03-REQ-R008",
+                  "P03-REQ-R014",
+                  "P03-REQ-R029",
+                  "P03-REQ-R030",
+                  "P03-REQ-R031",
+                  "P03-REQ-R077",
+                  "S05C-0001",
+                  "S05C-0009",
+                  "S05C-0040",
+                  "S05C-0043",
+                  "S05C-0221"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/050_business_hierarchy.sql",
+                  "tests/b02-business-hierarchy-postgres.mjs#location",
+                  "receipt:business_hierarchy_postgres"
+                ]
+              },
+              {
+                "action": "ProvisionBusiness",
+                "cmd": "/12",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R004",
+                  "P03-REQ-R006",
+                  "P03-REQ-R007",
+                  "P03-REQ-R008",
+                  "P03-REQ-R014",
+                  "P03-REQ-R027",
+                  "P03-REQ-R028",
+                  "P03-REQ-R029",
+                  "P03-REQ-R030",
+                  "P03-REQ-R031",
+                  "P03-REQ-R063",
+                  "P03-REQ-R077",
+                  "S05C-0001",
+                  "S05C-0008",
+                  "S05C-0037",
+                  "S05C-0040",
+                  "S05C-0041",
+                  "S05C-0199"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/050_business_hierarchy.sql",
+                  "tests/b02-business-hierarchy-postgres.mjs#business",
+                  "receipt:business_hierarchy_postgres"
+                ]
+              },
+              {
+                "action": "ProvisionBusinessHierarchy",
+                "cmd": "/291",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.11-part02-e10-design-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R004",
+                  "P03-REQ-R006",
+                  "P03-REQ-R007",
+                  "P03-REQ-R008",
+                  "P03-REQ-R029",
+                  "P03-REQ-R030",
+                  "P03-REQ-R031",
+                  "P03-REQ-R077",
+                  "S05C-0001",
+                  "S05C-0040"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/050_business_hierarchy.sql",
+                  "tests/b02-business-hierarchy-postgres.mjs#hierarchy",
+                  "receipt:business_hierarchy_postgres"
+                ],
+                "note": "see C017 org.site duplicate producer"
+              },
+              {
+                "action": "ProvisionLegalEntity",
+                "cmd": "/268",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R004",
+                  "P03-REQ-R006",
+                  "P03-REQ-R007",
+                  "P03-REQ-R008",
+                  "P03-REQ-R029",
+                  "P03-REQ-R030",
+                  "P03-REQ-R031",
+                  "P03-REQ-R077",
+                  "S05C-0001",
+                  "S05C-0008",
+                  "S05C-0040"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/050_business_hierarchy.sql",
+                  "tests/b02-business-hierarchy-postgres.mjs#legal_entity",
+                  "receipt:business_hierarchy_postgres"
+                ],
+                "note": "held branch: R-06 registration number (55000)"
+              },
+              {
+                "action": "PublishBrand",
+                "cmd": "/16",
+                "class": "SAFE_DEFER_CANDIDATE",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R013",
+                  "P03-REQ-R062",
+                  "P03-REQ-R086",
+                  "P03-REQ-R119",
+                  "S05C-0120"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "SAFE_DEFER_CANDIDATE DEF-B02-02: not built in B02; re-entry per foundation_closure_register.safe_defer_candidates"
+              },
+              {
+                "action": "PublishLocalePolicy",
+                "cmd": "/171",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.8-part02-e5-semantic-design-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R088",
+                  "P03-REQ-R128",
+                  "P03-REQ-R129",
+                  "S05C-0045",
+                  "S05C-0111",
+                  "S05C-0196",
+                  "S05C-0339",
+                  "S05C-0478"
+                ],
+                "state": "HELD",
+                "evidence": [
+                  "migrations/050_business_hierarchy.sql",
+                  "tests/b02-business-hierarchy-postgres.mjs#locale (internal api._publish_locale chain only)",
+                  "receipt:business_hierarchy_postgres"
+                ],
+                "reason": "B-SF-07: public success path DEFERRED; 052 does not admit PublishLocalePolicy in pol.require_native_request, so no approval request can open (governance milestones.B b_sf_07)"
+              },
+              {
+                "action": "PublishWorkspaceLayout",
+                "cmd": "/17",
+                "class": "SAFE_DEFER_CANDIDATE",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R001",
+                  "P03-REQ-R011",
+                  "P03-REQ-R016",
+                  "P03-REQ-R017",
+                  "P03-REQ-R018",
+                  "P03-REQ-R019",
+                  "P03-REQ-R022",
+                  "P03-REQ-R023",
+                  "P03-REQ-R036",
+                  "P03-REQ-R088",
+                  "P03-REQ-R113",
+                  "P03-REQ-R123",
+                  "P03-REQ-R124",
+                  "P03-REQ-R127",
+                  "P03-REQ-R128",
+                  "P03-REQ-R129",
+                  "S05C-0109",
+                  "S05C-0111",
+                  "S05C-0114",
+                  "S05C-0115",
+                  "S05C-0116",
+                  "S05C-0117",
+                  "S05C-0141",
+                  "S05C-0478",
+                  "S05C-0494",
+                  "S05C-0519"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "SAFE_DEFER_CANDIDATE DEF-B02-03: not built in B02; re-entry per foundation_closure_register.safe_defer_candidates"
+              },
+              {
+                "action": "TransitionBusinessLifecycle",
+                "cmd": "/281",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R010",
+                  "S05C-0012"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/050_business_hierarchy.sql",
+                  "tests/b02-business-hierarchy-postgres.mjs#lifecycle",
+                  "receipt:business_hierarchy_postgres"
+                ]
+              },
+              {
+                "action": "PublishPolicy",
+                "cmd": "/4",
+                "class": "ACTIVE_COMMITTED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R011",
+                  "P03-REQ-R021",
+                  "P03-REQ-R022",
+                  "P03-REQ-R026",
+                  "P03-REQ-R069",
+                  "P03-REQ-R070",
+                  "P03-REQ-R083",
+                  "P03-REQ-R091",
+                  "P03-REQ-R124",
+                  "P03-REQ-R124-IMPL-NOTE-01",
+                  "P03-REQ-R127",
+                  "P03-REQ-R128",
+                  "P03-REQ-R129",
+                  "S05C-0015",
+                  "S05C-0018",
+                  "S05C-0033",
+                  "S05C-0135",
+                  "S05C-0136",
+                  "S05C-0140",
+                  "S05C-0142",
+                  "S05C-0143",
+                  "S05C-0424",
+                  "S05C-0437",
+                  "S05C-0489",
+                  "S05C-0497"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/031_native_policy_lifecycle_writers.sql (B01 handler)",
+                  "migrations/041_policy_derived_quorum.sql",
+                  "tests/policy-lifecycle-postgres.mjs#ordinary",
+                  "tests/b02-quorum-policy-postgres.mjs#publish_required,publish_stated_equal",
+                  "receipt:lifecycle_postgres",
+                  "receipt:quorum_policy_postgres"
+                ],
+                "note": "handler pre-B02 (031); B02 adds 041 quorum"
+              },
+              {
+                "action": "RequestAction",
+                "cmd": "/5",
+                "class": "ACTIVE_COMMITTED",
+                "version": "0.10-part02-e8-design-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R023",
+                  "P03-REQ-R103",
+                  "P03-REQ-R104",
+                  "P03-REQ-R109",
+                  "P03-REQ-R124",
+                  "P03-REQ-R127",
+                  "P03-REQ-R128",
+                  "S05C-0013",
+                  "S05C-0015",
+                  "S05C-0022",
+                  "S05C-0165",
+                  "S05C-0218",
+                  "S05C-0323",
+                  "S05C-0416",
+                  "S05C-0419",
+                  "S05C-0434",
+                  "S05C-0447",
+                  "S05C-0482",
+                  "S05C-0509",
+                  "S05C-0510",
+                  "S05C-0515"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/052_request_lifecycle.sql",
+                  "tests/b02-request-lifecycle-postgres.mjs#request",
+                  "receipt:request_lifecycle_postgres"
+                ],
+                "note": "0.26r review-intent request variant DEFERRED (held_contract)"
+              },
+              {
+                "action": "AdoptRequest",
+                "cmd": "/6",
+                "class": "ACTIVE_COMMITTED",
+                "version": "0.10-part02-e8-design-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R023",
+                  "P03-REQ-R044",
+                  "P03-REQ-R045",
+                  "P03-REQ-R084",
+                  "P03-REQ-R103",
+                  "P03-REQ-R104",
+                  "P03-REQ-R112",
+                  "P03-REQ-R124",
+                  "P03-REQ-R127",
+                  "P03-REQ-R128",
+                  "S05C-0019",
+                  "S05C-0022",
+                  "S05C-0024",
+                  "S05C-0490",
+                  "S05C-0509",
+                  "S05C-0510",
+                  "S05C-0518"
+                ],
+                "state": "HELD",
+                "evidence": [
+                  "migrations/052_request_lifecycle.sql",
+                  "tests/b02-request-lifecycle-postgres.mjs#adopt,held",
+                  "receipt:request_lifecycle_postgres"
+                ],
+                "reason": "Q-E3: public AdoptRequest has no owning handler; fresh adoption refuses until an owning writer is admitted"
+              },
+              {
+                "action": "ReviewAction",
+                "cmd": "/7",
+                "class": "ACTIVE_COMMITTED",
+                "version": "0.9-part02-e7-integrated-design-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R022",
+                  "P03-REQ-R023",
+                  "P03-REQ-R024",
+                  "P03-REQ-R026",
+                  "P03-REQ-R044",
+                  "P03-REQ-R103",
+                  "P03-REQ-R104",
+                  "P03-REQ-R109",
+                  "P03-REQ-R124",
+                  "P03-REQ-R127",
+                  "P03-REQ-R128",
+                  "P03-REQ-R129",
+                  "S05C-0014",
+                  "S05C-0015",
+                  "S05C-0016",
+                  "S05C-0017",
+                  "S05C-0018",
+                  "S05C-0021",
+                  "S05C-0022",
+                  "S05C-0143",
+                  "S05C-0165",
+                  "S05C-0218",
+                  "S05C-0237",
+                  "S05C-0323",
+                  "S05C-0359",
+                  "S05C-0378",
+                  "S05C-0419",
+                  "S05C-0420",
+                  "S05C-0435",
+                  "S05C-0454",
+                  "S05C-0468",
+                  "S05C-0482",
+                  "S05C-0509",
+                  "S05C-0510",
+                  "S05C-0515"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/052_request_lifecycle.sql",
+                  "tests/b02-request-lifecycle-postgres.mjs#review",
+                  "receipt:request_lifecycle_postgres"
+                ]
+              },
+              {
+                "action": "EnableTracking",
+                "cmd": "/8",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-ENG-01"
+                ],
+                "state": "HELD",
+                "evidence": [
+                  "migrations/055_configuration_engine.sql",
+                  "tests/b02-configuration-engine-postgres.mjs#A01 (H class refusal)",
+                  "receipt:configuration_engine_postgres"
+                ],
+                "reason": "commit refuses 55000 PREVIEW_CHAIN_HELD (FND-B02-23; Owner G partial start); re-entry before B04 admission"
+              },
+              {
+                "action": "RegisterCapability",
+                "cmd": "/9",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R033",
+                  "P03-REQ-R037",
+                  "P03-REQ-R071",
+                  "P03-REQ-R072",
+                  "P03-REQ-R073",
+                  "P03-REQ-R074",
+                  "P03-REQ-R076",
+                  "P03-REQ-R091",
+                  "P03-REQ-R115",
+                  "P03-REQ-R119",
+                  "P03-REQ-R124",
+                  "P03-REQ-R124-IMPL-NOTE-01",
+                  "P03-REQ-R128",
+                  "S05C-0029",
+                  "S05C-0133",
+                  "S05C-0134",
+                  "S05C-0147",
+                  "S05C-0497"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/053_capability_and_method_definitions.sql",
+                  "tests/b02-capability-method-postgres.mjs#register,dag,reconcile",
+                  "receipt:capability_method_postgres"
+                ],
+                "note": "B-2: only under live synthetic marker"
+              },
+              {
+                "action": "AdoptWorkshopRelease",
+                "cmd": "/10",
+                "class": "SAFE_DEFER_CANDIDATE",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R124",
+                  "P03-REQ-R124-IMPL-NOTE-01",
+                  "S05C-0139",
+                  "S05C-0145"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "SAFE_DEFER_CANDIDATE DEF-B02-04: not built in B02; re-entry per foundation_closure_register.safe_defer_candidates"
+              },
+              {
+                "action": "DefineAttribute",
+                "cmd": "/11",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R124",
+                  "P03-REQ-R128",
+                  "S05C-0136"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/055_configuration_engine.sql",
+                  "tests/b02-configuration-engine-postgres.mjs#B01-B06,D01",
+                  "receipt:configuration_engine_postgres"
+                ],
+                "note": "held branches: REFERENCE, rule_handler, units, other entity kinds (G01-G04)"
+              },
+              {
+                "action": "TransitionRequest",
+                "cmd": "/189",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R127",
+                  "S05C-0020"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/052_request_lifecycle.sql",
+                  "tests/b02-request-lifecycle-postgres.mjs#transition,concurrency",
+                  "receipt:request_lifecycle_postgres"
+                ],
+                "note": "held branch: RETURN (milestones.E.k1_actions.held)"
+              },
+              {
+                "action": "RegisterRuleDefinition",
+                "cmd": "/278",
+                "class": "ACTIVE_COMMITTED",
+                "version": "0.11-part02-e10-design-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R091",
+                  "S05C-0497"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/031_native_policy_lifecycle_writers.sql (B01 handler)",
+                  "migrations/053_capability_and_method_definitions.sql",
+                  "tests/policy-lifecycle-postgres.mjs#ordinary",
+                  "tests/b02-capability-method-postgres.mjs#method_family",
+                  "tests/b02-quorum-policy-postgres.mjs#register_at_quorum",
+                  "receipt:lifecycle_postgres",
+                  "receipt:capability_method_postgres",
+                  "receipt:quorum_policy_postgres"
+                ],
+                "note": "method_version_ref family synthetic-only (B-2)"
+              },
+              {
+                "action": "RegisterCapabilityBlueprint",
+                "cmd": "/292",
+                "class": "SAFE_DEFER_CANDIDATE",
+                "version": "0.11-part02-e10-design-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R033",
+                  "P03-REQ-R037",
+                  "P03-REQ-R076",
+                  "P03-REQ-R119",
+                  "P03-REQ-R124-IMPL-NOTE-01",
+                  "P03-REQ-R128",
+                  "S05C-0134",
+                  "S05C-0147"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "SAFE_DEFER_CANDIDATE DEF-B02-05: not built in B02; re-entry per foundation_closure_register.safe_defer_candidates"
+              },
+              {
+                "action": "ComposeProfile",
+                "cmd": "/104",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R027",
+                  "P03-REQ-R028",
+                  "P03-REQ-R030",
+                  "P03-REQ-R033",
+                  "P03-REQ-R040",
+                  "P03-REQ-R079",
+                  "P03-REQ-R119",
+                  "S05C-0037",
+                  "S05C-0038"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/043_pack_catalog_and_profile_activation.sql",
+                  "tests/b02-profile-activation-postgres.mjs#faithful",
+                  "receipt:profile_activation_postgres"
+                ],
+                "note": "B-2: method profiles rejected"
+              },
+              {
+                "action": "PreviewActivation",
+                "cmd": "/105",
+                "class": "ACTIVE_COMMITTED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R027",
+                  "P03-REQ-R028",
+                  "P03-REQ-R029",
+                  "P03-REQ-R030",
+                  "P03-REQ-R031",
+                  "P03-REQ-R032",
+                  "P03-REQ-R037",
+                  "P03-REQ-R047",
+                  "P03-REQ-R077",
+                  "P03-REQ-R080",
+                  "P03-REQ-R127",
+                  "P03-REQ-R128",
+                  "S05C-0037",
+                  "S05C-0039",
+                  "S05C-0047",
+                  "S05C-0060",
+                  "S05C-0137"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/043_pack_catalog_and_profile_activation.sql",
+                  "migrations/053_capability_and_method_definitions.sql",
+                  "tests/b02-profile-activation-postgres.mjs#faithful",
+                  "tests/b02-capability-method-postgres.mjs#preview,stale_release",
+                  "receipt:profile_activation_postgres",
+                  "receipt:capability_method_postgres"
+                ],
+                "note": "screens/roles in diff DEFERRED (milestones.F.held.2)"
+              },
+              {
+                "action": "ActivateProfile",
+                "cmd": "/106",
+                "class": "BLOCKED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R014",
+                  "P03-REQ-R025",
+                  "P03-REQ-R062",
+                  "P03-REQ-R063",
+                  "P03-REQ-R068",
+                  "P03-REQ-R077",
+                  "P03-REQ-R119",
+                  "S05C-0044",
+                  "S05C-0199",
+                  "S05C-0486"
+                ],
+                "state": "HELD",
+                "evidence": [
+                  "migrations/043_pack_catalog_and_profile_activation.sql",
+                  "migrations/049_evidence_verification_audit.sql",
+                  "tests/b02-profile-activation-postgres.mjs#faithful (empty profile, release PASS)",
+                  "tests/b02-effect-basis-postgres.mjs#profile",
+                  "receipt:profile_activation_postgres",
+                  "receipt:effect_basis_postgres"
+                ],
+                "reason": "register class BLOCKED F (after D); SUPERSEDE branch 55000 (Q-E2 Part A); D-09 CONDITIONAL member 55000"
+              },
+              {
+                "action": "RetirePack",
+                "cmd": "/107",
+                "class": "BLOCKED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R036",
+                  "P03-REQ-R124",
+                  "S05C-0144"
+                ],
+                "state": "HELD",
+                "evidence": [
+                  "migrations/043_pack_catalog_and_profile_activation.sql",
+                  "tests/b02-profile-activation-postgres.mjs#hold_lifted_preview (acceptance:false)"
+                ],
+                "reason": "register class BLOCKED F (after D); exercised only in hold-lifted preview, not an acceptance run (B-2)"
+              },
+              {
+                "action": "ProposeRegulatedPack",
+                "cmd": "/184",
+                "class": "SAFE_DEFER_CANDIDATE",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "S05C-0387",
+                  "S05C-0388",
+                  "S05C-0389",
+                  "S05C-0391",
+                  "S05C-0393",
+                  "S05C-0395",
+                  "S05C-0396"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "SAFE_DEFER_CANDIDATE DEF-B02-06: not built in B02; re-entry per foundation_closure_register.safe_defer_candidates"
+              },
+              {
+                "action": "TransitionCapabilityAssignment",
+                "cmd": "/293",
+                "class": "BLOCKED",
+                "version": "0.11-part02-e10-design-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R036",
+                  "P03-REQ-R124",
+                  "S05C-0144"
+                ],
+                "state": "HELD",
+                "evidence": [
+                  "migrations/043_pack_catalog_and_profile_activation.sql",
+                  "tests/b02-profile-activation-postgres.mjs#faithful (c293 55000)",
+                  "receipt:profile_activation_postgres"
+                ],
+                "reason": "register class BLOCKED; Q-E1 interim (c) FND-B02-18 refuses 55000"
+              },
+              {
+                "action": "ProvisionTenant",
+                "cmd": "/99",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R004",
+                  "P03-REQ-R006",
+                  "P03-REQ-R007",
+                  "P03-REQ-R008",
+                  "P03-REQ-R010",
+                  "P03-REQ-R029",
+                  "P03-REQ-R030",
+                  "P03-REQ-R031",
+                  "P03-REQ-R068",
+                  "P03-REQ-R077",
+                  "S05C-0001",
+                  "S05C-0012",
+                  "S05C-0040",
+                  "S05C-0486"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/044_platform_commercial_lifecycle.sql",
+                  "migrations/048_staff_authority.sql",
+                  "migrations/054_guards.sql",
+                  "tests/b02-staff-authority-postgres.mjs#bootstrap",
+                  "tests/b02-commercial-lifecycle-postgres.mjs#provision",
+                  "receipt:staff_authority_postgres",
+                  "receipt:commercial_lifecycle_postgres"
+                ]
+              },
+              {
+                "action": "ChangeEntitlement",
+                "cmd": "/100",
+                "class": "ACTIVE_COMMITTED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R067",
+                  "P03-REQ-R086",
+                  "P03-REQ-R114",
+                  "S05C-0485",
+                  "S05C-0492",
+                  "S05C-0520"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "B-14: no selected executor applies a future-effective plan change; 044 refuses 55000 (held_reentry foundation_closure_register.actions.35)"
+              },
+              {
+                "action": "GrantSupport",
+                "cmd": "/101",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R067",
+                  "P03-REQ-R086",
+                  "S05C-0485",
+                  "S05C-0492"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/038_site_and_support_lifecycle.sql",
+                  "migrations/042_support_revocation_and_site_scope_close.sql",
+                  "migrations/047_platform_support_branch.sql",
+                  "tests/b02-support-site-close-postgres.mjs#grant (local and platform modes)",
+                  "tests/b02-exit-postgres.mjs#support",
+                  "receipt:support_site_close_postgres",
+                  "receipt:support_platform_branch_postgres",
+                  "receipt:b02_exit_postgres"
+                ]
+              },
+              {
+                "action": "SuspendTenant",
+                "cmd": "/102",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R010",
+                  "S05C-0012"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/045_tenant_suspension.sql",
+                  "migrations/054_guards.sql",
+                  "tests/b02-tenant-suspension-postgres.mjs#platform_suspend,tenant_suspend",
+                  "receipt:tenant_suspension_postgres"
+                ],
+                "note": "held branch: Q-1 tenant-administrator suspension not grantable; F5 owned-tenant hold"
+              },
+              {
+                "action": "ExportAndOffboard",
+                "cmd": "/103",
+                "class": "BLOCKED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R010",
+                  "P03-REQ-R067",
+                  "S05C-0012",
+                  "S05C-0485"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "BLOCKED RT-1 (C10-DEC-0014): excluded from B02 exit; re-entry B09"
+              },
+              {
+                "action": "RecordEvidence",
+                "cmd": "/111",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R012",
+                  "P03-REQ-R045",
+                  "P03-REQ-R049",
+                  "P03-REQ-R071",
+                  "P03-REQ-R072",
+                  "P03-REQ-R073",
+                  "P03-REQ-R074",
+                  "P03-REQ-R076",
+                  "P03-REQ-R087",
+                  "P03-REQ-R115",
+                  "P03-REQ-R117",
+                  "P03-REQ-R120",
+                  "P03-REQ-R121",
+                  "P03-REQ-R122",
+                  "P03-REQ-R124",
+                  "P03-REQ-R125",
+                  "P03-REQ-R127",
+                  "P03-REQ-R128",
+                  "S05C-0025",
+                  "S05C-0026",
+                  "S05C-0030",
+                  "S05C-0031",
+                  "S05C-0032",
+                  "S05C-0035",
+                  "S05C-0036",
+                  "S05C-0129",
+                  "S05C-0154",
+                  "S05C-0155",
+                  "S05C-0157",
+                  "S05C-0160",
+                  "S05C-0466",
+                  "S05C-0493"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/049_evidence_verification_audit.sql",
+                  "tests/b02-evidence-verification-postgres.mjs#evidence",
+                  "receipt:evidence_verification_postgres"
+                ]
+              },
+              {
+                "action": "AssignIndependentCheck",
+                "cmd": "/112",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "S05C-0204",
+                  "S05C-0242"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/049_evidence_verification_audit.sql",
+                  "tests/b02-evidence-verification-postgres.mjs#assign,independence",
+                  "receipt:evidence_verification_postgres"
+                ]
+              },
+              {
+                "action": "ResolveDiscrepancy",
+                "cmd": "/113",
+                "class": "FOUNDATION_REQUIRED_NOW",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R022",
+                  "P03-REQ-R023",
+                  "P03-REQ-R024",
+                  "P03-REQ-R051",
+                  "P03-REQ-R070",
+                  "P03-REQ-R127",
+                  "P03-REQ-R128",
+                  "S05C-0022",
+                  "S05C-0066",
+                  "S05C-0204",
+                  "S05C-0307",
+                  "S05C-0316"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/049_evidence_verification_audit.sql",
+                  "tests/b02-evidence-verification-postgres.mjs#discrepancy",
+                  "receipt:evidence_verification_postgres"
+                ]
+              },
+              {
+                "action": "EvaluateReleaseGate",
+                "cmd": "/114",
+                "class": "SAFE_DEFER_CANDIDATE",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R012",
+                  "P03-REQ-R032",
+                  "P03-REQ-R033",
+                  "P03-REQ-R037",
+                  "P03-REQ-R041",
+                  "P03-REQ-R042",
+                  "P03-REQ-R043",
+                  "P03-REQ-R047",
+                  "P03-REQ-R068",
+                  "P03-REQ-R071",
+                  "P03-REQ-R072",
+                  "P03-REQ-R073",
+                  "P03-REQ-R074",
+                  "P03-REQ-R076",
+                  "P03-REQ-R077",
+                  "P03-REQ-R080",
+                  "P03-REQ-R087",
+                  "P03-REQ-R115",
+                  "P03-REQ-R116",
+                  "P03-REQ-R117",
+                  "P03-REQ-R119",
+                  "P03-REQ-R120",
+                  "P03-REQ-R121",
+                  "P03-REQ-R122",
+                  "P03-REQ-R124",
+                  "P03-REQ-R124-IMPL-NOTE-01",
+                  "P03-REQ-R125",
+                  "P03-REQ-R128",
+                  "S05C-0029",
+                  "S05C-0030",
+                  "S05C-0031",
+                  "S05C-0032",
+                  "S05C-0047",
+                  "S05C-0048",
+                  "S05C-0134",
+                  "S05C-0138",
+                  "S05C-0151",
+                  "S05C-0156",
+                  "S05C-0160",
+                  "S05C-0398",
+                  "S05C-0486",
+                  "S05C-0493"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "SAFE_DEFER_CANDIDATE DEF-B02-10: not built in B02; re-entry per foundation_closure_register.safe_defer_candidates"
+              },
+              {
+                "action": "EvaluateResourceBudget",
+                "cmd": "/115",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R114",
+                  "P03-REQ-R117",
+                  "S05C-0081",
+                  "S05C-0480",
+                  "S05C-0520"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/046_resource_budget_and_mode.sql",
+                  "tests/b02-resource-mode-postgres.mjs#evaluate",
+                  "receipt:resource_mode_postgres"
+                ],
+                "note": "provider measurement B11 held (fixture only)"
+              },
+              {
+                "action": "SetResourceMode",
+                "cmd": "/116",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "S05C-0081"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/046_resource_budget_and_mode.sql",
+                  "migrations/054_guards.sql",
+                  "tests/b02-resource-mode-postgres.mjs#mode,switch,effect",
+                  "tests/b02-guards-postgres.mjs#admission",
+                  "receipt:resource_mode_postgres",
+                  "receipt:guards_postgres"
+                ],
+                "note": "held: Q-3 independent review not added"
+              },
+              {
+                "action": "RequestUpgradeApproval",
+                "cmd": "/117",
+                "class": "SAFE_DEFER_CANDIDATE",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "S05C-0081"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "SAFE_DEFER_CANDIDATE DEF-B02-11: not built in B02; re-entry per foundation_closure_register.safe_defer_candidates"
+              },
+              {
+                "action": "RecordMigrationReceipt",
+                "cmd": "/118",
+                "class": "BLOCKED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R075",
+                  "P03-REQ-R117",
+                  "S05C-0132"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "BLOCKED RT-1 (C10-DEC-0014): excluded from B02 exit; re-entry B09/B11"
+              },
+              {
+                "action": "PublishFranchiseTerms",
+                "cmd": "/128",
+                "class": "BLOCKED",
+                "version": "0.5-part02-e2-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R004",
+                  "S05C-0197",
+                  "S05C-0198"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "BLOCKED RT-2 / AP-01: franchise actions parked; re-entry B03/B07"
+              },
+              {
+                "action": "BindFranchiseOutlet",
+                "cmd": "/269",
+                "class": "BLOCKED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R014",
+                  "P03-REQ-R063",
+                  "S05C-0199"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "BLOCKED RT-2 / AP-01: franchise actions parked; re-entry B03/B07"
+              },
+              {
+                "action": "TransitionFranchiseOutlet",
+                "cmd": "/270",
+                "class": "BLOCKED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R024",
+                  "S05C-0207"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "BLOCKED RT-2 / AP-01: franchise actions parked; re-entry B03/B07"
+              },
+              {
+                "action": "RegisterFixture",
+                "cmd": "/197",
+                "class": "SAFE_DEFER_CANDIDATE",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R041",
+                  "P03-REQ-R049",
+                  "P03-REQ-R116",
+                  "P03-REQ-R117",
+                  "P03-REQ-R125",
+                  "P03-REQ-R126",
+                  "P03-REQ-R127",
+                  "S05C-0149",
+                  "S05C-0150",
+                  "S05C-0151",
+                  "S05C-0152",
+                  "S05C-0153",
+                  "S05C-0154",
+                  "S05C-0155",
+                  "S05C-0156",
+                  "S05C-0157",
+                  "S05C-0158"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "SAFE_DEFER_CANDIDATE DEF-B02-12: not built in B02; re-entry per foundation_closure_register.safe_defer_candidates"
+              },
+              {
+                "action": "ResetFixture",
+                "cmd": "/198",
+                "class": "SAFE_DEFER_CANDIDATE",
+                "version": "0.8-part02-e5-semantic-design-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R117",
+                  "P03-REQ-R125",
+                  "S05C-0159"
+                ],
+                "state": "HELD",
+                "evidence": [],
+                "reason": "SAFE_DEFER_CANDIDATE DEF-B02-12: not built in B02; re-entry per foundation_closure_register.safe_defer_candidates"
+              },
+              {
+                "action": "PublishPlatformPlan",
+                "cmd": "/274",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R067",
+                  "P03-REQ-R068",
+                  "S05C-0485",
+                  "S05C-0486"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/044_platform_commercial_lifecycle.sql",
+                  "migrations/054_guards.sql",
+                  "tests/b02-commercial-lifecycle-postgres.mjs#plans",
+                  "receipt:commercial_lifecycle_postgres"
+                ]
+              },
+              {
+                "action": "TransitionPlatformSubscription",
+                "cmd": "/275",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R067",
+                  "S05C-0485"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/044_platform_commercial_lifecycle.sql",
+                  "migrations/056_effect_basis_hold.sql",
+                  "tests/b02-commercial-lifecycle-postgres.mjs#subscription",
+                  "tests/b02-effect-basis-postgres.mjs#subscription",
+                  "receipt:commercial_lifecycle_postgres",
+                  "receipt:effect_basis_postgres"
+                ],
+                "note": "held: four paid branches (Q-E2 Part B); FREE and approved PROPOSE_PAID native"
+              },
+              {
+                "action": "IssuePlatformInvoice",
+                "cmd": "/276",
+                "class": "ACTIVATION_HELD",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R067",
+                  "S05C-0485"
+                ],
+                "state": "HELD",
+                "evidence": [
+                  "tests/b02-commercial-lifecycle-postgres.mjs#settlement,lanes_on (refusals)",
+                  "receipt:commercial_lifecycle_postgres"
+                ],
+                "reason": "ACTIVATION_HELD (B-8/B-9, FIN/PAY): no issuer binding or commercial activation review writer admitted"
+              },
+              {
+                "action": "RecordPlatformSettlement",
+                "cmd": "/277",
+                "class": "ACTIVATION_HELD",
+                "version": "0.5-part02-e2-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R067",
+                  "S05C-0485"
+                ],
+                "state": "HELD",
+                "evidence": [
+                  "tests/b02-commercial-lifecycle-postgres.mjs#settlement (refusals)",
+                  "receipt:commercial_lifecycle_postgres"
+                ],
+                "reason": "ACTIVATION_HELD (B-8/B-9): paid/manual/provider settlement refused 55000 with lanes OFF and ON"
+              },
+              {
+                "action": "ResumeTenant",
+                "cmd": "/282",
+                "class": "IMPLEMENTED_SYNTHETIC_VERIFIED",
+                "version": "0.4-semantic-audit-candidate",
+                "acceptance_ids": [
+                  "P03-REQ-R010",
+                  "S05C-0012"
+                ],
+                "state": "EVIDENCED",
+                "evidence": [
+                  "migrations/045_tenant_suspension.sql",
+                  "migrations/054_guards.sql",
+                  "tests/b02-tenant-suspension-postgres.mjs#resume",
+                  "receipt:tenant_suspension_postgres"
+                ]
+              },
+              {
+                "action": "TransitionActivationLane",
+                "cmd": "/283",
+                "class": "ACTIVATION_HELD",
+                "version": "0.15-e15-design",
+                "acceptance_ids": [
+                  "P03-REQ-R068",
+                  "S05C-0486"
+                ],
+                "state": "HELD",
+                "evidence": [
+                  "tests/b02-commercial-lifecycle-postgres.mjs#lanes,lane_revision",
+                  "tests/b02-exit-postgres.mjs#activation_lanes_held",
+                  "receipt:commercial_lifecycle_postgres",
+                  "receipt:b02_exit_postgres"
+                ],
+                "reason": "ACTIVATION_HELD: only B-1 synthetic-only lane producer exists"
+              }
+            ],
+            "summary": {
+              "actions": 58,
+              "EVIDENCED": 32,
+              "HELD": 26,
+              "acceptance_rows_touched_by_EVIDENCED_actions": 190,
+              "acceptance_rows_only_on_HELD_actions": 51,
+              "note": "EVIDENCED means repo evidence for the command; source acceptance rows stay PLANNED_NOT_RUN (semantic source-to-handler verification is B10, integration_owner)"
+            }
+          },
+          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
         },
         "C009": {
           "state": "DEFERRED_WITH_REASON",
           "reason": "IMPACT_SCOPED. No B02 feature/DoD applicability matrix (per criterion applicable/pass/fail/parked/N/A with reviewer) is in the repo at this commit; package_gate requires a dod_plan only at admission of B03 and later.",
-          "re_entry": "Each affected exit (register C009)"
+          "re_entry": "Each affected exit (register C009)",
+          "b02_portion": {
+            "source": {
+              "file": "master/engineering/12_DEFINITION_OF_DONE_REGISTER.csv",
+              "sha256": "5341894ae74a9d9f605799a9d69a08475786c286c2ea012fbfa25a554ed8e10f",
+              "applicability": "master/engineering/06_FEATURE_LEVEL_TEST_AND_DOD_ASSIGNMENTS.json sha256 3b2ed933eaba2538ca01ea05d1fbbd48b653e13fc4f48ba2981d71c1ee928290"
+            },
+            "evaluation_scope": "package level over the 32 EVIDENCED actions of C008; governance-held sub-branches listed in held_part (not FAIL); clause HELD when a required evidence kind is absent",
+            "rows": [
+              {
+                "dod_id": 1,
+                "clause": "functional purpose defined",
+                "applies_to_b02": true,
+                "why": "applies: 06_FEATURE_LEVEL dod_clause_ids 1-25 on all 58 B02 commands; 07e32r_dod 'all 25 applicable unless reviewed specific N/A'",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-guards-postgres.mjs#registry (every writer listed, handlers consistent)",
+                  "receipt:guards_postgres",
+                  "governance/B02.json#foundation_closure_register.actions"
+                ],
+                "held_part": "HELD actions of C008"
+              },
+              {
+                "dod_id": 2,
+                "clause": "default behavior works",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-staff-authority-postgres.mjs#bootstrap",
+                  "receipt:staff_authority_postgres",
+                  "tests/b02-business-hierarchy-postgres.mjs#business (first locale policy)",
+                  "receipt:business_hierarchy_postgres",
+                  "tests/b02-configuration-engine-postgres.mjs#C01",
+                  "receipt:configuration_engine_postgres"
+                ]
+              },
+              {
+                "dod_id": 3,
+                "clause": "customization works",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-resource-mode-postgres.mjs#configure,effect",
+                  "receipt:resource_mode_postgres",
+                  "tests/b02-support-site-close-postgres.mjs#configure,switch",
+                  "receipt:support_site_close_postgres",
+                  "tests/b02-evidence-verification-postgres.mjs#independence",
+                  "receipt:evidence_verification_postgres",
+                  "tests/b02-profile-activation-postgres.mjs#faithful (D-06 setting)",
+                  "receipt:profile_activation_postgres"
+                ],
+                "held_part": "generic configuration assignment Publish/ResetConfigurationAssignment 55000 (FND-B02-22)"
+              },
+              {
+                "dod_id": 4,
+                "clause": "inheritance and fallback",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "HELD",
+                "evidence": [
+                  "tests/b02-scoped-authority-postgres.mjs#resolver,resolve_scope (deny at ancestor wins; inheritance switch OFF fail closed)",
+                  "receipt:scoped_authority_postgres"
+                ],
+                "reason": "R-08 ancestor-scope inheritance OFF pending MC04; ResolveEffectiveConfiguration precedence/reset/historical view HELD (milestones.G.held.5/6)"
+              },
+              {
+                "dod_id": 5,
+                "clause": "controls genuinely functional (UI to operation)",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "HELD",
+                "evidence": [],
+                "reason": "no B02 screen or HTTP route for B02 api.* commands (src/server.ts routes only approval-settings, trust-setup); UI not implemented (C028)"
+              },
+              {
+                "dod_id": 6,
+                "clause": "permissions enforced",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-staff-authority-postgres.mjs#grant,delegation,revoke",
+                  "receipt:staff_authority_postgres",
+                  "tests/b02-scoped-authority-postgres.mjs#grants,resolve_scope,h2",
+                  "receipt:scoped_authority_postgres",
+                  "tests/b02-guards-postgres.mjs#writers (unauthorized 42501)",
+                  "receipt:guards_postgres"
+                ],
+                "held_part": "field/record selectors and amount/currency caps (milestones.C.held.1, H3)"
+              },
+              {
+                "dod_id": 7,
+                "clause": "frontend/backend integrated",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "HELD",
+                "evidence": [],
+                "reason": "no end-to-end screen/API/domain fixture for B02 commands; WF end-to-end proof is B10 (package_gate.exit.workflows)"
+              },
+              {
+                "dod_id": 8,
+                "clause": "configuration persisted (immutable version, readback, rollback)",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-configuration-engine-postgres.mjs#B01-B06,D01",
+                  "receipt:configuration_engine_postgres",
+                  "tests/b02-business-hierarchy-postgres.mjs#locale (chain, immutable)",
+                  "receipt:business_hierarchy_postgres",
+                  "tests/b02-resource-mode-postgres.mjs#configure,newest",
+                  "receipt:resource_mode_postgres"
+                ],
+                "held_part": "ResetConfigurationAssignment rollback 55000 (FND-B02-22)"
+              },
+              {
+                "dod_id": 9,
+                "clause": "business logic consumes values",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-guards-postgres.mjs#admission (resource mode consumed by sas.resource_admission)",
+                  "receipt:guards_postgres",
+                  "tests/b02-resource-mode-postgres.mjs#effect",
+                  "receipt:resource_mode_postgres",
+                  "tests/b02-support-site-close-postgres.mjs#switch",
+                  "receipt:support_site_close_postgres"
+                ],
+                "held_part": "tracking.dimension BLOCKED (TRACKING_MANDATORY_SOURCE_ABSENT); 57 setting keys UNSUPPORTED (055)"
+              },
+              {
+                "dod_id": 10,
+                "clause": "dependencies identified/handled",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-capability-method-postgres.mjs#dag,stale_release",
+                  "receipt:capability_method_postgres",
+                  "tests/b02-profile-activation-postgres.mjs#faithful (40001 preview_stale)",
+                  "receipt:profile_activation_postgres"
+                ]
+              },
+              {
+                "dod_id": 11,
+                "clause": "cross-module effects",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "HELD",
+                "evidence": [
+                  "tests/b02-effect-basis-postgres.mjs#enforcement,subscription,profile (forbidden effect, nothing written)",
+                  "receipt:effect_basis_postgres"
+                ],
+                "reason": "native effect basis HELD 55000 effect_basis_not_native (Q-E2, 056); permitted effect slots to FIN/PAY and later packages not admitted"
+              },
+              {
+                "dod_id": 12,
+                "clause": "invalid conditions + safe next action",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "HELD",
+                "evidence": [
+                  "tests/b02-business-hierarchy-postgres.mjs#legal_entity,business,locale",
+                  "receipt:business_hierarchy_postgres",
+                  "tests/b02-tenant-suspension-postgres.mjs#platform_refusals,integrity",
+                  "receipt:tenant_suspension_postgres",
+                  "tests/b02-guards-postgres.mjs#device",
+                  "receipt:guards_postgres"
+                ],
+                "reason": "negative fixtures evidenced at DB; safe-next-action surface not implemented (b02.* locale texts have no consumer; C028)"
+              },
+              {
+                "dod_id": 13,
+                "clause": "contextual info EN/BN help, scope readback",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "HELD",
+                "evidence": [
+                  "web/locales.json (51 b02.* keys EN/BN/ENG_BNG)"
+                ],
+                "reason": "no consumer surface or test renders B02 help; not implemented (C028)"
+              },
+              {
+                "dod_id": 14,
+                "clause": "impact analysis (read-only preview)",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-capability-method-postgres.mjs#preview",
+                  "receipt:capability_method_postgres",
+                  "tests/b02-profile-activation-postgres.mjs#faithful",
+                  "receipt:profile_activation_postgres"
+                ],
+                "held_part": "CreateImpactPreview stub 55000 (milestones.G.held.6); screens/roles in diff DEFERRED"
+              },
+              {
+                "dod_id": 15,
+                "clause": "warnings/restrictions severity-specific",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-guards-postgres.mjs#admission (CRITICAL->WARN, UNAVAILABLE->55000 HELD, CONTROL admitted)",
+                  "receipt:guards_postgres",
+                  "tests/b02-resource-mode-postgres.mjs#mode",
+                  "receipt:resource_mode_postgres"
+                ],
+                "held_part": "severity display UI absent (C028)"
+              },
+              {
+                "dod_id": 16,
+                "clause": "authorized overrides bounded",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "HELD",
+                "evidence": [],
+                "reason": "PublishBoundedException DEF-B02-07 (no rule family has an exception branch); Q-3 SetResourceMode independent review not added"
+              },
+              {
+                "dod_id": 17,
+                "clause": "protected constraints enforced",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-isolation-guard-postgres.mjs#cross_scope,label_is_not_the_boundary",
+                  "receipt:isolation_guard_postgres",
+                  "tests/b02-exit-postgres.mjs#no_img_inheritance",
+                  "receipt:b02_exit_postgres",
+                  "tests/b02-business-hierarchy-postgres.mjs#h2",
+                  "receipt:business_hierarchy_postgres"
+                ]
+              },
+              {
+                "dod_id": 18,
+                "clause": "audit records generated",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-evidence-verification-postgres.mjs#audit",
+                  "receipt:evidence_verification_postgres",
+                  "tests/b02-business-hierarchy-postgres.mjs#audit",
+                  "receipt:business_hierarchy_postgres",
+                  "tests/b02-request-lifecycle-postgres.mjs#audit",
+                  "receipt:request_lifecycle_postgres",
+                  "tests/b02-scoped-authority-postgres.mjs#audit",
+                  "receipt:scoped_authority_postgres"
+                ]
+              },
+              {
+                "dod_id": 19,
+                "clause": "execution outcomes transparent",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "HELD",
+                "evidence": [
+                  "tests/b02-guards-postgres.mjs#device (receipt state RECORDED, replay same receipt)",
+                  "receipt:guards_postgres"
+                ],
+                "reason": "DB receipts evidenced; no exposed status-specific outcome/redacted-effect surface for B02 commands (C028)"
+              },
+              {
+                "dod_id": 20,
+                "clause": "failure scenarios (idempotency, concurrency, recovery)",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-staff-authority-postgres.mjs#concurrency,graph_lock",
+                  "receipt:staff_authority_postgres",
+                  "tests/b02-request-lifecycle-postgres.mjs#concurrency",
+                  "receipt:request_lifecycle_postgres",
+                  "tests/b02-guards-postgres.mjs#race,device_race",
+                  "receipt:guards_postgres"
+                ],
+                "held_part": "unknown-provider result: no provider in B02 (B11)"
+              },
+              {
+                "dod_id": 21,
+                "clause": "historical/current consistency",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/b02-business-hierarchy-postgres.mjs#lifecycle (append-only history)",
+                  "receipt:business_hierarchy_postgres",
+                  "tests/b02-tenant-suspension-postgres.mjs#no_history_suspension,integrity",
+                  "receipt:tenant_suspension_postgres"
+                ],
+                "held_part": "period/migration-receipt fixtures: RecordMigrationReceipt HELD RT-1"
+              },
+              {
+                "dod_id": 22,
+                "clause": "automated tests pass tied to exact build",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "PASS",
+                "evidence": [
+                  "tests/postgres.py (receipt assembly)",
+                  "tools/b02_gates.py (33 registered receipt keys)",
+                  "governance/B02.json#package_gate.exit.exit_gate_evidence (exact-head CI ids)"
+                ],
+                "held_part": "not re-run by this research agent; reviewer must check the receipt of the exit commit"
+              },
+              {
+                "dod_id": 23,
+                "clause": "known limitations documented",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "HELD",
+                "evidence": [
+                  "governance/B02.json#package_gate.exit.held_reentry (87)",
+                  "governance/B02.json#package_gate.exit.residuals_disclosed (7)"
+                ],
+                "reason": "documented, but checked only by tools/package_gate.py exit B02, no registered receipt key; independent review pending"
+              },
+              {
+                "dod_id": 24,
+                "clause": "no mandatory implementation gaps",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "HELD",
+                "evidence": [],
+                "reason": "FND-B02-22, FND-B02-23, F5, Q-E1, Q-E3 and 26 HELD actions (C008) remain; MC04 final check/Owner exit approval pending"
+              },
+              {
+                "dod_id": 25,
+                "clause": "suitable for production use",
+                "applies_to_b02": true,
+                "why": "same (06 dod_clause_ids)",
+                "state": "HELD",
+                "evidence": [],
+                "reason": "needs real-world UAT, production/hosted/real data; closed by standing rules (synthetic local only)"
+              }
+            ],
+            "summary": {
+              "clauses": 25,
+              "applicable": 25,
+              "PASS": 14,
+              "FAIL": 0,
+              "HELD": 11,
+              "N/A": 0,
+              "source_status_all": "FUTURE_ACCEPTANCE_NOT_CERTIFIED"
+            },
+            "review": [
+              "independent non-author reviewer re-runs tests/postgres.py at the exit commit and checks each cited receipt key passes tools/b02_gates.py strict validation",
+              "confirm each section#name cited exists in the receipt and asserts the clause (not only a refusal)",
+              "confirm held_part items are governance HELD with re-entry (package_gate.exit.held_reentry), else downgrade PASS to HELD",
+              "confirm no N/A is claimed (none here) and the 11 HELD are accepted for B02 exit by MC04/Owner",
+              "reclassify RevokeDevice/ActivateProfile register class (C008 notes) before counting them"
+            ],
+            "state_rule": "PASS = backend synthetic scope with a named test and a registered strict receipt key; a listed held_part is NOT claimed by the PASS; HELD = an uncovered B02 path that stays held (MC04 A3: keep that path HELD or prove it before receipt); production suitability is closed by the standing rules"
+          },
+          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
         },
         "C011": {
           "state": "DEFERRED_WITH_REASON",
@@ -4966,7 +6909,63 @@
         "C016": {
           "state": "DEFERRED_WITH_REASON",
           "reason": "IMPACT_SCOPED. The historical and current denominators (520/268 vs 651/310) are not reconciled in a repo report at this commit.",
-          "re_entry": "Each package (register C016)"
+          "re_entry": "Each package (register C016)",
+          "b02_portion": {
+            "source": {
+              "file": "master/engineering/02_SOURCE_ACCEPTANCE_PACKAGE_ROUTING.csv",
+              "sha256": "54c7b7dfae53056acd88607e5e0bfd5b9426061432b16d43a14606b488deaffa",
+              "cross_checked": [
+                {
+                  "file": "master/engineering/04_CURRENT_BUILD_DAG_AND_AUTHORIZATION.json",
+                  "sha256": "7577c99d6c50ec285b15413511838bd8d322f1a2f17fe65df0ce6ced9ea77042",
+                  "field": "B02.source_acceptance_refs (241, identical set); B02.command_count=58; B02.action_refs (58)"
+                },
+                {
+                  "file": "master/engineering/06_FEATURE_LEVEL_TEST_AND_DOD_ASSIGNMENTS.json",
+                  "sha256": "3b2ed933eaba2538ca01ea05d1fbbd48b653e13fc4f48ba2981d71c1ee928290",
+                  "field": "rows package=B02 (58); union of source_acceptance_ids = same 241; per-command sets identical to routing"
+                },
+                {
+                  "file": "master/acceptance/14_ENGINEERING_ONLY_COMMAND_ACCEPTANCE.csv",
+                  "sha256": "551c69b117180d545fe339b0efc7c4d217a3ebe81b052fe02f33d096150b11b9",
+                  "field": "command in B02 action_refs: P03-ENG-01 EnableTracking, P03-ENG-02 PauseSite, P03-ENG-03 ChangeGroup, P03-ENG-16 ResumeSite"
+                }
+              ]
+            },
+            "b02_acceptance_rows": 241,
+            "b02_base_commands": 58,
+            "b02_engineering_only_rows": 4,
+            "computation": "rows of 02_SOURCE_ACCEPTANCE_PACKAGE_ROUTING.csv whose candidate_packages split on ';' contains 'B02' (exact token); base commands = DAG B02.action_refs = governance foundation_closure_register.actions (58), all 58 present in 02_COMMAND_DESIGN_CANDIDATE.commands",
+            "breakdown": {
+              "source_kind": {
+                "DETAIL": 150,
+                "REQUIREMENT": 91
+              },
+              "id_prefix": {
+                "S05C (DETAIL)": 150,
+                "P03-REQ (REQUIREMENT)": 91
+              },
+              "routed_B02_only": 133,
+              "routed_shared_with_other_packages": 108,
+              "status": {
+                "PLANNED_NOT_RUN": 241
+              },
+              "actions_with_source_rows": 54,
+              "actions_with_engineering_only_rows_only": [
+                "ChangeGroup",
+                "EnableTracking",
+                "PauseSite",
+                "ResumeSite"
+              ]
+            },
+            "notes": [
+              "Exact B02 denominator = 241 source acceptance rows + 4 engineering-only rows over 58 base commands; not 520/268 or 651/310 (whole-Master counts, B03 admission reconciles them)",
+              "651 = all routing rows (all packages); 310 = all design commands; 241 is the B02 subset by the token filter",
+              "108 of 241 rows are shared with another package (e.g. B02;B07); they count once in B02 and stay open for the other package",
+              "All 241 rows are PLANNED_NOT_RUN in the source; integration_owner B10 for all; repo evidence does not change the source status"
+            ]
+          },
+          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
         },
         "C017": {
           "state": "DEFERRED_WITH_REASON",
@@ -4974,12 +6973,231 @@
           "re_entry": "Before affected route (register C017)",
           "evidence": [
             "governance/storage-sources.json"
-          ]
+          ],
+          "b02_portion": {
+            "method": "api.*/schema functions in migrations 038-056 (latest definition per name) scanned for INSERT/UPDATE/DELETE targets (a one-off read-only scan made while preparing this record; the scan script and its output are not stored in the repo); native owner from master 04_CURRENT_BUILD_DAG table_refs (each table in exactly one package); K-3 static check: tools/b02_gates.py check_function_ownership, run by the B02 gate on every verification (tools/verify.py), is the live proof; no result is recorded here",
+            "rows": [
+              {
+                "namespace": "iam",
+                "native_owner_package": "B02",
+                "b02_writer_functions": [
+                  "api.grant_authority(051,C via K-3 from 048)",
+                  "api.revoke_authority(048)",
+                  "iam._bootstrap_first_owner(048)",
+                  "api.add_member(048)",
+                  "iam._record_revision(048)",
+                  "api.switch_context(051)",
+                  "api.register_role_key(051)",
+                  "api.assign_role_key(051)",
+                  "api.resolve_scope(051)",
+                  "api._mint_scoped(051)",
+                  "api.enroll_device(054)",
+                  "api.revoke_device(054)",
+                  "api.bind_subject(040)",
+                  "writers of iam.scope_registry: see org"
+                ],
+                "authority_boundary": "tenant: K-1 iam.grantable_action keys (GrantAuthority, RevokeAuthority, SwitchContext, RegisterRoleKey, AssignRoleKey, EnrollDevice, RevokeDevice); platform capabilities never tenant-grantable (048 D-5)",
+                "duplicate_writer": false,
+                "evidence": [
+                  "governance/B02.json#thread_contracts.K-3.may_replace.C (api.grant_authority)",
+                  "governance/storage-sources.json#support_tables (iam.authority_command, iam.grant_terms, iam.device_revision: listed multi-writers)"
+                ]
+              },
+              {
+                "namespace": "org",
+                "native_owner_package": "B02",
+                "b02_writer_functions": [
+                  "api.create_site(038)",
+                  "api._site_event(042, sole writer org.site_lifecycle)",
+                  "api.provision_legal_entity(050)",
+                  "api._provision_business(050)",
+                  "api.transition_business_lifecycle(050)",
+                  "api._create_location(050)",
+                  "api.provision_business_hierarchy(050)",
+                  "api._publish_locale(050)"
+                ],
+                "authority_boundary": "tenant: CreateSite/PauseSite/ResumeSite/CloseSite (051 command_* routes), ProvisionLegalEntity, ProvisionBusiness, ConfigureLocation, TransitionBusinessLifecycle, ProvisionBusinessHierarchy, PublishLocalePolicy",
+                "duplicate_writer": true,
+                "evidence": [
+                  "migrations/038_site_and_support_lifecycle.sql: api.create_site INSERT INTO org.site + iam.scope_registry SITE",
+                  "migrations/050_business_hierarchy.sql:933 api.provision_business_hierarchy INSERT INTO org.site + iam.scope_registry SITE inline (not via api.create_site), although its header (lines 26-29) says sites are written 'through the same internal writers as the single commands'",
+                  "org.site is not in storage-sources support_tables (Master T/291), so no sole_writer record covers it"
+                ],
+                "note": "two producers of the CreateSite effect in different slices (038 pre-K-3, 050 B); K-3 is function-level and does not catch it; org.locale_policy initial (_provision_business) vs successor (_publish_locale) is same slice B and intended (R-07)"
+              },
+              {
+                "namespace": "pol",
+                "native_owner_package": "B02",
+                "b02_writer_functions": [
+                  "api.request_action(052)",
+                  "api.review_action(052)",
+                  "api.cast_review(052)",
+                  "api.transition_request(052)",
+                  "api._adopt_request(052)",
+                  "api.register_capability(053)",
+                  "api.review_capability_registration(053)",
+                  "api.request_method_definition(053)",
+                  "api.register_method_definition(053)",
+                  "api.define_attribute(055)",
+                  "api._enforce_native_effect(056)",
+                  "B01 writers kept: api.register_definition(036), api.publish_settings(036), api._open_request(036)"
+                ],
+                "authority_boundary": "tenant: RequestAction, ReviewAction, TransitionRequest, AdoptRequest(held), RegisterCapability, ReviewCapabilityRegistration, RegisterRuleDefinition, DefineAttribute, PublishPolicy",
+                "duplicate_writer": false,
+                "evidence": [
+                  "pol.registered_definition: api.register_definition(036) and api.register_method_definition(053) are family-partitioned by pol.require_native_definition (053 header line 24; method_version_ref only via 053)",
+                  "governance/B02.json#thread_contracts.K-3.handover pol.require_native_request E->F, api.enforce_effect/_consume_effect_approval E->Q"
+                ],
+                "note": "reviewer to confirm the family partition"
+              },
+              {
+                "namespace": "pro",
+                "native_owner_package": "B02",
+                "b02_writer_functions": [
+                  "api.compose_profile(043)",
+                  "api.preview_activation(053, F via K-3)",
+                  "api.activate_profile(049, D via K-3)",
+                  "api.retire_pack(043)",
+                  "api.transition_capability_assignment(043)",
+                  "api.set_business_reactivation(043)"
+                ],
+                "authority_boundary": "tenant: ComposeProfile, PreviewActivation, ActivateProfile, RetirePack, TransitionCapabilityAssignment (held 55000)",
+                "duplicate_writer": false,
+                "evidence": [
+                  "governance/storage-sources.json pro.capability_transition writers activate_profile/retire_pack/transition_capability_assignment (distinct transitions)",
+                  "K-3.may_replace D: api.activate_profile; F: api.preview_activation"
+                ]
+              },
+              {
+                "namespace": "sas",
+                "native_owner_package": "B02",
+                "b02_writer_functions": [
+                  "api.grant_support(042)",
+                  "api.platform_grant_support(054)",
+                  "api.revoke_support(042)",
+                  "api._revoke_support(045)",
+                  "api.platform_revoke_support(054)",
+                  "api.apply_support_lifecycle(042)",
+                  "api.support_access(047)",
+                  "api.consent_platform_support(054)",
+                  "api.withdraw_platform_support_consent(054)",
+                  "api._tenant_transition(045)",
+                  "api.provision_independent_tenant(054)",
+                  "api.publish_platform_plan(054)",
+                  "api.review_platform_command(054)",
+                  "api.renew_platform_subscription(054)",
+                  "api.transition_platform_subscription(056, H->Q)",
+                  "api.transition_activation_lane(054)",
+                  "api.evaluate_resource_budget(046)",
+                  "api.set_resource_mode(054)",
+                  "api.request/review/apply_resource_policy(054)",
+                  "sas.record_trust_classification(039)"
+                ],
+                "authority_boundary": "platform vs tenant: platform root (_platform_actor/_platform_authority 044) for ProvisionTenant, PublishPlatformPlan, platform SuspendTenant, platform GrantSupport/RevokeSupport, TransitionActivationLane; tenant grants for GrantSupport (tenant branch), SuspendTenant (tenant-admin branch HELD Q-1), SetResourceMode, TransitionPlatformSubscription",
+                "duplicate_writer": false,
+                "evidence": [
+                  "sas.support_grant tenant branch (042) vs platform branch (047/054) by design (047 platform support branch)",
+                  "sas.support_revocation three writers registered in governance/storage-sources.json (sole_writer null)",
+                  "sas.platform_subscription/entitlement: Renew (054) vs Transition (056) are distinct commands; K-3.handover api.transition_platform_subscription H->Q"
+                ]
+              },
+              {
+                "namespace": "aud",
+                "native_owner_package": "B02",
+                "b02_writer_functions": [
+                  "api._append_audit(049, used by every 049+ writer)",
+                  "api.record_evidence(049)",
+                  "api.assign_independent_check(049)",
+                  "api.set_verification_independence(049)",
+                  "api.resolve_discrepancy(049)"
+                ],
+                "authority_boundary": "tenant: RecordEvidence, AssignIndependentCheck, ResolveDiscrepancy",
+                "duplicate_writer": false,
+                "evidence": [
+                  "governance/storage-sources.json aud.discrepancy_resolution/correction sole_writer api.resolve_discrepancy"
+                ],
+                "note": "aud.acceptance_case, release_gate, release_identity, fixture_* have no B02 writer (DEF-B02-10/12)"
+              },
+              {
+                "namespace": "ops",
+                "native_owner_package": "B03 (master DAG table_refs; physically created B01 migrations/001_keys.sql)",
+                "b02_writer_functions": [
+                  "ops.command_receipt and ops.occurrence written by most 048-056 api writers (receipt/occurrence per command)"
+                ],
+                "authority_boundary": "shared command ledger; B02 writes only its own action receipts; typed adopt branch in ops.command_receipt (Q-E3 ACCEPT-MODIFIED, no second receipt table)",
+                "duplicate_writer": false,
+                "evidence": [
+                  "governance/B02.json mc04 ruling (ops.command_receipt one typed branch)"
+                ],
+                "note": "cross-package write into a B03-owned table; flag for B03 admission ownership reconciliation, not a duplicate writer"
+              },
+              {
+                "namespace": "foundation",
+                "native_owner_package": "B01 (not in master table_refs)",
+                "b02_writer_functions": [
+                  "role c10_synthetic_provisioner direct INSERT foundation.synthetic_isolation_marker (039)"
+                ],
+                "authority_boundary": "synthetic isolation boundary only",
+                "duplicate_writer": false,
+                "evidence": [
+                  "governance/storage-sources.json#support_tables foundation.synthetic_isolation_marker"
+                ]
+              },
+              {
+                "namespace": "sim",
+                "native_owner_package": "N/A",
+                "b02_writer_functions": [],
+                "authority_boundary": "none",
+                "duplicate_writer": false,
+                "evidence": [
+                  "no INSERT/UPDATE/DELETE on sim.* in migrations 038-056 (scan)"
+                ]
+              },
+              {
+                "namespace": "int",
+                "native_owner_package": "B08 (int.outbox per master DAG)",
+                "b02_writer_functions": [],
+                "authority_boundary": "none",
+                "duplicate_writer": false,
+                "evidence": [
+                  "no INSERT/UPDATE/DELETE on int.* in migrations 038-056 (scan)"
+                ]
+              }
+            ],
+            "tables": {
+              "master_b02_table_refs": 82,
+              "with_b02_writer": "88 tables written by api.*/schema functions latest-defined in migrations 038-056 (one-off read-only scan, not stored in the repo)",
+              "duplicate_writer_tables": [
+                "org.site (api.create_site 038 / api.provision_business_hierarchy 050)",
+                "iam.scope_registry SITE rows (same two functions)"
+              ]
+            },
+            "notes": [
+              "one duplicate producer found (org.site + its SITE scope row); all other multi-writer tables are distinct transitions, branch-partitioned or K-3 handovers",
+              "scan is regex-based: dynamic SQL (EXECUTE) and writes via B01 helpers may be missed; reviewer to confirm"
+            ],
+            "finding_duplicate_writer": {
+              "table": "org.site (and its iam.scope_registry SITE row)",
+              "producers": [
+                "migrations/038_site_and_support_lifecycle.sql#api.create_site",
+                "migrations/050_business_hierarchy.sql:933 api.provision_business_hierarchy (inline INSERT)"
+              ],
+              "contradicts": "migrations/050_business_hierarchy.sql header FG-09 (lines 26-29: written through the same internal writers as the single commands)",
+              "disposition": "DISCLOSED, routed to MC04 in the B02 exit readback; both producers are B02 slices of one native owner (org) under the Lead and both are subject to the same org.site triggers, but MC04 A3 asks for no duplicate writer: no claim of a single writer is made; a fix needs a reviewed migration after 056 (Owner rule: beyond 038 needs MC04/standing approval)"
+            }
+          },
+          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
         },
         "C018": {
           "state": "DEFERRED_WITH_REASON",
-          "reason": "IMPACT_SCOPED. The owner-readable Bengali exit trace is the Drive B02 exit packet of the Owner instruction 2026-12-08 item 4, which follows this record.",
-          "re_entry": "Each package exit (register C018); for B02 the Drive exit packet before exit_receipt"
+          "reason": "IMPACT_SCOPED. The owner-readable Bengali exit trace is the Drive B02 exit packet of the Owner instruction 2026-12-08 item 4 (Drive, created 2026-12-08 08:25 UTC).",
+          "re_entry": "Each package exit (register C018); for B02 the Drive exit packet before exit_receipt",
+          "b02_portion": {
+            "bengali_exit_packet": "https://drive.google.com/file/d/17PAe2ZFaD7O9N8wViQo92cYhTp5kPAU6rcFgwT6DDjA/view",
+            "mc04_exit_ruling": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view",
+            "note": "B02 evidence outside the repo, cited; future package traces carry"
+          },
+          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
         },
         "C019": {
           "state": "DEFERRED_WITH_REASON",
@@ -5042,7 +7260,175 @@
         "C028": {
           "state": "DEFERRED_WITH_REASON",
           "reason": "IMPACT_SCOPED. Severity semantics and contextual UX/help census are not verified in the repo at this commit (RT-3 technical route).",
-          "re_entry": "Before B02 consumers, B03+ UX, B07 alerts (register C028)"
+          "re_entry": "Before B02 consumers, B03+ UX, B07 alerts (register C028)",
+          "b02_portion": {
+            "exposed_error_consumers": [
+              {
+                "surface": "src/server.ts",
+                "errors_or_sqlstates": [
+                  "scope_denied",
+                  "unavailable",
+                  "invalid_format",
+                  "request_too_large",
+                  "invalid_envelope",
+                  "invalid_request",
+                  "not_found",
+                  "method_not_allowed"
+                ],
+                "severity_or_help": "absent",
+                "evidence": "src/server.ts:23-220"
+              },
+              {
+                "surface": "src/approval-settings-route.ts",
+                "errors_or_sqlstates": [
+                  "held (403, uniform)",
+                  "invalid_request (400)",
+                  "unauthenticated (401)"
+                ],
+                "severity_or_help": "absent (uniform refusal by design, no reason leaked)",
+                "evidence": "src/approval-settings-route.ts:8,51-53"
+              },
+              {
+                "surface": "src/trust-setup-route.ts",
+                "errors_or_sqlstates": [
+                  "held (403, uniform)",
+                  "invalid_request",
+                  "unauthenticated"
+                ],
+                "severity_or_help": "absent",
+                "evidence": "src/trust-setup-route.ts:7,27-29"
+              },
+              {
+                "surface": "src/enforcement-contract-postgres.ts",
+                "errors_or_sqlstates": [
+                  "C1E01->EnforcementHeld",
+                  "C1E02->REVALIDATION_*",
+                  "42501->AUTHORITY",
+                  "23505->EFFECT_ALREADY_ENFORCED"
+                ],
+                "severity_or_help": "absent",
+                "evidence": "src/enforcement-contract-postgres.ts:31-34"
+              },
+              {
+                "surface": "src/subject-assertion.ts",
+                "errors_or_sqlstates": [
+                  "42501->restricted_unauthenticated"
+                ],
+                "severity_or_help": "absent",
+                "evidence": "src/subject-assertion.ts:23"
+              },
+              {
+                "surface": "web/approval-settings.js",
+                "errors_or_sqlstates": [
+                  "any non-2xx -> settingsHeld"
+                ],
+                "severity_or_help": "localized message present (EN/BN/ENG_BNG via web/locales.json messages.settingsHeld); severity and help absent",
+                "evidence": "web/approval-settings.js:217-366"
+              },
+              {
+                "surface": "web/locales.json b02.*",
+                "errors_or_sqlstates": [
+                  "51 keys (request 16, business 15, scope 12, guard 8; type error 29) e.g. b02.guard.resource_held"
+                ],
+                "severity_or_help": "text present, no consumer (no reference in src/, web/*.js, tests/)",
+                "evidence": "web/locales.json"
+              },
+              {
+                "surface": "B02 api.* SQL functions (038-056)",
+                "errors_or_sqlstates": [
+                  "42501",
+                  "55000 HELD",
+                  "23514",
+                  "23503",
+                  "23505",
+                  "40001",
+                  "C1E03"
+                ],
+                "severity_or_help": "absent (SQLSTATE + message only; resource WARNING notice)",
+                "evidence": "no HTTP route exposes them (src/server.ts routes /api/v1/approval-settings/, /api/v1/trust-setup/ only)"
+              }
+            ],
+            "mandatory_refusal_semantics": [
+              {
+                "semantics": "42501 authority held / not verified subject",
+                "verified_by": [
+                  "tests/b02-guards-postgres.mjs#writers,h1 (guards_postgres)",
+                  "tests/b02-staff-authority-postgres.mjs (staff_authority_postgres)",
+                  "tests/b02-isolation-guard-postgres.mjs (isolation_guard_postgres; input_refused_before_subject_use)",
+                  "tests/b02-configuration-engine-postgres.mjs#H1-01,H1-02 (configuration_engine_postgres)"
+                ]
+              },
+              {
+                "semantics": "55000 HELD (nothing written, key reusable)",
+                "verified_by": [
+                  "tests/b02-guards-postgres.mjs#unarmed,admission,held (guards_postgres)",
+                  "tests/b02-configuration-engine-postgres.mjs#A01,G01-G04 H class (configuration_engine_postgres)",
+                  "tests/b02-effect-basis-postgres.mjs#enforcement,subscription,profile (effect_basis_postgres)",
+                  "tests/b02-exit-postgres.mjs#activation_lanes_held (b02_exit_postgres)"
+                ]
+              },
+              {
+                "semantics": "23514 invalid request / immutable identity",
+                "verified_by": [
+                  "tests/b02-business-hierarchy-postgres.mjs#locale (business_hierarchy_postgres)",
+                  "tests/b02-resource-mode-postgres.mjs#mode (resource_mode_postgres)",
+                  "tests/b02-tenant-suspension-postgres.mjs#integrity (tenant_suspension_postgres)"
+                ]
+              },
+              {
+                "semantics": "23503 unknown / not in force",
+                "verified_by": [
+                  "tests/b02-tenant-suspension-postgres.mjs#platform_refusals (tenant_suspension_postgres)"
+                ]
+              },
+              {
+                "semantics": "23505 idempotency key reuse",
+                "verified_by": [
+                  "tests/b02-guards-postgres.mjs#device (guards_postgres)"
+                ]
+              },
+              {
+                "semantics": "40001 stale expected version / preview stale",
+                "verified_by": [
+                  "tests/b02-request-lifecycle-postgres.mjs#review,transition,adopt,concurrency (request_lifecycle_postgres)",
+                  "tests/b02-profile-activation-postgres.mjs#faithful (profile_activation_postgres)"
+                ]
+              },
+              {
+                "semantics": "C1E01 enforcement held / C1E02 revalidation failed",
+                "verified_by": [
+                  "tests/enforcement-postgres.mjs#revalidation_at_commit (enforcement_postgres)",
+                  "tests/b02-commercial-lifecycle-postgres.mjs (commercial_lifecycle_postgres; self_approval C1E01)"
+                ]
+              },
+              {
+                "semantics": "C1E03 READ COMMITTED required",
+                "verified_by": [
+                  "tests/b02-tenant-suspension-postgres.mjs#read_committed (tenant_suspension_postgres)",
+                  "tests/remediation-postgres.mjs (remediation_postgres)"
+                ]
+              },
+              {
+                "semantics": "40P01 deadlock (D-8)",
+                "verified_by": [],
+                "note": "disclosed in governance milestones.A.disclosures D-8, no refusal test; adapters must call writers in own transaction"
+              }
+            ],
+            "not_implemented_ux": [
+              "HTTP/command routes for B02 api.* commands (POST /api/v1/commands/* design only)",
+              "error-code catalog mapping SQLSTATE/reason -> severity -> help",
+              "severity display (WARN vs HELD) for resource admission",
+              "localized help per refusal (b02.* locale keys exist, unconsumed)",
+              "error help pages / safe-next-action guidance",
+              "B02 screens (06 screen_sha256 design only)",
+              "status-specific outcome / redacted effect display for B02 receipts"
+            ],
+            "notes": [
+              "refusal semantics are enforced and tested at the database layer; no B02 UX surface exists, marked not implemented, not required for B02 exit per MC04 ('no need to build later-package features')",
+              "existing routes refuse uniformly ({code:'held'}) by design: no reason leaked"
+            ]
+          },
+          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
         },
         "C029": {
           "state": "HELD",
@@ -5052,7 +7438,16 @@
           "evidence": [
             "migrations/055_configuration_engine.sql",
             "governance/B02.json#foundation_closure_register.mc04_rulings_2026_12_08.tracking"
-          ]
+          ],
+          "register_wording": "as pinned in register_snapshot (unchanged)",
+          "superseding_decision": {
+            "decision": "foundation_closure_register.owner_decision_g_partial_start_2026_12_08",
+            "mc04": "CARRY B03 before first affected item writer; TR-01..TR-08 before B04 admission and before lot/expiry/production use. ACCEPT superseding exit timing under documented G partial-start decision; preserve register's original wording and attach the precise superseding decision and fail-closed evidence. No claim tracking commit is closed. (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)",
+            "fail_closed_evidence": [
+              "tests/b02-configuration-engine-postgres.mjs#A01 (EnableTracking: 55000 PREVIEW_CHAIN_HELD after validation, no write, no receipt, key reuse unchanged)",
+              "receipt:configuration_engine_postgres"
+            ]
+          }
         },
         "C033": {
           "state": "DEFERRED_WITH_REASON",
@@ -5072,6 +7467,59 @@
             "tests/b02-quorum-policy-postgres.mjs",
             "tests/b02-evidence-verification-postgres.mjs"
           ]
+        }
+      },
+      "mc04_exit_ruling_2026_12_08": {
+        "verdict": "B02 EXIT: ACCEPT_WITH_CONDITIONS (2026-12-08 16:08 Asia/Dhaka)",
+        "ruling": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view",
+        "decision_id": "C10-OWNER-STANDING-2026-12-08-70361b8e188f",
+        "before_exit_receipt": "every A0 BEFORE condition is met on the resulting head before package_exit is set; the receipt records standing ID, reviewed head, CI, gate report and hash and this ruling link",
+        "carry": {
+          "Q-3": {
+            "state": "HELD",
+            "package": "B11",
+            "ruling": "CARRY B11 resource/platform authority follow-on. ACCEPT at B02 synthetic exit provided all non-synthetic SetResourceMode paths remain fail-closed. Independent review for major mode changes is a mandatory control, not a business setting. Before enabling non-synthetic authority, prove exact old/new mode, resource receipt digest, policy version, independent reviewer/current authority, one-use, stale/revoked/rollback negatives. Configurable threshold values remain governed; independent review floor cannot be switched off."
+          },
+          "R-06": {
+            "state": "HELD",
+            "package": "B03 S2",
+            "ruling": "CARRY B03 S2/legal-entity setup extension, before first affected registration-dependent writer or export. Mandatory correctness, privacy, verified jurisdiction/legal requirement and uniqueness where applicable; presence/format where legally optional is configurable. Safest default absent/UNVERIFIED with no false registration claim; modes jurisdiction-validated OPTIONAL or REQUIRED only where law/policy requires, and capture enabled/disabled for legally optional cases. No invented registration number or jurisdiction rule. Keep 050's nonempty registration_ref refusal until typed policy/evidence, authorized writer and tests exist; missing legally required registration blocks affected use. No Owner question and no B02 exit block while that branch is held."
+          },
+          "absent_tables": {
+            "aud.release_gate": {
+              "state": "CLOSED_OPTIONAL_LINK",
+              "column": "ops.configuration_source_member.aud_release_gate_id",
+              "ruling": "B03 cannot claim release attestation; null enforced; release-gate source-kind HELD until canonical aud.release_gate owner creates it with actual gate evidence, before first release consumer/B10; no substitute evidence_receipt that claims release PASS."
+            },
+            "org.presentation_version": {
+              "state": "CLOSED_OPTIONAL_LINK",
+              "column": "ops.configuration_source_member.org_presentation_version_id",
+              "ruling": "B03 native capture does not need presentation versions; null enforced and typed presentation source held until DEF-B02-03/08 workspace presentation writer B07/B12 is admitted. No generic JSON substitute."
+            },
+            "sas.franchise_terms": {
+              "state": "HELD",
+              "column": "ops.configuration_source_member.sas_franchise_terms_id (physically NULL-only)",
+              "ruling": "RT-2/AP-01 parent mdm.party and B07 agreement/version route required; first franchise writer after governed canonical terms, not B03 base work. No fake franchise term or unauthorized pull-forward."
+            },
+            "sas.tenant_activation_attestation": {
+              "state": "HELD",
+              "column": "ops.configuration_consumption_receipt.platform_activation_attestation_id (NULL-only for unaffected synthetic paths)",
+              "ruling": "HELD for provider/paid/IMG/external attestation-dependent dispatch. Re-entry with exact CFG-49 platform activation scope/review binding in B08/B09/B11 as applicable and explicit lane gates; no replacement from generic review or receipt."
+            },
+            "note": "B03 A2 disposition, not a B02 exit blocker; none of the four is created solely to satisfy A2"
+          },
+          "audit_records": {
+            "G 055 merge-on-red": "PR #30 merged after failed exact-head CI 47998930776 (and identity failure 48002181486 on the fix head before alignment); fixed forward by PR #31, exact-head CI 48002240213 success. ACCEPT recorded residual, not retrospective authorization; carried to all future package gates.",
+            "056 first CI failure": "48009111123 failed and was not merged; 48012787671 success on reviewed 9a1f05c (PR #32). Carried as audit trail; no product fix unless current evidence regresses."
+          },
+          "support_table_rulings": "the 34 MC04 support-table rulings of 2026-12-08 12:06 (8 KEEP, 23 CHANGE, 3 HELD) carry to the affected B03+ consumer before use, including reconciliation of 23 CHANGE and three HELD; no new competing writer or engine",
+          "056 (a)": "CARRY Q-E1 successor / before first capability transition or SUPERSEDE effect; ACCEPT residual while Q-E1 is fail-closed",
+          "residual 1": "ACCEPT 001-055 historical B01 CP07 enforcement baseline only; ledger label carried; 001-056 effect-basis suite keeps proving every former direct ALLOW held"
+        },
+        "part_a_before_batch": {
+          "056 (b)": "tests/b02-effect-basis-postgres.mjs#subscription reuse_* (one approval, distinct valid keys: sequential 40001 / other digest 42501, concurrent second waits then 40001, holder rollback then exactly one commit, third key refused; consumed / transitions / terms = 1), native_* (the private consumer twice with one real approval: 23505 on UNIQUE (tenant, scope, action, digest), also after a committed transition; an owner probe reusing the approval with another digest: 23505 on UNIQUE (tenant_id, approval_request_id) alone; the constraint set read from pg_constraint); same-key replay unchanged. On the public path every distinct-key refusal is the writer version/digest precondition, not consumption: it shows no second consumption, the one-use proof is the native boundary",
+          "056 (c)": "tests/b02-effect-basis-postgres.mjs#subscription cap (capped grant above / exactly at / below the real amount, plan in another currency, FREE 0: 42501 authority held, root_grant_fact UNRESOLVED_CURRENCY, nothing consumed; full cap semantics carry to B04 before the first money writer) and policy_* (a new governing policy version: prior approval C1E01 APPROVAL_INVALID or 23514 review_policy_version_mismatch; adoption inside the writer transaction C1E02 SETTINGS_CHANGED at commit; a fresh approval under the new version commits)",
+          "sim": "tests/postgres.py#sim_inventory (owner_census includes sim; configuration_engine_postgres.sim_inventory: schema / table ACL, forced RLS, policies, no functions, FKs validated, direct SQL refused for c10_app_writer and c10_app_reader, restored copy identical). Intentionally scoped lists kept: tests/database.sql (B01 foundation schemas), tests/restricted-runtime-postgres.mjs (B01 CP07 schemas) and migrations/034 (applied; 055 forces RLS on sim itself); deploy/release-check.py and deploy/supabase/fingerprint.sql already include sim (513348f)"
         }
       }
     }
