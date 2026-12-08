@@ -59,20 +59,22 @@ const enf=(q,who,n)=>q`SELECT * FROM api.enforce_effect(${sub(who)},${A.T}::uuid
 const enfCount=async()=>(await admin`SELECT count(*)::int n FROM pol.effect_enforcement WHERE tenant_id=${A.T}`)[0].n;
 
 // ================= B1 =================
-// control: READ COMMITTED (the default) permits a live enforcement
+// control: READ COMMITTED (the default). M056 (MC04 Q-E2): a caller-supplied amount is not an effect basis, so api.enforce_effect is HELD 55000
+// on entry, before isolation, authority or any write (was PERMITTED_BELOW_THRESHOLD before 056)
 const before=await enfCount();
-const rc=await w.begin(q=>enf(q,'buyer',1));
-assert.equal(rc[0].outcome,'PERMITTED_BELOW_THRESHOLD');results.isolation.read_committed_control=rc[0].outcome;
+results.isolation.read_committed_control=await sqlstate(()=>w.begin(q=>enf(q,'buyer',1)));
+assert.equal(results.isolation.read_committed_control,'55000');assert.equal(await enfCount(),before,'a HELD enforcement leaves no enforcement row');
 // the reviewer's scenario: a REPEATABLE READ snapshot is taken, the administrator commits a DENY, the stale transaction tries to enforce -> refused
 const stale=async(level,who,n)=>{const b=await enfCount();
   const r=await sqlstate(()=>w.begin(`isolation level ${level}`,async q=>{await q`SELECT 1`;await deny(who,ACTION);return enf(q,who,n);}));
   assert.equal(await enfCount(),b,'a refused stale enforcement leaves no enforcement row');return r;};
 results.isolation.repeatable_read_stale=await stale('repeatable read','stale_rr',2);
 results.isolation.serializable_stale=await stale('serializable','stale_ser',3);
-// READ COMMITTED: the same interleaving is not stale -- the DENY committed mid-transaction is seen and refuses (authority, not isolation)
+// READ COMMITTED: the same interleaving is not stale. Before 056 the DENY committed mid-transaction was seen and refused (42501); since 056
+// the stub refuses every caller first, so all three are 55000 (the C1E03 isolation proof stays in other_paths_repeatable_read.assert_enforced)
 const rcFresh=await sqlstate(()=>w.begin(async q=>{await q`SELECT 1`;await deny('stale_rc',ACTION);return enf(q,'stale_rc',4);}));
 results.isolation.read_committed_sees_commit=rcFresh;
-assert.deepEqual([results.isolation.repeatable_read_stale,results.isolation.serializable_stale,rcFresh],['C1E03','C1E03','42501']);
+assert.deepEqual([results.isolation.repeatable_read_stale,results.isolation.serializable_stale,rcFresh],['55000','55000','55000']);
 // every other live authority path refuses a non-READ-COMMITTED transaction
 const rr=f=>sqlstate(()=>w.begin('isolation level repeatable read',async q=>{await q`SELECT 1`;return f(q);}));
 results.isolation.other_paths_repeatable_read={
@@ -229,8 +231,11 @@ const adminSelfVote=await sqlstate(async()=>writer.review({tenantId:C.T,requestI
 wf.effect_vote_negatives.administrator_self_vote=adminSelfVote;
 await vote('rev1',er.requestId);const e2=await vote('rev2',er.requestId);assert.equal(e2.requestState,'APPROVED');
 await sleep(200);
-const permitted=await w.begin(q=>q`SELECT * FROM api.enforce_effect(${sub('buyer')},${C.T}::uuid,${C.R}::uuid,${ACTION}::text,'5000','XTS',false,${effDigest},${er.requestId}::uuid)`);
-assert.equal(permitted[0].outcome,'PERMITTED_WITH_APPROVAL');wf.effect_approval_enforced=permitted[0].outcome;
+// M056 (MC04 Q-E2): an approved request is only a basis; it cannot manufacture an effect through the caller-basis stub (was PERMITTED_WITH_APPROVAL)
+const enfC=async()=>(await admin`SELECT count(*)::int n FROM pol.effect_enforcement WHERE tenant_id=${C.T}`)[0].n,enfBefore=await enfC();
+wf.effect_approval_enforced=await w.begin(q=>q`SELECT * FROM api.enforce_effect(${sub('buyer')},${C.T}::uuid,${C.R}::uuid,${ACTION}::text,'5000','XTS',false,${effDigest},${er.requestId}::uuid)`)
+  .then(()=>'ALLOWED',e=>`${e.code}:${e.message}`);
+assert.equal(wf.effect_approval_enforced,'55000:HELD: effect_basis_not_native');assert.equal(await enfC(),enfBefore,'a HELD enforcement leaves no enforcement row');
 results.workflow=wf;
 const flat=JSON.stringify(wf);
 assert.equal(wf.no_route,'23514',flat);

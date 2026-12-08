@@ -54,19 +54,25 @@ try:
     for f in ('m7.sql','rel.sql',*[f'inc{n:03d}.sql' for n in increments]): sh('docker','cp',str(tmp/f),f'{DB}:/tmp/{f}')
     sh('docker','cp',str(root/'deploy/supabase/fingerprint.sql'),f'{DB}:/tmp/fp.sql')
     fixture = json.loads((root/'tests/fixtures/b02_receipt_valid.json').read_text())
-    def migrate(db):
+    def migrate(db, through=None):
         if db != 'postgres': psql('postgres', f'CREATE DATABASE {db}')
         platform_shape(db)
         psql(db, file='/tmp/m7.sql'); fp7 = psql(db, file='/tmp/fp.sql').stdout
         psql(db, file='/tmp/rel.sql', single=True)
         assert psql(db, 'SELECT count(*)::text||max(sequence)::text FROM foundation.migration').stdout.strip() == '3636'
-        for n in increments: psql(db, file=f'/tmp/inc{n:03d}.sql', single=True)
-        last = max([36, *increments])
+        steps = [n for n in increments if through is None or n <= through]
+        for n in steps: psql(db, file=f'/tmp/inc{n:03d}.sql', single=True)
+        last = max([36, *steps])
         assert psql(db, 'SELECT count(*)::text||max(sequence)::text FROM foundation.migration').stdout.strip() == f'{last}{last}'
         return fp7, psql(db, file='/tmp/fp.sql').stdout
     fps = {}
     suites = {'restricted-runtime':'restricted_runtime_postgres','enforcement':'enforcement_postgres','remediation':'remediation_postgres','settings-workflow':'settings_workflow_postgres'}
-    for t in suites: fps[t] = migrate('rel_'+t.replace('-','_'))   # all units first: the unit refuses pre-existing c10 members
+    # Q-E2 (056) holds the public api.enforce_effect (55000). tests/enforcement-postgres.mjs (B01 CP07, outside the CI allow-list) still
+    # expects the pre-056 permits, so it is rehearsed on the release ledger through 055 as the labelled B01 CP07 baseline, as in
+    # tests/postgres.py; every one of its paths is re-proved HELD on the full ledger by tests/b02-effect-basis-postgres.mjs.
+    through = {'enforcement': 55}
+    out['enforcement_ledger'] = '001-055 (B01 CP07 baseline; 056 re-proved by effect_basis_postgres)'
+    for t in suites: fps[t] = migrate('rel_'+t.replace('-','_'), through.get(t))   # all units first: the unit refuses pre-existing c10 members
     migrate('rel_isolation')   # M039 G1: the operational-shaped probe database (no provisioning role, no marker)
     fps['postgres'] = migrate('postgres')
     for t, key in suites.items():
