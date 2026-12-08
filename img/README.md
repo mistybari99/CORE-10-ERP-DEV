@@ -4,6 +4,20 @@ Branch: `img/workspace`. Created 2026-12-08 from the canonical branch `ccr-8b686
 Owner: MD ALAMIN (mistybari99). Lead of this workstream: one separate Claude Code session, the IMG Lead (not CLAUDE-B02-LEAD-01). Integration into the canonical
 branch: only CLAUDE-B02-LEAD-01, later.
 
+## 0. R2 branch (Owner instruction, 2026-12-08 19:54; MC04 ruling 2026-12-08 16:08)
+
+This is branch `img/workspace-r2`, created from `81905c1` (the sealed tip of `img/workspace`). For this one branch the Owner
+instruction of 2026-12-08 19:54 replaces the "only this branch" rule of §4:
+
+- Work only in `img/workspace-r2`, only under `img/`. `img/workspace` stays sealed at `81905c1` and is never changed.
+- Base: canonical `ccr-8b686ba2-vitt45` at `85d5005` (pure merge of PR #34; tree equals `0366943`, exact-head CI `48049831733`
+  succeeded), merged once, one direction only.
+- Purpose: apply MC04 Part B (MC-IMG-02/07/08/09/10/11/13/15 AMEND, Part B3 protected settings), so that at B09 admission only the
+  rebase and verification remain.
+- MC04 Part B is binding and ranks above this README. A verbatim copy is in `img/sources/mc04/MC04_2026-12-08_PART_B.md` (the source
+  document was read once through the Drive connector on the Owner's explicit instruction; full-document SHA-256 `33f99007…c92d`).
+- Still: no pull request, no merge into any other branch, no workflow, synthetic data only. All other §4 limits apply unchanged.
+
 ## 1. Why this branch exists (Owner instruction, 2026-12-08)
 
 The protected IMG part is built, corrected and tested here, separately. This branch has no connection with the canonical branch until
