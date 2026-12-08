@@ -377,6 +377,21 @@
       ],
       "note": "Local and synthetic only. Merged as PR #21 (e14dc96). Not applied to Protected DEV."
     },
+    "B02-PACKAGE-GATE-SUPPORT-TABLES": {
+      "scope": "tools/package_gate.py (one admission/exit lock for B03-B12 built from the pinned Master extract; a check only, admits nothing); support_tables register in governance/storage-sources.json (42 support tables, 22 marked for MC04 review; 47 and 24 after the five 049 entries added at integration with slice D, MC04 ruling D-1 2026-12-08) with tools/b02_gates.py check_support_tables; governance/B01.json status EXITED with its receipt",
+      "owner": "CLAUDE-B02-LEAD-01",
+      "approval": "Owner instructions 2026-12-07 (package gate, verbatim sha256 e98ca6e21dd2e7d971dc178bee80823f8759bfb96cd32cbf9b68f981123eddf0; support tables and B01 status, verbatim sha256 caf4854cf91ca353e7668ff1acc830fa97172af80714c6a4575ecc34d3554795)",
+      "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+      "write_set": [
+        "tools/package_gate.py",
+        "tools/b02_gates.py",
+        "governance/storage-sources.json",
+        "governance/B01.json",
+        "governance/B02.json",
+        ".github/workflows/b01.yml"
+      ],
+      "note": "No migration, no table, no rename, no deletion. CI allow-list: tools/package_gate.py was added with the package gate (Owner instruction e98ca6e2...); governance/storage-sources.json and governance/B01.json are named by the Owner instruction caf4854c.... Two independent reviews: round 1 (R1-R7) and round 2 (A2-A7, E2, E3, decision words, malformed input, support-check bypasses, TypeScript adapter writers) fixed failing-first in tools/package_gate.py self-test and the support self-test."
+    },
     "B02-M049-EVIDENCE-VERIFICATION-AUDIT": {
       "scope": "Slice D (migration 049): evidence receipts with authority decision, immutable deployment-owned release identity, verification and audit chain, H2 part; B-15 exact-release ActivateProfile",
       "owner": "CLAUDE-B02-LEAD-01",
@@ -418,7 +433,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Slice D (049, with the B-15 exact-release fix): independent review, CI at the exact head and merge (C10-DEC-0013). Package gate merge waits for the MC04 ruling on must-fix M1 (Owner 2026-12-07, P-5). Then B (050), E (052) and H (054) in parallel under the thread contracts K-1..K-7 (C10-DEC-0016); C (051), F (053), G (055) follow in number order.",
+  "next_ready_task": "Package gate merged (PR #23, 981a3be, MC04 ruling D-1). Thread contracts K-1..K-7 merge next; then B (050), E (052), H (054) in number order, each after the gate with its support tables registered and the support check passing (Owner 2026-12-08); C (051), F (053), G (055) follow in number order. B02 exit also requires pol.attribute_schema (G 055) and iam.enrolled_device (H 054) built and not HELD (b02_exit_required_foundations).",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -497,7 +512,18 @@
       "B": {
         "proposed_migration": "050",
         "content": "Business hierarchy",
-        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
+        "status": "INDEPENDENT_REVIEWED_INTEGRATION_PENDING_EXACT_HEAD_CI",
+        "migration": "migrations/050_business_hierarchy.sql",
+        "suite": "tests/b02-business-hierarchy-postgres.mjs",
+        "receipt": "business_hierarchy_postgres",
+        "k1_actions": {
+          "keys": ["ProvisionLegalEntity", "ProvisionBusiness", "ConfigureLocation", "TransitionBusinessLifecycle", "ProvisionBusinessHierarchy", "PublishLocalePolicy"],
+          "class": "non-monetary tenant actions; subject is a verified tenant member (api._require_verified_subject); authority through api._mint, except PublishLocalePolicy, which takes an APPROVE review of an APPROVED request (B-4) and refuses every review until slice E",
+          "grantable": "not inserted in iam.grantable_action (049 precedent), so not tenant-grantable yet and fail closed; registration comes with the first slice that needs them granted (B-SF-05)",
+          "work_class": "MANDATORY through the 046 five-argument reader (K-5); 054 registers them in sas.action_work_class"
+        },
+        "support_tables": "org.language_profile, org.location_custodian (both marked for MC04 review), org.business_lifecycle: registered in governance/storage-sources.json at integration; the support check refused exactly these three before the entries (Owner order 2026-12-08)",
+        "review": "Independent non-author review of ce10b89: GO, no must-fix; should-fix B-SF-01..08 recorded in the slice B register (Drive)"
       },
       "C": {
         "proposed_migration": "051",
@@ -507,7 +533,8 @@
       "D": {
         "proposed_migration": "049",
         "content": "Evidence, verification and audit chain",
-        "status": "IMPLEMENTED_LOCAL_PENDING_INDEPENDENT_REVIEW",
+        "status": "MERGED_SCOPED_COMPONENT",
+        "merge": "PR #22 merged at bd068d1 into ccr-8b686ba2-vitt45 after independent review and CI at the exact head; it merged before the package gate, against the order of MC04 ruling D-1 and C10-DEC-0016. The Owner kept it (no revert) and the deviation is disclosed to MC04 (Owner 2026-12-08)",
         "migration": "migrations/049_evidence_verification_audit.sql",
         "suite": "tests/b02-evidence-verification-postgres.mjs",
         "receipt": "evidence_verification_postgres",
@@ -3597,15 +3624,15 @@
     "design_rulings": "MC04 \"CORE10 MC04 rulings on Lead technical items | 2026-12-07 09:17\" (R-02..R-12, RT-1..RT-5); slices design to them; only a genuinely new question goes to Drive as a request",
     "threads": "at most 3 build threads at once and at most 2 reviewers (P-4); only the Lead merges, in migration-number order",
     "K-1": {
-      "rule": "Each new action key is added as a row of the interim action registry (048 iam.grantable_action / pol.action_subject_kind, MC04 R-03), never by changing a registry function. The thread hands the Lead each key with: monetary or not, tenant-grantable or platform-only, subject kind, work class.",
+      "rule": "Each new action key is added by its slice's migration as a new INSERTed row of the migration-time action registry iam.grantable_action (048; MC04 R-03 interim registry: written only by the migration owner, and its preserve_grantable_action trigger refuses UPDATE, DELETE and TRUNCATE, so a row is never changed and, action_key being its primary key, a classification cannot be re-entered either: changing one needs an MC04 ruling (open request Q-E1, 2026-12-08)), never by changing iam.grantable_action_check or another registry function. pol.action_subject_kind (032) is not that registry: it holds per-tenant runtime rows written by api.register_action (034), which iam.grantable_action_check compares against the registry (registry_drift). The thread hands the Lead each key with: subject kind (MONETARY or NONMONETARY), tenant-grantable or platform-only, handler function and its migration, SUPPORTED or HELD, first_owner_default, work class (K-5).",
       "owner": "Lead"
     },
     "K-2": {
-      "rule": "Every new table is a Master T/n or is first listed in governance/storage-sources.json support_tables with its owner slice and sole writer function; FK direction is fixed in the thread card (e.g. C role tables -> B scopes).",
+      "rule": "Every new table is a Master table (T/n of the CP0025 table design) or a support table registered in the support_tables.tables section of governance/storage-sources.json (one record per table: migration and line, purpose, master_basis, package, writers and sole_writer, synthetic_or_test_only, tests; checked by tools/b02_gates.py check_support_tables). That section and its check come with the package gate branch (claude/b02-package-gate) and are not merged on this branch yet: until they merge, a thread lists each new support table in its handoff with those fields and its owner slice, and the Lead registers it at integration. FK direction is fixed in the thread card (e.g. C role tables -> B scopes).",
       "owner": "Lead"
     },
     "K-3": {
-      "rule": "A migration from 049 on may CREATE OR REPLACE, ALTER, DROP, COMMENT ON, GRANT or REVOKE on a function created in an earlier migration only when that function is listed for its own slice below. One owner per function. A later slice that needs another slice's behaviour calls that owner's helper. Checked by tools/b02_gates.py check_function_ownership on every receipt validation.",
+      "rule": "A migration from 049 on may CREATE OR REPLACE, ALTER (RENAME TO and SET SCHEMA count for the old and the new name), DROP, COMMENT ON, SECURITY LABEL ON, GRANT or REVOKE on a function created in an earlier migration only when that function is listed for its own slice below; every name of a comma list counts, and a bare name counts for that name in every schema. A DO block, a function body or any statement whose code or literals hold function DDL (EXECUTE format(...) loops included) may name, in its literals, only functions created in the same migration or listed for its slice, and selects from pg_proc only with proname = 'name' or proname IN ('name', ...) (no LIKE, ILIKE, SIMILAR, regular expression, NOT, <> or missing name list). Refused outright: ON ALL FUNCTIONS IN SCHEMA, ALTER DEFAULT PRIVILEGES on functions, DROP or ALTER ... CASCADE, DROP OWNED, REASSIGN OWNED, ALTER EXTENSION ... ADD/DROP FUNCTION, ALTER SCHEMA ... RENAME, direct writes to pg_catalog, U& identifiers. SQL comments are removed before matching (never inside literals or quoted identifiers). One owner per function. A later slice that needs another slice's behaviour calls that owner's helper. Checked twice on every receipt validation: statically by tools/b02_gates.py check_function_ownership, and at run time by tests/postgres.py function_ownership (a clean database; each migration from 049 on applied by itself between two pg_proc snapshots of every non-system function: OID, md5(prosrc), probin, owner, ACL, config, SECURITY DEFINER, volatility, comment, full definition); the receipt section function_ownership must list exactly the migrations from 049 on with no violation.",
       "migrations": {
         "049": "D",
         "050": "B",
@@ -3662,10 +3689,10 @@
       }
     },
     "K-4": {
-      "rule": "Lock order: (1) tenant row, (2) tenant authority graph lock (048, R-04), (3) scope locks TENANT -> ENTITY -> BUSINESS -> LOCATION/SITE by ascending id (incl. 038 org.lock_business_scopes), (4) resource admission (H), (5) request/review/evidence domain advisory lock (tenant + id), (6) last the audit chain lock aud.audit_record:<tenant> (049). Each suite has a concurrency test for its own writers; R-04: unproven lock method keeps graph writers HELD."
+      "rule": "Lock order, as 034-049 take their locks (checked against 038, 042, 044, 045, 046, 047, 048, 049): (1) the tenant authority barrier authority|<tenant> (034/036; the same key is 048's R-04 authority graph lock): EXCLUSIVE through pol.take_authority_barrier as the FIRST lock of a writer that changes authority, policy, support or tenant state (036 publication and withdrawal, 042 site pause/close and support revocation, 045 suspend/resume, 047, 048 graph writers); SHARED through api._prove inside api._mint for every other tenant writer, at its authority proof (044 platform writers act on no tenant authority graph and take no barrier). Only a lock on a tenant that does not exist yet may come before it: 044/048 provisioning takes sas.independent_provisioning:<tenant>, then the exclusive barrier. (2) the command's own idempotency-key lock (<domain>:<tenant>:<key>: 038 org.site and sas.support_grant, 042 sas.support_revocation, 044 sas.subscription_transition, 049 aud.record_evidence, aud.verification_independence_setting.key, aud.verification_case, aud.discrepancy_resolution), or the per-object lifecycle lock its replay check reads under (038/042 org.site_lifecycle:<tenant>:<site>, 045 sas.tenant_lifecycle:<tenant>): after the authority proof; an idempotency-key lock (not a per-object lifecycle lock, which stays before the scope locks as 042 org.site_lifecycle does) may also come after the scope locks of step 4, because an idempotency key is unique to one command and no other writer waits on it (038 create_site takes org.site, then the business scope lock; 050 and 046 set_resource_mode take scope or project locks first). It must come before step 5. (3) tenant-level locks: the subscription lock sas.platform_subscription:<tenant> (044, 045), then the tenant row sas.tenant FOR UPDATE (045:387 'authority barrier, then the subscription lock, then the tenant row'). (4) scope locks, coarse to fine: ENTITY -> BUSINESS (038 org.lock_business_scopes, also taken by the 038 scope trigger) -> SITE/LOCATION, ascending id within a level. (5) the object's domain locks and rows (049: evidence tuple; independence setting by work kind; discrepancy, then its corrections in array order; activation plan row FOR UPDATE, then pro.business_activation, then the current ACTIVE plan, then capability assignments). (6) last, the audit chain lock aud.audit_record:<tenant> (049 api._append_audit and its trigger); nothing is locked after it. Resource admission (K-5): the 046 five-argument reader takes no lock and runs after the authority proof and before the first effect; the 054 one-argument sas.resource_admission(action) takes, for MANDATORY or OPTIONAL work on a bound project, the SHARED sas.resource_policy and project evaluation locks, so it runs after step 1 and before step 2. 046's own platform writers (no tenant) take sas.resource_policy (exclusive for a policy change, shared otherwise) first, then their key and project locks (046 section 7). Each suite has a concurrency test for its own writers; R-04: an unproven lock method keeps graph writers HELD."
     },
     "K-5": {
-      "rule": "Resource admission: every new writer calls sas.resource_admission after the authority check and before any effect, with its work class from the K-1 list. H owns the registry and its own share of existing writers only."
+      "rule": "Resource admission. Nothing before 050 calls sas.resource_admission; the 049 writers are exempt (merged before this contract). Slices merging before 054 (050 B, 051 C, 052 E, 053 F) call the 046 reader sas.resource_admission(environment, provider, project_ref, work_class, at) with work class MANDATORY after the authority check and before any effect, and refuse a HELD result (55000). 054 (H) adds the per-action work-class registry sas.action_work_class (rows INSERTed, never updated) and the one-argument sas.resource_admission(p_action text) RETURNS text (the five-argument reader is unchanged), and registers the work classes of the earlier slices' actions; 055 and later call the one-argument form with their registered action. H owns the registry, the one-argument form and its own share of the existing writers only."
     },
     "K-6": {
       "rule": "web/locales.json is Lead-owned. Key prefixes: b02.business.* (B), b02.scope.* (C), b02.request.* (E), b02.capability.* (F), b02.guard.* (H), b02.config.* (G). Each key comes with BN, ENG_BNG and EN text in the handoff; the existing language system is unchanged."
@@ -3675,5 +3702,35 @@
     },
     "preflight": "Before any review: the thread (or the Lead) runs the CI allow-list check, applies the migrations on the Supabase image as the non-superuser postgres role (deploy/release-check.py database part) and runs its suite; review starts only on a head that passes these.",
     "handoff": "A thread commits only its migration and its suite; shared files (tests/postgres.py, tools/b02_gates.py, fixture, b01.yml, governance, docs, web/locales.json) come as an integration patch the Lead applies."
+  },
+  "b02_exit_required_foundations": {
+    "record": "Owner instruction 2026-12-08 (B03 foundations), recorded verbatim by the Lead (sha256 e3992eeb2b3620d73995cdd2ebb002d58e21edb2cba4716ab06fa9f9516470f3 of the UTF-8 text without a trailing newline)",
+    "owner_verbatim": "B03-এর ভিত হিসেবে দুটো table B02-তেই তৈরি হতে হবে, B02 exit-এ এদের কোনোটা HELD থাকতে পারবে না: pol.attribute_schema (G, 055) আর iam.enrolled_device (H, 054)। এই দুটোকে B02 exit-এর আবশ্যিক শর্ত হিসেবে governance-এ লিখে রাখো। বিস্তারিত Drive-এ: \"CORE10 B03 plan draft — Claude analyst input (not a decision) | 2026-12-08 05:55 Asia/Dhaka\"। এখন B02-এর কাজ থামাবে না; B03-এর পূর্ণ পরিকল্পনা পরে, C/F/G চলার সময় বানাবে। Protected DEV, deploy, B03 admission, আসল root, টাকা খরচ, credential বা schedule — কোনোটাই নয়।",
+    "source": "Drive: CORE10 B03 plan draft — Claude analyst input (not a decision) | 2026-12-08 05:55 Asia/Dhaka (doc 1Mzw57SHUJxgMJzFRZfoVMXTiIm8X-e9twclctM3bjXc), entry condition E-2",
+    "rule": "B02 cannot exit (package_exit stays false and the package gate B02:exit is not claimed) unless each table below is created by a merged B02 migration, with its writer built and tested on the real-PostgreSQL suite, and neither the table nor its writer is HELD, DEFERRED_WITH_REASON or a placeholder. A HELD branch inside a writer that leaves the table creatable and writable for its admitted cases does not meet this; any HELD part of these tables or writers needs a new Owner decision before B02 exit.",
+    "tables": [
+      {
+        "table": "pol.attribute_schema",
+        "slice": "G",
+        "migration": "055",
+        "command": "DefineAttribute (C/11; FND-B02-24, milestone G, source gap POL FG-09)",
+        "b03_consumers": [
+          "mdm.attribute_version",
+          "mdm.party_initial_attribute_value"
+        ],
+        "state_2026_12_08": "NOT_STARTED (G follows C 051 and F 053 in number order)"
+      },
+      {
+        "table": "iam.enrolled_device",
+        "slice": "H",
+        "migration": "054",
+        "command": "EnrollDevice, RevokeDevice, RevalidateDevice (api.enroll_device, api.revoke_device, api.revalidate_device; AP-02, C10-DEC-0015)",
+        "b03_consumers": [
+          "ops.offline_envelope"
+        ],
+        "state_2026_12_08": "IMPLEMENTED on claude/b02-slice-h (054 line 155), independent review GO; merges after the package gate in number order"
+      }
+    ],
+    "not_authorized": "This record admits nothing: no B03 admission, Build GO, migration number for B03, Protected DEV, deploy, real root, paid resource, credential or schedule. The full B03 plan is prepared later, while C, F and G run (Owner 2026-12-08)."
   }
 }

@@ -240,6 +240,516 @@
    "RR": "REVERSIBLE"
   }
  },
+ "business_hierarchy_postgres": {
+  "audit": {
+   "actions": [
+    "ConfigureLocation",
+    "ProvisionBusiness",
+    "ProvisionBusinessHierarchy",
+    "ProvisionLegalEntity",
+    "PublishLocalePolicy",
+    "TransitionBusinessLifecycle"
+   ],
+   "chain_A": {
+    "first_broken_seq": null,
+    "ok": true
+   },
+   "chain_B": {
+    "first_broken_seq": null,
+    "ok": true
+   },
+   "one_per_receipt": null
+  },
+  "business": {
+   "business_has_no_currency_column": 0,
+   "counts": {
+    "businesses": 1,
+    "policies": 1
+   },
+   "created": {
+    "assoc": true,
+    "locale": true,
+    "replayed": false,
+    "scope": true
+   },
+   "currency_absent": "55000:HELD: NEEDS_INFORMATION base_currency",
+   "currency_not_entity": "23514:business_currency_not_entity_currency",
+   "entity_other_tenant": "23503:business_entity_not_current_in_tenant",
+   "entity_unknown": "23503:business_entity_not_current_in_tenant",
+   "locale_absent": "55000:HELD: NEEDS_INFORMATION locale",
+   "locale_unknown": "23514:locale_profile_unknown",
+   "name_invalid": "23514:business_request_invalid",
+   "no_grant": "42501:authority held",
+   "profile_not_ready": "23503:business_profile_not_ready",
+   "profile_unknown": "23503:business_profile_not_ready",
+   "replay": true,
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "second": {
+    "currency": "XTT",
+    "jurisdiction": "XJ-OTHER",
+    "language_profile_key": "ENG_BNG",
+    "locale": "bn-BD"
+   },
+   "stored": {
+    "action_key": "ProvisionBusiness",
+    "assoc_entity": true,
+    "assoc_open": true,
+    "change_mode": "BOOTSTRAP",
+    "contract_version": "0.4-semantic-audit-candidate",
+    "currency": "XTS",
+    "current": true,
+    "fallback_profile_keys": [
+     "EN",
+     "BN"
+    ],
+    "jurisdiction": "XJ-SYNTH",
+    "language_profile_key": "BN",
+    "locale": "bn-BD",
+    "lp_scope": true,
+    "lp_version": "1",
+    "manifest": true,
+    "name": "Synthetic Business",
+    "no_review": true,
+    "scope_entity": true,
+    "scope_kind": "BUSINESS",
+    "setup_key": "bz-1",
+    "state": "ACTIVE",
+    "timezone": "Asia/Dhaka",
+    "version": "1"
+   },
+   "timezone_absent": "55000:HELD: NEEDS_INFORMATION timezone",
+   "timezone_unknown": "23514:timezone_unknown"
+  },
+  "concurrency": {
+   "audit_chain": {
+    "first_broken_seq": null,
+    "ok": true
+   },
+   "business": [
+    "OK",
+    "REPLAYED"
+   ],
+   "business_rows": 1,
+   "hierarchy": [
+    "OK",
+    "REPLAYED"
+   ],
+   "hierarchy_rows": 1,
+   "legal_entity": [
+    "OK",
+    "REPLAYED"
+   ],
+   "legal_entity_rows": 1,
+   "lifecycle": [
+    "23514:business_version_conflict",
+    "OK"
+   ],
+   "lifecycle_rows": 1,
+   "locale": [
+    "23514:locale_policy_version_conflict",
+    "OK"
+   ],
+   "locale_versions": 1,
+   "location": [
+    "23505:location_code_already_used",
+    "OK"
+   ],
+   "location_rows": 1
+  },
+  "fixture": {
+   "review": "real"
+  },
+  "h2": {
+   "business_other_tenant_entity": "23503:business_entity_not_current_in_tenant",
+   "context_after_call": "caller-value",
+   "definer_business_other_tenant": 0,
+   "definer_context_A_own": {
+    "business_lifecycle": 4,
+    "hierarchy_setup_receipt": 2,
+    "locale_policy": 9,
+    "location": 9,
+    "location_custodian": 1
+   },
+   "definer_context_B": {
+    "business_lifecycle": 0,
+    "hierarchy_setup_receipt": 0,
+    "locale_policy": 0,
+    "location": 0,
+    "location_custodian": 0
+   },
+   "definer_entity_scope_other_tenant": "42501:new row violates row-level security policy for table \"scope_registry\"",
+   "definer_insert_A_under_B": "invisible",
+   "definer_no_context": {
+    "business_lifecycle": 0,
+    "hierarchy_setup_receipt": 0,
+    "locale_policy": 0,
+    "location": 0,
+    "location_custodian": 0
+   },
+   "definer_tenant_scope": "42501:new row violates row-level security policy for table \"scope_registry\"",
+   "lifecycle_other_tenant_business": "23503:business_not_in_tenant",
+   "locale_other_tenant_scope": "23503:locale_policy_scope_not_current_business",
+   "location_other_tenant_parent": "23503:location_parent_not_in_site",
+   "preset_context": "23503:location_site_not_active_in_tenant"
+  },
+  "hierarchy": {
+   "created": {
+    "businesses": 1,
+    "locations": 2,
+    "replayed": false,
+    "sites": 1
+   },
+   "cycle": "23514:hierarchy_location_cycle",
+   "digest_mismatch": "23514:hierarchy_preflight_digest_mismatch",
+   "duplicate_location_code": "23514:hierarchy_request_invalid: businesses[0].sites[0].locations[1].location_code",
+   "fault_after_site": {
+    "businesses": 0,
+    "receipts": 0,
+    "refusal": "P0001:injected fault after site insert",
+    "sites": 0
+   },
+   "forged_manifest": "23514:new row for relation \"hierarchy_setup_receipt\" violates check constraint \"hierarchy_manifest_digest_matches\"",
+   "locale_absent": "55000:HELD: NEEDS_INFORMATION businesses[0].locale",
+   "manifest_matches_rows": true,
+   "new_entity_intent": "55000:HELD: a new legal entity intent is not supported here; provision the legal entity first (ProvisionLegalEntity)",
+   "no_grant": "42501:authority held",
+   "nothing_written": {
+    "receipts": 0,
+    "sites": 0
+   },
+   "preflight": {
+    "business_count": 1,
+    "location_count": 2,
+    "site_count": 1
+   },
+   "preflight_no_grant": "42501:authority held",
+   "preflight_order_independent": true,
+   "profile_not_ready": "23503:business_profile_not_ready",
+   "receipt_update": "23514:hierarchy_setup_receipt identity is immutable",
+   "replay": true,
+   "same_intent_other_actor": "23505:hierarchy_intent_already_provisioned",
+   "same_intent_other_key": {
+    "replayed": true,
+    "same": true
+   },
+   "same_key_other_intent": "23505:idempotency_key_reused_with_different_payload",
+   "self_parent": "23514:hierarchy_location_cycle",
+   "site_code_used": "23505:hierarchy_site_code_already_used",
+   "site_kind_absent": "55000:HELD: NEEDS_INFORMATION businesses[0].sites[0].site_kind",
+   "stored": {
+    "audits": 1,
+    "entity": true,
+    "intent": true,
+    "locale": "ENG_BNG:Asia/Dhaka:XTS:XJ-SYNTH",
+    "manifest_hash": true,
+    "nb": 1,
+    "receipts": 1,
+    "ref_held": true,
+    "scopes": 4,
+    "tree": [
+     "H-BIN<H-ROOM",
+     "H-ROOM<-"
+    ]
+   },
+   "timezone_absent": "55000:HELD: NEEDS_INFORMATION businesses[0].timezone",
+   "unknown_entity": "55000:HELD: the hierarchy entity is not a current legal entity of this tenant",
+   "unknown_parent_code": "23514:hierarchy_request_invalid: businesses[0].sites[0].locations[0].parent_location_code",
+   "unknown_property": "23514:hierarchy_request_invalid: tenant_hint"
+  },
+  "language": {
+   "delete": "23514:language_profile identity is immutable",
+   "digest_matches": true,
+   "profiles": [
+    "BN:bn:bn-BD:latn:b02-language-2",
+    "EN:en:en:latn:b02-language-2",
+    "ENG_BNG:bn:bn-BD:latn:b02-language-2"
+   ],
+   "terminology": [
+    "900e2343b3e99f1e67118ff2ace6b3b861a30759a589f54514596ba081e81c16"
+   ],
+   "update": "23514:language_profile identity is immutable",
+   "wrong_digest": "23514:new row for relation \"language_profile\" violates check constraint \"language_profile_manifest_matches\""
+  },
+  "legal_entity": {
+   "created": {
+    "audit": true,
+    "replayed": false,
+    "scope": true
+   },
+   "currency_absent": "55000:HELD: NEEDS_INFORMATION base_currency",
+   "currency_invalid": "23514:legal_entity_request_invalid",
+   "foreign_evidence": "23503:evidence_reference_not_in_tenant",
+   "foreign_scope": "42501:authority held",
+   "future": "23514:effective_time_not_live",
+   "jurisdiction_absent": "55000:HELD: NEEDS_INFORMATION jurisdiction_key",
+   "key_invalid": "23514:legal_entity_request_invalid",
+   "name_absent": "23514:legal_entity_request_invalid",
+   "no_grant": "42501:authority held",
+   "non_member": "42501:authority held",
+   "not_live": "23514:effective_time_not_live",
+   "nothing_written_on_refusal": 1,
+   "owner_registration_insert": "42501:new row violates row-level security policy for table \"legal_entity\"",
+   "registration_held": "55000:HELD: R-06 legal registration number rules are not decided; registration_ref must be absent",
+   "replay": {
+    "audit": true,
+    "replayed": true,
+    "scope": true
+   },
+   "replay_same_entity": true,
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "stored": {
+    "action_key": "ProvisionLegalEntity",
+    "audits": 1,
+    "base_currency": "XTS",
+    "contract_version": "0.4-semantic-audit-candidate",
+    "current": true,
+    "ev": true,
+    "idempotency_key": "le-1",
+    "jurisdiction_key": "XJ-SYNTH",
+    "legal_name": "Synthetic Legal Name",
+    "open": true,
+    "registration_ref": null,
+    "rstate": "RECORDED",
+    "same_from": true,
+    "scope_kind": "ENTITY",
+    "setup_key": "le-1",
+    "state": "ACTIVE"
+   }
+  },
+  "lifecycle": {
+   "archive": {
+    "replayed": false,
+    "state": "ARCHIVED",
+    "version": "4"
+   },
+   "archive_with_site": "23514:business_archive_requires_closed_sites",
+   "archived_scope_ended": true,
+   "definer_state_without_history": "42501:new row violates row-level security policy for table \"business\"",
+   "duplicate_reconciliation": "23514:business_lifecycle_request_invalid",
+   "foreign_business": "23503:business_not_in_tenant",
+   "foreign_review": "23503:evidence_reference_not_in_tenant",
+   "history": "PAUSE:ACTIVE>PAUSED:2,RESUME:PAUSED>ACTIVE:3,ARCHIVE:ACTIVE>ARCHIVED:4",
+   "history_delete": "23514:business_lifecycle identity is immutable",
+   "history_update": "23514:business_lifecycle identity is immutable",
+   "invalid_transition": "23514:business_lifecycle_request_invalid",
+   "no_grant": "42501:authority held",
+   "no_reconciliation": "23514:business_lifecycle_request_invalid",
+   "other_business_untouched": "ACTIVE:1",
+   "pause": {
+    "replayed": false,
+    "state": "PAUSED",
+    "version": "2"
+   },
+   "pause_again": "23514:business_state_does_not_allow_pause",
+   "pause_replay": {
+    "replayed": true,
+    "state": "PAUSED",
+    "version": "2"
+   },
+   "paused_scope_not_current": true,
+   "reason_absent": "23514:business_lifecycle_request_invalid",
+   "resume": {
+    "replayed": false,
+    "state": "ACTIVE",
+    "version": "3"
+   },
+   "resume_active": "23514:business_state_does_not_allow_resume",
+   "resume_archived": "23514:business_state_does_not_allow_resume",
+   "site_under_paused": "23503:site_business_not_active_in_tenant",
+   "stale": "23514:business_version_conflict"
+  },
+  "locale": {
+   "chain_linked": true,
+   "delete": "23514:locale_policy identity is immutable",
+   "final_version": 3,
+   "forge_currency": "23514:locale_policy_legal_basis_mismatch",
+   "forge_fork": "23514:locale_policy_chain_mismatch",
+   "forge_jurisdiction": "23514:locale_policy_legal_basis_mismatch",
+   "forge_retroactive": "23514:locale_policy_not_prospective",
+   "forge_two_fields": "23514:locale_policy_mode_changes_other_field",
+   "forge_without_review": "23514:new row for relation \"locale_policy\" violates check constraint \"locale_policy_change_reviewed\"",
+   "forge_wrong_entity": "23514:locale_policy_scope_mismatch",
+   "history": "1:BOOTSTRAP:BN:Asia/Dhaka:XTS:XJ-SYNTH,2:DISPLAY_LOCALE:EN:Asia/Dhaka:XTS:XJ-SYNTH,3:BUSINESS_TIMEZONE:EN:UTC:XTS:XJ-SYNTH",
+   "initial": {
+    "change_mode": "BOOTSTRAP",
+    "currency": "XTS",
+    "has_prior": false,
+    "jurisdiction": "XJ-SYNTH",
+    "language_profile_key": "BN",
+    "locale": "bn-BD",
+    "reviewed": false,
+    "timezone": "Asia/Dhaka",
+    "version": "1"
+   },
+   "locale_missing": "23514:locale_policy_request_invalid",
+   "locale_only": {
+    "replayed": false,
+    "version": 2
+   },
+   "locale_only_head": {
+    "change_mode": "DISPLAY_LOCALE",
+    "currency": "XTS",
+    "has_prior": true,
+    "jurisdiction": "XJ-SYNTH",
+    "language_profile_key": "EN",
+    "locale": "en",
+    "reviewed": true,
+    "timezone": "Asia/Dhaka",
+    "version": "2"
+   },
+   "locale_only_invariant": {
+    "business": true,
+    "entity": true,
+    "first": true
+   },
+   "locale_unknown": "23514:locale_profile_unknown",
+   "locale_with_timezone": "23514:locale_policy_request_invalid",
+   "mode_invalid": "23514:locale_policy_request_invalid",
+   "no_grant": "42501:authority held",
+   "public_writer_positive_path": "NOT_RUN: PublishLocalePolicy approval requests open in slice E",
+   "replay": true,
+   "review_missing": "23514:locale_policy_request_invalid",
+   "review_other_action": "42501:locale_policy_review_not_an_approval_of_this_change",
+   "review_unknown": "23503:locale_policy_review_not_in_tenant",
+   "scope_not_business": "23503:locale_policy_scope_not_current_business",
+   "scope_other_tenant": "23503:locale_policy_scope_not_current_business",
+   "stale": "23514:locale_policy_version_conflict",
+   "timezone_missing": "23514:locale_policy_request_invalid",
+   "timezone_only": {
+    "replayed": false,
+    "version": 3
+   },
+   "timezone_only_head": {
+    "change_mode": "BUSINESS_TIMEZONE",
+    "currency": "XTS",
+    "has_prior": true,
+    "jurisdiction": "XJ-SYNTH",
+    "language_profile_key": "EN",
+    "locale": "en",
+    "reviewed": true,
+    "timezone": "UTC",
+    "version": "3"
+   },
+   "timezone_only_invariant": {
+    "business": true,
+    "entity": true,
+    "first": true
+   },
+   "timezone_unknown": "23514:timezone_unknown",
+   "timezone_with_locale": "23514:locale_policy_request_invalid",
+   "unchanged": "23514:locale_policy_unchanged",
+   "update": "23514:locale_policy identity is immutable"
+  },
+  "location": {
+   "cap": {
+    "n": 3,
+    "ok": true
+   },
+   "child": {
+    "custodian": null,
+    "replayed": false
+   },
+   "code_invalid": "23514:location_request_invalid",
+   "code_reused": "23505:location_code_already_used",
+   "custodian_grants": 0,
+   "custodian_link": {
+    "state": "ACTIVE",
+    "via_membership": true,
+    "who": true
+   },
+   "custodian_not_member": "23514:location_custodian_not_current_member",
+   "custodian_other_tenant": "23514:location_custodian_not_current_member",
+   "custodian_unknown": "23514:location_custodian_not_current_member",
+   "delete": "23514:location identity is immutable",
+   "kind_absent": "23514:location_request_invalid",
+   "no_grant": "42501:authority held",
+   "own_parent": "23514:new row for relation \"location\" violates check constraint \"location_not_own_parent\"",
+   "parent_other_site": "23503:location_parent_not_in_site",
+   "parent_unknown": "23503:location_parent_not_in_site",
+   "replay": true,
+   "retarget_parent": "23514:location identity is immutable",
+   "root": {
+    "custodian": true,
+    "replayed": false,
+    "scope": true
+   },
+   "same_code_other_site": false,
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "scope_outside_site": "23514:location_scope_outside_site_scope",
+   "scope_shape": "23514:new row for relation \"scope_registry\" violates check constraint \"tenant_entity_business_site_location_shape\"",
+   "scope_wrong_site": "23503:insert or update on table \"scope_registry\" violates foreign key constraint \"scope_location_fk\"",
+   "scopes": [
+    "L-BIN-1:LOCATION:true:true:true",
+    "L-ROOT:LOCATION:true:true:true",
+    "L-SHELF-1:LOCATION:true:true:true"
+   ],
+   "site_other_tenant": "23503:location_site_not_active_in_tenant",
+   "site_unknown": "23503:location_site_not_active_in_tenant"
+  },
+  "read_committed": {
+   "business_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "entity_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "hierarchy_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "lifecycle_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "locale_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "location_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
+  },
+  "roles": {
+   "admission_before_effects": 9,
+   "c10_app_reader": {
+    "internal": 0,
+    "public_functions": 0,
+    "tables": 0
+   },
+   "c10_app_writer": {
+    "internal": 0,
+    "public_functions": 7,
+    "tables": 0
+   },
+   "definer_scope_policies": [
+    "c10_definer_end_business_scope:UPDATE",
+    "c10_definer_end_location_scope:UPDATE",
+    "c10_definer_end_site_scope:UPDATE",
+    "c10_definer_insert_org_scope:INSERT",
+    "c10_definer_insert_site_scope:INSERT",
+    "c10_definer_select:SELECT"
+   ],
+   "forced_rls": 6,
+   "functions_present": 12,
+   "graph_lock_first": [
+    "configure_location",
+    "provision_business",
+    "provision_business_hierarchy",
+    "provision_legal_entity",
+    "transition_business_lifecycle"
+   ],
+   "guard_order": 6,
+   "internal_definer_owned_pinned_invoker": 3,
+   "no_custom_set_clause": 0,
+   "public_execute": 0,
+   "scope_constraints": [
+    "business_scope_coverage",
+    "location_scope_no_overlap",
+    "scope_location_fk",
+    "scope_registry_scope_kind_check",
+    "tenant_entity_business_site_location_shape"
+   ],
+   "security_definer_outside_api": [
+    "pol.require_enforcement_current",
+    "pol.require_settings_audit",
+    "pol.require_settings_audit_matches"
+   ],
+   "tables_present": 6,
+   "tenant_scoped_policies": 5,
+   "unscoped_new_policies": [
+    "language_profile:SELECT"
+   ],
+   "writer_calls_internal": "42501:permission denied for function _publish_locale",
+   "writer_context_reset": 6,
+   "writer_reads_table": "42501:permission denied for schema org",
+   "writers_definer_owned_pinned": 7
+  }
+ },
  "commercial_lifecycle_postgres": {
   "api_functions_owned_by_definer": 17,
   "app_writer_executable": "issue_platform_invoice,provision_independent_tenant,publish_platform_plan,record_platform_settlement,renew_platform_subscription,review_platform_command,transition_activation_lane,transition_platform_subscription",
@@ -1154,6 +1664,18 @@
   "verified_subject": {
    "compatibility_stage": true,
    "guard_first": 4
+  }
+ },
+ "function_ownership": {
+  "checked_migrations": [
+   "049_evidence_verification_audit.sql"
+  ],
+  "violations": [],
+  "changed": {
+   "049_evidence_verification_audit.sql": [
+    "api.activate_profile(p_subject text, p_tenant uuid, p_scope uuid, p_activation_plan_id uuid, p_preview_hash text, p_proof_ids uuid[], p_effective_from timestamp with time zone, p_supersede_review_id uuid, p_supersede_policy_version_id uuid, p_disposition_plan_id uuid)",
+    "pro.require_plan_progression()"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
