@@ -3660,7 +3660,7 @@
       "owner": "Lead"
     },
     "K-3": {
-      "rule": "A migration from 049 on may CREATE OR REPLACE, ALTER (RENAME TO and SET SCHEMA count for the old and the new name), DROP, COMMENT ON, SECURITY LABEL ON, GRANT or REVOKE on a function created in an earlier migration only when that function is listed for its own slice below; every name of a comma list counts, and a bare name counts for that name in every schema. A DO block, a function body or any statement whose code or literals hold function DDL (EXECUTE format(...) loops included) may name, in its literals, only functions created in the same migration or listed for its slice, and selects from pg_proc only with proname = 'name' or proname IN ('name', ...) (no LIKE, ILIKE, SIMILAR, regular expression, NOT, <> or missing name list). Refused outright: ON ALL FUNCTIONS IN SCHEMA, ALTER DEFAULT PRIVILEGES on functions, DROP or ALTER ... CASCADE, DROP OWNED, REASSIGN OWNED, ALTER EXTENSION ... ADD/DROP FUNCTION, ALTER SCHEMA ... RENAME, direct writes to pg_catalog, U& identifiers. SQL comments are removed before matching (never inside literals or quoted identifiers). One owner per function. A later slice that needs another slice's behaviour calls that owner's helper. Checked twice on every receipt validation: statically by tools/b02_gates.py check_function_ownership, and at run time by tests/postgres.py function_ownership (a clean database; each migration from 049 on applied by itself between two pg_proc snapshots of every non-system function: OID, md5(prosrc), probin, owner, ACL, config, SECURITY DEFINER, volatility, comment, full definition); the receipt section function_ownership must list exactly the migrations from 049 on with no violation.",
+      "rule": "A migration from 049 on may CREATE OR REPLACE, ALTER (RENAME TO and SET SCHEMA count for the old and the new name), DROP, COMMENT ON, SECURITY LABEL ON, GRANT or REVOKE on a function created in an earlier migration only when that function is listed for its own slice below; every name of a comma list counts, and a bare name counts for that name in every schema. A DO block, a function body or any statement whose code or literals hold function DDL (EXECUTE format(...) loops included) may name, in its literals, only functions created in the same migration or listed for its slice, and selects from pg_proc only with proname = 'name' or proname IN ('name', ...) (no LIKE, ILIKE, SIMILAR, regular expression, NOT, <> or missing name list). Refused outright: ON ALL FUNCTIONS IN SCHEMA, ALTER DEFAULT PRIVILEGES on functions, DROP or ALTER ... CASCADE, DROP OWNED, REASSIGN OWNED, ALTER EXTENSION ... ADD/DROP FUNCTION, ALTER SCHEMA ... RENAME, direct writes to pg_catalog, U& identifiers. SQL comments are removed before matching (never inside literals or quoted identifiers). One owner per function. A later slice that needs another slice's behaviour calls that owner's helper. Checked twice on every receipt validation: statically by tools/b02_gates.py check_function_ownership, and at run time by tests/postgres.py function_ownership (a clean database; each migration from 049 on applied by itself between two pg_proc snapshots of every non-system function: OID, md5(prosrc), probin, owner, ACL, config, SECURITY DEFINER, volatility, comment, full definition); the receipt section function_ownership must list exactly the migrations from 049 on with no violation. A function listed for two slices is refused unless K-3.handover names it with exactly those two slices, the earlier one first, and a reason (Lead amendment 2026-12-08, after the earlier slice merged).",
       "migrations": {
         "049": "D",
         "050": "B",
@@ -3669,6 +3669,13 @@
         "053": "F",
         "054": "H",
         "055": "G"
+      },
+      "handover": {
+        "pol.require_native_request": {
+          "from": "E",
+          "to": "F",
+          "reason": "Lead amendment 2026-12-08: E (052) merged first (PR #27, a02ab6a); slice F (053) continues the same function in number order for FND-B02-20 (RegisterRuleDefinition must not be forced to the APPROVAL family). A function keeps one owner otherwise; two owners are refused without this entry (tools/b02_gates.py _k3_owner_sets, self-test handover cases)."
+        }
       },
       "may_replace": {
         "D": [
@@ -3696,7 +3703,9 @@
         "F": [
           "iam.action_registration_state",
           "api.preview_activation",
-          "pro.preview_basis"
+          "pro.preview_basis",
+          "pol.require_native_definition",
+          "pol.require_native_request"
         ],
         "H": [
           "sas.resource_admission",

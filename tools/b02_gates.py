@@ -3942,14 +3942,7 @@ def check_function_ownership(gov, migrations):
         _k3_fail('may_replace values must be lists of schema.function names')
     if set(owners) - set(slices.values()):
         _k3_fail('may_replace names a slice that has no migration: ' + ', '.join(sorted(set(owners) - set(slices.values()))))
-    owner_of = {}
-    for s, names in owners.items():
-        for n in names:
-            if n != _k3_norm(n):
-                _k3_fail('%s lists %r: write it as schema.function in lower case' % (s, n))
-            if n in owner_of:
-                _k3_fail('%s is listed for two slices (%s, %s); a function has one owner' % (n, owner_of[n], s))
-            owner_of[n] = s
+    owner_of = _k3_owner_sets(k3)
     scans, first = {}, {}
     for num in sorted(migrations):
         found = {'creates': [], 'touches': [], 'renamed_to': [], 'refusals': [], 'units': []}
@@ -3971,9 +3964,13 @@ def check_function_ownership(gov, migrations):
         if s in slice_num:
             _k3_fail('slice %s has two migrations' % s)
         slice_num[s] = int(k)
-    for n, s in owner_of.items():
-        if s in slice_num and not (n in first and first[n] < slice_num[s]):
-            _k3_fail('%s is listed for slice %s but no earlier migration creates it' % (n, s))
+    for n, ss in owner_of.items():
+        for s in sorted(ss):
+            if s in slice_num and not (n in first and first[n] < slice_num[s]):
+                _k3_fail('%s is listed for slice %s but no earlier migration creates it' % (n, s))
+    for n, h in (k3.get('handover') or {}).items():
+        if not (h['from'] in slice_num and h['to'] in slice_num and slice_num[h['from']] < slice_num[h['to']]):
+            _k3_fail('handover of %s must go from an earlier slice to a later one (%s -> %s)' % (n, h['from'], h['to']))
 
     def resolve(name):
         """Every known function a name can mean: a bare name means public.name and that name in every schema."""
@@ -3989,7 +3986,7 @@ def check_function_ownership(gov, migrations):
         found = scans[num]
         if found['refusals']:
             _k3_fail('migration %03d (slice %s) %s' % (num, s, found['refusals'][0]))
-        ok = lambda n: first.get(n) == num or owner_of.get(n) == s
+        ok = lambda n: first.get(n) == num or s in owner_of.get(n, ())
         touched = {(n, 'touch') for name in found['creates'] + found['touches'] for n in resolve(name)}
         touched |= {(n, 'rename') for name in found['renamed_to'] for n in resolve(name)}
         for n, how in sorted(touched):
@@ -4014,9 +4011,33 @@ def check_function_ownership(gov, migrations):
     return True
 
 
+def _k3_owner_sets(k3):
+    """{function: set of slices}. A function has one owner slice; it may have two only through an explicit K-3.handover entry
+    {function: {from, to, reason}} naming exactly those two slices (Lead amendment 2026-12-08: the earlier slice merged first, the later
+    one continues the same function in number order; slice F FND-B02-20)."""
+    owners, hand = k3.get('may_replace'), k3.get('handover', {})
+    if not isinstance(hand, dict):
+        _k3_fail('handover must be an object')
+    owner_of = {}
+    for s, names in owners.items():
+        for n in names:
+            if n != _k3_norm(n):
+                _k3_fail('%s lists %r: write it as schema.function in lower case' % (s, n))
+            owner_of.setdefault(n, set()).add(s)
+    for n, h in hand.items():
+        if not (isinstance(h, dict) and set(h) == {'from', 'to', 'reason'} and all(isinstance(h[x], str) and h[x].strip() for x in h)):
+            _k3_fail('handover of %s must name from, to and a reason, nothing else' % n)
+        if owner_of.get(n) != {h['from'], h['to']} or h['from'] == h['to']:
+            _k3_fail('handover of %s must name exactly the two slices that list it (%s)' % (n, ', '.join(sorted(owner_of.get(n, ())))))
+    for n, ss in owner_of.items():
+        if len(ss) > 1 and n not in hand:
+            _k3_fail('%s is listed for two slices (%s); a function has one owner' % (n, ', '.join(sorted(ss))))
+    return owner_of
+
+
 def _k3_owners(gov):
     k3 = gov['thread_contracts']['K-3']
-    return k3['migrations'], {n: s for s, names in k3['may_replace'].items() for n in names}
+    return k3['migrations'], _k3_owner_sets(k3)
 
 
 EVENT_TRIGGER_KEY = '#event_triggers'  # pseudo key of the runtime snapshot: every event trigger; any change from 049 on is a violation
@@ -4030,8 +4051,8 @@ def function_ownership_changes(gov, migration, before, after):
     slices, owner_of = _k3_owners(gov)
     s = slices.get(migration[:3])
     changed = sorted(k for k in before if k != EVENT_TRIGGER_KEY and after.get(k) != before[k])
-    violations = ['%s (slice %s) changed %s%s' % (migration, s or '-', k, ', owned by ' + owner_of[k.split('(', 1)[0]] if k.split('(', 1)[0] in owner_of
-                  else ', listed for no slice') for k in changed if not s or owner_of.get(k.split('(', 1)[0]) != s]
+    violations = ['%s (slice %s) changed %s%s' % (migration, s or '-', k, ', owned by ' + '/'.join(sorted(owner_of[k.split('(', 1)[0]]))
+                  if k.split('(', 1)[0] in owner_of else ', listed for no slice') for k in changed if not s or s not in owner_of.get(k.split('(', 1)[0], ())]
     if before.get(EVENT_TRIGGER_KEY) != after.get(EVENT_TRIGGER_KEY):
         violations.append('%s (slice %s) created, changed or dropped an event trigger (round-2 review M1)' % (migration, s or '-'))
     return changed, violations
@@ -4055,7 +4076,7 @@ def check_function_ownership_receipt(entry, gov, migration_names):
     slices, owner_of = _k3_owners(gov)
     for m, keys in changed.items():
         for k in keys:
-            if not isinstance(k, str) or owner_of.get(k.split('(', 1)[0]) != slices.get(m[:3]):
+            if not isinstance(k, str) or slices.get(m[:3]) not in owner_of.get(k.split('(', 1)[0], ()):
                 fail('%s changed %r, which is not listed for its slice' % (m, k))
     return True
 
@@ -4068,7 +4089,7 @@ def _function_ownership_self_test(gov, migration_names):
     valid = {'checked_migrations': names, 'violations': [], 'changed': {names[0]: []}}
     check_function_ownership_receipt(valid, gov, migration_names)
     slices, owner_of = _k3_owners(gov)
-    other = next((n for n, s in sorted(owner_of.items()) if s != slices.get(names[0][:3])), None)
+    other = next((n for n, s in sorted(owner_of.items()) if slices.get(names[0][:3]) not in s), None)
     cases = {
         'missing': lambda e: e.clear(),
         'violation': lambda e: e['violations'].append(names[0] + ' (slice -) changed api.x(), listed for no slice'),
@@ -4217,9 +4238,30 @@ def _k3_self_test():
         'section_missing': lambda k: k.clear(),
         'not_a_list': lambda k: k['may_replace'].__setitem__('B', 'api.old_b'),
     }
+    # Lead amendment 2026-12-08 (slice F, FND-B02-20): a function may pass from an earlier slice to a later one only through an explicit
+    # handover entry, after the earlier slice merged; without the entry, two owners stay refused.
+    def handover(frm, to, name='api.old_a', reason='E merged first; F needs it for FND-B02-20'):
+        def edit(k):
+            if name not in k['may_replace'][to]:
+                k['may_replace'][to].append(name)
+            k['handover'] = {name: {'from': frm, 'to': to, 'reason': reason}}
+        return edit
+    replace_old_a_in_050 = add(50, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 3 $$;')
+    handover_accepted = {'handover_d_to_b': (replace_old_a_in_050, handover('D', 'B'))}
+    handover_refused = {
+        'handover_backward': (replace_old_a_in_050, handover('B', 'D')),
+        'handover_unlisted_from': (replace_old_a_in_050, handover('E', 'B')),
+        'handover_no_reason': (replace_old_a_in_050, handover('D', 'B', reason='')),
+        'handover_unknown_slice': (replace_old_a_in_050, lambda k: (handover('D', 'B')(k), k['handover']['api.old_a'].__setitem__('to', 'Z'))),
+        'handover_not_listed_to': (replace_old_a_in_050, lambda k: k.__setitem__('handover', {'api.old_a': {'from': 'D', 'to': 'B', 'reason': 'x'}})),
+        'handover_extra_key': (replace_old_a_in_050, lambda k: (handover('D', 'B')(k), k['handover']['api.old_a'].__setitem__('also', 'E'))),
+        'handover_third_slice_touch': (add(52, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 4 $$;'), handover('D', 'B')),
+    }
     bad = [k for k, e in refused.items() if run(mig_edit=e) is not False]
     bad += [k for k, e in gov_refused.items() if run(gov_edit=e) is not False]
+    bad += [k for k, (m, g) in handover_refused.items() if run(mig_edit=m, gov_edit=g) is not False]
     wrong += [k for k, e in accepted.items() if run(mig_edit=e) is not True]
+    wrong += [k for k, (m, g) in handover_accepted.items() if run(mig_edit=m, gov_edit=g) is not True]
     if bad or wrong:
         raise ValueError('K-3 self-test: check accepted ' + (', '.join(bad) or 'nothing') + ('; refused valid ' + ', '.join(wrong) if wrong else ''))
     return True
