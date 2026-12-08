@@ -25,10 +25,15 @@
 -- 4. PreviewActivation (C/105; K-3 api.preview_activation, pro.preview_basis): the preview basis carries a before/after diff against the
 --    business's ACTIVE plan (capabilities, methods, packs, obligations); screens and roles are HELD (no registry binds them to a plan).
 --    Redaction: no capability id, no entitlement detail. The diff is deterministic, so ActivateProfile (049) recomputes the same hash.
--- Disclosed limits: proof currency is checked when the capability is registered (the proof tenant's release head is tenant-RLS data; the
--- reconciliation does not re-read it); api.grant_authority calls iam.grantable_action_check directly (048, slice A), so grant time does not
--- see REGISTRY_DRIFT until that function's owner adopts iam.action_registration_state; the platform writers write no tenant audit chain
--- record and no command receipt (044 platform precedent).
+-- Disclosed limits (independent review F round 1, should-fix 1-3; routed to MC04 and to the owners of 048/051, not changed here under K-3):
+-- (a) proof currency is checked when the capability is registered: the proof tenant's release head is tenant-RLS data and the
+--     reconciliation does not re-read it, so a later release of the proof tenant leaves the capability RECONCILED;
+-- (b) the proof is any native PASS of the proof tenant's exact current release: it is not bound to a capability test plan, a schema
+--     artifact or a designated certification tenant; only the synthetic platform review digest ties handler and schema to it;
+-- (c) REGISTRY_DRIFT is enforced by the 051 scoped resolver only: api.grant_authority (048 body, replaced in 051 by slice C) calls
+--     iam.grantable_action_check directly and the older _prove/_mint writers read iam.root_grant_fact, so neither sees REGISTRY_DRIFT until
+--     their owners adopt iam.action_registration_state (no capability can be ACTIVE, so nothing is admitted through this gap today);
+-- (d) the platform writers write no tenant audit chain record and no command receipt (044 platform precedent).
 
 -- ---------------------------------------------------------------- 0. preconditions: B-2 stands and no capability row exists
 DO $$ BEGIN
