@@ -1669,7 +1669,8 @@
  "function_ownership": {
   "checked_migrations": [
    "049_evidence_verification_audit.sql",
-   "050_business_hierarchy.sql"
+   "050_business_hierarchy.sql",
+   "051_scoped_authority.sql"
   ],
   "violations": [],
   "changed": {
@@ -1677,7 +1678,11 @@
     "api.activate_profile(p_subject text, p_tenant uuid, p_scope uuid, p_activation_plan_id uuid, p_preview_hash text, p_proof_ids uuid[], p_effective_from timestamp with time zone, p_supersede_review_id uuid, p_supersede_policy_version_id uuid, p_disposition_plan_id uuid)",
     "pro.require_plan_progression()"
    ],
-   "050_business_hierarchy.sql": []
+   "050_business_hierarchy.sql": [],
+   "051_scoped_authority.sql": [
+    "api.grant_authority(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "iam.require_scope_audit_producer()"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -3914,13 +3919,13 @@
     "scheduled_delegation": "COMMITTED"
    },
    "scope_below_root": {
-    "epoch": null,
-    "hold": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
-    "hold_reason": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+    "epoch": 1,
+    "hold": null,
+    "hold_reason": null,
     "kept": true,
-    "no_grant": true,
+    "no_grant": false,
     "replayed": false,
-    "state": "HELD"
+    "state": "COMMITTED"
    },
    "selector": {
     "exact_with_predicate": "23514:grant_request_invalid",
@@ -4946,7 +4951,7 @@
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/471",
+   "fk_unvalidated_over_total": "0/491",
    "history_immutable_after_restore": "refused",
    "owner_acl_policy_census_equal": true,
    "platform_resume_after_restore": "42501:platform_authority_not_current",
@@ -5262,5 +5267,612 @@
   "resolver": 1,
   "unregistered": 0,
   "workspace_postgres": "pass"
+ },
+ "scoped_authority_postgres": {
+  "roles": {
+   "functions_present": 18,
+   "tables_present": 3,
+   "c10_app_writer": {
+    "public_functions": 8,
+    "internal": 0,
+    "tables": 0
+   },
+   "c10_app_reader": {
+    "public_functions": 0,
+    "internal": 0,
+    "tables": 0
+   },
+   "public_execute": 0,
+   "writers_definer_owned_pinned": 8,
+   "internal_definer_owned_pinned_invoker": 2,
+   "iam_invoker": 8,
+   "no_custom_set_clause": 0,
+   "security_definer_outside_api": [
+    "pol.require_enforcement_current",
+    "pol.require_settings_audit",
+    "pol.require_settings_audit_matches"
+   ],
+   "forced_rls": 3,
+   "tenant_scoped_policies": [
+    "context_selection:INSERT",
+    "context_selection:SELECT",
+    "role_assignment:INSERT",
+    "role_assignment:SELECT",
+    "role_key:INSERT",
+    "role_key:SELECT"
+   ],
+   "unscoped_new_policies": 0,
+   "writer_context_reset": 7,
+   "guard_first": 10,
+   "admission_after_authority_before_effects": 7,
+   "graph_lock_first": [
+    "assign_role_key",
+    "command_close_site",
+    "command_pause_site",
+    "register_role_key"
+   ],
+   "registry": [
+    "AssignRoleKey:NONMONETARY:assign_role_key:051:SUPPORTED:false",
+    "RegisterRoleKey:NONMONETARY:register_role_key:051:SUPPORTED:false",
+    "SwitchContext:NONMONETARY:switch_context:051:SUPPORTED:false"
+   ],
+   "registry_states": [
+    "NoSuchAction=UNKNOWN",
+    "SuspendTenant=HELD",
+    "SwitchContext=NONMONETARY",
+    "TransitionCapabilityAssignment=MONETARY"
+   ],
+   "inheritance_mode": "OFF",
+   "writer_reads_table": "42501:permission denied for schema iam",
+   "writer_calls_internal": "42501:permission denied for function _mint_scoped",
+   "writer_calls_lookup": "42501:permission denied for schema iam",
+   "producer_config": {
+    "prosecdef": false,
+    "proconfig": [
+     "search_path=pg_catalog"
+    ]
+   }
+  },
+  "h1_compat": {
+   "resolve_scope": "55000:HELD: provider-signed subject binding is not configured",
+   "switch_context": "55000:HELD: provider-signed subject binding is not configured",
+   "register_role_key": "55000:HELD: provider-signed subject binding is not configured",
+   "assign_role_key": "55000:HELD: provider-signed subject binding is not configured",
+   "command_create_site": "55000:HELD: provider-signed subject binding is not configured",
+   "command_pause_site": "55000:HELD: provider-signed subject binding is not configured",
+   "command_resume_site": "55000:HELD: provider-signed subject binding is not configured",
+   "command_close_site": "55000:HELD: provider-signed subject binding is not configured",
+   "grant_below_root": "55000:HELD: provider-signed subject binding is not configured",
+   "nothing_written": 0
+  },
+  "h1_bound": {
+   "unbound_switch": "42501:subject is not verified in this transaction",
+   "unbound_resolve": "42501:subject is not verified in this transaction",
+   "other_subject": "42501:subject is not verified in this transaction",
+   "unbound_route": "42501:subject is not verified in this transaction"
+  },
+  "grants": {
+   "entity": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "entity_stored": {
+    "scope": true,
+    "record_selector_kind": "SCOPE_ALL",
+    "state": "COMMITTED",
+    "hold_reason": null,
+    "revisions": "GRANT:1"
+   },
+   "replay": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": true
+   },
+   "business_deny": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "site_allow_under_deny": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "site_allow": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "location_allow": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "business_allow": {
+    "state": "COMMITTED",
+    "epoch": 2,
+    "hold": null,
+    "replayed": false
+   },
+   "site_assign": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "root_assign": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "delegable_parent": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "delegation_below_root": {
+    "state": "COMMITTED",
+    "epoch": 2,
+    "hold": null,
+    "replayed": false
+   },
+   "deny_only_parent": "23514:parent_grant_not_allow",
+   "capped": {
+    "state": "COMMITTED",
+    "epoch": 2,
+    "hold": null,
+    "replayed": false
+   },
+   "other_tenant_scope": "23503:grant_scope_not_in_tenant",
+   "still_held_narrowing": {
+    "state": "HELD",
+    "epoch": null,
+    "hold": "FIELD_NARROWING_UNSUPPORTED",
+    "replayed": false
+   },
+   "chain_not_current": "23514:grant_scope_not_current",
+   "root_fact_for_scoped": "NO_CURRENT_GRANT",
+   "delegated_root_fact": "NO_CURRENT_GRANT"
+  },
+  "resolver": {
+   "exact_entity": "SCOPED_ALLOW_FACT",
+   "not_inherited_business": "ANCESTOR_GRANT_NOT_INHERITED",
+   "not_inherited_location": "NO_CURRENT_GRANT",
+   "root_without_grant": "NO_CURRENT_GRANT",
+   "deny_at_scope": "DENY_FACT",
+   "deny_at_ancestor_wins": "DENY_FACT",
+   "allow_other_branch": "SCOPED_ALLOW_FACT",
+   "location": "SCOPED_ALLOW_FACT",
+   "delegated": "DELEGATED_ALLOW_FACT",
+   "delegator": "SCOPED_ALLOW_FACT",
+   "capped": "UNRESOLVED_CURRENCY",
+   "root_grant": "ROOT_ALLOW_FACT",
+   "unknown_action": "ACTION_NOT_REGISTERED",
+   "held_action": "ACTION_NOT_REGISTERED",
+   "non_member": "NOT_A_MEMBER",
+   "other_tenant_scope": "SCOPE_NOT_CURRENT",
+   "paused_business": "SCOPE_NOT_CURRENT",
+   "chain": [
+    "LOCATION:0",
+    "SITE:1",
+    "BUSINESS:2",
+    "ENTITY:3",
+    "TENANT:4"
+   ],
+   "chain_ids": true,
+   "delegator_denied_at_ancestor": "UNRESOLVED_ANCESTRY/DENY_FACT",
+   "parent_revoked": "UNRESOLVED_ANCESTRY",
+   "r08_on_held": "55000:HELD: R-08 ancestor-scope inheritance is not decided; only the OFF switch is supported"
+  },
+  "producer": {
+   "scoped_allow": "inserted",
+   "ancestor_only": "23514:ALLOW scope decision requires a current ALLOW grant for this action and scope",
+   "ancestor_deny": "23514:ALLOW scope decision is overridden by a current DENY grant",
+   "exact_deny": "23514:ALLOW scope decision requires a current ALLOW grant for this action and scope",
+   "root_unchanged": "23514:ALLOW scope decision requires a current ALLOW grant for this action and scope",
+   "root_allow_unchanged": "inserted",
+   "deny_decision": "inserted",
+   "other_membership": "23514:ALLOW scope decision below the tenant root requires the principal's own ACTIVE tenant-root membership and a current scope chain"
+  },
+  "resolve_scope": {
+   "allowed": {
+    "allowed": true,
+    "reason_code": "SCOPED_ALLOW_FACT"
+   },
+   "stored": {
+    "allowed": true,
+    "reason_code": "SCOPED_ALLOW_FACT",
+    "scope": true,
+    "membership": true,
+    "principal": true,
+    "action_key": "SwitchContext"
+   },
+   "denied": {
+    "allowed": false,
+    "reason_code": "DENY_FACT"
+   },
+   "not_inherited": {
+    "allowed": false,
+    "reason_code": "ANCESTOR_GRANT_NOT_INHERITED"
+   },
+   "unknown_action": {
+    "allowed": false,
+    "reason_code": "ACTION_NOT_REGISTERED"
+   },
+   "delegated": {
+    "allowed": true,
+    "reason_code": "DELEGATED_ALLOW_FACT"
+   },
+   "capped": {
+    "allowed": false,
+    "reason_code": "UNRESOLVED_CURRENCY"
+   },
+   "denied_stored": 1,
+   "amount_held": "55000:HELD: amount resolution needs the native amount proof (H3); resolve without amount and currency",
+   "amount_without_currency": "23514:resolve_scope_request_invalid",
+   "record_refs_held": "55000:HELD: record, field and context-rule resolution is not supported; grants are SCOPE_ALL with the registered default fields",
+   "field_paths_held": "55000:HELD: record, field and context-rule resolution is not supported; grants are SCOPE_ALL with the registered default fields",
+   "context_rule_held": "55000:HELD: record, field and context-rule resolution is not supported; grants are SCOPE_ALL with the registered default fields",
+   "unknown_property": "23514:resolve_scope_request_invalid",
+   "missing_scope": "23514:resolve_scope_request_invalid",
+   "bad_action_key": "23514:resolve_scope_request_invalid",
+   "scope_other_tenant": "23503:resolve_scope_scope_not_in_tenant",
+   "non_member": "42501:authority held",
+   "no_receipt": 0
+  },
+  "switch_context": {
+   "entity": {
+    "scope": true,
+    "version": 1,
+    "replayed": false
+   },
+   "replay": {
+    "scope": true,
+    "version": 1,
+    "replayed": true
+   },
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "site": {
+    "version": 2,
+    "scope": true,
+    "replayed": false
+   },
+   "site_descendant_only": {
+    "version": 3,
+    "scope": true
+   },
+   "no_grant_ancestor_only": "42501:authority held",
+   "denied_by_ancestor": "42501:authority held",
+   "hierarchy_mismatch": "23514:context_hierarchy_mismatch",
+   "entity_mismatch": "23514:context_hierarchy_mismatch",
+   "location": {
+    "version": 1,
+    "scope": true
+   },
+   "unknown_site": "23503:context_scope_not_current",
+   "other_tenant_business": "23503:context_scope_not_current",
+   "tenant_mismatch": "23514:context_request_invalid",
+   "tenant_missing": "23514:context_request_invalid",
+   "unknown_property": "23514:context_request_invalid",
+   "paused_business": "23503:context_scope_not_current",
+   "not_uuid": "23514:context_request_invalid",
+   "bad_key": "23514:context_request_invalid",
+   "non_member": "42501:authority held",
+   "root": {
+    "version": 1,
+    "scope": true
+   },
+   "history": "1:ENTITY,2:SITE,3:SITE",
+   "chain_linked": true,
+   "receipt": {
+    "state": "RECORDED",
+    "contract_version": "0.4-semantic-audit-candidate",
+    "v": "1",
+    "scope": true,
+    "audits": 1,
+    "decision": "SCOPED_ALLOW_FACT"
+   },
+   "current": {
+    "version": 3,
+    "scope": true
+   },
+   "update": "23514:context_selection identity is immutable",
+   "forged_fork": "23514:context_selection_chain_mismatch"
+  },
+  "role_key": {
+   "registered": {
+    "replayed": false,
+    "audit": true
+   },
+   "replay": true,
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "duplicate_role": "23505:role_key_already_registered",
+   "kind_unsupported": "23514:role_key_request_invalid",
+   "bad_role_key": "23514:role_key_request_invalid",
+   "no_grant": "42501:authority held",
+   "non_member": "42501:authority held",
+   "other_tenant_same_name": false,
+   "stored": [
+    "reviewer.finance:REVIEWER:ROOT_ALLOW_FACT",
+    "reviewer.ops:REVIEWER:ROOT_ALLOW_FACT"
+   ],
+   "update": "23514:role_key identity is immutable",
+   "delete": "23514:role_key identity is immutable"
+  },
+  "role_assignment": {
+   "assign": {
+    "version": 1,
+    "operation": "ASSIGN",
+    "replayed": false
+   },
+   "replay": {
+    "version": 1,
+    "operation": "ASSIGN",
+    "replayed": true
+   },
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "again_current": "23514:role_assignment_already_current",
+   "stale": "23514:role_assignment_version_conflict",
+   "self": "42501:self_role_assignment_forbidden",
+   "non_member": "23514:role_assignee_not_current_member",
+   "other_tenant_principal": "23514:role_assignee_not_current_member",
+   "unknown_role": "23503:role_key_not_registered",
+   "no_grant_at_scope": "42501:authority held",
+   "no_grant": "42501:authority held",
+   "root_grant_cannot_reach": "42501:authority held",
+   "revoke_without_reason": "23514:role_assignment_request_invalid",
+   "revoke_with_until": "23514:role_assignment_request_invalid",
+   "past_until": "23514:role_assignment_interval_invalid",
+   "bad_operation": "23514:role_assignment_request_invalid",
+   "foreign_scope": "42501:authority held",
+   "revoke": {
+    "version": 2,
+    "operation": "REVOKE",
+    "replayed": false
+   },
+   "revoke_again": "23514:role_assignment_not_assigned",
+   "reassign": {
+    "version": 3,
+    "operation": "ASSIGN",
+    "replayed": false
+   },
+   "second_reviewer": {
+    "version": 1,
+    "operation": "ASSIGN",
+    "replayed": false
+   },
+   "root_scope": {
+    "version": 1,
+    "operation": "ASSIGN",
+    "replayed": false
+   },
+   "other_role_key": {
+    "version": 1,
+    "operation": "ASSIGN",
+    "replayed": false
+   },
+   "history": "ASSIGN:1:true,REVOKE:2:false,ASSIGN:3:false",
+   "stored": {
+    "membership": true,
+    "actor": true,
+    "decision_scope": true,
+    "reason_code": "SCOPED_ALLOW_FACT",
+    "reason": "synthetic rotation",
+    "action_key": "AssignRoleKey",
+    "state": "RECORDED",
+    "audits": 1
+   },
+   "update": "23514:role_assignment identity is immutable",
+   "delete": "23514:role_assignment identity is immutable",
+   "forge_skip_version": "23514:role_assignment_chain_mismatch",
+   "forge_other_membership": "23514:role_assignment_membership_mismatch",
+   "forge_wrong_prior": "23514:role_assignment_chain_mismatch"
+  },
+  "lookup": {
+   "eligible": {
+    "reason": "ELIGIBLE",
+    "version": 3
+   },
+   "descendant_not_inherited": {
+    "reason": "NOT_ASSIGNED",
+    "version": null
+   },
+   "ancestor_not_inherited": {
+    "reason": "NOT_ASSIGNED",
+    "version": null
+   },
+   "root": {
+    "reason": "ELIGIBLE",
+    "version": 1
+   },
+   "not_assigned": {
+    "reason": "NOT_ASSIGNED",
+    "version": null
+   },
+   "unknown_key": {
+    "reason": "ROLE_KEY_UNKNOWN",
+    "version": null
+   },
+   "other_key": {
+    "reason": "ELIGIBLE",
+    "version": 1
+   },
+   "second": {
+    "reason": "ELIGIBLE",
+    "version": 1
+   },
+   "expired": {
+    "reason": "ASSIGNMENT_EXPIRED",
+    "version": 1
+   },
+   "inactive_principal": "MEMBERSHIP_NOT_CURRENT",
+   "other_tenant_scope": {
+    "reason": "SCOPE_NOT_CURRENT",
+    "version": null
+   },
+   "no_context": "42501:role lookup requires the tenant context",
+   "other_context": "42501:role lookup requires the tenant context"
+  },
+  "site_routes": {
+   "create": {
+    "replayed": false,
+    "scope": true,
+    "receipt": true,
+    "audit": true
+   },
+   "create_replay": {
+    "replayed": true,
+    "same_receipt": true,
+    "same_site": true
+   },
+   "create_same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "legacy_key": "23505:idempotency_key_used_outside_command_route",
+   "create_no_grant": "42501:authority held",
+   "create_bad_key": "23514:site_command_request_invalid",
+   "pause": {
+    "state": "PAUSED",
+    "version": 1,
+    "replayed": false
+   },
+   "pause_replay": {
+    "state": "PAUSED",
+    "version": 1,
+    "replayed": true
+   },
+   "pause_again": "23514:site_state_does_not_allow_pause",
+   "resume_stale": "23514:site_version_conflict",
+   "resume": {
+    "state": "ACTIVE",
+    "version": 2,
+    "replayed": false
+   },
+   "close_no_reason": "23514:site_close_reason_required",
+   "close": {
+    "state": "CLOSED",
+    "version": 3,
+    "replayed": false
+   },
+   "close_no_grant": "42501:authority held",
+   "receipts": [
+    "CreateSite:rs-1:RECORDED:true:1",
+    "PauseSite:rs-p:RECORDED:true:1",
+    "ResumeSite:rs-r:RECORDED:true:1",
+    "CloseSite:rs-c:RECORDED:true:1"
+   ],
+   "audit_subjects": [
+    "CloseSite:org.site_lifecycle",
+    "CreateSite:org.site",
+    "PauseSite:org.site_lifecycle",
+    "ResumeSite:org.site_lifecycle"
+   ],
+   "site_scope_closed": true,
+   "legacy_writer_untouched": 0
+  },
+  "after_close": {
+   "resolve_closed": {
+    "allowed": false,
+    "reason_code": "SCOPE_NOT_CURRENT"
+   },
+   "switch_closed": "23503:context_scope_not_current",
+   "assign_closed": "42501:authority held",
+   "lookup_closed": {
+    "reason": "SCOPE_NOT_CURRENT",
+    "version": null
+   },
+   "grant_closed": "23503:grant_scope_not_in_tenant"
+  },
+  "h2": {
+   "preset_context": "own tenant",
+   "context_after_call": "caller-value",
+   "context_after_replay": "true:caller-value",
+   "definer_no_context": {
+    "role_key": 0,
+    "role_assignment": 0,
+    "context_selection": 0
+   },
+   "definer_context_B": {
+    "role_key": 0,
+    "role_assignment": 0,
+    "context_selection": 0
+   },
+   "definer_context_A_own": {
+    "role_key": 3,
+    "role_assignment": 6,
+    "context_selection": 6
+   },
+   "definer_insert_A_under_B": "42501:new row violates row-level security policy for table \"role_key\"",
+   "assign_other_tenant_role": "23514:role_assignee_not_current_member"
+  },
+  "read_committed": {
+   "resolve_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "switch_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "register_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "assign_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "route_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
+  },
+  "concurrency": {
+   "assign_same_chain": [
+    "23514:role_assignment_version_conflict",
+    "OK"
+   ],
+   "assign_rows": 1,
+   "assign_same_key": [
+    "OK",
+    "REPLAYED"
+   ],
+   "register_same_role": [
+    "23505:role_key_already_registered",
+    "OK"
+   ],
+   "switch_two_keys": [
+    "OK",
+    "OK"
+   ],
+   "switch_gapless": true,
+   "route_same_key": [
+    "OK",
+    "REPLAYED"
+   ],
+   "route_receipts": 1,
+   "revoke_vs_assign": {
+    "assign_waited": true,
+    "revoke": "COMMITTED",
+    "assign": "42501:authority held"
+   },
+   "no_partial": 0,
+   "audit_chain": {
+    "ok": true,
+    "first_broken_seq": null
+   }
+  },
+  "audit": {
+   "chain_A": {
+    "ok": true,
+    "first_broken_seq": null
+   },
+   "chain_B": {
+    "ok": true,
+    "first_broken_seq": null
+   },
+   "one_per_receipt": null,
+   "actions": [
+    "AssignRoleKey",
+    "CloseSite",
+    "CreateSite",
+    "PauseSite",
+    "RegisterRoleKey",
+    "ResumeSite",
+    "SwitchContext"
+   ]
+  }
  }
 }
