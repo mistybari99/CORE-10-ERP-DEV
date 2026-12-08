@@ -1,0 +1,80 @@
+// Shared SYNTHETIC harness for the B03 pre-build slice suites (tests/b03-<slice>-postgres.mjs). Same shape as the B02 configuration-engine
+// suite: an ACTUAL restricted LOGIN role (member of c10_app_writer) for every api call, a SYNTHETIC ES256 provider key pinned in
+// iam.subject_trust_key, every call bound with api.bind_subject inside its own transaction, a nothing-written census of every table, and a
+// test runner that records every test (an exception is a failure). Synthetic principals, tenants, keys and data only, in a throwaway database.
+import {createHash,generateKeyPairSync,randomUUID as uuid} from 'node:crypto';
+import postgres from 'postgres';
+import {SignJWT,importJWK} from 'jose';
+import {seedPlan,world} from './lib-settings-flow.mjs';
+import {provisionIsolation,syntheticRoot,platformGrant} from './lib-synthetic-root.mjs';
+
+export {uuid};
+export const fmt=e=>e?.code?`${e.code}:${e.message}`:String(e?.message??e);
+export const refusal=async f=>{try{const r=await f();return typeof r==='string'?r:'OK';}catch(e){return fmt(e);}};
+export const one=r=>r[0];
+export const DAY=86_400_000;
+export const UNBOUND='42501:subject is not verified in this transaction',AUTH='42501:authority held';
+
+export async function harness(tag,names){
+  const [mode,socketDir,database]=process.argv.slice(2);
+  if(mode!=='local'||!socketDir||!database)throw new Error('usage: local <socket-dir> <database>');
+  const admin=postgres({host:socketDir,user:'postgres',database,max:4,onnotice:()=>{}});
+  const run=uuid().slice(0,8),W=`c10_${tag}_w_${run}`;
+  await admin.unsafe(`CREATE ROLE ${W} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer`);
+  const w=postgres({host:socketDir,user:W,database,max:4,onnotice:()=>{}});
+  const P=Object.fromEntries(['maker','cfg','rev1','rev2','evaluator','setter',...names].map(n=>[n,uuid()]));const PLAN=uuid();
+  const S=k=>'synthetic-'+k;
+  let nk=0;const key=t=>`${tag}-${t}-${run}-${++nk}`;
+  // H1 binding with a SYNTHETIC ES256 key
+  const ISS='https://synthetic-idp.invalid/auth/v1',AUD='authenticated',KID=`${tag}-${run}`;
+  const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'P-256'});const j=publicKey.export({format:'jwk'});
+  const signKey=await importJWK({...privateKey.export({format:'jwk'}),alg:'ES256'},'ES256');
+  const token=async k=>new SignJWT({session_id:uuid()}).setProtectedHeader({alg:'ES256',kid:KID}).setIssuer(ISS).setAudience(AUD)
+    .setSubject(S(k)).setIssuedAt().setExpirationTime('5m').sign(signKey);
+  const as=(k,f,conn=w)=>conn.begin(async tx=>{await tx`SELECT * FROM api.bind_subject(${await token(k)})`;return f(tx);});
+  const unbound=(f,conn=w)=>conn.begin(tx=>f(tx));
+  const census=async()=>{const rows=await admin`SELECT n.nspname||'.'||c.relname AS t,
+      (xpath('/row/c/text()',query_to_xml(format('SELECT count(*) AS c FROM %I.%I',n.nspname,c.relname),false,true,'')))[1]::text::bigint AS n
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast')`;
+    return Object.fromEntries(rows.map(r=>[r.t,Number(r.n)]));};
+  const delta=(a,b)=>{const d={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){if(k==='iam.subject_binding')continue;
+    const x=(b[k]??0)-(a[k]??0);if(x)d[k]=x;}return d;};
+  const nw=async f=>{const a=await census();const out=await refusal(f);const b=await census();return {out,changed:delta(a,b)};};
+  const OUT={};
+  const test=async(id,f)=>{const obs={},fails=[];const ok=(c,l)=>{if(!c)fails.push(l);};
+    try{await f(obs,ok);}catch(e){fails.push('exception: '+fmt(e));}
+    OUT[id]={status:fails.length?'FAIL':'PASS',observed:obs,...(fails.length?{failed:fails}:{})};};
+  const setup=async(worlds)=>{
+    await seedPlan(admin,P,PLAN);
+    const out={};for(const [wname,members] of Object.entries(worlds))out[wname]=await world(admin,P,PLAN,`${tag}-${wname}`,members);
+    await admin`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y)
+      VALUES (${ISS},${AUD},${KID},'ES256',${Buffer.from(j.x,'base64url')},${Buffer.from(j.y,'base64url')})`;
+    return out;};
+  // NORMAL resource mode (OPTIONAL work admitted): arm this throwaway database (isolation marker, synthetic platform root), a two-reviewer
+  // resource policy, a measured project binding and one evaluation far below quota (the guards / configuration-engine suite flow).
+  const ENV='synthetic-dev',PROV='synthetic-provider',PROJ='proj-'+tag;
+  const normalMode=async()=>{
+    const [{m:pre}]=await admin`SELECT foundation.live_synthetic_marker() AS m`;
+    const marker=pre??await provisionIsolation(admin,database);const root=await syntheticRoot(admin);
+    for(const [k,c] of [['cfg','ConfigureResourcePolicy'],['rev1','ReviewAction'],['rev2','ReviewAction'],['evaluator','EvaluateResourceBudget'],['setter','SetResourceMode']])
+      await platformGrant(admin,root,{principal:P[k],capability:c,tenant:null});
+    const rq=one(await as('cfg',tx=>tx`SELECT * FROM api.request_resource_policy(${S('cfg')},60,80,90,60,2,${new Date(Date.now()+3_600_000)},${key('req')})`));
+    for(const rv of ['rev1','rev2'])await as(rv,tx=>tx`SELECT * FROM api.review_resource_policy(${S(rv)},${rq.request_id},'APPROVE','reviewed')`);
+    await as('cfg',tx=>tx`SELECT * FROM api.apply_resource_policy(${S('cfg')},${rq.request_id})`);
+    await admin`INSERT INTO sas.resource_project_binding (id,environment,provider,project_ref,isolation_marker_id,recorded_at) VALUES (${uuid()},${ENV},${PROV},${PROJ},NULL,now())`;
+    const ev=await as('evaluator',async tx=>{const at=new Date(Date.now()-1000),id=uuid(),b=Buffer.from(JSON.stringify({project:PROJ,fixture:uuid()}));
+      await admin`INSERT INTO sas.resource_measurement_evidence (id,environment,provider,project_ref,content_hash,media_type,object_bytes,isolation_marker_id,recorded_at)
+        VALUES (${id},${ENV},${PROV},${PROJ},${createHash('sha256').update(b).digest('hex')},'application/json',${b},NULL,now())`;
+      const mx=[{metric_key:'storage',measurement_status:'MEASURED',unit:'bytes',window_start:new Date(at.getTime()-1_800_000).toISOString(),
+        window_end:new Date(at.getTime()-500).toISOString(),evidence_ref:id,usage:'10',quota:'100'}];
+      return tx`SELECT * FROM api.evaluate_resource_budget(${S('evaluator')},${ENV},${PROV},${PROJ},${at},${tx.json(mx)},${key('eval')})`.then(one);});
+    const [b]=await admin`SELECT id FROM sas.resource_budget WHERE project_ref=${PROJ} ORDER BY created_at DESC LIMIT 1`;
+    const set=one(await as('setter',tx=>tx`SELECT * FROM api.set_resource_mode(${S('setter')},${b.id},'NORMAL','synthetic B03 suite: optional work admitted',0,${key('mode')})`));
+    const [adm]=await admin`SELECT sas.resource_admission(${ENV},${PROV},${PROJ},'OPTIONAL',clock_timestamp()) AS o`;
+    return {marker,evaluated:ev.resource_mode,mode:set.resource_mode,optional:adm.o};};
+  const finish=async(receiptKey)=>{await w.end();await admin.end();
+    const failed=Object.entries(OUT).filter(([,v])=>v.status!=='PASS').map(([k])=>k);
+    console.log(JSON.stringify({[receiptKey]:failed.length?'fail':'pass',failed,tests:OUT},null,1));
+    process.exit(failed.length?1:0);};
+  return {admin,w,P,PLAN,S,key,as,unbound,census,delta,nw,test,setup,finish,normalMode,OUT,run};
+}
