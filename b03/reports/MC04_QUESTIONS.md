@@ -1,6 +1,7 @@
 # B03 pre-build: open MC04 questions (one batched, final prompt)
 
-Status: OPEN. Each question below holds only the named part. Everything else is built (README §2).
+Status: Q-1 and Q-2 OPEN; Q-3 ANSWERED by the MC04 ruling of 2026-12-08 16:08 (C029, D-47). Each open question holds only the named part.
+Everything else is built (README §2). The ruling also decided R-06, A5 and C1 (D-44..D-47); no new question arises from it.
 No business, consent, retention, finance or product value is asked. No Owner vote is asked.
 
 The prompt between the lines is ready to copy to MC04 as one message.
@@ -22,7 +23,7 @@ Until ruled, held: StageOpening (C/21), RetireMasterIdentity (C/170), RecordCons
 Please rule: (a) the exact family list C/278 admits for B03 (only the families a gated branch uses: `formula_ref` for AP06 metrics, the two TRADE families for the selected scan/measurement branches of C/81, C/84, C/169, and the two UNIT families), each through /301 → /299 → POL review → /278 as in 053; (b) whether this is covered by AP-06/AP-07 (C10-DEC-0015 "exact delta") or needs a foundation-style item like FND-B02-20 plus a K-3 handover of the POL function (053 owns it); (c) whether a private unit publisher limited to a live synthetic isolation marker (the 053 precedent) is acceptable as the pre-admission build of S3a.
 Until ruled, held: every `rpt.metric_definition` / `rpt.report_definition` row (S1R tables exist with zero definitions; RefreshProjection and ReadScopedProjection return UNKNOWN, never zero); PublishMetricDefinition (C/192) and PublishReport (C/75); the selected scan/measurement branches (DENY_NO_BUILD; parent 0.4 paths operate); operational unit genesis (55000 `UNIT_GENESIS_FAMILY_NOT_ADMITTED`; synthetic-marker build only).
 
-**Q-3: C029 and the base item writer.** The B02 exit record keeps C029 HELD with re-entry "Before B03 item writer and B04 lot/B05 production" (TR-01..TR-08 before B04). The 10:14 ruling holds only the ITEM / ITEM_CLASS tracking selectors until a qualified B03 parent exists.
+**Q-3: C029 and the base item writer. — ANSWERED 2026-12-08 16:08 (MC04 C029): the base writer proceeds; no tracking-dependent item write until TR-01..TR-08. Kept for the record; remove from the prompt.** The B02 exit record keeps C029 HELD with re-entry "Before B03 item writer and B04 lot/B05 production" (TR-01..TR-08 before B04). The 10:14 ruling holds only the ITEM / ITEM_CLASS tracking selectors until a qualified B03 parent exists.
 Please rule: may the S3b RegisterItem base writer (item identity, base unit, no tracking choice; tracking resolves UNKNOWN / BLOCKED `TRACKING_MANDATORY_SOURCE_ABSENT`) be built and gate-tested before C029 closes, with C029 closure a condition of B03 admission of that writer only? Until ruled: RegisterItem is built that way and marked HELD_FOR_ADMISSION on C029; no tracking value is inferred.
 
 Answer format requested: per question ACCEPT / ACCEPT-MODIFIED / REJECT / HELD, with the exact delta or re-entry. No implementation, migration number or admission is asked.
@@ -36,3 +37,10 @@ Answer format requested: per question ACCEPT / ACCEPT-MODIFIED / REJECT / HELD, 
 - AP05 retention — M011 NULL-only kept, RETAIN, no T359 (07:43 P3).
 - Slice order and T243 in S3b — 07:43 §3, 07:24 L207.
 - Business values OD-A1..A9 — settings with safe defaults (`b03/design/registry.json`), never asked (Owner rule, README §2).
+
+## Prompt still to send (Q-1 and Q-2 only)
+
+The block above is kept as the record. The prompt to send now is the same text without Q-3, headed
+"**CORE10 B03 pre-build thread → MC04: two bounded technical questions (2026-12-08, after the 16:08 ruling)**".
+The 16:08 ruling did not rule E-1 (evidence pairs for B03 subjects) or E-2 (the C/278 family producer); its Q-1 / Q-2 entries are the B02
+milestone-H items (tenant-admin suspension, resume review independence), not these.

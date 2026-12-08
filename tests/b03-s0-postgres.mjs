@@ -14,6 +14,13 @@
 //          iam.grantable_action row for every action it owns (SUPPORTED or HELD exactly as the registry says; HELD_NO_ROUTE: none) and a K-5
 //          sas.action_work_class row (a HELD action, refused before admission, has none); a slice whose migration is not applied has none of
 //          its tables and no K-1 row.
+//   S0-06  MC04 ruling A5 (2026-12-08 16:08): aud.release_gate, org.presentation_version (CLOSED_OPTIONAL_LINK), sas.franchise_terms and
+//          sas.tenant_activation_attestation (HELD) are not created; their four source columns exist, carry no FK and are CHECK (col IS NULL);
+//   S0-07  MC04 ruling C1: b03/design/forward_edges.json lists the exact 86 forward edges (HELD = every ops.effect_binding target and FE-081,
+//          FE-087, FE-129, FE-130; every other edge CLOSED_OPTIONAL_LINK). For each edge: no FK on the column; the column is absent, or
+//          DB-enforced NULL by CHECK (col IS NULL), or (ops.effect_binding, HELD) its table refuses every insert 55000 before any constraint
+//          (probe inside a rolled-back transaction); the target table is not created (no pull-forward), except rpt.metric_definition (AP06,
+//          S1R 058), which holds zero rows while the FE-124 link stays NULL; an edge on a B03 table whose migration is not applied is skipped.
 // Read-only: it writes nothing (nothing-written census of every table before and after).
 // Usage: node tests/b03-s0-postgres.mjs local <unix-socket-dir> <database>
 import {readFileSync} from 'node:fs';
@@ -131,6 +138,53 @@ await test('S0-05',async(o,ok)=>{
     }
     o.slices[sl]=r;
   }
+});
+const FE=JSON.parse(readFileSync(new URL('../'+REG.forward_edges,import.meta.url),'utf8'));
+const nullOnly=async(tbl,col)=>{
+  const [x]=await admin`SELECT to_regclass(${tbl}) IS NOT NULL AS tbl,
+      EXISTS(SELECT FROM pg_attribute WHERE attrelid=to_regclass(${tbl}) AND attname=${col} AND NOT attisdropped AND attnum>0) AS col,
+      (SELECT count(*)::int FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey)
+        WHERE c.conrelid=to_regclass(${tbl}) AND c.contype='f' AND a.attname=${col}) AS fk,
+      EXISTS(SELECT FROM pg_constraint c WHERE c.conrelid=to_regclass(${tbl}) AND c.contype='c' AND c.convalidated
+        AND pg_get_constraintdef(c.oid)=format('CHECK ((%I IS NULL))',${col}::text)) AS null_check`;
+  return x;};
+await test('S0-06',async(o,ok)=>{
+  ok(FE.a5.length===4,'four A5 tables');
+  for(const e of FE.a5){
+    const x=await nullOnly(e.table,e.column);const [g]=await admin`SELECT to_regclass(${e.target}) IS NULL AS absent`;
+    o[e.target]={disposition:e.disposition,column:`${e.table}.${e.column}`,...x,target_absent:g.absent};
+    ok(g.absent,`${e.target}: not created`);ok(x.col&&x.fk===0&&x.null_check,`${e.table}.${e.column}: present, no FK, CHECK IS NULL`);
+  }
+  ok(JSON.stringify(FE.a5.map(e=>e.disposition))===JSON.stringify(['CLOSED_OPTIONAL_LINK','CLOSED_OPTIONAL_LINK','HELD','HELD']),'A5 dispositions as ruled');
+});
+await test('S0-07',async(o,ok)=>{
+  const E=FE.edges;o.edges=E.length;ok(E.length===86&&new Set(E.map(e=>e.id)).size===86,'exactly 86 unique edges');
+  const heldIds=new Set(['FE-081','FE-087','FE-129','FE-130']);
+  for(const e of E){const want=(e.table==='ops.effect_binding'||heldIds.has(e.id))?'HELD':'CLOSED_OPTIONAL_LINK';
+    ok(e.disposition===want,`${e.id}: disposition ${want} as ruled`);}
+  const applied=new Set((await admin`SELECT name FROM foundation.migration`).map(r=>r.name.slice(0,3)));
+  const owner=t=>Object.entries(REG.slice_tables).find(([,ts])=>ts.includes(t))?.[0];
+  const PRESENT_TARGET={'rpt.metric_definition':'S1R'};
+  const tally={absent_column:0,null_check:0,insert_refused:0,skipped_unapplied:0};o.by_edge={};
+  for(const e of E){
+    const sl=owner(e.table);
+    if(sl&&!applied.has(REG.migrations_provisional[sl])){tally.skipped_unapplied++;o.by_edge[e.id]='SKIPPED: '+e.table+' ('+sl+') not applied';continue;}
+    const x=await nullOnly(e.table,e.column);ok(x.tbl,`${e.id}: ${e.table} exists`);ok(x.fk===0,`${e.id}: no FK on ${e.column}`);
+    const [g]=await admin`SELECT to_regclass(${e.target}) IS NOT NULL AS present`;
+    if(PRESENT_TARGET[e.target]){
+      const n=(await admin.unsafe(`SELECT count(*)::int n FROM ${e.target}`))[0].n;ok(g.present&&n===0,`${e.id}: ${e.target} (${PRESENT_TARGET[e.target]}) has zero rows`);
+    }else ok(!g.present,`${e.id}: target ${e.target} not created (no pull-forward)`);
+    let how;
+    if(!x.col)how='absent_column';
+    else if(x.null_check)how='null_check';
+    else if(e.table==='ops.effect_binding'&&e.disposition==='HELD'){
+      const r=await admin.begin(async tx=>{let out;try{await tx.savepoint(s=>s`INSERT INTO ops.effect_binding (id) VALUES (gen_random_uuid())`);out='OK';}
+        catch(err){out=`${err.code}:${err.message}`;}return out;}).catch(err=>`${err.code}:${err.message}`);
+      ok(r.startsWith('55000:HELD: EFFECT_KIND_NOT_ADMITTED'),`${e.id}: ops.effect_binding refuses every insert`);how='insert_refused';
+    }else{how='NOT_ENFORCED';ok(false,`${e.id}: ${e.table}.${e.column} is not DB-enforced NULL`);}
+    if(how in tally)tally[how]++;o.by_edge[e.id]=how;
+  }
+  o.tally=tally;
 });
 const after=await census();
 const d={};for(const k of new Set([...Object.keys(before),...Object.keys(after)])){const x=(after[k]??0)-(before[k]??0);if(x)d[k]=x;}

@@ -10,7 +10,7 @@
 --     mdm.master_retirement (evidence_id NOT NULL; no producer: E-1). All FORCE RLS, append-only, producer-guarded, no client privilege.
 --   * C/18 RegisterItem 0.4 (api.register_item): item identity with a base unit and NO tracking choice; the result reports tracking_state
 --     UNKNOWN (D-09; tracking.dimension BLOCKED in G, OD-A1 safe default). HELD before authority: variant_attributes (VARIANT_BRANCH_HELD,
---     C032) and alias (ITEM_ALIAS_HELD, T/239, Q-1). Governance marker: HELD_FOR_ADMISSION on C029 (MC04 Q-3); built and gate-tested only.
+--     C032) and alias (ITEM_ALIAS_HELD, T/239, Q-1). MC04 C029 ruling (2026-12-08): base writer allowed; no tracking-dependent write (D-47).
 --   * C/19 PublishConversion 0.4 (api.publish_conversion): factors as decimal strings (exact; no float), > 0, scale <= 12; a global rule only
 --     within one dimension (an item-specific rule may cross dimensions); no self, no inverse of an existing rule; prospective only (a new
 --     start later than the latest for the same from / to / item-or-global).
@@ -415,7 +415,7 @@ INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_mig
     ('RegisterBarcode','NONMONETARY','register_barcode','061','SUPPORTED',false),
     ('RetireMasterIdentity','NONMONETARY','retire_master_identity','061','HELD',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RegisterItem','MANDATORY','{register_item}','061','B03 S3b: C/18 item identity (bundle 3.1 MANDATORY candidate); HELD_FOR_ADMISSION on C029'),
+    ('RegisterItem','MANDATORY','{register_item}','061','B03 S3b: C/18 item identity (bundle 3.1 MANDATORY candidate); C029 ruled: no tracking-dependent write until TR-01..TR-08'),
     ('PublishConversion','MANDATORY','{publish_conversion}','061','B03 S3b: C/19 unit conversion (bundle 3.2 MANDATORY candidate)'),
     ('RegisterBarcode','MANDATORY','{register_barcode}','061','B03 S3b: C/169 parent 0.4 barcode alias (bundle 3.11 MANDATORY candidate)');
 

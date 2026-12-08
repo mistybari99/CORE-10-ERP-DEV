@@ -10,11 +10,12 @@ State: READY_FOR_INTEGRATION (B03 not admitted; the Lead takes this slice only a
 
 ## Evidence (local, synthetic, throwaway PostgreSQL 17.12)
 - Slice suite: `node tests/b03-s3b-postgres.mjs` PASS on its own database (migrations through 061).
-- Full suite: `python3 tests/postgres.py` EXIT 0 on the b03/workspace working copy with migrations 057–061 and the shared-file patches of
-  S0–S3b applied locally (receipt sha256 of the migrations equal to the committed files; `b03_prebuild_postgres` = every B03 suite `pass`).
-  The same run's receipt passes `tools/b02_gates.validate` (with these patches), and `python3 -m unittest tests.test_b02_gates` is OK (132 tests).
+- Full suite: `python3 tests/postgres.py` EXIT 0 on the b03/workspace working copy with migrations 057–063 (059 and 061 as revised for the
+  MC04 ruling of 2026-12-08 16:08) and the shared-file patches of S0–S5 applied locally (migration sha256 checked unchanged after the run;
+  `b03_prebuild_postgres` = all eight B03 suites `pass`). The same run's receipt passes `tools/b02_gates.validate` (with these patches), and
+  `python3 -m unittest tests.test_b02_gates` is OK (132 tests).
 - K-3: 061 replaces no function created before it (`function_ownership.changed["061_b03_item_conversion_barcode.sql"] == []`).
-- Foreign keys: +18 (pin `fk_unvalidated_over_total` becomes `0/644`).
+- Foreign keys: +18 (pin `fk_unvalidated_over_total` becomes `0/639`).
 
 ## Shared-file patches (not committed to the shared files; README §4, D-13)
 Apply in slice order, after the previous slice's patches (each patch is generated against the result of the one before it):
@@ -23,7 +24,7 @@ Apply in slice order, after the previous slice's patches (each patch is generate
 - `b02-fixture.patch` (tests/fixtures/b02_receipt_valid.json: checked_migrations, changed, FK total)
 
 ## HELD (refused before any write, with re-entry in the refusal text)
-- RegisterItem: marked HELD_FOR_ADMISSION on C029 (MC04 Q-3, D-32); `variant_attributes` (C032), `alias` (T/239, Q-1); tracking resolves UNKNOWN, never inferred.
+- RegisterItem: MC04 C029 ruling (D-47): base writer proceeds; no tracking-dependent item write until TR-01..TR-08; `variant_attributes` (C032), `alias` (T/239, Q-1); tracking resolves UNKNOWN, never inferred.
 - RegisterBarcode: selected scheme branch `BARCODE_SCHEME_BRANCH_HELD` (Q-2, OD-A5 NONE); pack branch `BARCODE_PACK_BRANCH_HELD` (C032).
 - RetireMasterIdentity: `RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED` (E-1, Q-1). T/242 variant: `VARIANT_BRANCH_HELD` (C032).
 

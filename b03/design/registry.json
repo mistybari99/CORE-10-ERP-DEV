@@ -47,9 +47,8 @@
    "locale_prefix": "b03.item",
    "state": "SUPPORTED_AFTER_SLICE_GATE",
    "held": [
-    "C029/AP03 item writer: tracking extension (B02) -> item/variant branch HELD until re-entry",
-    "C032 pack/variant (AP07)",
-    "admission marker HELD_FOR_ADMISSION on C029: built and gate-tested only; the Lead admits the writer when MC04 Q-3 is ruled (D-09, D-32)"
+    "MC04 C029 ruling (2026-12-08 16:08, answers Q-3): the base item writer (identity, base unit, no tracking choice, tracking_state UNKNOWN) may proceed; no tracking-dependent item write until TR-01..TR-08 (before B04 admission and before lot / expiry / production use); a tracking field is not a request key (23514, nothing written), EnableTracking HELD in G (D-09, D-32, D-47)",
+    "C032 pack/variant (AP07)"
    ]
   },
   {
@@ -271,9 +270,10 @@
    ],
    "work_class_candidate": "MANDATORY",
    "locale_prefix": "b03.contact",
-   "state": "SUPPORTED_BASE",
+   "state": "HELD",
    "held": [
-    "consent_ref branch HELD until AP04 consent pair (E-1)"
+    "MC04 C1 FE-081 HELD (2026-12-08 16:08): consent-required contact processing held until B05 canonical consent and policy; consent_ref CHECK IS NULL, no FK, com.consent_record not created (D-45, D-46)",
+    "OD-A4 safe default CONSENT_REQUIRED: every valid request 55000 CONTACT_CONSENT_HELD (consent_ref given: CONSENT_REF_HELD) before authority; re-entry B05 consent, or a lawful policy proving consent not required for a minimized internal contact"
    ]
   },
   {
@@ -411,6 +411,18 @@
    ],
    "safe_default": "OFF (no offline action admitted without an enrolled device, live scope and an admitted target)",
    "consumer": "S4 ReplayEnvelope, PublishFormVersion"
+  },
+  {
+   "id": "OD-R06",
+   "key": "b03.legal_entity.registration",
+   "source": "MC04 ruling R-06 (2026-12-08 16:08)",
+   "directions": [
+    "REQUIRED_WHERE_LAW_REQUIRES (verified jurisdiction rule)",
+    "OPTIONAL_JURISDICTION_VALIDATED (capture ENABLED or DISABLED)",
+    "ABSENT_UNVERIFIED"
+   ],
+   "safe_default": "ABSENT_UNVERIFIED: no registration claim; 050 refuses a non-null registration_ref 55000 R-06 until a verified jurisdiction rule exists (no rule source, no invented format)",
+   "consumer": "org.legal_entity.registration_ref (050 api.provision_legal_entity; no B03 writer, D-44)"
   }
  ],
  "exit_gate": "Unknown vs measured zero and not applicable; collision rejection, paper/online dedup, stale offline authorization; no false committed receipt.",
@@ -432,8 +444,7 @@
    "mdm.party",
    "mdm.party_role",
    "mdm.attribute_version",
-   "mdm.party_contact",
-   "com.consent_record"
+   "mdm.party_contact"
   ],
   "S3a": [
    "mdm.unit"
@@ -483,5 +494,6 @@
  ],
  "lifecycle_tables": {
   "ops.dedup_case": "OPEN v1 -> RESOLVED v2 only, by the definer (compare-and-swap); no delete, no truncate (D-36)"
- }
+ },
+ "forward_edges": "b03/design/forward_edges.json"
 }

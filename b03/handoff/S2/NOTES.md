@@ -1,20 +1,24 @@
-# S2 handoff (migration 059, provisional)
+# S2 handoff (migration 059, provisional; revised for the MC04 ruling of 2026-12-08 16:08)
 
 State: READY_FOR_INTEGRATION (B03 not admitted; the Lead takes this slice only after the B02 exit and a B03 admission gate PASS).
 
 ## Delivered on b03/workspace
 - `migrations/059_b03_party_master_and_attribute.sql`: T/245 `mdm.party`, T/247 `mdm.party_role`, T/236 `mdm.attribute_version`,
-  T/246 `mdm.party_contact`, T/55 `com.consent_record` (held). C/20 RegisterParty, C/191 RegisterPartyContact (K-5 MANDATORY), C/168
-  PublishMasterAttribute (K-5 OPTIONAL) — RECORDED no-effect receipts (D-22..D-25, D-27).
-- `tests/b03-s2-postgres.mjs` (P-01..P-11).
+  T/246 `mdm.party_contact` (no producer; `consent_ref` CHECK IS NULL, no FK). T/55 `com.consent_record` and the `com` schema are NOT
+  created (MC04 C1 FE-081 HELD, no pull-forward; D-45). C/20 RegisterParty (K-5 MANDATORY) and C/168 PublishMasterAttribute (K-5 OPTIONAL)
+  — RECORDED no-effect receipts (D-22, D-23, D-25, D-27); C/191 RegisterPartyContact K-1 HELD, no K-5 row (D-46).
+- R-06 (D-44): setting OD-R06 `b03.legal_entity.registration`, safe default ABSENT_UNVERIFIED; 050's registration_ref refusal stays; no
+  B03 writer touches `org.legal_entity.registration_ref`.
+- `tests/b03-s2-postgres.mjs` (P-01..P-12).
 
 ## Evidence (local, synthetic, throwaway PostgreSQL 17.12)
 - Slice suite: `node tests/b03-s2-postgres.mjs` PASS on its own database (migrations through 059).
-- Full suite: `python3 tests/postgres.py` EXIT 0 on the b03/workspace working copy with migrations 057–061 and the shared-file patches of
-  S0–S3b applied locally (receipt sha256 of the migrations equal to the committed files; `b03_prebuild_postgres` = every B03 suite `pass`).
-  The same run's receipt passes `tools/b02_gates.validate` (with these patches), and `python3 -m unittest tests.test_b02_gates` is OK (132 tests).
+- Full suite: `python3 tests/postgres.py` EXIT 0 on the b03/workspace working copy with migrations 057–063 (059 and 061 as revised for the
+  MC04 ruling of 2026-12-08 16:08) and the shared-file patches of S0–S5 applied locally (migration sha256 checked unchanged after the run;
+  `b03_prebuild_postgres` = all eight B03 suites `pass`). The same run's receipt passes `tools/b02_gates.validate` (with these patches), and
+  `python3 -m unittest tests.test_b02_gates` is OK (132 tests).
 - K-3: 059 replaces no function created before it (`function_ownership.changed["059_b03_party_master_and_attribute.sql"] == []`).
-- Foreign keys: +19 (pin `fk_unvalidated_over_total` becomes `0/624`).
+- Foreign keys: +14 (pin `fk_unvalidated_over_total` becomes `0/619`; revised for MC04 C1 FE-081: no consent FKs).
 
 ## Shared-file patches (not committed to the shared files; README §4, D-13)
 Apply in slice order, after the previous slice's patches (each patch is generated against the result of the one before it):
@@ -25,8 +29,11 @@ Apply in slice order, after the previous slice's patches (each patch is generate
 
 ## HELD (refused before any write, with re-entry in the refusal text)
 - RegisterParty: `attribute_values` (e21r, T/437 not created), `contact_ref` (AP04), `alias` (T/239 crosswalk, Q-1).
-- RegisterPartyContact: `consent_ref` 55000 `CONSENT_REF_HELD` (Q-1); OD-A4 safe default CONSENT_REQUIRED (a contact without consent reports NOT_ASSERTED, never opt-in).
-- RecordConsent (C/125): not built; `com.consent_record` refuses every insert (`CONSENT_EVIDENCE_PAIR_NOT_ADMITTED`).
+- RegisterPartyContact (MC04 C1 FE-081): validated (23514), then 55000 before authority: `CONSENT_REF_HELD` when a consent_ref is given,
+  otherwise `CONTACT_CONSENT_HELD` (OD-A4 safe default CONSENT_REQUIRED). `mdm.party_contact` refuses every insert. Re-entry: B05 canonical
+  consent and policy, or a lawful policy proving consent not required for a minimized internal contact.
+- RecordConsent (C/125): not built; no consent table (B05 target).
+- ProvisionLegalEntity (050) with a registration_ref: 55000 R-06 (OD-R06 ABSENT_UNVERIFIED); re-entry a verified jurisdiction rule source.
 - PublishMasterAttribute: the changed (second publication) branch `ATTRIBUTE_CHANGE_HELD` (e21r).
 
 ## NOT_RUN

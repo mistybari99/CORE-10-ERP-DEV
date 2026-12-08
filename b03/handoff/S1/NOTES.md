@@ -11,9 +11,10 @@ State: READY_FOR_INTEGRATION (B03 not admitted; the Lead takes this slice only a
 
 ## Evidence (local, synthetic, throwaway PostgreSQL 17.12)
 - Slice suite: `node tests/b03-s1-postgres.mjs` PASS on its own database (migrations through 057).
-- Full suite: `python3 tests/postgres.py` EXIT 0 on the b03/workspace working copy with migrations 057–061 and the shared-file patches of
-  S0–S3b applied locally (receipt sha256 of the migrations equal to the committed files; `b03_prebuild_postgres` = every B03 suite `pass`).
-  The same run's receipt passes `tools/b02_gates.validate` (with these patches), and `python3 -m unittest tests.test_b02_gates` is OK (132 tests).
+- Full suite: `python3 tests/postgres.py` EXIT 0 on the b03/workspace working copy with migrations 057–063 (059 and 061 as revised for the
+  MC04 ruling of 2026-12-08 16:08) and the shared-file patches of S0–S5 applied locally (migration sha256 checked unchanged after the run;
+  `b03_prebuild_postgres` = all eight B03 suites `pass`). The same run's receipt passes `tools/b02_gates.validate` (with these patches), and
+  `python3 -m unittest tests.test_b02_gates` is OK (132 tests).
 - K-3: 057 replaces no function created before it (`function_ownership.changed["057_b03_effect_core_and_evidence_intent.sql"] == []`).
 - Foreign keys: +9 (pin `fk_unvalidated_over_total` becomes `0/593`).
 
