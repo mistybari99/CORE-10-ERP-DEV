@@ -22,7 +22,12 @@
 //                above threshold with mandatory approval, 6 / 7 / 8 fractional digits and trailing zeros (12.50000000 -> 12.5), same-key replay
 //                (no second consumption) and changed payload, injected rollback (the approval stays unconsumed), first-subscription no-row
 //                concurrency (same id: stale; two ids: overlap), C1E02 authority / settings in the writer's transaction, the shared authority
-//                barrier, C1E03 and revocation / settings suspension between approval and execution
+//                barrier, C1E03 and revocation / settings suspension between approval and execution.
+//                MC04 B02 exit ruling 2026-12-08 16:08, BEFORE exit_receipt: 056(b) one approved digest with DISTINCT valid idempotency keys
+//                (sequential, concurrent, holder rollback; the public writer's version/digest precondition refuses first) and the one-use
+//                invariant at the native boundary (the real private consumer twice with one real approval: 23505, no fabricated producer);
+//                056(c) a capped grant never ALLOWs (UNRESOLVED_CURRENCY: above / exactly at / below the cap, other currency, FREE 0) and
+//                a new governing policy version invalidates the prior approval, also when adopted inside the writer's transaction (C1E02)
 //   profile      hold_lifted_preview (acceptance:false; the SAME lift as tests/b02-profile-activation-postgres.mjs: ONLY the B-2 and B-15 CHECKs
 //                dropped and the rows no writer can produce today seeded with triggers off, at the END of this run): a first activation is
 //                unaffected (ACTIVE, 2 assignments); ActivateProfile SUPERSEDE and TransitionCapabilityAssignment PAUSE HELD with nothing written
@@ -36,7 +41,7 @@ import util from 'node:util';
 import postgres from 'postgres';
 import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {createPolicyLifecycleWriter} from '../src/policy-lifecycle-postgres.ts';
-import {createApprovalSettingsService} from '../src/approval-settings.ts';
+import {createApprovalSettingsService,settingsArtifactBytes} from '../src/approval-settings.ts';
 import {SETTINGS_ACTION_KEYS as K} from '../src/approval-settings-postgres.ts';
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../src/restricted-runtime-postgres.ts';
 import {createEnforcementContract,effectDigest} from '../src/enforcement-contract-postgres.ts';
@@ -49,7 +54,7 @@ if(mode!=='local'||!socketDir||!database)throw new Error('usage: local <socket-d
 const admin=postgres({host:socketDir,user:'postgres',database,max:6,onnotice:()=>{}});
 const ACTION='fixture.purchase.order',TPS='TransitionPlatformSubscription',TCA='TransitionCapabilityAssignment';
 const HELD='55000:HELD: effect_basis_not_native';
-const NAMES=['maker','req','sign','rev1','rev2','owner','publisher','adopter','buyer','revoker','nogrant','other','stale_rr','stale_ser','rc','op',
+const NAMES=['maker','capped','req','sign','rev1','rev2','owner','publisher','adopter','buyer','revoker','nogrant','other','stale_rr','stale_ser','rc','op',
   'laneOp','laneRev','prov','provRev','planPub','planRev'];
 const P=Object.fromEntries(NAMES.map(n=>[n,uuid()]));
 const PLAN=uuid();
@@ -330,7 +335,7 @@ await section('subscription',async r=>{
   const root=await syntheticRoot(admin);
   for(const [k,c] of [['laneOp','TransitionActivationLane'],['laneRev','ReviewActivationLane'],['prov','ProvisionTenant'],['provRev','ReviewTenantProvisioning'],
     ['planPub','PublishPlatformPlan'],['planRev','ReviewPlatformPlan']])await platformGrant(admin,root,{principal:P[k],capability:c});
-  const I=await world(admin,P,PLAN,'eb-i',['req','sign','rev1','rev2','owner','publisher','adopter','buyer','op','revoker']);
+  const I=await world(admin,P,PLAN,'eb-i',['req','sign','rev1','rev2','owner','publisher','adopter','buyer','op','revoker','capped']);
   const J=await world(admin,P,PLAN,'eb-j',['req','sign','rev1','rev2','owner','publisher','adopter','buyer']);
   const review=async(action,digest,who)=>(await w`SELECT review_id FROM api.review_platform_command(${S(who)},${action},${digest},'APPROVE','synthetic review',${rvUntil()})`)[0].review_id;
   const laneDigest=(await admin`SELECT api._lane_request_digest('INDEPENDENT_ONBOARDING','ACTIVE',0::bigint)::text d`)[0].d;
@@ -482,6 +487,117 @@ await section('subscription',async r=>{
    await end('SUSPEND');
    r.settings_suspended=await held('settings_suspended',()=>tps(I,o,ap,'n6b'));
    await end('RESUME');}
+  // ---- MC04 B02 exit ruling 056(b): the SAME approved digest with a DISTINCT valid idempotency key (not same-key replay) ----
+  // On the public path every distinct-key refusal comes from the writer's version/digest precondition (40001 stale_expected_version, or
+  // 42501 for the next version's other digest), not from approval consumption: that path shows no second consumption (consumed/transitions/
+  // terms stay 1), it does not by itself prove one-use. The one-use invariant is proved at the native boundary: the real private consumer,
+  // called twice with one real approval (no fabricated producer), is refused by UNIQUE (tenant, scope, action, digest); and an owner probe
+  // reusing the approval with ANOTHER digest is refused by UNIQUE (tenant_id, approval_request_id) on its own.
+  {const keyed=(k)=>admin`SELECT count(*)::int n FROM sas.subscription_transition WHERE tenant_id=${I.T} AND idempotency_key=${k}`.then(x=>x[0].n);
+   const facts=async(o,ap)=>({consumed:await consumed(ap),transitions:(await admin`SELECT count(*)::int n FROM sas.subscription_transition WHERE tenant_id=${I.T} AND subscription_id=${o.sub}`)[0].n,
+     terms:(await admin`SELECT count(*)::int n FROM sas.subscription_term_history WHERE tenant_id=${I.T} AND subscription_id=${o.sub}`)[0].n});
+   // sequential: K1 commits; K2 (same approval, same digest, distinct valid key) is refused; K2 with the advanced version is another digest
+   {const {o,ap}=await paid(PL.p100,'100');
+    r.reuse_first=await ok(I,o,ap,'rk-1');
+    r.reuse_distinct_key=await held('reuse_distinct_key',()=>tps(I,o,ap,'rk-2'));
+    r.reuse_distinct_key_next_version=await held('reuse_distinct_key_next_version',()=>tps(I,{...o,ver:1},ap,'rk-3'));
+    r.reuse_same_key_replay=await ok(I,o,ap,'rk-1');
+    r.reuse_facts=await facts(o,ap);r.reuse_refused_keys=(await keyed('rk-2'))+(await keyed('rk-3'));}
+   // concurrent: two distinct keys, ONE approval, one digest; the tenant-wide lock serializes them, the second sees the committed version
+   {const {o,ap}=await paid(PL.p100,'100');
+    let release;const gate=new Promise(res=>release=res);
+    const first=w.begin(async q=>{const [x]=await tps(I,o,ap,'rc-1',{db:q});await gate;return x.state;}).catch(err);
+    await sleep(400);let doneB=false;
+    const second=w.begin(async q=>(await tps(I,o,ap,'rc-2',{db:q}))[0].state).catch(err).finally(()=>{doneB=true;});
+    await sleep(700);const waited=!doneB;release();
+    r.reuse_concurrent={first:await first,second:await second,second_waited:waited,...await facts(o,ap)};}
+   // concurrent with rollback: the holder of the lock rolls back; the waiting distinct key then commits ONCE; a third distinct key is refused
+   {const {o,ap}=await paid(PL.p100,'100');
+    let release;const gate=new Promise(res=>release=res);
+    const first=w.begin(async q=>{await tps(I,o,ap,'rr-1',{db:q});await gate;await q`SELECT 1/0`;}).catch(err);
+    await sleep(400);let doneB=false;
+    const second=w.begin(async q=>(await tps(I,o,ap,'rr-2',{db:q}))[0].state).catch(err).finally(()=>{doneB=true;});
+    await sleep(700);const waited=!doneB;release();
+    r.reuse_rollback_race={first:await first,second:await second,second_waited:waited};
+    r.reuse_after_rollback_third=await held('reuse_after_rollback_third',()=>tps(I,o,ap,'rr-3'));
+    r.reuse_rollback_facts=await facts(o,ap);}
+   // native boundary: the private consumer itself, owner probe, rolled back. Twice in one transaction with one unconsumed approval; once
+   // with an approval a committed transition already consumed.
+   {const {o,ap}=await paid(PL.p100,'100');const dg=await digest(I,o);
+    const native=(tx,a)=>tx`SELECT * FROM api._consume_native_effect_approval(${S('buyer')},${I.T}::uuid,${I.R}::uuid,${TPS},${a.review}::uuid,${a.policy}::uuid,${dg},'100','XTS')`;
+    r.native_one_use_same_transaction=await rolledBack(admin,async tx=>{await native(tx,ap);await native(tx,ap);});
+    r.native_one_use_single=await rolledBack(admin,tx=>native(tx,ap));
+    r.native_unconsumed_after_probes=await consumed(ap);
+    r.native_writer_commits=await ok(I,o,ap,'nb-1');
+    r.native_after_commit=await rolledBack(admin,tx=>native(tx,ap));
+    r.native_consumed=await consumed(ap);
+    // the approval key alone: an owner probe re-inserts the committed row with ANOTHER digest (so the digest key cannot fire) and the same
+    // approval_request_id; UNIQUE (tenant_id, approval_request_id) refuses it. Rolled back; the constraint set is read from pg_constraint.
+    r.native_approval_key_other_digest=await rolledBack(admin,tx=>tx`INSERT INTO pol.effect_enforcement (id,tenant_id,scope_id,action_key,actor_id,
+      authority_decision_id,amount,currency,effect_digest,mandatory_review,outcome,settings_version_id,policy_version_id,assignment_digest,proposal_digest,
+      approval_request_id,observed_at) SELECT gen_random_uuid(),tenant_id,scope_id,action_key,actor_id,authority_decision_id,amount,currency,
+      repeat('0',64),mandatory_review,outcome,settings_version_id,policy_version_id,assignment_digest,proposal_digest,approval_request_id,observed_at
+      FROM pol.effect_enforcement WHERE approval_request_id=${ap.request}`);
+    r.native_approval_consumed_after_probe=await consumed(ap);
+    r.native_unique_constraints=(await admin`SELECT conname||' '||pg_get_constraintdef(oid) d FROM pg_constraint
+      WHERE conrelid='pol.effect_enforcement'::regclass AND contype='u' ORDER BY conname`).map(x=>x.d);}}
+
+  // ---- MC04 B02 exit ruling 056(c): a CAPPED grant cannot ALLOW (no qualified native cap semantics in B02) ----
+  // The executor's only TransitionPlatformSubscription grant carries amount_cap: iam.root_grant_fact resolves UNRESOLVED_CURRENCY and the
+  // writer refuses (42501) before any approval is consumed: cap above, exactly at and below the real amount, and against a plan in another
+  // currency. All four take the same path (the fact is UNRESOLVED_CURRENCY whatever the cap value): this proves a capped grant never
+  // ALLOWs in B02, not that a cap is compared to the amount. Nothing is activated; full cap semantics carry to B04 before the first money writer.
+  {const capGrant=async cap=>{const vf=new Date(Date.now()-3*DAY);const id=uuid();
+     await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+       VALUES (${id},${I.T},1,${vf},${vf},${I.m.capped},${TPS},${I.R},NULL,${cap}::numeric,${vf},NULL,NULL,'ALLOW')`;return id;};
+   const revokeCap=id=>admin`UPDATE iam.authority_grant SET revoked_at=now() WHERE tenant_id=${I.T} AND id=${id}`;
+   r.cap={};
+   for(const [k,cap,plan,cur] of [['above','1000',PL.p100,'XTS'],['exact','100',PL.p100,'XTS'],['over','10',PL.p100,'XTS'],['currency_mismatch','1000',PL.pxtt,'XTT']]){
+     const g=await capGrant(cap);const {o,ap}=await paid(plan,'100',{currency:cur});
+     r.cap[k]=await held('cap_'+k,()=>tps(I,o,ap,'cap-'+k,{who:'capped'}));
+     r.cap[k+'_consumed']=await consumed(ap);
+     r.cap[k+'_fact']=(await admin`SELECT iam.root_grant_fact(${S('capped')},${I.T}::uuid,${I.R}::uuid,${TPS}) f`)[0].f;
+     await revokeCap(g);}
+   r.cap_free_zero=await (async()=>{const g=await capGrant('0');const o={sub:uuid(),tr:'ACTIVATE_FREE',plan:FREE,end:END,ver:0};const ap=await approve(I,await digest(I,o),'0');await sleep(150);
+     const x=await held('cap_free_zero',()=>tps(I,{...o,start:live()},ap,'cap-free',{who:'capped'}));await revokeCap(g);return x;})();}
+
+  // ---- MC04 B02 exit ruling 056(c): a NEW governing policy version invalidates the prior approval, also at the commit-time guard ----
+  {const republish=async(threshold,{adopt=true}={})=>{
+     const p={action_key:TPS,threshold_amount:threshold,currency:'XTS',reviewer_role_keys:['fixture.reviewer'],independent:true,expiry_minutes:30,qualification_age_minutes:5,required_reviewer_count:2};
+     const v=await service.propose(tok('owner'),I.T,I.R,TPS,false,p);
+     const ev=await seedEvidence(I.T,I.R,I.vf,{key:'eb-rp-'+uuid().slice(0,8),body:settingsArtifactBytes(v.parameters).toString('utf8')});
+     const base={tenantId:I.T,scopeId:I.R,actionKey:TPS,settingsVersionId:v.id,authorization:tok('req')};
+     const vote=async id=>{let last;for(const k of ['rev1','rev2'])last=await rt.life.castReview({authorization:tok(k),tenantId:I.T,requestId:id,decision:'APPROVE',reason:'synthetic review'});return last;};
+     const reg=await rt.life.requestDefinitionRegistration({...base,reviewUntil:until()});
+     const def=await rt.life.registerDefinition({authorization:tok('req'),tenantId:I.T,scopeId:I.R,approvalId:(await vote(reg.requestId)).decisionId,versionKey:'eb-rp-'+uuid().slice(0,6),
+       schemaVersion:'fixture.v1',artifactId:ev.artifact});
+     const effFrom=new Date(Math.ceil((Date.now()+3000)/1000)*1000);
+     const prq=await rt.life.requestPolicyPublication({...base,proofId:ev.receipt,effectiveFrom:effFrom,effectiveTo:null,reviewUntil:until()});
+     const pub=await rt.life.publishSettings({authorization:tok('publisher'),tenantId:I.T,scopeId:I.R,actionKey:TPS,settingsVersionId:v.id,approvalId:(await vote(prq.requestId)).decisionId,
+       ruleDefinitionId:def.definitionId,proofId:ev.receipt,effectiveFrom:effFrom,effectiveTo:null,schemaVersion:'fixture.v1'});
+     await sleep(Math.max(0,effFrom.getTime()-Date.now()+300));
+     if(adopt)await rt.life.adopt({authorization:tok('adopter'),tenantId:I.T,scopeId:I.R,actionKey:TPS,publicationId:pub.publicationId});
+     return pub;};
+   const {o,ap}=await paid(PL.p100,'100');
+   const v2=await republish('1000');
+   r.policy_new_version_differs=v2.policyVersionId!==ap.policy;
+   r.policy_prior_approval=await held('policy_prior_approval',()=>tps(I,o,ap,'pv-1'));
+   r.policy_prior_approval_claims_new=await held('policy_prior_approval_claims_new',()=>tps(I,o,{...ap,policy:v2.policyVersionId},'pv-2'));
+   r.policy_prior_consumed=await consumed(ap);
+   // commit-time: an approval under v2, the writer's transaction records the effect, a v3 publication is adopted in that same transaction
+   const {o:o2,ap:ap2}=await paid(PL.p100,'100');
+   const v3=await republish('1000',{adopt:false});
+   r.policy_commit_time=await held('policy_commit_time',()=>admin.begin(async tx=>{await tps(I,o2,ap2,'pv-3',{db:tx});
+     await tx`SELECT * FROM api.adopt_settings(${S('adopter')},${I.T}::uuid,${I.R}::uuid,${TPS}::text,${v3.publicationId}::uuid)`;}));
+   r.policy_commit_time_consumed=await consumed(ap2);
+   r.policy_current_approval_commits=await ok(I,o2,ap2,'pv-4');
+   // v3 adopted for real: an approval given under v2 is no longer valid; a fresh approval under v3 commits
+   const {o:o3,ap:ap3}=await paid(PL.p100,'100');
+   await rt.life.adopt({authorization:tok('adopter'),tenantId:I.T,scopeId:I.R,actionKey:TPS,publicationId:v3.publicationId});
+   r.policy_v2_approval_after_v3=await held('policy_v2_approval_after_v3',()=>tps(I,o3,ap3,'pv-5'));
+   const ap4=await approve(I,await digest(I,o3),'100');
+   r.policy_fresh_approval_commits=await ok(I,o3,ap4,'pv-6');
+   r.policy_versions_distinct=new Set([ap.policy,v2.policyVersionId,v3.policyVersionId,ap4.policy]).size;}
   r.below_threshold_rows=(await admin`SELECT count(*)::int n FROM pol.effect_enforcement WHERE outcome='PERMITTED_BELOW_THRESHOLD'`)[0].n;
 });
 
@@ -638,11 +754,32 @@ const EXPECTED={
     dec_seven:INPUT_INVALID,dec_eight:INPUT_INVALID,
     c1e02_authority:'C1E02:enforcement_revalidation_failed:ACTOR_AUTHORITY',c1e02_settings:'C1E02:enforcement_revalidation_failed:SETTINGS_CHANGED',c1e02_consumed:0,
     c1e02_then_commits:OK('PROPOSED',1,'100'),barrier:{inflight:'PROPOSED',revocation_waited:true},revoked_executor:'42501:authority held',
-    settings_suspended:'C1E01:enforcement_held:SOURCE_MISSING',below_threshold_rows:0},
+    settings_suspended:'C1E01:enforcement_held:SOURCE_MISSING',below_threshold_rows:0,
+    // MC04 B02 exit ruling 056(b): one approval, distinct valid keys -> exactly one consumption / effect / enforcement / receipt
+    reuse_first:OK('PROPOSED',1,'100'),reuse_distinct_key:'40001:stale_expected_version',reuse_distinct_key_next_version:'42501:review_not_an_approval_of_this_effect',
+    reuse_same_key_replay:{...OK('PROPOSED',1,'100'),replayed:true},reuse_facts:{consumed:1,transitions:1,terms:1},reuse_refused_keys:0,
+    reuse_concurrent:{first:'PROPOSED',second:'40001:stale_expected_version',second_waited:true,consumed:1,transitions:1,terms:1},
+    reuse_rollback_race:{first:'22012:division by zero',second:'PROPOSED',second_waited:true},reuse_after_rollback_third:'40001:stale_expected_version',
+    reuse_rollback_facts:{consumed:1,transitions:1,terms:1},
+    native_one_use_same_transaction:'23505:duplicate key value violates unique constraint "effect_enforcement_tenant_id_scope_id_action_key_effect_dig_key"',
+    native_one_use_single:'ALLOWED (rolled back)',native_unconsumed_after_probes:0,native_writer_commits:OK('PROPOSED',1,'100'),
+    native_after_commit:'23505:duplicate key value violates unique constraint "effect_enforcement_tenant_id_scope_id_action_key_effect_dig_key"',native_consumed:1,
+    native_approval_key_other_digest:'23505:duplicate key value violates unique constraint "effect_enforcement_tenant_id_approval_request_id_key"',
+    native_approval_consumed_after_probe:1,
+    native_unique_constraints:['effect_enforcement_tenant_id_approval_request_id_key UNIQUE (tenant_id, approval_request_id)',
+      'effect_enforcement_tenant_id_id_key UNIQUE (tenant_id, id)',
+      'effect_enforcement_tenant_id_scope_id_action_key_effect_dig_key UNIQUE (tenant_id, scope_id, action_key, effect_digest)'],
+    // 056(c): a capped grant never ALLOWs (UNRESOLVED_CURRENCY); a new governing policy version invalidates the prior approval, also at commit
+    cap:{above:'42501:authority held',above_consumed:0,above_fact:'UNRESOLVED_CURRENCY',exact:'42501:authority held',exact_consumed:0,exact_fact:'UNRESOLVED_CURRENCY',
+      over:'42501:authority held',over_consumed:0,over_fact:'UNRESOLVED_CURRENCY',currency_mismatch:'42501:authority held',currency_mismatch_consumed:0,
+      currency_mismatch_fact:'UNRESOLVED_CURRENCY'},cap_free_zero:'42501:authority held',
+    policy_new_version_differs:true,policy_prior_approval:APPROVAL_INVALID,policy_prior_approval_claims_new:'23514:review_policy_version_mismatch',policy_prior_consumed:0,
+    policy_commit_time:'C1E02:enforcement_revalidation_failed:SETTINGS_CHANGED',policy_commit_time_consumed:0,policy_current_approval_commits:OK('PROPOSED',1,'100'),
+    policy_v2_approval_after_v3:APPROVAL_INVALID,policy_fresh_approval_commits:OK('PROPOSED',1,'100'),policy_versions_distinct:3},
   profile:{acceptance:false,lifted_holds:['B-2 pol.capability CHECK','B-15 aud.evidence_receipt result CHECK'],
     first_activation:{compose:'COMPATIBLE',state:'ACTIVE',assignments:2,superseded:false,replayed:false},
     supersede:HELD,supersede_retry:HELD,plans_after:'eb-l-1=ACTIVE,eb-l-2=PREVIEWED',capability_pause:HELD,capability_pause_retry:HELD,assignment_state:'ACTIVE'},
-  census:{below_threshold_rows:0,native_rows:15,rows_not_from_native_writer:0,rows_without_mandatory_approval:0,fixture_effects:0},
+  census:{below_threshold_rows:0,native_rows:21,rows_not_from_native_writer:0,rows_without_mandatory_approval:0,fixture_effects:0},
   written:[]};
 const diff=(x,y,path,out)=>{
   if(x!==null&&y!==null&&typeof x==='object'&&typeof y==='object'&&Array.isArray(x)===Array.isArray(y)){

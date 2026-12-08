@@ -306,13 +306,16 @@ def run_suite(socket_dir):
         # CP07: restricted runtime. Both PostgreSQL tests connect ONLY as actual least-privilege LOGIN roles; each database is then dumped WITH owners
         # (the c10_* roles pre-exist in the cluster) and restored: ownership, ACLs, RLS policies, SECURITY DEFINER flags and search paths must be identical,
         # constraints validated, and the restricted behaviour must hold on the restored copy.
+        # MC04 B02 exit ruling (sim): schema sim (055) is in the restore census; tests/database.sql (B01 foundation schemas) and
+        # tests/restricted-runtime-postgres.mjs (B01 CP07 schemas) keep their intentionally scoped lists; sim's equivalent coverage is
+        # sim_inventory below (ownership, ACL, RLS, policies, FKs, direct SQL negatives) on the 055 suite's database and its restored copy.
         owner_census = """SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (
           SELECT 'fn:'||p.oid::regprocedure::text||':'||pg_get_userbyid(p.proowner)||':'||p.prosecdef||':'||coalesce(array_to_string(p.proconfig,','),'')||':'||coalesce(p.proacl::text,'') AS x
-            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro')
+            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim')
             AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='i') -- implicit range/multirange members: pg_dump never carries their ACLs; schema USAGE (not granted to PUBLIC) is what bounds them
           UNION ALL SELECT 'policy:'||schemaname||'.'||tablename||':'||policyname||':'||roles::text||':'||cmd||':'||coalesce(qual,'')||':'||coalesce(with_check,'') FROM pg_policies
           UNION ALL SELECT 'tbl:'||c.oid::regclass::text||':'||pg_get_userbyid(c.relowner)||':'||c.relrowsecurity||':'||c.relforcerowsecurity||':'||coalesce(c.relacl::text,'')
-            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro')) q;"""
+            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim')) q;"""
         def restricted_restore(source, target, census):
             psql(f'CREATE DATABASE {target}')
             dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres',source]).stdout  # WITH owners
@@ -503,6 +506,52 @@ def run_suite(socket_dir):
         psql('CREATE DATABASE b02_configuration_engine'); psql(migration, db='b02_configuration_engine')
         configuration_engine = json.loads(subprocess.run(['node', str(root/'tests/b02-configuration-engine-postgres.mjs'), 'local', str(socket_dir), 'b02_configuration_engine'],
             check=True, capture_output=True, text=True, env=fixture_env).stdout)['configuration_engine_postgres']
+        # MC04 B02 exit ruling (sim): schema sim's security / restore census. Ownership, schema and table ACL, forced RLS, policies, functions,
+        # FKs from and to sim (all validated), and direct SQL as the actual restricted roles and PUBLIC; identical on the restored copy.
+        sim_census = """SELECT json_build_object(
+          'schema_owner', (SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname='sim'),
+          'schema_acl', (SELECT string_agg(x,',' ORDER BY x) FROM (SELECT coalesce(nullif(pg_get_userbyid(a.grantee),''),'PUBLIC')||':'||a.privilege_type AS x
+              FROM pg_namespace n, aclexplode(n.nspacl) a WHERE n.nspname='sim' AND a.grantee<>n.nspowner) q),
+          'tables', (SELECT json_agg(c.relname||':'||pg_get_userbyid(c.relowner)||':rls='||c.relrowsecurity||':force='||c.relforcerowsecurity ORDER BY c.relname)
+              FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='sim' AND c.relkind IN ('r','p','v','m','f')),
+          'table_acl', (SELECT json_agg(x ORDER BY x) FROM (SELECT c.relname||':'||coalesce(nullif(pg_get_userbyid(a.grantee),''),'PUBLIC')||':'||a.privilege_type AS x
+              FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace, aclexplode(c.relacl) a WHERE n.nspname='sim' AND a.grantee<>c.relowner) q),
+          'policies', (SELECT json_agg(tablename||':'||policyname||':'||permissive||':'||roles::text||':'||cmd ORDER BY tablename,policyname) FROM pg_policies WHERE schemaname='sim'),
+          'functions', (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='sim'),
+          'sequences', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='sim' AND c.relkind='S'),
+          'app_privileges', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace, unnest(ARRAY['c10_app_writer','c10_app_reader','public']) g,
+              unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) k WHERE n.nspname='sim' AND c.relkind='r' AND has_table_privilege(g,c.oid,k)),
+          'app_schema_usage', (SELECT count(*) FROM unnest(ARRAY['c10_app_writer','c10_app_reader','public']) g WHERE has_schema_privilege(g,'sim','USAGE')),
+          'app_column_privileges', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace, unnest(ARRAY['c10_app_writer','c10_app_reader','public']) g,
+              unnest(ARRAY['SELECT','INSERT','UPDATE','REFERENCES']) k WHERE n.nspname='sim' AND c.relkind='r' AND has_any_column_privilege(g,c.oid,k)),
+          'column_acls', (SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid WHERE c.relnamespace='sim'::regnamespace AND a.attacl IS NOT NULL),
+          'triggers', (SELECT json_agg(c.relname||':'||t.tgname ORDER BY c.relname,t.tgname) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid WHERE c.relnamespace='sim'::regnamespace AND NOT t.tgisinternal),
+          'types', (SELECT count(*) FROM pg_type t WHERE t.typnamespace='sim'::regnamespace AND t.typtype IN ('d','e','c','r','m') AND (t.typtype<>'c' OR (SELECT relkind FROM pg_class WHERE oid=t.typrelid)='c')),
+          'indexes', (SELECT json_agg(c.relname ORDER BY c.relname) FROM pg_class c WHERE c.relnamespace='sim'::regnamespace AND c.relkind='i'),
+          'fks', (SELECT json_agg(x ORDER BY x) FROM (SELECT conrelid::regclass::text||'->'||confrelid::regclass::text||':'||conname||':validated='||convalidated AS x FROM pg_constraint
+              WHERE contype='f' AND (connamespace='sim'::regnamespace OR confrelid IN (SELECT c.oid FROM pg_class c WHERE c.relnamespace='sim'::regnamespace))) q),
+          'rows', (SELECT (SELECT count(*) FROM sim.scenario)+(SELECT count(*) FROM sim.assumption_set)+(SELECT count(*) FROM sim.simulation_run)+(SELECT count(*) FROM sim.impact_preview)))::text;"""
+        def sim_inventory(db):
+            inv = json.loads(psql(sim_census, db=db))
+            inv['direct_sql'] = {}
+            for role in ('c10_app_writer', 'c10_app_reader'):
+                for stmt in ('SELECT count(*) FROM sim.scenario', 'SELECT count(*) FROM sim.impact_preview',
+                             'INSERT INTO sim.scenario (id) VALUES (gen_random_uuid())', 'DELETE FROM sim.assumption_set', 'TRUNCATE sim.simulation_run'):
+                    psql(f'SET ROLE {role}; {stmt};', db=db, failure='permission denied for schema sim')
+                inv['direct_sql'][role] = 'permission denied for schema sim (5 statements)'
+            return inv
+        sim_source = sim_inventory('b02_configuration_engine')
+        psql('CREATE DATABASE b02_configuration_engine_restore')
+        sim_dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres','b02_configuration_engine']).stdout
+        assert 'NOT VALID' not in sim_dump and 'session_replication_role' not in sim_dump
+        psql(sim_dump, db='b02_configuration_engine_restore')
+        assert psql(owner_census, db='b02_configuration_engine_restore')==psql(owner_census, db='b02_configuration_engine')
+        sim_restored = sim_inventory('b02_configuration_engine_restore')
+        assert sim_restored == sim_source, (sim_source, sim_restored)
+        assert sim_source['app_privileges'] == 0 and sim_source['app_schema_usage'] == 0 and sim_source['functions'] == 0
+        assert sim_source['app_column_privileges'] == 0 and sim_source['column_acls'] == 0 and sim_source['types'] == 0
+        assert all(t.endswith(':rls=true:force=true') for t in sim_source['tables']) and all(f.endswith(':validated=true') for f in sim_source['fks'])
+        configuration_engine['sim_inventory'] = {**sim_source, 'restore_equal': True}
         # Slice Q (056) effect-basis hold (MC04 Q-E2 Part A; Owner decision 2026-12-08 owner_decision_b02_exit_path_2026_12_08 ka): the public
         # enforcement stub, the request-payload consumer and the private engine, the ruling's negatives, the B01 CP07 baseline re-proved HELD,
         # TransitionPlatformSubscription and (hold_lifted_preview) ActivateProfile SUPERSEDE / TransitionCapabilityAssignment HELD with nothing
