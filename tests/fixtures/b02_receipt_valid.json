@@ -6409,7 +6409,7 @@
    "definer_wrong_environment": "42501:capability_environment_identity_mismatch",
    "definer_other_marker": "42501:capability_synthetic_marker_not_live",
    "app_role_insert": "42501:permission denied for schema pol",
-   "grantable_rows": 34
+   "grantable_rows": 36
   },
   "register": {
    "invalid_key": "23514:capability_request_invalid",
