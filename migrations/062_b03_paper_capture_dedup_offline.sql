@@ -19,8 +19,9 @@
 --   * T/274 ops.dedup_case (R02 columns; UNIQUE (tenant, first, second), first < second) plus opened_receipt_id / resolution_receipt_id and
 --     reason: one row per pair whose ONLY change is OPEN (v1, UNRESOLVED) -> RESOLVED (v2), compare-and-swap by the definer (the 054
 --     enrolled_device lifecycle precedent); no delete, no truncate.
---   * C/83 ResolveDuplicate (api.resolve_duplicate): SAME_OCCURRENCE / DISTINCT_OCCURRENCE resolve; UNRESOLVED does not (23514); non-empty
---     evidence_ids HELD (E-1). Effects none (correction is separate).
+--   * C/83 ResolveDuplicate (api.resolve_duplicate): SAME_OCCURRENCE resolves when the typed identity facts of both captures agree;
+--     DISTINCT_OCCURRENCE with no evidence is HELD (MC04 19:53: [] never manufactures a resolution); UNRESOLVED does not (23514); non-empty
+--     evidence_ids HELD (re-entry S4). Effects none (correction is separate).
 --   * T/279 ops.offline_envelope, T/278 ops.offline_dependency (R02 columns) with NO producer; C/82 ReplayEnvelope is NOT routed (D-35):
 --     OD-A6 safe default OFF, the AP02 live-scope / stale-replay proof HELD (C033), and the B02 pin b03_replay_envelope = 0.
 --   * Registry: K-1 PublishFormVersion HELD, CaptureOccurrence and ResolveDuplicate SUPPORTED (062); K-5 MANDATORY x2.
@@ -308,7 +309,7 @@ BEGIN
        OR (q ? 'selected_form_key' AND jsonb_typeof(q->'selected_form_key') NOT IN ('string','null')) THEN
         RAISE EXCEPTION 'form_request_invalid' USING ERRCODE='23514'; END IF;
     IF q ? 'selected_form_key' AND jsonb_typeof(q->'selected_form_key') <> 'null' THEN
-        RAISE EXCEPTION 'HELD: FORM_SELECTED_BRANCH_HELD: PublishFormVersion selected_form_key (selected 0.1-cp0024-r2 scan / measurement form, DENY_NO_BUILD; setting OD-A5 b03.weighed_goods.scheme safe default NONE); re-entry MC04 Q-2 (E-2) and OD-A5 set to QUALIFIED_SCHEME'
+        RAISE EXCEPTION 'HELD: FORM_SELECTED_BRANCH_HELD: PublishFormVersion selected_form_key (selected 0.1-cp0024-r2 scan / measurement form, DENY_NO_BUILD; setting OD-A5 b03.weighed_goods.scheme safe default NONE); re-entry MC04 19:53 Q-2 (TRADE families only after admission; E-2 does not open S4 print mapping) and OD-A5 set to QUALIFIED_SCHEME'
             USING ERRCODE='55000'; END IF;
     RAISE EXCEPTION 'HELD: FORM_PRINT_MAPPING_HELD: PublishFormVersion requires field_schema.print_template_version_id and no print template registry is admitted (C049 AWAIT_DECISION, AP07 form / print reuse); re-entry C049 closed: a CP0023 form-contract reuse proof or a narrow AP07 delta'
         USING ERRCODE='55000';
@@ -344,7 +345,7 @@ BEGIN
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'capture_request_invalid' USING ERRCODE='23514'; END IF;
     -- 2. hold, before authority and admission
     IF jsonb_array_length(q->'evidence_ids') > 0 THEN
-        RAISE EXCEPTION 'HELD: CAPTURE_EVIDENCE_PAIR_NOT_ADMITTED: CaptureOccurrence evidence_ids (no admitted capture evidence pair; physical evidence stays with the client); re-entry MC04 Q-1 (E-1)'
+        RAISE EXCEPTION 'HELD: CAPTURE_EVIDENCE_PAIR_NOT_ADMITTED: CaptureOccurrence evidence_ids (no admitted capture evidence pair; physical evidence stays with the client); re-entry MC04 19:53 Q-1 S4 (HELD): the OPS owner proves an existing sealed capture or a reviewed inert typed capture intent, then the exact pair and native writer; a non-empty array is refused, never discarded'
             USING ERRCODE='55000'; END IF;
     h := api._payload_hash(jsonb_build_object('action','CaptureOccurrence','tenant_id',p_tenant,'request',q - 'occurred_at','occurred_at',api._instant(oa)));
     -- 3. the form fixes the scope; an unknown form meets authority at the tenant root first (no existence oracle)
@@ -440,7 +441,7 @@ BEGIN
           AND (SELECT count(DISTINCT e) FROM jsonb_array_elements(q->'evidence_ids') e) = jsonb_array_length(q->'evidence_ids');
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'dedup_request_invalid' USING ERRCODE='23514'; END IF;
     IF jsonb_array_length(q->'evidence_ids') > 0 THEN
-        RAISE EXCEPTION 'HELD: DEDUP_EVIDENCE_PAIR_NOT_ADMITTED: ResolveDuplicate evidence_ids (evidence-backed decision; no admitted evidence pair); re-entry MC04 Q-1 (E-1)'
+        RAISE EXCEPTION 'HELD: DEDUP_EVIDENCE_PAIR_NOT_ADMITTED: ResolveDuplicate evidence_ids (evidence-backed decision; no admitted evidence pair); re-entry MC04 19:53 Q-1 S4 (HELD): the OPS owner proves an existing sealed capture or a reviewed inert typed capture intent, then the exact pair and native writer; a non-empty array is refused, never discarded'
             USING ERRCODE='55000'; END IF;
     IF q->>'decision' = 'UNRESOLVED' THEN RAISE EXCEPTION 'dedup_decision_not_resolving' USING ERRCODE='23514'; END IF;
     h := api._payload_hash(jsonb_build_object('action','ResolveDuplicate','tenant_id',p_tenant,'request',q));
@@ -468,6 +469,13 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended('ops.dedup_case:'||p_tenant::text||':'||k.id::text, 0));
     IF NOT EXISTS (SELECT FROM ops.dedup_case x WHERE x.tenant_id = p_tenant AND x.id = k.id AND x.state = 'OPEN' AND x.version = 1) THEN
         RAISE EXCEPTION 'dedup_case_not_open' USING ERRCODE='23514'; END IF;
+    -- MC04 19:53 Q-1 (C/83): an empty evidence_ids never manufactures a resolution. Only the original typed facts may prove it: the form's
+    -- identity facts of both captures agree, which proves SAME_OCCURRENCE; nothing typed proves DISTINCT_OCCURRENCE, so it waits for evidence.
+    IF q->>'decision' = 'DISTINCT_OCCURRENCE' OR (SELECT count(*) <> 2 OR count(DISTINCT c.result_projection->>'identity_hash') <> 1
+            FROM ops.command_receipt c WHERE c.tenant_id = p_tenant AND c.action_key = 'CaptureOccurrence'
+              AND c.occurrence_id IN (k.first_occurrence_id, k.second_occurrence_id)) THEN
+        RAISE EXCEPTION 'HELD: DEDUP_DECISION_NOT_PROVEN: ResolveDuplicate % with no evidence (the typed identity facts prove only SAME_OCCURRENCE); re-entry MC04 19:53 Q-1 S4 (HELD): the OPS owner proves an existing sealed capture or a reviewed inert typed capture intent, then the exact pair and native writer',
+            q->>'decision' USING ERRCODE='55000'; END IF;
     at := clock_timestamp();
     res := jsonb_build_object('dedup_case_id', k.id, 'occurrence_ids', jsonb_build_array(k.first_occurrence_id, k.second_occurrence_id),
         'state', 'RESOLVED', 'decision', q->>'decision', 'version', 2);

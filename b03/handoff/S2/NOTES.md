@@ -41,3 +41,8 @@ Apply in slice order, after the previous slice's patches (each patch is generate
 
 ## Not changed
 No locale key, no workflow, no schedule, no hosted or paid service. Synthetic data only.
+
+## MC04 ruling 2026-12-08 19:53 (revision on b03/workspace)
+- 059 text only: PARTY_CONTACT_REF_HELD names the consent pair as design only and FE-081 + B05; aliases re-enter with the S5 crosswalk.
+- Base: canonical `85d5005` merged one way (`4d12200`); the shared-file patches were regenerated and, applied in slice order on `4d12200`, reproduce the local shared files exactly. State stays READY_FOR_INTEGRATION.
+- Evidence: every slice suite PASS on its own database, then the full suite `python3 tests/postgres.py` EXIT 0 (nine B03 suites pass incl. the E1C candidate; FK total 0/679; function_ownership.changed empty for 057–063; b02_gates.validate OK; unittest OK 132).

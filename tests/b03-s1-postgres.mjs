@@ -9,12 +9,14 @@
 //   S1-05  OpenEvidenceIntent CAPABILITY_BLUEPRINT and RULE_DEFINITION / method_version_ref.
 //   S1-06  replay: same key and payload returns the same intent (replayed; only the authority decision row, as in the B02 writers);
 //          changed payload or another actor: 23505.
-//   S1-07  HELD before authority, nothing written, key reusable: OPENING_IMPORT (E-1 Q-1), formula_ref / TRADE_SCAN_SCHEME /
-//          TRADE_MEASUREMENT_METHOD (E-2 Q-2); the refusal comes even for an actor without any grant.
+//   S1-07  HELD before authority, nothing written, key reusable: OPENING_IMPORT (MC04 19:53 Q-1: design candidate, RD-082), the five Q-2
+//          families formula_ref / TRADE_SCAN_SCHEME / TRADE_MEASUREMENT_METHOD / UNIT_AND_ALIASES / UNIT_ROLE_AND_PACKAGE (ACCEPT-MODIFIED in
+//          design, each HELD until its certified schema, handler, proof and admission, K-3 handover); refused even without any grant.
 //   S1-08  invalid requests (missing, extra or non-string field, bad digest, bad time, past expiry, unknown kind): 23514, nothing written.
 //   S1-09  authority: unbound, another bound subject, no grant, other tenant: refused, nothing written.
 //   S1-10  one intent per (tenant, scope, kind, key): a second key for the same intent key is 23505.
-//   S1-11  RegisterEvidenceArtifact: K-1 HELD; B02 pair and B03 candidate pairs (consent, opening, retirement) 55000 EVIDENCE_PAIR_NOT_ADMITTED.
+//   S1-11  RegisterEvidenceArtifact: K-1 HELD; B02 pair and B03 subjects (consent, opening, retirement) 55000 EVIDENCE_PAIR_NOT_ADMITTED,
+//          re-entry MC04 19:53 Q-1(c) RD-082 (the candidate itself: b03/candidate, suite b03-e1c).
 //   S1-12  AP05-D1: retention_policy_id stays NULL-only; no UPDATE/DELETE/TRUNCATE privilege for the runtime roles; owner DELETE refused.
 //   S1-13  registry: K-1 OpenEvidenceIntent SUPPORTED / RegisterEvidenceArtifact HELD (057); K-5 OpenEvidenceIntent OPTIONAL.
 //   S1-14  no false committed receipt: every receipt of this run has effect_refs [] and committed_at NULL; zero slots, bindings, effects.
@@ -133,12 +135,14 @@ await test('S1-07',async(o,ok)=>{
   const cases={opening:[{intent_kind:'OPENING_IMPORT',target_key:'opening'},'OPENING_INTENT_KIND_NOT_ADMITTED','Q-1'],
     formula:[{target_key:'formula_ref'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
     scan:[{target_key:'TRADE_SCAN_SCHEME'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
-    measure:[{target_key:'TRADE_MEASUREMENT_METHOD'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2']};
+    measure:[{target_key:'TRADE_MEASUREMENT_METHOD'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
+    unit_aliases:[{target_key:'UNIT_AND_ALIASES'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
+    unit_role:[{target_key:'UNIT_ROLE_AND_PACKAGE'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2']};
   for(const [n,[over,k,q]] of Object.entries(cases)){
     const ik=key('held-'+n);
     const r=await nw(()=>open('adm',A,intent(A,over),ik));const nob=await refusal(()=>open('nob',A,intent(A,over),key('held-nob')));
     o[n]={out:r.out,changed:r.changed,ungranted:nob};
-    ok(HELD_KEY(r.out,k)&&r.out.includes('re-entry MC04 '+q),`${n}: 55000 ${k} with re-entry`);ok(Object.keys(r.changed).length===0,`${n}: nothing written`);
+    ok(HELD_KEY(r.out,k)&&r.out.includes('re-entry MC04 19:53 '+q)&&(q==='Q-1'?r.out.includes('RD-082'):r.out.includes('K-3')),`${n}: 55000 ${k} with re-entry`);ok(Object.keys(r.changed).length===0,`${n}: nothing written`);
     ok(HELD_KEY(nob,k),`${n}: held before authority`);
     ok(await refusal(()=>open('adm',A,intent(A),ik))==='OK',`${n}: key reusable`);
   }
@@ -175,7 +179,7 @@ await test('S1-11',async(o,ok)=>{
   const cases={b02_rule:['RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'],b02_cap:['CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'],
     consent:['PARTY_CONSENT_EVIDENCE','PARTY'],opening:['OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'],retirement:['MASTER_RETIREMENT_EVIDENCE','MASTER_RETIREMENT']};
   for(const [n,[k,sk]] of Object.entries(cases)){const r=await nw(()=>reg('adm',A,req(k,sk),key('reg-'+n)));o[n]=r.out;
-    ok(HELD_KEY(r.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&r.out.includes('re-entry MC04 Q-1'),`${n}: held with re-entry`);
+    ok(HELD_KEY(r.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&(n.startsWith('b02_')?r.out.includes('re-entry MC04 19:53 Q-1')&&r.out.includes('keep their B02 producer'):r.out.includes('re-entry MC04 19:53 Q-1(c)')&&r.out.includes('RD-082')),`${n}: held with re-entry`);
     ok(Object.keys(r.changed).length===0,`${n}: nothing written`);}
   o.invalid=await refusal(()=>reg('adm',A,{scope_id:A.R},key('reg-bad')));ok(o.invalid.startsWith('23514:'),'invalid 23514');
   o.unbound=await refusal(()=>unbound(tx=>tx`SELECT * FROM api.register_evidence_artifact(${S('adm')},${A.T}::uuid,${tx.json(req('X','Y'))}::jsonb,${key('rb')})`));

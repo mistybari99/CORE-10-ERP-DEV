@@ -36,3 +36,8 @@ Apply in slice order, after the previous slice's patches (each patch is generate
 
 ## Not changed
 No locale key, no workflow, no schedule, no hosted or paid service. Synthetic data only.
+
+## MC04 ruling 2026-12-08 19:53 (revision on b03/workspace)
+- 057 text only: OPENING_INTENT_KIND_NOT_ADMITTED and EVIDENCE_PAIR_NOT_ADMITTED carry RD-082 (Q-1(c)); RULE_DEFINITION_FAMILY_NOT_ADMITTED names the five Q-2 families, their gates and the K-3 handover. `b03-s1` S1-07 now also proves UNIT_AND_ALIASES and UNIT_ROLE_AND_PACKAGE are refused before any write.
+- Base: canonical `85d5005` merged one way (`4d12200`); the shared-file patches were regenerated and, applied in slice order on `4d12200`, reproduce the local shared files exactly. State stays READY_FOR_INTEGRATION.
+- Evidence: every slice suite PASS on its own database, then the full suite `python3 tests/postgres.py` EXIT 0 (nine B03 suites pass incl. the E1C candidate; FK total 0/679; function_ownership.changed empty for 057–063; b02_gates.validate OK; unittest OK 132).

@@ -10,7 +10,8 @@
   "S3a": "060",
   "S3b": "061",
   "S4": "062",
-  "S5": "063"
+  "S5": "063",
+  "E1C": null
  },
  "suites": {
   "S0": "tests/b03-s0-postgres.mjs",
@@ -20,7 +21,8 @@
   "S3a": "tests/b03-s3a-postgres.mjs",
   "S3b": "tests/b03-s3b-postgres.mjs",
   "S4": "tests/b03-s4-postgres.mjs",
-  "S5": "tests/b03-s5-postgres.mjs"
+  "S5": "tests/b03-s5-postgres.mjs",
+  "E1C": "tests/b03-e1c-postgres.mjs"
  },
  "slice_order": [
   "S0",
@@ -495,5 +497,29 @@
  "lifecycle_tables": {
   "ops.dedup_case": "OPEN v1 -> RESOLVED v2 only, by the definer (compare-and-swap); no delete, no truncate (D-36)"
  },
- "forward_edges": "b03/design/forward_edges.json"
+ "forward_edges": "b03/design/forward_edges.json",
+ "candidates": {
+  "E1C": {
+   "source": "MC04 ruling 2026-12-08 19:53 Q-1 ACCEPT-MODIFIED (design ruling only; no admission, no migration number)",
+   "file": "b03/candidate/e1_evidence_pairs.sql",
+   "suite": "tests/b03-e1c-postgres.mjs",
+   "receipt_key": "b03_e1c_postgres",
+   "applies_to": "its own throwaway database, after the whole chain, only under the live synthetic isolation marker (else 55000 before any write)",
+   "pairs": [
+    "OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT",
+    "PARTY_CONSENT_EVIDENCE / PARTY (writer HELD: FE-081 + B05 COM consent parent and admitted route)"
+   ],
+   "intent_kind": "OPENING_IMPORT (digest b03.opening_import.v1)",
+   "wires": {
+    "OpenEvidenceIntent": "0.11-b03-e1-opening-import-candidate",
+    "RegisterEvidenceArtifact": "0.24r-b03-e1-addendum-candidate"
+   },
+   "admission_required": [
+    "B03 admission",
+    "RD-082 held-contract admission listing only the two candidate pairs (Q-1(c))",
+    "K-3 handover 011 -> admitted B03 slice for the shared evidence objects (b03/design/e_reentry.json)"
+   ],
+   "status": "CANDIDATE_SYNTHETIC_RUNTIME_VERIFIED_NOT_ADMITTED"
+  }
+ }
 }

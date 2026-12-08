@@ -144,6 +144,6 @@ await test('R-08',async(o,ok)=>{
   ok(o.k5.length===1&&o.k5[0].work_class==='MANDATORY','K-5 ReadScopedProjection MANDATORY');
 });
 H.OUT['R-NOT-RUN']={status:'PASS',observed:{not_run_reentry:['contiguous events -> CURRENT','gap -> LAGGING with lag visible','same snapshot same drilldown',
-  'grant revoked between pages on real rows','stale cursor recovery on real rows'],re_entry:'MC04 Q-2 (E-2): a formula_ref registered definition, then C/192 and C/75'}};
+  'grant revoked between pages on real rows','stale cursor recovery on real rows'],re_entry:'MC04 19:53 Q-2 ACCEPT-MODIFIED: formula_ref (AP06-D2, exact pinned schema/version, handler, review, admission), then the private C/192 and C/75 producers; RPT_SOURCE_MANIFEST is a separate RefreshProjection producer'}};
 }catch(e){H.OUT.setup={status:'FAIL',failed:['exception: '+(e?.message??e)]};}
 await finish('b03_s1r_postgres');

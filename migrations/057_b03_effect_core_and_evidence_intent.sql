@@ -158,12 +158,12 @@ BEGIN
     sc := (q->>'scope_id')::uuid;
     -- 2. holds, before authority and admission (D-05)
     IF (q->>'intent_kind') LIKE 'OPENING%' THEN
-        RAISE EXCEPTION 'HELD: OPENING_INTENT_KIND_NOT_ADMITTED: OpenEvidenceIntent intent_kind %; re-entry MC04 Q-1 (E-1 opening evidence pair and intent kind)',
+        RAISE EXCEPTION 'HELD: OPENING_INTENT_KIND_NOT_ADMITTED: OpenEvidenceIntent intent_kind %; re-entry MC04 19:53 Q-1 ACCEPT-MODIFIED: OPENING_IMPORT is a design candidate only (b03/candidate/e1_evidence_pairs.sql); B03 admission + RD-082 held-contract admission',
             q->>'intent_kind' USING ERRCODE='55000'; END IF;
     IF (q->>'intent_kind') NOT IN ('CAPABILITY_BLUEPRINT','RULE_DEFINITION') THEN
         RAISE EXCEPTION 'evidence_intent_kind_unknown' USING ERRCODE='23514'; END IF;
     IF (q->>'intent_kind') = 'RULE_DEFINITION' AND (q->>'target_key') NOT IN ('APPROVAL','method_version_ref') THEN
-        RAISE EXCEPTION 'HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target %; re-entry MC04 Q-2 (E-2 C/278 family list)',
+        RAISE EXCEPTION 'HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target %; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED: only formula_ref, TRADE_SCAN_SCHEME, TRADE_MEASUREMENT_METHOD, UNIT_AND_ALIASES, UNIT_ROLE_AND_PACKAGE, each after its source-certified schema, handler, consumer, proof and admission, the B03 foundation-style re-entry item and the K-3 handover of pol.require_native_request / pol.require_native_definition',
             q->>'target_key' USING ERRCODE='55000'; END IF;
     h := ops.flat_evidence_hash(q);
     -- 3. authority at the intent scope, context, admission
@@ -224,9 +224,9 @@ BEGIN
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'evidence_artifact_request_invalid' USING ERRCODE='23514'; END IF;
     IF (q->>'kind', q->>'subject_kind') IN (('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),('CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'),
                                             ('CAPABILITY_TEST_PLAN','CAPABILITY_BLUEPRINT')) THEN
-        RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / % keeps its B02 producer; re-entry MC04 Q-1 (one native writer for all admitted pairs, 0.24r-evidence-pair-design)',
+        RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / % keeps its B02 producer; re-entry MC04 19:53 Q-1: one native writer per admitted pair; the three 0.24r originals keep their B02 producer',
             q->>'kind', q->>'subject_kind' USING ERRCODE='55000'; END IF;
-    RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / %; re-entry MC04 Q-1 (E-1 exact versioned pair admission)',
+    RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / %; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes',
         q->>'kind', q->>'subject_kind' USING ERRCODE='55000';
 END $$;
 

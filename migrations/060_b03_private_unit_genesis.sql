@@ -7,10 +7,10 @@
 --     definer sees and inserts a unit only under this database's LIVE synthetic marker, so a unit published in an armed throwaway database is
 --     dead anywhere else (restore, import, another cluster). Append-only; a producer guard.
 --   * No public unit writer (AP07-D1): no api function, no K-1 / K-5 row. Unit genesis is the rule-genesis chain C/301 -> C/299 -> POL
---     review -> C/278 -> native MDM publisher (AP07-D2), and C/278 admits no UNIT family (053:547; MC04 Q-2). Until Q-2 is ruled the only
+--     review -> C/278 -> native MDM publisher (AP07-D2), and C/278 admits no UNIT family (053:547). MC04 19:53 Q-2 (Q-2(c)) keeps the only
 --     producer is the private api._publish_synthetic_unit (definer-only, the 053 synthetic-isolation precedent): it refuses 55000
---     UNIT_GENESIS_FAMILY_NOT_ADMITTED unless the synthetic marker is live. Re-entry migration: drop the marker CHECK / FK requirement and
---     route genesis through C/278 once Q-2 admits UNIT_AND_ALIASES / UNIT_ROLE_AND_PACKAGE (AP07-D5: CP0021 must be read first).
+--     UNIT_GENESIS_FAMILY_NOT_ADMITTED unless the synthetic marker is live. The marker CHECK is never relaxed (Q-2(c)):
+--     a future native private UNIT_PUBLISH, through C/278 once UNIT_AND_ALIASES / UNIT_ROLE_AND_PACKAGE are admitted, is a separate producer.
 --   * The 055 DefineAttribute `units` hold (ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED) is NOT lifted: synthetic units are not an admitted
 --     registry, and lifting it replaces a 055 function (K-3 handover by the 055 owner).
 --   * The publisher lives in api as an internal `_` helper (D-28): B01 restricted-runtime pins SECURITY DEFINER outside api to exactly three
@@ -67,7 +67,7 @@ BEGIN
         RAISE EXCEPTION 'unit_request_invalid' USING ERRCODE='23514'; END IF;
     mk := sas.live_synthetic_marker();
     IF mk IS NULL THEN
-        RAISE EXCEPTION 'HELD: UNIT_GENESIS_FAMILY_NOT_ADMITTED: mdm.unit genesis outside a live synthetic isolation context; re-entry MC04 Q-2 (C/278 admits UNIT_AND_ALIASES / UNIT_ROLE_AND_PACKAGE through C/301 -> C/299 -> POL review; CP0021 read, AP07-D5)'
+        RAISE EXCEPTION 'HELD: UNIT_GENESIS_FAMILY_NOT_ADMITTED: mdm.unit genesis outside a live synthetic isolation context; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED: UNIT_AND_ALIASES (CP0021 UNIT_PUBLISH oneOf/0) and UNIT_ROLE_AND_PACKAGE (oneOf/1) are proposed private family keys, each admitted only with its source-certified schema, handler and review through C/301 -> C/299 -> POL review -> C/278'
             USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant) THEN RAISE EXCEPTION 'unit_tenant_unknown' USING ERRCODE='23503'; END IF;
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);

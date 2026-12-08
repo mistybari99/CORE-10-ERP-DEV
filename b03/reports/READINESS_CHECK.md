@@ -82,8 +82,8 @@ Both go to `b03/reports/MC04_QUESTIONS.md` as one batched prompt. The affected p
 | B03 admission (package_gate A1–A7, Owner C10-DEC) | HELD | not requested (README §1); admission skeleton in the bundle |
 | C029 (AP-03 tracking) | HELD | B02 exit record: "Before B03 item writer and B04 lot/B05 production"; item tracking branch built as UNKNOWN only (D-09) |
 | C033 (AP-02 replay) | DEFERRED_WITH_REASON | 054 EnrollDevice/RevokeDevice built; ReplayEnvelope is S4 |
-| E-1 | HELD | Q-1 |
-| E-2 (+ UNIT genesis) | HELD | Q-2 |
+| E-1 | HELD (design ACCEPT-MODIFIED) | Q-1 answered 19:53: two candidate pairs; RD-082 held-contract admission required; candidate `b03/candidate/e1_evidence_pairs.sql` (D-48..D-52) |
+| E-2 (+ UNIT genesis) | HELD (design ACCEPT-MODIFIED) | Q-2 answered 19:53: five families, each after certified schema, handler, consumer, proof, admission; foundation-style item + K-3 handover (`b03/design/e_reentry.json`, D-53) |
 | Independent review of every slice | NOT_RUN | Lead appoints after admission |
 | Exact-head CI | NOT_RUN | no CI on this branch (README §6) |
 | Full local suite `tests/postgres.py` | run per slice | `b03/reports/STATUS.md` |

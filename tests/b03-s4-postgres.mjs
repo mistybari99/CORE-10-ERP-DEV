@@ -15,7 +15,8 @@
 //   O-05  CaptureOccurrence refused, nothing written: evidence_ids HELD (E-1) before authority; unknown form 23503; schema-version id or
 //         form_hash not agreeing 23514; facts against the typed form 23514; the form not allowing CaptureOccurrence 23514; a REFERENCE value
 //         HELD (no reference registry dispatch); a sensitive value HELD (no privacy / retention rule); time 23514; no grant 42501.
-//   O-06  ResolveDuplicate (C/83) 0.4: UNRESOLVED 23514 (does not resolve); evidence HELD (E-1); SAME_OCCURRENCE -> the same case RESOLVED,
+//   O-06  ResolveDuplicate (C/83) 0.4: UNRESOLVED 23514 (does not resolve); evidence HELD (E-1); DISTINCT_OCCURRENCE with [] HELD
+//         DEDUP_DECISION_NOT_PROVEN (MC04 19:53: [] never manufactures a resolution); SAME_OCCURRENCE (proved by the typed identity facts) -> RESOLVED,
 //         version 2, occurrence_ids the pair; replay; again 23514; unknown 23503; the definer cannot retarget, the owner cannot update or
 //         delete.
 //   O-07  ReplayEnvelope (C/82) is not routed (D-35): no api replay function (the B02 pin b03_replay_envelope = 0 holds), no K-1 / K-5 row;
@@ -163,6 +164,8 @@ await test('O-06',async(o,ok)=>{
   const req={dedup_case_id:DC,decision:'SAME_OCCURRENCE',reason:'synthetic double entry',evidence_ids:[]},ik=key('rd');
   const un=await nw(()=>resolve('nob',A,{...req,decision:'UNRESOLVED'},key('rdu0')));o.unresolved=un.out;ok(un.out==='23514:dedup_decision_not_resolving'&&empty(un.changed),'UNRESOLVED 23514');
   const ev=await nw(()=>resolve('nob',A,{...req,evidence_ids:[uuid()]},key('rde')));o.evidence=ev.out;ok(HELD_KEY(ev.out,'DEDUP_EVIDENCE_PAIR_NOT_ADMITTED')&&empty(ev.changed),'evidence HELD before authority');
+  const dis=await nw(()=>resolve('adm',A,{...req,decision:'DISTINCT_OCCURRENCE'},key('rdd')));o.distinct=dis.out;
+  ok(HELD_KEY(dis.out,'DEDUP_DECISION_NOT_PROVEN')&&dis.out.includes('Q-1 S4')&&onlyDecisions(dis.changed),'DISTINCT_OCCURRENCE with [] HELD (C/83: [] proves nothing distinct)');
   const r=await nw(async()=>{o.result=await resolve('adm',A,req,ik);return 'OK';});o.out=r.out;o.changed=r.changed;
   ok(r.out==='OK'&&o.result.dedup_case_id===DC&&o.result.state==='RESOLVED'&&Number(o.result.version)===2&&o.result.occurrence_ids?.length===2,'RESOLVED in place, version 2');
   ok(!r.changed['ops.dedup_case']&&r.changed['ops.command_receipt']===1,'no new case row');

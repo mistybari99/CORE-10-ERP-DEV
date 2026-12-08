@@ -15,7 +15,7 @@
 --   * C/74 RefreshProjection (rpt.refresh_projection): a PRIVATE server job (definer only; not tenant-dispatched, not scheduled: package_gate
 --     A7). A caller-supplied manifest, manifest reference or hash is refused (the manifest is produced only from authoritative rows). With no
 --     metric definition it returns UNKNOWN and writes no cursor.
---   * HELD: C/192 PublishMetricDefinition and C/75 PublishReport are not built (no function, no K-1 row); re-entry MC04 Q-2.
+--   * HELD: C/192 PublishMetricDefinition and C/75 PublishReport are not built (no function, no K-1 row); re-entry MC04 19:53 Q-2 (formula_ref only after its pinned schema/version and admission; C192 / C75 stay HELD).
 --   * Registry: K-1 ReadScopedProjection SUPPORTED (058); K-5 ReadScopedProjection MANDATORY (a read, as ResolveEffectiveConfiguration).
 -- Replaces no function created before 058 (K-3 slice S1R).
 
@@ -121,13 +121,13 @@ CREATE FUNCTION rpt.guard_b03_rpt_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
     IF TG_TABLE_NAME IN ('metric_definition','report_definition') THEN
-        RAISE EXCEPTION 'HELD: METRIC_DEFINITION_FAMILY_NOT_ADMITTED: rpt.%: no formula_ref definition has a producer (C/278 admits APPROVAL and method_version_ref only); re-entry MC04 Q-2 (E-2), then private C/192 / C/75',
+        RAISE EXCEPTION 'HELD: METRIC_DEFINITION_FAMILY_NOT_ADMITTED: rpt.%: no formula_ref definition has a producer (C/278 admits APPROVAL and method_version_ref only); re-entry MC04 19:53 Q-2 (formula_ref, AP06-D2: exact pinned formula schema/version, handler and admission), then private C/192 / C/75',
             TG_TABLE_NAME USING ERRCODE='55000';
     ELSIF TG_TABLE_NAME = 'source_snapshot' THEN
-        RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: rpt.source_snapshot needs the RPT_SOURCE_MANIFEST / SERVER_DERIVED pair; re-entry MC04 Q-1 (E-1) and Q-2 (E-2)'
+        RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: rpt.source_snapshot needs the RPT_SOURCE_MANIFEST / SERVER_DERIVED pair; re-entry MC04 19:53 Q-1/Q-2: RPT_SOURCE_MANIFEST / SERVER_DERIVED is a separate native RefreshProjection producer, not a C/299 upload pair and not opened by Q-1'
             USING ERRCODE='55000';
     END IF;
-    RAISE EXCEPTION 'HELD: PROJECTION_DEFINITION_ABSENT: rpt.%: no report definition to project; re-entry MC04 Q-2 (E-2)', TG_TABLE_NAME USING ERRCODE='55000';
+    RAISE EXCEPTION 'HELD: PROJECTION_DEFINITION_ABSENT: rpt.%: no report definition to project; re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition; C192 / C75 stay HELD)', TG_TABLE_NAME USING ERRCODE='55000';
 END $$;
 DO $$ DECLARE t text; BEGIN
     FOREACH t IN ARRAY ARRAY['rpt.metric_definition','rpt.projection_cursor','rpt.report_definition','rpt.source_snapshot'] LOOP
@@ -176,7 +176,7 @@ BEGIN
         RETURN jsonb_build_object('scope_id', sc, 'projection_key', pk, 'coverage_state', 'UNKNOWN', 'reason_key', 'NO_METRIC_DEFINITION',
                                   'rows', '[]'::jsonb, 'next_cursor', NULL);
     END IF;
-    RAISE EXCEPTION 'HELD: PROJECTION_READ_NOT_BUILT: ReadScopedProjection over a report definition; re-entry MC04 Q-2 (E-2)' USING ERRCODE='55000';
+    RAISE EXCEPTION 'HELD: PROJECTION_READ_NOT_BUILT: ReadScopedProjection over a report definition; re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition; C192 / C75 stay HELD)' USING ERRCODE='55000';
 END $$;
 
 -- ---------------------------------------------------------------- 7. C/74 RefreshProjection (private server job; not scheduled)
@@ -198,7 +198,7 @@ BEGIN
     IF NOT EXISTS (SELECT FROM rpt.report_definition r WHERE r.tenant_id = p_tenant AND r.scope_id = sc AND r.report_key = pk) THEN
         RETURN jsonb_build_object('scope_id', sc, 'projection_key', pk, 'state', 'UNKNOWN', 'reason_key', 'NO_METRIC_DEFINITION', 'lag', NULL);
     END IF;
-    RAISE EXCEPTION 'HELD: PROJECTION_REFRESH_NOT_BUILT: RefreshProjection over a report definition; re-entry MC04 Q-2 (E-2)' USING ERRCODE='55000';
+    RAISE EXCEPTION 'HELD: PROJECTION_REFRESH_NOT_BUILT: RefreshProjection over a report definition; re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition; C192 / C75 stay HELD)' USING ERRCODE='55000';
 END $$;
 
 -- ---------------------------------------------------------------- 8. registry (K-1, K-5)

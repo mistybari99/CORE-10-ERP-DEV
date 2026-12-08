@@ -194,10 +194,10 @@ BEGIN
         RAISE EXCEPTION 'HELD: PARTY_INITIAL_ATTRIBUTE_HELD: RegisterParty attribute_values (e21r branch, T/437); re-entry G 055 merged, published attribute versions exist and an independent review is done'
             USING ERRCODE='55000'; END IF;
     IF q ? 'contact_ref' AND jsonb_typeof(q->'contact_ref') <> 'null' THEN
-        RAISE EXCEPTION 'HELD: PARTY_CONTACT_REF_HELD: RegisterParty contact_ref; re-entry as C/191 consent branch: MC04 Q-1 (AP04 consent pair), real party -> consent -> contact'
+        RAISE EXCEPTION 'HELD: PARTY_CONTACT_REF_HELD: RegisterParty contact_ref; re-entry as C/191 consent branch: MC04 19:53 Q-1 (PARTY_CONSENT_EVIDENCE / PARTY accepted in design only; the C125/C191 consent branch stays HELD until FE-081 and the B05 COM consent parent and admitted route), real party -> consent -> contact'
             USING ERRCODE='55000'; END IF;
     IF q ? 'alias' AND jsonb_typeof(q->'alias') <> 'null' THEN
-        RAISE EXCEPTION 'HELD: PARTY_ALIAS_HELD: RegisterParty alias (T/239 identity crosswalk); re-entry MC04 Q-1 and B03 S5 crosswalk'
+        RAISE EXCEPTION 'HELD: PARTY_ALIAS_HELD: RegisterParty alias (T/239 identity crosswalk); re-entry B03 S5 crosswalk (MC04 19:53 Q-1 accepted no alias evidence pair)'
             USING ERRCODE='55000'; END IF;
     h := api._payload_hash(jsonb_build_object('action','RegisterParty','tenant_id',p_tenant,'request',q));
     s0 := (q->'roles'->0->>'scope_id')::uuid;

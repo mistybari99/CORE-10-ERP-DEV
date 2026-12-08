@@ -1,6 +1,6 @@
 --- a/tests/postgres.py
 +++ b/tests/postgres.py
-@@ -512,6 +512,20 @@
+@@ -561,6 +561,20 @@
          effect_basis = json.loads(subprocess.run(['node', str(root/'tests/b02-effect-basis-postgres.mjs'), 'local', str(socket_dir), 'b02_effect_basis'],
              check=True, capture_output=True, text=True, env=fixture_env).stdout)
          assert effect_basis.pop('effect_basis_postgres') == 'pass', effect_basis
@@ -21,7 +21,7 @@
          authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
          dump=dump_database('postgres')
          psql('CREATE DATABASE b01_restore;')
-@@ -528,7 +542,7 @@
+@@ -577,7 +591,7 @@
          psql(identity_checks, db='b01_restore')
          restored_contracts = probe(psql, "b01_restore")
          function_owner = function_ownership(psql, root/'migrations')

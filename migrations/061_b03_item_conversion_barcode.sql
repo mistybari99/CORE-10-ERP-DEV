@@ -152,7 +152,7 @@ BEGIN
         RAISE EXCEPTION 'HELD: VARIANT_BRANCH_HELD: mdm.item_variant has no producer in B03 (CP0023 private variant contract not found in local source); re-entry C032 closed: CP0021/CP0023 reuse proof or a reviewed AP07 delta'
             USING ERRCODE='55000'; END IF;
     IF TG_TABLE_NAME = 'master_retirement' THEN
-        RAISE EXCEPTION 'HELD: RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED: mdm.master_retirement has no producer in B03 (evidence_id NOT NULL, no admitted retirement evidence pair); re-entry MC04 Q-1 (E-1)'
+        RAISE EXCEPTION 'HELD: RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED: mdm.master_retirement has no producer in B03 (evidence_id NOT NULL, no admitted retirement evidence pair); re-entry MC04 19:53 Q-1 S3b (HELD): native MDM owner, exact subject-kind resolver, same-tenant typed FK, same-kind successor, reviewed crosswalk and the admitted pair delta, only for a proven subject type'
             USING ERRCODE='55000'; END IF;
     IF current_user <> 'c10_definer' THEN
         RAISE EXCEPTION 'HELD: mdm.% is produced only by its B03 S3b writer (api.register_item, api.publish_conversion, api.register_barcode)', TG_TABLE_NAME
@@ -206,7 +206,7 @@ BEGIN
         RAISE EXCEPTION 'HELD: VARIANT_BRANCH_HELD: RegisterItem variant_attributes (variant/pack branch, C032); re-entry C032 closed: CP0021/CP0023 reuse proof or a reviewed AP07 delta'
             USING ERRCODE='55000'; END IF;
     IF q ? 'alias' AND jsonb_typeof(q->'alias') <> 'null' THEN
-        RAISE EXCEPTION 'HELD: ITEM_ALIAS_HELD: RegisterItem alias (T/239 identity crosswalk); re-entry MC04 Q-1 and B03 S5 crosswalk' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION 'HELD: ITEM_ALIAS_HELD: RegisterItem alias (T/239 identity crosswalk); re-entry B03 S5 crosswalk (MC04 19:53 Q-1 accepted no alias evidence pair)' USING ERRCODE='55000'; END IF;
     h := api._payload_hash(jsonb_build_object('action','RegisterItem','tenant_id',p_tenant,'request',q));
     root := mdm._tenant_root(p_tenant);
     SELECT * INTO w FROM api._mint_scoped(p_subject, p_tenant, root, 'RegisterItem');
@@ -346,7 +346,7 @@ BEGIN
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'barcode_request_invalid' USING ERRCODE='23514'; END IF;
     IF (q ? 'scheme_definition_id' AND jsonb_typeof(q->'scheme_definition_id') <> 'null') OR (q ? 'scheme_digest' AND jsonb_typeof(q->'scheme_digest') <> 'null')
        OR (q ? 'issuer_namespace' AND jsonb_typeof(q->'issuer_namespace') <> 'null') THEN
-        RAISE EXCEPTION 'HELD: BARCODE_SCHEME_BRANCH_HELD: RegisterBarcode selected 0.2-d07 qualified scheme branch (DENY_NO_BUILD; OD-A5 safe default NONE); re-entry MC04 Q-2 (C/278 admits TRADE_SCAN_SCHEME)'
+        RAISE EXCEPTION 'HELD: BARCODE_SCHEME_BRANCH_HELD: RegisterBarcode selected 0.2-d07 qualified scheme branch (DENY_NO_BUILD; OD-A5 safe default NONE); re-entry MC04 19:53 Q-2 (TRADE_SCAN_SCHEME, schema 0.1-cp0024-r2-design-trade_scan_scheme, AP07-D2: certified handler, consumer, proof and admission; DENY_NO_BUILD until then)'
             USING ERRCODE='55000'; END IF;
     IF q ? 'package_unit_id' AND jsonb_typeof(q->'package_unit_id') <> 'null' THEN
         RAISE EXCEPTION 'HELD: BARCODE_PACK_BRANCH_HELD: RegisterBarcode pack branch (C032); re-entry the CP0021 UNIT_PACK reuse proof' USING ERRCODE='55000'; END IF;
@@ -404,7 +404,7 @@ BEGIN
           AND jsonb_typeof(q->'reason') = 'string' AND char_length(btrim(q->>'reason')) BETWEEN 1 AND 2000
           AND (NOT q ? 'successor_ref' OR jsonb_typeof(q->'successor_ref') = 'null' OR ((q->>'successor_ref') COLLATE "C" ~ uu AND q->>'successor_ref' <> q->>'subject_ref'));
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'retirement_request_invalid' USING ERRCODE='23514'; END IF;
-    RAISE EXCEPTION 'HELD: RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED: RetireMasterIdentity % (evidence_id NOT NULL; no admitted retirement evidence pair); re-entry MC04 Q-1 (E-1), then the T/239 crosswalk-reviewed guard (S5)',
+    RAISE EXCEPTION 'HELD: RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED: RetireMasterIdentity % (evidence_id NOT NULL; no admitted retirement evidence pair); re-entry MC04 19:53 Q-1 S3b (HELD): native MDM owner, exact subject-kind resolver, same-tenant typed FK, same-kind successor, reviewed crosswalk and the admitted pair delta, only for a proven subject type; then the T/239 crosswalk-reviewed guard (S5)',
         q->>'subject_kind' USING ERRCODE='55000';
 END $$;
 

@@ -174,10 +174,10 @@ CREATE FUNCTION mdm.guard_b03_s5_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
     IF TG_TABLE_NAME IN ('opening_batch','import_row') THEN
-        RAISE EXCEPTION 'HELD: OPENING_EVIDENCE_PAIR_NOT_ADMITTED: mdm.% has no producer in B03 (opening_batch.artifact_id NOT NULL, no admitted opening evidence pair); re-entry MC04 Q-1 (E-1): a selected opening path proven, or OPENING_IMPORT / OPENING_SOURCE_DOCUMENT admitted with the 0.24r extension, with the C007/COV mapping and the C008 review intent',
+        RAISE EXCEPTION 'HELD: OPENING_EVIDENCE_PAIR_NOT_ADMITTED: mdm.% has no producer in B03 (opening_batch.artifact_id NOT NULL, no admitted opening evidence pair); re-entry MC04 19:53 Q-1 (OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and OPENING_IMPORT accepted in design only): B03 admission + RD-082 held-contract admission, then the exact StageOpening successor (VALIDATED or QUARANTINED, no economic effect), with the C007/COV mapping and the C008 review intent',
             TG_TABLE_NAME USING ERRCODE='55000'; END IF;
     IF TG_TABLE_NAME = 'legacy_identity_source_manifest' THEN
-        RAISE EXCEPTION 'HELD: LEGACY_MANIFEST_HELD: mdm.legacy_identity_source_manifest has no producer in B03 (PrepareLegacyIdentitySourceManifest held 0.26r); re-entry explicit source access authorization, a reviewed private producer, the legacy-manifest evidence pair (E-1) and an independent review'
+        RAISE EXCEPTION 'HELD: LEGACY_MANIFEST_HELD: mdm.legacy_identity_source_manifest has no producer in B03 (PrepareLegacyIdentitySourceManifest held 0.26r); re-entry MC04 19:53 Q-1 S5 or later (HELD): exact private producer, legitimate source access authorization, immutable namespace/source/record-membership digest and cutoff, typed pre-existing source provenance, independent review and exact 0.26r admission; no real legacy/IMG read'
             USING ERRCODE='55000'; END IF;
     RAISE EXCEPTION 'HELD: CROSSWALK_HELD: mdm.% has no producer in B03 (RegisterIdentityCrosswalk held 0.26r); re-entry a complete legacy source manifest, the typed target kinds whose tables exist (HR / ASSET wait for B06), collision HOLD and an independent review',
         TG_TABLE_NAME USING ERRCODE='55000';
@@ -222,7 +222,7 @@ BEGIN
                                 AND ops._s4_key(e->'source_column') AND ops._s4_key(e->'target_key') AND jsonb_typeof(e->'required') = 'boolean'
                                 AND (NOT e ? 'conversion_version_id' OR ops._s4_uuid(e->'conversion_version_id')), false));
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'opening_request_invalid' USING ERRCODE='23514'; END IF;
-    RAISE EXCEPTION 'HELD: OPENING_EVIDENCE_PAIR_NOT_ADMITTED: StageOpening (mdm.opening_batch.artifact_id NOT NULL; no admitted opening evidence pair); re-entry MC04 Q-1 (E-1): a selected opening path proven, or OPENING_IMPORT / OPENING_SOURCE_DOCUMENT admitted with the 0.24r extension, with the C007/COV mapping and the C008 review intent (HO P4); OD-A3 INDEPENDENT_REVIEWER_REQUIRED'
+    RAISE EXCEPTION 'HELD: OPENING_EVIDENCE_PAIR_NOT_ADMITTED: StageOpening (mdm.opening_batch.artifact_id NOT NULL; no admitted opening evidence pair); re-entry MC04 19:53 Q-1 (OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and OPENING_IMPORT accepted in design only): B03 admission + RD-082 held-contract admission, then the exact StageOpening successor (VALIDATED or QUARANTINED, no economic effect), with the C007/COV mapping and the C008 review intent (HO P4); OD-A3 INDEPENDENT_REVIEWER_REQUIRED'
         USING ERRCODE='55000';
 END $$;
 
