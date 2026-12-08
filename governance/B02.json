@@ -433,7 +433,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Merged in number order: package gate (PR #23), thread contracts (PR #24), D 049 (PR #22), B 050 (PR #25), C 051 (PR #26, d07c813), E 052 (PR #27, a02ab6a), F 053 (PR #28, 14d5a84). Next: H 054 (integrated and independently reviewed on branch claude/b02-slice-h; exact-head CI and merge), then G 055 as a partial start (Owner 2026-12-08, owner_decision_g_partial_start_2026_12_08): first freeze the G design Revision 2 (aligned with the master sources) with an independent review, then build only the admitted parts; EnableTracking commit HELD with re-entry before B04 admission; four DefineAttribute branches HELD with named B03 re-entries (S3a, S3b). MC04 Q-E1/Q-E2/Q-E3/Q-H1 rulings arrive in Drive and do not stop H or G. B02 exit also requires pol.attribute_schema (G 055) and iam.enrolled_device (H 054) built and not HELD (b02_exit_required_foundations; the four branches are covered by the Owner decision). B03 stays design-only until B02 exit and a separate Owner admission.",
+  "next_ready_task": "Merged in number order: package gate (PR #23), thread contracts (PR #24), D 049 (PR #22), B 050 (PR #25), C 051 (PR #26, d07c813), E 052 (PR #27, a02ab6a), F 053 (PR #28, 14d5a84), H 054 (PR #29, 288fdca). Next: G 055 partial start (Owner 2026-12-08) is implemented and independently reviewed on branch claude/b02-slice-g (design frozen after two reviews; code review round 2 slice GO); exact-head CI and merge. EnableTracking commit HELD (re-entry before B04 admission, TR-01..TR-08 of mc04_rulings_2026_12_08); four DefineAttribute branches HELD with named B03 re-entries (S3a, S3b). Then Q-E2 (mc04_rulings_2026_12_08): the exact delta is prepared (Drive doc 1KrAzO3vjKmaXo_7hd_Qpx81wEQ43ICObFsX6VO1VFuE); its placement (migration name 056 and one test path) waits for the Owner; Part B (plan price as native basis) goes to MC04. Then the B02 exit reconciliation (package gate fixed-state records; DAP-R1/R2 with evidence for every before-B02-exit register row, including C029 and FND-B02-22; F5 HELD with its MC04 re-entry). B03 stays design-only until B02 exit and a separate Owner admission.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -608,14 +608,43 @@
       "G": {
         "proposed_migration": "055",
         "content": "Configuration engine",
-        "status": "ADMITTED_PARTIAL_START_OWNER_2026_12_08_STARTS_AFTER_H_MERGE",
+        "status": "INDEPENDENT_REVIEWED_LOCAL_COMPONENT_PASS",
         "partial_start": "owner_decision_g_partial_start_2026_12_08 (built parts and HELD parts with named re-entry there)",
+        "migration": "migrations/055_configuration_engine.sql",
+        "suite": "tests/b02-configuration-engine-postgres.mjs",
+        "receipt": "configuration_engine_postgres (77 tests: 53 PASS in G, 11 HELD refusals that prove nothing was written and the key stays usable, 13 NOT_RUN until their named re-entry); pinned in tools/b02_gates.py",
+        "design": "Revision 3 frozen after two independent design reviews (round 1 FREEZE-WITH-FIXES M1-M10, round 2 FREEZE); Drive doc 1FcURI5e9aZNo691Sh4QBVlSnZz-TVvwgusy7d307dfI. Lead decisions: nine tables only (pol.tracking_dimension dropped), A-9 keeps the C/11 and T/311 definitions, DefineAttribute direct grant-holder route with a RECORDED receipt, no new historical action key (historical view HELD)",
+        "built": "pol.attribute_schema with DefineAttribute (C/11; TEXT, DECIMAL, INTEGER, BOOLEAN, DATE, ENUM at TENANT/BUSINESS; definition_hash = 038 api._payload_hash of the whole definition), ResolveEffectiveConfiguration (read, writes nothing), the nine tables (FE-004 and FE-039 real FKs; forward FKs omitted with columns constrained to NULL), EnableTracking validation with its commit HELD",
+        "held": [
+          "EnableTracking commit: 55000 PREVIEW_CHAIN_HELD at validation; re-entry before B04 admission (TR-01..TR-08 of mc04_rulings_2026_12_08)",
+          "DefineAttribute REFERENCE: B03 S3b",
+          "DefineAttribute rule_handler: B03 S3a (C/301 -> C/299 -> POL review -> C/278; family producer conditional on B03 material decision E-2)",
+          "DefineAttribute units: B03 S3a (T248 mdm.unit)",
+          "DefineAttribute entity kinds other than mdm.party / mdm.item_variant: B03 S3b",
+          "ResolveEffectiveConfiguration historical view (separate authority per source; opens with its own action key in a later approved delta)",
+          "ITEM and ITEM_CLASS tracking selectors, CreateImpactPreview, Publish and Reset configuration assignment (stubs refuse 55000 before authority; no grantable or work-class rows)"
+        ],
+        "k1_actions": {
+          "keys": [
+            "DefineAttribute",
+            "ResolveEffectiveConfiguration",
+            "EnableTracking"
+          ],
+          "class": "NONMONETARY, SUPPORTED, not first-owner default; EnableTracking's grant has no effect in G because its HELD refusal runs at validation (intended: a HELD row could only reopen through the unbuilt Q-E1 successor mechanism)"
+        },
+        "k5_work_class": "DefineAttribute and ResolveEffectiveConfiguration MANDATORY (handler_migration 055), exactly the two functions that call sas.resource_admission; rows are insert-only, so a reclassification needs a new key",
+        "k3": "may_replace [] (no earlier function replaced; function_ownership over 049-055 has no violation). pol.guard_configuration_insert is a G hardening function every re-entry writer must take over by K-3 handover",
+        "review": "Code review round 1 of b35dc3e: NO-GO, must-fix M1 (a client retry more than 5 s after a commit got 23514 instead of the original result: the live-time check ran before the replay read). Fixed failing-first: D07 (e737f24, RED gbuild/red_m1.txt), the check moved after the replay read (ac78b60, disclosed limit (j), 050/051/054 precedent). Should-fix 1-2 (EnableTracking ungranted actor, exact A14 TRUNCATE refusal and trigger bits) fixed in a0ca9d9; both survivor mutants killed. Round 2: slice GO; integration NO-GO only on the gate fixture (function_ownership 055, guards registry rows), fixed with the configuration_engine_postgres gate. Register notes R-1..R-5 in the 055 header (valid_until for an INHERITED winner, six single-column T/466 FKs CHECK NULL today, sibling-scope record_ref answers NO_CURRENT_EFFECT, G10 case names, guard function handover)",
+        "re_pins": "iam.grantable_action census 39 (+3 at 055), FK census 0/584 (+57 at 055), guards_postgres registry rows +2 (DefineAttribute, ResolveEffectiveConfiguration), fixture function_ownership 049-055; each refused before its re-pin (gint/guards055_red.txt, gint/capm055_red.txt, gint/validate_red.txt)",
+        "support_tables": "none added (register stays 61); the nine tables are source tables, not support tables",
+        "b02_exit": "pol.attribute_schema (b02_exit_required_foundations) built, written by api.define_attribute for its admitted cases and tested on the real-PostgreSQL suite; its four HELD DefineAttribute branches are covered by the Owner decision 2026-12-08 (re-entry B03 S3a/S3b)",
         "note": "Three contracts admitted (ResolveEffectiveConfiguration, PublishConfigurationAssignment, ResetConfigurationAssignment, 0.26r-held-control); SetScopedPresentationPreference stays DEF-B02-08. Starts only after request section 7 preconditions pass and evidence is reported to the Owner (G-4). Pull-forward limited to the six tables in owner_decision_g_rt1."
       },
       "H": {
         "proposed_migration": "054",
         "content": "Quota guard and owned-tenant hold",
-        "status": "INDEPENDENT_REVIEWED_LOCAL_COMPONENT_PASS",
+        "status": "MERGED_SCOPED_COMPONENT",
+        "merged": "PR #29, merge 288fdcab6f72dacc61e08a5e28eaff89a537e102 (parents 14d5a84 and the reviewed head 66aa9fbf1ddaed7d48166a4bbf0cc591a92a1716); exact-head CI b01.yml 47984876609 success",
         "migration": "migrations/054_guards.sql",
         "suite": "tests/b02-guards-postgres.mjs",
         "receipt": "guards_postgres",
@@ -676,9 +705,36 @@
           "reentry": "B03 S3b: the item, variant, barcode and catalog subject kinds are created there (the canonical subject registry is not found in source; it is adopted when found)"
         }
       ],
-      "mc04_questions": "Q-E1, Q-E2, Q-E3 and Q-H1 go to MC04 (ChatGPT); rulings arrive in Drive. H and G do not wait for them (Owner condition 2).",
+      "mc04_questions": "Q-E1, Q-E2, Q-E3 and Q-H1 went to MC04 (ChatGPT); H and G did not wait for them (Owner condition 2). Rulings arrived 2026-12-08 10:14 Asia/Dhaka: foundation_closure_register.mc04_rulings_2026_12_08.",
       "not_authorized": "Protected DEV, deploy, B03 admission, real root, paid resources, credentials or schedules: none."
     },
+    "mc04_rulings_2026_12_08": {
+        "record": "MC04 bounded technical rulings, 2026-12-08 10:14 Asia/Dhaka (Drive doc 1rXInFhC9ohs5ET6yeDNuGQ9dK2WuXhzJiLzUVluhKco). Read against base 14d5a84; the rulings admit nothing (no implementation, migration allocation, B02 exit certification, package admission or new C10-DEC ID). Recorded by the Lead; the rulings are summarised, the source is the Drive document.",
+        "Q-E1": {
+          "ruling": "ACCEPT-MODIFIED: option (b), a governed append-only successor/version of the iam.grantable_action row (exact predecessor, immutable revision and evidence, deterministic current-version selector, migration-owned writes only) is the technical direction only; (a) rejected; the MONETARY row, its trigger and iam.grantable_action_check are never weakened.",
+          "interim": "(c): the FND-B02-18 TransitionCapabilityAssignment path stays HELD 55000 until that exact delta is independently reviewed and admitted in an authorized write set; R-03 unchanged.",
+          "repo_state_at_288fdca": "Already HELD (slice E held list: FND-B02-18). No code change now."
+        },
+        "Q-E2": {
+          "ruling": "REJECT option (b): a caller-supplied amount, even capped, is not an effect basis. Option (a): with no real native effect-basis producer and no exact qualified approval/apply basis, HELD 55000 before any effect or committed receipt; (c) only where the single owning writer derives amount, currency and digest server-side from durable native facts in its locked transaction.",
+          "repo_state_at_288fdca": "NOT YET MET: api.enforce_effect (035; K-3 owner E 052, merged) is still callable by c10_app_writer with a caller-supplied amount and can return PERMITTED_BELOW_THRESHOLD. Existing remediation, quorum and enforcement tests that expect ALLOW from a caller amount must prove HELD instead.",
+          "next": "Lead prepares the exact delta (inventory, classification, SQL, test flips, fail-first tests from the ruling's list). It changes a merged slice-E function, so it needs a forward migration: a migration number beyond 055 or a K-3 handover is an Owner decision (standing rule; the ruling repeats that bounded approval comes first). No H3 PASS for the affected path until then."
+        },
+        "Q-E3": {
+          "ruling": "ACCEPT-MODIFIED: the one typed CR-B02-REQUEST-LIFECYCLE-E/adopt.v1 branch in ops.command_receipt (no second receipt table); effect refs and result only from the actual owning native writer, atomic with the receipt, consumption, ADOPTED state and audit.",
+          "repo_state_at_288fdca": "Matches 052 (two CHECK amendments, one-adoption unique, binding trigger; public AdoptRequest HELD with no owning handler). No code change now; fresh adoption stays HELD until an owning writer is admitted."
+        },
+        "Q-H1": {
+          "ruling": "HELD: F5 OWNED_EMPIRE security/operational hold fails closed in B02; no capability, policy-family or portfolio-owner authority inferred.",
+          "reentry": "F5 / H-45-3 OWNED_EMPIRE_SECURITY_OPERATIONAL_HOLD: at the B02 exit reconciliation gate and before the first owned-tenant hold/resume or real operational activation, whichever is earlier. If an existing B02 exit foundation requires this branch, B02 exit stays open until it is qualified or the Owner expressly accepts its held exclusion.",
+          "repo_state_at_288fdca": "Already HELD (H held list: F5). F5 is not one of the b02_exit_required_foundations tables; the B02 exit reconciliation records it as HELD with this re-entry."
+        },
+        "tracking": {
+          "ruling": "EnableTracking commit stays 55000 PREVIEW_CHAIN_HELD in B02 before any native tracking-version write, committed receipt or approval consumption; the Owner's G-4 Option A stands without a new review. Re-entry checklist TR-01..TR-08 (source/selection, qualified formula genesis, native source snapshot, read-only preview chain, acceptance, native commit, downstream B04 gate, release evidence) must all pass before B04 admission is requested.",
+          "g_constraints": "Preserve 07E36R /records/7 tracking.dimension BUSINESS/SITE scope, optional SITE>BUSINESS inheritance, equal-rank CONFLICT, mandatory missing source BLOCKED/HELD with reason TRACKING_MANDATORY_SOURCE_ABSENT; no generic assignment or invented specificity scoring. Reuse the pinned G03 RuleProfileDifference.TrackingCoverageOutcome@1.0-cp0023 design when the re-entry is built; no new formula engine.",
+          "routing": "Lane C (C10-LC-01) prepares the source-linked re-entry delta; Lead is sole implementer; an independent non-author reviewer and a qualified stock/food-safety and accounting reviewer review; MC04 coordinates."
+        }
+      },
     "approval_request": "CR-B02-LEAD-01-FOUNDATION-CLOSURE-APPROVAL-REQUEST-01 (rulings R-01..R-12, Q-1..Q-3; routing RT-1..RT-5)",
     "actions": [
       {
@@ -3840,7 +3896,7 @@
           "mdm.attribute_version",
           "mdm.party_initial_attribute_value"
         ],
-        "state_2026_12_08": "NOT_STARTED (G follows C 051 and F 053 in number order)"
+        "state_2026_12_08": "IMPLEMENTED and integrated on claude/b02-slice-g (partial start, Owner 2026-12-08); design frozen after two reviews, code review round 2 slice GO; exact-head CI and merge next; the four HELD DefineAttribute branches are covered by owner_decision_g_partial_start_2026_12_08"
       },
       {
         "table": "iam.enrolled_device",
@@ -3850,7 +3906,7 @@
         "b03_consumers": [
           "ops.offline_envelope"
         ],
-        "state_2026_12_08": "IMPLEMENTED and integrated on claude/b02-slice-h (merged with F 053 base 14d5a84); slice review GO, integration review GO; exact-head CI and merge next"
+        "state_2026_12_08": "MERGED: PR #29 (merge 288fdca, reviewed head 66aa9fb, exact-head CI 47984876609 success); slice review GO, integration review GO; not HELD"
       }
     ],
     "not_authorized": "This record admits nothing: no B03 admission, Build GO, migration number for B03, Protected DEV, deploy, real root, paid resource, credential or schedule. The full B03 plan is prepared later, while C, F and G run (Owner 2026-12-08)."
