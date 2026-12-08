@@ -25,8 +25,8 @@
     "carried_records": {
       "total": 137,
       "APPROVED": 4,
-      "CLOSED": 71,
-      "HELD": 46,
+      "CLOSED": 70,
+      "HELD": 47,
       "DEFERRED_WITH_REASON": 16
     },
     "exit_gate_parts": 5,
@@ -1326,15 +1326,20 @@
           "evidence": [
             "FE-041 CLOSED_OPTIONAL_LINK (register CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED; MC04 C1: NULL-only if table present, external/provider typed branches HELD): sas.activation_scope_registry.adapter_version_id -> int.adapter_version (B08). Re-entry: B08 int.adapter_version admitted with exact native FK before the first consumer; provider branch HELD.",
             "migrations/017_platform_review.sql#sas.activation_scope_registry adapter_version_id CHECK (adapter_version_id IS NULL)",
-            "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C1"
+            "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C1",
+            "MC04 B02 exit readback 2026-12-08 section 4 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit): FE-041 CLOSED_OPTIONAL_LINK confirmed for the storage boundary only: at 85d5005 M017:3-10 adapter_version_id is nullable with CHECK(adapter_version_id IS NULL) and only the platform-owned route uses the current row with adapter_version_id IS NULL; the external/provider activation branch stays HELD, not approved. Re-entry B08: exact admitted adapter/version and canonical validated FK, authorized lane/scope, proof of source/consumption and tests before the first applicable consumer; a real provider still needs separately authorized activation. Original register snapshot preserved."
           ]
         },
         "FE-042": {
-          "state": "CLOSED",
+          "state": "HELD",
+          "reason": "MC04 B02 exit readback 2026-12-08 section 4 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit): the typed branch is absent, not a completed optional link: M019:120ff has no int_provider_connection_id column; the XOR and dispatch/source-kind CHECK (:151-162) admit only the currently selected ProvisionTenant sources and the native source spec does not admit a provider connection, so no physical FK exists to close under a NULL-only CHECK. Edge sas.platform_configuration_source_member.(target_tenant_id,int_provider_connection_id) -> int.provider_connection (B08). External/provider/attestation lanes stay HELD; B08 is not pulled forward for B03.",
+          "re_entry": "B08: admit the canonical int.provider_connection, an exact same-target-tenant typed FK, the updated XOR/source predicate and an authorized CFG-49 source/receipt, with fail-first and native producer/restore tests, before the first applicable consumer; no generic JSON or fake source",
           "evidence": [
-            "FE-042 CLOSED_OPTIONAL_LINK (register CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED; MC04 C1: NULL-only if table present, external/provider typed branches HELD): sas.platform_configuration_source_member.target_tenant_id,int_provider_connection_id -> int.provider_connection (B08). Re-entry: B08 int.provider_connection admitted with exact native FK before the first consumer; provider branch HELD.",
-            "migrations/019_platform_configuration_proof.sql#sas.platform_configuration_source_member (no int_provider_connection_id column at this commit: no link can be written)",
-            "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C1"
+            "migrations/019_platform_configuration_proof.sql#sas.platform_configuration_source_member (no int_provider_connection_id column; XOR and source-kind CHECK :151-162)",
+            "history: recorded CLOSED (CLOSED_OPTIONAL_LINK) in the draft at 26fc08f; changed to HELD by MC04 B02 exit readback 2026-12-08 section 4 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit)",
+            "history: FE-042 CLOSED_OPTIONAL_LINK (register CLOSED_OPTIONAL_LINK PROPOSED / IMPACT_SCOPED; MC04 C1: NULL-only if table present, external/provider typed branches HELD): sas.platform_configuration_source_member.target_tenant_id,int_provider_connection_id -> int.provider_connection (B08). Re-entry: B08 int.provider_connection admitted with exact native FK before the first consumer; provider branch HELD.",
+            "history: migrations/019_platform_configuration_proof.sql#sas.platform_configuration_source_member (no int_provider_connection_id column at this commit: no link can be written)",
+            "history: https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C1"
           ]
         },
         "FE-043": {
@@ -2430,7 +2435,7 @@
     "C012: the Decision Book append must be linked or verified before dependent admission (only paste-ready in Drive)",
     "C020: Record Hub canonical pointer/source status must be verified before B03 admission (duplicate pointer only)",
     "C001, C002, C006, C031, C032, C034, C035, C036, C049: the Lead reconciles the substantive Lane C source rows before admission (MC04 C2 A4); HELD here is not that reconciliation",
-    "FE-041 / FE-042: recorded CLOSED (NULL-only, provider branch HELD in the evidence text); MC04 may direct HELD instead",
+    "FE-041 CLOSED (CLOSED_OPTIONAL_LINK, storage boundary only) and FE-042 HELD with its B08 trigger, as directed by the MC04 B02 exit readback 2026-12-08 section 4; neither is a B02 exit blocker",
     "A gate PASS on A1-A7 does not by itself mean these are met; MC04 verification checks them"
   ]
 }
