@@ -1,7 +1,8 @@
 # CORE 10 ERP — IMG workstream (isolated)
 
-Branch: `img/codex-workspace`. Created 2026-12-08 from the canonical branch `ccr-8b686ba2-vitt45` at `288fdca` (B02 slices A–F and H merged).
-Owner: MD ALAMIN (mistybari99). Lead of this workstream: one Codex session. Integration into the canonical branch: only CLAUDE-B02-LEAD-01, later.
+Branch: `img/workspace`. Created 2026-12-08 from the canonical branch `ccr-8b686ba2-vitt45` at `288fdca` (B02 slices A–F and H merged).
+Owner: MD ALAMIN (mistybari99). Lead of this workstream: one separate Claude Code session, the IMG Lead (not CLAUDE-B02-LEAD-01). Integration into the canonical
+branch: only CLAUDE-B02-LEAD-01, later.
 
 ## 1. Why this branch exists (Owner instruction, 2026-12-08)
 
@@ -54,6 +55,10 @@ What this means for the work here:
 ## 4. Hard limits
 
 - Write only in this branch, only under `img/`. No push to another branch, no pull request, no merge.
+- The one-writer rule of CORE 10 (CLAUDE-B02-LEAD-01 is the sole writer) covers the canonical branch and its slice branches. In this
+  branch the IMG Lead is the only writer, and only under `img/`. Where a CORE 10 skill or document says otherwise, this README wins
+  for this branch.
+- Do not use Google Drive, Supabase, Cloudflare or any other connector; every source you need is in `img/sources/`.
 - Do not change `migrations/`, `governance/`, `tools/`, `tests/`, `src/`, `web/`, `deploy/` or `.github/`.
 - No GitHub workflow, no schedule.
 - Synthetic data only. No real IMG data, no real names or phone numbers, no passwords, keys or tokens.
