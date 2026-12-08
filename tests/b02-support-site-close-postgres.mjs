@@ -470,7 +470,7 @@ un.platform_grant=await refusal(()=>pgrant('plat',A.R,{consent:unConsent.consent
 un.platform_revoke=await refusal(()=>prevoke('plat',uuid()));
 un.forged_platform_row=await refusal(()=>admin`INSERT INTO sas.support_grant (id,tenant_id,version,created_at,updated_at,support_principal_id,scope_id,consent_evidence_ref,expires_at,state,granted_by,
   granter_authority_grant_id,authority_decision_id,platform_grant_id,platform_consent_id,idempotency_key,payload_hash,lifecycle_setting_id,suspension_mode)
-  VALUES (${uuid()},${A.T},1,clock_timestamp(),clock_timestamp(),${P.support},${A.R},${ev.consent.artifact},clock_timestamp()+interval '1 hour','ACTIVE',${P.plat},NULL,NULL,${opGrant},
+  VALUES (${uuid()},${A.T},1,statement_timestamp(),statement_timestamp(),${P.support},${A.R},${ev.consent.artifact},clock_timestamp()+interval '1 hour','ACTIVE',${P.plat},NULL,NULL,${opGrant},
     ${unConsent.consent_id},'k-forged-op',${'0'.repeat(64)},NULL,NULL)`);   // D1 (not configured yet) refuses first; the branch trigger is shown under use_time
 results.unarmed=un;
 
@@ -689,7 +689,7 @@ try {
   ut.dead_revoke=await refusal(()=>prevoke('plat',g4.support_grant_id));
   ut.dead_forged_row=await refusal(()=>admin`INSERT INTO sas.support_grant (id,tenant_id,version,created_at,updated_at,support_principal_id,scope_id,consent_evidence_ref,expires_at,state,granted_by,
     granter_authority_grant_id,authority_decision_id,platform_grant_id,platform_consent_id,idempotency_key,payload_hash,lifecycle_setting_id,suspension_mode)
-    SELECT ${uuid()},tenant_id,1,clock_timestamp(),clock_timestamp(),${P.support2},scope_id,consent_evidence_ref,clock_timestamp()+interval '1 hour','ACTIVE',granted_by,NULL,NULL,platform_grant_id,
+    SELECT ${uuid()},tenant_id,1,statement_timestamp(),statement_timestamp(),${P.support2},scope_id,consent_evidence_ref,clock_timestamp()+interval '1 hour','ACTIVE',granted_by,NULL,NULL,platform_grant_id,
       ${cDead.consent_id},'k-forged-dead',payload_hash,lifecycle_setting_id,suspension_mode FROM sas.support_grant WHERE id=${g4.support_grant_id}`);
 } finally { await admin.unsafe(`ALTER ROLE ${PROVISIONER} NOLOGIN`); }
 ut.marker_restored_access=await accessCode('support3',A.R);
