@@ -1297,7 +1297,7 @@
       },
       "sas.action_work_class": {
         "migration": "migrations/054_guards.sql",
-        "line": 80,
+        "line": 84,
         "purpose": "Per-action work class (MANDATORY, OPTIONAL, ...) read by the one-argument sas.resource_admission(action); rows are inserted by migrations only, never updated (K-5)",
         "master_basis": [
           "FND-B02-25 (AUD F4 quota guard, milestone H)",
@@ -1318,7 +1318,7 @@
       },
       "sas.resource_project_binding": {
         "migration": "migrations/054_guards.sql",
-        "line": 133,
+        "line": 137,
         "purpose": "Binds a deployment to the provider project whose 046 budget receipts drive resource admission",
         "master_basis": [
           "FND-B02-25 (AUD F4 quota guard, milestone H)",
@@ -1339,7 +1339,7 @@
       },
       "iam.device_revision": {
         "migration": "migrations/054_guards.sql",
-        "line": 202,
+        "line": 206,
         "purpose": "Append-only lifecycle revision of each T/154 iam.enrolled_device change (enrol, revoke) with device version, replay epoch, effective time and receipt (MC04 RT-4)",
         "master_basis": [
           "T/154 iam.enrolled_device",

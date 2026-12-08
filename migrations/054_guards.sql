@@ -34,7 +34,11 @@
 --     ReviewAction, TransitionRequest, AdoptRequest; F 053 RegisterCapability, ReviewCapabilityRegistration, PreviewActivation,
 --     RegisterRuleDefinition (H-SF-05 at integration), all MANDATORY as their writers admit them. Their writers are not changed (K-3): they
 --     keep calling the 046 five-argument reader with MANDATORY; the rows record their class for 055 and later, and the guards suite refuses
---     any api writer that calls the admission without a row. PauseSite and CloseSite reduce access yet admit as MANDATORY (register note).
+--     any api writer that calls the admission without a row. Fifteen rows cover sixteen handlers (RegisterRuleDefinition has two).
+--     Register notes (review H integration): PauseSite, CloseSite, AssignRoleKey REVOKE and the 050 TransitionBusinessLifecycle PAUSE /
+--     ARCHIVE reduce access yet their writers admit as MANDATORY; the four E 052 writers are stricter than MANDATORY (they refuse WARN, so
+--     they hold under CRITICAL), so a later rewire onto the one-argument reader must not loosen them; and rows are insert-only, so a later
+--     reclassification needs a new key or a governed exception, not an UPDATE.
 --     K-5 names no 049-or-earlier action (the 049 writers are exempt); a later row is a later migration's INSERT.
 --
 -- AP-02 / C/196 DESIGN
