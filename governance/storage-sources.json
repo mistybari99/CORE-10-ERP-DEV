@@ -51,8 +51,8 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 47,
-    "mc04_review_count": 24,
+    "count": 50,
+    "mc04_review_count": 26,
     "tables": {
       "foundation.synthetic_isolation_marker": {
         "migration": "migrations/039_synthetic_isolation_guard.sql",
@@ -1066,6 +1066,68 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b02-evidence-verification-postgres.mjs"
+        ]
+      },
+      "org.language_profile": {
+        "migration": "migrations/050_business_hierarchy.sql",
+        "line": 74,
+        "purpose": "Read-only registry of the three admitted language profiles (BN, ENG_BNG, EN) with formatter, numbering, bundle version and manifest digest, cited by each locale policy version",
+        "master_basis": [
+          "C/171 PublishLocalePolicy",
+          "T/287 org.locale_policy",
+          "MC04 R-07 (version/language manifest, three modes)",
+          "C10-DEC-0016 (B = 050)"
+        ],
+        "package": "B02",
+        "writers": [
+          "database owner (050 seed)"
+        ],
+        "sole_writer": null,
+        "writer_note": "Seeded once by migration 050 from the web/locales.json bundle b02-language-2; no api writer; UPDATE, DELETE and TRUNCATE are refused by trigger",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-business-hierarchy-postgres.mjs"
+        ],
+        "mc04_review": "possible second copy of the language bundle kept in web/locales.json: a database mirror of its profile list, tied to it by bundle version and digest"
+      },
+      "org.location_custodian": {
+        "migration": "migrations/050_business_hierarchy.sql",
+        "line": 141,
+        "purpose": "Custody link of a location to a verified current ACTIVE tenant-root membership of an ACTIVE principal (C/187 custodian evidence); not a grant and not legal ownership",
+        "master_basis": [
+          "C/187 ConfigureLocation",
+          "T/288 org.location",
+          "MC04 R-07 (custodian is a verified current scoped member link)",
+          "C10-DEC-0016 (B = 050)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api._create_location"
+        ],
+        "sole_writer": "api._create_location",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-business-hierarchy-postgres.mjs"
+        ],
+        "mc04_review": "possible second copy of custody data: overlaps T/182 inv.custody_record (a location custody link kept outside the inventory custody record)"
+      },
+      "org.business_lifecycle": {
+        "migration": "migrations/050_business_hierarchy.sql",
+        "line": 217,
+        "purpose": "Append-only history of business lifecycle transitions with expected version, from/to state, effective time, reason, review and reconciliation ids",
+        "master_basis": [
+          "C/281 TransitionBusinessLifecycle",
+          "T/282 org.business",
+          "C10-DEC-0016 (B = 050)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.transition_business_lifecycle"
+        ],
+        "sole_writer": "api.transition_business_lifecycle",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-business-hierarchy-postgres.mjs"
         ]
       }
     }

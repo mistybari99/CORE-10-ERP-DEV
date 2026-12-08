@@ -1415,6 +1415,120 @@
    "EN": "Review requested. Share the request reference with the reviewers; the mode is not in force until it is approved and applied.",
    "BN": "রিভিউয়ের অনুরোধ করা হয়েছে। অনুরোধের রেফারেন্স রিভিউয়ারদের জানান; অ্যাপ্রুভ হয়ে চালু না করা পর্যন্ত মোডটি কার্যকর নয়।",
    "ENG_BNG": "Review Request করা হয়েছে। Request Reference Reviewer-দের জানান; Approve হয়ে Apply না করা পর্যন্ত Mode-টি কার্যকর নয়।"
+  },
+  "b02.business.provisionLegalEntity": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add legal entity",
+   "BN": "লিগ্যাল এনটিটি যোগ করুন",
+   "ENG_BNG": "Add Legal Entity"
+  },
+  "b02.business.provisionBusiness": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add business",
+   "BN": "বিজনেস যোগ করুন",
+   "ENG_BNG": "Add Business"
+  },
+  "b02.business.configureLocation": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set up location",
+   "BN": "লোকেশন সেটআপ করুন",
+   "ENG_BNG": "Set up Location"
+  },
+  "b02.business.transitionLifecycle": {
+   "type": "label",
+   "terms": [],
+   "EN": "Change business status",
+   "BN": "বিজনেসের স্ট্যাটাস পরিবর্তন করুন",
+   "ENG_BNG": "Change Business Status"
+  },
+  "b02.business.provisionHierarchy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set up business structure",
+   "BN": "বিজনেসের কাঠামো সেটআপ করুন",
+   "ENG_BNG": "Set up Business Structure"
+  },
+  "b02.business.publishLocalePolicy": {
+   "type": "label",
+   "terms": [
+    "LT-PUBLISH"
+   ],
+   "EN": "Publish language and time zone policy",
+   "BN": "ভাষা ও টাইম জোন পলিসি পাবলিশ করুন",
+   "ENG_BNG": "Publish Language ও Time Zone Policy"
+  },
+  "b02.business.heldRegistration": {
+   "type": "error",
+   "terms": [],
+   "EN": "Registration number rules are not decided yet, so a registration number cannot be entered.",
+   "BN": "রেজিস্ট্রেশন নম্বরের নিয়ম এখনো ঠিক হয়নি, তাই রেজিস্ট্রেশন নম্বর দেওয়া যাবে না।",
+   "ENG_BNG": "Registration Number-এর নিয়ম এখনো ঠিক হয়নি, তাই Registration Number দেওয়া যাবে না।"
+  },
+  "b02.business.heldNeedsInformation": {
+   "type": "error",
+   "terms": [],
+   "params": {
+    "field": "text"
+   },
+   "EN": "This value is not decided yet: {field}. Nothing was saved.",
+   "BN": "এই তথ্যটি এখনো ঠিক হয়নি: {field}। কিছুই সেভ হয়নি।",
+   "ENG_BNG": "এই তথ্যটি এখনো ঠিক হয়নি: {field}। কিছুই Save হয়নি।"
+  },
+  "b02.business.currencyMismatch": {
+   "type": "error",
+   "terms": [],
+   "EN": "The business currency must match the legal entity currency.",
+   "BN": "বিজনেসের কারেন্সি লিগ্যাল এনটিটির কারেন্সির সাথে মিলতে হবে।",
+   "ENG_BNG": "Business Currency-কে Legal Entity Currency-এর সাথে মিলতে হবে।"
+  },
+  "b02.business.custodianNotMember": {
+   "type": "error",
+   "terms": [
+    "LT-TENANT"
+   ],
+   "EN": "The location custodian must be a current member of this tenant.",
+   "BN": "লোকেশনের দায়িত্বপ্রাপ্ত ব্যক্তিকে এই টেন্যান্টের বর্তমান সদস্য হতে হবে।",
+   "ENG_BNG": "Location Custodian-কে এই Tenant-এর বর্তমান Member হতে হবে।"
+  },
+  "b02.business.versionConflict": {
+   "type": "error",
+   "terms": [],
+   "EN": "Someone changed this business in the meantime. Reload it and try again.",
+   "BN": "এর মধ্যে অন্য কেউ এই বিজনেস পরিবর্তন করেছেন। আবার লোড করে চেষ্টা করুন।",
+   "ENG_BNG": "এর মধ্যে অন্য কেউ এই Business পরিবর্তন করেছেন। আবার Load করে চেষ্টা করুন।"
+  },
+  "b02.business.archiveNeedsClosedSites": {
+   "type": "error",
+   "terms": [],
+   "EN": "Close every site of this business before archiving it.",
+   "BN": "আর্কাইভ করার আগে এই বিজনেসের সব সাইট বন্ধ করুন।",
+   "ENG_BNG": "Archive করার আগে এই Business-এর সব Site বন্ধ করুন।"
+  },
+  "b02.business.preflightMismatch": {
+   "type": "error",
+   "terms": [],
+   "EN": "The setup plan changed after it was checked. Check it again before you continue.",
+   "BN": "যাচাইয়ের পরে সেটআপ প্ল্যান বদলে গেছে। এগোনোর আগে আবার যাচাই করুন।",
+   "ENG_BNG": "Check করার পরে Setup Plan বদলে গেছে। এগোনোর আগে আবার Check করুন।"
+  },
+  "b02.business.alreadyProvisioned": {
+   "type": "error",
+   "terms": [],
+   "EN": "This business structure has already been set up.",
+   "BN": "এই বিজনেস কাঠামো আগেই সেটআপ করা হয়েছে।",
+   "ENG_BNG": "এই Business Structure আগেই Setup করা হয়েছে।"
+  },
+  "b02.business.reviewNotForChange": {
+   "type": "error",
+   "terms": [
+    "LT-REVIEW"
+   ],
+   "EN": "The review does not approve this exact change.",
+   "BN": "রিভিউটি ঠিক এই পরিবর্তনটি অ্যাপ্রুভ করে না।",
+   "ENG_BNG": "Review-টি ঠিক এই পরিবর্তনটি Approve করে না।"
   }
  }
 }
