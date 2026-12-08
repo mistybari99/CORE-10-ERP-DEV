@@ -51,8 +51,8 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 50,
-    "mc04_review_count": 26,
+    "count": 53,
+    "mc04_review_count": 27,
     "tables": {
       "foundation.synthetic_isolation_marker": {
         "migration": "migrations/039_synthetic_isolation_guard.sql",
@@ -1128,6 +1128,63 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b02-business-hierarchy-postgres.mjs"
+        ]
+      },
+      "iam.role_key": {
+        "migration": "migrations/051_scoped_authority.sql",
+        "line": 219,
+        "purpose": "Typed tenant-scoped registry of role keys (role kind REVIEWER only), each with its native RegisterRoleKey decision, occurrence and idempotency key",
+        "master_basis": [
+          "MC04 R-09 (FND-B02-12 role-key registry)",
+          "C/7 review (T/316 pol.review_decision reviewer_role_keys)",
+          "C10-DEC-0016 (C = 051)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.register_role_key"
+        ],
+        "sole_writer": "api.register_role_key",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-scoped-authority-postgres.mjs"
+        ]
+      },
+      "iam.role_assignment": {
+        "migration": "migrations/051_scoped_authority.sql",
+        "line": 240,
+        "purpose": "Append-only versioned ASSIGN/REVOKE chain of a role key for a principal at one scope, tied to the principal's tenant-root membership, with the AssignRoleKey decision, occurrence and key",
+        "master_basis": [
+          "MC04 R-09 (FND-B02-12 versioned role assignment with bounded native authority, version and audit)",
+          "T/150 iam.authority_grant (scope and membership shape)",
+          "C10-DEC-0016 (C = 051)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.assign_role_key"
+        ],
+        "sole_writer": "api.assign_role_key",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-scoped-authority-postgres.mjs"
+        ],
+        "mc04_review": "role assignment is not a grant (R-09: do not equate a title with a grant); check it is not a second authority engine next to T/150 iam.authority_grant"
+      },
+      "iam.context_selection": {
+        "migration": "migrations/051_scoped_authority.sql",
+        "line": 299,
+        "purpose": "Gap-free per-principal history of selected working contexts (scope) whose version is the C/2 scope_version",
+        "master_basis": [
+          "C/2 SwitchContext",
+          "C10-DEC-0016 FND-B02-11 (C = 051)"
+        ],
+        "package": "B02",
+        "writers": [
+          "api.switch_context"
+        ],
+        "sole_writer": "api.switch_context",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b02-scoped-authority-postgres.mjs"
         ]
       }
     }
