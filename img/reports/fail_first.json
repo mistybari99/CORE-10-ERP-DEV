@@ -1,0 +1,262 @@
+{
+  "mode": "without_img_sql (fail-first)",
+  "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
+  "image": "postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+  "migrations_applied": 55,
+  "migration_head": "055_configuration_engine.sql",
+  "img_sql": [],
+  "suite_file": {
+    "file": "img/tests/img-postgres.mjs",
+    "sha256": "08bb8c7fd79845d5bc91a1e79f467ef5bedf3a85acf8845e3754acde52216a40"
+  },
+  "suite_exit_code": 1,
+  "suite_stderr_tail": "",
+  "suite": {
+    "summary": {
+      "total": 13,
+      "pass": 0,
+      "fail": 13
+    },
+    "setup": {
+      "ok": true,
+      "steps": {
+        "principals": "ok",
+        "tenant_a": "ok",
+        "tenant_x": "ok",
+        "profile": "ok",
+        "businesses": "ok",
+        "route_policy": "ok",
+        "grants": "ok",
+        "evidence": "ok",
+        "releases": "ok",
+        "pin_key": "ok"
+      }
+    },
+    "tests": {
+      "IMG-H1a": {
+        "title": "IMG writers are HELD until provider-signed subject binding is configured (H1)",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+        ],
+        "observed": {}
+      },
+      "IMG-H1b": {
+        "title": "after the key is pinned: an unbound call and a call bound to another subject are refused",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+        ],
+        "observed": {}
+      },
+      "IMG-00": {
+        "title": "structure: Master columns kept, FORCE RLS, no application privilege, definer-owned writers, registry rows",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 3F000:schema \"img\" does not exist"
+        ],
+        "observed": {
+          "missing_master_columns": {
+            "img.bridge_proposal": [
+              "id",
+              "tenant_id",
+              "version",
+              "created_at",
+              "updated_at",
+              "manifest_id",
+              "mapping_artifact_id",
+              "rollback_ref",
+              "approval_ref",
+              "state",
+              "rollback_ref_kind",
+              "approval_ref_kind"
+            ],
+            "img.parity_case": [
+              "id",
+              "tenant_id",
+              "version",
+              "created_at",
+              "updated_at",
+              "manifest_id",
+              "test_key",
+              "artifact_hash",
+              "result",
+              "state"
+            ],
+            "img.protected_baseline_manifest": [
+              "id",
+              "tenant_id",
+              "version",
+              "created_at",
+              "updated_at",
+              "source_ref",
+              "source_sha",
+              "artifact_hash",
+              "legacy_key",
+              "state"
+            ],
+            "img.protected_scope_binding": [
+              "id",
+              "tenant_id",
+              "scope_id",
+              "business_id",
+              "baseline_manifest_id",
+              "owner_approval_digest",
+              "restricted_policy_version_id",
+              "valid_from",
+              "valid_to",
+              "binding_state"
+            ],
+            "img.bridge_parity_binding": [
+              "id",
+              "tenant_id",
+              "bridge_proposal_id",
+              "parity_case_id",
+              "baseline_manifest_id",
+              "test_receipt_id",
+              "result_artifact_digest",
+              "mapping_digest",
+              "rollback_digest"
+            ],
+            "img.protected_configuration_receipt": [
+              "id",
+              "tenant_id",
+              "scope_id",
+              "command_receipt_id",
+              "protected_binding_id",
+              "baseline_manifest_id",
+              "custodian_decision_id",
+              "dispatch_key",
+              "decision_ordinal",
+              "source_manifest_digest",
+              "postcondition_digest"
+            ],
+            "img.protected_configuration_source_member": [
+              "id",
+              "tenant_id",
+              "receipt_id",
+              "member_ordinal",
+              "source_kind",
+              "role",
+              "observed_version_digest",
+              "projection_digest",
+              "projection_schema_key",
+              "observed_at",
+              "effective_at",
+              "source_snapshot_ref",
+              "snapshot_provenance_id",
+              "img_protected_baseline_manifest_id",
+              "img_parity_case_id",
+              "img_bridge_proposal_id",
+              "img_bridge_parity_binding_id",
+              "img_protected_scope_binding_id"
+            ]
+          },
+          "rls": 0,
+          "tables": 0
+        }
+      },
+      "IMG-01": {
+        "title": "RegisterBaselineEvidence: exact BUSINESS scope, truthful artifact, replay, rebaseline setting both directions",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+        ],
+        "observed": {}
+      },
+      "IMG-02": {
+        "title": "scope binding: propose, certify only by another person, append-only chain, one live chain per scope",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+        ],
+        "observed": {}
+      },
+      "IMG-03": {
+        "title": "parity: OPEN under a certified binding, truthful RecordParityEvidence, FAIL retained, separation setting both ways, immutable",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed"
+        ],
+        "observed": {}
+      },
+      "IMG-04": {
+        "title": "ProposeBridge: independent review (quorum 2), exact payload, whole parity set, parity gate both ways, one adoption",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed"
+        ],
+        "observed": {}
+      },
+      "IMG-05": {
+        "title": "protected read: exact grant + certified binding; minimized; root, other scope and plain members refused; lane HELD",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 42883:function api.img_read_protected_status(unknown, uuid, uuid) does not exist"
+        ],
+        "observed": {}
+      },
+      "IMG-06": {
+        "title": "B09 exit: protected data never reaches another tenant and is never copied",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+        ],
+        "observed": {}
+      },
+      "IMG-07": {
+        "title": "revocation: everything protected HELD again; the correction chain continues",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed"
+        ],
+        "observed": {
+          "no_grant": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed"
+        }
+      },
+      "IMG-08": {
+        "title": "immutability: no UPDATE, DELETE, TRUNCATE or direct INSERT, even by the database owner",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 42P01:relation \"img.protected_baseline_manifest\" does not exist"
+        ],
+        "observed": {}
+      },
+      "IMG-09": {
+        "title": "every IMG write is receipted, member-complete and hash-chain audited",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 42P01:relation \"img.protected_configuration_receipt\" does not exist"
+        ],
+        "observed": {}
+      },
+      "IMG-10": {
+        "title": "IMG_BRIDGE stays HELD: no activation producer; the lane producer refuses IMG_BRIDGE; the lane is not active",
+        "ok": false,
+        "checks": 1,
+        "failed": [
+          "threw 42P01:relation \"img.bridge_proposal\" does not exist"
+        ],
+        "observed": {
+          "activation": "UNDEFINED_VALUE:UNDEFINED_VALUE: Undefined values are not allowed",
+          "lane_producer": "55000:TransitionActivationLane has no admitted executable producer",
+          "lane_active": false,
+          "lane_rows": 0
+        }
+      }
+    }
+  },
+  "generated_at": "2026-12-08T07:13:56Z"
+}

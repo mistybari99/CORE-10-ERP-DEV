@@ -1,0 +1,554 @@
+{
+  "mode": "full",
+  "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
+  "image": "postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
+  "migrations_applied": 55,
+  "migration_head": "055_configuration_engine.sql",
+  "img_sql": [
+    {
+      "file": "img/sql/01_img_tables.sql",
+      "sha256": "390f7743e53d1a808850e19f8fe107e3889446d4b9498b2ad1f91b6175174f32"
+    },
+    {
+      "file": "img/sql/02_img_writers.sql",
+      "sha256": "ada25bfeed4371c97ead0dc01b3125205340ea83d15bf29e2f511e9237924679"
+    }
+  ],
+  "suite_file": {
+    "file": "img/tests/img-postgres.mjs",
+    "sha256": "08bb8c7fd79845d5bc91a1e79f467ef5bedf3a85acf8845e3754acde52216a40"
+  },
+  "suite_exit_code": 0,
+  "suite_stderr_tail": "",
+  "suite": {
+    "summary": {
+      "total": 13,
+      "pass": 13,
+      "fail": 0
+    },
+    "setup": {
+      "ok": true,
+      "steps": {
+        "principals": "ok",
+        "tenant_a": "ok",
+        "tenant_x": "ok",
+        "profile": "ok",
+        "businesses": "ok",
+        "route_policy": "ok",
+        "grants": "ok",
+        "evidence": "ok",
+        "releases": "ok",
+        "pin_key": "ok"
+      }
+    },
+    "tests": {
+      "IMG-H1a": {
+        "title": "IMG writers are HELD until provider-signed subject binding is configured (H1)",
+        "ok": true,
+        "checks": 3,
+        "failed": [],
+        "observed": {
+          "register": "55000:HELD: provider-signed subject binding is not configured",
+          "read": "55000:HELD: provider-signed subject binding is not configured",
+          "changed": false
+        }
+      },
+      "IMG-H1b": {
+        "title": "after the key is pinned: an unbound call and a call bound to another subject are refused",
+        "ok": true,
+        "checks": 3,
+        "failed": [],
+        "observed": {
+          "unbound": "42501:subject is not verified in this transaction",
+          "other_subject": "42501:subject is not verified in this transaction",
+          "changed": false
+        }
+      },
+      "IMG-00": {
+        "title": "structure: Master columns kept, FORCE RLS, no application privilege, definer-owned writers, registry rows",
+        "ok": true,
+        "checks": 7,
+        "failed": [],
+        "observed": {
+          "missing_master_columns": {},
+          "rls": 8,
+          "tables": 8,
+          "app_privileges": 0,
+          "public_privileges": 0,
+          "writers": 10,
+          "private_helpers_app_callable": 0,
+          "registry": 9,
+          "work_class": 9
+        }
+      },
+      "IMG-01": {
+        "title": "RegisterBaselineEvidence: exact BUSINESS scope, truthful artifact, replay, rebaseline setting both directions",
+        "ok": true,
+        "checks": 17,
+        "failed": [],
+        "observed": {
+          "root_grant_at_business": "42501:authority held",
+          "root_scope": "23514:protected_scope_must_be_business",
+          "other_business_scope": "42501:authority held",
+          "no_grant": "42501:authority held",
+          "bad_sha": "23514:baseline_request_invalid",
+          "credential_ref": "23514:baseline_request_invalid",
+          "hash_not_artifact": "23503:baseline_artifact_not_found",
+          "refusals_wrote": false,
+          "created": {
+            "manifest_id": "48f06245-d14a-41dc-b4b9-ba272858315c",
+            "command_receipt_id": "acf16343-d2b4-4496-b0d0-ea5a7638bf8d",
+            "configuration_receipt_id": "12e0c102-3760-4679-910f-eaaf69e654a8",
+            "audit_seq": "4",
+            "replayed": false
+          },
+          "row": {
+            "state": "BASELINED",
+            "version": 1,
+            "scope_id": "aad4312d-3cf7-4de3-a12c-129c144bb90c",
+            "registered_by": "720691a2-7a2c-4014-820b-5ad5aec9b3ef",
+            "artifact_id": "e264d063-7017-436e-9b6d-c2c55185446e",
+            "command_receipt_id": "acf16343-d2b4-4496-b0d0-ea5a7638bf8d",
+            "source_sha": "4d4c4a33ac502799e17aa0947ec4299a4290d09fff388791191cdaaa4b343f70"
+          },
+          "replay": {
+            "same": true,
+            "replayed": true
+          },
+          "key_reuse": "23505:idempotency_key_reused_with_different_payload",
+          "rebaseline_default": "23514:rebaseline_blocked_by_setting: baseline.rebaseline is BLOCKED for this protected scope",
+          "cust_sets_setting": "42501:authority held",
+          "allow": {
+            "setting_id": "fe137d20-e183-4112-b570-7d7efc8b14cb",
+            "setting_key": "baseline.rebaseline",
+            "value": "ALLOWED",
+            "seq": "1",
+            "command_receipt_id": "e44990fd-bbb1-41b5-a0b0-67131e2597eb",
+            "audit_seq": "5",
+            "replayed": false
+          },
+          "stale_seq": "40001:stale_expected_version",
+          "rebaseline_allowed": true,
+          "block": {
+            "setting_id": "12554877-743b-47ac-b37d-4195abdfd584",
+            "setting_key": "baseline.rebaseline",
+            "value": "BLOCKED",
+            "seq": "2",
+            "command_receipt_id": "c010c592-27bc-4562-966d-e26b4b9057b2",
+            "audit_seq": "7",
+            "replayed": false
+          },
+          "rebaseline_blocked_again": "23514:rebaseline_blocked_by_setting: baseline.rebaseline is BLOCKED for this protected scope"
+        }
+      },
+      "IMG-02": {
+        "title": "scope binding: propose, certify only by another person, append-only chain, one live chain per scope",
+        "ok": true,
+        "checks": 14,
+        "failed": [],
+        "observed": {
+          "policy_not_in_force": "23514:restricted_policy_version_not_in_force",
+          "digest_not_artifact": "23503:owner_approval_artifact_not_found",
+          "manifest_other_scope": "23503:baseline_manifest_not_found_in_scope",
+          "past_valid_from": "23514:effective_time_not_live",
+          "refusals_wrote": false,
+          "proposed": {
+            "binding_id": "4d7d3cb0-5d67-44c3-b4a9-ce66aa2f24c9",
+            "binding_state": "PROPOSED",
+            "command_receipt_id": "bf600615-0a7b-44e4-a9f4-417cec9b3d44",
+            "audit_seq": "8",
+            "replayed": false
+          },
+          "business": true,
+          "read_before_certified": "55000:HELD: PROTECTED_SCOPE_NOT_CERTIFIED: no current CERTIFIED protected scope binding for this scope and manifest; re-entry ProposeProtectedScopeBinding -> CertifyProtectedScopeBinding (another person)",
+          "open_before_certified": "55000:HELD: PROTECTED_SCOPE_NOT_CERTIFIED: no current CERTIFIED protected scope binding for this scope and manifest; re-entry ProposeProtectedScopeBinding -> CertifyProtectedScopeBinding (another person)",
+          "second_live": "23505:protected_scope_binding_already_live: revoke the live binding first",
+          "self_certify": "42501:certifier_must_be_another_person",
+          "no_grant_certify": "42501:authority held",
+          "unknown_binding": "42501:authority held",
+          "certified": {
+            "binding_id": "e423345c-b3f2-4752-a04e-7d2c3d690ba3",
+            "binding_state": "CERTIFIED",
+            "command_receipt_id": "b9bd7729-0814-4112-81f2-8d53df9f9809",
+            "audit_seq": "9",
+            "replayed": false
+          },
+          "certify_not_head": "40001:scope_binding_not_head: a later row of this binding chain exists",
+          "chain": [
+            {
+              "binding_state": "PROPOSED",
+              "previous_binding_id": null,
+              "actor_id": "720691a2-7a2c-4014-820b-5ad5aec9b3ef"
+            },
+            {
+              "binding_state": "CERTIFIED",
+              "previous_binding_id": "4d7d3cb0-5d67-44c3-b4a9-ce66aa2f24c9",
+              "actor_id": "f1e6ccef-8b18-429b-bf34-b4f013a3fdb2"
+            }
+          ]
+        }
+      },
+      "IMG-03": {
+        "title": "parity: OPEN under a certified binding, truthful RecordParityEvidence, FAIL retained, separation setting both ways, immutable",
+        "ok": true,
+        "checks": 22,
+        "failed": [],
+        "observed": {
+          "opened": [
+            "OPEN:1",
+            "OPEN:1",
+            "OPEN:1"
+          ],
+          "duplicate": "23505:parity_case_already_open",
+          "unknown_release": "23503:candidate_release_not_found",
+          "other_manifest": "55000:HELD: PROTECTED_SCOPE_NOT_CERTIFIED: no current CERTIFIED protected scope binding for this scope and manifest; re-entry ProposeProtectedScopeBinding -> CertifyProtectedScopeBinding (another person)",
+          "lie_result": "23514:parity_evidence_not_truthful: the test receipt does not record this release, environment, test, artifact and result",
+          "lie_hash": "23514:parity_evidence_not_truthful: the test receipt does not record this release, environment, test, artifact and result",
+          "other_test": "23514:parity_evidence_not_truthful: the test receipt does not record this release, environment, test, artifact and result",
+          "other_release": "23514:parity_evidence_not_truthful: the test receipt does not record this release, environment, test, artifact and result",
+          "no_receipt": "23503:test_receipt_not_found",
+          "not_run": "55000:HELD: PARITY_RESULT_WITHOUT_EVIDENCE: RecordParityEvidence result NOT_RUN has no admitted test evidence; re-entry when 049 admits it",
+          "self_record": "42501:parity_recorder_must_be_another_person: parity.recorder_separation is ANOTHER_PERSON",
+          "stale": "40001:stale_expected_version",
+          "refusals_wrote": false,
+          "recorded_c1": {
+            "parity_case_id": "b7822a23-aa4e-410a-b570-e218d8c52de2",
+            "state": "RECORDED",
+            "result": "PASS",
+            "version": "2",
+            "command_receipt_id": "6e992f52-f824-4fe2-b8cb-3aa89c19ce9f",
+            "audit_seq": "16",
+            "replayed": false
+          },
+          "replay": true,
+          "again": "23514:parity_case_already_recorded",
+          "recorded_c2": {
+            "parity_case_id": "51339c4f-9304-4480-88dc-8bc8db9ccefb",
+            "state": "RECORDED",
+            "result": "FAIL",
+            "version": "2",
+            "command_receipt_id": "18a971c1-5888-4be6-9e3a-41b7e8b2061f",
+            "audit_seq": "17",
+            "replayed": false
+          },
+          "self_allowed": {
+            "setting_id": "475acd1d-0ead-4a19-b1ac-11e42eb006f4",
+            "setting_key": "parity.recorder_separation",
+            "value": "SELF_ALLOWED",
+            "seq": "1",
+            "command_receipt_id": "5fdc07f1-8de4-40a7-9fc9-26204aae4c3c",
+            "audit_seq": "18",
+            "replayed": false
+          },
+          "recorded_c3_by_self": {
+            "parity_case_id": "4f9fb926-da3b-470a-8c5a-203eb4d8ad59",
+            "state": "RECORDED",
+            "result": "PASS",
+            "version": "2",
+            "command_receipt_id": "44c63687-9062-4d9e-bb75-9d08b4303a44",
+            "audit_seq": "20",
+            "replayed": false
+          },
+          "back_to_another": {
+            "setting_id": "183789d8-33c0-4204-afed-7fc183fd1c08",
+            "setting_key": "parity.recorder_separation",
+            "value": "ANOTHER_PERSON",
+            "seq": "2",
+            "command_receipt_id": "680398f8-9022-49f2-b3d9-1b6a24737612",
+            "audit_seq": "21",
+            "replayed": false
+          },
+          "row_c1": {
+            "state": "RECORDED",
+            "result": "PASS",
+            "version": 2,
+            "test_receipt_id": "80ec8493-4efb-4564-9420-2ced832792ac",
+            "ev": true,
+            "recorded_by": "f1e6ccef-8b18-429b-bf34-b4f013a3fdb2",
+            "artifact_hash": "842e7a55d986fb4177ffd3141de3ac1a548c12291e7eda95a51a17351e363760"
+          },
+          "owner_update": "23514:img.parity_case is protected immutable evidence: UPDATE is refused",
+          "app_update": "42501:permission denied for table parity_case",
+          "c2_after": "FAIL"
+        }
+      },
+      "IMG-04": {
+        "title": "ProposeBridge: independent review (quorum 2), exact payload, whole parity set, parity gate both ways, one adoption",
+        "ok": true,
+        "checks": 16,
+        "failed": [],
+        "observed": {
+          "cherry_pick": "23514:parity_case_set_incomplete: every parity case of this manifest and candidate release is bound",
+          "gate_default": "23514:parity_gate_not_met: bridge.parity_gate is ALL_PASS and a bound case is not PASS",
+          "gate_all_recorded": {
+            "setting_id": "21b2daa0-e484-4c4e-bc19-7fe3ac1bceb5",
+            "setting_key": "bridge.parity_gate",
+            "value": "ALL_RECORDED",
+            "seq": "1",
+            "command_receipt_id": "5e0c9852-0476-4072-a4e5-ff8d1f56833c",
+            "audit_seq": "24",
+            "replayed": false
+          },
+          "not_reviewed": "23514:request_not_approved",
+          "self_review": "42501:reviewer_not_independent",
+          "first_review": "SUBMITTED",
+          "one_of_two": "23514:request_not_approved",
+          "second_review": "APPROVED",
+          "payload_mismatch": "23514:adopt_effect_digest_mismatch",
+          "not_requester": "42501:adopter_not_requester",
+          "same_mapping_rollback": "23514:bridge_request_invalid",
+          "refusals_wrote": false,
+          "proposed": {
+            "bridge_proposal_id": "30185596-b718-49f9-8d77-a42c2d9cfa41",
+            "state": "PROPOSED",
+            "approval_ref": "ef1493db-dd74-40ef-b4a6-5a71b279e9a2",
+            "command_receipt_id": "71adf2c8-6139-4f6e-95ea-aff8c186d06d",
+            "configuration_receipt_id": "4455a134-8c2a-4b42-9fda-2e8d82412434",
+            "audit_seq": "28",
+            "replayed": false
+          },
+          "replay": true,
+          "second_adoption": "23505:request_already_adopted",
+          "row": {
+            "state": "PROPOSED",
+            "approval_ref_kind": "pol.review_decision",
+            "rollback_ref_kind": "ops.evidence_artifact",
+            "request_id": "c3feceac-f114-4fb2-a78b-3906f7969811",
+            "proposed_by": "720691a2-7a2c-4014-820b-5ad5aec9b3ef",
+            "decision": "APPROVE",
+            "reviewer_id": "34944536-7833-4aa3-b14d-d8ac0e3485e4",
+            "request_state": "ADOPTED",
+            "receipt_state": "COMMITTED",
+            "request_ref": "c3feceac-f114-4fb2-a78b-3906f7969811"
+          },
+          "bindings": [
+            {
+              "test_key": "parity.cash-ledger",
+              "parity_result": "PASS",
+              "same_receipt": true,
+              "same_digest": true,
+              "mapd": true,
+              "rbd": true
+            },
+            {
+              "test_key": "parity.sales-ledger",
+              "parity_result": "PASS",
+              "same_receipt": true,
+              "same_digest": true,
+              "mapd": true,
+              "rbd": true
+            },
+            {
+              "test_key": "parity.stock-ledger",
+              "parity_result": "FAIL",
+              "same_receipt": true,
+              "same_digest": true,
+              "mapd": true,
+              "rbd": true
+            }
+          ],
+          "gate_back": {
+            "setting_id": "749e4ad8-8809-4cf7-93cb-69661056cb6b",
+            "setting_key": "bridge.parity_gate",
+            "value": "ALL_PASS",
+            "seq": "2",
+            "command_receipt_id": "423f43f8-34af-43e1-88a9-937b3dab832b",
+            "audit_seq": "29",
+            "replayed": false
+          }
+        }
+      },
+      "IMG-05": {
+        "title": "protected read: exact grant + certified binding; minimized; root, other scope and plain members refused; lane HELD",
+        "ok": true,
+        "checks": 9,
+        "failed": [],
+        "observed": {
+          "status": {
+            "manifest": "48f06245-d14a-41dc-b4b9-ba272858315c",
+            "cases": 3,
+            "bridges": 1,
+            "lane": "HELD",
+            "eligible": false
+          },
+          "no_source_ref": true,
+          "root_owner": "42501:authority held",
+          "root_scope": "55000:HELD: PROTECTED_SCOPE_NOT_CERTIFIED: no current CERTIFIED protected scope binding for this scope and manifest; re-entry ProposeProtectedScopeBinding -> CertifyProtectedScopeBinding (another person)",
+          "other_scope_reader": "42501:authority held",
+          "other_scope_own": "55000:HELD: PROTECTED_SCOPE_NOT_CERTIFIED: no current CERTIFIED protected scope binding for this scope and manifest; re-entry ProposeProtectedScopeBinding -> CertifyProtectedScopeBinding (another person)",
+          "plain": "42501:authority held",
+          "read_is_attributed": 1
+        }
+      },
+      "IMG-06": {
+        "title": "B09 exit: protected data never reaches another tenant and is never copied",
+        "ok": true,
+        "checks": 11,
+        "failed": [],
+        "observed": {
+          "read_other_tenant": "42501:authority held",
+          "read_with_own_tenant": "42501:authority held",
+          "copy_same_source": "23505:protected_source_already_claimed",
+          "copy_same_source_new_key": "23505:protected_source_already_claimed",
+          "use_a_manifest": "23503:baseline_manifest_not_found_in_scope",
+          "record_a_case": "42501:authority held",
+          "certify_a_binding": "42501:authority held",
+          "revoke_a_binding_in_a": "42501:authority held",
+          "cross_tenant_writes": false,
+          "own_tenant_ok": true,
+          "app_select": "42501:permission denied for table protected_baseline_manifest",
+          "app_insert": "42501:permission denied for table protected_setting",
+          "definer_other_context": {
+            "img.protected_baseline_manifest": 0,
+            "img.protected_scope_binding": 0,
+            "img.parity_case": 0,
+            "img.bridge_proposal": 0,
+            "img.bridge_parity_binding": 0,
+            "img.protected_configuration_receipt": 0,
+            "img.protected_configuration_source_member": 0,
+            "img.protected_setting": 0
+          },
+          "definer_no_context": 0,
+          "source_holders": {
+            "n": 1,
+            "t": 1
+          },
+          "x_rows_reference_a": 0
+        }
+      },
+      "IMG-07": {
+        "title": "revocation: everything protected HELD again; the correction chain continues",
+        "ok": true,
+        "checks": 6,
+        "failed": [],
+        "observed": {
+          "no_grant": "42501:authority held",
+          "revoked": "REVOKED",
+          "read": "55000:HELD: PROTECTED_SCOPE_NOT_CERTIFIED: no current CERTIFIED protected scope binding for this scope and manifest; re-entry ProposeProtectedScopeBinding -> CertifyProtectedScopeBinding (another person)",
+          "open": "55000:HELD: PROTECTED_SCOPE_NOT_CERTIFIED: no current CERTIFIED protected scope binding for this scope and manifest; re-entry ProposeProtectedScopeBinding -> CertifyProtectedScopeBinding (another person)",
+          "revoke_old": "40001:scope_binding_not_head: a later row of this binding chain exists",
+          "revoke_revoked": "23514:scope_binding_revoked",
+          "new_chain": "PROPOSED",
+          "chain": "PROPOSED>CERTIFIED>REVOKED>PROPOSED"
+        }
+      },
+      "IMG-08": {
+        "title": "immutability: no UPDATE, DELETE, TRUNCATE or direct INSERT, even by the database owner",
+        "ok": true,
+        "checks": 5,
+        "failed": [],
+        "observed": {
+          "update": {
+            "img.protected_baseline_manifest": "23514:img.protected_baseline_manifest is protected immutable evidence: UPDATE is refused",
+            "img.protected_scope_binding": "23514:img.protected_scope_binding is protected immutable evidence: UPDATE is refused",
+            "img.parity_case": "23514:img.parity_case is protected immutable evidence: UPDATE is refused",
+            "img.bridge_proposal": "23514:img.bridge_proposal is protected immutable evidence: UPDATE is refused",
+            "img.bridge_parity_binding": "23514:img.bridge_parity_binding is protected immutable evidence: UPDATE is refused",
+            "img.protected_configuration_receipt": "23514:img.protected_configuration_receipt is protected immutable evidence: UPDATE is refused",
+            "img.protected_configuration_source_member": "23514:img.protected_configuration_source_member is protected immutable evidence: UPDATE is refused",
+            "img.protected_setting": "23514:img.protected_setting is protected immutable evidence: UPDATE is refused"
+          },
+          "delete": {
+            "img.protected_baseline_manifest": "23514:img.protected_baseline_manifest is protected immutable evidence: DELETE is refused",
+            "img.protected_scope_binding": "23514:img.protected_scope_binding is protected immutable evidence: DELETE is refused",
+            "img.parity_case": "23514:img.parity_case is protected immutable evidence: DELETE is refused",
+            "img.bridge_proposal": "23514:img.bridge_proposal is protected immutable evidence: DELETE is refused",
+            "img.bridge_parity_binding": "23514:img.bridge_parity_binding is protected immutable evidence: DELETE is refused",
+            "img.protected_configuration_receipt": "23514:img.protected_configuration_receipt is protected immutable evidence: DELETE is refused",
+            "img.protected_configuration_source_member": "23514:img.protected_configuration_source_member is protected immutable evidence: DELETE is refused",
+            "img.protected_setting": "23514:img.protected_setting is protected immutable evidence: DELETE is refused"
+          },
+          "truncate": {
+            "img.protected_baseline_manifest": "23514:img.protected_baseline_manifest is protected immutable evidence: TRUNCATE is refused",
+            "img.protected_scope_binding": "23514:img.protected_scope_binding is protected immutable evidence: TRUNCATE is refused",
+            "img.parity_case": "23514:img.parity_case is protected immutable evidence: TRUNCATE is refused",
+            "img.bridge_proposal": "23514:img.bridge_proposal is protected immutable evidence: TRUNCATE is refused",
+            "img.bridge_parity_binding": "23514:img.bridge_parity_binding is protected immutable evidence: TRUNCATE is refused",
+            "img.protected_configuration_receipt": "23514:img.protected_configuration_receipt is protected immutable evidence: TRUNCATE is refused",
+            "img.protected_configuration_source_member": "23514:img.protected_configuration_source_member is protected immutable evidence: TRUNCATE is refused",
+            "img.protected_setting": "23514:img.protected_setting is protected immutable evidence: TRUNCATE is refused"
+          },
+          "insert": {
+            "img.protected_baseline_manifest": "55000:HELD: img.protected_baseline_manifest is written only by the api.img_* protected writers",
+            "img.protected_scope_binding": "55000:HELD: img.protected_scope_binding is written only by the api.img_* protected writers",
+            "img.parity_case": "55000:HELD: img.parity_case is written only by the api.img_* protected writers",
+            "img.bridge_proposal": "55000:HELD: img.bridge_proposal is written only by the api.img_* protected writers",
+            "img.bridge_parity_binding": "55000:HELD: img.bridge_parity_binding is written only by the api.img_* protected writers",
+            "img.protected_configuration_receipt": "55000:HELD: img.protected_configuration_receipt is written only by the api.img_* protected writers",
+            "img.protected_configuration_source_member": "55000:HELD: img.protected_configuration_source_member is written only by the api.img_* protected writers",
+            "img.protected_setting": "55000:HELD: img.protected_setting is written only by the api.img_* protected writers"
+          },
+          "changed": false
+        }
+      },
+      "IMG-09": {
+        "title": "every IMG write is receipted, member-complete and hash-chain audited",
+        "ok": true,
+        "checks": 6,
+        "failed": [],
+        "observed": {
+          "dispatch": [
+            {
+              "dispatch_key": "CFG-50-ProposeBridge",
+              "n": 1
+            },
+            {
+              "dispatch_key": "CFG-50-RecordParityEvidence",
+              "n": 3
+            },
+            {
+              "dispatch_key": "CFG-50-RegisterBaselineEvidence",
+              "n": 2
+            },
+            {
+              "dispatch_key": "IMG-CAND-CertifyProtectedScopeBinding",
+              "n": 1
+            },
+            {
+              "dispatch_key": "IMG-CAND-OpenParityCase",
+              "n": 3
+            },
+            {
+              "dispatch_key": "IMG-CAND-ProposeProtectedScopeBinding",
+              "n": 2
+            },
+            {
+              "dispatch_key": "IMG-CAND-RevokeProtectedScopeBinding",
+              "n": 1
+            }
+          ],
+          "member_count_mismatch": 0,
+          "ordinal_gaps": 0,
+          "receipt_without_command": 0,
+          "decision_is_custodian": 0,
+          "unaudited": {
+            "img.protected_baseline_manifest": 0,
+            "img.protected_scope_binding": 0,
+            "img.parity_case": 0,
+            "img.bridge_proposal": 0,
+            "img.protected_setting": 0
+          },
+          "chain_breaks": 0,
+          "recomputed_mismatch": 0
+        }
+      },
+      "IMG-10": {
+        "title": "IMG_BRIDGE stays HELD: no activation producer; the lane producer refuses IMG_BRIDGE; the lane is not active",
+        "ok": true,
+        "checks": 5,
+        "failed": [],
+        "observed": {
+          "activation": "55000:HELD: IMG_BRIDGE_LANE_HELD: IMG bridge activation (lane IMG_BRIDGE) has no admitted producer; re-entry: 07E35R IMG_BRIDGE attestation binding, Owner IMG GO (OD-08), B09 exit evidence, CORE 10 Lead integration",
+          "lane_producer": "55000:TransitionActivationLane has no admitted executable producer",
+          "lane_active": false,
+          "lane_rows": 0,
+          "bridge_states": [
+            "CHECK ((state = 'PROPOSED'::text))"
+          ],
+          "setting_key_absent": 0
+        }
+      }
+    }
+  },
+  "generated_at": "2026-12-08T07:14:05Z"
+}
