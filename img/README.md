@@ -1,0 +1,80 @@
+# CORE 10 ERP — IMG workstream (isolated)
+
+Branch: `img/codex-workspace`. Created 2026-12-08 from the canonical branch `ccr-8b686ba2-vitt45` at `288fdca` (B02 slices A–F and H merged).
+Owner: MD ALAMIN (mistybari99). Lead of this workstream: one Codex session. Integration into the canonical branch: only CLAUDE-B02-LEAD-01, later.
+
+## 1. Why this branch exists (Owner instruction, 2026-12-08)
+
+The protected IMG part is built, corrected and tested here, separately. This branch has no connection with the canonical branch until
+it is complete. After that, the CORE 10 Lead brings the finished work into the main system.
+
+IMG = Islamiya Misty Ghar, one of the Owner's own businesses. In the Master, the protected IMG boundary is package B09
+("Backup, restore, portability and protected boundary").
+
+## 2. Owner's standing rule on decisions (verbatim, 2026-12-08)
+
+> কোনো কিছুর তথ্য দিতে পারবো না, সব কিছু দেওয়া আছে। কোনো কিছুর জন্য তো অপশন দিয়ে লক করা যাবে না। সিদ্ধান্ত যখনই লাগবে তখন ওই সিদ্ধান্ত যেটার জন্য থাকবে ওইটাও থাকবে, উল্টোটাও থাকবে। আমি বাস্তব লাইফে যেটা ব্যবহার করবো সেটাই, ঠিক আছে? কোনো ধরনের আমি সিদ্ধান্ত দেবো না, কোনো কিছুর জন্য আর যেন না আটকায়।
+
+What this means for the work here:
+
+- Do not ask the Owner for information or decisions. Everything available is in `img/sources/` and in this branch.
+- Technical decisions: you make them. Record each in `img/DECISIONS.md` with its reason and source pointer.
+- Business choices (amount limits, durations, who approves, which behaviour a business uses): never invent a value and never ask.
+  Make each one a configurable setting where both directions exist (on/off, this/that). Until a value is set, the safest state is
+  the default: off, approval required, or UNKNOWN (never zero). The Owner chooses inside the system when he uses it.
+- Mandatory controls are not decisions and never become optional: security, tenant isolation, truthful accounting, independent
+  approval where required, provenance, and the protected-data rules.
+- Nothing stops while waiting for the Owner.
+
+## 3. Scope
+
+1. Find every IMG-related input in the Master (`img/sources/r02/…R02.zip`). This covers the seven `img.*` tables of B09,
+   RegisterBaselineEvidence, ProposeBridge and RecordParityEvidence, the IMG_BRIDGE activation lane,
+   `09_PLATFORM_PROFILE_IMG_AUTHORITY_CONTRACT`, CP0015 `07_AUTHORITY_FINANCIAL_IMG_POLICY_BINDINGS`,
+   07E35R `03_PROTECTED_ACTIVATION_ATTESTATION`, the PROTECTED_IMG_SEPARATE_GO contexts, and every other place that mentions IMG.
+   List them in `img/inventory.md`.
+2. Correct errors, gaps and contradictions as proposals in `img/master_corrections/` (exact old → new, reason, source pointer and
+   hash). The Master itself is not edited.
+3. Build unnumbered candidate SQL in `img/sql/` on top of this branch's `migrations/`. The seven `img.*` tables refer only to
+   tables that already exist here (B01/B02 and the early OPS tables). Failing test first, then code, synthetic data only. Prove:
+   - protected data does not reach another tenant and is not copied (B09 exit);
+   - the baseline manifest works;
+   - the bridge proposal works, with independent review;
+   - the parity case works;
+   - the scope binding works.
+
+   IMG_BRIDGE stays HELD; nothing is activated.
+4. Run the tests in your own environment. Use the Postgres that `tests/postgres.py` uses; if that is not possible, use
+   PostgreSQL 17 and say so. Results go in `img/reports/`.
+5. Keep `img/reports/STATUS.md` current: what is done, test counts (pass/fail), what is HELD, what is next, and an END-TO-END
+   section saying whether the whole flow runs.
+6. At the end, write `img/INTEGRATION_PACKET.md`: which files go to which package, the test list, the decisions list, the Master
+   corrections and what is still HELD. Then mark STATUS as READY_FOR_INTEGRATION.
+
+## 4. Hard limits
+
+- Write only in this branch, only under `img/`. No push to another branch, no pull request, no merge.
+- Do not change `migrations/`, `governance/`, `tools/`, `tests/`, `src/`, `web/`, `deploy/` or `.github/`.
+- No GitHub workflow, no schedule.
+- Synthetic data only. No real IMG data, no real names or phone numbers, no passwords, keys or tokens.
+- No Supabase, Cloudflare, hosted environment, production, paid service or outside connection.
+- Do not write "pass" without running the test, or "done" without finishing.
+
+## 5. Sources (`img/sources/`, hashes in `SHA256SUMS`)
+
+| File | What it is | SHA-256 (pin) |
+|---|---|---|
+| `r02/CORE10_CONTROLLED_BUILD_MASTER_HANDOVER_R02.zip` | The complete Master R02 (nested archives inside) | a5fc3760… |
+| `execution_pack/CORE10_BUILD_EXECUTION_PACK_R02.zip` | Build execution pack (packages, DAG, workflows) | 585d500c… |
+| `execution_pack/01_TABLE_DESIGN_CANDIDATE.json` | 483 table designs | cae3bc34… |
+| `execution_pack/02_COMMAND_DESIGN_CANDIDATE.json` | 310 command designs | e2870d32… |
+| `drive_snapshots/*_snapshot_2026-12-06.md` | Decision Book, Owner rules R01–R25 and Blueprint as of 2026-12-06 | see SHA256SUMS |
+
+Decisions made after 2026-12-06 are recorded verbatim in `governance/B02.json` in this branch (for example
+`foundation_closure_register` and `downstream_admission_preconditions`).
+
+## 6. Integration (later, not your task)
+
+When STATUS says READY_FOR_INTEGRATION, the Claude analyst runs the tests here and checks them. The CORE 10 Lead then brings the
+work into the canonical branch with migration numbers, review and CI. MC04 adopts the Master corrections. Nothing from this branch is
+merged directly.
