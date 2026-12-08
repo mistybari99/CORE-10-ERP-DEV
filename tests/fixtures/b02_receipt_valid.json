@@ -240,6 +240,516 @@
    "RR": "REVERSIBLE"
   }
  },
+ "business_hierarchy_postgres": {
+  "audit": {
+   "actions": [
+    "ConfigureLocation",
+    "ProvisionBusiness",
+    "ProvisionBusinessHierarchy",
+    "ProvisionLegalEntity",
+    "PublishLocalePolicy",
+    "TransitionBusinessLifecycle"
+   ],
+   "chain_A": {
+    "first_broken_seq": null,
+    "ok": true
+   },
+   "chain_B": {
+    "first_broken_seq": null,
+    "ok": true
+   },
+   "one_per_receipt": null
+  },
+  "business": {
+   "business_has_no_currency_column": 0,
+   "counts": {
+    "businesses": 1,
+    "policies": 1
+   },
+   "created": {
+    "assoc": true,
+    "locale": true,
+    "replayed": false,
+    "scope": true
+   },
+   "currency_absent": "55000:HELD: NEEDS_INFORMATION base_currency",
+   "currency_not_entity": "23514:business_currency_not_entity_currency",
+   "entity_other_tenant": "23503:business_entity_not_current_in_tenant",
+   "entity_unknown": "23503:business_entity_not_current_in_tenant",
+   "locale_absent": "55000:HELD: NEEDS_INFORMATION locale",
+   "locale_unknown": "23514:locale_profile_unknown",
+   "name_invalid": "23514:business_request_invalid",
+   "no_grant": "42501:authority held",
+   "profile_not_ready": "23503:business_profile_not_ready",
+   "profile_unknown": "23503:business_profile_not_ready",
+   "replay": true,
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "second": {
+    "currency": "XTT",
+    "jurisdiction": "XJ-OTHER",
+    "language_profile_key": "ENG_BNG",
+    "locale": "bn-BD"
+   },
+   "stored": {
+    "action_key": "ProvisionBusiness",
+    "assoc_entity": true,
+    "assoc_open": true,
+    "change_mode": "BOOTSTRAP",
+    "contract_version": "0.4-semantic-audit-candidate",
+    "currency": "XTS",
+    "current": true,
+    "fallback_profile_keys": [
+     "EN",
+     "BN"
+    ],
+    "jurisdiction": "XJ-SYNTH",
+    "language_profile_key": "BN",
+    "locale": "bn-BD",
+    "lp_scope": true,
+    "lp_version": "1",
+    "manifest": true,
+    "name": "Synthetic Business",
+    "no_review": true,
+    "scope_entity": true,
+    "scope_kind": "BUSINESS",
+    "setup_key": "bz-1",
+    "state": "ACTIVE",
+    "timezone": "Asia/Dhaka",
+    "version": "1"
+   },
+   "timezone_absent": "55000:HELD: NEEDS_INFORMATION timezone",
+   "timezone_unknown": "23514:timezone_unknown"
+  },
+  "concurrency": {
+   "audit_chain": {
+    "first_broken_seq": null,
+    "ok": true
+   },
+   "business": [
+    "OK",
+    "REPLAYED"
+   ],
+   "business_rows": 1,
+   "hierarchy": [
+    "OK",
+    "REPLAYED"
+   ],
+   "hierarchy_rows": 1,
+   "legal_entity": [
+    "OK",
+    "REPLAYED"
+   ],
+   "legal_entity_rows": 1,
+   "lifecycle": [
+    "23514:business_version_conflict",
+    "OK"
+   ],
+   "lifecycle_rows": 1,
+   "locale": [
+    "23514:locale_policy_version_conflict",
+    "OK"
+   ],
+   "locale_versions": 1,
+   "location": [
+    "23505:location_code_already_used",
+    "OK"
+   ],
+   "location_rows": 1
+  },
+  "fixture": {
+   "review": "real"
+  },
+  "h2": {
+   "business_other_tenant_entity": "23503:business_entity_not_current_in_tenant",
+   "context_after_call": "caller-value",
+   "definer_business_other_tenant": 0,
+   "definer_context_A_own": {
+    "business_lifecycle": 4,
+    "hierarchy_setup_receipt": 2,
+    "locale_policy": 9,
+    "location": 9,
+    "location_custodian": 1
+   },
+   "definer_context_B": {
+    "business_lifecycle": 0,
+    "hierarchy_setup_receipt": 0,
+    "locale_policy": 0,
+    "location": 0,
+    "location_custodian": 0
+   },
+   "definer_entity_scope_other_tenant": "42501:new row violates row-level security policy for table \"scope_registry\"",
+   "definer_insert_A_under_B": "invisible",
+   "definer_no_context": {
+    "business_lifecycle": 0,
+    "hierarchy_setup_receipt": 0,
+    "locale_policy": 0,
+    "location": 0,
+    "location_custodian": 0
+   },
+   "definer_tenant_scope": "42501:new row violates row-level security policy for table \"scope_registry\"",
+   "lifecycle_other_tenant_business": "23503:business_not_in_tenant",
+   "locale_other_tenant_scope": "23503:locale_policy_scope_not_current_business",
+   "location_other_tenant_parent": "23503:location_parent_not_in_site",
+   "preset_context": "23503:location_site_not_active_in_tenant"
+  },
+  "hierarchy": {
+   "created": {
+    "businesses": 1,
+    "locations": 2,
+    "replayed": false,
+    "sites": 1
+   },
+   "cycle": "23514:hierarchy_location_cycle",
+   "digest_mismatch": "23514:hierarchy_preflight_digest_mismatch",
+   "duplicate_location_code": "23514:hierarchy_request_invalid: businesses[0].sites[0].locations[1].location_code",
+   "fault_after_site": {
+    "businesses": 0,
+    "receipts": 0,
+    "refusal": "P0001:injected fault after site insert",
+    "sites": 0
+   },
+   "forged_manifest": "23514:new row for relation \"hierarchy_setup_receipt\" violates check constraint \"hierarchy_manifest_digest_matches\"",
+   "locale_absent": "55000:HELD: NEEDS_INFORMATION businesses[0].locale",
+   "manifest_matches_rows": true,
+   "new_entity_intent": "55000:HELD: a new legal entity intent is not supported here; provision the legal entity first (ProvisionLegalEntity)",
+   "no_grant": "42501:authority held",
+   "nothing_written": {
+    "receipts": 0,
+    "sites": 0
+   },
+   "preflight": {
+    "business_count": 1,
+    "location_count": 2,
+    "site_count": 1
+   },
+   "preflight_no_grant": "42501:authority held",
+   "preflight_order_independent": true,
+   "profile_not_ready": "23503:business_profile_not_ready",
+   "receipt_update": "23514:hierarchy_setup_receipt identity is immutable",
+   "replay": true,
+   "same_intent_other_actor": "23505:hierarchy_intent_already_provisioned",
+   "same_intent_other_key": {
+    "replayed": true,
+    "same": true
+   },
+   "same_key_other_intent": "23505:idempotency_key_reused_with_different_payload",
+   "self_parent": "23514:hierarchy_location_cycle",
+   "site_code_used": "23505:hierarchy_site_code_already_used",
+   "site_kind_absent": "55000:HELD: NEEDS_INFORMATION businesses[0].sites[0].site_kind",
+   "stored": {
+    "audits": 1,
+    "entity": true,
+    "intent": true,
+    "locale": "ENG_BNG:Asia/Dhaka:XTS:XJ-SYNTH",
+    "manifest_hash": true,
+    "nb": 1,
+    "receipts": 1,
+    "ref_held": true,
+    "scopes": 4,
+    "tree": [
+     "H-BIN<H-ROOM",
+     "H-ROOM<-"
+    ]
+   },
+   "timezone_absent": "55000:HELD: NEEDS_INFORMATION businesses[0].timezone",
+   "unknown_entity": "55000:HELD: the hierarchy entity is not a current legal entity of this tenant",
+   "unknown_parent_code": "23514:hierarchy_request_invalid: businesses[0].sites[0].locations[0].parent_location_code",
+   "unknown_property": "23514:hierarchy_request_invalid: tenant_hint"
+  },
+  "language": {
+   "delete": "23514:language_profile identity is immutable",
+   "digest_matches": true,
+   "profiles": [
+    "BN:bn:bn-BD:latn:b02-language-2",
+    "EN:en:en:latn:b02-language-2",
+    "ENG_BNG:bn:bn-BD:latn:b02-language-2"
+   ],
+   "terminology": [
+    "900e2343b3e99f1e67118ff2ace6b3b861a30759a589f54514596ba081e81c16"
+   ],
+   "update": "23514:language_profile identity is immutable",
+   "wrong_digest": "23514:new row for relation \"language_profile\" violates check constraint \"language_profile_manifest_matches\""
+  },
+  "legal_entity": {
+   "created": {
+    "audit": true,
+    "replayed": false,
+    "scope": true
+   },
+   "currency_absent": "55000:HELD: NEEDS_INFORMATION base_currency",
+   "currency_invalid": "23514:legal_entity_request_invalid",
+   "foreign_evidence": "23503:evidence_reference_not_in_tenant",
+   "foreign_scope": "42501:authority held",
+   "future": "23514:effective_time_not_live",
+   "jurisdiction_absent": "55000:HELD: NEEDS_INFORMATION jurisdiction_key",
+   "key_invalid": "23514:legal_entity_request_invalid",
+   "name_absent": "23514:legal_entity_request_invalid",
+   "no_grant": "42501:authority held",
+   "non_member": "42501:authority held",
+   "not_live": "23514:effective_time_not_live",
+   "nothing_written_on_refusal": 1,
+   "owner_registration_insert": "42501:new row violates row-level security policy for table \"legal_entity\"",
+   "registration_held": "55000:HELD: R-06 legal registration number rules are not decided; registration_ref must be absent",
+   "replay": {
+    "audit": true,
+    "replayed": true,
+    "scope": true
+   },
+   "replay_same_entity": true,
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "stored": {
+    "action_key": "ProvisionLegalEntity",
+    "audits": 1,
+    "base_currency": "XTS",
+    "contract_version": "0.4-semantic-audit-candidate",
+    "current": true,
+    "ev": true,
+    "idempotency_key": "le-1",
+    "jurisdiction_key": "XJ-SYNTH",
+    "legal_name": "Synthetic Legal Name",
+    "open": true,
+    "registration_ref": null,
+    "rstate": "RECORDED",
+    "same_from": true,
+    "scope_kind": "ENTITY",
+    "setup_key": "le-1",
+    "state": "ACTIVE"
+   }
+  },
+  "lifecycle": {
+   "archive": {
+    "replayed": false,
+    "state": "ARCHIVED",
+    "version": "4"
+   },
+   "archive_with_site": "23514:business_archive_requires_closed_sites",
+   "archived_scope_ended": true,
+   "definer_state_without_history": "42501:new row violates row-level security policy for table \"business\"",
+   "duplicate_reconciliation": "23514:business_lifecycle_request_invalid",
+   "foreign_business": "23503:business_not_in_tenant",
+   "foreign_review": "23503:evidence_reference_not_in_tenant",
+   "history": "PAUSE:ACTIVE>PAUSED:2,RESUME:PAUSED>ACTIVE:3,ARCHIVE:ACTIVE>ARCHIVED:4",
+   "history_delete": "23514:business_lifecycle identity is immutable",
+   "history_update": "23514:business_lifecycle identity is immutable",
+   "invalid_transition": "23514:business_lifecycle_request_invalid",
+   "no_grant": "42501:authority held",
+   "no_reconciliation": "23514:business_lifecycle_request_invalid",
+   "other_business_untouched": "ACTIVE:1",
+   "pause": {
+    "replayed": false,
+    "state": "PAUSED",
+    "version": "2"
+   },
+   "pause_again": "23514:business_state_does_not_allow_pause",
+   "pause_replay": {
+    "replayed": true,
+    "state": "PAUSED",
+    "version": "2"
+   },
+   "paused_scope_not_current": true,
+   "reason_absent": "23514:business_lifecycle_request_invalid",
+   "resume": {
+    "replayed": false,
+    "state": "ACTIVE",
+    "version": "3"
+   },
+   "resume_active": "23514:business_state_does_not_allow_resume",
+   "resume_archived": "23514:business_state_does_not_allow_resume",
+   "site_under_paused": "23503:site_business_not_active_in_tenant",
+   "stale": "23514:business_version_conflict"
+  },
+  "locale": {
+   "chain_linked": true,
+   "delete": "23514:locale_policy identity is immutable",
+   "final_version": 3,
+   "forge_currency": "23514:locale_policy_legal_basis_mismatch",
+   "forge_fork": "23514:locale_policy_chain_mismatch",
+   "forge_jurisdiction": "23514:locale_policy_legal_basis_mismatch",
+   "forge_retroactive": "23514:locale_policy_not_prospective",
+   "forge_two_fields": "23514:locale_policy_mode_changes_other_field",
+   "forge_without_review": "23514:new row for relation \"locale_policy\" violates check constraint \"locale_policy_change_reviewed\"",
+   "forge_wrong_entity": "23514:locale_policy_scope_mismatch",
+   "history": "1:BOOTSTRAP:BN:Asia/Dhaka:XTS:XJ-SYNTH,2:DISPLAY_LOCALE:EN:Asia/Dhaka:XTS:XJ-SYNTH,3:BUSINESS_TIMEZONE:EN:UTC:XTS:XJ-SYNTH",
+   "initial": {
+    "change_mode": "BOOTSTRAP",
+    "currency": "XTS",
+    "has_prior": false,
+    "jurisdiction": "XJ-SYNTH",
+    "language_profile_key": "BN",
+    "locale": "bn-BD",
+    "reviewed": false,
+    "timezone": "Asia/Dhaka",
+    "version": "1"
+   },
+   "locale_missing": "23514:locale_policy_request_invalid",
+   "locale_only": {
+    "replayed": false,
+    "version": 2
+   },
+   "locale_only_head": {
+    "change_mode": "DISPLAY_LOCALE",
+    "currency": "XTS",
+    "has_prior": true,
+    "jurisdiction": "XJ-SYNTH",
+    "language_profile_key": "EN",
+    "locale": "en",
+    "reviewed": true,
+    "timezone": "Asia/Dhaka",
+    "version": "2"
+   },
+   "locale_only_invariant": {
+    "business": true,
+    "entity": true,
+    "first": true
+   },
+   "locale_unknown": "23514:locale_profile_unknown",
+   "locale_with_timezone": "23514:locale_policy_request_invalid",
+   "mode_invalid": "23514:locale_policy_request_invalid",
+   "no_grant": "42501:authority held",
+   "public_writer_positive_path": "NOT_RUN: PublishLocalePolicy approval requests open in slice E",
+   "replay": true,
+   "review_missing": "23514:locale_policy_request_invalid",
+   "review_other_action": "42501:locale_policy_review_not_an_approval_of_this_change",
+   "review_unknown": "23503:locale_policy_review_not_in_tenant",
+   "scope_not_business": "23503:locale_policy_scope_not_current_business",
+   "scope_other_tenant": "23503:locale_policy_scope_not_current_business",
+   "stale": "23514:locale_policy_version_conflict",
+   "timezone_missing": "23514:locale_policy_request_invalid",
+   "timezone_only": {
+    "replayed": false,
+    "version": 3
+   },
+   "timezone_only_head": {
+    "change_mode": "BUSINESS_TIMEZONE",
+    "currency": "XTS",
+    "has_prior": true,
+    "jurisdiction": "XJ-SYNTH",
+    "language_profile_key": "EN",
+    "locale": "en",
+    "reviewed": true,
+    "timezone": "UTC",
+    "version": "3"
+   },
+   "timezone_only_invariant": {
+    "business": true,
+    "entity": true,
+    "first": true
+   },
+   "timezone_unknown": "23514:timezone_unknown",
+   "timezone_with_locale": "23514:locale_policy_request_invalid",
+   "unchanged": "23514:locale_policy_unchanged",
+   "update": "23514:locale_policy identity is immutable"
+  },
+  "location": {
+   "cap": {
+    "n": 3,
+    "ok": true
+   },
+   "child": {
+    "custodian": null,
+    "replayed": false
+   },
+   "code_invalid": "23514:location_request_invalid",
+   "code_reused": "23505:location_code_already_used",
+   "custodian_grants": 0,
+   "custodian_link": {
+    "state": "ACTIVE",
+    "via_membership": true,
+    "who": true
+   },
+   "custodian_not_member": "23514:location_custodian_not_current_member",
+   "custodian_other_tenant": "23514:location_custodian_not_current_member",
+   "custodian_unknown": "23514:location_custodian_not_current_member",
+   "delete": "23514:location identity is immutable",
+   "kind_absent": "23514:location_request_invalid",
+   "no_grant": "42501:authority held",
+   "own_parent": "23514:new row for relation \"location\" violates check constraint \"location_not_own_parent\"",
+   "parent_other_site": "23503:location_parent_not_in_site",
+   "parent_unknown": "23503:location_parent_not_in_site",
+   "replay": true,
+   "retarget_parent": "23514:location identity is immutable",
+   "root": {
+    "custodian": true,
+    "replayed": false,
+    "scope": true
+   },
+   "same_code_other_site": false,
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "scope_outside_site": "23514:location_scope_outside_site_scope",
+   "scope_shape": "23514:new row for relation \"scope_registry\" violates check constraint \"tenant_entity_business_site_location_shape\"",
+   "scope_wrong_site": "23503:insert or update on table \"scope_registry\" violates foreign key constraint \"scope_location_fk\"",
+   "scopes": [
+    "L-BIN-1:LOCATION:true:true:true",
+    "L-ROOT:LOCATION:true:true:true",
+    "L-SHELF-1:LOCATION:true:true:true"
+   ],
+   "site_other_tenant": "23503:location_site_not_active_in_tenant",
+   "site_unknown": "23503:location_site_not_active_in_tenant"
+  },
+  "read_committed": {
+   "business_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "entity_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "hierarchy_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "lifecycle_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "locale_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "location_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
+  },
+  "roles": {
+   "admission_before_effects": 9,
+   "c10_app_reader": {
+    "internal": 0,
+    "public_functions": 0,
+    "tables": 0
+   },
+   "c10_app_writer": {
+    "internal": 0,
+    "public_functions": 7,
+    "tables": 0
+   },
+   "definer_scope_policies": [
+    "c10_definer_end_business_scope:UPDATE",
+    "c10_definer_end_location_scope:UPDATE",
+    "c10_definer_end_site_scope:UPDATE",
+    "c10_definer_insert_org_scope:INSERT",
+    "c10_definer_insert_site_scope:INSERT",
+    "c10_definer_select:SELECT"
+   ],
+   "forced_rls": 6,
+   "functions_present": 12,
+   "graph_lock_first": [
+    "configure_location",
+    "provision_business",
+    "provision_business_hierarchy",
+    "provision_legal_entity",
+    "transition_business_lifecycle"
+   ],
+   "guard_order": 6,
+   "internal_definer_owned_pinned_invoker": 3,
+   "no_custom_set_clause": 0,
+   "public_execute": 0,
+   "scope_constraints": [
+    "business_scope_coverage",
+    "location_scope_no_overlap",
+    "scope_location_fk",
+    "scope_registry_scope_kind_check",
+    "tenant_entity_business_site_location_shape"
+   ],
+   "security_definer_outside_api": [
+    "pol.require_enforcement_current",
+    "pol.require_settings_audit",
+    "pol.require_settings_audit_matches"
+   ],
+   "tables_present": 6,
+   "tenant_scoped_policies": 5,
+   "unscoped_new_policies": [
+    "language_profile:SELECT"
+   ],
+   "writer_calls_internal": "42501:permission denied for function _publish_locale",
+   "writer_context_reset": 6,
+   "writer_reads_table": "42501:permission denied for schema org",
+   "writers_definer_owned_pinned": 7
+  }
+ },
  "commercial_lifecycle_postgres": {
   "api_functions_owned_by_definer": 17,
   "app_writer_executable": "issue_platform_invoice,provision_independent_tenant,publish_platform_plan,record_platform_settlement,renew_platform_subscription,review_platform_command,transition_activation_lane,transition_platform_subscription",
@@ -1154,6 +1664,40 @@
   "verified_subject": {
    "compatibility_stage": true,
    "guard_first": 4
+  }
+ },
+ "function_ownership": {
+  "checked_migrations": [
+   "049_evidence_verification_audit.sql",
+   "050_business_hierarchy.sql",
+   "051_scoped_authority.sql",
+   "052_request_lifecycle.sql",
+   "053_capability_and_method_definitions.sql"
+  ],
+  "violations": [],
+  "changed": {
+   "049_evidence_verification_audit.sql": [
+    "api.activate_profile(p_subject text, p_tenant uuid, p_scope uuid, p_activation_plan_id uuid, p_preview_hash text, p_proof_ids uuid[], p_effective_from timestamp with time zone, p_supersede_review_id uuid, p_supersede_policy_version_id uuid, p_disposition_plan_id uuid)",
+    "pro.require_plan_progression()"
+   ],
+   "050_business_hierarchy.sql": [],
+   "051_scoped_authority.sql": [
+    "api.grant_authority(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "iam.require_scope_audit_producer()"
+   ],
+   "052_request_lifecycle.sql": [
+    "api.cast_review(p_subject text, p_tenant uuid, p_request uuid, p_decision text, p_reason text)",
+    "pol.require_native_request()",
+    "pol.require_ordinary_review()",
+    "pol.require_request_transition()"
+   ],
+   "053_capability_and_method_definitions.sql": [
+    "api.preview_activation(p_subject text, p_tenant uuid, p_scope uuid, p_activation_plan_id uuid)",
+    "iam.action_registration_state(p_tenant uuid, p_action text)",
+    "pol.require_native_definition()",
+    "pol.require_native_request()",
+    "pro.preview_basis(p_tenant uuid, p_business uuid, p_scope uuid, p_manifest jsonb, p_at timestamp with time zone)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -2419,6 +2963,425 @@
    }
   }
  },
+ "request_lifecycle_postgres": {
+  "adopt": {
+   "adopted": {
+    "approved_payload": {
+     "n": 1,
+     "note": "synthetic note"
+    },
+    "effects": 1,
+    "replayed": false,
+    "state": "ADOPTED",
+    "version": 3
+   },
+   "after_failure": {
+    "consumptions": 0,
+    "effects": 0,
+    "receipts": 0,
+    "request": "APPROVED:2"
+   },
+   "atomic_failure": "P0001:fixture effect failed",
+   "binding_refusals_wrote": {
+    "consumptions": 0,
+    "effects": 0,
+    "receipts": 0,
+    "requests": "APPROVED:2,APPROVED:2"
+   },
+   "expire_adopted": "23514:request_already_adopted",
+   "invalid_key": "23514:adopt_request_invalid",
+   "monetary_not_adoptable": "23514:request_not_adoptable",
+   "no_authority": "42501:authority held",
+   "not_approved": "23514:request_not_approved",
+   "not_requester": "42501:adopter_not_requester",
+   "other_action_writer": "42501:adopt_action_mismatch",
+   "other_action_writer_other_effect": "42501:adopt_action_mismatch",
+   "other_effect_digest": "23514:adopt_effect_digest_mismatch",
+   "other_effect_digest_extra_key": "23514:adopt_effect_digest_mismatch",
+   "owner_adopted_back": "23514:a resolved request cannot change state",
+   "owner_adopted_without_consumption": "23514:request state transition is not backed by its stages and decisions",
+   "owner_adoption_receipt_ok_shape": "OK",
+   "owner_adoption_receipt_other_action": "23514:an adoption receipt requires the requester's approved typed request inside its review window",
+   "owner_adoption_receipt_wrong_actor": "23514:an adoption receipt requires the requester's approved typed request inside its review window",
+   "owner_committed_without_request": "23514:new row for relation \"command_receipt\" violates check constraint \"b01_receipt_evidence\"",
+   "owner_consumption_delete": "23514:review_intent_consumption identity is immutable",
+   "owner_consumption_update": "23514:review_intent_consumption identity is immutable",
+   "owner_consumption_without_commit": "23514:review consumption requires exact apply-after-review basis",
+   "owner_receipt_delete": "23514:command_receipt identity is immutable",
+   "owner_receipt_update": "23514:command_receipt identity is immutable",
+   "owner_second_adoption_receipt": "23514:an adoption receipt requires the requester's approved typed request inside its review window",
+   "payload_mismatch": "23514:request_payload_mismatch",
+   "public_exception_held": "55000:HELD: bounded exceptions (E7) are not built; an adoption that names one is held",
+   "public_held": "55000:HELD: no owning-domain handler adopts action fixture.note.publish; an adoption happens only inside the owning writer",
+   "public_replay": {
+    "replayed": true,
+    "same_receipt": true,
+    "state": "ADOPTED"
+   },
+   "replay": {
+    "effects": 1,
+    "replayed": true,
+    "same_consumption": true,
+    "same_receipt": true,
+    "state": "ADOPTED",
+    "version": 3
+   },
+   "review_adopted": "23514:request_not_reviewable",
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "second_key": "23505:request_already_adopted",
+   "stale_version": "40001:stale_expected_version",
+   "stored": {
+    "actor_is_requester": true,
+    "apply_digest": true,
+    "apply_digest_binds_action_and_effect": true,
+    "binding": true,
+    "committed": true,
+    "contract_version": "CR-B02-REQUEST-LIFECYCLE-E/adopt.v1",
+    "effect_is_approved_payload": true,
+    "effect_refs_exact": true,
+    "final_decision": "APPROVE:true",
+    "occurrence": true,
+    "receipt": true,
+    "receipt_is_target_action": true,
+    "receipt_state": "COMMITTED",
+    "request": "ADOPTED:3",
+    "request_ref": true,
+    "stage_digest_length": 64
+   },
+   "window_closed": "23514:review_window_closed",
+   "withdraw_adopted": "23514:request_already_adopted"
+  },
+  "audit": {
+   "chain_broken": null,
+   "chain_ok": true,
+   "every_write_audited": true,
+   "positive": true,
+   "subjects_resolve": true
+  },
+  "concurrency": {
+   "acknowledge_then_withdraw": {
+    "acknowledge": "SUBMITTED",
+    "final": "WITHDRAWN:2",
+    "waited": true,
+    "withdraw": "WITHDRAWN"
+   },
+   "cast_review_then_withdraw": {
+    "cast_review": "APPROVED",
+    "final": "APPROVED:2",
+    "waited": true,
+    "withdraw": "40001:stale_expected_version"
+   },
+   "double_consumption": {
+    "consumptions": 1,
+    "effects": 1,
+    "final": "ADOPTED:3",
+    "first": "ADOPTED",
+    "second": "23505:request_already_adopted",
+    "waited": true
+   },
+   "request_same_key": {
+    "replayed": [
+     false,
+     true
+    ],
+    "same": true
+   },
+   "same_key_consumption": {
+    "final": "ADOPTED:3",
+    "first_replayed": false,
+    "second": "{\"replayed\":true,\"effects\":1}",
+    "waited": true
+   },
+   "withdraw_then_acknowledge": {
+    "acknowledge": "40001:stale_expected_version",
+    "decisions": 0,
+    "final": "WITHDRAWN:2",
+    "waited": true,
+    "withdraw": "WITHDRAWN"
+   }
+  },
+  "fixture": {
+   "evidence": 3,
+   "route_quorum": 2
+  },
+  "h2": {
+   "adopt_other_tenant": "42501:authority held",
+   "context_after_commit": "",
+   "definer_context_A": {
+    "foreign": 0,
+    "positive": true
+   },
+   "definer_context_B": {
+    "foreign": 0,
+    "n": 0
+   },
+   "definer_insert_other_tenant": "23514:a request transition requires the request's current state and version, the allowed actor and its own TransitionRequest decision and receipt",
+   "definer_no_context": {
+    "foreign": 0,
+    "n": 0
+   },
+   "foreign_member_request": "42501:authority held",
+   "foreign_member_review": "42501:authority held",
+   "preset_context": {
+    "restored": true,
+    "state": "WITHDRAWN"
+   },
+   "review_other_tenant": "42501:authority held",
+   "transition_other_tenant": "42501:authority held"
+  },
+  "held": {
+   "adopt_exception": "55000:HELD: bounded exceptions (E7) are not built; an adoption that names one is held",
+   "adopt_public": "55000:HELD: no owning-domain handler adopts action fixture.note.publish; an adoption happens only inside the owning writer",
+   "transition_return": "55000:HELD: a TransitionRequest RETURN is not decided; a reviewer returns a request with ReviewAction RETURN"
+  },
+  "read_committed": {
+   "adopt_request": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "owning_writer": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "request_action": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "review_action": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "transition_request": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
+  },
+  "request": {
+   "bad_action_key": "23514:request_action_invalid",
+   "created": {
+    "audit": true,
+    "replayed": false,
+    "required_reviewers": 2,
+    "route_is_policy": true,
+    "state": "SUBMITTED",
+    "version": 1
+   },
+   "drift_registered": "OK",
+   "duplicate_evidence": "23514:request_action_invalid",
+   "empty_reason": "23514:request_action_invalid",
+   "foreign_evidence": "23503:evidence_reference_not_in_tenant",
+   "monetary_action": "23514:action_is_monetary",
+   "negative_source_version": "23514:request_action_invalid",
+   "no_authority": "42501:authority held",
+   "no_route_policy": "23514:review_route_unavailable",
+   "nothing_written_by_refusals": 0,
+   "outsider": "42501:authority held",
+   "owner_typed_blank_reason": "23514:a typed non-monetary request requires exactly its typed payload (no amount), a reason, unique evidence ids and the requester's current authority",
+   "owner_typed_ok": "OK",
+   "owner_typed_other_action": "23514:a typed non-monetary request requires exactly its typed payload (no amount), a reason, unique evidence ids and the requester's current authority",
+   "owner_typed_with_amount": "23514:a typed non-monetary request requires exactly its typed payload (no amount), a reason, unique evidence ids and the requester's current authority",
+   "owner_untyped_nonmonetary": "55000:qualified native POL writer unavailable for this action",
+   "payload_not_object": "23514:request_action_invalid",
+   "registry_drift": "23514:action_subject_kind_drift",
+   "replay": {
+    "replayed": true,
+    "same": true,
+    "version": 1
+   },
+   "reserved_review": "23514:request_action_reserved",
+   "reserved_settings": "23514:request_action_reserved",
+   "same_key_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "same_key_other_window": "23505:idempotency_key_reused_with_different_payload",
+   "stored": {
+    "action_key": "fixture.note.publish",
+    "evidence": 1,
+    "family": "NONMONETARY_REQUEST",
+    "has_amount": false,
+    "hash_ok": true,
+    "intent_version": "CR-B02-REQUEST-LIFECYCLE-E/v1",
+    "keys": [
+     "action_key",
+     "evidence_ids",
+     "family_key",
+     "reason",
+     "requested_payload",
+     "source_expected_version"
+    ],
+    "mode": "APPLY_AFTER_REVIEW",
+    "receipt": "RequestAction:RECORDED:CR-B02-REQUEST-LIFECYCLE-E/v1",
+    "receipt_actor": true,
+    "sev": "7",
+    "stage": "review.1:2:PENDING",
+    "stages": 1,
+    "state": "SUBMITTED",
+    "target_direct_version": "CR-B02-REQUEST-LIFECYCLE-E/adopt.v1",
+    "version": 1,
+    "window_open": true
+   },
+   "unknown_evidence": "23503:evidence_reference_not_in_tenant",
+   "unregistered_action": "23514:action_not_registered",
+   "whitespace_reason": "23514:request_action_invalid",
+   "window_in_past": "23514:request_action_invalid"
+  },
+  "review": {
+   "ack_evidence": 1,
+   "acknowledge": {
+    "replayed": false,
+    "request_status": "SUBMITTED",
+    "request_version": 1,
+    "stage_state": "PENDING"
+   },
+   "acknowledge_not_counted": {
+    "acknowledgements": 1,
+    "approvals": 1,
+    "stage": "PENDING"
+   },
+   "acknowledge_replay": {
+    "replayed": true,
+    "same": true
+   },
+   "after_approval": "23514:request_not_reviewable",
+   "after_approval_current_version": "23514:request_not_reviewable",
+   "approve_1": {
+    "replayed": false,
+    "request_status": "SUBMITTED",
+    "request_version": 1,
+    "stage_state": "PENDING"
+   },
+   "approve_2": {
+    "replayed": false,
+    "request_status": "APPROVED",
+    "request_version": 2,
+    "stage_state": "APPROVED"
+   },
+   "decisions": "ACKNOWLEDGE,APPROVE,APPROVE",
+   "foreign_evidence": "23503:evidence_reference_not_in_tenant",
+   "invalid_decision": "23514:review_request_invalid",
+   "legacy_cast_review": [
+    "SUBMITTED",
+    "APPROVED"
+   ],
+   "legacy_cast_review_typed": "23514:typed_request_requires_review_action",
+   "legacy_cast_review_typed_second": "23514:typed_request_requires_review_action",
+   "legacy_cast_review_typed_wrote": {
+    "audits": 0,
+    "decisions": 0,
+    "receipts": 0,
+    "state": "SUBMITTED:1"
+   },
+   "legacy_self_review": "23514:the requester cannot review their own request",
+   "no_grant": "42501:authority held",
+   "owner_self_acknowledge": "23514:review requires an independent, currently authorized reviewer, a pending stage and the exact request binding",
+   "payload_hash_mismatch": "23514:request_payload_mismatch",
+   "receipts": 3,
+   "requester_self_review": "42501:reviewer_not_independent",
+   "same_key_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "second_vote_after_acknowledge": "23505:reviewer_already_decided",
+   "stale_version": "40001:stale_expected_version",
+   "unknown_request": "42501:authority held",
+   "unknown_stage": "23514:review_stage_unavailable",
+   "whitespace_reason": "23514:review_request_invalid",
+   "wrong_route_version": "23514:route_version_mismatch",
+   "wrong_stage_key": "23514:review_stage_unavailable"
+  },
+  "roles": {
+   "c10_app_reader": {
+    "internal": 0,
+    "public_functions": 0,
+    "tables": 0
+   },
+   "c10_app_writer": {
+    "internal": 0,
+    "public_functions": 4,
+    "tables": 0
+   },
+   "cast_review_kept": "c10_definer:true:true",
+   "consumption_insert": {
+    "i": true,
+    "p": [
+     "c10_definer_insert:INSERT",
+     "c10_definer_select:SELECT"
+    ]
+   },
+   "enforce_effect_app_execute": true,
+   "forced_rls": true,
+   "functions_present": 5,
+   "internal_definer_owned_invoker": 1,
+   "no_custom_parameter_set": 5,
+   "policies": [
+    "c10_definer_insert:INSERT:(tenant_id = aud.rls_tenant())",
+    "c10_definer_select:SELECT:(tenant_id = aud.rls_tenant())"
+   ],
+   "public_execute": 0,
+   "receipt_constraints": [
+    "b01_receipt_evidence",
+    "command_receipt_intent_ref_check",
+    "command_receipt_request_fk",
+    "command_receipt_request_ref_check"
+   ],
+   "registry": [
+    "TransitionRequest:NONMONETARY:transition_request:052:SUPPORTED:false"
+   ],
+   "security_definer_outside_api": [
+    "pol.require_enforcement_current",
+    "pol.require_settings_audit",
+    "pol.require_settings_audit_matches"
+   ],
+   "table_present": true,
+   "writer_calls_internal": "42501:permission denied for function _adopt_request",
+   "writer_reads_table": "42501:permission denied for schema pol",
+   "writers_definer_owned_pinned": 4
+  },
+  "transition": {
+   "adopt_after_expire": "23514:request_expired",
+   "adopt_after_withdraw": "23514:request_withdrawn",
+   "adopt_withdrawn_approved": "23514:request_withdrawn",
+   "cast_review_after_withdraw": "23514:typed_request_requires_review_action",
+   "expire": {
+    "replayed": false,
+    "state": "EXPIRED",
+    "version": 2
+   },
+   "expire_too_early": "23514:request_not_expired",
+   "expired_stages": "EXPIRED",
+   "invalid_transition": "23514:request_transition_invalid",
+   "no_grant": "42501:authority held",
+   "owner_row_delete": "23514:request_transition identity is immutable",
+   "owner_row_truncate": "23514:request_transition identity is immutable",
+   "owner_row_update": "23514:request_transition identity is immutable",
+   "owner_row_wrong_actor": "23514:a request transition requires the request's current state and version, the allowed actor and its own TransitionRequest decision and receipt",
+   "owner_withdraw_approved_monetary": "23514:a resolved request cannot change state",
+   "owner_withdraw_without_row": "23514:request state transition is not backed by its stages and decisions",
+   "owner_withdrawn_back": "23514:a resolved request cannot change state",
+   "return_held": "55000:HELD: a TransitionRequest RETURN is not decided; a reviewer returns a request with ReviewAction RETURN",
+   "review_after_window": "23514:review_window_closed",
+   "review_after_withdraw": "23514:request_not_reviewable",
+   "review_after_withdraw_old_version": "40001:stale_expected_version",
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "stale_version": "40001:stale_expected_version",
+   "stored": {
+    "actor_is_requester": true,
+    "receipt": "TransitionRequest:RECORDED:CR-B02-REQUEST-LIFECYCLE-E/v1",
+    "request": "WITHDRAWN:2",
+    "row": "WITHDRAW:SUBMITTED:1->WITHDRAWN:2",
+    "stages": "EXPIRED"
+   },
+   "unknown_request": "42501:authority held",
+   "whitespace_reason": "23514:request_transition_invalid",
+   "withdraw": {
+    "effect_refs": [],
+    "evidence_ids": [],
+    "replayed": false,
+    "state": "WITHDRAWN",
+    "version": 2
+   },
+   "withdraw_again": "23514:request_transition_not_allowed",
+   "withdraw_approved_monetary": "23514:request_transition_not_allowed",
+   "withdraw_approved_typed": {
+    "replayed": false,
+    "state": "WITHDRAWN",
+    "version": 3
+   },
+   "withdraw_by_other": "42501:transition_actor_not_allowed",
+   "withdraw_pending_monetary": {
+    "replayed": false,
+    "state": "WITHDRAWN",
+    "version": 2
+   },
+   "withdraw_replay": {
+    "replayed": true,
+    "same": true,
+    "state": "WITHDRAWN"
+   }
+  }
+ },
  "resource_mode_postgres": {
   "armed": {
    "grant_class": "SYNTHETIC",
@@ -3470,13 +4433,13 @@
     "scheduled_delegation": "COMMITTED"
    },
    "scope_below_root": {
-    "epoch": null,
-    "hold": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
-    "hold_reason": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+    "epoch": 1,
+    "hold": null,
+    "hold_reason": null,
     "kept": true,
-    "no_grant": true,
+    "no_grant": false,
     "replayed": false,
-    "state": "HELD"
+    "state": "COMMITTED"
    },
    "selector": {
     "exact_with_predicate": "23514:grant_request_invalid",
@@ -4502,7 +5465,7 @@
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/434",
+   "fk_unvalidated_over_total": "0/498",
    "history_immutable_after_restore": "refused",
    "owner_acl_policy_census_equal": true,
    "platform_resume_after_restore": "42501:platform_authority_not_current",
@@ -4818,5 +5781,959 @@
   "resolver": 1,
   "unregistered": 0,
   "workspace_postgres": "pass"
+ },
+ "scoped_authority_postgres": {
+  "roles": {
+   "functions_present": 18,
+   "tables_present": 3,
+   "c10_app_writer": {
+    "public_functions": 8,
+    "internal": 0,
+    "tables": 0
+   },
+   "c10_app_reader": {
+    "public_functions": 0,
+    "internal": 0,
+    "tables": 0
+   },
+   "public_execute": 0,
+   "writers_definer_owned_pinned": 8,
+   "internal_definer_owned_pinned_invoker": 2,
+   "iam_invoker": 8,
+   "no_custom_set_clause": 0,
+   "security_definer_outside_api": [
+    "pol.require_enforcement_current",
+    "pol.require_settings_audit",
+    "pol.require_settings_audit_matches"
+   ],
+   "forced_rls": 3,
+   "tenant_scoped_policies": [
+    "context_selection:INSERT",
+    "context_selection:SELECT",
+    "role_assignment:INSERT",
+    "role_assignment:SELECT",
+    "role_key:INSERT",
+    "role_key:SELECT"
+   ],
+   "unscoped_new_policies": 0,
+   "writer_context_reset": 7,
+   "guard_first": 10,
+   "admission_after_authority_before_effects": 7,
+   "graph_lock_first": [
+    "assign_role_key",
+    "command_close_site",
+    "command_pause_site",
+    "register_role_key"
+   ],
+   "registry": [
+    "AssignRoleKey:NONMONETARY:assign_role_key:051:SUPPORTED:false",
+    "RegisterRoleKey:NONMONETARY:register_role_key:051:SUPPORTED:false",
+    "SwitchContext:NONMONETARY:switch_context:051:SUPPORTED:false"
+   ],
+   "registry_states": [
+    "NoSuchAction=UNKNOWN",
+    "SuspendTenant=HELD",
+    "SwitchContext=NONMONETARY",
+    "TransitionCapabilityAssignment=MONETARY"
+   ],
+   "inheritance_mode": "OFF",
+   "writer_reads_table": "42501:permission denied for schema iam",
+   "writer_calls_internal": "42501:permission denied for function _mint_scoped",
+   "writer_calls_lookup": "42501:permission denied for schema iam",
+   "producer_config": {
+    "prosecdef": false,
+    "proconfig": [
+     "search_path=pg_catalog"
+    ]
+   }
+  },
+  "h1_compat": {
+   "resolve_scope": "55000:HELD: provider-signed subject binding is not configured",
+   "switch_context": "55000:HELD: provider-signed subject binding is not configured",
+   "register_role_key": "55000:HELD: provider-signed subject binding is not configured",
+   "assign_role_key": "55000:HELD: provider-signed subject binding is not configured",
+   "command_create_site": "55000:HELD: provider-signed subject binding is not configured",
+   "command_pause_site": "55000:HELD: provider-signed subject binding is not configured",
+   "command_resume_site": "55000:HELD: provider-signed subject binding is not configured",
+   "command_close_site": "55000:HELD: provider-signed subject binding is not configured",
+   "grant_below_root": "55000:HELD: provider-signed subject binding is not configured",
+   "nothing_written": 0
+  },
+  "h1_bound": {
+   "unbound_switch": "42501:subject is not verified in this transaction",
+   "unbound_resolve": "42501:subject is not verified in this transaction",
+   "other_subject": "42501:subject is not verified in this transaction",
+   "unbound_route": "42501:subject is not verified in this transaction"
+  },
+  "grants": {
+   "entity": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "entity_stored": {
+    "scope": true,
+    "record_selector_kind": "SCOPE_ALL",
+    "state": "COMMITTED",
+    "hold_reason": null,
+    "revisions": "GRANT:1"
+   },
+   "replay": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": true
+   },
+   "business_deny": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "site_allow_under_deny": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "site_allow": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "location_allow": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "business_allow": {
+    "state": "COMMITTED",
+    "epoch": 2,
+    "hold": null,
+    "replayed": false
+   },
+   "site_assign": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "root_assign": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "delegable_parent": {
+    "state": "COMMITTED",
+    "epoch": 1,
+    "hold": null,
+    "replayed": false
+   },
+   "delegation_below_root": {
+    "state": "COMMITTED",
+    "epoch": 2,
+    "hold": null,
+    "replayed": false
+   },
+   "deny_only_parent": "23514:parent_grant_not_allow",
+   "capped": {
+    "state": "COMMITTED",
+    "epoch": 2,
+    "hold": null,
+    "replayed": false
+   },
+   "other_tenant_scope": "23503:grant_scope_not_in_tenant",
+   "still_held_narrowing": {
+    "state": "HELD",
+    "epoch": null,
+    "hold": "FIELD_NARROWING_UNSUPPORTED",
+    "replayed": false
+   },
+   "chain_not_current": "23514:grant_scope_not_current",
+   "root_fact_for_scoped": "NO_CURRENT_GRANT",
+   "delegated_root_fact": "NO_CURRENT_GRANT"
+  },
+  "resolver": {
+   "exact_entity": "SCOPED_ALLOW_FACT",
+   "not_inherited_business": "ANCESTOR_GRANT_NOT_INHERITED",
+   "not_inherited_location": "NO_CURRENT_GRANT",
+   "root_without_grant": "NO_CURRENT_GRANT",
+   "deny_at_scope": "DENY_FACT",
+   "deny_at_ancestor_wins": "DENY_FACT",
+   "allow_other_branch": "SCOPED_ALLOW_FACT",
+   "location": "SCOPED_ALLOW_FACT",
+   "delegated": "DELEGATED_ALLOW_FACT",
+   "delegator": "SCOPED_ALLOW_FACT",
+   "capped": "UNRESOLVED_CURRENCY",
+   "root_grant": "ROOT_ALLOW_FACT",
+   "unknown_action": "ACTION_NOT_REGISTERED",
+   "held_action": "ACTION_NOT_REGISTERED",
+   "non_member": "NOT_A_MEMBER",
+   "other_tenant_scope": "SCOPE_NOT_CURRENT",
+   "paused_business": "SCOPE_NOT_CURRENT",
+   "chain": [
+    "LOCATION:0",
+    "SITE:1",
+    "BUSINESS:2",
+    "ENTITY:3",
+    "TENANT:4"
+   ],
+   "chain_ids": true,
+   "delegator_denied_at_ancestor": "UNRESOLVED_ANCESTRY/DENY_FACT",
+   "parent_revoked": "UNRESOLVED_ANCESTRY",
+   "r08_on_held": "55000:HELD: R-08 ancestor-scope inheritance is not decided; only the OFF switch is supported"
+  },
+  "producer": {
+   "scoped_allow": "inserted",
+   "ancestor_only": "23514:ALLOW scope decision requires a current ALLOW grant for this action and scope",
+   "ancestor_deny": "23514:ALLOW scope decision is overridden by a current DENY grant",
+   "exact_deny": "23514:ALLOW scope decision requires a current ALLOW grant for this action and scope",
+   "root_unchanged": "23514:ALLOW scope decision requires a current ALLOW grant for this action and scope",
+   "root_allow_unchanged": "inserted",
+   "deny_decision": "inserted",
+   "other_membership": "23514:ALLOW scope decision below the tenant root requires the principal's own ACTIVE tenant-root membership and a current scope chain"
+  },
+  "resolve_scope": {
+   "allowed": {
+    "allowed": true,
+    "reason_code": "SCOPED_ALLOW_FACT"
+   },
+   "stored": {
+    "allowed": true,
+    "reason_code": "SCOPED_ALLOW_FACT",
+    "scope": true,
+    "membership": true,
+    "principal": true,
+    "action_key": "SwitchContext"
+   },
+   "denied": {
+    "allowed": false,
+    "reason_code": "DENY_FACT"
+   },
+   "not_inherited": {
+    "allowed": false,
+    "reason_code": "ANCESTOR_GRANT_NOT_INHERITED"
+   },
+   "unknown_action": {
+    "allowed": false,
+    "reason_code": "ACTION_NOT_REGISTERED"
+   },
+   "delegated": {
+    "allowed": true,
+    "reason_code": "DELEGATED_ALLOW_FACT"
+   },
+   "capped": {
+    "allowed": false,
+    "reason_code": "UNRESOLVED_CURRENCY"
+   },
+   "denied_stored": 1,
+   "amount_held": "55000:HELD: amount resolution needs the native amount proof (H3); resolve without amount and currency",
+   "amount_without_currency": "23514:resolve_scope_request_invalid",
+   "record_refs_held": "55000:HELD: record, field and context-rule resolution is not supported; grants are SCOPE_ALL with the registered default fields",
+   "field_paths_held": "55000:HELD: record, field and context-rule resolution is not supported; grants are SCOPE_ALL with the registered default fields",
+   "context_rule_held": "55000:HELD: record, field and context-rule resolution is not supported; grants are SCOPE_ALL with the registered default fields",
+   "unknown_property": "23514:resolve_scope_request_invalid",
+   "missing_scope": "23514:resolve_scope_request_invalid",
+   "bad_action_key": "23514:resolve_scope_request_invalid",
+   "scope_other_tenant": "23503:resolve_scope_scope_not_in_tenant",
+   "non_member": "42501:authority held",
+   "no_receipt": 0
+  },
+  "switch_context": {
+   "entity": {
+    "scope": true,
+    "version": 1,
+    "replayed": false
+   },
+   "replay": {
+    "scope": true,
+    "version": 1,
+    "replayed": true
+   },
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "site": {
+    "version": 2,
+    "scope": true,
+    "replayed": false
+   },
+   "site_descendant_only": {
+    "version": 3,
+    "scope": true
+   },
+   "no_grant_ancestor_only": "42501:authority held",
+   "denied_by_ancestor": "42501:authority held",
+   "hierarchy_mismatch": "23514:context_hierarchy_mismatch",
+   "entity_mismatch": "23514:context_hierarchy_mismatch",
+   "location": {
+    "version": 1,
+    "scope": true
+   },
+   "unknown_site": "23503:context_scope_not_current",
+   "other_tenant_business": "23503:context_scope_not_current",
+   "tenant_mismatch": "23514:context_request_invalid",
+   "tenant_missing": "23514:context_request_invalid",
+   "unknown_property": "23514:context_request_invalid",
+   "paused_business": "23503:context_scope_not_current",
+   "not_uuid": "23514:context_request_invalid",
+   "bad_key": "23514:context_request_invalid",
+   "non_member": "42501:authority held",
+   "root": {
+    "version": 1,
+    "scope": true
+   },
+   "history": "1:ENTITY,2:SITE,3:SITE",
+   "chain_linked": true,
+   "receipt": {
+    "state": "RECORDED",
+    "contract_version": "0.4-semantic-audit-candidate",
+    "v": "1",
+    "scope": true,
+    "audits": 1,
+    "decision": "SCOPED_ALLOW_FACT"
+   },
+   "current": {
+    "version": 3,
+    "scope": true
+   },
+   "update": "23514:context_selection identity is immutable",
+   "forged_fork": "23514:context_selection_chain_mismatch"
+  },
+  "role_key": {
+   "registered": {
+    "replayed": false,
+    "audit": true
+   },
+   "replay": true,
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "duplicate_role": "23505:role_key_already_registered",
+   "kind_unsupported": "23514:role_key_request_invalid",
+   "bad_role_key": "23514:role_key_request_invalid",
+   "no_grant": "42501:authority held",
+   "non_member": "42501:authority held",
+   "other_tenant_same_name": false,
+   "stored": [
+    "reviewer.finance:REVIEWER:ROOT_ALLOW_FACT",
+    "reviewer.ops:REVIEWER:ROOT_ALLOW_FACT"
+   ],
+   "update": "23514:role_key identity is immutable",
+   "delete": "23514:role_key identity is immutable"
+  },
+  "role_assignment": {
+   "assign": {
+    "version": 1,
+    "operation": "ASSIGN",
+    "replayed": false
+   },
+   "replay": {
+    "version": 1,
+    "operation": "ASSIGN",
+    "replayed": true
+   },
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "again_current": "23514:role_assignment_already_current",
+   "stale": "23514:role_assignment_version_conflict",
+   "self": "42501:self_role_assignment_forbidden",
+   "non_member": "23514:role_assignee_not_current_member",
+   "other_tenant_principal": "23514:role_assignee_not_current_member",
+   "unknown_role": "23503:role_key_not_registered",
+   "no_grant_at_scope": "42501:authority held",
+   "no_grant": "42501:authority held",
+   "root_grant_cannot_reach": "42501:authority held",
+   "revoke_without_reason": "23514:role_assignment_request_invalid",
+   "revoke_with_until": "23514:role_assignment_request_invalid",
+   "past_until": "23514:role_assignment_interval_invalid",
+   "bad_operation": "23514:role_assignment_request_invalid",
+   "foreign_scope": "42501:authority held",
+   "revoke": {
+    "version": 2,
+    "operation": "REVOKE",
+    "replayed": false
+   },
+   "revoke_again": "23514:role_assignment_not_assigned",
+   "reassign": {
+    "version": 3,
+    "operation": "ASSIGN",
+    "replayed": false
+   },
+   "second_reviewer": {
+    "version": 1,
+    "operation": "ASSIGN",
+    "replayed": false
+   },
+   "root_scope": {
+    "version": 1,
+    "operation": "ASSIGN",
+    "replayed": false
+   },
+   "other_role_key": {
+    "version": 1,
+    "operation": "ASSIGN",
+    "replayed": false
+   },
+   "history": "ASSIGN:1:true,REVOKE:2:false,ASSIGN:3:false",
+   "stored": {
+    "membership": true,
+    "actor": true,
+    "decision_scope": true,
+    "reason_code": "SCOPED_ALLOW_FACT",
+    "reason": "synthetic rotation",
+    "action_key": "AssignRoleKey",
+    "state": "RECORDED",
+    "audits": 1
+   },
+   "update": "23514:role_assignment identity is immutable",
+   "delete": "23514:role_assignment identity is immutable",
+   "forge_skip_version": "23514:role_assignment_chain_mismatch",
+   "forge_other_membership": "23514:role_assignment_membership_mismatch",
+   "forge_wrong_prior": "23514:role_assignment_chain_mismatch"
+  },
+  "lookup": {
+   "eligible": {
+    "reason": "ELIGIBLE",
+    "version": 3
+   },
+   "descendant_not_inherited": {
+    "reason": "NOT_ASSIGNED",
+    "version": null
+   },
+   "ancestor_not_inherited": {
+    "reason": "NOT_ASSIGNED",
+    "version": null
+   },
+   "root": {
+    "reason": "ELIGIBLE",
+    "version": 1
+   },
+   "not_assigned": {
+    "reason": "NOT_ASSIGNED",
+    "version": null
+   },
+   "unknown_key": {
+    "reason": "ROLE_KEY_UNKNOWN",
+    "version": null
+   },
+   "other_key": {
+    "reason": "ELIGIBLE",
+    "version": 1
+   },
+   "second": {
+    "reason": "ELIGIBLE",
+    "version": 1
+   },
+   "expired": {
+    "reason": "ASSIGNMENT_EXPIRED",
+    "version": 1
+   },
+   "inactive_principal": "MEMBERSHIP_NOT_CURRENT",
+   "other_tenant_scope": {
+    "reason": "SCOPE_NOT_CURRENT",
+    "version": null
+   },
+   "no_context": "42501:role lookup requires the tenant context",
+   "other_context": "42501:role lookup requires the tenant context"
+  },
+  "site_routes": {
+   "create": {
+    "replayed": false,
+    "scope": true,
+    "receipt": true,
+    "audit": true
+   },
+   "create_replay": {
+    "replayed": true,
+    "same_receipt": true,
+    "same_site": true
+   },
+   "create_same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "legacy_key": "23505:idempotency_key_used_outside_command_route",
+   "create_no_grant": "42501:authority held",
+   "create_bad_key": "23514:site_command_request_invalid",
+   "pause": {
+    "state": "PAUSED",
+    "version": 1,
+    "replayed": false
+   },
+   "pause_replay": {
+    "state": "PAUSED",
+    "version": 1,
+    "replayed": true
+   },
+   "pause_again": "23514:site_state_does_not_allow_pause",
+   "resume_stale": "23514:site_version_conflict",
+   "resume": {
+    "state": "ACTIVE",
+    "version": 2,
+    "replayed": false
+   },
+   "close_no_reason": "23514:site_close_reason_required",
+   "close": {
+    "state": "CLOSED",
+    "version": 3,
+    "replayed": false
+   },
+   "close_no_grant": "42501:authority held",
+   "receipts": [
+    "CreateSite:rs-1:RECORDED:true:1",
+    "PauseSite:rs-p:RECORDED:true:1",
+    "ResumeSite:rs-r:RECORDED:true:1",
+    "CloseSite:rs-c:RECORDED:true:1"
+   ],
+   "audit_subjects": [
+    "CloseSite:org.site_lifecycle",
+    "CreateSite:org.site",
+    "PauseSite:org.site_lifecycle",
+    "ResumeSite:org.site_lifecycle"
+   ],
+   "site_scope_closed": true,
+   "legacy_writer_untouched": 0
+  },
+  "after_close": {
+   "resolve_closed": {
+    "allowed": false,
+    "reason_code": "SCOPE_NOT_CURRENT"
+   },
+   "switch_closed": "23503:context_scope_not_current",
+   "assign_closed": "42501:authority held",
+   "lookup_closed": {
+    "reason": "SCOPE_NOT_CURRENT",
+    "version": null
+   },
+   "grant_closed": "23503:grant_scope_not_in_tenant"
+  },
+  "h2": {
+   "preset_context": "own tenant",
+   "context_after_call": "caller-value",
+   "context_after_replay": "true:caller-value",
+   "definer_no_context": {
+    "role_key": 0,
+    "role_assignment": 0,
+    "context_selection": 0
+   },
+   "definer_context_B": {
+    "role_key": 0,
+    "role_assignment": 0,
+    "context_selection": 0
+   },
+   "definer_context_A_own": {
+    "role_key": 3,
+    "role_assignment": 6,
+    "context_selection": 6
+   },
+   "definer_insert_A_under_B": "42501:new row violates row-level security policy for table \"role_key\"",
+   "assign_other_tenant_role": "23514:role_assignee_not_current_member"
+  },
+  "read_committed": {
+   "resolve_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "switch_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "register_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "assign_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+   "route_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
+  },
+  "concurrency": {
+   "assign_same_chain": [
+    "23514:role_assignment_version_conflict",
+    "OK"
+   ],
+   "assign_rows": 1,
+   "assign_same_key": [
+    "OK",
+    "REPLAYED"
+   ],
+   "register_same_role": [
+    "23505:role_key_already_registered",
+    "OK"
+   ],
+   "switch_two_keys": [
+    "OK",
+    "OK"
+   ],
+   "switch_gapless": true,
+   "route_same_key": [
+    "OK",
+    "REPLAYED"
+   ],
+   "route_receipts": 1,
+   "revoke_vs_assign": {
+    "assign_waited": true,
+    "revoke": "COMMITTED",
+    "assign": "42501:authority held"
+   },
+   "no_partial": 0,
+   "audit_chain": {
+    "ok": true,
+    "first_broken_seq": null
+   }
+  },
+  "audit": {
+   "chain_A": {
+    "ok": true,
+    "first_broken_seq": null
+   },
+   "chain_B": {
+    "ok": true,
+    "first_broken_seq": null
+   },
+   "one_per_receipt": null,
+   "actions": [
+    "AssignRoleKey",
+    "CloseSite",
+    "CreateSite",
+    "PauseSite",
+    "RegisterRoleKey",
+    "ResumeSite",
+    "SwitchContext"
+   ]
+  }
+ },
+ "capability_method_postgres": {
+  "plain": {
+   "no_live_marker": true,
+   "register": "55000:HELD: RegisterCapability has no admitted producer outside a live synthetic isolation context (B-2)",
+   "operational_review": "42501:platform_authority_not_current",
+   "superuser_operational_insert": "23514:new row for relation \"capability\" violates check constraint \"capability_platform_attestation_dependency\"",
+   "superuser_synthetic_claim": "42501:capability_registration_requires_the_native_writer",
+   "capability_rows": 0,
+   "method_request": "55000:HELD: the method_version_ref family has no admitted producer outside a live synthetic isolation context (B-2)",
+   "superuser_method_definition": "42501:method_definition_requires_the_native_writer"
+  },
+  "boundary": {
+   "check_def": "CHECK (((NOT (attestation_class IS DISTINCT FROM 'SYNTHETIC'::text)) AND (state = 'REGISTERED'::text) AND (version = 1) AND (updated_at = created_at) AND (synthetic_marker_id IS NOT NULL) AND (environment_digest IS NOT NULL) AND (release_identity_id IS NOT NULL) AND (release_environment IS NOT NULL) AND (registered_by IS NOT NULL) AND (platform_grant_id IS NOT NULL) AND (review_id IS NOT NULL) AND (idempotency_key IS NOT NULL) AND (payload_hash IS NOT NULL)))",
+   "rows_before": 0,
+   "superuser_operational_insert": "23514:new row for relation \"capability\" violates check constraint \"capability_platform_attestation_dependency\"",
+   "replica_operational_insert": "23514:new row for relation \"capability\" violates check constraint \"capability_platform_attestation_dependency\"",
+   "superuser_synthetic_claim": "42501:capability_registration_requires_the_native_writer",
+   "definer_wrong_environment": "42501:capability_environment_identity_mismatch",
+   "definer_other_marker": "42501:capability_synthetic_marker_not_live",
+   "app_role_insert": "42501:permission denied for schema pol",
+   "grantable_rows": 34
+  },
+  "register": {
+   "invalid_key": "23514:capability_request_invalid",
+   "duplicate_dependency": "23514:capability_request_invalid",
+   "dynamic_handler": "23514:capability_request_invalid",
+   "no_review": "23514:capability_request_invalid",
+   "no_platform_grant": "42501:platform_authority_not_current",
+   "reviewer_grant_only": "42501:platform_authority_not_current",
+   "unknown_action": "23514:capability_action_not_registered",
+   "held_in_registry": "55000:HELD: action SuspendTenant is held in the registry",
+   "held_four": {
+    "A-01.01": "55000:HELD: capability A-01.01 is one of the four held capabilities",
+    "E-10.02": "55000:HELD: capability E-10.02 is one of the four held capabilities",
+    "G-02.05": "55000:HELD: capability G-02.05 is one of the four held capabilities",
+    "I-06.07": "55000:HELD: capability I-06.07 is one of the four held capabilities"
+   },
+   "provider_paid": {
+    "PublishPlatformPlan": "55000:HELD: provider or paid capability PublishPlatformPlan is not registrable (B-8/B-9)",
+    "TransitionPlatformSubscription": "55000:HELD: provider or paid capability TransitionPlatformSubscription is not registrable (B-8/B-9)",
+    "IssuePlatformInvoice": "55000:HELD: provider or paid capability IssuePlatformInvoice is not registrable (B-8/B-9)",
+    "RecordPlatformSettlement": "55000:HELD: provider or paid capability RecordPlatformSettlement is not registrable (B-8/B-9)",
+    "TransitionActivationLane": "55000:HELD: provider or paid capability TransitionActivationLane is not registrable (B-8/B-9)",
+    "ProvisionTenant": "55000:HELD: provider or paid capability ProvisionTenant is not registrable (B-8/B-9)",
+    "RenewPlatformSubscription": "55000:HELD: provider or paid capability RenewPlatformSubscription is not registrable (B-8/B-9)"
+   },
+   "no_selected_schema": "55000:HELD: no selected typed schema for action AddMember",
+   "wrong_handler": "23514:capability_handler_not_allowlisted",
+   "wrong_schema": "23514:capability_schema_not_selected",
+   "proof_other_tenant": "23503:capability_proof_not_in_tenant",
+   "proof_unknown": "23503:capability_proof_not_in_tenant",
+   "proof_not_run": "55000:HELD: capability proof is not a PASS of the exact current release",
+   "proof_fail": "55000:HELD: capability proof is not a PASS of the exact current release",
+   "proof_old_release": "55000:HELD: capability proof is not a PASS of the exact current release",
+   "dependency_unknown": "23514:capability_dependency_not_current",
+   "review_of_other_request": "42501:capability_review_not_independent_synthetic_approval",
+   "review_reject": "42501:capability_review_not_independent_synthetic_approval",
+   "self_review": "42501:capability_review_not_independent_synthetic_approval",
+   "reviewer_without_grant": "42501:platform_authority_not_current",
+   "review_over_24h": "23514:platform_review_invalid",
+   "review_invalid_decision": "23514:platform_review_invalid",
+   "review_replay": {
+    "same_id": true,
+    "first": false,
+    "second": true
+   },
+   "review_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "review_key_reused_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "expired_review": "42501:platform_review_expired",
+   "revoked_reviewer": "42501:platform_review_reviewer_not_current",
+   "positive": {
+    "state": "REGISTERED",
+    "replayed": false
+   },
+   "row": {
+    "action_key": "SwitchContext",
+    "handler_key": "api.switch_context",
+    "schema_version": "0.4-semantic-audit-candidate",
+    "state": "REGISTERED",
+    "attestation_class": "SYNTHETIC",
+    "marker_live": true,
+    "release_is_current": true,
+    "release_environment": "SYNTH-STAGING",
+    "proof_tenant": true,
+    "environment_digest_matches": true
+   },
+   "replay": {
+    "same_id": true,
+    "replayed": true
+   },
+   "key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "other_actor_same_key": "23505:idempotency_key_reused_by_another_actor",
+   "already_registered": "23505:capability_already_registered",
+   "row_update": "23514:capability identity is immutable",
+   "row_delete": "23514:capability identity is immutable",
+   "no_tenant_effect": {
+    "grants": 0,
+    "entitlements": 0,
+    "assignments": 0,
+    "definitions": 0,
+    "platform_grants": 0,
+    "active_capabilities": 0
+   }
+  },
+  "dag": {
+   "with_dependency": "REGISTERED",
+   "dependency_edges": "CreateSite->SwitchContext",
+   "dependency_on_unregistered_id": "23514:capability_dependency_not_current",
+   "dependency_row_update": "23514:capability_dependency identity is immutable",
+   "dependency_app_insert": "42501:permission denied for schema pol",
+   "dependency_superuser_insert": "42501:capability_dependency_requires_the_native_writer",
+   "forged_cycle": {
+    "SwitchContext": "REGISTRY_DRIFT",
+    "CreateSite": "REGISTRY_DRIFT"
+   }
+  },
+  "reconcile": {
+   "states": {
+    "SwitchContext": "NONMONETARY",
+    "CreateSite": "NONMONETARY",
+    "GrantAuthority": "NONMONETARY",
+    "SuspendTenant": "HELD",
+    "NoSuchAction": "UNKNOWN",
+    "AddMember": "NONMONETARY"
+   },
+   "facts": {
+    "SwitchContext": "ROOT_ALLOW_FACT",
+    "CreateSite": "ROOT_ALLOW_FACT"
+   },
+   "forged_handler": {
+    "state": "REGISTRY_DRIFT",
+    "fact": "ACTION_NOT_REGISTERED"
+   },
+   "forged_operational_marker_row": "REGISTRY_DRIFT",
+   "after_rollback": {
+    "SwitchContext": "NONMONETARY",
+    "PauseSite": "NONMONETARY"
+   },
+   "no_automatic_grant": 0
+  },
+  "concurrency": {
+   "outcomes": [
+    "23505:capability_already_registered",
+    "REGISTERED"
+   ],
+   "rows": 1
+  },
+  "method_family": {
+   "route_quorum": 2,
+   "request_invalid_version": "23514:method_definition_request_invalid",
+   "request_version_of_other_action": "23514:method_definition_request_invalid",
+   "request_no_authority": "42501:authority held",
+   "request_unregistered_action": "55000:HELD: action GrantAuthority has no reconciled synthetic capability; a method version needs one",
+   "request_wrong_schema": "23514:method_definition_schema_not_selected",
+   "request_unknown_intent": "23503:evidence_reference_not_in_tenant",
+   "request_unknown_artifact": "23503:evidence_reference_not_in_tenant",
+   "request_hash_mismatch": "23514:method_definition_evidence_mismatch",
+   "request_intent_of_other_version": "23514:method_definition_evidence_mismatch",
+   "request_parameters_invalid": "23514:method_definition_parameters_invalid",
+   "request_intent_expired": "23514:method_definition_evidence_mismatch",
+   "request": {
+    "required_reviewers": 2,
+    "replayed": false,
+    "audit": true
+   },
+   "request_replay": {
+    "same": true,
+    "replayed": true
+   },
+   "request_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "request_key_reused_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "request_row": {
+    "state": "SUBMITTED",
+    "action_key": "RegisterRuleDefinition",
+    "family": "method_version_ref",
+    "keys": [
+     "action_key",
+     "definition_artifact_id",
+     "definition_hash",
+     "evidence_intent_id",
+     "family_key",
+     "schema_version",
+     "version_key"
+    ]
+   },
+   "superuser_request_bad_payload": "23514:a method_version_ref RegisterRuleDefinition request requires exactly its typed payload, a live synthetic isolation context and the requester's current authority",
+   "approval_family_request_unchanged": "23514:RegisterRuleDefinition request requires the APPROVAL family, a definition hash and the requester's current authority",
+   "register_before_approval": "23514:review_request_unknown",
+   "requester_cannot_review": "42501:authority held",
+   "request_state_after_review": "APPROVED",
+   "register_not_requester": "42501:authority held",
+   "register_backdated": "23514:method_definition_effective_window_invalid",
+   "register_window_invalid": "23514:method_definition_request_invalid",
+   "register": {
+    "state": "REGISTERED",
+    "replayed": false,
+    "audit": true
+   },
+   "register_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "register_approval_reused": "23505:approval_already_consumed",
+   "definition_row": {
+    "family_key": "method_version_ref",
+    "version_key": "SwitchContext/1",
+    "schema_version": "0.4-semantic-audit-candidate",
+    "hash_ok": true,
+    "artifact": true,
+    "open_ended": true,
+    "approval": true
+   },
+   "register_overlap": "23514:method_version_overlaps_an_applicable_version",
+   "request_version_already_registered": "23505:method_version_already_registered",
+   "superuser_method_definition": "42501:method_definition_requires_the_native_writer",
+   "definer_method_definition_without_approval": "23514:definition registration requires an approved, independently reviewed RegisterRuleDefinition request for exactly this definition",
+   "other_family_definition_unchanged": "55000:qualified native definition writer unavailable for this family",
+   "definition_row_update": "23514:registered_definition identity is immutable",
+   "no_grant_or_activation": {
+    "active": 0,
+    "assignments": 0
+   }
+  },
+  "preview": {
+   "registration_alone_does_not_activate": {
+    "result": "REJECTED",
+    "reasons": [
+     "capability_not_registered:SwitchContext",
+     "method_version_unresolved:SwitchContext"
+    ]
+   },
+   "method_resolved_capability_still_held": {
+    "result": "REJECTED",
+    "reasons": [
+     "capability_not_registered:SwitchContext"
+    ]
+   },
+   "p1_diff": {
+    "against_active_plan": false,
+    "capabilities": {
+     "kept": [],
+     "added": [],
+     "removed": []
+    },
+    "methods": {
+     "added": [],
+     "changed": [],
+     "removed": []
+    },
+    "packs": {
+     "added": [],
+     "removed": [],
+     "kept": []
+    },
+    "obligations": {
+     "outstanding": [],
+     "of_active_plan": []
+    },
+    "screens": "HELD: no screen registry is bound to an activation plan",
+    "roles": "HELD: no role binding is part of an activation plan"
+   },
+   "p1_activate": "ACTIVE",
+   "p2_compose": "COMPATIBLE",
+   "p2_diff": {
+    "against_active_plan": true,
+    "capabilities": {
+     "kept": [],
+     "added": [],
+     "removed": []
+    },
+    "methods": {
+     "added": [],
+     "changed": [],
+     "removed": []
+    },
+    "packs": {
+     "added": [
+      "cm-pack/1"
+     ],
+     "removed": [],
+     "kept": []
+    },
+    "obligations": {
+     "outstanding": [],
+     "of_active_plan": []
+    },
+    "screens": "HELD: no screen registry is bound to an activation plan",
+    "roles": "HELD: no role binding is part of an activation plan"
+   },
+   "p2_hash_stable": true,
+   "no_effect": {
+    "plans": 0,
+    "plan_states_changed": 1,
+    "method_members": 0,
+    "pack_members": 0,
+    "assignments": 0,
+    "entitlements": 0,
+    "grants": 0,
+    "capabilities": 0,
+    "definitions": 0
+   },
+   "crafted_manifest_diff": {
+    "capabilities": {
+     "kept": [],
+     "added": [
+      "SwitchContext"
+     ],
+     "removed": []
+    },
+    "methods": {
+     "added": [
+      "SwitchContext:REQUIRED:ELIGIBLE"
+     ],
+     "removed": [],
+     "changed": []
+    }
+   },
+   "redacted": {
+    "capability_id": false,
+    "entitlement": false
+   },
+   "cross_tenant_plan": "23503:activation_plan_not_found",
+   "non_member": "42501:authority held"
+  },
+  "stale_release": {
+   "register_with_old_pass": "55000:HELD: capability proof is not a PASS of the exact current release",
+   "existing_state": "NONMONETARY"
+  },
+  "marker_death": {
+   "live_marker": "dead",
+   "states": {
+    "SwitchContext": "REGISTRY_DRIFT",
+    "CreateSite": "REGISTRY_DRIFT",
+    "GrantAuthority": "NONMONETARY"
+   },
+   "fact": "ACTION_NOT_REGISTERED",
+   "register": "55000:HELD: RegisterCapability has no admitted producer outside a live synthetic isolation context (B-2)",
+   "review": "42501:platform_authority_not_current",
+   "method_request": "55000:HELD: the method_version_ref family has no admitted producer outside a live synthetic isolation context (B-2)",
+   "live_again": true,
+   "states_again": {
+    "SwitchContext": "NONMONETARY",
+    "CreateSite": "NONMONETARY"
+   }
+  },
+  "security_definer_outside_api": 3,
+  "api_functions_owned_by_definer": 6,
+  "app_writer_executable": "preview_activation,register_capability,register_method_definition,request_method_definition,review_capability_registration",
+  "forced_rls": 4
  }
 }
