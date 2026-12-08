@@ -528,7 +528,24 @@
       "C": {
         "proposed_migration": "051",
         "content": "Scoped authority and context",
-        "status": "APPROVED_C10_DEC_0013_NOT_STARTED"
+        "status": "INDEPENDENT_REVIEWED_INTEGRATION_PENDING_EXACT_HEAD_CI",
+        "migration": "migrations/051_scoped_authority.sql",
+        "suite": "tests/b02-scoped-authority-postgres.mjs",
+        "receipt": "scoped_authority_postgres",
+        "k1_actions": {
+          "keys": ["SwitchContext", "RegisterRoleKey", "AssignRoleKey"],
+          "class": "non-monetary tenant actions; SwitchContext is the C/2 ordinary direct operation named by MC04 (no RequestAction/ReviewAction); RegisterRoleKey and AssignRoleKey are bounded native authority with version, receipt and audit (R-09)",
+          "grantable": "registered as grantable (SUPPORTED) through iam.action_registration_state, the helper slice F replaces",
+          "work_class": "MANDATORY through the 046 five-argument reader (K-5); 054 registers them in sas.action_work_class"
+        },
+        "held": [
+          "R-08 ancestor-scope inheritance: switch present, OFF, fail closed; any other value refused (55000) until MC04 decides",
+          "ResolveScope with amount/currency, record or field paths",
+          "the H1 compatibility stage on the eight older writers (034-050 _prove/_mint still require a TENANT-scope membership)"
+        ],
+        "k3_may_replace": "api.grant_authority (lifts the 048 below-root hold; the D-2 hold re-pinned HELD to COMMITTED in the staff-authority suite), iam.require_scope_audit_producer",
+        "support_tables": "iam.role_key, iam.role_assignment (marked for MC04 review: not a second authority engine next to T/150), iam.context_selection: registered at integration; the support check refused exactly these three before the entries (Owner order 2026-12-08)",
+        "review": "Independent non-author review of 847a636: GO, no must-fix; 238 pinned outcomes, 5x10 concurrent writers with 0 deadlocks and a verified audit chain; should-fix C-SF-01..07 recorded in the slice C register (Drive)"
       },
       "D": {
         "proposed_migration": "049",
