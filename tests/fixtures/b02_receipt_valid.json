@@ -1672,7 +1672,8 @@
    "050_business_hierarchy.sql",
    "051_scoped_authority.sql",
    "052_request_lifecycle.sql",
-   "053_capability_and_method_definitions.sql"
+   "053_capability_and_method_definitions.sql",
+   "054_guards.sql"
   ],
   "violations": [],
   "changed": {
@@ -1697,6 +1698,27 @@
     "pol.require_native_definition()",
     "pol.require_native_request()",
     "pro.preview_basis(p_tenant uuid, p_business uuid, p_scope uuid, p_manifest jsonb, p_at timestamp with time zone)"
+   ],
+   "054_guards.sql": [
+    "api.apply_resource_policy(p_subject text, p_request uuid)",
+    "api.consent_platform_support(p_subject text, p_tenant uuid, p_scope uuid, p_support_principal uuid, p_support_scope uuid, p_max_expires_at timestamp with time zone, p_evidence_artifact uuid, p_idempotency_key text)",
+    "api.issue_platform_invoice(p_subject text, p_subscription_tenant uuid, p_subscription uuid, p_period_start timestamp with time zone, p_period_end timestamp with time zone, p_invoice_key text, p_review_id uuid, p_issuer_entity_id uuid, p_invoice_basis_version_id uuid)",
+    "api.platform_grant_support(p_subject text, p_tenant uuid, p_support_principal uuid, p_support_scope uuid, p_expires_at timestamp with time zone, p_consent uuid, p_idempotency_key text)",
+    "api.platform_revoke_support(p_subject text, p_tenant uuid, p_support_grant uuid, p_reason text, p_idempotency_key text)",
+    "api.platform_suspend_tenant(p_subject text, p_tenant uuid, p_reason text, p_effective_from timestamp with time zone, p_policy_version uuid, p_expected_version bigint, p_idempotency_key text)",
+    "api.provision_independent_tenant(p_subject text, p_tenant uuid, p_review_id uuid, p_consent_evidence_id uuid, p_idempotency_key text)",
+    "api.publish_platform_plan(p_subject text, p_plan_key text, p_revision text, p_capability_keys text[], p_term_kind text, p_price text, p_currency text, p_effective_from timestamp with time zone, p_review_id uuid, p_billing_interval text, p_price_basis text, p_free_statement text, p_idempotency_key text)",
+    "api.record_platform_settlement(p_subject text, p_tenant uuid, p_platform_invoice_id uuid, p_amount text, p_currency text, p_settlement_kind text, p_evidence_id uuid, p_source_key text, p_review_id uuid, p_issuer_entity_id uuid, p_settlement_channel text, p_original_settlement_id uuid)",
+    "api.renew_platform_subscription(p_subject text, p_tenant uuid, p_subscription uuid, p_plan uuid, p_term_end timestamp with time zone, p_expected_version bigint, p_review_id uuid, p_idempotency_key text)",
+    "api.request_resource_policy(p_subject text, p_warn_at_pct integer, p_restrict_at_pct integer, p_critical_at_pct integer, p_max_measurement_age_minutes integer, p_required_reviewer_count integer, p_valid_until timestamp with time zone, p_idempotency_key text)",
+    "api.resume_tenant(p_subject text, p_tenant uuid, p_effective_at timestamp with time zone, p_review uuid, p_reconciliation_ids uuid[], p_expected_version bigint, p_idempotency_key text)",
+    "api.review_platform_command(p_subject text, p_action text, p_request_digest text, p_decision text, p_reason text, p_valid_until timestamp with time zone)",
+    "api.review_resource_policy(p_subject text, p_request uuid, p_decision text, p_reason text)",
+    "api.set_resource_mode(p_subject text, p_budget_receipt uuid, p_resource_mode text, p_reason text, p_expected_version integer, p_idempotency_key text)",
+    "api.suspend_tenant(p_subject text, p_tenant uuid, p_scope uuid, p_reason text, p_effective_from timestamp with time zone, p_policy_version uuid, p_expected_version bigint, p_idempotency_key text)",
+    "api.transition_activation_lane(p_subject text, p_lane text, p_state text, p_expected_revision bigint, p_review_id uuid, p_idempotency_key text)",
+    "api.transition_platform_subscription(p_subject text, p_tenant uuid, p_scope uuid, p_subscription uuid, p_transition text, p_plan uuid, p_term_start timestamp with time zone, p_term_end timestamp with time zone, p_review uuid, p_policy_version_id uuid, p_expected_version bigint, p_commercial_review uuid, p_change_effective_at timestamp with time zone, p_idempotency_key text)",
+    "api.withdraw_platform_support_consent(p_subject text, p_tenant uuid, p_scope uuid, p_consent uuid, p_reason text)"
    ]
   }
  },
