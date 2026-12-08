@@ -1923,6 +1923,10 @@
  "request_lifecycle_postgres": {
   "adopt": {
    "adopted": {
+    "approved_payload": {
+     "n": 1,
+     "note": "synthetic note"
+    },
     "effects": 1,
     "replayed": false,
     "state": "ADOPTED",
@@ -1935,12 +1939,22 @@
     "request": "APPROVED:2"
    },
    "atomic_failure": "P0001:fixture effect failed",
+   "binding_refusals_wrote": {
+    "consumptions": 0,
+    "effects": 0,
+    "receipts": 0,
+    "requests": "APPROVED:2,APPROVED:2"
+   },
    "expire_adopted": "23514:request_already_adopted",
    "invalid_key": "23514:adopt_request_invalid",
    "monetary_not_adoptable": "23514:request_not_adoptable",
    "no_authority": "42501:authority held",
    "not_approved": "23514:request_not_approved",
    "not_requester": "42501:adopter_not_requester",
+   "other_action_writer": "42501:adopt_action_mismatch",
+   "other_action_writer_other_effect": "42501:adopt_action_mismatch",
+   "other_effect_digest": "23514:adopt_effect_digest_mismatch",
+   "other_effect_digest_extra_key": "23514:adopt_effect_digest_mismatch",
    "owner_adopted_back": "23514:a resolved request cannot change state",
    "owner_adopted_without_consumption": "23514:request state transition is not backed by its stages and decisions",
    "owner_adoption_receipt_ok_shape": "OK",
@@ -1976,9 +1990,11 @@
    "stored": {
     "actor_is_requester": true,
     "apply_digest": true,
+    "apply_digest_binds_action_and_effect": true,
     "binding": true,
     "committed": true,
     "contract_version": "CR-B02-REQUEST-LIFECYCLE-E/adopt.v1",
+    "effect_is_approved_payload": true,
     "effect_refs_exact": true,
     "final_decision": "APPROVE:true",
     "occurrence": true,
@@ -2188,6 +2204,14 @@
     "SUBMITTED",
     "APPROVED"
    ],
+   "legacy_cast_review_typed": "23514:typed_request_requires_review_action",
+   "legacy_cast_review_typed_second": "23514:typed_request_requires_review_action",
+   "legacy_cast_review_typed_wrote": {
+    "audits": 0,
+    "decisions": 0,
+    "receipts": 0,
+    "state": "SUBMITTED:1"
+   },
    "legacy_self_review": "23514:the requester cannot review their own request",
    "no_grant": "42501:authority held",
    "owner_self_acknowledge": "23514:review requires an independent, currently authorized reviewer, a pending stage and the exact request binding",
@@ -2256,7 +2280,7 @@
    "adopt_after_expire": "23514:request_expired",
    "adopt_after_withdraw": "23514:request_withdrawn",
    "adopt_withdrawn_approved": "23514:request_withdrawn",
-   "cast_review_after_withdraw": "23514:review_stage_unavailable",
+   "cast_review_after_withdraw": "23514:typed_request_requires_review_action",
    "expire": {
     "replayed": false,
     "state": "EXPIRED",
