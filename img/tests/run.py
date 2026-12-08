@@ -8,6 +8,7 @@ img/tests/img-postgres.mjs against that database through a restricted LOGIN role
 Usage:
   python3 img/tests/run.py                 # full run: migrations + img/sql + suite; writes img/reports/test_run.json
   python3 img/tests/run.py --without-img   # fail-first evidence: migrations only, the suite must fail; writes img/reports/fail_first.json
+  python3 img/tests/run.py --out NAME.json # same run, report written to img/reports/NAME.json instead
 Synthetic data only. Requires a running Docker daemon and the pinned image already pulled (docker pull <image>).
 """
 from pathlib import Path
@@ -79,12 +80,16 @@ def main(argv):
             report = {'mode': 'without_img_sql (fail-first)' if without_img else 'full',
                       'postgres': server, 'image': image, 'migrations_applied': int(ledger),
                       'migration_head': sorted(p.name for p in (root / 'migrations').glob('*.sql'))[-1],
+                      'base_commit': subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True, cwd=str(root)).stdout.strip(),
                       'img_sql': applied,
                       'suite_file': {'file': 'img/tests/img-postgres.mjs', 'sha256': hashlib.sha256((root / 'img/tests/img-postgres.mjs').read_bytes()).hexdigest()},
                       'suite_exit_code': suite.returncode,
                       'suite_stderr_tail': suite.stderr[-3000:], 'suite': out,
                       'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
             name = 'fail_first.json' if without_img else 'test_run.json'
+            if '--out' in argv:
+                name = argv[argv.index('--out') + 1]
+                assert name.endswith('.json') and '/' not in name, name
             (root / 'img/reports' / name).write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n')
             s = out.get('summary', {}) if isinstance(out, dict) else {}
             print(json.dumps({'report': f'img/reports/{name}', 'exit': suite.returncode, 'summary': s}, indent=2))
