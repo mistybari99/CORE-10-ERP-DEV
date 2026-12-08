@@ -433,7 +433,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "Merged in number order: package gate (PR #23), thread contracts (PR #24), D 049 (PR #22), B 050 (PR #25), C 051 (PR #26, d07c813), E 052 (PR #27, a02ab6a), F 053 (PR #28, 14d5a84), H 054 (PR #29, 288fdca). Next: G 055 as a partial start (Owner 2026-12-08, owner_decision_g_partial_start_2026_12_08) on branch claude/b02-slice-g: design Revision 2 is under independent review; once frozen, build only the admitted parts failing test first; EnableTracking commit HELD (re-entry before B04 admission, TR-01..TR-08 of mc04_rulings_2026_12_08); four DefineAttribute branches HELD with named B03 re-entries (S3a, S3b). MC04 rulings Q-E1/Q-E3/Q-H1 match the repo (already HELD); Q-E2 needs a forward change to api.enforce_effect (slice E, merged): the Lead prepares the exact delta and its placement (a migration number beyond 055 or a K-3 handover) goes to the Owner. B02 exit also requires pol.attribute_schema (G 055) built and not HELD apart from the four Owner-covered branches (b02_exit_required_foundations). B03 stays design-only until B02 exit and a separate Owner admission.",
+  "next_ready_task": "Merged in number order: package gate (PR #23), thread contracts (PR #24), D 049 (PR #22), B 050 (PR #25), C 051 (PR #26, d07c813), E 052 (PR #27, a02ab6a), F 053 (PR #28, 14d5a84), H 054 (PR #29, 288fdca). Next: G 055 partial start (Owner 2026-12-08) is implemented and independently reviewed on branch claude/b02-slice-g (design frozen after two reviews; code review round 2 slice GO); exact-head CI and merge. EnableTracking commit HELD (re-entry before B04 admission, TR-01..TR-08 of mc04_rulings_2026_12_08); four DefineAttribute branches HELD with named B03 re-entries (S3a, S3b). Then Q-E2 (mc04_rulings_2026_12_08): the exact delta is prepared (Drive doc 1KrAzO3vjKmaXo_7hd_Qpx81wEQ43ICObFsX6VO1VFuE); its placement (migration name 056 and one test path) waits for the Owner; Part B (plan price as native basis) goes to MC04. Then the B02 exit reconciliation (package gate fixed-state records; DAP-R1/R2 with evidence for every before-B02-exit register row, including C029 and FND-B02-22; F5 HELD with its MC04 re-entry). B03 stays design-only until B02 exit and a separate Owner admission.",
   "package_exit": false,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -608,8 +608,36 @@
       "G": {
         "proposed_migration": "055",
         "content": "Configuration engine",
-        "status": "ADMITTED_PARTIAL_START_OWNER_2026_12_08_STARTS_AFTER_H_MERGE",
+        "status": "INDEPENDENT_REVIEWED_LOCAL_COMPONENT_PASS",
         "partial_start": "owner_decision_g_partial_start_2026_12_08 (built parts and HELD parts with named re-entry there)",
+        "migration": "migrations/055_configuration_engine.sql",
+        "suite": "tests/b02-configuration-engine-postgres.mjs",
+        "receipt": "configuration_engine_postgres (77 tests: 53 PASS in G, 11 HELD refusals that prove nothing was written and the key stays usable, 13 NOT_RUN until their named re-entry); pinned in tools/b02_gates.py",
+        "design": "Revision 3 frozen after two independent design reviews (round 1 FREEZE-WITH-FIXES M1-M10, round 2 FREEZE); Drive doc 1FcURI5e9aZNo691Sh4QBVlSnZz-TVvwgusy7d307dfI. Lead decisions: nine tables only (pol.tracking_dimension dropped), A-9 keeps the C/11 and T/311 definitions, DefineAttribute direct grant-holder route with a RECORDED receipt, no new historical action key (historical view HELD)",
+        "built": "pol.attribute_schema with DefineAttribute (C/11; TEXT, DECIMAL, INTEGER, BOOLEAN, DATE, ENUM at TENANT/BUSINESS; definition_hash = 038 api._payload_hash of the whole definition), ResolveEffectiveConfiguration (read, writes nothing), the nine tables (FE-004 and FE-039 real FKs; forward FKs omitted with columns constrained to NULL), EnableTracking validation with its commit HELD",
+        "held": [
+          "EnableTracking commit: 55000 PREVIEW_CHAIN_HELD at validation; re-entry before B04 admission (TR-01..TR-08 of mc04_rulings_2026_12_08)",
+          "DefineAttribute REFERENCE: B03 S3b",
+          "DefineAttribute rule_handler: B03 S3a (C/301 -> C/299 -> POL review -> C/278; family producer conditional on B03 material decision E-2)",
+          "DefineAttribute units: B03 S3a (T248 mdm.unit)",
+          "DefineAttribute entity kinds other than mdm.party / mdm.item_variant: B03 S3b",
+          "ResolveEffectiveConfiguration historical view (separate authority per source; opens with its own action key in a later approved delta)",
+          "ITEM and ITEM_CLASS tracking selectors, CreateImpactPreview, Publish and Reset configuration assignment (stubs refuse 55000 before authority; no grantable or work-class rows)"
+        ],
+        "k1_actions": {
+          "keys": [
+            "DefineAttribute",
+            "ResolveEffectiveConfiguration",
+            "EnableTracking"
+          ],
+          "class": "NONMONETARY, SUPPORTED, not first-owner default; EnableTracking's grant has no effect in G because its HELD refusal runs at validation (intended: a HELD row could only reopen through the unbuilt Q-E1 successor mechanism)"
+        },
+        "k5_work_class": "DefineAttribute and ResolveEffectiveConfiguration MANDATORY (handler_migration 055), exactly the two functions that call sas.resource_admission; rows are insert-only, so a reclassification needs a new key",
+        "k3": "may_replace [] (no earlier function replaced; function_ownership over 049-055 has no violation). pol.guard_configuration_insert is a G hardening function every re-entry writer must take over by K-3 handover",
+        "review": "Code review round 1 of b35dc3e: NO-GO, must-fix M1 (a client retry more than 5 s after a commit got 23514 instead of the original result: the live-time check ran before the replay read). Fixed failing-first: D07 (e737f24, RED gbuild/red_m1.txt), the check moved after the replay read (ac78b60, disclosed limit (j), 050/051/054 precedent). Should-fix 1-2 (EnableTracking ungranted actor, exact A14 TRUNCATE refusal and trigger bits) fixed in a0ca9d9; both survivor mutants killed. Round 2: slice GO; integration NO-GO only on the gate fixture (function_ownership 055, guards registry rows), fixed with the configuration_engine_postgres gate. Register notes R-1..R-5 in the 055 header (valid_until for an INHERITED winner, six single-column T/466 FKs CHECK NULL today, sibling-scope record_ref answers NO_CURRENT_EFFECT, G10 case names, guard function handover)",
+        "re_pins": "iam.grantable_action census 39 (+3 at 055), FK census 0/584 (+57 at 055), guards_postgres registry rows +2 (DefineAttribute, ResolveEffectiveConfiguration), fixture function_ownership 049-055; each refused before its re-pin (gint/guards055_red.txt, gint/capm055_red.txt, gint/validate_red.txt)",
+        "support_tables": "none added (register stays 61); the nine tables are source tables, not support tables",
+        "b02_exit": "pol.attribute_schema (b02_exit_required_foundations) built, written by api.define_attribute for its admitted cases and tested on the real-PostgreSQL suite; its four HELD DefineAttribute branches are covered by the Owner decision 2026-12-08 (re-entry B03 S3a/S3b)",
         "note": "Three contracts admitted (ResolveEffectiveConfiguration, PublishConfigurationAssignment, ResetConfigurationAssignment, 0.26r-held-control); SetScopedPresentationPreference stays DEF-B02-08. Starts only after request section 7 preconditions pass and evidence is reported to the Owner (G-4). Pull-forward limited to the six tables in owner_decision_g_rt1."
       },
       "H": {
@@ -3868,7 +3896,7 @@
           "mdm.attribute_version",
           "mdm.party_initial_attribute_value"
         ],
-        "state_2026_12_08": "PARTIAL START admitted (Owner 2026-12-08) after H merge: design Revision 2 under independent review on branch claude/b02-slice-g; the four HELD DefineAttribute branches are covered by owner_decision_g_partial_start_2026_12_08"
+        "state_2026_12_08": "IMPLEMENTED and integrated on claude/b02-slice-g (partial start, Owner 2026-12-08); design frozen after two reviews, code review round 2 slice GO; exact-head CI and merge next; the four HELD DefineAttribute branches are covered by owner_decision_g_partial_start_2026_12_08"
       },
       {
         "table": "iam.enrolled_device",

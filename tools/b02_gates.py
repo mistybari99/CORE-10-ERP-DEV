@@ -3356,6 +3356,109 @@ register('capability_method_postgres', [], {
 
 # Slice H (054) guards: the F4 resource admission registry and its call in every K-3 writer (K-4 step 4, K-5), the T/154 enrolled
 # device producer (AP-02 EnrollDevice / C/196 RevokeDevice, MC04 RT-4) and the held Q-1/Q-2/Q-3/F5 branches (receipt key guards_postgres).
+# Slice G (055) configuration engine (receipt key configuration_engine_postgres, tests/b02-configuration-engine-postgres.mjs): the exact test
+# set and class of every test (P pass in G, H a HELD refusal that proves nothing was written, N not run until its named re-entry), every P and
+# H test PASS, every N test NOT_RUN with its re-entry, and nothing failed (Owner decision 2026-12-08, owner_decision_g_partial_start_2026_12_08).
+G055_TEST_CLASSES = {'A01': 'H',
+ 'A02': 'P',
+ 'A03': 'P',
+ 'A04': 'N',
+ 'A05': 'P',
+ 'A06': 'N',
+ 'A07': 'N',
+ 'A08': 'N',
+ 'A09': 'P',
+ 'A10': 'P',
+ 'A11': 'P',
+ 'A12': 'P',
+ 'A13': 'P',
+ 'A14': 'P',
+ 'A15': 'P',
+ 'A16': 'P',
+ 'A17': 'P',
+ 'B01': 'P',
+ 'B02': 'P',
+ 'B03': 'P',
+ 'B04': 'P',
+ 'B05': 'P',
+ 'B06': 'P',
+ 'C01': 'P',
+ 'C02': 'H',
+ 'C03': 'P',
+ 'C04': 'P',
+ 'D01': 'P',
+ 'D02': 'P',
+ 'D03': 'P',
+ 'D04': 'P',
+ 'D05': 'P',
+ 'D06': 'N',
+ 'D07': 'P',
+ 'E01': 'H',
+ 'E02': 'P',
+ 'E03': 'P',
+ 'E04': 'P',
+ 'F01': 'N',
+ 'F02': 'N',
+ 'F03': 'P',
+ 'F04': 'N',
+ 'F05': 'N',
+ 'F06': 'P',
+ 'F07': 'P',
+ 'F08': 'P',
+ 'F09': 'P',
+ 'F10': 'P',
+ 'F11': 'P',
+ 'G01': 'H',
+ 'G02': 'H',
+ 'G03': 'H',
+ 'G04': 'H',
+ 'G05': 'P',
+ 'G06': 'P',
+ 'G07': 'H',
+ 'G08': 'H',
+ 'G09': 'P',
+ 'G10': 'H',
+ 'G11': 'H',
+ 'H01': 'P',
+ 'H02': 'N',
+ 'H03': 'N',
+ 'H04': 'P',
+ 'H05': 'P',
+ 'H06': 'P',
+ 'H07': 'N',
+ 'H08': 'N',
+ 'H09': 'P',
+ 'H1-01': 'P',
+ 'H1-02': 'P',
+ 'K01': 'P',
+ 'K02': 'P',
+ 'O01': 'P',
+ 'R01': 'P',
+ 'R02': 'P',
+ 'R03': 'P'}
+
+
+def _g055_tests(entry, gate):
+    if not isinstance(entry, dict) or set(entry) != set(G055_TEST_CLASSES):
+        raise ValueError(f'{gate}: test set differs; missing {sorted(set(G055_TEST_CLASSES) - set(entry or {}))} unexpected {sorted(set(entry or {}) - set(G055_TEST_CLASSES))}')
+    for tid, cls in G055_TEST_CLASSES.items():
+        t = entry[tid]
+        if not isinstance(t, dict) or t.get('class') != cls:
+            raise ValueError(f'{gate}.{tid}: class must be {cls}, got {t!r}')
+        if cls == 'N':
+            if t.get('status') != 'NOT_RUN' or not isinstance(t.get('not_run_reentry'), str) or not t['not_run_reentry'].strip():
+                raise ValueError(f'{gate}.{tid}: a re-entry test must be NOT_RUN with its named re-entry')
+        elif t.get('status') != 'PASS' or t.get('failed'):
+            raise ValueError(f'{gate}.{tid}: must PASS, got {t.get("status")!r}')
+
+
+register('configuration_engine_postgres', [], {
+    'setup': _eq({'hierarchy': 10, 'marker': True, 'normal': 'NORMAL', 'unavailable': 'UNAVAILABLE'}),
+    'counts': _eq({'total': 77, 'P': {'pass': 53, 'fail': 0}, 'H': {'pass': 11, 'fail': 0}, 'N': {'not_run': 13}}),
+    'failed': _eq([]),
+    'tests': _g055_tests,
+})
+
 register('guards_postgres', [], {
     'roles': _eq({'api_definer_owned_pinned': 22,
  'app_table_privileges': 0,
