@@ -101,12 +101,12 @@ try:
       'c10_roles', (SELECT json_agg(json_build_object('role',rolname,'super',rolsuper,'bypassrls',rolbypassrls,'login',rolcanlogin) ORDER BY rolname) FROM pg_roles WHERE rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
       'owner_memberships', (SELECT json_agg(json_build_object('role',r.rolname,'admin',a.admin_option,'inherit',a.inherit_option,'set',a.set_option) ORDER BY r.rolname)
           FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE a.member='postgres'::regrole AND r.rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
-      'tables_without_forced_rls', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','iam','int','ops','org','pol','pro','sas') AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)),
-      'data_api_schema_usage', (SELECT count(*) FROM pg_namespace n, unnest(ARRAY['anon','authenticated','service_role']) g WHERE n.nspname IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas') AND has_schema_privilege(g,n.oid,'USAGE')),
-      'c10_grants_outside_core', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee LIKE 'c10\\_%' AND table_schema NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas'))
-          + (SELECT count(*) FROM pg_namespace n, aclexplode(n.nspacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE r.rolname LIKE 'c10\\_%' AND n.nspname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas'))
-          + (SELECT count(*) FROM pg_policies WHERE schemaname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas') AND roles::text LIKE '%c10\\_%'),
-      'data_api_table_grants', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas')))""").stdout
+      'tables_without_forced_rls', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','iam','int','ops','org','pol','pro','sas','sim') AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)),
+      'data_api_schema_usage', (SELECT count(*) FROM pg_namespace n, unnest(ARRAY['anon','authenticated','service_role']) g WHERE n.nspname IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim') AND has_schema_privilege(g,n.oid,'USAGE')),
+      'c10_grants_outside_core', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee LIKE 'c10\\_%' AND table_schema NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim'))
+          + (SELECT count(*) FROM pg_namespace n, aclexplode(n.nspacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE r.rolname LIKE 'c10\\_%' AND n.nspname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim'))
+          + (SELECT count(*) FROM pg_policies WHERE schemaname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim') AND roles::text LIKE '%c10\\_%'),
+      'data_api_table_grants', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim')))""").stdout
     out['facts'] = facts = json.loads(facts)
     assert all(not (r['super'] or r['bypassrls'] or r['login']) for r in facts['c10_roles']) and len(facts['c10_roles']) == 3
     assert all(m['admin'] and not m['inherit'] and not m['set'] for m in facts['owner_memberships'])

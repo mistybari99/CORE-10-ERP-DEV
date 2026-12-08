@@ -1,5 +1,5 @@
 -- Read-only catalog fingerprint of the CORE 10 schemas (structure, functions, triggers, policies, RLS, ACLs, owners). No data.
-WITH s AS (SELECT oid,nspname FROM pg_namespace WHERE nspname IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas'))
+WITH s AS (SELECT oid,nspname FROM pg_namespace WHERE nspname IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim'))
 SELECT
  (SELECT md5(coalesce(string_agg(x,'|' ORDER BY x),'')) FROM (SELECT s.nspname||'.'||c.relname||'.'||a.attname||':'||format_type(a.atttypid,a.atttypmod)||a.attnotnull||coalesce(pg_get_expr(d.adbin,d.adrelid),'') x FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN s ON s.oid=c.relnamespace LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum WHERE a.attnum>0 AND NOT a.attisdropped AND c.relkind IN ('r','p','v')) q) cols,
  (SELECT md5(coalesce(string_agg(x,'|' ORDER BY x),'')) FROM (SELECT conrelid::regclass||':'||conname||':'||pg_get_constraintdef(co.oid) x FROM pg_constraint co JOIN s ON s.oid=co.connamespace) q) cons,
