@@ -183,7 +183,7 @@ await section('composite',async c=>{
   const [hr]=await admin`SELECT occurrence_id, intent_digest, result_manifest, result_manifest_digest,
       result_manifest_digest=encode(sha256(convert_to(result_manifest::text,'UTF8')),'hex') digest_ok FROM org.hierarchy_setup_receipt WHERE id=${r.setup_receipt_id}`;
   const expHash=async sc=>(await admin`SELECT api._payload_hash(jsonb_build_object('action','ProvisionBusinessHierarchy','intent_digest',${hr.intent_digest}::text,'site_code',${sc}::text)) h`)[0].h;
-  c.site_rows=[];for(const x of rows)c.site_rows.push({key_ok:x.idempotency_key==='hierarchy:'+hr.occurrence_id+':'+x.site_code,hash_ok:x.payload_hash===await expHash(x.site_code),
+  c.site_rows=[];for(const x of rows)c.site_rows.push({key_ok:(x.idempotency_key==='hierarchy:'+hr.occurrence_id+':'+x.site_code),hash_ok:x.payload_hash===await expHash(x.site_code),
     business:x.business,actor:x.actor,decision_action:x.decision_action});
   const man=hr.result_manifest.businesses[0].sites;
   c.manifest={digest_ok:hr.digest_ok,
