@@ -21,9 +21,10 @@
 //   concurrency  same-key CreateSite race (one row, one replay); CreateSite racing ARCHIVE of its business (never both; no SITE scope
 //                outlives its BUSINESS scope); cross-route same code race.
 //   replay_close a CreateSite replay racing CloseSite of the same site (MC04 readback coverage note): CloseSite in flight first (the replay
-//                waits on its locks, then returns the original pair), the replay in flight first (CloseSite waits, then closes), and five
-//                concurrent rounds; the replay never writes, never refuses and always returns the original site and SITE scope ids (history,
-//                not the current state); one site and one SITE scope per key, the scope ended by the close, one CLOSE event.
+//                waits on the shared tenant authority barrier (api._mint/_prove) that CloseSite holds exclusively, then returns the original
+//                pair), the replay in flight first (CloseSite waits, then closes), and five concurrent rounds; the replay writes no site, SITE
+//                scope or lifecycle row (only its own scope_decision), never refuses and always returns the original site and SITE scope ids
+//                (history, not the current state); one site and one SITE scope per key, the scope ended by the close, one CLOSE event.
 //   hierarchy_recheck  the 057 per-site live recheck (disclosed difference 2): a ProvisionBusinessHierarchy whose second site comes more than
 //                5 s after its effective_from refuses 23514 effective_time_not_live and writes nothing; a 1 s gap still provisions both sites
 //                (NON-NATIVE fixture: a test-only AFTER INSERT delay trigger on org.site, created and dropped by this section).
@@ -80,7 +81,7 @@ const closeSite=(who,X,o,db=w)=>db`SELECT * FROM api.close_site(${S(who)},${X.T}
   ${fx.review.artifact}::uuid,${[fx.recon.artifact]}::uuid[],${o.expected??0}::int,${o.key??key('close')})`.then(r=>r[0]);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // a backend of this suite's login role is waiting on a lock (heavyweight or advisory), polled for up to 10 s
-const lockWait=async()=>{for(let i=0;i<100;i++){const [r]=await admin`SELECT count(*)::int n FROM pg_stat_activity WHERE usename=${W} AND wait_event_type='Lock'`;
+const lockWait=async()=>{for(let i=0;i<100;i++){const [r]=await admin`SELECT count(*)::int n FROM pg_stat_activity WHERE usename=${W} AND wait_event_type='Lock' AND wait_event='advisory'`;
   if(r.n>0)return true;await sleep(100);}return false;};
 const preflight=(who,X,req,db=w)=>db`SELECT * FROM api.preflight_business_hierarchy(${S(who)},${X.T}::uuid,${X.R}::uuid,${db.json(req)}::jsonb)`.then(r=>r[0]);
 const hierarchy=(who,X,req,db=w)=>db`SELECT * FROM api.provision_business_hierarchy(${S(who)},${X.T}::uuid,${X.R}::uuid,${db.json(req)}::jsonb)`.then(r=>r[0]);
@@ -331,20 +332,22 @@ await section('replay_close',async q=>{
       (SELECT count(*) FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE' AND site_id=${x.site})::int scopes,
       (SELECT valid_to IS NOT NULL FROM iam.scope_registry WHERE id=${x.scope}) scope_ended,
       (SELECT count(*) FROM org.site_lifecycle WHERE tenant_id=${A.T} AND site_id=${x.site} AND kind='CLOSE')::int closes`)[0];
-  // CloseSite in flight first: its transaction stays open (exclusive authority barrier, lifecycle and per-business locks, the ended SITE scope);
-  // the replay of the original CreateSite waits, then returns the original pair
+  // CloseSite in flight first: its transaction stays open holding the tenant authority barrier exclusively (taken first, before the lifecycle
+  // and per-business locks); the replay of the original CreateSite waits on that barrier (shared, in api._mint/_prove), then returns the
+  // original pair. CloseSite's effective_at is fixed before the wait, so lockWait must return well within the 5 s live window (~4.7 s margin)
   {const x=await fresh('cf');let done=false,rep;
     const out=await w3.begin(async tx=>{const c=await closeSite('owner',A,{site:x.site},tx);
       rep=createSite('owner',A,x.o,w2).then(r=>{done=true;return r;},e=>{done=true;return {error:code(e)};});
       const waited=await lockWait();return {close:c.state,replay_waited:waited,replay_done_before_close_commit:done};});
     const r=await rep;q.close_first={...out,replay:r?.error??same(x,r),after:await state(x)};}
-  // the replay in flight first: its transaction stays open; CloseSite waits, then closes
+  // the replay in flight first: its transaction stays open holding the barrier shared; CloseSite waits for it exclusively, then closes
   {const x=await fresh('rf');let done=false,cl;
     const out=await w2.begin(async tx=>{const r=await createSite('owner',A,x.o,tx);
       cl=closeSite('owner',A,{site:x.site},w3).then(c=>{done=true;return c.state;},e=>{done=true;return code(e);});
       const waited=await lockWait();return {replay:same(x,r),close_waited:waited,close_done_before_replay_commit:done};});
     q.replay_first={...out,close:await cl,after:await state(x)};}
-  // started together, five rounds on fresh sites; afterwards the replay still returns the original pair
+  // started together; serialised by the tenant authority barrier, so each round runs one of the two orders; five rounds on fresh sites;
+  // afterwards the replay still returns the original pair
   q.race=[];
   for(let i=0;i<5;i++){
     const x=await fresh('r'+i);
@@ -419,7 +422,7 @@ await section('audit',async a=>{
   a.chain_A=(await admin`SELECT ok, first_broken_seq FROM aud.verify_audit_chain(${A.T}::uuid)`)[0];
   a.hierarchy_one_per_receipt=(await admin`SELECT count(*)::int n FROM org.hierarchy_setup_receipt h WHERE h.tenant_id=${A.T}
     AND (SELECT count(*) FROM aud.audit_record x WHERE x.tenant_id=h.tenant_id AND x.occurrence_id=h.occurrence_id)<>1`)[0].n;
-  a.hierarchy_receipts=(await admin`SELECT count(*)::int n FROM org.hierarchy_setup_receipt WHERE tenant_id=${A.T}`)[0].n;
+  a.hierarchy_receipts=(await admin`SELECT count(*)::int n FROM org.hierarchy_setup_receipt WHERE tenant_id=${A.T} AND setup_key IN (${'sw-h-'+run},${'sw-hrf-'+run})`)[0].n;
 });
 
 // ================================================================= expected ===============================================================
