@@ -4061,6 +4061,21 @@ register('site_writer_postgres', [], {
          'archive_race': [True, True, True, True, True],
          'orphan_site_scopes': 0,
          'sites_without_scope': 0}),
+    # hardening (MC04 readback coverage note): CreateSite replay racing CloseSite of the same site, both forced orders and five
+    # concurrent rounds; the 057 per-site 5 s live recheck inside ProvisionBusinessHierarchy (non-native delay fixture, dropped)
+    'replay_close': _eq({'close_first': {'close': 'CLOSED', 'replay_waited': True, 'replay_done_before_close_commit': False,
+                                         'replay': {'replayed': True, 'same_site': True, 'same_scope': True},
+                                         'after': {'sites': 1, 'scopes': 1, 'scope_ended': True, 'closes': 1}},
+         'replay_first': {'replay': {'replayed': True, 'same_site': True, 'same_scope': True}, 'close_waited': True,
+                          'close_done_before_replay_commit': False, 'close': 'CLOSED',
+                          'after': {'sites': 1, 'scopes': 1, 'scope_ended': True, 'closes': 1}},
+         'race': [True, True, True, True, True],
+         'orphan_site_scopes': 0,
+         'sites_without_scope': 0}),
+    'hierarchy_recheck': _eq({'slow': {'refusal': '23514:effective_time_not_live', 'waited_over_5s': True, 'sites': 0, 'businesses': 0,
+                                       'receipts': 0, 'site_scopes_added': 0},
+         'fast': {'replayed': False, 'sites': 2, 'businesses': 1, 'receipts': 1, 'pairs': [{'scopes': 1, 'ok': True}, {'scopes': 1, 'ok': True}]},
+         'fixture_dropped': True}),
     'rollback': _eq({'hierarchy_fault_after_site': {'refusal': 'P0001:injected fault after site pair',
                                         'sites': 0,
                                         'scopes': 0,
@@ -4070,7 +4085,7 @@ register('site_writer_postgres', [], {
          'create_fault_on_scope': {'refusal': 'P0001:injected fault on the SITE scope', 'sites': 0},
          'after': 0,
          'sites_without_scope': 0}),
-    'audit': _eq({'chain_A': {'ok': True, 'first_broken_seq': None}, 'hierarchy_one_per_receipt': 0, 'hierarchy_receipts': 1}),
+    'audit': _eq({'chain_A': {'ok': True, 'first_broken_seq': None}, 'hierarchy_one_per_receipt': 0, 'hierarchy_receipts': 2}),
     'restore': _eq({'restore_equal': True, 'writers': 'api._create_native_site', 'pairs_without_scope': 0}),
 })
 

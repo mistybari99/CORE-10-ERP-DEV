@@ -20,6 +20,13 @@
 //                business: refused and nothing written.
 //   concurrency  same-key CreateSite race (one row, one replay); CreateSite racing ARCHIVE of its business (never both; no SITE scope
 //                outlives its BUSINESS scope); cross-route same code race.
+//   replay_close a CreateSite replay racing CloseSite of the same site (MC04 readback coverage note): CloseSite in flight first (the replay
+//                waits on its locks, then returns the original pair), the replay in flight first (CloseSite waits, then closes), and five
+//                concurrent rounds; the replay never writes, never refuses and always returns the original site and SITE scope ids (history,
+//                not the current state); one site and one SITE scope per key, the scope ended by the close, one CLOSE event.
+//   hierarchy_recheck  the 057 per-site live recheck (disclosed difference 2): a ProvisionBusinessHierarchy whose second site comes more than
+//                5 s after its effective_from refuses 23514 effective_time_not_live and writes nothing; a 1 s gap still provisions both sites
+//                (NON-NATIVE fixture: a test-only AFTER INSERT delay trigger on org.site, created and dropped by this section).
 //   rollback     a fault after the site pair inside ProvisionBusinessHierarchy, and a fault on the SITE scope insert inside CreateSite: no
 //                orphan site, scope, business, receipt or audit row.
 //   audit        one hierarchy audit record per receipt and an intact chain; manifest digest recomputes.
@@ -69,6 +76,12 @@ const createSite=(who,X,o,db=w)=>db`SELECT * FROM api.create_site(${S(who)},${X.
   ${o.at??live()}::timestamptz,${o.code},${o.key})`.then(r=>r[0]);
 const lifecycle=(who,X,o,db=w)=>db`SELECT * FROM api.transition_business_lifecycle(${S(who)},${X.T}::uuid,${X.R}::uuid,${o.business}::uuid,${o.transition},
   ${live()}::timestamptz,'synthetic reason',${fx.review.artifact}::uuid,${[fx.recon.artifact]}::uuid[],${o.expected}::bigint,${key('lc')})`.then(r=>r[0]);
+const closeSite=(who,X,o,db=w)=>db`SELECT * FROM api.close_site(${S(who)},${X.T}::uuid,${X.R}::uuid,${o.site}::uuid,${o.at??live()}::timestamptz,'Synthetic close',
+  ${fx.review.artifact}::uuid,${[fx.recon.artifact]}::uuid[],${o.expected??0}::int,${o.key??key('close')})`.then(r=>r[0]);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// a backend of this suite's login role is waiting on a lock (heavyweight or advisory), polled for up to 10 s
+const lockWait=async()=>{for(let i=0;i<100;i++){const [r]=await admin`SELECT count(*)::int n FROM pg_stat_activity WHERE usename=${W} AND wait_event_type='Lock'`;
+  if(r.n>0)return true;await sleep(100);}return false;};
 const preflight=(who,X,req,db=w)=>db`SELECT * FROM api.preflight_business_hierarchy(${S(who)},${X.T}::uuid,${X.R}::uuid,${db.json(req)}::jsonb)`.then(r=>r[0]);
 const hierarchy=(who,X,req,db=w)=>db`SELECT * FROM api.provision_business_hierarchy(${S(who)},${X.T}::uuid,${X.R}::uuid,${db.json(req)}::jsonb)`.then(r=>r[0]);
 const bversion=async b=>(await admin`SELECT version FROM org.business WHERE id=${b}`)[0].version;
@@ -97,7 +110,7 @@ try {
 await seedPlan(admin,P,PLAN);
 A=await world(admin,P,PLAN,'sw-a',['owner','cust','staff']);
 B=await world(admin,P,PLAN,'sw-b',['bowner']);
-for(const a of ['ProvisionLegalEntity','ProvisionBusiness','CreateSite','ProvisionBusinessHierarchy','TransitionBusinessLifecycle']){
+for(const a of ['ProvisionLegalEntity','ProvisionBusiness','CreateSite','ProvisionBusinessHierarchy','TransitionBusinessLifecycle','CloseSite']){
   await A.grant('owner',a);await B.grant('bowner',a);}
 await A.grant('cust','CreateSite');
 // N-2
@@ -110,7 +123,7 @@ for(const t of ['review','recon','legal'])fx[t]=await fA.seedEvidence(A.T,A.R,ol
 fx.legalB=await fA.seedEvidence(B.T,B.R,old,{key:'sw-legalb-'+run,body:JSON.stringify({sw:'legalb',run})});
 ENT=(await entity('owner',A,{key:key('le'),evidence:fx.legal.artifact})).entity_id;
 ENTB=(await entity('bowner',B,{key:key('le'),evidence:fx.legalB.artifact})).entity_id;
-for(const t of ['main','race','paused','archived','arch_race','bounded'])biz[t]=(await business('owner',A,{entity:ENT,key:key('b-'+t),name:'Synthetic '+t})).business_id;
+for(const t of ['main','race','paused','archived','arch_race','bounded','rc'])biz[t]=(await business('owner',A,{entity:ENT,key:key('b-'+t),name:'Synthetic '+t})).business_id;
 biz.b=(await business('bowner',B,{entity:ENTB,key:key('b-b')})).business_id;
 
 // ================================================================= census =================================================================
@@ -308,6 +321,70 @@ await section('concurrency',async c=>{
   c.sites_without_scope=await sitesWithoutScope();
 });
 
+// ================================================================= replay_close ===========================================================
+await section('replay_close',async q=>{
+  const fresh=async t=>{const o={business:biz.rc,code:`RC-${t}-${run}`,key:key('site'),at:live()};const r=await createSite('owner',A,o);
+    await sleep(80);   // a lifecycle event never takes effect before the site was created (org.site_lifecycle_contiguous)
+    return {o,site:r.site_id,scope:r.site_scope_id};};
+  const same=(x,r)=>({replayed:r?.replayed===true,same_site:r?.site_id===x.site,same_scope:r?.site_scope_id===x.scope});
+  const state=async x=>(await admin`SELECT (SELECT count(*) FROM org.site WHERE tenant_id=${A.T} AND idempotency_key=${x.o.key})::int sites,
+      (SELECT count(*) FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE' AND site_id=${x.site})::int scopes,
+      (SELECT valid_to IS NOT NULL FROM iam.scope_registry WHERE id=${x.scope}) scope_ended,
+      (SELECT count(*) FROM org.site_lifecycle WHERE tenant_id=${A.T} AND site_id=${x.site} AND kind='CLOSE')::int closes`)[0];
+  // CloseSite in flight first: its transaction stays open (exclusive authority barrier, lifecycle and per-business locks, the ended SITE scope);
+  // the replay of the original CreateSite waits, then returns the original pair
+  {const x=await fresh('cf');let done=false,rep;
+    const out=await w3.begin(async tx=>{const c=await closeSite('owner',A,{site:x.site},tx);
+      rep=createSite('owner',A,x.o,w2).then(r=>{done=true;return r;},e=>{done=true;return {error:code(e)};});
+      const waited=await lockWait();return {close:c.state,replay_waited:waited,replay_done_before_close_commit:done};});
+    const r=await rep;q.close_first={...out,replay:r?.error??same(x,r),after:await state(x)};}
+  // the replay in flight first: its transaction stays open; CloseSite waits, then closes
+  {const x=await fresh('rf');let done=false,cl;
+    const out=await w2.begin(async tx=>{const r=await createSite('owner',A,x.o,tx);
+      cl=closeSite('owner',A,{site:x.site},w3).then(c=>{done=true;return c.state;},e=>{done=true;return code(e);});
+      const waited=await lockWait();return {replay:same(x,r),close_waited:waited,close_done_before_replay_commit:done};});
+    q.replay_first={...out,close:await cl,after:await state(x)};}
+  // started together, five rounds on fresh sites; afterwards the replay still returns the original pair
+  q.race=[];
+  for(let i=0;i<5;i++){
+    const x=await fresh('r'+i);
+    const out=await settle([createSite('owner',A,x.o,w2),closeSite('owner',A,{site:x.site},w3)]);
+    const again=same(x,await createSite('owner',A,x.o));const s=await state(x);
+    q.race.push(out.join()==='OK,REPLAYED'&&again.replayed&&again.same_site&&again.same_scope&&s.sites===1&&s.scopes===1&&s.scope_ended===true&&s.closes===1);
+  }
+  q.orphan_site_scopes=await orphanScopes();
+  q.sites_without_scope=await sitesWithoutScope();
+});
+
+// ================================================================= hierarchy_recheck ======================================================
+await section('hierarchy_recheck',async v=>{
+  // NON-NATIVE fixture: a test-only AFTER INSERT trigger on org.site delays each matching site insert; dropped below whatever happens
+  const FX='sw_fx_'+run;
+  await admin.unsafe(`CREATE SCHEMA ${FX}`);
+  try{
+    await admin.unsafe(`CREATE FUNCTION ${FX}.delay() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(TG_ARGV[0]::float8); RETURN NULL; END $$`);
+    await admin.unsafe(`CREATE TRIGGER ${FX}_slow AFTER INSERT ON org.site FOR EACH ROW WHEN (NEW.site_code LIKE 'HR-S-%-${run}') EXECUTE FUNCTION ${FX}.delay('6')`);
+    await admin.unsafe(`CREATE TRIGGER ${FX}_fast AFTER INSERT ON org.site FOR EACH ROW WHEN (NEW.site_code LIKE 'HR-F-%-${run}') EXECUTE FUNCTION ${FX}.delay('1')`);
+    const two=p=>[{site_code:`HR-${p}-1-${run}`,site_name:'Recheck One',site_kind:'SHOP',locations:[]},{site_code:`HR-${p}-2-${run}`,site_name:'Recheck Two',site_kind:'SHOP',locations:[]}];
+    const scopesBefore=(await admin`SELECT count(*)::int n FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE'`)[0].n;
+    const written=async(p,sk)=>(await admin`SELECT (SELECT count(*) FROM org.site WHERE site_code LIKE ${'HR-'+p+'-%-'+run})::int sites,
+        (SELECT count(*) FROM org.business WHERE setup_key LIKE ${sk+':%'})::int businesses,
+        (SELECT count(*) FROM org.hierarchy_setup_receipt WHERE setup_key=${sk})::int receipts`)[0];
+    // the second site's insert comes 6 s after the effective time: refused, nothing written
+    const slow=await withDigest(H({key:'sw-hrs-'+run,bkey:'hrs',sites:two('S')}));
+    const t0=Date.now();
+    v.slow={refusal:await refusal(()=>hierarchy('owner',A,slow)),waited_over_5s:Date.now()-t0>5000,...await written('S','sw-hrs-'+run)};
+    v.slow.site_scopes_added=(await admin`SELECT count(*)::int n FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE'`)[0].n-scopesBefore;
+    // control: a 1 s gap per site stays inside the 5 s window, both sites are provisioned
+    const fast=await withDigest(H({key:'sw-hrf-'+run,bkey:'hrf',sites:two('F')}));
+    const r=await hierarchy('owner',A,fast);
+    v.fast={replayed:r.replayed,...await written('F','sw-hrf-'+run),pairs:await pairs(r.site_ids)};
+  }finally{
+    await admin.unsafe(`DROP SCHEMA ${FX} CASCADE`);
+  }
+  v.fixture_dropped=(await admin`SELECT count(*)::int n FROM pg_trigger WHERE tgname LIKE ${'sw_fx_%'}`)[0].n===0;
+});
+
 // ================================================================= rollback ===============================================================
 await section('rollback',async r=>{
   const req=await withDigest(H({key:'sw-rb-'+run,bkey:'rb',sites:[{site_code:'R-1-'+run,site_name:'Rollback',site_kind:'SHOP',locations:[{location_code:'R-ROOM',location_kind:'STORE_ROOM'}]}]}));
@@ -391,9 +468,17 @@ const EXPECTED={
     earlier_transaction_decision:{refusal:'42501:site_writer_authority_not_current',written:0},
     repeatable_read:{refusal:RC,written:0}},
   concurrency:{same_key:['OK','REPLAYED'],same_key_rows:1,archive_race:[true,true,true,true,true],orphan_site_scopes:0,sites_without_scope:0},
+  replay_close:{
+    close_first:{close:'CLOSED',replay_waited:true,replay_done_before_close_commit:false,replay:{replayed:true,same_site:true,same_scope:true},
+      after:{sites:1,scopes:1,scope_ended:true,closes:1}},
+    replay_first:{replay:{replayed:true,same_site:true,same_scope:true},close_waited:true,close_done_before_replay_commit:false,close:'CLOSED',
+      after:{sites:1,scopes:1,scope_ended:true,closes:1}},
+    race:[true,true,true,true,true],orphan_site_scopes:0,sites_without_scope:0},
+  hierarchy_recheck:{slow:{refusal:'23514:effective_time_not_live',waited_over_5s:true,sites:0,businesses:0,receipts:0,site_scopes_added:0},
+    fast:{replayed:false,sites:2,businesses:1,receipts:1,pairs:[{scopes:1,ok:true},{scopes:1,ok:true}]},fixture_dropped:true},
   rollback:{hierarchy_fault_after_site:{refusal:'P0001:injected fault after site pair',sites:0,scopes:0,businesses:0,receipts:0,audit_unchanged:true},
     create_fault_on_scope:{refusal:'P0001:injected fault on the SITE scope',sites:0},after:0,sites_without_scope:0},
-  audit:{chain_A:{ok:true,first_broken_seq:null},hierarchy_one_per_receipt:0,hierarchy_receipts:1}};
+  audit:{chain_A:{ok:true,first_broken_seq:null},hierarchy_one_per_receipt:0,hierarchy_receipts:2}};
 const diff=(x,y,path,out)=>{
   if(y===null)return out;   // recorded, not pinned here (pinned by tools/b02_gates.py where stable)
   if(x!==null&&y!==null&&typeof x==='object'&&typeof y==='object'&&Array.isArray(x)===Array.isArray(y)){

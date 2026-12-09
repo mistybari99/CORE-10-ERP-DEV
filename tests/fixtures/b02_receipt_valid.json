@@ -9117,6 +9117,76 @@
      "orphan_site_scopes": 0,
      "sites_without_scope": 0
    },
+   "replay_close": {
+     "close_first": {
+       "close": "CLOSED",
+       "replay_waited": true,
+       "replay_done_before_close_commit": false,
+       "replay": {
+         "replayed": true,
+         "same_site": true,
+         "same_scope": true
+       },
+       "after": {
+         "sites": 1,
+         "scopes": 1,
+         "scope_ended": true,
+         "closes": 1
+       }
+     },
+     "replay_first": {
+       "replay": {
+         "replayed": true,
+         "same_site": true,
+         "same_scope": true
+       },
+       "close_waited": true,
+       "close_done_before_replay_commit": false,
+       "close": "CLOSED",
+       "after": {
+         "sites": 1,
+         "scopes": 1,
+         "scope_ended": true,
+         "closes": 1
+       }
+     },
+     "race": [
+       true,
+       true,
+       true,
+       true,
+       true
+     ],
+     "orphan_site_scopes": 0,
+     "sites_without_scope": 0
+   },
+   "hierarchy_recheck": {
+     "slow": {
+       "refusal": "23514:effective_time_not_live",
+       "waited_over_5s": true,
+       "sites": 0,
+       "businesses": 0,
+       "receipts": 0,
+       "site_scopes_added": 0
+     },
+     "fast": {
+       "replayed": false,
+       "sites": 2,
+       "businesses": 1,
+       "receipts": 1,
+       "pairs": [
+         {
+           "scopes": 1,
+           "ok": true
+         },
+         {
+           "scopes": 1,
+           "ok": true
+         }
+       ]
+     },
+     "fixture_dropped": true
+   },
    "rollback": {
      "hierarchy_fault_after_site": {
        "refusal": "P0001:injected fault after site pair",
@@ -9139,7 +9209,7 @@
        "first_broken_seq": null
      },
      "hierarchy_one_per_receipt": 0,
-     "hierarchy_receipts": 1
+     "hierarchy_receipts": 2
    },
    "restore": {
      "restore_equal": true,
