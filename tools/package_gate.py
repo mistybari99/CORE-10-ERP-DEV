@@ -37,7 +37,10 @@ ADMISSION <pkg> fails when (Owner items 1-7):
      is a tool error, so no record is skipped;
   A5 the exit-gate parts, the DoD clauses or the command test list are not prepared in advance (a test list is a non-empty list of
      real names: no placeholder, no empty or one-letter name);
-  A6 there is no Owner approval Decision ID (C10-DEC-nnnn);
+  A6 there is no Owner approval Decision ID: a C10-DEC-nnnn ID, or exactly a registered Owner standing decision ID (STANDING_DECISIONS)
+     whose standing record is unaltered at the current commit (digest of its owner_verbatim text and of the whole record) and that the
+     admission's owner_decision_verification binds: decision_id the same ID, verified_by "MC04", ruling a Drive file link
+     (https://drive.google.com/file/d/<id>/view), scope exactly "<pkg> synthetic package admission";
   A7 a mandatory rule is not ON (security, tenant isolation, truthful accounting, synthetic only, external connections off, no unauthorized
      schedule), or a product file at the current commit declares a schedule (judged by file kind: workflow YAML, SQL code outside
      comments, JS/TS/Python/shell code, YAML/JSON/TOML config) that no Owner decision authorizes.
@@ -64,7 +67,9 @@ and a carried record's due point is the first package its "needed_before" names,
 
 RECORD SHAPE (governance/<pkg>.json; nothing here creates it):
   "package_gate": {
-    "admission": {"owner_decision_id": "C10-DEC-nnnn",
+    "admission": {"owner_decision_id": "C10-DEC-nnnn" or a registered standing ID,
+                  "owner_decision_verification": {"decision_id": "<the standing ID>", "verified_by": "MC04",
+                                                  "ruling": "https://drive.google.com/file/d/<id>/view", "scope": "<pkg> synthetic package admission"},
                   "earlier_table_decisions": {"<schema.table>": <decision>},
                   "forward_fk_dispositions": {"<src.table>.<cols>-><target.table>": <decision>},
                   "carried_records": {"<record key>": <decision>},
@@ -101,6 +106,19 @@ from pathlib import Path
 PACKAGES = ['B%02d' % i for i in range(13)]
 ORDER = {p: i for i, p in enumerate(PACKAGES)}
 DECISION_ID = re.compile(r'C10-DEC-\d{4}')
+# A6 only (MC04 B02 exit ruling 2026-12-08, Part C A6): an Owner STANDING decision is accepted as the admission Decision ID only when it is
+# one of these exact IDs, its standing record is present unaltered (sha256 of the UTF-8 owner_verbatim text, whose first 12 hex digits end
+# the ID; and sha256 of the whole record as canonical JSON, sort_keys, no spaces, so the Lead's written application of the instruction is
+# bound too) and the admission carries an MC04 verification bound to that ID and to this package's synthetic admission scope. Nothing else
+# changes: legacy C10-DEC-nnnn IDs are accepted as before; record decision_id fields and schedule authorization (A7) take C10-DEC-nnnn only.
+STANDING_DECISIONS = {
+    'C10-OWNER-STANDING-2026-12-08-70361b8e188f': {
+        'file': 'governance/B02.json', 'path': ('foundation_closure_register', 'owner_standing_instruction_2026_12_08'),
+        'owner_verbatim_sha256': '70361b8e188f2b995872e9fe372153c0dbc0b346cea9ae03d18388f5e11d74cd',
+        'record_sha256': '97dcdf4bf7ad5e89435124537118318eed3da100ce01d8fce06798f408d456e0'}}
+STANDING_ID = re.compile(r'C10-OWNER-STANDING-(\d{4}-\d{2}-\d{2})-([0-9a-f]{12})')
+MC04_RULING = re.compile(r'https://drive\.google\.com/file/d/(?=[A-Za-z0-9_-]*[A-Za-z0-9][A-Za-z0-9_-]*[A-Za-z0-9])[A-Za-z0-9_-]{20,}/view')
+# The gate checks the link's form, not that the Drive file is MC04's ruling: as with a C10-DEC ID, MC04's own readback is the check.
 COMMIT = re.compile(r'[0-9a-f]{40}')
 MANDATORY_CONTROLS = {
     'SECURITY': 'security (নিরাপত্তা)',
@@ -881,6 +899,48 @@ def decided(v):
     return None
 
 
+def record_digest(rec):
+    return hashlib.sha256(json.dumps(rec, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode('utf-8')).hexdigest()
+
+
+def standing_decision_findings(oid, pkg, req, repo):
+    """A6 for an Owner standing decision ID: registered exactly, standing record unaltered at the current commit, MC04 verification bound."""
+    reg = STANDING_DECISIONS.get(oid)
+    if reg is None:
+        return ['%s is not a registered Owner standing decision' % oid]
+    if STANDING_ID.fullmatch(oid).group(2) != reg['owner_verbatim_sha256'][:12]:
+        return ['%s does not end with the first 12 hex digits of its standing record digest' % oid]
+    f = []
+    text = repo.read(reg['file'])
+    rec = None
+    if text is not None:
+        try:
+            rec = section(json.loads(text), *reg['path'])
+        except ValueError:
+            rec = None
+    verbatim = rec.get('owner_verbatim') if isinstance(rec, dict) else None
+    if not isinstance(verbatim, str):
+        f.append('standing record %s#%s is absent' % (reg['file'], '.'.join(reg['path'])))
+    elif hashlib.sha256(verbatim.encode('utf-8')).hexdigest() != reg['owner_verbatim_sha256']:
+        f.append('standing record %s#%s is altered (owner_verbatim digest differs)' % (reg['file'], '.'.join(reg['path'])))
+    elif record_digest(rec) != reg['record_sha256']:
+        f.append('standing record %s#%s is altered (record digest differs)' % (reg['file'], '.'.join(reg['path'])))
+    v = req.get('owner_decision_verification')
+    scope = '%s synthetic package admission' % pkg
+    if not isinstance(v, dict):
+        f.append('no MC04 verification of the standing decision (owner_decision_verification)')
+    else:
+        if v.get('decision_id') != oid:
+            f.append('the MC04 verification is not bound to %s' % oid)
+        if v.get('verified_by') != 'MC04':
+            f.append('the standing decision is not verified by MC04')
+        if not (isinstance(v.get('ruling'), str) and MC04_RULING.fullmatch(v['ruling'])):
+            f.append('the MC04 verification has no ruling link (https://drive.google.com/file/d/<id>/view)')
+        if v.get('scope') != scope:
+            f.append('the MC04 verification scope is not exactly %r' % scope)
+    return f
+
+
 def first_package(text):
     """The first package a due point names (any case). A due point that names none is due now (B00): it is never skipped."""
     m = re.search(r'(?<![A-Za-z0-9])B(0\d|1[0-2])(?!\d)', text or '', re.I)
@@ -1085,8 +1145,15 @@ def _admission(pkg, master, repo):
                         exit_gate_parts=len(gate_parts(pkg, P['exit_gate'])), dod_clauses=len(master['dod_ids']), commands=len(P['actions'])))
 
     oid = req.get('owner_decision_id')
-    checks.append(check('A6', 'Owner approval Decision ID', absent + ([] if isinstance(oid, str) and DECISION_ID.fullmatch(oid) else
-                                                                     ['no Owner approval Decision ID (C10-DEC-nnnn)'] if req else [])))
+    if not req:
+        f = []
+    elif isinstance(oid, str) and DECISION_ID.fullmatch(oid):
+        f = []
+    elif isinstance(oid, str) and STANDING_ID.fullmatch(oid):
+        f = standing_decision_findings(oid, pkg, req, repo)
+    else:
+        f = ['no Owner approval Decision ID (C10-DEC-nnnn, or a registered Owner standing decision)']
+    checks.append(check('A6', 'Owner approval Decision ID', absent + f))
 
     f = []
     mc = req.get('mandatory_controls') or {}
@@ -1389,6 +1456,55 @@ def self_test():
     case('A5 command without a test list', 'admission', 'B03', lambda m, d: adm(d)['command_tests'].__setitem__('DoB', []), (B, ['A5']))
     case('A6 no Owner decision id', 'admission', 'B03', lambda m, d: adm(d).pop('owner_decision_id'), (B, ['A6']))
     case('A6 malformed decision id', 'admission', 'B03', lambda m, d: adm(d).__setitem__('owner_decision_id', 'C10-DEC-12'), (B, ['A6']))
+    # A6 standing decision (MC04 B02 exit ruling Part C A6). A synthetic standing entry is registered for these cases only.
+    std_txt = 'synthetic standing instruction text'
+    std_sha = hashlib.sha256(std_txt.encode('utf-8')).hexdigest()
+    std_id = 'C10-OWNER-STANDING-2000-01-01-' + std_sha[:12]
+    std_ruling = 'https://drive.google.com/file/d/' + 'M' * 33 + '/view'
+
+    std_rec = {'owner_verbatim': std_txt, 'application': ['synthetic application']}
+
+    def standing(d, oid=std_id, text=std_txt, verification=True, scope='B03 synthetic package admission', vid=None, by='MC04', ruling=std_ruling):
+        d['governance/B02.json']['foundation_closure_register'] = {'standing_test': dict(std_rec, owner_verbatim=text)}
+        adm(d)['owner_decision_id'] = oid
+        if verification:
+            adm(d)['owner_decision_verification'] = {'decision_id': vid or oid, 'verified_by': by, 'ruling': ruling, 'scope': scope}
+
+    STANDING_DECISIONS[std_id] = {'file': 'governance/B02.json', 'path': ('foundation_closure_register', 'standing_test'), 'owner_verbatim_sha256': std_sha,
+                                  'record_sha256': record_digest(std_rec)}
+    try:
+        case('A6 standing decision: exact ID, verified record, MC04 binding', 'admission', 'B03', lambda m, d: standing(d), (P, []))
+        case('A6 standing decision: unregistered ID of the standing form', 'admission', 'B03',
+             lambda m, d: standing(d, oid='C10-OWNER-STANDING-2000-01-01-' + 'f' * 12), (B, ['A6']))
+        case('A6 standing decision: registered ID, other date', 'admission', 'B03',
+             lambda m, d: standing(d, oid='C10-OWNER-STANDING-2000-01-02-' + std_sha[:12]), (B, ['A6']))
+        case('A6 standing decision: record altered', 'admission', 'B03', lambda m, d: standing(d, text=std_txt + '.'), (B, ['A6']))
+        case('A6 standing decision: written application altered (owner text unchanged)', 'admission', 'B03',
+             lambda m, d: (standing(d), d['governance/B02.json']['foundation_closure_register']['standing_test'].__setitem__('application', ['widened'])), (B, ['A6']))
+        case('A6 standing decision: placeholder ruling link', 'admission', 'B03',
+             lambda m, d: standing(d, ruling='https://drive.google.com/file/d/' + '_' * 33 + '/view'), (B, ['A6']))
+        case('A6 standing decision: record absent', 'admission', 'B03',
+             lambda m, d: (standing(d), d['governance/B02.json'].pop('foundation_closure_register')), (B, ['A6']))
+        case('A6 standing decision: no MC04 verification', 'admission', 'B03', lambda m, d: standing(d, verification=False), (B, ['A6']))
+        case('A6 standing decision: verification for another ID', 'admission', 'B03',
+             lambda m, d: standing(d, vid='C10-OWNER-STANDING-2000-01-01-' + 'e' * 12), (B, ['A6']))
+        case('A6 standing decision: verification not by MC04', 'admission', 'B03', lambda m, d: standing(d, by='Lead'), (B, ['A6']))
+        case('A6 standing decision: verification without a ruling link', 'admission', 'B03', lambda m, d: standing(d, ruling='TBD'), (B, ['A6']))
+        case('A6 standing decision: scope altered', 'admission', 'B03', lambda m, d: standing(d, scope='B03 package admission'), (B, ['A6']))
+        case('A6 standing decision: scope of another package', 'admission', 'B03', lambda m, d: standing(d, scope='B04 synthetic package admission'), (B, ['A6']))
+        case('A6 legacy ID still passes with a standing verification present', 'admission', 'B03',
+             lambda m, d: (standing(d), adm(d).__setitem__('owner_decision_id', 'C10-DEC-0099')), (P, []))
+        case('A7 a schedule authorized by a standing ID is still refused', 'admission', 'B03',
+             lambda m, d: (standing(d), d.__setitem__('.github/workflows/ci.yml', 'on:\n  schedule:\n'),
+                           adm(d).__setitem__('authorized_schedules', {'.github/workflows/ci.yml': std_id})), (B, ['A7']))
+        case('E3 a record decision_id that is a standing ID is still refused', 'exit', 'B02',
+             lambda m, d: ext(d)['held_reentry']['writers'].__setitem__('decision_id', std_id), (B, ['E3']))
+    finally:
+        STANDING_DECISIONS.pop(std_id, None)
+    for sid, reg in STANDING_DECISIONS.items():
+        mt = STANDING_ID.fullmatch(sid)
+        cases.append(('A6 registry: %s is a standing ID ending with its record digest prefix' % sid,
+                      bool(mt) and mt.group(2) == reg['owner_verbatim_sha256'][:12] and len(reg.get('record_sha256', '')) == 64, None, None))
     case('A7 mandatory rule OFF', 'admission', 'B03', lambda m, d: adm(d)['mandatory_controls'].__setitem__('SYNTHETIC_ONLY', 'OFF'), (B, ['A7']))
     case('A7 mandatory rule missing', 'admission', 'B03', lambda m, d: adm(d)['mandatory_controls'].pop('TENANT_ISOLATION'), (B, ['A7']))
     case('A7 unauthorized schedule', 'admission', 'B03', lambda m, d: d.__setitem__('.github/workflows/ci.yml', 'on:\n  schedule:\n    - cron: "0 0 * * *"\n'), (B, ['A7']))
