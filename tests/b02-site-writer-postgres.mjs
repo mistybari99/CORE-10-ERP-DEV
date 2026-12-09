@@ -96,6 +96,11 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 // a backend of this suite's login role is waiting on a lock (heavyweight or advisory), polled for up to 10 s
 const lockWait=async()=>{for(let i=0;i<100;i++){const [r]=await admin`SELECT count(*)::int n FROM pg_stat_activity WHERE usename=${W} AND wait_event_type='Lock' AND wait_event='advisory'`;
   if(r.n>0)return true;await sleep(100);}return false;};
+// a backend of this suite's login role is waiting, not granted, on exactly the tenant authority barrier (pol.take_authority_barrier's key)
+const barrierWait=async T=>{for(let i=0;i<100;i++){const [r]=await admin`WITH k AS (SELECT hashtextextended('authority|'||lower(${T}::text),0) v)
+    SELECT count(*)::int n FROM pg_locks l JOIN pg_stat_activity a ON a.pid=l.pid,k WHERE a.usename=${W} AND l.locktype='advisory' AND NOT l.granted
+      AND l.objsubid=1 AND l.classid::bigint=((k.v>>32)&4294967295) AND l.objid::bigint=(k.v&4294967295)`;
+  if(r.n>0)return true;await sleep(100);}return false;};
 const preflight=(who,X,req,db=w)=>db`SELECT * FROM api.preflight_business_hierarchy(${S(who)},${X.T}::uuid,${X.R}::uuid,${db.json(req)}::jsonb)`.then(r=>r[0]);
 const hierarchy=(who,X,req,db=w)=>db`SELECT * FROM api.provision_business_hierarchy(${S(who)},${X.T}::uuid,${X.R}::uuid,${db.json(req)}::jsonb)`.then(r=>r[0]);
 const bversion=async b=>(await admin`SELECT version FROM org.business WHERE id=${b}`)[0].version;
@@ -467,7 +472,7 @@ await section('audit',async a=>{
   a.chain_A=(await admin`SELECT ok, first_broken_seq FROM aud.verify_audit_chain(${A.T}::uuid)`)[0];
   a.hierarchy_one_per_receipt=(await admin`SELECT count(*)::int n FROM org.hierarchy_setup_receipt h WHERE h.tenant_id=${A.T}
     AND (SELECT count(*) FROM aud.audit_record x WHERE x.tenant_id=h.tenant_id AND x.occurrence_id=h.occurrence_id)<>1`)[0].n;
-  a.hierarchy_receipts=(await admin`SELECT count(*)::int n FROM org.hierarchy_setup_receipt WHERE tenant_id=${A.T} AND setup_key IN (${'sw-h-'+run},${'sw-hrf-'+run})`)[0].n;
+  a.hierarchy_receipts=(await admin`SELECT count(*)::int n FROM org.hierarchy_setup_receipt WHERE tenant_id=${A.T} AND setup_key IN (${'sw-h-'+run},${'sw-hrf-'+run},${'sw-hrs-'+run})`)[0].n;
 });
 
 // ================================================================= replay_close_routed ====================================================
@@ -475,7 +480,7 @@ await section('audit',async a=>{
 // ES256 subject trust key (N-4, as the scoped-authority suite does), after which every writer needs a bound subject.
 await section('replay_close_routed',async q=>{
   const custGrant=CUST_GRANT;
-  await A.grant('owner','RevokeAuthority');
+  await A.grant('owner','RevokeAuthority');await A.grant('owner','ResumeSite');
   {const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'P-256'});const j=publicKey.export({format:'jwk'});
     await admin`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y) VALUES (${ISS},${AUD},${KID},'ES256',${Buffer.from(j.x,'base64url')},${Buffer.from(j.y,'base64url')})`;
     signKey=await importJWK({...privateKey.export({format:'jwk'}),alg:'ES256'},'ES256');}
@@ -511,14 +516,14 @@ await section('replay_close_routed',async q=>{
   {const x=await fresh('cf'),at=live(),t0=await totals();let done=false,rep;
     const out=await as('owner',async tx=>{const c=await closeIn(tx,'owner',{site:x.site,at,key:x.close});
       rep=cmdCreate('owner',x.o,w2).then(r=>{done=true;return r;},e=>{done=true;return {error:code(e)};});
-      const waited=await lockWait();return {close:c.state,replay_waited:waited,replay_done_before_close_commit:done};},w3);
+      const waited=await barrierWait(A.T);return {close:c.state,replay_waited:waited,replay_done_before_close_commit:done};},w3);
     const r=await rep;q.close_first={...out,replay:r?.error??same(x,r),after:await state(x,at),delta:delta(t0,await totals())};}
   // (2) the replay in flight first (its transaction holds the barrier shared); CloseSite waits for it exclusively, then closes
   {const x=await fresh('rf'),at=live(),t0=await totals();let done=false,cl;
     const out=await as('owner',async tx=>{const r=(await tx`SELECT * FROM api.command_create_site(${S('owner')},${A.T}::uuid,${A.R}::uuid,${x.o.business}::uuid,
         'Synthetic Site','SHOP',${x.o.at}::timestamptz,${x.o.code},${x.o.key})`)[0];
       cl=cmdClose('owner',{site:x.site,at,key:x.close},w3).then(c=>{done=true;return c.state;},e=>{done=true;return code(e);});
-      const waited=await lockWait();return {replay:same(x,r),close_waited:waited,close_done_before_replay_commit:done};},w2);
+      const waited=await barrierWait(A.T);return {replay:same(x,r),close_waited:waited,close_done_before_replay_commit:done};},w2);
     q.replay_first={...out,close:await cl,after:await state(x,at),delta:delta(t0,await totals())};
     // after the close: the replay still returns only the original identity (history, not a current ACTIVE site) and writes nothing;
     // a changed payload under the same key is refused; the closed site cannot be closed again (no reopen, no second effect)
@@ -526,12 +531,19 @@ await section('replay_close_routed',async q=>{
     q.after_close={replay:same(x,await cmdCreate('owner',x.o)),
       changed_payload:await refusal(()=>cmdCreate('owner',{...x.o,name:'Synthetic Site Changed'})),
       close_again:await refusal(()=>cmdClose('owner',{site:x.site,expected:1,key:key('rclose')})),
+      reopen:await refusal(()=>as('owner',tx=>tx`SELECT * FROM api.command_resume_site(${S('owner')},${A.T}::uuid,${A.R}::uuid,${x.site}::uuid,${live()}::timestamptz,
+        ${[fx.recon.artifact]}::uuid[],${fx.review.artifact}::uuid,1,${key('rresume')})`)),
       state:await state(x,at),delta:delta(t1,await totals())};}
-  // (3) revoked actor: cust creates a site, owner closes it, owner revokes cust's CreateSite grant; cust's replay of its own key is refused
+  // (3) revoked actor: cust creates a site, owner closes it; cust's replay of its own key returns the original (positive control); owner revokes
+  // cust's CreateSite grant and the same replay is refused; after a fresh grant (restoration) the replay again returns only the original identity
   {const x=await fresh('rv','cust');await cmdClose('owner',{site:x.site,key:x.close});
+    const t0=await totals(),before=same(x,await cmdCreate('cust',x.o)),tb=await totals();
     const rv=await as('owner',tx=>tx`SELECT * FROM api.revoke_authority(${S('owner')},${A.T}::uuid,${custGrant}::uuid,'synthetic revocation',${key('rrev')})`.then(r=>r[0]));
-    const t1=await totals();
-    q.revoked_actor={revoked:!!rv,replay:await refusal(()=>cmdCreate('cust',x.o)),delta:delta(t1,await totals()),
+    const t1=await totals(),replay=await refusal(()=>cmdCreate('cust',x.o)),t2=await totals();
+    await sleep(50);await A.grant('cust','CreateSite',{from:new Date()});await sleep(50);
+    const restored=await cmdCreate('cust',x.o).then(r=>same(x,r),e=>code(e)),t3=await totals();
+    q.revoked_actor={before_revocation:before,before_delta:delta(t0,tb),revoked:!!rv,replay,delta:delta(t1,t2),
+      restored,restored_delta:delta(t2,t3),
       original_kept:(await admin`SELECT count(*)::int n FROM org.site WHERE id=${x.site} AND idempotency_key=${x.o.key}`)[0].n};}
   q.orphan_site_scopes=await orphanScopes();
   q.sites_without_scope=await sitesWithoutScope();
@@ -599,7 +611,7 @@ const EXPECTED={
       replay:{replayed:true,same_receipt:true,same_digest:true,same_sites:true,same_locations:true}},fixture_dropped:true},
   rollback:{hierarchy_fault_after_site:{refusal:'P0001:injected fault after site pair',sites:0,scopes:0,businesses:0,receipts:0,audit_unchanged:true},
     create_fault_on_scope:{refusal:'P0001:injected fault on the SITE scope',sites:0},after:0,sites_without_scope:0},
-  audit:{chain_A:{ok:true,first_broken_seq:null},hierarchy_one_per_receipt:0,hierarchy_receipts:2},
+  audit:{chain_A:{ok:true,first_broken_seq:null},hierarchy_one_per_receipt:0,hierarchy_receipts:3},
   replay_close_routed:(()=>{
     const same={replayed:true,same_site:true,same_scope:true,same_receipt:true,same_audit:true};
     const after={sites:1,scopes:1,original_scope:true,scope_ends_at_close:true,events:1,closes:1,close_receipts:1,close_audit:1,create_receipts:1,current_state:'CLOSED'};
@@ -608,8 +620,8 @@ const EXPECTED={
     return {close_first:{close:'CLOSED',replay_waited:true,replay_done_before_close_commit:false,replay:same,after,delta:closeOnce},
       replay_first:{replay:same,close_waited:true,close_done_before_replay_commit:false,close:'CLOSED',after,delta:closeOnce},
       after_close:{replay:same,changed_payload:'23505:idempotency_key_reused_with_different_payload',close_again:'23514:site_state_does_not_allow_close',
-        state:after,delta:none},
-      revoked_actor:{revoked:true,replay:'42501:authority held',delta:none,original_kept:1},orphan_site_scopes:0,sites_without_scope:0};})()};
+        reopen:'23514:site_state_does_not_allow_resume',state:after,delta:none},
+      revoked_actor:{before_revocation:same,before_delta:none,revoked:true,replay:'42501:authority held',delta:none,restored:same,restored_delta:none,original_kept:1},orphan_site_scopes:0,sites_without_scope:0};})()};
 const diff=(x,y,path,out)=>{
   if(y===null)return out;   // recorded, not pinned here (pinned by tools/b02_gates.py where stable)
   if(x!==null&&y!==null&&typeof x==='object'&&typeof y==='object'&&Array.isArray(x)===Array.isArray(y)){
