@@ -434,9 +434,6 @@
     "Downstream B03–B12 package gates"
   ],
   "next_ready_task": "B02 exit receipt (package_gate.exit_receipt, commit 8622825; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f): MC04 bounded readback 2 MET (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view); B02 is EXITED when this receipt PR merges after its review, gate PASS and exact-head CI. Next: the C017 hardening tests to MC04's exact re-entry specs (C017-COV-1 before the first replay/concurrent adapter consuming CreateSite or site lifecycle outcomes, B03 S4; C017-COV-2 before the first dependent hierarchy provisioning workflow or scale/bulk fixture, B03 S2), carried and not executed until then; then B03 admission A1-A7 (PRs #38, #36, #37, rebased onto the exit head); B03 stays NOT_ADMITTED until A1-A7 PASS, exact-head CI success and MC04 verification.",
-  "next_ready_task_history": [
-    "B02 exit receipt (package_gate.exit_receipt, commit 8622825; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f): MC04 bounded readback 2 MET (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view); B02 is EXITED when this receipt PR merges after its review, gate PASS and exact-head CI. Next: the C017 hardening tests to MC04's re-entry specs (carries C017-COV-1/2, kept HELD until executed and confirmed by MC04 inside the B03 admission verification), then B03 admission A1-A7 (PRs #38, #36, #37, rebased onto the exit head); B03 stays NOT_ADMITTED until A1-A7 PASS, exact-head CI success and MC04 verification."
-  ],
   "package_exit": true,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -7846,7 +7843,8 @@
         ],
         "final_receipt_handoff": "receipt-only commit: link this readback, bounded_readback and A0 (3) MET, A0 (2) / A3 MET, original NOT MET and corrected evidence history kept, two carries and three accepted behaviour changes recorded, readback link in C018, no blanket DoD claim; exit_receipt.commit 8622825 and the 7e797d9 / CI 48161497454 / gate-report identity kept; final head: independent non-author review, package gate PASS, own exact-head CI success, pure merge; B02 EXITED only on the actual verified receipt merge",
         "not_authorized": "no other package or release; B03 provisional numbering reconciled with canonical 057 by the Lead at its own authorized step, not in B02; no Protected DEV/hosted, deploy, production, real data, money, credential, schedule or real root",
-        "verification_limits": "MC04 read the records, code, CI logs and stored evidence hashes; it did not rerun PostgreSQL/Docker/Worker or recompute the merge tree locally (pure-merge identity taken from the analyst and Lead checkpoint)"
+        "verification_limits": "MC04 read the records, code, CI logs and stored evidence hashes; it did not rerun PostgreSQL/Docker/Worker or recompute the merge tree locally (pure-merge identity taken from the analyst and Lead checkpoint)",
+        "next_ready_task_before": "B02 exit receipt (package_gate.exit_receipt, commit 8622825; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f): MC04 bounded readback 2 MET (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view); B02 is EXITED when this receipt PR merges after its review, gate PASS and exact-head CI. Next: the C017 hardening tests to MC04's re-entry specs (carries C017-COV-1/2, kept HELD until executed and confirmed by MC04 inside the B03 admission verification), then B03 admission A1-A7 (PRs #38, #36, #37, rebased onto the exit head); B03 stays NOT_ADMITTED until A1-A7 PASS, exact-head CI success and MC04 verification."
       }
     },
     "exit_receipt": {
