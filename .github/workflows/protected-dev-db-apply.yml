@@ -1,0 +1,86 @@
+# Protected DEV database batches, Owner answer 2026-12-10 ("হ্যাঁ, মনে আছে": the 039-048 and 049-057 batches are too large for one Supabase
+# connector call, so they run from GitHub; the Owner stores only the database password, as the secret SUPABASE_DB_PASSWORD of the GitHub
+# Environment protected-dev-worker, whose deployment branches are limited to ccr-8b686ba2-vitt45), under the release approval of 2026-12-09
+# 19:45/22:08 and C10-OWNER-STANDING-2026-12-08-70361b8e188f.
+# Manual dispatch only. The input commit must be the canonical head with a successful exact-head b01.yml run (the same gate as the Worker
+# deploy). The batch is rendered from that commit with deploy/supabase/render_increment.py and refused unless byte-identical to the pinned
+# unit (sha256 and size), then sent to project oveezwznpqmdehufupbf through its session pooler over TLS as ONE simple-query message, the
+# method rehearsed in deploy/release-check.py: one transaction, so the batch commits whole or not at all. The unit itself refuses unless the
+# ledger is exactly 001..N-1 with matching checksums. Same queue as the Worker deploy. Self-test: deploy/release_tooling_test.py.
+# Disclosed: TLS is required but the server certificate is not verified against the Supabase CA (no CA file in the repository).
+name: Protected DEV database batch
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: the release batch (one transaction)
+        required: true
+        type: choice
+        options: ['039-048', '049-057']
+      commit:
+        description: full SHA of the canonical head, with exact-head b01.yml CI success
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: protected-dev-worker
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    environment: protected-dev-worker
+    timeout-minutes: 20
+    steps:
+      - name: Check dispatch, canonical head and exact-head CI
+        env:
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/ccr-8b686ba2-vitt45
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_SHA" = "$COMMIT"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)"
+          test "$head" = "$COMMIT"
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&per_page=100" \
+            --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .event == "workflow_dispatch") | .id] | join(" ")')"
+          test -n "$runs"
+          printf 'Canonical head %s; exact-head b01.yml success run(s): %s\n' "$COMMIT" "$runs"
+      - name: Check out the canonical head
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - name: Install pinned CI toolchain
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash .github/ci/b01-tools.sh
+      - name: Render the batch and check its pinned digest (no credentials)
+        env:
+          BATCH: ${{ inputs.batch }}
+        run: |
+          set -euo pipefail
+          case "$BATCH" in
+            039-048) range=39-48; want=19b9b89499e29c07db794126a423bb914bbd159f0609439ffe24625c52246220; size=561989 ;;
+            049-057) range=49-57; want=dcaa3427638766b6c8f35eccecd10c1ec15b8ea12ecd700135a82a3d489387c3; size=700840 ;;
+            *) exit 1 ;;
+          esac
+          npm ci --ignore-scripts --no-audit --no-fund
+          python3 deploy/supabase/render_increment.py "$range" unit.sql
+          test "$(sha256sum unit.sql | cut -d' ' -f1)" = "$want"
+          test "$(stat -c %s unit.sql)" = "$size"
+          printf 'Batch %s rendered from %s: sha256 %s, %s bytes\n' "$BATCH" "$GITHUB_SHA" "$want" "$size"
+      - name: Apply the batch to Protected DEV in one transaction
+        env:
+          PGHOST: aws-0-ap-southeast-1.pooler.supabase.com
+          PGPORT: 5432
+          PGUSER: postgres.oveezwznpqmdehufupbf
+          PGDATABASE: postgres
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          node deploy/supabase/apply-simple.mjs --remote unit.sql
