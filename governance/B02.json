@@ -7862,30 +7862,31 @@
         "readback": "https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view",
         "carries": {
           "C017-COV-1 CreateSite replay racing CloseSite": {
-            "branch": "claude/b02-c017-hardening (commits 0cdf37d, a765eca, d41db13 on the exit head ccf4f530d67fed24e0db93a2ecd6f040eedf5b73)",
-            "test_commit": "d41db133af7665cf360df3946da7269cb876e80c",
-            "fail_first": "https://drive.google.com/file/d/1uIZ0eS4ELOgOXMOvNrtLw48IJ_XAG_YJ/view (sha256 4c4a7d0da388d9622a2cb872f1313c75e0fec9d4e803721e95d837ed4fb376c0): fails on 001-056 and on the mutants M1-M5; passes on 001-057",
+            "branch": "claude/b02-c017-hardening (on the exit head ccf4f530d67fed24e0db93a2ecd6f040eedf5b73; test commit fa64b7d)",
+            "test_commit": "fa64b7d8b26b305185d90f319dd963306d30d04a",
+            "fail_first": "https://drive.google.com/file/d/1-xJMo6m7ASM4YCs8aVHUTxShhp1Et5FH/view (sha256 2397b7ba4bb59714a3472cceb9353a3ff704599e30fe02e4f65c5d0b37fc3dc8; first run https://drive.google.com/file/d/1uIZ0eS4ELOgOXMOvNrtLw48IJ_XAG_YJ/view): this section passes on 001-056 (the replay and close paths predate 057 and 057 does not change them); it fails on the mutants M1 (replay returns only a current SITE scope), M2 (replay refuses a closed site), M4 (replay before the authority proof) and M5 (no payload hash check); passes on 001-057",
             "pins": "strict site_writer_postgres pins (tools/b02_gates.py, tests/fixtures/b02_receipt_valid.json) added only after execution, from the measured run",
-            "restore": "tests/postgres.py site_writer_census also counts org.site_lifecycle, the CreateSite/CloseSite/ProvisionBusinessHierarchy command receipts and org.hierarchy_setup_receipt across the pg_dump/restore check",
+            "restore": "tests/postgres.py site_writer_census also compares (md5 of the row contents) org.site_lifecycle, the CreateSite/CloseSite/ProvisionBusinessHierarchy command receipts and org.hierarchy_setup_receipt before and after the pg_dump/restore",
             "ci_and_merge": "exact-head CI and the merge are recorded in the Drive checkpoint and the B03 admission packet (a commit cannot cite its own CI run)",
             "result": "no real safety/atomicity failure found; no consumer needs to wait for a fix-forward",
             "closure": "the carry state is unchanged; MC04 is asked to confirm closure inside the B03 admission verification, not in a separate round",
             "section": "tests/b02-site-writer-postgres.mjs replay_close_routed",
-            "synchronization": "two restricted sessions; the second is observed in pg_stat_activity waiting on an advisory lock (the tenant authority barrier) held by the first, before the first commits; both orderings (close_first, replay_first)",
+            "synchronization": "two restricted sessions; the second is observed in pg_locks waiting, not granted, on exactly the tenant authority barrier key (pol.take_authority_barrier) held by the first, before the first commits; both orderings (close_first, replay_first)",
             "measured": {
               "close_first": "replay waited; original site, scope, receipt and audit returned; CLOSED; delta site 0, scope 0, lifecycle 1, receipt 1, occurrence 1, audit 1",
               "replay_first": "close waited; same identity; CLOSED; the same single close delta",
-              "after_close": "replay returns the original identity; changed payload 23505 idempotency_key_reused_with_different_payload; second close 23514 site_state_does_not_allow_close; current_state CLOSED, scope ends at close; delta all 0",
-              "revoked_actor": "after api.revoke_authority the replay is refused with 42501; delta all 0; original kept",
-              "invariants": "exactly one site and its original scope; one close event, receipt and audit; no reopen, no scope extension, no new site/receipt/effect; orphan_site_scopes 0, sites_without_scope 0"
-            }
+              "after_close": "replay returns the original identity; changed payload 23505 idempotency_key_reused_with_different_payload; second close 23514 site_state_does_not_allow_close; reopen (command_resume_site with ResumeSite authority) 23514 site_state_does_not_allow_resume; current_state CLOSED, scope ends at close; delta all 0",
+              "revoked_actor": "positive control: before revocation the actor's replay returns the original identity, delta 0; after api.revoke_authority the same replay is refused with 42501, delta 0; restoration: after a fresh CreateSite grant the replay again returns only the original identity, delta 0; original kept",
+              "invariants": "exactly one site and its original scope; one close event, receipt and audit; reopen refused; no scope extension, no new site/receipt/effect; orphan_site_scopes 0, sites_without_scope 0"
+            },
+            "restoration": "both readings covered: authority restoration (fresh grant, replay returns the original) and the pg_dump/restore census"
           },
           "C017-COV-2 five-second per-site live recheck inside a hierarchy": {
-            "branch": "claude/b02-c017-hardening (commits 0cdf37d, a765eca, d41db13 on the exit head ccf4f530d67fed24e0db93a2ecd6f040eedf5b73)",
-            "test_commit": "d41db133af7665cf360df3946da7269cb876e80c",
-            "fail_first": "https://drive.google.com/file/d/1uIZ0eS4ELOgOXMOvNrtLw48IJ_XAG_YJ/view (sha256 4c4a7d0da388d9622a2cb872f1313c75e0fec9d4e803721e95d837ed4fb376c0): fails on 001-056 and on the mutants M1-M5; passes on 001-057",
+            "branch": "claude/b02-c017-hardening (on the exit head ccf4f530d67fed24e0db93a2ecd6f040eedf5b73; test commit fa64b7d)",
+            "test_commit": "fa64b7d8b26b305185d90f319dd963306d30d04a",
+            "fail_first": "https://drive.google.com/file/d/1-xJMo6m7ASM4YCs8aVHUTxShhp1Et5FH/view (sha256 2397b7ba4bb59714a3472cceb9353a3ff704599e30fe02e4f65c5d0b37fc3dc8; first run https://drive.google.com/file/d/1uIZ0eS4ELOgOXMOvNrtLw48IJ_XAG_YJ/view): this section fails on 001-056 (no per-site recheck: the slow request commits) and on the mutant M3 (recheck removed); passes on 001-057",
             "pins": "strict site_writer_postgres pins (tools/b02_gates.py, tests/fixtures/b02_receipt_valid.json) added only after execution, from the measured run",
-            "restore": "tests/postgres.py site_writer_census also counts org.site_lifecycle, the CreateSite/CloseSite/ProvisionBusinessHierarchy command receipts and org.hierarchy_setup_receipt across the pg_dump/restore check",
+            "restore": "tests/postgres.py site_writer_census also compares (md5 of the row contents) org.site_lifecycle, the CreateSite/CloseSite/ProvisionBusinessHierarchy command receipts and org.hierarchy_setup_receipt before and after the pg_dump/restore",
             "ci_and_merge": "exact-head CI and the merge are recorded in the Drive checkpoint and the B03 admission packet (a commit cannot cite its own CI run)",
             "result": "no real safety/atomicity failure found; no consumer needs to wait for a fix-forward",
             "closure": "the carry state is unchanged; MC04 is asked to confirm closure inside the B03 admission verification, not in a separate round",
@@ -7894,9 +7895,10 @@
             "measured": {
               "slow": "barrier reached, released after 5 s; 23514 effective_time_not_live; zero new rows in business, association, locale, site, location, scope, occurrence, audit, hierarchy receipt and command receipt; committed_for_key 0; no orphan scope or site without scope",
               "reuse_failed_key": "the same key with a freshly validated request (new effective_from) commits: 2 sites, 1 location; its replay returns the same receipt and sites",
-              "fast": "in-window multi-site success through the barrier: 2 sites, 1 location; manifest digest, sites and locations match; replay returns the same receipt, digest, sites and locations"
+              "fast": "in-window multi-site success through the barrier: 2 sites, 1 location; manifest digest, sites and locations match; replay returns the same receipt, digest, sites and locations",
+              "audit": "the audit section now counts every hierarchy receipt of the run (sw-h-, sw-hrf-, sw-hrs-): 3"
             },
-            "capacity": "no batch size is selected here; hierarchy capacity is measured by the B03 S2 consumer before it selects one"
+            "open_item": "not met by this execution: hierarchy capacity is not measured here and no batch size is selected; MC04's 'measure hierarchy capacity before selecting batch size' stays with the B03 S2 consumer (or the first scale/bulk fixture), before it selects one"
           }
         },
         "next_ready_task_before": "B02 exit receipt (package_gate.exit_receipt, commit 8622825; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f): MC04 bounded readback 2 MET (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view); B02 is EXITED when this receipt PR merges after its review, gate PASS and exact-head CI. Next: the C017 hardening tests to MC04's exact re-entry specs (C017-COV-1 before the first replay/concurrent adapter consuming CreateSite or site lifecycle outcomes, B03 S4; C017-COV-2 before the first dependent hierarchy provisioning workflow or scale/bulk fixture, B03 S2), carried and not executed until then; then B03 admission A1-A7 (PRs #38, #36, #37, rebased onto the exit head); B03 stays NOT_ADMITTED until A1-A7 PASS, exact-head CI success and MC04 verification."
