@@ -1,9 +1,11 @@
 // Apply one rendered release unit as ONE simple-query message, i.e. one implicit transaction, the way the Supabase SQL connector runs
 // a multi-statement text (measured on the live project 2026-12-09: one transaction per call). Used by deploy/release-check.py.
-// Usage: PGPORT=... node deploy/supabase/apply-simple.mjs <host> <database> <unit.sql>   (exit 1 and the error on refusal; nothing applied)
+// Usage: PGPORT=... node deploy/supabase/apply-simple.mjs <host> <database> <unit.sql>   (local rehearsal: exit 1 and the error on refusal)
 // Remote (.github/workflows/protected-dev-db-apply.yml): node deploy/supabase/apply-simple.mjs --remote <unit.sql>, connection only from
-// PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD in the environment (never argv), TLS required; refused before connecting if any is
-// missing; after a successful apply it prints the ledger count and maximum sequence.
+// PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD in the environment (never argv), TLS required and SCRAM required (the password is
+// never sent in clear, even to a server that asks for it), refused before connecting if any is missing. It reports exactly one outcome
+// (review 2026-12-10 S2): "batch committed" as soon as the server confirms; "not committed" only when the server itself refused (an
+// error inside the one simple query aborts its implicit transaction); otherwise "outcome unknown", read foundation.migration first.
 import postgres from 'postgres';
 import {readFileSync} from 'node:fs';
 const remote = process.argv[2] === '--remote';
@@ -14,13 +16,22 @@ if (remote && (process.argv.length !== 4 || env.some(k => !process.env[k]))) {
 }
 const [host, database, file] = remote ? [process.env.PGHOST, process.env.PGDATABASE, process.argv[3]] : process.argv.slice(2);
 const sql = postgres({host, port: Number(process.env.PGPORT), user: remote ? process.env.PGUSER : 'postgres', database, max: 1, onnotice: () => {},
-  ...(remote ? {password: process.env.PGPASSWORD, ssl: 'require', prepare: false} : {})});
+  ...(remote ? {password: process.env.PGPASSWORD, ssl: 'require', require_auth: 'scram-sha-256', prepare: false} : {})});
 try {
-  await sql.unsafe(readFileSync(file, 'utf8')).simple();
-  if (remote) {
-    const [l] = await sql.unsafe('SELECT count(*)::int AS n, max(sequence)::int AS m FROM foundation.migration').simple();
-    console.log(`ledger after apply: count ${l.n}, max sequence ${l.m}`);
+  try { await sql.unsafe(readFileSync(file, 'utf8')).simple(); }
+  catch (e) {
+    console.error(e.message);
+    if (remote) console.error(e instanceof postgres.PostgresError
+      ? 'apply-simple: NOT COMMITTED - refused by the server (error above); a refused batch rolls back its one transaction; nothing applied'
+      : 'apply-simple: OUTCOME UNKNOWN - no server answer; read foundation.migration before any re-dispatch');
+    process.exitCode = 1;
+  }
+  if (remote && process.exitCode !== 1) {
+    console.log('apply-simple: BATCH COMMITTED (one transaction)');
+    try {
+      const [l] = await sql.unsafe('SELECT count(*)::int AS n, max(sequence)::int AS m FROM foundation.migration').simple();
+      console.log(`ledger after apply: count ${l.n}, max sequence ${l.m}`);
+    } catch (e) { console.error(`apply-simple: batch committed, ledger readback failed: ${e.message}`); process.exitCode = 1; }
   }
 }
-catch (e) { console.error(e.message); process.exitCode = 1; }
 finally { await sql.end(); }

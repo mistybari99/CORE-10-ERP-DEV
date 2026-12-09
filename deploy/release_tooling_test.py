@@ -228,6 +228,21 @@ class DeployWorkflow(unittest.TestCase):
 DB_GATE_NAMES = ['Check dispatch, canonical head and exact-head CI', 'Check out the canonical head', 'Install pinned CI toolchain',
                  'Render the batch and check its pinned digest (no credentials)', 'Apply the batch to Protected DEV in one transaction']
 
+APPLY_STEP = """      - name: Apply the batch to Protected DEV in one transaction
+        env:
+          PGHOST: %s
+          PGPORT: 5432
+          PGUSER: postgres.%s
+          PGDATABASE: postgres
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"
+          node deploy/supabase/apply-simple.mjs --remote unit.sql
+""" % (POOLER_HOST, PROJECT)
+
 class DbApplyWorkflow(DeployWorkflow):
     """Owner 2026-12-10 ("হ্যাঁ, মনে আছে" to the GitHub database path): the batches run from GitHub, nothing else does."""
     WORKFLOW = DB_WORKFLOW
@@ -270,6 +285,8 @@ class DbApplyWorkflow(DeployWorkflow):
 
     def test_one_project_one_secret(self):
         step = self.steps('apply')[-1]
+        # review 2026-12-10 S3/N1: the whole apply step is pinned verbatim; the canonical head is re-checked just before the apply
+        self.assertEqual(step, APPLY_STEP)
         self.assertEqual(len(re.findall(r'\bsecrets\b', self.code)), 1)
         self.assertIn('          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}\n', step)
         for line in (f'          PGHOST: {POOLER_HOST}\n', '          PGPORT: 5432\n', f'          PGUSER: postgres.{PROJECT}\n', '          PGDATABASE: postgres\n'):
@@ -284,7 +301,9 @@ class DbApplyWorkflow(DeployWorkflow):
     def test_apply_remote_mode(self):
         # password only from the environment (never argv), TLS required, refused before any connection when the environment is incomplete
         src = APPLY.read_text()
-        self.assertIn("password: process.env.PGPASSWORD, ssl: 'require'", src)
+        self.assertIn("password: process.env.PGPASSWORD, ssl: 'require', require_auth: 'scram-sha-256', prepare: false", src)   # review S1
+        for outcome in ('BATCH COMMITTED (one transaction)', 'NOT COMMITTED', 'OUTCOME UNKNOWN', 'e instanceof postgres.PostgresError'):   # review S2
+            self.assertIn(outcome, src)
         self.assertIn("await sql.unsafe(readFileSync(file, 'utf8')).simple();", src)   # the batch is ONE simple-query message
         r = subprocess.run(['node', str(APPLY), '--remote', 'unit.sql'], capture_output=True, text=True, cwd=root,
                            env={'PATH': __import__('os').environ['PATH'], 'PGHOST': POOLER_HOST})

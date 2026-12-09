@@ -4,10 +4,13 @@
 # 19:45/22:08 and C10-OWNER-STANDING-2026-12-08-70361b8e188f.
 # Manual dispatch only. The input commit must be the canonical head with a successful exact-head b01.yml run (the same gate as the Worker
 # deploy). The batch is rendered from that commit with deploy/supabase/render_increment.py and refused unless byte-identical to the pinned
-# unit (sha256 and size), then sent to project oveezwznpqmdehufupbf through its session pooler over TLS as ONE simple-query message, the
-# method rehearsed in deploy/release-check.py: one transaction, so the batch commits whole or not at all. The unit itself refuses unless the
-# ledger is exactly 001..N-1 with matching checksums. Same queue as the Worker deploy. Self-test: deploy/release_tooling_test.py.
-# Disclosed: TLS is required but the server certificate is not verified against the Supabase CA (no CA file in the repository).
+# unit (sha256 and size), the canonical head is re-checked, and the unit is sent to project oveezwznpqmdehufupbf through its session pooler
+# over TLS with SCRAM as ONE simple-query message (the method rehearsed against local PostgreSQL in deploy/release-check.py): one
+# transaction, so the batch commits whole or not at all. The unit itself refuses unless the ledger is exactly 001..N-1 with matching
+# checksums. Same queue as the Worker deploy. Self-test: deploy/release_tooling_test.py.
+# Disclosed: TLS is required but the server certificate is not verified against the Supabase CA (no CA file in the repository); SCRAM
+# keeps the password from being sent in clear. The pooler path itself (TLS, SCRAM, one ~700 KB message) is first exercised live; every
+# failure there is fail-closed (the one transaction rolls back) and apply-simple.mjs reports committed / not committed / unknown.
 name: Protected DEV database batch
 on:
   workflow_dispatch:
@@ -81,6 +84,9 @@ jobs:
           PGUSER: postgres.oveezwznpqmdehufupbf
           PGDATABASE: postgres
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"
           node deploy/supabase/apply-simple.mjs --remote unit.sql
