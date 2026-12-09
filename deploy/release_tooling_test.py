@@ -7,13 +7,24 @@ Run: python3 -m unittest deploy/release_tooling_test.py   (from the repository r
    two release batches handed to the connector are pinned.
 2. protected-dev-worker-deploy.yml: manual dispatch only, the one Worker, the GitHub Environment protected-dev-worker, the exact gate
    (canonical head with exact-head b01 CI success) before any build or token, no failure tolerance, the token only in the last step of
-   each job, the rollback point printed before deploying, a rollback without force to a recorded version id."""
+   each job, the rollback point printed before deploying, a rollback without force to a recorded version id.
+3. protected-dev-db-apply.yml (Owner 2026-12-10: the batches are too large for one connector call, so they run from GitHub with the
+   database password as the environment secret SUPABASE_DB_PASSWORD): manual dispatch only, the same environment and exact gate, the
+   batch rendered from the dispatched commit and refused unless it is byte-identical to the pinned unit, applied as one simple-query
+   message (the rehearsed method) to the one project over TLS, the password only in the last step and only through the environment."""
 import re, subprocess, sys, tempfile, unittest
 from hashlib import sha256
 from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 RENDER = root/'deploy/supabase/render_increment.py'
 WORKFLOW = root/'.github/workflows/protected-dev-worker-deploy.yml'
+DB_WORKFLOW = root/'.github/workflows/protected-dev-db-apply.yml'
+APPLY = root/'deploy/supabase/apply-simple.mjs'
+# the two release batches (Owner 2026-12-09 22:08), rehearsed locally and in deploy/release-check.py: range -> (sha256, bytes)
+BATCHES = {'039-048': ('39-48', '19b9b89499e29c07db794126a423bb914bbd159f0609439ffe24625c52246220', 561989),
+           '049-057': ('49-57', 'dcaa3427638766b6c8f35eccecd10c1ec15b8ea12ecd700135a82a3d489387c3', 700840)}
+PROJECT = 'oveezwznpqmdehufupbf'
+POOLER_HOST = 'aws-0-ap-southeast-1.pooler.supabase.com'   # Supabase session pooler (IPv4; GitHub runners have no IPv6)
 MIGRATIONS = sorted((root/'migrations').glob('*.sql'))
 
 def render(arg):
@@ -76,8 +87,7 @@ class RenderIncrement(unittest.TestCase):
 
     def test_release_batch_digests_pinned(self):
         # the exact units for the Protected DEV release of 2026-12-09 (Owner 22:08), rehearsed locally and in deploy/release-check.py
-        for arg, digest, size in (('39-48', '19b9b89499e29c07db794126a423bb914bbd159f0609439ffe24625c52246220', 561989),
-                                  ('49-57', 'dcaa3427638766b6c8f35eccecd10c1ec15b8ea12ecd700135a82a3d489387c3', 700840)):
+        for arg, digest, size in BATCHES.values():
             data = render(arg)
             self.assertEqual((sha256(data).hexdigest(), len(data)), (digest, size), arg)
 
@@ -121,11 +131,12 @@ ROLLBACK_GATE = """      - name: Check dispatch and version id
 API = 'api=https://api.cloudflare.com/client/v4/accounts/382a468cf1bde26b7b3c480acc409732/workers/scripts/core10-erp-dev-owner-preview'
 
 class DeployWorkflow(unittest.TestCase):
+    WORKFLOW = WORKFLOW
     def setUp(self):
-        self.text = WORKFLOW.read_text()
+        self.text = self.WORKFLOW.read_text()
         self.code = '\n'.join(l for l in self.text.splitlines() if not l.lstrip().startswith('#')) + '\n'
         jobs = self.code.split('\njobs:\n', 1)[1]
-        self.jobs = dict(re.findall(r'^  (\w+):\n((?:    .*\n|\n)*)', jobs, re.M))
+        self.jobs = dict(re.findall(r'^  ([\w-]+):\n((?:    .*\n|\n)*)', jobs, re.M))
 
     def steps(self, job):
         body = self.jobs[job].split('    steps:\n', 1)[1]
@@ -213,6 +224,94 @@ class DeployWorkflow(unittest.TestCase):
         build = self.steps('deploy')[3]
         for needle in ('node build-assets.mjs | tee ../../asset-hashes.txt', 'npx wrangler deploy --dry-run --outdir dist', 'sha256sum dist/worker.js'):
             self.assertIn(needle, build)
+
+DB_GATE_NAMES = ['Check dispatch, canonical head and exact-head CI', 'Check out the canonical head', 'Install pinned CI toolchain',
+                 'Render the batch and check its pinned digest (no credentials)', 'Apply the batch to Protected DEV in one transaction']
+
+APPLY_STEP = """      - name: Apply the batch to Protected DEV in one transaction
+        env:
+          PGHOST: %s
+          PGPORT: 5432
+          PGUSER: postgres.%s
+          PGDATABASE: postgres
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"
+          env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
+""" % (POOLER_HOST, PROJECT)
+
+class DbApplyWorkflow(DeployWorkflow):
+    """Owner 2026-12-10 ("হ্যাঁ, মনে আছে" to the GitHub database path): the batches run from GitHub, nothing else does."""
+    WORKFLOW = DB_WORKFLOW
+    def test_jobs_and_environment(self):
+        self.assertEqual(list(self.jobs), ['apply'])
+        self.assertEqual(re.findall(r'^    (\w[\w-]*):', self.jobs['apply'], re.M), ['runs-on', 'environment', 'timeout-minutes', 'steps'])
+        self.assertIn('    runs-on: ubuntu-24.04\n    environment: protected-dev-worker\n', self.jobs['apply'])
+        self.assertEqual(self.code.count('environment:'), 1)
+        # one queue with the Worker deploy: a batch and a deploy never run at the same time
+        self.assertRegex(self.code, r'\nconcurrency:\n  group: protected-dev-worker\n  cancel-in-progress: false\n')
+        self.assertIn('protected-dev-worker\n  cancel-in-progress: false', WORKFLOW.read_text())
+
+    def test_inputs(self):
+        on = self.code.split('\npermissions:', 1)[0] + '\n'
+        self.assertIn("      batch:\n        description: the release batch (one transaction)\n        required: true\n        type: choice\n"
+                      "        options: ['039-048', '049-057']\n", on)
+        self.assertIn('      commit:\n        description: full SHA of the canonical head, with exact-head b01.yml CI success\n        required: true\n'
+                      '        type: string\n', on)
+        self.assertEqual(re.findall(r'^      (\w+):', on, re.M), ['batch', 'commit'])
+
+    def test_gate_first_and_exact(self):
+        steps = self.steps('apply')
+        self.assertEqual(steps[0], GATE)
+        self.assertEqual([s.split('\n')[0][14:] for s in steps], DB_GATE_NAMES)
+        self.assertIn('        with:\n          ref: ${{ inputs.commit }}\n          persist-credentials: false\n', steps[1])
+        self.assertIn('uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n', steps[1])
+        self.assertEqual(len(re.findall(r'uses:', self.code)), 1)
+        self.assertIn('bash .github/ci/b01-tools.sh', steps[2])
+
+    def test_batch_rendered_and_pinned(self):
+        step = self.steps('apply')[3]
+        self.assertIn('BATCH: ${{ inputs.batch }}', step)
+        self.assertNotIn('secrets', step)
+        for batch, (arg, digest, size) in BATCHES.items():   # the same pins as RenderIncrement.test_release_batch_digests_pinned
+            self.assertIn(f'{batch}) range={arg}; want={digest}; size={size} ;;', step)
+        self.assertIn("*) exit 1 ;;", step)
+        for needle in ('npm ci --ignore-scripts --no-audit --no-fund', 'python3 deploy/supabase/render_increment.py "$range" unit.sql',
+                       'test "$(sha256sum unit.sql | cut -d\' \' -f1)" = "$want"', 'test "$(stat -c %s unit.sql)" = "$size"'):
+            self.assertIn(needle, step)
+
+    def test_one_project_one_secret(self):
+        step = self.steps('apply')[-1]
+        # review 2026-12-10 S3/N1: the whole apply step is pinned verbatim; the canonical head is re-checked just before the apply
+        self.assertEqual(step, APPLY_STEP)
+        self.assertEqual(len(re.findall(r'\bsecrets\b', self.code)), 1)
+        self.assertIn('          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}\n', step)
+        for line in (f'          PGHOST: {POOLER_HOST}\n', '          PGPORT: 5432\n', f'          PGUSER: postgres.{PROJECT}\n', '          PGDATABASE: postgres\n'):
+            self.assertIn(line, step)
+        self.assertEqual(set(re.findall(r'[a-z0-9.-]+\.supabase\.(?:com|co)\b', self.code)), {POOLER_HOST})
+        self.assertEqual(set(re.findall(r'postgres\.([a-z]{20})', self.code)), {PROJECT})
+        self.assertEqual([l.strip() for l in step.splitlines() if 'node ' in l], ['env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql'])
+        for word in ('psql', 'curl', 'wrangler', 'PGPASSWORD=', '$PGPASSWORD', 'toJSON', 'GITHUB_ENV', 'defaults:'):
+            self.assertNotIn(word, self.code, word)
+        self.assertRegex(self.code, r'permissions:\n  contents: read\n  actions: read\n')
+
+    def test_apply_remote_mode(self):
+        # password only from the environment (never argv), TLS required, refused before any connection when the environment is incomplete
+        src = APPLY.read_text()
+        self.assertIn("password: process.env.PGPASSWORD, ssl: 'require', require_auth: 'scram-sha-256', prepare: false", src)   # review S1
+        for outcome in ('BATCH COMMITTED (one transaction)', 'NOT COMMITTED', 'OUTCOME UNKNOWN', "e instanceof postgres.PostgresError && e.severity === 'ERROR'"):   # review S2
+            self.assertIn(outcome, src)
+        self.assertIn("await sql.unsafe(readFileSync(file, 'utf8')).simple();", src)   # the batch is ONE simple-query message
+        r = subprocess.run(['node', str(APPLY), '--remote', 'unit.sql'], capture_output=True, text=True, cwd=root,
+                           env={'PATH': __import__('os').environ['PATH'], 'PGHOST': POOLER_HOST})
+        self.assertEqual(r.returncode, 1); self.assertIn('apply-simple: --remote needs PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD', r.stderr)
+
+    # inherited Worker-only checks that do not apply to this workflow
+    test_one_worker_one_account = test_deploy_keeps_dashboard_settings = test_token_only_where_needed = None
+    test_rollback_without_force = test_rollback_point_hashes_and_version_printed = None
 
 if __name__ == '__main__':
     unittest.main()
