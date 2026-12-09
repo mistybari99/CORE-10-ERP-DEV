@@ -1,16 +1,19 @@
 """Render ONE incremental Protected DEV release unit: migration N (or the range N-M) onto the verified ledger 001..N-1 (checksums asserted),
-as plain SQL for a single transaction (Supabase apply_migration / Management API query / psql -1). Like render_release.py it grants c10_definer
+as plain SQL for a single transaction (one simple-query call, e.g. the Supabase SQL connector, or psql -1). Like render_release.py it grants c10_definer
 (INHERIT, SET) to the migration owner for this unit only and revokes it before the ledger check. A range carries the exact bytes of N..M in
-order, each followed by its own ledger row, so the whole range commits or nothing does. Deterministic; prints sha256 and size.
+order, each followed by its own ledger row, so the whole range commits or nothing does. Deterministic; prints sha256 and size in bytes.
 Usage: python3 deploy/supabase/render_increment.py <N | N-M> <output.sql>"""
 import re, sys
 from hashlib import sha256
 from pathlib import Path
 root = Path(__file__).resolve().parents[2]
-m = re.fullmatch(r'(\d+)(?:-(\d+))?', sys.argv[1]); assert m, 'expected N or N-M'
-n, last = int(m.group(1)), int(m.group(2) or m.group(1)); assert 37 <= n <= last
+def refuse(why): sys.exit(f'render_increment: {why}')   # explicit checks (not assert): they hold under python -O too
+m = re.fullmatch(r'(\d+)(?:-(\d+))?', sys.argv[1]) if len(sys.argv) == 3 else None
+if not m: refuse('usage: render_increment.py <N | N-M> <output.sql>')
+n, last = int(m.group(1)), int(m.group(2) or m.group(1))
+if not 37 <= n <= last: refuse('expected 37 <= N <= M')
 files = sorted((root/'migrations').glob('*.sql'))
-assert last <= len(files) and [f.name[:3] for f in files[:last]] == [f'{i:03d}' for i in range(1, last+1)]
+if not (last <= len(files) and [f.name[:3] for f in files[:last]] == [f'{i:03d}' for i in range(1, last+1)]): refuse('migrations 001..M not contiguous')
 prior, targets = files[:n-1], files[n-1:last]
 title = targets[0].name if n == last else f'{targets[0].name} .. {targets[-1].name}'
 out = [f"-- CORE 10 Protected DEV increment: {title} onto the verified 001-{n-1:03d} ledger (render_increment.py).",
@@ -34,6 +37,6 @@ out += ["REVOKE c10_definer FROM CURRENT_USER;",
         "IF EXISTS (SELECT FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE r.rolname='c10_definer' AND a.member=(SELECT oid FROM pg_roles WHERE rolname=current_user) "
         "AND (a.inherit_option OR a.set_option)) THEN RAISE EXCEPTION 'temporary c10_definer grant not revoked'; END IF; END $post$;"]
 unit = "\n".join(out) + "\n"
-assert not any(l.lstrip().startswith('\\') for l in unit.splitlines()), 'psql meta-command in unit'
-Path(sys.argv[2]).write_text(unit)
-print(sha256(unit.encode()).hexdigest(), len(unit))
+if any(l.lstrip().startswith('\\') for l in unit.splitlines()): refuse('psql meta-command in unit')
+Path(sys.argv[2]).write_bytes(unit.encode('utf-8'))
+print(sha256(unit.encode()).hexdigest(), len(unit.encode()))
