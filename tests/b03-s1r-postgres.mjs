@@ -1,4 +1,4 @@
-// B03 pre-build slice S1R (migration 058, provisional): limited AP06 read core under the E-2 safe hold (receipt key b03_s1r_postgres).
+// B03 pre-build slice S1R (migration 059, provisional): limited AP06 read core under the E-2 safe hold (receipt key b03_s1r_postgres).
 // Bundle AP06-D1 / Safe HOLD: the four rpt tables exist with ZERO definitions; RefreshProjection (C/74, private job) and ReadScopedProjection
 // (C/190) run and return UNKNOWN for every key, never zero; PublishMetricDefinition (C/192) and PublishReport (C/75) stay HELD (MC04 Q-2).
 //   R-01  T/363..T/366 exist: FORCE RLS, append-only, producer guard, no client privilege; the FKs of the design (T/363 formula_ref ->
@@ -15,7 +15,7 @@
 //         grant at the scope (live recheck), another tenant: refused, nothing written.
 //   R-07  RefreshProjection (private job): not executable by the runtime roles; a caller-supplied manifest or hash 23514; otherwise UNKNOWN
 //         (NO_METRIC_DEFINITION), no cursor, nothing written.
-//   R-08  registry: K-1 ReadScopedProjection SUPPORTED (058), K-5 MANDATORY; no K-1 row for RefreshProjection, PublishMetricDefinition,
+//   R-08  registry: K-1 ReadScopedProjection SUPPORTED (059), K-5 MANDATORY; no K-1 row for RefreshProjection, PublishMetricDefinition,
 //         PublishReport.
 //   NOT RUN (re-entry Q-2: a formula_ref definition must exist first): contiguous events -> CURRENT; gap -> LAGGING with lag; same snapshot
 //         same drilldown; grant revoked between pages on real rows; stale cursor recovery on real rows.
@@ -140,7 +140,7 @@ await test('R-08',async(o,ok)=>{
   o.k1=await admin`SELECT action_key,state,handler,handler_migration FROM iam.grantable_action WHERE action_key IN
     ('ReadScopedProjection','RefreshProjection','PublishMetricDefinition','PublishReport')`;
   o.k5=await admin`SELECT action_key,work_class FROM sas.action_work_class WHERE action_key IN ('ReadScopedProjection','RefreshProjection')`;
-  ok(o.k1.length===1&&o.k1[0].action_key==='ReadScopedProjection'&&o.k1[0].state==='SUPPORTED'&&o.k1[0].handler_migration==='058','K-1 ReadScopedProjection only');
+  ok(o.k1.length===1&&o.k1[0].action_key==='ReadScopedProjection'&&o.k1[0].state==='SUPPORTED'&&o.k1[0].handler_migration==='059','K-1 ReadScopedProjection only');
   ok(o.k5.length===1&&o.k5[0].work_class==='MANDATORY','K-5 ReadScopedProjection MANDATORY');
 });
 H.OUT['R-NOT-RUN']={status:'PASS',observed:{not_run_reentry:['contiguous events -> CURRENT','gap -> LAGGING with lag visible','same snapshot same drilldown',

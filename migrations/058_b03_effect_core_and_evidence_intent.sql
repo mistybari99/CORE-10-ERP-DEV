@@ -1,4 +1,4 @@
--- B03 pre-build slice S1 (provisional number 057; branch b03/workspace; NOT admitted, delivered through b03/handoff/S1).
+-- B03 pre-build slice S1 (provisional number 058; branch b03/workspace; NOT admitted, delivered through b03/handoff/S1).
 -- Sources: Lead B03 design-only bundle §S1, §3.15, §3.16, AP05; R02 table design T/273, T/412, T/457; MC04 07:43 handoff P3;
 -- b03/reports/READINESS_CHECK.md; b03/DECISIONS.md D-04..D-07, D-14..D-16.
 --
@@ -18,17 +18,17 @@
 --   * AP05-D1: no schema change. ops.evidence_artifact.retention_policy_id stays CHECK IS NULL (011); NULL means RETAIN; no delete path.
 --     Proved by the S1 suite, not by DDL.
 --   * Registry: K-1 OpenEvidenceIntent SUPPORTED, RegisterEvidenceArtifact HELD; K-5 OpenEvidenceIntent OPTIONAL (bundle §3.16).
--- Replaces no function created before 057 (K-3 slice S1).
+-- Replaces no function created before 058 (K-3 slice S1).
 
 DO $$ BEGIN
     IF to_regclass('ops.configuration_consumption_receipt') IS NULL OR to_regprocedure('ops.bind_evidence_source()') IS NULL
        OR to_regprocedure('api._mint_scoped(text,uuid,uuid,text)') IS NULL OR to_regprocedure('sas.resource_admission(text)') IS NULL
        OR to_regprocedure('api._append_audit(uuid,uuid,uuid,uuid,text,text,uuid,character)') IS NULL
        OR to_regprocedure('pol.require_native_definition()') IS NULL THEN
-        RAISE EXCEPTION '057 requires 011, 051, 053, 054 and 055' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '058 requires 011, 051, 053, 054 and 055' USING ERRCODE='55000'; END IF;
     IF to_regclass('ops.committed_effect_slot') IS NOT NULL OR to_regclass('ops.effect_binding') IS NOT NULL
        OR to_regclass('ops.configuration_consumption_effect') IS NOT NULL THEN
-        RAISE EXCEPTION '057 expects no S1 table before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '058 expects no S1 table before it' USING ERRCODE='55000'; END IF;
 END $$;
 
 -- ---------------------------------------------------------------- 1. T/273 ops.committed_effect_slot
@@ -232,10 +232,10 @@ END $$;
 
 -- ---------------------------------------------------------------- 7. registry (K-1, K-5)
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('OpenEvidenceIntent','NONMONETARY','open_evidence_intent','057','SUPPORTED',false),
-    ('RegisterEvidenceArtifact','NONMONETARY','register_evidence_artifact','057','HELD',false);
+    ('OpenEvidenceIntent','NONMONETARY','open_evidence_intent','058','SUPPORTED',false),
+    ('RegisterEvidenceArtifact','NONMONETARY','register_evidence_artifact','058','HELD',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('OpenEvidenceIntent','OPTIONAL','{open_evidence_intent}','057','B03 S1: C/301 evidence intent (bundle 3.16 OPTIONAL candidate)');
+    ('OpenEvidenceIntent','OPTIONAL','{open_evidence_intent}','058','B03 S1: C/301 evidence intent (bundle 3.16 OPTIONAL candidate)');
 
 -- ---------------------------------------------------------------- 8. ownership and privileges
 DO $$ DECLARE r record; BEGIN

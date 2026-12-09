@@ -2,7 +2,7 @@
 // The candidate b03/candidate/e1_evidence_pairs.sql is NOT a migration and NOT admitted. This suite applies it to its own throwaway
 // database after the whole chain. Real PostgreSQL, an ACTUAL restricted LOGIN role, SYNTHETIC data only.
 //   C-01  fail-first on the baseline chain: OPENING_IMPORT intent kind and both new pairs refused by the 011 constraints; T422 has no
-//         opening_import_intent_id / party_id; no candidate writer; the 057 writer refuses OPENING_IMPORT (55000); applying the candidate
+//         opening_import_intent_id / party_id; no candidate writer; the 058 writer refuses OPENING_IMPORT (55000); applying the candidate
 //         to an UNARMED database refuses 55000 and changes nothing.
 //   C-02  armed + candidate applied: exact delta (five pairs, four-column XOR, conditional intent FK, two typed FKs, all FKs validated),
 //         FORCE RLS on the five evidence tables and the seam, no client privilege; the original B02 receipt keeps its stored witness and the
@@ -86,7 +86,7 @@ await test('C-01',async(o,ok)=>{
   ok(!c.cols.includes('opening_import_intent_id')&&!c.cols.includes('party_id')&&c.no_writer,'no typed column, no candidate writer');
   o.v057=await refusal(()=>open057('adm',A,{scope_id:A.R,intent_kind:'OPENING_IMPORT',intent_key:'k1',target_key:'t',version_key:'v',target_digest:MAP,
     expires_at:iso(new Date(Date.now()+86_400_000))},key('o57')));
-  ok(HELD(o.v057,'OPENING_INTENT_KIND_NOT_ADMITTED'),'057 writer holds OPENING_IMPORT');
+  ok(HELD(o.v057,'OPENING_INTENT_KIND_NOT_ADMITTED'),'058 writer holds OPENING_IMPORT');
   const a=await census();o.unarmed=await refusal(()=>admin.unsafe(readFileSync(CAND,'utf8')));const b=await census();
   ok(HELD(o.unarmed,'E1_CANDIDATE_NOT_ADMITTED')&&empty(delta(a,b)),'unarmed database refuses the candidate, nothing written');
   const [t]=await admin`SELECT to_regclass('ops.e1c_simulated_admission') IS NULL AS absent`;ok(t.absent,'no candidate object created');
@@ -227,7 +227,7 @@ await test('C-07',async(o,ok)=>{
     await tx`UPDATE iam.grantable_action SET state='SUPPORTED' WHERE action_key='RegisterEvidenceArtifact'`;
     await tx`ALTER TABLE iam.grantable_action ENABLE TRIGGER preserve_grantable_action`;
     await tx`INSERT INTO sas.action_work_class (action_key,work_class,handlers,handler_migration,rationale)
-      VALUES ('RegisterEvidenceArtifact','OPTIONAL','{register_evidence_artifact}','057','SIMULATED in the E-1 candidate suite only (not an admission)')
+      VALUES ('RegisterEvidenceArtifact','OPTIONAL','{register_evidence_artifact}','058','SIMULATED in the E-1 candidate suite only (not an admission)')
       ON CONFLICT DO NOTHING`;});
   const ik=key('reg'),rq=artReq(A,I1);
   const r=await regA('adm',A,rq,SRC,ik);o.first=r;

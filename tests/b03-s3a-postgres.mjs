@@ -1,4 +1,4 @@
-// B03 pre-build slice S3a (migration 060, provisional): private unit genesis (receipt key b03_s3a_postgres). Real PostgreSQL, SYNTHETIC
+// B03 pre-build slice S3a (migration 061, provisional): private unit genesis (receipt key b03_s3a_postgres). Real PostgreSQL, SYNTHETIC
 // data only, a throwaway database. AP07-D1: no new public unit writer; AP07-D2 / MC04 Q-2: the UNIT families have no C/278 producer, so
 // unit genesis is a private publisher limited to the live synthetic isolation marker (D-10, the 053 precedent).
 //   U-01  T/248 mdm.unit: FORCE RLS, append-only, producer guard, no client privilege; precision 0..12; synthetic_marker_id NOT NULL with a
@@ -49,8 +49,8 @@ await test('U-02',async(o,ok)=>{
   ok(JSON.stringify(o.definer_outside_api)===JSON.stringify(['require_enforcement_current','require_settings_audit','require_settings_audit_matches']),'no SECURITY DEFINER outside api (B01 restricted-runtime invariant)');
   o.pinned=(await admin`SELECT p.prosecdef AND p.proconfig::text LIKE '%search_path=pg_catalog, pg_temp%' AND pg_get_userbyid(p.proowner)='c10_definer' ok FROM pg_proc p WHERE p.oid='api._publish_synthetic_unit(uuid,text,text,integer)'::regprocedure`)[0].ok;
   ok(o.pinned===true,'publisher: definer-owned, pinned search_path');
-  o.k1=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler_migration='060' OR action_key ILIKE '%unit%'`)[0].n;
-  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE handler_migration='060' OR action_key ILIKE '%unit%'`)[0].n;
+  o.k1=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler_migration='061' OR action_key ILIKE '%unit%'`)[0].n;
+  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE handler_migration='061' OR action_key ILIKE '%unit%'`)[0].n;
   ok(o.k1===0&&o.k5===0,'no K-1 / K-5 row');
   o.app_execute=(await admin`SELECT has_function_privilege('c10_app_writer','api._publish_synthetic_unit(uuid,text,text,integer)','EXECUTE') e`)[0].e;
   o.public_execute=(await admin`SELECT has_function_privilege('public','api._publish_synthetic_unit(uuid,text,text,integer)','EXECUTE') e`)[0].e;

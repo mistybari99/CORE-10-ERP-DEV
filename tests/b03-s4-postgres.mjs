@@ -1,4 +1,4 @@
-// B03 pre-build slice S4 (migration 062, provisional): paper forms, capture, duplicates, offline (receipt key b03_s4_postgres).
+// B03 pre-build slice S4 (migration 063, provisional): paper forms, capture, duplicates, offline (receipt key b03_s4_postgres).
 // Real PostgreSQL, an ACTUAL restricted LOGIN role, SYNTHETIC data only, a throwaway database. Request shapes are the command design
 // candidates C/81, C/83, C/84 exactly (02_COMMAND_DESIGN_CANDIDATE commands[81], [83], [84]); tables are R02 T/274, T/278, T/279, T/280.
 //   O-01  tables: FORCE RLS, producer guard, no client privilege; T/280, T/279, T/278 append-only; T/274 one row per occurrence pair
@@ -82,7 +82,7 @@ await test('O-02',async(o,ok)=>{
     field_extra:formReq({field_schema:SCHEMA({fields:[{...f0[0],colour:'x'}]})}),no_sensitive:formReq({field_schema:SCHEMA({fields:[(({sensitive,...r})=>r)(f0[0])]})})};
   for(const [k,q] of Object.entries(bad)){const x=await nw(()=>pubForm('adm',A,q,key('pfb')));o[k]=x.out;ok(x.out==='23514:form_request_invalid'&&empty(x.changed),`${k}: 23514`);}
   const [r]=await admin`SELECT state,handler_migration m,(SELECT count(*)::int FROM sas.action_work_class w WHERE w.action_key=g.action_key) k5 FROM iam.grantable_action g WHERE action_key='PublishFormVersion'`;
-  o.registry=r;ok(r?.state==='HELD'&&r.m==='062'&&r.k5===0,'K-1 HELD, no K-5');
+  o.registry=r;ok(r?.state==='HELD'&&r.m==='063'&&r.k5===0,'K-1 HELD, no K-5');
 });
 
 await test('O-03',async(o,ok)=>{
@@ -207,9 +207,9 @@ await test('O-07',async(o,ok)=>{
 });
 
 await test('O-08',async(o,ok)=>{
-  o.k1=(await admin`SELECT action_key||':'||state||':'||handler_migration AS r FROM iam.grantable_action WHERE handler_migration='062' ORDER BY action_key COLLATE "C"`).map(r=>r.r);
-  o.k5=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration='062' ORDER BY action_key COLLATE "C"`).map(r=>r.r);
-  ok(JSON.stringify(o.k1)===JSON.stringify(['CaptureOccurrence:SUPPORTED:062','PublishFormVersion:HELD:062','ResolveDuplicate:SUPPORTED:062']),'K-1');
+  o.k1=(await admin`SELECT action_key||':'||state||':'||handler_migration AS r FROM iam.grantable_action WHERE handler_migration='063' ORDER BY action_key COLLATE "C"`).map(r=>r.r);
+  o.k5=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration='063' ORDER BY action_key COLLATE "C"`).map(r=>r.r);
+  ok(JSON.stringify(o.k1)===JSON.stringify(['CaptureOccurrence:SUPPORTED:063','PublishFormVersion:HELD:063','ResolveDuplicate:SUPPORTED:063']),'K-1');
   ok(JSON.stringify(o.k5)===JSON.stringify(['CaptureOccurrence:MANDATORY','ResolveDuplicate:MANDATORY']),'K-5');
   const [r]=await admin`SELECT count(*)::int n,count(*) FILTER (WHERE state NOT IN ('RECORDED','CAPTURED') OR effect_refs<>'[]'::jsonb OR committed_at IS NOT NULL)::int bad
     FROM ops.command_receipt WHERE action_key IN ('CaptureOccurrence','PublishFormVersion','ResolveDuplicate')`;

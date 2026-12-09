@@ -1,4 +1,4 @@
--- B03 pre-build slice S2 (provisional number 059; branch b03/workspace; NOT admitted, delivered through b03/handoff/S2).
+-- B03 pre-build slice S2 (provisional number 060; branch b03/workspace; NOT admitted, delivered through b03/handoff/S2).
 -- Sources: Lead B03 design-only bundle §S2, §3.3 (C/20), §3.10 (C/168), §3.14 (C/191), AP04; R02 table design T/245, T/247, T/236, T/246,
 -- T/55; b03/design/registry.json (OD-A4, OD-R06); b03/DECISIONS.md D-22..D-26, D-44..D-47; MC04 ruling 2026-12-08 16:08 (C1 FE-081, R-06).
 --
@@ -23,16 +23,16 @@
 --     HELD 55000 ATTRIBUTE_CHANGE_HELD.
 --   * R-06 (MC04 ruling): no B03 writer touches org.legal_entity.registration_ref; 050's nonempty registration_ref refusal stays. The
 --     registration number is a setting per verified jurisdiction (OD-R06), safe default ABSENT_UNVERIFIED (D-44).
---   * Registry: K-1 RegisterParty, PublishMasterAttribute SUPPORTED, RegisterPartyContact HELD (059); K-5 MANDATORY, OPTIONAL.
--- Replaces no function created before 059 (K-3 slice S2).
+--   * Registry: K-1 RegisterParty, PublishMasterAttribute SUPPORTED, RegisterPartyContact HELD (060); K-5 MANDATORY, OPTIONAL.
+-- Replaces no function created before 060 (K-3 slice S2).
 
 DO $$ BEGIN
     IF to_regclass('pol.attribute_schema') IS NULL OR to_regclass('pol.review_decision') IS NULL OR to_regclass('ops.evidence_artifact') IS NULL
        OR to_regprocedure('api._mint_scoped(text,uuid,uuid,text)') IS NULL OR to_regprocedure('iam.scope_chain(uuid,uuid)') IS NULL
        OR to_regprocedure('sas.resource_admission(text)') IS NULL OR to_regprocedure('api._payload_hash(jsonb)') IS NULL THEN
-        RAISE EXCEPTION '059 requires 011, 022, 038, 051, 054 and 055' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '060 requires 011, 022, 038, 051, 054 and 055' USING ERRCODE='55000'; END IF;
     IF to_regnamespace('mdm') IS NOT NULL THEN
-        RAISE EXCEPTION '059 expects no mdm schema before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '060 expects no mdm schema before it' USING ERRCODE='55000'; END IF;
 END $$;
 
 CREATE SCHEMA mdm;
@@ -358,12 +358,12 @@ END $$;
 
 -- ---------------------------------------------------------------- 9. registry (K-1, K-5)
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RegisterParty','NONMONETARY','register_party','059','SUPPORTED',false),
-    ('RegisterPartyContact','NONMONETARY','register_party_contact','059','HELD',false),
-    ('PublishMasterAttribute','NONMONETARY','publish_master_attribute','059','SUPPORTED',false);
+    ('RegisterParty','NONMONETARY','register_party','060','SUPPORTED',false),
+    ('RegisterPartyContact','NONMONETARY','register_party_contact','060','HELD',false),
+    ('PublishMasterAttribute','NONMONETARY','publish_master_attribute','060','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RegisterParty','MANDATORY','{register_party}','059','B03 S2: C/20 party master (bundle 3.3 MANDATORY candidate)'),
-    ('PublishMasterAttribute','OPTIONAL','{publish_master_attribute}','059','B03 S2: C/168 attribute publication (bundle 3.10 OPTIONAL candidate)');
+    ('RegisterParty','MANDATORY','{register_party}','060','B03 S2: C/20 party master (bundle 3.3 MANDATORY candidate)'),
+    ('PublishMasterAttribute','OPTIONAL','{publish_master_attribute}','060','B03 S2: C/168 attribute publication (bundle 3.10 OPTIONAL candidate)');
 
 -- ---------------------------------------------------------------- 10. ownership and privileges
 DO $$ DECLARE r record; BEGIN

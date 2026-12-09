@@ -11,7 +11,7 @@ Status words follow the evidence. Nothing here is an admission, an approval, a r
 | Sync (README §5, one direction) | merged `9082e35` (pure merge of PR #33) as `a6fd204` | tree of `9082e35` = tree of `23dc8b4` = `59408e85…`; exact-head CI 48016557469 on `23dc8b4`: `completed / success` (read with `gh api`) |
 | What the sync brought | migration `056_effect_basis_hold.sql`, `tests/b02-effect-basis-postgres.mjs`, the B02 exit record (`governance/B02.json` package_gate.exit) and the Owner B03 instruction record | `git diff --stat 74d83d8 a6fd204` (14 files) |
 | Migrations on the branch | 001–056 | `ls migrations` |
-| B03 numbers (provisional) | S1 057, S1R 058, S2 059, S3a 060, S3b 061, S4 062, S5 063; S0 has no migration | `b03/DECISIONS.md` D-01 |
+| B03 numbers (provisional) | S1 058, S1R 059, S2 060, S3a 061, S3b 062, S4 063, S5 064; S0 has no migration | `b03/DECISIONS.md` D-01 |
 | R02 sources | `01_TABLE_DESIGN_CANDIDATE.json` sha256 `cae3bc34…49df`, `02_COMMAND_DESIGN_CANDIDATE.json` sha256 `e2870d32…5897`, read from `origin/img/workspace:img/sources/execution_pack/` into a scratch folder (not committed). Both match `img/sources/SHA256SUMS` and the bundle's pins. | `sha256sum` |
 
 ## 2. Sources read, in precedence order (README §3)

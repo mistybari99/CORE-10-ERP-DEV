@@ -407,14 +407,14 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
--- The single OPS writer inserts the artifact, its provenance and typed subject (the 057 evidence_intent pattern: INSERT for the
+-- The single OPS writer inserts the artifact, its provenance and typed subject (the 058 evidence_intent pattern: INSERT for the
 -- definer only, within the audited tenant; the app role keeps no privilege).
 GRANT INSERT ON ops.evidence_artifact, ops.artifact_provenance, ops.artifact_typed_subject TO c10_definer;
 CREATE POLICY c10_definer_insert ON ops.evidence_artifact FOR INSERT TO c10_definer WITH CHECK (tenant_id = aud.rls_tenant());
 CREATE POLICY c10_definer_insert ON ops.artifact_provenance FOR INSERT TO c10_definer WITH CHECK (tenant_id = aud.rls_tenant());
 CREATE POLICY c10_definer_insert ON ops.artifact_typed_subject FOR INSERT TO c10_definer WITH CHECK (tenant_id = aud.rls_tenant());
 
--- ---------------------------------------------------------------- 10. ownership and privileges (the 057 pattern)
+-- ---------------------------------------------------------------- 10. ownership and privileges (the 058 pattern)
 DO $$ DECLARE r record; BEGIN
     FOR r IN SELECT p.oid::regprocedure AS sig, p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
              WHERE (n.nspname='ops' AND p.proname IN ('bind_evidence_source_e1c'))

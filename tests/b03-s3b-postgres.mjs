@@ -1,4 +1,4 @@
-// B03 pre-build slice S3b (migration 061, provisional): item, variant, conversion, barcode, retirement (receipt key b03_s3b_postgres).
+// B03 pre-build slice S3b (migration 062, provisional): item, variant, conversion, barcode, retirement (receipt key b03_s3b_postgres).
 // Real PostgreSQL, an ACTUAL restricted LOGIN role, SYNTHETIC data only, a throwaway database armed for synthetic units (S3a, D-10).
 //   I-01  T/241 mdm.item, T/242 mdm.item_variant, T/238 mdm.conversion, T/237 mdm.barcode_alias, T/243 mdm.master_retirement: FORCE RLS,
 //         append-only, producer guard, no client privilege; AP07-D3 factors numeric(38,12) > 0; AP07-D4 barcode scheme trio both-or-neither;
@@ -138,7 +138,7 @@ await test('I-07',async(o,ok)=>{
 await test('I-08',async(o,ok)=>{
   o.k1=(await admin`SELECT state||':'||handler_migration s FROM iam.grantable_action WHERE action_key='RetireMasterIdentity'`)[0]?.s;
   o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE action_key='RetireMasterIdentity'`)[0].n;
-  ok(o.k1==='HELD:061'&&o.k5===0,'K-1 HELD, no K-5 row');
+  ok(o.k1==='HELD:062'&&o.k5===0,'K-1 HELD, no K-5 row');
   const req={subject_ref:I1.item_id,subject_kind:'mdm.item',reason:'synthetic retirement',evidence_id:uuid()};
   const r=await nw(()=>retire('adm',A,req,key('rt')));o.out=r.out;ok(HELD_KEY(r.out,'RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED')&&r.out.includes('Q-1'),'HELD');ok(empty(r.changed),'nothing written');
   o.ungranted=await refusal(()=>retire('nob',A,req,key('rtn')));ok(HELD_KEY(o.ungranted,'RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED'),'before authority');
@@ -162,9 +162,9 @@ await test('I-09',async(o,ok)=>{
 });
 
 await test('I-10',async(o,ok)=>{
-  o.k1=(await admin`SELECT action_key||':'||state||':'||handler_migration AS r FROM iam.grantable_action WHERE handler_migration='061' ORDER BY action_key COLLATE "C"`).map(r=>r.r);
-  o.k5=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration='061' ORDER BY action_key COLLATE "C"`).map(r=>r.r);
-  ok(JSON.stringify(o.k1)===JSON.stringify(['PublishConversion:SUPPORTED:061','RegisterBarcode:SUPPORTED:061','RegisterItem:SUPPORTED:061','RetireMasterIdentity:HELD:061']),'K-1');
+  o.k1=(await admin`SELECT action_key||':'||state||':'||handler_migration AS r FROM iam.grantable_action WHERE handler_migration='062' ORDER BY action_key COLLATE "C"`).map(r=>r.r);
+  o.k5=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration='062' ORDER BY action_key COLLATE "C"`).map(r=>r.r);
+  ok(JSON.stringify(o.k1)===JSON.stringify(['PublishConversion:SUPPORTED:062','RegisterBarcode:SUPPORTED:062','RegisterItem:SUPPORTED:062','RetireMasterIdentity:HELD:062']),'K-1');
   ok(JSON.stringify(o.k5)===JSON.stringify(['PublishConversion:MANDATORY','RegisterBarcode:MANDATORY','RegisterItem:MANDATORY']),'K-5');
   const [r]=await admin`SELECT count(*)::int n,count(*) FILTER (WHERE state<>'RECORDED' OR effect_refs<>'[]'::jsonb OR committed_at IS NOT NULL)::int bad
     FROM ops.command_receipt WHERE action_key IN ('RegisterItem','PublishConversion','RegisterBarcode','RetireMasterIdentity')`;

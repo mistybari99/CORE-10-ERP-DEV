@@ -1,26 +1,26 @@
 --- a/tests/fixtures/b02_receipt_valid.json
 +++ b/tests/fixtures/b02_receipt_valid.json
-@@ -1675,7 +1675,8 @@
-    "053_capability_and_method_definitions.sql",
-    "054_guards.sql",
-    "055_configuration_engine.sql",
--   "056_effect_basis_hold.sql"
-+   "056_effect_basis_hold.sql",
-+   "057_b03_effect_core_and_evidence_intent.sql"
+@@ -1676,7 +1676,8 @@
+     "054_guards.sql",
+     "055_configuration_engine.sql",
+     "056_effect_basis_hold.sql",
+-    "057_single_site_writer.sql"
++    "057_single_site_writer.sql",
++    "058_b03_effect_core_and_evidence_intent.sql"
    ],
    "violations": [],
    "changed": {
-@@ -1727,7 +1728,8 @@
-     "api._consume_effect_approval(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_review uuid, p_policy uuid, p_digest text)",
-     "api.enforce_effect(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_amount text, p_currency text, p_mandatory boolean, p_effect_digest text, p_approval_request uuid)",
-     "api.transition_platform_subscription(p_subject text, p_tenant uuid, p_scope uuid, p_subscription uuid, p_transition text, p_plan uuid, p_term_start timestamp with time zone, p_term_end timestamp with time zone, p_review uuid, p_policy_version_id uuid, p_expected_version bigint, p_commercial_review uuid, p_change_effective_at timestamp with time zone, p_idempotency_key text)"
+@@ -1732,7 +1733,8 @@
+    "057_single_site_writer.sql": [
+      "api.create_site(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site_name text, p_site_kind text, p_effective_from timestamp with time zone, p_site_code text, p_idempotency_key text)",
+      "api.provision_business_hierarchy(p_subject text, p_tenant uuid, p_scope uuid, p_request jsonb)"
 -   ]
 +   ],
-+   "057_b03_effect_core_and_evidence_intent.sql": []
++   "058_b03_effect_core_and_evidence_intent.sql": []
    }
   },
   "genesis_coordinator_postgres": {
-@@ -5497,7 +5499,7 @@
+@@ -5509,7 +5511,7 @@
     "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
    },
    "restore": {

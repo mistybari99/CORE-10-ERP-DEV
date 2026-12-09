@@ -1,4 +1,4 @@
-// B03 pre-build slice S2 (migration 059, provisional, revised for the MC04 ruling of 2026-12-08 16:08): parties, roles, attribute
+// B03 pre-build slice S2 (migration 060, provisional, revised for the MC04 ruling of 2026-12-08 16:08): parties, roles, attribute
 // versions; contacts and consent HELD (receipt key b03_s2_postgres). Real PostgreSQL, an ACTUAL restricted LOGIN role, SYNTHETIC data only.
 //   P-01  tables T/245 mdm.party, T/247 mdm.party_role, T/236 mdm.attribute_version, T/246 mdm.party_contact: FORCE RLS, append-only,
 //         producer guard, no client privilege; MC04 C1 FE-081 HELD: consent_ref CHECK IS NULL with no FK, T/55 com.consent_record and the
@@ -15,7 +15,7 @@
 //         entity kind, scope outside the schema scope, unknown / non-approving / self / other-action review: refused, nothing written.
 //         NOT RUN: the accepted publication with a real 052 review (needs the request/review route harness; re-entry at integration).
 //   P-10  producer guard: a direct owner insert into mdm.party / party_role is 55000 HELD; into mdm.party_contact 55000 CONTACT_CONSENT_HELD.
-//   P-11  registry: K-1 RegisterParty, PublishMasterAttribute SUPPORTED, RegisterPartyContact HELD (059); K-5 MANDATORY, OPTIONAL and no
+//   P-11  registry: K-1 RegisterParty, PublishMasterAttribute SUPPORTED, RegisterPartyContact HELD (060); K-5 MANDATORY, OPTIONAL and no
 //         RegisterPartyContact row; no K-1 row for RecordConsent; every receipt of this run RECORDED with effect_refs [] and committed_at NULL.
 //   P-12  R-06 (MC04 ruling, OD-R06 safe default ABSENT_UNVERIFIED): ProvisionLegalEntity with a registration_ref is 55000 R-06 before any
 //         write; no org.legal_entity row carries a registration_ref; no other function in api/mdm/ops/rpt mentions registration_ref.
@@ -192,7 +192,7 @@ await test('P-11',async(o,ok)=>{
   o.k1=(await admin`SELECT action_key||':'||state||':'||handler_migration AS r FROM iam.grantable_action WHERE action_key IN
     ('RegisterParty','RegisterPartyContact','PublishMasterAttribute','RecordConsent') ORDER BY action_key COLLATE "C"`).map(r=>r.r);
   o.k5=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE action_key IN ('RegisterParty','RegisterPartyContact','PublishMasterAttribute') ORDER BY action_key COLLATE "C"`).map(r=>r.r);
-  ok(JSON.stringify(o.k1)===JSON.stringify(['PublishMasterAttribute:SUPPORTED:059','RegisterParty:SUPPORTED:059','RegisterPartyContact:HELD:059']),'K-1');
+  ok(JSON.stringify(o.k1)===JSON.stringify(['PublishMasterAttribute:SUPPORTED:060','RegisterParty:SUPPORTED:060','RegisterPartyContact:HELD:060']),'K-1');
   ok(JSON.stringify(o.k5)===JSON.stringify(['PublishMasterAttribute:OPTIONAL','RegisterParty:MANDATORY']),'K-5 (no row for the HELD contact writer)');
   const [r]=await admin`SELECT count(*)::int n,count(*) FILTER (WHERE state<>'RECORDED' OR effect_refs<>'[]'::jsonb OR committed_at IS NOT NULL)::int bad
     FROM ops.command_receipt WHERE action_key IN ('RegisterParty','RegisterPartyContact','PublishMasterAttribute')`;

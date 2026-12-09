@@ -1,4 +1,4 @@
--- B03 pre-build slice S4 (provisional number 062; branch b03/workspace; NOT admitted, delivered through b03/handoff/S4).
+-- B03 pre-build slice S4 (provisional number 063; branch b03/workspace; NOT admitted, delivered through b03/handoff/S4).
 -- Sources: Lead B03 design-only bundle §S4 and §3.6..3.9; command design candidates C/81 CaptureOccurrence 0.4, C/82 ReplayEnvelope 0.8,
 -- C/83 ResolveDuplicate 0.4, C/84 PublishFormVersion 0.4 (request shapes used exactly); R02 table design T/274, T/278, T/279, T/280; AP02
 -- (C033), AP07 (C049); b03/DECISIONS.md D-33..D-39; MC04 Q-1, Q-2; settings OD-A2, OD-A5, OD-A6 (b03/design/registry.json).
@@ -24,16 +24,16 @@
 --     evidence_ids HELD (re-entry S4). Effects none (correction is separate).
 --   * T/279 ops.offline_envelope, T/278 ops.offline_dependency (R02 columns) with NO producer; C/82 ReplayEnvelope is NOT routed (D-35):
 --     OD-A6 safe default OFF, the AP02 live-scope / stale-replay proof HELD (C033), and the B02 pin b03_replay_envelope = 0.
---   * Registry: K-1 PublishFormVersion HELD, CaptureOccurrence and ResolveDuplicate SUPPORTED (062); K-5 MANDATORY x2.
--- Replaces no function created before 062 (K-3 slice S4).
+--   * Registry: K-1 PublishFormVersion HELD, CaptureOccurrence and ResolveDuplicate SUPPORTED (063); K-5 MANDATORY x2.
+-- Replaces no function created before 063 (K-3 slice S4).
 
 DO $$ BEGIN
     IF to_regclass('iam.enrolled_device') IS NULL OR to_regclass('ops.evidence_artifact') IS NULL OR to_regclass('foundation.synthetic_isolation_marker') IS NULL
        OR to_regprocedure('api._mint_scoped(text,uuid,uuid,text)') IS NULL OR to_regprocedure('sas.resource_admission(text)') IS NULL
        OR to_regprocedure('api._payload_hash(jsonb)') IS NULL OR to_regprocedure('api._instant(timestamptz)') IS NULL
        OR to_regprocedure('sas.live_synthetic_marker()') IS NULL OR to_regprocedure('mdm._tenant_root(uuid)') IS NULL THEN
-        RAISE EXCEPTION '062 requires 011, 038, 039, 051, 054 and 061' USING ERRCODE='55000'; END IF;
-    IF to_regclass('ops.paper_form_version') IS NOT NULL THEN RAISE EXCEPTION '062 expects no ops.paper_form_version before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '063 requires 011, 038, 039, 051, 054 and 062' USING ERRCODE='55000'; END IF;
+    IF to_regclass('ops.paper_form_version') IS NOT NULL THEN RAISE EXCEPTION '063 expects no ops.paper_form_version before it' USING ERRCODE='55000'; END IF;
 END $$;
 
 -- ---------------------------------------------------------------- 1. T/280 ops.paper_form_version (synthetic marker until C049; D-34)
@@ -496,12 +496,12 @@ END $$;
 
 -- ---------------------------------------------------------------- 10. registry (K-1, K-5); ReplayEnvelope has neither (D-35)
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('PublishFormVersion','NONMONETARY','publish_form_version','062','HELD',false),
-    ('CaptureOccurrence','NONMONETARY','capture_occurrence','062','SUPPORTED',false),
-    ('ResolveDuplicate','NONMONETARY','resolve_duplicate','062','SUPPORTED',false);
+    ('PublishFormVersion','NONMONETARY','publish_form_version','063','HELD',false),
+    ('CaptureOccurrence','NONMONETARY','capture_occurrence','063','SUPPORTED',false),
+    ('ResolveDuplicate','NONMONETARY','resolve_duplicate','063','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('CaptureOccurrence','MANDATORY','{capture_occurrence}','062','B03 S4: C/81 parent 0.4 capture (bundle 3.6 MANDATORY candidate: physical evidence preserved even when posting is denied)'),
-    ('ResolveDuplicate','MANDATORY','{resolve_duplicate}','062','B03 S4: C/83 duplicate resolution (bundle 3.8 MANDATORY candidate)');
+    ('CaptureOccurrence','MANDATORY','{capture_occurrence}','063','B03 S4: C/81 parent 0.4 capture (bundle 3.6 MANDATORY candidate: physical evidence preserved even when posting is denied)'),
+    ('ResolveDuplicate','MANDATORY','{resolve_duplicate}','063','B03 S4: C/83 duplicate resolution (bundle 3.8 MANDATORY candidate)');
 
 -- ---------------------------------------------------------------- 11. ownership and privileges
 DO $$ DECLARE r record; BEGIN

@@ -15,7 +15,7 @@ candidate pairs, and the K-3 handover of the 011 objects (`b03/design/e_reentry.
 
 ## Evidence (local, synthetic, throwaway PostgreSQL 17.12)
 - Red first: with an empty candidate file every test C-01..C-07 fails.
-- Green: `node tests/b03-e1c-postgres.mjs` PASS on its own database (chain 001–063, then the candidate under the live marker).
+- Green: `node tests/b03-e1c-postgres.mjs` PASS on its own database (chain 001–064, then the candidate under the live marker).
 - The full suite result is in `b03/reports/STATUS.md`.
 
 ## Shared-file patches
@@ -29,3 +29,7 @@ None. The candidate changes no shared file; when admitted, the Lead turns it int
 - The three B02 pairs: `B02_EVIDENCE_PAIR_NOT_REOPENED` (they keep their B02 producer).
 - Master retirement (S3b), occurrence/dedup (S4), legacy manifest T478 0.26r (S5 or later): `EVIDENCE_PAIR_NOT_ADMITTED` with the re-entries.
 - StageOpening successor, ApproveOpening (B04): unchanged, HELD.
+
+## Canonical sync 2026-12-09 (`8622825`, C017) and renumbering (D-54)
+- The chain is now 001–064 (057 canonical C017, B03 058–064). The candidate changed only in its migration-number text; it creates no site
+  or scope. `b03-e1c` PASS alone and in the full suite on `e1f443a`. Still CANDIDATE, not for integration until admitted.

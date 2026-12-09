@@ -1,4 +1,4 @@
--- B03 pre-build slice S5 (provisional number 063; branch b03/workspace; NOT admitted, delivered through b03/handoff/S5).
+-- B03 pre-build slice S5 (provisional number 064; branch b03/workspace; NOT admitted, delivered through b03/handoff/S5).
 -- Sources: Lead B03 design-only bundle §S5, §3.4 (C/21), §3.5 (C/22), §4.1 (legacy manifest, held 0.26r), §4.2 (C/188, held 0.26r),
 -- F-S5-1; R02 table design T/244, T/240, T/478, T/239, T/479; CMD StageOpening 0.5-part02-e2-candidate, ApproveOpening 0.4,
 -- RegisterIdentityCrosswalk 0.9 (write = held 0.26r); b03/DECISIONS.md D-05, D-40..D-43; MC04 Q-1.
@@ -16,16 +16,16 @@
 --   * C/188 RegisterIdentityCrosswalk (api.register_identity_crosswalk): request validated, then 55000 CROSSWALK_HELD (held 0.26r). K-1 HELD.
 --   * PrepareLegacyIdentitySourceManifest: held contract 0.26r with no route (no function, no K-1 / K-5 row).
 --   * No K-5 row: every S5 action is refused before admission.
--- Replaces no function created before 063 (K-3 slice S5).
+-- Replaces no function created before 064 (K-3 slice S5).
 
 DO $$ BEGIN
     IF to_regclass('mdm.item_variant') IS NULL OR to_regclass('mdm.unit') IS NULL OR to_regclass('mdm.party') IS NULL OR to_regclass('org.legal_entity') IS NULL
        OR to_regclass('pol.review_decision') IS NULL OR to_regclass('ops.artifact_provenance') IS NULL
        OR to_regprocedure('ops._fact_value_valid(jsonb)') IS NULL OR to_regprocedure('ops._s4_key(jsonb)') IS NULL OR to_regprocedure('ops._s4_uuid(jsonb)') IS NULL
        OR to_regprocedure('api._require_bound_subject(text)') IS NULL THEN
-        RAISE EXCEPTION '063 requires 011, 038, 052, 059, 060, 061 and 062' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '064 requires 011, 038, 052, 060, 061, 062 and 063' USING ERRCODE='55000'; END IF;
     IF to_regclass('mdm.opening_batch') IS NOT NULL OR to_regclass('mdm.identity_crosswalk') IS NOT NULL THEN
-        RAISE EXCEPTION '063 expects no opening batch or crosswalk table before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '064 expects no opening batch or crosswalk table before it' USING ERRCODE='55000'; END IF;
 END $$;
 
 -- ---------------------------------------------------------------- 1. validators
@@ -266,9 +266,9 @@ END $$;
 
 -- ---------------------------------------------------------------- 11. registry (K-1 HELD x3; no K-5: refused before admission)
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('StageOpening','NONMONETARY','stage_opening','063','HELD',false),
-    ('ApproveOpening','MONETARY','approve_opening','063','HELD',false),
-    ('RegisterIdentityCrosswalk','NONMONETARY','register_identity_crosswalk','063','HELD',false);
+    ('StageOpening','NONMONETARY','stage_opening','064','HELD',false),
+    ('ApproveOpening','MONETARY','approve_opening','064','HELD',false),
+    ('RegisterIdentityCrosswalk','NONMONETARY','register_identity_crosswalk','064','HELD',false);
 
 -- ---------------------------------------------------------------- 12. ownership and privileges
 DO $$ DECLARE r record; BEGIN

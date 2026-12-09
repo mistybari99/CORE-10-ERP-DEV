@@ -1,4 +1,4 @@
-// B03 pre-build slice S1 (migration 057, provisional): effect core held, C/301 OpenEvidenceIntent, C/299 held, AP05-D1 (receipt key
+// B03 pre-build slice S1 (migration 058, provisional): effect core held, C/301 OpenEvidenceIntent, C/299 held, AP05-D1 (receipt key
 // b03_s1_postgres). Real PostgreSQL, an ACTUAL restricted LOGIN role (member of c10_app_writer), SYNTHETIC data only.
 //   S1-01  T/273, T/412, T/457 exist: FORCE RLS, append-only statement trigger, producer guard; T/412 has the 15 typed target columns with
 //          no foreign key (F-S1-1), the one-target XOR and the kind/column match.
@@ -18,7 +18,7 @@
 //   S1-11  RegisterEvidenceArtifact: K-1 HELD; B02 pair and B03 subjects (consent, opening, retirement) 55000 EVIDENCE_PAIR_NOT_ADMITTED,
 //          re-entry MC04 19:53 Q-1(c) RD-082 (the candidate itself: b03/candidate, suite b03-e1c).
 //   S1-12  AP05-D1: retention_policy_id stays NULL-only; no UPDATE/DELETE/TRUNCATE privilege for the runtime roles; owner DELETE refused.
-//   S1-13  registry: K-1 OpenEvidenceIntent SUPPORTED / RegisterEvidenceArtifact HELD (057); K-5 OpenEvidenceIntent OPTIONAL.
+//   S1-13  registry: K-1 OpenEvidenceIntent SUPPORTED / RegisterEvidenceArtifact HELD (058); K-5 OpenEvidenceIntent OPTIONAL.
 //   S1-14  no false committed receipt: every receipt of this run has effect_refs [] and committed_at NULL; zero slots, bindings, effects.
 // Usage: node tests/b03-s1-postgres.mjs local <unix-socket-dir> <database>
 import {createHash} from 'node:crypto';
@@ -204,7 +204,7 @@ await test('S1-13',async(o,ok)=>{
   o.k1=await admin`SELECT action_key,subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action
     WHERE action_key IN ('OpenEvidenceIntent','RegisterEvidenceArtifact') ORDER BY action_key`;
   o.k5=await admin`SELECT action_key,work_class,handlers,handler_migration FROM sas.action_work_class WHERE action_key IN ('OpenEvidenceIntent','RegisterEvidenceArtifact')`;
-  ok(o.k1.length===2&&o.k1[0].state==='SUPPORTED'&&o.k1[1].state==='HELD'&&o.k1.every(r=>r.handler_migration==='057'&&!r.first_owner_default),'K-1 rows');
+  ok(o.k1.length===2&&o.k1[0].state==='SUPPORTED'&&o.k1[1].state==='HELD'&&o.k1.every(r=>r.handler_migration==='058'&&!r.first_owner_default),'K-1 rows');
   ok(o.k5.length===1&&o.k5[0].work_class==='OPTIONAL','K-5 OpenEvidenceIntent OPTIONAL only');
 });
 

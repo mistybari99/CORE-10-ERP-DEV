@@ -1,26 +1,26 @@
 --- a/tests/fixtures/b02_receipt_valid.json
 +++ b/tests/fixtures/b02_receipt_valid.json
-@@ -1681,7 +1681,8 @@
-    "059_b03_party_master_and_attribute.sql",
-    "060_b03_private_unit_genesis.sql",
-    "061_b03_item_conversion_barcode.sql",
--   "062_b03_paper_capture_dedup_offline.sql"
-+   "062_b03_paper_capture_dedup_offline.sql",
-+   "063_b03_opening_import_crosswalk.sql"
+@@ -1682,7 +1682,8 @@
+     "060_b03_party_master_and_attribute.sql",
+     "061_b03_private_unit_genesis.sql",
+     "062_b03_item_conversion_barcode.sql",
+-    "063_b03_paper_capture_dedup_offline.sql"
++    "063_b03_paper_capture_dedup_offline.sql",
++    "064_b03_opening_import_crosswalk.sql"
    ],
    "violations": [],
    "changed": {
-@@ -1739,7 +1740,8 @@
-    "059_b03_party_master_and_attribute.sql": [],
-    "060_b03_private_unit_genesis.sql": [],
-    "061_b03_item_conversion_barcode.sql": [],
--   "062_b03_paper_capture_dedup_offline.sql": []
-+   "062_b03_paper_capture_dedup_offline.sql": [],
-+   "063_b03_opening_import_crosswalk.sql": []
+@@ -1744,7 +1745,8 @@
+    "060_b03_party_master_and_attribute.sql": [],
+    "061_b03_private_unit_genesis.sql": [],
+    "062_b03_item_conversion_barcode.sql": [],
+-   "063_b03_paper_capture_dedup_offline.sql": []
++   "063_b03_paper_capture_dedup_offline.sql": [],
++   "064_b03_opening_import_crosswalk.sql": []
    }
   },
   "genesis_coordinator_postgres": {
-@@ -5509,7 +5511,7 @@
+@@ -5521,7 +5523,7 @@
     "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
    },
    "restore": {

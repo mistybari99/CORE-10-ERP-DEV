@@ -1,4 +1,4 @@
--- B03 pre-build slice S3a (provisional number 060; branch b03/workspace; NOT admitted, delivered through b03/handoff/S3a).
+-- B03 pre-build slice S3a (provisional number 061; branch b03/workspace; NOT admitted, delivered through b03/handoff/S3a).
 -- Sources: Lead B03 design-only bundle §S3a, AP07-D1, AP07-D2, AP07-D5; R02 table design T/248; b03/DECISIONS.md D-10, D-28;
 -- b03/reports/MC04_QUESTIONS.md Q-2 (c).
 --
@@ -15,13 +15,13 @@
 --     registry, and lifting it replaces a 055 function (K-3 handover by the 055 owner).
 --   * The publisher lives in api as an internal `_` helper (D-28): B01 restricted-runtime pins SECURITY DEFINER outside api to exactly three
 --     functions, so a definer function in mdm would break that shared invariant. It is still private: no app role and no PUBLIC execute.
--- Replaces no function created before 060 (K-3 slice S3a).
+-- Replaces no function created before 061 (K-3 slice S3a).
 
 DO $$ BEGIN
     IF to_regnamespace('mdm') IS NULL OR to_regclass('foundation.synthetic_isolation_marker') IS NULL
        OR to_regprocedure('sas.live_synthetic_marker()') IS NULL OR to_regprocedure('aud.rls_tenant()') IS NULL THEN
-        RAISE EXCEPTION '060 requires 039, 044, 049 and 059' USING ERRCODE='55000'; END IF;
-    IF to_regclass('mdm.unit') IS NOT NULL THEN RAISE EXCEPTION '060 expects no mdm.unit before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '061 requires 039, 044, 049 and 060' USING ERRCODE='55000'; END IF;
+    IF to_regclass('mdm.unit') IS NOT NULL THEN RAISE EXCEPTION '061 expects no mdm.unit before it' USING ERRCODE='55000'; END IF;
 END $$;
 
 -- ---------------------------------------------------------------- 1. T/248 mdm.unit

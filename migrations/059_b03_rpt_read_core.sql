@@ -1,4 +1,4 @@
--- B03 pre-build slice S1R (provisional number 058; branch b03/workspace; NOT admitted, delivered through b03/handoff/S1R).
+-- B03 pre-build slice S1R (provisional number 059; branch b03/workspace; NOT admitted, delivered through b03/handoff/S1R).
 -- Sources: Lead B03 design-only bundle §S1R and AP06 (AP06-D1, Safe HOLD); R02 table design T/363..T/366; MC04 07:43 handoff (RPT pointers
 -- corrected to T/363..T/366); b03/reports/MC04_QUESTIONS.md Q-2; b03/DECISIONS.md D-07, D-19..D-21.
 --
@@ -16,14 +16,14 @@
 --     A7). A caller-supplied manifest, manifest reference or hash is refused (the manifest is produced only from authoritative rows). With no
 --     metric definition it returns UNKNOWN and writes no cursor.
 --   * HELD: C/192 PublishMetricDefinition and C/75 PublishReport are not built (no function, no K-1 row); re-entry MC04 19:53 Q-2 (formula_ref only after its pinned schema/version and admission; C192 / C75 stay HELD).
---   * Registry: K-1 ReadScopedProjection SUPPORTED (058); K-5 ReadScopedProjection MANDATORY (a read, as ResolveEffectiveConfiguration).
--- Replaces no function created before 058 (K-3 slice S1R).
+--   * Registry: K-1 ReadScopedProjection SUPPORTED (059); K-5 ReadScopedProjection MANDATORY (a read, as ResolveEffectiveConfiguration).
+-- Replaces no function created before 059 (K-3 slice S1R).
 
 DO $$ BEGIN
     IF to_regclass('pol.registered_definition') IS NULL OR to_regclass('int.canonical_event') IS NULL
        OR to_regprocedure('api._prove_scoped(text,uuid,uuid,text)') IS NULL OR to_regclass('ops.committed_effect_slot') IS NULL THEN
-        RAISE EXCEPTION '058 requires 013, 051 and 057' USING ERRCODE='55000'; END IF;
-    IF to_regnamespace('rpt') IS NOT NULL THEN RAISE EXCEPTION '058 expects no rpt schema before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '059 requires 013, 051 and 058' USING ERRCODE='55000'; END IF;
+    IF to_regnamespace('rpt') IS NOT NULL THEN RAISE EXCEPTION '059 expects no rpt schema before it' USING ERRCODE='55000'; END IF;
 END $$;
 
 CREATE SCHEMA rpt;
@@ -203,9 +203,9 @@ END $$;
 
 -- ---------------------------------------------------------------- 8. registry (K-1, K-5)
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('ReadScopedProjection','NONMONETARY','read_scoped_projection','058','SUPPORTED',false);
+    ('ReadScopedProjection','NONMONETARY','read_scoped_projection','059','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ReadScopedProjection','MANDATORY','{read_scoped_projection}','058','B03 S1R: C/190 scoped projection read (as ResolveEffectiveConfiguration)');
+    ('ReadScopedProjection','MANDATORY','{read_scoped_projection}','059','B03 S1R: C/190 scoped projection read (as ResolveEffectiveConfiguration)');
 
 -- ---------------------------------------------------------------- 9. ownership and privileges (refresh_projection: definer only)
 DO $$ DECLARE r record; BEGIN

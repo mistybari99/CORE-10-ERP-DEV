@@ -6,7 +6,7 @@
         AND NOT ((n.nspname='api' AND p.proname IN ('define_attribute','resolve_effective_configuration','enable_tracking','create_impact_preview','publish_configuration_assignment','reset_configuration_assignment','_resolve_attribute_schema','_resolve_tracking_dimension'))
 -                OR (n.nspname='pol' AND p.proname IN ('valid_attribute_definition','guard_configuration_insert'))) ORDER BY 1`).map(r=>r.f);
 +                OR (n.nspname='pol' AND p.proname IN ('valid_attribute_definition','guard_configuration_insert'))
-+                -- B03 S2 (059, provisional) reads T311 by design (bundle 3.10 K-2 R: T311); a reader, not a K-3 owner (b03 D-26, D-38)
++                -- B03 S2 (060, provisional) reads T311 by design (bundle 3.10 K-2 R: T311); a reader, not a K-3 owner (b03 D-26, D-38)
 +                OR (n.nspname='api' AND p.proname='publish_master_attribute')) ORDER BY 1`).map(r=>r.f);
    ok(o.k3_foreign_refs.length===0,'no earlier function refers to a G object');
    ok(d.length>0&&r.length>0,'functions exist');

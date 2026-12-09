@@ -1,4 +1,4 @@
-// B03 pre-build slice S5 (migration 063, provisional): opening and import, legacy identity crosswalk (receipt key b03_s5_postgres). Real
+// B03 pre-build slice S5 (migration 064, provisional): opening and import, legacy identity crosswalk (receipt key b03_s5_postgres). Real
 // PostgreSQL, SYNTHETIC data only, a throwaway database. Every S5 writer is a safe HOLD in B03 (bundle §S5, §3.4, §3.5, §4.1, §4.2):
 //   O5-01  the five tables (T/244 mdm.opening_batch, T/240 mdm.import_row, T/478 mdm.legacy_identity_source_manifest, T/239
 //          mdm.identity_crosswalk, T/479 mdm.identity_crosswalk_typed_target): FORCE RLS, append-only, producer guard, no client privilege,
@@ -13,7 +13,7 @@
 //   O5-06  producer guards: a direct owner insert into each table refuses 55000 with its hold key; update / delete / truncate refused.
 //   O5-07  structural CHECKs (triggers and FKs off in a rolled-back transaction, CHECKs on): typed_facts schema, T/479 exactly one
 //          target matching the kind, HR / ASSET refused, hashes and kinds.
-//   O5-08  registry: K-1 StageOpening, RegisterIdentityCrosswalk (NONMONETARY) and ApproveOpening (MONETARY) HELD (063), no K-5 row;
+//   O5-08  registry: K-1 StageOpening, RegisterIdentityCrosswalk (NONMONETARY) and ApproveOpening (MONETARY) HELD (064), no K-5 row;
 //          handlers definer-owned with a pinned search_path; no SECURITY DEFINER outside api; no committed effect slot anywhere.
 // Usage: node tests/b03-s5-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,UNBOUND} from './lib-b03.mjs';
@@ -194,10 +194,10 @@ await test('O5-07',async(o,ok)=>{
 });
 
 await test('O5-08',async(o,ok)=>{
-  o.k1=(await admin`SELECT action_key||':'||state||':'||subject_kind||':'||handler k FROM iam.grantable_action WHERE handler_migration='063' ORDER BY 1`).map(r=>r.k);
+  o.k1=(await admin`SELECT action_key||':'||state||':'||subject_kind||':'||handler k FROM iam.grantable_action WHERE handler_migration='064' ORDER BY 1`).map(r=>r.k);
   ok(JSON.stringify(o.k1)===JSON.stringify(['ApproveOpening:HELD:MONETARY:approve_opening','RegisterIdentityCrosswalk:HELD:NONMONETARY:register_identity_crosswalk',
     'StageOpening:HELD:NONMONETARY:stage_opening']),'K-1: three HELD rows');
-  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE handler_migration='063' OR action_key IN ('StageOpening','ApproveOpening','RegisterIdentityCrosswalk')`)[0].n;
+  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE handler_migration='064' OR action_key IN ('StageOpening','ApproveOpening','RegisterIdentityCrosswalk')`)[0].n;
   ok(o.k5===0,'no K-5 row (held before admission)');
   o.handlers=(await admin`SELECT p.proname, p.prosecdef AND p.proconfig::text LIKE '%search_path=pg_catalog, pg_temp%' AND pg_get_userbyid(p.proowner)='c10_definer'
       AND has_function_privilege('c10_app_writer',p.oid,'EXECUTE') AND NOT has_function_privilege('public',p.oid,'EXECUTE') AS ok

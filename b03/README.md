@@ -40,7 +40,7 @@ Follow these, in this order of precedence:
    Read them with git (for example, `git show origin/img/workspace:img/sources/...`) into a scratch folder outside the repo. Do not
    commit them here.
 6. The thread contracts K-1..K-7 in `governance/B02.json` (`thread_contracts`). Extend them for B03 as proposals only: a K-3 slice
-   map for 057 onward and K-6 key prefixes `b03.*`.
+   map for 058 onward and K-6 key prefixes `b03.*`.
 
 Step 0, before any code: check the Lead's bundle against the 06:45, 07:24 and 07:43 documents and the Master. The bundle says the
 07:24 report was not read. Check whether E-1 and E-2 are already settled there. Write the result in `b03/reports/READINESS_CHECK.md`
@@ -48,8 +48,9 @@ and the batched MC04 prompt in `b03/reports/MC04_QUESTIONS.md`.
 
 ## 4. How to build (the same protocol as the Lead's build threads)
 
-- Each slice gets one migration and one suite: `migrations/057_…sql` onward, in slice order, and `tests/b03-<slice>-postgres.mjs`.
+- Each slice gets one migration and one suite: `migrations/058_…sql` onward, in slice order, and `tests/b03-<slice>-postgres.mjs`.
   The numbers are provisional, because 056 is reserved for the Lead's Q-E2 change. The Lead assigns the final numbers.
+  (Since the sync of `8622825` on 2026-12-09, 057 is canonical C017 and B03 uses 058–064; D-54.)
 - Changes to shared files are delivered as an integration handoff under `b03/handoff/<slice>/` (patch plus notes) and are not
   committed to the shared files themselves. Shared files: `tests/postgres.py`, `tools/b02_gates.py`, `tests/fixtures/*`,
   `governance/*`, `web/locales.json`, `.github/workflows/*`, `docs/*`. You may change them in your local working copy to run the

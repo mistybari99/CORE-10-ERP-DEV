@@ -1,4 +1,4 @@
--- B03 pre-build slice S3b (provisional number 061; branch b03/workspace; NOT admitted, delivered through b03/handoff/S3b).
+-- B03 pre-build slice S3b (provisional number 062; branch b03/workspace; NOT admitted, delivered through b03/handoff/S3b).
 -- Sources: Lead B03 design-only bundle §S3b, §3.1 (C/18), §3.2 (C/19), §3.11 (C/169), §3.12 (C/170), AP07-D1..D5; R02 table design T/241,
 -- T/242, T/238, T/237, T/243; b03/DECISIONS.md D-09, D-11, D-29..D-32; MC04 Q-1, Q-2, Q-3.
 --
@@ -18,14 +18,14 @@
 --     scheme_digest / issuer_namespace; DENY_NO_BUILD, Q-2, OD-A5 safe default NONE) and the pack branch (package_unit_id; C032).
 --   * C/170 RetireMasterIdentity (api.retire_master_identity): K-1 HELD; validated, then 55000 RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED before
 --     authority (E-1, Q-1). T/243 refuses every insert, the owner's included.
---   * Registry: K-1 RegisterItem, PublishConversion, RegisterBarcode SUPPORTED, RetireMasterIdentity HELD (061); K-5 MANDATORY x3.
--- Replaces no function created before 061 (K-3 slice S3b).
+--   * Registry: K-1 RegisterItem, PublishConversion, RegisterBarcode SUPPORTED, RetireMasterIdentity HELD (062); K-5 MANDATORY x3.
+-- Replaces no function created before 062 (K-3 slice S3b).
 
 DO $$ BEGIN
     IF to_regclass('mdm.unit') IS NULL OR to_regclass('ops.evidence_artifact') IS NULL OR to_regprocedure('api._mint_scoped(text,uuid,uuid,text)') IS NULL
        OR to_regprocedure('sas.resource_admission(text)') IS NULL OR to_regprocedure('api._payload_hash(jsonb)') IS NULL THEN
-        RAISE EXCEPTION '061 requires 011, 038, 051, 054 and 060' USING ERRCODE='55000'; END IF;
-    IF to_regclass('mdm.item') IS NOT NULL THEN RAISE EXCEPTION '061 expects no mdm.item before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '062 requires 011, 038, 051, 054 and 061' USING ERRCODE='55000'; END IF;
+    IF to_regclass('mdm.item') IS NOT NULL THEN RAISE EXCEPTION '062 expects no mdm.item before it' USING ERRCODE='55000'; END IF;
 END $$;
 
 -- ---------------------------------------------------------------- 1. T/241 mdm.item
@@ -410,14 +410,14 @@ END $$;
 
 -- ---------------------------------------------------------------- 11. registry (K-1, K-5)
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RegisterItem','NONMONETARY','register_item','061','SUPPORTED',false),
-    ('PublishConversion','NONMONETARY','publish_conversion','061','SUPPORTED',false),
-    ('RegisterBarcode','NONMONETARY','register_barcode','061','SUPPORTED',false),
-    ('RetireMasterIdentity','NONMONETARY','retire_master_identity','061','HELD',false);
+    ('RegisterItem','NONMONETARY','register_item','062','SUPPORTED',false),
+    ('PublishConversion','NONMONETARY','publish_conversion','062','SUPPORTED',false),
+    ('RegisterBarcode','NONMONETARY','register_barcode','062','SUPPORTED',false),
+    ('RetireMasterIdentity','NONMONETARY','retire_master_identity','062','HELD',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RegisterItem','MANDATORY','{register_item}','061','B03 S3b: C/18 item identity (bundle 3.1 MANDATORY candidate); C029 ruled: no tracking-dependent write until TR-01..TR-08'),
-    ('PublishConversion','MANDATORY','{publish_conversion}','061','B03 S3b: C/19 unit conversion (bundle 3.2 MANDATORY candidate)'),
-    ('RegisterBarcode','MANDATORY','{register_barcode}','061','B03 S3b: C/169 parent 0.4 barcode alias (bundle 3.11 MANDATORY candidate)');
+    ('RegisterItem','MANDATORY','{register_item}','062','B03 S3b: C/18 item identity (bundle 3.1 MANDATORY candidate); C029 ruled: no tracking-dependent write until TR-01..TR-08'),
+    ('PublishConversion','MANDATORY','{publish_conversion}','062','B03 S3b: C/19 unit conversion (bundle 3.2 MANDATORY candidate)'),
+    ('RegisterBarcode','MANDATORY','{register_barcode}','062','B03 S3b: C/169 parent 0.4 barcode alias (bundle 3.11 MANDATORY candidate)');
 
 -- ---------------------------------------------------------------- 12. ownership and privileges
 DO $$ DECLARE r record; BEGIN

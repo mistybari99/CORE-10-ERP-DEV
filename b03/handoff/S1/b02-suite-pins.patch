@@ -5,7 +5,7 @@
    r.app_role_insert=await refusal(()=>w`INSERT INTO pol.capability (id) VALUES (${uuid()})`);
    // census of iam.grantable_action after every migration: 34 through 053, +2 at 054 (EnrollDevice, RevokeDevice), +3 at 055 (DefineAttribute, ResolveEffectiveConfiguration, EnableTracking); a later slice re-pins it
 -  r.grantable_rows=(await admin`SELECT count(*)::int n FROM iam.grantable_action`)[0].n;
-+  r.grantable_rows=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler_migration<'057'`)[0].n;
++  r.grantable_rows=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler_migration<'058'`)[0].n;
  });
  
  await section('register',async r=>{
@@ -16,7 +16,7 @@
    const listed=rows.filter(r=>r.handler_migration==='054').flatMap(r=>r.handlers.map(h=>[h,r.action_key]));
    results.registry={
 -    rows:rows.map(r=>`${r.action_key}:${r.work_class}:${r.handlers.join('+')}:${r.handler_migration}`),
-+    rows:rows.filter(r=>r.handler_migration<'057').map(r=>`${r.action_key}:${r.work_class}:${r.handlers.join('+')}:${r.handler_migration}`),
++    rows:rows.filter(r=>r.handler_migration<'058').map(r=>`${r.action_key}:${r.work_class}:${r.handlers.join('+')}:${r.handler_migration}`),
      calls,
      handlers_consistent:listed.every(([h,k])=>calls[h]===`'${k}'`||(h==='review_platform_command'&&calls[h]==='p_action')),
      every_writer_listed:[...WRITERS,'enroll_device','revoke_device'].every(f=>listed.some(([h])=>h===f)),
@@ -27,7 +27,7 @@
    o.check={};for(const a of ['DefineAttribute','ResolveEffectiveConfiguration','EnableTracking'])o.check[a]=await refusal(async()=>(await admin`SELECT iam.grantable_action_check(${A.T}::uuid,${a}) c`)[0].c);
    ok(Object.values(o.check).every(v=>v==='NONMONETARY'),'grantable_action_check NONMONETARY');
 -  o.total=(await admin`SELECT count(*)::int n FROM iam.grantable_action`)[0].n;ok(o.total===39,'total 39');
-+  o.total=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler_migration<'057'`)[0].n;ok(o.total===39,'total 39');
++  o.total=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler_migration<'058'`)[0].n;ok(o.total===39,'total 39');
  });
  await test('K02',async(o,ok)=>{
    const rows=await admin`SELECT action_key,work_class,handlers,handler_migration FROM sas.action_work_class ORDER BY action_key`;
