@@ -316,7 +316,7 @@ def run_suite(socket_dir):
           UNION ALL SELECT 'policy:'||schemaname||'.'||tablename||':'||policyname||':'||roles::text||':'||cmd||':'||coalesce(qual,'')||':'||coalesce(with_check,'') FROM pg_policies
           UNION ALL SELECT 'tbl:'||c.oid::regclass::text||':'||pg_get_userbyid(c.relowner)||':'||c.relrowsecurity||':'||c.relforcerowsecurity||':'||coalesce(c.relacl::text,'')
             FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim')) q;"""
-        def restricted_restore(source, target, census):
+        def restricted_restore(source, target, census, subject_pinned=False):
             psql(f'CREATE DATABASE {target}')
             dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres',source]).stdout  # WITH owners
             assert 'NOT VALID' not in dump and 'session_replication_role' not in dump and 'OWNER TO c10_definer' in dump
@@ -332,7 +332,10 @@ def run_suite(socket_dir):
             # behaviour on the restored copy, as the actual restricted roles
             psql("SET ROLE c10_app_writer; SELECT count(*) FROM iam.principal;", db=target, failure='permission denied')
             psql("SET ROLE c10_app_writer; INSERT INTO pol.settings_adoption DEFAULT VALUES;", db=target, failure='permission denied')
-            psql("SET ROLE c10_app_reader; SELECT * FROM api.workspaces('no-such-subject');", db=target)
+            if subject_pinned:   # a pinned subject trust key makes every subject call need a bound subject: the unbound call fails closed
+                psql("SET ROLE c10_app_reader; SELECT * FROM api.workspaces('no-such-subject');", db=target, failure='subject is not verified in this transaction')
+            else:
+                psql("SET ROLE c10_app_reader; SELECT * FROM api.workspaces('no-such-subject');", db=target)
             psql("SET ROLE c10_app_reader; SELECT api.settings_append('x','{}'::jsonb,'{}'::jsonb);", db=target, failure='permission denied')
             return {'owner_acl_policy_census_equal': True, 'row_census_equal': True, 'fk_unvalidated_over_total': fks, 'restricted_behaviour_after_restore': True}
         psql('CREATE DATABASE b02_restricted'); psql(migration, db='b02_restricted')
@@ -580,7 +583,8 @@ def run_suite(socket_dir):
             "UNION ALL SELECT 'writer:'||n.nspname||'.'||p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
             "WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND (p.prosrc ~* 'insert\\s+into\\s+org\\.site\\s*\\(' "
             "OR p.prosrc ~* 'insert\\s+into\\s+iam\\.scope_registry\\s*\\([^)]*\\)\\s*values\\s*\\(\\s*[^,]+,\\s*[^,]+,\\s*''SITE''')) q")
-        restricted_restore('b02_site_writer', 'b02_site_writer_restore', site_writer_census)
+        # the site writer suite's last section pins a synthetic ES256 subject trust key (C017-COV-1 through the command routes)
+        restricted_restore('b02_site_writer', 'b02_site_writer_restore', site_writer_census, subject_pinned=True)
         site_writer['restore'] = {'restore_equal': True,
             'writers': psql("SELECT string_agg(n.nspname||'.'||p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
                             "WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* 'insert\\s+into\\s+org\\.site\\s*\\(';", db='b02_site_writer_restore'),
