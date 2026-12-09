@@ -7707,6 +7707,62 @@
           "056 (b)": "tests/b02-effect-basis-postgres.mjs#subscription reuse_* (one approval, distinct valid keys: sequential 40001 / other digest 42501, concurrent second waits then 40001, holder rollback then exactly one commit, third key refused; consumed / transitions / terms = 1), native_* (the private consumer twice with one real approval: 23505 on UNIQUE (tenant, scope, action, digest), also after a committed transition; an owner probe reusing the approval with another digest: 23505 on UNIQUE (tenant_id, approval_request_id) alone; the constraint set read from pg_constraint); same-key replay unchanged. On the public path every distinct-key refusal is the writer version/digest precondition, not consumption: it shows no second consumption, the one-use proof is the native boundary",
           "056 (c)": "tests/b02-effect-basis-postgres.mjs#subscription cap (capped grant above / exactly at / below the real amount, plan in another currency, FREE 0: 42501 authority held, root_grant_fact UNRESOLVED_CURRENCY, nothing consumed; full cap semantics carry to B04 before the first money writer) and policy_* (a new governing policy version: prior approval C1E01 APPROVAL_INVALID or 23514 review_policy_version_mismatch; adoption inside the writer transaction C1E02 SETTINGS_CHANGED at commit; a fresh approval under the new version commits)",
           "sim": "tests/postgres.py#sim_inventory (owner_census includes sim; configuration_engine_postgres.sim_inventory: schema / table ACL, forced RLS, policies, no functions, FKs validated, direct SQL refused for c10_app_writer and c10_app_reader, restored copy identical). Intentionally scoped lists kept: tests/database.sql (B01 foundation schemas), tests/restricted-runtime-postgres.mjs (B01 CP07 schemas) and migrations/034 (applied; 055 forces RLS on sim itself); deploy/release-check.py and deploy/supabase/fingerprint.sql already include sim (513348f)"
+        },
+        "img_workstream": {
+          "ruling": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view (Part B, 2026-12-08)",
+          "timing": "OPTION (ii), mandatory: img/workspace stays sealed at 81905c1 (immutable source/test hash manifest) until B09 admission; no canonical merge before B09. Option (i) rejected (ten app-callable api.img_* candidates and nine registry entries would add B09 protected writers before B03-B08 admission). No pull-forward for B03; B03 provisional 057+ numbering unaffected; IMG gets the next free migration number only when B09 is admitted and the Lead holds sole integration ownership.",
+          "mc_img_decisions": {
+            "adopt_at_b09_integration_only": "MC-IMG-01..15 are conditional design adoption/amendment, not Master mutation, reconciled at B09 integration with original sources preserved",
+            "ADOPT": [
+              "MC-IMG-01",
+              "MC-IMG-03",
+              "MC-IMG-04",
+              "MC-IMG-05",
+              "MC-IMG-06",
+              "MC-IMG-12",
+              "MC-IMG-14"
+            ],
+            "AMEND": [
+              "MC-IMG-02",
+              "MC-IMG-07",
+              "MC-IMG-08",
+              "MC-IMG-09",
+              "MC-IMG-10",
+              "MC-IMG-11",
+              "MC-IMG-13",
+              "MC-IMG-15"
+            ]
+          },
+          "protected_setting_defaults": {
+            "baseline.rebaseline": {
+              "default": "BLOCKED",
+              "other": "ALLOWED",
+              "rule": "only a new immutable manifest, old chain preserved, revoke/re-propose/independently certify; global no-copy never optional"
+            },
+            "parity.recorder_separation": {
+              "default": "ANOTHER_PERSON",
+              "other": "SELF_ALLOWED",
+              "rule": "SELF_ALLOWED only to record a genuinely independent, already verified native test receipt where no mandatory independent verification applies; never self-certification, self-review or fabrication"
+            },
+            "bridge.parity_gate": {
+              "default": "ALL_PASS",
+              "other": "ALL_RECORDED",
+              "rule": "ALL_RECORDED allows only an explicitly diagnostic PROPOSED record with FAIL shown; no release/activation eligibility; full required parity set and truthfulness mandatory"
+            },
+            "protected_setting.second_reviewer": {
+              "default": "REQUIRED",
+              "other": "NOT_REQUIRED_FOR_NON_SAFETY_CHANGE",
+              "rule": "weaker mode only for ordinary non-safety administrative settings; any relaxation needs independent review of exact old/new value, scope, digest and version; until that producer exists relaxation is not available"
+            }
+          },
+          "not_switches": "tenant isolation, no copy, full truthful parity, audit/immutability, independent certifier and ProposeBridge review, no external/IMG activation",
+          "b09_rebase": "at B09 admission: rebase onto the exact canonical, rehash SQL/tests/sources, recheck the five companion changes (guards work-class +9, configuration-engine K01 registry baseline, IMG suite wiring with measured pins and allow-list, img and sim in release/security/restore inventories, B09 provenance K-1/K-3/K-5), fail-first on the rebased control, independent review, exact-head CI, pure-merge tree",
+          "boundary": "the B02 Lead does not touch or merge img/workspace or img/codex-workspace; no real IMG data or activation",
+          "status_2026_12_09": {
+            "numbering_after_exit": "057 is now taken by C017 (migrations/057_single_site_writer.sql, merged in 8622825); the b03/workspace pre-build branch is synced to 8622825 with the B03 migrations renumbered 058-064, so the ruling's 'B03 provisional 057+' reads 058+ now; IMG still gets the next free number only at B09 admission",
+            "r2_information": "img/workspace-r2 at 914a9e56f19da4d97f270f7e65f85b113004494e (from 81905c1), img/reports/STATUS.md state READY_FOR_INTEGRATION_R2; information only: no pull request, no merge, sealed until B09 admission; img/workspace unchanged at 81905c1",
+            "recorded_by": "CLAUDE-B02-LEAD-01, Owner instruction 2026-12-09 step 4 (rebase of PR #38 onto the B02 exit head ccf4f530)"
+          }
         }
       },
       "mc04_exit_readback_2026_12_08": {
