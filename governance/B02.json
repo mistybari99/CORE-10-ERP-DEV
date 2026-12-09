@@ -433,7 +433,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03\u2013B12 package gates"
   ],
-  "next_ready_task": "B02 exit receipt (package_gate.exit_receipt, commit 8622825, the merged corrected canonical commit of PR #39; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f) awaits the MC04 bounded readback before it merges. Next: B03 admission A1-A7 (MC04 B02 exit ruling Part C), prepared on separate branches (PRs #36 and #37; the IMG ruling record PR #38 also waits for this receipt) and merged only after this receipt; B03 stays NOT_ADMITTED until A1-A7 PASS, exact-head CI success and MC04 verification.",
+  "next_ready_task": "B02 exit receipt (package_gate.exit_receipt, commit 8622825; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f): MC04 bounded readback 2 MET (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view); B02 is EXITED when this receipt PR merges after its review, gate PASS and exact-head CI. Next: the C017 hardening tests to MC04's re-entry specs (carries C017-COV-1/2, kept HELD until executed and confirmed by MC04 inside the B03 admission verification), then B03 admission A1-A7 (PRs #38, #36, #37, rebased onto the exit head); B03 stays NOT_ADMITTED until A1-A7 PASS, exact-head CI success and MC04 verification.",
   "package_exit": true,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -6875,7 +6875,12 @@
                   "tests/b02-guards-postgres.mjs#race,device_race",
                   "receipt:guards_postgres"
                 ],
-                "held_part": "unknown-provider result: no provider in B02 (B11); 40P01 deadlock disclosed and untested (no suite forces or asserts it); CARRY B03 S4 runtime/offline replay and the first concurrent writer adapter, before its admission/use: force an actual deadlock in isolated PostgreSQL with bounded deterministic lock contention, assert 40P01 transaction abort, no partial occurrence/effect/receipt/approval consumption, safe handling of the same idempotency key with a different payload, revalidate authority and expected versions before retry, no blind retry or false COMMITTED, bounded retry/conflict handling with release/rollback; native K-4 order kept, no sleep/retry schedule (MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.3)"
+                "held_part": "unknown-provider result: no provider in B02 (B11); 40P01 deadlock disclosed and untested (no suite forces or asserts it); CARRY B03 S4 runtime/offline replay and the first concurrent writer adapter, before its admission/use: force an actual deadlock in isolated PostgreSQL with bounded deterministic lock contention, assert 40P01 transaction abort, no partial occurrence/effect/receipt/approval consumption, safe handling of the same idempotency key with a different payload, revalidate authority and expected versions before retry, no blind retry or false COMMITTED, bounded retry/conflict handling with release/rollback; native K-4 order kept, no sleep/retry schedule (MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.3)",
+                "untested_carried": [
+                  "C017-COV-1 CreateSite replay racing CloseSite: ACCEPT DISCLOSED / CARRY B03 S4 (governance/B02.json#package_gate.exit.mc04_bounded_readback_2026_12_09.untested_carried)",
+                  "C017-COV-2 5 s per-site live recheck inside a hierarchy: ACCEPT DISCLOSED / CARRY B03 S2 (governance/B02.json#package_gate.exit.mc04_bounded_readback_2026_12_09.untested_carried)"
+                ],
+                "mc04_bounded_readback": "MC04 B02 bounded readback 2, 2026-12-09 06:10 Asia/Dhaka (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view): row 20 PASS kept for the tested idempotency/concurrency/recovery scenarios; the two cases above are carried, not executed; historical test outputs unchanged"
               },
               {
                 "dod_id": 21,
@@ -6935,7 +6940,12 @@
                 "history": "HELD with no evidence until the C017 fix and the RetirePack no-write proof; MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: NOT MET, REQUIRE CHANGE BEFORE exit_receipt; earlier reason: FND-B02-22, FND-B02-23, F5, Q-E1, Q-E3 and 26 HELD actions (C008) remain; MC04 final check/Owner exit approval pending",
                 "scope": "admitted synthetic B02 scope only, re-evaluated after the MC04 B02 exit readback corrections; not a global DoD24 PASS and not production acceptance",
                 "held_part": "every branch not admitted in B02 stays HELD with its exact re-entry: FND-B02-22, FND-B02-23, F5, Q-E1, Q-E3, the 24 HELD actions of C008 and the held sub-branches of the EVIDENCED ones (package_gate.exit.held_reentry); none is claimed by this PASS",
-                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: evaluate no mandatory implementation gaps for the admitted synthetic scope only after the C017 fix and the truthful RetirePack held boundary; independent review of this evaluation before the final receipt; to be re-confirmed by MC04 at the receipt step on the reviewed corrected head and its exact-head CI"
+                "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) section 3.4: evaluate no mandatory implementation gaps for the admitted synthetic scope only after the C017 fix and the truthful RetirePack held boundary; independent review of this evaluation before the final receipt; to be re-confirmed by MC04 at the receipt step on the reviewed corrected head and its exact-head CI",
+                "untested_carried": [
+                  "C017-COV-1 CreateSite replay racing CloseSite: ACCEPT DISCLOSED / CARRY B03 S4 (governance/B02.json#package_gate.exit.mc04_bounded_readback_2026_12_09.untested_carried)",
+                  "C017-COV-2 5 s per-site live recheck inside a hierarchy: ACCEPT DISCLOSED / CARRY B03 S2 (governance/B02.json#package_gate.exit.mc04_bounded_readback_2026_12_09.untested_carried)"
+                ],
+                "mc04_bounded_readback": "MC04 B02 bounded readback 2, 2026-12-09 06:10 Asia/Dhaka (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view): row 24 PASS for the admitted synthetic B02 scope only (C017 closed, RetirePack faithful refusal accepted); no claim of all feature DoD PASS, source FUTURE_ACCEPTANCE_NOT_CERTIFIED unchanged, not production readiness"
               },
               {
                 "dod_id": 25,
@@ -6968,7 +6978,8 @@
             "state_rule": "PASS = backend synthetic scope with a named test and a registered strict receipt key; a listed held_part is NOT claimed by the PASS; HELD = an uncovered B02 path that stays held (MC04 A3: keep that path HELD or prove it before receipt); production suitability is closed by the standing rules. MC04 B02 exit readback 2026-12-08 section 3.4 accepts this rule: a PASS is package-level evidence for the admitted synthetic backend and the named test/receipt only, never the whole command, all 58 actions, the full feature DoD or production; each held_part stays outside its PASS; the 25/25 source clauses stay applicable and the source status FUTURE_ACCEPTANCE_NOT_CERTIFIED is unchanged"
           },
           "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit",
-          "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit): matrix accepted as an artifact; state_rule accepted; ten HELD clauses accepted as scope-qualified carries; row 20 discloses 40P01; row 22 cites the actual exact-head CI; row 24 re-evaluated for the admitted synthetic scope after the C017 fix and the RetirePack proof"
+          "mc04_readback": "MC04 B02 exit readback 2026-12-08 (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit): matrix accepted as an artifact; state_rule accepted; ten HELD clauses accepted as scope-qualified carries; row 20 discloses 40P01; row 22 cites the actual exact-head CI; row 24 re-evaluated for the admitted synthetic scope after the C017 fix and the RetirePack proof",
+          "mc04_bounded_readback": "MC04 B02 bounded readback 2, 2026-12-09 06:10 Asia/Dhaka (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view): R2 MET; 15 PASS / 10 HELD; rows 20 and 24 carry C017-COV-1 and C017-COV-2 with exact re-entry tests (governance/B02.json#package_gate.exit.mc04_bounded_readback_2026_12_09)"
         },
         "C011": {
           "state": "DEFERRED_WITH_REASON",
@@ -7290,7 +7301,9 @@
             "mc04_exit_ruling": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view",
             "note": "B02 evidence outside the repo, cited; future package traces carry",
             "mc04_exit_readback": "https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit",
-            "readback_note": "MC04 B02 exit readback 2026-12-08: NOT MET until the C017 fix and the record corrections. Corrective delta: PR #39, reviewed head 7e797d9, merge 8622825, exact-head CI 48161497454 success, gate report https://drive.google.com/file/d/1ZlbOtHoho3H4rKaAVDdvj4UJEGci6qGV/view, checkpoint https://docs.google.com/document/d/13JQFkokoO_CzNikDEtvqUrnUj1jEh2H7dhQdisLffaM/edit. Final receipt: package_gate.exit_receipt (commit 8622825), awaiting the MC04 bounded readback before it merges"
+            "readback_note": "MC04 B02 exit readback 2026-12-08: NOT MET until the C017 fix and the record corrections. Corrective delta: PR #39, reviewed head 7e797d9, merge 8622825, exact-head CI 48161497454 success, gate report https://drive.google.com/file/d/1ZlbOtHoho3H4rKaAVDdvj4UJEGci6qGV/view, checkpoint https://docs.google.com/document/d/13JQFkokoO_CzNikDEtvqUrnUj1jEh2H7dhQdisLffaM/edit. MC04 bounded readback 2 (2026-12-09 06:10 Asia/Dhaka): MET (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view). Final receipt: package_gate.exit_receipt (commit 8622825), merged only after its own review, gate PASS and exact-head CI",
+            "mc04_bounded_readback": "https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view",
+            "readback_note_history": "MC04 B02 exit readback 2026-12-08: NOT MET until the C017 fix and the record corrections. Corrective delta: PR #39, reviewed head 7e797d9, merge 8622825, exact-head CI 48161497454 success, gate report https://drive.google.com/file/d/1ZlbOtHoho3H4rKaAVDdvj4UJEGci6qGV/view, checkpoint https://docs.google.com/document/d/13JQFkokoO_CzNikDEtvqUrnUj1jEh2H7dhQdisLffaM/edit. Final receipt: package_gate.exit_receipt (commit 8622825), awaiting the MC04 bounded readback before it merges"
           },
           "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
         },
@@ -7524,9 +7537,24 @@
             "notes": [
               "refusal semantics are enforced and tested at the database layer; no B02 UX surface exists, marked not implemented, not required for B02 exit per MC04 ('no need to build later-package features')",
               "existing routes refuse uniformly ({code:'held'}) by design: no reason leaked"
+            ],
+            "untested_carried": [
+              {
+                "semantics": "CreateSite replay vs CloseSite (replay returns original identity or current-authority refusal)",
+                "carry": "C017-COV-1 ACCEPT DISCLOSED / CARRY B03 S4",
+                "trigger": "before first replay/concurrent adapter that consumes CreateSite or site lifecycle outcomes, or earlier before any such exposed site workflow",
+                "re_entry_test": "create a synthetic site, use two restricted sessions with deterministic synchronization to race same-key/same-payload replay with authorized CloseSite (exercise both orderings); assert replay returns the original site/scope identity only or valid current-authority refusal, exactly one site and its original scope, close effects/receipt/audit exactly once, no reopen, scope extension, new site/receipt/effect or stale authority bypass, and correct current lifecycle read. Include changed-payload conflict, revoked actor negative and restoration. Record actual strict receipt result on the applicable exact head."
+              },
+              {
+                "semantics": "23514 effective_time_not_live for a later hierarchy site (whole transaction rolls back)",
+                "carry": "C017-COV-2 ACCEPT DISCLOSED / CARRY B03 S2",
+                "trigger": "before first dependent hierarchy provisioning workflow or scale/bulk fixture, whichever comes first",
+                "re_entry_test": "isolated deterministic multi-site hierarchy request starts within the valid window; force a delay after the first site/location pair but before the second helper (e.g. controlled test-only barrier), so that the original effective_from is >5 s old when the later helper reads the clock. Expect 23514 effective_time_not_live, then assert zero new business, association, locale, site, location, scope, occurrence, audit or hierarchy/command receipt rows; no orphan or false COMMITTED, same failed key safely reusable with a freshly validated request. Also test in-window multi-site success with correct manifest and replay. Do not widen the live-time floor or change production clock to make the test green. Measure hierarchy capacity before selecting batch size; no user/business timing value invented."
+              }
             ]
           },
-          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit"
+          "mc04": "MC04 B02 exit ruling A3 (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view): split carry; the B02 portion is recorded here BEFORE exit_receipt, the cross-package portion carries to each actual consumer/exit",
+          "mc04_bounded_readback": "MC04 B02 bounded readback 2, 2026-12-09 06:10 Asia/Dhaka (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view): R2 MET (C028 056 anchor, WF-SETUP re-entry); two coverage carries recorded in b02_portion.untested_carried"
         },
         "C029": {
           "state": "HELD",
@@ -7612,7 +7640,10 @@
           },
           "support_table_rulings": "the 34 MC04 support-table rulings of 2026-12-08 12:06 (8 KEEP, 23 CHANGE, 3 HELD) carry to the affected B03+ consumer before use, including reconciliation of 23 CHANGE and three HELD; no new competing writer or engine",
           "056 (a)": "CARRY Q-E1 successor / before first capability transition or SUPERSEDE effect; ACCEPT residual while Q-E1 is fail-closed",
-          "residual 1": "ACCEPT 001-055 historical B01 CP07 enforcement baseline only; ledger label carried; 001-056 effect-basis suite keeps proving every former direct ALLOW held"
+          "residual 1": "ACCEPT 001-055 historical B01 CP07 enforcement baseline only; ledger label carried; 001-056 effect-basis suite keeps proving every former direct ALLOW held",
+          "C017-COV-1 (bounded readback 2)": "ACCEPT DISCLOSED / CARRY B03 S4: before first replay/concurrent adapter that consumes CreateSite or site lifecycle outcomes, or earlier before any such exposed site workflow; re-entry test in governance/B02.json#package_gate.exit.mc04_bounded_readback_2026_12_09.untested_carried (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view)",
+          "C017-COV-2 (bounded readback 2)": "ACCEPT DISCLOSED / CARRY B03 S2: before first dependent hierarchy provisioning workflow or scale/bulk fixture, whichever comes first; re-entry test in governance/B02.json#package_gate.exit.mc04_bounded_readback_2026_12_09.untested_carried (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view)",
+          "057 behaviour changes (bounded readback 2)": "ACCEPT all three (governance/B02.json#package_gate.exit.mc04_bounded_readback_2026_12_09.behaviour_changes_accepted)"
         },
         "part_a_before_batch": {
           "056 (b)": "tests/b02-effect-basis-postgres.mjs#subscription reuse_* (one approval, distinct valid keys: sequential 40001 / other digest 42501, concurrent second waits then 40001, holder rollback then exactly one commit, third key refused; consumed / transitions / terms = 1), native_* (the private consumer twice with one real approval: 23505 on UNIQUE (tenant, scope, action, digest), also after a committed transition; an owner probe reusing the approval with another digest: 23505 on UNIQUE (tenant_id, approval_request_id) alone; the constraint set read from pg_constraint); same-key replay unchanged. On the public path every distinct-key refusal is the writer version/digest precondition, not consumption: it shows no second consumption, the one-use proof is the native boundary",
@@ -7657,9 +7688,10 @@
           "C012_C020": "verification carries to B03 admission (unchanged)",
           "EG_re_anchor": "B02-EG-03, B02-EG-05, B02-EG-08 and B02-EG-09 (site-bearing evidence) are re-anchored to the reviewed corrected evidence head in the exit_receipt rebase, older anchors kept as history (a commit cannot cite its own CI)",
           "FE-041_FE-042": "B03 carry changes on the B03 admission branch (PR #37), not B02 exit blockers",
-          "EG_re_anchor_done": "done in the exit_receipt rebase onto 8622825: B02-EG-03, B02-EG-05, B02-EG-08 and B02-EG-09 cite 7e797d9 and exact-head CI 48161497454; earlier anchors kept under anchor_history"
+          "EG_re_anchor_done": "done in the exit_receipt rebase onto 8622825: B02-EG-03, B02-EG-05, B02-EG-08 and B02-EG-09 cite 7e797d9 and exact-head CI 48161497454; earlier anchors kept under anchor_history",
+          "bounded_readback_2": "MET (governance/B02.json#package_gate.exit.mc04_bounded_readback_2026_12_09)"
         },
-        "next": "MC04 bounded readback of the receipt rebased onto 8622825; then a final commit sets before_conditions \"A0 (3) MC04 readback of actual evidence\" to MET with the readback reference, and that final head gets its own review and exact-head CI before a pure merge",
+        "next": "done: MC04 bounded readback 2 MET (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view); final receipt commit, its independent review, package_gate exit B02 PASS, exact-head CI and pure merge of PR #35",
         "fail_first": "https://drive.google.com/file/d/1Zm3JbBwhg8jRdX9ceov_ZXXikKFml8zd/view (sha256 abcf194cd4605fbb9199c622c5b55f409dbd0ac4ca42ad1ff8039fae90916f22)",
         "behaviour_changes_disclosed": [
           "a hierarchy site row created_at is the helper clock read after the per-business lock (not in the manifest, receipts or replay identity)",
@@ -7695,8 +7727,65 @@
           "checkpoint": "https://docs.google.com/document/d/13JQFkokoO_CzNikDEtvqUrnUj1jEh2H7dhQdisLffaM/edit"
         },
         "next_history": [
-          "independent review, package_gate exit B02, full strict suite, unit tests, self-test, release rehearsal and exact-head CI on the corrected head; then the receipt candidate is rebased onto it, MC04 bounded readback, readback MET, final receipt review, CI and pure merge; package_exit stays false until then"
+          "independent review, package_gate exit B02, full strict suite, unit tests, self-test, release rehearsal and exact-head CI on the corrected head; then the receipt candidate is rebased onto it, MC04 bounded readback, readback MET, final receipt review, CI and pure merge; package_exit stays false until then",
+          "MC04 bounded readback of the receipt rebased onto 8622825; then a final commit sets before_conditions \"A0 (3) MC04 readback of actual evidence\" to MET with the readback reference, and that final head gets its own review and exact-head CI before a pure merge"
         ]
+      },
+      "mc04_bounded_readback_2026_12_09": {
+        "record": "MC04 bounded readback 2 of the B02 exit receipt rebased onto 8622825 (scope: the v2 bounded request only)",
+        "decision_id": "C10-OWNER-STANDING-2026-12-08-70361b8e188f",
+        "readback": "https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view",
+        "at": "2026-12-09 06:10 Asia/Dhaka",
+        "verdict": "B02 READBACK: MET",
+        "owner_question": "none",
+        "requested_items": {
+          "R1": "MET: C017 single native site writer (057 api._create_native_site); C017 finding CLOSED for the current native writer boundary",
+          "R2": "MET: record corrections and scoped DoD (C008 34/24, C009 15 PASS / 10 HELD, C028, WF-SETUP, C018, FE-041/042 on PR #37)",
+          "R3": "MET: corrected evidence head 7e797d9, pure merge 8622825, CI 48161497454, gate report ee6b6b48...",
+          "R4": "MET: receipt rebase and anchors on candidate 779c343 (CI 48167056373 applies to that head only and is not reused for a changed head)",
+          "R5": "MET: overall bounded readback for the admitted synthetic B02 scope; satisfies the readback condition, not the receipt merge itself"
+        },
+        "untested_carried": {
+          "C017-COV-1 CreateSite replay racing CloseSite": {
+            "state": "HELD",
+            "disposition": "ACCEPT DISCLOSED / CARRY",
+            "package": "B03 S4",
+            "trigger": "before first replay/concurrent adapter that consumes CreateSite or site lifecycle outcomes, or earlier before any such exposed site workflow",
+            "basis": "057 replay branch unchanged from 038 (revalidates actor/authority, idempotency lock, reads recorded site/scope IDs, never calls the INSERT helper); historical replay is not permission or proof that the site is currently ACTIVE",
+            "re_entry_test": "create a synthetic site, use two restricted sessions with deterministic synchronization to race same-key/same-payload replay with authorized CloseSite (exercise both orderings); assert replay returns the original site/scope identity only or valid current-authority refusal, exactly one site and its original scope, close effects/receipt/audit exactly once, no reopen, scope extension, new site/receipt/effect or stale authority bypass, and correct current lifecycle read. Include changed-payload conflict, revoked actor negative and restoration. Record actual strict receipt result on the applicable exact head.",
+            "source": "MC04 B02 bounded readback 2, 2026-12-09 06:10 Asia/Dhaka (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view) section 2 (i)"
+          },
+          "C017-COV-2 five-second per-site live recheck inside a hierarchy": {
+            "state": "HELD",
+            "disposition": "ACCEPT DISCLOSED / CARRY",
+            "package": "B03 S2 / organizational hierarchy integration",
+            "trigger": "before first dependent hierarchy provisioning workflow or scale/bulk fixture, whichever comes first",
+            "basis": "deliberately tighter fail-closed boundary; 057 calls api._live_instant after the helper lock and before each site INSERT; the whole native command transaction rolls back, no partial committed receipt",
+            "re_entry_test": "isolated deterministic multi-site hierarchy request starts within the valid window; force a delay after the first site/location pair but before the second helper (e.g. controlled test-only barrier), so that the original effective_from is >5 s old when the later helper reads the clock. Expect 23514 effective_time_not_live, then assert zero new business, association, locale, site, location, scope, occurrence, audit or hierarchy/command receipt rows; no orphan or false COMMITTED, same failed key safely reusable with a freshly validated request. Also test in-window multi-site success with correct manifest and replay. Do not widen the live-time floor or change production clock to make the test green. Measure hierarchy capacity before selecting batch size; no user/business timing value invented.",
+            "source": "MC04 B02 bounded readback 2, 2026-12-09 06:10 Asia/Dhaka (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view) section 2 (ii)"
+          }
+        },
+        "untested_carried_rule": "two coverage residuals, not mandatory-control waivers; carried alongside the 40P01 re-entry; not added to measured site_writer_postgres pins before execution; if either later test finds a real safety/atomicity failure, the affected consumer is held and fixed forward before admission/use",
+        "behaviour_changes_accepted": [
+          {
+            "change": "hierarchy site created_at is the helper clock read after the per-business lock, not the command's initial clock",
+            "ruling": "ACCEPT",
+            "condition": "records actual native creation time; effective_from, site identity, command/manifest hash and replay unchanged; historical created_at not rewritten; no claim that every hierarchy row has the same timestamp"
+          },
+          {
+            "change": "each site must satisfy the existing 5 s live-instant floor after locking, including later sites in a hierarchy",
+            "ruling": "ACCEPT",
+            "condition": "safe tightening; a stale later site refuses 23514 and the composite transaction is atomic; the old once-at-start behaviour is no entitlement; runtime proof of the delayed second site is CARRY C017-COV-2 (B03 S2); no transaction split, floor relaxation or fabricated effective timestamps"
+          },
+          {
+            "change": "a backward clock step can make the helper reject a legitimately minted decision (decided_at < transaction start now()) with 42501",
+            "ruling": "ACCEPT as a fail-closed availability limitation at the present private synthetic boundary",
+            "condition": "no weakening of actor/tenant/action checks and no automatic retry with old authority; the timestamp predicate is not a cryptographic or transaction-ID proof and is not reused as a general authorization token; before new callers, any change to this provenance boundary, or operational release, prove exact transaction-bound authority and safe clock/rollback handling under the owning K-3 path; no backward-clock scenario was run"
+          }
+        ],
+        "final_receipt_handoff": "receipt-only commit: link this readback, bounded_readback and A0 (3) MET, A0 (2) / A3 MET, original NOT MET and corrected evidence history kept, two carries and three accepted behaviour changes recorded, readback link in C018, no blanket DoD claim; exit_receipt.commit 8622825 and the 7e797d9 / CI 48161497454 / gate-report identity kept; final head: independent non-author review, package gate PASS, own exact-head CI success, pure merge; B02 EXITED only on the actual verified receipt merge",
+        "not_authorized": "no other package or release; B03 provisional numbering reconciled with canonical 057 by the Lead at its own authorized step, not in B02; no Protected DEV/hosted, deploy, production, real data, money, credential, schedule or real root",
+        "verification_limits": "MC04 read the records, code, CI logs and stored evidence hashes; it did not rerun PostgreSQL/Docker/Worker or recompute the merge tree locally (pure-merge identity taken from the analyst and Lead checkpoint)"
       }
     },
     "exit_receipt": {
@@ -7752,7 +7841,14 @@
           "record": "governance/B02.json#package_gate.exit.mc04_exit_readback_2026_12_08"
         },
         "corrective_delta": "PR #39, merge 8622825 (governance/B02.json#package_gate.exit.mc04_exit_readback_2026_12_08.corrective_delta)",
-        "bounded_readback": "PENDING_MC04"
+        "bounded_readback": "MET",
+        "bounded": {
+          "verdict": "B02 READBACK: MET",
+          "at": "2026-12-09 06:10 Asia/Dhaka",
+          "link": "https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view",
+          "record": "governance/B02.json#package_gate.exit.mc04_bounded_readback_2026_12_09",
+          "history": "PENDING_MC04 from the rebase (9decd04 / 779c343) until this readback"
+        }
       },
       "before_conditions": {
         "A0 (1) / A4 056 (b) same approval, new key": {
@@ -7796,12 +7892,13 @@
           "note": "clarified triggers in the exit evidence (pinned Lane C snapshot unchanged), partial CLOSED parents scoped 'parent bookkeeping/partial admitted scope only', K-1 registry check cited, all 19 CLOSED anchors resolve (gate E3 PASS)"
         },
         "A0 (2) / A3 Gate-A B02-specific evidence": {
-          "state": "MET_PENDING_MC04_BOUNDED_READBACK",
+          "state": "MET",
           "evidence": [
             "governance/B02.json#package_gate.exit.carried_records",
             "governance/B02.json#package_gate.exit.carried_records.C017",
             "governance/B02.json#package_gate.exit.carried_records.C009",
-            "governance/B02.json#package_gate.exit.mc04_exit_readback_2026_12_08"
+            "governance/B02.json#package_gate.exit.mc04_exit_readback_2026_12_08",
+            "https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view"
           ],
           "note": "C008 crosswalk 34 EVIDENCED / 24 HELD, C009 DoD matrix 15 PASS / 10 HELD (held_part scoped by state_rule, accepted by the MC04 readback), C016 denominator 241 rows / 58 commands from the selected source, C017 writer scan with one native writer of org.site and its SITE scope (057, duplicate-writer finding CLOSED); C018 packet, ruling and readback linked, C028 056 anchor, C029 register wording; the other 15 Gate-A states unchanged",
           "history": {
@@ -7814,11 +7911,13 @@
             "note": "C008 crosswalk 32 EVIDENCED / 26 HELD, C009 DoD matrix 14 PASS / 11 HELD (held_part scoped by state_rule), C016 denominator 241 rows / 58 commands from the selected source, C017 writer scan with the org.site duplicate writer disclosed, C018 packet and ruling linked, C028, C029 register wording; the other 15 Gate-A states unchanged",
             "evidence": [
               "governance/B02.json#package_gate.exit.carried_records"
-            ]
+            ],
+            "state_before_bounded_readback": "MET_PENDING_MC04_BOUNDED_READBACK"
           },
           "dispositions": {
             "C017": "REQUIRE CHANGE done by 057: api._create_native_site is the only writer; fail-first at 001-056 https://drive.google.com/file/d/1Zm3JbBwhg8jRdX9ceov_ZXXikKFml8zd/view",
-            "C009": "state_rule accepted by the MC04 readback; rows 20, 22 and 24 corrected; ten HELD rows carried with re-entry"
+            "C009": "state_rule accepted by the MC04 readback; rows 20, 22 and 24 corrected; ten HELD rows carried with re-entry",
+            "bounded_readback": "R1 and R2 MET (MC04 B02 bounded readback 2, 2026-12-09 06:10 Asia/Dhaka (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view)); C017 CLOSED for the current native writer boundary; C009 15 PASS / 10 HELD accepted for the admitted synthetic scope; two untested cases carried (C017-COV-1 B03 S4, C017-COV-2 B03 S2)"
           }
         },
         "A3 CARRY rulings": {
@@ -7848,16 +7947,24 @@
             ],
             "note": "package_gate exit B02 PASS, full strict suite, release rehearsal and gate self-test in exact-head CI 48049831733 on 0366943 (tree identical to 85d5005); independent review two rounds, all findings fixed",
             "ci_run": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/48049831733"
-          }
+          },
+          "mc04_disposition": "MET (MC04 B02 bounded readback 2, 2026-12-09 06:10 Asia/Dhaka (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view) R3); the two disclosed untested cases are ACCEPT DISCLOSED / CARRY (C017-COV-1, C017-COV-2), not counted as executed"
         },
         "A0 (3) MC04 readback of actual evidence": {
-          "state": "PENDING_MC04_READBACK",
-          "note": "the first readback (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) read NOT MET; the corrective delta merged as 8622825. This receipt PR is not merged before the MC04 bounded readback of the rebased receipt; the final readback commit sets this entry to MET, and the receipt PR itself has its own independent review and exact-head CI on that final head",
+          "state": "MET",
+          "note": "B02 READBACK: MET (MC04 B02 bounded readback 2, 2026-12-09 06:10 Asia/Dhaka (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view)): R1-R5 MET on the corrected evidence tree and the rebased receipt candidate; the first readback NOT MET is kept below; this final receipt head gets its own independent review, package gate PASS and exact-head CI before a pure merge",
           "first_readback": {
             "verdict": "B02 READBACK: NOT MET",
             "link": "https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit",
             "record": "governance/B02.json#package_gate.exit.mc04_exit_readback_2026_12_08"
-          }
+          },
+          "pending_history": {
+            "state": "PENDING_MC04_READBACK",
+            "note": "the first readback (https://docs.google.com/document/d/19K2OTmEPG9vFcQjQm1PlRxB5wOad0qdMW9KG_IId8QM/edit) read NOT MET; the corrective delta merged as 8622825. This receipt PR is not merged before the MC04 bounded readback of the rebased receipt; the final readback commit sets this entry to MET, and the receipt PR itself has its own independent review and exact-head CI on that final head"
+          },
+          "evidence": [
+            "https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view"
+          ]
         }
       },
       "disclosed_to_mc04": [
@@ -7899,7 +8006,8 @@
         "https://drive.google.com/file/d/17PAe2ZFaD7O9N8wViQo92cYhTp5kPAU6rcFgwT6DDjA/view",
         "governance/B02.json#package_gate.exit.carried_records.C017",
         "governance/B02.json#package_gate.exit.carried_records.C009",
-        "governance/B02.json#package_gate.exit.mc04_exit_ruling_2026_12_08.carry"
+        "governance/B02.json#package_gate.exit.mc04_exit_ruling_2026_12_08.carry",
+        "https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view"
       ],
       "merge_precondition": "This receipt takes effect only when this PR merges. It is not merged before the MC04 bounded readback of the rebased receipt: after the readback a final commit sets before_conditions \"A0 (3) MC04 readback of actual evidence\" to MET and mc04_readback.bounded_readback to the readback reference; that final head then gets independent review and exact-head CI and is the head that merges (pure merge). Until then package_exit true and status EXITED exist only on this unmerged branch; the canonical branch keeps package_exit false",
       "commit_note": "commit is the pure merge of PR #39 holding all reviewed, corrected exit evidence (the exit state commit); the commit that sets package_exit true is the merged head of this receipt PR, a descendant of it",
@@ -7923,7 +8031,9 @@
           ],
           "state": "all findings fixed except the one nit not taken, with its reason"
         }
-      }
+      },
+      "disclosed_to_mc04_ruling": "all five disclosures accepted by MC04 B02 bounded readback 2, 2026-12-09 06:10 Asia/Dhaka (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view): C017 CLOSED, classifications MET, 40P01 carry kept, state_rule kept, the replay vs CloseSite race carried (C017-COV-1) together with the 5 s per-site hierarchy recheck (C017-COV-2); three 057 behaviour changes ACCEPTED",
+      "merge_precondition_met": "the MC04 bounded readback 2 is MET (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view); this final head merges only after independent review, package_gate exit B02 PASS and its own exact-head CI success, as a pure merge"
     }
   }
 }
