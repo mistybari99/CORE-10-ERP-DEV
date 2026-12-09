@@ -572,6 +572,11 @@ def run_suite(socket_dir):
         site_writer_census = ("SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',s.id,s.tenant_id,s.business_id,s.site_code,s.name,s.site_kind,"
             "s.state,s.effective_from,s.actor_id,s.authority_decision_id,s.idempotency_key,s.payload_hash,r.id,r.entity_id,r.valid_from,r.valid_to) AS x "
             "FROM org.site s JOIN iam.scope_registry r ON r.tenant_id=s.tenant_id AND r.scope_kind='SITE' AND r.site_id=s.id "
+            # C017-COV-1/2 restoration: the site lifecycle events, the site and hierarchy command receipts and the hierarchy receipts
+            "UNION ALL SELECT concat_ws(',','lifecycle',l.id,l.tenant_id,l.site_id,l.seq,l.kind,l.effective_at,l.actor_id,l.idempotency_key,l.payload_hash) FROM org.site_lifecycle l "
+            "UNION ALL SELECT concat_ws(',','receipt',c.id,c.tenant_id,c.occurrence_id,c.action_key,c.idempotency_key,c.payload_hash,c.state,c.result_hash) FROM ops.command_receipt c "
+            "WHERE c.action_key IN ('CreateSite','CloseSite','ProvisionBusinessHierarchy') "
+            "UNION ALL SELECT concat_ws(',','hierarchy',h.id,h.tenant_id,h.setup_key,h.intent_digest,h.result_manifest_digest,h.command_receipt_id) FROM org.hierarchy_setup_receipt h "
             "UNION ALL SELECT 'writer:'||n.nspname||'.'||p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
             "WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND (p.prosrc ~* 'insert\\s+into\\s+org\\.site\\s*\\(' "
             "OR p.prosrc ~* 'insert\\s+into\\s+iam\\.scope_registry\\s*\\([^)]*\\)\\s*values\\s*\\(\\s*[^,]+,\\s*[^,]+,\\s*''SITE''')) q")

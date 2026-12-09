@@ -9162,18 +9162,30 @@
    },
    "hierarchy_recheck": {
      "slow": {
+       "barrier_reached": true,
+       "released_after_5s": true,
        "refusal": "23514:effective_time_not_live",
-       "waited_over_5s": true,
-       "sites": 0,
-       "businesses": 0,
-       "receipts": 0,
-       "site_scopes_added": 0
+       "delta": {
+         "business": 0,
+         "association": 0,
+         "locale": 0,
+         "site": 0,
+         "location": 0,
+         "scope": 0,
+         "occurrence": 0,
+         "audit": 0,
+         "hierarchy_receipt": 0,
+         "command_receipt": 0
+       },
+       "committed_for_key": 0,
+       "orphan_site_scopes": 0,
+       "sites_without_scope": 0
      },
-     "fast": {
+     "reuse_failed_key": {
+       "fresh_effective_from": true,
        "replayed": false,
        "sites": 2,
-       "businesses": 1,
-       "receipts": 1,
+       "locations": 1,
        "pairs": [
          {
            "scopes": 1,
@@ -9183,7 +9195,41 @@
            "scopes": 1,
            "ok": true
          }
-       ]
+       ],
+       "replay": {
+         "replayed": true,
+         "same_receipt": true,
+         "same_sites": true
+       }
+     },
+     "fast": {
+       "barrier_reached": true,
+       "replayed": false,
+       "sites": 2,
+       "locations": 1,
+       "pairs": [
+         {
+           "scopes": 1,
+           "ok": true
+         },
+         {
+           "scopes": 1,
+           "ok": true
+         }
+       ],
+       "manifest": {
+         "digest_ok": true,
+         "sites_match": true,
+         "locations_match": true,
+         "first_site_locations": 1
+       },
+       "replay": {
+         "replayed": true,
+         "same_receipt": true,
+         "same_digest": true,
+         "same_sites": true,
+         "same_locations": true
+       }
      },
      "fixture_dropped": true
    },
@@ -9210,6 +9256,122 @@
      },
      "hierarchy_one_per_receipt": 0,
      "hierarchy_receipts": 2
+   },
+   "replay_close_routed": {
+     "close_first": {
+       "close": "CLOSED",
+       "replay_waited": true,
+       "replay_done_before_close_commit": false,
+       "replay": {
+         "replayed": true,
+         "same_site": true,
+         "same_scope": true,
+         "same_receipt": true,
+         "same_audit": true
+       },
+       "after": {
+         "sites": 1,
+         "scopes": 1,
+         "original_scope": true,
+         "scope_ends_at_close": true,
+         "events": 1,
+         "closes": 1,
+         "close_receipts": 1,
+         "close_audit": 1,
+         "create_receipts": 1,
+         "current_state": "CLOSED"
+       },
+       "delta": {
+         "site": 0,
+         "scope": 0,
+         "lifecycle": 1,
+         "receipt": 1,
+         "occurrence": 1,
+         "audit": 1,
+         "support_revocation": 0
+       }
+     },
+     "replay_first": {
+       "replay": {
+         "replayed": true,
+         "same_site": true,
+         "same_scope": true,
+         "same_receipt": true,
+         "same_audit": true
+       },
+       "close_waited": true,
+       "close_done_before_replay_commit": false,
+       "close": "CLOSED",
+       "after": {
+         "sites": 1,
+         "scopes": 1,
+         "original_scope": true,
+         "scope_ends_at_close": true,
+         "events": 1,
+         "closes": 1,
+         "close_receipts": 1,
+         "close_audit": 1,
+         "create_receipts": 1,
+         "current_state": "CLOSED"
+       },
+       "delta": {
+         "site": 0,
+         "scope": 0,
+         "lifecycle": 1,
+         "receipt": 1,
+         "occurrence": 1,
+         "audit": 1,
+         "support_revocation": 0
+       }
+     },
+     "after_close": {
+       "replay": {
+         "replayed": true,
+         "same_site": true,
+         "same_scope": true,
+         "same_receipt": true,
+         "same_audit": true
+       },
+       "changed_payload": "23505:idempotency_key_reused_with_different_payload",
+       "close_again": "23514:site_state_does_not_allow_close",
+       "state": {
+         "sites": 1,
+         "scopes": 1,
+         "original_scope": true,
+         "scope_ends_at_close": true,
+         "events": 1,
+         "closes": 1,
+         "close_receipts": 1,
+         "close_audit": 1,
+         "create_receipts": 1,
+         "current_state": "CLOSED"
+       },
+       "delta": {
+         "site": 0,
+         "scope": 0,
+         "lifecycle": 0,
+         "receipt": 0,
+         "occurrence": 0,
+         "audit": 0,
+         "support_revocation": 0
+       }
+     },
+     "revoked_actor": {
+       "revoked": true,
+       "replay": "42501:authority held",
+       "delta": {
+         "site": 0,
+         "scope": 0,
+         "lifecycle": 0,
+         "receipt": 0,
+         "occurrence": 0,
+         "audit": 0,
+         "support_revocation": 0
+       },
+       "original_kept": 1
+     },
+     "orphan_site_scopes": 0,
+     "sites_without_scope": 0
    },
    "restore": {
      "restore_equal": true,
