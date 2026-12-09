@@ -4061,6 +4061,18 @@ register('site_writer_postgres', [], {
          'archive_race': [True, True, True, True, True],
          'orphan_site_scopes': 0,
          'sites_without_scope': 0}),
+    # hardening (MC04 readback coverage note): CreateSite replay racing CloseSite of the same site, both forced orders and five
+    # concurrent rounds; the 057 per-site 5 s live recheck inside ProvisionBusinessHierarchy (non-native delay fixture, dropped)
+    'replay_close': _eq({'close_first': {'close': 'CLOSED', 'replay_waited': True, 'replay_done_before_close_commit': False,
+                                         'replay': {'replayed': True, 'same_site': True, 'same_scope': True},
+                                         'after': {'sites': 1, 'scopes': 1, 'scope_ended': True, 'closes': 1}},
+         'replay_first': {'replay': {'replayed': True, 'same_site': True, 'same_scope': True}, 'close_waited': True,
+                          'close_done_before_replay_commit': False, 'close': 'CLOSED',
+                          'after': {'sites': 1, 'scopes': 1, 'scope_ended': True, 'closes': 1}},
+         'race': [True, True, True, True, True],
+         'orphan_site_scopes': 0,
+         'sites_without_scope': 0}),
+    'hierarchy_recheck': _eq({'slow': {'barrier_reached': True, 'released_after_5s': True, 'refusal': '23514:effective_time_not_live', 'delta': {'business': 0, 'association': 0, 'locale': 0, 'site': 0, 'location': 0, 'scope': 0, 'occurrence': 0, 'audit': 0, 'hierarchy_receipt': 0, 'command_receipt': 0}, 'committed_for_key': 0, 'orphan_site_scopes': 0, 'sites_without_scope': 0}, 'reuse_failed_key': {'fresh_effective_from': True, 'replayed': False, 'sites': 2, 'locations': 1, 'pairs': [{'scopes': 1, 'ok': True}, {'scopes': 1, 'ok': True}], 'replay': {'replayed': True, 'same_receipt': True, 'same_sites': True}}, 'fast': {'barrier_reached': True, 'replayed': False, 'sites': 2, 'locations': 1, 'pairs': [{'scopes': 1, 'ok': True}, {'scopes': 1, 'ok': True}], 'manifest': {'digest_ok': True, 'sites_match': True, 'locations_match': True, 'first_site_locations': 1}, 'replay': {'replayed': True, 'same_receipt': True, 'same_digest': True, 'same_sites': True, 'same_locations': True}}, 'fixture_dropped': True}),
     'rollback': _eq({'hierarchy_fault_after_site': {'refusal': 'P0001:injected fault after site pair',
                                         'sites': 0,
                                         'scopes': 0,
@@ -4070,7 +4082,8 @@ register('site_writer_postgres', [], {
          'create_fault_on_scope': {'refusal': 'P0001:injected fault on the SITE scope', 'sites': 0},
          'after': 0,
          'sites_without_scope': 0}),
-    'audit': _eq({'chain_A': {'ok': True, 'first_broken_seq': None}, 'hierarchy_one_per_receipt': 0, 'hierarchy_receipts': 1}),
+    'audit': _eq({'chain_A': {'ok': True, 'first_broken_seq': None}, 'hierarchy_one_per_receipt': 0, 'hierarchy_receipts': 3}),
+    'replay_close_routed': _eq({'close_first': {'close': 'CLOSED', 'replay_waited': True, 'replay_done_before_close_commit': False, 'replay': {'replayed': True, 'same_site': True, 'same_scope': True, 'same_receipt': True, 'same_audit': True}, 'after': {'sites': 1, 'scopes': 1, 'original_scope': True, 'scope_ends_at_close': True, 'events': 1, 'closes': 1, 'close_receipts': 1, 'close_audit': 1, 'create_receipts': 1, 'current_state': 'CLOSED'}, 'delta': {'site': 0, 'scope': 0, 'lifecycle': 1, 'receipt': 1, 'occurrence': 1, 'audit': 1, 'support_revocation': 0}}, 'replay_first': {'replay': {'replayed': True, 'same_site': True, 'same_scope': True, 'same_receipt': True, 'same_audit': True}, 'close_waited': True, 'close_done_before_replay_commit': False, 'close': 'CLOSED', 'after': {'sites': 1, 'scopes': 1, 'original_scope': True, 'scope_ends_at_close': True, 'events': 1, 'closes': 1, 'close_receipts': 1, 'close_audit': 1, 'create_receipts': 1, 'current_state': 'CLOSED'}, 'delta': {'site': 0, 'scope': 0, 'lifecycle': 1, 'receipt': 1, 'occurrence': 1, 'audit': 1, 'support_revocation': 0}}, 'after_close': {'replay': {'replayed': True, 'same_site': True, 'same_scope': True, 'same_receipt': True, 'same_audit': True}, 'changed_payload': '23505:idempotency_key_reused_with_different_payload', 'close_again': '23514:site_state_does_not_allow_close', 'reopen': '23514:site_state_does_not_allow_resume', 'state': {'sites': 1, 'scopes': 1, 'original_scope': True, 'scope_ends_at_close': True, 'events': 1, 'closes': 1, 'close_receipts': 1, 'close_audit': 1, 'create_receipts': 1, 'current_state': 'CLOSED'}, 'delta': {'site': 0, 'scope': 0, 'lifecycle': 0, 'receipt': 0, 'occurrence': 0, 'audit': 0, 'support_revocation': 0}}, 'revoked_actor': {'before_revocation': {'replayed': True, 'same_site': True, 'same_scope': True, 'same_receipt': True, 'same_audit': True}, 'before_delta': {'site': 0, 'scope': 0, 'lifecycle': 0, 'receipt': 0, 'occurrence': 0, 'audit': 0, 'support_revocation': 0}, 'revoked': True, 'replay': '42501:authority held', 'delta': {'site': 0, 'scope': 0, 'lifecycle': 0, 'receipt': 0, 'occurrence': 0, 'audit': 0, 'support_revocation': 0}, 'restored': {'replayed': True, 'same_site': True, 'same_scope': True, 'same_receipt': True, 'same_audit': True}, 'restored_delta': {'site': 0, 'scope': 0, 'lifecycle': 0, 'receipt': 0, 'occurrence': 0, 'audit': 0, 'support_revocation': 0}, 'original_kept': 1}, 'orphan_site_scopes': 0, 'sites_without_scope': 0}),
     'restore': _eq({'restore_equal': True, 'writers': 'api._create_native_site', 'pairs_without_scope': 0}),
 })
 
