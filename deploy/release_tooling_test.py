@@ -1,0 +1,218 @@
+"""Self-test of the Protected DEV release tooling (no network, no database, no credentials).
+Run: python3 -m unittest deploy/release_tooling_test.py   (from the repository root; also run by .github/workflows/b01.yml).
+1. render_increment.py: a single increment renders byte-identically to the pinned units handed to MC04 on 2026-12-09, and a range
+   N-M renders ONE unit that asserts the exact 001..N-1 ledger once, carries the exact migration bytes N..M in order with their ledger
+   rows, holds the temporary c10_definer grant once and revokes it before the final 'exactly M' ledger check.
+   The range unit must equal an exact reconstruction (nothing else between the grant and the revoke: no transaction control), and the
+   two release batches handed to the connector are pinned.
+2. protected-dev-worker-deploy.yml: manual dispatch only, the one Worker, the GitHub Environment protected-dev-worker, the exact gate
+   (canonical head with exact-head b01 CI success) before any build or token, no failure tolerance, the token only in the last step of
+   each job, the rollback point printed before deploying, a rollback without force to a recorded version id."""
+import re, subprocess, sys, tempfile, unittest
+from hashlib import sha256
+from pathlib import Path
+root = Path(__file__).resolve().parents[1]
+RENDER = root/'deploy/supabase/render_increment.py'
+WORKFLOW = root/'.github/workflows/protected-dev-worker-deploy.yml'
+MIGRATIONS = sorted((root/'migrations').glob('*.sql'))
+
+def render(arg):
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d)/'unit.sql'
+        printed = subprocess.run([sys.executable, str(RENDER), arg, str(out)], check=True, capture_output=True, text=True).stdout.split()
+        data = out.read_bytes()
+    assert printed == [sha256(data).hexdigest(), str(len(data))], printed
+    return data
+
+class RenderIncrement(unittest.TestCase):
+    def test_single_increment_unchanged(self):
+        # pinned 2026-12-09 at c4cda21 (handover to MC04, Drive 1TKMOp-hS_LmzEG5ktkw0BSw_MloDG52y)
+        for n, digest in ((39, '09985e46c1812ee5ef618379abafdee5d14e27916c6acde2db2460ecfff5304e'),
+                          (48, 'b99a32f08034a26d865756e585deed0155ccd02c5ff16dfab457273aa73d5f18'),
+                          (57, 'bc3200d8606bd6d8e10e9820a5687014b87440025a776cacc94f75937b82573a')):
+            self.assertEqual(sha256(render(str(n))).hexdigest(), digest, n)
+
+    def check_range(self, first, last):
+        unit = render(f'{first}-{last}').decode()
+        lines = unit.splitlines()
+        self.assertFalse(any(l.lstrip().startswith('\\') for l in lines))
+        self.assertEqual(sum(l == 'SELECT pg_advisory_xact_lock(63010, 1);' for l in lines), 1)
+        self.assertIn(f"<> {first-1} OR (SELECT max(sequence) FROM foundation.migration) <> {first-1} THEN RAISE EXCEPTION 'expected exactly {first-1} migrations'", unit)
+        for i, f in enumerate(MIGRATIONS[:first-1], 1):   # the prior ledger is asserted exactly once, by name and checksum
+            self.assertEqual(unit.count(f"sequence={i} AND name='{f.name}' AND sha256='{sha256(f.read_bytes()).hexdigest()}'"), 1, f.name)
+        grant = unit.index('GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;')
+        revoke = unit.index('REVOKE c10_definer FROM CURRENT_USER;')
+        self.assertEqual((unit.count('GRANT c10_definer TO CURRENT_USER'), unit.count('REVOKE c10_definer FROM CURRENT_USER;')), (1, 1))
+        pos = grant
+        for f in MIGRATIONS[first-1:last]:   # exact bytes in order, each followed by its own ledger row
+            n = int(f.name[:3]); text = f.read_text('utf-8')
+            self.assertEqual(unit.count(text), 1, f.name)
+            body = unit.index(f'-- ===== {f.name}\n' + text, pos)
+            row = unit.index(f"INSERT INTO foundation.migration(sequence,name,sha256) VALUES ({n},'{f.name}','{sha256(f.read_bytes()).hexdigest()}');", body)
+            self.assertGreater(body, pos); pos = row
+        self.assertLess(pos, revoke)
+        self.assertEqual(unit.count('INSERT INTO foundation.migration('), last-first+1)
+        post = unit.index('DO $post$', revoke)
+        self.assertIn(f"<> {last} OR (SELECT max(sequence) FROM foundation.migration) <> {last} THEN RAISE EXCEPTION 'unknown migration in database'", unit[post:])
+        self.assertIn('temporary c10_definer grant not revoked', unit[post:])
+        return unit
+
+    def test_release_batches_2026_12_09(self):
+        # Owner 2026-12-09 22:08: two atomic batches, each under the connector's ~1 MB limit
+        for first, last in ((39, 48), (49, 57)):
+            self.assertLess(len(self.check_range(first, last).encode()), 1_000_000)
+
+    def test_range_is_exact_reconstruction(self):
+        # review 2026-12-09 S4: a range unit is the single-N header, then only the migrations with their ledger rows, then the single-M tail
+        for first, last in ((39, 48), (49, 57), (37, 57)):
+            single_first, single_last = render(str(first)).decode(), render(str(last)).decode()
+            targets = MIGRATIONS[first-1:last]
+            expected = (f"-- CORE 10 Protected DEV increment: {targets[0].name} .. {targets[-1].name} onto the verified 001-{first-1:03d} ledger (render_increment.py).\n"
+                        + single_first[single_first.index('\n')+1:single_first.index('-- ===== ')]
+                        + ''.join(f"-- ===== {f.name}\n{f.read_text('utf-8')}\nINSERT INTO foundation.migration(sequence,name,sha256) VALUES "
+                                  f"({int(f.name[:3])},'{f.name}','{sha256(f.read_bytes()).hexdigest()}');\n" for f in targets)
+                        + single_last[single_last.index('REVOKE c10_definer FROM CURRENT_USER;'):])
+            self.assertEqual(render(f'{first}-{last}').decode(), expected, (first, last))
+
+    def test_release_batch_digests_pinned(self):
+        # the exact units for the Protected DEV release of 2026-12-09 (Owner 22:08), rehearsed locally and in deploy/release-check.py
+        for arg, digest, size in (('39-48', '19b9b89499e29c07db794126a423bb914bbd159f0609439ffe24625c52246220', 561989),
+                                  ('49-57', 'dcaa3427638766b6c8f35eccecd10c1ec15b8ea12ecd700135a82a3d489387c3', 700840)):
+            data = render(arg)
+            self.assertEqual((sha256(data).hexdigest(), len(data)), (digest, size), arg)
+
+    def test_range_of_one_equals_single(self):
+        self.assertEqual(render('45-45'), render('45'))
+
+    def test_bad_ranges_refused(self):
+        for arg in ('36', '48-39', '39-99', 'x', '39-', '0-3'):
+            with tempfile.TemporaryDirectory() as d:
+                r = subprocess.run([sys.executable, str(RENDER), arg, str(Path(d)/'u.sql')], capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0, arg); self.assertFalse((Path(d)/'u.sql').exists(), arg)
+
+GATE = """      - name: Check dispatch, canonical head and exact-head CI
+        env:
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/ccr-8b686ba2-vitt45
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_SHA" = "$COMMIT"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)"
+          test "$head" = "$COMMIT"
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&per_page=100" \\
+            --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .event == "workflow_dispatch") | .id] | join(" ")')"
+          test -n "$runs"
+          printf 'Canonical head %s; exact-head b01.yml success run(s): %s\\n' "$COMMIT" "$runs"
+"""
+ROLLBACK_GATE = """      - name: Check dispatch and version id
+        env:
+          VERSION_ID: ${{ inputs.rollback_version_id }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/ccr-8b686ba2-vitt45
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          [[ "$VERSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
+"""
+API = 'api=https://api.cloudflare.com/client/v4/accounts/382a468cf1bde26b7b3c480acc409732/workers/scripts/core10-erp-dev-owner-preview'
+
+class DeployWorkflow(unittest.TestCase):
+    def setUp(self):
+        self.text = WORKFLOW.read_text()
+        self.code = '\n'.join(l for l in self.text.splitlines() if not l.lstrip().startswith('#')) + '\n'
+        jobs = self.code.split('\njobs:\n', 1)[1]
+        self.jobs = dict(re.findall(r'^  (\w+):\n((?:    .*\n|\n)*)', jobs, re.M))
+
+    def steps(self, job):
+        body = self.jobs[job].split('    steps:\n', 1)[1]
+        return ['      - name: ' + b for b in body.split('      - name: ')[1:]]
+
+    def test_manual_dispatch_only(self):
+        on = re.search(r'^on:\n((?:  .*\n|\n)+?)(?=^\S)', self.code, re.M).group(1)
+        self.assertEqual(re.findall(r'^  (\w+):', on, re.M), ['workflow_dispatch'])
+        for word in ('push', 'pull_request', 'pull_request_target', 'schedule', 'workflow_run', 'workflow_call',
+                     'repository_dispatch', 'cron'):
+            self.assertNotRegex(self.code, rf'\b{word}\b\s*:', word)   # no trigger key anywhere
+        self.assertNotRegex(self.code, r'\bcron\b', 'cron')
+
+    def test_jobs_and_environment(self):
+        # review 2026-12-09 M1: both jobs run in the GitHub Environment whose secret only the canonical branch can read
+        self.assertEqual(sorted(self.jobs), ['deploy', 'rollback'])
+        for job, cond in (('deploy', "inputs.action == 'deploy'"), ('rollback', "inputs.action == 'rollback'")):
+            self.assertEqual(re.findall(r'^    (\w[\w-]*):', self.jobs[job], re.M), ['if', 'runs-on', 'environment', 'timeout-minutes', 'steps'], job)
+            self.assertIn(f'    if: {cond}\n    runs-on: ubuntu-24.04\n    environment: protected-dev-worker\n', self.jobs[job])
+        self.assertEqual(self.code.count('environment:'), 2)
+
+    def test_no_failure_tolerance(self):
+        for word in ('continue-on-error', 'always()', 'failure()', 'cancelled()', '|| true', 'set +e', '|| :'):
+            self.assertNotIn(word, self.code, word)
+        for job in self.jobs:
+            for step in self.steps(job):
+                if 'run: |' in step:
+                    self.assertIn('run: |\n', step); self.assertRegex(step, r'run: \|\n\s+(set -euo pipefail|test |bash |npm ci)', step[:60])
+
+    def test_gate_first_and_exact(self):
+        # review 2026-12-09 S3: the gate is pinned verbatim and runs first, before checkout, build and any token
+        deploy, rollback = self.steps('deploy'), self.steps('rollback')
+        self.assertEqual(deploy[0], GATE)
+        self.assertEqual([s.split('\n')[0][14:] for s in deploy], ['Check dispatch, canonical head and exact-head CI', 'Check out the canonical head',
+                         'Install pinned CI toolchain', 'Build exactly as the b01.yml dry run (no credentials)', 'Deploy core10-erp-dev-owner-preview'])
+        self.assertEqual(rollback[0], ROLLBACK_GATE)
+        self.assertEqual([s.split('\n')[0][14:] for s in rollback], ['Check dispatch and version id', 'Roll back core10-erp-dev-owner-preview'])
+        self.assertIn('        with:\n          ref: ${{ inputs.commit }}\n          persist-credentials: false\n', deploy[1])
+        self.assertIn('uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n', deploy[1])
+        self.assertEqual(len(re.findall(r'uses:', self.code)), 1)
+
+    def test_one_worker_one_account(self):
+        self.assertEqual(set(re.findall(r'core10-[a-z0-9-]+', self.code)), {'core10-erp-dev-owner-preview'})
+        self.assertEqual(set(re.findall(r'accounts/([0-9a-f]+)', self.code)), {'382a468cf1bde26b7b3c480acc409732'})
+        # review 2026-12-09 S3: every wrangler invocation, in any spelling, is one of exactly these two lines
+        self.assertEqual([l.strip() for l in self.code.splitlines() if re.search(r'\bwrangler\b', l)],
+                         ['npx wrangler deploy --dry-run --outdir dist', 'npx wrangler deploy --name core10-erp-dev-owner-preview --outdir deployed'])
+        self.assertEqual([l.strip() for l in self.code.splitlines() if l.strip().startswith('api=')], [API, API])
+        curls = [l for l in re.sub(r'\\\n\s*', ' ', self.code).splitlines() if re.search(r'\bcurl\b', l)]
+        self.assertEqual(len(curls), 3)   # deploy: read active deployment; rollback: read, then the one POST
+        for l in curls:   # the only URL any curl reaches is this Worker's deployments endpoint
+            self.assertEqual(re.findall(r'"\$api[^"]*"', l), ['"$api/deployments"'], l); self.assertNotIn('http', l)
+        self.assertNotRegex(self.code, r'force')
+
+    def test_deploy_keeps_dashboard_settings(self):
+        cfg = (root/'deploy/worker/wrangler.jsonc').read_text()
+        self.assertIn('"keep_vars": true', cfg)
+        self.assertNotRegex(cfg, r'"(routes|route|vars|kv_namespaces|d1_databases|r2_buckets|services|triggers)"\s*:')
+
+    def test_token_only_where_needed(self):
+        # review 2026-12-09 N6: the bare word 'secrets' appears exactly twice, each time as the token of the last step of a job
+        self.assertEqual(len(re.findall(r'\bsecrets\b', self.code)), 2)
+        self.assertEqual(self.code.count('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}'), 2)
+        for job in self.jobs:
+            holders = [s for s in self.steps(job) if 'secrets' in s]
+            self.assertEqual(holders, [self.steps(job)[-1]], job)
+        self.assertNotIn('toJSON', self.code)
+        self.assertRegex(self.code, r'permissions:\n  contents: read\n  actions: read\n')
+
+    def test_rollback_without_force(self):
+        # review 2026-12-09 S1: one deployments API call, 100% to the recorded version, never forced (a changed secret is refused)
+        step = self.steps('rollback')[-1]
+        self.assertIn('VERSION_ID: ${{ inputs.rollback_version_id }}', step)
+        self.assertIn("'{strategy: \"percentage\", versions: [{version_id: $v, percentage: 100}], annotations: {\"workers/message\": $m}}'", step)
+        self.assertIn('curl --fail-with-body -sS -X POST', step)
+
+    def test_rollback_point_hashes_and_version_printed(self):
+        # review 2026-12-09 S2/N3: rollback point and head re-check before the deploy; version id printed before the bundle comparison
+        step = self.steps('deploy')[-1]
+        order = ['printf \'Active deployment before this deploy (rollback point):', 'jq -c \'.result.deployments[0] | {id, created_on, versions}\'',
+                 'test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"',
+                 'npx wrangler deploy --name core10-erp-dev-owner-preview --outdir deployed', 'new version id %s', 'Bundle (uploaded) sha256',
+                 'cat ../../asset-hashes.txt', 'cmp dist/worker.js deployed/worker.js']
+        self.assertEqual([step.index(x) for x in order], sorted(step.index(x) for x in order))
+        build = self.steps('deploy')[3]
+        for needle in ('node build-assets.mjs | tee ../../asset-hashes.txt', 'npx wrangler deploy --dry-run --outdir dist', 'sha256sum dist/worker.js'):
+            self.assertIn(needle, build)
+
+if __name__ == '__main__':
+    unittest.main()

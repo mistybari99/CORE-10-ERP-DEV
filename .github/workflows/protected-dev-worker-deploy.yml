@@ -1,0 +1,128 @@
+# Protected DEV Worker deploy and rollback, Owner approval 2026-12-09 22:08 (one Cloudflare API token, Workers Scripts edit on
+# account 382a468cf1bde26b7b3c480acc409732 only, with an expiry, stored as the secret CLOUDFLARE_API_TOKEN). Both jobs run in the GitHub
+# Environment protected-dev-worker: a secret stored in that environment, whose deployment branches are limited to ccr-8b686ba2-vitt45,
+# cannot be read by a workflow on any other branch (a plain repository secret could be).
+# Manual dispatch only. Deploy: the input commit must be the canonical head (ccr-8b686ba2-vitt45) and have a successful exact-head b01.yml run;
+# it builds exactly as the b01.yml dry run does and deploys core10-erp-dev-owner-preview only (account, Hyperdrive binding and workers.dev
+# from deploy/worker/wrangler.jsonc, keep_vars; secrets, Access, routes and domains are untouched). It prints the active deployment first (the
+# rollback point). Rollback: one Cloudflare deployments API call, without force, to a recorded previous version id; if any Worker secret has
+# changed since that version, Cloudflare refuses it (code 10220) and nothing changes.
+# The database is never touched here. Self-test: deploy/release_tooling_test.py.
+name: Protected DEV Worker deploy
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: deploy (build and deploy the commit) or rollback (return to a recorded previous version id)
+        required: true
+        type: choice
+        options: [deploy, rollback]
+      commit:
+        description: deploy only - full SHA of the canonical head, with exact-head b01.yml CI success
+        required: false
+        type: string
+      rollback_version_id:
+        description: rollback only - a recorded previous Worker version id
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: protected-dev-worker
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: inputs.action == 'deploy'
+    runs-on: ubuntu-24.04
+    environment: protected-dev-worker
+    timeout-minutes: 20
+    steps:
+      - name: Check dispatch, canonical head and exact-head CI
+        env:
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/ccr-8b686ba2-vitt45
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_SHA" = "$COMMIT"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)"
+          test "$head" = "$COMMIT"
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&per_page=100" \
+            --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .event == "workflow_dispatch") | .id] | join(" ")')"
+          test -n "$runs"
+          printf 'Canonical head %s; exact-head b01.yml success run(s): %s\n' "$COMMIT" "$runs"
+      - name: Check out the canonical head
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+      - name: Install pinned CI toolchain
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash .github/ci/b01-tools.sh
+      - name: Build exactly as the b01.yml dry run (no credentials)
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          cd deploy/worker
+          npm ci --ignore-scripts --no-audit --no-fund
+          chmod +x node_modules/@cloudflare/workerd-linux-64/bin/workerd
+          node build-assets.mjs | tee ../../asset-hashes.txt
+          ../../node_modules/.bin/tsc -p tsconfig.json
+          npx wrangler deploy --dry-run --outdir dist
+          sha256sum dist/worker.js | tee ../../bundle-sha256.txt
+      - name: Deploy core10-erp-dev-owner-preview
+        working-directory: deploy/worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/deploy-output.ndjson
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          api=https://api.cloudflare.com/client/v4/accounts/382a468cf1bde26b7b3c480acc409732/workers/scripts/core10-erp-dev-owner-preview
+          printf 'Active deployment before this deploy (rollback point):\n'
+          curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments" \
+            | jq -c '.result.deployments[0] | {id, created_on, versions}'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"
+          npx wrangler deploy --name core10-erp-dev-owner-preview --outdir deployed
+          version_id="$(jq -rs '[.[] | select(.type == "deploy")] | if length == 1 and (.[0].version_id | type) == "string" then .[0].version_id else error("no single deploy entry") end' "$WRANGLER_OUTPUT_FILE_PATH")"
+          printf 'Deployed commit %s\nWorker core10-erp-dev-owner-preview new version id %s\n' "$GITHUB_SHA" "$version_id"
+          printf 'Bundle (uploaded) sha256: %s\n' "$(sha256sum deployed/worker.js | cut -d' ' -f1)"
+          printf 'Asset hashes:\n'; cat ../../asset-hashes.txt
+          cmp dist/worker.js deployed/worker.js
+  rollback:
+    if: inputs.action == 'rollback'
+    runs-on: ubuntu-24.04
+    environment: protected-dev-worker
+    timeout-minutes: 10
+    steps:
+      - name: Check dispatch and version id
+        env:
+          VERSION_ID: ${{ inputs.rollback_version_id }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/ccr-8b686ba2-vitt45
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          [[ "$VERSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
+      - name: Roll back core10-erp-dev-owner-preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          VERSION_ID: ${{ inputs.rollback_version_id }}
+        run: |
+          set -euo pipefail
+          api=https://api.cloudflare.com/client/v4/accounts/382a468cf1bde26b7b3c480acc409732/workers/scripts/core10-erp-dev-owner-preview
+          printf 'Active deployment before rollback:\n'
+          curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments" \
+            | jq -c '.result.deployments[0] | {id, created_on, versions}'
+          body="$(jq -cn --arg v "$VERSION_ID" --arg m "Protected DEV rollback (run $GITHUB_RUN_ID)" \
+            '{strategy: "percentage", versions: [{version_id: $v, percentage: 100}], annotations: {"workers/message": $m}}')"
+          curl --fail-with-body -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data "$body" "$api/deployments" | jq -c '{success, errors, deployment: .result.id, versions: .result.versions}'
+          printf 'Worker core10-erp-dev-owner-preview rolled back to version %s (no override: Cloudflare refuses if a Worker secret changed since that version)\n' "$VERSION_ID"
