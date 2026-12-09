@@ -9,8 +9,9 @@
 # transaction, so the batch commits whole or not at all. The unit itself refuses unless the ledger is exactly 001..N-1 with matching
 # checksums. Same queue as the Worker deploy. Self-test: deploy/release_tooling_test.py.
 # Disclosed: TLS is required but the server certificate is not verified against the Supabase CA (no CA file in the repository); SCRAM
-# keeps the password from being sent in clear. The pooler path itself (TLS, SCRAM, one ~700 KB message) is first exercised live; every
-# failure there is fail-closed (the one transaction rolls back) and apply-simple.mjs reports committed / not committed / unknown.
+# keeps the password from being sent in clear. The pooler path itself (TLS, SCRAM, one ~700 KB message) is first exercised live. The batch
+# is never half-applied; apply-simple.mjs reports committed / not committed (server ERROR) / unknown (anything else, e.g. a connection
+# lost after commit: read the ledger before any re-dispatch, which the unit's own ledger check refuses anyway once applied).
 name: Protected DEV database batch
 on:
   workflow_dispatch:
@@ -89,4 +90,4 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"
-          node deploy/supabase/apply-simple.mjs --remote unit.sql
+          env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql

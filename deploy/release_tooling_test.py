@@ -240,7 +240,7 @@ APPLY_STEP = """      - name: Apply the batch to Protected DEV in one transactio
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"
-          node deploy/supabase/apply-simple.mjs --remote unit.sql
+          env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
 """ % (POOLER_HOST, PROJECT)
 
 class DbApplyWorkflow(DeployWorkflow):
@@ -293,7 +293,7 @@ class DbApplyWorkflow(DeployWorkflow):
             self.assertIn(line, step)
         self.assertEqual(set(re.findall(r'[a-z0-9.-]+\.supabase\.(?:com|co)\b', self.code)), {POOLER_HOST})
         self.assertEqual(set(re.findall(r'postgres\.([a-z]{20})', self.code)), {PROJECT})
-        self.assertEqual([l.strip() for l in step.splitlines() if 'node ' in l], ['node deploy/supabase/apply-simple.mjs --remote unit.sql'])
+        self.assertEqual([l.strip() for l in step.splitlines() if 'node ' in l], ['env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql'])
         for word in ('psql', 'curl', 'wrangler', 'PGPASSWORD=', '$PGPASSWORD', 'toJSON', 'GITHUB_ENV', 'defaults:'):
             self.assertNotIn(word, self.code, word)
         self.assertRegex(self.code, r'permissions:\n  contents: read\n  actions: read\n')
@@ -302,7 +302,7 @@ class DbApplyWorkflow(DeployWorkflow):
         # password only from the environment (never argv), TLS required, refused before any connection when the environment is incomplete
         src = APPLY.read_text()
         self.assertIn("password: process.env.PGPASSWORD, ssl: 'require', require_auth: 'scram-sha-256', prepare: false", src)   # review S1
-        for outcome in ('BATCH COMMITTED (one transaction)', 'NOT COMMITTED', 'OUTCOME UNKNOWN', 'e instanceof postgres.PostgresError'):   # review S2
+        for outcome in ('BATCH COMMITTED (one transaction)', 'NOT COMMITTED', 'OUTCOME UNKNOWN', "e instanceof postgres.PostgresError && e.severity === 'ERROR'"):   # review S2
             self.assertIn(outcome, src)
         self.assertIn("await sql.unsafe(readFileSync(file, 'utf8')).simple();", src)   # the batch is ONE simple-query message
         r = subprocess.run(['node', str(APPLY), '--remote', 'unit.sql'], capture_output=True, text=True, cwd=root,
