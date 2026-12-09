@@ -7757,7 +7757,12 @@
           },
           "not_switches": "tenant isolation, no copy, full truthful parity, audit/immutability, independent certifier and ProposeBridge review, no external/IMG activation",
           "b09_rebase": "at B09 admission: rebase onto the exact canonical, rehash SQL/tests/sources, recheck the five companion changes (guards work-class +9, configuration-engine K01 registry baseline, IMG suite wiring with measured pins and allow-list, img and sim in release/security/restore inventories, B09 provenance K-1/K-3/K-5), fail-first on the rebased control, independent review, exact-head CI, pure-merge tree",
-          "boundary": "the B02 Lead does not touch or merge img/workspace or img/codex-workspace; no real IMG data or activation"
+          "boundary": "the B02 Lead does not touch or merge img/workspace or img/codex-workspace; no real IMG data or activation",
+          "status_2026_12_09": {
+            "numbering_after_exit": "057 is now taken by C017 (migrations/057_single_site_writer.sql, merged in 8622825); the b03/workspace pre-build branch is synced to 8622825 with the B03 migrations renumbered 058-064, so the ruling's 'B03 provisional 057+' reads 058+ now; IMG still gets the next free number only at B09 admission",
+            "r2_information": "img/workspace-r2 at 914a9e56f19da4d97f270f7e65f85b113004494e (from 81905c1), img/reports/STATUS.md state READY_FOR_INTEGRATION_R2; information only: no pull request, no merge, sealed until B09 admission; img/workspace unchanged at 81905c1",
+            "recorded_by": "CLAUDE-B02-LEAD-01, Owner instruction 2026-12-09 step 4 (rebase of PR #38 onto the B02 exit head ccf4f530)"
+          }
         }
       },
       "mc04_exit_readback_2026_12_08": {
