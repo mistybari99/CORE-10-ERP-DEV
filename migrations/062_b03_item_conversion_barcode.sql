@@ -12,8 +12,10 @@
 --     UNKNOWN (D-09; tracking.dimension BLOCKED in G, OD-A1 safe default). HELD before authority: variant_attributes (VARIANT_BRANCH_HELD,
 --     C032) and alias (ITEM_ALIAS_HELD, T/239, Q-1). MC04 C029 ruling (2026-12-08): base writer allowed; no tracking-dependent write (D-47).
 --   * C/19 PublishConversion 0.4 (api.publish_conversion): factors as decimal strings (exact; no float), > 0, scale <= 12; a global rule only
---     within one dimension (an item-specific rule may cross dimensions); no self, no inverse of an existing rule; prospective only (a new
---     start later than the latest for the same from / to / item-or-global).
+--     within one dimension (an item-specific rule may cross dimensions); no self; no inverse of an existing rule, an item rule against a
+--     global rule included, either way (review 062 S-2; one lock per unordered unit pair); prospective only (a new start later than the
+--     latest for the same from / to / item-or-global, at most 366 days ahead: review 062 S-1, the tables are append-only and a far start
+--     could never be corrected).
 --   * C/169 RegisterBarcode parent 0.4 (api.register_barcode): HELD before authority: the selected scheme branch (scheme_definition_id /
 --     scheme_digest / issuer_namespace; DENY_NO_BUILD, Q-2, OD-A5 safe default NONE) and the pack branch (package_unit_id; C032).
 --   * C/170 RetireMasterIdentity (api.retire_master_identity): K-1 HELD; validated, then 55000 RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED before
@@ -30,7 +32,11 @@
 --   * Units are visible only under the live synthetic marker (061), so an item or conversion can be built only in an armed (synthetic)
 --     database; with the marker dead the unit lookup (RLS-visible, not the RLS-blind FK) refuses 23503 unit_unknown. Items persist after
 --     the marker dies (no marker column on mdm.item; disclosed, synthetic databases only until MC04 Q-2).
---   * RegisterBarcode with a variant_id refuses 23503 variant_unknown (item_variant has no row while C032 stands; fail-closed).
+--   * RegisterBarcode with a variant_id is HELD 55000 BARCODE_VARIANT_BRANCH_HELD before authority (C032; review 062 S-3), so the variant
+--     branch cannot go live without a change to this writer. Conversion factors hash as numeric(38,12) (review 062 N-1).
+--   * api.retire_master_identity is a K-1 HELD stub: validated, then HELD; it reads and writes nothing, so it needs neither the
+--     isolation check nor the tenant check. The base barcode scheme is the plain (unselected-scheme) branch (D-31); a qualified
+--     scheme is HELD BARCODE_SCHEME_BRANCH_HELD.
 -- Replaces no function created before 062 (K-3 slice S3b).
 
 DO $$ BEGIN
@@ -38,8 +44,10 @@ DO $$ BEGIN
        OR to_regprocedure('sas.resource_admission(text)') IS NULL OR to_regprocedure('api._payload_hash(jsonb)') IS NULL
        OR to_regprocedure('api._instant(timestamptz)') IS NULL OR to_regprocedure('pol.require_read_committed()') IS NULL
        OR to_regprocedure('api._aud_context(uuid)') IS NULL OR to_regprocedure('aud.rls_tenant()') IS NULL
-       OR to_regprocedure('iam.reject_identity_retarget()') IS NULL THEN
-        RAISE EXCEPTION '062 requires 009, 011, 036, 038, 046, 049, 051, 054 and 061' USING ERRCODE='55000'; END IF;
+       OR to_regprocedure('iam.reject_identity_retarget()') IS NULL OR to_regprocedure('api._require_bound_subject(text)') IS NULL
+       OR NOT EXISTS (SELECT FROM pg_proc p WHERE p.oid::regprocedure::text LIKE 'api._append_audit(%') OR to_regclass('sas.action_work_class') IS NULL
+       OR to_regclass('iam.grantable_action') IS NULL THEN
+        RAISE EXCEPTION '062 requires 009, 011, 036, 038, 046, 048, 049, 051, 054 and 061' USING ERRCODE='55000'; END IF;
     IF to_regclass('mdm.item') IS NOT NULL THEN RAISE EXCEPTION '062 expects no mdm.item before it' USING ERRCODE='55000'; END IF;
 END $$;
 
@@ -308,8 +316,9 @@ BEGIN
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'conversion_request_invalid' USING ERRCODE='23514'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
     fu := (q->>'from_uom_id')::uuid; tu := (q->>'to_uom_id')::uuid; it := nullif(q->>'item_id','')::uuid;
-    h := api._payload_hash(jsonb_build_object('action','PublishConversion','tenant_id',p_tenant,'request',(q - 'effective_from') - 'item_id',
-            'item_id',it,'effective_from',api._instant(ef)));
+    h := api._payload_hash(jsonb_build_object('action','PublishConversion','tenant_id',p_tenant,
+            'request',(((q - 'effective_from') - 'item_id') - 'numerator') - 'denominator',
+            'item_id',it,'effective_from',api._instant(ef),'numerator',num::numeric(38,12)::text,'denominator',den::numeric(38,12)::text));
     root := mdm._tenant_root(p_tenant);
     SELECT * INTO w FROM api._mint_scoped(p_subject, p_tenant, root, 'PublishConversion');
     PERFORM api._aud_context(p_tenant);
@@ -325,7 +334,7 @@ BEGIN
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
     at := clock_timestamp();
-    IF ef < at - interval '5 seconds' THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
+    IF ef < at - interval '5 seconds' OR ef > at + interval '366 days' THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
     SELECT u.dimension INTO fd FROM mdm.unit u WHERE u.tenant_id=p_tenant AND u.id=fu;
     SELECT u.dimension INTO td FROM mdm.unit u WHERE u.tenant_id=p_tenant AND u.id=tu;
     IF fd IS NULL OR td IS NULL THEN RAISE EXCEPTION 'unit_unknown' USING ERRCODE='23503'; END IF;
@@ -333,9 +342,11 @@ BEGIN
         RAISE EXCEPTION 'item_unknown' USING ERRCODE='23503'; END IF;
     -- certified dimension: a global rule converts within one dimension; an item-specific physical rule may cross dimensions
     IF it IS NULL AND fd <> td THEN RAISE EXCEPTION 'conversion_dimension_mismatch' USING ERRCODE='23514'; END IF;
-    -- one lock per unordered unit pair and item-or-global: a rule and its inverse serialize
-    PERFORM pg_advisory_xact_lock(hashtextextended('mdm.conversion:'||p_tenant::text||':'||least(fu,tu)::text||':'||greatest(fu,tu)::text||':'||coalesce(it::text,'*'), 0));
-    IF EXISTS (SELECT FROM mdm.conversion v WHERE v.tenant_id=p_tenant AND v.from_uom_id=tu AND v.to_uom_id=fu AND v.item_id IS NOT DISTINCT FROM it) THEN
+    -- one lock per unordered unit pair (item and global alike): a rule and any inverse of it serialize
+    PERFORM pg_advisory_xact_lock(hashtextextended('mdm.conversion:'||p_tenant::text||':'||least(fu,tu)::text||':'||greatest(fu,tu)::text, 0));
+    -- no inverse: the same item or global, an item rule against a global rule, and a global rule against any item rule
+    IF EXISTS (SELECT FROM mdm.conversion v WHERE v.tenant_id=p_tenant AND v.from_uom_id=tu AND v.to_uom_id=fu
+               AND (v.item_id IS NOT DISTINCT FROM it OR v.item_id IS NULL OR it IS NULL)) THEN
         RAISE EXCEPTION 'conversion_inverse_exists' USING ERRCODE='23514'; END IF;
     SELECT max(v.effective_from) INTO latest FROM mdm.conversion v
      WHERE v.tenant_id=p_tenant AND v.from_uom_id=fu AND v.to_uom_id=tu AND v.item_id IS NOT DISTINCT FROM it;
@@ -385,6 +396,9 @@ BEGIN
             USING ERRCODE='55000'; END IF;
     IF q ? 'package_unit_id' AND jsonb_typeof(q->'package_unit_id') <> 'null' THEN
         RAISE EXCEPTION 'HELD: BARCODE_PACK_BRANCH_HELD: RegisterBarcode pack branch (C032); re-entry the CP0021 UNIT_PACK reuse proof' USING ERRCODE='55000'; END IF;
+    IF q ? 'variant_id' AND jsonb_typeof(q->'variant_id') <> 'null' THEN
+        RAISE EXCEPTION 'HELD: BARCODE_VARIANT_BRANCH_HELD: RegisterBarcode variant_id (variant branch, C032: mdm.item_variant has no producer in B03); re-entry C032 closed: CP0021/CP0023 reuse proof or a reviewed AP07 delta'
+            USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
     sc := (q->>'scope_id')::uuid; it := (q->>'item_id')::uuid; vr := nullif(q->>'variant_id','')::uuid;
     h := api._payload_hash(jsonb_build_object('action','RegisterBarcode','tenant_id',p_tenant,'request',jsonb_strip_nulls(q) - 'variant_id','variant_id',vr));
@@ -402,8 +416,6 @@ BEGIN
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
     IF NOT EXISTS (SELECT FROM mdm.item i WHERE i.tenant_id=p_tenant AND i.id=it) THEN RAISE EXCEPTION 'item_unknown' USING ERRCODE='23503'; END IF;
-    IF vr IS NOT NULL AND NOT EXISTS (SELECT FROM mdm.item_variant v WHERE v.tenant_id=p_tenant AND v.item_id=it AND v.id=vr) THEN
-        RAISE EXCEPTION 'variant_unknown' USING ERRCODE='23503'; END IF;
     -- one active alias per (scope, scheme, code): a collision is explicit, never a silent merge
     PERFORM pg_advisory_xact_lock(hashtextextended('mdm.barcode_alias:'||p_tenant::text||':'||sc::text||':'||(q->>'scheme')||':'||(q->>'code'), 0));
     IF EXISTS (SELECT FROM mdm.barcode_alias b WHERE b.tenant_id=p_tenant AND b.scope_id=sc AND b.scheme=q->>'scheme' AND b.code=q->>'code') THEN
