@@ -28,6 +28,9 @@
 //         effective_from with an explicit offset, a start in the past refused, absent and JSON-null optional keys replay as one request,
 //         marker death (units invisible: unit_unknown), tenant isolation (B sees and uses none of A's items or units), and a tenant that
 //         is not ACTIVE refused 55000 HELD: tenant not ACTIVE before authority, nothing written.
+//   I-15  (review 062 round 1) effective_from at most 366 days ahead (S-1); no inverse across an item rule and a global rule, either way, under one
+//         lock per unordered unit pair (S-2); PublishConversion replays the same instant under another offset, item_id null as absent, and
+//         the same factors written differently (S-5, N-1).
 // Usage: node tests/b03-s3b-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,one,refusal,UNBOUND,AUTH} from './lib-b03.mjs';
 
@@ -40,6 +43,9 @@ const call=fn=>(who,X,req,ik)=>as(who,tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,
 const regItem=call('register_item'),pubConv=call('publish_conversion'),regBarcode=call('register_barcode'),retire=call('retire_master_identity');
 const TABLES=['mdm.item','mdm.item_variant','mdm.conversion','mdm.barcode_alias','mdm.master_retirement'];
 const soon=(ms=60_000)=>new Date(Date.now()+ms).toISOString();
+const VARIANT_HELD="HELD: BARCODE_VARIANT_BRANCH_HELD: RegisterBarcode variant_id (variant branch, C032: mdm.item_variant has no producer in B03); re-entry C032 closed: CP0021/CP0023 reuse proof or a reviewed AP07 delta";
+// the same instant written with another explicit offset (+06:00)
+const at6=iso=>new Date(Date.parse(iso)+6*3_600_000).toISOString().slice(0,23)+'+06:00';
 
 let A,B,U={},I1,I2;
 try{
@@ -144,7 +150,10 @@ await test('I-07',async(o,ok)=>{
   for(const [n,[req,k]] of Object.entries(held)){const x=await nw(()=>regBarcode('adm',A,req,key('bh')));const y=await refusal(()=>regBarcode('nob',A,req,key('bhn')));
     o[n]={out:x.out,ungranted:y};ok(HELD_KEY(x.out,k)&&HELD_KEY(y,k)&&empty(x.changed),`${n}: ${k} before authority, nothing written`);}
   o.unknown_item=await refusal(()=>regBarcode('adm',A,b({code:'2000000000048',item_id:uuid()}),key('bu')));ok(o.unknown_item==='23503:item_unknown','unknown item');
-  o.unknown_variant=await refusal(()=>regBarcode('adm',A,b({code:'2000000000055',variant_id:uuid()}),key('bv')));ok(o.unknown_variant==='23503:variant_unknown','unknown variant');
+  // review 062 round 1 S-3: the variant branch is HELD before authority (C032), not refused after it
+  const vx=await nw(()=>regBarcode('adm',A,b({code:'2000000000055',variant_id:uuid()}),key('bv')));o.variant=vx.out;
+  o.variant_ungranted=await refusal(()=>regBarcode('nob',A,b({code:'2000000000055',variant_id:uuid()}),key('bvn')));
+  ok(vx.out==='55000:'+VARIANT_HELD&&o.variant_ungranted==='55000:'+VARIANT_HELD&&empty(vx.changed),'variant_id: BARCODE_VARIANT_BRANCH_HELD before authority, nothing written');
   o.invalid=await refusal(()=>regBarcode('adm',A,b({code:'bad code'}),key('bi')));ok(o.invalid.startsWith('23514:'),'invalid 23514');
 });
 
@@ -233,7 +242,7 @@ await test('I-12',async(o,ok)=>{
   o.locks={
     item_key:await src('api.register_item(text,uuid,jsonb,text)',"pg_advisory_xact_lock(hashtextextended('mdm.item.key:'||p_tenant::text||':'||p_idempotency_key, 0))"),
     conversion_key:await src('api.publish_conversion(text,uuid,jsonb,text)',"pg_advisory_xact_lock(hashtextextended('mdm.conversion.key:'||p_tenant::text||':'||p_idempotency_key, 0))"),
-    conversion_pair:await src('api.publish_conversion(text,uuid,jsonb,text)',"pg_advisory_xact_lock(hashtextextended('mdm.conversion:'||p_tenant::text||':'||least(fu,tu)::text||':'||greatest(fu,tu)::text||':'||coalesce(it::text,'*'), 0))"),
+    conversion_pair:await src('api.publish_conversion(text,uuid,jsonb,text)',"pg_advisory_xact_lock(hashtextextended('mdm.conversion:'||p_tenant::text||':'||least(fu,tu)::text||':'||greatest(fu,tu)::text, 0))"),
     barcode_key:await src('api.register_barcode(text,uuid,jsonb,text)',"pg_advisory_xact_lock(hashtextextended('mdm.barcode_alias.key:'||p_tenant::text||':'||p_idempotency_key, 0))"),
     barcode_alias:await src('api.register_barcode(text,uuid,jsonb,text)',"pg_advisory_xact_lock(hashtextextended('mdm.barcode_alias:'||p_tenant::text||':'||sc::text||':'||(q->>'scheme')||':'||(q->>'code'), 0))")};
   ok(Object.values(o.locks).every(v=>v===true),'idempotency-key and pair / alias advisory locks');
@@ -315,6 +324,31 @@ await test('I-14',async(o,ok)=>{
     conversion:()=>pubConv('cown',C,{from_uom_id:UC,to_uom_id:uuid(),numerator:'1',denominator:'1',rounding:'HALF_UP',effective_from:soon(10_000)},key('c2')),
     barcode:()=>regBarcode('cown',C,{item_id:uuid(),code:'2000000000116',scheme:'EAN13',scope_id:C.R},key('c3'))};
   for(const [n,f] of Object.entries(cases)){const r=await nw(f);o['suspended:'+n]=r.out;ok(r.out==='55000:HELD: tenant not ACTIVE','not ACTIVE: '+n);ok(empty(r.changed),`${n}: nothing written`);}
+});
+await test('I-15',async(o,ok)=>{
+  const I3=await regItem('adm',A,item(),key('i3'));
+  const dz=(await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'dz','COUNT',0) AS id`)[0].id;
+  // S-1: a start beyond the horizon is refused; inside it is accepted
+  const far=await nw(()=>pubConv('adm',A,{from_uom_id:U.l,to_uom_id:U.pc,numerator:'1',denominator:'1',rounding:'HALF_UP',item_id:I3.item_id,effective_from:'9999-12-31T23:59:59Z'},key('far')));
+  const over=await nw(()=>pubConv('adm',A,{from_uom_id:U.l,to_uom_id:U.pc,numerator:'1',denominator:'1',rounding:'HALF_UP',item_id:I3.item_id,effective_from:soon(367*86_400_000)},key('over')));
+  o.far=far.out;o.over_horizon=over.out;
+  ok(far.out==='23514:effective_time_not_live'&&onlyDecisions(far.changed),'9999-12-31 refused');
+  ok(over.out==='23514:effective_time_not_live'&&onlyDecisions(over.changed),'367 days ahead refused');
+  const inside=await nw(()=>pubConv('adm',A,{from_uom_id:U.l,to_uom_id:U.pc,numerator:'1',denominator:'1',rounding:'HALF_UP',item_id:I3.item_id,effective_from:soon(300*86_400_000)},key('inside')));
+  o.inside_horizon=inside.out;ok(inside.out==='OK'&&inside.changed['mdm.conversion']===1,'300 days ahead accepted');
+  // S-2: an item rule that inverts a global rule (global kg->g from I-05) is refused, and a global rule that inverts an item rule
+  const iv=await nw(()=>pubConv('adm',A,{from_uom_id:U.g,to_uom_id:U.kg,numerator:'1',denominator:'2',rounding:'HALF_UP',item_id:I3.item_id,effective_from:soon(10_000)},key('iv')));
+  o.item_inverse_of_global=iv.out;ok(iv.out==='23514:conversion_inverse_exists'&&onlyDecisions(iv.changed),'item rule inverting a global rule refused');
+  const it=await nw(()=>pubConv('adm',A,{from_uom_id:dz,to_uom_id:U.pc,numerator:'12',denominator:'1',rounding:'HALF_UP',item_id:I3.item_id,effective_from:soon(10_000)},key('it')));
+  o.item_rule=it.out;ok(it.out==='OK','item rule dz->pc');
+  const gv=await nw(()=>pubConv('adm',A,{from_uom_id:U.pc,to_uom_id:dz,numerator:'1',denominator:'12',rounding:'HALF_UP',effective_from:soon(10_000)},key('gv')));
+  o.global_inverse_of_item=gv.out;ok(gv.out==='23514:conversion_inverse_exists'&&onlyDecisions(gv.changed),'global rule inverting an item rule refused');
+  // S-5 / N-1: replay normalisation
+  const ef=soon(20_000),ik=key('norm'),req={from_uom_id:dz,to_uom_id:U.box,numerator:'0.5',denominator:'1',rounding:'HALF_UP',effective_from:ef};
+  const first=await pubConv('adm',A,req,ik);
+  for(const [n,r] of Object.entries({offset:{...req,effective_from:at6(ef)},item_null:{...req,item_id:null},factors:{...req,numerator:'0.500',denominator:'1.0'}})){
+    const x=await nw(async()=>{const y=await pubConv('adm',A,r,ik);return y.replayed===true&&y.conversion_id===first.conversion_id?'REPLAYED':'NEW';});
+    o['replay:'+n]=x.out;ok(x.out==='REPLAYED'&&onlyDecisions(x.changed),`replay ${n}: the same request`);}
 });
 }catch(e){H.OUT.setup={status:'FAIL',failed:['exception: '+(e?.message??e)]};}
 await finish('b03_s3b_postgres');
