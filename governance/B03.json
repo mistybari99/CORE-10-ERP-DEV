@@ -3822,7 +3822,7 @@
             ]
           },
           "24": {
-            "outcome": "PROVEN_SCOPED pending verification: the ruling section 1 scoped proofs due at this exit are delivered (package_gate.exit.scoped_proofs); held command positives are outside the admitted scope with a tested denial (outcome_matrix.commands). Open until EXIT_HEAD_CI and the combined MC04 verification.",
+            "outcome": "PENDING: the ruling section 1 scoped proofs due at this exit are delivered (package_gate.exit.scoped_proofs); open: EXIT_HEAD_CI and MC04_COMBINED_VERIFICATION (open_exit_blockers). Held command positives are outside the admitted scope with a tested denial (outcome_matrix.commands).",
             "evidence": [
               "governance/B03.json#package_gate.exit.scoped_proofs",
               "governance/B03.json#package_gate.exit.open_exit_blockers",
@@ -4137,7 +4137,7 @@
               "field": "line 19: 520 source cases, 268 candidate actions"
             }
           ],
-          "rule": "EVIDENCED = handler in a B03 migration AND a suite whose receipt key is registered (b03_<slice>_postgres) exercises its positive path; a governance-held sub-branch is noted (held_part), not counted; HELD = refusal tested, positive outside the admitted scope with re-entry; NOT_ROUTED = no handler, absence tested. Per acceptance ID: EVIDENCED if any of its B03 commands is EVIDENCED, else HELD, else NOT_ROUTED. EVIDENCED is repository evidence for the command; the source acceptance rows stay PLANNED_NOT_RUN (semantic source-to-handler verification is B10, integration_owner).",
+          "rule": "EVIDENCED = handler in a B03 migration AND a suite whose receipt key is registered (b03_<slice>_postgres) exercises its positive path; a governance-held sub-branch is noted (held_part), not counted; HELD = refusal tested, positive outside the admitted scope with re-entry; NOT_ROUTED = no handler, absence tested. Per acceptance ID: EVIDENCED if any of its B03 commands is EVIDENCED, else HELD, else NOT_ROUTED; an ID whose B03 commands mix EVIDENCED with HELD / NOT_ROUTED is EVIDENCED_IN_PART (mixed true). EVIDENCED is repository evidence for the command; the source acceptance rows stay PLANNED_NOT_RUN (semantic source-to-handler verification is B10, integration_owner).",
           "denominators": {
             "current": {
               "acceptance_rows": 651,
@@ -4149,7 +4149,11 @@
               "source_cases": 520,
               "candidate_actions": 268,
               "source": "master/engineering/12_TEST_ARCHITECTURE_AND_EVIDENCE.md line 19",
-              "preservation": "all 520 DETAIL rows of the routing CSV carry a historical C10-DETAIL source_id: the 520 source cases are kept one to one under their selected S05C successor IDs; the 131 REQUIREMENT rows (P03-REQ-Rnnn from source Rnnn) are added, not substituted",
+              "preservation": "the 520 DETAIL rows of the routing CSV carry 520 distinct historical source_ids (434 C10-DETAIL-* and 86 C10-HR-D*): the 520 source cases are kept one to one under their selected S05C successor IDs; the 131 REQUIREMENT rows (P03-REQ-Rnnn from source Rnnn) are added, not substituted",
+              "historical_id_prefixes": {
+                "C10-DETAIL-*": 434,
+                "C10-HR-D*": 86
+              },
               "candidate_actions_note": "The 268-action list itself is not in the cp0022 sources (only the count); its growth to 310 is allowed by the same line (\"Candidate count can change after Stage 07 if trace remains complete\"). Per-action membership of the old 268 is therefore not determinable and is not claimed."
             },
             "b03": {
@@ -4633,7 +4637,11 @@
                 "RegisterIdentityCrosswalk"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4646,7 +4654,12 @@
                 "ReplayEnvelope"
               ],
               "other_packages": [],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED",
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4659,7 +4672,12 @@
                 "ResolveDuplicate"
               ],
               "other_packages": [],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD",
+                "ResolveDuplicate": "EVIDENCED"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4671,7 +4689,11 @@
                 "StageOpening"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "StageOpening": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4683,7 +4705,11 @@
                 "RegisterParty"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "RegisterParty": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4695,7 +4721,11 @@
                 "RegisterPartyContact"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "RegisterPartyContact": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4707,7 +4737,11 @@
                 "RegisterItem"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "RegisterItem": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4719,7 +4753,11 @@
                 "PublishMasterAttribute"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "PublishMasterAttribute": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4731,7 +4769,11 @@
                 "PublishConversion"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "PublishConversion": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4743,7 +4785,11 @@
                 "RegisterBarcode"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "RegisterBarcode": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4755,7 +4801,11 @@
                 "RetireMasterIdentity"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "RetireMasterIdentity": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4767,7 +4817,11 @@
                 "RegisterIdentityCrosswalk"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4779,7 +4833,11 @@
                 "StageOpening"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "StageOpening": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4793,7 +4851,11 @@
               "other_packages": [
                 "B02"
               ],
+              "b03_command_states": {
+                "RetireMasterIdentity": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4807,7 +4869,11 @@
               "other_packages": [
                 "B08"
               ],
+              "b03_command_states": {
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
               "b03_state": "NOT_ROUTED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4820,7 +4886,12 @@
                 "ReplayEnvelope"
               ],
               "other_packages": [],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED",
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4833,7 +4904,12 @@
                 "PublishFormVersion"
               ],
               "other_packages": [],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED",
+                "PublishFormVersion": "HELD"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4846,7 +4922,12 @@
                 "ReplayEnvelope"
               ],
               "other_packages": [],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED",
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4860,7 +4941,11 @@
               "other_packages": [
                 "B02"
               ],
+              "b03_command_states": {
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
               "b03_state": "NOT_ROUTED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4872,7 +4957,11 @@
                 "ReplayEnvelope"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
               "b03_state": "NOT_ROUTED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4885,7 +4974,12 @@
                 "ResolveDuplicate"
               ],
               "other_packages": [],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "ReplayEnvelope": "NOT_ROUTED",
+                "ResolveDuplicate": "EVIDENCED"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4897,7 +4991,11 @@
                 "ReplayEnvelope"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
               "b03_state": "NOT_ROUTED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4911,7 +5009,11 @@
               "other_packages": [
                 "B07"
               ],
+              "b03_command_states": {
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
               "b03_state": "NOT_ROUTED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4924,7 +5026,12 @@
                 "ReplayEnvelope"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "PublishFormVersion": "HELD",
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4938,7 +5045,11 @@
               "other_packages": [
                 "B09"
               ],
+              "b03_command_states": {
+                "StageOpening": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4952,7 +5063,11 @@
               "other_packages": [
                 "B02"
               ],
+              "b03_command_states": {
+                "PublishFormVersion": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4965,7 +5080,12 @@
                 "RegisterPartyContact"
               ],
               "other_packages": [],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "RegisterParty": "EVIDENCED",
+                "RegisterPartyContact": "HELD"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4980,7 +5100,11 @@
                 "B05",
                 "B07"
               ],
+              "b03_command_states": {
+                "RegisterItem": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -4994,7 +5118,11 @@
               "other_packages": [
                 "B02"
               ],
+              "b03_command_states": {
+                "RegisterParty": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5008,7 +5136,11 @@
               "other_packages": [
                 "B05"
               ],
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5022,7 +5154,11 @@
               "other_packages": [
                 "B02"
               ],
+              "b03_command_states": {
+                "RegisterParty": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5036,7 +5172,11 @@
               "other_packages": [
                 "B05"
               ],
+              "b03_command_states": {
+                "RegisterItem": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5050,7 +5190,11 @@
               "other_packages": [
                 "B04"
               ],
+              "b03_command_states": {
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
               "b03_state": "NOT_ROUTED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5064,7 +5208,11 @@
               "other_packages": [
                 "B05"
               ],
+              "b03_command_states": {
+                "PublishMasterAttribute": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5078,7 +5226,11 @@
               "other_packages": [
                 "B05"
               ],
+              "b03_command_states": {
+                "PublishConversion": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5093,7 +5245,11 @@
                 "B04",
                 "B05"
               ],
+              "b03_command_states": {
+                "RegisterParty": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5108,7 +5264,12 @@
               "other_packages": [
                 "B05"
               ],
+              "b03_command_states": {
+                "RegisterBarcode": "EVIDENCED",
+                "RegisterItem": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5121,7 +5282,12 @@
                 "ReplayEnvelope"
               ],
               "other_packages": [],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED",
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5133,7 +5299,11 @@
                 "RegisterIdentityCrosswalk"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5147,7 +5317,11 @@
               "other_packages": [
                 "B06"
               ],
+              "b03_command_states": {
+                "ResolveDuplicate": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5160,7 +5334,12 @@
                 "ReplayEnvelope"
               ],
               "other_packages": [],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED",
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5174,7 +5353,11 @@
               "other_packages": [
                 "B06"
               ],
+              "b03_command_states": {
+                "RegisterEvidenceArtifact": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5193,7 +5376,14 @@
                 "B04",
                 "B05"
               ],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED",
+                "RegisterIdentityCrosswalk": "HELD",
+                "RegisterParty": "EVIDENCED",
+                "ResolveDuplicate": "EVIDENCED"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5209,7 +5399,12 @@
                 "B02",
                 "B04"
               ],
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD",
+                "StageOpening": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5224,7 +5419,12 @@
               "other_packages": [
                 "B09"
               ],
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD",
+                "StageOpening": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5238,7 +5438,11 @@
               "other_packages": [
                 "B02"
               ],
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5258,7 +5462,12 @@
                 "B08",
                 "B09"
               ],
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD",
+                "RegisterPartyContact": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5279,7 +5488,14 @@
                 "B08",
                 "B09"
               ],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED",
+                "PublishFormVersion": "HELD",
+                "ReplayEnvelope": "NOT_ROUTED",
+                "StageOpening": "HELD"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5295,7 +5511,13 @@
               "other_packages": [
                 "B02"
               ],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD",
+                "ResolveDuplicate": "EVIDENCED",
+                "StageOpening": "HELD"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5311,7 +5533,11 @@
                 "B06",
                 "B07"
               ],
+              "b03_command_states": {
+                "RegisterItem": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5329,7 +5555,12 @@
                 "B06",
                 "B07"
               ],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "PublishMasterAttribute": "HELD",
+                "RegisterParty": "EVIDENCED"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5353,7 +5584,15 @@
                 "B08",
                 "B09"
               ],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED",
+                "PublishFormVersion": "HELD",
+                "ReplayEnvelope": "NOT_ROUTED",
+                "ResolveDuplicate": "EVIDENCED",
+                "StageOpening": "HELD"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5369,7 +5608,11 @@
                 "B04",
                 "B07"
               ],
+              "b03_command_states": {
+                "StageOpening": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5385,7 +5628,11 @@
                 "B05",
                 "B07"
               ],
+              "b03_command_states": {
+                "PublishConversion": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5400,7 +5647,11 @@
                 "B02",
                 "B07"
               ],
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5423,7 +5674,14 @@
                 "B08",
                 "B09"
               ],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "RegisterParty": "EVIDENCED",
+                "RegisterPartyContact": "HELD",
+                "ReplayEnvelope": "NOT_ROUTED",
+                "StageOpening": "HELD"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5436,7 +5694,12 @@
                 "StageOpening"
               ],
               "other_packages": [],
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD",
+                "StageOpening": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5452,7 +5715,11 @@
                 "B07",
                 "B09"
               ],
+              "b03_command_states": {
+                "PublishFormVersion": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5472,7 +5739,13 @@
                 "B08",
                 "B09"
               ],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED",
+                "ReplayEnvelope": "NOT_ROUTED",
+                "ResolveDuplicate": "EVIDENCED"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5487,7 +5760,12 @@
               "other_packages": [
                 "B09"
               ],
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD",
+                "StageOpening": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5504,7 +5782,11 @@
                 "B07",
                 "B08"
               ],
+              "b03_command_states": {
+                "RegisterItem": "EVIDENCED"
+              },
               "b03_state": "EVIDENCED",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5525,7 +5807,14 @@
                 "B07",
                 "B08"
               ],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "CaptureOccurrence": "EVIDENCED",
+                "PublishFormVersion": "HELD",
+                "RegisterItem": "EVIDENCED",
+                "ReplayEnvelope": "NOT_ROUTED"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5545,7 +5834,14 @@
                 "B07",
                 "B08"
               ],
-              "b03_state": "EVIDENCED",
+              "b03_command_states": {
+                "PublishConversion": "EVIDENCED",
+                "PublishFormVersion": "HELD",
+                "ReplayEnvelope": "NOT_ROUTED",
+                "RetireMasterIdentity": "HELD"
+              },
+              "b03_state": "EVIDENCED_IN_PART",
+              "mixed": true,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             },
             {
@@ -5560,7 +5856,12 @@
               "other_packages": [
                 "B09"
               ],
+              "b03_command_states": {
+                "RegisterIdentityCrosswalk": "HELD",
+                "StageOpening": "HELD"
+              },
               "b03_state": "HELD",
+              "mixed": false,
               "csv_status": "PLANNED_NOT_RUN; source-to-handler semantic verification required"
             }
           ],
@@ -5571,6 +5872,8 @@
             "NOT_ROUTED": 1,
             "acceptance_ids": 64,
             "acceptance_rows_touched_by_EVIDENCED_actions": 34,
+            "acceptance_rows_fully_EVIDENCED": 16,
+            "acceptance_rows_EVIDENCED_IN_PART": 18,
             "acceptance_rows_only_on_HELD_actions": 24,
             "acceptance_rows_only_on_NOT_ROUTED_actions": 6,
             "csv_status_all": [
@@ -5958,13 +6261,14 @@
               "required_future_evidence": "All required planning and build gates closed, independently reviewed",
               "applies_to_b03": true,
               "why": "applies: 06 dod_clause_ids 1-25 on all 16 B03 commands; 07e32r_dod \"All 25 clauses remain applicable unless reviewed specific N/A\"",
-              "state": "BLOCKED",
-              "outcome": "BLOCKED: the ruling section 1 scoped proofs due at this exit are not yet delivered (package_gate.exit.open_exit_blockers). Held command positives are outside the admitted scope with a tested denial (outcome_matrix.commands).",
+              "state": "PENDING",
+              "outcome": "PENDING: the ruling section 1 scoped proofs due at this exit are delivered (package_gate.exit.scoped_proofs); open: EXIT_HEAD_CI and MC04_COMBINED_VERIFICATION (open_exit_blockers). Held command positives are outside the admitted scope with a tested denial (outcome_matrix.commands).",
               "evidence": [
+                "governance/B03.json#package_gate.exit.scoped_proofs",
                 "governance/B03.json#package_gate.exit.open_exit_blockers",
                 "governance/B03.json#package_gate.exit.outcome_matrix.commands"
               ],
-              "re_entry": "Deliver every open_exit_blockers item with independent review and exact-head CI, then the combined MC04 verification.",
+              "re_entry": "Exit-head CI success on the final exit head and the combined MC04 verification; then the exit receipt.",
               "source_status": "FUTURE_ACCEPTANCE_NOT_CERTIFIED"
             },
             {
@@ -5986,9 +6290,9 @@
             "clauses": 25,
             "applicable": 25,
             "by_state": {
-              "BLOCKED": 1,
               "HELD": 9,
-              "PASS": 15
+              "PASS": 15,
+              "PENDING": 1
             },
             "N/A": 0,
             "source_status_all": [
@@ -6038,7 +6342,7 @@
           "summary": "C009 25/25 clauses applicable, states as in dod_summary; C016 B03 denominators agree (16 commands, 64 acceptance IDs) across the DAG, the routing CSV and 06; C018 Bengali exit packet on Drive (read back)."
         },
         "C014": {
-          "method": "tools/package_gate.py sql_tables over migrations/058..064 at HEAD (the same parser the B02 storage gate uses); each created table looked up in master/current/01_TABLE_DESIGN_CANDIDATE.json (selected_layer and that layer's definition sha256) or, failing that, in governance/storage-sources.json support_tables; owner from the 04 DAG table_refs. The 31 DAG B03 table_refs not created by 058..064 are listed under dag_refs_not_created_by_slices with the migration that created them or NOT_CREATED.",
+          "method": "tools/package_gate.py sql_tables over migrations/058..064 at HEAD (the same parser the B02 storage gate uses); each created table looked up in master/current/01_TABLE_DESIGN_CANDIDATE.json (selected_layer and that layer's definition sha256) or, failing that, in governance/storage-sources.json support_tables; owner from the 04 DAG table_refs. The 9 of the 31 DAG B03 table_refs not created by 058..064 are listed under dag_refs_not_created_by_slices with the migration that created them or NOT_CREATED.",
           "sources": [
             {
               "file": "master/current/01_TABLE_DESIGN_CANDIDATE.json",
@@ -7136,46 +7440,8 @@
               "dynamic_sql_in_body": false,
               "writes": {},
               "target_owner": {},
-              "calls": [
-                "api.publish_conversion",
-                "api.register_barcode",
-                "api.register_item"
-              ],
-              "indirect_writes_via_called_functions": {
-                "api.publish_conversion": {
-                  "mdm.conversion": [
-                    "INSERT"
-                  ],
-                  "ops.command_receipt": [
-                    "INSERT"
-                  ],
-                  "ops.occurrence": [
-                    "INSERT"
-                  ]
-                },
-                "api.register_barcode": {
-                  "mdm.barcode_alias": [
-                    "INSERT"
-                  ],
-                  "ops.command_receipt": [
-                    "INSERT"
-                  ],
-                  "ops.occurrence": [
-                    "INSERT"
-                  ]
-                },
-                "api.register_item": {
-                  "mdm.item": [
-                    "INSERT"
-                  ],
-                  "ops.command_receipt": [
-                    "INSERT"
-                  ],
-                  "ops.occurrence": [
-                    "INSERT"
-                  ]
-                }
-              }
+              "calls": [],
+              "indirect_writes_via_called_functions": {}
             },
             {
               "function": "mdm.guard_b03_mdm_insert",
@@ -7225,16 +7491,8 @@
               "dynamic_sql_in_body": false,
               "writes": {},
               "target_owner": {},
-              "calls": [
-                "api._publish_synthetic_unit"
-              ],
-              "indirect_writes_via_called_functions": {
-                "api._publish_synthetic_unit": {
-                  "mdm.unit": [
-                    "INSERT"
-                  ]
-                }
-              }
+              "calls": [],
+              "indirect_writes_via_called_functions": {}
             },
             {
               "function": "ops._fact_value_valid",
@@ -7416,40 +7674,8 @@
               "dynamic_sql_in_body": false,
               "writes": {},
               "target_owner": {},
-              "calls": [
-                "api._publish_synthetic_form_version",
-                "api.capture_occurrence",
-                "api.resolve_duplicate"
-              ],
-              "indirect_writes_via_called_functions": {
-                "api._publish_synthetic_form_version": {
-                  "ops.paper_form_version": [
-                    "INSERT"
-                  ]
-                },
-                "api.capture_occurrence": {
-                  "ops.command_receipt": [
-                    "INSERT"
-                  ],
-                  "ops.dedup_case": [
-                    "INSERT"
-                  ],
-                  "ops.occurrence": [
-                    "INSERT"
-                  ]
-                },
-                "api.resolve_duplicate": {
-                  "ops.command_receipt": [
-                    "INSERT"
-                  ],
-                  "ops.dedup_case": [
-                    "UPDATE"
-                  ],
-                  "ops.occurrence": [
-                    "INSERT"
-                  ]
-                }
-              }
+              "calls": [],
+              "indirect_writes_via_called_functions": {}
             },
             {
               "function": "rpt.guard_b03_rpt_insert",
@@ -7488,6 +7714,180 @@
               "indirect_writes_via_called_functions": {}
             }
           ],
+          "migration_level_cross_package": {
+            "method": "Every top-level statement of migrations/058..064 (comments removed, literals blanked, function and DO bodies kept inside their statement and not read here) whose leading object is a table of another package: INSERT / UPDATE / DELETE, ALTER TABLE, CREATE INDEX / TRIGGER / POLICY, GRANT / REVOKE ON a table, COMMENT, TRUNCATE, DROP. Owner = 04 DAG table_refs, else the package of the governance/storage-sources.json support table. Statements inside DO blocks (dynamic grants / policies) are not read here; they touch only objects of the same migration (the K-3 check of tools/b02_gates.py covers function DDL).",
+            "rows": [
+              {
+                "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
+                "line": 261,
+                "statement_kind": "INSERT",
+                "object": "iam.grantable_action",
+                "owner_package": "B02",
+                "statement": "INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES ('','','','','',false), ('','','','',",
+                "disposition": "K-1: the slice registers its own new action keys as new INSERTed rows of the B02 migration-time action registry (048; rows never updated; governance/B02.json thread_contracts.K-1); B02 owns the registry, the slice only its rows"
+              },
+              {
+                "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
+                "line": 264,
+                "statement_kind": "INSERT",
+                "object": "sas.action_work_class",
+                "owner_package": "B02",
+                "statement": "INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES ('','','','','')",
+                "disposition": "K-5: the slice registers the work class of its own actions as new INSERTed rows of the B02 registry sas.action_work_class (054; rows inserted by migrations only, never updated; governance/B02.json thread_contracts.K-5)"
+              },
+              {
+                "migration": "migrations/059_b03_rpt_read_core.sql",
+                "line": 37,
+                "statement_kind": "ALTER TABLE",
+                "object": "pol.registered_definition",
+                "owner_package": "B02",
+                "statement": "ALTER TABLE pol.registered_definition ADD CONSTRAINT registered_definition_tenant_id_id_family_key UNIQUE (tenant_id, id, family_key)",
+                "disposition": "additive UNIQUE (tenant_id, id, family_key) on the B02 table, the target of the composite FK rpt.metric_definition -> pol.registered_definition (C022); no row, column or writer of pol.registered_definition changes"
+              },
+              {
+                "migration": "migrations/059_b03_rpt_read_core.sql",
+                "line": 60,
+                "statement_kind": "CREATE INDEX",
+                "object": "rpt.metric_definition",
+                "owner_package": "B07",
+                "statement": "CREATE INDEX metric_definition_formula ON rpt.metric_definition(tenant_id, formula_ref)",
+                "disposition": "object created by this same slice (059) under the approved AP06 pull-forward of the four rpt tables (C014); no B03 writer (C017)"
+              },
+              {
+                "migration": "migrations/059_b03_rpt_read_core.sql",
+                "line": 81,
+                "statement_kind": "CREATE INDEX",
+                "object": "rpt.projection_cursor",
+                "owner_package": "B07",
+                "statement": "CREATE INDEX projection_cursor_event ON rpt.projection_cursor(tenant_id, last_event_id)",
+                "disposition": "object created by this same slice (059) under the approved AP06 pull-forward of the four rpt tables (C014); no B03 writer (C017)"
+              },
+              {
+                "migration": "migrations/059_b03_rpt_read_core.sql",
+                "line": 102,
+                "statement_kind": "CREATE INDEX",
+                "object": "rpt.report_definition",
+                "owner_package": "B07",
+                "statement": "CREATE INDEX report_definition_metric ON rpt.report_definition(tenant_id, metric_version_ref)",
+                "disposition": "object created by this same slice (059) under the approved AP06 pull-forward of the four rpt tables (C014); no B03 writer (C017)"
+              },
+              {
+                "migration": "migrations/059_b03_rpt_read_core.sql",
+                "line": 123,
+                "statement_kind": "CREATE INDEX",
+                "object": "rpt.source_snapshot",
+                "owner_package": "B07",
+                "statement": "CREATE INDEX source_snapshot_metric ON rpt.source_snapshot(tenant_id, metric_version_id)",
+                "disposition": "object created by this same slice (059) under the approved AP06 pull-forward of the four rpt tables (C014); no B03 writer (C017)"
+              },
+              {
+                "migration": "migrations/059_b03_rpt_read_core.sql",
+                "line": 124,
+                "statement_kind": "CREATE INDEX",
+                "object": "rpt.source_snapshot",
+                "owner_package": "B07",
+                "statement": "CREATE INDEX source_snapshot_manifest ON rpt.source_snapshot(tenant_id, source_manifest_ref)",
+                "disposition": "object created by this same slice (059) under the approved AP06 pull-forward of the four rpt tables (C014); no B03 writer (C017)"
+              },
+              {
+                "migration": "migrations/059_b03_rpt_read_core.sql",
+                "line": 229,
+                "statement_kind": "INSERT",
+                "object": "iam.grantable_action",
+                "owner_package": "B02",
+                "statement": "INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES ('','','','','',false)",
+                "disposition": "K-1: the slice registers its own new action keys as new INSERTed rows of the B02 migration-time action registry (048; rows never updated; governance/B02.json thread_contracts.K-1); B02 owns the registry, the slice only its rows"
+              },
+              {
+                "migration": "migrations/059_b03_rpt_read_core.sql",
+                "line": 231,
+                "statement_kind": "INSERT",
+                "object": "sas.action_work_class",
+                "owner_package": "B02",
+                "statement": "INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES ('','','','','')",
+                "disposition": "K-5: the slice registers the work class of its own actions as new INSERTed rows of the B02 registry sas.action_work_class (054; rows inserted by migrations only, never updated; governance/B02.json thread_contracts.K-5)"
+              },
+              {
+                "migration": "migrations/060_b03_party_master_and_attribute.sql",
+                "line": 327,
+                "statement_kind": "INSERT",
+                "object": "iam.grantable_action",
+                "owner_package": "B02",
+                "statement": "INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES ('','','','','',false), ('','','','',",
+                "disposition": "K-1: the slice registers its own new action keys as new INSERTed rows of the B02 migration-time action registry (048; rows never updated; governance/B02.json thread_contracts.K-1); B02 owns the registry, the slice only its rows"
+              },
+              {
+                "migration": "migrations/060_b03_party_master_and_attribute.sql",
+                "line": 331,
+                "statement_kind": "INSERT",
+                "object": "sas.action_work_class",
+                "owner_package": "B02",
+                "statement": "INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES ('','','','','')",
+                "disposition": "K-5: the slice registers the work class of its own actions as new INSERTed rows of the B02 registry sas.action_work_class (054; rows inserted by migrations only, never updated; governance/B02.json thread_contracts.K-5)"
+              },
+              {
+                "migration": "migrations/062_b03_item_conversion_barcode.sql",
+                "line": 460,
+                "statement_kind": "INSERT",
+                "object": "iam.grantable_action",
+                "owner_package": "B02",
+                "statement": "INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES ('','','','','',false), ('','','','',",
+                "disposition": "K-1: the slice registers its own new action keys as new INSERTed rows of the B02 migration-time action registry (048; rows never updated; governance/B02.json thread_contracts.K-1); B02 owns the registry, the slice only its rows"
+              },
+              {
+                "migration": "migrations/062_b03_item_conversion_barcode.sql",
+                "line": 465,
+                "statement_kind": "INSERT",
+                "object": "sas.action_work_class",
+                "owner_package": "B02",
+                "statement": "INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES ('','','','',''), ('','','','',''), ('','','','','')",
+                "disposition": "K-5: the slice registers the work class of its own actions as new INSERTed rows of the B02 registry sas.action_work_class (054; rows inserted by migrations only, never updated; governance/B02.json thread_contracts.K-5)"
+              },
+              {
+                "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
+                "line": 549,
+                "statement_kind": "INSERT",
+                "object": "iam.grantable_action",
+                "owner_package": "B02",
+                "statement": "INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES ('','','','','',false), ('','','','',",
+                "disposition": "K-1: the slice registers its own new action keys as new INSERTed rows of the B02 migration-time action registry (048; rows never updated; governance/B02.json thread_contracts.K-1); B02 owns the registry, the slice only its rows"
+              },
+              {
+                "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
+                "line": 553,
+                "statement_kind": "INSERT",
+                "object": "sas.action_work_class",
+                "owner_package": "B02",
+                "statement": "INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES ('','','','',''), ('','','','','')",
+                "disposition": "K-5: the slice registers the work class of its own actions as new INSERTed rows of the B02 registry sas.action_work_class (054; rows inserted by migrations only, never updated; governance/B02.json thread_contracts.K-5)"
+              },
+              {
+                "migration": "migrations/064_b03_opening_import_crosswalk.sql",
+                "line": 308,
+                "statement_kind": "INSERT",
+                "object": "iam.grantable_action",
+                "owner_package": "B02",
+                "statement": "INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES ('','','','','',false), ('','','','',",
+                "disposition": "K-1: the slice registers its own new action keys as new INSERTed rows of the B02 migration-time action registry (048; rows never updated; governance/B02.json thread_contracts.K-1); B02 owns the registry, the slice only its rows"
+              }
+            ],
+            "summary": {
+              "statements": 17,
+              "by_object": {
+                "iam.grantable_action": 6,
+                "pol.registered_definition": 1,
+                "rpt.metric_definition": 1,
+                "rpt.projection_cursor": 1,
+                "rpt.report_definition": 1,
+                "rpt.source_snapshot": 2,
+                "sas.action_work_class": 5
+              },
+              "by_owner": {
+                "B02": 12,
+                "B07": 5
+              }
+            }
+          },
           "native_writers": {
             "mdm.barcode_alias": [
               "api.register_barcode"
@@ -7548,108 +7948,6 @@
               "table": "iam.scope_decision",
               "owner": "B02",
               "callers": 7
-            },
-            {
-              "helper": "api._publish_synthetic_form_version",
-              "table": "ops.paper_form_version",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api._publish_synthetic_unit",
-              "table": "mdm.unit",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.capture_occurrence",
-              "table": "ops.command_receipt",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.capture_occurrence",
-              "table": "ops.dedup_case",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.capture_occurrence",
-              "table": "ops.occurrence",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.publish_conversion",
-              "table": "mdm.conversion",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.publish_conversion",
-              "table": "ops.command_receipt",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.publish_conversion",
-              "table": "ops.occurrence",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.register_barcode",
-              "table": "mdm.barcode_alias",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.register_barcode",
-              "table": "ops.command_receipt",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.register_barcode",
-              "table": "ops.occurrence",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.register_item",
-              "table": "mdm.item",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.register_item",
-              "table": "ops.command_receipt",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.register_item",
-              "table": "ops.occurrence",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.resolve_duplicate",
-              "table": "ops.command_receipt",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.resolve_duplicate",
-              "table": "ops.dedup_case",
-              "owner": "B03",
-              "callers": 1
-            },
-            {
-              "helper": "api.resolve_duplicate",
-              "table": "ops.occurrence",
-              "owner": "B03",
-              "callers": 1
             }
           ],
           "summary": {
@@ -7718,7 +8016,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
-              "line": 35,
+              "table_line": 35,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -7736,7 +8034,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
-              "line": 35,
+              "table_line": 35,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -7754,7 +8052,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
-              "line": 35,
+              "table_line": 35,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -7770,7 +8068,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
-              "line": 58,
+              "table_line": 58,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -7788,7 +8086,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
-              "line": 58,
+              "table_line": 58,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -7810,7 +8108,7 @@
               "format": "ALTER TABLE ADD CONSTRAINT",
               "validated": true,
               "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
-              "line": 106,
+              "table_line": 106,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -7826,7 +8124,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
-              "line": 113,
+              "table_line": 113,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -7844,7 +8142,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
-              "line": 113,
+              "table_line": 113,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -7862,7 +8160,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
-              "line": 113,
+              "table_line": 113,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -7878,7 +8176,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 40,
+              "table_line": 40,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -7898,7 +8196,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 40,
+              "table_line": 40,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -7914,7 +8212,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 63,
+              "table_line": 63,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -7932,7 +8230,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 63,
+              "table_line": 63,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -7950,7 +8248,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 63,
+              "table_line": 63,
               "target_owner": "B08",
               "cross_package": true
             },
@@ -7966,7 +8264,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 84,
+              "table_line": 84,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -7984,7 +8282,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 84,
+              "table_line": 84,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8002,7 +8300,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 84,
+              "table_line": 84,
               "target_owner": "B07",
               "cross_package": false
             },
@@ -8018,7 +8316,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 105,
+              "table_line": 105,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8036,7 +8334,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 105,
+              "table_line": 105,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8054,7 +8352,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 105,
+              "table_line": 105,
               "target_owner": "B07",
               "cross_package": false
             },
@@ -8072,7 +8370,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/059_b03_rpt_read_core.sql",
-              "line": 105,
+              "table_line": 105,
               "target_owner": "B03",
               "cross_package": true
             },
@@ -8088,7 +8386,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 48,
+              "table_line": 48,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8106,7 +8404,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 48,
+              "table_line": 48,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8122,7 +8420,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 68,
+              "table_line": 68,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8140,7 +8438,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 68,
+              "table_line": 68,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8158,7 +8456,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 68,
+              "table_line": 68,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8176,7 +8474,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 68,
+              "table_line": 68,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8192,7 +8490,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 89,
+              "table_line": 89,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8210,7 +8508,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 89,
+              "table_line": 89,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8228,7 +8526,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 89,
+              "table_line": 89,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8246,7 +8544,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 89,
+              "table_line": 89,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8264,7 +8562,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 89,
+              "table_line": 89,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8280,7 +8578,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 114,
+              "table_line": 114,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8298,7 +8596,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 114,
+              "table_line": 114,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8316,7 +8614,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/060_b03_party_master_and_attribute.sql",
-              "line": 114,
+              "table_line": 114,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8332,7 +8630,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/061_b03_private_unit_genesis.sql",
-              "line": 34,
+              "table_line": 34,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8348,7 +8646,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/061_b03_private_unit_genesis.sql",
-              "line": 34,
+              "table_line": 34,
               "target_owner": "NOT_IN_DAG",
               "cross_package": true
             },
@@ -8364,7 +8662,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 55,
+              "table_line": 55,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8382,7 +8680,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 55,
+              "table_line": 55,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8400,7 +8698,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 55,
+              "table_line": 55,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8416,7 +8714,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 76,
+              "table_line": 76,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8434,7 +8732,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 76,
+              "table_line": 76,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8450,7 +8748,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 95,
+              "table_line": 95,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8468,7 +8766,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 95,
+              "table_line": 95,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8486,7 +8784,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 95,
+              "table_line": 95,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8504,7 +8802,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 95,
+              "table_line": 95,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8522,7 +8820,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 95,
+              "table_line": 95,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8538,7 +8836,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 123,
+              "table_line": 123,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8556,7 +8854,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 123,
+              "table_line": 123,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8574,7 +8872,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 123,
+              "table_line": 123,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8594,7 +8892,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 123,
+              "table_line": 123,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8612,7 +8910,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 123,
+              "table_line": 123,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8628,7 +8926,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 151,
+              "table_line": 151,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8646,7 +8944,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 151,
+              "table_line": 151,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8664,7 +8962,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/062_b03_item_conversion_barcode.sql",
-              "line": 151,
+              "table_line": 151,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8680,7 +8978,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 62,
+              "table_line": 62,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8696,7 +8994,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 62,
+              "table_line": 62,
               "target_owner": "NOT_IN_DAG",
               "cross_package": true
             },
@@ -8714,7 +9012,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 62,
+              "table_line": 62,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8730,7 +9028,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 82,
+              "table_line": 82,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8748,7 +9046,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 82,
+              "table_line": 82,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8766,7 +9064,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 82,
+              "table_line": 82,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8784,7 +9082,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 82,
+              "table_line": 82,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8802,7 +9100,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 82,
+              "table_line": 82,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8820,7 +9118,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 82,
+              "table_line": 82,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8836,7 +9134,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 115,
+              "table_line": 115,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8852,7 +9150,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 115,
+              "table_line": 115,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8870,7 +9168,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 115,
+              "table_line": 115,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8886,7 +9184,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 135,
+              "table_line": 135,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8904,7 +9202,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 135,
+              "table_line": 135,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8922,7 +9220,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
-              "line": 135,
+              "table_line": 135,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8938,7 +9236,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 60,
+              "table_line": 60,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8956,7 +9254,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 60,
+              "table_line": 60,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -8974,7 +9272,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 60,
+              "table_line": 60,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -8990,7 +9288,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 80,
+              "table_line": 80,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -9008,7 +9306,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 80,
+              "table_line": 80,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -9024,7 +9322,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 99,
+              "table_line": 99,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -9042,7 +9340,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 99,
+              "table_line": 99,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -9060,7 +9358,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 99,
+              "table_line": 99,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -9078,7 +9376,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 99,
+              "table_line": 99,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -9094,7 +9392,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 120,
+              "table_line": 120,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -9112,7 +9410,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 120,
+              "table_line": 120,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -9130,7 +9428,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 120,
+              "table_line": 120,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -9148,7 +9446,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 120,
+              "table_line": 120,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -9166,7 +9464,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 120,
+              "table_line": 120,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -9182,7 +9480,7 @@
               "format": "inline column",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 155,
+              "table_line": 155,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -9200,7 +9498,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 155,
+              "table_line": 155,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -9222,7 +9520,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 155,
+              "table_line": 155,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -9240,7 +9538,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 155,
+              "table_line": 155,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -9258,7 +9556,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 155,
+              "table_line": 155,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -9276,7 +9574,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 155,
+              "table_line": 155,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -9294,7 +9592,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 155,
+              "table_line": 155,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -9312,7 +9610,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 155,
+              "table_line": 155,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -9330,7 +9628,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 155,
+              "table_line": 155,
               "target_owner": "B02",
               "cross_package": true
             },
@@ -9348,7 +9646,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 155,
+              "table_line": 155,
               "target_owner": "B03",
               "cross_package": false
             },
@@ -9366,7 +9664,7 @@
               "format": "table constraint",
               "validated": true,
               "migration": "migrations/064_b03_opening_import_crosswalk.sql",
-              "line": 155,
+              "table_line": 155,
               "target_owner": "B03",
               "cross_package": false
             }
@@ -9482,97 +9780,113 @@
               "title": "Day/month/year close",
               "line": 73,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-02": {
               "title": "Imprest",
               "line": 74,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-03": {
               "title": "Payment-channel reconciliation",
               "line": 75,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-04": {
               "title": "Price and discount control",
               "line": 108,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-05": {
               "title": "Cash custody chain",
               "line": 76,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-06": {
               "title": "Owner capital and liabilities",
               "line": 77,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-07": {
               "title": "Advances and settlement",
               "line": 78,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-08": {
               "title": "Cash position and forecast",
               "line": 79,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-09": {
               "title": "Profit allocation and fixed liabilities",
               "line": 80,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-10": {
               "title": "Payment voucher",
               "line": 63,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-11": {
               "title": "Bank reconciliation",
               "line": 64,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-12": {
               "title": "Sales from stock",
               "line": 107,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-13": {
               "title": "Continuous-production reconciliation",
               "line": 125,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-14": {
               "title": "Order board",
               "line": 114,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-15": {
               "title": "Advance liability",
               "line": 115,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-16": {
               "title": "Complaints and recovery",
               "line": 117,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-17": {
               "title": "Credit customers",
@@ -9602,67 +9916,78 @@
                 "RegisterParty": "C034 / AP-04 consent; T/239 alias scheme"
               },
               "engine_implemented": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-18": {
               "title": "Service and outlet readiness",
               "line": 118,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-19": {
               "title": "Display planning",
               "line": 110,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-20": {
               "title": "Pricing",
               "line": 109,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-21": {
               "title": "Reorder and emergency purchase",
               "line": 100,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-22": {
               "title": "Location stock",
               "line": 86,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-23": {
               "title": "Direct-to-branch receiving",
               "line": 87,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-24": {
               "title": "Outside sourcing",
               "line": 101,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-25": {
               "title": "Internal issue",
               "line": 88,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-26": {
               "title": "Transfer",
               "line": 89,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-27": {
               "title": "Waste and recovery",
               "line": 90,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-28": {
               "title": "Supplier",
@@ -9692,7 +10017,8 @@
                 "RegisterParty": "C034 / AP-04 consent; T/239 alias scheme"
               },
               "engine_implemented": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-29": {
               "title": "Expiry and freshness",
@@ -9718,13 +10044,15 @@
                 "RegisterItem": "C032 variant producer"
               },
               "engine_implemented": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-30": {
               "title": "Staff use",
               "line": 92,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-31": {
               "title": "Measurement and baseline",
@@ -9755,19 +10083,22 @@
                 "ApproveOpening": "C22 native B04 posting (C035)"
               },
               "engine_implemented": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-32": {
               "title": "Incoming quality",
               "line": 103,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-33": {
               "title": "Recipe and yield",
               "line": 123,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-34": {
               "title": "Input-output reconciliation",
@@ -9793,85 +10124,99 @@
                 "PublishConversion": "E-2 UNIT_AND_ALIASES / UNIT_ROLE_AND_PACKAGE"
               },
               "engine_implemented": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-35": {
               "title": "Costing",
               "line": 126,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-36": {
               "title": "Skills register",
               "line": 131,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-37": {
               "title": "Maintenance and cleaning",
               "line": 142,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-38": {
               "title": "Responsibility boundary",
               "line": 127,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-39": {
               "title": "Duty slots",
               "line": 69,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-40": {
               "title": "Shifts",
               "line": 132,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-41": {
               "title": "Employment terms",
               "line": 133,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-42": {
               "title": "Attendance and wages",
               "line": 134,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-43": {
               "title": "Segregation of duties and fraud signals",
               "line": 135,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-44": {
               "title": "Exit and access shutdown",
               "line": 136,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-45": {
               "title": "Data protection (common core)",
               "line": 70,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-46": {
               "title": "Workforce planning",
               "line": 137,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-47": {
               "title": "Exceptions and remote approval",
               "line": 148,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-48": {
               "title": "Indicators and P&L",
@@ -9890,49 +10235,57 @@
               ],
               "held_re_entry": {},
               "engine_implemented": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-49": {
               "title": "Approval and permission",
               "line": 68,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-50": {
               "title": "Layered settings",
               "line": 67,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-51": {
               "title": "Multi-company and partner",
               "line": 152,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-52": {
               "title": "Compliance",
               "line": 143,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-53": {
               "title": "Online and marketing",
               "line": 153,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-54": {
               "title": "New product",
               "line": 154,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-55": {
               "title": "Ledger integrity",
               "line": 61,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-56": {
               "title": "Fallback path and tamper signs",
@@ -9983,31 +10336,36 @@
                 "ReplayEnvelope": "C82 admitted path (C001 / C033)"
               },
               "engine_implemented": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-57": {
               "title": "Courier COD remittance (new)",
               "line": 81,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-58": {
               "title": "Fake payment and reversal (new)",
               "line": 82,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-59": {
               "title": "Prepaid liability (new)",
               "line": 83,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-60": {
               "title": "Landed cost (new)",
               "line": 104,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-61": {
               "title": "Serial tracking (new)",
@@ -10033,37 +10391,43 @@
                 "RegisterItem": "C032 variant producer"
               },
               "engine_implemented": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-62": {
               "title": "Consignment stock (new)",
               "line": 95,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-63": {
               "title": "Temperature control (new)",
               "line": 96,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-64": {
               "title": "Returnable containers (new)",
               "line": 97,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-65": {
               "title": "Void and refund control (new)",
               "line": 111,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-66": {
               "title": "Tips and service charge (new)",
               "line": 138,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-67": {
               "title": "Batch traceability and recall (new)",
@@ -10089,82 +10453,96 @@
                 "RegisterItem": "C032 variant producer"
               },
               "engine_implemented": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-68": {
               "title": "Incident register (new, common core)",
               "line": 145,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-69": {
               "title": "Recurring billing (new)",
               "line": 119,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-70": {
               "title": "Repair job card (new)",
               "line": 120,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-71": {
               "title": "Commission clawback (new)",
               "line": 139,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-72": {
               "title": "Project costing (new)",
               "line": 128,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-73": {
               "title": "Marketplace settlement (new)",
               "line": 155,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-74": {
               "title": "Franchise sales integrity (new)",
               "line": 156,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             },
             "EN-75": {
               "title": "Intercompany reconciliation (new)",
               "line": 157,
               "b03_affected": false,
-              "owner": "not mapped to packages by any master source; engine owner per later package"
+              "owner": "not mapped to packages by any master source; engine owner per later package",
+              "mapping_basis": "LEAD_MAPPING"
             }
           },
           "X": {
             "X1": {
               "title": "Exception Event",
               "line": 56,
-              "b03_affected": false
+              "b03_affected": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X2": {
               "title": "Severity Levels",
               "line": 75,
-              "b03_affected": false
+              "b03_affected": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X3": {
               "title": "Approval, Override and Exception",
               "line": 100,
-              "b03_affected": false
+              "b03_affected": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X4": {
               "title": "Separation of Duties Check",
               "line": 119,
-              "b03_affected": false
+              "b03_affected": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X5": {
               "title": "Two-Party Handover Count",
               "line": 138,
-              "b03_affected": false
+              "b03_affected": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X6": {
               "title": "Serial Numbers and Documents",
@@ -10194,7 +10572,8 @@
                 "CaptureOccurrence": "E1C pair for evidence-bearing capture",
                 "PublishFormVersion": "C049"
               },
-              "service_implemented": false
+              "service_implemented": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X7": {
               "title": "Audit Trail",
@@ -10270,32 +10649,38 @@
                 "ResolveDuplicate": "E1C pair",
                 "OpenEvidenceIntent": "OPENING_IMPORT with the E1C pair (ruling 5.5)"
               },
-              "service_implemented": false
+              "service_implemented": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X8": {
               "title": "Layered Settings",
               "line": 195,
-              "b03_affected": false
+              "b03_affected": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X9": {
               "title": "Real Controls",
               "line": 215,
-              "b03_affected": false
+              "b03_affected": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X10": {
               "title": "ⓘ Explanation",
               "line": 237,
-              "b03_affected": false
+              "b03_affected": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X11": {
               "title": "Impact Preview",
               "line": 254,
-              "b03_affected": false
+              "b03_affected": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X12": {
               "title": "Settings Registry and Ineffective-Setting Detection",
               "line": 271,
-              "b03_affected": false
+              "b03_affected": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X13": {
               "title": "Execution Status and Result Verification",
@@ -10333,7 +10718,8 @@
                 "ReplayEnvelope": "C82 admitted path (C001 / C033)",
                 "StageOpening": "C21: E1C opening pair (ruling 5.5)"
               },
-              "service_implemented": false
+              "service_implemented": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X14": {
               "title": "Versions and Effective Dates",
@@ -10368,7 +10754,8 @@
                 "PublishFormVersion": "C049",
                 "PublishMasterAttribute": "a native request able to meet the 052 review binding; open MC04 question C/168 vs bundle 3.10"
               },
-              "service_implemented": false
+              "service_implemented": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X15": {
               "title": "Photo and Evidence Attachment",
@@ -10400,12 +10787,14 @@
                 "OpenEvidenceIntent": "OPENING_IMPORT with the E1C pair (ruling 5.5)",
                 "RegisterEvidenceArtifact": "held contract record held_contract:RegisterEvidenceArtifact@0.24r-evidence-pair-design"
               },
-              "service_implemented": false
+              "service_implemented": false,
+              "mapping_basis": "LEAD_MAPPING"
             },
             "X16": {
               "title": "Language & Terminology",
               "line": 339,
-              "b03_affected": false
+              "b03_affected": false,
+              "mapping_basis": "LEAD_MAPPING"
             }
           },
           "NE": {
@@ -10455,7 +10844,8 @@
               "other_targets": [
                 "ReadScopedProjection (B07)"
               ],
-              "engine_implemented": false
+              "engine_implemented": false,
+              "mapping_basis": "SOURCE"
             },
             "NE-02": {
               "root": "R01",
@@ -10503,7 +10893,8 @@
               "other_targets": [
                 "ReadScopedProjection (B07)"
               ],
-              "engine_implemented": false
+              "engine_implemented": false,
+              "mapping_basis": "SOURCE"
             },
             "NE-03": {
               "root": "R01",
@@ -10551,7 +10942,8 @@
               "other_targets": [
                 "ReadScopedProjection (B07)"
               ],
-              "engine_implemented": false
+              "engine_implemented": false,
+              "mapping_basis": "SOURCE"
             },
             "NE-04": {
               "root": "R02",
@@ -10564,7 +10956,8 @@
                 "RequestAction (B02)",
                 "ReviewAction (B02)",
                 "AdoptRequest (B02)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-05": {
               "root": "R05",
@@ -10576,7 +10969,8 @@
                 "RecordScenarioReviewAndMonitor (B07)",
                 "GenerateGuide (B07)",
                 "RequestAction (B02)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-06": {
               "root": "R02",
@@ -10589,7 +10983,8 @@
                 "RequestAction (B02)",
                 "ReviewAction (B02)",
                 "AdoptRequest (B02)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-07": {
               "root": "R02",
@@ -10602,7 +10997,8 @@
                 "RequestAction (B02)",
                 "ReviewAction (B02)",
                 "AdoptRequest (B02)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-08": {
               "root": "R02",
@@ -10615,7 +11011,8 @@
                 "RequestAction (B02)",
                 "ReviewAction (B02)",
                 "AdoptRequest (B02)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-09": {
               "root": "R01",
@@ -10663,7 +11060,8 @@
               "other_targets": [
                 "ReadScopedProjection (B07)"
               ],
-              "engine_implemented": false
+              "engine_implemented": false,
+              "mapping_basis": "SOURCE"
             },
             "NE-10": {
               "root": "R01",
@@ -10711,7 +11109,8 @@
               "other_targets": [
                 "ReadScopedProjection (B07)"
               ],
-              "engine_implemented": false
+              "engine_implemented": false,
+              "mapping_basis": "SOURCE"
             },
             "NE-11": {
               "root": "R07",
@@ -10722,7 +11121,8 @@
                 "RecordScenarioReviewAndMonitor (B07)",
                 "PublishForecast (B07)",
                 "AdoptWorkshopRelease (B02)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-12": {
               "root": "R04",
@@ -10734,7 +11134,8 @@
                 "PublishForecast (B07)",
                 "CreateImpactPreview (B07)",
                 "PublishMetricDefinition (B07)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-13": {
               "root": "R04",
@@ -10746,7 +11147,8 @@
                 "PublishForecast (B07)",
                 "CreateImpactPreview (B07)",
                 "PublishMetricDefinition (B07)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-14": {
               "root": "R06",
@@ -10772,7 +11174,8 @@
                 "ReviewAction (B02)",
                 "AdoptRequest (B02)"
               ],
-              "engine_implemented": false
+              "engine_implemented": false,
+              "mapping_basis": "SOURCE"
             },
             "NE-15": {
               "root": "R06",
@@ -10798,7 +11201,8 @@
                 "ReviewAction (B02)",
                 "AdoptRequest (B02)"
               ],
-              "engine_implemented": false
+              "engine_implemented": false,
+              "mapping_basis": "SOURCE"
             },
             "NE-16": {
               "root": "R04",
@@ -10810,7 +11214,8 @@
                 "PublishForecast (B07)",
                 "CreateImpactPreview (B07)",
                 "PublishMetricDefinition (B07)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-17": {
               "root": "R04",
@@ -10822,7 +11227,8 @@
                 "PublishForecast (B07)",
                 "CreateImpactPreview (B07)",
                 "PublishMetricDefinition (B07)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-18": {
               "root": "R05",
@@ -10834,7 +11240,8 @@
                 "RecordScenarioReviewAndMonitor (B07)",
                 "GenerateGuide (B07)",
                 "RequestAction (B02)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-19": {
               "root": "R02",
@@ -10847,7 +11254,8 @@
                 "RequestAction (B02)",
                 "ReviewAction (B02)",
                 "AdoptRequest (B02)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-20": {
               "root": "R05",
@@ -10859,7 +11267,8 @@
                 "RecordScenarioReviewAndMonitor (B07)",
                 "GenerateGuide (B07)",
                 "RequestAction (B02)"
-              ]
+              ],
+              "mapping_basis": "SOURCE"
             },
             "NE-21": {
               "root": "R03",
@@ -10898,7 +11307,8 @@
                 "RecordEvidence (B02)",
                 "RefreshProjection (B07)"
               ],
-              "engine_implemented": false
+              "engine_implemented": false,
+              "mapping_basis": "SOURCE"
             }
           },
           "item_operation_bindings": [
@@ -16329,10 +16739,21 @@
               "HELD": 19
             },
             "every_fe_has_a_b03_record": true
-          }
+          },
+          "gate_only": {
+            "FE-032": {
+              "pkg": "B06→B05",
+              "gate": "B before B03 admission"
+            },
+            "FE-033": {
+              "pkg": "B06→B05",
+              "gate": "B before B03 admission"
+            }
+          },
+          "gate_only_note": "These FE rows do not name B03 as parent or child; they touch B03 only through their gate timing (\"before B03 admission\"), so they are listed here and not in rows."
         },
         "evidence_manifest": {
-          "method": "Each B03 suite file hashed at HEAD; per-case PASS / NOT_RUN from the receipt b03_slices_postgres.b03_<slice>_cases of one full tests/postgres.py run (PG17, private socket) on the suite and migration texts identical to HEAD (the run checkout is b5271a2; this branch adds only governance and tests/test_b03_exit_record.py); tests/postgres.py asserts every case is PASS or NOT_RUN and every NOT_RUN names a re-entry, and asserts the receipt value pass; the receipt keys are validated strictly by tools/b02_gates.py. Slice reviewed heads and exact-head CI runs from package_gate.exit.slices. The exit-head CI is PENDING (recorded in the exit receipt).",
+          "method": "Each B03 suite file hashed at HEAD. Per-case PASS / NOT_RUN from the receipt section b03_slices_postgres (b03_<slice>_cases, b03_<slice>_not_run, b03_exit_restore) of one PG17 full-suite run of tests/postgres.py at b5271a2, whose suite and migration bytes equal this head. Two independent checks hold that receipt: (1) tests/postgres.py asserts while running that each suite returned pass, that every case is PASS or NOT_RUN, that every NOT_RUN names a re-entry, and the b03_exit restore (row counts equal, committed receipts / slots / bindings / consumption 0/0/0/0); (2) tools/b02_gates.py validates the receipt key b03_slices_postgres strictly and fail-closed (exact key set, every suite pass, the case maps pinned, NOT_RUN keys equal to the not_run lists with non-empty re-entries, restricted-restore shape, 0 unvalidated FKs, committed 0/0/0/0); the receipt of that run validates. Slice reviewed heads and exact-head CI runs from package_gate.exit.slices. The exit-head CI is PENDING (EXIT_HEAD_CI open; recorded in the exit receipt).",
           "sources": [
             {
               "file": "tests/postgres.py output (local full run)",
@@ -16351,7 +16772,8 @@
             "migrations": 64,
             "function_ownership_checked": 16,
             "function_ownership_violations": [],
-            "checkout": "b5271a2 (claude/b03-exit); suite and migration bytes equal to HEAD 059f748"
+            "label": "PG17 full-suite run at b5271a2 (suite and migration bytes equal to this head); its output lives in the Lead scratchpad (not in the repository) and is superseded by the exit-head CI log (EXIT_HEAD_CI open)",
+            "receipt_validated_by": "tools/b02_gates.py validate (b03_slices_postgres strict gate)"
           },
           "suites": [
             {
@@ -16717,7 +17139,7 @@
           ],
           "review_records": [
             {
-              "slices": "each slice PR 047..054 reviewed at its reviewed_head (slices list), exact-head CI success on that head, pure merge"
+              "slices": "slice PRs #47, #48, #50-#54 (058..064; #49 is the release-check repair of the S1R schema census) each reviewed at its reviewed_head (slices list), exact-head CI success on that head, pure merge"
             },
             {
               "exit_record_round_1": "independent review of the exit record v1 (f7f3a07); fixes applied in 436f56c (record v2)"
