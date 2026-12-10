@@ -37,6 +37,7 @@
 //         before authority (D-37; M2, S1); identity and origin facts normalised (DECIMAL scale, DATETIME offset; S2); a capture on a
 //         superseded revision refused (S3); a key answered by the origin path is not bound (disclosed, pinned; S4); another actor's origin
 //         refused (N5); DATETIME at most 6 fractional digits (N4); the validators that cast are STABLE (N2).
+//         (round 2) a non-member of the tenant gets 42501 for a known and an unknown form alike (no cross-tenant oracle).
 // Usage: node tests/b03-s4-postgres.mjs local <unix-socket-dir> <database>
 import {isDeepStrictEqual} from 'node:util';
 import {harness,uuid,one,refusal,AUTH} from './lib-b03.mjs';
@@ -366,6 +367,10 @@ await test('O-13',async(o,ok)=>{
   ok(rn.out==='55000:'+TX.CAPTURE_REFERENCE&&empty(rn.changed),'REFERENCE HELD before authority');
   const sn=await nw(async()=>capture('nob',A,await cap({},V({secret:['TEXT','synthetic secret']})),key('sn')));o.sensitive_nob=sn.out;
   ok(sn.out==='55000:'+TX.CAPTURE_SENSITIVE&&empty(sn.changed),'sensitive HELD before authority');
+  // review 063 round 2 M1: a non-member of the tenant learns nothing from the pre-authority sensitive hold (no cross-tenant form oracle)
+  const xs=await nw(async()=>capture('bown',A,await cap({},V({secret:['TEXT','synthetic secret']})),key('xs')));o.sensitive_non_member=xs.out;
+  const xu=await nw(async()=>capture('bown',A,await cap({form_version_id:uuid()},V({secret:['TEXT','synthetic secret']})),key('xu')));o.sensitive_non_member_unknown_form=xu.out;
+  ok(xs.out===AUTH&&xu.out===AUTH&&empty(xs.changed)&&empty(xu.changed),'non-member: the same 42501 for a known and an unknown form');
   const rq={dedup_case_id:DC,decision:'DISTINCT_OCCURRENCE',reason:'r',evidence_ids:[]};
   for(const [n,who,q] of [['distinct_nob','nob',rq],['distinct_unknown_case','adm',{...rq,dedup_case_id:uuid()}],['distinct_resolved_case','adm',rq]]){
     const x=await nw(()=>resolve(who,A,q,key('dn')));o[n]=x.out;ok(x.out==='55000:'+TX.DEDUP_NOT_PROVEN&&empty(x.changed),n+': HELD before authority');}
