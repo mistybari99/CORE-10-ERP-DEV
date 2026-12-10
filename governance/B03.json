@@ -2520,72 +2520,71 @@
       }
     },
     "exit": {
-      "record": "B03 exit candidate record (Owner instruction 2026-12-11 step 1; governance only). Reconciled with the MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 1-2 (record MC04-COMBINED-B03EXIT-B04-20261211). PENDING the one combined MC04 final verification and BLOCKED on open_exit_blockers until the ruling section 1 scoped proofs are delivered: status stays ADMITTED and package_exit is not set; the exit_receipt is written only after that verification and a pure merge. A structural gate PASS is not MC04 acceptance.",
-      "status": "BLOCKED: see open_exit_blockers (review round 2 MUST-1). A structural gate PASS is not an exit.",
+      "record": "B03 exit candidate record (Owner instruction 2026-12-11 step 1; governance only). Reconciled with the MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 1-2 (record MC04-COMBINED-B03EXIT-B04-20261211). PENDING the one combined MC04 final verification and PENDING on open_exit_blockers (exit-head CI and the combined MC04 verification); the ruling section 1 scoped proofs are delivered in scoped_proofs: status stays ADMITTED and package_exit is not set; the exit_receipt is written only after that verification and a pure merge. A structural gate PASS is not MC04 acceptance.",
+      "status": "PENDING: the ruling section 1 scoped proofs are delivered (scoped_proofs); still open: EXIT_HEAD_CI and MC04_COMBINED_VERIFICATION (open_exit_blockers). A structural gate PASS is not an exit; no package_exit and no exit_receipt before the combined MC04 verification.",
       "open_exit_blockers": {
         "C007": {
           "state": "DELIVERED",
           "requirement": "Workflow matrix for B03: every master workflow touching B03 with its owner, B03 part, state and test or hold (complete scoped proof; full later obligations kept).",
           "proof_location": "governance/B03.json#package_gate.exit.scoped_proofs.C007",
           "due": "Each package (register C007)",
-          "delivered_note": "Delivered as a record; its independent review is part of the combined MC04 final verification."
+          "delivered_note": "Delivered as a record; independent non-author review and exact-head CI of the scoped-proofs PR before merge."
         },
         "C008": {
           "state": "DELIVERED",
           "requirement": "Source crosswalk: 651 acceptance / 310 base commands, preserving the old 520 / 268 denominator and the actual selected successor IDs, for the B03 rows.",
           "proof_location": "governance/B03.json#package_gate.exit.scoped_proofs.C008",
           "due": "All affected exits (register C008)",
-          "delivered_note": "Delivered as a record; its independent review is part of the combined MC04 final verification."
+          "delivered_note": "Delivered as a record; independent non-author review and exact-head CI of the scoped-proofs PR before merge."
         },
         "C009/C016/C018": {
-          "state": "OPEN",
+          "state": "DELIVERED",
           "requirement": "DoD / denominator reconciliation and the owner-readable Bengali exit summary.",
-          "proof_location": "governance/B03.json#package_gate.exit.scoped_proofs.C009_C016_C018 and the Drive Bangla exit packet",
+          "proof_location": "governance/B03.json#package_gate.exit.scoped_proofs.C009_C016_C018 and the Drive Bangla exit packet https://docs.google.com/document/d/11ktKmBhq_7S9CXT1_IJceCxwYs-ikhaCaV2-iaO_xa8/view",
           "due": "Each affected exit / each package / each package exit (registers C009, C016, C018)",
-          "delivered_parts": "C009 and C016 at governance/B03.json#package_gate.exit.scoped_proofs.C009_C016_C018",
-          "open_part": "C018: the Bengali exit packet CORE10_B03_EXIT_PACKET_BN_2026-12-11 on Drive is not written yet (PENDING, by the Lead)"
+          "delivered_note": "Delivered; independent non-author review and exact-head CI of the scoped-proofs PR before merge."
         },
         "C014": {
           "state": "DELIVERED",
           "requirement": "Storage provenance: every B03 table to its source design row, migration and version.",
           "proof_location": "governance/B03.json#package_gate.exit.scoped_proofs.C014",
           "due": "Before affected downstream consumer (register C014)",
-          "delivered_note": "Delivered as a record; its independent review is part of the combined MC04 final verification."
+          "delivered_note": "Delivered as a record; independent non-author review and exact-head CI of the scoped-proofs PR before merge."
         },
         "C017": {
           "state": "DELIVERED",
           "requirement": "Native-owner namespace: each B03 function / table to its native owner, no duplicate service.",
           "proof_location": "governance/B03.json#package_gate.exit.scoped_proofs.C017",
           "due": "Before affected route (register C017)",
-          "delivered_note": "Delivered as a record; its independent review is part of the combined MC04 final verification."
+          "delivered_note": "Delivered as a record; independent non-author review and exact-head CI of the scoped-proofs PR before merge."
         },
         "C022": {
           "state": "DELIVERED",
           "requirement": "Dependency / FK census of migrations 058-064 beyond the restore census.",
           "proof_location": "governance/B03.json#package_gate.exit.scoped_proofs.C022",
           "due": "Before each affected migration (register C022)",
-          "delivered_note": "Delivered as a record; its independent review is part of the combined MC04 final verification."
+          "delivered_note": "Delivered as a record; independent non-author review and exact-head CI of the scoped-proofs PR before merge."
         },
         "NO_LOSS_TRACE": {
           "state": "DELIVERED",
           "requirement": "No-loss trace from 75 EN / 16 shared X / 21 NE and 612 Item rows: affected IDs mapped to native action / table / version, test / hold / owner / re-entry; no claim every engine is implemented.",
           "proof_location": "governance/B03.json#package_gate.exit.scoped_proofs.no_loss_trace",
           "due": "This exit (ruling section 1)",
-          "delivered_note": "Delivered as a record; its independent review is part of the combined MC04 final verification."
+          "delivered_note": "Delivered as a record; independent non-author review and exact-head CI of the scoped-proofs PR before merge."
         },
         "FE_MATRIX": {
           "state": "DELIVERED",
           "requirement": "FE matrix: every FE edge touching B03 with its disposition and evidence.",
           "proof_location": "governance/B03.json#package_gate.exit.scoped_proofs.fe_matrix",
           "due": "This exit (ruling section 1)",
-          "delivered_note": "Delivered as a record; its independent review is part of the combined MC04 final verification."
+          "delivered_note": "Delivered as a record; independent non-author review and exact-head CI of the scoped-proofs PR before merge."
         },
         "EVIDENCE_MANIFEST": {
           "state": "DELIVERED",
           "requirement": "One evidence manifest: strict receipt validation, PG17 output with per-case PASS / FAIL / NOT_RUN and hashes (tests/postgres.py b03_<slice>_cases), exact SHA and CI job, independent review.",
           "proof_location": "governance/B03.json#package_gate.exit.scoped_proofs.evidence_manifest",
           "due": "This exit (ruling section 1)",
-          "delivered_note": "Delivered as a record; its independent review is part of the combined MC04 final verification."
+          "delivered_note": "Delivered as a record; independent non-author review and exact-head CI of the scoped-proofs PR before merge."
         },
         "EXIT_HEAD_CI": {
           "state": "OPEN",
@@ -3823,12 +3822,13 @@
             ]
           },
           "24": {
-            "outcome": "BLOCKED: the ruling section 1 scoped proofs due at this exit are not yet delivered (package_gate.exit.open_exit_blockers). Held command positives are outside the admitted scope with a tested denial (outcome_matrix.commands).",
+            "outcome": "PROVEN_SCOPED pending verification: the ruling section 1 scoped proofs due at this exit are delivered (package_gate.exit.scoped_proofs); held command positives are outside the admitted scope with a tested denial (outcome_matrix.commands). Open until EXIT_HEAD_CI and the combined MC04 verification.",
             "evidence": [
+              "governance/B03.json#package_gate.exit.scoped_proofs",
               "governance/B03.json#package_gate.exit.open_exit_blockers",
               "governance/B03.json#package_gate.exit.outcome_matrix.commands"
             ],
-            "re_entry": "Deliver every open_exit_blockers item with independent review and exact-head CI, then the combined MC04 verification."
+            "re_entry": "Exit-head CI success on the final exit head and the combined MC04 verification; then the exit receipt."
           },
           "25": {
             "outcome": "HELD: synthetic only; no production use",
@@ -6027,13 +6027,15 @@
             }
           },
           "C018": {
-            "state": "PENDING",
-            "planned_title": "CORE10_B03_EXIT_PACKET_BN_2026-12-11",
-            "location": "Google Drive (CORE 10 MC04 folder)",
+            "state": "DELIVERED",
+            "title": "CORE10_B03_EXIT_PACKET_BN_2026-12-11",
+            "url": "https://docs.google.com/document/d/11ktKmBhq_7S9CXT1_IJceCxwYs-ikhaCaV2-iaO_xa8/view",
+            "location": "Google Drive, CORE 10 MC04 folder 1fQiqQa50WKsBMLdEB7VKk8e-3JVzECbJ",
+            "created": "2026-12-10T22:51:26Z",
             "writer": "the Lead (CLAUDE-B02-LEAD-01)",
-            "note": "Not written yet; no link or hash is recorded until it exists. The C009/C016/C018 blocker stays OPEN for this part."
+            "note": "Owner-readable Bengali exit summary (no vote, no Owner question); read back after creation. It states the exit as candidate, BLOCKED until the scoped proofs, exit-head CI and the combined MC04 verification."
           },
-          "summary": "C009 25/25 clauses applicable, states as in dod_summary; C016 B03 denominators agree (16 commands, 64 acceptance IDs) across the DAG, the routing CSV and 06; C018 PENDING."
+          "summary": "C009 25/25 clauses applicable, states as in dod_summary; C016 B03 denominators agree (16 commands, 64 acceptance IDs) across the DAG, the routing CSV and 06; C018 Bengali exit packet on Drive (read back)."
         },
         "C014": {
           "method": "tools/package_gate.py sql_tables over migrations/058..064 at HEAD (the same parser the B02 storage gate uses); each created table looked up in master/current/01_TABLE_DESIGN_CANDIDATE.json (selected_layer and that layer's definition sha256) or, failing that, in governance/storage-sources.json support_tables; owner from the 04 DAG table_refs. The 31 DAG B03 table_refs not created by 058..064 are listed under dag_refs_not_created_by_slices with the migration that created them or NOT_CREATED.",
@@ -16349,7 +16351,7 @@
             "migrations": 64,
             "function_ownership_checked": 16,
             "function_ownership_violations": [],
-            "checkout": "b5271a2 (claude/b03-exit); suite and migration bytes equal to HEAD 1b72c22"
+            "checkout": "b5271a2 (claude/b03-exit); suite and migration bytes equal to HEAD 059f748"
           },
           "suites": [
             {
@@ -16724,7 +16726,7 @@
               "exit_record_round_2": "final independent review (two-round cap): MUST-1 (scoped proofs due at this exit) recorded as open_exit_blockers; hardening e571cd2 and record v4 b5271a2; not reviewed a third time"
             },
             {
-              "scoped_proofs": "PENDING: independent review of these scoped proofs belongs to the combined MC04 final verification"
+              "scoped_proofs": "independent non-author review of the scoped-proofs PR (rounds recorded in that PR); exact-head CI before merge"
             }
           ],
           "exit_head_ci": "PENDING",
