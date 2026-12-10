@@ -433,7 +433,7 @@
     "External activation, production, paid services, protected IMG and PaperOps remain separately governed",
     "Downstream B03–B12 package gates"
   ],
-  "next_ready_task": "B02 EXITED: receipt PR #35 merged as ccf4f530 (Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f; MC04 bounded readback 2 https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view). C017-COV-1/2 executed on claude/b02-c017-hardening to MC04's exact re-entry tests (governance/B02.json#package_gate.exit.c017_hardening_execution_2026_12_09); the carries stay open until MC04 confirms closure inside the B03 admission verification. Next: B03 admission A1-A7 (PRs #38, #36, #37, rebased onto the exit head); B03 stays NOT_ADMITTED until A1-A7 PASS, exact-head CI success and MC04 verification.",
+  "next_ready_task": "B02 EXITED; B03 ADMITTED (governance/B03.json#admission_receipt, merge 2699f04, CI 48441089704). Next: the B01 genesis-route test-only fix PR (MC04 ruling 1yIAjyfw section 6), then, after MC04 verifies the Protected DEV release (2026-12-10), B03 slice 058 (S1 effect core/evidence intent), one PR per slice.",
   "package_exit": true,
   "tested_integration": "5841e48961b510341d931fa1a1f4569d702f24d0",
   "completed_local_commands": [
@@ -7972,6 +7972,10 @@
           "kept_open": "hierarchy capacity and safe batch size HELD/UNMEASURED (B03 S2, before the first scale/bulk fixture or a batch-size choice); the 40P01 carry stays open; the future route keeps its own authority/replay regression checks; no release or real root activation implied",
           "records": "governance/B03.json#mc04_admission_verification_2026_12_09.c017_coverage_closure.C009 and .C028"
         }
+      },
+      "b03_admission_pointer_2026_12_10": {
+        "record": "next_ready_task moved on after B03 admission (governance/B03.json#admission_receipt)",
+        "next_ready_task_before": "B02 EXITED: receipt PR #35 merged as ccf4f530 (Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f; MC04 bounded readback 2 https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view). C017-COV-1/2 executed on claude/b02-c017-hardening to MC04's exact re-entry tests (governance/B02.json#package_gate.exit.c017_hardening_execution_2026_12_09); the carries stay open until MC04 confirms closure inside the B03 admission verification. Next: B03 admission A1-A7 (PRs #38, #36, #37, rebased onto the exit head); B03 stays NOT_ADMITTED until A1-A7 PASS, exact-head CI success and MC04 verification."
       }
     },
     "exit_receipt": {
