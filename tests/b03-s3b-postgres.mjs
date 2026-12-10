@@ -12,7 +12,8 @@
 //   I-06  PublishConversion refused, nothing written: factor 0 / negative / scale 13 / JSON number (23514); same unit; global cross-dimension;
 //         an existing inverse; same start 23505; earlier start 23514; unknown unit / item 23503.
 //   I-07  RegisterBarcode (C/169) parent 0.4: alias at a scope; replay; collision 23505 (no silent merge); selected scheme branch HELD
-//         (Q-2, OD-A5 NONE) and pack branch HELD (C032) before authority; unknown item / variant 23503.
+//         (Q-2, OD-A5 NONE), pack branch and variant branch HELD (C032) before authority; unknown item 23503; the same key with
+//         another item refused 23505 (review 062 round 2).
 //   I-08  RetireMasterIdentity (C/170) K-1 HELD, no K-5 row: validated, then 55000 RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED before authority;
 //         T/243 refuses even the owner.
 //   I-09  producer guard: a direct owner insert into item / variant / conversion / barcode is 55000.
@@ -30,7 +31,8 @@
 //         is not ACTIVE refused 55000 HELD: tenant not ACTIVE before authority, nothing written.
 //   I-15  (review 062 round 1) effective_from at most 366 days ahead (S-1); no inverse across an item rule and a global rule, either way, under one
 //         lock per unordered unit pair (S-2); PublishConversion replays the same instant under another offset, item_id null as absent, and
-//         the same factors written differently (S-5, N-1).
+//         the same factors written differently (S-5, N-1); (round 2) the same key with another numerator, swapped factors, another
+//         item, rounding or start is refused 23505.
 // Usage: node tests/b03-s3b-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,one,refusal,UNBOUND,AUTH} from './lib-b03.mjs';
 
@@ -144,6 +146,8 @@ await test('I-07',async(o,ok)=>{
   const [row]=await admin`SELECT scheme_definition_id,scheme_digest,issuer_namespace,variant_id FROM mdm.barcode_alias WHERE id=${o.result.barcode_id}`;
   ok(row.scheme_definition_id===null&&row.scheme_digest===null&&row.issuer_namespace===null&&row.variant_id===null,'parent 0.4 row: no scheme trio');
   const rp=await nw(async()=>{const x=await regBarcode('adm',A,b(),ik);o.replayed=x.replayed&&x.barcode_id===o.result.barcode_id;return 'OK';});ok(o.replayed&&onlyDecisions(rp.changed),'replay');
+  const bk=await nw(()=>regBarcode('adm',A,b({item_id:I2.item_id}),ik));o.changed_item_same_key=bk.out;
+  ok(bk.out==='23505:idempotency_key_reused_with_different_payload'&&onlyDecisions(bk.changed),'same key, another item: 23505');
   o.collision=await refusal(()=>regBarcode('adm',A,b({item_id:I2.item_id}),key('bc2')));ok(o.collision==='23505:barcode_collision','collision explicit');
   const held={scheme:[b({code:'2000000000024',scheme_definition_id:uuid(),scheme_digest:'a'.repeat(64),issuer_namespace:'synthetic'}),'BARCODE_SCHEME_BRANCH_HELD'],
     pack:[b({code:'2000000000031',package_unit_id:U.box}),'BARCODE_PACK_BRANCH_HELD']};
@@ -349,6 +353,11 @@ await test('I-15',async(o,ok)=>{
   for(const [n,r] of Object.entries({offset:{...req,effective_from:at6(ef)},item_null:{...req,item_id:null},factors:{...req,numerator:'0.500',denominator:'1.0'}})){
     const x=await nw(async()=>{const y=await pubConv('adm',A,r,ik);return y.replayed===true&&y.conversion_id===first.conversion_id?'REPLAYED':'NEW';});
     o['replay:'+n]=x.out;ok(x.out==='REPLAYED'&&onlyDecisions(x.changed),`replay ${n}: the same request`);}
+  // review 062 round 2: the same key with another payload is refused, never replayed
+  for(const [n,r] of Object.entries({numerator:{...req,numerator:'0.6'},swapped:{...req,numerator:'1',denominator:'0.5'},item:{...req,item_id:I3.item_id},
+      rounding:{...req,rounding:'HALF_EVEN'},start:{...req,effective_from:soon(30_000)}})){
+    const x=await nw(()=>pubConv('adm',A,r,ik));o['changed:'+n]=x.out;
+    ok(x.out==='23505:idempotency_key_reused_with_different_payload'&&onlyDecisions(x.changed),`same key, another ${n}: 23505`);}
 });
 }catch(e){H.OUT.setup={status:'FAIL',failed:['exception: '+(e?.message??e)]};}
 await finish('b03_s3b_postgres');
