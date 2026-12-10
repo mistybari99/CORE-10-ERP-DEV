@@ -2518,6 +2518,435 @@
         "source_record": "governance/B02.json#foundation_closure_register.owner_standing_instruction_2026_12_08",
         "source_head": "4ae3e70d88d6d6785e2e94187ac94063dd5f4817"
       }
+    },
+    "exit": {
+      "record": "B03 exit record, Owner instruction 2026-12-11 step 1 (governance only, as for B02), drafted by CLAUDE-B02-LEAD-01 at canonical 6927d0f (slices 058-064 merged). It admits nothing and lifts no hold: status stays ADMITTED until MC04 verification and the B03 exit_receipt. The MC04 combined ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 was not in Drive when this record was written; it is reconciled with its B03 EXIT SPEC when it exists.",
+      "counts": {
+        "exit_gate_evidence": 5,
+        "workflows_cross_package": 2,
+        "workflows_recorded": 6,
+        "held_reentry": 25,
+        "held_items_read_by_gate": 25,
+        "slices": 7
+      },
+      "slices": [
+        {
+          "migration": "migrations/058_b03_effect_core_and_evidence_intent.sql",
+          "slice": "S1",
+          "pr": 47,
+          "reviewed_head": "a46f4ae",
+          "merge": "82dfc66",
+          "ci": 48477262698,
+          "receipt_key": "b03_s1_postgres"
+        },
+        {
+          "migration": "migrations/059_b03_rpt_read_core.sql",
+          "slice": "S1R",
+          "pr": 48,
+          "reviewed_head": "0d20fa9",
+          "merge": "a6a2c49",
+          "ci": 48527783844,
+          "receipt_key": "b03_s1r_postgres"
+        },
+        {
+          "migration": "migrations/060_b03_party_master_and_attribute.sql",
+          "slice": "S2",
+          "pr": 50,
+          "reviewed_head": "cf5eaac",
+          "merge": "4430db0",
+          "ci": 48530821733,
+          "receipt_key": "b03_s2_postgres"
+        },
+        {
+          "migration": "migrations/061_b03_private_unit_genesis.sql",
+          "slice": "S3a",
+          "pr": 51,
+          "reviewed_head": "24c15c8",
+          "merge": "e3b3e47",
+          "ci": 48534786274,
+          "receipt_key": "b03_s3a_postgres"
+        },
+        {
+          "migration": "migrations/062_b03_item_conversion_barcode.sql",
+          "slice": "S3b",
+          "pr": 52,
+          "reviewed_head": "4313f79",
+          "merge": "cfa4775",
+          "ci": 48540073235,
+          "receipt_key": "b03_s3b_postgres"
+        },
+        {
+          "migration": "migrations/063_b03_paper_capture_dedup_offline.sql",
+          "slice": "S4",
+          "pr": 53,
+          "reviewed_head": "5a7d550",
+          "merge": "5aa7c36",
+          "ci": 48544746008,
+          "receipt_key": "b03_s4_postgres"
+        },
+        {
+          "migration": "migrations/064_b03_opening_import_crosswalk.sql",
+          "slice": "S5",
+          "pr": 54,
+          "reviewed_head": "59a7dbe",
+          "merge": "6927d0f",
+          "ci": 48552139438,
+          "receipt_key": "b03_s5_postgres"
+        }
+      ],
+      "exit_gate_evidence": {
+        "B03-EG-01": {
+          "part": "Unknown vs measured zero and not applicable",
+          "status": "PROVEN for UNKNOWN (never coerced to 0, COMPLETE or an inferred value); measured zero and not applicable have no admitted producer in B03",
+          "evidence": [
+            "tests/b03-s1r-postgres.mjs#R-05 ReadScopedProjection: coverage UNKNOWN, rows [], reason NO_METRIC_DEFINITION, never 0 and never COMPLETE; writes nothing",
+            "tests/b03-s1r-postgres.mjs#R-03 coverage_state COMPLETE/PARTIAL/UNKNOWN only; COMPLETE without a manifest impossible",
+            "tests/b03-s1r-postgres.mjs#R-07 RefreshProjection: UNKNOWN (NO_METRIC_DEFINITION), no cursor, nothing written",
+            "tests/b03-s3b-postgres.mjs#I-02 RegisterItem: tracking UNKNOWN, never inferred (D-09)",
+            "tests/b03-s5-postgres.mjs#O5-02 StageOpening: the request (blank_policy UNKNOWN_NOT_ZERO in the fixture; REJECT_REQUIRED_BLANK the other allowed value) validated, then 55000 OPENING_EVIDENCE_PAIR_NOT_ADMITTED before authority",
+            "migrations/059_b03_rpt_read_core.sql",
+            "migrations/062_b03_item_conversion_barcode.sql",
+            "tests/postgres.py#receipt b03_slices_postgres keys b03_s1r_postgres, b03_s3b_postgres, b03_s5_postgres"
+          ],
+          "receipt_keys": [
+            "b03_s1r_postgres",
+            "b03_s3b_postgres",
+            "b03_s5_postgres"
+          ],
+          "open_parts": "A measured zero or a not-applicable value needs an admitted measured producer: the formula_ref family and the TRADE_MEASUREMENT_METHOD / UNIT families are E-2 HELD (MC04 Q-2), no metric definition exists (S1R R-02), the planned suite tests/b03-unknown-vs-measured-zero-postgres.mjs was not written; re-entry: the E-2 family delta and TR chain (Owner instruction 2026-12-11 step 2) or the owning B04/B07 package",
+          "commit": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
+          "ci": "exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f): b03_s1..s5_postgres pass, FK 0/679, package gate 471/0, release check pass"
+        },
+        "B03-EG-02": {
+          "part": "collision rejection",
+          "status": "PROVEN for the admitted B03 writers (no silent merge); crosswalk collision HELD",
+          "evidence": [
+            "tests/b03-s3b-postgres.mjs#I-07 RegisterBarcode collision 23505 (no silent merge); the same key with another item 23505",
+            "tests/b03-s3a-postgres.mjs#U-04 duplicate unit code 23505; U-08 a second tenant may publish the same code (another tenant is no collision)",
+            "tests/b03-s3b-postgres.mjs#I-06 PublishConversion same start 23505; an existing inverse refused",
+            "tests/b03-s1-postgres.mjs#S1-10 one intent per (tenant, scope, kind, key): a second key 23505",
+            "tests/b03-s2-postgres.mjs#P-03 RegisterParty replay; changed payload or another actor 23505",
+            "tests/b03-s4-postgres.mjs#O-04 the same origin with other facts 23505",
+            "tests/b03-s5-postgres.mjs#O5-04 RegisterIdentityCrosswalk 55000 CROSSWALK_HELD (crosswalk collision is a conditional future test)",
+            "tests/b03-s3b-postgres.mjs#I-12 writer census; the key and pair / alias advisory locks pinned in source",
+            "tests/b03-s4-postgres.mjs#O-10 writer census; the key, form, case and form-revision advisory locks pinned in source",
+            "tests/postgres.py#receipt b03_slices_postgres keys b03_s1_postgres, b03_s2_postgres, b03_s3a_postgres, b03_s3b_postgres, b03_s4_postgres, b03_s5_postgres"
+          ],
+          "receipt_keys": [
+            "b03_s1_postgres",
+            "b03_s2_postgres",
+            "b03_s3a_postgres",
+            "b03_s3b_postgres",
+            "b03_s4_postgres",
+            "b03_s5_postgres"
+          ],
+          "open_parts": "No dedicated concurrent-registration race test (\"exactly one commit\" under two live sessions) was written; the unique keys and advisory locks are pinned by the catalog tests only. A duplicate party identity is not refused by a party-identity key (RegisterParty dedup is by idempotency key and payload; party aliases are HELD, T/239 Q-1). Crosswalk collision waits for the crosswalk admission (held 0.26r).",
+          "commit": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
+          "ci": "exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f): b03_s1..s5_postgres pass, FK 0/679, package gate 471/0, release check pass"
+        },
+        "B03-EG-03": {
+          "part": "paper/online dedup",
+          "status": "PROVEN on synthetic forms for two origins of one occurrence; the admitted paper leg (print mapping) and envelope replay HELD",
+          "evidence": [
+            "tests/b03-s4-postgres.mjs#O-04 another origin with the same identity_keys values: CONFLICT and one OPEN T/274 case; another identity: no case",
+            "tests/b03-s4-postgres.mjs#O-06 ResolveDuplicate SAME_OCCURRENCE proved by the typed identity facts -> RESOLVED v2, both occurrences kept traceable; DISTINCT_OCCURRENCE with [] HELD (no manufactured resolution)",
+            "tests/b03-s4-postgres.mjs#O-13 identity and origin facts normalised; a superseded revision refused; another actor's origin refused",
+            "tests/b03-s4-postgres.mjs#O-02 PublishFormVersion HELD 55000 FORM_PRINT_MAPPING_HELD (C049 print binding)",
+            "tests/b03-s4-postgres.mjs#O-07 ReplayEnvelope not routed (D-35)",
+            "migrations/063_b03_paper_capture_dedup_offline.sql",
+            "tests/postgres.py#receipt b03_slices_postgres key b03_s4_postgres"
+          ],
+          "receipt_keys": [
+            "b03_s4_postgres"
+          ],
+          "open_parts": "Forms exist only through the private synthetic publisher under the live isolation marker (D-34); the public paper leg needs an admitted C049 form and print binding; replay of the same envelope needs the admitted C82 path (OD-A6 OFF). No separate online channel is modelled: both captures use CaptureOccurrence with distinct origins.",
+          "commit": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
+          "ci": "exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f): b03_s1..s5_postgres pass, FK 0/679, package gate 471/0, release check pass"
+        },
+        "B03-EG-04": {
+          "part": "stale offline authorization",
+          "status": "PROVEN fail-closed: no offline envelope can be stored or replayed; online authority is rechecked live; the positive replay HELD",
+          "evidence": [
+            "tests/b03-s4-postgres.mjs#O-07 ReplayEnvelope not routed, no K-1 / K-5 row; T/279 / T/278 no definer insert, the owner refused 55000 OFFLINE_ACTIONS_OFF (OD-A6 OFF)",
+            "tests/b03-s4-postgres.mjs#O-09 CHECK (false) offline_envelope_unadmitted and offline_dependency_unadmitted, also with triggers bypassed",
+            "tests/b03-s4-postgres.mjs#O-11 exact refusal texts of the offline tables",
+            "tests/b03-s1r-postgres.mjs#R-06 ReadScopedProjection refusals, including a grant revoked between two calls (live recheck)",
+            "tests/b03-s4-postgres.mjs#O-12 read committed (C1E03 first): no earlier snapshot can prove current authority",
+            "tests/postgres.py#receipt b03_slices_postgres keys b03_s1r_postgres, b03_s4_postgres"
+          ],
+          "receipt_keys": [
+            "b03_s1r_postgres",
+            "b03_s4_postgres"
+          ],
+          "open_parts": "The planned tests \"envelope signed under a revoked authority refused at replay\" and \"expired offline dependency refused\" have no envelope to act on while offline is OFF; the fresh authorized replay positive waits for the admitted C82 path (D-35, OD-A6) and the device trust chain.",
+          "commit": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
+          "ci": "exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f): b03_s1..s5_postgres pass, FK 0/679, package gate 471/0, release check pass"
+        },
+        "B03-EG-05": {
+          "part": "no false committed receipt",
+          "status": "PROVEN",
+          "evidence": [
+            "tests/b03-s1-postgres.mjs#S1-14 every receipt of the run effect_refs [] and committed_at NULL; zero slots, bindings, effects",
+            "tests/b03-s1-postgres.mjs#S1-02 no effect kind admitted, even for the table owner",
+            "tests/b03-s2-postgres.mjs#P-11",
+            "tests/b03-s3b-postgres.mjs#I-10",
+            "tests/b03-s4-postgres.mjs#O-08 every receipt RECORDED / CAPTURED, uncommitted",
+            "tests/b03-s5-postgres.mjs#O5-03 ApproveOpening HELD, no T273 committed effect slot",
+            "tests/b03-s5-postgres.mjs#O5-08 no committed receipt, no slot",
+            "tests/postgres.py#receipt b03_slices_postgres keys b03_s1_postgres, b03_s2_postgres, b03_s3b_postgres, b03_s4_postgres, b03_s5_postgres"
+          ],
+          "receipt_keys": [
+            "b03_s1_postgres",
+            "b03_s2_postgres",
+            "b03_s3b_postgres",
+            "b03_s4_postgres",
+            "b03_s5_postgres"
+          ],
+          "open_parts": "none in B03 scope (no B03 writer commits an effect; the first committed effect is a B04 consumer)",
+          "commit": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
+          "ci": "exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f): b03_s1..s5_postgres pass, FK 0/679, package gate 471/0, release check pass"
+        }
+      },
+      "workflows": {
+        "WF-ASSET": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Owner B06, packages B03/B04/B05/B06/B07 (master 03_ALL_32_WORKFLOW_PACKAGE_CONTRACTS.json). The B03 step is the durable item identity: RegisterItem (C/18) is built and tested (062); item aliases and variants are HELD (T/239 Q-1, C032); the identity crosswalk excludes the HR / ASSET kinds (F-S5-1, B06). The asset, sale, custody and depreciation steps belong to B04-B07, so the workflow cannot run in B03.",
+          "re_entry": "B04 (receipt, issue), B05 (CommitOrder), B06 (RegisterAsset, custody) and B07 (reporting) admissions; end-to-end proof in B10",
+          "evidence": [
+            "tests/b03-s3b-postgres.mjs",
+            "tests/b03-s5-postgres.mjs",
+            "note: B03 part: component evidence only (RegisterItem), not end-to-end"
+          ]
+        },
+        "WF-CONVERT": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Owner B04, packages B03/B04/B07. The B03 step is the conversion definition: PublishConversion (C/19) is built and tested (062: exact rational factors numeric(38,12) > 0, same-dimension global and item-specific cross-dimension rules, no inverse, effective start), on synthetic units only (061, D-10); the UNIT families stay E-2 HELD. Receipt, issue and pack (the measured effects) are B04; reporting B07.",
+          "re_entry": "B04 admission: RecordReceiptEvidence, IssueStock, PackStock with a qualified native consumer of the conversion; the UNIT families certified (E-2); end-to-end proof in B10",
+          "evidence": [
+            "tests/b03-s3a-postgres.mjs",
+            "tests/b03-s3b-postgres.mjs",
+            "note: B03 part: component evidence only (PublishConversion on synthetic units), not end-to-end"
+          ]
+        },
+        "WF-IMPORT": {
+          "state": "HELD",
+          "reason": "Owner B03. StageOpening and ApproveOpening are HELD (064: OPENING_EVIDENCE_PAIR_NOT_ADMITTED, OPENING_POSTING_HELD), the five S5 tables have no producer (CHECK (false)).",
+          "re_entry": "The opening evidence pair admitted (MC04 19:53 Q-1, RD-082) for StageOpening; ApproveOpening with B04 native INV/FIN posting (C035)",
+          "evidence": [
+            "tests/b03-s5-postgres.mjs"
+          ]
+        },
+        "WF-OFFLINE": {
+          "state": "HELD",
+          "reason": "Owner B03. Offline actions OFF (OD-A6, AP02); ReplayEnvelope not routed (D-35); the offline tables have no producer.",
+          "re_entry": "An admitted C82 ReplayEnvelope path with the device trust chain and OD-A6 changed by the Owner",
+          "evidence": [
+            "tests/b03-s4-postgres.mjs"
+          ]
+        },
+        "WF-PAPER": {
+          "state": "HELD",
+          "reason": "Owner B03. Capture and duplicate resolution are built on synthetic forms (063); PublishFormVersion is HELD (FORM_PRINT_MAPPING_HELD, C049) and G-PAPER stays HELD.",
+          "re_entry": "C049 selected forms with field, line-group, serial and print binding admitted; G-PAPER",
+          "evidence": [
+            "tests/b03-s4-postgres.mjs"
+          ]
+        },
+        "WF-SETUP": {
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "Owner B02, packages B02/B03. B03 adds party, item, unit and conversion masters (060-062); opening staging stays HELD (E-1) and the C22 posting is B04.",
+          "re_entry": "B04 C22 native posting; end-to-end proof in B10 (as recorded in governance/B02.json package_gate.exit.workflows.WF-SETUP)",
+          "evidence": [
+            "tests/b03-s2-postgres.mjs",
+            "tests/b03-s3b-postgres.mjs",
+            "tests/b03-s5-postgres.mjs"
+          ]
+        }
+      },
+      "held_reentry": {
+        "note": {
+          "state": "CLOSED",
+          "evidence": [
+            "governance/B03.json#note: a statement of scope (\"admission builds nothing and lifts no hold\"); each hold it refers to has its own record below"
+          ]
+        },
+        "admission_receipt": {
+          "state": "CLOSED",
+          "evidence": [
+            "governance/B03.json#admission_receipt: the receipt's scope text (no held branch admitted); the receipt itself is final (merge 2699f04, CI 48441089704)"
+          ]
+        },
+        "counts.earlier_table_decisions.HELD": {
+          "state": "HELD",
+          "reason": "Count only: 2 earlier-table decisions stay HELD; each row has its own fixed-state record in package_gate.admission.earlier_table_decisions.",
+          "re_entry": "Each row's own re_entry in package_gate.admission.earlier_table_decisions; carried to the B04 admission (DAP-R2)"
+        },
+        "counts.forward_fk_dispositions.HELD": {
+          "state": "HELD",
+          "reason": "Count only: 19 forward FK dispositions stay HELD; each has its own record in package_gate.admission.forward_fk_dispositions.",
+          "re_entry": "Each FE row's own re_entry (its owning package admission); carried to the B04 admission (A3)"
+        },
+        "counts.carried_records.HELD": {
+          "state": "HELD",
+          "reason": "Count only: 45 carried records stay HELD at the B03 exit (no slice 058-064 changed a carried state; governance/B03.json is unchanged since admission merge 2699f04).",
+          "re_entry": "Each record's own re_entry in package_gate.admission.carried_records; carried verbatim to the B04 admission (DAP-R2)"
+        },
+        "mc04_admission_verification_2026_12_09": {
+          "state": "CLOSED",
+          "evidence": [
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view",
+            "governance/B03.json#mc04_admission_verification_2026_12_09: the ruling record itself; its held rows have their own records below"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.prior_text.C012": {
+          "state": "CLOSED",
+          "evidence": [
+            "historical text before 2026-12-10; the live state is package_gate.admission.carried_records.C012 (DEFERRED_WITH_REASON, Decision Book append OPEN)"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.prior_text.C020": {
+          "state": "CLOSED",
+          "evidence": [
+            "historical text before 2026-12-10; the live state is package_gate.admission.carried_records.C020 (DEFERRED_WITH_REASON, Space status stale)"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C001": {
+          "state": "HELD",
+          "reason": "MC04 ruling 1yIAjyfw section 4: reconciliation VERIFIED, stays HELD. At the B03 exit: B03 capture is built (063) without an admitted optional storage path: evidence_ids HELD (E-1), no receipt ACL / retention class; the hold stands for the affected consumer.",
+          "re_entry": "Before first B03 capture: exact optional storage/receipt/ACL/retention/replay/missing-parent proof; later native command owner retained. No wholesale package move or second writer.",
+          "evidence": [
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C002": {
+          "state": "HELD",
+          "reason": "MC04 ruling 1yIAjyfw section 4: reconciliation VERIFIED, stays HELD. At the B03 exit: The consent-required branch is HELD (060: RegisterPartyContact CONTACT_CONSENT_HELD, RecordConsent not built, FE-081).",
+          "re_entry": "AP-04 conditional; only the minimum COM consent prerequisite, explicit subject/purpose/channel/withdrawal, COM single writer; register re-entry B05/B06 use; the consent-required B03 branch is held now under FE-081/087 and prior Q1. No inferred opt-in or HR bypass; no COM pull-forward without an exact independently admitted delta.",
+          "evidence": [
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C006": {
+          "state": "HELD",
+          "reason": "MC04 ruling 1yIAjyfw section 4: reconciliation VERIFIED, stays HELD. At the B03 exit: No replay path or financial recovery is built in B03 (ReplayEnvelope not routed); the restore harness proves census equality only.",
+          "re_entry": "Reuse the existing PG17 restore/offline harness; no schedule or full REC move. Prove the actual source-bound replay/role/restore as consumed, financial recovery before B04 posting/exit and full backup/restore in B09. No new real-data restore authority.",
+          "evidence": [
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C031": {
+          "state": "HELD",
+          "reason": "MC04 ruling 1yIAjyfw section 4: reconciliation VERIFIED, stays HELD. At the B03 exit: retention_policy_id stays NULL-only (058 S1-12, AP05-D1); no bulk B03 evidence exists.",
+          "re_entry": "AP-05 conditional. M011 retention_policy_id NULL, FE-129/130; default RETAIN, no delete or invented statutory duration, legal holds/provenance preserved. Before bulk B03 evidence prove a narrow qualified retention class or conservative held-parent behavior; B09 full legal archive lifecycle. No schedule.",
+          "evidence": [
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C032": {
+          "state": "HELD",
+          "reason": "MC04 ruling 1yIAjyfw section 4: reconciliation VERIFIED, stays HELD. At the B03 exit: Variant and pack branches HELD (062: VARIANT_BRANCH_HELD, barcode pack/variant branches); UNIT families E-2 HELD; units are synthetic only (061).",
+          "re_entry": "Full source label CONTRACT_CLARIFICATION/IMPLEMENTATION_ONLY. AP-07 only the genuinely missing typed extension; CP0021 UNIT_PACK/UNIT_PUBLISH and CP0023 CommitVariantPreviewSet/private draft reused. Before the affected B03 pack/variant writer prove the native typed POL/MDM route, label/attribute scope, exact rational package factors and collisions. E-2 two UNIT family schemas stay HELD until certified; B04 measured effects only after a qualified native consumer. No public unit/variant writer.",
+          "evidence": [
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C034": {
+          "state": "HELD",
+          "reason": "MC04 ruling 1yIAjyfw section 4: reconciliation VERIFIED, stays HELD. At the B03 exit: Only ORGANIZATION parties (060 party_kind_admitted); natural-person and contact branches HELD.",
+          "re_entry": "AP-04/AP-07. Before the affected party/contact branch recover the exact selected kind/relationship/consent schema, sensitive masks and scope; person vs organization consent separate, withdrawal wins, no broad personal collection. MDM one party/contact writer and COM one consent writer, FE-081 held, B05 consent use. No guessed enum or relation.",
+          "evidence": [
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C035": {
+          "state": "HELD",
+          "reason": "MC04 ruling 1yIAjyfw section 4: reconciliation VERIFIED, stays HELD. At the B03 exit: StageOpening HELD (064 OPENING_EVIDENCE_PAIR_NOT_ADMITTED); ApproveOpening HELD (OPENING_POSTING_HELD, B04); no B03 economic effect.",
+          "re_entry": "StageOpening C21 typed staging subject to E-1; the actual C22 ApproveOpening native INV/FIN posting is B04, not a new PostOpeningBatch nor an APPROVED-only rename. Before B04 opening posting: cutoff, mapping, original lot/open-item/cost/cash basis, exact review, atomic journal/movement/receipt and recovery. No B03 economic effect.",
+          "evidence": [
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C036": {
+          "state": "HELD",
+          "reason": "MC04 ruling 1yIAjyfw section 4: reconciliation VERIFIED, stays HELD. At the B03 exit: Four RPT tables with zero definitions (059); ReadScopedProjection answers UNKNOWN only; C192 / C75 HELD.",
+          "re_entry": "AP-06 limited to four RPT tables and C74/C190. B03 narrow read core dependency proof; no metric definitions without E-2 or qualified coverage, UNKNOWN/PARTIAL not zero. Before B04/B05 report acceptance exact native coverage/cursor/permissions; full B07 analytics/SIM later; C192/C75 separately gated and private if qualified; no schedule or full intelligence pull.",
+          "evidence": [
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C049": {
+          "state": "HELD",
+          "reason": "MC04 ruling 1yIAjyfw section 4: reconciliation VERIFIED, stays HELD. At the B03 exit: PublishFormVersion HELD (063 FORM_PRINT_MAPPING_HELD); capture runs on synthetic forms only (D-34).",
+          "re_entry": "AP-07 D7. Before B03 capture use the selected actual forms, field and line-group/serial/print binding; preserve the full 1,246-field PaperOps trace, no second form writer. Add a missing typed delta only after review. Each owning package prints the original immutable source with copy/void audit, three modes; G-PAPER remains HELD. No invented economic receipt or protected real forms.",
+          "evidence": [
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4"
+          ]
+        },
+        "mc04_admission_verification_2026_12_09.c017_coverage_closure": {
+          "state": "HELD",
+          "reason": "C017-COV-1/2 VERIFIED CLOSED (coverage only); hierarchy capacity and safe batch size stay HELD/UNMEASURED: no scale or bulk fixture and no batch-size choice was made in B03 S2-S5; the 40P01 carry stays open.",
+          "re_entry": "Before the first scale/bulk fixture or a batch-size choice in any package (MC04 ruling 1yIAjyfw section 5)",
+          "evidence": [
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#5"
+          ]
+        },
+        "admission_blockers_not_detected_by_the_gate.1": {
+          "state": "HELD",
+          "reason": "EG-03 / EG-04 replay positives HELD until the admitted C82 path (ReplayEnvelope not routed in 063, D-35).",
+          "re_entry": "An admitted C82 ReplayEnvelope path (OD-A6 changed by the Owner, device trust chain), then the replay positives of EG-03 / EG-04"
+        },
+        "admission_blockers_not_detected_by_the_gate.4": {
+          "state": "HELD",
+          "reason": "The nine Lane C rows C001, C002, C006, C031, C032, C034, C035, C036, C049 stay HELD; each has its own record above.",
+          "re_entry": "Each row's binding trigger (mc04_admission_verification_2026_12_09.lane_c_verification)"
+        },
+        "admission_blockers_not_detected_by_the_gate.5": {
+          "state": "HELD",
+          "reason": "FE-042 HELD with its B08 trigger (FE-041 CLOSED, storage boundary only).",
+          "re_entry": "B08 admission (FE-042 trigger, MC04 B02 exit readback 2026-12-08 section 4)"
+        },
+        "admission_blockers_not_detected_by_the_gate.6": {
+          "state": "HELD",
+          "reason": "Hierarchy capacity HELD/UNMEASURED; 40P01 open (C017-COV-1/2 closed, coverage only).",
+          "re_entry": "Before the first scale/bulk fixture or a batch-size choice (MC04 ruling 1yIAjyfw section 5)"
+        },
+        "held_contract:PrepareLegacyIdentitySourceManifest@0.26r-held-legacy-manifest": {
+          "state": "HELD",
+          "reason": "Held contract 0.26r with no route: no api function, no K-1 / K-5 row (064 O5-05); T/478 has no producer (CHECK (false)).",
+          "re_entry": "Explicit legacy source access authorization and a complete source manifest design admitted; then a K-3 handover and its own slice",
+          "evidence": [
+            "tests/b03-s5-postgres.mjs#O5-05"
+          ]
+        },
+        "held_contract:RegisterEvidenceArtifact@0.24r-evidence-pair-design": {
+          "state": "HELD",
+          "reason": "K-1 HELD (058): the B02 pair and the B03 subjects (consent, opening, retirement) 55000 EVIDENCE_PAIR_NOT_ADMITTED.",
+          "re_entry": "MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover (058 EVIDENCE_PAIR_NOT_ADMITTED re-entry; RD-082 held-contract admission)",
+          "evidence": [
+            "tests/b03-s1-postgres.mjs#S1-11"
+          ]
+        },
+        "held_contract:RegisterIdentityCrosswalk@0.26r-held-crosswalk": {
+          "state": "HELD",
+          "reason": "K-1 HELD (064): request validated, then 55000 CROSSWALK_HELD; T/239 / T/479 have no producer (CHECK (false)).",
+          "re_entry": "A complete legacy source manifest (explicit source access authorization), the typed target kinds whose tables exist (HR / ASSET in B06), collision HOLD and an independent review",
+          "evidence": [
+            "tests/b03-s5-postgres.mjs#O5-04"
+          ]
+        }
+      },
+      "residuals_disclosed": [
+        "EG-01 open part: measured zero and not applicable have no admitted producer in B03 (E-2 families HELD); see exit_gate_evidence.B03-EG-01.open_parts.",
+        "EG-02 open part: no dedicated live concurrent-registration race test; party identity has no identity key (aliases HELD).",
+        "EG-03 / EG-04: public paper leg (C049) and envelope replay (C82) HELD; offline OFF.",
+        "The planned exit suites named in package_gate.admission.exit_gate_plan (tests/b03-unknown-vs-measured-zero-postgres.mjs and four more) were not written; the exit evidence is taken from the merged slice suites s1..s5 instead.",
+        "063 review round 2 MUST (cross-tenant form oracle in the pre-authority sensitive hold) fixed test-first in f9cd420 and not reviewed a third time (two-round cap).",
+        "064 ecbcf43: the s3b I-11 CHECK (false) census was scoped to the S2-S3b tables after the review rounds (test-only, expected set unchanged).",
+        "Carried NITs 060-064 as listed in each slice PR and Drive checkpoint (e.g. 062 rounding free text, 366-day horizon reuse; 063 5 s grace retro-supersession, ENUM allowed_values pattern, D-36 within one form version; 064 N6-N9).",
+        "Open MC04 questions: 058 RULE_DEFINITION/APPROVAL evidence intents (A5); 059 ReadScopedProjection K-1 SUPPORTED / K-5 MANDATORY permanence; 060 C/168 PublishMasterAttribute K-1 HELD vs bundle 3.10 SUPPORTED; 063 D-36 cross-revision dedup and D-37 member-only pre-authority sensitive hold (disclosed).",
+        "Open carries from the admission receipt: C012 Decision Book append OPEN; C020 Space status stale."
+      ],
+      "carried_records_note": "The 137 carried records of package_gate.admission.carried_records (APPROVED 4, CLOSED 70, HELD 45, DEFERRED_WITH_REASON 18) are unchanged at the B03 exit: no slice 058-064 changed governance/B03.json. Every record due after B03 is carried verbatim to the B04 admission (DAP-R2, A4)."
     }
   },
   "mc04_admission_verification_2026_12_09": {
