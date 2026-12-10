@@ -93,11 +93,13 @@ assert.equal(await state(A,route.id),'OPEN');
 // A native-shaped request + exact binding for RegisterRuleDefinition (rows are held by 022; fixture lifts only that trigger).
 const registerPayload=(r,over={})=>({family_key:'APPROVAL',definition_hash:r.definition_hash,genesis_route_id:r.id,route_version:r.route_version,...over});
 async function request(w,r,{by=REQ,payload=registerPayload(r),action='RegisterRuleDefinition'}={}){
-  const id=uuid(),[{ph}]=await sql`SELECT ops.flat_evidence_hash(${sql.json(payload)}::jsonb) AS ph`;
+  // One clock read: the 031 native-request guard requires updated_at = created_at, so two Date.now() calls that straddle a millisecond refused
+  // the insert (intermittent CI failure, e.g. run 48194889382).
+  const id=uuid(),at=new Date(Date.now()-1800_000),[{ph}]=await sql`SELECT ops.flat_evidence_hash(${sql.json(payload)}::jsonb) AS ph`;
   await sql.begin(async tx=>{
     await tx`INSERT INTO pol.action_request (id,tenant_id,version,created_at,updated_at,scope_id,action_key,payload_hash,payload,requested_by,occurrence_id,state)
-      VALUES (${id},${w.T},1,${new Date(Date.now()-1800_000)},${new Date(Date.now()-1800_000)},${w.R},${action},${ph},${sql.json(payload)},${by},NULL,'PENDING')`;
-    const {receipt}=await recordedReceipt(tx,w.T,w.R,by,'RequestAction',{request:id},new Date(Date.now()-1800_000));
+      VALUES (${id},${w.T},1,${at},${at},${w.R},${action},${ph},${sql.json(payload)},${by},NULL,'PENDING')`;
+    const {receipt}=await recordedReceipt(tx,w.T,w.R,by,'RequestAction',{request:id},at);
     await tx`INSERT INTO pol.review_intent_binding (id,tenant_id,request_id,scope_id,intent_key,intent_version,target_direct_version,intent_payload_digest,subject_version_digest,route_policy_digest,mode,valid_until,creation_receipt_id)
       VALUES (${uuid()},${w.T},${id},${w.R},${action},'CR-B02-GENESIS-028/G2/v1',NULL,${ph},${hex('5')},${r.intent_digest},'REVIEW_ONLY',${new Date(Date.now()+DAY)},${receipt})`;
   });
