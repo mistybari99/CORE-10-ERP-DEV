@@ -33,6 +33,10 @@
 //   O-12  read committed (C1E03 first) for the writers and the publisher; strict ISO-8601 effective_from and occurred_at with an explicit
 //         offset; caller context restored after a capture and after a refused replay; tenant isolation (B cannot capture on A's form or
 //         resolve A's case); a tenant that is not ACTIVE refused 55000 HELD: tenant not ACTIVE before authority (and by the publisher).
+//   O-13  (review 063 round 1) identity_keys must name required fields (M1); REFERENCE and sensitive values and DISTINCT_OCCURRENCE HELD
+//         before authority (D-37; M2, S1); identity and origin facts normalised (DECIMAL scale, DATETIME offset; S2); a capture on a
+//         superseded revision refused (S3); a key answered by the origin path is not bound (disclosed, pinned; S4); another actor's origin
+//         refused (N5); DATETIME at most 6 fractional digits (N4); the validators that cast are STABLE (N2).
 // Usage: node tests/b03-s4-postgres.mjs local <unix-socket-dir> <database>
 import {isDeepStrictEqual} from 'node:util';
 import {harness,uuid,one,refusal,AUTH} from './lib-b03.mjs';
@@ -106,7 +110,7 @@ await test('O-03',async(o,ok)=>{
   const fid=uuid();F1S=SCHEMA();
   const r=await nw(async()=>{F1=await synth(A.T,formReq({form_id:fid,field_schema:F1S}));return 'OK';});o.out=r.out;o.changed=r.changed;
   ok(r.out==='OK'&&Number(F1.revision)===1&&r.changed['ops.paper_form_version']===1&&Object.keys(r.changed).length===1,'revision 1, one row');
-  const r2=await synth(A.T,formReq({form_id:fid,effective_from:new Date(Date.now()+60_000).toISOString()}));o.revision2=Number(r2.revision);ok(o.revision2===2,'revision 2');
+  const r2=await synth(A.T,formReq({form_id:fid,effective_from:new Date(Date.now()+86_400_000).toISOString()}));o.revision2=Number(r2.revision);ok(o.revision2===2,'revision 2');
   o.not_later=await refusal(()=>synth(A.T,formReq({form_id:fid,effective_from:new Date(Date.now()+30_000).toISOString()})));ok(o.not_later==='23514:form_effective_from_not_later','not later 23514');
   o.invalid=await refusal(()=>synth(A.T,formReq({extra:1})));ok(o.invalid==='23514:form_request_invalid','invalid 23514');
   o.selected=await refusal(()=>synth(A.T,formReq({selected_form_key:'x'})));ok(o.selected==='23514:form_request_invalid','no selected branch in the private publisher');
@@ -184,7 +188,7 @@ await test('O-06',async(o,ok)=>{
   const [row]=await admin`SELECT state,decision,version,resolution_receipt_id r FROM ops.dedup_case WHERE id=${DC}`;o.row={state:row.state,decision:row.decision,version:Number(row.version)};
   ok(row.state==='RESOLVED'&&row.decision==='SAME_OCCURRENCE'&&row.r===o.result.receipt_id,'row resolved, linked receipt');
   const rp=await nw(async()=>{const x=await resolve('adm',A,req,ik);o.replayed=x.replayed&&x.dedup_case_id===DC;return 'OK';});ok(o.replayed&&onlyDecisions(rp.changed),'replay');
-  o.again=await refusal(()=>resolve('adm',A,{...req,decision:'DISTINCT_OCCURRENCE'},key('rd2')));ok(o.again==='23514:dedup_case_not_open','resolving again 23514');
+  o.again=await refusal(()=>resolve('adm',A,req,key('rd2')));ok(o.again==='23514:dedup_case_not_open','resolving again 23514');
   o.unknown=await refusal(()=>resolve('adm',A,{...req,dedup_case_id:uuid()},key('rdx')));ok(o.unknown==='23503:dedup_case_unknown','unknown 23503');
   o.bad=await refusal(()=>resolve('adm',A,{...req,decision:'MERGE'},key('rdb')));ok(o.bad==='23514:dedup_request_invalid','bad decision 23514');
   o.retarget=await refusal(()=>asDefiner(A.T,tx=>tx`UPDATE ops.dedup_case SET first_occurrence_id=second_occurrence_id WHERE id=${DC}`));
@@ -347,6 +351,58 @@ await test('O-12',async(o,ok)=>{
     resolve:()=>resolve('cown',C,{dedup_case_id:uuid(),decision:'SAME_OCCURRENCE',reason:'r',evidence_ids:[]},key('c2')),
     publisher:()=>synth(C.T,formReq({scope_id:C.R}))};
   for(const [n,f] of Object.entries(cases)){const r=await nw(f);o['suspended:'+n]=r.out;ok(r.out==='55000:HELD: tenant not ACTIVE','not ACTIVE: '+n);ok(empty(r.changed),`${n}: nothing written`);}
+});
+await test('O-13',async(o,ok)=>{
+  const at0=Date.now();
+  // M1: an identity key must name a required field
+  const optId=await nw(()=>synth(A.T,formReq({field_schema:SCHEMA({identity_keys:['note']})})));o.identity_optional=optId.out;
+  ok(optId.out==='23514:form_request_invalid'&&empty(optId.changed),'identity key on an optional field refused');
+  const mixId=await nw(()=>synth(A.T,formReq({field_schema:SCHEMA({identity_keys:['lot','note']})})));o.identity_mixed=mixId.out;
+  ok(mixId.out==='23514:form_request_invalid'&&empty(mixId.changed),'identity keys with one optional field refused');
+  // M2 / S1: holds before authority, for an actor without the grant
+  const cap=async(x={},v=V({lot:['KEY','LOT-'+uuid().slice(0,6)]}),F=F1,FS=F1S)=>({form_version_id:F.form_version_id,origin_id:'paper-'+uuid().slice(0,8),
+    occurred_at:new Date().toISOString(),actual_facts:await facts(FS,F,v),evidence_ids:[],...x});
+  const rn=await nw(async()=>capture('nob',A,await cap({},V({ref:['REFERENCE',uuid()]})),key('rn')));o.reference_nob=rn.out;
+  ok(rn.out==='55000:'+TX.CAPTURE_REFERENCE&&empty(rn.changed),'REFERENCE HELD before authority');
+  const sn=await nw(async()=>capture('nob',A,await cap({},V({secret:['TEXT','synthetic secret']})),key('sn')));o.sensitive_nob=sn.out;
+  ok(sn.out==='55000:'+TX.CAPTURE_SENSITIVE&&empty(sn.changed),'sensitive HELD before authority');
+  const rq={dedup_case_id:DC,decision:'DISTINCT_OCCURRENCE',reason:'r',evidence_ids:[]};
+  for(const [n,who,q] of [['distinct_nob','nob',rq],['distinct_unknown_case','adm',{...rq,dedup_case_id:uuid()}],['distinct_resolved_case','adm',rq]]){
+    const x=await nw(()=>resolve(who,A,q,key('dn')));o[n]=x.out;ok(x.out==='55000:'+TX.DEDUP_NOT_PROVEN&&empty(x.changed),n+': HELD before authority');}
+  // S2: identity and origin facts normalised
+  const NS=SCHEMA({fields:[...SCHEMA().fields,field('when','DATETIME',{required:true})],identity_keys:['lot','qty','when']});
+  const NF=await synth(A.T,formReq({field_schema:NS}));
+  const lot=['KEY','LOT-'+uuid().slice(0,6)];
+  const n1=await cap({},V({lot,qty:['DECIMAL','12.5'],when:['DATETIME','2026-12-01T10:00:00Z']}),NF,NS);
+  const c1=await capture('adm',A,n1,key('n1'));
+  const n2=await nw(async()=>{const x=await capture('adm',A,await cap({},V({lot,qty:['DECIMAL','12.50'],when:['DATETIME','2026-12-01T16:00:00.000+06:00']}),NF,NS),key('n2'));return x.state;});
+  o.normalised_identity=n2.out;ok(c1.state==='CAPTURED'&&n2.out==='CONFLICT','12.50 at +06:00 is the same identity as 12.5 at Z');
+  const n3=await nw(async()=>{const x=await capture('adm',A,{...n1,actual_facts:await facts(NS,NF,V({lot,qty:['DECIMAL','12.500'],when:['DATETIME','2026-12-01T10:00:00+00:00']}))},key('n3'));
+    return x.replayed===true&&x.occurrence_id===c1.occurrence_id?'REPLAYED':'NEW';});
+  o.normalised_origin=n3.out;ok(n3.out==='REPLAYED'&&onlyDecisions(n3.changed),'same origin, the same facts written differently: the original');
+  // N4: DATETIME at most 6 fractional digits
+  const n4=await nw(async()=>capture('adm',A,await cap({},V({lot,when:['DATETIME','2026-12-01T10:00:00.1234567Z']}),NF,NS),key('n4')));o.datetime_7=n4.out;
+  ok(n4.out==='23514:capture_request_invalid'&&empty(n4.changed),'DATETIME with 7 fractional digits refused');
+  // S3: a superseded revision is refused once the later revision is in force
+  const gid=uuid(),t0=new Date(Date.now()-2000).toISOString();
+  const G1=await synth(A.T,formReq({form_id:gid,field_schema:F1S,effective_from:new Date(Date.now()-3000).toISOString()}));
+  await synth(A.T,formReq({form_id:gid,field_schema:F1S,effective_from:new Date(Date.now()+1500).toISOString()}));
+  await new Promise(r=>setTimeout(r,2500));
+  const sup=await nw(async()=>capture('adm',A,await cap({},undefined,G1,F1S),key('sup')));o.superseded=sup.out;
+  ok(sup.out==='23514:form_superseded'&&onlyDecisions(sup.changed),'capture on a superseded revision refused');
+  const bef=await nw(async()=>capture('adm',A,await cap({occurred_at:t0},undefined,G1,F1S),key('bef')).then(x=>x.state));o.before_supersession=bef.out;
+  ok(bef.out==='CAPTURED','a capture that occurred before the later revision took effect is accepted');
+  // S4 (disclosed): a key answered by the origin path is not bound; N5: another actor's origin is refused
+  const oq=await cap(),k1=key('o1'),k2=key('o2');const first=await capture('adm',A,oq,k1);
+  const viaOrigin=await capture('adm',A,oq,k2);
+  o.k2_receipts=one(await admin`SELECT count(*)::int n FROM ops.command_receipt WHERE tenant_id=${A.T} AND action_key='CaptureOccurrence' AND idempotency_key=${k2}`).n;
+  ok(viaOrigin.replayed===true&&viaOrigin.occurrence_id===first.occurrence_id&&o.k2_receipts===0,'origin replay under another key returns the original, binds no receipt');
+  const oa=await nw(()=>capture('adm2',A,oq,key('o3')));o.origin_other_actor=oa.out;
+  ok(oa.out==='23505:occurrence_origin_captured_by_another_actor'&&onlyDecisions(oa.changed),'another actor\'s origin refused');
+  // N2: the validators that cast text to a time are STABLE
+  o.volatility=(await admin`SELECT proname||':'||provolatile AS v FROM pg_proc WHERE pronamespace='ops'::regnamespace AND proname IN ('_form_request_valid','_fact_value_valid') ORDER BY 1`).map(r=>r.v);
+  ok(JSON.stringify(o.volatility)===JSON.stringify(['_fact_value_valid:s','_form_request_valid:s']),'casting validators are STABLE');
+  o.elapsed_ms=Date.now()-at0;
 });
 }catch(e){H.OUT.setup={status:'FAIL',failed:['exception: '+(e?.message??e)]};}
 await finish('b03_s4_postgres');
