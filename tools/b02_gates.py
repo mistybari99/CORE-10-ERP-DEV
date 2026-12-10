@@ -1347,7 +1347,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/684',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1, provisional)
+ 'fk_unvalidated_over_total': '0/684',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1)
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -3405,7 +3405,7 @@ register('capability_method_postgres', [], {
  'states': {'CreateSite': 'REGISTRY_DRIFT', 'GrantAuthority': 'NONMONETARY', 'SwitchContext': 'REGISTRY_DRIFT'},
  'states_again': {'CreateSite': 'NONMONETARY', 'SwitchContext': 'NONMONETARY'}}),
     'security_definer_outside_api': _eq(3),
-    'api_functions_owned_by_definer': _eq(8),  # 6 at 053; +2 at 065 (HW1, provisional): the typed overloads of request/register_method_definition
+    'api_functions_owned_by_definer': _eq(8),  # 6 at 053; +2 at 065 (HW1): the typed overloads of request/register_method_definition
     'app_writer_executable': _eq('preview_activation,register_capability,register_method_definition,register_method_definition,request_method_definition,request_method_definition,review_capability_registration'),
     'forced_rls': _eq(4),
 })

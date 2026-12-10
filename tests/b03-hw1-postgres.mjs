@@ -1,10 +1,10 @@
-// B03 held work HW1 (migration 065, provisional; receipt key b03_hw1_postgres): the E-2 family delta MC04 accepted conditionally in its Q1/Q2
+// B03 held work HW1 (migration 065, K-3 slice HW1; receipt key b03_hw1_postgres): the E-2 family delta MC04 accepted conditionally in its Q1/Q2
 // ruling (Drive 1RD7w8piDh-rrr5JO5PpPiGJCQ3gz9zgS4KfuJ4TkiFU, s2.1-2.4), bounded by the combined ruling MC04-COMBINED-B03EXIT-B04-20261211
 // (Drive 1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY) s5.2: "Do not register all by default"; each family only after its schema / version /
 // handler / consumer proof; B04 admission needs only the TR-qualified subset. 065 therefore admits NO family: the exact schemas, validators,
 // handler and native chain C/301 OpenEvidenceIntent -> C/299 evidence pair (K-1 HELD: synthetic fixture, as the 053 suite) -> POL independent
 // review -> C/278 RegisterRuleDefinition are built and pinned, and pol.typed_definition_admission (the single admission point) holds all five.
-// Foundation-style re-entry record: b03/held-work/design/B03-PRE-B04-E2-TR.json.
+// Foundation-style re-entry record: governance/B03-PRE-B04-E2-TR.json.
 // PRODUCT STATE (065 as shipped):
 //   HW1-00  outside a live synthetic isolation context: the five families HELD at C/301 and at C/278 (55000), nothing written.
 //   HW1-01  source pins: pol.definition_family_source(family) returns the exact Master member, its sha256, the JSON pointer and the schema whose

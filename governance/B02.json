@@ -3915,13 +3915,13 @@
           {
             "from": "F",
             "to": "HW1",
-            "reason": "Held work HW1 (B03; MC04 19:53 Q1/Q2 ruling Q-2 ACCEPT-MODIFIED, Drive 1RD7w8piDh-rrr5JO5PpPiGJCQ3gz9zgS4KfuJ4TkiFU, bounded by MC04 combined ruling 2026-12-11 s5.2, record B03-PRE-B04-E2-TR): F (053) merged first; migration 065 (provisional, slice HW1) continues the same guard in number order and adds one admission check, pol.typed_definition_admission, for the typed branch; formula_ref, TRADE_SCAN_SCHEME, TRADE_MEASUREMENT_METHOD, UNIT_AND_ALIASES and UNIT_ROLE_AND_PACKAGE all stay HELD (55000 RULE_DEFINITION_FAMILY_NOT_ADMITTED, before any write); every other family and action unchanged"
+            "reason": "Held work HW1 (B03; MC04 19:53 Q1/Q2 ruling Q-2 ACCEPT-MODIFIED, Drive 1RD7w8piDh-rrr5JO5PpPiGJCQ3gz9zgS4KfuJ4TkiFU, bounded by MC04 combined ruling 2026-12-11 s5.2, record B03-PRE-B04-E2-TR): F (053) merged first; migration 065 (slice HW1) continues the same guard in number order and adds one admission check, pol.typed_definition_admission, for the typed branch; formula_ref, TRADE_SCAN_SCHEME, TRADE_MEASUREMENT_METHOD, UNIT_AND_ALIASES and UNIT_ROLE_AND_PACKAGE all stay HELD (55000 RULE_DEFINITION_FAMILY_NOT_ADMITTED, before any write); every other family and action unchanged"
           }
         ],
         "pol.require_native_definition": {
           "from": "F",
           "to": "HW1",
-          "reason": "Held work HW1 (B03; MC04 19:53 Q1/Q2 ruling Q-2 ACCEPT-MODIFIED, bounded by MC04 combined ruling 2026-12-11 s5.2, record B03-PRE-B04-E2-TR): F (053) merged first; migration 065 (provisional, slice HW1) adds the same single admission check to the native definition guard; no typed family is admitted (all HELD with their re-entry); APPROVAL and method_version_ref unchanged"
+          "reason": "Held work HW1 (B03; MC04 19:53 Q1/Q2 ruling Q-2 ACCEPT-MODIFIED, bounded by MC04 combined ruling 2026-12-11 s5.2, record B03-PRE-B04-E2-TR): F (053) merged first; migration 065 (slice HW1) adds the same single admission check to the native definition guard; no typed family is admitted (all HELD with their re-entry); APPROVAL and method_version_ref unchanged"
         },
         "api.enforce_effect": {
           "from": "E",

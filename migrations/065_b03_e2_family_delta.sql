@@ -1,10 +1,10 @@
--- B03 held work HW1 (provisional number 065; branch b03/held-work; NOT admitted; the Lead assigns the final number and integrates it
--- through b03/held-work/handoff/HW1).
+-- B03 held work HW1, migration 065 (final number; K-3 slice HW1), integrated by the Lead (CLAUDE-B02-LEAD-01) on claude/b03-hw1-065 from the
+-- b03/held-work HW1 handoff (0ea01b7). No family admitted (see ADMISSION below).
 -- Sources: MC04 Q1/Q2 ruling (Drive 1RD7w8piDh-rrr5JO5PpPiGJCQ3gz9zgS4KfuJ4TkiFU) s2.1-2.4: E-2 ACCEPT-MODIFIED, exactly the five-family
 -- whitelist, the native chain C/301 -> C/299 -> POL review -> C/278, the K-3 handover of the POL functions 053 owns; MC04 combined ruling
 -- MC04-COMBINED-B03EXIT-B04-20261211 (Drive 1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY) s5.1-5.3: the bounded E-2 predecessor bridge,
 -- "Do not register all by default", each family only after its schema/version/handler/consumer proof, B04 needs only the TR-qualified
--- subset; foundation-style re-entry record B03-PRE-B04-E2-TR (b03/held-work/design/B03-PRE-B04-E2-TR.json; FND-B02-23 / C029 / AP03,
+-- subset; foundation-style re-entry record B03-PRE-B04-E2-TR (governance/B03-PRE-B04-E2-TR.json; FND-B02-23 / C029 / AP03,
 -- C10-DEC-0015 AP06-D2 / AP07-D2, RD-029 / RD-030).
 -- Exact schemas (pinned in pol.definition_family_source, member sha256 + JSON pointer + canonical schema sha256):
 --   TRADE_SCAN_SCHEME / TRADE_MEASUREMENT_METHOD: R02 master/effective/work/integration/18_EFFECTIVE_STORAGE_AND_DEFINITIONS.json
@@ -35,7 +35,7 @@
 --     artifact, digest, registration interval) and the full composed request is validated against the exact schema at request and at register;
 --   * HELD inside the delta: variant_id (VARIANT_BRANCH_HELD, no variant producer, C032), supersedes_version_id (SUPERSESSION_HELD), C/299
 --     public route (K-1 HELD 058; the evidence pair stays a synthetic fixture until its own successor admission), formula_ref.
--- K-3 (provisional slice HW1): replaces api.open_evidence_intent (058, unlisted), pol.valid_definition_family (013, unlisted),
+-- K-3 (slice HW1): replaces api.open_evidence_intent (058, unlisted), pol.valid_definition_family (013, unlisted),
 -- pol.require_native_request (handover chain E -> F -> HW1, gate patch), pol.require_native_definition (handover F -> HW1); adds overloads of
 -- api.request_method_definition / api.register_method_definition (053, unlisted names).
 
