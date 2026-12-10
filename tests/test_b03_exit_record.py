@@ -60,6 +60,92 @@ def reference_count(text):
     return len(re.findall(r'\bREFERENCES\s+[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*', strip_comments(text), re.I))
 
 
+# ---- review round 1 (APPROVE-WITH-FIXES) additions: re-derivation helpers (literals and comments blanked, newlines kept)
+C018_URL = 'https://docs.google.com/document/d/11ktKmBhq_7S9CXT1_IJceCxwYs-ikhaCaV2-iaO_xa8/view'
+NAME = r'([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)'
+DOLLAR = re.compile(r'\$([A-Za-z_]*)\$')
+
+
+def blank(s):
+    """Comments removed and string-literal contents emptied ('' kept), newlines preserved; dollar-quoted bodies kept as SQL."""
+    out, i, n = [], 0, len(s)
+    while i < n:
+        if s.startswith('--', i):
+            j = s.find('\n', i); i = n if j < 0 else j
+        elif s.startswith('/*', i):
+            j = s.find('*/', i + 2); j = n if j < 0 else j + 2; out.append('\n' * s.count('\n', i, j)); i = j
+        elif s[i] == "'":
+            j = i + 1
+            while j < n and not (s[j] == "'" and (j + 1 >= n or s[j + 1] != "'")):
+                j += 2 if s[j] == "'" else 1
+            out.append("''" + '\n' * s.count('\n', i, j)); i = j + 1
+        else:
+            out.append(s[i]); i += 1
+    return ''.join(out)
+
+
+def statements(s):
+    """Top-level statements of a blanked text with their 1-based start line; dollar-quoted bodies stay inside their statement."""
+    res, start, i, n = [], 0, 0, len(s)
+    while i < n:
+        m = DOLLAR.match(s, i) if s[i] == '$' else None
+        if m:
+            j = s.find(m.group(0), m.end()); i = n if j < 0 else j + len(m.group(0)); continue
+        if s[i] == ';':
+            res.append(start); start = i + 1
+        i += 1
+    res.append(start)
+    out = []
+    for k, a in enumerate(res):
+        b = res[k + 1] - 1 if k + 1 < len(res) else n
+        t = s[a:b]
+        if t.strip():
+            lead = len(t) - len(t.lstrip())
+            out.append((t.strip(), s.count('\n', 0, a + lead) + 1))
+    return out
+
+
+def function_bodies(s):
+    """{name: body} of every CREATE [OR REPLACE] FUNCTION in a blanked text (the last definition wins)."""
+    res = {}
+    for st, _ in statements(s):
+        m = re.match(r'CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+' + NAME + r'\s*\(', st, re.I)
+        if m:
+            b = DOLLAR.search(st)
+            e = st.find(b.group(0), b.end()) if b else -1
+            res[m.group(1).lower()] = st[b.end():e] if b and e > 0 else ''
+    return res
+
+
+DML = (('INSERT', r'\bINSERT\s+INTO\s+' + NAME), ('UPDATE', r'\bUPDATE\s+' + NAME + r'\s+(?:AS\s+\w+\s+|\w+\s+)?SET\b'),
+       ('DELETE', r'\bDELETE\s+FROM\s+' + NAME))
+TOP = (('INSERT', r'INSERT\s+INTO\s+' + NAME), ('UPDATE', r'UPDATE\s+(?:ONLY\s+)?' + NAME), ('DELETE', r'DELETE\s+FROM\s+' + NAME),
+       ('ALTER TABLE', r'ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?' + NAME),
+       ('CREATE INDEX', r'CREATE\s+(?:UNIQUE\s+)?INDEX\b.*?\bON\s+(?:ONLY\s+)?' + NAME),
+       ('CREATE TRIGGER', r'CREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?TRIGGER\b.*?\bON\s+' + NAME),
+       ('CREATE POLICY', r'CREATE\s+POLICY\b.*?\bON\s+' + NAME), ('GRANT/REVOKE', r'(?:GRANT|REVOKE)\b[^;]*?\bON\s+(?:TABLE\s+)?' + NAME),
+       ('COMMENT', r'COMMENT\s+ON\s+(?:TABLE|COLUMN)\s+' + NAME), ('TRUNCATE', r'TRUNCATE\s+(?:TABLE\s+)?' + NAME),
+       ('DROP', r'DROP\s+(?:TABLE|INDEX|VIEW|TRIGGER|POLICY)\s+(?:IF\s+EXISTS\s+)?' + NAME))
+
+
+def master_b03():
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import package_gate
+    return package_gate.load_master()
+
+
+def table_owner():
+    m = master_b03()
+    own = {}
+    for pkg, v in sorted(m['packages'].items()):
+        for t in v['tables']:
+            own.setdefault(t, pkg)
+    for t, v in json.loads(head_file('governance/storage-sources.json'))['support_tables']['tables'].items():
+        own.setdefault(t, v.get('package', 'NOT_IN_DAG'))
+    return own
+
+
 class B03ExitScopedProofs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -147,6 +233,150 @@ class B03ExitScopedProofs(unittest.TestCase):
             if b['state'] == 'DELIVERED':
                 key = b['proof_location'].split('scoped_proofs.')[-1].split(' ')[0]
                 self.assertIn(key, self.proofs, k + ' marked DELIVERED without its proof')
+
+    # ---- review round 1 (APPROVE-WITH-FIXES) additions
+    def test_09_dod_rows_follow_outcome_matrix(self):
+        om = self.exit['outcome_matrix']['dod']
+        p = self.proofs['C009_C016_C018']
+        rows = {str(r['dod_id']): r for r in p['dod_rows']}
+        self.assertEqual(sorted(rows, key=int), sorted(om, key=int))
+        for k, r in rows.items():
+            self.assertEqual(r['outcome'], om[k]['outcome'], 'dod_rows[%s] differs from outcome_matrix.dod' % k)
+        from collections import Counter
+        self.assertEqual(dict(p['dod_summary']['by_state']), dict(Counter(r['state'] for r in rows.values())))
+        if any(b['state'] == 'OPEN' for b in self.exit['open_exit_blockers'].values()):
+            self.assertTrue(om['24']['outcome'].startswith('PENDING:'), 'DoD 24 must stay PENDING while an exit blocker is OPEN')
+            self.assertNotEqual(rows['24']['state'], 'PASS')
+
+    def test_10_master_extract(self):
+        b = master_b03()['packages']['B03']
+        p = self.proofs
+        self.assertEqual(sorted(r['action'] for r in p['C008']['rows']), sorted(b['actions']))
+        self.assertEqual(sorted(r['workflow'] for r in p['C007']['rows']), sorted(b['workflows']))
+        c014 = {r['table'] for r in p['C014']['rows'] if r['dag_owner'] == 'B03'} | {r['table'] for r in p['C014']['dag_refs_not_created_by_slices']}
+        self.assertEqual(sorted(c014), sorted(b['tables']))
+        acc = {i for c in self.exit['outcome_matrix']['commands'].values() for i in c.get('source_acceptance_refs', [])}
+        ids = {i for r in p['C008']['rows'] for i in r['acceptance_ids']}
+        self.assertEqual(ids, acc)
+        self.assertEqual(len(ids), self.exit['counts']['source_acceptance_refs'])
+        self.assertEqual({s['selected_successor_id'] for s in p['C008']['successors']}, ids)
+
+    def test_11_C022_table_target_multiset(self):
+        from collections import Counter
+        got = Counter()
+        for t in self.migrations.values():
+            s = blank(t)
+            heads = [(m.start(), m.group(1).lower()) for m in re.finditer(
+                r'\b(?:CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?|ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?)' + NAME, s, re.I)]
+            for m in re.finditer(r'\bREFERENCES\s+' + NAME, s, re.I):
+                owner = [h for pos, h in heads if pos < m.start()][-1]
+                got[(owner, m.group(1).lower())] += 1
+        listed = Counter((r['table'], r['target']) for r in self.proofs['C022']['rows'])
+        self.assertEqual(listed, got)
+
+    def test_12_C017_writes_and_calls_rederived(self):
+        bodies = {}
+        for name in sorted(self.migrations):
+            bodies.update(function_bodies(blank(self.migrations[name])))
+        rows = {r['function']: r for r in self.proofs['C017']['rows']}
+        self.assertEqual(sorted(rows), sorted(bodies))
+        for f, body in bodies.items():
+            w = {}
+            for kind, rx in DML:
+                for t in re.findall(rx, body, re.I):
+                    w.setdefault(t.lower(), set()).add(kind)
+            self.assertEqual({t: sorted(k) for t, k in w.items()}, {t: sorted(k) for t, k in rows[f]['writes'].items()}, f)
+            for c in rows[f]['calls']:
+                self.assertRegex(body.lower(), re.escape(c) + r'\s*\(', '%s: call %s not in its body' % (f, c))
+            for c in rows[f]['indirect_writes_via_called_functions']:
+                self.assertIn(c, rows[f]['calls'], f)
+
+    def test_13_C017_migration_level_cross_package(self):
+        own = table_owner()
+        want = {}
+        for name in sorted(self.migrations):
+            for st, line in statements(blank(self.migrations[name])):
+                for kind, rx in TOP:
+                    m = re.match(rx, st, re.I | re.S)
+                    if m:
+                        o = m.group(1).lower()
+                        if own.get(o, 'NOT_IN_DAG') != 'B03':
+                            want[(name, line, o)] = (kind, own.get(o, 'NOT_IN_DAG'))
+                        break
+        rows = self.proofs['C017']['migration_level_cross_package']['rows']
+        got = {(r['migration'], r['line'], r['object']): (r['statement_kind'], r['owner_package']) for r in rows}
+        self.assertEqual(got, want)
+        self.assertTrue(all(r.get('disposition') for r in rows))
+
+    def test_14_C018_packet_and_mapping_basis(self):
+        c018 = self.proofs['C009_C016_C018']['C018']
+        self.assertEqual(c018['url'], C018_URL)
+        self.assertIn(C018_URL, self.exit['open_exit_blockers']['C009/C016/C018']['proof_location'])
+        nl = self.proofs['no_loss_trace']
+        self.assertTrue(all(v.get('mapping_basis') == 'LEAD_MAPPING' for v in list(nl['EN'].values()) + list(nl['X'].values())))
+        self.assertTrue(all(v.get('mapping_basis') == 'SOURCE' for v in nl['NE'].values()))
+
+    def test_15_C008_mixed_acceptance_states(self):
+        rows = {r['action']: r['state'] for r in self.proofs['C008']['rows']}
+        for s in self.proofs['C008']['successors']:
+            states = {c: rows[c] for c in s['b03_commands']}
+            self.assertEqual(s['b03_command_states'], states)
+            mixed = 'EVIDENCED' in states.values() and len(set(states.values())) > 1
+            self.assertEqual(s.get('mixed', False), mixed)
+            if mixed:
+                self.assertEqual(s['b03_state'], 'EVIDENCED_IN_PART')
+
+    def test_16_evidence_manifest_names_the_gate(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import b02_gates
+        man = self.proofs['evidence_manifest']
+        if 'b02_gates' in man['method']:
+            self.assertIn('b03_slices_postgres', b02_gates.SPEC, 'the manifest cites a b02_gates check that is not registered')
+        self.assertIn('b03_slices_postgres', man['method'])
+        self.assertIn('b5271a2', man['run']['label'])
+        self.assertIn('superseded by the exit-head CI', man['run']['label'])
+
+
+class B03SlicesReceiptGate(unittest.TestCase):
+    """Strict gate of the receipt section b03_slices_postgres in tools/b02_gates.py (review round 1 M2), in the mutation style of
+    tests/test_b02_gates.py on the shared fixture tests/fixtures/b02_receipt_valid.json. Kept here because this file is on the CI allow-list."""
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import b02_gates
+        cls.gates = b02_gates
+        cls.valid = json.loads((ROOT / 'tests/fixtures/b02_receipt_valid.json').read_text())
+
+    def rejects(self, fn):
+        import copy
+        r = copy.deepcopy(self.valid); fn(r)
+        with self.assertRaises(ValueError):
+            self.gates.validate(r)
+
+    def test_b03_valid_fixture_passes(self): self.assertTrue(self.gates.validate(self.valid))
+    # B03 exit (MC04 combined ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1; review round 1 M2): strict b03_slices_postgres
+    def test_b03_gate_registered(self): self.assertIn('b03_slices_postgres', self.gates.SPEC)
+    def test_b03_gate_absent(self): self.rejects(lambda r: r.pop('b03_slices_postgres'))
+    def test_b03_failed_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s2_cases'].__setitem__('P-02', 'FAIL'))
+    def test_b03_missing_key(self): self.rejects(lambda r: r['b03_slices_postgres'].pop('b03_s4_cases'))
+    def test_b03_extra_key(self): self.rejects(lambda r: r['b03_slices_postgres'].__setitem__('b03_s6_postgres', 'pass'))
+    def test_b03_suite_not_pass(self): self.rejects(lambda r: r['b03_slices_postgres'].__setitem__('b03_exit_postgres', 'fail'))
+    def test_b03_dropped_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_cases'].pop('X-05'))
+    def test_b03_unlisted_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s1_cases'].__setitem__('S1-99', 'PASS'))
+    def test_b03_pass_downgraded(self):
+        def f(r):
+            r['b03_slices_postgres']['b03_s5_cases']['O5-01'] = 'NOT_RUN'; r['b03_slices_postgres']['b03_s5_not_run']['O5-01'] = ['later']
+        self.rejects(f)
+    def test_b03_not_run_without_reentry(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s1r_not_run'].__setitem__('R-NOT-RUN', []))
+    def test_b03_not_run_keys_differ(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s1_not_run'].__setitem__('S1-01', ['x']))
+    def test_b03_restore_committed(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('committed_receipts_slots_bindings_consumption', '1/0/0/0'))
+    def test_b03_restore_unvalidated_fk(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('fk_unvalidated_over_total', '1/679'))
+    def test_b03_restore_acl_drift(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('owner_acl_policy_census_equal', False))
+    def test_b03_restore_row_counts_missing(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].pop('b03_row_counts'))
+    def test_b03_restore_no_receipts(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore']['b03_row_counts'].__setitem__('ops.command_receipt', 0))
+    def test_b03_restore_extra_field(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('note', 'ok'))
 
 
 if __name__ == '__main__':
