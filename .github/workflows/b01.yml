@@ -83,7 +83,7 @@ jobs:
           docker --host=unix:///var/run/docker.sock version
       - name: Install pinned development tools
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Package gate self-test and B02 exit / B03 admission report (tools/package_gate.py; a check only, admits nothing)
+      - name: Package gate self-test and B02 exit / B03 admission / B03 exit report (tools/package_gate.py; a check only, admits nothing)
         run: |
           python3 tools/package_gate.py self-test
           python3 tools/package_gate.py show B02:exit B03:admission B03:exit
