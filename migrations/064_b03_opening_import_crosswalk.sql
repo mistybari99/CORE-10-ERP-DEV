@@ -16,14 +16,29 @@
 --   * C/188 RegisterIdentityCrosswalk (api.register_identity_crosswalk): request validated, then 55000 CROSSWALK_HELD (held 0.26r). K-1 HELD.
 --   * PrepareLegacyIdentitySourceManifest: held contract 0.26r with no route (no function, no K-1 / K-5 row).
 --   * No K-5 row: every S5 action is refused before admission.
+-- Lead integration (lessons of 058-063, tests O5-09..O5-13):
+--   * No S5 table has a producer in B03 (D-42), so every one carries CHECK (false) (<table>_unadmitted): no row, also with triggers
+--     bypassed; the structural CHECKs are still proved (O5-07: a malformed row fails its own CHECK, a well-formed row stops only at
+--     <table>_unadmitted, and with <table>_unadmitted dropped in a rolled-back transaction a well-formed row of each table is accepted;
+--     CHECKs fire in name order, so the version CHECKs are proved there). Every foreign key is led by an index. The producer guard
+--     names each table and its KEY and re-entry (fallback B03_S5_PRODUCER_ONLY).
+--   * The trigger function has no EXECUTE grant; the invoker validator mdm._import_facts_valid (STABLE: it calls ops._fact_value_valid) is
+--     executable by c10_definer only; the three api handlers are definer-owned with a pinned search_path, executable by c10_app_writer
+--     only (static statements, K-3 clean).
+--   * The three handlers are pure holds that read nothing: read committed first (C1E03, as 063), then they bind the subject, validate the
+--     request (mappings name each target_key once) and refuse 55000 before any authority or tenant check, so a caller learns nothing
+--     about any tenant (O5-12: another tenant's actor, an unknown tenant and a tenant that is not ACTIVE get the same exact holds).
 -- Replaces no function created before 064 (K-3 slice S5).
 
 DO $$ BEGIN
     IF to_regclass('mdm.item_variant') IS NULL OR to_regclass('mdm.unit') IS NULL OR to_regclass('mdm.party') IS NULL OR to_regclass('org.legal_entity') IS NULL
        OR to_regclass('pol.review_decision') IS NULL OR to_regclass('ops.artifact_provenance') IS NULL
        OR to_regprocedure('ops._fact_value_valid(jsonb)') IS NULL OR to_regprocedure('ops._s4_key(jsonb)') IS NULL OR to_regprocedure('ops._s4_uuid(jsonb)') IS NULL
-       OR to_regprocedure('api._require_bound_subject(text)') IS NULL THEN
-        RAISE EXCEPTION '064 requires 011, 038, 052, 060, 061, 062 and 063' USING ERRCODE='55000'; END IF;
+       OR to_regprocedure('api._require_bound_subject(text)') IS NULL OR to_regprocedure('pol.require_read_committed()') IS NULL
+       OR to_regprocedure('iam.reject_identity_retarget()') IS NULL
+       OR to_regprocedure('aud.rls_tenant()') IS NULL OR to_regclass('org.business') IS NULL OR to_regclass('org.site') IS NULL
+       OR to_regclass('org.location') IS NULL OR to_regclass('mdm.item') IS NULL OR to_regclass('ops.occurrence') IS NULL THEN
+        RAISE EXCEPTION '064 requires 009, 010, 011, 012, 022, 036, 038, 048, 049, 050, 052, 060, 061, 062 and 063' USING ERRCODE='55000'; END IF;
     IF to_regclass('mdm.opening_batch') IS NOT NULL OR to_regclass('mdm.identity_crosswalk') IS NOT NULL THEN
         RAISE EXCEPTION '064 expects no opening batch or crosswalk table before it' USING ERRCODE='55000'; END IF;
 END $$;
@@ -31,7 +46,7 @@ END $$;
 -- ---------------------------------------------------------------- 1. validators
 -- T/240 typed_facts (R02 JSON schema): exactly template_version_id, source_row_hash, values; values 0..200 typed facts with unique keys
 CREATE FUNCTION mdm._import_facts_valid(p jsonb) RETURNS boolean
-LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
     SELECT coalesce(jsonb_typeof(p) = 'object'
        AND (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(p) k) = ARRAY['source_row_hash','template_version_id','values']
        AND ops._s4_uuid(p->'template_version_id')
@@ -56,7 +71,8 @@ CREATE TABLE mdm.opening_batch (
     UNIQUE (tenant_id, id),
     UNIQUE (tenant_id, entity_id, source_hash, as_of),
     FOREIGN KEY (tenant_id, entity_id) REFERENCES org.legal_entity(tenant_id, id) ON DELETE RESTRICT,
-    FOREIGN KEY (tenant_id, artifact_id) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, artifact_id) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT,
+    CONSTRAINT opening_batch_unadmitted CHECK (false)
 );
 CREATE INDEX opening_batch_artifact ON mdm.opening_batch(tenant_id, artifact_id);
 
@@ -75,7 +91,8 @@ CREATE TABLE mdm.import_row (
     state text NOT NULL CHECK (state COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
     UNIQUE (tenant_id, id),
     UNIQUE (tenant_id, batch_id, row_key),
-    FOREIGN KEY (tenant_id, batch_id) REFERENCES mdm.opening_batch(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, batch_id) REFERENCES mdm.opening_batch(tenant_id, id) ON DELETE RESTRICT,
+    CONSTRAINT import_row_unadmitted CHECK (false)
 );
 
 -- ---------------------------------------------------------------- 4. T/478 mdm.legacy_identity_source_manifest (held 0.26r; no producer)
@@ -93,7 +110,8 @@ CREATE TABLE mdm.legacy_identity_source_manifest (
     UNIQUE (tenant_id, scope_id, namespace, source_digest, record_membership_digest),
     FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, source_provenance_id) REFERENCES ops.artifact_provenance(tenant_id, id) ON DELETE RESTRICT,
-    FOREIGN KEY (tenant_id, producer_receipt_id) REFERENCES ops.command_receipt(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, producer_receipt_id) REFERENCES ops.command_receipt(tenant_id, id) ON DELETE RESTRICT,
+    CONSTRAINT legacy_identity_source_manifest_unadmitted CHECK (false)
 );
 CREATE INDEX legacy_manifest_provenance ON mdm.legacy_identity_source_manifest(tenant_id, source_provenance_id);
 CREATE INDEX legacy_manifest_receipt ON mdm.legacy_identity_source_manifest(tenant_id, producer_receipt_id);
@@ -121,13 +139,15 @@ CREATE TABLE mdm.identity_crosswalk (
     FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, review_id) REFERENCES pol.review_decision(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, source_snapshot_id) REFERENCES mdm.legacy_identity_source_manifest(tenant_id, id) ON DELETE RESTRICT,
-    FOREIGN KEY (tenant_id, canonical_scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, canonical_scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT,
+    CONSTRAINT identity_crosswalk_unadmitted CHECK (false)
 );
 CREATE INDEX identity_crosswalk_occurrence ON mdm.identity_crosswalk(tenant_id, occurrence_id) WHERE occurrence_id IS NOT NULL;
 CREATE UNIQUE INDEX identity_crosswalk_verified_key ON mdm.identity_crosswalk(tenant_id, legacy_namespace, subject_kind, legacy_key)
     WHERE source_snapshot_id IS NOT NULL AND canonical_scope_id IS NOT NULL;
 CREATE INDEX identity_crosswalk_review ON mdm.identity_crosswalk(tenant_id, review_id);
 CREATE INDEX identity_crosswalk_snapshot ON mdm.identity_crosswalk(tenant_id, source_snapshot_id) WHERE source_snapshot_id IS NOT NULL;
+CREATE INDEX identity_crosswalk_canonical_scope ON mdm.identity_crosswalk(tenant_id, canonical_scope_id) WHERE canonical_scope_id IS NOT NULL;
 
 -- ---------------------------------------------------------------- 6. T/479 mdm.identity_crosswalk_typed_target (held 0.26r; no producer)
 -- Exactly one target column is set and it matches the kind; target_id (stored, generated) is that column, and the composite FK binds
@@ -166,21 +186,37 @@ CREATE TABLE mdm.identity_crosswalk_typed_target (
     FOREIGN KEY (tenant_id, org_location_id) REFERENCES org.location(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, org_legal_entity_id) REFERENCES org.legal_entity(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, mdm_item_variant_id) REFERENCES mdm.item_variant(tenant_id, id) ON DELETE RESTRICT,
-    FOREIGN KEY (tenant_id, mdm_unit_id) REFERENCES mdm.unit(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, mdm_unit_id) REFERENCES mdm.unit(tenant_id, id) ON DELETE RESTRICT,
+    CONSTRAINT identity_crosswalk_typed_target_unadmitted CHECK (false)
 );
+
+CREATE INDEX identity_crosswalk_typed_target_parent ON mdm.identity_crosswalk_typed_target(tenant_id, crosswalk_id, kind, target_id);
+CREATE INDEX identity_crosswalk_typed_target_org_business ON mdm.identity_crosswalk_typed_target(tenant_id, org_business_id) WHERE org_business_id IS NOT NULL;
+CREATE INDEX identity_crosswalk_typed_target_org_site ON mdm.identity_crosswalk_typed_target(tenant_id, org_site_id) WHERE org_site_id IS NOT NULL;
+CREATE INDEX identity_crosswalk_typed_target_mdm_item ON mdm.identity_crosswalk_typed_target(tenant_id, mdm_item_id) WHERE mdm_item_id IS NOT NULL;
+CREATE INDEX identity_crosswalk_typed_target_mdm_party ON mdm.identity_crosswalk_typed_target(tenant_id, mdm_party_id) WHERE mdm_party_id IS NOT NULL;
+CREATE INDEX identity_crosswalk_typed_target_org_location ON mdm.identity_crosswalk_typed_target(tenant_id, org_location_id) WHERE org_location_id IS NOT NULL;
+CREATE INDEX identity_crosswalk_typed_target_org_legal_entity ON mdm.identity_crosswalk_typed_target(tenant_id, org_legal_entity_id) WHERE org_legal_entity_id IS NOT NULL;
+CREATE INDEX identity_crosswalk_typed_target_mdm_item_variant ON mdm.identity_crosswalk_typed_target(tenant_id, mdm_item_variant_id) WHERE mdm_item_variant_id IS NOT NULL;
+CREATE INDEX identity_crosswalk_typed_target_mdm_unit ON mdm.identity_crosswalk_typed_target(tenant_id, mdm_unit_id) WHERE mdm_unit_id IS NOT NULL;
 
 -- ---------------------------------------------------------------- 7. producer guards, history, RLS, privileges
 CREATE FUNCTION mdm.guard_b03_s5_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
-    IF TG_TABLE_NAME IN ('opening_batch','import_row') THEN
-        RAISE EXCEPTION 'HELD: OPENING_EVIDENCE_PAIR_NOT_ADMITTED: mdm.% has no producer in B03 (opening_batch.artifact_id NOT NULL, no admitted opening evidence pair); re-entry MC04 19:53 Q-1 (OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and OPENING_IMPORT accepted in design only): B03 admission + RD-082 held-contract admission, then the exact StageOpening successor (VALIDATED or QUARANTINED, no economic effect), with the C007/COV mapping and the C008 review intent',
-            TG_TABLE_NAME USING ERRCODE='55000'; END IF;
+    IF TG_TABLE_NAME = 'opening_batch' THEN
+        RAISE EXCEPTION 'HELD: OPENING_EVIDENCE_PAIR_NOT_ADMITTED: mdm.opening_batch has no producer in B03 (opening_batch.artifact_id NOT NULL, no admitted opening evidence pair); re-entry MC04 19:53 Q-1 (OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and OPENING_IMPORT accepted in design only): B03 admission + RD-082 held-contract admission, then the exact StageOpening successor (VALIDATED or QUARANTINED, no economic effect), with the C007/COV mapping and the C008 review intent' USING ERRCODE='55000'; END IF;
+    IF TG_TABLE_NAME = 'import_row' THEN
+        RAISE EXCEPTION 'HELD: OPENING_EVIDENCE_PAIR_NOT_ADMITTED: mdm.import_row has no producer in B03 (opening_batch.artifact_id NOT NULL, no admitted opening evidence pair); re-entry MC04 19:53 Q-1 (OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and OPENING_IMPORT accepted in design only): B03 admission + RD-082 held-contract admission, then the exact StageOpening successor (VALIDATED or QUARANTINED, no economic effect), with the C007/COV mapping and the C008 review intent' USING ERRCODE='55000'; END IF;
     IF TG_TABLE_NAME = 'legacy_identity_source_manifest' THEN
         RAISE EXCEPTION 'HELD: LEGACY_MANIFEST_HELD: mdm.legacy_identity_source_manifest has no producer in B03 (PrepareLegacyIdentitySourceManifest held 0.26r); re-entry MC04 19:53 Q-1 S5 or later (HELD): exact private producer, legitimate source access authorization, immutable namespace/source/record-membership digest and cutoff, typed pre-existing source provenance, independent review and exact 0.26r admission; no real legacy/IMG read'
             USING ERRCODE='55000'; END IF;
-    RAISE EXCEPTION 'HELD: CROSSWALK_HELD: mdm.% has no producer in B03 (RegisterIdentityCrosswalk held 0.26r); re-entry a complete legacy source manifest, the typed target kinds whose tables exist (HR / ASSET wait for B06), collision HOLD and an independent review',
-        TG_TABLE_NAME USING ERRCODE='55000';
+    IF TG_TABLE_NAME = 'identity_crosswalk' THEN
+        RAISE EXCEPTION 'HELD: CROSSWALK_HELD: mdm.identity_crosswalk has no producer in B03 (RegisterIdentityCrosswalk held 0.26r); re-entry a complete legacy source manifest, the typed target kinds whose tables exist (HR / ASSET wait for B06), collision HOLD and an independent review' USING ERRCODE='55000'; END IF;
+    IF TG_TABLE_NAME = 'identity_crosswalk_typed_target' THEN
+        RAISE EXCEPTION 'HELD: CROSSWALK_HELD: mdm.identity_crosswalk_typed_target has no producer in B03 (RegisterIdentityCrosswalk held 0.26r); re-entry a complete legacy source manifest, the typed target kinds whose tables exist (HR / ASSET wait for B06), collision HOLD and an independent review' USING ERRCODE='55000'; END IF;
+    RAISE EXCEPTION 'HELD: B03_S5_PRODUCER_ONLY: %.% has no producer in B03; re-entry an admitted S5 producer for this table', TG_TABLE_SCHEMA, TG_TABLE_NAME
+        USING ERRCODE='55000';
 END $$;
 DO $$ DECLARE t text; BEGIN
     FOREACH t IN ARRAY ARRAY['mdm.opening_batch','mdm.import_row','mdm.legacy_identity_source_manifest','mdm.identity_crosswalk',
@@ -202,6 +238,7 @@ RETURNS TABLE (batch_id uuid, validation_receipt_id uuid, state text, audit_seq 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE q jsonb := p_request; m jsonb := p_request->'row_mapping'; ok boolean;
 BEGIN
+    PERFORM pol.require_read_committed();
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM api._require_bound_subject(p_subject);
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object' AND p_idempotency_key IS NOT NULL AND p_idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'
@@ -220,7 +257,8 @@ BEGIN
                           WHERE NOT coalesce(jsonb_typeof(e) = 'object'
                                 AND NOT EXISTS (SELECT FROM jsonb_object_keys(e) k WHERE k NOT IN ('source_column','target_key','conversion_version_id','required'))
                                 AND ops._s4_key(e->'source_column') AND ops._s4_key(e->'target_key') AND jsonb_typeof(e->'required') = 'boolean'
-                                AND (NOT e ? 'conversion_version_id' OR ops._s4_uuid(e->'conversion_version_id')), false));
+                                AND (NOT e ? 'conversion_version_id' OR ops._s4_uuid(e->'conversion_version_id')), false))
+          AND (SELECT count(DISTINCT e->>'target_key') = count(*) FROM jsonb_array_elements(m->'mappings') e);
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'opening_request_invalid' USING ERRCODE='23514'; END IF;
     RAISE EXCEPTION 'HELD: OPENING_EVIDENCE_PAIR_NOT_ADMITTED: StageOpening (mdm.opening_batch.artifact_id NOT NULL; no admitted opening evidence pair); re-entry MC04 19:53 Q-1 (OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and OPENING_IMPORT accepted in design only): B03 admission + RD-082 held-contract admission, then the exact StageOpening successor (VALIDATED or QUARANTINED, no economic effect), with the C007/COV mapping and the C008 review intent (HO P4); OD-A3 INDEPENDENT_REVIEWER_REQUIRED'
         USING ERRCODE='55000';
@@ -233,6 +271,7 @@ RETURNS TABLE (batch_id uuid, movement_ids uuid[], journal_ids uuid[], state tex
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE q jsonb := p_request; ok boolean;
 BEGIN
+    PERFORM pol.require_read_committed();
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM api._require_bound_subject(p_subject);
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object' AND p_idempotency_key IS NOT NULL AND p_idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'
@@ -251,6 +290,7 @@ RETURNS TABLE (subject_ref uuid, state text, evidence_ids uuid[], effect_refs uu
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE q jsonb := p_request; ok boolean;
 BEGIN
+    PERFORM pol.require_read_committed();
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM api._require_bound_subject(p_subject);
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object' AND p_idempotency_key IS NOT NULL AND p_idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'
@@ -271,15 +311,17 @@ INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_mig
     ('RegisterIdentityCrosswalk','NONMONETARY','register_identity_crosswalk','064','HELD',false);
 
 -- ---------------------------------------------------------------- 12. ownership and privileges
-DO $$ DECLARE r record; BEGIN
-    FOR r IN SELECT p.oid::regprocedure AS sig, p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-             WHERE (n.nspname='mdm' AND p.proname IN ('guard_b03_s5_insert','_import_facts_valid'))
-                OR (n.nspname='api' AND p.proname IN ('stage_opening','approve_opening','register_identity_crosswalk')) LOOP
-        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);
-        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_definer', r.sig);
-        IF r.prosecdef THEN
-            EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);
-            EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_writer', r.sig);
-        END IF;
-    END LOOP;
-END $$;
+-- the trigger function runs through its triggers and needs no EXECUTE grant (as 058-063); the invoker validator only for the definer;
+-- the three handlers are definer-owned and executable by the app role only
+REVOKE ALL ON FUNCTION mdm.guard_b03_s5_insert() FROM PUBLIC;
+REVOKE ALL ON FUNCTION mdm._import_facts_valid(jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION mdm._import_facts_valid(jsonb) TO c10_definer;
+REVOKE ALL ON FUNCTION api.stage_opening(text, uuid, jsonb, text) FROM PUBLIC;
+ALTER FUNCTION api.stage_opening(text, uuid, jsonb, text) OWNER TO c10_definer;
+GRANT EXECUTE ON FUNCTION api.stage_opening(text, uuid, jsonb, text) TO c10_app_writer;
+REVOKE ALL ON FUNCTION api.approve_opening(text, uuid, jsonb, text) FROM PUBLIC;
+ALTER FUNCTION api.approve_opening(text, uuid, jsonb, text) OWNER TO c10_definer;
+GRANT EXECUTE ON FUNCTION api.approve_opening(text, uuid, jsonb, text) TO c10_app_writer;
+REVOKE ALL ON FUNCTION api.register_identity_crosswalk(text, uuid, jsonb, text) FROM PUBLIC;
+ALTER FUNCTION api.register_identity_crosswalk(text, uuid, jsonb, text) OWNER TO c10_definer;
+GRANT EXECUTE ON FUNCTION api.register_identity_crosswalk(text, uuid, jsonb, text) TO c10_app_writer;
