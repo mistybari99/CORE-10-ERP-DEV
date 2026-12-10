@@ -1362,7 +1362,7 @@
       },
       "pol.typed_definition_command": {
         "migration": "migrations/065_b03_e2_family_delta.sql",
-        "line": 578,
+        "line": 583,
         "purpose": "Idempotency key, payload hash, actor and live synthetic marker of each typed-family (E-2) RequestTypedDefinition / RegisterTypedDefinition command, with the request and the registered definition it produced (replay source); no row can be written while pol.typed_definition_admission admits no family (065)",
         "master_basis": [
           "C/278 RegisterRuleDefinition (E-2 typed families: TRADE_SCAN_SCHEME, TRADE_MEASUREMENT_METHOD, UNIT_AND_ALIASES, UNIT_ROLE_AND_PACKAGE; idempotency, replay)",
