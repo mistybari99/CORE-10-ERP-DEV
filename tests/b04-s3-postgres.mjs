@@ -26,7 +26,7 @@ const {admin,w,P,S,key,as,unbound,census,delta,nw,test,notRun,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0;
 const TABLES=['fin.open_item','fin.open_item_allocation'];
 const R={
-  recognize:'55000:HELD: RECOGNITION_BASIS_NOT_ADMITTED: RecognizeReceivable derives its amount from a certified recognition basis and no certified basis registry is admitted (PROJECT_BILLING is a later package); the open item names a journal line and PostJournal is HELD; re-entry MC04 B04 Q-2 and an admitted recognition basis kind (C024: server-derived amount)',
+  recognize:'55000:HELD: RECOGNITION_BASIS_NOT_ADMITTED: RecognizeReceivable derives its amount from a certified recognition basis and no certified basis registry is admitted (PROJECT_BILLING is a later package); the open item names a journal line and no journal producer is admitted; re-entry B04 admission: the Q-2(i) native journal route (MC04 combined ruling 2026-12-11) and an admitted recognition basis kind (C024: server-derived amount)',
   allocate:'55000:HELD: TENDER_NOT_ADMITTED: AllocateOpenItem allocates a verified pay.tender and no tender writer is admitted (B04 S8); no open item can exist while RecognizeReceivable is HELD; re-entry B04 S8 with the FIN_OPEN_ITEM_ALLOCATION effect kind and its K-3 handover on 058',
   reverse:'55000:HELD: ALLOCATION_NOT_ADMITTED: ReverseTenderAllocation reverses an existing allocation through the PAY line writer and no allocation or tender writer is admitted; re-entry B04 S8 (PAY tender allocation writer) with AllocateOpenItem',
 };
@@ -141,8 +141,8 @@ await test('O-05',async(o,ok)=>{
     // a balanced journal of entity EA (065 invariants), lines in the posting transaction
     const J=uuid(),L1=uuid(),L2=uuid(),jo=await occ(tx,'fin.journal');
     r.journal=await probe(tx,async()=>{
-      await tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at)
-        VALUES (${J},${A.T},1,now(),now(),${EA},${PJAN},${jo},'FIN_JOURNAL','s3',${POLICY},'2026-01-15T10:00:00Z')`;
+      await tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_digest)
+        VALUES (${J},${A.T},1,now(),now(),${EA},${PJAN},${jo},'FIN_JOURNAL','s3',${POLICY},'2026-01-15T10:00:00Z','SUBLEDGER',${'e'.repeat(64)})`;
       for(const [id,n,acc,dr,cr] of [[L1,1,AR,100,0],[L2,2,REV,0,100]])
         await tx`INSERT INTO fin.journal_line (id,tenant_id,version,created_at,updated_at,journal_id,line_no,account_id,debit_base,credit_base,transaction_amount,currency,fx_rate)
           VALUES (${id},${A.T},1,now(),now(),${J},${n},${acc},${dr},${cr},100,'XTS',1)`;});
@@ -200,6 +200,6 @@ await test('O-05',async(o,ok)=>{
 });
 
 notRun('O-06','RecognizeReceivable, AllocateOpenItem and ReverseTenderAllocation are HELD: recognition from a certified basis (server-derived amount, C024), allocation of a verified tender, concurrent allocation of one open item from two sessions under the D-18 lock (one wins, no over-allocation), replay / conflict, and the reversal through the PAY line writer need their HELD sources.',
-  ['MC04 B04 Q-2 posting basis ruling (journal lines)','an admitted certified recognition basis kind','B04 S8 tender writer with the FIN_OPEN_ITEM_ALLOCATION effect kind (K-3 handover on 058)']);
+  ['B04 admission: the Q-2(i) native journal route (journal lines)','an admitted certified recognition basis kind','B04 S8 tender writer with the FIN_OPEN_ITEM_ALLOCATION effect kind (K-3 handover on 058)']);
 
 await finish('b04_s3_postgres');

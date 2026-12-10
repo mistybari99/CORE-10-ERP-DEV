@@ -20,13 +20,13 @@ State: READY_FOR_INTEGRATION as storage with every command HELD. B04 is not admi
 
 ## NOT_RUN (O-06, re-entry named in the suite)
 Recognition from a certified basis (C024), allocation of a verified tender, the cross-session race under the D-18 lock, replay / conflict,
-the PAY line delegation. Re-entry: MC04 B04 Q-2; an admitted certified recognition basis kind; B04 S8 tender writer with the
+the PAY line delegation. Re-entry: B04 admission with the Q-2 journal routes (MC04 combined ruling 2026-12-11); an admitted certified recognition basis kind; B04 S8 tender writer with the
 FIN_OPEN_ITEM_ALLOCATION effect kind (K-3 handover on 058).
 
 ## Shared-file patches (not committed to the shared files)
 Apply after `b04/handoff/S2/*.patch`. Each is generated against the S2 result:
 - `governance-k3.patch` — `"067": "B04-S3"`.
-- `b02-gates-fk-pin.patch` — restore FK total `0/711` → `0/719` (+8 at 067).
+- `b02-gates-fk-pin.patch` — restore FK total `0/712` → `0/720` (+8 at 067).
 - `b02-fixture.patch` — checked_migrations, changed, FK total.
 - `tests-postgres.patch` — the suite entry `('s3','tests/b04-s3-postgres.mjs')`.
 

@@ -1,0 +1,2995 @@
+{
+ "slice": "S6",
+ "migration": "070",
+ "tables": {
+  "inv.serial_count_snapshot": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "observation_id",
+    "account_id",
+    "account_version",
+    "movement_watermark",
+    "membership_hash",
+    "captured_at",
+    "tracking_kind",
+    "expected_base_qty",
+    "base_uom_id",
+    "tracking_policy_version_id"
+   ],
+   "fks": [
+    {
+     "name": "serial_count_snapshot_observation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "observation_id"
+     ],
+     "target": "inv.count_observation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_count_snapshot_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_count_snapshot_base_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "base_uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_count_snapshot_tracking_policy_version_id_fkey",
+     "columns": [
+      "tenant_id",
+      "tracking_policy_version_id"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "observation_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "observation_id",
+    "account_id",
+    "account_version",
+    "movement_watermark",
+    "membership_hash",
+    "captured_at"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "observation_id": "gen_random_uuid()",
+    "account_id": "gen_random_uuid()",
+    "account_version": "0",
+    "movement_watermark": "repeat('a', 64)",
+    "membership_hash": "repeat('a', 64)",
+    "captured_at": "now()",
+    "tracking_kind": "'SERIAL'",
+    "expected_base_qty": "1",
+    "base_uom_id": "gen_random_uuid()",
+    "tracking_policy_version_id": "gen_random_uuid()"
+   }
+  },
+  "inv.serial": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "item_id",
+    "serial_code",
+    "account_id",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "serial_item_id_fkey",
+     "columns": [
+      "tenant_id",
+      "item_id"
+     ],
+     "target": "mdm.item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "item_id",
+     "serial_code"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "item_id",
+    "serial_code",
+    "account_id",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "item_id": "gen_random_uuid()",
+    "serial_code": "'synthetic'",
+    "account_id": "gen_random_uuid()",
+    "state": "'synthetic'"
+   }
+  },
+  "inv.count_discrepancy": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "observation_id",
+    "snapshot_id",
+    "serial_id",
+    "comparison_version",
+    "ordinal",
+    "signed_base_delta",
+    "base_uom_id",
+    "kind",
+    "basis_hash"
+   ],
+   "fks": [
+    {
+     "name": "count_discrepancy_observation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "observation_id"
+     ],
+     "target": "inv.count_observation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "count_discrepancy_snapshot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "snapshot_id"
+     ],
+     "target": "inv.serial_count_snapshot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "count_discrepancy_serial_id_fkey",
+     "columns": [
+      "tenant_id",
+      "serial_id"
+     ],
+     "target": "inv.serial",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "count_discrepancy_base_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "base_uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "observation_id",
+     "comparison_version",
+     "ordinal"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "observation_id",
+    "snapshot_id",
+    "comparison_version",
+    "ordinal",
+    "signed_base_delta",
+    "base_uom_id",
+    "kind",
+    "basis_hash"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "observation_id": "gen_random_uuid()",
+    "snapshot_id": "gen_random_uuid()",
+    "serial_id": "gen_random_uuid()",
+    "comparison_version": "0",
+    "ordinal": "0",
+    "signed_base_delta": "1",
+    "base_uom_id": "gen_random_uuid()",
+    "kind": "'QUANTITY'",
+    "basis_hash": "repeat('a', 64)"
+   }
+  },
+  "inv.count_adjustment_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "adjustment_id",
+    "discrepancy_id",
+    "action_request_id",
+    "review_id",
+    "movement_id",
+    "journal_id",
+    "approved_basis_hash",
+    "signed_base_delta"
+   ],
+   "fks": [
+    {
+     "name": "count_adjustment_line_adjustment_id_fkey",
+     "columns": [
+      "tenant_id",
+      "adjustment_id"
+     ],
+     "target": "inv.count_adjustment",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "count_adjustment_line_discrepancy_id_fkey",
+     "columns": [
+      "tenant_id",
+      "discrepancy_id"
+     ],
+     "target": "inv.count_discrepancy",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "count_adjustment_line_action_request_id_fkey",
+     "columns": [
+      "tenant_id",
+      "action_request_id"
+     ],
+     "target": "pol.action_request",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "count_adjustment_line_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "count_adjustment_line_movement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "movement_id"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "count_adjustment_line_journal_id_fkey",
+     "columns": [
+      "tenant_id",
+      "journal_id"
+     ],
+     "target": "fin.journal",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "discrepancy_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "adjustment_id",
+    "discrepancy_id",
+    "action_request_id",
+    "review_id",
+    "approved_basis_hash",
+    "signed_base_delta"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "adjustment_id": "gen_random_uuid()",
+    "discrepancy_id": "gen_random_uuid()",
+    "action_request_id": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()",
+    "movement_id": "gen_random_uuid()",
+    "journal_id": "gen_random_uuid()",
+    "approved_basis_hash": "repeat('a', 64)",
+    "signed_base_delta": "1"
+   }
+  },
+  "inv.fefo_exception": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "lot_id",
+    "alternative_lot_id",
+    "order_id",
+    "reason",
+    "review_id"
+   ],
+   "fks": [
+    {
+     "name": "fefo_exception_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "fefo_exception_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "fefo_exception_alternative_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "alternative_lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "fefo_exception_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [
+    [
+     "order_id",
+     "com.customer_order"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "lot_id",
+    "alternative_lot_id",
+    "order_id",
+    "reason",
+    "review_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "lot_id": "gen_random_uuid()",
+    "alternative_lot_id": "gen_random_uuid()",
+    "order_id": "gen_random_uuid()",
+    "reason": "'synthetic'",
+    "review_id": "gen_random_uuid()"
+   }
+  },
+  "inv.lot_genealogy_edge": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "input_lot_id",
+    "output_lot_id",
+    "edge_kind",
+    "source_line_key",
+    "input_quantity",
+    "input_uom_id",
+    "output_quantity",
+    "output_uom_id",
+    "effective_at",
+    "evidence_id"
+   ],
+   "fks": [
+    {
+     "name": "lot_genealogy_edge_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "lot_genealogy_edge_input_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "input_lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "lot_genealogy_edge_output_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "output_lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "lot_genealogy_edge_input_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "input_uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "lot_genealogy_edge_output_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "output_uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "lot_genealogy_edge_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id",
+     "source_line_key",
+     "input_lot_id",
+     "output_lot_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "input_lot_id",
+    "output_lot_id",
+    "edge_kind",
+    "source_line_key",
+    "input_quantity",
+    "input_uom_id",
+    "output_quantity",
+    "output_uom_id",
+    "effective_at",
+    "evidence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "input_lot_id": "gen_random_uuid()",
+    "output_lot_id": "gen_random_uuid()",
+    "edge_kind": "'TRANSFORM'",
+    "source_line_key": "'synthetic'",
+    "input_quantity": "1",
+    "input_uom_id": "gen_random_uuid()",
+    "output_quantity": "1",
+    "output_uom_id": "gen_random_uuid()",
+    "effective_at": "now()",
+    "evidence_id": "gen_random_uuid()"
+   }
+  },
+  "inv.pack_unit": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "pack_code",
+    "item_id",
+    "lot_id",
+    "definition_version_ref",
+    "occurrence_id",
+    "qty",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "pack_unit_item_id_fkey",
+     "columns": [
+      "tenant_id",
+      "item_id"
+     ],
+     "target": "mdm.item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_unit_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_unit_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_unit_definition_version_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "definition_version_ref"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "lot_id",
+     "C029 lot NULL-only"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "pack_code"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "pack_code",
+    "item_id",
+    "definition_version_ref",
+    "qty",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "pack_code": "'synthetic'",
+    "item_id": "gen_random_uuid()",
+    "lot_id": "NULL",
+    "definition_version_ref": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "qty": "1",
+    "state": "'synthetic'"
+   }
+  },
+  "inv.pack_input_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "parent_id",
+    "line_no",
+    "line_key",
+    "item_id",
+    "qty",
+    "uom_id",
+    "lot_id",
+    "serial_ids",
+    "source_line_id",
+    "location_id",
+    "source_line_id_kind"
+   ],
+   "fks": [
+    {
+     "name": "pack_input_line_parent_id_fkey",
+     "columns": [
+      "tenant_id",
+      "parent_id"
+     ],
+     "target": "inv.pack_unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_input_line_item_id_fkey",
+     "columns": [
+      "tenant_id",
+      "item_id"
+     ],
+     "target": "mdm.item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_input_line_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_input_line_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_input_line_location_id_fkey",
+     "columns": [
+      "tenant_id",
+      "location_id"
+     ],
+     "target": "org.location",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "lot_id",
+     "C029 lot NULL-only"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "parent_id",
+     "line_no"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "parent_id",
+    "line_no",
+    "line_key",
+    "item_id",
+    "qty",
+    "uom_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "parent_id": "gen_random_uuid()",
+    "line_no": "0",
+    "line_key": "'synthetic'",
+    "item_id": "gen_random_uuid()",
+    "qty": "1",
+    "uom_id": "gen_random_uuid()",
+    "lot_id": "NULL",
+    "serial_ids": "'{}'::jsonb",
+    "source_line_id": "gen_random_uuid()",
+    "location_id": "gen_random_uuid()",
+    "source_line_id_kind": "'pur.purchase_line'"
+   }
+  },
+  "inv.pack_residual_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "parent_id",
+    "line_no",
+    "line_key",
+    "item_id",
+    "qty",
+    "uom_id",
+    "lot_id",
+    "serial_ids",
+    "source_line_id",
+    "location_id",
+    "source_line_id_kind"
+   ],
+   "fks": [
+    {
+     "name": "pack_residual_line_parent_id_fkey",
+     "columns": [
+      "tenant_id",
+      "parent_id"
+     ],
+     "target": "inv.pack_unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_residual_line_item_id_fkey",
+     "columns": [
+      "tenant_id",
+      "item_id"
+     ],
+     "target": "mdm.item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_residual_line_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_residual_line_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_residual_line_location_id_fkey",
+     "columns": [
+      "tenant_id",
+      "location_id"
+     ],
+     "target": "org.location",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "pack_residual_line_source_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "source_line_id"
+     ],
+     "target": "inv.pack_input_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "lot_id",
+     "C029 lot NULL-only"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "parent_id",
+     "line_no"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "parent_id",
+    "line_no",
+    "line_key",
+    "item_id",
+    "qty",
+    "uom_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "parent_id": "gen_random_uuid()",
+    "line_no": "0",
+    "line_key": "'synthetic'",
+    "item_id": "gen_random_uuid()",
+    "qty": "1",
+    "uom_id": "gen_random_uuid()",
+    "lot_id": "NULL",
+    "serial_ids": "'{}'::jsonb",
+    "source_line_id": "gen_random_uuid()",
+    "location_id": "gen_random_uuid()",
+    "source_line_id_kind": "'pur.purchase_line'"
+   }
+  },
+  "inv.quality_inspection": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "lot_id",
+    "asset_id",
+    "method_version_id",
+    "result",
+    "measured_at",
+    "evidence_id",
+    "sampling_plan_version_id",
+    "sample_count",
+    "sample_unit_id",
+    "recorded_by_principal_id"
+   ],
+   "fks": [
+    {
+     "name": "quality_inspection_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_inspection_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_inspection_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_inspection_method_version_id_fkey",
+     "columns": [
+      "tenant_id",
+      "method_version_id"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_inspection_sampling_plan_version_id_fkey",
+     "columns": [
+      "tenant_id",
+      "sampling_plan_version_id"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_inspection_sample_unit_id_fkey",
+     "columns": [
+      "tenant_id",
+      "sample_unit_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_inspection_recorded_by_principal_id_fkey",
+     "columns": [
+      "recorded_by_principal_id"
+     ],
+     "target": "iam.principal",
+     "target_columns": [
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "lot_id",
+     "C029 lot NULL-only"
+    ],
+    [
+     "asset_id",
+     "ast.asset"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "method_version_id",
+    "result",
+    "measured_at",
+    "evidence_id",
+    "recorded_by_principal_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "lot_id": "NULL",
+    "asset_id": "NULL",
+    "method_version_id": "gen_random_uuid()",
+    "result": "'PASS'",
+    "measured_at": "now()",
+    "evidence_id": "gen_random_uuid()",
+    "sampling_plan_version_id": "gen_random_uuid()",
+    "sample_count": "0",
+    "sample_unit_id": "gen_random_uuid()",
+    "recorded_by_principal_id": "gen_random_uuid()"
+   }
+  },
+  "inv.recall_case": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "lot_ids",
+    "reason",
+    "trace_receipt_id",
+    "review_id"
+   ],
+   "fks": [
+    {
+     "name": "recall_case_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_case_trace_receipt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "trace_receipt_id"
+     ],
+     "target": "ops.command_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_case_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "lot_ids",
+    "reason",
+    "trace_receipt_id",
+    "review_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "lot_ids": "'{}'::jsonb",
+    "reason": "'synthetic'",
+    "trace_receipt_id": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()"
+   }
+  },
+  "inv.quality_hold": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "lot_id",
+    "reason",
+    "inspection_ref",
+    "state",
+    "hold_kind",
+    "recall_id",
+    "evidence_id"
+   ],
+   "fks": [
+    {
+     "name": "quality_hold_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_hold_inspection_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "inspection_ref"
+     ],
+     "target": "inv.quality_inspection",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_hold_recall_id_fkey",
+     "columns": [
+      "tenant_id",
+      "recall_id"
+     ],
+     "target": "inv.recall_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_hold_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "lot_id",
+     "recall_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "lot_id",
+    "reason",
+    "state",
+    "hold_kind",
+    "evidence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "lot_id": "gen_random_uuid()",
+    "reason": "'synthetic'",
+    "inspection_ref": "gen_random_uuid()",
+    "state": "'synthetic'",
+    "hold_kind": "'synthetic'",
+    "recall_id": "gen_random_uuid()",
+    "evidence_id": "gen_random_uuid()"
+   }
+  },
+  "inv.quality_inspection_review": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "inspection_id",
+    "review_id",
+    "reviewer_principal_id",
+    "authority_decision_id",
+    "method_version_id",
+    "inspection_hash",
+    "decision",
+    "reviewed_at"
+   ],
+   "fks": [
+    {
+     "name": "quality_inspection_review_inspection_id_fkey",
+     "columns": [
+      "tenant_id",
+      "inspection_id"
+     ],
+     "target": "inv.quality_inspection",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_inspection_review_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_inspection_review_reviewer_principal_id_fkey",
+     "columns": [
+      "reviewer_principal_id"
+     ],
+     "target": "iam.principal",
+     "target_columns": [
+      "id"
+     ]
+    },
+    {
+     "name": "quality_inspection_review_authority_decision_id_fkey",
+     "columns": [
+      "tenant_id",
+      "authority_decision_id"
+     ],
+     "target": "iam.scope_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_inspection_review_method_version_id_fkey",
+     "columns": [
+      "tenant_id",
+      "method_version_id"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "inspection_id",
+     "review_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "inspection_id",
+    "review_id",
+    "reviewer_principal_id",
+    "authority_decision_id",
+    "method_version_id",
+    "inspection_hash",
+    "decision",
+    "reviewed_at"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "inspection_id": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()",
+    "reviewer_principal_id": "gen_random_uuid()",
+    "authority_decision_id": "gen_random_uuid()",
+    "method_version_id": "gen_random_uuid()",
+    "inspection_hash": "repeat('a', 64)",
+    "decision": "'ACCEPT'",
+    "reviewed_at": "now()"
+   }
+  },
+  "inv.quality_sample_observation": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "inspection_id",
+    "sample_key",
+    "criterion_key",
+    "numeric_value",
+    "unit_id",
+    "categorical_value",
+    "evidence_id",
+    "calibration_evidence_id"
+   ],
+   "fks": [
+    {
+     "name": "quality_sample_observation_inspection_id_fkey",
+     "columns": [
+      "tenant_id",
+      "inspection_id"
+     ],
+     "target": "inv.quality_inspection",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_sample_observation_unit_id_fkey",
+     "columns": [
+      "tenant_id",
+      "unit_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_sample_observation_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "quality_sample_observation_calibration_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "calibration_evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "inspection_id",
+     "sample_key",
+     "criterion_key"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "inspection_id",
+    "sample_key",
+    "criterion_key",
+    "evidence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "inspection_id": "gen_random_uuid()",
+    "sample_key": "'synthetic'",
+    "criterion_key": "'synthetic'",
+    "numeric_value": "1",
+    "unit_id": "gen_random_uuid()",
+    "categorical_value": "'synthetic'",
+    "evidence_id": "gen_random_uuid()",
+    "calibration_evidence_id": "gen_random_uuid()"
+   }
+  },
+  "inv.recall_trace_snapshot": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "scope_id",
+    "source_receipt_id",
+    "as_of",
+    "graph_version_digest",
+    "root_set_digest",
+    "manifest_digest",
+    "authority_epoch_digest",
+    "coverage_state"
+   ],
+   "fks": [
+    {
+     "name": "recall_trace_snapshot_scope_id_fkey",
+     "columns": [
+      "tenant_id",
+      "scope_id"
+     ],
+     "target": "iam.scope_registry",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_trace_snapshot_source_receipt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "source_receipt_id"
+     ],
+     "target": "ops.command_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "source_receipt_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "scope_id",
+    "source_receipt_id",
+    "as_of",
+    "graph_version_digest",
+    "root_set_digest",
+    "manifest_digest",
+    "authority_epoch_digest",
+    "coverage_state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "scope_id": "gen_random_uuid()",
+    "source_receipt_id": "gen_random_uuid()",
+    "as_of": "now()",
+    "graph_version_digest": "repeat('a', 64)",
+    "root_set_digest": "repeat('a', 64)",
+    "manifest_digest": "repeat('a', 64)",
+    "authority_epoch_digest": "repeat('a', 64)",
+    "coverage_state": "'COMPLETE'"
+   }
+  },
+  "inv.recall_scope_revision": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "recall_id",
+    "snapshot_id",
+    "prior_revision_id",
+    "revision_no",
+    "occurrence_id",
+    "review_id",
+    "scope_manifest_digest",
+    "coverage_state"
+   ],
+   "fks": [
+    {
+     "name": "recall_scope_revision_recall_id_fkey",
+     "columns": [
+      "tenant_id",
+      "recall_id"
+     ],
+     "target": "inv.recall_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_scope_revision_snapshot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "snapshot_id"
+     ],
+     "target": "inv.recall_trace_snapshot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_scope_revision_prior_revision_id_fkey",
+     "columns": [
+      "tenant_id",
+      "prior_revision_id"
+     ],
+     "target": "inv.recall_scope_revision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_scope_revision_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_scope_revision_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "recall_id",
+     "revision_no"
+    ],
+    [
+     "tenant_id",
+     "recall_id",
+     "occurrence_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "recall_id",
+    "snapshot_id",
+    "revision_no",
+    "occurrence_id",
+    "review_id",
+    "scope_manifest_digest",
+    "coverage_state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "recall_id": "gen_random_uuid()",
+    "snapshot_id": "gen_random_uuid()",
+    "prior_revision_id": "gen_random_uuid()",
+    "revision_no": "0",
+    "occurrence_id": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()",
+    "scope_manifest_digest": "repeat('a', 64)",
+    "coverage_state": "'COMPLETE'"
+   }
+  },
+  "inv.recall_trace_lot": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "snapshot_id",
+    "lot_id",
+    "is_root"
+   ],
+   "fks": [
+    {
+     "name": "recall_trace_lot_snapshot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "snapshot_id"
+     ],
+     "target": "inv.recall_trace_snapshot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_trace_lot_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "snapshot_id",
+     "lot_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "snapshot_id",
+    "lot_id",
+    "is_root"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "snapshot_id": "gen_random_uuid()",
+    "lot_id": "gen_random_uuid()",
+    "is_root": "true"
+   }
+  },
+  "inv.recall_affected_delivery": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "recall_id",
+    "scope_revision_id",
+    "trace_lot_id",
+    "delivery_line_id",
+    "distributed_base_qty",
+    "base_uom_id"
+   ],
+   "fks": [
+    {
+     "name": "recall_affected_delivery_recall_id_fkey",
+     "columns": [
+      "tenant_id",
+      "recall_id"
+     ],
+     "target": "inv.recall_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_affected_delivery_scope_revision_id_fkey",
+     "columns": [
+      "tenant_id",
+      "scope_revision_id"
+     ],
+     "target": "inv.recall_scope_revision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_affected_delivery_trace_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "trace_lot_id"
+     ],
+     "target": "inv.recall_trace_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_affected_delivery_base_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "base_uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [
+    [
+     "delivery_line_id",
+     "com.delivery_line"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "recall_id",
+     "delivery_line_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "recall_id",
+    "scope_revision_id",
+    "trace_lot_id",
+    "delivery_line_id",
+    "distributed_base_qty",
+    "base_uom_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "recall_id": "gen_random_uuid()",
+    "scope_revision_id": "gen_random_uuid()",
+    "trace_lot_id": "gen_random_uuid()",
+    "delivery_line_id": "gen_random_uuid()",
+    "distributed_base_qty": "1",
+    "base_uom_id": "gen_random_uuid()"
+   }
+  },
+  "inv.recall_affected_stock": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "recall_id",
+    "scope_revision_id",
+    "trace_lot_id",
+    "stock_account_id",
+    "quality_hold_id",
+    "quantity_base",
+    "base_uom_id",
+    "counted_as_of"
+   ],
+   "fks": [
+    {
+     "name": "recall_affected_stock_recall_id_fkey",
+     "columns": [
+      "tenant_id",
+      "recall_id"
+     ],
+     "target": "inv.recall_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_affected_stock_scope_revision_id_fkey",
+     "columns": [
+      "tenant_id",
+      "scope_revision_id"
+     ],
+     "target": "inv.recall_scope_revision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_affected_stock_trace_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "trace_lot_id"
+     ],
+     "target": "inv.recall_trace_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_affected_stock_stock_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "stock_account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_affected_stock_quality_hold_id_fkey",
+     "columns": [
+      "tenant_id",
+      "quality_hold_id"
+     ],
+     "target": "inv.quality_hold",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_affected_stock_base_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "base_uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "recall_id",
+     "stock_account_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "recall_id",
+    "scope_revision_id",
+    "trace_lot_id",
+    "stock_account_id",
+    "quality_hold_id",
+    "quantity_base",
+    "base_uom_id",
+    "counted_as_of"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "recall_id": "gen_random_uuid()",
+    "scope_revision_id": "gen_random_uuid()",
+    "trace_lot_id": "gen_random_uuid()",
+    "stock_account_id": "gen_random_uuid()",
+    "quality_hold_id": "gen_random_uuid()",
+    "quantity_base": "1",
+    "base_uom_id": "gen_random_uuid()",
+    "counted_as_of": "now()"
+   }
+  },
+  "inv.recall_closure_event": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "recall_id",
+    "scope_revision_id",
+    "occurrence_id",
+    "source_receipt_id",
+    "review_id",
+    "closure_digest",
+    "jurisdiction_policy_digest",
+    "evidence_manifest_digest",
+    "closed_at"
+   ],
+   "fks": [
+    {
+     "name": "recall_closure_event_recall_id_fkey",
+     "columns": [
+      "tenant_id",
+      "recall_id"
+     ],
+     "target": "inv.recall_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_closure_event_scope_revision_id_fkey",
+     "columns": [
+      "tenant_id",
+      "scope_revision_id"
+     ],
+     "target": "inv.recall_scope_revision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_closure_event_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_closure_event_source_receipt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "source_receipt_id"
+     ],
+     "target": "ops.command_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_closure_event_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "recall_id"
+    ],
+    [
+     "tenant_id",
+     "source_receipt_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "recall_id",
+    "scope_revision_id",
+    "occurrence_id",
+    "source_receipt_id",
+    "review_id",
+    "closure_digest",
+    "jurisdiction_policy_digest",
+    "evidence_manifest_digest",
+    "closed_at"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "recall_id": "gen_random_uuid()",
+    "scope_revision_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "source_receipt_id": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()",
+    "closure_digest": "repeat('a', 64)",
+    "jurisdiction_policy_digest": "repeat('a', 64)",
+    "evidence_manifest_digest": "repeat('a', 64)",
+    "closed_at": "now()"
+   }
+  },
+  "inv.recall_disposition": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "recall_id",
+    "lot_id",
+    "location_id",
+    "qty",
+    "disposition",
+    "evidence_id"
+   ],
+   "fks": [
+    {
+     "name": "recall_disposition_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_location_id_fkey",
+     "columns": [
+      "tenant_id",
+      "location_id"
+     ],
+     "target": "org.location",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_recall_id_fkey",
+     "columns": [
+      "tenant_id",
+      "recall_id"
+     ],
+     "target": "inv.recall_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "recall_id",
+    "lot_id",
+    "location_id",
+    "qty",
+    "disposition",
+    "evidence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "recall_id": "gen_random_uuid()",
+    "lot_id": "gen_random_uuid()",
+    "location_id": "gen_random_uuid()",
+    "qty": "1",
+    "disposition": "'synthetic'",
+    "evidence_id": "gen_random_uuid()"
+   }
+  },
+  "inv.recall_disposition_event": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "recall_id",
+    "scope_revision_id",
+    "occurrence_id",
+    "receipt_id",
+    "disposition_kind",
+    "stock_member_id",
+    "delivery_member_id",
+    "return_custody_link_id",
+    "movement_id",
+    "qty_base",
+    "base_uom_id",
+    "proof_provenance_id",
+    "review_id",
+    "original_event_id",
+    "evidence_digest"
+   ],
+   "fks": [
+    {
+     "name": "recall_disposition_event_recall_id_fkey",
+     "columns": [
+      "tenant_id",
+      "recall_id"
+     ],
+     "target": "inv.recall_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_event_scope_revision_id_fkey",
+     "columns": [
+      "tenant_id",
+      "scope_revision_id"
+     ],
+     "target": "inv.recall_scope_revision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_event_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_event_receipt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "receipt_id"
+     ],
+     "target": "ops.command_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_event_stock_member_id_fkey",
+     "columns": [
+      "tenant_id",
+      "stock_member_id"
+     ],
+     "target": "inv.recall_affected_stock",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_event_delivery_member_id_fkey",
+     "columns": [
+      "tenant_id",
+      "delivery_member_id"
+     ],
+     "target": "inv.recall_affected_delivery",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_event_movement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "movement_id"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_event_base_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "base_uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_event_proof_provenance_id_fkey",
+     "columns": [
+      "tenant_id",
+      "proof_provenance_id"
+     ],
+     "target": "ops.artifact_provenance",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_event_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_disposition_event_original_event_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_event_id"
+     ],
+     "target": "inv.recall_disposition_event",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "return_custody_link_id",
+     "com.return_line_custody_link"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "recall_id",
+    "scope_revision_id",
+    "occurrence_id",
+    "receipt_id",
+    "disposition_kind",
+    "qty_base",
+    "base_uom_id",
+    "proof_provenance_id",
+    "review_id",
+    "evidence_digest"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "recall_id": "gen_random_uuid()",
+    "scope_revision_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "receipt_id": "gen_random_uuid()",
+    "disposition_kind": "'RECOVERY_ATTEMPT'",
+    "stock_member_id": "gen_random_uuid()",
+    "delivery_member_id": "gen_random_uuid()",
+    "return_custody_link_id": "NULL",
+    "movement_id": "gen_random_uuid()",
+    "qty_base": "1",
+    "base_uom_id": "gen_random_uuid()",
+    "proof_provenance_id": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()",
+    "original_event_id": "gen_random_uuid()",
+    "evidence_digest": "repeat('a', 64)"
+   }
+  },
+  "inv.recall_open_event": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "recall_id",
+    "scope_manifest_digest",
+    "hold_manifest_digest",
+    "trace_complete",
+    "opened_at"
+   ],
+   "fks": [
+    {
+     "name": "recall_open_event_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_open_event_recall_id_fkey",
+     "columns": [
+      "tenant_id",
+      "recall_id"
+     ],
+     "target": "inv.recall_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "recall_id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id",
+     "recall_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "recall_id",
+    "scope_manifest_digest",
+    "hold_manifest_digest",
+    "trace_complete",
+    "opened_at"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "recall_id": "gen_random_uuid()",
+    "scope_manifest_digest": "repeat('a', 64)",
+    "hold_manifest_digest": "repeat('a', 64)",
+    "trace_complete": "true",
+    "opened_at": "now()"
+   }
+  },
+  "inv.recall_trace_edge": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "snapshot_id",
+    "genealogy_edge_id"
+   ],
+   "fks": [
+    {
+     "name": "recall_trace_edge_snapshot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "snapshot_id"
+     ],
+     "target": "inv.recall_trace_snapshot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "recall_trace_edge_genealogy_edge_id_fkey",
+     "columns": [
+      "tenant_id",
+      "genealogy_edge_id"
+     ],
+     "target": "inv.lot_genealogy_edge",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "snapshot_id",
+     "genealogy_edge_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "snapshot_id",
+    "genealogy_edge_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "snapshot_id": "gen_random_uuid()",
+    "genealogy_edge_id": "gen_random_uuid()"
+   }
+  },
+  "inv.serial_count_baseline": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "observation_id",
+    "account_id",
+    "serial_id",
+    "serial_version",
+    "observed",
+    "expected"
+   ],
+   "fks": [
+    {
+     "name": "serial_count_baseline_observation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "observation_id"
+     ],
+     "target": "inv.count_observation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_count_baseline_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_count_baseline_serial_id_fkey",
+     "columns": [
+      "tenant_id",
+      "serial_id"
+     ],
+     "target": "inv.serial",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "observation_id",
+     "serial_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "observation_id",
+    "account_id",
+    "serial_id",
+    "serial_version",
+    "observed",
+    "expected"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "observation_id": "gen_random_uuid()",
+    "account_id": "gen_random_uuid()",
+    "serial_id": "gen_random_uuid()",
+    "serial_version": "0",
+    "observed": "true",
+    "expected": "true"
+   }
+  },
+  "inv.serial_custody_event": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "serial_id",
+    "movement_id",
+    "occurrence_id",
+    "from_account_id",
+    "to_account_id",
+    "original_event_id",
+    "event_kind"
+   ],
+   "fks": [
+    {
+     "name": "serial_custody_event_serial_id_fkey",
+     "columns": [
+      "tenant_id",
+      "serial_id"
+     ],
+     "target": "inv.serial",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_custody_event_movement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "movement_id"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_custody_event_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_custody_event_from_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "from_account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_custody_event_to_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "to_account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_custody_event_original_event_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_event_id"
+     ],
+     "target": "inv.serial_custody_event",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "movement_id",
+     "serial_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "serial_id",
+    "movement_id",
+    "occurrence_id",
+    "event_kind"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "serial_id": "gen_random_uuid()",
+    "movement_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "from_account_id": "gen_random_uuid()",
+    "to_account_id": "gen_random_uuid()",
+    "original_event_id": "gen_random_uuid()",
+    "event_kind": "'RECEIPT'"
+   }
+  },
+  "inv.serial_reservation_binding": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "reservation_id",
+    "serial_id",
+    "account_id",
+    "state",
+    "occurrence_id"
+   ],
+   "fks": [
+    {
+     "name": "serial_reservation_binding_reservation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "reservation_id"
+     ],
+     "target": "inv.reservation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_reservation_binding_serial_id_fkey",
+     "columns": [
+      "tenant_id",
+      "serial_id"
+     ],
+     "target": "inv.serial",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_reservation_binding_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_reservation_binding_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "reservation_id",
+     "serial_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "reservation_id",
+    "serial_id",
+    "account_id",
+    "state",
+    "occurrence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "reservation_id": "gen_random_uuid()",
+    "serial_id": "gen_random_uuid()",
+    "account_id": "gen_random_uuid()",
+    "state": "'ACTIVE'",
+    "occurrence_id": "gen_random_uuid()"
+   }
+  }
+ },
+ "commands": {
+  "ApproveFEFOException": {
+   "fn": "approve_fefo_exception",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: ApproveFEFOException requires com.customer_order owned by B05, which is not built; re-entry the owning package B05 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "OpenRecall": {
+   "fn": "open_recall",
+   "kind": "MONETARY",
+   "message": "55000:HELD: LOT_BRANCH_HELD: OpenRecall stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "PackStock": {
+   "fn": "pack_stock",
+   "kind": "MONETARY",
+   "message": "55000:HELD: LOT_BRANCH_HELD: PackStock stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "PlaceQualityHold": {
+   "fn": "place_quality_hold",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: LOT_BRANCH_HELD: PlaceQualityHold stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "RecordInspection": {
+   "fn": "record_inspection",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: LOT_BRANCH_HELD: RecordInspection stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "ReleaseQuality": {
+   "fn": "release_quality",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: LOT_BRANCH_HELD: ReleaseQuality stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "PrepareRecallTraceSnapshot": {
+   "fn": "prepare_recall_trace_snapshot",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: LOT_BRANCH_HELD: PrepareRecallTraceSnapshot stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "TraceLotGenealogy": {
+   "fn": "trace_lot_genealogy",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: LOT_BRANCH_HELD: TraceLotGenealogy stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "ValidateMaterialCompatibility": {
+   "fn": "validate_material_compatibility",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: LOT_BRANCH_HELD: ValidateMaterialCompatibility stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  }
+ },
+ "no_route": {
+  "RecordRecallDisposition": {
+   "fn": "record_recall_disposition",
+   "reason": "HELD: HELD_CONTRACT_NO_ROUTE: RecordRecallDisposition is a Master held contract (HELD_NO_ROUTE_OR_GRANT_ADMISSION) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row; re-entry its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
+  },
+  "CloseRecall": {
+   "fn": "close_recall",
+   "reason": "HELD: HELD_CONTRACT_NO_ROUTE: CloseRecall is a Master held contract (HELD_NO_ROUTE_OR_GRANT_ADMISSION) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row; re-entry its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
+  },
+  "ExtendRecallScope": {
+   "fn": "extend_recall_scope",
+   "reason": "HELD: HELD_CONTRACT_NO_ROUTE: ExtendRecallScope is a Master held contract (HELD_NO_ROUTE_OR_GRANT_ADMISSION) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row; re-entry its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
+  }
+ },
+ "schemas_created": [],
+ "fk_count": 148
+}

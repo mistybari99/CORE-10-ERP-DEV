@@ -1,0 +1,125 @@
+// B04 storage-slice suite (D-19, D-24): checks a real PostgreSQL database against the generated slice spec b04/design/<slice>.json, which
+// gen_storage.py derives from the locked Master table / command designs. SYNTHETIC data only, a throwaway database.
+//   T-01  structure, per table: FORCE RLS, append-only, no client / PUBLIC / definer write, no write policy; <t>_unadmitted CHECK (false);
+//         exact Master columns in order and NOT NULL set; every unique key; every FK by name, validated, to its exact target, led by an index;
+//         closed links CHECK (col IS NULL): forward optional with no FK, C029 lot / C032 variant with the Master FK kept; required forward
+//         columns NOT NULL with no FK;
+//         new schemas give the app role no USAGE.
+//   T-02  no writer: no function inserts, updates or deletes any table of the slice.
+//   T-03  every command of the slice HELD 55000 before authority with its exact reason and re-entry; unbound 42501; malformed 23514;
+//         K-1 row (kind, handler, migration, HELD); no K-5 row. A Master held contract under 07E35R DENY_NO_BUILD (MC04 combined
+//         ruling 2026-12-11 A5) has no route at all: no function of its name in any schema, no K-1 row, no K-5 row.
+//   T-04  direct writes: app role 42501; owner UPDATE / DELETE / TRUNCATE refused; owner INSERT of a valid row refused by the physical hold.
+//   T-05  check preview (acceptance:false, D-14): in ONE rolled-back transaction, with ONLY the *_unadmitted CHECKs of the slice dropped and
+//         session_replication_role = replica (FK and history triggers off; every CHECK, key and NOT NULL still on), the Master sample row of
+//         every table is accepted, and each named invariant CHECK refuses its own violating row. Nothing survives; every hold is back.
+import {readFileSync} from 'node:fs';
+import {harness,uuid,refusal,UNBOUND} from './lib-b04.mjs';
+
+export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null}={}){
+  const spec=JSON.parse(readFileSync(new URL(`../b04/design/${slice}.json`,import.meta.url),'utf8'));
+  const H=await harness('b04'+slice.toLowerCase(),['clerk','other']);
+  const {admin,w,S,key,as,unbound,census,delta,nw,test,setup,finish}=H;
+  const empty=c=>Object.keys(c).length===0;
+  const TABLES=Object.keys(spec.tables);
+  const worlds=await setup({a:['clerk'],b:['other']});
+  const A=worlds.a;
+  for(const c of Object.keys(spec.commands))await A.grant('clerk',c);
+
+  await test('T-01',async(o,ok)=>{
+    for(const s of spec.schemas_created){const [x]=await admin`SELECT to_regnamespace(${s}) IS NOT NULL AS e, has_schema_privilege('c10_app_writer',${s},'USAGE') AS app`;
+      ok(x.e&&!x.app,`schema ${s}: exists, no app USAGE`);}
+    for(const t of TABLES){const ts=spec.tables[t],n=t.split('.')[1];const r={};o[t]=r;
+      const [x]=await admin`SELECT c.relrowsecurity AND c.relforcerowsecurity AS rls,
+          EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=c.oid AND NOT g.tgisinternal AND (g.tgtype&1)=0 AND (g.tgtype&56)=56 AND g.tgfoid='iam.reject_identity_retarget'::regproc) AS append_only,
+          has_table_privilege('c10_app_writer',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') OR has_table_privilege('c10_app_reader',c.oid,'SELECT') AS client,
+          EXISTS(SELECT FROM aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a WHERE a.grantee=0) AS public_acl,
+          has_table_privilege('c10_definer',c.oid,'INSERT,UPDATE,DELETE') AS definer_write,
+          (SELECT count(*)::int FROM pg_policies p WHERE p.schemaname=split_part(${t},'.',1) AND p.tablename=c.relname AND p.cmd<>'SELECT') AS write_policies,
+          (SELECT string_agg(attname,',' ORDER BY attnum) FROM pg_attribute WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped) AS cols,
+          (SELECT string_agg(attname,',' ORDER BY attname) FROM pg_attribute WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped AND attnotnull) AS nn
+        FROM pg_class c WHERE c.oid=to_regclass(${t})`;
+      if(!x){ok(false,t+': exists');continue;}
+      ok(x.rls&&x.append_only&&!x.client&&!x.public_acl&&!x.definer_write&&x.write_policies===0,t+': FORCE RLS, append-only, no client / PUBLIC / definer write');
+      ok(x.cols===ts.columns.join(','),t+': exact Master columns');
+      ok(x.nn===[...new Set([...ts.not_null,'id'])].sort().join(','),t+': exact NOT NULL set');
+      const defs=Object.fromEntries((await admin`SELECT conname, pg_get_constraintdef(oid) d, convalidated v, contype FROM pg_constraint WHERE conrelid=to_regclass(${t})`).map(r=>[r.conname,r]));
+      ok(defs[n+'_unadmitted']?.d==='CHECK (false)',t+': '+n+'_unadmitted CHECK (false)');
+      const uq=Object.values(defs).filter(d=>d.contype==='u').map(d=>d.d.replace(/^UNIQUE (NULLS NOT DISTINCT )?\(|\)$/g,''));
+      for(const k of ts.uniques)ok(uq.includes(k.join(', ')),t+': unique ('+k.join(', ')+')');
+      for(const f of ts.fks){const d=defs[f.name];
+        ok(d&&d.v&&d.d===`FOREIGN KEY (${f.columns.join(', ')}) REFERENCES ${f.target}(${f.target_columns.join(', ')}) ON DELETE RESTRICT`,t+': FK '+f.name+' validated to '+f.target);}
+      const fkn=Object.values(defs).filter(d=>d.contype==='f').length;r.fks=fkn;
+      ok(fkn===ts.fks.length+(ts.columns.includes('tenant_id')?1:0),t+': no FK beyond the spec');
+      for(const [c,why] of ts.closed_links){const has=Object.values(defs).some(d=>d.d===`CHECK ((${c} IS NULL))`);
+        const fk=Object.values(defs).some(d=>d.contype==='f'&&d.d.startsWith(`FOREIGN KEY (tenant_id, ${c})`));
+        // a forward link (target in a later package) has no FK; a C029 / C032 hold keeps the Master FK to its existing HELD target
+        ok(has&&(why.startsWith('C0')?fk:!fk),t+': '+c+' closed, NULL only ('+why+(why.startsWith('C0')?', Master FK kept':', no FK')+')');}
+      for(const [c,tg] of ts.forward_required){const fk=Object.values(defs).some(d=>d.contype==='f'&&d.d.includes(c));
+        ok(ts.not_null.includes(c)&&!fk,t+': '+c+' -> '+tg+' required forward link: NOT NULL kept, no FK (table HELD, Q-4)');}
+      for(const k of Object.keys(ts.extra?.checks??{})){const d=Object.entries(defs).find(([nm])=>nm.endsWith('_'+k)||nm===n+'_'+k);ok(!!d,t+': invariant CHECK '+k);}
+    }
+    o.unindexed_fks=(await admin`SELECT c.conrelid::regclass::text||':'||c.conname AS fk FROM pg_constraint c
+      WHERE c.conrelid = ANY(${TABLES}::regclass[]) AND c.contype='f' AND NOT EXISTS (SELECT FROM pg_index i WHERE i.indrelid=c.conrelid
+        AND (i.indkey::int2[])[0:array_length(c.conkey,1)-1]=c.conkey) ORDER BY 1`).map(r=>r.fk);
+    ok(o.unindexed_fks.length===0,'every FK of the slice is led by an index');
+  });
+
+  await test('T-02',async(o,ok)=>{
+    const names=TABLES.map(t=>t.split('.')[1]).join('|');
+    o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?(inv|pay|pur|tre|fin)"?\\s*\\.\\s*"?('+names+')\\M'} ORDER BY 1`).map(r=>r.f);
+    ok(o.writers.length===0,'nothing writes the slice tables');
+  });
+
+  await test('T-03',async(o,ok)=>{
+    for(const [cmd,c] of Object.entries(spec.commands)){
+      const req={probe:uuid()},call=(who,conn)=>conn(tx=>tx`SELECT * FROM ${tx.unsafe('api.'+c.fn)}(${S(who)},${A.T}::uuid,${tx.json(req)},${key(c.fn)})`);
+      const x=await nw(()=>call('clerk',f=>as('clerk',f)));o[cmd]=x.out;ok(x.out===c.message&&empty(x.changed),cmd+': HELD, exact reason, nothing written');
+      const y=await nw(()=>call('other',f=>as('other',f)));ok(y.out===c.message&&empty(y.changed),cmd+': HELD before authority');
+      const z=await nw(()=>call('clerk',unbound));ok(z.out===UNBOUND&&empty(z.changed),cmd+': unbound 42501');
+      const bad=await nw(()=>as('clerk',tx=>tx`SELECT * FROM ${tx.unsafe('api.'+c.fn)}(${S('clerk')},${A.T}::uuid,${tx.json('x')},${key(c.fn)})`));
+      ok(bad.out===`23514:${c.fn}_request_invalid`&&empty(bad.changed),cmd+': malformed 23514');
+      const [g]=await admin`SELECT subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action WHERE action_key=${cmd}`;
+      ok(g&&g.subject_kind===c.kind&&g.handler===c.fn&&g.handler_migration===spec.migration&&g.state==='HELD'&&!g.first_owner_default,cmd+': K-1 '+c.kind+' HELD at '+spec.migration);
+      const [k5]=await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE action_key=${cmd}`;ok(k5.n===0,cmd+': no K-5 row');}
+    for(const [cmd,c] of Object.entries(spec.no_route??{})){
+      const [x]=await admin`SELECT (SELECT count(*)::int FROM pg_proc WHERE proname=${c.fn}) fns,
+        (SELECT count(*)::int FROM iam.grantable_action WHERE action_key=${cmd}) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE action_key=${cmd}) k5`;
+      o['no_route:'+cmd]=x;ok(x.fns===0&&x.k1===0&&x.k5===0,cmd+': held contract, no route, no K-1, no K-5 (A5)');}
+  });
+
+  const row=(t,over={})=>{const id=uuid(),s={...spec.tables[t].sample,...(spec.tables[t].extra?.valid??{}),...over};
+    const cols=Object.keys(s);return `INSERT INTO ${t} (${cols.join(',')}) VALUES (${cols.map(c=>String(s[c]).replaceAll('$id',`'${id}'::uuid`)).join(',')})`;};
+  await test('T-04',async(o,ok)=>{
+    for(const t of TABLES){const n=t.split('.')[1];
+      const r=await refusal(()=>w`INSERT INTO ${w.unsafe(t)} (id) VALUES (${uuid()})`);ok(r.startsWith('42501:'),t+': app role 42501');
+      const u=await refusal(()=>admin`UPDATE ${admin.unsafe(t)} SET id=id`),d=await refusal(()=>admin`DELETE FROM ${admin.unsafe(t)}`);
+      const tr=await refusal(()=>admin`TRUNCATE ${admin.unsafe(t)}`);
+      ok(u===`23514:${n} identity is immutable`&&d===u&&(tr===u||tr==='0A000:cannot truncate a table referenced in a foreign key constraint'),t+': update / delete / truncate refused');
+      const x=await nw(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(row(t));}));
+      o[t]=x.out;ok(x.out.startsWith('23514:')&&x.out.includes(n+'_unadmitted')&&empty(x.changed),t+': owner insert of a valid row refused by the physical hold');}
+  });
+
+  await test('T-05',async(o,ok)=>{
+    o.acceptance=false;const before=await census();const ROLL=new Error('rollback');const r={};
+    const probe=async(tx,sql)=>{await tx`SAVEPOINT p`;try{await tx.unsafe(sql);await tx`RELEASE SAVEPOINT p`;return 'OK';}
+      catch(e){await tx`ROLLBACK TO SAVEPOINT p`;return e?.code?`${e.code}:${e.message}`:String(e?.message??e);}};
+    try{await admin.begin(async tx=>{
+      for(const t of TABLES)await tx.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_unadmitted`);
+      await tx`SET LOCAL session_replication_role=replica`;
+      for(const t of TABLES){r[t+':sample']=await probe(tx,row(t));
+        for(const [k,over] of Object.entries(spec.tables[t].extra?.bad??{}))r[t+':'+k]=await probe(tx,row(t,over));}
+      throw ROLL;});}catch(e){if(e!==ROLL)throw e;}
+    o.r=r;
+    for(const t of TABLES){const n=t.split('.')[1];ok(r[t+':sample']==='OK',t+': Master sample row accepted (got '+r[t+':sample']+')');
+      for(const k of Object.keys(spec.tables[t].extra?.bad??{}))ok(r[t+':'+k]?.startsWith('23514:')&&r[t+':'+k].includes(`"${n}_${k}"`),t+': '+k+' refuses its violating row (got '+r[t+':'+k]+')');}
+    const after=await census();o.changed=delta(before,after);ok(empty(o.changed),'nothing survives the preview');
+    const [c]=await admin`SELECT count(*)::int n FROM pg_constraint WHERE conrelid = ANY(${TABLES}::regclass[]) AND conname LIKE '%\_unadmitted'`;
+    ok(c.n===TABLES.length,'every hold is back after the rollback');
+  });
+
+  if(extraTests)await extraTests(H,spec,{A,worlds});
+  for(const [id,why,reentry] of notRun)H.notRun(id,why,reentry);
+  await finish(receiptKey);
+}

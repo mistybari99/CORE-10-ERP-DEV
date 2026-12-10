@@ -34,7 +34,7 @@
    },
    "restore": {
 -   "fk_unvalidated_over_total": "0/679",
-+   "fk_unvalidated_over_total": "0/702",
++   "fk_unvalidated_over_total": "0/703",
     "history_immutable_after_restore": "refused",
     "owner_acl_policy_census_equal": true,
     "platform_resume_after_restore": "42501:platform_authority_not_current",

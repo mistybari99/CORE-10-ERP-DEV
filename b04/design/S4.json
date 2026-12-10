@@ -1,0 +1,879 @@
+{
+ "slice": "S4",
+ "migration": "068",
+ "tables": {
+  "inv.stock_lot": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "item_id",
+    "variant_id",
+    "lot_code",
+    "expiry_date",
+    "manufactured_at",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "stock_lot_item_id_fkey",
+     "columns": [
+      "tenant_id",
+      "item_id"
+     ],
+     "target": "mdm.item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "stock_lot_variant_id_fkey",
+     "columns": [
+      "tenant_id",
+      "variant_id"
+     ],
+     "target": "mdm.item_variant",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "variant_id",
+     "C032 variant NULL-only"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "item_id",
+     "lot_code"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "item_id",
+    "lot_code",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "item_id": "gen_random_uuid()",
+    "variant_id": "NULL",
+    "lot_code": "'synthetic'",
+    "expiry_date": "current_date",
+    "manufactured_at": "now()",
+    "state": "'synthetic'"
+   }
+  },
+  "inv.stock_account": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "location_id",
+    "title_entity_id",
+    "external_owner_party_id",
+    "item_id",
+    "lot_id",
+    "status",
+    "custodian_ref",
+    "custodian_ref_kind",
+    "variant_id"
+   ],
+   "fks": [
+    {
+     "name": "stock_account_location_id_fkey",
+     "columns": [
+      "tenant_id",
+      "location_id"
+     ],
+     "target": "org.location",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "stock_account_title_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "title_entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "stock_account_external_owner_party_id_fkey",
+     "columns": [
+      "tenant_id",
+      "external_owner_party_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "stock_account_item_id_fkey",
+     "columns": [
+      "tenant_id",
+      "item_id"
+     ],
+     "target": "mdm.item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "stock_account_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "stock_account_variant_id_fkey",
+     "columns": [
+      "tenant_id",
+      "variant_id"
+     ],
+     "target": "mdm.item_variant",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "lot_id",
+     "C029 lot NULL-only"
+    ],
+    [
+     "variant_id",
+     "C032 variant NULL-only"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "location_id",
+     "title_entity_id",
+     "external_owner_party_id",
+     "item_id",
+     "variant_id",
+     "lot_id",
+     "status",
+     "custodian_ref_kind",
+     "custodian_ref"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "location_id",
+    "item_id",
+    "status",
+    "custodian_ref",
+    "custodian_ref_kind"
+   ],
+   "extra": {
+    "checks": {
+     "one_owner": "num_nonnulls(title_entity_id, external_owner_party_id) = 1"
+    },
+    "valid": {
+     "title_entity_id": "gen_random_uuid()",
+     "external_owner_party_id": "NULL"
+    },
+    "bad": {
+     "one_owner": {
+      "external_owner_party_id": "gen_random_uuid()"
+     }
+    }
+   },
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "location_id": "gen_random_uuid()",
+    "title_entity_id": "gen_random_uuid()",
+    "external_owner_party_id": "gen_random_uuid()",
+    "item_id": "gen_random_uuid()",
+    "lot_id": "NULL",
+    "status": "'synthetic'",
+    "custodian_ref": "gen_random_uuid()",
+    "custodian_ref_kind": "'iam.principal'",
+    "variant_id": "NULL"
+   }
+  },
+  "inv.custody_record": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "account_id",
+    "custodian_ref",
+    "occurrence_id",
+    "qty",
+    "received_at",
+    "released_at",
+    "state",
+    "custodian_ref_kind"
+   ],
+   "fks": [
+    {
+     "name": "custody_record_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "custody_record_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id",
+     "account_id",
+     "custodian_ref"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "account_id",
+    "custodian_ref",
+    "occurrence_id",
+    "qty",
+    "received_at",
+    "state",
+    "custodian_ref_kind"
+   ],
+   "extra": {
+    "checks": {
+     "qty_positive": "qty > 0",
+     "release_after_receipt": "released_at IS NULL OR released_at >= received_at"
+    },
+    "valid": {
+     "qty": "1",
+     "released_at": "NULL"
+    },
+    "bad": {
+     "qty_positive": {
+      "qty": "0"
+     },
+     "release_after_receipt": {
+      "released_at": "now() - interval '1 day'"
+     }
+    }
+   },
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "account_id": "gen_random_uuid()",
+    "custodian_ref": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "qty": "1",
+    "received_at": "now()",
+    "released_at": "now()",
+    "state": "'synthetic'",
+    "custodian_ref_kind": "'iam.principal'"
+   }
+  },
+  "inv.movement": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "occurrence_id",
+    "movement_slot",
+    "from_account_id",
+    "to_account_id",
+    "qty",
+    "uom_id",
+    "original_movement_id",
+    "occurred_at"
+   ],
+   "fks": [
+    {
+     "name": "movement_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "movement_from_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "from_account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "movement_to_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "to_account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "movement_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "movement_original_movement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_movement_id"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id",
+     "movement_slot"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "occurrence_id",
+    "movement_slot",
+    "qty",
+    "uom_id",
+    "occurred_at"
+   ],
+   "extra": {
+    "checks": {
+     "qty_positive": "qty > 0",
+     "one_endpoint": "num_nonnulls(from_account_id, to_account_id) >= 1",
+     "endpoints_differ": "from_account_id IS NULL OR to_account_id IS NULL OR from_account_id <> to_account_id",
+     "not_own_reversal": "original_movement_id IS NULL OR original_movement_id <> id"
+    },
+    "valid": {
+     "qty": "1",
+     "from_account_id": "gen_random_uuid()",
+     "to_account_id": "NULL",
+     "original_movement_id": "NULL"
+    },
+    "bad": {
+     "qty_positive": {
+      "qty": "0"
+     },
+     "one_endpoint": {
+      "from_account_id": "NULL"
+     },
+     "endpoints_differ": {
+      "from_account_id": "'00000000-0000-4000-8000-000000000001'",
+      "to_account_id": "'00000000-0000-4000-8000-000000000001'"
+     },
+     "not_own_reversal": {
+      "original_movement_id": "$id"
+     }
+    }
+   },
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "occurrence_id": "gen_random_uuid()",
+    "movement_slot": "'synthetic'",
+    "from_account_id": "gen_random_uuid()",
+    "to_account_id": "gen_random_uuid()",
+    "qty": "1",
+    "uom_id": "gen_random_uuid()",
+    "original_movement_id": "gen_random_uuid()",
+    "occurred_at": "now()"
+   }
+  },
+  "inv.movement_reversal": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "movement_id",
+    "reason",
+    "evidence_id",
+    "review_id"
+   ],
+   "fks": [
+    {
+     "name": "movement_reversal_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "movement_reversal_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "movement_reversal_movement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "movement_id"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "movement_reversal_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "movement_id",
+    "reason",
+    "evidence_id",
+    "review_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "movement_id": "gen_random_uuid()",
+    "reason": "'synthetic'",
+    "evidence_id": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()"
+   }
+  },
+  "inv.reservation": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "account_id",
+    "purpose_ref",
+    "qty",
+    "expires_at",
+    "state",
+    "purpose_ref_kind"
+   ],
+   "fks": [
+    {
+     "name": "reservation_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "purpose_ref",
+     "account_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "account_id",
+    "purpose_ref",
+    "qty",
+    "state",
+    "purpose_ref_kind"
+   ],
+   "extra": {
+    "checks": {
+     "qty_positive": "qty > 0"
+    },
+    "valid": {
+     "qty": "1"
+    },
+    "bad": {
+     "qty_positive": {
+      "qty": "0"
+     }
+    }
+   },
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "account_id": "gen_random_uuid()",
+    "purpose_ref": "gen_random_uuid()",
+    "qty": "1",
+    "expires_at": "now()",
+    "state": "'synthetic'",
+    "purpose_ref_kind": "'pur.purchase_request'"
+   }
+  },
+  "inv.reservation_event": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "source_line_key",
+    "event_ordinal",
+    "event_at",
+    "previous_event_id",
+    "reservation_id",
+    "account_id",
+    "event_kind",
+    "qty",
+    "before_remaining",
+    "after_remaining",
+    "movement_id"
+   ],
+   "fks": [
+    {
+     "name": "reservation_event_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "reservation_event_reservation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "reservation_id"
+     ],
+     "target": "inv.reservation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "reservation_event_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "reservation_event_movement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "movement_id"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "reservation_event_previous_event_id_fkey",
+     "columns": [
+      "tenant_id",
+      "previous_event_id"
+     ],
+     "target": "inv.reservation_event",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id",
+     "source_line_key",
+     "reservation_id",
+     "event_ordinal"
+    ],
+    [
+     "tenant_id",
+     "reservation_id",
+     "event_ordinal"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "source_line_key",
+    "event_ordinal",
+    "event_at",
+    "reservation_id",
+    "account_id",
+    "event_kind",
+    "qty",
+    "before_remaining",
+    "after_remaining"
+   ],
+   "extra": {
+    "checks": {
+     "qty_positive": "qty > 0",
+     "first_is_reserve": "event_ordinal <> 0 OR (event_kind = 'RESERVE' AND previous_event_id IS NULL AND before_remaining = 0 AND after_remaining = qty)",
+     "later_reduces": "event_ordinal = 0 OR (event_ordinal > 0 AND previous_event_id IS NOT NULL AND event_kind <> 'RESERVE' AND qty <= before_remaining AND after_remaining = before_remaining - qty)",
+     "movement_only_on_consume": "(event_kind = 'CONSUME') = (movement_id IS NOT NULL)"
+    },
+    "valid": {
+     "event_ordinal": "0",
+     "event_kind": "'RESERVE'",
+     "previous_event_id": "NULL",
+     "qty": "5",
+     "before_remaining": "0",
+     "after_remaining": "5",
+     "movement_id": "NULL"
+    },
+    "bad": {
+     "qty_positive": {
+      "qty": "0",
+      "after_remaining": "0"
+     },
+     "first_is_reserve": {
+      "event_kind": "'RELEASE'"
+     },
+     "later_reduces": {
+      "event_ordinal": "1",
+      "event_kind": "'RELEASE'",
+      "previous_event_id": "gen_random_uuid()",
+      "qty": "2",
+      "before_remaining": "5",
+      "after_remaining": "4"
+     },
+     "movement_only_on_consume": {
+      "movement_id": "gen_random_uuid()"
+     }
+    }
+   },
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "source_line_key": "'synthetic'",
+    "event_ordinal": "0",
+    "event_at": "now()",
+    "previous_event_id": "gen_random_uuid()",
+    "reservation_id": "gen_random_uuid()",
+    "account_id": "gen_random_uuid()",
+    "event_kind": "'RESERVE'",
+    "qty": "1",
+    "before_remaining": "1",
+    "after_remaining": "1",
+    "movement_id": "gen_random_uuid()"
+   }
+  }
+ },
+ "commands": {
+  "ReserveStock": {
+   "fn": "reserve_stock",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: STOCK_SOURCE_NOT_ADMITTED: ReserveStock moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058; re-entry the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "ReleaseReservation": {
+   "fn": "release_reservation",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: STOCK_SOURCE_NOT_ADMITTED: ReleaseReservation moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058; re-entry the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "ReverseStockMovement": {
+   "fn": "reverse_stock_movement",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: STOCK_SOURCE_NOT_ADMITTED: ReverseStockMovement moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058; re-entry the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "RecordDisposition": {
+   "fn": "record_disposition",
+   "kind": "MONETARY",
+   "message": "55000:HELD: LOT_BRANCH_HELD: RecordDisposition stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  }
+ },
+ "no_route": {},
+ "schemas_created": [
+  "inv"
+ ],
+ "fk_count": 32
+}

@@ -24,8 +24,8 @@
     "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
    },
    "restore": {
--   "fk_unvalidated_over_total": "0/711",
-+   "fk_unvalidated_over_total": "0/719",
+-   "fk_unvalidated_over_total": "0/712",
++   "fk_unvalidated_over_total": "0/720",
     "history_immutable_after_restore": "refused",
     "owner_acl_policy_census_equal": true,
     "platform_resume_after_restore": "42501:platform_authority_not_current",

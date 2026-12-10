@@ -1,0 +1,915 @@
+{
+ "extra": {
+  "inv.stock_account": {
+   "checks": {
+    "one_owner": "num_nonnulls(title_entity_id, external_owner_party_id) = 1"
+   },
+   "valid": {
+    "title_entity_id": "gen_random_uuid()",
+    "external_owner_party_id": "NULL"
+   },
+   "bad": {
+    "one_owner": {
+     "external_owner_party_id": "gen_random_uuid()"
+    }
+   }
+  },
+  "inv.custody_record": {
+   "checks": {
+    "qty_positive": "qty > 0",
+    "release_after_receipt": "released_at IS NULL OR released_at >= received_at"
+   },
+   "valid": {
+    "qty": "1",
+    "released_at": "NULL"
+   },
+   "bad": {
+    "qty_positive": {
+     "qty": "0"
+    },
+    "release_after_receipt": {
+     "released_at": "now() - interval '1 day'"
+    }
+   }
+  },
+  "inv.movement": {
+   "checks": {
+    "qty_positive": "qty > 0",
+    "one_endpoint": "num_nonnulls(from_account_id, to_account_id) >= 1",
+    "endpoints_differ": "from_account_id IS NULL OR to_account_id IS NULL OR from_account_id <> to_account_id",
+    "not_own_reversal": "original_movement_id IS NULL OR original_movement_id <> id"
+   },
+   "valid": {
+    "qty": "1",
+    "from_account_id": "gen_random_uuid()",
+    "to_account_id": "NULL",
+    "original_movement_id": "NULL"
+   },
+   "bad": {
+    "qty_positive": {
+     "qty": "0"
+    },
+    "one_endpoint": {
+     "from_account_id": "NULL"
+    },
+    "endpoints_differ": {
+     "from_account_id": "'00000000-0000-4000-8000-000000000001'",
+     "to_account_id": "'00000000-0000-4000-8000-000000000001'"
+    },
+    "not_own_reversal": {
+     "original_movement_id": "$id"
+    }
+   }
+  },
+  "inv.reservation": {
+   "checks": {
+    "qty_positive": "qty > 0"
+   },
+   "valid": {
+    "qty": "1"
+   },
+   "bad": {
+    "qty_positive": {
+     "qty": "0"
+    }
+   }
+  },
+  "inv.reservation_event": {
+   "checks": {
+    "qty_positive": "qty > 0",
+    "first_is_reserve": "event_ordinal <> 0 OR (event_kind = 'RESERVE' AND previous_event_id IS NULL AND before_remaining = 0 AND after_remaining = qty)",
+    "later_reduces": "event_ordinal = 0 OR (event_ordinal > 0 AND previous_event_id IS NOT NULL AND event_kind <> 'RESERVE' AND qty <= before_remaining AND after_remaining = before_remaining - qty)",
+    "movement_only_on_consume": "(event_kind = 'CONSUME') = (movement_id IS NOT NULL)"
+   },
+   "valid": {
+    "event_ordinal": "0",
+    "event_kind": "'RESERVE'",
+    "previous_event_id": "NULL",
+    "qty": "5",
+    "before_remaining": "0",
+    "after_remaining": "5",
+    "movement_id": "NULL"
+   },
+   "bad": {
+    "qty_positive": {
+     "qty": "0",
+     "after_remaining": "0"
+    },
+    "first_is_reserve": {
+     "event_kind": "'RELEASE'"
+    },
+    "later_reduces": {
+     "event_ordinal": "1",
+     "event_kind": "'RELEASE'",
+     "previous_event_id": "gen_random_uuid()",
+     "qty": "2",
+     "before_remaining": "5",
+     "after_remaining": "4"
+    },
+    "movement_only_on_consume": {
+     "movement_id": "gen_random_uuid()"
+    }
+   }
+  }
+ },
+ "moved": {
+  "fin.project_cost_line_basis": "S11",
+  "inv.count_discrepancy": "S6",
+  "inv.lot_receipt_origin": "S7",
+  "inv.serial_receipt_origin": "S7",
+  "inv.serial_supplier_return_link": "S7",
+  "inv.shipment_manifest_member": "S7",
+  "pur.supplier_claim_disposition": "S12",
+  "inv.count_adjustment_line": "S6"
+ },
+ "forward_targets": [
+  "agr.agreement_version",
+  "agr.grower_contract",
+  "agr.marketing_calculation_basis",
+  "agr.marketing_fixed_period_slot",
+  "agr.marketing_source_consumption",
+  "ast.asset",
+  "ast.asset_retirement",
+  "cmp.tax_rule_version",
+  "com.check_allocation_slice",
+  "com.customer_order",
+  "com.customer_remedy",
+  "com.delivery_line",
+  "com.guest_check",
+  "com.return_case",
+  "com.return_line_custody_link",
+  "hr.pay_run",
+  "hr.worker",
+  "int.provider_connection",
+  "job.boq_line",
+  "job.budget",
+  "job.project",
+  "sim.forecast_version"
+ ],
+ "built_b04": [
+  "fin.account",
+  "fin.account_plan",
+  "fin.close_snapshot",
+  "fin.fiscal_period",
+  "fin.fx_rate_version",
+  "fin.journal",
+  "fin.journal_line",
+  "fin.open_item",
+  "fin.open_item_allocation",
+  "fin.period_reopen"
+ ],
+ "table_hold": {},
+ "slices": {
+  "S4": {
+   "tables": [
+    "inv.stock_lot",
+    "inv.stock_account",
+    "inv.custody_record",
+    "inv.movement",
+    "inv.movement_reversal",
+    "inv.reservation",
+    "inv.reservation_event"
+   ],
+   "commands": [
+    "ReserveStock",
+    "ReleaseReservation",
+    "ReverseStockMovement",
+    "RecordDisposition"
+   ],
+   "hold": "no stock movement producer is admitted; lots C029"
+  },
+  "S5": {
+   "tables": [
+    "inv.bin_move",
+    "inv.count_session",
+    "inv.count_adjustment",
+    "inv.count_observation",
+    "inv.stock_issue",
+    "inv.transfer",
+    "inv.transfer_line"
+   ],
+   "commands": [
+    "ApproveCountAdjustment",
+    "ConfirmReceipt",
+    "DispatchStock",
+    "IssueStock",
+    "MoveStockWithinSite",
+    "RecordCount"
+   ],
+   "hold": "no stock source; transfer and count writers wait for stock"
+  },
+  "S6": {
+   "tables": [
+    "inv.serial_count_snapshot",
+    "inv.serial",
+    "inv.count_discrepancy",
+    "inv.count_adjustment_line",
+    "inv.fefo_exception",
+    "inv.lot_genealogy_edge",
+    "inv.pack_unit",
+    "inv.pack_input_line",
+    "inv.pack_residual_line",
+    "inv.quality_inspection",
+    "inv.recall_case",
+    "inv.quality_hold",
+    "inv.quality_inspection_review",
+    "inv.quality_sample_observation",
+    "inv.recall_trace_snapshot",
+    "inv.recall_scope_revision",
+    "inv.recall_trace_lot",
+    "inv.recall_affected_delivery",
+    "inv.recall_affected_stock",
+    "inv.recall_closure_event",
+    "inv.recall_disposition",
+    "inv.recall_disposition_event",
+    "inv.recall_open_event",
+    "inv.recall_trace_edge",
+    "inv.serial_count_baseline",
+    "inv.serial_custody_event",
+    "inv.serial_reservation_binding"
+   ],
+   "commands": [
+    "ApproveFEFOException",
+    "OpenRecall",
+    "PackStock",
+    "PlaceQualityHold",
+    "RecordInspection",
+    "RecordRecallDisposition",
+    "ReleaseQuality",
+    "CloseRecall",
+    "ExtendRecallScope",
+    "PrepareRecallTraceSnapshot",
+    "TraceLotGenealogy",
+    "ValidateMaterialCompatibility"
+   ],
+   "hold": "lot branch C029; recall held contracts get no route (A5)"
+  },
+  "S7": {
+   "tables": [
+    "pur.purchase_order",
+    "pur.receipt_evidence",
+    "pur.purchase_line",
+    "pur.receipt_line",
+    "inv.lot_receipt_origin",
+    "inv.serial_receipt_origin",
+    "pur.supplier_return",
+    "pur.supplier_return_line",
+    "inv.serial_supplier_return_link",
+    "pur.trade_shipment",
+    "pur.trade_document",
+    "pur.shipment_manifest_version",
+    "pur.shipment_manifest_package",
+    "inv.shipment_manifest_member",
+    "pur.grower_delivery",
+    "pur.invoice_match",
+    "pur.invoice_match_line",
+    "pur.invoice_receipt_allocation",
+    "pur.noninvoice_credit_basis",
+    "pur.noninvoice_credit_basis_line",
+    "pur.purchase_advance_case",
+    "pur.purchase_close",
+    "pur.purchase_request",
+    "pur.rfq",
+    "pur.shipment_manifest_receipt_lineage",
+    "pur.supplier_credit_note",
+    "pur.supplier_credit_line",
+    "pur.supplier_qualification",
+    "pur.supplier_quote"
+   ],
+   "commands": [
+    "ApproveSupplierQualification",
+    "AuthorizePurchase",
+    "CertifyGrowerDelivery",
+    "ClosePurchaseOrder",
+    "MatchSupplierInvoice",
+    "PublishRFQ",
+    "RecordReceiptEvidence",
+    "RecordSupplierQuote",
+    "RecordTradeDocument",
+    "RegisterTradeShipment",
+    "ResolveAdvance",
+    "ReturnSupplierGoods",
+    "RecognizeSupplierCreditNote",
+    "RecordPurchaseRequest",
+    "RegisterNonInvoiceSupplierCreditBasis"
+   ],
+   "hold": "procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5)"
+  },
+  "S8": {
+   "tables": [
+    "pay.bank_account",
+    "pay.cash_custody",
+    "pay.cash_shift",
+    "pay.payment_attempt",
+    "pay.tender",
+    "pay.clearing_item"
+   ],
+   "commands": [
+    "RecordCashHandover",
+    "RecordCashTender",
+    "RecordManualBankTender",
+    "RecordVerifiedCapture",
+    "ResolveDiversion",
+    "ManageCashShift"
+   ],
+   "hold": "tenders: posting Q-2(i); provider B08; cash custody evidence; no wallet method (C038)"
+  },
+  "S9": {
+   "tables": [
+    "pay.bank_statement",
+    "pay.bank_statement_line",
+    "pay.settlement",
+    "pay.bank_match",
+    "pay.bank_match_allocation",
+    "pay.tender_allocation",
+    "pay.tender_allocation_line",
+    "pay.check_slice_reversal",
+    "pay.payroll_payment",
+    "pay.payroll_payment_reversal",
+    "pay.refund_case",
+    "pay.refund_allocation_binding",
+    "pay.refund_attribution_correction"
+   ],
+   "commands": [
+    "AuthorizeRefund",
+    "ImportBankStatement",
+    "MatchSettlement",
+    "RecordPayrollPayment",
+    "RecordVerifiedRefund",
+    "ReversePayrollPayment",
+    "SplitTender",
+    "MatchBankStatement"
+   ],
+   "hold": "bank evidence C/299; refunds and payroll forward links Q-4"
+  },
+  "S10": {
+   "tables": [
+    "fin.actual_cost_pool",
+    "fin.cost_layer",
+    "fin.cost_allocation_line",
+    "fin.cost_allocation_source_line",
+    "fin.landed_cost_basis",
+    "fin.period_allocation_schedule",
+    "fin.period_allocation_line"
+   ],
+   "commands": [
+    "AllocateCost",
+    "AllocateLandedCost",
+    "ExecutePeriodAllocationSlot",
+    "PublishPeriodAllocationSchedule"
+   ],
+   "hold": "costing posts through the native journal route (Q-2(i)), not admitted"
+  },
+  "S11": {
+   "tables": [
+    "tre.spend_commitment",
+    "tre.budget_envelope",
+    "tre.commitment_event",
+    "tre.commitment_purchase_basis",
+    "fin.project_cost_line_basis",
+    "tre.actual_spend_allocation",
+    "tre.bank_instrument",
+    "tre.spend_attribution_correction",
+    "tre.commitment_restoration_binding",
+    "tre.credit_policy",
+    "tre.restricted_fund",
+    "tre.fund_close",
+    "tre.funding_plan",
+    "tre.liquidity_projection",
+    "tre.reserve_policy"
+   ],
+   "commands": [
+    "ApproveFundingPlan",
+    "AssignRestrictedFund",
+    "CloseRestrictedFund",
+    "PublishCreditPolicy",
+    "RegisterBankInstrument",
+    "ReleaseCommitment",
+    "ReserveHeadroom",
+    "PublishBudget",
+    "ValidateRestrictedSpend"
+   ],
+   "hold": "treasury writers not built; forecast / agreement forward links Q-4"
+  },
+  "S12": {
+   "tables": [
+    "fin.asset_book_version",
+    "fin.asset_depreciation_slot",
+    "fin.asset_source_event_basis",
+    "fin.asset_effect_basis",
+    "fin.certified_source_line",
+    "fin.asset_source_member",
+    "fin.asset_recognition_source_use",
+    "fin.consolidation_perimeter",
+    "fin.consolidated_close",
+    "fin.intercompany_match",
+    "fin.source_attribution_correction",
+    "fin.supplier_claim_recognition_basis",
+    "pur.supplier_claim_disposition",
+    "fin.supplier_claim_recognition_use",
+    "fin.tax_posting"
+   ],
+   "commands": [
+    "DefineConsolidationPerimeter",
+    "GenerateConsolidatedClose",
+    "MatchIntercompany",
+    "RecognizeAssetEffect",
+    "PrepareAssetEffectBasis",
+    "PublishAssetBookVersion"
+   ],
+   "hold": "consolidation WF-GROUP; assets B06; tax B07; posting Q-2(i)"
+  }
+ },
+ "commands": {
+  "ReserveStock": {
+   "kind": "NONMONETARY",
+   "category": "STOCK",
+   "code": "STOCK_SOURCE_NOT_ADMITTED",
+   "why": "ReserveStock moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058",
+   "reentry": "the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "ReleaseReservation": {
+   "kind": "NONMONETARY",
+   "category": "STOCK",
+   "code": "STOCK_SOURCE_NOT_ADMITTED",
+   "why": "ReleaseReservation moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058",
+   "reentry": "the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "ReverseStockMovement": {
+   "kind": "NONMONETARY",
+   "category": "STOCK",
+   "code": "STOCK_SOURCE_NOT_ADMITTED",
+   "why": "ReverseStockMovement moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058",
+   "reentry": "the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "RecordDisposition": {
+   "kind": "MONETARY",
+   "category": "LOT",
+   "code": "LOT_BRANCH_HELD",
+   "why": "RecordDisposition stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL",
+   "reentry": "TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "ApproveCountAdjustment": {
+   "kind": "MONETARY",
+   "category": "STOCK",
+   "code": "STOCK_SOURCE_NOT_ADMITTED",
+   "why": "ApproveCountAdjustment moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058",
+   "reentry": "the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "ConfirmReceipt": {
+   "kind": "MONETARY",
+   "category": "STOCK",
+   "code": "STOCK_SOURCE_NOT_ADMITTED",
+   "why": "ConfirmReceipt moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058",
+   "reentry": "the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "DispatchStock": {
+   "kind": "MONETARY",
+   "category": "STOCK",
+   "code": "STOCK_SOURCE_NOT_ADMITTED",
+   "why": "DispatchStock moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058",
+   "reentry": "the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "IssueStock": {
+   "kind": "MONETARY",
+   "category": "STOCK",
+   "code": "STOCK_SOURCE_NOT_ADMITTED",
+   "why": "IssueStock moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058",
+   "reentry": "the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "MoveStockWithinSite": {
+   "kind": "NONMONETARY",
+   "category": "STOCK",
+   "code": "STOCK_SOURCE_NOT_ADMITTED",
+   "why": "MoveStockWithinSite moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058",
+   "reentry": "the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "RecordCount": {
+   "kind": "NONMONETARY",
+   "category": "EVID",
+   "code": "EVIDENCE_PRODUCER_HELD",
+   "why": "RecordCount requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14)",
+   "reentry": "an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "ApproveFEFOException": {
+   "kind": "NONMONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "ApproveFEFOException requires com.customer_order owned by B05, which is not built",
+   "reentry": "the owning package B05 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "OpenRecall": {
+   "kind": "MONETARY",
+   "category": "LOT",
+   "code": "LOT_BRANCH_HELD",
+   "why": "OpenRecall stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL",
+   "reentry": "TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "PackStock": {
+   "kind": "MONETARY",
+   "category": "LOT",
+   "code": "LOT_BRANCH_HELD",
+   "why": "PackStock stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL",
+   "reentry": "TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "PlaceQualityHold": {
+   "kind": "NONMONETARY",
+   "category": "LOT",
+   "code": "LOT_BRANCH_HELD",
+   "why": "PlaceQualityHold stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL",
+   "reentry": "TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "RecordInspection": {
+   "kind": "NONMONETARY",
+   "category": "LOT",
+   "code": "LOT_BRANCH_HELD",
+   "why": "RecordInspection stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL",
+   "reentry": "TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "RecordRecallDisposition": {
+   "kind": "MONETARY",
+   "category": "NOROUTE",
+   "code": "HELD_CONTRACT_NO_ROUTE",
+   "why": "RecordRecallDisposition is a Master held contract (HELD_NO_ROUTE_OR_GRANT_ADMISSION) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row",
+   "reentry": "its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
+  },
+  "ReleaseQuality": {
+   "kind": "NONMONETARY",
+   "category": "LOT",
+   "code": "LOT_BRANCH_HELD",
+   "why": "ReleaseQuality stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL",
+   "reentry": "TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "CloseRecall": {
+   "kind": "MONETARY",
+   "category": "NOROUTE",
+   "code": "HELD_CONTRACT_NO_ROUTE",
+   "why": "CloseRecall is a Master held contract (HELD_NO_ROUTE_OR_GRANT_ADMISSION) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row",
+   "reentry": "its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
+  },
+  "ExtendRecallScope": {
+   "kind": "MONETARY",
+   "category": "NOROUTE",
+   "code": "HELD_CONTRACT_NO_ROUTE",
+   "why": "ExtendRecallScope is a Master held contract (HELD_NO_ROUTE_OR_GRANT_ADMISSION) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row",
+   "reentry": "its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
+  },
+  "PrepareRecallTraceSnapshot": {
+   "kind": "NONMONETARY",
+   "category": "LOT",
+   "code": "LOT_BRANCH_HELD",
+   "why": "PrepareRecallTraceSnapshot stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL",
+   "reentry": "TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "TraceLotGenealogy": {
+   "kind": "NONMONETARY",
+   "category": "LOT",
+   "code": "LOT_BRANCH_HELD",
+   "why": "TraceLotGenealogy stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL",
+   "reentry": "TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "ValidateMaterialCompatibility": {
+   "kind": "NONMONETARY",
+   "category": "LOT",
+   "code": "LOT_BRANCH_HELD",
+   "why": "ValidateMaterialCompatibility stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL",
+   "reentry": "TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+  },
+  "ApproveSupplierQualification": {
+   "kind": "NONMONETARY",
+   "category": "EVID",
+   "code": "EVIDENCE_PRODUCER_HELD",
+   "why": "ApproveSupplierQualification requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14)",
+   "reentry": "an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "AuthorizePurchase": {
+   "kind": "MONETARY",
+   "category": "NOTBUILT",
+   "code": "B04_NOT_ADMITTED",
+   "why": "AuthorizePurchase has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76)",
+   "reentry": "B04 admission; then the AuthorizePurchase writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
+  },
+  "CertifyGrowerDelivery": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "CertifyGrowerDelivery requires agr.grower_contract owned by B07, which is not built",
+   "reentry": "the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ClosePurchaseOrder": {
+   "kind": "MONETARY",
+   "category": "POST",
+   "code": "POSTING_NOT_ADMITTED",
+   "why": "ClosePurchaseOrder produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted",
+   "reentry": "B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "MatchSupplierInvoice": {
+   "kind": "MONETARY",
+   "category": "POST",
+   "code": "POSTING_NOT_ADMITTED",
+   "why": "MatchSupplierInvoice produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted",
+   "reentry": "B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "PublishRFQ": {
+   "kind": "MONETARY",
+   "category": "NOTBUILT",
+   "code": "B04_NOT_ADMITTED",
+   "why": "PublishRFQ has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76)",
+   "reentry": "B04 admission; then the PublishRFQ writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
+  },
+  "RecordReceiptEvidence": {
+   "kind": "MONETARY",
+   "category": "EVID",
+   "code": "EVIDENCE_PRODUCER_HELD",
+   "why": "RecordReceiptEvidence requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14)",
+   "reentry": "an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "RecordSupplierQuote": {
+   "kind": "MONETARY",
+   "category": "EVID",
+   "code": "EVIDENCE_PRODUCER_HELD",
+   "why": "RecordSupplierQuote requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14)",
+   "reentry": "an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "RecordTradeDocument": {
+   "kind": "NONMONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "RecordTradeDocument requires agr.agreement_version owned by B07, which is not built",
+   "reentry": "the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "RegisterTradeShipment": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "RegisterTradeShipment requires agr.agreement_version owned by B07, which is not built",
+   "reentry": "the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ResolveAdvance": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "ResolveAdvance requires hr.worker owned by B06, which is not built",
+   "reentry": "the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ReturnSupplierGoods": {
+   "kind": "MONETARY",
+   "category": "STOCK",
+   "code": "STOCK_SOURCE_NOT_ADMITTED",
+   "why": "ReturnSupplierGoods moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058",
+   "reentry": "the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "RecognizeSupplierCreditNote": {
+   "kind": "MONETARY",
+   "category": "NOROUTE",
+   "code": "HELD_CONTRACT_NO_ROUTE",
+   "why": "RecognizeSupplierCreditNote is a Master held contract (HELD in the Master) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row",
+   "reentry": "its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
+  },
+  "RecordPurchaseRequest": {
+   "kind": "NONMONETARY",
+   "category": "NOTBUILT",
+   "code": "B04_NOT_ADMITTED",
+   "why": "RecordPurchaseRequest has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76)",
+   "reentry": "B04 admission; then the RecordPurchaseRequest writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
+  },
+  "RegisterNonInvoiceSupplierCreditBasis": {
+   "kind": "MONETARY",
+   "category": "EVID",
+   "code": "EVIDENCE_PRODUCER_HELD",
+   "why": "RegisterNonInvoiceSupplierCreditBasis requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14)",
+   "reentry": "an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "RecordCashHandover": {
+   "kind": "MONETARY",
+   "category": "CASH",
+   "code": "CASH_CUSTODY_NOT_ADMITTED",
+   "why": "RecordCashHandover records cash custody, count or handover and needs a verified cash tender and custodian evidence (C/299 HELD) with FIN cash effects (Q-2(i) native journal route, not admitted)",
+   "reentry": "B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind"
+  },
+  "RecordCashTender": {
+   "kind": "MONETARY",
+   "category": "POST",
+   "code": "POSTING_NOT_ADMITTED",
+   "why": "RecordCashTender produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted",
+   "reentry": "B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "RecordManualBankTender": {
+   "kind": "MONETARY",
+   "category": "POST",
+   "code": "POSTING_NOT_ADMITTED",
+   "why": "RecordManualBankTender produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted",
+   "reentry": "B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "RecordVerifiedCapture": {
+   "kind": "MONETARY",
+   "category": "PROVIDER",
+   "code": "PROVIDER_BRANCH_HELD",
+   "why": "RecordVerifiedCapture needs a verified provider message or connection (int.provider_connection, B08)",
+   "reentry": "B08 provider connection admission"
+  },
+  "ResolveDiversion": {
+   "kind": "MONETARY",
+   "category": "CASH",
+   "code": "CASH_CUSTODY_NOT_ADMITTED",
+   "why": "ResolveDiversion records cash custody, count or handover and needs a verified cash tender and custodian evidence (C/299 HELD) with FIN cash effects (Q-2(i) native journal route, not admitted)",
+   "reentry": "B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind"
+  },
+  "ManageCashShift": {
+   "kind": "MONETARY",
+   "category": "CASH",
+   "code": "CASH_CUSTODY_NOT_ADMITTED",
+   "why": "ManageCashShift records cash custody, count or handover and needs a verified cash tender and custodian evidence (C/299 HELD) with FIN cash effects (Q-2(i) native journal route, not admitted)",
+   "reentry": "B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind"
+  },
+  "AuthorizeRefund": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "AuthorizeRefund requires com.return_case owned by B05, which is not built",
+   "reentry": "the owning package B05 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ImportBankStatement": {
+   "kind": "NONMONETARY",
+   "category": "EVID",
+   "code": "EVIDENCE_PRODUCER_HELD",
+   "why": "ImportBankStatement requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14)",
+   "reentry": "an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "MatchSettlement": {
+   "kind": "MONETARY",
+   "category": "TENDER",
+   "code": "TENDER_NOT_ADMITTED",
+   "why": "MatchSettlement acts on a verified pay.tender, clearing item or bank evidence and no tender writer is admitted",
+   "reentry": "the B04-S8 tender writers (RecordManualBankTender / RecordCashTender) with the PAY_TENDER effect kind K-3 handover on 058 and the Q-2(i) native journal route"
+  },
+  "RecordPayrollPayment": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "RecordPayrollPayment requires hr.pay_run owned by B06, which is not built",
+   "reentry": "the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "RecordVerifiedRefund": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "RecordVerifiedRefund requires com.return_case owned by B05, which is not built",
+   "reentry": "the owning package B05 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ReversePayrollPayment": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "ReversePayrollPayment requires hr.pay_run owned by B06, which is not built",
+   "reentry": "the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "SplitTender": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "SplitTender requires com.customer_order owned by B05, which is not built",
+   "reentry": "the owning package B05 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "MatchBankStatement": {
+   "kind": "MONETARY",
+   "category": "TENDER",
+   "code": "TENDER_NOT_ADMITTED",
+   "why": "MatchBankStatement acts on a verified pay.tender, clearing item or bank evidence and no tender writer is admitted",
+   "reentry": "the B04-S8 tender writers (RecordManualBankTender / RecordCashTender) with the PAY_TENDER effect kind K-3 handover on 058 and the Q-2(i) native journal route"
+  },
+  "AllocateCost": {
+   "kind": "MONETARY",
+   "category": "POST",
+   "code": "POSTING_NOT_ADMITTED",
+   "why": "AllocateCost produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted",
+   "reentry": "B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "AllocateLandedCost": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "AllocateLandedCost requires agr.agreement_version owned by B07, which is not built",
+   "reentry": "the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ExecutePeriodAllocationSlot": {
+   "kind": "MONETARY",
+   "category": "POST",
+   "code": "POSTING_NOT_ADMITTED",
+   "why": "ExecutePeriodAllocationSlot produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted",
+   "reentry": "B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "PublishPeriodAllocationSchedule": {
+   "kind": "MONETARY",
+   "category": "POST",
+   "code": "POSTING_NOT_ADMITTED",
+   "why": "PublishPeriodAllocationSchedule produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted",
+   "reentry": "B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "ApproveFundingPlan": {
+   "kind": "NONMONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "ApproveFundingPlan requires sim.forecast_version owned by B07, which is not built",
+   "reentry": "the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "AssignRestrictedFund": {
+   "kind": "NONMONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "AssignRestrictedFund requires agr.agreement_version owned by B07, which is not built",
+   "reentry": "the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "CloseRestrictedFund": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "CloseRestrictedFund requires agr.agreement_version owned by B07, which is not built",
+   "reentry": "the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "PublishCreditPolicy": {
+   "kind": "MONETARY",
+   "category": "NOTBUILT",
+   "code": "B04_NOT_ADMITTED",
+   "why": "PublishCreditPolicy has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76)",
+   "reentry": "B04 admission; then the PublishCreditPolicy writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
+  },
+  "RegisterBankInstrument": {
+   "kind": "MONETARY",
+   "category": "EVID",
+   "code": "EVIDENCE_PRODUCER_HELD",
+   "why": "RegisterBankInstrument requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14)",
+   "reentry": "an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "ReleaseCommitment": {
+   "kind": "NONMONETARY",
+   "category": "NOTBUILT",
+   "code": "B04_NOT_ADMITTED",
+   "why": "ReleaseCommitment has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76)",
+   "reentry": "B04 admission; then the ReleaseCommitment writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
+  },
+  "ReserveHeadroom": {
+   "kind": "MONETARY",
+   "category": "NOTBUILT",
+   "code": "B04_NOT_ADMITTED",
+   "why": "ReserveHeadroom has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76)",
+   "reentry": "B04 admission; then the ReserveHeadroom writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
+  },
+  "PublishBudget": {
+   "kind": "MONETARY",
+   "category": "NOTBUILT",
+   "code": "B04_NOT_ADMITTED",
+   "why": "PublishBudget has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76)",
+   "reentry": "B04 admission; then the PublishBudget writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
+  },
+  "ValidateRestrictedSpend": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "ValidateRestrictedSpend requires agr.agreement_version owned by B07, which is not built",
+   "reentry": "the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "DefineConsolidationPerimeter": {
+   "kind": "NONMONETARY",
+   "category": "HELDC",
+   "code": "HELD_CONTRACT",
+   "why": "DefineConsolidationPerimeter is held (WF-GROUP / DEF-B02-01 must be ruled before DefineConsolidationPerimeter); no route or grant is admitted",
+   "reentry": "MC04 admission of the held contract route and grant"
+  },
+  "GenerateConsolidatedClose": {
+   "kind": "NONMONETARY",
+   "category": "POST",
+   "code": "POSTING_NOT_ADMITTED",
+   "why": "GenerateConsolidatedClose produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted",
+   "reentry": "B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "MatchIntercompany": {
+   "kind": "NONMONETARY",
+   "category": "POST",
+   "code": "POSTING_NOT_ADMITTED",
+   "why": "MatchIntercompany produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted",
+   "reentry": "B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "RecognizeAssetEffect": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "RecognizeAssetEffect requires ast.asset owned by B06, which is not built",
+   "reentry": "the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "PrepareAssetEffectBasis": {
+   "kind": "NONMONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "PrepareAssetEffectBasis requires ast.asset owned by B06, which is not built",
+   "reentry": "the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "PublishAssetBookVersion": {
+   "kind": "MONETARY",
+   "category": "FWD",
+   "code": "FORWARD_LINK_HELD",
+   "why": "PublishAssetBookVersion requires ast.asset owned by B06, which is not built",
+   "reentry": "the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  }
+ }
+}

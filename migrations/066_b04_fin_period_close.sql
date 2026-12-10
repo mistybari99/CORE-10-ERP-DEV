@@ -10,7 +10,7 @@
 --   * HELD, physically (CHECK (false), no write policy, no INSERT grant) and as public stubs (K-1 HELD, no K-5):
 --       ClosePeriod: "certified reconciliations for exact period/entity/cutoff, control totals and source hashes, no arbitrary PASS" -- no
 --       producer of a certified reconciliation receipt exists (the reconciliation commands are later B04 slices and C/299 is HELD), and the
---       trial balance is over journal lines that cannot exist while PostJournal is HELD (MC04 B04 Q-2).
+--       trial balance is over journal lines that cannot exist while no journal producer is admitted (Q-2).
 --       ReopenPeriod: reopens only a closed snapshot, which cannot exist while ClosePeriod is HELD; its independent review (C045) and the
 --       period state transition are designed with ClosePeriod.
 --   * fin.fiscal_period is not changed: the CLOSED/OPEN transition belongs to the ClosePeriod / ReopenPeriod writers and their K-3 handover.
@@ -39,7 +39,7 @@ CREATE TABLE fin.close_snapshot (
     state text NOT NULL CHECK (state COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
     -- the Master enum names four kinds but its FK holds aud.evidence_receipt only: the kind must say what the FK enforces (D-15)
     reconciliation_ref_kind text NOT NULL CONSTRAINT close_snapshot_reconciliation_kind CHECK (reconciliation_ref_kind = 'aud.evidence_receipt'),
-    -- HELD: no certified reconciliation producer, no postable journal (MC04 B04 Q-2)
+    -- HELD: no certified reconciliation producer, no postable journal (Q-2 routes not admitted)
     CONSTRAINT close_snapshot_unadmitted CHECK (false),
     UNIQUE (tenant_id, id),
     CONSTRAINT close_snapshot_version_unique UNIQUE (tenant_id, entity_id, period_id, version),
@@ -115,7 +115,7 @@ BEGIN
     IF p_tenant IS NULL OR jsonb_typeof(p_request) IS DISTINCT FROM 'object' OR p_idempotency_key IS NULL
        OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'close_period_request_invalid' USING ERRCODE='23514'; END IF;
-    RAISE EXCEPTION 'HELD: RECONCILIATION_EVIDENCE_NOT_ADMITTED: ClosePeriod needs certified reconciliation receipts for the exact period, entity and cutoff (no arbitrary PASS) and a trial balance over posted journals; no reconciliation producer is admitted and PostJournal is HELD; re-entry MC04 B04 Q-2 and an admitted reconciliation receipt producer (B04 S9 bank reconciliation or an MC04 ruling)'
+    RAISE EXCEPTION 'HELD: RECONCILIATION_EVIDENCE_NOT_ADMITTED: ClosePeriod needs certified reconciliation receipts for the exact period, entity and cutoff (no arbitrary PASS) and a trial balance over posted journals; no reconciliation producer is admitted and no journal producer is admitted (MC04 combined ruling 2026-12-11 Q-2); re-entry B04 admission with the Q-2 journal routes and an admitted reconciliation receipt producer (B04 S9 bank reconciliation)'
         USING ERRCODE='55000';
 END $$;
 

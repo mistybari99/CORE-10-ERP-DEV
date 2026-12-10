@@ -10,7 +10,7 @@
 --     advisory lock (D-18); outstanding is derived from allocations only (no balance column); both append-only.
 --   * HELD, physically (CHECK (false), no write policy, no INSERT grant) and as public stubs (K-1 HELD, no K-5):
 --       RecognizeReceivable: "amount derived from certified source" -- no certified recognition basis registry exists, and the open item names
---       a journal line, which cannot exist while PostJournal is HELD (MC04 B04 Q-2).
+--       a journal line, which cannot exist while no journal producer is admitted (Q-2).
 --       AllocateOpenItem: needs a verified pay.tender (B04 S8) and the FIN_OPEN_ITEM_ALLOCATION effect kind with its owning writer.
 --       ReverseTenderAllocation: reverses only an existing allocation (none can exist) and delegates to the PAY line writer (S8).
 -- Replaces no function created before 067 (K-3 slice B04-S3).
@@ -37,7 +37,7 @@ CREATE TABLE fin.open_item (
     original_amount numeric(38,8) NOT NULL CONSTRAINT open_item_amount_positive CHECK (original_amount > 0),
     currency char(3) NOT NULL CHECK (currency COLLATE "C" ~ '^[A-Z]{3}$'),
     state text NOT NULL CHECK (state COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
-    -- HELD: no certified recognition basis; journal lines are HELD (MC04 B04 Q-2)
+    -- HELD: no certified recognition basis; journal lines are HELD (Q-2 routes not admitted)
     CONSTRAINT open_item_unadmitted CHECK (false),
     UNIQUE (tenant_id, id),
     CONSTRAINT open_item_one_per_line UNIQUE (tenant_id, journal_line_id),
@@ -133,7 +133,7 @@ BEGIN
     IF p_tenant IS NULL OR jsonb_typeof(p_request) IS DISTINCT FROM 'object' OR p_idempotency_key IS NULL
        OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'recognize_receivable_request_invalid' USING ERRCODE='23514'; END IF;
-    RAISE EXCEPTION 'HELD: RECOGNITION_BASIS_NOT_ADMITTED: RecognizeReceivable derives its amount from a certified recognition basis and no certified basis registry is admitted (PROJECT_BILLING is a later package); the open item names a journal line and PostJournal is HELD; re-entry MC04 B04 Q-2 and an admitted recognition basis kind (C024: server-derived amount)'
+    RAISE EXCEPTION 'HELD: RECOGNITION_BASIS_NOT_ADMITTED: RecognizeReceivable derives its amount from a certified recognition basis and no certified basis registry is admitted (PROJECT_BILLING is a later package); the open item names a journal line and no journal producer is admitted; re-entry B04 admission: the Q-2(i) native journal route (MC04 combined ruling 2026-12-11) and an admitted recognition basis kind (C024: server-derived amount)'
         USING ERRCODE='55000';
 END $$;
 

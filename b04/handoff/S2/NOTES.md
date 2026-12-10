@@ -22,13 +22,13 @@ State: READY_FOR_INTEGRATION as storage with both commands HELD. B04 is not admi
 
 ## NOT_RUN (P-06, re-entry named in the suite)
 Committed close (trial-balance hash recomputed from posted lines), close vs concurrent posting, the period state transition, reopen by an
-independent reviewer (C045), superseded-report marking. Re-entry: MC04 B04 Q-2; an admitted certified-reconciliation receipt producer (B04
+independent reviewer (C045), superseded-report marking. Re-entry: B04 admission with the Q-2 journal routes (MC04 combined ruling 2026-12-11); an admitted certified-reconciliation receipt producer (B04
 S9 or an MC04 ruling); the ClosePeriod writer with its K-3 handover of the 065 fiscal_period history trigger.
 
 ## Shared-file patches (not committed to the shared files)
 Apply after `b04/handoff/S1/*.patch`. Each is generated against the S1 result:
 - `governance-k3.patch` — `"066": "B04-S2"`.
-- `b02-gates-fk-pin.patch` — restore FK total `0/702` → `0/711` (+9 at 066).
+- `b02-gates-fk-pin.patch` — restore FK total `0/703` → `0/712` (+9 at 066).
 - `b02-fixture.patch` — checked_migrations, changed, FK total.
 - `tests-postgres.patch` — the suite entry `('s2','tests/b04-s2-postgres.mjs')`.
 

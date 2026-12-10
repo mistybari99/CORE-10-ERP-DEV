@@ -6,8 +6,8 @@ writes anything yet, because every one of them waits on an MC04 ruling or a late
 
 | Slice | Migration | Suite | Built | Tests | HELD | Next |
 |---|---|---|---|---|---|---|
-| Step 0 | — | — | README, READINESS_CHECK, SLICE_PLAN, MC04_QUESTIONS, DECISIONS | — | Q-1..Q-4 open | S1 |
-| S1 FIN ledger core | 065 (provisional) | tests/b04-s1-postgres.mjs | 6 tables, 2 synthetic publishers, 4 HELD stubs | F-01..F-08 PASS, F-09 NOT_RUN (re-entry named) | PostJournal, ReverseJournal (Q-2), PublishChartOfAccounts (Q-1), PublishFXRate (C/299) | READY; handoff/S1 |
+| Step 0 | — | — | README, READINESS_CHECK, SLICE_PLAN, MC04_QUESTIONS, DECISIONS | — | Q-1..Q-4 ruled 2026-12-11 (D-25) | S1 |
+| S1 FIN ledger core | 065 (provisional) | tests/b04-s1-postgres.mjs | 6 tables (Q-2 journal shape, Q-3 dimension_ref closed), 2 synthetic publishers, 4 HELD stubs | F-01..F-08, F-10 PASS, F-09 NOT_RUN (re-entry named) | PostJournal, ReverseJournal (Q-2 routes not admitted), PublishChartOfAccounts (Q-1(b)), PublishFXRate (no FX evidence pair) | READY; handoff/S1 |
 | S2 FIN period close / reopen | 066 (provisional) | tests/b04-s2-postgres.mjs | 2 tables, 2 HELD stubs | P-01..P-05 PASS, P-06 NOT_RUN (re-entry named) | ClosePeriod (reconciliation evidence), ReopenPeriod | READY; handoff/S2 |
 | S3 FIN open items | 067 (provisional) | tests/b04-s3-postgres.mjs | 2 tables, 3 HELD stubs | O-01..O-05 PASS, O-06 NOT_RUN (re-entry named) | RecognizeReceivable, AllocateOpenItem, ReverseTenderAllocation | READY; handoff/S3 |
 | S4 INV stock core | 068 (planned) | — | NOT REACHED | — | writers: no stock source (opening C22 HELD, goods receipt is S7), lots C029 | next: storage + HELD; parents mdm.item, mdm.item_variant, org.location, mdm.unit exist |
@@ -39,8 +39,19 @@ writes anything yet, because every one of them waits on an MC04 ruling or a late
 - The shared files (governance, gates, fixture, tests/postgres.py, the B02 suite) are NOT committed on this branch. They are delivered only
   as the patches under `b04/handoff/<slice>/`, so the committed branch alone does not run the B04 suites.
 
-## Open MC04 questions (b04/reports/MC04_QUESTIONS.md)
+## MC04 rulings
 
-Q-1 (fiscal period and account producers), Q-2 (PostJournal posting basis), Q-3 (journal-line dimensions, C037), Q-4 (required
-forward FK columns). No ruling seen yet. S1-S3 run under the recommended safe reading: synthetic masters only, every posting command
-HELD 55000, no `dimension_ref` column, no forward FK opened.
+- 2026-12-11: `CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11` found on Drive at the S4 boundary. Verdict: CONDITIONAL GO; B04 is not
+  admitted; one combined final MC04 verification for B03 exit and B04 admission, assembled by the Lead. Q-1, Q-2 and Q-3 are
+  ACCEPT-MODIFIED and Q-4 is ACCEPT. Applied to S1-S3 and to every later slice as D-25 (Q-1..Q-4), D-26 (held contracts get no route,
+  §4 A5) and D-28 (writers wait for admission, §0/§6). D-27 records the forward edges beyond the ruling's 16. Details: b04/DECISIONS.md and
+  b04/design/Q1_FIN_GENESIS.md.
+- Applying the ruling to S1-S3 (2026-12-11):
+  - 065: `fin.journal.posting_route` (SUBLEDGER | MANUAL); `posting_basis_request_id` → `pol.action_request` (MANUAL only); basis
+    digest required; `fin.journal_line.dimension_ref` NULL-only with no FK; HELD texts name the ruled routes.
+  - 066 and 067: re-entry texts only.
+  - S1 suite: Q-2/Q-3 preview cases and F-10 (Q-1(a) marker death, copied database, no-effect publish). Tenant B now has its own
+    published route, so the cross-tenant request case is real.
+  - Red first: the updated S1-S3 suites failed on the old 065-067 (exit 1). Then green: exit 0.
+  - Full suite: PASS, exit 0, 13m12s; `b04_s1/s2/s3_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-067;
+    FK total 0/720 (+1 at 065); gate unit tests OK (132). The S1-S3 handoff patches were regenerated: only the FK pins changed.

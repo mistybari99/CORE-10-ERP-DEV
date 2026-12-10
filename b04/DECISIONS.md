@@ -69,3 +69,75 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   serialize. There is no stored balance; outstanding = original − forward + reversed. A reversal must name a forward allocation of the SAME
   open item and is never itself reversed. The cross-session race is NOT_RUN (O-06): it can only be driven once a writer exists. Undo: a
   row lock on the open item, once an allocation writer exists and owns that lock.
+- **D-19 S4–S12 storage is generated from the Master.** The nine later slices hold 126 Master tables and 70 commands. Writing that DDL by hand
+  would invite drift. `b04/design/gen_storage.py` emits each slice migration and its spec (`b04/design/<slice>.json`) straight from the
+  locked R02 table and command designs: columns, types, NOT NULL, enum, pattern and length checks, unique keys, FKs `ON DELETE RESTRICT`
+  with explicit names, an index leading every FK, FORCE RLS, a definer SELECT policy, the append-only trigger, `REVOKE ALL FROM PUBLIC`.
+  Every generated table is physically HELD (`<t>_unadmitted CHECK (false)`, no write policy, no INSERT grant), because the pre-build admits
+  no producer. The migrations say GENERATED; a change goes through the generator, not by hand. `tests/lib-b04-storage.mjs` checks the
+  database against the spec, and the spec against nothing else. The Master is the only source.
+- **D-20 Forward links (MC04 Q-4 recommended reading, until ruled).** A column whose FK target is owned by a later package has no FK. If
+  the column is optional, it is a CLOSED_OPTIONAL_LINK, `CHECK (col IS NULL)`. If it is required, the Master's NOT NULL is kept and the
+  table is HELD; the column is never relaxed to nullable. The later package adds the exact FK. The Master has 22 such targets when both of
+  its FK formats are read.
+- **D-21 Typed references get no FK.** A polymorphic reference (`<x>_ref` with `<x>_ref_kind`, or a field marked `typed`) has no single
+  target, so no FK. Its kind enum is constrained. The writer validates kind and target, as in B03.
+- **D-22 K-1 kind and HELD reasons.** A command is registered MONETARY if its request carries an amount, price, limit or currency, or if
+  its Master effects name FIN; otherwise NONMONETARY. Where unsure, MONETARY is the stricter class. Every stub names a real blocker and a
+  re-entry (`b04/design/holds_src.py`): stock source, lot branch C029, Master held contract, forward link Q-4, posting basis Q-2, evidence
+  producer C/299, tender, provider B08, cash custody. `WRITER_NOT_BUILT` is used only where no ruling blocks the writer (7 commands). It
+  says the writer is still to be written, and STATUS.md lists those as open work, not as held.
+- **D-23 Slice moves.** The deps tool reads only the Master's `foreign_keys` format. With the `normalized_fk_design` format read as well,
+  eight tables point to a table of a later slice. Each moves to the slice of its target (until stable): `fin.project_cost_line_basis` →
+  S11, `inv.count_discrepancy` and `inv.count_adjustment_line` → S6, `inv.lot_receipt_origin`, `inv.serial_receipt_origin`,
+  `inv.serial_supplier_return_link`, `inv.shipment_manifest_member` → S7, `pur.supplier_claim_disposition` → S12. So every FK points to a
+  table that already exists.
+- **D-24 Row invariants, NULL keys, Step 0 holds.**
+  - Where the Master states a row-level invariant plainly, it becomes a named CHECK. S4: stock account exactly one owner; movement qty > 0,
+    at least one endpoint, endpoints differ, not its own reversal; custody qty > 0 and release after receipt; reservation qty > 0;
+    reservation events first-is-RESERVE, later-reduces, movement-only-on-CONSUME. Cross-row invariants (oversell, conservation) need a
+    writer and are NOT_RUN.
+  - Unique keys over nullable columns are `NULLS NOT DISTINCT` ("nullable keys normalized").
+  - Every `variant_id` is NULL-only (C032) and every optional `lot_id` NULL-only (C029). Both keep the Master FK to their existing HELD
+    target.
+  - The T-05 preview runs with `session_replication_role = replica`, which turns off FK and history triggers but no CHECK, key or NOT
+    NULL. So it proves the row checks, not the FKs; T-01 proves the FKs by definition and validation.
+- **D-25 MC04 combined ruling 2026-12-11, Q-1..Q-4 applied** (`CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11`, §3; found on Drive
+  at the S4 boundary). B04 stays NOT admitted (CONDITIONAL GO): every change below is storage shape, hold text and tests, not a writer.
+  - Q-1(a) ACCEPT-MODIFIED: the two synthetic fixtures stay on the 061 terms. S1 F-10 adds the tests the ruling names: marker death, and
+    a copied / restored database (simulated: the marker attested for another database oid, in a rolled-back transaction). In both cases
+    the fixtures refuse and every synthetic row is invisible. A publish writes only its own row (no receipt, audit, occurrence or effect).
+    The fixtures have no K-1 / K-5 row and no client EXECUTE. Wrong tenant / entity and direct insert were already F-06 / F-07.
+  - Q-1(b): the native producers (a versioned support action DefineFiscalPeriod, provisional identifier; the CHART_OF_ACCOUNTS B04 FIN
+    successor through C/301 → C/299 → POL → C/278 → C/231) are designed in `b04/design/Q1_FIN_GENESIS.md` and built at admission. No
+    K-1 row is registered for DefineFiscalPeriod in the pre-build: the ruling wants the source-gap record first and "no public writer while
+    unresolved". The HELD texts now name these routes. PublishFXRate stays HELD; no rate is fabricated.
+  - Q-2 ACCEPT-MODIFIED: the journal shape is fixed before the first posting. `posting_route` is SUBLEDGER | MANUAL (NOT NULL).
+    `posting_basis_request_id` is a typed same-tenant FK to `pol.action_request`, present exactly when MANUAL. `posting_basis_digest` is
+    required on both routes (the ruling's canonical digest); the Master column stays nullable in type and the rule is a named CHECK. The
+    subledger basis is the journal's own effect slot (occurrence, effect kind, slot; the 058 E14 contract), so no generic basis store.
+    The source audit behind the new column: C/46 requires `posting_basis_id` and `fin.journal` had nowhere to keep it. PostJournal and
+    ReverseJournal stay HELD (`POSTING_NOT_ADMITTED`). Every later slice that posts names the Q-2(i) private route in its reason. FK total
+    +1 at 065 (0/703 after S1).
+  - Q-3 ACCEPT-MODIFIED: `fin.journal_line.dimension_ref uuid`, `journal_line_dimension_ref_closed CHECK (dimension_ref IS NULL)`, no FK:
+    a CLOSED_OPTIONAL_LINK for the dimension-free route only. A non-NULL value is refused (storage 23514; the HELD writer refuses 55000
+    first). No later B04 table has a dimension column.
+  - Q-4 ACCEPT: D-20 as built is the ruling. The ruling's 16 extract edges (§4 A3) match the specs exactly. The 12 required are NOT NULL,
+    with no FK and the table HELD: fin.asset_effect_basis, fin.tax_posting, inv.fefo_exception, pay.payroll_payment (x2),
+    pay.refund_case remedy, pay.tender_allocation, pur.grower_delivery, pur.purchase_advance_case, pur.trade_shipment,
+    tre.liquidity_projection, tre.restricted_fund. The 4 optional are NULL-only, with no FK: inv.quality_inspection.asset_id,
+    pay.payment_attempt.connection_ref, pay.refund_case.return_id, tre.funding_plan.forecast_ref.
+- **D-26 Held contracts get no route (ruling §4 A5).** CloseRecall, ExtendRecallScope, RecordRecallDisposition (S6) and
+  RecognizeSupplierCreditNote (S7) are Master held contracts under 07E35R DENY_NO_BUILD. For them the generator writes no stub, no
+  K-1 row and no grant, only a comment in the migration. The suite (T-03) proves there is no function of that name in any schema, no K-1
+  row and no K-5 row. DefineConsolidationPerimeter is a base command, so it keeps a HELD stub (WF-GROUP / DEF-B02-01).
+- **D-27 Forward edges beyond the 16.** Reading the Master's second FK format (`normalized_fk_design`) gives more cross-package edges
+  than the gate's pinned extract, for example job.* for tre.commitment_purchase_basis, com.delivery_line, com.check_allocation_slice,
+  com.guest_check, agr.marketing_*, ast.asset_retirement, com.return_line_custody_link. They follow the ruling's default rule ("hold
+  required and close optional NULL-only"), exactly as the 16. Each is listed per table in `b04/design/S*.json`
+  (`forward_required`, `closed_links`), so the Lead's disposition report can map every one to its gate key.
+- **D-28 "Writer not built" is "B04 not admitted".** Seven commands have no specific blocker: RecordPurchaseRequest, PublishRFQ,
+  AuthorizePurchase (S7) and PublishBudget, ReserveHeadroom, ReleaseCommitment, PublishCreditPolicy (S11). The ruling (§0 CONDITIONAL GO,
+  no B04 product admission; §6 writers per slice only after admission; §4 A5 "no route/grant for unadmitted branch") makes their hold
+  B04's own non-admission, not a gap in the pre-build. Their stubs now say `B04_NOT_ADMITTED` and name B04 admission as the re-entry. The
+  pre-build does not write them: a writer would need its table's physical hold lifted, which is product admission.

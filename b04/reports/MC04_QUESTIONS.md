@@ -1,5 +1,8 @@
 # B04 pre-build — questions for MC04 (one bundle)
 
+> **Ruled 2026-12-11** by `CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11` §3: Q-1 ACCEPT-MODIFIED, Q-2 ACCEPT-MODIFIED,
+> Q-3 ACCEPT-MODIFIED, Q-4 ACCEPT. Applied as `b04/DECISIONS.md` D-25 (and D-26 for §4 A5). The text below is the original request.
+
 Date: 2026-12-10. Branch `b04/workspace`. Standing Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f. These are technical
 questions only; none asks the Owner for a business decision. Each part stays HELD (refused before any write) until ruled, and the
 rest of B04 continues. Already-registered items awaiting a ruling (C004, C025, C026, C037, C038, C039, C043, C044, C046 and the TR

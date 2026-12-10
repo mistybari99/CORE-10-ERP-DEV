@@ -1,7 +1,7 @@
 -- B04 pre-build slice S1 (provisional number 065; branch b04/workspace; NOT admitted, delivered through b04/handoff/S1). The Lead assigns the
 -- final number. Sources: R02 table design fin.fiscal_period, fin.account_plan, fin.account, fin.fx_rate_version, fin.journal, fin.journal_line;
 -- R02 commands C/46 PostJournal, C/47 ReverseJournal, C/231 PublishChartOfAccounts, C/154 PublishFXRate; b04/reports/SLICE_PLAN.md S1;
--- b04/DECISIONS.md D-03, D-06..D-10; b04/reports/MC04_QUESTIONS.md Q-1..Q-4.
+-- b04/DECISIONS.md D-03, D-06..D-10, D-25; MC04 combined ruling 2026-12-11 (CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11) §3 Q-1..Q-3.
 --
 -- What S1 builds:
 --   * Schema fin and the six S1 tables with every Master invariant that is a storage property: exactly one positive side per journal line,
@@ -9,16 +9,20 @@
 --     period of the journal's entity, account ACTIVE, period OPEN and covering posted_at, no period overlap per entity (exclusion with the
 --     inclusive ends_on), one journal per (tenant, entity, occurrence, effect kind, effect slot) (G5), reversal by link only (one reversal per
 --     journal, same entity, no self-reversal), lines only inside the journal's own posting transaction, append-only history on every table.
---   * HELD, physically (CHECK (false), no write policy, no INSERT grant): fin.journal and fin.journal_line (PostJournal / ReverseJournal: no
---     posting basis is ruled, MC04 B04 Q-2), fin.account_plan (PublishChartOfAccounts: no admitted chart family, Q-1), fin.fx_rate_version
---     (PublishFXRate: its source evidence producer C/299 is HELD in 058). The four public commands are HELD stubs (K-1 rows HELD, no K-5).
+--   * HELD, physically (CHECK (false), no write policy, no INSERT grant): fin.journal and fin.journal_line (Q-2 ruled two typed routes,
+--     a private native engine for subledger postings and a manual PostJournal bound to an approved pol.action_request; neither is admitted),
+--     fin.account_plan (PublishChartOfAccounts: the CHART_OF_ACCOUNTS successor, Q-1(b), is not admitted), fin.fx_rate_version (PublishFXRate:
+--     no qualified FX evidence pair; C/299 is HELD in 058). The four public commands are HELD stubs (K-1 rows HELD, no K-5).
+--   * The journal shape is fixed before the first posting: posting_route SUBLEDGER | MANUAL, posting_basis_request_id -> pol.action_request
+--     (MANUAL only), the basis digest required (Q-2); journal_line.dimension_ref NULL-only with no FK (Q-3, C037, CLOSED_OPTIONAL_LINK).
 --   * fin.fiscal_period and fin.account carry synthetic_marker_id NOT NULL -> foundation.synthetic_isolation_marker, bound by both RLS
 --     predicates to the LIVE marker (the 061 mdm.unit precedent, MC04 B03 Q-2(c)); their only producers are the private, definer-only
---     api._publish_synthetic_fiscal_period and api._publish_synthetic_account (no receipt, audit row or actor: isolated fixtures, D-06). The
---     Master has no producer for fiscal periods; accounts come only from PublishChartOfAccounts (HELD). MC04 B04 Q-1 asks to confirm.
+--     api._publish_synthetic_fiscal_period and api._publish_synthetic_account (no receipt, audit row or actor: isolated fixtures, D-06),
+--     accepted for the isolated pre-build by Q-1(a) on the 061 terms; they are no evidence of native genesis. The native producers are a
+--     versioned support action DefineFiscalPeriod and PublishChartOfAccounts (Q-1(b)), designed in b04/design/Q1_FIN_GENESIS.md, built at
+--     B04 admission; until then no public writer exists.
 --   * No effect kind is opened: 058's ops.committed_effect_slot / ops.effect_binding are untouched (FIN_JOURNAL opens with the first journal
---     producer and its own K-3 handover, D-04). No column dimension_ref (Q-3, C037). journal.review_id is NULL-only: the Master gives it no
---     target (D-10).
+--     producer and its own K-3 handover, D-04). journal.review_id is NULL-only: the Master gives it no target (D-10).
 -- Replaces no function created before 065 (K-3 slice S1).
 
 DO $$ BEGIN
@@ -93,7 +97,7 @@ CREATE TABLE fin.account_plan (
     account_definition_ref uuid NOT NULL,
     effective_from date NOT NULL CHECK (isfinite(effective_from)),
     review_id uuid NOT NULL,
-    -- HELD: PublishChartOfAccounts has no admitted chart-of-accounts definition family (MC04 B04 Q-1)
+    -- HELD: the CHART_OF_ACCOUNTS successor and PublishChartOfAccounts are not admitted (Q-1(b))
     CONSTRAINT account_plan_unadmitted CHECK (false),
     UNIQUE (tenant_id, id),
     FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
@@ -146,10 +150,18 @@ CREATE TABLE fin.journal (
     original_journal_id uuid,
     posted_at timestamptz NOT NULL CHECK (isfinite(posted_at)),
     posting_basis_digest char(64) CHECK (posting_basis_digest COLLATE "C" ~ '^[0-9a-f]{64}$'),
-    -- the Master gives review_id no target: NULL-only until a review route for journals is ruled (D-10, MC04 B04 Q-2, C045)
+    -- Q-2 (MC04 combined ruling 2026-12-11, D-25): two typed posting routes only, no generic basis store. SUBLEDGER: the owning INV / PUR /
+    -- PAY / TRE / FIN writer calls the private api._post_native_journal in its own locked transaction; its basis is its typed native fact
+    -- and its effect slot (occurrence_id, effect_kind, effect_slot). MANUAL: public PostJournal; posting_basis_request_id is the exact
+    -- approved pol.action_request whose effect digest binds the canonical lines. Both routes carry the canonical basis digest.
+    posting_route text NOT NULL CONSTRAINT journal_posting_route_known CHECK (posting_route IN ('SUBLEDGER', 'MANUAL')),
+    posting_basis_request_id uuid,
+    CONSTRAINT journal_manual_names_request CHECK ((posting_route = 'MANUAL') = (posting_basis_request_id IS NOT NULL)),
+    CONSTRAINT journal_basis_digest_present CHECK (posting_basis_digest IS NOT NULL),
+    -- the Master gives review_id no target: NULL-only; a manual journal's review is the review of its approved request (D-10, Q-2, C045)
     review_id uuid CONSTRAINT journal_review_unadmitted CHECK (review_id IS NULL),
     CONSTRAINT journal_no_self_reversal CHECK (original_journal_id <> id),
-    -- HELD: no posting basis is ruled (MC04 B04 Q-2); PostJournal / ReverseJournal are HELD stubs
+    -- HELD: B04 is not admitted; neither Q-2 route is built, and posting needs an admitted fiscal period and chart version (Q-1(b))
     CONSTRAINT journal_unadmitted CHECK (false),
     UNIQUE (tenant_id, id),
     CONSTRAINT journal_effect_slot_unique UNIQUE (tenant_id, entity_id, occurrence_id, effect_kind, effect_slot),
@@ -158,9 +170,11 @@ CREATE TABLE fin.journal (
     FOREIGN KEY (tenant_id, period_id) REFERENCES fin.fiscal_period(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, policy_version_id) REFERENCES pol.policy_version(tenant_id, id) ON DELETE RESTRICT,
-    FOREIGN KEY (tenant_id, original_journal_id) REFERENCES fin.journal(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, original_journal_id) REFERENCES fin.journal(tenant_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (tenant_id, posting_basis_request_id) REFERENCES pol.action_request(tenant_id, id) ON DELETE RESTRICT
 );
 CREATE INDEX journal_entity ON fin.journal(tenant_id, entity_id);
+CREATE INDEX journal_basis_request ON fin.journal(tenant_id, posting_basis_request_id) WHERE posting_basis_request_id IS NOT NULL;
 CREATE INDEX journal_period ON fin.journal(tenant_id, period_id);
 CREATE INDEX journal_occurrence ON fin.journal(tenant_id, occurrence_id);
 CREATE INDEX journal_policy ON fin.journal(tenant_id, policy_version_id);
@@ -180,8 +194,10 @@ CREATE TABLE fin.journal_line (
     transaction_amount numeric(38,12) NOT NULL CHECK (transaction_amount > 0),
     currency char(3) NOT NULL CHECK (currency COLLATE "C" ~ '^[A-Z]{3}$'),
     fx_rate numeric(38,12) NOT NULL CHECK (fx_rate > 0),
+    -- Q-3 (MC04 combined ruling 2026-12-11, C037): CLOSED_OPTIONAL_LINK, NULL-only and no FK until a qualified dimension resolver exists
+    dimension_ref uuid CONSTRAINT journal_line_dimension_ref_closed CHECK (dimension_ref IS NULL),
     CONSTRAINT journal_line_one_side CHECK ((debit_base > 0) <> (credit_base > 0)),
-    -- HELD with fin.journal (MC04 B04 Q-2)
+    -- HELD with fin.journal (Q-2)
     CONSTRAINT journal_line_unadmitted CHECK (false),
     UNIQUE (tenant_id, id),
     UNIQUE (tenant_id, journal_id, line_no),
@@ -251,7 +267,7 @@ CREATE FUNCTION fin.guard_b04_fiscal_period_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
     IF current_user <> 'c10_definer' THEN
-        RAISE EXCEPTION 'HELD: FISCAL_PERIOD_PRODUCER_ONLY: fin.fiscal_period is produced only by the private api._publish_synthetic_fiscal_period; re-entry MC04 B04 Q-1'
+        RAISE EXCEPTION 'HELD: FISCAL_PERIOD_PRODUCER_ONLY: fin.fiscal_period is produced only by the private synthetic fixture api._publish_synthetic_fiscal_period (MC04 combined ruling 2026-12-11 Q-1(a)); re-entry the native DefineFiscalPeriod support action at B04 admission (Q-1(b))'
             USING ERRCODE='55000'; END IF;
     RETURN NEW;
 END $$;
@@ -260,7 +276,7 @@ CREATE FUNCTION fin.guard_b04_account_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
     IF current_user <> 'c10_definer' THEN
-        RAISE EXCEPTION 'HELD: ACCOUNT_PRODUCER_ONLY: fin.account is produced only by the private api._publish_synthetic_account; re-entry MC04 B04 Q-1'
+        RAISE EXCEPTION 'HELD: ACCOUNT_PRODUCER_ONLY: fin.account is produced only by the private synthetic fixture api._publish_synthetic_account (MC04 combined ruling 2026-12-11 Q-1(a)); re-entry the native PublishChartOfAccounts at B04 admission (Q-1(b))'
             USING ERRCODE='55000'; END IF;
     RETURN NEW;
 END $$;
@@ -285,7 +301,7 @@ DO $$ DECLARE t text; BEGIN
     END LOOP;
 END $$;
 
--- ---------------------------------------------------------------- 9. the private synthetic publishers (isolated fixtures; D-06, MC04 B04 Q-1)
+-- ---------------------------------------------------------------- 9. the private synthetic publishers (isolated fixtures; D-06, Q-1(a))
 CREATE FUNCTION api._publish_synthetic_fiscal_period(p_tenant uuid, p_entity uuid, p_starts_on date, p_ends_on date) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); mk uuid; pid uuid := gen_random_uuid(); at timestamptz; es text;
@@ -297,7 +313,7 @@ BEGIN
     PERFORM pol.require_read_committed();
     mk := sas.live_synthetic_marker();
     IF mk IS NULL THEN
-        RAISE EXCEPTION 'HELD: FISCAL_PERIOD_GENESIS_NOT_ADMITTED: fin.fiscal_period genesis outside a live synthetic isolation context (no Master producer of fiscal periods); re-entry MC04 B04 Q-1(a) synthetic fixture terms and Q-1(b) a native period producer'
+        RAISE EXCEPTION 'HELD: FISCAL_PERIOD_GENESIS_NOT_ADMITTED: fin.fiscal_period genesis outside a live synthetic isolation context; its native producer is the versioned support action DefineFiscalPeriod (provisional identifier, MC04 combined ruling 2026-12-11 Q-1(b)), not admitted; re-entry B04 admission S1'
             USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant) THEN RAISE EXCEPTION 'fiscal_period_tenant_unknown' USING ERRCODE='23503'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
@@ -328,7 +344,7 @@ BEGIN
     PERFORM pol.require_read_committed();
     mk := sas.live_synthetic_marker();
     IF mk IS NULL THEN
-        RAISE EXCEPTION 'HELD: ACCOUNT_GENESIS_NOT_ADMITTED: fin.account genesis outside a live synthetic isolation context (PublishChartOfAccounts is HELD); re-entry MC04 B04 Q-1(a) synthetic fixture terms and Q-1(b) PublishChartOfAccounts'
+        RAISE EXCEPTION 'HELD: ACCOUNT_GENESIS_NOT_ADMITTED: fin.account genesis outside a live synthetic isolation context; its native producer is PublishChartOfAccounts from an approved CHART_OF_ACCOUNTS definition (MC04 combined ruling 2026-12-11 Q-1(b)), not admitted; re-entry B04 admission S1'
             USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant) THEN RAISE EXCEPTION 'account_tenant_unknown' USING ERRCODE='23503'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
@@ -357,7 +373,7 @@ BEGIN
     IF p_tenant IS NULL OR jsonb_typeof(p_request) IS DISTINCT FROM 'object' OR p_idempotency_key IS NULL
        OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'post_journal_request_invalid' USING ERRCODE='23514'; END IF;
-    RAISE EXCEPTION 'HELD: POSTING_BASIS_NOT_RULED: PostJournal has no admitted posting basis (posting_basis_id has no target table and a caller-supplied line set is not an effect basis, MC04 Q-E2); re-entry MC04 B04 Q-2 (posting basis), Q-3 (dimension_ref, C037), C024 and C025'
+    RAISE EXCEPTION 'HELD: POSTING_NOT_ADMITTED: PostJournal is the manual route only (MC04 combined ruling 2026-12-11 Q-2(ii)): posting_basis_id must be an approved pol.action_request whose effect digest binds the server-recomputed canonical lines, checked by api._enforce_native_effect, over an admitted fiscal period and chart version with independent accountant review; none is admitted; re-entry B04 admission with C024, C025 and C037 dimension applicability'
         USING ERRCODE='55000';
 END $$;
 
@@ -370,7 +386,7 @@ BEGIN
     IF p_tenant IS NULL OR jsonb_typeof(p_request) IS DISTINCT FROM 'object' OR p_idempotency_key IS NULL
        OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'reverse_journal_request_invalid' USING ERRCODE='23514'; END IF;
-    RAISE EXCEPTION 'HELD: POSTING_BASIS_NOT_RULED: ReverseJournal reverses only a posted journal and no journal producer is admitted; re-entry MC04 B04 Q-2 with PostJournal'
+    RAISE EXCEPTION 'HELD: POSTING_NOT_ADMITTED: ReverseJournal reverses only an original posted journal, exactly once, with its original dimensions, amounts and rate provenance under current approval (MC04 combined ruling 2026-12-11 Q-2), and no journal producer is admitted; re-entry B04 admission with PostJournal'
         USING ERRCODE='55000';
 END $$;
 
@@ -383,7 +399,7 @@ BEGIN
     IF p_tenant IS NULL OR jsonb_typeof(p_request) IS DISTINCT FROM 'object' OR p_idempotency_key IS NULL
        OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'publish_chart_of_accounts_request_invalid' USING ERRCODE='23514'; END IF;
-    RAISE EXCEPTION 'HELD: ACCOUNT_DEFINITION_FAMILY_NOT_ADMITTED: PublishChartOfAccounts needs a pol.registered_definition of an admitted chart-of-accounts family and none is admitted; re-entry MC04 B04 Q-1 (family admission through C/301 -> C/299 -> POL review -> C/278)'
+    RAISE EXCEPTION 'HELD: ACCOUNT_DEFINITION_FAMILY_NOT_ADMITTED: PublishChartOfAccounts publishes one approved registered CHART_OF_ACCOUNTS definition, a separate B04 FIN successor and not an E-2 family (C/301 -> C/299 -> POL review -> C/278 -> C/231, MC04 combined ruling 2026-12-11 Q-1(b)), and it is not admitted; re-entry B04 admission S1 native producers'
         USING ERRCODE='55000';
 END $$;
 
@@ -396,7 +412,7 @@ BEGIN
     IF p_tenant IS NULL OR jsonb_typeof(p_request) IS DISTINCT FROM 'object' OR p_idempotency_key IS NULL
        OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'publish_fx_rate_request_invalid' USING ERRCODE='23514'; END IF;
-    RAISE EXCEPTION 'HELD: FX_SOURCE_EVIDENCE_NOT_ADMITTED: PublishFXRate needs a qualified FX source ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted FX source evidence pair (RD-082 style admission, MC04 B04 Q-1)'
+    RAISE EXCEPTION 'HELD: FX_SOURCE_EVIDENCE_NOT_ADMITTED: PublishFXRate needs an exact qualified FX evidence pair, source and version and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); no rate is fabricated (MC04 combined ruling 2026-12-11 Q-1); re-entry an admitted FX evidence pair'
         USING ERRCODE='55000';
 END $$;
 

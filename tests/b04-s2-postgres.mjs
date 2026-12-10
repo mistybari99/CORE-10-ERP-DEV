@@ -23,7 +23,7 @@ const {admin,w,P,S,key,as,unbound,census,delta,nw,test,notRun,setup,finish,seedE
 const empty=c=>Object.keys(c).length===0;
 const TABLES=['fin.close_snapshot','fin.period_reopen'];
 const R={
-  close:'55000:HELD: RECONCILIATION_EVIDENCE_NOT_ADMITTED: ClosePeriod needs certified reconciliation receipts for the exact period, entity and cutoff (no arbitrary PASS) and a trial balance over posted journals; no reconciliation producer is admitted and PostJournal is HELD; re-entry MC04 B04 Q-2 and an admitted reconciliation receipt producer (B04 S9 bank reconciliation or an MC04 ruling)',
+  close:'55000:HELD: RECONCILIATION_EVIDENCE_NOT_ADMITTED: ClosePeriod needs certified reconciliation receipts for the exact period, entity and cutoff (no arbitrary PASS) and a trial balance over posted journals; no reconciliation producer is admitted and no journal producer is admitted (MC04 combined ruling 2026-12-11 Q-2); re-entry B04 admission with the Q-2 journal routes and an admitted reconciliation receipt producer (B04 S9 bank reconciliation)',
   reopen:'55000:HELD: PERIOD_NOT_CLOSABLE: ReopenPeriod reopens only a closed snapshot and ClosePeriod is HELD; re-entry with ClosePeriod (independent review C045 and the period state transition are designed with it)',
 };
 const worlds=await setup({a:[...ROUTE_MEMBERS,'closer'],b:['other']},{beforePin:async o=>({route:await H.routePolicy(o.a,'ReopenPeriod')})});
@@ -146,8 +146,8 @@ await test('P-05',async(o,ok)=>{
     await tx`RESET ROLE`;await tx`ALTER TABLE fin.journal DROP CONSTRAINT journal_unadmitted`;
     const occ=uuid();await tx`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
       VALUES (${occ},${A.T},1,now(),now(),'fin.journal',${occ},${'0'.repeat(64)},${P.closer},now(),now(),'RECORDED')`;
-    r.post_to_closed_period=await probe(tx,()=>tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at)
-      VALUES (${uuid()},${A.T},1,now(),now(),${EA},${closed},${occ},'FIN_JOURNAL','s',${POLICY},'2025-12-10T00:00:00Z')`);
+    r.post_to_closed_period=await probe(tx,()=>tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_digest)
+      VALUES (${uuid()},${A.T},1,now(),now(),${EA},${closed},${occ},'FIN_JOURNAL','s',${POLICY},'2025-12-10T00:00:00Z','SUBLEDGER',${'d'.repeat(64)})`);
     throw ROLL;});}catch(e){if(e!==ROLL)throw e;}
   o.r=r;
   const want={snapshot:'OK',snapshot_other_entity_period:'23514:close_snapshot_period_not_in_entity',snapshot_other_kind:'23514:',snapshot_bad_hash:'23514:',
@@ -164,6 +164,6 @@ await test('P-05',async(o,ok)=>{
 });
 
 notRun('P-06','ClosePeriod and ReopenPeriod are HELD: a committed close (trial-balance hash recomputed from posted lines and compared), close vs concurrent posting (one wins, no half state), the period state transition, reopen by an independent reviewer (self-review refused, C045) and the superseded-report marking need certified reconciliation evidence and a journal producer.',
-  ['MC04 B04 Q-2 posting basis ruling','an admitted certified-reconciliation receipt producer (B04 S9 or an MC04 ruling)','the ClosePeriod writer with its K-3 handover of the 065 fiscal_period history trigger']);
+  ['B04 admission: the Q-2 journal routes (MC04 combined ruling 2026-12-11)','an admitted certified-reconciliation receipt producer (B04 S9 or an MC04 ruling)','the ClosePeriod writer with its K-3 handover of the 065 fiscal_period history trigger']);
 
 await finish('b04_s2_postgres');
