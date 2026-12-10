@@ -7970,7 +7970,7 @@
           "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#5",
           "verdict": "C017-COV-1 and C017-COV-2 VERIFIED CLOSED (coverage only) at the admitted synthetic B02 test scope, by MC04 B03 admission verification 2026-12-09 section 5",
           "kept_open": "hierarchy capacity and safe batch size HELD/UNMEASURED (B03 S2, before the first scale/bulk fixture or a batch-size choice); the 40P01 carry stays open; the future route keeps its own authority/replay regression checks; no release or real root activation implied",
-          "records": "governance/B03.json#package_gate.admission.carried_records.C009.c017_coverage_closure and .C028.c017_coverage_closure"
+          "records": "governance/B03.json#mc04_admission_verification_2026_12_09.c017_coverage_closure.C009 and .C028"
         }
       }
     },
