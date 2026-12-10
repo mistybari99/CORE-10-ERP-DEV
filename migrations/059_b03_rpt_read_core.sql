@@ -6,12 +6,15 @@
 --   * schema rpt and T/363 rpt.metric_definition, T/364 rpt.projection_cursor, T/365 rpt.report_definition, T/366 rpt.source_snapshot, with
 --     the design's FKs. T/363 formula_ref binds a pol.registered_definition OF FAMILY formula_ref (a stored constant family column and a
 --     composite FK; pol.registered_definition gains the additive UNIQUE (tenant_id, id, family_key) as the FK target).
---   * producer guard: no row can be written into any rpt table. T/363 and T/365 wait for the formula_ref family producer (E-2, MC04 Q-2:
+--   * producer guard: no row can be written into any rpt table (a 55000 guard trigger, and CHECK (false) <table>_unadmitted, which holds
+--     with triggers bypassed too). T/363 and T/365 wait for the formula_ref family producer (E-2, MC04 Q-2:
 --     C/278 admits only APPROVAL and method_version_ref, 053); T/366 waits for the RPT_SOURCE_MANIFEST evidence pair (E-1, Q-1); T/364 has
 --     no projection definition to follow. The tables exist with ZERO definitions.
---   * C/190 ReadScopedProjection (api.read_scoped_projection): live authority recheck at the scope (no decision row), admission, request
---     validation (page_size 1..500, projection key, a cursor of the same scope only); writes NOTHING (no receipt: C/190 is a read). With no
---     metric definition every key returns coverage UNKNOWN with reason NO_METRIC_DEFINITION and no rows; never 0, never COMPLETE.
+--   * C/190 ReadScopedProjection (api.read_scoped_projection): HELD outside a live synthetic isolation context, before authority (MC04 A5:
+--     its only answer is UNKNOWN until a qualified metric definition exists); live authority recheck at the scope (no decision row),
+--     admission, request validation (page_size 1..500, projection key, a cursor of exactly {scope_id, projection_key, sequence} of the same
+--     scope only); writes NOTHING (no receipt: C/190 is a read). With no metric definition every key returns coverage UNKNOWN with reason
+--     NO_METRIC_DEFINITION and no rows; never 0, never COMPLETE.
 --   * C/74 RefreshProjection (rpt.refresh_projection): a PRIVATE server job (definer only; not tenant-dispatched, not scheduled: package_gate
 --     A7). A caller-supplied manifest, manifest reference or hash is refused (the manifest is produced only from authoritative rows). With no
 --     metric definition it returns UNKNOWN and writes no cursor.
@@ -51,7 +54,8 @@ CREATE TABLE rpt.metric_definition (
     state text NOT NULL CHECK (state COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
     UNIQUE (tenant_id, id),
     UNIQUE (tenant_id, metric_key, revision),
-    FOREIGN KEY (tenant_id, formula_ref, formula_family) REFERENCES pol.registered_definition(tenant_id, id, family_key) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, formula_ref, formula_family) REFERENCES pol.registered_definition(tenant_id, id, family_key) ON DELETE RESTRICT,
+    CONSTRAINT metric_definition_unadmitted CHECK (false)
 );
 CREATE INDEX metric_definition_formula ON rpt.metric_definition(tenant_id, formula_ref);
 
@@ -71,7 +75,8 @@ CREATE TABLE rpt.projection_cursor (
     UNIQUE (tenant_id, id),
     UNIQUE (tenant_id, scope_id, projection_key),
     FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT,
-    FOREIGN KEY (tenant_id, last_event_id) REFERENCES int.canonical_event(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, last_event_id) REFERENCES int.canonical_event(tenant_id, id) ON DELETE RESTRICT,
+    CONSTRAINT projection_cursor_unadmitted CHECK (false)
 );
 CREATE INDEX projection_cursor_event ON rpt.projection_cursor(tenant_id, last_event_id);
 
@@ -91,7 +96,8 @@ CREATE TABLE rpt.report_definition (
     UNIQUE (tenant_id, id),
     UNIQUE (tenant_id, scope_id, report_key, revision),
     FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT,
-    FOREIGN KEY (tenant_id, metric_version_ref) REFERENCES rpt.metric_definition(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, metric_version_ref) REFERENCES rpt.metric_definition(tenant_id, id) ON DELETE RESTRICT,
+    CONSTRAINT report_definition_unadmitted CHECK (false)
 );
 CREATE INDEX report_definition_metric ON rpt.report_definition(tenant_id, metric_version_ref);
 
@@ -111,12 +117,17 @@ CREATE TABLE rpt.source_snapshot (
     UNIQUE (tenant_id, scope_id, projection_key, metric_version_id, snapshot_hash),
     FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, metric_version_id) REFERENCES rpt.metric_definition(tenant_id, id) ON DELETE RESTRICT,
-    FOREIGN KEY (tenant_id, source_manifest_ref) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, source_manifest_ref) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT,
+    CONSTRAINT source_snapshot_unadmitted CHECK (false)
 );
 CREATE INDEX source_snapshot_metric ON rpt.source_snapshot(tenant_id, metric_version_id);
 CREATE INDEX source_snapshot_manifest ON rpt.source_snapshot(tenant_id, source_manifest_ref);
 
 -- ---------------------------------------------------------------- 5. producer guard (zero definitions) and append-only
+-- The hold is twofold: the BEFORE INSERT guard below refuses with the 55000 re-entry text, and each table also carries CHECK (false) named
+-- <table>_unadmitted, so no row exists even with triggers bypassed (replica role, a disabled trigger). The producer that the re-entry admits
+-- drops its table's CHECK in its own migration. The CHECK names sort after the tables' other CHECKs, which PostgreSQL evaluates first
+-- (name order), so a constraint probe still reports its own constraint.
 CREATE FUNCTION rpt.guard_b03_rpt_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
@@ -141,7 +152,7 @@ DO $$ DECLARE t text; BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 6. C/190 ReadScopedProjection (read; no receipt)
--- Request: scope_id, projection_key, page_size (1..500), optional cursor {scope_id, projection_key, sequence}. Result: coverage_state,
+-- Request: scope_id, projection_key, page_size (1..500), optional cursor exactly {scope_id, projection_key, sequence (integer >= 0)}. Result: coverage_state,
 -- reason_key, rows, next_cursor, projection_key, scope_id.
 CREATE FUNCTION api.read_scoped_projection(p_subject text, p_tenant uuid, p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -158,12 +169,19 @@ BEGIN
     IF ok THEN ps := (q->>'page_size')::integer; ok := ps BETWEEN 1 AND 500; END IF;
     c := q->'cursor';
     IF ok AND c IS NOT NULL AND jsonb_typeof(c) <> 'null' THEN
-        ok := jsonb_typeof(c) = 'object' AND jsonb_typeof(c->'scope_id') = 'string'
+        ok := jsonb_typeof(c) = 'object'
+              AND NOT EXISTS (SELECT FROM jsonb_object_keys(c) k WHERE k NOT IN ('scope_id','projection_key','sequence'))
+              AND jsonb_typeof(c->'scope_id') = 'string'
               AND (c->>'scope_id') COLLATE "C" ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-              AND jsonb_typeof(c->'projection_key') = 'string' AND jsonb_typeof(c->'sequence') = 'number';
+              AND jsonb_typeof(c->'projection_key') = 'string' AND (c->>'projection_key') COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'
+              AND jsonb_typeof(c->'sequence') = 'number' AND (c->>'sequence') COLLATE "C" ~ '^[0-9]{1,18}$';
     END IF;
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'projection_read_request_invalid' USING ERRCODE='23514'; END IF;
     sc := (q->>'scope_id')::uuid; pk := q->>'projection_key';
+    -- MC04 A5: with no metric definition the only answer is UNKNOWN, so the action is not opened to real tenants before its producer exists
+    IF sas.live_synthetic_marker() IS NULL THEN
+        RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: ReadScopedProjection has no qualified metric definition to read outside a live synthetic isolation context (AP-06 binding trigger: no metric definitions without E-2 or qualified coverage); re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition) and its own non-synthetic admission'
+            USING ERRCODE='55000'; END IF;
     -- live authority at the scope (inserts nothing), context, admission
     PERFORM api._prove_scoped(p_subject, p_tenant, sc, 'ReadScopedProjection');
     PERFORM api._aud_context(p_tenant);
@@ -180,22 +198,27 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 7. C/74 RefreshProjection (private server job; not scheduled)
--- Request: scope_id, projection_key, optional target_cursor (a canonical event sequence). Any manifest, manifest reference or hash from the
+-- Request: scope_id, projection_key, optional target_cursor (a canonical event sequence, integer >= 0). The job sets the tenant's RLS context itself. Any manifest, manifest reference or hash from the
 -- caller is refused. Result: state CURRENT | LAGGING | UNKNOWN, reason_key, lag.
 CREATE FUNCTION rpt.refresh_projection(p_tenant uuid, p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
-DECLARE q jsonb := p_request; ok boolean; sc uuid; pk text;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_request; ok boolean; sc uuid; pk text; seen boolean;
 BEGIN
+    PERFORM pol.require_read_committed();
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object'
           AND NOT EXISTS (SELECT FROM jsonb_object_keys(q) k WHERE k NOT IN ('scope_id','projection_key','target_cursor'))
           AND jsonb_typeof(q->'scope_id') = 'string' AND (q->>'scope_id') COLLATE "C" ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
           AND jsonb_typeof(q->'projection_key') = 'string' AND (q->>'projection_key') COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'
-          AND (q->'target_cursor' IS NULL OR jsonb_typeof(q->'target_cursor') = 'number');
+          AND (q->'target_cursor' IS NULL OR (jsonb_typeof(q->'target_cursor') = 'number' AND (q->>'target_cursor') COLLATE "C" ~ '^[0-9]{1,18}$'));
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'projection_refresh_request_invalid' USING ERRCODE='23514'; END IF;
     sc := (q->>'scope_id')::uuid; pk := q->>'projection_key';
     IF NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id = p_tenant AND s.id = sc) THEN
         RAISE EXCEPTION 'projection_scope_unknown' USING ERRCODE='23503'; END IF;
-    IF NOT EXISTS (SELECT FROM rpt.report_definition r WHERE r.tenant_id = p_tenant AND r.scope_id = sc AND r.report_key = pk) THEN
+    -- the job reads under the tenant's own RLS context (set here, restored before returning), so the hold below does not depend on the caller's
+    PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
+    seen := EXISTS (SELECT FROM rpt.report_definition r WHERE r.tenant_id = p_tenant AND r.scope_id = sc AND r.report_key = pk);
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+    IF NOT seen THEN
         RETURN jsonb_build_object('scope_id', sc, 'projection_key', pk, 'state', 'UNKNOWN', 'reason_key', 'NO_METRIC_DEFINITION', 'lag', NULL);
     END IF;
     RAISE EXCEPTION 'HELD: PROJECTION_REFRESH_NOT_BUILT: RefreshProjection over a report definition; re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition; C192 / C75 stay HELD)' USING ERRCODE='55000';
