@@ -1,8 +1,6 @@
-diff --git a/.github/workflows/b01.yml b/.github/workflows/b01.yml
-index c413be3..46f9682 100644
 --- a/.github/workflows/b01.yml
 +++ b/.github/workflows/b01.yml
-@@ -61,7 +61,8 @@ jobs:
+@@ -61,7 +61,8 @@
            # B03 slice 062 (S3b item, conversion and barcode; MC04 ruling 1yIAjyfw section 8), under the same standing rule: migrations/062_b03_item_conversion_barcode.sql and its suite tests/b03-s3b-postgres.mjs.
            # B03 slice 063 (S4 paper capture, dedup and offline; MC04 ruling 1yIAjyfw section 8), under the same standing rule: migrations/063_b03_paper_capture_dedup_offline.sql and its suite tests/b03-s4-postgres.mjs.
            # B03 slice 064 (S5 opening import and identity crosswalk; MC04 ruling 1yIAjyfw section 8), under the same standing rule: migrations/064_b03_opening_import_crosswalk.sql and its suite tests/b03-s5-postgres.mjs.

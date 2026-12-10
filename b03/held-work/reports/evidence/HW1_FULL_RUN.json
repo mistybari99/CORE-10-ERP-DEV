@@ -72,5 +72,6 @@
   "tests/b02-capability-method-postgres.mjs": "011e3e0b589032f7640429d9dc8cda355c87dadb42528eba9c8c4dafa5f8d9df",
   "migrations/065_b03_e2_family_delta.sql": "8e396a269e3a390c6aab3065c52907e722c031a6171f2143facfcba5f53786d6",
   "tests/b03-hw1-postgres.mjs": "c9dd454bd885d05ec2bc281808ffcdb3b0cadf0efb057468928f8279bf9b8954"
- }
+ },
+ "correction_after_push": "The gate_checks above were run when 065 was not yet committed; the support-table check and the package gate read git HEAD, so they did not see 065. With 065 committed they found pol.typed_definition_command missing from governance/storage-sources.json and two handover reasons read as HELD items (package gate B02 exit E3). Both were fixed in the HW1 patches (storage-sources-support-table.patch, reworded reasons). The final checks (0ea01b7 + HW1 patches in a throwaway local commit): validate True, test_b02_gates 132 OK, package_gate self-test 471/0, package_gate show equal to canonical. The final full suite (HW1+HW2) is in HW2_FULL_RUN.json."
 }

@@ -1,0 +1,22 @@
+--- a/tests/fixtures/b02_receipt_valid.json
++++ b/tests/fixtures/b02_receipt_valid.json
+@@ -1684,7 +1684,8 @@
+     "062_b03_item_conversion_barcode.sql",
+     "063_b03_paper_capture_dedup_offline.sql",
+     "064_b03_opening_import_crosswalk.sql",
+-    "065_b03_e2_family_delta.sql"
++    "065_b03_e2_family_delta.sql",
++    "066_b03_tracking_prerequisites.sql"
+   ],
+   "violations": [],
+   "changed": {
+@@ -1753,6 +1754,9 @@
+     "pol.require_native_definition()",
+     "pol.require_native_request()",
+     "pol.valid_definition_family(family text, schema_key text)"
++   ],
++   "066_b03_tracking_prerequisites.sql": [
++    "pol.typed_definition_admission(p_family text)"
+    ]
+   }
+  },

@@ -40,15 +40,22 @@ Admitting one family later means one forward migration that replaces `pol.typed_
   - Every B03 key passes, including `b03_hw1_postgres`; `b03_s1r_not_run` is unchanged from canonical.
   - K-3: `function_ownership.violations` is `[]`; 065 changed `api.open_evidence_intent(...)`, `pol.require_native_definition()`, `pol.require_native_request()` and `pol.valid_definition_family(...)`.
   - FK pin: `0/684` (+5 at 065).
-- **Gate checks on that receipt:**
-  - `b02_gates.validate(receipt)` returns True. It includes the static K-3 check, the K-3 self-test and the function-ownership receipt check.
-  - `python3 -m unittest tests.test_b02_gates`: 132 tests OK.
+- **Gate checks, corrected after the item 1 push.** The first "validate True" (recorded in the item 1 commit `0ea01b7`) was **incomplete**. The support-table check and the package gate read **git HEAD**, and 065 was not yet committed when they ran. With 065 committed they found two real gaps, now fixed in these patches:
+  1. `pol.typed_definition_command` was in neither the Master tables nor `governance/storage-sources.json` support_tables. Fixed by the new `storage-sources-support-table.patch`, with an mc04_review mark like 053's `pol.method_definition_command`.
+  2. Package gate B02 exit E3: the two new handover reasons contained the word "HELD", so the gate counted them as HELD items without a re-entry record. Fixed by rewording them; the meaning is unchanged.
+- **Gate checks, final.** Run in a throwaway local worktree: `0ea01b7` + exactly these HW1 patches, committed locally as a temporary commit, never pushed, then deleted.
+  - `b02_gates.validate(receipt)` returns True;
+  - `test_b02_gates`: 132 OK;
+  - `package_gate.py self-test`: 471 cases, 0 failed;
+  - `package_gate.py show B02:exit B03:admission` gives the **same output as canonical 6927d0f** (B02 exit PASS, B03 admission PASS).
+- **Evidence scope.** The full run above used the earlier reason text and did not have the storage-sources patch. `tests/storage_contracts.py` reads storage-sources, so the final full run (HW1+HW2, in `reports/STATUS.md`) covers the final files.
 
 ## Shared-file patches (apply in this order, against 6927d0f)
 
 | Patch | File | Change |
 |---|---|---|
-| `governance-k3.patch` | `governance/B02.json` | K-3: `065: HW1`. The handover of `pol.require_native_request` becomes a chain (E -> F, F -> HW1). New handover `pol.require_native_definition` F -> HW1. `may_replace.HW1` lists the six functions. |
+| `governance-k3.patch` | `governance/B02.json` | K-3: `065: HW1`. The handover of `pol.require_native_request` becomes a chain (E -> F, F -> HW1). New handover `pol.require_native_definition` F -> HW1. `may_replace.HW1` lists the six functions. The reasons cite the 19:53 Q-2 ruling, the combined ruling s5.2 and B03-PRE-B04-E2-TR. |
+| `storage-sources-support-table.patch` | `governance/storage-sources.json` | support_tables: `pol.typed_definition_command` (065 line 578, package B03, writers = the typed overloads, test `tests/b03-hw1-postgres.mjs`, mc04_review mark). count 61 -> 62, mc04_review_count 34 -> 35. |
 | `b02-gates-k3-chain.patch` | `tools/b02_gates.py` | A handover may be a list of at least two chained `{from, to, reason}` steps. Each step must go from an earlier slice to a later one, and the chain's slices must be exactly the listing slices, each once. Self-test cases are added: one accepted chain, six refused chains. FK pin comment `0/684` (+5 at 065). Capability census pin `_eq(8)` and the overload names. **This is a gate change: it needs Lead review.** |
 | `b02-fixture.patch` | `tests/fixtures/b02_receipt_valid.json` | `function_ownership`: 065 added to `checked_migrations` and to `changed` (the four signatures above). FK pin `0/684`. Capability census re-pin (8, overload names). |
 | `tests-postgres.patch` | `tests/postgres.py` | Adds `('hw1', 'tests/b03-hw1-postgres.mjs')` to the B03 suite loop. |
@@ -57,7 +64,7 @@ Admitting one family later means one forward migration that replaces `pol.typed_
 
 There is no B03 S1 suite patch: the canonical S1 suite passes as it is.
 
-Every patch was checked by applying it to a clean `6927d0f` worktree: the result is byte-identical to the files used for the full run.
+Every patch was checked by applying it to a clean `6927d0f` worktree: the result is byte-identical to the validated HW1 files. The patches are plain unified diffs, applied with `git apply`.
 
 ## Open points for review
 

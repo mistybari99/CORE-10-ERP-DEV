@@ -1,8 +1,6 @@
-diff --git a/tests/postgres.py b/tests/postgres.py
-index abb081d..c8f3d06 100644
 --- a/tests/postgres.py
 +++ b/tests/postgres.py
-@@ -593,7 +593,7 @@ def run_suite(socket_dir):
+@@ -593,7 +593,7 @@
          # B03 slices (MC04 ruling 1yIAjyfw section 8: 058-064, one PR each, in order). Each merged slice suite runs on its own throwaway database
          # migrated through the whole chain and must pass (receipt key b03_<slice>_postgres). A slice's suite is listed here in the PR that adds its migration.
          b03_slices = {}

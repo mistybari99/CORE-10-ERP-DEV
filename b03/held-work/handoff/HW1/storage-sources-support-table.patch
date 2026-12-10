@@ -1,0 +1,44 @@
+--- a/governance/storage-sources.json
++++ b/governance/storage-sources.json
+@@ -51,8 +51,8 @@
+     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
+     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
+     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
+-    "count": 61,
+-    "mc04_review_count": 34,
++    "count": 62,
++    "mc04_review_count": 35,
+     "tables": {
+       "foundation.synthetic_isolation_marker": {
+         "migration": "migrations/039_synthetic_isolation_guard.sql",
+@@ -1359,6 +1359,30 @@
+           "tests/b02-guards-postgres.mjs"
+         ],
+         "mc04_review": "possible second copy of T/154 iam.enrolled_device lifecycle fields (state, revocation) kept in a revision side table"
++      },
++      "pol.typed_definition_command": {
++        "migration": "migrations/065_b03_e2_family_delta.sql",
++        "line": 578,
++        "purpose": "Idempotency key, payload hash, actor and live synthetic marker of each typed-family (TRADE_SCAN_SCHEME, TRADE_MEASUREMENT_METHOD, UNIT_AND_ALIASES, UNIT_ROLE_AND_PACKAGE) RegisterRuleDefinition request / registration command, with the request and the registered definition it produced (replay source). No row can be written while pol.typed_definition_admission holds every family (065)",
++        "master_basis": [
++          "C/278 RegisterRuleDefinition (typed families; idempotency, replay)",
++          "T/315 pol.registered_definition",
++          "T/309 pol.action_request (RegisterRuleDefinition request)",
++          "MC04 19:53 Q1/Q2 ruling Q-2 ACCEPT-MODIFIED; MC04 combined ruling 2026-12-11 s5.1/s5.2 record B03-PRE-B04-E2-TR (065 provisional, K-3 slice HW1)"
++        ],
++        "package": "B03",
++        "writers": [
++          "api.request_method_definition",
++          "api.register_method_definition"
++        ],
++        "sole_writer": null,
++        "writer_note": "The typed-family overloads of the two 053 api writers (request and registration of one family); RLS insert policy requires the live synthetic marker, and every family is HELD by pol.typed_definition_admission before any write",
++        "synthetic_or_test_only": true,
++        "synthetic_note": "migrations/065: every row stores the live synthetic marker (RLS WITH CHECK marker_id = live marker); an operational database has no live marker, and 065 admits no family, so no row exists outside the in-suite re-entry rehearsal",
++        "tests": [
++          "tests/b03-hw1-postgres.mjs"
++        ],
++        "mc04_review": "second command-receipt store? the same shape as pol.method_definition_command (053) for the typed families, beside T/272 ops.command_receipt"
+       }
+     }
+   }

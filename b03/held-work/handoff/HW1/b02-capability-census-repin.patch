@@ -1,8 +1,6 @@
-diff --git a/tests/b02-capability-method-postgres.mjs b/tests/b02-capability-method-postgres.mjs
-index 4829f62..9c6663e 100644
 --- a/tests/b02-capability-method-postgres.mjs
 +++ b/tests/b02-capability-method-postgres.mjs
-@@ -76,8 +76,8 @@ const EXPECTED={
+@@ -76,8 +76,8 @@
    "stale_release":{"register_with_old_pass":"55000:HELD: capability proof is not a PASS of the exact current release","existing_state":"NONMONETARY"},
    "marker_death":{"live_marker":"dead","states":{"SwitchContext":"REGISTRY_DRIFT","CreateSite":"REGISTRY_DRIFT","GrantAuthority":"NONMONETARY"},"fact":"ACTION_NOT_REGISTERED","register":"55000:HELD: RegisterCapability has no admitted producer outside a live synthetic isolation context (B-2)","review":"42501:platform_authority_not_current","method_request":"55000:HELD: the method_version_ref family has no admitted producer outside a live synthetic isolation context (B-2)","live_again":true,"states_again":{"SwitchContext":"NONMONETARY","CreateSite":"NONMONETARY"}},
    "security_definer_outside_api":3,

@@ -1,0 +1,74 @@
+{
+ "run": "tests/postgres.py full suite, final (HW1+HW2 patches applied), local PG17 container, synthetic only",
+ "finished_utc": "2026-12-10T23:47Z",
+ "exit_code": 0,
+ "base": "6927d0f + b03/held-work handoff HW1 + HW2",
+ "inputs_sha256": {
+  "migrations/065_b03_e2_family_delta.sql": "8e396a269e3a390c6aab3065c52907e722c031a6171f2143facfcba5f53786d6",
+  "migrations/066_b03_tracking_prerequisites.sql": "10a98277c3995c4538137228585da695a245a0f0d54fb1a7a18b0975157c64ed",
+  "tests/b03-hw1-postgres.mjs": "c9dd454bd885d05ec2bc281808ffcdb3b0cadf0efb057468928f8279bf9b8954",
+  "tests/b03-hw2-postgres.mjs": "ad5c5811070792d19e0c3660a5dc26beaec52e8ac15f49b37d7507082dead06a",
+  "tests/b02-capability-method-postgres.mjs": "011e3e0b589032f7640429d9dc8cda355c87dadb42528eba9c8c4dafa5f8d9df",
+  "tests/b02-configuration-engine-postgres.mjs": "c0a223321996ce0f79f94686c35165285c02e731ff085d1b5059deaeb8362e7e",
+  "governance/B02.json": "0ac152328d84183efbf4f2c5c492b1a526fed53afffe45dd3b3ead374ea46ae0",
+  "governance/storage-sources.json": "b75b292466c4ff81e408d3924644f36f2e288e70d4639b99e371191309b9b0fa",
+  "tools/b02_gates.py": "8a0cc350a0c573ea8a89d5a370848489e38d8a2050edd14a47653679fc50d1fc",
+  "tests/postgres.py": "d06cbde5d6955c9639ed9a0b2d5a751965b979378297be87286ec62a77c7151f",
+  "tests/fixtures/b02_receipt_valid.json": "705b6b60f8df527846f1fea844852888f9f1eb5d2332077b6dcc5d90deae015c",
+  ".github/workflows/b01.yml": "9a40352cc9634adc64ca7246a34e2e3d4c02d127face5aba191e78193b6221a2"
+ },
+ "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
+ "b03_slices_postgres": {
+  "b03_s1_postgres": "pass",
+  "b03_s1_not_run": {},
+  "b03_s1r_postgres": "pass",
+  "b03_s1r_not_run": {
+   "R-NOT-RUN": [
+    "contiguous events -> CURRENT",
+    "gap -> LAGGING with lag visible",
+    "same snapshot same drilldown",
+    "grant revoked between pages on real rows",
+    "stale cursor recovery on real rows"
+   ]
+  },
+  "b03_s2_postgres": "pass",
+  "b03_s2_not_run": {},
+  "b03_s3a_postgres": "pass",
+  "b03_s3a_not_run": {},
+  "b03_s3b_postgres": "pass",
+  "b03_s3b_not_run": {},
+  "b03_s4_postgres": "pass",
+  "b03_s4_not_run": {},
+  "b03_s5_postgres": "pass",
+  "b03_s5_not_run": {},
+  "b03_hw1_postgres": "pass",
+  "b03_hw1_not_run": {},
+  "b03_hw2_postgres": "pass",
+  "b03_hw2_not_run": {}
+ },
+ "function_ownership": {
+  "violations": [],
+  "changed_065": [
+   "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+   "pol.require_native_definition()",
+   "pol.require_native_request()",
+   "pol.valid_definition_family(family text, schema_key text)"
+  ],
+  "changed_066": [
+   "pol.typed_definition_admission(p_family text)"
+  ]
+ },
+ "capability_method_census": {
+  "api_functions_owned_by_definer": 8,
+  "app_writer_executable": "preview_activation,register_capability,register_method_definition,register_method_definition,request_method_definition,request_method_definition,review_capability_registration"
+ },
+ "sim_inventory_functions": 0,
+ "fk_unvalidated_over_total": [
+  "0/684"
+ ],
+ "storage_contracts": {},
+ "migrations_last": [
+  "65:065_b03_e2_family_delta.sql:8e396a269e3a390c6aab3065c52907e722c031a6171f2143facfcba5f53786d6",
+  "66:066_b03_tracking_prerequisites.sql:10a98277c3995c4538137228585da695a245a0f0d54fb1a7a18b0975157c64ed"
+ ]
+}

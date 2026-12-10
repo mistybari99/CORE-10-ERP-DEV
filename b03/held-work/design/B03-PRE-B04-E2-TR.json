@@ -1,7 +1,7 @@
 {
  "record": "B03-PRE-B04-E2-TR",
  "style": "foundation-style re-entry record; separately identifiable local ID (combined ruling s5.1: \"new local ID e.g. B03-PRE-B04-E2-TR, not claimed existing FND\")",
- "status": "E-2 part: READY_FOR_INTEGRATION as HELD registry/writer guard (synthetic runtime verified locally; not integrated, not CI-verified, not reviewed, not admitted). TR part: see item 2 (HW2).",
+ "status": "E-2 part (HW1, 065): READY_FOR_INTEGRATION as a HELD registry/writer guard (synthetic runtime verified locally; not integrated, not CI-verified, not reviewed, not admitted). TR part (HW2, 066): TR-01 pins and the pure evaluator are READY_FOR_INTEGRATION (IMPLEMENTED_LOCAL); TR-02 HELD (formula_version_ref refused before any write); TR-03/04/05-native/06 BLOCKED by source gaps; TR-07 INTERFACE_DRAFTED; TR-08 OPEN. B04 admission stays BLOCKED (combined ruling s5.4). See b03/held-work/reports/TR_STATUS.md.",
  "thread": "CORE 10 B03 held-work thread (not the Lead)",
  "branch": "b03/held-work",
  "base": "6927d0f (canonical ccr-8b686ba2-vitt45)",
@@ -189,7 +189,8 @@
    "HW1-R09",
    "HW1-R10",
    "HW1-R11"
-  ]
+  ],
+  "hw2": "tests/b03-hw2-postgres.mjs (receipt key b03_hw2_postgres), HW2-01..HW2-07"
  },
  "entry": {
   "id": "B03-PRE-B04-E2-TR",
@@ -219,5 +220,22 @@
    "pol.require_native_definition typed branch"
   ],
   "rehearsal": "HW1-R00..R11: in a disposable database the owner replaces the function to admit the four sourced families and proves the prepared chain end to end; HW1-13 restores it and proves the holds again. Rehearsal is technical evidence of the handler, not admission or product acceptance."
+ },
+ "tr": {
+  "migration": "migrations/066_b03_tracking_prerequisites.sql (provisional; K-3 slice HW2; replaces pol.typed_definition_admission via may_replace.HW2)",
+  "suite": "tests/b03-hw2-postgres.mjs (receipt key b03_hw2_postgres), HW2-01..HW2-07",
+  "fail_first": "on 001-065: HW2-01..HW2-06 FAILed (functions absent); HW2-07 PASSed by design (it guards holds that already stand)",
+  "family": "formula_version_ref (tracking-only successor, combined ruling s5.3), NOT formula_ref",
+  "items": {
+   "TR-01": "IMPLEMENTED_LOCAL: pol.tracking_model_source() exact pins, formula record (sha256 57a60c90...), fixtures (sha256 69917c82...), 17 manifest field dispositions; pol.tracking_coverage_outcome() pure evaluator. Review pending.",
+   "TR-02": "HELD: 55000 TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED at C/301 and C/278 (readiness_rules, supported_profile_pack_versions, constraint_spec, runtime_compute_limits not in source; model_input_schema prose only; C/299 RULE_DEFINITION pair not recovered).",
+   "TR-03": "BLOCKED: T/366 needs T/363 metric definition -> formula_ref schema absent in Master (059 EVIDENCE_PAIR_NOT_ADMITTED stands).",
+   "TR-04": "BLOCKED by TR-02/TR-03 (055 PREVIEW_CHAIN_HELD stands).",
+   "TR-05": "PARTIAL: fixture reproduction exact (expected_by_case, summary, PARTIAL, share 1/2); native acceptance waits for TR-02..04 and the qualified reviewer.",
+   "TR-06": "BLOCKED: C/8 EnableTracking stays 055 PREVIEW_CHAIN_HELD.",
+   "TR-07": "INTERFACE_DRAFTED: b03/held-work/design/TR-07_INTERFACE.json (no code; INV/B04 owns the consumer predicate).",
+   "TR-08": "OPEN: exact-head CI, independent review, MC04 combined readback."
+  },
+  "no_invention": "No manifest value, formula parameter, fallback or broad registration is invented (combined ruling s5.3)."
  }
 }

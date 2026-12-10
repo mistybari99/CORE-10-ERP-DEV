@@ -1,0 +1,69 @@
+{
+ "record": "TR-07_INTERFACE",
+ "parent_record": "B03-PRE-B04-E2-TR",
+ "status": "INTERFACE_DRAFTED (design only; not PASS; no code; owner of the consumer predicates is INV/B04, not SIM or POL)",
+ "sources": {
+  "tracking_ruling": "https://docs.google.com/document/d/1rXInFhC9ohs5ET6yeDNuGQ9dK2WuXhzJiLzUVluhKco/edit (s7.2 TR-07)",
+  "combined_ruling": "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view (s5.4 TR-07)",
+  "native_table": "T/207 inventory lot (B04, not created); T/317 pol.tracking_version (055, empty: EnableTracking commit HELD)"
+ },
+ "lot_fields_from_ruling": [
+  "item_id",
+  "variant_id",
+  "lot_code",
+  "manufactured_at",
+  "expiry_date"
+ ],
+ "contract_clauses": [
+  {
+   "id": "TR07-1",
+   "clause": "the lot tracking requirement is read from the effective pol.tracking_version (dimension, mode, policy_version_id) of the same tenant and scope at the lot event time; no effective version = UNKNOWN, never OPTIONAL",
+   "source": "TR-07 \"exact current tracking consumer predicates\"; G03_39 \"missing mandatory policy yields UNKNOWN, not zero or safe\""
+  },
+  {
+   "id": "TR07-2",
+   "clause": "REQUIRED LOT mode: lot_code is mandatory capture; missing lot_code refuses the stock event",
+   "source": "TR-07 \"lot/serial mandatory capture\""
+  },
+  {
+   "id": "TR07-3",
+   "clause": "unknown expiry is refused where expiry is required; known expiry is a typed fact from a qualified source, never an assumed shelf-life duration",
+   "source": "TR-07 \"unknown/expiry denial\", \"no fake expiry or assumed shelf-life days\""
+  },
+  {
+   "id": "TR07-4",
+   "clause": "expired, quality-held or recall stock is not eligible; FEFO and B05 genealogy never extend expiry",
+   "source": "TR-07 / combined s5.4 TR-07"
+  },
+  {
+   "id": "TR07-5",
+   "clause": "variant_id stays NULL-only until the C032 qualified variant producer (B04 variant references separate C032 NULL-only)",
+   "source": "combined ruling s3 Q-4, s5.4 TR-07 \"Variant/pack dependencies held\""
+  },
+  {
+   "id": "TR07-6",
+   "clause": "an eligible no-stock / service branch needs no lot",
+   "source": "TR-07 \"eligible no-stock/service branch\""
+  },
+  {
+   "id": "TR07-7",
+   "clause": "tracking changes are prospective only: historical unknown / untracked lot facts are preserved, a later version never rewrites an earlier lot",
+   "source": "TR-06 / TR-07 \"versioned prospective changes, historical and restore proof\""
+  },
+  {
+   "id": "TR07-8",
+   "clause": "manufacture and label facts are separate from the rule version and carry their typed origin; one effect per lot receipt",
+   "source": "TR-07 \"separate manufacture/label facts from rule/version and typed origin\", \"no duplicate effect\""
+  }
+ ],
+ "not_decided_here": [
+  "the actual shelf-life / expiry business values (qualified food-safety reviewer)",
+  "the B04 native lot receipt / opening / stock writer (B04 S4-S6 gates)",
+  "the INV predicate function signature (B04 owner)"
+ ],
+ "tests_before_b04_admission": "contract tests only, with synthetic fixtures; no B04 stock effect is built to prove the prerequisite (combined ruling s5.4)",
+ "blocked_by": [
+  "TR-06 (no effective tracking version can exist while EnableTracking commit is HELD)",
+  "qualified stock / food-safety and accounting reviewer"
+ ]
+}

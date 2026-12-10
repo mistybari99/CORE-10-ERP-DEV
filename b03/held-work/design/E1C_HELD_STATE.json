@@ -1,0 +1,40 @@
+{
+ "record": "E1C_HELD_STATE (B03 held work, item 3)",
+ "status": "LEFT_HELD: no code built. The Lead closes the exact held-state proof and re-entry record (combined ruling s5.5: LEAD-CLOSES); this file is supporting evidence only",
+ "basis": "MC04 combined ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 (Drive 1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY) s5.5: 'E1C / RD-082 - NOT a blanket B04 admission prerequisite. Keep expanded opening and consent pair successor HELD to its exact trigger ... E1C is not opened by this combined ruling merely because B03 exit/B04 admission pass'",
+ "owner_instruction": "Owner instruction 2026-12-11 item 3: build E1C only if the combined ruling says it is needed before B04 admission; otherwise leave it",
+ "tr_dependency": {
+  "conclusion": "TR (item 2) does not need E1C",
+  "reasons": [
+   "TR-02 needs only the existing RULE_DEFINITION_DOCUMENT / RULE_DEFINITION_INTENT pair recovered narrowly (s5.3), not the opening/consent pairs",
+   "TR-03 needs a native RPT generated manifest, with no new uploaded subject (s5.5)",
+   "HW1/HW2 add no opening, consent or retirement subject"
+  ]
+ },
+ "holds_that_stand": [
+  {
+   "hold": "OpenEvidenceIntent OPENING_IMPORT: 55000 OPENING_INTENT_KIND_NOT_ADMITTED (re-entry MC04 19:53 Q-1, RD-082)",
+   "where": [
+    "migrations/058_b03_effect_core_and_evidence_intent.sql:179",
+    "kept unchanged by migrations/065_b03_e2_family_delta.sql:346, which replaces api.open_evidence_intent"
+   ],
+   "proof": "tests/b03-s1-postgres.mjs S1-07 passes unchanged on 001-065 and 001-066"
+  },
+  {
+   "hold": "RegisterEvidenceArtifact (C/299) consent / opening / retirement subjects: 55000 EVIDENCE_PAIR_NOT_ADMITTED (re-entry 19:53 Q-1(c), RD-082 held-contract admission)",
+   "where": ["migrations/058_b03_effect_core_and_evidence_intent.sql:256"],
+   "proof": "tests/b03-s1-postgres.mjs S1-11 passes on 001-066"
+  },
+  {
+   "hold": "C/21 StageOpening, mdm.opening_batch, mdm.import_row: 55000 OPENING_EVIDENCE_PAIR_NOT_ADMITTED (C21 staging waits for the opening pair; C22 opening posting waits for staging plus native B04 proof)",
+   "where": [
+    "migrations/064_b03_opening_import_crosswalk.sql:208",
+    "migrations/064_b03_opening_import_crosswalk.sql:210",
+    "migrations/064_b03_opening_import_crosswalk.sql:263"
+   ],
+   "proof": "tests/b03-s5-postgres.mjs O5-02 passes in the full tests/postgres.py run with HW1+HW2 applied"
+  }
+ ],
+ "re_entry": "A separate exact sub-admission per 19:53 Q-1(c). It requires:\n- the K-3 owner;\n- typed XOR;\n- scope and current authority;\n- existing receipt compatibility;\n- no circular or fake parent;\n- candidate C301 OPENING_IMPORT -> C299 OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT, and PARTY_CONSENT_EVIDENCE / PARTY (consent evidence only, COM single fact writer).\nC049, retirement, physical dedup and the legacy manifest stay separately held.",
+ "candidate_design": "The earlier E-1 design candidate stays on branch b03/workspace (b03/candidate/), not on this branch, and is not admitted"
+}
