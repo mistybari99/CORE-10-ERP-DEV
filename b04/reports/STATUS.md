@@ -9,8 +9,16 @@ writes anything yet, because every one of them waits on an MC04 ruling or a late
 | Step 0 | — | — | README, READINESS_CHECK, SLICE_PLAN, MC04_QUESTIONS, DECISIONS | — | Q-1..Q-4 open | S1 |
 | S1 FIN ledger core | 065 (provisional) | tests/b04-s1-postgres.mjs | 6 tables, 2 synthetic publishers, 4 HELD stubs | F-01..F-08 PASS, F-09 NOT_RUN (re-entry named) | PostJournal, ReverseJournal (Q-2), PublishChartOfAccounts (Q-1), PublishFXRate (C/299) | READY; handoff/S1 |
 | S2 FIN period close / reopen | 066 (provisional) | tests/b04-s2-postgres.mjs | 2 tables, 2 HELD stubs | P-01..P-05 PASS, P-06 NOT_RUN (re-entry named) | ClosePeriod (reconciliation evidence), ReopenPeriod | READY; handoff/S2 |
-| S3 FIN open items | 067 (provisional) | tests/b04-s3-postgres.mjs | 2 tables, 3 HELD stubs | own database: O-01..O-05 PASS, O-06 NOT_RUN | RecognizeReceivable, AllocateOpenItem, ReverseTenderAllocation | full suite next |
-| S4..S12 | — | — | not started | — | see SLICE_PLAN | after S3 |
+| S3 FIN open items | 067 (provisional) | tests/b04-s3-postgres.mjs | 2 tables, 3 HELD stubs | O-01..O-05 PASS, O-06 NOT_RUN (re-entry named) | RecognizeReceivable, AllocateOpenItem, ReverseTenderAllocation | READY; handoff/S3 |
+| S4 INV stock core | 068 (planned) | — | NOT REACHED | — | writers: no stock source (opening C22 HELD, goods receipt is S7), lots C029 | next: storage + HELD; parents mdm.item, mdm.item_variant, org.location, mdm.unit exist |
+| S5 INV transfer / count | 069 (planned) | — | NOT REACHED | — | stands on S4 | after S4 |
+| S6 INV serial / quality / recall | 070 (planned) | — | NOT REACHED | — | mostly lots (C029), recall C043 | after S5 |
+| S7 PUR procure-to-pay | 071 (planned) | — | NOT REACHED | — | trade shipment / agreement forward links (Q-4), invoice posting (Q-2) | after S6 |
+| S8 PAY tenders | 072 (planned) | — | NOT REACHED | — | provider branch B08, wallets C038, payroll C044 | after S7 |
+| S9 PAY bank / settlement / refund | 073 (planned) | — | NOT REACHED | — | refund and tender allocation forward links (Q-4) | after S8 |
+| S10 FIN costing | 074 (planned) | — | NOT REACHED | — | landed cost, costing method C039 | after S9 |
+| S11 TRE budget / commitments | 075 (planned) | — | NOT REACHED | — | restricted fund, liquidity (FE 15-16) | after S10 |
+| S12 FIN consolidation / assets / tax; opening posting | 076 (planned) | — | NOT REACHED | — | WF-GROUP, C037, C026, C035 | last |
 
 ## Full suite (`tests/postgres.py`)
 
@@ -22,5 +30,13 @@ writes anything yet, because every one of them waits on an MC04 ruling or a late
   `function_ownership.changed` empty for 065; FK total 0/702; `python3 -m unittest tests.test_b02_gates` OK (132).
 - With S1+S2 (066 and the S2 patches on top): PASS, exit 0, 13m20s; `b04_s2_postgres = pass`; `validate` True;
   `function_ownership.changed` empty for 065-066; FK total 0/711.
+- With S1+S2+S3 (067 and the S3 patches on top): PASS, exit 0, 13m13s; `b04_s1/s2/s3_postgres = pass`; `validate` True;
+  `function_ownership.changed` empty for 065-067; FK total 0/719; `python3 -m unittest tests.test_b02_gates` OK (132).
 - The shared files (governance, gates, fixture, tests/postgres.py, the B02 suite) are NOT committed on this branch. They are delivered only
   as the patches under `b04/handoff/<slice>/`, so the committed branch alone does not run the B04 suites.
+
+## Open MC04 questions (b04/reports/MC04_QUESTIONS.md)
+
+Q-1 (fiscal period and account producers), Q-2 (PostJournal posting basis), Q-3 (journal-line dimensions, C037), Q-4 (required
+forward FK columns). No ruling seen yet. S1-S3 run under the recommended safe reading: synthetic masters only, every posting command
+HELD 55000, no `dimension_ref` column, no forward FK opened.
