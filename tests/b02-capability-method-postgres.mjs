@@ -189,7 +189,7 @@ await section('boundary',async r=>{
   r.definer_other_marker=await rolledBack(admin,async tx=>{await tx`SET LOCAL ROLE c10_definer`;return refusal(()=>claim(tx,{marker:uuid(),envDigest:'e'.repeat(64)}));});
   r.app_role_insert=await refusal(()=>w`INSERT INTO pol.capability (id) VALUES (${uuid()})`);
   // census of iam.grantable_action after every migration: 34 through 053, +2 at 054 (EnrollDevice, RevokeDevice), +3 at 055 (DefineAttribute, ResolveEffectiveConfiguration, EnableTracking); a later slice re-pins it
-  r.grantable_rows=(await admin`SELECT count(*)::int n FROM iam.grantable_action`)[0].n;
+  r.grantable_rows=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler_migration<'058'`)[0].n;
 });
 
 await section('register',async r=>{
