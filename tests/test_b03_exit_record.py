@@ -247,6 +247,10 @@ class B03ExitScopedProofs(unittest.TestCase):
         if any(b['state'] == 'OPEN' for b in self.exit['open_exit_blockers'].values()):
             self.assertTrue(om['24']['outcome'].startswith('PENDING:'), 'DoD 24 must stay PENDING while an exit blocker is OPEN')
             self.assertNotEqual(rows['24']['state'], 'PASS')
+        # review round 2 SHOULD-1: no outcome that is PENDING anywhere maps to PASS (not only DoD 24)
+        for k, r in rows.items():
+            if 'PENDING' in r['outcome']:
+                self.assertNotEqual(r['state'], 'PASS', 'DoD %s is PENDING in its outcome but PASS in dod_rows' % k)
 
     def test_10_master_extract(self):
         b = master_b03()['packages']['B03']
@@ -325,6 +329,39 @@ class B03ExitScopedProofs(unittest.TestCase):
             self.assertEqual(s.get('mixed', False), mixed)
             if mixed:
                 self.assertEqual(s['b03_state'], 'EVIDENCED_IN_PART')
+
+    # ---- review round 2 (final, APPROVE-WITH-FIXES) additions
+    def test_17_dod_23_documentation_basis(self):
+        p = self.proofs['C009_C016_C018']
+        self.assertIn('documentation clause 23', p['method'])
+        self.assertTrue(self.exit['residuals_disclosed'])
+        r23 = [r for r in p['dod_rows'] if r['dod_id'] == 23][0]
+        for ev in r23['evidence']:
+            node = self.doc
+            for part in ev.split('#', 1)[1].split('.'):
+                node = node[part]
+            self.assertTrue(node, ev + ' is empty')
+
+    def test_18_no_loss_item_rows_every_id(self):
+        nl = self.proofs['no_loss_trace']
+        ids = [r['id'] for r in nl['item_rows_b03']] + [r['id'] for r in nl['item_rows_not_b03']]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len(ids), nl['item_rows_total'])
+        self.assertTrue(all(r['b03_affected'] is False for r in nl['item_rows_not_b03']))
+
+    def test_19_manifest_case_pins_equal_gate_pins_and_harness_hashed(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import b02_gates
+        man = self.proofs['evidence_manifest']
+        for s in man['suites']:
+            key = s['receipt_key'][len('b03_'):-len('_postgres')]
+            self.assertEqual(dict(s['cases']), dict(b02_gates.B03_CASES[key]), s['file'])
+        harness = {h['file']: h['sha256'] for h in man['harness']}
+        self.assertEqual(sorted(harness), ['tests/lib-b03.mjs', 'tests/postgres.py'])
+        for f, h in harness.items():
+            self.assertEqual(h, hashlib.sha256(head_file(f, binary=True)).hexdigest(), f + ' changed since the manifest')
+        self.assertNotIn('independent checks', man['method'])
 
     def test_16_evidence_manifest_names_the_gate(self):
         import sys
