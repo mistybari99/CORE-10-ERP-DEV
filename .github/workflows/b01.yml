@@ -88,7 +88,7 @@ jobs:
       - name: Package gate self-test and B02 exit / B03 admission / B03 exit report (tools/package_gate.py; a check only, admits nothing)
         run: |
           python3 tools/package_gate.py self-test
-          python3 tools/package_gate.py show B02:exit B03:admission B03:exit
+          python3 tools/package_gate.py show B02:exit B03:admission B03:exit B04:admission
       - name: B03 exit record gate (Owner instruction 2026-12-11 step 1; fails while package_gate.exit of governance/B03.json is incomplete; records only, admits nothing)
         run: python3 tools/package_gate.py exit B03 > /dev/null
       - name: Verify B02 (tools/verify.py)
