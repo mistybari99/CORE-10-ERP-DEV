@@ -1347,7 +1347,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/679',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064
+ 'fk_unvalidated_over_total': '0/684',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1, provisional)
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -3405,8 +3405,8 @@ register('capability_method_postgres', [], {
  'states': {'CreateSite': 'REGISTRY_DRIFT', 'GrantAuthority': 'NONMONETARY', 'SwitchContext': 'REGISTRY_DRIFT'},
  'states_again': {'CreateSite': 'NONMONETARY', 'SwitchContext': 'NONMONETARY'}}),
     'security_definer_outside_api': _eq(3),
-    'api_functions_owned_by_definer': _eq(6),
-    'app_writer_executable': _eq('preview_activation,register_capability,register_method_definition,request_method_definition,review_capability_registration'),
+    'api_functions_owned_by_definer': _eq(8),  # 6 at 053; +2 at 065 (HW1, provisional): the typed overloads of request/register_method_definition
+    'app_writer_executable': _eq('preview_activation,register_capability,register_method_definition,register_method_definition,request_method_definition,request_method_definition,review_capability_registration'),
     'forced_rls': _eq(4),
 })
 
@@ -5052,8 +5052,9 @@ def check_function_ownership(gov, migrations):
             if s in slice_num and not (n in first and first[n] < slice_num[s]):
                 _k3_fail('%s is listed for slice %s but no earlier migration creates it' % (n, s))
     for n, h in (k3.get('handover') or {}).items():
-        if not (h['from'] in slice_num and h['to'] in slice_num and slice_num[h['from']] < slice_num[h['to']]):
-            _k3_fail('handover of %s must go from an earlier slice to a later one (%s -> %s)' % (n, h['from'], h['to']))
+        for frm, to in _k3_handover_steps(n, h):
+            if not (frm in slice_num and to in slice_num and slice_num[frm] < slice_num[to]):
+                _k3_fail('handover of %s must go from an earlier slice to a later one (%s -> %s)' % (n, frm, to))
 
     def resolve(name):
         """Every known function a name can mean: a bare name means public.name and that name in every schema."""
@@ -5094,10 +5095,25 @@ def check_function_ownership(gov, migrations):
     return True
 
 
+def _k3_handover_steps(n, h):
+    """The steps of one K-3.handover entry: a {from, to, reason} object (two owners), or a list of at least two such objects that form one
+    chain, each step starting where the previous ended (B03 held work HW1, MC04 Q1/Q2 2026-12-11: E -> F -> HW1). Returns [(from, to)]."""
+    one = lambda x: isinstance(x, dict) and set(x) == {'from', 'to', 'reason'} and all(isinstance(x[y], str) and x[y].strip() for y in x)
+    if one(h):
+        return [(h['from'], h['to'])]
+    if not (isinstance(h, list) and len(h) >= 2 and all(one(x) for x in h)):
+        _k3_fail('handover of %s must name from, to and a reason, nothing else (or a chain of at least two such steps)' % n)
+    steps = [(x['from'], x['to']) for x in h]
+    if any(a[1] != b[0] for a, b in zip(steps, steps[1:])):
+        _k3_fail('handover chain of %s must start each step where the previous one ended' % n)
+    return steps
+
+
 def _k3_owner_sets(k3):
-    """{function: set of slices}. A function has one owner slice; it may have two only through an explicit K-3.handover entry
+    """{function: set of slices}. A function has one owner slice; it may have more only through an explicit K-3.handover entry: either
     {function: {from, to, reason}} naming exactly those two slices (Lead amendment 2026-12-08: the earlier slice merged first, the later
-    one continues the same function in number order; slice F FND-B02-20)."""
+    one continues the same function in number order; slice F FND-B02-20), or {function: [step, step, ...]}, a chain whose slices are
+    exactly the slices that list it, each slice once (B03 held work HW1)."""
     owners, hand = k3.get('may_replace'), k3.get('handover', {})
     if not isinstance(hand, dict):
         _k3_fail('handover must be an object')
@@ -5108,10 +5124,10 @@ def _k3_owner_sets(k3):
                 _k3_fail('%s lists %r: write it as schema.function in lower case' % (s, n))
             owner_of.setdefault(n, set()).add(s)
     for n, h in hand.items():
-        if not (isinstance(h, dict) and set(h) == {'from', 'to', 'reason'} and all(isinstance(h[x], str) and h[x].strip() for x in h)):
-            _k3_fail('handover of %s must name from, to and a reason, nothing else' % n)
-        if owner_of.get(n) != {h['from'], h['to']} or h['from'] == h['to']:
-            _k3_fail('handover of %s must name exactly the two slices that list it (%s)' % (n, ', '.join(sorted(owner_of.get(n, ())))))
+        steps = _k3_handover_steps(n, h)
+        chain = [steps[0][0]] + [t for _, t in steps]
+        if owner_of.get(n) != set(chain) or len(set(chain)) != len(chain):
+            _k3_fail('handover of %s must name exactly the slices that list it, each once (%s)' % (n, ', '.join(sorted(owner_of.get(n, ())))))
     for n, ss in owner_of.items():
         if len(ss) > 1 and n not in hand:
             _k3_fail('%s is listed for two slices (%s); a function has one owner' % (n, ', '.join(sorted(ss))))
@@ -5330,7 +5346,17 @@ def _k3_self_test():
             k['handover'] = {name: {'from': frm, 'to': to, 'reason': reason}}
         return edit
     replace_old_a_in_050 = add(50, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 3 $$;')
-    handover_accepted = {'handover_d_to_b': (replace_old_a_in_050, handover('D', 'B'))}
+    # B03 held work HW1: a chain D -> B -> E, each step after the previous slice; every slice on it lists the function, each once
+    def chain(*steps, name='api.old_a', listed=None):
+        def edit(k):
+            for s in (listed if listed is not None else [t for _, t in steps]):
+                if name not in k['may_replace'][s]:
+                    k['may_replace'][s].append(name)
+            k['handover'] = {name: [{'from': f, 'to': t, 'reason': 'HW1 chain step %s -> %s' % (f, t)} for f, t in steps]}
+        return edit
+    replace_old_a_in_050_052 = lambda m: (replace_old_a_in_050(m), add(52, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 4 $$;')(m))
+    handover_accepted = {'handover_d_to_b': (replace_old_a_in_050, handover('D', 'B')),
+                         'handover_chain_d_b_e': (replace_old_a_in_050_052, chain(('D', 'B'), ('B', 'E')))}
     handover_refused = {
         # both B and D list the function, so only the slice order refuses a later-to-earlier entry (review F round 1, M1)
         'handover_backward': (replace_old_a_in_050, lambda k: (k['may_replace']['B'].append('api.old_a'), handover('B', 'D')(k))),
@@ -5342,6 +5368,13 @@ def _k3_self_test():
         'handover_not_listed_to': (replace_old_a_in_050, lambda k: k.__setitem__('handover', {'api.old_a': {'from': 'D', 'to': 'B', 'reason': 'x'}})),
         'handover_extra_key': (replace_old_a_in_050, lambda k: (handover('D', 'B')(k), k['handover']['api.old_a'].__setitem__('also', 'E'))),
         'handover_third_slice_touch': (add(52, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 4 $$;'), handover('D', 'B')),
+        # chains (HW1): broken, backward, a slice of the chain not listing it, a slice twice, a one-step list, a step without a reason
+        'handover_chain_broken': (replace_old_a_in_050_052, chain(('D', 'B'), ('D', 'E'))),
+        'handover_chain_backward': (replace_old_a_in_050_052, chain(('D', 'E'), ('E', 'B'))),
+        'handover_chain_unlisted_slice': (replace_old_a_in_050_052, chain(('D', 'B'), ('B', 'E'), listed=['B'])),
+        'handover_chain_repeat': (replace_old_a_in_050_052, chain(('D', 'B'), ('B', 'D'))),
+        'handover_chain_one_step_list': (replace_old_a_in_050, chain(('D', 'B'))),
+        'handover_chain_step_no_reason': (replace_old_a_in_050_052, lambda k: (chain(('D', 'B'), ('B', 'E'))(k), k['handover']['api.old_a'][1].__setitem__('reason', ' '))),
     }
     bad = [k for k, e in refused.items() if run(mig_edit=e) is not False]
     bad += [k for k, e in gov_refused.items() if run(gov_edit=e) is not False]

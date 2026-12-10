@@ -1683,7 +1683,8 @@
     "061_b03_private_unit_genesis.sql",
     "062_b03_item_conversion_barcode.sql",
     "063_b03_paper_capture_dedup_offline.sql",
-    "064_b03_opening_import_crosswalk.sql"
+    "064_b03_opening_import_crosswalk.sql",
+    "065_b03_e2_family_delta.sql"
   ],
   "violations": [],
   "changed": {
@@ -1746,7 +1747,13 @@
    "061_b03_private_unit_genesis.sql": [],
    "062_b03_item_conversion_barcode.sql": [],
    "063_b03_paper_capture_dedup_offline.sql": [],
-   "064_b03_opening_import_crosswalk.sql": []
+   "064_b03_opening_import_crosswalk.sql": [],
+   "065_b03_e2_family_delta.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pol.require_native_definition()",
+    "pol.require_native_request()",
+    "pol.valid_definition_family(family text, schema_key text)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -5523,7 +5530,7 @@
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/679",
+   "fk_unvalidated_over_total": "0/684",
    "history_immutable_after_restore": "refused",
    "owner_acl_policy_census_equal": true,
    "platform_resume_after_restore": "42501:platform_authority_not_current",
@@ -6790,8 +6797,8 @@
    }
   },
   "security_definer_outside_api": 3,
-  "api_functions_owned_by_definer": 6,
-  "app_writer_executable": "preview_activation,register_capability,register_method_definition,request_method_definition,review_capability_registration",
+  "api_functions_owned_by_definer": 8,
+  "app_writer_executable": "preview_activation,register_capability,register_method_definition,register_method_definition,request_method_definition,request_method_definition,review_capability_registration",
   "forced_rls": 4
  },
  "configuration_engine_postgres": {
