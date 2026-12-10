@@ -16,26 +16,29 @@
 --   * C/188 RegisterIdentityCrosswalk (api.register_identity_crosswalk): request validated, then 55000 CROSSWALK_HELD (held 0.26r). K-1 HELD.
 --   * PrepareLegacyIdentitySourceManifest: held contract 0.26r with no route (no function, no K-1 / K-5 row).
 --   * No K-5 row: every S5 action is refused before admission.
--- Lead integration (lessons of 058-063, tests O5-09..O5-12):
+-- Lead integration (lessons of 058-063, tests O5-09..O5-13):
 --   * No S5 table has a producer in B03 (D-42), so every one carries CHECK (false) (<table>_unadmitted): no row, also with triggers
 --     bypassed; the structural CHECKs are still proved (O5-07: a malformed row fails its own CHECK, a well-formed row stops only at
---     <table>_unadmitted, which sorts last). Every foreign key is led by an index. The producer guard names each table and its KEY and
---     re-entry (fallback B03_S5_PRODUCER_ONLY).
+--     <table>_unadmitted, and with <table>_unadmitted dropped in a rolled-back transaction a well-formed row of each table is accepted;
+--     CHECKs fire in name order, so the version CHECKs are proved there). Every foreign key is led by an index. The producer guard
+--     names each table and its KEY and re-entry (fallback B03_S5_PRODUCER_ONLY).
 --   * The trigger function has no EXECUTE grant; the invoker validator mdm._import_facts_valid (STABLE: it calls ops._fact_value_valid) is
 --     executable by c10_definer only; the three api handlers are definer-owned with a pinned search_path, executable by c10_app_writer
 --     only (static statements, K-3 clean).
---   * The three handlers are pure holds that read nothing (the 062 RetireMasterIdentity precedent): they bind the subject, validate the
---     request and refuse 55000 before any authority, tenant or isolation check, so a caller learns nothing about any tenant's data.
+--   * The three handlers are pure holds that read nothing: read committed first (C1E03, as 063), then they bind the subject, validate the
+--     request (mappings name each target_key once) and refuse 55000 before any authority or tenant check, so a caller learns nothing
+--     about any tenant (O5-12: another tenant's actor, an unknown tenant and a tenant that is not ACTIVE get the same exact holds).
 -- Replaces no function created before 064 (K-3 slice S5).
 
 DO $$ BEGIN
     IF to_regclass('mdm.item_variant') IS NULL OR to_regclass('mdm.unit') IS NULL OR to_regclass('mdm.party') IS NULL OR to_regclass('org.legal_entity') IS NULL
        OR to_regclass('pol.review_decision') IS NULL OR to_regclass('ops.artifact_provenance') IS NULL
        OR to_regprocedure('ops._fact_value_valid(jsonb)') IS NULL OR to_regprocedure('ops._s4_key(jsonb)') IS NULL OR to_regprocedure('ops._s4_uuid(jsonb)') IS NULL
-       OR to_regprocedure('api._require_bound_subject(text)') IS NULL OR to_regprocedure('iam.reject_identity_retarget()') IS NULL
+       OR to_regprocedure('api._require_bound_subject(text)') IS NULL OR to_regprocedure('pol.require_read_committed()') IS NULL
+       OR to_regprocedure('iam.reject_identity_retarget()') IS NULL
        OR to_regprocedure('aud.rls_tenant()') IS NULL OR to_regclass('org.business') IS NULL OR to_regclass('org.site') IS NULL
        OR to_regclass('org.location') IS NULL OR to_regclass('mdm.item') IS NULL OR to_regclass('ops.occurrence') IS NULL THEN
-        RAISE EXCEPTION '064 requires 009, 010, 011, 012, 022, 038, 049, 050, 052, 060, 061, 062 and 063' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '064 requires 009, 010, 011, 012, 022, 036, 038, 048, 049, 050, 052, 060, 061, 062 and 063' USING ERRCODE='55000'; END IF;
     IF to_regclass('mdm.opening_batch') IS NOT NULL OR to_regclass('mdm.identity_crosswalk') IS NOT NULL THEN
         RAISE EXCEPTION '064 expects no opening batch or crosswalk table before it' USING ERRCODE='55000'; END IF;
 END $$;
@@ -235,6 +238,7 @@ RETURNS TABLE (batch_id uuid, validation_receipt_id uuid, state text, audit_seq 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE q jsonb := p_request; m jsonb := p_request->'row_mapping'; ok boolean;
 BEGIN
+    PERFORM pol.require_read_committed();
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM api._require_bound_subject(p_subject);
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object' AND p_idempotency_key IS NOT NULL AND p_idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'
@@ -253,7 +257,8 @@ BEGIN
                           WHERE NOT coalesce(jsonb_typeof(e) = 'object'
                                 AND NOT EXISTS (SELECT FROM jsonb_object_keys(e) k WHERE k NOT IN ('source_column','target_key','conversion_version_id','required'))
                                 AND ops._s4_key(e->'source_column') AND ops._s4_key(e->'target_key') AND jsonb_typeof(e->'required') = 'boolean'
-                                AND (NOT e ? 'conversion_version_id' OR ops._s4_uuid(e->'conversion_version_id')), false));
+                                AND (NOT e ? 'conversion_version_id' OR ops._s4_uuid(e->'conversion_version_id')), false))
+          AND (SELECT count(DISTINCT e->>'target_key') = count(*) FROM jsonb_array_elements(m->'mappings') e);
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'opening_request_invalid' USING ERRCODE='23514'; END IF;
     RAISE EXCEPTION 'HELD: OPENING_EVIDENCE_PAIR_NOT_ADMITTED: StageOpening (mdm.opening_batch.artifact_id NOT NULL; no admitted opening evidence pair); re-entry MC04 19:53 Q-1 (OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and OPENING_IMPORT accepted in design only): B03 admission + RD-082 held-contract admission, then the exact StageOpening successor (VALIDATED or QUARANTINED, no economic effect), with the C007/COV mapping and the C008 review intent (HO P4); OD-A3 INDEPENDENT_REVIEWER_REQUIRED'
         USING ERRCODE='55000';
@@ -266,6 +271,7 @@ RETURNS TABLE (batch_id uuid, movement_ids uuid[], journal_ids uuid[], state tex
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE q jsonb := p_request; ok boolean;
 BEGIN
+    PERFORM pol.require_read_committed();
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM api._require_bound_subject(p_subject);
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object' AND p_idempotency_key IS NOT NULL AND p_idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'
@@ -284,6 +290,7 @@ RETURNS TABLE (subject_ref uuid, state text, evidence_ids uuid[], effect_refs uu
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE q jsonb := p_request; ok boolean;
 BEGIN
+    PERFORM pol.require_read_committed();
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM api._require_bound_subject(p_subject);
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object' AND p_idempotency_key IS NOT NULL AND p_idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'
