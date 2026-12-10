@@ -10,27 +10,32 @@
 --     command_receipt_id (the receipt that produced them; replay lookup; D-22).
 --   * C/20 RegisterParty 0.21r (api.register_party): the party, its roles at one or more scopes (authority at EVERY role scope), RECORDED
 --     no-effect receipt, occurrence and one audit row. party_code is server-derived: 'P-' || the party id without dashes (D-22).
+--     Role instants are strict ISO-8601 with an explicit offset (Z or +hh:mm) and are hashed as the instant (api._instant), so one instant
+--     under another offset replays; a replay returns the role ids in request order (the receipt projection carries them too).
 --     HELD before authority, nothing written: attribute_values (e21r, T/437) PARTY_INITIAL_ATTRIBUTE_HELD; contact_ref (AP04/C/191)
---     PARTY_CONTACT_REF_HELD; alias (T/239 crosswalk, MC04 Q-1) PARTY_ALIAS_HELD.
+--     PARTY_CONTACT_REF_HELD; alias (T/239 crosswalk, MC04 Q-1) PARTY_ALIAS_HELD; every party_kind but ORGANIZATION PARTY_KIND_HELD (C034:
+--     a natural-person party waits for the selected party kind and consent schema; mdm.party CHECK party_kind_admitted).
 --   * C/191 RegisterPartyContact 0.4 (api.register_party_contact): K-1 HELD (MC04 C1 FE-081: consent-required contact processing held until
 --     B05 canonical consent and policy; OD-A4 safe default CONSENT_REQUIRED and no lawful policy proving consent not required, D-46). The
 --     request is validated (23514), then refused 55000 before authority: consent_ref given CONSENT_REF_HELD, otherwise CONTACT_CONSENT_HELD.
 --     mdm.party_contact refuses every insert, the owner's included, also with triggers bypassed (CHECK party_contact_unadmitted).
 --   * C/125 RecordConsent is NOT built (B05 canonical consent): no function, no K-1 row, no consent table.
---   * C/168 PublishMasterAttribute 0.4 (api.publish_master_attribute): OPTIONAL work. Validates the G 055 schema (tenant, entity kind,
---     scope chain), then the 052 review: an APPROVE decision of a PublishMasterAttribute request for this schema / subject kind / scope,
---     whose reviewer is not the publisher, used once (D-23). The e21r changed branch (a second publication of one schema at one scope) is
---     HELD 55000 ATTRIBUTE_CHANGE_HELD.
+--   * C/168 PublishMasterAttribute 0.4 (api.publish_master_attribute): K-1 HELD (review 060 round 1). The request is validated (23514), then
+--     refused 55000 ATTRIBUTE_PUBLICATION_HELD before authority, admission or any write. Re-entry: a native 052 adoption path (an approved
+--     request, every stage and quorum met, digest bound, consumed once through api._adopt_request), the receipt state ruled by MC04, a
+--     consumer of mdm.attribute_version outside the synthetic context, and the e21r changed branch keyed by attribute key (not schema id).
+--     mdm.attribute_version refuses every insert, the owner's included, also with triggers bypassed (CHECK attribute_version_unadmitted).
 --   * R-06 (MC04 ruling): no B03 writer touches org.legal_entity.registration_ref; 050's nonempty registration_ref refusal stays. The
 --     registration number is a setting per verified jurisdiction (OD-R06), safe default ABSENT_UNVERIFIED (D-44).
---   * Registry: K-1 RegisterParty, PublishMasterAttribute SUPPORTED, RegisterPartyContact HELD (060); K-5 MANDATORY, OPTIONAL.
+--   * Registry: K-1 RegisterParty SUPPORTED, RegisterPartyContact and PublishMasterAttribute HELD (060); K-5 RegisterParty MANDATORY only.
 -- Replaces no function created before 060 (K-3 slice S2).
 
 DO $$ BEGIN
-    IF to_regclass('pol.attribute_schema') IS NULL OR to_regclass('pol.review_decision') IS NULL OR to_regclass('ops.evidence_artifact') IS NULL
-       OR to_regprocedure('api._mint_scoped(text,uuid,uuid,text)') IS NULL OR to_regprocedure('iam.scope_chain(uuid,uuid)') IS NULL
-       OR to_regprocedure('sas.resource_admission(text)') IS NULL OR to_regprocedure('api._payload_hash(jsonb)') IS NULL THEN
-        RAISE EXCEPTION '060 requires 011, 022, 038, 051, 054 and 055' USING ERRCODE='55000'; END IF;
+    IF to_regclass('pol.attribute_schema') IS NULL OR to_regclass('pol.review_decision') IS NULL
+       OR to_regprocedure('api._mint_scoped(text,uuid,uuid,text)') IS NULL OR to_regprocedure('api._instant(timestamptz)') IS NULL
+       OR to_regprocedure('sas.resource_admission(text)') IS NULL OR to_regprocedure('api._payload_hash(jsonb)') IS NULL
+       OR to_regclass('ops.committed_effect_slot') IS NULL OR to_regnamespace('rpt') IS NULL THEN
+        RAISE EXCEPTION '060 requires 038, 052, 054, 055, 058 and 059' USING ERRCODE='55000'; END IF;
     IF to_regnamespace('mdm') IS NOT NULL THEN
         RAISE EXCEPTION '060 expects no mdm schema before it' USING ERRCODE='55000'; END IF;
 END $$;
@@ -49,6 +54,8 @@ CREATE TABLE mdm.party (
     party_code text NOT NULL CHECK (party_code COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
     name text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 200 AND name = btrim(name)),
     party_kind text NOT NULL CHECK (party_kind COLLATE "C" ~ '^[A-Z][A-Z_]{0,63}$'),
+    -- C034 hold, physical (as party_contact_unadmitted): only ORGANIZATION until the natural-person kind and consent schema are selected
+    CONSTRAINT party_kind_admitted CHECK (party_kind = 'ORGANIZATION'),
     state text NOT NULL CHECK (state = 'ACTIVE'),
     command_receipt_id uuid NOT NULL,
     UNIQUE (tenant_id, id),
@@ -97,7 +104,9 @@ CREATE TABLE mdm.attribute_version (
     FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, attribute_schema_id) REFERENCES pol.attribute_schema(tenant_id, id) ON DELETE RESTRICT,
-    FOREIGN KEY (tenant_id, review_id) REFERENCES pol.review_decision(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, review_id) REFERENCES pol.review_decision(tenant_id, id) ON DELETE RESTRICT,
+    -- physical hold (as party_contact): PublishMasterAttribute is K-1 HELD; its re-entry drops this in its own migration
+    CONSTRAINT attribute_version_unadmitted CHECK (false)
 );
 CREATE INDEX attribute_version_occurrence ON mdm.attribute_version(tenant_id, occurrence_id) WHERE occurrence_id IS NOT NULL;
 
@@ -132,15 +141,17 @@ BEGIN
     IF TG_TABLE_NAME = 'party_contact' THEN
         RAISE EXCEPTION 'HELD: CONTACT_CONSENT_HELD: mdm.party_contact has no producer in B03 (MC04 C1 FE-081: consent-required contact processing); re-entry B05 canonical consent and policy, or a lawful policy proving consent not required for a minimized internal contact (OD-A4)'
             USING ERRCODE='55000'; END IF;
+    IF TG_TABLE_NAME = 'attribute_version' THEN
+        RAISE EXCEPTION 'HELD: ATTRIBUTE_PUBLICATION_HELD: mdm.attribute_version has no producer in B03 (PublishMasterAttribute K-1 HELD, review 060 round 1); re-entry a native 052 adoption path and an MC04 receipt-state ruling'
+            USING ERRCODE='55000'; END IF;
     IF current_user <> 'c10_definer' THEN
-        RAISE EXCEPTION 'HELD: %.% is produced only by its B03 S2 writer (api.register_party, api.publish_master_attribute)',
-            TG_TABLE_SCHEMA, TG_TABLE_NAME USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION 'HELD: %.% is produced only by its B03 S2 writer api.register_party', TG_TABLE_SCHEMA, TG_TABLE_NAME USING ERRCODE='55000'; END IF;
     RETURN NEW;
 END $$;
 DO $$ DECLARE t text; BEGIN
     FOREACH t IN ARRAY ARRAY['mdm.party','mdm.party_role','mdm.attribute_version','mdm.party_contact'] LOOP
         EXECUTE format('CREATE TRIGGER guard_b03_mdm_producer BEFORE INSERT ON %s FOR EACH ROW EXECUTE FUNCTION mdm.guard_b03_mdm_insert()', t);
-        IF t <> 'mdm.party_contact' THEN
+        IF t IN ('mdm.party','mdm.party_role') THEN
             EXECUTE format('GRANT INSERT ON %s TO c10_definer', t);
             EXECUTE format('CREATE POLICY c10_definer_insert ON %s FOR INSERT TO c10_definer WITH CHECK (tenant_id = aud.rls_tenant())', t);
         END IF;
@@ -162,7 +173,8 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp A
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); kp text := '^[A-Za-z0-9_.:/-]{1,160}$';
         uu text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
         q jsonb := p_request; ok boolean; h char(64); w record; prior ops.command_receipt; e jsonb; sc uuid; s0 uuid; at timestamptz;
-        vf timestamptz; vt timestamptz; s bigint; rids uuid[] := '{}'; rid uuid;
+        ts text := '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]{1,6})?)?(Z|[+-][0-9]{2}:[0-9]{2})$';
+        vf timestamptz; vt timestamptz; s bigint; rids uuid[]; qn jsonb;
         pid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); res jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
@@ -180,8 +192,8 @@ BEGIN
                   AND NOT EXISTS (SELECT FROM jsonb_object_keys(e) k WHERE k NOT IN ('scope_id','role_key','valid_from','valid_to'))
                   AND jsonb_typeof(e->'scope_id') = 'string' AND (e->>'scope_id') COLLATE "C" ~ uu
                   AND jsonb_typeof(e->'role_key') = 'string' AND (e->>'role_key') COLLATE "C" ~ '^[a-z][a-z0-9_]{0,63}$'
-                  AND (NOT e ? 'valid_from' OR jsonb_typeof(e->'valid_from') = 'string')
-                  AND (NOT e ? 'valid_to' OR jsonb_typeof(e->'valid_to') = 'string');
+                  AND (NOT e ? 'valid_from' OR (jsonb_typeof(e->'valid_from') = 'string' AND (e->>'valid_from') COLLATE "C" ~ ts))
+                  AND (NOT e ? 'valid_to' OR (jsonb_typeof(e->'valid_to') = 'string' AND (e->>'valid_to') COLLATE "C" ~ ts));
             EXIT WHEN NOT ok;
             BEGIN
                 vf := (e->>'valid_from')::timestamptz; vt := (e->>'valid_to')::timestamptz;
@@ -202,7 +214,16 @@ BEGIN
     IF q ? 'alias' AND jsonb_typeof(q->'alias') <> 'null' THEN
         RAISE EXCEPTION 'HELD: PARTY_ALIAS_HELD: RegisterParty alias (T/239 identity crosswalk); re-entry B03 S5 crosswalk (MC04 19:53 Q-1 accepted no alias evidence pair)'
             USING ERRCODE='55000'; END IF;
-    h := api._payload_hash(jsonb_build_object('action','RegisterParty','tenant_id',p_tenant,'request',q));
+    IF q->>'party_kind' <> 'ORGANIZATION' THEN
+        RAISE EXCEPTION 'HELD: PARTY_KIND_HELD: RegisterParty party_kind % (C034: a natural-person party needs the selected party kind and consent schema); re-entry C034 closed by MC04 and the B05 consent parent admitted',
+            q->>'party_kind' USING ERRCODE='55000'; END IF;
+    -- the request hash carries each role instant as the instant (explicit offset already required), so one instant written under another
+    -- offset is the same request
+    qn := q || jsonb_build_object('roles', (SELECT jsonb_agg((x.e - 'valid_from' - 'valid_to')
+              || CASE WHEN x.e ? 'valid_from' THEN jsonb_build_object('valid_from', api._instant((x.e->>'valid_from')::timestamptz)) ELSE '{}' END
+              || CASE WHEN x.e ? 'valid_to' THEN jsonb_build_object('valid_to', api._instant((x.e->>'valid_to')::timestamptz)) ELSE '{}' END ORDER BY x.n)
+            FROM jsonb_array_elements(q->'roles') WITH ORDINALITY x(e, n)));
+    h := api._payload_hash(jsonb_build_object('action','RegisterParty','tenant_id',p_tenant,'request',qn));
     s0 := (q->'roles'->0->>'scope_id')::uuid;
     -- 3. authority at every role scope (distinct, in a fixed order), context, admission
     FOR sc IN SELECT DISTINCT (x->>'scope_id')::uuid FROM jsonb_array_elements(q->'roles') x ORDER BY 1 LOOP
@@ -216,7 +237,10 @@ BEGIN
     IF FOUND THEN
         IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
         IF prior.payload_hash<>h OR prior.scope_id<>s0 THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
-        RETURN QUERY SELECT p.id, (SELECT array_agg(r.id ORDER BY r.created_at, r.id) FROM mdm.party_role r WHERE r.tenant_id=p_tenant AND r.command_receipt_id=prior.id),
+        -- role ids in request order: the same hash means the same (scope_id, role_key) list, each pair once
+        RETURN QUERY SELECT p.id,
+            (SELECT array_agg(r.id ORDER BY x.n) FROM jsonb_array_elements(q->'roles') WITH ORDINALITY x(e, n)
+               JOIN mdm.party_role r ON r.tenant_id=p_tenant AND r.command_receipt_id=prior.id AND r.scope_id=(x.e->>'scope_id')::uuid AND r.role_key=x.e->>'role_key'),
             prior.id, (SELECT a.seq FROM aud.audit_record a WHERE a.tenant_id=p_tenant AND a.subject_table='mdm.party' AND a.subject_id=p.id AND a.action_key='RegisterParty'),
             true
           FROM mdm.party p WHERE p.tenant_id=p_tenant AND p.command_receipt_id=prior.id;
@@ -227,7 +251,8 @@ BEGIN
     IF EXISTS (SELECT FROM jsonb_array_elements(q->'roles') x WHERE x ? 'valid_from' AND (x->>'valid_from')::timestamptz < at - interval '5 seconds') THEN
         RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
     -- 6. domain: T245, then T247
-    res := jsonb_build_object('party_id', pid);
+    rids := ARRAY(SELECT gen_random_uuid() FROM jsonb_array_elements(q->'roles') WITH ORDINALITY x(e, n) ORDER BY x.n);
+    res := jsonb_build_object('party_id', pid, 'role_ids', to_jsonb(rids));
     INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
       VALUES (occ,p_tenant,1,at,at,'mdm.party',pid::text,h,w.actor_id,at,at,'RECORDED');
     INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,
@@ -236,11 +261,9 @@ BEGIN
         gen_random_uuid(),api._payload_hash(res),res,'[]','{}');
     INSERT INTO mdm.party (id,tenant_id,version,created_at,updated_at,party_code,name,party_kind,state,command_receipt_id)
       VALUES (pid,p_tenant,1,at,at,'P-'||replace(pid::text,'-',''),q->>'party_name',q->>'party_kind','ACTIVE',rcp);
-    FOR e IN SELECT x FROM jsonb_array_elements(q->'roles') x LOOP
-        rid := gen_random_uuid(); rids := rids || rid;
-        INSERT INTO mdm.party_role (id,tenant_id,version,created_at,updated_at,party_id,scope_id,role_key,valid_from,valid_to,command_receipt_id)
-          VALUES (rid,p_tenant,1,at,at,pid,(e->>'scope_id')::uuid,e->>'role_key',coalesce((e->>'valid_from')::timestamptz,at),(e->>'valid_to')::timestamptz,rcp);
-    END LOOP;
+    INSERT INTO mdm.party_role (id,tenant_id,version,created_at,updated_at,party_id,scope_id,role_key,valid_from,valid_to,command_receipt_id)
+      SELECT rids[x.n],p_tenant,1,at,at,pid,(x.e->>'scope_id')::uuid,x.e->>'role_key',coalesce((x.e->>'valid_from')::timestamptz,at),(x.e->>'valid_to')::timestamptz,rcp
+        FROM jsonb_array_elements(q->'roles') WITH ORDINALITY x(e, n);
     s := api._append_audit(p_tenant, s0, w.actor_id, occ, 'RegisterParty', 'mdm.party', pid, h);
     RETURN QUERY SELECT pid, rids, rcp, s, false;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
@@ -274,99 +297,39 @@ BEGIN
         USING ERRCODE='55000';
 END $$;
 
--- ---------------------------------------------------------------- 8. C/168 PublishMasterAttribute 0.4
--- Request: attribute_schema_id, subject_kind, scope_id, effective_from, review_id. Result: subject_ref (the attribute version), ACTIVE,
--- evidence_ids [], effect_refs [] (the receipt's).
+-- ---------------------------------------------------------------- 8. C/168 PublishMasterAttribute 0.4 (K-1 HELD; review 060 round 1)
+-- Request: attribute_schema_id, subject_kind, scope_id, effective_from (strict ISO-8601 with an explicit offset), review_id. Result (never
+-- returned in B03): subject_ref, state, evidence_ids. Validated, then refused before authority, admission or any write. The stub reads no
+-- G 055 / 052 object: the review binding it held could not be met by a native 052 request, it did not use the 052 adoption path, and no
+-- reader of an attribute version exists outside the synthetic context.
 CREATE FUNCTION api.publish_master_attribute(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (subject_ref uuid, state text, evidence_ids jsonb, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
-#variable_conflict use_column
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); kp text := '^[A-Za-z0-9_.:/-]{1,160}$';
-        uu text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
-        q jsonb := p_request; ok boolean; ef timestamptz; sc uuid; h char(64); w record; prior ops.command_receipt; at timestamptz; s bigint;
-        sch pol.attribute_schema; rv pol.review_decision; rq pol.action_request;
-        vid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); res jsonb;
+DECLARE kp text := '^[A-Za-z0-9_.:/-]{1,160}$'; uu text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+        ts text := '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]{1,6})?)?(Z|[+-][0-9]{2}:[0-9]{2})$';
+        q jsonb := p_request; ok boolean; ef timestamptz;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM api._require_bound_subject(p_subject);
-    PERFORM pol.require_read_committed();
-    -- 1. structural
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object' AND p_idempotency_key IS NOT NULL AND p_idempotency_key COLLATE "C" ~ kp
           AND (SELECT count(*) FROM jsonb_object_keys(q)) = 5
           AND NOT EXISTS (SELECT FROM jsonb_each(q) x WHERE x.key NOT IN ('attribute_schema_id','subject_kind','scope_id','effective_from','review_id')
                           OR jsonb_typeof(x.value) <> 'string')
           AND (q->>'attribute_schema_id') COLLATE "C" ~ uu AND (q->>'scope_id') COLLATE "C" ~ uu AND (q->>'review_id') COLLATE "C" ~ uu
-          AND q->>'subject_kind' IN ('mdm.party','mdm.item_variant');
+          AND q->>'subject_kind' IN ('mdm.party','mdm.item_variant') AND (q->>'effective_from') COLLATE "C" ~ ts;
     IF ok THEN BEGIN ef := (q->>'effective_from')::timestamptz; ok := isfinite(ef); EXCEPTION WHEN OTHERS THEN ok := false; END; END IF;
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'attribute_publication_request_invalid' USING ERRCODE='23514'; END IF;
-    sc := (q->>'scope_id')::uuid;
-    h := api._payload_hash(jsonb_build_object('action','PublishMasterAttribute','tenant_id',p_tenant,'request',q - 'effective_from','effective_from',api._instant(ef)));
-    -- 2. authority at the publication scope, context, admission (OPTIONAL)
-    SELECT * INTO w FROM api._mint_scoped(p_subject, p_tenant, sc, 'PublishMasterAttribute');
-    PERFORM api._aud_context(p_tenant);
-    PERFORM sas.resource_admission('PublishMasterAttribute');
-    -- 3. key lock and replay
-    PERFORM pg_advisory_xact_lock(hashtextextended('mdm.attribute_version.key:'||p_tenant::text||':'||p_idempotency_key, 0));
-    SELECT * INTO prior FROM ops.command_receipt c WHERE (c.tenant_id,c.action_key,c.idempotency_key)=(p_tenant,'PublishMasterAttribute',p_idempotency_key);
-    IF FOUND THEN
-        IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
-        IF prior.payload_hash<>h OR prior.scope_id<>sc THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
-        RETURN QUERY SELECT v.id, v.state, '[]'::jsonb, prior.id,
-            (SELECT a.seq FROM aud.audit_record a WHERE a.tenant_id=p_tenant AND a.subject_table='mdm.attribute_version' AND a.subject_id=v.id AND a.action_key='PublishMasterAttribute'),
-            true
-          FROM mdm.attribute_version v WHERE v.tenant_id=p_tenant AND v.occurrence_id=prior.occurrence_id;
-        PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
-    END IF;
-    -- 4. time
-    at := clock_timestamp();
-    IF ef < at - interval '5 seconds' THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
-    -- 5. the G 055 schema: this tenant, this entity kind, its scope on the publication scope's chain, in force by effective_from
-    SELECT * INTO sch FROM pol.attribute_schema a WHERE a.tenant_id=p_tenant AND a.id=(q->>'attribute_schema_id')::uuid;
-    IF sch.id IS NULL THEN RAISE EXCEPTION 'attribute_schema_unknown' USING ERRCODE='23503'; END IF;
-    IF sch.entity_kind <> q->>'subject_kind' THEN RAISE EXCEPTION 'attribute_subject_kind_mismatch' USING ERRCODE='23514'; END IF;
-    IF NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sch.scope_id) THEN
-        RAISE EXCEPTION 'attribute_scope_outside_schema_scope' USING ERRCODE='23514'; END IF;
-    IF sch.effective_from > ef THEN RAISE EXCEPTION 'attribute_schema_not_in_force' USING ERRCODE='23514'; END IF;
-    -- 6. the 052 review (D-23): an APPROVE decision of a PublishMasterAttribute request for exactly this schema / subject kind / scope, by a
-    --    reviewer who is not the publisher, bound to the request payload, used once
-    SELECT * INTO rv FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.id=(q->>'review_id')::uuid;
-    IF rv.id IS NULL THEN RAISE EXCEPTION 'review_decision_unknown' USING ERRCODE='23503'; END IF;
-    SELECT * INTO rq FROM pol.action_request r WHERE r.tenant_id=p_tenant AND r.id=rv.request_id;
-    IF rv.decision <> 'APPROVE' THEN RAISE EXCEPTION 'review_not_approving' USING ERRCODE='23514'; END IF;
-    IF rq.action_key IS DISTINCT FROM 'PublishMasterAttribute' OR rq.scope_id IS DISTINCT FROM sc
-       OR rq.payload->>'attribute_schema_id' IS DISTINCT FROM q->>'attribute_schema_id' OR rq.payload->>'subject_kind' IS DISTINCT FROM q->>'subject_kind'
-       OR rv.request_payload_digest IS DISTINCT FROM rq.payload_hash THEN
-        RAISE EXCEPTION 'review_request_mismatch' USING ERRCODE='23514'; END IF;
-    IF rv.reviewer_id = w.actor_id THEN RAISE EXCEPTION 'review_by_publisher' USING ERRCODE='42501'; END IF;
-    PERFORM pg_advisory_xact_lock(hashtextextended('mdm.attribute_version:'||p_tenant::text||':'||sch.id::text||':'||sc::text, 0));
-    IF EXISTS (SELECT FROM mdm.attribute_version v WHERE v.tenant_id=p_tenant AND v.review_id=rv.id) THEN
-        RAISE EXCEPTION 'review_already_used' USING ERRCODE='23505'; END IF;
-    -- 7. the e21r changed branch: a second publication of one schema at one scope
-    IF EXISTS (SELECT FROM mdm.attribute_version v WHERE v.tenant_id=p_tenant AND v.attribute_schema_id=sch.id AND v.scope_id=sc) THEN
-        RAISE EXCEPTION 'HELD: ATTRIBUTE_CHANGE_HELD: PublishMasterAttribute changed branch (e21r); re-entry G 055 merged and C/11 live; an independent review for protected or sensitive profiles'
-            USING ERRCODE='55000'; END IF;
-    res := jsonb_build_object('subject_ref', vid, 'state', 'ACTIVE', 'evidence_ids', '[]'::jsonb);
-    INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
-      VALUES (occ,p_tenant,1,at,at,'mdm.attribute_version',vid::text,h,w.actor_id,at,at,'RECORDED');
-    INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,
-        contract_version,correlation_id,result_hash,result_projection,effect_refs,aggregate_versions)
-      VALUES (rcp,p_tenant,1,at,at,occ,'PublishMasterAttribute',p_idempotency_key,h,'RECORDED',w.actor_id,sc,'0.4-semantic-audit-candidate',
-        gen_random_uuid(),api._payload_hash(res),res,'[]','{}');
-    INSERT INTO mdm.attribute_version (id,tenant_id,occurrence_id,version,created_at,state,attribute_schema_id,subject_kind,scope_id,effective_from,review_id)
-      VALUES (vid,p_tenant,occ,1,at,'ACTIVE',sch.id,q->>'subject_kind',sc,ef,rv.id);
-    s := api._append_audit(p_tenant, sc, w.actor_id, occ, 'PublishMasterAttribute', 'mdm.attribute_version', vid, h);
-    RETURN QUERY SELECT vid, 'ACTIVE'::text, '[]'::jsonb, rcp, s, false;
-    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+    RAISE EXCEPTION 'HELD: ATTRIBUTE_PUBLICATION_HELD: PublishMasterAttribute (review 060 round 1); re-entry a native 052 adoption path (an approved request, every stage and quorum met, digest bound, consumed once through api._adopt_request), the receipt state ruled by MC04, a consumer of mdm.attribute_version outside the synthetic context, and the e21r changed branch keyed by attribute key'
+        USING ERRCODE='55000';
 END $$;
 
 -- ---------------------------------------------------------------- 9. registry (K-1, K-5)
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
     ('RegisterParty','NONMONETARY','register_party','060','SUPPORTED',false),
     ('RegisterPartyContact','NONMONETARY','register_party_contact','060','HELD',false),
-    ('PublishMasterAttribute','NONMONETARY','publish_master_attribute','060','SUPPORTED',false);
+    ('PublishMasterAttribute','NONMONETARY','publish_master_attribute','060','HELD',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RegisterParty','MANDATORY','{register_party}','060','B03 S2: C/20 party master (bundle 3.3 MANDATORY candidate)'),
-    ('PublishMasterAttribute','OPTIONAL','{publish_master_attribute}','060','B03 S2: C/168 attribute publication (bundle 3.10 OPTIONAL candidate)');
+    ('RegisterParty','MANDATORY','{register_party}','060','B03 S2: C/20 party master (bundle 3.3 MANDATORY candidate)');
 
 -- ---------------------------------------------------------------- 10. ownership and privileges
 DO $$ DECLARE r record; BEGIN
