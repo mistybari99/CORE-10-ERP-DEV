@@ -1,0 +1,105 @@
+// Shared SYNTHETIC harness for the B04 pre-build slice suites (tests/b04-<slice>-postgres.mjs). It is the B03 harness (tests/lib-b03.mjs,
+// unchanged and not imported for its harness so that B03 files stay B03-owned) with two additions B04 needs:
+//   * setup(worlds, {beforePin}): `beforePin` runs after the tenant worlds exist and BEFORE the synthetic ES256 provider key is pinned in
+//     iam.subject_trust_key. The B02 restricted policy pipeline (tests/b02-synthetic-harness.mjs routePolicy: Owner genesis route ->
+//     independent review -> register -> publish -> adopt) runs there through the unbound restricted adapters, exactly as the B02 suites run
+//     it, so a B04 table that names pol.policy_version gets a REAL published and adopted policy version, never a fabricated parent.
+//   * routePolicy(A, action): that pipeline for one MONETARY action at a world's tenant root; returns {policyVersionId}.
+// Everything else (ACTUAL restricted LOGIN role, bind_subject per transaction, census, nothing-written, test runner, NORMAL resource mode,
+// finish) is the B03 behaviour. Synthetic principals, tenants, keys and data only, in a throwaway database.
+import {createHash,generateKeyPairSync,randomUUID as uuid} from 'node:crypto';
+import postgres from 'postgres';
+import {SignJWT,importJWK} from 'jose';
+import {seedPlan,world} from './lib-settings-flow.mjs';
+import {provisionIsolation,syntheticRoot,platformGrant} from './lib-synthetic-root.mjs';
+import {makeFixtures} from './lib-pg-fixtures.mjs';
+import {supportHarness} from './b02-synthetic-harness.mjs';
+import {createApprovalSettingsService} from '../src/approval-settings.ts';
+import {SETTINGS_ACTION_KEYS as K} from '../src/approval-settings-postgres.ts';
+import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../src/restricted-runtime-postgres.ts';
+
+export {uuid};
+export const fmt=e=>e?.code?`${e.code}:${e.message}`:String(e?.message??e);
+export const refusal=async f=>{try{const r=await f();return typeof r==='string'?r:'OK';}catch(e){return fmt(e);}};
+export const one=r=>r[0];
+export const DAY=86_400_000;
+export const UNBOUND='42501:subject is not verified in this transaction',AUTH='42501:authority held';
+// the members tests/b02-synthetic-harness.mjs routePolicy needs in a world (ROUTE_ROLES)
+export const ROUTE_MEMBERS=['owner','req','sign','publisher','adopter','rev1','rev2'];
+
+export async function harness(tag,names){
+  const [mode,socketDir,database]=process.argv.slice(2);
+  if(mode!=='local'||!socketDir||!database)throw new Error('usage: local <socket-dir> <database>');
+  const admin=postgres({host:socketDir,user:'postgres',database,max:4,onnotice:()=>{}});
+  const run=uuid().slice(0,8),W=`c10_${tag}_w_${run}`;
+  await admin.unsafe(`CREATE ROLE ${W} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer`);
+  const w=postgres({host:socketDir,user:W,database,max:4,onnotice:()=>{}});
+  const base=['maker','cfg','rev1','rev2','evaluator','setter','owner','req','sign','publisher','adopter'];
+  const P=Object.fromEntries([...new Set([...base,...names])].map(n=>[n,uuid()]));const PLAN=uuid();
+  const S=k=>'synthetic-'+k;
+  let nk=0;const key=t=>`${tag}-${t}-${run}-${++nk}`;
+  // H1 binding with a SYNTHETIC ES256 key
+  const ISS='https://synthetic-idp.invalid/auth/v1',AUD='authenticated',KID=`${tag}-${run}`;
+  const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'P-256'});const j=publicKey.export({format:'jwk'});
+  const signKey=await importJWK({...privateKey.export({format:'jwk'}),alg:'ES256'},'ES256');
+  const token=async k=>new SignJWT({session_id:uuid()}).setProtectedHeader({alg:'ES256',kid:KID}).setIssuer(ISS).setAudience(AUD)
+    .setSubject(S(k)).setIssuedAt().setExpirationTime('5m').sign(signKey);
+  const as=(k,f,conn=w)=>conn.begin(async tx=>{await tx`SELECT * FROM api.bind_subject(${await token(k)})`;return f(tx);});
+  const unbound=(f,conn=w)=>conn.begin(tx=>f(tx));
+  const census=async()=>{const rows=await admin`SELECT n.nspname||'.'||c.relname AS t,
+      (xpath('/row/c/text()',query_to_xml(format('SELECT count(*) AS c FROM %I.%I',n.nspname,c.relname),false,true,'')))[1]::text::bigint AS n
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast')`;
+    return Object.fromEntries(rows.map(r=>[r.t,Number(r.n)]));};
+  const delta=(a,b)=>{const d={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){if(k==='iam.subject_binding')continue;
+    const x=(b[k]??0)-(a[k]??0);if(x)d[k]=x;}return d;};
+  const nw=async f=>{const a=await census();const out=await refusal(f);const b=await census();return {out,changed:delta(a,b)};};
+  const OUT={};
+  const test=async(id,f)=>{const obs={},fails=[];const ok=(c,l)=>{if(!c)fails.push(l);};
+    try{await f(obs,ok);}catch(e){fails.push('exception: '+fmt(e));}
+    OUT[id]={status:fails.length?'FAIL':'PASS',observed:obs,...(fails.length?{failed:fails}:{})};};
+  // A recorded re-entry item: never a pass, never dropped (tests/postgres.py requires a non-empty not_run_reentry list).
+  const notRun=(id,why,reentry)=>{OUT[id]={status:'NOT_RUN',observed:{why,not_run_reentry:reentry}};};
+  // the B02 restricted pipeline, unbound (only valid before the key is pinned: afterwards every api call must be bound)
+  const verify=async a=>typeof a==='string'&&a.startsWith('sub:')?a.slice(4):null;
+  const tok=k=>'sub:synthetic-'+k;
+  const rt={store:createRestrictedSettingsStore(w,verify),authority:createRestrictedSettingsAuthority(w,verify),life:createRestrictedLifecycle(w,verify)};
+  const service=createApprovalSettingsService(rt.store,rt.authority);
+  const {seedEvidence}=makeFixtures(admin,P.maker);
+  let pinned=false;
+  const routePolicy=async(A,action)=>{if(pinned)throw new Error('routePolicy runs only before the provider key is pinned (beforePin)');
+    return supportHarness({admin,rt,service,seedEvidence,tok,P,A}).routePolicy({action});};
+  const setup=async(worlds,{beforePin}={})=>{
+    await seedPlan(admin,P,PLAN);
+    const out={};for(const [wname,members] of Object.entries(worlds))out[wname]=await world(admin,P,PLAN,`${tag}-${wname}`,members);
+    const extra=beforePin?await beforePin(out):undefined;
+    await admin`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y)
+      VALUES (${ISS},${AUD},${KID},'ES256',${Buffer.from(j.x,'base64url')},${Buffer.from(j.y,'base64url')})`;
+    pinned=true;
+    return {...out,extra};};
+  // NORMAL resource mode (OPTIONAL work admitted): the B03 harness flow, unchanged.
+  const ENV='synthetic-dev',PROV='synthetic-provider',PROJ='proj-'+tag;
+  const normalMode=async()=>{
+    const [{m:pre}]=await admin`SELECT foundation.live_synthetic_marker() AS m`;
+    const marker=pre??await provisionIsolation(admin,database);const root=await syntheticRoot(admin);
+    for(const [k,c] of [['cfg','ConfigureResourcePolicy'],['rev1','ReviewAction'],['rev2','ReviewAction'],['evaluator','EvaluateResourceBudget'],['setter','SetResourceMode']])
+      await platformGrant(admin,root,{principal:P[k],capability:c,tenant:null});
+    const rq=one(await as('cfg',tx=>tx`SELECT * FROM api.request_resource_policy(${S('cfg')},60,80,90,60,2,${new Date(Date.now()+3_600_000)},${key('req')})`));
+    for(const rv of ['rev1','rev2'])await as(rv,tx=>tx`SELECT * FROM api.review_resource_policy(${S(rv)},${rq.request_id},'APPROVE','reviewed')`);
+    await as('cfg',tx=>tx`SELECT * FROM api.apply_resource_policy(${S('cfg')},${rq.request_id})`);
+    await admin`INSERT INTO sas.resource_project_binding (id,environment,provider,project_ref,isolation_marker_id,recorded_at) VALUES (${uuid()},${ENV},${PROV},${PROJ},NULL,now())`;
+    const ev=await as('evaluator',async tx=>{const at=new Date(Date.now()-1000),id=uuid(),b=Buffer.from(JSON.stringify({project:PROJ,fixture:uuid()}));
+      await admin`INSERT INTO sas.resource_measurement_evidence (id,environment,provider,project_ref,content_hash,media_type,object_bytes,isolation_marker_id,recorded_at)
+        VALUES (${id},${ENV},${PROV},${PROJ},${createHash('sha256').update(b).digest('hex')},'application/json',${b},NULL,now())`;
+      const mx=[{metric_key:'storage',measurement_status:'MEASURED',unit:'bytes',window_start:new Date(at.getTime()-1_800_000).toISOString(),
+        window_end:new Date(at.getTime()-500).toISOString(),evidence_ref:id,usage:'10',quota:'100'}];
+      return tx`SELECT * FROM api.evaluate_resource_budget(${S('evaluator')},${ENV},${PROV},${PROJ},${at},${tx.json(mx)},${key('eval')})`.then(one);});
+    const [b]=await admin`SELECT id FROM sas.resource_budget WHERE project_ref=${PROJ} ORDER BY created_at DESC LIMIT 1`;
+    const set=one(await as('setter',tx=>tx`SELECT * FROM api.set_resource_mode(${S('setter')},${b.id},'NORMAL','synthetic B04 suite: optional work admitted',0,${key('mode')})`));
+    const [adm]=await admin`SELECT sas.resource_admission(${ENV},${PROV},${PROJ},'OPTIONAL',clock_timestamp()) AS o`;
+    return {marker,evaluated:ev.resource_mode,mode:set.resource_mode,optional:adm.o};};
+  const finish=async(receiptKey)=>{await w.end();await admin.end();
+    const failed=Object.entries(OUT).filter(([,v])=>v.status!=='PASS'&&v.status!=='NOT_RUN').map(([k])=>k);  // NOT_RUN: recorded re-entry items, never a pass
+    console.log(JSON.stringify({[receiptKey]:failed.length?'fail':'pass',failed,tests:OUT},null,1));
+    process.exit(failed.length?1:0);};
+  return {admin,w,P,PLAN,S,key,as,unbound,census,delta,nw,test,notRun,setup,finish,normalMode,routePolicy,seedEvidence,OUT,run,K};
+}
