@@ -1,0 +1,12 @@
+--- a/governance/B02.json
++++ b/governance/B02.json
+@@ -3903,7 +3903,8 @@
+         "062": "S3b",
+         "063": "S4",
+         "064": "S5",
+-        "065": "B04-S1"
++        "065": "B04-S1",
++        "066": "B04-S2"
+       },
+       "handover": {
+         "pol.require_native_request": {
