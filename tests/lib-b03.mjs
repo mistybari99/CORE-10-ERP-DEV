@@ -73,7 +73,7 @@ export async function harness(tag,names){
     const [adm]=await admin`SELECT sas.resource_admission(${ENV},${PROV},${PROJ},'OPTIONAL',clock_timestamp()) AS o`;
     return {marker,evaluated:ev.resource_mode,mode:set.resource_mode,optional:adm.o};};
   const finish=async(receiptKey)=>{await w.end();await admin.end();
-    const failed=Object.entries(OUT).filter(([,v])=>v.status!=='PASS').map(([k])=>k);
+    const failed=Object.entries(OUT).filter(([,v])=>v.status!=='PASS'&&v.status!=='NOT_RUN').map(([k])=>k);  // NOT_RUN: recorded re-entry items, never a pass
     console.log(JSON.stringify({[receiptKey]:failed.length?'fail':'pass',failed,tests:OUT},null,1));
     process.exit(failed.length?1:0);};
   return {admin,w,P,PLAN,S,key,as,unbound,census,delta,nw,test,setup,finish,normalMode,OUT,run};

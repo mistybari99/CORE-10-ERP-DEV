@@ -1,0 +1,384 @@
+"""Self-test of the Protected DEV release tooling (no network, no database, no credentials).
+Run: python3 -m unittest deploy/release_tooling_test.py   (from the repository root; also run by .github/workflows/b01.yml).
+1. render_increment.py: a single increment renders byte-identically to the pinned units handed to MC04 on 2026-12-09, and a range
+   N-M renders ONE unit that asserts the exact 001..N-1 ledger once, carries the exact migration bytes N..M in order with their ledger
+   rows, holds the temporary c10_definer grant once and revokes it before the final 'exactly M' ledger check.
+   The range unit must equal an exact reconstruction (nothing else between the grant and the revoke: no transaction control), and the
+   two release batches handed to the connector are pinned.
+2. protected-dev-worker-deploy.yml: manual dispatch only, the one Worker, the GitHub Environment protected-dev-worker, the exact gate
+   (canonical head with exact-head b01 CI success) before any build or token, no failure tolerance, the token only in the last step of
+   each job, the rollback point printed before deploying, a rollback without force to a recorded version id.
+   MC04 2026-12-10: version previews stay off - every deploy and the settings-only preview-off action set the subdomain to
+   enabled=true, previews_enabled=false, read it back, and prove it from outside (preview host 404, main host to the Access login).
+3. protected-dev-db-apply.yml (Owner 2026-12-10: the batches are too large for one connector call, so they run from GitHub with the
+   database password as the environment secret SUPABASE_DB_PASSWORD): manual dispatch only, the same environment and exact gate, the
+   batch rendered from the dispatched commit and refused unless it is byte-identical to the pinned unit, applied as one simple-query
+   message (the rehearsed method) to the one project over TLS, the password only in the last step and only through the environment."""
+import re, subprocess, sys, tempfile, unittest
+from hashlib import sha256
+from pathlib import Path
+root = Path(__file__).resolve().parents[1]
+RENDER = root/'deploy/supabase/render_increment.py'
+WORKFLOW = root/'.github/workflows/protected-dev-worker-deploy.yml'
+DB_WORKFLOW = root/'.github/workflows/protected-dev-db-apply.yml'
+APPLY = root/'deploy/supabase/apply-simple.mjs'
+# the two release batches (Owner 2026-12-09 22:08), rehearsed locally and in deploy/release-check.py: range -> (sha256, bytes)
+BATCHES = {'039-048': ('39-48', '19b9b89499e29c07db794126a423bb914bbd159f0609439ffe24625c52246220', 561989),
+           '049-057': ('49-57', 'dcaa3427638766b6c8f35eccecd10c1ec15b8ea12ecd700135a82a3d489387c3', 700840)}
+PROJECT = 'oveezwznpqmdehufupbf'
+POOLER_HOST = 'aws-0-ap-southeast-1.pooler.supabase.com'   # Supabase session pooler (IPv4; GitHub runners have no IPv6)
+MIGRATIONS = sorted((root/'migrations').glob('*.sql'))
+
+def render(arg):
+    with tempfile.TemporaryDirectory() as d:
+        out = Path(d)/'unit.sql'
+        printed = subprocess.run([sys.executable, str(RENDER), arg, str(out)], check=True, capture_output=True, text=True).stdout.split()
+        data = out.read_bytes()
+    assert printed == [sha256(data).hexdigest(), str(len(data))], printed
+    return data
+
+class RenderIncrement(unittest.TestCase):
+    def test_single_increment_unchanged(self):
+        # pinned 2026-12-09 at c4cda21 (handover to MC04, Drive 1TKMOp-hS_LmzEG5ktkw0BSw_MloDG52y)
+        for n, digest in ((39, '09985e46c1812ee5ef618379abafdee5d14e27916c6acde2db2460ecfff5304e'),
+                          (48, 'b99a32f08034a26d865756e585deed0155ccd02c5ff16dfab457273aa73d5f18'),
+                          (57, 'bc3200d8606bd6d8e10e9820a5687014b87440025a776cacc94f75937b82573a')):
+            self.assertEqual(sha256(render(str(n))).hexdigest(), digest, n)
+
+    def check_range(self, first, last):
+        unit = render(f'{first}-{last}').decode()
+        lines = unit.splitlines()
+        self.assertFalse(any(l.lstrip().startswith('\\') for l in lines))
+        self.assertEqual(sum(l == 'SELECT pg_advisory_xact_lock(63010, 1);' for l in lines), 1)
+        self.assertIn(f"<> {first-1} OR (SELECT max(sequence) FROM foundation.migration) <> {first-1} THEN RAISE EXCEPTION 'expected exactly {first-1} migrations'", unit)
+        for i, f in enumerate(MIGRATIONS[:first-1], 1):   # the prior ledger is asserted exactly once, by name and checksum
+            self.assertEqual(unit.count(f"sequence={i} AND name='{f.name}' AND sha256='{sha256(f.read_bytes()).hexdigest()}'"), 1, f.name)
+        grant = unit.index('GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;')
+        revoke = unit.index('REVOKE c10_definer FROM CURRENT_USER;')
+        self.assertEqual((unit.count('GRANT c10_definer TO CURRENT_USER'), unit.count('REVOKE c10_definer FROM CURRENT_USER;')), (1, 1))
+        pos = grant
+        for f in MIGRATIONS[first-1:last]:   # exact bytes in order, each followed by its own ledger row
+            n = int(f.name[:3]); text = f.read_text('utf-8')
+            self.assertEqual(unit.count(text), 1, f.name)
+            body = unit.index(f'-- ===== {f.name}\n' + text, pos)
+            row = unit.index(f"INSERT INTO foundation.migration(sequence,name,sha256) VALUES ({n},'{f.name}','{sha256(f.read_bytes()).hexdigest()}');", body)
+            self.assertGreater(body, pos); pos = row
+        self.assertLess(pos, revoke)
+        self.assertEqual(unit.count('INSERT INTO foundation.migration('), last-first+1)
+        post = unit.index('DO $post$', revoke)
+        self.assertIn(f"<> {last} OR (SELECT max(sequence) FROM foundation.migration) <> {last} THEN RAISE EXCEPTION 'unknown migration in database'", unit[post:])
+        self.assertIn('temporary c10_definer grant not revoked', unit[post:])
+        return unit
+
+    def test_release_batches_2026_12_09(self):
+        # Owner 2026-12-09 22:08: two atomic batches, each under the connector's ~1 MB limit
+        for first, last in ((39, 48), (49, 57)):
+            self.assertLess(len(self.check_range(first, last).encode()), 1_000_000)
+
+    def test_range_is_exact_reconstruction(self):
+        # review 2026-12-09 S4: a range unit is the single-N header, then only the migrations with their ledger rows, then the single-M tail
+        for first, last in ((39, 48), (49, 57), (37, 57)):
+            single_first, single_last = render(str(first)).decode(), render(str(last)).decode()
+            targets = MIGRATIONS[first-1:last]
+            expected = (f"-- CORE 10 Protected DEV increment: {targets[0].name} .. {targets[-1].name} onto the verified 001-{first-1:03d} ledger (render_increment.py).\n"
+                        + single_first[single_first.index('\n')+1:single_first.index('-- ===== ')]
+                        + ''.join(f"-- ===== {f.name}\n{f.read_text('utf-8')}\nINSERT INTO foundation.migration(sequence,name,sha256) VALUES "
+                                  f"({int(f.name[:3])},'{f.name}','{sha256(f.read_bytes()).hexdigest()}');\n" for f in targets)
+                        + single_last[single_last.index('REVOKE c10_definer FROM CURRENT_USER;'):])
+            self.assertEqual(render(f'{first}-{last}').decode(), expected, (first, last))
+
+    def test_release_batch_digests_pinned(self):
+        # the exact units for the Protected DEV release of 2026-12-09 (Owner 22:08), rehearsed locally and in deploy/release-check.py
+        for arg, digest, size in BATCHES.values():
+            data = render(arg)
+            self.assertEqual((sha256(data).hexdigest(), len(data)), (digest, size), arg)
+
+    def test_range_of_one_equals_single(self):
+        self.assertEqual(render('45-45'), render('45'))
+
+    def test_bad_ranges_refused(self):
+        for arg in ('36', '48-39', '39-99', 'x', '39-', '0-3'):
+            with tempfile.TemporaryDirectory() as d:
+                r = subprocess.run([sys.executable, str(RENDER), arg, str(Path(d)/'u.sql')], capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0, arg); self.assertFalse((Path(d)/'u.sql').exists(), arg)
+
+GATE = """      - name: Check dispatch, canonical head and exact-head CI
+        env:
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/ccr-8b686ba2-vitt45
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_SHA" = "$COMMIT"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)"
+          test "$head" = "$COMMIT"
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&per_page=100" \\
+            --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .event == "workflow_dispatch") | .id] | join(" ")')"
+          test -n "$runs"
+          printf 'Canonical head %s; exact-head b01.yml success run(s): %s\\n' "$COMMIT" "$runs"
+"""
+ROLLBACK_GATE = """      - name: Check dispatch and version id
+        env:
+          VERSION_ID: ${{ inputs.rollback_version_id }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/ccr-8b686ba2-vitt45
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          [[ "$VERSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
+"""
+PREVIEW_OFF_GATE = """      - name: Check dispatch
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/ccr-8b686ba2-vitt45
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+"""
+PREVIEW_GUARD = r"""          # Version previews off (MC04 2026-12-10): set it, read it back, then prove it from outside with no credentials.
+          # A failure after a deploy leaves the new version live; a rollback does not change previews, preview-off does.
+          subdomain="$(curl --fail-with-body -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            -H 'Cloudflare-Workers-Script-Api-Date: 2025-08-01' --data '{"enabled":true,"previews_enabled":false}' "$api/subdomain" | jq -c '.result')"
+          printf 'Subdomain set, response: %s\n' "$subdomain"
+          subdomain="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/subdomain" | jq -c '.result | {enabled, previews_enabled}')"
+          printf 'Subdomain read back: %s\n' "$subdomain"
+          test "$subdomain" = '{"enabled":true,"previews_enabled":false}'
+          active="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments" \
+            | jq -r '.result.deployments[0] | if (.versions | length) == 1 and .versions[0].percentage == 100 then .versions[0].version_id else error("not one version at 100%") end')"
+          metadata="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/versions/$active" | jq -c '.result.metadata | {has_preview, created_on}')"
+          printf 'Active version %s; its metadata: %s\n' "$active" "$metadata"
+          preview="https://${active:0:8}-core10-erp-dev-owner-preview.mistybari99.workers.dev/"
+          for attempt in $(seq 1 24); do
+            if code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$preview")" && [[ "$code" == 404 ]]; then break; fi
+            sleep 5
+          done
+          printf 'Anonymous GET %s -> %s (attempt %s)\n' "$preview" "$code" "$attempt"
+          test "$code" = 404
+          for path in / /api/approval-settings /assets/; do
+            got="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "https://core10-erp-dev-owner-preview.mistybari99.workers.dev$path")"
+            printf 'Anonymous GET main host %s -> %s\n' "$path" "$got"
+            [[ "$got" == '302 https://weathered-sound-05dd.cloudflareaccess.com/cdn-cgi/access/login/core10-erp-dev-owner-preview.mistybari99.workers.dev?'* ]]
+          done
+"""
+API = 'api=https://api.cloudflare.com/client/v4/accounts/382a468cf1bde26b7b3c480acc409732/workers/scripts/core10-erp-dev-owner-preview'
+
+class DeployWorkflow(unittest.TestCase):
+    WORKFLOW = WORKFLOW
+    def setUp(self):
+        self.text = self.WORKFLOW.read_text()
+        self.code = '\n'.join(l for l in self.text.splitlines() if not l.lstrip().startswith('#')) + '\n'
+        jobs = self.code.split('\njobs:\n', 1)[1]
+        self.jobs = dict(re.findall(r'^  ([\w-]+):\n((?:    .*\n|\n)*)', jobs, re.M))
+
+    def steps(self, job):
+        body = self.jobs[job].split('    steps:\n', 1)[1]
+        return ['      - name: ' + b for b in body.split('      - name: ')[1:]]
+
+    def test_manual_dispatch_only(self):
+        on = re.search(r'^on:\n((?:  .*\n|\n)+?)(?=^\S)', self.code, re.M).group(1)
+        self.assertEqual(re.findall(r'^  (\w+):', on, re.M), ['workflow_dispatch'])
+        for word in ('push', 'pull_request', 'pull_request_target', 'schedule', 'workflow_run', 'workflow_call',
+                     'repository_dispatch', 'cron'):
+            self.assertNotRegex(self.code, rf'\b{word}\b\s*:', word)   # no trigger key anywhere
+        self.assertNotRegex(self.code, r'\bcron\b', 'cron')
+
+    def test_jobs_and_environment(self):
+        # review 2026-12-09 M1: both jobs run in the GitHub Environment whose secret only the canonical branch can read
+        self.assertEqual(sorted(self.jobs), ['deploy', 'preview-off', 'rollback'])
+        for job, cond in (('deploy', "inputs.action == 'deploy'"), ('rollback', "inputs.action == 'rollback'"),
+                          ('preview-off', "inputs.action == 'preview-off'")):
+            self.assertEqual(re.findall(r'^    (\w[\w-]*):', self.jobs[job], re.M), ['if', 'runs-on', 'environment', 'timeout-minutes', 'steps'], job)
+            self.assertIn(f'    if: {cond}\n    runs-on: ubuntu-24.04\n    environment: protected-dev-worker\n', self.jobs[job])
+        self.assertEqual(self.code.count('environment:'), 3)
+
+    def test_no_failure_tolerance(self):
+        for word in ('continue-on-error', 'always()', 'failure()', 'cancelled()', '|| true', 'set +e', '|| :'):
+            self.assertNotIn(word, self.code, word)
+        for job in self.jobs:
+            for step in self.steps(job):
+                if 'run: |' in step:
+                    self.assertIn('run: |\n', step); self.assertRegex(step, r'run: \|\n\s+(set -euo pipefail|test |bash |npm ci)', step[:60])
+
+    def test_gate_first_and_exact(self):
+        # review 2026-12-09 S3: the gate is pinned verbatim and runs first, before checkout, build and any token
+        deploy, rollback = self.steps('deploy'), self.steps('rollback')
+        self.assertEqual(deploy[0], GATE)
+        self.assertEqual([s.split('\n')[0][14:] for s in deploy], ['Check dispatch, canonical head and exact-head CI', 'Check out the canonical head',
+                         'Install pinned CI toolchain', 'Build exactly as the b01.yml dry run (no credentials)', 'Deploy core10-erp-dev-owner-preview'])
+        self.assertEqual(rollback[0], ROLLBACK_GATE)
+        self.assertEqual([s.split('\n')[0][14:] for s in rollback], ['Check dispatch and version id', 'Roll back core10-erp-dev-owner-preview'])
+        self.assertEqual(self.steps('preview-off')[0], PREVIEW_OFF_GATE)
+        self.assertEqual([s.split('\n')[0][14:] for s in self.steps('preview-off')],
+                         ['Check dispatch', 'Turn version previews off for core10-erp-dev-owner-preview (settings only; the active version is kept)'])
+        self.assertIn('        with:\n          ref: ${{ inputs.commit }}\n          persist-credentials: false\n', deploy[1])
+        self.assertIn('uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n', deploy[1])
+        self.assertEqual(len(re.findall(r'uses:', self.code)), 1)
+
+    def test_one_worker_one_account(self):
+        self.assertEqual(set(re.findall(r'core10-[a-z0-9-]+', self.code)), {'core10-erp-dev-owner-preview'})
+        self.assertEqual(set(re.findall(r'accounts/([0-9a-f]+)', self.code)), {'382a468cf1bde26b7b3c480acc409732'})
+        # review 2026-12-09 S3: every wrangler invocation, in any spelling, is one of exactly these two lines
+        self.assertEqual([l.strip() for l in self.code.splitlines() if re.search(r'\bwrangler\b', l)],
+                         ['npx wrangler deploy --dry-run --outdir dist', 'npx wrangler deploy --name core10-erp-dev-owner-preview --outdir deployed'])
+        self.assertEqual([l.strip() for l in self.code.splitlines() if l.strip().startswith('api=')], [API, API, API])
+        curls = [l for l in re.sub(r'\\\n\s*', ' ', self.code).splitlines() if re.search(r'\bcurl\b', l)]
+        # MC04 2026-12-10: a token-bearing curl reaches only this Worker's deployments, subdomain and active-version endpoints;
+        # a curl without the token reaches only the version-preview host or the main host (the outside checks)
+        api_urls = {'"$api/deployments"', '"$api/subdomain"', '"$api/versions/$active"'}
+        for l in curls:
+            if 'CLOUDFLARE_API_TOKEN' in l:
+                urls = re.findall(r'"\$api[^"]*"', l); self.assertEqual(len(urls), 1, l); self.assertIn(urls[0], api_urls, l)
+                self.assertNotRegex(l, r'https?://', l)
+            else:
+                self.assertRegex(l, r'="\$\(curl -sS -o /dev/null -w \'[^\']+\' --max-time 20 "(\$preview|https://core10-erp-dev-owner-preview\.mistybari99\.workers\.dev\$path)"\)"( && \[\[ "\$code" == 404 \]\]; then break; fi)?$', l)
+        self.assertEqual(len(curls), 3 + 2 * 6 + 3)   # before: 3; the guard twice; preview-off: 3 reads around it
+        self.assertNotRegex(self.code, r'force')
+
+    def test_deploy_keeps_dashboard_settings(self):
+        cfg = (root/'deploy/worker/wrangler.jsonc').read_text()
+        self.assertIn('"keep_vars": true', cfg)
+        self.assertNotRegex(cfg, r'"(routes|route|vars|kv_namespaces|d1_databases|r2_buckets|services|triggers)"\s*:')
+
+    def test_token_only_where_needed(self):
+        # review 2026-12-09 N6: the bare word 'secrets' appears exactly twice, each time as the token of the last step of a job
+        self.assertEqual(len(re.findall(r'\bsecrets\b', self.code)), 3)
+        self.assertEqual(self.code.count('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}'), 3)
+        for job in self.jobs:
+            holders = [s for s in self.steps(job) if 'secrets' in s]
+            self.assertEqual(holders, [self.steps(job)[-1]], job)
+        self.assertNotIn('toJSON', self.code)
+        self.assertRegex(self.code, r'permissions:\n  contents: read\n  actions: read\n')
+
+    def test_rollback_without_force(self):
+        # review 2026-12-09 S1: one deployments API call, 100% to the recorded version, never forced (a changed secret is refused)
+        step = self.steps('rollback')[-1]
+        self.assertIn('VERSION_ID: ${{ inputs.rollback_version_id }}', step)
+        self.assertIn("'{strategy: \"percentage\", versions: [{version_id: $v, percentage: 100}], annotations: {\"workers/message\": $m}}'", step)
+        self.assertIn('curl --fail-with-body -sS -X POST', step)
+
+    def test_rollback_point_hashes_and_version_printed(self):
+        # review 2026-12-09 S2/N3: rollback point and head re-check before the deploy; version id printed before the bundle comparison
+        step = self.steps('deploy')[-1]
+        order = ['printf \'Active deployment before this deploy (rollback point):', 'jq -c \'.result.deployments[0] | {id, created_on, versions}\'',
+                 'test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"',
+                 'npx wrangler deploy --name core10-erp-dev-owner-preview --outdir deployed', 'new version id %s', 'Bundle (uploaded) sha256',
+                 'cat ../../asset-hashes.txt', 'cmp dist/worker.js deployed/worker.js']
+        self.assertEqual([step.index(x) for x in order], sorted(step.index(x) for x in order))
+        build = self.steps('deploy')[3]
+        for needle in ('node build-assets.mjs | tee ../../asset-hashes.txt', 'npx wrangler deploy --dry-run --outdir dist', 'sha256sum dist/worker.js'):
+            self.assertIn(needle, build)
+
+    def test_previews_stay_off(self):
+        # MC04 Protected DEV release verification 2026-12-10 section 5: wrangler.jsonc preview_urls false was not what Cloudflare held after
+        # deploy 3a9e34b6. Every deploy and the settings-only preview-off action set it, read it back, and prove it from outside.
+        cfg = (root/'deploy/worker/wrangler.jsonc').read_text()
+        self.assertIn('"workers_dev": true,\n  "preview_urls": false,', cfg)
+        self.assertEqual(self.text.count(PREVIEW_GUARD), 2)   # verbatim, comment included, in exactly two places
+        guard = ''.join(l for l in PREVIEW_GUARD.splitlines(True) if not l.lstrip().startswith('#'))   # steps() is built from code lines
+        deploy, off = self.steps('deploy')[-1], self.steps('preview-off')[-1]
+        self.assertEqual(deploy.count(guard), 1); self.assertEqual(off.count(guard), 1)
+        # right after the bundle check, last; the version probed is the one just deployed
+        self.assertTrue(deploy.endswith('cmp dist/worker.js deployed/worker.js\n' + guard + '          test "$active" = "$version_id"\n'))
+        # preview-off: settings only, the active deployment is printed before and must be the same after; no build, no deploy, no rollback
+        self.assertNotIn('wrangler', self.jobs['preview-off']); self.assertNotIn('uses:', self.jobs['preview-off'])
+        self.assertNotIn('"$api/deployments" -X POST', off); self.assertEqual(off.count('-X POST'), 1)
+        order = ["printf 'Subdomain before: %s", "printf 'Recent deployments: %s", "printf 'Active deployment before: %s", guard, "printf 'Active deployment after: %s",
+                 'test "$after" = "$before"']
+        self.assertEqual([off.index(x) for x in order], sorted(off.index(x) for x in order))
+        self.assertIn("        options: [deploy, rollback, preview-off]\n", self.text)
+        # review PR #45 N3: the only writes are the guard's subdomain POST (twice) and the rollback's deployments POST
+        self.assertEqual(self.code.count('-X '), 3); self.assertEqual(self.code.count('-X POST'), 3)
+        self.assertEqual(self.code.count('--data'), 3); self.assertNotIn('--request', self.code); self.assertNotIn('-d ', self.code)
+
+DB_GATE_NAMES = ['Check dispatch, canonical head and exact-head CI', 'Check out the canonical head', 'Install pinned CI toolchain',
+                 'Render the batch and check its pinned digest (no credentials)', 'Apply the batch to Protected DEV in one transaction']
+
+APPLY_STEP = """      - name: Apply the batch to Protected DEV in one transaction
+        env:
+          PGHOST: %s
+          PGPORT: 5432
+          PGUSER: postgres.%s
+          PGDATABASE: postgres
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"
+          env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
+""" % (POOLER_HOST, PROJECT)
+
+class DbApplyWorkflow(DeployWorkflow):
+    """Owner 2026-12-10 ("হ্যাঁ, মনে আছে" to the GitHub database path): the batches run from GitHub, nothing else does."""
+    WORKFLOW = DB_WORKFLOW
+    def test_jobs_and_environment(self):
+        self.assertEqual(list(self.jobs), ['apply'])
+        self.assertEqual(re.findall(r'^    (\w[\w-]*):', self.jobs['apply'], re.M), ['runs-on', 'environment', 'timeout-minutes', 'steps'])
+        self.assertIn('    runs-on: ubuntu-24.04\n    environment: protected-dev-worker\n', self.jobs['apply'])
+        self.assertEqual(self.code.count('environment:'), 1)
+        # one queue with the Worker deploy: a batch and a deploy never run at the same time
+        self.assertRegex(self.code, r'\nconcurrency:\n  group: protected-dev-worker\n  cancel-in-progress: false\n')
+        self.assertIn('protected-dev-worker\n  cancel-in-progress: false', WORKFLOW.read_text())
+
+    def test_inputs(self):
+        on = self.code.split('\npermissions:', 1)[0] + '\n'
+        self.assertIn("      batch:\n        description: the release batch (one transaction)\n        required: true\n        type: choice\n"
+                      "        options: ['039-048', '049-057']\n", on)
+        self.assertIn('      commit:\n        description: full SHA of the canonical head, with exact-head b01.yml CI success\n        required: true\n'
+                      '        type: string\n', on)
+        self.assertEqual(re.findall(r'^      (\w+):', on, re.M), ['batch', 'commit'])
+
+    def test_gate_first_and_exact(self):
+        steps = self.steps('apply')
+        self.assertEqual(steps[0], GATE)
+        self.assertEqual([s.split('\n')[0][14:] for s in steps], DB_GATE_NAMES)
+        self.assertIn('        with:\n          ref: ${{ inputs.commit }}\n          persist-credentials: false\n', steps[1])
+        self.assertIn('uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n', steps[1])
+        self.assertEqual(len(re.findall(r'uses:', self.code)), 1)
+        self.assertIn('bash .github/ci/b01-tools.sh', steps[2])
+
+    def test_batch_rendered_and_pinned(self):
+        step = self.steps('apply')[3]
+        self.assertIn('BATCH: ${{ inputs.batch }}', step)
+        self.assertNotIn('secrets', step)
+        for batch, (arg, digest, size) in BATCHES.items():   # the same pins as RenderIncrement.test_release_batch_digests_pinned
+            self.assertIn(f'{batch}) range={arg}; want={digest}; size={size} ;;', step)
+        self.assertIn("*) exit 1 ;;", step)
+        for needle in ('npm ci --ignore-scripts --no-audit --no-fund', 'python3 deploy/supabase/render_increment.py "$range" unit.sql',
+                       'test "$(sha256sum unit.sql | cut -d\' \' -f1)" = "$want"', 'test "$(stat -c %s unit.sql)" = "$size"'):
+            self.assertIn(needle, step)
+
+    def test_one_project_one_secret(self):
+        step = self.steps('apply')[-1]
+        # review 2026-12-10 S3/N1: the whole apply step is pinned verbatim; the canonical head is re-checked just before the apply
+        self.assertEqual(step, APPLY_STEP)
+        self.assertEqual(len(re.findall(r'\bsecrets\b', self.code)), 1)
+        self.assertIn('          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}\n', step)
+        for line in (f'          PGHOST: {POOLER_HOST}\n', '          PGPORT: 5432\n', f'          PGUSER: postgres.{PROJECT}\n', '          PGDATABASE: postgres\n'):
+            self.assertIn(line, step)
+        self.assertEqual(set(re.findall(r'[a-z0-9.-]+\.supabase\.(?:com|co)\b', self.code)), {POOLER_HOST})
+        self.assertEqual(set(re.findall(r'postgres\.([a-z]{20})', self.code)), {PROJECT})
+        self.assertEqual([l.strip() for l in step.splitlines() if 'node ' in l], ['env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql'])
+        for word in ('psql', 'curl', 'wrangler', 'PGPASSWORD=', '$PGPASSWORD', 'toJSON', 'GITHUB_ENV', 'defaults:'):
+            self.assertNotIn(word, self.code, word)
+        self.assertRegex(self.code, r'permissions:\n  contents: read\n  actions: read\n')
+
+    def test_apply_remote_mode(self):
+        # password only from the environment (never argv), TLS required, refused before any connection when the environment is incomplete
+        src = APPLY.read_text()
+        self.assertIn("password: process.env.PGPASSWORD, ssl: 'require', require_auth: 'scram-sha-256', prepare: false", src)   # review S1
+        for outcome in ('BATCH COMMITTED (one transaction)', 'NOT COMMITTED', 'OUTCOME UNKNOWN', "e instanceof postgres.PostgresError && e.severity === 'ERROR'"):   # review S2
+            self.assertIn(outcome, src)
+        self.assertIn("await sql.unsafe(readFileSync(file, 'utf8')).simple();", src)   # the batch is ONE simple-query message
+        r = subprocess.run(['node', str(APPLY), '--remote', 'unit.sql'], capture_output=True, text=True, cwd=root,
+                           env={'PATH': __import__('os').environ['PATH'], 'PGHOST': POOLER_HOST})
+        self.assertEqual(r.returncode, 1); self.assertIn('apply-simple: --remote needs PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD', r.stderr)
+
+    # inherited Worker-only checks that do not apply to this workflow
+    test_one_worker_one_account = test_deploy_keeps_dashboard_settings = test_token_only_where_needed = None
+    test_rollback_without_force = test_rollback_point_hashes_and_version_printed = test_previews_stay_off = None
+
+if __name__ == '__main__':
+    unittest.main()

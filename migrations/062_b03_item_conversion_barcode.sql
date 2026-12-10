@@ -12,19 +12,42 @@
 --     UNKNOWN (D-09; tracking.dimension BLOCKED in G, OD-A1 safe default). HELD before authority: variant_attributes (VARIANT_BRANCH_HELD,
 --     C032) and alias (ITEM_ALIAS_HELD, T/239, Q-1). MC04 C029 ruling (2026-12-08): base writer allowed; no tracking-dependent write (D-47).
 --   * C/19 PublishConversion 0.4 (api.publish_conversion): factors as decimal strings (exact; no float), > 0, scale <= 12; a global rule only
---     within one dimension (an item-specific rule may cross dimensions); no self, no inverse of an existing rule; prospective only (a new
---     start later than the latest for the same from / to / item-or-global).
+--     within one dimension (an item-specific rule may cross dimensions); no self; no inverse of an existing rule, an item rule against a
+--     global rule included, either way (review 062 S-2; one lock per unordered unit pair); prospective only (a new start later than the
+--     latest for the same from / to / item-or-global, at most 366 days ahead: review 062 S-1, the tables are append-only and a far start
+--     could never be corrected).
 --   * C/169 RegisterBarcode parent 0.4 (api.register_barcode): HELD before authority: the selected scheme branch (scheme_definition_id /
 --     scheme_digest / issuer_namespace; DENY_NO_BUILD, Q-2, OD-A5 safe default NONE) and the pack branch (package_unit_id; C032).
 --   * C/170 RetireMasterIdentity (api.retire_master_identity): K-1 HELD; validated, then 55000 RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED before
 --     authority (E-1, Q-1). T/243 refuses every insert, the owner's included.
 --   * Registry: K-1 RegisterItem, PublishConversion, RegisterBarcode SUPPORTED, RetireMasterIdentity HELD (062); K-5 MANDATORY x3.
+-- Lead integration (lessons of 058-061, tests I-11..I-14):
+--   * item_variant and master_retirement carry CHECK (false) (<table>_unadmitted) and no INSERT grant or policy: no row, also with triggers
+--     bypassed. Every foreign key is led by an index. Per-table producer guard messages carry a KEY and a re-entry.
+--   * The guard trigger function has no EXECUTE grant; mdm._tenant_root (invoker) is executable by c10_definer only; the four api
+--     functions are definer-owned with a pinned search_path and executable by c10_app_writer only.
+--   * The writers refuse a non-READ COMMITTED caller (C1E03) first, then bind the subject; a tenant that is not ACTIVE is refused 55000
+--     before authority; effective_from is strict ISO-8601 with an explicit offset (hashed as the instant, api._instant); absent and
+--     JSON-null optional keys hash as one request (jsonb_strip_nulls).
+--   * Units are visible only under the live synthetic marker (061), so an item or conversion can be built only in an armed (synthetic)
+--     database; with the marker dead the unit lookup (RLS-visible, not the RLS-blind FK) refuses 23503 unit_unknown. Items persist after
+--     the marker dies (no marker column on mdm.item; disclosed, synthetic databases only until MC04 Q-2).
+--   * RegisterBarcode with a variant_id is HELD 55000 BARCODE_VARIANT_BRANCH_HELD before authority (C032; review 062 S-3), so the variant
+--     branch cannot go live without a change to this writer. Conversion factors hash as numeric(38,12) (review 062 N-1).
+--   * api.retire_master_identity is a K-1 HELD stub: validated, then HELD; it reads and writes nothing, so it needs neither the
+--     isolation check nor the tenant check. The base barcode scheme is the plain (unselected-scheme) branch (D-31); a qualified
+--     scheme is HELD BARCODE_SCHEME_BRANCH_HELD.
 -- Replaces no function created before 062 (K-3 slice S3b).
 
 DO $$ BEGIN
     IF to_regclass('mdm.unit') IS NULL OR to_regclass('ops.evidence_artifact') IS NULL OR to_regprocedure('api._mint_scoped(text,uuid,uuid,text)') IS NULL
-       OR to_regprocedure('sas.resource_admission(text)') IS NULL OR to_regprocedure('api._payload_hash(jsonb)') IS NULL THEN
-        RAISE EXCEPTION '062 requires 011, 038, 051, 054 and 061' USING ERRCODE='55000'; END IF;
+       OR to_regprocedure('sas.resource_admission(text)') IS NULL OR to_regprocedure('api._payload_hash(jsonb)') IS NULL
+       OR to_regprocedure('api._instant(timestamptz)') IS NULL OR to_regprocedure('pol.require_read_committed()') IS NULL
+       OR to_regprocedure('api._aud_context(uuid)') IS NULL OR to_regprocedure('aud.rls_tenant()') IS NULL
+       OR to_regprocedure('iam.reject_identity_retarget()') IS NULL OR to_regprocedure('api._require_bound_subject(text)') IS NULL
+       OR NOT EXISTS (SELECT FROM pg_proc p WHERE p.oid::regprocedure::text LIKE 'api._append_audit(%') OR to_regclass('sas.action_work_class') IS NULL
+       OR to_regclass('iam.grantable_action') IS NULL THEN
+        RAISE EXCEPTION '062 requires 009, 011, 036, 038, 046, 048, 049, 051, 054 and 061' USING ERRCODE='55000'; END IF;
     IF to_regclass('mdm.item') IS NOT NULL THEN RAISE EXCEPTION '062 expects no mdm.item before it' USING ERRCODE='55000'; END IF;
 END $$;
 
@@ -63,7 +86,9 @@ CREATE TABLE mdm.item_variant (
     UNIQUE (tenant_id, id),
     UNIQUE (tenant_id, item_id, id),
     UNIQUE (tenant_id, item_id, variant_code),
-    FOREIGN KEY (tenant_id, item_id) REFERENCES mdm.item(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, item_id) REFERENCES mdm.item(tenant_id, id) ON DELETE RESTRICT,
+    -- VARIANT_BRANCH_HELD, physical (review 062 lessons, as 060 party_contact_unadmitted): no row while C032 stands
+    CONSTRAINT item_variant_unadmitted CHECK (false)
 );
 
 -- ---------------------------------------------------------------- 3. T/238 mdm.conversion (AP07-D3)
@@ -92,6 +117,7 @@ CREATE TABLE mdm.conversion (
 CREATE INDEX conversion_from ON mdm.conversion(tenant_id, from_uom_id);
 CREATE INDEX conversion_to ON mdm.conversion(tenant_id, to_uom_id);
 CREATE INDEX conversion_item ON mdm.conversion(tenant_id, item_id);
+CREATE INDEX conversion_occurrence ON mdm.conversion(tenant_id, occurrence_id) WHERE occurrence_id IS NOT NULL;
 
 -- ---------------------------------------------------------------- 4. T/237 mdm.barcode_alias (AP07-D4)
 CREATE TABLE mdm.barcode_alias (
@@ -119,6 +145,7 @@ CREATE TABLE mdm.barcode_alias (
 );
 CREATE INDEX barcode_alias_occurrence ON mdm.barcode_alias(tenant_id, occurrence_id) WHERE occurrence_id IS NOT NULL;
 CREATE INDEX barcode_alias_item ON mdm.barcode_alias(tenant_id, item_id);
+CREATE INDEX barcode_alias_variant ON mdm.barcode_alias(tenant_id, item_id, variant_id) WHERE variant_id IS NOT NULL;
 
 -- ---------------------------------------------------------------- 5. T/243 mdm.master_retirement (no producer in B03; E-1)
 CREATE TABLE mdm.master_retirement (
@@ -140,9 +167,12 @@ CREATE TABLE mdm.master_retirement (
     CHECK (successor_ref IS DISTINCT FROM subject_ref),
     UNIQUE (tenant_id, id),
     FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
-    FOREIGN KEY (tenant_id, evidence_id) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT
+    FOREIGN KEY (tenant_id, evidence_id) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT,
+    -- RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED, physical: no row while E-1 / Q-1 stand
+    CONSTRAINT master_retirement_unadmitted CHECK (false)
 );
 CREATE INDEX master_retirement_occurrence ON mdm.master_retirement(tenant_id, occurrence_id) WHERE occurrence_id IS NOT NULL;
+CREATE INDEX master_retirement_evidence ON mdm.master_retirement(tenant_id, evidence_id);
 
 -- ---------------------------------------------------------------- 6. producer guards, history, RLS, privileges
 CREATE FUNCTION mdm.guard_b03_item_insert() RETURNS trigger
@@ -154,8 +184,17 @@ BEGIN
     IF TG_TABLE_NAME = 'master_retirement' THEN
         RAISE EXCEPTION 'HELD: RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED: mdm.master_retirement has no producer in B03 (evidence_id NOT NULL, no admitted retirement evidence pair); re-entry MC04 19:53 Q-1 S3b (HELD): native MDM owner, exact subject-kind resolver, same-tenant typed FK, same-kind successor, reviewed crosswalk and the admitted pair delta, only for a proven subject type'
             USING ERRCODE='55000'; END IF;
+    IF current_user <> 'c10_definer' AND TG_TABLE_NAME = 'item' THEN
+        RAISE EXCEPTION 'HELD: ITEM_PRODUCER_ONLY: mdm.item is produced only by its B03 S3b writer api.register_item (C/18 RegisterItem 0.4); re-entry another producer only with its own K-1 row, K-3 owner and independent review'
+            USING ERRCODE='55000'; END IF;
+    IF current_user <> 'c10_definer' AND TG_TABLE_NAME = 'conversion' THEN
+        RAISE EXCEPTION 'HELD: CONVERSION_PRODUCER_ONLY: mdm.conversion is produced only by its B03 S3b writer api.publish_conversion (C/19 PublishConversion 0.4, AP07-D3); re-entry another producer only with its own K-1 row, K-3 owner and independent review'
+            USING ERRCODE='55000'; END IF;
+    IF current_user <> 'c10_definer' AND TG_TABLE_NAME = 'barcode_alias' THEN
+        RAISE EXCEPTION 'HELD: BARCODE_PRODUCER_ONLY: mdm.barcode_alias is produced only by its B03 S3b writer api.register_barcode (C/169 RegisterBarcode parent 0.4); re-entry another producer only with its own K-1 row, K-3 owner and independent review'
+            USING ERRCODE='55000'; END IF;
     IF current_user <> 'c10_definer' THEN
-        RAISE EXCEPTION 'HELD: mdm.% is produced only by its B03 S3b writer (api.register_item, api.publish_conversion, api.register_barcode)', TG_TABLE_NAME
+        RAISE EXCEPTION 'HELD: B03_S3B_PRODUCER_ONLY: mdm.% has no producer outside its B03 S3b writer; re-entry an admitted producer with its own K-1 row', TG_TABLE_NAME
             USING ERRCODE='55000'; END IF;
     RETURN NEW;
 END $$;
@@ -194,8 +233,8 @@ DECLARE ctx0 text := current_setting('c10.aud_tenant', true); kp text := '^[A-Za
         iid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); res jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
-    PERFORM api._require_bound_subject(p_subject);
     PERFORM pol.require_read_committed();
+    PERFORM api._require_bound_subject(p_subject);
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object' AND p_idempotency_key IS NOT NULL AND p_idempotency_key COLLATE "C" ~ kp
           AND NOT EXISTS (SELECT FROM jsonb_object_keys(q) k WHERE k NOT IN ('item_name','item_kind','base_uom_id','alias','variant_attributes'))
           AND jsonb_typeof(q->'item_name') = 'string' AND char_length(btrim(q->>'item_name')) BETWEEN 1 AND 200 AND q->>'item_name' = btrim(q->>'item_name')
@@ -207,7 +246,9 @@ BEGIN
             USING ERRCODE='55000'; END IF;
     IF q ? 'alias' AND jsonb_typeof(q->'alias') <> 'null' THEN
         RAISE EXCEPTION 'HELD: ITEM_ALIAS_HELD: RegisterItem alias (T/239 identity crosswalk); re-entry B03 S5 crosswalk (MC04 19:53 Q-1 accepted no alias evidence pair)' USING ERRCODE='55000'; END IF;
-    h := api._payload_hash(jsonb_build_object('action','RegisterItem','tenant_id',p_tenant,'request',q));
+    IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
+    -- absent and JSON-null optional keys are one request (review 060 N-a)
+    h := api._payload_hash(jsonb_build_object('action','RegisterItem','tenant_id',p_tenant,'request',jsonb_strip_nulls(q)));
     root := mdm._tenant_root(p_tenant);
     SELECT * INTO w FROM api._mint_scoped(p_subject, p_tenant, root, 'RegisterItem');
     PERFORM api._aud_context(p_tenant);
@@ -254,8 +295,8 @@ DECLARE ctx0 text := current_setting('c10.aud_tenant', true); kp text := '^[A-Za
         cid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); res jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
-    PERFORM api._require_bound_subject(p_subject);
     PERFORM pol.require_read_committed();
+    PERFORM api._require_bound_subject(p_subject);
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object' AND p_idempotency_key IS NOT NULL AND p_idempotency_key COLLATE "C" ~ kp
           AND NOT EXISTS (SELECT FROM jsonb_object_keys(q) k WHERE k NOT IN ('from_uom_id','to_uom_id','numerator','denominator','rounding','effective_from','item_id'))
           AND jsonb_typeof(q->'from_uom_id') = 'string' AND (q->>'from_uom_id') COLLATE "C" ~ uu
@@ -264,6 +305,7 @@ BEGIN
           AND jsonb_typeof(q->'denominator') = 'string' AND (q->>'denominator') COLLATE "C" ~ dec
           AND jsonb_typeof(q->'rounding') = 'string' AND (q->>'rounding') COLLATE "C" ~ '^[A-Z][A-Z_]{0,63}$'
           AND jsonb_typeof(q->'effective_from') = 'string'
+          AND (q->>'effective_from') COLLATE "C" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]{1,6})?)?(Z|[+-][0-9]{2}:[0-9]{2})$'
           AND (NOT q ? 'item_id' OR jsonb_typeof(q->'item_id') = 'null' OR (jsonb_typeof(q->'item_id') = 'string' AND (q->>'item_id') COLLATE "C" ~ uu))
           AND q->>'from_uom_id' <> q->>'to_uom_id';
     IF ok THEN
@@ -272,9 +314,11 @@ BEGIN
         EXCEPTION WHEN OTHERS THEN ok := false; END;
     END IF;
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'conversion_request_invalid' USING ERRCODE='23514'; END IF;
+    IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
     fu := (q->>'from_uom_id')::uuid; tu := (q->>'to_uom_id')::uuid; it := nullif(q->>'item_id','')::uuid;
-    h := api._payload_hash(jsonb_build_object('action','PublishConversion','tenant_id',p_tenant,'request',(q - 'effective_from') - 'item_id',
-            'item_id',it,'effective_from',api._instant(ef)));
+    h := api._payload_hash(jsonb_build_object('action','PublishConversion','tenant_id',p_tenant,
+            'request',(((q - 'effective_from') - 'item_id') - 'numerator') - 'denominator',
+            'item_id',it,'effective_from',api._instant(ef),'numerator',num::numeric(38,12)::text,'denominator',den::numeric(38,12)::text));
     root := mdm._tenant_root(p_tenant);
     SELECT * INTO w FROM api._mint_scoped(p_subject, p_tenant, root, 'PublishConversion');
     PERFORM api._aud_context(p_tenant);
@@ -290,7 +334,7 @@ BEGIN
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
     at := clock_timestamp();
-    IF ef < at - interval '5 seconds' THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
+    IF ef < at - interval '5 seconds' OR ef > at + interval '366 days' THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
     SELECT u.dimension INTO fd FROM mdm.unit u WHERE u.tenant_id=p_tenant AND u.id=fu;
     SELECT u.dimension INTO td FROM mdm.unit u WHERE u.tenant_id=p_tenant AND u.id=tu;
     IF fd IS NULL OR td IS NULL THEN RAISE EXCEPTION 'unit_unknown' USING ERRCODE='23503'; END IF;
@@ -298,9 +342,11 @@ BEGIN
         RAISE EXCEPTION 'item_unknown' USING ERRCODE='23503'; END IF;
     -- certified dimension: a global rule converts within one dimension; an item-specific physical rule may cross dimensions
     IF it IS NULL AND fd <> td THEN RAISE EXCEPTION 'conversion_dimension_mismatch' USING ERRCODE='23514'; END IF;
-    -- one lock per unordered unit pair and item-or-global: a rule and its inverse serialize
-    PERFORM pg_advisory_xact_lock(hashtextextended('mdm.conversion:'||p_tenant::text||':'||least(fu,tu)::text||':'||greatest(fu,tu)::text||':'||coalesce(it::text,'*'), 0));
-    IF EXISTS (SELECT FROM mdm.conversion v WHERE v.tenant_id=p_tenant AND v.from_uom_id=tu AND v.to_uom_id=fu AND v.item_id IS NOT DISTINCT FROM it) THEN
+    -- one lock per unordered unit pair (item and global alike): a rule and any inverse of it serialize
+    PERFORM pg_advisory_xact_lock(hashtextextended('mdm.conversion:'||p_tenant::text||':'||least(fu,tu)::text||':'||greatest(fu,tu)::text, 0));
+    -- no inverse: the same item or global, an item rule against a global rule, and a global rule against any item rule
+    IF EXISTS (SELECT FROM mdm.conversion v WHERE v.tenant_id=p_tenant AND v.from_uom_id=tu AND v.to_uom_id=fu
+               AND (v.item_id IS NOT DISTINCT FROM it OR v.item_id IS NULL OR it IS NULL)) THEN
         RAISE EXCEPTION 'conversion_inverse_exists' USING ERRCODE='23514'; END IF;
     SELECT max(v.effective_from) INTO latest FROM mdm.conversion v
      WHERE v.tenant_id=p_tenant AND v.from_uom_id=fu AND v.to_uom_id=tu AND v.item_id IS NOT DISTINCT FROM it;
@@ -333,8 +379,8 @@ DECLARE ctx0 text := current_setting('c10.aud_tenant', true); kp text := '^[A-Za
         bid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); res jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
-    PERFORM api._require_bound_subject(p_subject);
     PERFORM pol.require_read_committed();
+    PERFORM api._require_bound_subject(p_subject);
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object' AND p_idempotency_key IS NOT NULL AND p_idempotency_key COLLATE "C" ~ kp
           AND NOT EXISTS (SELECT FROM jsonb_object_keys(q) k WHERE k NOT IN ('item_id','variant_id','code','scheme','scope_id',
                           'scheme_definition_id','scheme_digest','issuer_namespace','package_unit_id'))
@@ -350,8 +396,12 @@ BEGIN
             USING ERRCODE='55000'; END IF;
     IF q ? 'package_unit_id' AND jsonb_typeof(q->'package_unit_id') <> 'null' THEN
         RAISE EXCEPTION 'HELD: BARCODE_PACK_BRANCH_HELD: RegisterBarcode pack branch (C032); re-entry the CP0021 UNIT_PACK reuse proof' USING ERRCODE='55000'; END IF;
+    IF q ? 'variant_id' AND jsonb_typeof(q->'variant_id') <> 'null' THEN
+        RAISE EXCEPTION 'HELD: BARCODE_VARIANT_BRANCH_HELD: RegisterBarcode variant_id (variant branch, C032: mdm.item_variant has no producer in B03); re-entry C032 closed: CP0021/CP0023 reuse proof or a reviewed AP07 delta'
+            USING ERRCODE='55000'; END IF;
+    IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
     sc := (q->>'scope_id')::uuid; it := (q->>'item_id')::uuid; vr := nullif(q->>'variant_id','')::uuid;
-    h := api._payload_hash(jsonb_build_object('action','RegisterBarcode','tenant_id',p_tenant,'request',q - 'variant_id','variant_id',vr));
+    h := api._payload_hash(jsonb_build_object('action','RegisterBarcode','tenant_id',p_tenant,'request',jsonb_strip_nulls(q) - 'variant_id','variant_id',vr));
     SELECT * INTO w FROM api._mint_scoped(p_subject, p_tenant, sc, 'RegisterBarcode');
     PERFORM api._aud_context(p_tenant);
     PERFORM sas.resource_admission('RegisterBarcode');
@@ -366,8 +416,6 @@ BEGIN
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
     IF NOT EXISTS (SELECT FROM mdm.item i WHERE i.tenant_id=p_tenant AND i.id=it) THEN RAISE EXCEPTION 'item_unknown' USING ERRCODE='23503'; END IF;
-    IF vr IS NOT NULL AND NOT EXISTS (SELECT FROM mdm.item_variant v WHERE v.tenant_id=p_tenant AND v.item_id=it AND v.id=vr) THEN
-        RAISE EXCEPTION 'variant_unknown' USING ERRCODE='23503'; END IF;
     -- one active alias per (scope, scheme, code): a collision is explicit, never a silent merge
     PERFORM pg_advisory_xact_lock(hashtextextended('mdm.barcode_alias:'||p_tenant::text||':'||sc::text||':'||(q->>'scheme')||':'||(q->>'code'), 0));
     IF EXISTS (SELECT FROM mdm.barcode_alias b WHERE b.tenant_id=p_tenant AND b.scope_id=sc AND b.scheme=q->>'scheme' AND b.code=q->>'code') THEN
@@ -420,15 +468,15 @@ INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_mig
     ('RegisterBarcode','MANDATORY','{register_barcode}','062','B03 S3b: C/169 parent 0.4 barcode alias (bundle 3.11 MANDATORY candidate)');
 
 -- ---------------------------------------------------------------- 12. ownership and privileges
+-- the trigger function runs through its trigger and needs no EXECUTE grant (as 058-061); the invoker helper is called only by the definer
+REVOKE ALL ON FUNCTION mdm.guard_b03_item_insert() FROM PUBLIC;
+REVOKE ALL ON FUNCTION mdm._tenant_root(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION mdm._tenant_root(uuid) TO c10_definer;
 DO $$ DECLARE r record; BEGIN
-    FOR r IN SELECT p.oid::regprocedure AS sig, p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-             WHERE (n.nspname='mdm' AND p.proname IN ('guard_b03_item_insert','_tenant_root'))
-                OR (n.nspname='api' AND p.proname IN ('register_item','publish_conversion','register_barcode','retire_master_identity')) LOOP
+    FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+             WHERE n.nspname='api' AND p.proname IN ('register_item','publish_conversion','register_barcode','retire_master_identity') AND p.prosecdef LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);
-        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_definer', r.sig);
-        IF r.prosecdef THEN
-            EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);
-            EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_writer', r.sig);
-        END IF;
+        EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_writer', r.sig);
     END LOOP;
 END $$;

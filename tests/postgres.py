@@ -311,12 +311,12 @@ def run_suite(socket_dir):
         # sim_inventory below (ownership, ACL, RLS, policies, FKs, direct SQL negatives) on the 055 suite's database and its restored copy.
         owner_census = """SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (
           SELECT 'fn:'||p.oid::regprocedure::text||':'||pg_get_userbyid(p.proowner)||':'||p.prosecdef||':'||coalesce(array_to_string(p.proconfig,','),'')||':'||coalesce(p.proacl::text,'') AS x
-            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim')
+            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','rpt','mdm')
             AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='i') -- implicit range/multirange members: pg_dump never carries their ACLs; schema USAGE (not granted to PUBLIC) is what bounds them
           UNION ALL SELECT 'policy:'||schemaname||'.'||tablename||':'||policyname||':'||roles::text||':'||cmd||':'||coalesce(qual,'')||':'||coalesce(with_check,'') FROM pg_policies
           UNION ALL SELECT 'tbl:'||c.oid::regclass::text||':'||pg_get_userbyid(c.relowner)||':'||c.relrowsecurity||':'||c.relforcerowsecurity||':'||coalesce(c.relacl::text,'')
-            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim')) q;"""
-        def restricted_restore(source, target, census):
+            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','rpt','mdm')) q;"""
+        def restricted_restore(source, target, census, subject_pinned=False):
             psql(f'CREATE DATABASE {target}')
             dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres',source]).stdout  # WITH owners
             assert 'NOT VALID' not in dump and 'session_replication_role' not in dump and 'OWNER TO c10_definer' in dump
@@ -332,7 +332,10 @@ def run_suite(socket_dir):
             # behaviour on the restored copy, as the actual restricted roles
             psql("SET ROLE c10_app_writer; SELECT count(*) FROM iam.principal;", db=target, failure='permission denied')
             psql("SET ROLE c10_app_writer; INSERT INTO pol.settings_adoption DEFAULT VALUES;", db=target, failure='permission denied')
-            psql("SET ROLE c10_app_reader; SELECT * FROM api.workspaces('no-such-subject');", db=target)
+            if subject_pinned:   # a pinned subject trust key makes every subject call need a bound subject: the unbound call fails closed
+                psql("SET ROLE c10_app_reader; SELECT * FROM api.workspaces('no-such-subject');", db=target, failure='subject is not verified in this transaction')
+            else:
+                psql("SET ROLE c10_app_reader; SELECT * FROM api.workspaces('no-such-subject');", db=target)
             psql("SET ROLE c10_app_reader; SELECT api.settings_append('x','{}'::jsonb,'{}'::jsonb);", db=target, failure='permission denied')
             return {'owner_acl_policy_census_equal': True, 'row_census_equal': True, 'fk_unvalidated_over_total': fks, 'restricted_behaviour_after_restore': True}
         psql('CREATE DATABASE b02_restricted'); psql(migration, db='b02_restricted')
@@ -572,15 +575,34 @@ def run_suite(socket_dir):
         site_writer_census = ("SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (SELECT concat_ws(',',s.id,s.tenant_id,s.business_id,s.site_code,s.name,s.site_kind,"
             "s.state,s.effective_from,s.actor_id,s.authority_decision_id,s.idempotency_key,s.payload_hash,r.id,r.entity_id,r.valid_from,r.valid_to) AS x "
             "FROM org.site s JOIN iam.scope_registry r ON r.tenant_id=s.tenant_id AND r.scope_kind='SITE' AND r.site_id=s.id "
+            # C017-COV-1/2 restoration: the site lifecycle events, the site and hierarchy command receipts and the hierarchy receipts
+            "UNION ALL SELECT concat_ws(',','lifecycle',l.id,l.tenant_id,l.site_id,l.seq,l.kind,l.effective_at,l.actor_id,l.idempotency_key,l.payload_hash) FROM org.site_lifecycle l "
+            "UNION ALL SELECT concat_ws(',','receipt',c.id,c.tenant_id,c.occurrence_id,c.action_key,c.idempotency_key,c.payload_hash,c.state,c.result_hash) FROM ops.command_receipt c "
+            "WHERE c.action_key IN ('CreateSite','CloseSite','ProvisionBusinessHierarchy') "
+            "UNION ALL SELECT concat_ws(',','hierarchy',h.id,h.tenant_id,h.setup_key,h.intent_digest,h.result_manifest_digest,h.command_receipt_id) FROM org.hierarchy_setup_receipt h "
             "UNION ALL SELECT 'writer:'||n.nspname||'.'||p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
             "WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND (p.prosrc ~* 'insert\\s+into\\s+org\\.site\\s*\\(' "
             "OR p.prosrc ~* 'insert\\s+into\\s+iam\\.scope_registry\\s*\\([^)]*\\)\\s*values\\s*\\(\\s*[^,]+,\\s*[^,]+,\\s*''SITE''')) q")
-        restricted_restore('b02_site_writer', 'b02_site_writer_restore', site_writer_census)
+        # the site writer suite's last section pins a synthetic ES256 subject trust key (C017-COV-1 through the command routes)
+        restricted_restore('b02_site_writer', 'b02_site_writer_restore', site_writer_census, subject_pinned=True)
         site_writer['restore'] = {'restore_equal': True,
             'writers': psql("SELECT string_agg(n.nspname||'.'||p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
                             "WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* 'insert\\s+into\\s+org\\.site\\s*\\(';", db='b02_site_writer_restore'),
             'pairs_without_scope': int(psql("SELECT count(*) FROM org.site s WHERE NOT EXISTS (SELECT FROM iam.scope_registry r WHERE r.tenant_id=s.tenant_id "
                                             "AND r.scope_kind='SITE' AND r.site_id=s.id);", db='b02_site_writer_restore'))}
+        # B03 slices (MC04 ruling 1yIAjyfw section 8: 058-064, one PR each, in order). Each merged slice suite runs on its own throwaway database
+        # migrated through the whole chain and must pass (receipt key b03_<slice>_postgres). A slice's suite is listed here in the PR that adds its migration.
+        b03_slices = {}
+        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs'), ('s3a', 'tests/b03-s3a-postgres.mjs'), ('s3b', 'tests/b03-s3b-postgres.mjs'), ('s4', 'tests/b03-s4-postgres.mjs')):
+            b03_db = 'b03_' + b03_slice
+            psql(f'CREATE DATABASE {b03_db}'); psql(migration, db=b03_db)
+            b03_run = subprocess.run(['node', str(root/b03_suite), 'local', str(socket_dir), b03_db], capture_output=True, text=True, env=fixture_env)
+            b03_out = json.loads(b03_run.stdout) if b03_run.stdout.strip().startswith('{') else {}
+            assert b03_run.returncode == 0 and b03_out.pop(f'b03_{b03_slice}_postgres', None) == 'pass', (b03_slice, b03_out.get('failed'), b03_run.stderr[-2000:])
+            b03_slices[f'b03_{b03_slice}_postgres'] = 'pass'
+            # NOT_RUN items are recorded with their re-entry, never dropped and never counted as a pass (review 060 round 1, S5).
+            b03_slices[f'b03_{b03_slice}_not_run'] = {k: v.get('observed', {}).get('not_run_reentry') for k, v in sorted(b03_out.get('tests', {}).items()) if v.get('status') == 'NOT_RUN'}
+            assert all(isinstance(v, list) and v for v in b03_slices[f'b03_{b03_slice}_not_run'].values()), (b03_slice, 'NOT_RUN without a named re-entry')
         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
         psql('CREATE DATABASE b01_restore;')
@@ -597,7 +619,7 @@ def run_suite(socket_dir):
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
         function_owner = function_ownership(psql, root/'migrations')
-        return dict(function_ownership=function_owner, provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, isolation_guard_postgres=isolation, subject_binding_postgres=subject_binding, quorum_policy_postgres=quorum_policy, support_site_close_postgres=support_site_close, profile_activation_postgres=profile_activation, commercial_lifecycle_postgres=commercial_lifecycle, tenant_suspension_postgres=tenant_suspension, resource_mode_postgres=resource_mode, support_platform_branch_postgres=support_platform_branch, staff_authority_postgres=staff_authority, evidence_verification_postgres=evidence_verification, business_hierarchy_postgres=business_hierarchy, scoped_authority_postgres=scoped_authority, request_lifecycle_postgres=request_lifecycle, capability_method_postgres=capability_method, guards_postgres=guards, configuration_engine_postgres=configuration_engine, effect_basis_postgres=effect_basis, site_writer_postgres=site_writer, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(function_ownership=function_owner, provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, isolation_guard_postgres=isolation, subject_binding_postgres=subject_binding, quorum_policy_postgres=quorum_policy, support_site_close_postgres=support_site_close, profile_activation_postgres=profile_activation, commercial_lifecycle_postgres=commercial_lifecycle, tenant_suspension_postgres=tenant_suspension, resource_mode_postgres=resource_mode, support_platform_branch_postgres=support_platform_branch, staff_authority_postgres=staff_authority, evidence_verification_postgres=evidence_verification, business_hierarchy_postgres=business_hierarchy, scoped_authority_postgres=scoped_authority, request_lifecycle_postgres=request_lifecycle, capability_method_postgres=capability_method, guards_postgres=guards, configuration_engine_postgres=configuration_engine, effect_basis_postgres=effect_basis, site_writer_postgres=site_writer, b03_slices_postgres=b03_slices, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':

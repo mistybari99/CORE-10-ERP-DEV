@@ -1,22 +1,30 @@
 // B03 pre-build slice S2 (migration 060, provisional, revised for the MC04 ruling of 2026-12-08 16:08): parties, roles, attribute
 // versions; contacts and consent HELD (receipt key b03_s2_postgres). Real PostgreSQL, an ACTUAL restricted LOGIN role, SYNTHETIC data only.
 //   P-01  tables T/245 mdm.party, T/247 mdm.party_role, T/236 mdm.attribute_version, T/246 mdm.party_contact: FORCE RLS, append-only,
-//         producer guard, no client privilege; MC04 C1 FE-081 HELD: consent_ref CHECK IS NULL with no FK, T/55 com.consent_record and the
+//         producer guard, no client, reader or PUBLIC privilege; the guard trigger function has no EXECUTE grant (as 058, 059);
+//         mdm.party_contact is also physically held: with triggers bypassed a valid row violates CHECK party_contact_unadmitted; MC04 C1 FE-081 HELD: consent_ref CHECK IS NULL with no FK, T/55 com.consent_record and the
 //         com schema not created (no pull-forward); T/437 not created (e21r held).
 //   P-02  RegisterParty: party + roles at two scopes, RECORDED no-effect receipt, occurrence, audit; party_code server-derived; result ids.
-//   P-03  RegisterParty replay (only the authority decisions), changed payload / other actor 23505, nothing else written.
-//   P-04  RegisterParty HELD before authority, nothing written, key reusable: attribute_values (e21r), contact_ref (AP04/Q-1), alias (T/239, Q-1).
-//   P-05  RegisterParty invalid: no roles, 33 roles, duplicate role, bad role key, valid_to <= valid_from, back-dated, empty name, extra field.
+//   P-03  RegisterParty replay (only the authority decisions) returns the same party AND the same role_ids in request order (6 roles), also
+//         when an instant is written with another explicit offset; changed payload / other actor 23505, nothing else written.
+//   P-04  RegisterParty HELD before authority, nothing written, key reusable: attribute_values (e21r), contact_ref (AP04/Q-1), alias (T/239, Q-1),
+//         and every party_kind other than ORGANIZATION (C034 HELD: natural-person parties wait for the selected kind / consent schema).
+//   P-05  RegisterParty invalid, exact refusal: no roles, 33 roles, duplicate role, bad role key, valid_to <= valid_from, empty name, extra
+//         field, an instant without an explicit offset or in a special form ('tomorrow') 23514 party_request_invalid; back-dated 23514
+//         effective_time_not_live.
 //   P-06  RegisterParty authority: unbound, no grant, grant at one role scope only, other tenant scope: refused, nothing written.
 //   P-07  RegisterPartyContact (MC04 C1 FE-081 HELD; OD-A4 safe default CONSENT_REQUIRED): unbound refused; invalid 23514 first; then
 //         consent_ref CONSENT_REF_HELD, otherwise CONTACT_CONSENT_HELD, 55000 before authority (with and without a grant); nothing written.
 //   P-08  RecordConsent (C/125) is not built: no function, no K-1 / K-5 row, no consent table, no com schema.
-//   P-09  PublishMasterAttribute: OPTIONAL work held by the default resource mode; then (NORMAL mode) unknown schema, schema of another
-//         entity kind, scope outside the schema scope, unknown / non-approving / self / other-action review: refused, nothing written.
-//         NOT RUN: the accepted publication with a real 052 review (needs the request/review route harness; re-entry at integration).
-//   P-10  producer guard: a direct owner insert into mdm.party / party_role is 55000 HELD; into mdm.party_contact 55000 CONTACT_CONSENT_HELD.
-//   P-11  registry: K-1 RegisterParty, PublishMasterAttribute SUPPORTED, RegisterPartyContact HELD (060); K-5 MANDATORY, OPTIONAL and no
-//         RegisterPartyContact row; no K-1 row for RecordConsent; every receipt of this run RECORDED with effect_refs [] and committed_at NULL.
+//   P-09  PublishMasterAttribute is K-1 HELD (review 060 round 1: the 052 review binding cannot be met by a native request and does not use
+//         the 052 adoption path; nothing reads an attribute version outside the synthetic context; the changed branch was keyed by schema id):
+//         invalid 23514 first, then 55000 ATTRIBUTE_PUBLICATION_HELD before authority, admission or any write, with and without a grant.
+//   P-10  producer guard: a direct owner insert into mdm.party / party_role is 55000 HELD; into mdm.party_contact 55000 CONTACT_CONSENT_HELD;
+//         into mdm.attribute_version 55000 ATTRIBUTE_PUBLICATION_HELD; with triggers bypassed mdm.attribute_version violates its CHECK
+//         attribute_version_unadmitted and a non-ORGANIZATION party violates party_kind_admitted.
+//   P-11  registry: K-1 RegisterParty SUPPORTED, RegisterPartyContact and PublishMasterAttribute HELD (060); K-5 RegisterParty MANDATORY
+//         only (no row for a HELD writer); no K-1 row for RecordConsent; every K-1 / K-5 row with handler_migration 060 pinned exactly (no stray
+//         row); every receipt of this run RECORDED with effect_refs [] and committed_at NULL.
 //   P-12  R-06 (MC04 ruling, OD-R06 safe default ABSENT_UNVERIFIED): ProvisionLegalEntity with a registration_ref is 55000 R-06 before any
 //         write; no org.legal_entity row carries a registration_ref; no other function in api/mdm/ops/rpt mentions registration_ref.
 // Usage: node tests/b03-s2-postgres.mjs local <unix-socket-dir> <database>
@@ -60,10 +68,21 @@ await test('P-01',async(o,ok)=>{
     const [x]=await admin`SELECT c.relrowsecurity AND c.relforcerowsecurity AS rls,
       EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=c.oid AND NOT g.tgisinternal AND (g.tgtype&1)=0 AND (g.tgtype&56)=56) AS append_only,
       EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgname LIKE 'guard_b03_%') AS guard,
-      has_table_privilege('c10_app_writer',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS client
+      has_table_privilege('c10_app_writer',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') OR has_table_privilege('c10_app_reader',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+        OR has_table_privilege('public',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS client
       FROM pg_class c WHERE c.oid=to_regclass(${t})`;
     o[t]=x;ok(x&&x.rls&&x.append_only&&x.guard&&!x.client,`${t}: RLS, append-only, guard, no client privilege`);
   }
+  o.guard_execute=(await admin`SELECT has_function_privilege('c10_definer','mdm.guard_b03_mdm_insert()','EXECUTE')
+    OR has_function_privilege('c10_app_writer','mdm.guard_b03_mdm_insert()','EXECUTE') OR has_function_privilege('public','mdm.guard_b03_mdm_insert()','EXECUTE') e`)[0].e;
+  ok(o.guard_execute===false,'trigger function: no EXECUTE grant (as 058, 059)');
+  o.schema_usage=(await admin`SELECT has_schema_privilege('c10_app_writer','mdm','USAGE') OR has_schema_privilege('c10_app_reader','mdm','USAGE') e`)[0].e;
+  ok(o.schema_usage===false,'no client schema access');
+  const at=new Date();
+  o.contact_physical=await refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+    await tx`INSERT INTO mdm.party_contact (id,tenant_id,occurrence_id,version,created_at,state,party_id,contact_kind,contact_value,role_key,consent_ref,effective_from)
+      VALUES (${uuid()},${A.T},NULL,1,${at},'ACTIVE',${uuid()},'PHONE','+000-synthetic','billing',NULL,${at})`;throw new Error('rollback');}));
+  ok(o.contact_physical.startsWith('23514:')&&o.contact_physical.includes('"party_contact_unadmitted"'),'party_contact: with triggers bypassed, CHECK party_contact_unadmitted refuses');
   o.consent_fk=(await admin`SELECT count(*)::int n FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey)
     WHERE c.conrelid='mdm.party_contact'::regclass AND c.contype='f' AND a.attname='consent_ref'`)[0].n;
   ok(o.consent_fk===0,'FE-081: no FK on consent_ref');
@@ -95,11 +114,21 @@ await test('P-03',async(o,ok)=>{
   o.changed=r.changed;ok(o.same,'same party, replayed');ok(onlyDecisions(r.changed),'replay writes only authority decisions');
   o.changed_payload=await refusal(()=>regParty('adm',A,{...req,party_name:'Other'},ik));o.other_actor=await refusal(()=>regParty('adm2',A,req,ik));
   ok(o.changed_payload==='23505:idempotency_key_reused_with_different_payload'&&o.other_actor==='23505:idempotency_key_reused_by_another_actor','23505');
+  const t0=new Date(Math.ceil((Date.now()+60_000)/1000)*1000);
+  const six=party({roles:['zeta','alpha','mid','beta','omega','gamma'].map((k,i)=>({scope_id:i%2?SUB:A.R,role_key:k,valid_from:t0.toISOString()}))});
+  const ik6=key('six');const first=await regParty('adm',A,six,ik6);
+  const asOffset={...six,roles:six.roles.map(r=>({...r,valid_from:new Date(t0.getTime()+6*3600_000).toISOString().replace('Z','').replace(/\.\d+$/,'')+'+06:00'}))};
+  const again=await nw(async()=>{const x=await regParty('adm',A,asOffset,ik6);o.six={first:first.role_ids,again:x.role_ids,replayed:x.replayed};return 'OK';});
+  ok(again.out==='OK'&&o.six.replayed===true&&JSON.stringify(o.six.again)===JSON.stringify(o.six.first),'replay: same role_ids in request order, same instant under another offset');
+  ok(onlyDecisions(again.changed),'replay writes only authority decisions');
+  const [rp]=await admin`SELECT result_projection FROM ops.command_receipt WHERE id=${first.command_receipt_id}`;
+  o.projection=rp.result_projection;ok(JSON.stringify(rp.result_projection.role_ids)===JSON.stringify(first.role_ids),'receipt projection carries role_ids');
 });
 
 await test('P-04',async(o,ok)=>{
   const cases={attribute_values:[{attribute_values:[{attribute_key:'a',value:'x'}]},'PARTY_INITIAL_ATTRIBUTE_HELD'],
-    contact_ref:[{contact_ref:uuid()},'PARTY_CONTACT_REF_HELD'],alias:[{alias:'syn-alias'},'PARTY_ALIAS_HELD']};
+    contact_ref:[{contact_ref:uuid()},'PARTY_CONTACT_REF_HELD'],alias:[{alias:'syn-alias'},'PARTY_ALIAS_HELD'],
+    person:[{party_kind:'PERSON'},'PARTY_KIND_HELD'],individual:[{party_kind:'INDIVIDUAL'},'PARTY_KIND_HELD']};
   for(const [n,[over,k]] of Object.entries(cases)){const ik=key('h-'+n);
     const r=await nw(()=>regParty('adm',A,party(over),ik));const nob=await refusal(()=>regParty('nob',A,party(over),key('hn')));
     o[n]={out:r.out,ungranted:nob};ok(HELD_KEY(r.out,k)&&r.out.includes('re-entry'),`${n}: 55000 ${k}`);ok(HELD_KEY(nob,k),`${n}: before authority`);
@@ -112,9 +141,12 @@ await test('P-05',async(o,ok)=>{
     bad_role_key:party({roles:[{scope_id:A.R,role_key:'bad key'}]}),
     bad_interval:party({roles:[{scope_id:A.R,role_key:'c',valid_from:new Date(Date.now()+60_000).toISOString(),valid_to:new Date(Date.now()+30_000).toISOString()}]}),
     backdated:party({roles:[{scope_id:A.R,role_key:'c',valid_from:'2020-01-01T00:00:00Z'}]}),empty_name:party({party_name:''}),
-    bad_kind:party({party_kind:'a b'}),extra:{...party(),extra:1}};
+    bad_kind:party({party_kind:'a b'}),extra:{...party(),extra:1},
+    special_time:party({roles:[{scope_id:A.R,role_key:'c',valid_from:'tomorrow'}]}),
+    no_offset:party({roles:[{scope_id:A.R,role_key:'c',valid_from:'2030-01-01 00:00'}]}),
+    no_offset_to:party({roles:[{scope_id:A.R,role_key:'c',valid_to:'2030-01-01T00:00:00'}]})};
   for(const [n,req] of Object.entries(cases)){const r=await nw(()=>regParty('adm',A,req,key('bad')));o[n]=r.out;
-    ok(r.out.startsWith('23514:'),`${n}: 23514`);ok(empty(r.changed),`${n}: nothing written`);}
+    ok(r.out===(n==='backdated'?'23514:effective_time_not_live':'23514:party_request_invalid'),`${n}: exact 23514`);ok(empty(r.changed),`${n}: nothing written`);}
 });
 
 await test('P-06',async(o,ok)=>{
@@ -126,7 +158,7 @@ await test('P-06',async(o,ok)=>{
   Object.assign(o,{unbound:u.out,no_grant:nob.out,one_scope_only:half.out,other_tenant_scope:cross.out,other_tenant_actor:other.out});
   ok(u.out===UNBOUND,'unbound');ok(nob.out===AUTH&&half.out===AUTH,'no grant / grant at one scope only');
   ok(cross.out.startsWith('42501:')&&other.out.startsWith('42501:'),'other tenant refused');
-  for(const x of [u,nob,cross,other])ok(empty(x.changed),'nothing written');ok(onlyDecisions(half.changed),'half: only the first decision rolls back');
+  for(const x of [u,nob,cross,other,half])ok(empty(x.changed),'nothing written (half: the first scope decision rolls back with the refusal)');
 });
 
 await test('P-07',async(o,ok)=>{
@@ -155,25 +187,14 @@ await test('P-08',async(o,ok)=>{
 
 await test('P-09',async(o,ok)=>{
   const req=(o2={})=>({attribute_schema_id:uuid(),subject_kind:'mdm.party',scope_id:A.R,effective_from:new Date(Date.now()+2000).toISOString(),review_id:uuid(),...o2});
-  const d=await nw(()=>pubAttr('adm',A,req(),key('pa')));o.default_mode=d.out;
-  ok(d.out==='55000:HELD: resource admission: PublishMasterAttribute is OPTIONAL work and the resource mode of this deployment holds it','OPTIONAL held by default mode');
-  ok(onlyDecisions(d.changed),'nothing but the decision');
-  const m=await H.normalMode();o.mode=m.optional;ok(m.optional==='ADMIT','NORMAL mode armed');
-  await A.grant('adm','DefineAttribute');
-  const def=await as('adm',tx=>tx`SELECT * FROM api.define_attribute(${S('adm')},${A.T}::uuid,${A.R}::uuid,'mdm.party','tier','TEXT','internal',NULL,NULL,NULL,NULL,
-    ${new Date(Date.now()-20)}::timestamptz,NULL,${key('def')})`.then(one));
-  const defItem=await as('adm',tx=>tx`SELECT * FROM api.define_attribute(${S('adm')},${A.T}::uuid,${SUB}::uuid,'mdm.item_variant','colour','TEXT','internal',NULL,NULL,NULL,NULL,
-    ${new Date(Date.now()-20)}::timestamptz,NULL,${key('def2')})`.then(one));
-  const cases={unknown_schema:req(),wrong_kind:req({attribute_schema_id:defItem.attribute_schema_id,scope_id:SUB}),
-    outside_scope:req({attribute_schema_id:defItem.attribute_schema_id,subject_kind:'mdm.item_variant',scope_id:A.R}),
-    unknown_review:req({attribute_schema_id:def.attribute_schema_id}),
-    bad_subject:req({attribute_schema_id:def.attribute_schema_id,subject_kind:'mdm.unit'}),
-    backdated:req({attribute_schema_id:def.attribute_schema_id,effective_from:'2020-01-01T00:00:00Z'})};
-  for(const [n,r0] of Object.entries(cases)){const r=await nw(()=>pubAttr('adm',A,r0,key('pa-'+n)));o[n]=r.out;ok(onlyDecisions(r.changed),`${n}: nothing written`);}
-  ok(o.unknown_schema==='23503:attribute_schema_unknown','unknown schema');ok(o.wrong_kind==='23514:attribute_subject_kind_mismatch','other entity kind');
-  ok(o.outside_scope==='23514:attribute_scope_outside_schema_scope','scope outside schema scope');ok(o.unknown_review==='23503:review_decision_unknown','unknown review');
-  ok(o.bad_subject.startsWith('23514:')&&o.backdated.startsWith('23514:'),'shape refused');
-  o.not_run='accepted publication with a real 052 ReviewAction APPROVE of a PublishMasterAttribute request: needs the request/review route harness (tests/b02-synthetic-harness.mjs); re-entry at integration';
+  for(const [n,r0] of Object.entries({extra:{...req(),extra:'x'},bad_subject:req({subject_kind:'mdm.unit'}),bad_time:req({effective_from:'tomorrow'})})){
+    const r=await nw(()=>pubAttr('adm',A,r0,key('pi-'+n)));o['invalid_'+n]=r.out;ok(r.out==='23514:attribute_publication_request_invalid',`${n}: 23514 first`);ok(empty(r.changed),`${n}: nothing written`);}
+  for(const who of ['adm','nob']){const r=await nw(()=>pubAttr(who,A,req(),key('ph-'+who)));o[who]=r.out;
+    ok(HELD_KEY(r.out,'ATTRIBUTE_PUBLICATION_HELD')&&r.out.includes('re-entry'),`${who}: 55000 ATTRIBUTE_PUBLICATION_HELD`);
+    ok(empty(r.changed),`${who}: held before authority, admission or any write (not even a decision)`);}
+  o.rows=(await admin`SELECT count(*)::int n FROM mdm.attribute_version`)[0].n;ok(o.rows===0,'mdm.attribute_version has no row');
+  o.g_refs=(await admin`SELECT prosrc ~ 'pol\.attribute_schema|pol\.review_decision|pol\.action_request' AS r FROM pg_proc WHERE oid='api.publish_master_attribute(text,uuid,jsonb,text)'::regprocedure`)[0].r;
+  ok(o.g_refs===false,'the held stub reads no G 055 / 052 object');
 });
 
 await test('P-10',async(o,ok)=>{
@@ -186,14 +207,26 @@ await test('P-10',async(o,ok)=>{
   const r=await nw(()=>admin.begin(tx=>tx`INSERT INTO mdm.party_contact (id,tenant_id,occurrence_id,version,created_at,state,party_id,contact_kind,contact_value,role_key,
       consent_ref,effective_from) VALUES (${uuid()},${A.T},NULL,1,${at},'ACTIVE',${P1.party_id},'PHONE','+000-synthetic','billing',NULL,${at})`));
   o.contact=r.out;ok(HELD_KEY(r.out,'CONTACT_CONSENT_HELD'),'party_contact: owner insert CONTACT_CONSENT_HELD');ok(empty(r.changed),'nothing written');
+  const av=tx=>tx`INSERT INTO mdm.attribute_version (id,tenant_id,occurrence_id,version,created_at,state,attribute_schema_id,subject_kind,scope_id,effective_from,review_id)
+      VALUES (${uuid()},${A.T},NULL,1,${at},'ACTIVE',${uuid()},'mdm.party',${A.R},${at},${uuid()})`;
+  const a=await nw(()=>admin.begin(av));o.attribute_version=a.out;ok(HELD_KEY(a.out,'ATTRIBUTE_PUBLICATION_HELD'),'attribute_version: owner insert ATTRIBUTE_PUBLICATION_HELD');ok(empty(a.changed),'nothing written');
+  const replica=f=>refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await f(tx);throw new Error('rollback');}));
+  o.av_physical=await replica(av);ok(o.av_physical.startsWith('23514:')&&o.av_physical.includes('"attribute_version_unadmitted"'),'attribute_version: CHECK attribute_version_unadmitted with triggers bypassed');
+  o.person_physical=await replica(tx=>tx`INSERT INTO mdm.party (id,tenant_id,version,created_at,updated_at,party_code,name,party_kind,state,command_receipt_id)
+      VALUES (${uuid()},${A.T},1,${at},${at},'X2','Synthetic Person','PERSON','ACTIVE',${uuid()})`);
+  ok(o.person_physical.startsWith('23514:')&&o.person_physical.includes('"party_kind_admitted"'),'party: CHECK party_kind_admitted with triggers bypassed');
 });
 
 await test('P-11',async(o,ok)=>{
   o.k1=(await admin`SELECT action_key||':'||state||':'||handler_migration AS r FROM iam.grantable_action WHERE action_key IN
     ('RegisterParty','RegisterPartyContact','PublishMasterAttribute','RecordConsent') ORDER BY action_key COLLATE "C"`).map(r=>r.r);
   o.k5=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE action_key IN ('RegisterParty','RegisterPartyContact','PublishMasterAttribute') ORDER BY action_key COLLATE "C"`).map(r=>r.r);
-  ok(JSON.stringify(o.k1)===JSON.stringify(['PublishMasterAttribute:SUPPORTED:060','RegisterParty:SUPPORTED:060','RegisterPartyContact:HELD:060']),'K-1');
-  ok(JSON.stringify(o.k5)===JSON.stringify(['PublishMasterAttribute:OPTIONAL','RegisterParty:MANDATORY']),'K-5 (no row for the HELD contact writer)');
+  ok(JSON.stringify(o.k1)===JSON.stringify(['PublishMasterAttribute:HELD:060','RegisterParty:SUPPORTED:060','RegisterPartyContact:HELD:060']),'K-1');
+  ok(JSON.stringify(o.k5)===JSON.stringify(['RegisterParty:MANDATORY']),'K-5 (no row for a HELD writer)');
+  o.k1_060=(await admin`SELECT action_key||':'||state AS r FROM iam.grantable_action WHERE handler_migration='060'`).map(r=>r.r).sort();
+  o.k5_060=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration='060'`).map(r=>r.r).sort();
+  ok(JSON.stringify(o.k1_060)==='["PublishMasterAttribute:HELD","RegisterParty:SUPPORTED","RegisterPartyContact:HELD"]','K-1 rows from 060: exactly these three');
+  ok(JSON.stringify(o.k5_060)==='["RegisterParty:MANDATORY"]','K-5 rows from 060: exactly this one');
   const [r]=await admin`SELECT count(*)::int n,count(*) FILTER (WHERE state<>'RECORDED' OR effect_refs<>'[]'::jsonb OR committed_at IS NOT NULL)::int bad
     FROM ops.command_receipt WHERE action_key IN ('RegisterParty','RegisterPartyContact','PublishMasterAttribute')`;
   o.receipts=r;ok(r.n>=3&&r.bad===0,'no false committed receipt');

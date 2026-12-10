@@ -74,7 +74,37 @@ try:
     out['enforcement_ledger'] = '001-055 (B01 CP07 baseline; 056 re-proved by effect_basis_postgres)'
     for t in suites: fps[t] = migrate('rel_'+t.replace('-','_'), through.get(t))   # all units first: the unit refuses pre-existing c10 members
     migrate('rel_isolation')   # M039 G1: the operational-shaped probe database (no provisioning role, no marker)
+    # Owner instruction 2026-12-09 22:08: the Protected DEV release 039-057 ships as two atomic range units (render_increment.py N-M,
+    # each under the 1 MB connector limit) onto the live 038 ledger. Rehearsed here as the connector runs them (one simple-query message,
+    # deploy/supabase/apply-simple.mjs), with the stop rules (batch 2 on 038 and batch 1 on 048 are refused and change nothing), and
+    # required to equal the one-migration path in catalog, ledger rows and per-table row counts.
+    batches = [(39, 48), (49, 57)]
+    out['batch_sha256'] = {f'{a:03d}-{b:03d}': sh(sys.executable, str(root/'deploy/supabase/render_increment.py'), f'{a}-{b}', str(tmp/f'batch{a:03d}.sql')).split()[0] for a, b in batches}
+    def apply_simple(db, unit):
+        return subprocess.run(['node', str(root/'deploy/supabase/apply-simple.mjs'), '127.0.0.1', db, str(tmp/unit)], capture_output=True, text=True, cwd=root,
+                              env={'PATH': os.environ['PATH'], 'PGPORT': PORT, 'PGPASSFILE': os.devnull})
+    ledger = lambda db: psql(db, "SELECT count(*)||'/'||max(sequence)||'/'||md5(string_agg(sequence||':'||name||':'||sha256, ',' ORDER BY sequence)) FROM foundation.migration").stdout.strip()
+    counts = lambda db: psql(db, """SELECT string_agg(format('%s.%s=%s', n.nspname, c.relname,
+        (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text), ',' ORDER BY n.nspname, c.relname)
+        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','foundation','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm') AND c.relkind IN ('r','p')""").stdout.strip()
+    psql('postgres', 'CREATE DATABASE rel_batches'); platform_shape('rel_batches')
+    psql('rel_batches', file='/tmp/m7.sql'); psql('rel_batches', file='/tmp/rel.sql', single=True)
+    for n in (37, 38): psql('rel_batches', file=f'/tmp/inc{n:03d}.sql', single=True)
+    at38, fp38 = ledger('rel_batches'), psql('rel_batches', file='/tmp/fp.sql').stdout
+    drills = {'batch2_on_038_refused': apply_simple('rel_batches', 'batch049.sql').returncode != 0}
+    drills['unchanged_after_refusal'] = ledger('rel_batches') == at38 and psql('rel_batches', file='/tmp/fp.sql').stdout == fp38
+    for a, b in batches:
+        r = apply_simple('rel_batches', f'batch{a:03d}.sql')
+        if r.returncode: raise RuntimeError(f'batch {a}-{b}: '+r.stderr[-800:])
+        assert ledger('rel_batches').startswith(f'{b}/{b}/'), ledger('rel_batches')
+        if a == 39:
+            at48 = ledger('rel_batches')
+            drills['batch1_on_048_refused'] = apply_simple('rel_batches', 'batch039.sql').returncode != 0 and ledger('rel_batches') == at48
+    for n in (n for n in increments if n > 57): psql('rel_batches', file=f'/tmp/inc{n:03d}.sql', single=True)
+    fp_batches, ledger_batches, counts_batches = psql('rel_batches', file='/tmp/fp.sql').stdout, ledger('rel_batches'), counts('rel_batches')
     fps['postgres'] = migrate('postgres')
+    out['batch_drills'] = drills
+    out['batches_equal_single_units'] = {'catalog': fp_batches == fps['postgres'][1], 'ledger': ledger_batches == ledger('postgres'), 'row_counts': counts_batches == counts('postgres')}
     for t, key in suites.items():
         db = 'rel_'+t.replace('-','_')
         admin_drill = t in ('restricted-runtime','enforcement')   # these suites revoke/alter objects owned by c10_definer as the administrator
@@ -107,12 +137,12 @@ try:
       'c10_roles', (SELECT json_agg(json_build_object('role',rolname,'super',rolsuper,'bypassrls',rolbypassrls,'login',rolcanlogin) ORDER BY rolname) FROM pg_roles WHERE rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
       'owner_memberships', (SELECT json_agg(json_build_object('role',r.rolname,'admin',a.admin_option,'inherit',a.inherit_option,'set',a.set_option) ORDER BY r.rolname)
           FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE a.member='postgres'::regrole AND r.rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
-      'tables_without_forced_rls', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','iam','int','ops','org','pol','pro','sas','sim') AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)),
-      'data_api_schema_usage', (SELECT count(*) FROM pg_namespace n, unnest(ARRAY['anon','authenticated','service_role']) g WHERE n.nspname IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim') AND has_schema_privilege(g,n.oid,'USAGE')),
-      'c10_grants_outside_core', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee LIKE 'c10\\_%' AND table_schema NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim'))
-          + (SELECT count(*) FROM pg_namespace n, aclexplode(n.nspacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE r.rolname LIKE 'c10\\_%' AND n.nspname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim'))
-          + (SELECT count(*) FROM pg_policies WHERE schemaname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim') AND roles::text LIKE '%c10\\_%'),
-      'data_api_table_grants', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim')))""").stdout
+      'tables_without_forced_rls', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm') AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)),
+      'data_api_schema_usage', (SELECT count(*) FROM pg_namespace n, unnest(ARRAY['anon','authenticated','service_role']) g WHERE n.nspname IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm') AND has_schema_privilege(g,n.oid,'USAGE')),
+      'c10_grants_outside_core', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee LIKE 'c10\\_%' AND table_schema NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm'))
+          + (SELECT count(*) FROM pg_namespace n, aclexplode(n.nspacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE r.rolname LIKE 'c10\\_%' AND n.nspname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm'))
+          + (SELECT count(*) FROM pg_policies WHERE schemaname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm') AND roles::text LIKE '%c10\\_%'),
+      'data_api_table_grants', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm')))""").stdout
     out['facts'] = facts = json.loads(facts)
     assert all(not (r['super'] or r['bypassrls'] or r['login']) for r in facts['c10_roles']) and len(facts['c10_roles']) == 3
     assert all(m['admin'] and not m['inherit'] and not m['set'] for m in facts['owner_memberships'])
@@ -143,7 +173,7 @@ try:
     out['worker_equivalence'] = {'all_equal': eq.get('all_equal'), 'requests': sum(len(eq.get(k, [])) for k in ('configured','unconfigured')),
                                  'concurrent': eq.get('worker_concurrent_sessions'), **({'detail': eq} if r.returncode else {})}
     out['restricted_role_db_calls'] = int(psql('postgres', "SELECT coalesce(sum(calls),0) FROM pg_stat_statements s JOIN pg_roles r ON r.oid=s.userid WHERE r.rolname='c10_runtime'").stdout.strip() or 0)
-    ok = r.returncode == 0 and all(out[t] == 'identical_to_accepted_receipt' for t in suites) and out['fingerprint_001_007_stable'] and out['fingerprint_036_stable'] and out['restricted_role_db_calls'] > 0 and out['isolation_guard'] == ISOLATION and out['subject_binding'] == SUBJECT
+    ok = r.returncode == 0 and all(out[t] == 'identical_to_accepted_receipt' for t in suites) and out['fingerprint_001_007_stable'] and out['fingerprint_036_stable'] and all(out['batches_equal_single_units'].values()) and all(out['batch_drills'].values()) and out['restricted_role_db_calls'] > 0 and out['isolation_guard'] == ISOLATION and out['subject_binding'] == SUBJECT
     out['result'] = 'pass' if ok else 'fail'
 finally:
     subprocess.run(['docker','rm','-f',GT,DB], capture_output=True); shutil.rmtree(tmp, ignore_errors=True)

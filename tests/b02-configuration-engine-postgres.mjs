@@ -233,7 +233,7 @@ await test('K01',async(o,ok)=>{
   ok(o.absent===0,'no row for the stubs or a historical-view key');
   o.check={};for(const a of ['DefineAttribute','ResolveEffectiveConfiguration','EnableTracking'])o.check[a]=await refusal(async()=>(await admin`SELECT iam.grantable_action_check(${A.T}::uuid,${a}) c`)[0].c);
   ok(Object.values(o.check).every(v=>v==='NONMONETARY'),'grantable_action_check NONMONETARY');
-  o.total=(await admin`SELECT count(*)::int n FROM iam.grantable_action`)[0].n;ok(o.total===39,'total 39');
+  o.total=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler_migration<'058'`)[0].n;ok(o.total===39,'total 39');
 });
 await test('K02',async(o,ok)=>{
   const rows=await admin`SELECT action_key,work_class,handlers,handler_migration FROM sas.action_work_class ORDER BY action_key`;
