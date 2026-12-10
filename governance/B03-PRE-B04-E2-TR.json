@@ -1,0 +1,234 @@
+{
+ "record": "B03-PRE-B04-E2-TR",
+ "style": "foundation-style re-entry record; separately identifiable local ID (combined ruling s5.1: \"new local ID e.g. B03-PRE-B04-E2-TR, not claimed existing FND\")",
+ "status": "E-2 part (PR 1, migration 065, K-3 slice HW1): integrated by the Lead on claude/b03-hw1-065 from the b03/held-work HW1 handoff as a HELD registry/writer guard; every family stays HELD (combined ruling s5.2). Review, exact-head CI and merge are recorded in the PR and the Drive checkpoint, not here. Not admitted, no family registered, no consumer, no effect. TR part (TR-01..TR-08): NOT delivered; B04 admission stays BLOCKED on C029 until TR-01..TR-08 technical PASS (s5.4 TR-08).",
+ "thread": "Prepared by the CORE 10 B03 held-work thread (not the Lead); integrated by CLAUDE-B02-LEAD-01 (sole writer)",
+ "branch": "handoff b03/held-work 0ea01b7; integration claude/b03-hw1-065",
+ "base": "handoff base 6927d0f; integration base canonical 092d2e1 (PR #55 merge)",
+ "migration": {
+  "file": "migrations/065_b03_e2_family_delta.sql",
+  "number": "065 (assigned by the Lead; no renumbering: B03 exit PR #55 added no migration)",
+  "k3_slice": "HW1 (assigned by the Lead)"
+ },
+ "basis": {
+  "owner_instruction": "2026-12-11 held-work instruction, item 1",
+  "mc04_q1_q2_ruling": "https://drive.google.com/file/d/1RD7w8piDh-rrr5JO5PpPiGJCQ3gz9zgS4KfuJ4TkiFU/view (MC04 19:53 Q-2 ACCEPT-MODIFIED)",
+  "combined_ruling": "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view (MC04-COMBINED-B03EXIT-B04-20261211, s5.1-5.5); found at the item 1 -> 2 boundary check and applied to item 1",
+  "decision_refs": [
+   "C10-DEC-0015 AP06-D2 (formula_ref)",
+   "C10-DEC-0015 AP07-D2 (C/301 -> C/299 -> POL review -> C/278)",
+   "RD-029",
+   "RD-030"
+  ],
+  "cites": [
+   "FND-B02-23 (EnableTracking + pol.tracking_version, B04 interface)",
+   "C029 (TR-01..08 technical PASS before B04 admission request)",
+   "AP03",
+   "C10-DEC-0015 AP06-D2 / AP07-D2",
+   "RD-029",
+   "RD-030",
+   "MC04 19:53 Q1/Q2 ruling",
+   "combined ruling s5 scope"
+  ]
+ },
+ "families": [
+  {
+   "family_key": "TRADE_SCAN_SCHEME",
+   "status": "HELD (schema pinned and validated; consumer not proven)",
+   "schema_version": "0.1-cp0024-r2-design-trade_scan_scheme",
+   "member": "master/effective/work/integration/18_EFFECTIVE_STORAGE_AND_DEFINITIONS.json",
+   "member_sha256": "ab3907796ab175da3826d801ac4c0bd0ba46b6b7dcf4d3340b99da542fd85b49",
+   "pointer": "/typed_definitions/2/parameters_schema",
+   "schema_sha256_canonical": "8e1ee3a6962e5ba735e426f257266e833535fe0987899bbc2ec9969378baa80a",
+   "hold": "55000 RULE_DEFINITION_FAMILY_NOT_ADMITTED TYPED_FAMILY_CONSUMER_NOT_PROVEN (pol.typed_definition_admission)",
+   "reentry": "the first selected C81/C84/C169 branch that actually uses it, before that consumer",
+   "admission_mechanism": "a later forward migration replaces pol.typed_definition_admission for that one family (K-3 may_replace for its slice), with its consumer proof and failing tests first"
+  },
+  {
+   "family_key": "TRADE_MEASUREMENT_METHOD",
+   "status": "HELD (schema pinned and validated; consumer not proven)",
+   "schema_version": "0.1-cp0024-r2-design-trade_measurement_method",
+   "member": "master/effective/work/integration/18_EFFECTIVE_STORAGE_AND_DEFINITIONS.json",
+   "member_sha256": "ab3907796ab175da3826d801ac4c0bd0ba46b6b7dcf4d3340b99da542fd85b49",
+   "pointer": "/typed_definitions/3/parameters_schema",
+   "schema_sha256_canonical": "5e0c48fe36d3d83b33d0da449b962935d64c75bb90c931b8b778c95c3cc2f46b",
+   "hold": "55000 RULE_DEFINITION_FAMILY_NOT_ADMITTED TYPED_FAMILY_CONSUMER_NOT_PROVEN (pol.typed_definition_admission)",
+   "reentry": "the first selected C81/C84/C169 measured branch that actually uses it, before that consumer",
+   "admission_mechanism": "a later forward migration replaces pol.typed_definition_admission for that one family (K-3 may_replace for its slice), with its consumer proof and failing tests first"
+  },
+  {
+   "family_key": "UNIT_AND_ALIASES",
+   "status": "HELD (schema pinned and validated; consumer not proven)",
+   "schema_version": "0.1-cp0021-selected-design",
+   "member": "cp0025/master/integration/BLC02F/CP0021/02_NATIVE_CONTRACTS.json",
+   "member_sha256": "7711d895e5341354ca7ab6ac80c2656fed5fd42cb725ab356e8f56c380192064",
+   "pointer": "/contracts/UNIT_PUBLISH/request_schema/oneOf/0",
+   "schema_sha256_canonical": "81d66634fbfcf93cf66b8c38917f0941bd965343560c9d5f15b15ccb3495c859",
+   "hold": "55000 RULE_DEFINITION_FAMILY_NOT_ADMITTED TYPED_FAMILY_CONSUMER_NOT_PROVEN (pol.typed_definition_admission)",
+   "reentry": "C032 first measured unit consumer (B04 first measured use) with its native publisher",
+   "admission_mechanism": "a later forward migration replaces pol.typed_definition_admission for that one family (K-3 may_replace for its slice), with its consumer proof and failing tests first"
+  },
+  {
+   "family_key": "UNIT_ROLE_AND_PACKAGE",
+   "status": "HELD (schema pinned and validated; consumer not proven)",
+   "schema_version": "0.1-cp0021-selected-design",
+   "member": "cp0025/master/integration/BLC02F/CP0021/02_NATIVE_CONTRACTS.json",
+   "member_sha256": "7711d895e5341354ca7ab6ac80c2656fed5fd42cb725ab356e8f56c380192064",
+   "pointer": "/contracts/UNIT_PUBLISH/request_schema/oneOf/1",
+   "schema_sha256_canonical": "b1061e26f1ee03d2d0794c05dfd7dbaab6559c9682e1f3b622f08e4e0454ed41",
+   "hold": "55000 RULE_DEFINITION_FAMILY_NOT_ADMITTED TYPED_FAMILY_CONSUMER_NOT_PROVEN (pol.typed_definition_admission)",
+   "reentry": "C032 pack/variant measured consumer (CP0021 UNIT_PACK / CP0023 CommitVariantPreviewSet)",
+   "admission_mechanism": "a later forward migration replaces pol.typed_definition_admission for that one family (K-3 may_replace for its slice), with its consumer proof and failing tests first"
+  },
+  {
+   "family_key": "formula_ref",
+   "status": "HELD",
+   "hold": "55000 RULE_DEFINITION_FAMILY_NOT_ADMITTED (FORMULA_REF_SCHEMA_ABSENT)",
+   "source_read": "cp0025/master/configuration/02_CONFIGURATION_FAMILY_VERSION_CONTRACTS.json /records/37 (report.metric): parameter_schema is null; no other selected Master member carries a formula_ref parameter schema",
+   "reentry": "MC04 names the exact formula_ref schema member, pointer and version (AP06-D2); then the same C/301 -> C/299 -> POL review -> C/278 branch is added with its pin and failing tests first",
+   "note": "formula_ref is the RPT metric family; TR-02 needs formula_version_ref instead (combined ruling s5.3); not required for TR, so it stays HELD"
+  }
+ ],
+ "chain": {
+  "C/301": "api.open_evidence_intent (058 body): RULE_DEFINITION target per family; every RULE_DEFINITION target except APPROVAL needs the live synthetic marker",
+  "C/299": "evidence pair (receipt, artifact, provenance) bound to the intent digest; the producer stays K-1 HELD; the suite seeds it as a database-owner fixture",
+  "POL review": "api.request_method_definition 12-arg overload -> pol.action_request (RegisterRuleDefinition) -> api.cast_review x quorum (non-author reviewers)",
+  "C/278": "api.register_method_definition 8-arg overload -> pol.registered_definition, re-validated against the pinned schema at register time"
+ },
+ "decisions_for_mc04_confirmation": [
+  "Chain-bound envelope: UNIT documents are the UNIT_PUBLISH request minus policy_version_id, policy_digest, review_binding_id, definition_artifact_id, definition_digest, effective_from, effective_to; the chain composes them and validates the full request against the exact schema at request and register time",
+  "entity_id = unit_id (UNIT_AND_ALIASES) and = item_id (UNIT_ROLE_AND_PACKAGE)",
+  "definition key: scheme_key / method_key / lower(unit_id) / item_id:role; version_key = key/n; key pattern ^[A-Za-z0-9_.:-]{1,150}$ (narrower than the Master schema)",
+  "UNIT expected_subject_version must equal the registered count; n = count + 1",
+  "TRADE registration interval must equal the reviewed valid_from / valid_to"
+ ],
+ "k3_handover": {
+  "pol.require_native_request": "chained handover E -> F (original) -> HW1 (typed branch for the four families)",
+  "pol.require_native_definition": "F -> HW1 (typed branch; only the native writer c10_definer)",
+  "may_replace.HW1": [
+   "api.open_evidence_intent",
+   "pol.valid_definition_family",
+   "pol.require_native_request",
+   "pol.require_native_definition",
+   "api.request_method_definition",
+   "api.register_method_definition"
+  ],
+  "gate_change": "tools/b02_gates.py accepts a handover as a list of >= 2 chained {from,to,reason} steps, each from an earlier slice to a later one; self-test cases added (needs Lead / MC04 approval: shared gate)",
+  "new_functions_owned_by_HW1": [
+   "pol.typed_definition_admission",
+   "pol.definition_family_source",
+   "pol.typed_schema_violation",
+   "pol.typed_definition_violation",
+   "pol.typed_definition_key",
+   "pol.typed_definition_document",
+   "pol.require_typed_definition_family",
+   "pol.require_typed_definition_parents",
+   "api.request_method_definition (12-arg overload)",
+   "api.register_method_definition (8-arg overload)"
+  ]
+ },
+ "held_with_reentry": [
+  {
+   "part": "TRADE_SCAN_SCHEME, TRADE_MEASUREMENT_METHOD, UNIT_AND_ALIASES, UNIT_ROLE_AND_PACKAGE",
+   "hold": "55000 TYPED_FAMILY_CONSUMER_NOT_PROVEN",
+   "reentry": "per family, see families[].reentry (combined ruling s5.2)"
+  },
+  {
+   "part": "formula_ref family",
+   "hold": "55000 RULE_DEFINITION_FAMILY_NOT_ADMITTED FORMULA_REF_SCHEMA_ABSENT",
+   "reentry": "MC04 names the exact formula_ref schema (AP06-D2)"
+  },
+  {
+   "part": "variant_id branch (UNIT families)",
+   "hold": "55000 VARIANT_BRANCH_HELD",
+   "reentry": "variant subject kind admitted with its own review (B03 S3b successor)"
+  },
+  {
+   "part": "supersedes_version_id (UNIT families)",
+   "hold": "55000 SUPERSESSION_HELD",
+   "reentry": "same-kind successor ruling (MC04)"
+  },
+  {
+   "part": "C/299 RegisterEvidenceArtifact producer",
+   "hold": "K-1 HELD (unchanged)",
+   "reentry": "MC04 Q-E1 C/299 successor"
+  },
+  {
+   "part": "non-synthetic tenants",
+   "hold": "55000 SYNTHETIC_CONTEXT_REQUIRED",
+   "reentry": "operational activation (outside B03)"
+  },
+  {
+   "part": "consumers, grants and effects of a registered definition",
+   "hold": "none built",
+   "reentry": "the consuming B04 writer, with its own admission"
+  }
+ ],
+ "tests": {
+  "suite": "tests/b03-hw1-postgres.mjs (receipt key b03_hw1_postgres), 18 cases",
+  "fail_first": [
+   "on 001-064: every HW1 case FAILed (setup only PASS)",
+   "on the earlier 065 draft that opened the four families: HW1-00, HW1-03, HW1-R00, HW1-13 FAILed",
+   "Lead re-run: tests/postgres.py at a6c74af (suite registered, 065 absent) - see review_and_ci.lead_fail_first"
+  ],
+  "product_state": [
+   "HW1-00",
+   "HW1-01",
+   "HW1-02",
+   "HW1-03",
+   "HW1-12",
+   "HW1-13"
+  ],
+  "rehearsal": [
+   "HW1-R00",
+   "HW1-R03",
+   "HW1-R04",
+   "HW1-R05",
+   "HW1-R06",
+   "HW1-R07",
+   "HW1-R08",
+   "HW1-R09",
+   "HW1-R10",
+   "HW1-R11"
+  ]
+ },
+ "entry": {
+  "id": "B03-PRE-B04-E2-TR",
+  "milestone": "B03 exit / B04 admission (predecessor bridge)",
+  "source_gap": "POL E-2 (C/278 typed families) + POL FG-08 tracking (TR-01..08)",
+  "title": "Bounded E-2 predecessor bridge: typed-definition registry/writer guard (all five families HELD) and the tracking-only formula_version_ref chain for TR",
+  "depends_on": [
+   "FND-B02-23",
+   "058 C/301 evidence intent",
+   "C/299 (K-1 HELD; exact RULE_DEFINITION pair recovery is TR-02 scope, s5.3)",
+   "052/053 POL review",
+   "060-062 mdm parents (for the held UNIT families only)"
+  ],
+  "split": [
+   "PR 1 (065 provisional, HW1): E-2 registry/writer guard, families HELD",
+   "PR 2 (066 provisional, HW2): tracking formula_version_ref + RPT/SIM source/run/preview",
+   "PR 3: native C8 tracking commit + TR-07 interface (may merge with PR 2 if the Lead prefers)"
+  ]
+ },
+ "admission": {
+  "function": "pol.typed_definition_admission(text) IMMUTABLE, definer-only; NULL = admitted; 065 admits nothing",
+  "checked_at": [
+   "C/301 api.open_evidence_intent",
+   "api.request_method_definition (12-arg)",
+   "api.register_method_definition (8-arg)",
+   "pol.require_native_request typed branch",
+   "pol.require_native_definition typed branch"
+  ],
+  "rehearsal": "HW1-R00..R11: in a disposable database the owner replaces the function to admit the four sourced families and proves the prepared chain end to end; HW1-13 restores it and proves the holds again. Rehearsal is technical evidence of the handler, not admission or product acceptance."
+ },
+ "review_and_ci": {
+  "lead_fail_first": "tests/postgres.py at a6c74af (suite registered, 065 absent), local PG17: every earlier suite passed; the HW1 suite failed with all 16 HW1 cases failed (HW1-00..03, R00, R03..R11, 12, 13)",
+  "lead_gate_fail_first": "at 0544af6 tools/b02_gates.py check_support_tables refused pol.typed_definition_command (fixed dc4711a); at 0544af6..6f47887 tools/package_gate.py exit B02 was BLOCKED on E3 by the HELD word in two K-3 handover reasons (reworded in the next commit)",
+  "review_round_1": "independent non-author technical review of 092d2e1..dc4711a: APPROVE-WITH-FIXES, no MUST; S1 stale header, S2 trigger admission checks untested (new case HW1-03T, fail-first on a mutated 065 with both blocks removed), S3 AMBIGUOUS_UNIT_ALIAS race (HW1-R07R, fail-first, then a per-(tenant, family) lock), NITs N1-N4: all fixed",
+  "lead_full_suite": "PENDING (exact final head; recorded in the PR)",
+  "independent_non_author_review_round_2": "PENDING (final round)",
+  "open_for_family_admission": "not needed for the HELD guard, required before any family is admitted (review round 1 S4): the old-wire fallback (053 7-arg register with a typed approval), intent expired between request and register, concurrent overlap, stale or revoked review",
+  "qualified_domain_review": "NOT PROVIDED. Combined ruling s5.1 requires a qualified stock/food-safety and accounting reviewer to sign the applicable proof. PR 1 admits no family and carries no stock, food-safety or accounting proof, so no such signature is claimed for it; TR-05 and TR-08 need one and none is available in this lane (never fabricated).",
+  "exact_head_ci": "PENDING (recorded in the PR)"
+ }
+}
