@@ -14,13 +14,14 @@
 //   O5-07  structural CHECKs (triggers and FKs off in a rolled-back transaction, CHECKs on): typed_facts schema, T/479 exactly one
 //          target matching the kind, HR / ASSET refused, hashes and kinds. A malformed row fails its own CHECK; a well-formed row passes
 //          every structural CHECK and stops only at <table>_unadmitted (CHECK (false)); with <table>_unadmitted dropped in the same
-//          rolled-back transaction a well-formed row of each table is accepted and a bad version fails its own CHECK (CHECKs fire in
-//          name order, so the version CHECKs sort after <table>_unadmitted); target_id is generated.
+//          rolled-back transaction a well-formed row of each table is accepted, and a bad version or an updated_at before created_at
+//          fails its own CHECK (CHECKs fire in name order, so some sort after <table>_unadmitted); target_id is generated.
 //   O5-08  registry: K-1 StageOpening, RegisterIdentityCrosswalk (NONMONETARY) and ApproveOpening (MONETARY) HELD (064), no K-5 row;
 //          handlers definer-owned with a pinned search_path; no SECURITY DEFINER outside api; no committed effect slot anywhere.
 //   O5-09  (lessons 058-063) exact catalog: the constraint set of each table (both sides in code-unit order), CHECK (false)
 //          <table>_unadmitted on all five tables (no producer in B03), exact triggers and policies, every foreign key led by an index; the
-//          trigger function has no EXECUTE grant; the invoker validator only for the definer; no reader or PUBLIC privilege.
+//          trigger function has no EXECUTE grant; the invoker validator only for the definer (search_path pinned); no reader or PUBLIC
+//          privilege; each table's ACL is exactly the owner and c10_definer SELECT, with no column-level ACL (review round 2).
 //   O5-10  writer census over every schema (source text incl. quoted names and MERGE, or a SQL-body dependency): no function writes any S5
 //          table; the three handlers definer-owned, pinned, executable by the app role only; no new SECURITY DEFINER outside api.
 //   O5-11  exact refusal texts with KEY and re-entry: the per-table producer guards (owner insert), CHECK (false) with triggers bypassed,
@@ -215,6 +216,12 @@ await test('O5-07',async(o,ok)=>{
         VALUES (${uuid()},${A.T},-1,${now},${now},${B},'w2',${HEX('3')},${tx.json(facts())},'UNKNOWN','VALIDATED')`),
       identity_crosswalk:await tries(tx,()=>tx`INSERT INTO mdm.identity_crosswalk (id,tenant_id,occurrence_id,version,created_at,state,legacy_namespace,legacy_key,canonical_ref,subject_kind,source_hash,review_id,canonical_ref_kind,source_snapshot_id,canonical_scope_id)
         VALUES (${uuid()},${A.T},NULL,-1,${now},'VERIFIED','legacy.synthetic','L-v0',${ref},'mdm.item',${HEX('4')},${uuid()},'mdm.item',NULL,NULL)`)};
+    const early=new Date(now.getTime()-60_000);
+    res.updated_bad={
+      opening_batch:await tries(tx,()=>tx`INSERT INTO mdm.opening_batch (id,tenant_id,version,created_at,updated_at,entity_id,as_of,artifact_id,source_hash,state)
+        VALUES (${uuid()},${A.T},1,${now},${early},${uuid()},${now},${uuid()},${HEX('9')},'VALIDATED')`),
+      import_row:await tries(tx,()=>tx`INSERT INTO mdm.import_row (id,tenant_id,version,created_at,updated_at,batch_id,row_key,row_hash,typed_facts,coverage,state)
+        VALUES (${uuid()},${A.T},1,${now},${early},${B},'w3',${HEX('3')},${tx.json(facts())},'UNKNOWN','VALIDATED')`)};
     throw new Error(ROLLBACK);
   }).catch(e=>{if(e.message!==ROLLBACK)throw e;});
   o.results=res;
@@ -225,6 +232,7 @@ await test('O5-07',async(o,ok)=>{
   ok(o.target_generated?.g==='s'&&o.target_generated.e==='COALESCE(org_business_id, org_site_id, mdm_item_id, mdm_party_id, org_location_id, org_legal_entity_id, mdm_item_variant_id, mdm_unit_id)','target_id is the stored typed target');
   ok(Object.values(res.admitted??{}).length===5&&Object.values(res.admitted).every(v=>v==='OK'),'with <table>_unadmitted dropped (rolled back) a well-formed row of each table is accepted');
   ok(Object.values(res.version_bad??{}).length===3&&Object.values(res.version_bad).every(v=>v.startsWith('23514:')&&v.includes('version')),'a bad version fails its own CHECK (sorts after _unadmitted)');
+  ok(Object.values(res.updated_bad??{}).length===2&&Object.values(res.updated_bad).every(v=>v.startsWith('23514:')&&!v.includes('_unadmitted')),'updated_at before created_at fails its own CHECK');
   o.unadmitted_restored=(await admin`SELECT count(*)::int n FROM pg_constraint WHERE conname LIKE '%\_unadmitted' AND conrelid=ANY(${TABLES}::regclass[])`)[0].n;
   ok(o.unadmitted_restored===5,'CHECK (false) restored by the rollback');
   for(const n of ['facts_extra','facts_missing','facts_bad_kind','facts_bad_decimal','facts_duplicate_key','facts_too_many','batch_bad_hash','crosswalk_bad_kind',
@@ -239,7 +247,7 @@ await test('O5-08',async(o,ok)=>{
     'StageOpening:HELD:NONMONETARY:stage_opening']),'K-1: three HELD rows');
   o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE handler_migration='064' OR action_key IN ('StageOpening','ApproveOpening','RegisterIdentityCrosswalk')`)[0].n;
   ok(o.k5===0,'no K-5 row (held before admission)');
-  o.handlers=(await admin`SELECT p.proname, p.prosecdef AND p.proconfig::text LIKE '%search_path=pg_catalog, pg_temp%' AND pg_get_userbyid(p.proowner)='c10_definer'
+  o.handlers=(await admin`SELECT p.proname, p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog, pg_temp'] AND pg_get_userbyid(p.proowner)='c10_definer'
       AND has_function_privilege('c10_app_writer',p.oid,'EXECUTE') AND NOT has_function_privilege('public',p.oid,'EXECUTE') AS ok
     FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.proname IN ('stage_opening','approve_opening','register_identity_crosswalk') ORDER BY 1`);
   ok(o.handlers.length===3&&o.handlers.every(h=>h.ok),'handlers: definer-owned, pinned, app-executable, not PUBLIC');
@@ -260,7 +268,10 @@ await test('O5-09',async(o,ok)=>{
     const pr=(await admin`SELECT policyname||':'||cmd||':'||roles::text||':'||coalesce(qual,'')||':'||coalesce(with_check,'') AS p FROM pg_policies WHERE schemaname='mdm' AND tablename=${t.split('.')[1]}`).map(r=>r.p).sort();
     o['policies:'+t]=pr;ok(JSON.stringify(pr)===JSON.stringify([...POL[t]].sort()),`${t}: exact policies`);
     const [p]=await admin`SELECT has_table_privilege('c10_app_reader',${t},'SELECT') r, has_table_privilege('public',${t},'SELECT,INSERT') p, has_table_privilege('c10_definer',${t},'INSERT,UPDATE,DELETE,TRUNCATE') dw`;
-    o['privileges:'+t]=p;ok(p.r===false&&p.p===false&&p.dw===false,`${t}: no reader, PUBLIC or definer-write privilege`);}
+    o['privileges:'+t]=p;ok(p.r===false&&p.p===false&&p.dw===false,`${t}: no reader, PUBLIC or definer-write privilege`);
+    const [acl]=await admin`SELECT (SELECT array_agg(pg_get_userbyid(a.grantee)||':'||a.privilege_type ORDER BY 1) FROM aclexplode(c.relacl) a WHERE a.grantee<>c.relowner) AS g,
+        (SELECT count(*)::int FROM pg_attribute x WHERE x.attrelid=c.oid AND x.attacl IS NOT NULL) AS cols FROM pg_class c WHERE c.oid=to_regclass(${t})`;
+    o['acl:'+t]=acl;ok(JSON.stringify(acl.g)===JSON.stringify(['c10_definer:SELECT'])&&acl.cols===0,`${t}: exact table ACL (owner + c10_definer SELECT), no column ACL`);}
   o.unadmitted=(await admin`SELECT conrelid::regclass::text||':'||conname AS c FROM pg_constraint WHERE pg_get_constraintdef(oid)='CHECK (false)' AND conrelid=ANY(${TABLES}::regclass[])`).map(r=>r.c).sort();
   ok(JSON.stringify(o.unadmitted)===JSON.stringify(TABLES.map(t=>t+':'+t.split('.')[1]+'_unadmitted').sort()),'CHECK (false) on all five tables');
   o.unindexed_fk=(await admin`SELECT c.conrelid::regclass::text||':'||c.conname AS f FROM pg_constraint c WHERE c.contype='f' AND c.conrelid=ANY(${TABLES}::regclass[])
@@ -270,9 +281,9 @@ await test('O5-09',async(o,ok)=>{
   const [g]=await admin`SELECT p.proacl IS NULL OR NOT EXISTS (SELECT FROM aclexplode(p.proacl) a WHERE a.grantee<>p.proowner) AS owner_only,
       has_function_privilege('c10_definer',p.oid,'EXECUTE') AS definer, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') AS app FROM pg_proc p WHERE p.oid='mdm.guard_b03_s5_insert()'::regprocedure`;
   o.guard=g;ok(g?.owner_only===true&&g.definer===false&&g.app===false,'mdm.guard_b03_s5_insert(): no EXECUTE grant');
-  const [v]=await admin`SELECT p.prosecdef s, p.provolatile::text v, has_function_privilege('c10_definer',p.oid,'EXECUTE') d, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') a,
+  const [v]=await admin`SELECT p.prosecdef s, p.provolatile::text v, p.proconfig=ARRAY['search_path=pg_catalog'] AS sp, has_function_privilege('c10_definer',p.oid,'EXECUTE') d, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') a,
       has_function_privilege('public',p.oid,'EXECUTE') pub FROM pg_proc p WHERE p.oid='mdm._import_facts_valid(jsonb)'::regprocedure`;
-  o.validator=v;ok(v?.s===false&&v.v==='s'&&v.d===true&&v.a===false&&v.pub===false,'mdm._import_facts_valid: invoker, STABLE, for the definer only');
+  o.validator=v;ok(v?.s===false&&v.v==='s'&&v.sp===true&&v.d===true&&v.a===false&&v.pub===false,'mdm._import_facts_valid: invoker, STABLE, for the definer only');
 });
 
 await test('O5-10',async(o,ok)=>{
@@ -282,7 +293,7 @@ await test('O5-10',async(o,ok)=>{
              OR EXISTS (SELECT FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.refclassid='pg_class'::regclass AND d.refobjid=to_regclass(${'mdm.'+rel})))`).map(r=>r.f).sort();
   for(const t of TABLES){const rel=t.split('.')[1];o['writers:'+rel]=await writers(rel);ok(o['writers:'+rel].length===0,`${t}: no writer`);}
   for(const f of ['api.stage_opening(text,uuid,jsonb,text)','api.approve_opening(text,uuid,jsonb,text)','api.register_identity_crosswalk(text,uuid,jsonb,text)']){
-    const [x]=await admin`SELECT p.prosecdef AND p.proconfig::text LIKE '%search_path=pg_catalog, pg_temp%' AND pg_get_userbyid(p.proowner)='c10_definer' AS pinned,
+    const [x]=await admin`SELECT p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog, pg_temp'] AND pg_get_userbyid(p.proowner)='c10_definer' AS pinned,
         has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader, has_function_privilege('public',p.oid,'EXECUTE') pub
       FROM pg_proc p WHERE p.oid=${f}::regprocedure`;
     o[f]=x;ok(x.pinned===true&&x.app===true&&x.reader===false&&x.pub===false,`${f}: definer-owned, pinned, app role only`);}
