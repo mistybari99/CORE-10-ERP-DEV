@@ -1,14 +1,16 @@
 {
   "package_id": "B03",
   "status": "NOT_ADMITTED",
-  "note": "Admission record DRAFT; B03 stays NOT_ADMITTED. B02 EXITED (receipt PR #35 merged as ccf4f530; package_gate exit B02 PASS at the merged head). The A6 validator is merged (PR #36); A6 still waits for MC04 verification of B03 admission under the standing ID C10-OWNER-STANDING-2026-12-08-70361b8e188f; MC04 has not verified B03 admission and no approval is recorded here. Test plans (exit_gate_plan, dod_plan, command_tests) are planned suites, not PASS outcomes; the named B03 test files do not exist yet. CLOSED_OPTIONAL_LINK is not a gate state: it is recorded as CLOSED with the ruling words kept in the evidence text.",
+  "note": "Admission record; B03 stays NOT_ADMITTED until this record passes the package gate A1-A7 at the exact head, is independently reviewed, has exact-head CI success and is merged by a pure merge; the admission receipt (status, merge commit, CI) is recorded after the merge. A6 holds the exact MC04 verification object (ruling 1yIAjyfw section 1). Test plans (exit_gate_plan, dod_plan, command_tests) are planned suites, not PASS outcomes; the named B03 test files do not exist yet; positives are planned only for admitted branches, held branches carry required refusal tests and conditional future positives. CLOSED_OPTIONAL_LINK is not a gate state: it is recorded as CLOSED with the ruling words kept in the evidence text.",
   "basis": {
     "mc04_ruling": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view",
     "mc04_ruling_parts": "Part A sections A3-A5 and Part C (C1 86 forward edges, C2 A1-A7) of CORE10 MC04 B02 exit verification / B03 admission pre-ruling, 2026-12-08 16:08 Asia/Dhaka",
     "standing_id": "C10-OWNER-STANDING-2026-12-08-70361b8e188f",
     "drafted_at_commit": "58d5f45608add4f0217b24ea4e572d8e0c262ad9",
     "drafted_by": "CLAUDE-B02-LEAD-01 (Lead draft; not reviewed)",
-    "rebased_onto": "c4cda21a357cec915a531c2f84fdd8c8d1f655ef, the canonical head after PR #40 merged (B02 exit head ccf4f530 + PR #36 9d4c2ac + PR #38 e5da25d + PR #40 c4cda21); Owner instruction 2026-12-09 step 4; the superseded exit_receipt candidate 58d5f45 is dropped"
+    "rebased_onto": "429974c113bc53d12cad74470d4d34135426f141, the canonical head after PRs #41 and #42 (Protected DEV release tooling); earlier base c4cda21 (PR #40). c4cda21a357cec915a531c2f84fdd8c8d1f655ef, the canonical head after PR #40 merged (B02 exit head ccf4f530 + PR #36 9d4c2ac + PR #38 e5da25d + PR #40 c4cda21); Owner instruction 2026-12-09 step 4; the superseded exit_receipt candidate 58d5f45 is dropped",
+    "mc04_admission_ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view",
+    "mc04_admission_ruling_parts": "CORE10 MC04 — B03 admission verification, 2026-12-09 Asia/Dhaka: sections 1 (A1-A7, exact A6 record), 2 (C012), 3 (C020), 4 (nine Lane C rows), 5 (C017-COV-1/2), 6 (B01 fix), 8 (slice order)"
   },
   "counts": {
     "earlier_table_decisions": {
@@ -27,8 +29,8 @@
       "total": 137,
       "APPROVED": 4,
       "CLOSED": 70,
-      "HELD": 47,
-      "DEFERRED_WITH_REASON": 16
+      "HELD": 45,
+      "DEFERRED_WITH_REASON": 18
     },
     "exit_gate_parts": 5,
     "dod_clauses": 25,
@@ -898,24 +900,28 @@
         },
         "C001": {
           "state": "HELD",
-          "reason": "Register C001 IMPACT_SCOPED (pkg B02/B03, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C001 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): IMPACT_SCOPED, CONTRACT_CLARIFICATION/IMPLEMENTATION_ONLY, pkg B02/B03, gate B, material N, no new Owner vote; source LC-B03-C001, CP0001, FND-B02-14/16, CaptureOccurrence/ReplayEnvelope/RecordEvidence; OPS/INT prerequisite storage may precede its owning package but ownership and commands must not move; delta: prove remaining optional OPS/INT storage only, no wholesale package move; acceptance/rollback tests NOT_RUN. Register re-entry: B03 first capture; later native owner. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID.",
+          "reason": "Register C001 IMPACT_SCOPED (pkg B02/B03, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C001 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): IMPACT_SCOPED, CONTRACT_CLARIFICATION/IMPLEMENTATION_ONLY, pkg B02/B03, gate B, material N, no new Owner vote; source LC-B03-C001, CP0001, FND-B02-14/16, CaptureOccurrence/ReplayEnvelope/RecordEvidence; OPS/INT prerequisite storage may precede its owning package but ownership and commands must not move; delta: prove remaining optional OPS/INT storage only, no wholesale package move; acceptance/rollback tests NOT_RUN. Register re-entry: B03 first capture; later native owner. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID. MC04 ruling 1yIAjyfw section 4 (2026-12-09): reconciliation VERIFIED; stays HELD for the affected consumer; binding trigger recorded in mc04_admission_verification_2026_12_09.lane_c_verification.C001.",
           "re_entry": "B03 first capture; later native owner (register C001); the Lead reconciled the substantive source row on 2026-12-09; MC04 verifies the reconciliation before B03 admission",
           "evidence": [
             "governance/B02.json#downstream_admission_preconditions.register_snapshot.C.C001",
             "governance/B02.json#downstream_admission_preconditions.before_b03_admission.records",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C2-A4",
-            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C001"
+            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C001",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.lane_c_verification.C001"
           ]
         },
         "C002": {
           "state": "HELD",
-          "reason": "Register C002 AWAIT_DECISION (pkg B03/B05/B06, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C002 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, MATERIAL_DECISION_OR_ROUTING, pkg B03/B05/B06, gate B, material Y, AP-04 (C10-DEC-0015 supplement: APPROVED_CONDITIONAL; supplement text only, not appended to the Decision Book or verified, see C012); source LC-B03-C005, CP0003; delta: only the minimum com.consent_record prerequisite, no implicit opt-in; acceptance/rollback tests NOT_RUN. Register re-entry: B05/B06 use. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID.",
+          "reason": "Register C002 AWAIT_DECISION (pkg B03/B05/B06, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C002 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, MATERIAL_DECISION_OR_ROUTING, pkg B03/B05/B06, gate B, material Y, AP-04 (C10-DEC-0015 supplement: APPROVED_CONDITIONAL; supplement text only, not appended to the Decision Book or verified, see C012); source LC-B03-C005, CP0003; delta: only the minimum com.consent_record prerequisite, no implicit opt-in; acceptance/rollback tests NOT_RUN. Register re-entry: B05/B06 use. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID. MC04 ruling 1yIAjyfw section 4 (2026-12-09): reconciliation VERIFIED; stays HELD for the affected consumer; binding trigger recorded in mc04_admission_verification_2026_12_09.lane_c_verification.C002.",
           "re_entry": "B05/B06 use (register C002); the Lead reconciled the substantive source row on 2026-12-09; MC04 verifies the reconciliation before B03 admission",
           "evidence": [
             "governance/B02.json#downstream_admission_preconditions.register_snapshot.C.C002",
             "governance/B02.json#downstream_admission_preconditions.before_b03_admission.records",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C2-A4",
-            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C002"
+            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C002",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.lane_c_verification.C002"
           ]
         },
         "C003": {
@@ -940,13 +946,15 @@
         },
         "C006": {
           "state": "HELD",
-          "reason": "Register C006 IMPACT_SCOPED (pkg B01/B03/B04/B09, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C006 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): IMPACT_SCOPED, CONTRACT_CLARIFICATION, pkg B01/B03/B04/B09, gate B, material N; source LC-B03-C011/C012, CP0005, FC11-D1..D3; delta: reuse the prior PG17 restore, full financial recovery B04 and REC B09, no scheduling; acceptance/rollback tests NOT_RUN. Register re-entry: before B04 posting/exit, B09 full restore. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID.",
+          "reason": "Register C006 IMPACT_SCOPED (pkg B01/B03/B04/B09, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C006 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): IMPACT_SCOPED, CONTRACT_CLARIFICATION, pkg B01/B03/B04/B09, gate B, material N; source LC-B03-C011/C012, CP0005, FC11-D1..D3; delta: reuse the prior PG17 restore, full financial recovery B04 and REC B09, no scheduling; acceptance/rollback tests NOT_RUN. Register re-entry: before B04 posting/exit, B09 full restore. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID. MC04 ruling 1yIAjyfw section 4 (2026-12-09): reconciliation VERIFIED; stays HELD for the affected consumer; binding trigger recorded in mc04_admission_verification_2026_12_09.lane_c_verification.C006.",
           "re_entry": "Before B04 posting/exit, B09 full restore (register C006); the Lead reconciled the substantive source row on 2026-12-09; MC04 verifies the reconciliation before B03 admission",
           "evidence": [
             "governance/B02.json#downstream_admission_preconditions.register_snapshot.C.C006",
             "governance/B02.json#downstream_admission_preconditions.before_b03_admission.records",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C2-A4",
-            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C006"
+            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C006",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.lane_c_verification.C006"
           ]
         },
         "C007": {
@@ -972,13 +980,15 @@
         },
         "C009": {
           "state": "DEFERRED_WITH_REASON",
-          "reason": "IMPACT_SCOPED. No B02 feature/DoD applicability matrix (per criterion applicable/pass/fail/parked/N/A with reviewer) is in the repo at this commit; package_gate requires a dod_plan only at admission of B03 and later.",
+          "reason": "IMPACT_SCOPED. No B02 feature/DoD applicability matrix (per criterion applicable/pass/fail/parked/N/A with reviewer) is in the repo at this commit; package_gate requires a dod_plan only at admission of B03 and later. MC04 ruling 1yIAjyfw section 5: C017-COV-1/2 VERIFIED CLOSED (coverage only); hierarchy capacity HELD/UNMEASURED; 40P01 open.",
           "re_entry": "Each affected exit (register C009)",
           "evidence": [
             "governance/B02.json#package_gate.exit.carried_records.C009.b02_portion (carried from B02 unchanged; held outside this fixed-form record)",
             "governance/B02.json#package_gate.exit.carried_records.C009.mc04 (carried from B02 unchanged; held outside this fixed-form record)",
             "governance/B02.json#package_gate.exit.carried_records.C009",
-            "governance/B02.json#package_gate.exit.c017_hardening_execution_2026_12_09 (C017-COV-1/2 executed on the exit head; MC04 confirms closure inside the B03 admission verification)"
+            "governance/B02.json#package_gate.exit.c017_hardening_execution_2026_12_09 (C017-COV-1/2 executed on the exit head; MC04 confirms closure inside the B03 admission verification)",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#5",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.c017_coverage_closure.C009"
           ]
         },
         "C011": {
@@ -992,14 +1002,20 @@
           ]
         },
         "C012": {
-          "state": "HELD",
-          "reason": "Register C012 IMPACT_SCOPED (Before dependent admission); B02 carried it DEFERRED_WITH_REASON. MC04 ruling A3: the decision-book append must be linked or verified before dependent admission. B03 admission is that dependent admission; the Owner decisions are recorded verbatim in governance/B02.json, but the Decision Book append is only paste-ready in Drive (the Lead connector cannot edit the Decision Book) and no repo evidence verifies the append. Status read 2026-12-09: 03_OWNER_DECISION_BOOK.md (Drive 1Y6Fj3mmcaazOejlrJWGbeEzqjLFLphiV, modified 2026-12-05T23:34:29Z, connector canEdit false) ends at C10-DEC-0011; C10-DEC-0013, 0014, 0015, the 2026-12-08 Owner decisions and C10-OWNER-STANDING-2026-12-08-70361b8e188f are not in it; paste-ready texts exist in Drive (0013 v2 183liXs4QMCTYl712gd1Hyz9pKRvQNQDmmsQWjWqE6FQ, 0014 v2 1_NnvK-nw5x19s6QKPlWE6z2sHuKLR6pgit61z-XV3pI, 0015 1YZzsEDYU22SOQMotPfPHDMoZClfrq5O9RrT-nmwHt4w). Not verified: the append is needed (Owner paste, or a connector with edit access) and MC04 verifies it.",
-          "re_entry": "Before B03 admission (dependent admission, register C012): the Decision Book append of C10-DEC-0013/0014/0015 and the 2026-12-08 decisions linked or verified, with the link or verification recorded here",
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "MC04 ruling 2026-12-09 section 2 (C012 verdict: NOT_VERIFIED for the actual append; VERIFIED for the linked evidence route): B03 admission may proceed with C012 DEFERRED_WITH_REASON, no mandatory Owner paste before this admission. The verified source links (C10-DEC-0013 v2 183liXs4QMCTYl712gd1Hyz9pKRvQNQDmmsQWjWqE6FQ, 0014 v2 1_NnvK-nw5x19s6QKPlWE6z2sHuKLR6pgit61z-XV3pI, 0015 1YZzsEDYU22SOQMotPfPHDMoZClfrq5O9RrT-nmwHt4w, the Workspace Index entries linking them) and the standing decision record in governance/B02.json are sufficient for this narrow admission. Decision Book append: OPEN (03_OWNER_DECISION_BOOK.md ends at C10-DEC-0011 as read by MC04). AP-04..07 remain conditional. No duplication of the Decision Book, no inferred or missing approval. Prior reason kept in history.",
+          "re_entry": "At the next authorized governance update with edit-capable access: append the exact original words, source and effective scope and the supersessions to the existing 03/04/05 records, read back and verify, before any later decision-dependent action whose authority cannot otherwise be verified; a consumer whose required source decision cannot be substantiated stays held (MC04 ruling section 2)",
           "evidence": [
             "governance/B02.json#foundation_closure_register.owner_decision, owner_decision_ap, owner_decision_g_rt1, owner_decision_g_partial_start_2026_12_08, owner_decision_b02_exit_path_2026_12_08",
             "governance/B02.json#package_gate.exit.carried_records.C012",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#A3",
-            "https://drive.google.com/file/d/1Y6Fj3mmcaazOejlrJWGbeEzqjLFLphiV/view"
+            "https://drive.google.com/file/d/1Y6Fj3mmcaazOejlrJWGbeEzqjLFLphiV/view",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#2",
+            "https://docs.google.com/document/d/183liXs4QMCTYl712gd1Hyz9pKRvQNQDmmsQWjWqE6FQ",
+            "https://docs.google.com/document/d/1_NnvK-nw5x19s6QKPlWE6z2sHuKLR6pgit61z-XV3pI",
+            "https://docs.google.com/document/d/1YZzsEDYU22SOQMotPfPHDMoZClfrq5O9RrT-nmwHt4w",
+            "governance/B02.json#foundation_closure_register.owner_standing_instruction_2026_12_08",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.prior_text.C012"
           ]
         },
         "C014": {
@@ -1057,13 +1073,16 @@
           ]
         },
         "C020": {
-          "state": "HELD",
-          "reason": "Register C020 DUPLICATE_POINTER_ONLY (Existing update cycle); B02 carried it DEFERRED_WITH_REASON. MC04 ruling A3: CARRY the existing Record Hub update cycle; before B03 admission verify the canonical pointer/source status; duplicate pointer only, not a new store. The Record Hub is outside this repo and no repo evidence verifies the pointer/source status. Status read 2026-12-09: the Record Hub is the ChatGPT Space named by CR-RECORD-HUB-20261203-01 in the 00 Workspace Index (Drive 1n56Dk7_fNzzR0wjFnqPqSX3eTN-DrwYLFj_GKqJuaoo, modified 2026-12-07T07:51:25Z), an Owner-facing evidence-linked status view, not independent proof; it is the only pointer recorded and no second hub is named; no Drive record shows its live pointer/source status verified, and this Lead session cannot read the Space. Not verified: MC04 or the Owner reads the Space back and records it.",
-          "re_entry": "Before B03 admission: canonical pointer/source status in the existing Record Hub update cycle verified and the verification recorded here; duplicate pointer only, no new store (register C020)",
+          "state": "DEFERRED_WITH_REASON",
+          "reason": "MC04 ruling 2026-12-09 section 3 (C020 verdict: VERIFIED canonical pointer/source identity; NOT_VERIFIED status freshness, stale, directly observed): MC04 read the live Space CORE 10 ERP — Build Control Room (root page_6b1184fa9f1c8191b10b28a6dfca1d96, current_sequence=34, updated_at 2026-12-06T09:09:52Z), the same root named by CR-RECORD-HUB-20261203-01 in the Workspace Index; it says the Drive log governs and holds no second Master, task queue or approval authority; its status text is stale (earlier B01/B02 position). DUPLICATE_POINTER_ONLY remains; freshness is carried DEFERRED_WITH_REASON to the existing authorized checkpoint update cycle. Prior reason kept in history.",
+          "re_entry": "Update the existing Space once after the actual admission/release checkpoints, with the same unique event ID, exact GitHub commit/CI, Drive receipt and current release/B03 status; record last verified time and readback; no second tracker, no new schedule, no permission change (MC04 ruling section 3)",
           "evidence": [
             "governance/B02.json#package_gate.exit.carried_records.C020",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#A3",
-            "https://drive.google.com/file/d/1n56Dk7_fNzzR0wjFnqPqSX3eTN-DrwYLFj_GKqJuaoo/view"
+            "https://drive.google.com/file/d/1n56Dk7_fNzzR0wjFnqPqSX3eTN-DrwYLFj_GKqJuaoo/view",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#3",
+            "https://chatgpt.com/space/page_6b1184fa9f1c8191b10b28a6dfca1d96",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.prior_text.C020"
           ]
         },
         "C021": {
@@ -1118,13 +1137,15 @@
         },
         "C028": {
           "state": "DEFERRED_WITH_REASON",
-          "reason": "IMPACT_SCOPED. Severity semantics and contextual UX/help census are not verified in the repo at this commit (RT-3 technical route).",
+          "reason": "IMPACT_SCOPED. Severity semantics and contextual UX/help census are not verified in the repo at this commit (RT-3 technical route). MC04 ruling 1yIAjyfw section 5: C017-COV-1/2 VERIFIED CLOSED (coverage only); hierarchy capacity HELD/UNMEASURED; 40P01 open.",
           "re_entry": "Before B02 consumers, B03+ UX, B07 alerts (register C028)",
           "evidence": [
             "governance/B02.json#package_gate.exit.carried_records.C028.b02_portion (carried from B02 unchanged; held outside this fixed-form record)",
             "governance/B02.json#package_gate.exit.carried_records.C028.mc04 (carried from B02 unchanged; held outside this fixed-form record)",
             "governance/B02.json#package_gate.exit.carried_records.C028",
-            "governance/B02.json#package_gate.exit.c017_hardening_execution_2026_12_09 (C017-COV-1/2 executed on the exit head; MC04 confirms closure inside the B03 admission verification)"
+            "governance/B02.json#package_gate.exit.c017_hardening_execution_2026_12_09 (C017-COV-1/2 executed on the exit head; MC04 confirms closure inside the B03 admission verification)",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#5",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.c017_coverage_closure.C028"
           ]
         },
         "C029": {
@@ -1143,24 +1164,28 @@
         },
         "C031": {
           "state": "HELD",
-          "reason": "Register C031 AWAIT_DECISION (pkg B01/B03/B09, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C031 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, MATERIAL, pkg B01/B03/B09, gate B, material Y, AP-05 (C10-DEC-0015 supplement text only, not appended to the Decision Book or verified, see C012); source FE-128/129/130, C014/C026, OD-03, rec.retention_policy B09; evidence_artifact retention_policy_id CHECK IS NULL confirmed, claimed statutory periods unverified; supplement: default RETAIN, no deletion, legal holds preserved; acceptance/rollback tests NOT_RUN. Register re-entry: before bulk B03 evidence, B09 legal archive. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID.",
+          "reason": "Register C031 AWAIT_DECISION (pkg B01/B03/B09, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C031 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, MATERIAL, pkg B01/B03/B09, gate B, material Y, AP-05 (C10-DEC-0015 supplement text only, not appended to the Decision Book or verified, see C012); source FE-128/129/130, C014/C026, OD-03, rec.retention_policy B09; evidence_artifact retention_policy_id CHECK IS NULL confirmed, claimed statutory periods unverified; supplement: default RETAIN, no deletion, legal holds preserved; acceptance/rollback tests NOT_RUN. Register re-entry: before bulk B03 evidence, B09 legal archive. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID. MC04 ruling 1yIAjyfw section 4 (2026-12-09): reconciliation VERIFIED; stays HELD for the affected consumer; binding trigger recorded in mc04_admission_verification_2026_12_09.lane_c_verification.C031.",
           "re_entry": "Before bulk B03 evidence, B09 legal archive (register C031); the Lead reconciled the substantive source row on 2026-12-09; MC04 verifies the reconciliation before B03 admission",
           "evidence": [
             "governance/B02.json#downstream_admission_preconditions.register_snapshot.C.C031",
             "governance/B02.json#downstream_admission_preconditions.before_b03_admission.records",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C2-A4",
-            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C031"
+            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C031",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.lane_c_verification.C031"
           ]
         },
         "C032": {
           "state": "HELD",
-          "reason": "Register C032 AWAIT_DECISION (pkg B03/B04, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C032 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, CONTRACT_CLARIFICATION, pkg B03/B04, gate B, material N, AP-07 conditional missing extension only (C10-DEC-0015 supplement: APPROVED_WITH_WRITTEN_CONDITION; supplement text only, not appended to the Decision Book or verified, see C012); source CP0021 UNIT_PACK/UNIT_PUBLISH, CP0023 CommitVariantPreviewSet, D07; delta: no public writer or duplicate store; acceptance/rollback tests NOT_RUN. Register re-entry: before the B03 affected pack/variant, B04 measured effects. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID.",
+          "reason": "Register C032 AWAIT_DECISION (pkg B03/B04, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C032 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, CONTRACT_CLARIFICATION, pkg B03/B04, gate B, material N, AP-07 conditional missing extension only (C10-DEC-0015 supplement: APPROVED_WITH_WRITTEN_CONDITION; supplement text only, not appended to the Decision Book or verified, see C012); source CP0021 UNIT_PACK/UNIT_PUBLISH, CP0023 CommitVariantPreviewSet, D07; delta: no public writer or duplicate store; acceptance/rollback tests NOT_RUN. Register re-entry: before the B03 affected pack/variant, B04 measured effects. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID. MC04 ruling 1yIAjyfw section 4 (2026-12-09): reconciliation VERIFIED; stays HELD for the affected consumer; binding trigger recorded in mc04_admission_verification_2026_12_09.lane_c_verification.C032.",
           "re_entry": "Before B03 affected pack/variant, B04 measured effects (register C032); the Lead reconciled the substantive source row on 2026-12-09; MC04 verifies the reconciliation before B03 admission",
           "evidence": [
             "governance/B02.json#downstream_admission_preconditions.register_snapshot.C.C032",
             "governance/B02.json#downstream_admission_preconditions.before_b03_admission.records",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C2-A4",
-            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C032"
+            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C032",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.lane_c_verification.C032"
           ]
         },
         "C033": {
@@ -1176,35 +1201,41 @@
         },
         "C034": {
           "state": "HELD",
-          "reason": "Register C034 AWAIT_DECISION (pkg B03/B05, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C034 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, MATERIAL, pkg B03/B05, gate B, material Y, AP-04/AP-07 conditional (C10-DEC-0015 supplement text only, not appended to the Decision Book or verified, see C012); source LC-B03-C005/C004, C002, S05C-0161, D13, OD-03; delta: add only missing typed party relationship/contact/role facts, no broad personal-data collection; acceptance/rollback tests NOT_RUN. Register re-entry: before B03 party/contact; B05 consent use. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID.",
+          "reason": "Register C034 AWAIT_DECISION (pkg B03/B05, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C034 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, MATERIAL, pkg B03/B05, gate B, material Y, AP-04/AP-07 conditional (C10-DEC-0015 supplement text only, not appended to the Decision Book or verified, see C012); source LC-B03-C005/C004, C002, S05C-0161, D13, OD-03; delta: add only missing typed party relationship/contact/role facts, no broad personal-data collection; acceptance/rollback tests NOT_RUN. Register re-entry: before B03 party/contact; B05 consent use. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID. MC04 ruling 1yIAjyfw section 4 (2026-12-09): reconciliation VERIFIED; stays HELD for the affected consumer; binding trigger recorded in mc04_admission_verification_2026_12_09.lane_c_verification.C034.",
           "re_entry": "Before B03 party/contact; B05 consent use (register C034); the Lead reconciled the substantive source row on 2026-12-09; MC04 verifies the reconciliation before B03 admission",
           "evidence": [
             "governance/B02.json#downstream_admission_preconditions.register_snapshot.C.C034",
             "governance/B02.json#downstream_admission_preconditions.before_b03_admission.records",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C2-A4",
-            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C034"
+            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C034",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.lane_c_verification.C034"
           ]
         },
         "C035": {
           "state": "HELD",
-          "reason": "Register C035 IMPACT_SCOPED (pkg B03/B04, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C035 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): IMPACT_SCOPED, CONTRACT_CLARIFICATION, pkg B03/B04, gate B, material N; linked LC-B03-04-COV-01, LC-B03-C007, LC-VAL-01; delta: staging and evidence in B03, existing native apply in B04, no second PostOpeningBatch; acceptance/rollback tests NOT_RUN. Register re-entry: before B04 opening posting. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID.",
+          "reason": "Register C035 IMPACT_SCOPED (pkg B03/B04, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C035 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): IMPACT_SCOPED, CONTRACT_CLARIFICATION, pkg B03/B04, gate B, material N; linked LC-B03-04-COV-01, LC-B03-C007, LC-VAL-01; delta: staging and evidence in B03, existing native apply in B04, no second PostOpeningBatch; acceptance/rollback tests NOT_RUN. Register re-entry: before B04 opening posting. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID. MC04 ruling 1yIAjyfw section 4 (2026-12-09): reconciliation VERIFIED; stays HELD for the affected consumer; binding trigger recorded in mc04_admission_verification_2026_12_09.lane_c_verification.C035.",
           "re_entry": "Before B04 opening posting (register C035); the Lead reconciled the substantive source row on 2026-12-09; MC04 verifies the reconciliation before B03 admission",
           "evidence": [
             "governance/B02.json#downstream_admission_preconditions.register_snapshot.C.C035",
             "governance/B02.json#downstream_admission_preconditions.before_b03_admission.records",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C2-A4",
-            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C035"
+            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C035",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.lane_c_verification.C035"
           ]
         },
         "C036": {
           "state": "HELD",
-          "reason": "Register C036 AWAIT_DECISION (pkg B03/B04/B05/B07, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C036 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, MATERIAL, pkg B03/B04/B05/B07, gate B, material Y, AP-06 (C10-DEC-0015 supplement text only, not appended to the Decision Book or verified, see C012); source C003/C007/C028, OD-08, W2-F01/F02/F10, R24; delta: only four named RPT tables with ReadScopedProjection and RefreshProjection minimal core; acceptance/rollback tests NOT_RUN. Register re-entry: before B04/B05 report acceptance; B07 full analytics. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID.",
+          "reason": "Register C036 AWAIT_DECISION (pkg B03/B04/B05/B07, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C036 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, MATERIAL, pkg B03/B04/B05/B07, gate B, material Y, AP-06 (C10-DEC-0015 supplement text only, not appended to the Decision Book or verified, see C012); source C003/C007/C028, OD-08, W2-F01/F02/F10, R24; delta: only four named RPT tables with ReadScopedProjection and RefreshProjection minimal core; acceptance/rollback tests NOT_RUN. Register re-entry: before B04/B05 report acceptance; B07 full analytics. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID. MC04 ruling 1yIAjyfw section 4 (2026-12-09): reconciliation VERIFIED; stays HELD for the affected consumer; binding trigger recorded in mc04_admission_verification_2026_12_09.lane_c_verification.C036.",
           "re_entry": "Before B04/B05 report acceptance; B07 full analytics (register C036); the Lead reconciled the substantive source row on 2026-12-09; MC04 verifies the reconciliation before B03 admission",
           "evidence": [
             "governance/B02.json#downstream_admission_preconditions.register_snapshot.C.C036",
             "governance/B02.json#downstream_admission_preconditions.before_b03_admission.records",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C2-A4",
-            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C036"
+            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C036",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.lane_c_verification.C036"
           ]
         },
         "C045": {
@@ -1219,13 +1250,15 @@
         },
         "C049": {
           "state": "HELD",
-          "reason": "Register C049 AWAIT_DECISION (pkg B03/B05/B06/B07, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C049 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, MATERIAL, pkg B03/B05/B06/B07, gate B, material Y, AP-07 conditional D7 (C10-DEC-0015 supplement text only, not appended to the Decision Book or verified, see C012); source C028/C035/C040, D7, G-PAPER, CP0025, OD-08; delta: only missing repeat-line/serial/typed print mapping if the source trace proves a gap, full 1,246 preserved, G-PAPER kept closed; acceptance/rollback tests NOT_RUN. Register re-entry: before B03 capture; each owning package print. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID.",
+          "reason": "Register C049 AWAIT_DECISION (pkg B03/B05/B06/B07, gate B). The register snapshot in governance/B02.json carries only state, packages, gate and re-entry, not the substantive source row; the full Lane C row is in Drive (reconciled below by the Lead on 2026-12-09; MC04 verifies). B03 is among its packages, so it is not genuinely outside B03; MC04 ruling C2-A4: route to the exact register re-entry, HELD for unproved/required consumers, no final state manufactured from the ID alone. Lead reconciliation 2026-12-09 against the substantive source row C10-IA-C049 (CORE 10 LANE C START HERE & CORRECTION REGISTER C10-LC-01 (Drive 1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI, modified 2026-12-07T07:51:27Z), section C10-LC-MC04-CORRECTION-ADOPTION-20261207-01 change records C10-IA-C001..C049; OWNER DECISION STATUS SUPPLEMENT C10-DEC-0015 in the same document): AWAIT_DECISION, MATERIAL, pkg B03/B05/B06/B07, gate B, material Y, AP-07 conditional D7 (C10-DEC-0015 supplement text only, not appended to the Decision Book or verified, see C012); source C028/C035/C040, D7, G-PAPER, CP0025, OD-08; delta: only missing repeat-line/serial/typed print mapping if the source trace proves a gap, full 1,246 preserved, G-PAPER kept closed; acceptance/rollback tests NOT_RUN. Register re-entry: before B03 capture; each owning package print. No B03 consumer of this row is proved at this commit (no B03 suite exists yet), so the state stays HELD per MC04 C2-A4; no final state is made from the ID. MC04 ruling 1yIAjyfw section 4 (2026-12-09): reconciliation VERIFIED; stays HELD for the affected consumer; binding trigger recorded in mc04_admission_verification_2026_12_09.lane_c_verification.C049.",
           "re_entry": "Before B03 capture; each owning package print (register C049); the Lead reconciled the substantive source row on 2026-12-09; MC04 verifies the reconciliation before B03 admission",
           "evidence": [
             "governance/B02.json#downstream_admission_preconditions.register_snapshot.C.C049",
             "governance/B02.json#downstream_admission_preconditions.before_b03_admission.records",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#C2-A4",
-            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C049"
+            "https://drive.google.com/file/d/1pHiSR26SqO55L7yGF392sxVbWWOeJB5qZwtfo4pQgAI/view#C10-IA-C049",
+            "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+            "governance/B03.json#mc04_admission_verification_2026_12_09.lane_c_verification.C049"
           ]
         },
         "FE-001": {
@@ -2170,9 +2203,9 @@
         "B03-EG-03": {
           "tests": [
             "tests/b03-paper-online-dedup-postgres.mjs",
-            "tests/b03-paper-online-dedup-postgres.mjs#paper capture and online capture of one occurrence dedup to one case",
+            "tests/b03-paper-online-dedup-postgres.mjs#paper capture and online capture of one occurrence dedup to one case on a qualified base branch with independently sufficient evidence",
             "tests/b03-paper-online-dedup-postgres.mjs#ResolveDuplicate keeps both sources traceable, no silent merge",
-            "tests/b03-paper-online-dedup-postgres.mjs#replay of the same envelope is idempotent"
+            "tests/b03-paper-online-dedup-postgres.mjs#replay of the same envelope: reported HELD with its re-entry (admitted C82 replay path) until that path exists; no fabricated commit"
           ]
         },
         "B03-EG-04": {
@@ -2180,7 +2213,7 @@
             "tests/b03-stale-offline-authorization-postgres.mjs",
             "tests/b03-stale-offline-authorization-postgres.mjs#envelope signed under a revoked or superseded authority is refused at replay",
             "tests/b03-stale-offline-authorization-postgres.mjs#expired offline dependency refused, nothing written",
-            "tests/b03-stale-offline-authorization-postgres.mjs#fresh authority replay commits once"
+            "tests/b03-stale-offline-authorization-postgres.mjs#fresh authorized replay: reported HELD with its re-entry (admitted C82 replay path) until that path exists; no fabricated commit"
           ]
         },
         "B03-EG-05": {
@@ -2205,7 +2238,7 @@
         },
         "3": {
           "state": "DEFERRED_WITH_REASON",
-          "reason": "DoD 3 (customization works): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-cmd-publish-form-version-postgres.mjs, tests/b03-cmd-publish-master-attribute-postgres.mjs (customization within governed bounds). Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
+          "reason": "DoD 3 (customization works): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-cmd-publish-master-attribute-postgres.mjs (customization within governed bounds on the proven native-review branch); tests/b03-cmd-publish-form-version-postgres.mjs proves only the held refusal while C049 is HELD. Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
           "re_entry": "B03 exit: the named tests pass at the exact reviewed head with exact-head CI success and independent review; a failing or uncovered part is reported HELD with its reason, never PASS"
         },
         "4": {
@@ -2230,12 +2263,12 @@
         },
         "8": {
           "state": "DEFERRED_WITH_REASON",
-          "reason": "DoD 8 (configuration persisted (immutable version, readback, rollback)): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-cmd-publish-conversion-postgres.mjs, tests/b03-cmd-publish-form-version-postgres.mjs (immutable version, readback, supersede). Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
+          "reason": "DoD 8 (configuration persisted (immutable version, readback, rollback)): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-cmd-publish-conversion-postgres.mjs (immutable version, readback, supersede on the qualified base conversion); PublishFormVersion stays a held refusal while C049 is HELD. Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
           "re_entry": "B03 exit: the named tests pass at the exact reviewed head with exact-head CI success and independent review; a failing or uncovered part is reported HELD with its reason, never PASS"
         },
         "9": {
           "state": "DEFERRED_WITH_REASON",
-          "reason": "DoD 9 (business logic consumes values): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-cmd-capture-occurrence-postgres.mjs (published form/attribute versions consumed by capture). Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
+          "reason": "DoD 9 (business logic consumes values): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-cmd-capture-occurrence-postgres.mjs (published attribute versions consumed by capture on the qualified base branch; form-version consumption HELD until PublishFormVersion is admitted). Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
           "re_entry": "B03 exit: the named tests pass at the exact reviewed head with exact-head CI success and independent review; a failing or uncovered part is reported HELD with its reason, never PASS"
         },
         "10": {
@@ -2260,7 +2293,7 @@
         },
         "14": {
           "state": "DEFERRED_WITH_REASON",
-          "reason": "DoD 14 (impact analysis (read-only preview)): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-cmd-stage-opening-postgres.mjs (staged opening is a read-only preview until ApproveOpening). Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
+          "reason": "DoD 14 (impact analysis (read-only preview)): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-cmd-stage-opening-postgres.mjs (held refusal while E-1 staging is HELD; once admitted, staging is a read-only preview; ApproveOpening C22 is a B03 refusal and B04 native posting). Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
           "re_entry": "B03 exit: the named tests pass at the exact reviewed head with exact-head CI success and independent review; a failing or uncovered part is reported HELD with its reason, never PASS"
         },
         "15": {
@@ -2290,7 +2323,7 @@
         },
         "20": {
           "state": "DEFERRED_WITH_REASON",
-          "reason": "DoD 20 (failure scenarios (idempotency, concurrency, recovery)): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-cmd-replay-envelope-postgres.mjs, tests/b03-stale-offline-authorization-postgres.mjs (idempotency, concurrency, recovery). Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
+          "reason": "DoD 20 (failure scenarios (idempotency, concurrency, recovery)): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: idempotency and concurrency of the admitted positive commands (their #idempotency tests); tests/b03-cmd-replay-envelope-postgres.mjs and tests/b03-stale-offline-authorization-postgres.mjs prove refusal of stale authority and report replay positives HELD until the admitted C82 path exists. Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
           "re_entry": "B03 exit: the named tests pass at the exact reviewed head with exact-head CI success and independent review; a failing or uncovered part is reported HELD with its reason, never PASS"
         },
         "21": {
@@ -2322,115 +2355,108 @@
       "command_tests": {
         "ApproveOpening": [
           "tests/b03-cmd-approve-opening-postgres.mjs",
-          "tests/b03-cmd-approve-opening-postgres.mjs#positive: authorized synthetic ApproveOpening commits once with its receipt",
+          "tests/b03-cmd-approve-opening-postgres.mjs#B03 refusal (C22, C035): ApproveOpening refuses 55000 in B03 because no B03 posting writer is admitted; no money or stock effect, no committed receipt, nothing written",
           "tests/b03-cmd-approve-opening-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-approve-opening-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-approve-opening-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-approve-opening-postgres.mjs#conditional future positive (B04 native positive posting, not a B03 claim): native INV/FIN opening posting commits once with its receipt after the C035 cutoff, mapping, original lot/open-item/cost/cash basis, exact review and atomic journal/movement/receipt chain are admitted"
         ],
         "CaptureOccurrence": [
           "tests/b03-cmd-capture-occurrence-postgres.mjs",
-          "tests/b03-cmd-capture-occurrence-postgres.mjs#positive: authorized synthetic CaptureOccurrence commits once with its receipt",
+          "tests/b03-cmd-capture-occurrence-postgres.mjs#positive (qualified base branch only): authorized synthetic CaptureOccurrence on a genuinely qualified base branch commits once with its receipt; empty evidence only where independently sufficient",
+          "tests/b03-cmd-capture-occurrence-postgres.mjs#refusal: a branch needing evidence (E-1) with missing evidence is refused and writes nothing; no false committed receipt",
           "tests/b03-cmd-capture-occurrence-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-capture-occurrence-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-capture-occurrence-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-capture-occurrence-postgres.mjs#idempotency: same key replays, same key with another payload refused"
         ],
         "OpenEvidenceIntent": [
           "tests/b03-cmd-open-evidence-intent-postgres.mjs",
-          "tests/b03-cmd-open-evidence-intent-postgres.mjs#positive: authorized synthetic OpenEvidenceIntent commits once with its receipt",
+          "tests/b03-cmd-open-evidence-intent-postgres.mjs#positive (qualified kinds only): authorized synthetic OpenEvidenceIntent for a currently qualified intent kind/family commits once with its receipt",
+          "tests/b03-cmd-open-evidence-intent-postgres.mjs#held refusal: OPENING_IMPORT or any E-2 family intent before E1/E2 admission refuses 55000 (DENY_NO_BUILD); no dead-end intent written",
           "tests/b03-cmd-open-evidence-intent-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-open-evidence-intent-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-open-evidence-intent-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-open-evidence-intent-postgres.mjs#idempotency: same key replays, same key with another payload refused"
         ],
         "PublishConversion": [
           "tests/b03-cmd-publish-conversion-postgres.mjs",
-          "tests/b03-cmd-publish-conversion-postgres.mjs#positive: authorized synthetic PublishConversion commits once with its receipt",
+          "tests/b03-cmd-publish-conversion-postgres.mjs#positive (qualified base conversion only): authorized synthetic PublishConversion over admitted units commits once with its receipt",
+          "tests/b03-cmd-publish-conversion-postgres.mjs#refusal: private conversion/unit, pack and variant dependencies (C032, E-2 UNIT families HELD) refuse 55000, nothing written",
           "tests/b03-cmd-publish-conversion-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-publish-conversion-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-publish-conversion-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-publish-conversion-postgres.mjs#idempotency: same key replays, same key with another payload refused"
         ],
         "PublishFormVersion": [
           "tests/b03-cmd-publish-form-version-postgres.mjs",
-          "tests/b03-cmd-publish-form-version-postgres.mjs#positive: authorized synthetic PublishFormVersion commits once with its receipt",
+          "tests/b03-cmd-publish-form-version-postgres.mjs#held refusal: PublishFormVersion refuses 55000 (DENY_NO_BUILD) while the selected form, field, line-group/serial/print binding (C049, G-PAPER) is is HELD; no row, receipt, occurrence or effect written",
           "tests/b03-cmd-publish-form-version-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-publish-form-version-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-publish-form-version-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-publish-form-version-postgres.mjs#conditional future positive (not a B03 admission claim): after C049 form/print binding is admitted, one immutable form version publishes once with readback"
         ],
         "PublishMasterAttribute": [
           "tests/b03-cmd-publish-master-attribute-postgres.mjs",
-          "tests/b03-cmd-publish-master-attribute-postgres.mjs#positive: authorized synthetic PublishMasterAttribute commits once with its receipt",
+          "tests/b03-cmd-publish-master-attribute-postgres.mjs#positive (proven native review and supported branch only): authorized synthetic PublishMasterAttribute commits once with its receipt",
+          "tests/b03-cmd-publish-master-attribute-postgres.mjs#refusal: an unsupported branch or a publish without proven native review refuses, nothing written",
           "tests/b03-cmd-publish-master-attribute-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-publish-master-attribute-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-publish-master-attribute-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-publish-master-attribute-postgres.mjs#idempotency: same key replays, same key with another payload refused"
         ],
         "RegisterBarcode": [
           "tests/b03-cmd-register-barcode-postgres.mjs",
-          "tests/b03-cmd-register-barcode-postgres.mjs#positive: authorized synthetic RegisterBarcode commits once with its receipt",
+          "tests/b03-cmd-register-barcode-postgres.mjs#positive (base scheme only): authorized synthetic RegisterBarcode in the base scheme commits once with its receipt",
+          "tests/b03-cmd-register-barcode-postgres.mjs#refusal: other schemes and selected trade families (HELD) refuse 55000, nothing written",
           "tests/b03-cmd-register-barcode-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-register-barcode-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-register-barcode-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-register-barcode-postgres.mjs#idempotency: same key replays, same key with another payload refused"
         ],
         "RegisterEvidenceArtifact": [
           "tests/b03-cmd-register-evidence-artifact-postgres.mjs",
-          "tests/b03-cmd-register-evidence-artifact-postgres.mjs#positive: authorized synthetic RegisterEvidenceArtifact commits once with its receipt",
+          "tests/b03-cmd-register-evidence-artifact-postgres.mjs#positive (admitted base pairs only): authorized synthetic RegisterEvidenceArtifact on a qualified base subject pair commits once with its receipt",
+          "tests/b03-cmd-register-evidence-artifact-postgres.mjs#held refusal: extended subject pairs (C299 extended pair producer HELD) refuse 55000 (DENY_NO_BUILD), nothing written",
           "tests/b03-cmd-register-evidence-artifact-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-register-evidence-artifact-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-register-evidence-artifact-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-register-evidence-artifact-postgres.mjs#idempotency: same key replays, same key with another payload refused"
         ],
         "RegisterIdentityCrosswalk": [
           "tests/b03-cmd-register-identity-crosswalk-postgres.mjs",
-          "tests/b03-cmd-register-identity-crosswalk-postgres.mjs#positive: authorized synthetic RegisterIdentityCrosswalk commits once with its receipt",
+          "tests/b03-cmd-register-identity-crosswalk-postgres.mjs#held refusal: RegisterIdentityCrosswalk refuses 55000 (DENY_NO_BUILD) while the legacy manifest/crosswalk (exact 0.26r, separate admission) and its typed targets are is HELD; no row, receipt, occurrence or effect written",
           "tests/b03-cmd-register-identity-crosswalk-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-register-identity-crosswalk-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-register-identity-crosswalk-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-register-identity-crosswalk-postgres.mjs#conditional future positive (not a B03 admission claim): after the separate legacy manifest/crosswalk admission, one crosswalk commits once with its receipt; no invented mapping"
         ],
         "RegisterItem": [
           "tests/b03-cmd-register-item-postgres.mjs",
-          "tests/b03-cmd-register-item-postgres.mjs#positive: authorized synthetic RegisterItem commits once with its receipt",
+          "tests/b03-cmd-register-item-postgres.mjs#positive (qualified base branch only): authorized synthetic RegisterItem commits once with its receipt",
+          "tests/b03-cmd-register-item-postgres.mjs#refusal: a tracking-dependent commit before the C029 chain, and private conversion/unit dependencies (C032, E-2 UNIT families) refuse 55000, nothing written",
           "tests/b03-cmd-register-item-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-register-item-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-register-item-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-register-item-postgres.mjs#idempotency: same key replays, same key with another payload refused"
         ],
         "RegisterParty": [
           "tests/b03-cmd-register-party-postgres.mjs",
-          "tests/b03-cmd-register-party-postgres.mjs#positive: authorized synthetic RegisterParty commits once with its receipt",
+          "tests/b03-cmd-register-party-postgres.mjs#positive (qualified base fields only): authorized synthetic RegisterParty commits once with its receipt",
+          "tests/b03-cmd-register-party-postgres.mjs#refusal: unsupported contact/consent fields (C002, C034) are refused, nothing written; no guessed enum or relation",
           "tests/b03-cmd-register-party-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-register-party-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-register-party-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-register-party-postgres.mjs#idempotency: same key replays, same key with another payload refused"
         ],
         "RegisterPartyContact": [
           "tests/b03-cmd-register-party-contact-postgres.mjs",
-          "tests/b03-cmd-register-party-contact-postgres.mjs#positive: authorized synthetic RegisterPartyContact commits once with its receipt",
+          "tests/b03-cmd-register-party-contact-postgres.mjs#held refusal: RegisterPartyContact refuses 55000 (DENY_NO_BUILD) while its consent/contact dependencies (C002, C034, FE-081/087; COM single consent writer) are is HELD; no row, receipt, occurrence or effect written",
           "tests/b03-cmd-register-party-contact-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-register-party-contact-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-register-party-contact-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-register-party-contact-postgres.mjs#conditional future positive (not a B03 admission claim): after the exact consent/contact schema and COM consent writer are admitted, one contact commits once with its receipt; withdrawal wins"
         ],
         "ReplayEnvelope": [
           "tests/b03-cmd-replay-envelope-postgres.mjs",
-          "tests/b03-cmd-replay-envelope-postgres.mjs#positive: authorized synthetic ReplayEnvelope commits once with its receipt",
+          "tests/b03-cmd-replay-envelope-postgres.mjs#held refusal: ReplayEnvelope refuses 55000 (DENY_NO_BUILD) while the admitted C82 replay path (replay authority, C011/C012 lineage, 40P01) is is HELD; no row, receipt, occurrence or effect written",
           "tests/b03-cmd-replay-envelope-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-replay-envelope-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-replay-envelope-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-replay-envelope-postgres.mjs#conditional future positive (not a B03 admission claim): after the C82 replay path is admitted, a replay under fresh authority commits once and an exact repeat replays idempotently"
         ],
         "ResolveDuplicate": [
           "tests/b03-cmd-resolve-duplicate-postgres.mjs",
-          "tests/b03-cmd-resolve-duplicate-postgres.mjs#positive: authorized synthetic ResolveDuplicate commits once with its receipt",
+          "tests/b03-cmd-resolve-duplicate-postgres.mjs#positive (qualified base branch only): authorized synthetic ResolveDuplicate commits once with its receipt and keeps both sources traceable",
+          "tests/b03-cmd-resolve-duplicate-postgres.mjs#refusal: DISTINCT_OCCURRENCE with missing evidence is refused, nothing written",
           "tests/b03-cmd-resolve-duplicate-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-resolve-duplicate-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-resolve-duplicate-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-resolve-duplicate-postgres.mjs#idempotency: same key replays, same key with another payload refused"
         ],
         "RetireMasterIdentity": [
           "tests/b03-cmd-retire-master-identity-postgres.mjs",
-          "tests/b03-cmd-retire-master-identity-postgres.mjs#positive: authorized synthetic RetireMasterIdentity commits once with its receipt",
+          "tests/b03-cmd-retire-master-identity-postgres.mjs#held refusal: RetireMasterIdentity refuses 55000 (DENY_NO_BUILD) while retirement (S3b selected trade families and retirement) is is HELD; no row, receipt, occurrence or effect written",
           "tests/b03-cmd-retire-master-identity-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-retire-master-identity-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-retire-master-identity-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-retire-master-identity-postgres.mjs#conditional future positive (not a B03 admission claim): after retirement is admitted with its native dependency, one retirement commits once with its receipt"
         ],
         "StageOpening": [
           "tests/b03-cmd-stage-opening-postgres.mjs",
-          "tests/b03-cmd-stage-opening-postgres.mjs#positive: authorized synthetic StageOpening commits once with its receipt",
+          "tests/b03-cmd-stage-opening-postgres.mjs#held refusal: StageOpening refuses 55000 (DENY_NO_BUILD) while its typed staging producer (E-1, MC04 Q1, C035) is is HELD; no row, receipt, occurrence or effect written",
           "tests/b03-cmd-stage-opening-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-stage-opening-postgres.mjs#idempotency: same key replays, same key with another payload refused",
-          "tests/b03-cmd-stage-opening-postgres.mjs#dependency trigger: a held FE branch or absent parent refuses with its dependency key"
+          "tests/b03-cmd-stage-opening-postgres.mjs#conditional future positive (not a B03 admission claim): after E-1 typed staging is admitted, staging commits once as a read-only preview with no economic effect (C22 posting stays B04)"
         ]
       },
       "mandatory_controls": {
@@ -2440,20 +2466,98 @@
         "SYNTHETIC_ONLY": "ON",
         "EXTERNAL_CONNECTIONS_OFF": "ON",
         "NO_UNAUTHORIZED_SCHEDULE": "ON"
+      },
+      "owner_decision_verification": {
+        "decision_id": "C10-OWNER-STANDING-2026-12-08-70361b8e188f",
+        "verified_by": "MC04",
+        "verified_at": "2026-12-09",
+        "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view",
+        "scope": "B03 synthetic package admission",
+        "scope_limit": "B03 admission only; admits no build beyond MC04's slices",
+        "source_document": "https://drive.google.com/file/d/1BNIcJ2lQJJ5MxqlddI4SulKjdPRTTgMV/view",
+        "source_record": "governance/B02.json#foundation_closure_register.owner_standing_instruction_2026_12_08",
+        "source_head": "4ae3e70d88d6d6785e2e94187ac94063dd5f4817"
       }
+    }
+  },
+  "mc04_admission_verification_2026_12_09": {
+    "note": "Details of MC04 ruling 1yIAjyfw (B03 admission verification 2026-12-09) held outside the fixed-form carried records (package_gate allows only state/reason/re_entry/evidence/decision_id); each record points here from its evidence.",
+    "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view",
+    "prior_text": {
+      "C012": {
+        "state_before_2026_12_10": "HELD",
+        "reason_before": "Register C012 IMPACT_SCOPED (Before dependent admission); B02 carried it DEFERRED_WITH_REASON. MC04 ruling A3: the decision-book append must be linked or verified before dependent admission. B03 admission is that dependent admission; the Owner decisions are recorded verbatim in governance/B02.json, but the Decision Book append is only paste-ready in Drive (the Lead connector cannot edit the Decision Book) and no repo evidence verifies the append. Status read 2026-12-09: 03_OWNER_DECISION_BOOK.md (Drive 1Y6Fj3mmcaazOejlrJWGbeEzqjLFLphiV, modified 2026-12-05T23:34:29Z, connector canEdit false) ends at C10-DEC-0011; C10-DEC-0013, 0014, 0015, the 2026-12-08 Owner decisions and C10-OWNER-STANDING-2026-12-08-70361b8e188f are not in it; paste-ready texts exist in Drive (0013 v2 183liXs4QMCTYl712gd1Hyz9pKRvQNQDmmsQWjWqE6FQ, 0014 v2 1_NnvK-nw5x19s6QKPlWE6z2sHuKLR6pgit61z-XV3pI, 0015 1YZzsEDYU22SOQMotPfPHDMoZClfrq5O9RrT-nmwHt4w). Not verified: the append is needed (Owner paste, or a connector with edit access) and MC04 verifies it.",
+        "re_entry_before": "Before B03 admission (dependent admission, register C012): the Decision Book append of C10-DEC-0013/0014/0015 and the 2026-12-08 decisions linked or verified, with the link or verification recorded here"
+      },
+      "C020": {
+        "state_before_2026_12_10": "HELD",
+        "reason_before": "Register C020 DUPLICATE_POINTER_ONLY (Existing update cycle); B02 carried it DEFERRED_WITH_REASON. MC04 ruling A3: CARRY the existing Record Hub update cycle; before B03 admission verify the canonical pointer/source status; duplicate pointer only, not a new store. The Record Hub is outside this repo and no repo evidence verifies the pointer/source status. Status read 2026-12-09: the Record Hub is the ChatGPT Space named by CR-RECORD-HUB-20261203-01 in the 00 Workspace Index (Drive 1n56Dk7_fNzzR0wjFnqPqSX3eTN-DrwYLFj_GKqJuaoo, modified 2026-12-07T07:51:25Z), an Owner-facing evidence-linked status view, not independent proof; it is the only pointer recorded and no second hub is named; no Drive record shows its live pointer/source status verified, and this Lead session cannot read the Space. Not verified: MC04 or the Owner reads the Space back and records it.",
+        "re_entry_before": "Before B03 admission: canonical pointer/source status in the existing Record Hub update cycle verified and the verification recorded here; duplicate pointer only, no new store (register C020)"
+      }
+    },
+    "lane_c_verification": {
+      "C001": {
+        "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+        "verdict": "VERIFIED reconciliation of the original C10-IA-C001 row; stays HELD (applies to the affected consumer, not a blanket ban on unrelated slices)",
+        "binding_trigger": "Before first B03 capture: exact optional storage/receipt/ACL/retention/replay/missing-parent proof; later native command owner retained. No wholesale package move or second writer."
+      },
+      "C002": {
+        "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+        "verdict": "VERIFIED reconciliation of the original C10-IA-C002 row; stays HELD (applies to the affected consumer, not a blanket ban on unrelated slices)",
+        "binding_trigger": "AP-04 conditional; only the minimum COM consent prerequisite, explicit subject/purpose/channel/withdrawal, COM single writer; register re-entry B05/B06 use; the consent-required B03 branch is held now under FE-081/087 and prior Q1. No inferred opt-in or HR bypass; no COM pull-forward without an exact independently admitted delta."
+      },
+      "C006": {
+        "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+        "verdict": "VERIFIED reconciliation of the original C10-IA-C006 row; stays HELD (applies to the affected consumer, not a blanket ban on unrelated slices)",
+        "binding_trigger": "Reuse the existing PG17 restore/offline harness; no schedule or full REC move. Prove the actual source-bound replay/role/restore as consumed, financial recovery before B04 posting/exit and full backup/restore in B09. No new real-data restore authority."
+      },
+      "C031": {
+        "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+        "verdict": "VERIFIED reconciliation of the original C10-IA-C031 row; stays HELD (applies to the affected consumer, not a blanket ban on unrelated slices)",
+        "binding_trigger": "AP-05 conditional. M011 retention_policy_id NULL, FE-129/130; default RETAIN, no delete or invented statutory duration, legal holds/provenance preserved. Before bulk B03 evidence prove a narrow qualified retention class or conservative held-parent behavior; B09 full legal archive lifecycle. No schedule."
+      },
+      "C032": {
+        "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+        "verdict": "VERIFIED reconciliation of the original C10-IA-C032 row; stays HELD (applies to the affected consumer, not a blanket ban on unrelated slices)",
+        "binding_trigger": "Full source label CONTRACT_CLARIFICATION/IMPLEMENTATION_ONLY. AP-07 only the genuinely missing typed extension; CP0021 UNIT_PACK/UNIT_PUBLISH and CP0023 CommitVariantPreviewSet/private draft reused. Before the affected B03 pack/variant writer prove the native typed POL/MDM route, label/attribute scope, exact rational package factors and collisions. E-2 two UNIT family schemas stay HELD until certified; B04 measured effects only after a qualified native consumer. No public unit/variant writer."
+      },
+      "C034": {
+        "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+        "verdict": "VERIFIED reconciliation of the original C10-IA-C034 row; stays HELD (applies to the affected consumer, not a blanket ban on unrelated slices)",
+        "binding_trigger": "AP-04/AP-07. Before the affected party/contact branch recover the exact selected kind/relationship/consent schema, sensitive masks and scope; person vs organization consent separate, withdrawal wins, no broad personal collection. MDM one party/contact writer and COM one consent writer, FE-081 held, B05 consent use. No guessed enum or relation."
+      },
+      "C035": {
+        "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+        "verdict": "VERIFIED reconciliation of the original C10-IA-C035 row; stays HELD (applies to the affected consumer, not a blanket ban on unrelated slices)",
+        "binding_trigger": "StageOpening C21 typed staging subject to E-1; the actual C22 ApproveOpening native INV/FIN posting is B04, not a new PostOpeningBatch nor an APPROVED-only rename. Before B04 opening posting: cutoff, mapping, original lot/open-item/cost/cash basis, exact review, atomic journal/movement/receipt and recovery. No B03 economic effect."
+      },
+      "C036": {
+        "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+        "verdict": "VERIFIED reconciliation of the original C10-IA-C036 row; stays HELD (applies to the affected consumer, not a blanket ban on unrelated slices)",
+        "binding_trigger": "AP-06 limited to four RPT tables and C74/C190. B03 narrow read core dependency proof; no metric definitions without E-2 or qualified coverage, UNKNOWN/PARTIAL not zero. Before B04/B05 report acceptance exact native coverage/cursor/permissions; full B07 analytics/SIM later; C192/C75 separately gated and private if qualified; no schedule or full intelligence pull."
+      },
+      "C049": {
+        "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#4",
+        "verdict": "VERIFIED reconciliation of the original C10-IA-C049 row; stays HELD (applies to the affected consumer, not a blanket ban on unrelated slices)",
+        "binding_trigger": "AP-07 D7. Before B03 capture use the selected actual forms, field and line-group/serial/print binding; preserve the full 1,246-field PaperOps trace, no second form writer. Add a missing typed delta only after review. Each owning package prints the original immutable source with copy/void audit, three modes; G-PAPER remains HELD. No invented economic receipt or protected real forms."
+      }
+    },
+    "c017_coverage_closure": {
+      "C009": "MC04 ruling 2026-12-09 section 5: C017-COV-1 and C017-COV-2 VERIFIED CLOSED (coverage only) at the admitted synthetic B02 test scope (tests/b02-site-writer-postgres.mjs at c4cda21, CI 48307424630); hierarchy capacity and safe batch size stay HELD/UNMEASURED (B03 S2, before the first scale/bulk fixture or a batch-size choice); the 40P01 carry stays open; no release or real root activation implied",
+      "C028": "MC04 ruling 2026-12-09 section 5: C017-COV-1 and C017-COV-2 VERIFIED CLOSED (coverage only) at the admitted synthetic B02 test scope (tests/b02-site-writer-postgres.mjs at c4cda21, CI 48307424630); hierarchy capacity and safe batch size stay HELD/UNMEASURED (B03 S2, before the first scale/bulk fixture or a batch-size choice); the 40P01 carry stays open; no release or real root activation implied"
     }
   },
   "mandatory_controls_note": "All six controls declared ON. No .github/workflows file declares a schedule at 58d5f45608ad (package_gate scheduled_files finds none), so authorized_schedules is empty. Actual enforcement must still be verified at admission (MC04 C2-A7): real data, operational root, production, hosted, deployment, money, credentials and external/IMG activation remain closed.",
   "admission_blockers_not_detected_by_the_gate": [
-    "A6: the validator is merged (PR #36); A6 passes only once MC04 verification under the standing Decision ID is recorded",
-    "C012: the Decision Book append (C10-DEC-0013/0014/0015 and the 2026-12-08 decisions) is not in 03_OWNER_DECISION_BOOK.md as read on 2026-12-09; it must be appended and verified before dependent admission",
-    "C020: the Record Hub (ChatGPT Space) canonical pointer/source status is not verified in any Drive record as read on 2026-12-09; MC04 or the Owner verifies it before B03 admission",
-    "C001, C002, C006, C031, C032, C034, C035, C036, C049: reconciled 2026-12-09 against the substantive Lane C rows C10-IA-* (each row cites its source and register re-entry); all stay HELD because no B03 consumer is proved yet; MC04 verifies the reconciliation",
-    "FE-041 CLOSED (CLOSED_OPTIONAL_LINK, storage boundary only) and FE-042 HELD with its B08 trigger, as directed by the MC04 B02 exit readback 2026-12-08 section 4; neither is a B02 exit blocker",
-    "C017-COV-1/2 (C009 rows 20/24, C028): executed on the exit head (governance/B02.json#package_gate.exit.c017_hardening_execution_2026_12_09); MC04 confirms closure inside this admission verification",
-    "B01 test-only fix tests/genesis-route-postgres.mjs (single clock read): branch claude/b01-genesis-route-clock-fix at 7ce222f, exact-head CI 48295761810 (dispatched on ccr-927c5a28-i17fhp with reviewed_sha 7ce222f) success, not merged; listed for the MC04 ruling",
-    "B03 numbering: 057 is taken by C017; the b03/workspace pre-build branch is synced to 8622825 with the B03 migrations at 058-064; after admission its slices are taken first, each with independent review, exact-head CI and a pure merge",
-    "IMG R2 (img/workspace-r2 at 914a9e5, READY_FOR_INTEGRATION_R2) is for information only: sealed until B09, no merge",
-    "A gate PASS on A1-A7 does not by itself mean these are met; MC04 verification checks them"
+    "A6: the exact MC04 verification object is recorded (ruling 1yIAjyfw section 1); it binds only the verified standing authority, not package admission",
+    "A5: command tests and EG/DoD wording corrected per ruling section 1 A5 (admitted positives vs required 55000/DENY_NO_BUILD/no-write refusals vs conditional future positives; C22 ApproveOpening B03 refusal and B04 native posting; EG-03/EG-04 replay positives HELD until the admitted C82 path)",
+    "C012 DEFERRED_WITH_REASON (ruling section 2): Decision Book append OPEN; visible open carry",
+    "C020 DEFERRED_WITH_REASON (ruling section 3): canonical pointer verified; Space status stale; update once after the admission/release checkpoints; visible open carry",
+    "C001, C002, C006, C031, C032, C034, C035, C036, C049: reconciliation VERIFIED (ruling section 4); all stay HELD with the binding triggers recorded on each row",
+    "C017-COV-1/2 VERIFIED CLOSED, coverage only (ruling section 5); hierarchy capacity HELD/UNMEASURED; 40P01 open",
+    "B01 test-only fix (tests/genesis-route-postgres.mjs, branch claude/b01-genesis-route-clock-fix): VERIFIED to merge as its own narrow PR after this record merges, rebased, re-reviewed, fresh exact-head CI (ruling section 6)",
+    "B03 slices 058-064 (ruling section 8): one PR each, in order, only after B03 admission and the separate MC04 verification of the Protected DEV release (Owner release-first sequence); the release ran 2026-12-10 (Drive 1VHd3AYGPsE65KUH1Apu2mi-URa73MeE74RBrIqy7Gdg) and awaits MC04",
+    "IMG R2 (img/workspace-r2 at 914a9e5) information only: sealed until B09, no merge (ruling section 7)",
+    "A gate PASS on A1-A7 does not by itself admit B03: independent review, exact-head CI and a pure merge are also required"
   ]
 }

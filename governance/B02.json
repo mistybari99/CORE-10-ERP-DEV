@@ -7965,7 +7965,13 @@
             "open_item": "not met by this execution: hierarchy capacity is not measured here and no batch size is selected; MC04's 'measure hierarchy capacity before selecting batch size' stays with the B03 S2 consumer (or the first scale/bulk fixture), before it selects one"
           }
         },
-        "next_ready_task_before": "B02 exit receipt (package_gate.exit_receipt, commit 8622825; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f): MC04 bounded readback 2 MET (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view); B02 is EXITED when this receipt PR merges after its review, gate PASS and exact-head CI. Next: the C017 hardening tests to MC04's exact re-entry specs (C017-COV-1 before the first replay/concurrent adapter consuming CreateSite or site lifecycle outcomes, B03 S4; C017-COV-2 before the first dependent hierarchy provisioning workflow or scale/bulk fixture, B03 S2), carried and not executed until then; then B03 admission A1-A7 (PRs #38, #36, #37, rebased onto the exit head); B03 stays NOT_ADMITTED until A1-A7 PASS, exact-head CI success and MC04 verification."
+        "next_ready_task_before": "B02 exit receipt (package_gate.exit_receipt, commit 8622825; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f): MC04 bounded readback 2 MET (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view); B02 is EXITED when this receipt PR merges after its review, gate PASS and exact-head CI. Next: the C017 hardening tests to MC04's exact re-entry specs (C017-COV-1 before the first replay/concurrent adapter consuming CreateSite or site lifecycle outcomes, B03 S4; C017-COV-2 before the first dependent hierarchy provisioning workflow or scale/bulk fixture, B03 S2), carried and not executed until then; then B03 admission A1-A7 (PRs #38, #36, #37, rebased onto the exit head); B03 stays NOT_ADMITTED until A1-A7 PASS, exact-head CI success and MC04 verification.",
+        "mc04_closure": {
+          "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view#5",
+          "verdict": "C017-COV-1 and C017-COV-2 VERIFIED CLOSED (coverage only) at the admitted synthetic B02 test scope, by MC04 B03 admission verification 2026-12-09 section 5",
+          "kept_open": "hierarchy capacity and safe batch size HELD/UNMEASURED (B03 S2, before the first scale/bulk fixture or a batch-size choice); the 40P01 carry stays open; the future route keeps its own authority/replay regression checks; no release or real root activation implied",
+          "records": "governance/B03.json#package_gate.admission.carried_records.C009.c017_coverage_closure and .C028.c017_coverage_closure"
+        }
       }
     },
     "exit_receipt": {
