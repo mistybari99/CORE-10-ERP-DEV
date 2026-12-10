@@ -4382,6 +4382,56 @@ register('guards_postgres', [], {
  'q3_set_resource_mode_has_no_review': 6})})
 
 
+
+# B03 slices 058-064 and the B03 exit suite (MC04 combined ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1; exit
+# scoped proofs review round 1 M2): receipt key b03_slices_postgres of tests/postgres.py, fail-closed. Exact key set
+# b03_<slice>_{postgres,not_run,cases} for the eight suites plus b03_exit_restore; every suite 'pass'; the case map of each suite pinned
+# exactly from the measured run (case -> PASS / NOT_RUN: a dropped, unlisted, failed or downgraded case fails); the NOT_RUN cases are
+# exactly the keys of b03_<slice>_not_run and each names a non-empty re-entry list; the b03_exit restore has the restricted_restore
+# shape plus b03_row_counts (pinned table set, non-negative counts, receipts and occurrences present) and
+# committed_receipts_slots_bindings_consumption '0/0/0/0', with 0 unvalidated foreign keys.
+B03_SUITES = ('s1', 's1r', 's2', 's3a', 's3b', 's4', 's5', 'exit')
+B03_CASES = {"s1": {"S1-00": "PASS", "S1-01": "PASS", "S1-02": "PASS", "S1-03": "PASS", "S1-04": "PASS", "S1-05": "PASS", "S1-06": "PASS", "S1-07": "PASS", "S1-08": "PASS", "S1-09": "PASS", "S1-10": "PASS", "S1-11": "PASS", "S1-12": "PASS", "S1-13": "PASS", "S1-14": "PASS", "setup_mode": "PASS"}, "s1r": {"R-00": "PASS", "R-01": "PASS", "R-02": "PASS", "R-03": "PASS", "R-04": "PASS", "R-05": "PASS", "R-06": "PASS", "R-07": "PASS", "R-08": "PASS", "R-NOT-RUN": "NOT_RUN", "setup_mode": "PASS"}, "s2": {"P-01": "PASS", "P-02": "PASS", "P-03": "PASS", "P-04": "PASS", "P-05": "PASS", "P-06": "PASS", "P-07": "PASS", "P-08": "PASS", "P-09": "PASS", "P-10": "PASS", "P-11": "PASS", "P-12": "PASS"}, "s3a": {"U-01": "PASS", "U-02": "PASS", "U-03": "PASS", "U-04": "PASS", "U-05": "PASS", "U-06": "PASS", "U-07": "PASS", "U-08": "PASS"}, "s3b": {"I-01": "PASS", "I-02": "PASS", "I-03": "PASS", "I-04": "PASS", "I-05": "PASS", "I-06": "PASS", "I-07": "PASS", "I-08": "PASS", "I-09": "PASS", "I-10": "PASS", "I-11": "PASS", "I-12": "PASS", "I-13": "PASS", "I-14": "PASS", "I-15": "PASS"}, "s4": {"O-01": "PASS", "O-02": "PASS", "O-03": "PASS", "O-04": "PASS", "O-05": "PASS", "O-06": "PASS", "O-07": "PASS", "O-08": "PASS", "O-09": "PASS", "O-10": "PASS", "O-11": "PASS", "O-12": "PASS", "O-13": "PASS"}, "s5": {"O5-01": "PASS", "O5-02": "PASS", "O5-03": "PASS", "O5-04": "PASS", "O5-05": "PASS", "O5-06": "PASS", "O5-07": "PASS", "O5-08": "PASS", "O5-09": "PASS", "O5-10": "PASS", "O5-11": "PASS", "O5-12": "PASS", "O5-13": "PASS"}, "exit": {"X-01": "PASS", "X-01N": "NOT_RUN", "X-02": "PASS", "X-03": "PASS", "X-03N": "NOT_RUN", "X-04": "PASS", "X-05": "PASS"}}
+B03_ROW_COUNT_TABLES = ["mdm.party", "mdm.party_role", "mdm.party_contact", "mdm.item", "mdm.item_variant", "mdm.unit", "mdm.conversion", "mdm.barcode_alias", "mdm.attribute_version", "mdm.identity_crosswalk", "mdm.opening_batch", "ops.occurrence", "ops.command_receipt", "ops.dedup_case", "ops.paper_form_version", "ops.offline_envelope", "ops.offline_dependency", "rpt.source_snapshot", "rpt.projection_cursor"]
+
+
+def _b03_slices(entry, gate):
+    if not isinstance(entry, dict):
+        raise ValueError(gate + ': section must be an object')
+    expected = {'b03_%s_%s' % (k, part) for k in B03_SUITES for part in ('postgres', 'not_run', 'cases')} | {'b03_exit_restore'}
+    if set(entry) != expected:
+        raise ValueError(f'{gate}: key set differs; missing {sorted(expected - set(entry))} unexpected {sorted(set(entry) - expected)}')
+    for k in B03_SUITES:
+        if entry['b03_%s_postgres' % k] != PASS:
+            raise ValueError(f'{gate}.b03_{k}_postgres is not pass: {entry["b03_%s_postgres" % k]!r}')
+        cases, not_run = entry['b03_%s_cases' % k], entry['b03_%s_not_run' % k]
+        if not isinstance(cases, dict) or any(v not in ('PASS', 'NOT_RUN') for v in cases.values()):
+            raise ValueError(f'{gate}.b03_{k}_cases: every case must be PASS or NOT_RUN, got {cases!r}')
+        if cases != B03_CASES[k]:
+            raise ValueError(f'{gate}.b03_{k}_cases differs from the pinned case map: {sorted(set(cases.items()) ^ set(B03_CASES[k].items()))}')
+        if not isinstance(not_run, dict) or set(not_run) != {c for c, v in cases.items() if v == 'NOT_RUN'}:
+            raise ValueError(f'{gate}.b03_{k}_not_run must list exactly the NOT_RUN cases, got {sorted(not_run) if isinstance(not_run, dict) else not_run!r}')
+        for c, r in not_run.items():
+            if not (isinstance(r, list) and r and all(isinstance(x, str) and x.strip() for x in r)):
+                raise ValueError(f'{gate}.b03_{k}_not_run.{c}: a NOT_RUN case needs a non-empty re-entry list')
+    rs = entry['b03_exit_restore']
+    extra = {'b03_row_counts', 'committed_receipts_slots_bindings_consumption'}
+    if not isinstance(rs, dict) or not extra <= set(rs):
+        raise ValueError(gate + '.b03_exit_restore: b03_row_counts and committed_receipts_slots_bindings_consumption required')
+    _restricted_restore({k: v for k, v in rs.items() if k not in extra}, gate + '.b03_exit_restore')
+    if rs['committed_receipts_slots_bindings_consumption'] != '0/0/0/0':
+        raise ValueError(f'{gate}.b03_exit_restore: committed receipts / slots / bindings / consumption must be 0/0/0/0, got {rs["committed_receipts_slots_bindings_consumption"]!r}')
+    counts = rs['b03_row_counts']
+    if not isinstance(counts, dict) or list(counts) != list(B03_ROW_COUNT_TABLES) or \
+            any(not isinstance(v, int) or isinstance(v, bool) or v < 0 for v in counts.values()):
+        raise ValueError(f'{gate}.b03_exit_restore.b03_row_counts: pinned table set with non-negative integer counts required, got {counts!r}')
+    if counts['ops.command_receipt'] < 1 or counts['ops.occurrence'] < 1:
+        raise ValueError(gate + '.b03_exit_restore: the restored database must hold receipts and occurrences')
+
+
+SPEC['b03_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b03_slices}
+
+
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
 # Record and check only: governance/B02.json must keep every Lane C correction row and FE link in its package group, and the
 # stored register snapshot must equal the pinned digest of the Lane C register as read from Drive. Empty list, lost ID or a
@@ -5428,6 +5478,9 @@ def validate(receipt):
         entry = receipt.get(gate)
         if not isinstance(entry, dict) or not entry:
             raise ValueError('B02 gate missing from PostgreSQL receipt: ' + gate)
+        if spec.get('whole'):  # a section checked as one object (cross-key rules), fail-closed
+            spec['whole'](entry, gate)
+            continue
         expected = set(spec['pass']) | set(spec['other'])
         if set(entry) != expected:
             raise ValueError(f'{gate}: scenario set differs; missing {sorted(expected - set(entry))} unexpected {sorted(set(entry) - expected)}')
