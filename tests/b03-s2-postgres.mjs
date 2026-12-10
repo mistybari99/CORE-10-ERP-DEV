@@ -207,8 +207,8 @@ await test('P-11',async(o,ok)=>{
   o.k5=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE action_key IN ('RegisterParty','RegisterPartyContact','PublishMasterAttribute') ORDER BY action_key COLLATE "C"`).map(r=>r.r);
   ok(JSON.stringify(o.k1)===JSON.stringify(['PublishMasterAttribute:SUPPORTED:060','RegisterParty:SUPPORTED:060','RegisterPartyContact:HELD:060']),'K-1');
   ok(JSON.stringify(o.k5)===JSON.stringify(['PublishMasterAttribute:OPTIONAL','RegisterParty:MANDATORY']),'K-5 (no row for the HELD contact writer)');
-  o.k1_060=(await admin`SELECT action_key||':'||state AS r FROM iam.grantable_action WHERE handler_migration='060' ORDER BY 1`).map(r=>r.r);
-  o.k5_060=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration='060' ORDER BY 1`).map(r=>r.r);
+  o.k1_060=(await admin`SELECT action_key||':'||state AS r FROM iam.grantable_action WHERE handler_migration='060'`).map(r=>r.r).sort();
+  o.k5_060=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration='060'`).map(r=>r.r).sort();
   ok(JSON.stringify(o.k1_060)==='["PublishMasterAttribute:SUPPORTED","RegisterParty:SUPPORTED","RegisterPartyContact:HELD"]','K-1 rows from 060: exactly these three');
   ok(JSON.stringify(o.k5_060)==='["PublishMasterAttribute:OPTIONAL","RegisterParty:MANDATORY"]','K-5 rows from 060: exactly these two');
   const [r]=await admin`SELECT count(*)::int n,count(*) FILTER (WHERE state<>'RECORDED' OR effect_refs<>'[]'::jsonb OR committed_at IS NOT NULL)::int bad
