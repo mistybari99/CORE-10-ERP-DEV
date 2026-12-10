@@ -11,6 +11,8 @@
 //           canonical sha256 is pinned here; formula_ref returns HELD; pol.valid_definition_family admits exactly the two CP0021 UNIT pairs.
 //   HW1-02  exact schema validators (pol.typed_definition_violation, pure): one valid document per family, then every schema and rule violation.
 //   HW1-03  under the live marker: every family still HELD at C/301, request and register with its own due trigger; nothing written.
+//   HW1-03T under the live marker, without the api producers: the owner's fully typed request insert and the native writer's (c10_definer)
+//           definition insert of each family are refused 55000 RULE_DEFINITION_FAMILY_NOT_ADMITTED by the POL guards themselves; nothing written.
 // RE-ENTRY REHEARSAL (HW1-R*: NOT admission, NOT product acceptance). In this disposable database only, the database owner replaces
 // pol.typed_definition_admission to admit the four sourced families, exactly as the later forward migration of each family would, to prove
 // the prepared handler and chain end to end; HW1-13 restores the shipped function and proves the holds again.
@@ -258,6 +260,26 @@ async function productHolds(o,ok,tag){
   return o;
 }
 await test('HW1-03',async(o,ok)=>{await productHolds(o,ok,'ship');ok(o.registered===0,'no typed definition exists');});
+// HW1-03T (review round 1, S2): the admission check inside each POL guard, reached without the api producers. Under the live marker the database
+// owner inserts a fully typed RegisterRuleDefinition request (pol.require_native_request), and the native writer role c10_definer inserts a
+// typed definition row (pol.require_native_definition), for each of the four families: each guard itself refuses 55000
+// RULE_DEFINITION_FAMILY_NOT_ADMITTED before its payload / approval checks; nothing written (each attempt also rolls back).
+await test('HW1-03T',async(o,ok)=>{
+  o.marker=(await admin`SELECT sas.live_synthetic_marker() IS NOT NULL AS m`)[0].m;ok(o.marker===true,'the live synthetic marker exists');
+  const guard=f=>`55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: the ${f} family is not admitted (MC04 combined ruling 2026-12-11 s5.2)`;
+  for(const f of FAMILIES){
+    const payload={family_key:f,definition_key:'guard-'+f.toLowerCase(),version_key:'guard-'+f.toLowerCase()+'/1',schema_version:SCHEMA[f],
+      definition_artifact_id:uuid(),definition_hash:sha('guard'+f),evidence_intent_id:uuid()};
+    const q=await nw(()=>admin.begin(async tx=>{await tx`INSERT INTO pol.action_request (id,tenant_id,version,created_at,updated_at,scope_id,action_key,payload_hash,payload,requested_by,occurrence_id,state)
+      VALUES (${uuid()},${A.T},1,now(),now(),${A.R},'RegisterRuleDefinition',${sha(canon(payload))},${tx.json(payload)},${P.req},NULL,'SUBMITTED')`;throw new Error('rollback: request accepted');}));
+    o[f]={request:q.out};ok(q.out===guard(f),`${f}: pol.require_native_request refuses the typed request (got ${q.out})`);ok(empty(q.changed),`${f}: request guard wrote nothing`);
+    const d=await nw(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;
+      await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from)
+        VALUES (${uuid()},${A.T},${f},${payload.version_key},${A.R},${SCHEMA[f]},${payload.definition_artifact_id},${payload.definition_hash},${uuid()},now()+interval '1 day')`;
+      throw new Error('rollback: definition accepted');}));
+    o[f].definition=d.out;ok(d.out===guard(f),`${f}: pol.require_native_definition refuses the native writer (got ${d.out})`);ok(empty(d.changed),`${f}: definition guard wrote nothing`);
+  }
+});
 
 // ---------------------------------------------------------------- RE-ENTRY REHEARSAL (disposable database; not admission)
 let SHIPPED;
