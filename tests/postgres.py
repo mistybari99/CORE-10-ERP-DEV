@@ -594,7 +594,7 @@ def run_suite(socket_dir):
         # B03 slices (MC04 ruling 1yIAjyfw section 8: 058-064, one PR each, in order). Each merged slice suite runs on its own throwaway database
         # migrated through the whole chain and must pass (receipt key b03_<slice>_postgres). A slice's suite is listed here in the PR that adds its migration.
         b03_slices = {}
-        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs'), ('s3a', 'tests/b03-s3a-postgres.mjs'), ('s3b', 'tests/b03-s3b-postgres.mjs'), ('s4', 'tests/b03-s4-postgres.mjs'), ('s5', 'tests/b03-s5-postgres.mjs'), ('exit', 'tests/b03-exit-postgres.mjs')):
+        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs'), ('s3a', 'tests/b03-s3a-postgres.mjs'), ('s3b', 'tests/b03-s3b-postgres.mjs'), ('s4', 'tests/b03-s4-postgres.mjs'), ('s5', 'tests/b03-s5-postgres.mjs'), ('exit', 'tests/b03-exit-postgres.mjs'), ('hw1', 'tests/b03-hw1-postgres.mjs')):
             b03_db = 'b03_' + b03_slice
             psql(f'CREATE DATABASE {b03_db}'); psql(migration, db=b03_db)
             b03_run = subprocess.run(['node', str(root/b03_suite), 'local', str(socket_dir), b03_db], capture_output=True, text=True, env=fixture_env)
