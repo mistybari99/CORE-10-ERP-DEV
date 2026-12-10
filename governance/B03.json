@@ -2617,7 +2617,10 @@
             "negative": [
               "R-03 coverage_state COMPLETE/PARTIAL/UNKNOWN only, COMPLETE without a manifest impossible",
               "R-06 cross-scope, cross-tenant and revoked-authority reads refused",
-              "R-07 RefreshProjection: a caller-supplied manifest or hash refused, nothing written"
+              "R-07 RefreshProjection: a caller-supplied manifest or hash refused, nothing written",
+              "X-01 KNOWN_ZERO / MEASURED_ZERO / NOT_APPLICABLE / NOT_PROVIDED refused by the coverage and cursor-state CHECKs, triggers bypassed",
+              "X-01 RefreshProjection caller-claimed coverage or value 23514, nothing written",
+              "X-01 StageOpening blank_policy KNOWN_ZERO / NOT_APPLICABLE / BLANK_AS_ZERO / MEASURED_ZERO 23514, nothing written"
             ],
             "held": [
               "measured zero and not applicable: no admitted metric definition (R-02) and the formula / measurement / UNIT families are E-2 HELD; R-NOT-RUN lists the qualified-coverage cases with their re-entry (not counted as PASS)"
@@ -2633,6 +2636,8 @@
             "tests/b03-s3b-postgres.mjs#I-02",
             "tests/b03-s5-postgres.mjs#O5-02",
             "tests/b03-s5-postgres.mjs#O5-03 no opening effect",
+            "tests/b03-exit-postgres.mjs#X-01 KNOWN_ZERO / MEASURED_ZERO / NOT_APPLICABLE / NOT_PROVIDED refused by the T/366 coverage and T/364 cursor-state CHECKs (owner, triggers bypassed); RefreshProjection refuses a caller-claimed coverage or value 23514; ReadScopedProjection UNKNOWN with no value; StageOpening blank policy to zero / N/A 23514, UNKNOWN_NOT_ZERO held before any write; contract fixture of the four value states (reference, not a runtime claim)",
+            "tests/b03-exit-postgres.mjs#X-01N NOT_RUN: measured-zero / N/A producer and tracking NOT_APPLICABLE, with re-entry",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s1r_postgres",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s3b_postgres",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s5_postgres"
@@ -2641,22 +2646,26 @@
             "b03_s1r_postgres",
             "b03_s3a_postgres",
             "b03_s3b_postgres",
-            "b03_s5_postgres"
+            "b03_s5_postgres",
+            "b03_exit_postgres"
           ],
-          "open_parts": "Rollback / restored census on B03 data: see B03-EG-05 open_parts. Positive consumer of a measured zero / not-applicable value HELD until a qualified metric or coverage source exists (E-2 formula_ref / formula_version_ref and METRIC_COVERAGE per ruling 5.2-5.3, C036; owners B04 report acceptance, B07 analytics). Trigger: the first consumer that needs a measured zero.",
-          "commit": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
-          "ci": "slice suites: exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f): b03_s1..s5_postgres pass, FK 0/679, package gate 471/0, release check pass; the exit suite (b03_exit_postgres) runs in the exact-head CI of the exit PR"
+          "open_parts": "Positive consumer of a measured zero / not-applicable value HELD until a qualified metric or coverage source exists (E-2 formula_ref / formula_version_ref and METRIC_COVERAGE per ruling 5.2-5.3, C036; owners B04 report acceptance, B07 analytics). Trigger: the first consumer that needs a measured zero.",
+          "commit": "9afa8e674d5606ad98651b960e56a8c2479f8099",
+          "ci": "slice suites: exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f); exit suite b03_exit_postgres and the b03_exit restore: local full suite tests/postgres.py at the exit head, and the exact-head CI of the B03 exit PR (run id recorded in the exit receipt after the combined MC04 verification)"
         },
         "B03-EG-02": {
           "part": "collision rejection",
-          "status": "PARTIAL: explicit 23505 collisions for barcode (I-07), conversion start (I-06), intent key (S1-10), origin (O-04) and synthetic unit code (U-04 / U-08); no live race test; party identity has no collision rule (aliases HELD); crosswalk HELD.",
+          "status": "PROVEN for the admitted keys of the admitted writers (barcode alias, conversion start / pair, intent key, origin, synthetic unit code): a shared unique key commits once, a live second contender is refused with no silent merge or overwrite (exit suite race), the same key in another tenant is no collision, and a display name is not an identity. No party-identity collision rule exists (no admitted identity key; aliases HELD); crosswalk collision HELD.",
           "matrix": {
             "positive": [
               "P-02 / P-03 RegisterParty replay returns the original",
               "U-04 / U-08 unit code once per tenant, another tenant may use it",
               "I-05 PublishConversion",
               "I-07 RegisterBarcode alias",
-              "S1-10 one intent per key"
+              "S1-10 one intent per key",
+              "X-02 the first of two live contenders commits once",
+              "X-02 the same barcode key in another tenant commits (not a collision)",
+              "X-02 two parties with the same name are two parties (a name is not an identity)"
             ],
             "negative": [
               "P-03 changed payload / other actor 23505",
@@ -2664,7 +2673,8 @@
               "U-04 duplicate unit code 23505",
               "I-06 same start 23505, existing inverse refused",
               "I-07 barcode collision 23505, same key with another item 23505",
-              "O5-07 crosswalk typed uniqueness (structural CHECKs)"
+              "O5-07 crosswalk typed uniqueness (structural CHECKs)",
+              "X-02 the live second contender waits on the advisory lock and is refused 23505, nothing written (barcode and conversion)"
             ],
             "held": [
               "O5-04 RegisterIdentityCrosswalk 55000 CROSSWALK_HELD (0.26r); O5-05 legacy manifest has no route; party identity scheme (aliases, T/239) HELD: no name-based dedup"
@@ -2687,6 +2697,7 @@
             "tests/b03-s5-postgres.mjs#O5-04",
             "tests/b03-s5-postgres.mjs#O5-05",
             "tests/b03-s5-postgres.mjs#O5-07",
+            "tests/b03-exit-postgres.mjs#X-02 live race: two sessions on one shared key (RegisterBarcode, PublishConversion); the second waits on the writer's advisory lock (pg_locks), then 23505 with nothing written; the same barcode key in another tenant commits; two parties with one name are two parties",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s2_postgres",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s3a_postgres",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s3b_postgres",
@@ -2697,11 +2708,12 @@
             "b03_s2_postgres",
             "b03_s3a_postgres",
             "b03_s3b_postgres",
-            "b03_s5_postgres"
+            "b03_s5_postgres",
+            "b03_exit_postgres"
           ],
           "open_parts": "Crosswalk collision positive waits the exact 0.26r crosswalk admission (held contract record below). A qualified party identity scheme (identifier-based uniqueness beyond the idempotency key) is not admitted: names are never deduplicated as identity.",
-          "commit": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
-          "ci": "slice suites: exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f): b03_s1..s5_postgres pass, FK 0/679, package gate 471/0, release check pass; the exit suite (b03_exit_postgres) runs in the exact-head CI of the exit PR"
+          "commit": "9afa8e674d5606ad98651b960e56a8c2479f8099",
+          "ci": "slice suites: exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f); exit suite b03_exit_postgres and the b03_exit restore: local full suite tests/postgres.py at the exit head, and the exact-head CI of the B03 exit PR (run id recorded in the exit receipt after the combined MC04 verification)"
         },
         "B03-EG-03": {
           "part": "paper/online dedup",
@@ -2710,13 +2722,15 @@
             "positive": [
               "O-03 synthetic form under the live marker (fixture only, not an admitted production form)",
               "O-04 one CONFLICT case for two origins",
-              "O-06 SAME_OCCURRENCE -> RESOLVED, both occurrences traceable"
+              "O-06 SAME_OCCURRENCE -> RESOLVED, both occurrences traceable",
+              "X-03 two labelled origins of one identity give one dedup case; SAME_OCCURRENCE resolves it, both kept; retry gives no second case"
             ],
             "negative": [
               "O-04 same origin with other facts 23505",
               "O-05 capture refusals, nothing written",
               "O-06 UNRESOLVED and DISTINCT_OCCURRENCE without proof refused",
-              "O-13 superseded revision and another actor's origin refused"
+              "O-13 superseded revision and another actor's origin refused",
+              "X-03 no committed receipt and no effect slot or binding for the pair"
             ],
             "held": [
               "O-02 PublishFormVersion 55000 FORM_PRINT_MAPPING_HELD (C049)",
@@ -2731,14 +2745,17 @@
             "tests/b03-s4-postgres.mjs#O-06",
             "tests/b03-s4-postgres.mjs#O-07",
             "tests/b03-s4-postgres.mjs#O-13",
+            "tests/b03-exit-postgres.mjs#X-03 a paper-labelled and an online-labelled origin of one identity: one CONFLICT and one OPEN case; SAME_OCCURRENCE resolves it with both occurrences and origins kept; the retry of the second origin returns it without a second case; no committed receipt, no effect slot",
+            "tests/b03-exit-postgres.mjs#X-03N NOT_RUN: the PAPER / ONLINE channel pair (C049) and the C82 replay positive, with re-entry",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s4_postgres"
           ],
           "receipt_keys": [
-            "b03_s4_postgres"
+            "b03_s4_postgres",
+            "b03_exit_postgres"
           ],
-          "open_parts": "The native contract has no separate paper / online channel: an origin is (form version, origin_id), so the \"paper and online\" pair is two origins of one occurrence; the positive paper binding is carried to C049 and the replay positive to C82.",
-          "commit": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
-          "ci": "slice suites: exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f): b03_s1..s5_postgres pass, FK 0/679, package gate 471/0, release check pass; the exit suite (b03_exit_postgres) runs in the exact-head CI of the exit PR"
+          "open_parts": "The native contract has no separate paper / online channel (ops.occurrence has no channel column; the C/81 request has exactly five keys): an origin is (form version, origin_id). X-03 proves one case for a paper-labelled and an online-labelled origin; the typed channel pair and the public paper form are carried to C049 (X-03N), the replay positive to C82.",
+          "commit": "9afa8e674d5606ad98651b960e56a8c2479f8099",
+          "ci": "slice suites: exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f); exit suite b03_exit_postgres and the b03_exit restore: local full suite tests/postgres.py at the exit head, and the exact-head CI of the B03 exit PR (run id recorded in the exit receipt after the combined MC04 verification)"
         },
         "B03-EG-04": {
           "part": "stale offline authorization",
@@ -2750,7 +2767,10 @@
               "O-09 CHECK (false) offline_envelope_unadmitted / offline_dependency_unadmitted, also with triggers bypassed",
               "O-11 exact refusal texts",
               "R-06 a grant revoked between two calls is refused",
-              "O-12 read committed for the writers (rationale: a later statement sees the current grant; not a separate stale-snapshot test)"
+              "O-12 read committed for the writers (rationale: a later statement sees the current grant; not a separate stale-snapshot test)",
+              "X-04 stale and fresh fixture envelopes and a dependency refused for owner (triggers bypassed), guard, definer and app role",
+              "X-04 no runtime-executable function over the offline tables",
+              "X-04 grant revoked between two RegisterItem calls: the second refused, nothing written"
             ],
             "held": [
               "fresh authorized replay, reconnect, original authority vs current grant, 40P01 recovery: OD-A6 set to ENABLED_PER_DEVICE_ROLE_ACTION, the AP02 / C033 live-scope and stale-replay proof closed, an admitted target owner and the B02 replay pin handover (063 OFFLINE_ACTIONS_OFF re-entry); then the admitted C82 ReplayEnvelope path; B05 offline POS."
@@ -2763,24 +2783,27 @@
             "tests/b03-s4-postgres.mjs#O-12",
             "tests/b03-s1r-postgres.mjs#R-06",
             "tests/b02-guards-postgres.mjs#054 EnrollDevice / RevokeDevice: revoke vs online revalidation, replay predicate (revoked key, stale epoch) false; B02 receipt guards_postgres",
+            "tests/b03-exit-postgres.mjs#X-04 a stale and a fresh fixture envelope (and a dependency) refused for the owner with triggers bypassed (CHECK false), through the guard (OFFLINE_ACTIONS_OFF), for the definer and for the app role; no function reading or writing the offline tables is executable by a runtime role; OD-A6 OFF (no ReplayEnvelope K-1 / K-5); a writer grant revoked between two RegisterItem calls refuses the second, nothing written",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s1r_postgres",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s4_postgres"
           ],
           "receipt_keys": [
             "b03_s1r_postgres",
-            "b03_s4_postgres"
+            "b03_s4_postgres",
+            "b03_exit_postgres"
           ],
           "open_parts": "No replay error is claimed from a nonexistent API; the stale-envelope refusal is the closed storage and route boundary. Positive replay HELD (C82, OD-A6 OFF).",
-          "commit": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
-          "ci": "slice suites: exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f): b03_s1..s5_postgres pass, FK 0/679, package gate 471/0, release check pass; the exit suite (b03_exit_postgres) runs in the exact-head CI of the exit PR"
+          "commit": "9afa8e674d5606ad98651b960e56a8c2479f8099",
+          "ci": "slice suites: exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f); exit suite b03_exit_postgres and the b03_exit restore: local full suite tests/postgres.py at the exit head, and the exact-head CI of the B03 exit PR (run id recorded in the exit receipt after the combined MC04 verification)"
         },
         "B03-EG-05": {
           "part": "no false committed receipt",
-          "status": "PROVEN: every B03 receipt is RECORDED / CAPTURED with effect_refs [] and committed_at NULL; slots, bindings and consumption rows stay zero; held commands write nothing; a read writes no receipt.",
+          "status": "PROVEN: every B03 receipt is RECORDED / CAPTURED with effect_refs [] and committed_at NULL; slots, bindings and consumption rows stay zero; held commands write nothing; a read writes no receipt. Injected failure after intermediate writes rolls everything back, and a dump/restore keeps the receipt semantics, RLS/ACL and validated FKs.",
           "matrix": {
             "positive": [
               "S1-04 RECORDED no-effect receipt",
-              "P-02, I-02, O-04 occurrence + receipt + rows + audit"
+              "P-02, I-02, O-04 occurrence + receipt + rows + audit",
+              "X-05 the same key without the fault commits once (no half state kept)"
             ],
             "negative": [
               "S1-02 no effect kind admitted, even for the owner",
@@ -2789,7 +2812,9 @@
               "S1-14 every receipt uncommitted, zero slots",
               "P-11, I-10, O-08 registry and receipts uncommitted",
               "O5-02..O5-08 held commands write nothing",
-              "R-05 a read writes no receipt"
+              "R-05 a read writes no receipt",
+              "X-05 injected fault after the native writes of six writers: atomic rollback, census unchanged",
+              "restore of b03_exit: census, counts and 0/0/0 committed receipts / slots / bindings equal (tests/postgres.py#b03_exit_restore)"
             ],
             "held": [
               "the first committed effect is a B04 consumer (C027: each effect kind opens only with its owning writer, slot + binding + receipt atomic)"
@@ -2808,6 +2833,8 @@
             "tests/b03-s5-postgres.mjs#O5-03",
             "tests/b03-s5-postgres.mjs#O5-08",
             "tests/b03-s1r-postgres.mjs#R-05",
+            "tests/b03-exit-postgres.mjs#X-05 a test-only fault on the audit insert (after the occurrence, receipt and domain writes) fails each of RegisterParty, RegisterItem, PublishConversion, RegisterBarcode, CaptureOccurrence and ResolveDuplicate with nothing left; the same keys then commit once; every receipt uncommitted, no effect slot or binding; the fault removed before the dump",
+            "tests/postgres.py#b03_exit_restore: dump WITH owners and restricted restore of b03_exit after the X-05 rollbacks and clean retries; B03 row census and row counts equal on both sides; committed receipts / effect slots / bindings 0/0/0 on both sides; owner / ACL / RLS / FK / restricted-role checks of restricted_restore",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s1_postgres",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s2_postgres",
             "tests/postgres.py#receipt b03_slices_postgres.b03_s3b_postgres",
@@ -2819,11 +2846,12 @@
             "b03_s2_postgres",
             "b03_s3b_postgres",
             "b03_s4_postgres",
-            "b03_s5_postgres"
+            "b03_s5_postgres",
+            "b03_exit_postgres"
           ],
-          "open_parts": "Receipt state after restore and injected-failure rollback on B03 data are not yet tested: the b03_<slice> databases are never dumped or restored (only the postgres database is). Exit stays BLOCKED on this until the exit suite proves it.",
-          "commit": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
-          "ci": "slice suites: exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f): b03_s1..s5_postgres pass, FK 0/679, package gate 471/0, release check pass; the exit suite (b03_exit_postgres) runs in the exact-head CI of the exit PR"
+          "open_parts": "None for the admitted scope: injected-failure rollback on B03 writers (X-05) and the dump / restore of B03 data (tests/postgres.py#b03_exit_restore) are proven; committed-effect positives stay HELD with their owners.",
+          "commit": "9afa8e674d5606ad98651b960e56a8c2479f8099",
+          "ci": "slice suites: exact-head CI b01.yml 48552139438 success at 59a7dbe (PR #54, merge 6927d0f); exit suite b03_exit_postgres and the b03_exit restore: local full suite tests/postgres.py at the exit head, and the exact-head CI of the B03 exit PR (run id recorded in the exit receipt after the combined MC04 verification)"
         }
       },
       "workflows": {
@@ -3017,6 +3045,8 @@
           "re_entry": "B04 posting / exit restore equivalence reusing the PG17 B03 restore proof; B09 full recovery. No schedule. Reuse the existing PG17 restore/offline harness; no schedule or full REC move. Prove the actual source-bound replay/role/restore as consumed, financial recovery before B04 posting/exit and full backup/restore in B09. No new real-data restore authority.",
           "evidence": [
             "tests/postgres.py#isolated dump restore and replay",
+            "tests/postgres.py#b03_exit_restore: dump WITH owners and restricted restore of b03_exit after the X-05 rollbacks and clean retries; B03 row census and row counts equal on both sides; committed receipts / effect slots / bindings 0/0/0 on both sides; owner / ACL / RLS / FK / restricted-role checks of restricted_restore",
+            "tests/b03-exit-postgres.mjs#X-05 a test-only fault on the audit insert (after the occurrence, receipt and domain writes) fails each of RegisterParty, RegisterItem, PublishConversion, RegisterBarcode, CaptureOccurrence and ResolveDuplicate with nothing left; the same keys then commit once; every receipt uncommitted, no effect slot or binding; the fault removed before the dump",
             "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#2 E3 item 15"
           ]
         },
@@ -3612,16 +3642,20 @@
             ]
           },
           "20": {
-            "outcome": "PROVEN_SCOPED: replay / conflict; concurrency and recovery (advisory locks pinned; live race in the exit suite)",
+            "outcome": "PROVEN_SCOPED: replay / conflict; concurrency and recovery (exit suite)",
             "evidence": [
               "tests/b03-s2-postgres.mjs#P-03",
-              "tests/b03-s3b-postgres.mjs#I-12"
+              "tests/b03-s3b-postgres.mjs#I-12",
+              "tests/b03-exit-postgres.mjs#X-02 live race: two sessions on one shared key (RegisterBarcode, PublishConversion); the second waits on the writer's advisory lock (pg_locks), then 23505 with nothing written; the same barcode key in another tenant commits; two parties with one name are two parties",
+              "tests/b03-exit-postgres.mjs#X-05 a test-only fault on the audit insert (after the occurrence, receipt and domain writes) fails each of RegisterParty, RegisterItem, PublishConversion, RegisterBarcode, CaptureOccurrence and ResolveDuplicate with nothing left; the same keys then commit once; every receipt uncommitted, no effect slot or binding; the fault removed before the dump"
             ]
           },
           "21": {
             "outcome": "PROVEN_SCOPED: history immutable; restore equivalence",
             "evidence": [
-              "tests/postgres.py#isolated dump restore and replay"
+              "tests/postgres.py#isolated dump restore and replay",
+              "tests/postgres.py#b03_exit_restore: dump WITH owners and restricted restore of b03_exit after the X-05 rollbacks and clean retries; B03 row census and row counts equal on both sides; committed receipts / effect slots / bindings 0/0/0 on both sides; owner / ACL / RLS / FK / restricted-role checks of restricted_restore",
+              "tests/b03-exit-postgres.mjs#X-05 a test-only fault on the audit insert (after the occurrence, receipt and domain writes) fails each of RegisterParty, RegisterItem, PublishConversion, RegisterBarcode, CaptureOccurrence and ResolveDuplicate with nothing left; the same keys then commit once; every receipt uncommitted, no effect slot or binding; the fault removed before the dump"
             ]
           },
           "22": {
