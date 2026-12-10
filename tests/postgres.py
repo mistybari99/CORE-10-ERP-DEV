@@ -311,11 +311,11 @@ def run_suite(socket_dir):
         # sim_inventory below (ownership, ACL, RLS, policies, FKs, direct SQL negatives) on the 055 suite's database and its restored copy.
         owner_census = """SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (
           SELECT 'fn:'||p.oid::regprocedure::text||':'||pg_get_userbyid(p.proowner)||':'||p.prosecdef||':'||coalesce(array_to_string(p.proconfig,','),'')||':'||coalesce(p.proacl::text,'') AS x
-            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','rpt')
+            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','rpt','mdm')
             AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='i') -- implicit range/multirange members: pg_dump never carries their ACLs; schema USAGE (not granted to PUBLIC) is what bounds them
           UNION ALL SELECT 'policy:'||schemaname||'.'||tablename||':'||policyname||':'||roles::text||':'||cmd||':'||coalesce(qual,'')||':'||coalesce(with_check,'') FROM pg_policies
           UNION ALL SELECT 'tbl:'||c.oid::regclass::text||':'||pg_get_userbyid(c.relowner)||':'||c.relrowsecurity||':'||c.relforcerowsecurity||':'||coalesce(c.relacl::text,'')
-            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','rpt')) q;"""
+            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','rpt','mdm')) q;"""
         def restricted_restore(source, target, census, subject_pinned=False):
             psql(f'CREATE DATABASE {target}')
             dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres',source]).stdout  # WITH owners
@@ -593,13 +593,16 @@ def run_suite(socket_dir):
         # B03 slices (MC04 ruling 1yIAjyfw section 8: 058-064, one PR each, in order). Each merged slice suite runs on its own throwaway database
         # migrated through the whole chain and must pass (receipt key b03_<slice>_postgres). A slice's suite is listed here in the PR that adds its migration.
         b03_slices = {}
-        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs')):
+        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs')):
             b03_db = 'b03_' + b03_slice
             psql(f'CREATE DATABASE {b03_db}'); psql(migration, db=b03_db)
             b03_run = subprocess.run(['node', str(root/b03_suite), 'local', str(socket_dir), b03_db], capture_output=True, text=True, env=fixture_env)
             b03_out = json.loads(b03_run.stdout) if b03_run.stdout.strip().startswith('{') else {}
             assert b03_run.returncode == 0 and b03_out.pop(f'b03_{b03_slice}_postgres', None) == 'pass', (b03_slice, b03_out.get('failed'), b03_run.stderr[-2000:])
             b03_slices[f'b03_{b03_slice}_postgres'] = 'pass'
+            # NOT_RUN items are recorded with their re-entry, never dropped and never counted as a pass (review 060 round 1, S5).
+            b03_slices[f'b03_{b03_slice}_not_run'] = {k: v.get('observed', {}).get('not_run_reentry') for k, v in sorted(b03_out.get('tests', {}).items()) if v.get('status') == 'NOT_RUN'}
+            assert all(isinstance(v, list) and v for v in b03_slices[f'b03_{b03_slice}_not_run'].values()), (b03_slice, 'NOT_RUN without a named re-entry')
         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
         psql('CREATE DATABASE b01_restore;')
