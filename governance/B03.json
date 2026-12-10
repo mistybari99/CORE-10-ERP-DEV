@@ -1,7 +1,7 @@
 {
   "package_id": "B03",
-  "status": "NOT_ADMITTED",
-  "note": "Admission record; B03 stays NOT_ADMITTED until this record passes the package gate A1-A7 at the exact head, is independently reviewed, has exact-head CI success and is merged by a pure merge; the admission receipt (status, merge commit, CI) is recorded after the merge. A6 holds the exact MC04 verification object (ruling 1yIAjyfw section 1). Test plans (exit_gate_plan, dod_plan, command_tests) are planned suites, not PASS outcomes; the named B03 test files do not exist yet; positives are planned only for admitted branches, held branches carry required refusal tests and conditional future positives. CLOSED_OPTIONAL_LINK is not a gate state: it is recorded as CLOSED with the ruling words kept in the evidence text.",
+  "status": "ADMITTED",
+  "note": "B03 ADMITTED for synthetic package work only (MC04 ruling 1yIAjyfw; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f, standing instruction item 4: package gate PASS + exact-head CI success + MC04 verification). Admission receipt below. Admission builds nothing and lifts no hold: slices 058-064 start one PR at a time, only after MC04 verifies the Protected DEV release (Owner release-first sequence), each with failing test first, independent review, exact-head CI and a pure merge. Test plans (exit_gate_plan, dod_plan, command_tests) are planned suites, not PASS outcomes. CLOSED_OPTIONAL_LINK is not a gate state: it is recorded as CLOSED with the ruling words kept in the evidence text. Previous note: Admission record; B03 stays NOT_ADMITTED until this record passes the package gate A1-A7 at the exact head, is independently reviewed, has exact-head CI success and is merged by a pure merge; the admission receipt (status, merge commit, CI) is recorded after the merge. A6 holds the exact MC04 verification object (ruling 1yIAjyfw section 1). Test plans (exit_gate_plan, dod_plan, command_tests) are planned suites, not PASS outcomes; the named B03 test files do not exist yet; positives are planned only for admitted branches, held branches carry required refusal tests and conditional future positives. CLOSED_OPTIONAL_LINK is not a gate state: it is recorded as CLOSED with the ruling words kept in the evidence text.",
   "basis": {
     "mc04_ruling": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view",
     "mc04_ruling_parts": "Part A sections A3-A5 and Part C (C1 86 forward edges, C2 A1-A7) of CORE10 MC04 B02 exit verification / B03 admission pre-ruling, 2026-12-08 16:08 Asia/Dhaka",
@@ -11,6 +11,43 @@
     "rebased_onto": "429974c113bc53d12cad74470d4d34135426f141, the canonical head after PRs #41 and #42 (Protected DEV release tooling). Earlier base: c4cda21a357cec915a531c2f84fdd8c8d1f655ef, the canonical head after PR #40 merged (B02 exit head ccf4f530 + PR #36 9d4c2ac + PR #38 e5da25d + PR #40 c4cda21); Owner instruction 2026-12-09 step 4; the superseded exit_receipt candidate 58d5f45 is dropped",
     "mc04_admission_ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view",
     "mc04_admission_ruling_parts": "CORE10 MC04 — B03 admission verification, 2026-12-09 Asia/Dhaka: sections 1 (A1-A7, exact A6 record), 2 (C012), 3 (C020), 4 (nine Lane C rows), 5 (C017-COV-1/2), 6 (B01 fix), 8 (slice order)"
+  },
+  "admission_receipt": {
+    "commit": "2699f0411dd61d7c9e43beb14398b9341424ffff",
+    "decision_id": "C10-OWNER-STANDING-2026-12-08-70361b8e188f",
+    "decision_basis": "Owner standing instruction 2026-12-08 item 4 (package gate PASS + exact-head CI success + MC04 verification) and MC04 ruling 1yIAjyfw final handoff: A1-A7 PASS, independent review, exact-head CI and pure merge, then record the admission receipt",
+    "ruling": "https://drive.google.com/file/d/1yIAjyfw4eRP3peSDkZXqF2FlFa6lgxGljvevduy44o4/view",
+    "reviewed_head": "94d455afec7065d75e15240864dd2db0eda62eec",
+    "identity": "2699f04 is the pure merge of PR #37 (parents 429974c113bc53d12cad74470d4d34135426f141 and the reviewed head 94d455a); tree 81f6c4068a8ecac67165c74d361c7b83c76ffa4e is identical at both, so the exact-head CI on 94d455a covers the tree of 2699f04",
+    "ci": {
+      "workflow": ".github/workflows/b01.yml",
+      "run": 48441089704,
+      "job": 148792672521,
+      "url": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/48441089704/job/148792672521",
+      "head_sha": "94d455afec7065d75e15240864dd2db0eda62eec",
+      "conclusion": "success",
+      "completed_at": "2026-12-10T00:54:10Z",
+      "log_markers": [
+        "Reviewed commit 94d455afec7065d75e15240864dd2db0eda62eec tree 81f6c4068a8ecac67165c74d361c7b83c76ffa4e",
+        "471 cases, 0 failed",
+        "B02 exit at 94d455afec70: PASS",
+        "B03 admission at 94d455afec70: PASS (A1-A7 ok)",
+        "Ran 132 tests ... OK",
+        "scan.py --commit HEAD: no leaks found (the earlier \"leaks found: 1\" line is the scanner self-test positive control)",
+        "release-check \"result\": \"pass\", worker_equivalence all_equal true"
+      ],
+      "read_by": "the Lead read the run and every step conclusion before merging"
+    },
+    "review": "independent non-author review, 2 rounds (limit): round 1 on c3d82ef (1 must-fix, 5 should-fix, 8 nits; all fixed in 94d455a); round 2 on 94d455a: nothing left",
+    "gate_at_merge": "package_gate admission B03 PASS and exit B02 PASS at 2699f04 (local, Lead)",
+    "checkpoint": "https://docs.google.com/document/d/1Ewi0f20_49eSbeWRZ-Q9TXGjZElufPHWD6kFtdjNiOY/edit",
+    "pr": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/37",
+    "scope": "B03 synthetic package admission only; admits no build beyond MC04 slices 058-064 in order; no hosted, deploy, production, real data, money, credentials, schedules, real root, IMG or held branch",
+    "open_carries": [
+      "C012 Decision Book append (OPEN)",
+      "C020 Space freshness: update once after the admission/release checkpoints",
+      "Protected DEV release (2026-12-10) awaits MC04 verification before slice 058"
+    ]
   },
   "counts": {
     "earlier_table_decisions": {
