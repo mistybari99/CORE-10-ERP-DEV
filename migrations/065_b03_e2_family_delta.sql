@@ -655,6 +655,9 @@ BEGIN
     END IF;
     src := pol.definition_family_source(p_family_key);
     IF p_schema_version IS DISTINCT FROM src->>'schema_version' THEN RAISE EXCEPTION 'typed_definition_schema_not_selected' USING ERRCODE='23514'; END IF;
+    -- lock order (request and register): the UNIT_AND_ALIASES family lock first, then the definition key lock
+    IF p_family_key='UNIT_AND_ALIASES' THEN
+        PERFORM pg_advisory_xact_lock(hashtextextended('pol.typed_definition_family:'||p_tenant::text||':'||p_family_key, 0)); END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('pol.typed_definition:'||p_tenant::text||':'||p_family_key||':'||p_definition_key, 0));
     IF EXISTS (SELECT FROM pol.registered_definition d WHERE (d.tenant_id,d.scope_id,d.family_key,d.version_key)=(p_tenant,p_scope,p_family_key,p_version_key)) THEN
         RAISE EXCEPTION 'typed_definition_version_already_registered' USING ERRCODE='23505'; END IF;
@@ -743,6 +746,11 @@ BEGIN
         RAISE EXCEPTION 'review_request_unknown' USING ERRCODE='23514'; END IF;
     IF w.actor_id<>r.requested_by THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     dk := r.payload->>'definition_key';
+    -- AMBIGUOUS_UNIT_ALIAS spans units (definition keys): a per (tenant, family) lock serialises the cross-unit alias check below, so of two
+    -- concurrent registrations of different units sharing one alias key the second sees the first (READ COMMITTED, the check runs after the
+    -- lock). Lock order as in the request: the family lock first, then the definition key lock.
+    IF p_family_key='UNIT_AND_ALIASES' THEN
+        PERFORM pg_advisory_xact_lock(hashtextextended('pol.typed_definition_family:'||p_tenant::text||':'||p_family_key, 0)); END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('pol.typed_definition:'||p_tenant::text||':'||p_family_key||':'||dk, 0));
     IF EXISTS (SELECT FROM pol.registered_definition x JOIN pol.review_decision xd ON (xd.tenant_id,xd.id)=(x.tenant_id,x.approval_id)
                 WHERE x.tenant_id=p_tenant AND (x.approval_id=p_approval_id OR xd.request_id=r.id)) THEN
