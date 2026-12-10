@@ -32,6 +32,10 @@ writes anything yet, because every one of them waits on an MC04 ruling or a late
   `function_ownership.changed` empty for 065-066; FK total 0/711.
 - With S1+S2+S3 (067 and the S3 patches on top): PASS, exit 0, 13m13s; `b04_s1/s2/s3_postgres = pass`; `validate` True;
   `function_ownership.changed` empty for 065-067; FK total 0/719; `python3 -m unittest tests.test_b02_gates` OK (132).
+- 2026-12-11, after merging canonical `6927d0f` (B03 058-064 merged; canonical wins for every B03 file) into this branch, one
+  direction: the S1-S3 patches apply cleanly on `6927d0f` (unchanged in content; NOTES now name `6927d0f` as the base). Full suite with
+  065-067 and the S1-S3 patches on top of `6927d0f`: PASS, exit 0; `b04_s1/s2/s3_postgres = pass`; `validate` True;
+  `function_ownership.changed` empty for 065-067; FK total 0/719; gate unit tests OK (132).
 - The shared files (governance, gates, fixture, tests/postgres.py, the B02 suite) are NOT committed on this branch. They are delivered only
   as the patches under `b04/handoff/<slice>/`, so the committed branch alone does not run the B04 suites.
 

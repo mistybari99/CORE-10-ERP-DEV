@@ -35,7 +35,7 @@ Re-entry: the MC04 B04 Q-2 ruling, or the first owning journal writer (S3 or S7)
 - Fiscal period and account genesis outside the live synthetic marker: `*_GENESIS_NOT_ADMITTED` (Q-1).
 
 ## Shared-file patches (not committed to the shared files)
-Apply after B03's `b03/handoff/S5/*.patch`, in this order. Each is generated against the result of the one before it:
+Apply on canonical `6927d0f` (B03 merged), in this order. Each is generated against the result of the one before it:
 - `governance-k3.patch` — K-3 map `"065": "B04-S1"` (D-13).
 - `b02-gates-fk-pin.patch` — restore FK total `0/679` → `0/702` (+23 at 065).
 - `b02-fixture.patch` — `tests/fixtures/b02_receipt_valid.json`: checked_migrations, changed, FK total.
