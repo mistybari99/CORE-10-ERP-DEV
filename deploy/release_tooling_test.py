@@ -9,7 +9,7 @@ Run: python3 -m unittest deploy/release_tooling_test.py   (from the repository r
    (canonical head with exact-head b01 CI success) before any build or token, no failure tolerance, the token only in the last step of
    each job, the rollback point printed before deploying, a rollback without force to a recorded version id.
    MC04 2026-12-10: version previews stay off - every deploy and the settings-only preview-off action set the subdomain to
-   enabled=true, previews_enabled=false, read it back, and prove it from outside (preview host 4xx, main host to the Access login).
+   enabled=true, previews_enabled=false, read it back, and prove it from outside (preview host 404, main host to the Access login).
 3. protected-dev-db-apply.yml (Owner 2026-12-10: the batches are too large for one connector call, so they run from GitHub with the
    database password as the environment secret SUPABASE_DB_PASSWORD): manual dispatch only, the same environment and exact gate, the
    batch rendered from the dispatched commit and refused unless it is byte-identical to the pinned unit, applied as one simple-query
@@ -138,23 +138,24 @@ PREVIEW_OFF_GATE = """      - name: Check dispatch
           test "$RUNNER_ENVIRONMENT" = github-hosted
 """
 PREVIEW_GUARD = r"""          # Version previews off (MC04 2026-12-10): set it, read it back, then prove it from outside with no credentials.
+          # A failure after a deploy leaves the new version live; a rollback does not change previews, preview-off does.
           subdomain="$(curl --fail-with-body -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
-            --data '{"enabled":true,"previews_enabled":false}' "$api/subdomain" | jq -c '.result | {enabled, previews_enabled}')"
-          printf 'Subdomain set: %s\n' "$subdomain"
+            -H 'Cloudflare-Workers-Script-Api-Date: 2025-08-01' --data '{"enabled":true,"previews_enabled":false}' "$api/subdomain" | jq -c '.result')"
+          printf 'Subdomain set, response: %s\n' "$subdomain"
           subdomain="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/subdomain" | jq -c '.result | {enabled, previews_enabled}')"
           printf 'Subdomain read back: %s\n' "$subdomain"
           test "$subdomain" = '{"enabled":true,"previews_enabled":false}'
           active="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments" \
             | jq -r '.result.deployments[0] | if (.versions | length) == 1 and .versions[0].percentage == 100 then .versions[0].version_id else error("not one version at 100%") end')"
-          printf 'Active version %s; its metadata: %s\n' "$active" "$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/versions/$active" | jq -c '.result.metadata | {has_preview, created_on}')"
+          metadata="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/versions/$active" | jq -c '.result.metadata | {has_preview, created_on}')"
+          printf 'Active version %s; its metadata: %s\n' "$active" "$metadata"
           preview="https://${active:0:8}-core10-erp-dev-owner-preview.mistybari99.workers.dev/"
           for attempt in $(seq 1 24); do
-            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$preview")"
-            if [[ "$code" =~ ^4 ]]; then break; fi
+            if code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$preview")" && [[ "$code" == 404 ]]; then break; fi
             sleep 5
           done
           printf 'Anonymous GET %s -> %s (attempt %s)\n' "$preview" "$code" "$attempt"
-          [[ "$code" =~ ^4 ]]
+          test "$code" = 404
           for path in / /api/approval-settings /assets/; do
             got="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "https://core10-erp-dev-owner-preview.mistybari99.workers.dev$path")"
             printf 'Anonymous GET main host %s -> %s\n' "$path" "$got"
@@ -231,8 +232,8 @@ class DeployWorkflow(unittest.TestCase):
                 urls = re.findall(r'"\$api[^"]*"', l); self.assertEqual(len(urls), 1, l); self.assertIn(urls[0], api_urls, l)
                 self.assertNotRegex(l, r'https?://', l)
             else:
-                self.assertRegex(l, r'="\$\(curl -sS -o /dev/null -w \'[^\']+\' --max-time 20 "(\$preview|https://core10-erp-dev-owner-preview\.mistybari99\.workers\.dev\$path)"\)"$', l)
-        self.assertEqual(len(curls), 3 + 2 * 6 + 4)   # before: 3; the guard twice; preview-off: 4 reads around it
+                self.assertRegex(l, r'="\$\(curl -sS -o /dev/null -w \'[^\']+\' --max-time 20 "(\$preview|https://core10-erp-dev-owner-preview\.mistybari99\.workers\.dev\$path)"\)"( && \[\[ "\$code" == 404 \]\]; then break; fi)?$', l)
+        self.assertEqual(len(curls), 3 + 2 * 6 + 3)   # before: 3; the guard twice; preview-off: 3 reads around it
         self.assertNotRegex(self.code, r'force')
 
     def test_deploy_keeps_dashboard_settings(self):
@@ -278,14 +279,18 @@ class DeployWorkflow(unittest.TestCase):
         guard = ''.join(l for l in PREVIEW_GUARD.splitlines(True) if not l.lstrip().startswith('#'))   # steps() is built from code lines
         deploy, off = self.steps('deploy')[-1], self.steps('preview-off')[-1]
         self.assertEqual(deploy.count(guard), 1); self.assertEqual(off.count(guard), 1)
-        self.assertTrue(deploy.endswith('cmp dist/worker.js deployed/worker.js\n' + guard))   # right after the bundle check, last
+        # right after the bundle check, last; the version probed is the one just deployed
+        self.assertTrue(deploy.endswith('cmp dist/worker.js deployed/worker.js\n' + guard + '          test "$active" = "$version_id"\n'))
         # preview-off: settings only, the active deployment is printed before and must be the same after; no build, no deploy, no rollback
         self.assertNotIn('wrangler', self.jobs['preview-off']); self.assertNotIn('uses:', self.jobs['preview-off'])
         self.assertNotIn('"$api/deployments" -X POST', off); self.assertEqual(off.count('-X POST'), 1)
-        order = ["printf 'Subdomain before: %s", "printf 'Active deployment before: %s", guard, "printf 'Active deployment after: %s",
+        order = ["printf 'Subdomain before: %s", "printf 'Recent deployments: %s", "printf 'Active deployment before: %s", guard, "printf 'Active deployment after: %s",
                  'test "$after" = "$before"']
         self.assertEqual([off.index(x) for x in order], sorted(off.index(x) for x in order))
         self.assertIn("        options: [deploy, rollback, preview-off]\n", self.text)
+        # review PR #45 N3: the only writes are the guard's subdomain POST (twice) and the rollback's deployments POST
+        self.assertEqual(self.code.count('-X '), 3); self.assertEqual(self.code.count('-X POST'), 3)
+        self.assertEqual(self.code.count('--data'), 3); self.assertNotIn('--request', self.code); self.assertNotIn('-d ', self.code)
 
 DB_GATE_NAMES = ['Check dispatch, canonical head and exact-head CI', 'Check out the canonical head', 'Install pinned CI toolchain',
                  'Render the batch and check its pinned digest (no credentials)', 'Apply the batch to Protected DEV in one transaction']
