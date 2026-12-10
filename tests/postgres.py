@@ -590,10 +590,11 @@ def run_suite(socket_dir):
                             "WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* 'insert\\s+into\\s+org\\.site\\s*\\(';", db='b02_site_writer_restore'),
             'pairs_without_scope': int(psql("SELECT count(*) FROM org.site s WHERE NOT EXISTS (SELECT FROM iam.scope_registry r WHERE r.tenant_id=s.tenant_id "
                                             "AND r.scope_kind='SITE' AND r.site_id=s.id);", db='b02_site_writer_restore'))}
+        # B03 exit suite (MC04 ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1: the missing EG cases, receipt key b03_exit_postgres).
         # B03 slices (MC04 ruling 1yIAjyfw section 8: 058-064, one PR each, in order). Each merged slice suite runs on its own throwaway database
         # migrated through the whole chain and must pass (receipt key b03_<slice>_postgres). A slice's suite is listed here in the PR that adds its migration.
         b03_slices = {}
-        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs'), ('s3a', 'tests/b03-s3a-postgres.mjs'), ('s3b', 'tests/b03-s3b-postgres.mjs'), ('s4', 'tests/b03-s4-postgres.mjs'), ('s5', 'tests/b03-s5-postgres.mjs')):
+        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs'), ('s3a', 'tests/b03-s3a-postgres.mjs'), ('s3b', 'tests/b03-s3b-postgres.mjs'), ('s4', 'tests/b03-s4-postgres.mjs'), ('s5', 'tests/b03-s5-postgres.mjs'), ('exit', 'tests/b03-exit-postgres.mjs')):
             b03_db = 'b03_' + b03_slice
             psql(f'CREATE DATABASE {b03_db}'); psql(migration, db=b03_db)
             b03_run = subprocess.run(['node', str(root/b03_suite), 'local', str(socket_dir), b03_db], capture_output=True, text=True, env=fixture_env)
