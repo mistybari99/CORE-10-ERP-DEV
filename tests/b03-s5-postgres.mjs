@@ -13,7 +13,9 @@
 //   O5-06  producer guards: a direct owner insert into each table refuses 55000 with its hold key; update / delete / truncate refused.
 //   O5-07  structural CHECKs (triggers and FKs off in a rolled-back transaction, CHECKs on): typed_facts schema, T/479 exactly one
 //          target matching the kind, HR / ASSET refused, hashes and kinds. A malformed row fails its own CHECK; a well-formed row passes
-//          every structural CHECK and stops only at <table>_unadmitted (CHECK (false), which sorts last); target_id is generated.
+//          every structural CHECK and stops only at <table>_unadmitted (CHECK (false)); with <table>_unadmitted dropped in the same
+//          rolled-back transaction a well-formed row of each table is accepted and a bad version fails its own CHECK (CHECKs fire in
+//          name order, so the version CHECKs sort after <table>_unadmitted); target_id is generated.
 //   O5-08  registry: K-1 StageOpening, RegisterIdentityCrosswalk (NONMONETARY) and ApproveOpening (MONETARY) HELD (064), no K-5 row;
 //          handlers definer-owned with a pinned search_path; no SECURITY DEFINER outside api; no committed effect slot anywhere.
 //   O5-09  (lessons 058-063) exact catalog: the constraint set of each table (both sides in code-unit order), CHECK (false)
@@ -23,11 +25,15 @@
 //          table; the three handlers definer-owned, pinned, executable by the app role only; no new SECURITY DEFINER outside api.
 //   O5-11  exact refusal texts with KEY and re-entry: the per-table producer guards (owner insert), CHECK (false) with triggers bypassed,
 //          and the three holds, for an actor with and without the grant.
-//   O5-12  the holds read nothing: an actor of another tenant naming this tenant gets the same exact holds, nothing written.
+//   O5-12  the holds read nothing: an actor of another tenant naming this tenant, an actor naming an unknown tenant and an actor naming
+//          a tenant that is not ACTIVE get the same exact holds, nothing written.
+//   O5-13  (review round 1) read committed (C1E03 first) for the three handlers; the subject is bound before the request is validated
+//          (an unbound subject with an invalid request 42501); request validation: bad source_timezone, source_column, target_key,
+//          a duplicate target_key, a bad idempotency key and a NULL tenant 23514.
 // Usage: node tests/b03-s5-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,UNBOUND} from './lib-b03.mjs';
 
-const H=await harness('s5',['adm','none','bown']);
+const H=await harness('s5',['adm','none','bown','cown']);
 const {admin,S,key,as,unbound,nw,test,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0;
 const HELD_KEY=(m,k)=>m.startsWith('55000:HELD: '+k+':');
@@ -46,9 +52,9 @@ const XW={legacy_namespace:'legacy.synthetic',legacy_key:'L-0001',canonical_ref:
   review_id:uuid(),source_snapshot_id:uuid(),canonical_scope_id:uuid()};
 const without=(o,k)=>{const x={...o};delete x[k];return x;};
 
-let A,B;
+let A,B,C;
 try{
-({A,B}=await setup({A:['adm','none'],B:['bown']}));
+({A,B,C}=await setup({A:['adm','none'],B:['bown'],C:['cown']}));
 
 await test('O5-01',async(o,ok)=>{
   o.tables={};
@@ -191,6 +197,24 @@ await test('O5-07',async(o,ok)=>{
     res.target_two=await tries(tx,()=>tt({crosswalk_id:uuid(),kind:'mdm.item',mdm_item_id:uuid(),mdm_party_id:uuid()}));
     res.target_mismatch=await tries(tx,()=>tt({crosswalk_id:uuid(),kind:'mdm.party',mdm_item_id:uuid()}));
     res.target_none=await tries(tx,()=>tt({crosswalk_id:uuid(),kind:'mdm.unit'}));
+    // CHECKs fire in name order: drop <table>_unadmitted (rolled back below) to prove that a well-formed row passes every other CHECK
+    for(const t of TABLES)await tx.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_unadmitted`);
+    const ok_rows={
+      opening_batch:()=>tx`INSERT INTO mdm.opening_batch (id,tenant_id,version,created_at,updated_at,entity_id,as_of,artifact_id,source_hash,state)
+        VALUES (${uuid()},${A.T},1,${now},${now},${uuid()},${now},${uuid()},${HEX('5')},'VALIDATED')`,
+      import_row:()=>row(facts(),'w1'),
+      legacy_identity_source_manifest:()=>tx`INSERT INTO mdm.legacy_identity_source_manifest (id,tenant_id,scope_id,namespace,source_provenance_id,source_digest,record_membership_digest,captured_at,producer_receipt_id)
+        VALUES (${uuid()},${A.T},${A.R},'legacy.synthetic',${uuid()},${HEX('6')},${HEX('7')},${now},${uuid()})`,
+      identity_crosswalk:()=>xw('mdm.item'),
+      identity_crosswalk_typed_target:()=>tt({crosswalk_id:uuid(),kind:'mdm.item',mdm_item_id:uuid()})};
+    res.admitted={};for(const [t,f] of Object.entries(ok_rows))res.admitted[t]=await tries(tx,f);
+    res.version_bad={
+      opening_batch:await tries(tx,()=>tx`INSERT INTO mdm.opening_batch (id,tenant_id,version,created_at,updated_at,entity_id,as_of,artifact_id,source_hash,state)
+        VALUES (${uuid()},${A.T},-1,${now},${now},${uuid()},${now},${uuid()},${HEX('8')},'VALIDATED')`),
+      import_row:await tries(tx,()=>tx`INSERT INTO mdm.import_row (id,tenant_id,version,created_at,updated_at,batch_id,row_key,row_hash,typed_facts,coverage,state)
+        VALUES (${uuid()},${A.T},-1,${now},${now},${B},'w2',${HEX('3')},${tx.json(facts())},'UNKNOWN','VALIDATED')`),
+      identity_crosswalk:await tries(tx,()=>tx`INSERT INTO mdm.identity_crosswalk (id,tenant_id,occurrence_id,version,created_at,state,legacy_namespace,legacy_key,canonical_ref,subject_kind,source_hash,review_id,canonical_ref_kind,source_snapshot_id,canonical_scope_id)
+        VALUES (${uuid()},${A.T},NULL,-1,${now},'VERIFIED','legacy.synthetic','L-v0',${ref},'mdm.item',${HEX('4')},${uuid()},'mdm.item',NULL,NULL)`)};
     throw new Error(ROLLBACK);
   }).catch(e=>{if(e.message!==ROLLBACK)throw e;});
   o.results=res;
@@ -199,6 +223,10 @@ await test('O5-07',async(o,ok)=>{
   o.target_generated=(await admin`SELECT a.attgenerated::text g, pg_get_expr(d.adbin,d.adrelid) e FROM pg_attribute a JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
     WHERE a.attrelid='mdm.identity_crosswalk_typed_target'::regclass AND a.attname='target_id'`)[0];
   ok(o.target_generated?.g==='s'&&o.target_generated.e==='COALESCE(org_business_id, org_site_id, mdm_item_id, mdm_party_id, org_location_id, org_legal_entity_id, mdm_item_variant_id, mdm_unit_id)','target_id is the stored typed target');
+  ok(Object.values(res.admitted??{}).length===5&&Object.values(res.admitted).every(v=>v==='OK'),'with <table>_unadmitted dropped (rolled back) a well-formed row of each table is accepted');
+  ok(Object.values(res.version_bad??{}).length===3&&Object.values(res.version_bad).every(v=>v.startsWith('23514:')&&v.includes('version')),'a bad version fails its own CHECK (sorts after _unadmitted)');
+  o.unadmitted_restored=(await admin`SELECT count(*)::int n FROM pg_constraint WHERE conname LIKE '%\_unadmitted' AND conrelid=ANY(${TABLES}::regclass[])`)[0].n;
+  ok(o.unadmitted_restored===5,'CHECK (false) restored by the rollback');
   for(const n of ['facts_extra','facts_missing','facts_bad_kind','facts_bad_decimal','facts_duplicate_key','facts_too_many','batch_bad_hash','crosswalk_bad_kind',
     'crosswalk_bad_hash','target_hr_kind','target_asset_column','target_two','target_mismatch','target_none'])ok(res[n]?.startsWith('23514:')&&!res[n].includes('_unadmitted'),`${n}: its own CHECK 23514`);
   o.left=(await admin`SELECT (SELECT count(*) FROM mdm.import_row)+(SELECT count(*) FROM mdm.identity_crosswalk_typed_target)+(SELECT count(*) FROM mdm.opening_batch)
@@ -287,6 +315,34 @@ await test('O5-12',async(o,ok)=>{
   const s=await nw(()=>stage('bown',A.T,STAGE)),a=await nw(()=>approve('bown',A.T,APPROVE)),x=await nw(()=>crosswalk('bown',A.T,XW));
   o.other_tenant={stage:s.out,approve:a.out,crosswalk:x.out};
   ok(s.out==='55000:'+TX.stage&&a.out==='55000:'+TX.approve&&x.out==='55000:'+TX.crosswalk&&empty(s.changed)&&empty(a.changed)&&empty(x.changed),'another tenant\'s actor: the same exact holds, nothing written');
+  // an unknown tenant, and a tenant that is not ACTIVE (tenant C, suspended for the rest of this run): the same exact holds
+  await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${C.T}`;});
+  const unknown=uuid();
+  for(const [n,who,T] of [['unknown_tenant','adm',unknown],['suspended_own','cown',C.T],['suspended_other','adm',C.T]]){
+    const s2=await nw(()=>stage(who,T,STAGE)),a2=await nw(()=>approve(who,T,APPROVE)),x2=await nw(()=>crosswalk(who,T,XW));
+    o[n]={stage:s2.out,approve:a2.out,crosswalk:x2.out};
+    ok(s2.out==='55000:'+TX.stage&&a2.out==='55000:'+TX.approve&&x2.out==='55000:'+TX.crosswalk&&empty(s2.changed)&&empty(a2.changed)&&empty(x2.changed),`${n}: the same exact holds, nothing written`);}
+});
+
+await test('O5-13',async(o,ok)=>{
+  const FN={stage_opening:STAGE,approve_opening:APPROVE,register_identity_crosswalk:XW};
+  for(const [fn,q] of Object.entries(FN)){
+    const rr=await nw(()=>H.w.begin('isolation level repeatable read',tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S('adm'),A.T,q,key('rr')])));
+    o['repeatable_read:'+fn]=rr.out;ok(rr.out.startsWith('C1E03:')&&empty(rr.changed),fn+': REPEATABLE READ refused C1E03 first, nothing written');
+    const ub=await nw(()=>unbound(tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S('adm'),A.T,{bad:true},'bad key'])));
+    o['unbound_invalid:'+fn]=ub.out;ok(ub.out===UNBOUND&&empty(ub.changed),fn+': unbound subject with an invalid request 42501 (bound before validation)');
+    const bk=await nw(()=>as('adm',tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S('adm'),A.T,q,'bad key'])));
+    o['bad_key:'+fn]=bk.out;ok(bk.out.startsWith('23514:')&&bk.out.endsWith('_request_invalid')&&empty(bk.changed),fn+': bad idempotency key 23514');
+    const nt=await nw(()=>as('adm',tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,NULL::uuid,$2::jsonb,$3)`,[S('adm'),q,key('nt')])));
+    o['null_tenant:'+fn]=nt.out;ok(nt.out.startsWith('23514:')&&nt.out.endsWith('_request_invalid')&&empty(nt.changed),fn+': NULL tenant 23514');}
+  const map=x=>({...STAGE,row_mapping:{...MAPPING,...x}});
+  const bad={bad_timezone:map({source_timezone:'UTC +6'}),timezone_number:map({source_timezone:6}),
+    bad_source_column:map({mappings:[{source_column:'qty col',target_key:'qty',required:true}]}),
+    bad_target_key:map({mappings:[{source_column:'qty',target_key:'',required:true}]}),
+    duplicate_target_key:map({mappings:[{source_column:'qty',target_key:'qty',required:true},{source_column:'qty2',target_key:'qty',required:false}]})};
+  for(const [n,q] of Object.entries(bad)){const r=await nw(()=>stage('adm',A.T,q));o[n]=r.out;ok(r.out==='23514:opening_request_invalid'&&empty(r.changed),`${n}: 23514, nothing written`);}
+  const two=await nw(()=>stage('adm',A.T,map({mappings:[{source_column:'qty',target_key:'qty',required:true},{source_column:'qty',target_key:'qty_copy',required:false}]})));
+  o.one_column_two_targets=two.out;ok(HELD_KEY(two.out,'OPENING_EVIDENCE_PAIR_NOT_ADMITTED'),'one source column mapped to two distinct target keys: valid (held)');
 });
 }catch(e){H.OUT.setup={status:'FAIL',failed:['exception: '+(e?.message??e)]};}
 await finish('b03_s5_postgres');
