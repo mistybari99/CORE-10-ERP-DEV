@@ -600,6 +600,9 @@ def run_suite(socket_dir):
             b03_out = json.loads(b03_run.stdout) if b03_run.stdout.strip().startswith('{') else {}
             assert b03_run.returncode == 0 and b03_out.pop(f'b03_{b03_slice}_postgres', None) == 'pass', (b03_slice, b03_out.get('failed'), b03_run.stderr[-2000:])
             b03_slices[f'b03_{b03_slice}_postgres'] = 'pass'
+            # NOT_RUN items are recorded with their re-entry, never dropped and never counted as a pass (review 060 round 1, S5).
+            b03_slices[f'b03_{b03_slice}_not_run'] = {k: v.get('observed', {}).get('not_run_reentry') for k, v in sorted(b03_out.get('tests', {}).items()) if v.get('status') == 'NOT_RUN'}
+            assert all(isinstance(v, list) and v for v in b03_slices[f'b03_{b03_slice}_not_run'].values()), (b03_slice, 'NOT_RUN without a named re-entry')
         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
         psql('CREATE DATABASE b01_restore;')
