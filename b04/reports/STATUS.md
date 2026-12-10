@@ -2,7 +2,8 @@
 
 PASS below means the named suite was run here, on a throwaway local PostgreSQL 17 (the pinned image) with synthetic data, and exited
 0. Nothing here is admitted, merged or CI-verified. "READY" means READY_FOR_INTEGRATION as storage plus HELD commands: no B04 command
-writes anything yet, because every one of them waits on an MC04 ruling or a later slice (see each handoff's NOT_RUN and HELD lists).
+writes anything yet: B04 is not admitted (MC04 combined ruling 2026-12-11, CONDITIONAL GO), and each command also names its own
+blocker and re-entry (see each handoff's NOT_RUN and HELD lists).
 
 | Slice | Migration | Suite | Built | Tests | HELD | Next |
 |---|---|---|---|---|---|---|
@@ -10,7 +11,7 @@ writes anything yet, because every one of them waits on an MC04 ruling or a late
 | S1 FIN ledger core | 065 (provisional) | tests/b04-s1-postgres.mjs | 6 tables (Q-2 journal shape, Q-3 dimension_ref closed), 2 synthetic publishers, 4 HELD stubs | F-01..F-08, F-10 PASS, F-09 NOT_RUN (re-entry named) | PostJournal, ReverseJournal (Q-2 routes not admitted), PublishChartOfAccounts (Q-1(b)), PublishFXRate (no FX evidence pair) | READY; handoff/S1 |
 | S2 FIN period close / reopen | 066 (provisional) | tests/b04-s2-postgres.mjs | 2 tables, 2 HELD stubs | P-01..P-05 PASS, P-06 NOT_RUN (re-entry named) | ClosePeriod (reconciliation evidence), ReopenPeriod | READY; handoff/S2 |
 | S3 FIN open items | 067 (provisional) | tests/b04-s3-postgres.mjs | 2 tables, 3 HELD stubs | O-01..O-05 PASS, O-06 NOT_RUN (re-entry named) | RecognizeReceivable, AllocateOpenItem, ReverseTenderAllocation | READY; handoff/S3 |
-| S4 INV stock core | 068 (planned) | — | NOT REACHED | — | writers: no stock source (opening C22 HELD, goods receipt is S7), lots C029 | next: storage + HELD; parents mdm.item, mdm.item_variant, org.location, mdm.unit exist |
+| S4 INV stock core | 068 (provisional) | tests/b04-s4-postgres.mjs | 7 tables, 4 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | ReserveStock (STOCK_SOURCE_NOT_ADMITTED), ReleaseReservation (STOCK_SOURCE_NOT_ADMITTED), ReverseStockMovement (STOCK_SOURCE_NOT_ADMITTED), RecordDisposition (LOT_BRANCH_HELD) | READY; handoff/S4 |
 | S5 INV transfer / count | 069 (planned) | — | NOT REACHED | — | stands on S4 | after S4 |
 | S6 INV serial / quality / recall | 070 (planned) | — | NOT REACHED | — | mostly lots (C029), recall C043 | after S5 |
 | S7 PUR procure-to-pay | 071 (planned) | — | NOT REACHED | — | trade shipment / agreement forward links (Q-4), invoice posting (Q-2) | after S6 |
@@ -36,6 +37,7 @@ writes anything yet, because every one of them waits on an MC04 ruling or a late
   direction: the S1-S3 patches apply cleanly on `6927d0f` (unchanged in content; NOTES now name `6927d0f` as the base). Full suite with
   065-067 and the S1-S3 patches on top of `6927d0f`: PASS, exit 0; `b04_s1/s2/s3_postgres = pass`; `validate` True;
   `function_ownership.changed` empty for 065-067; FK total 0/719; gate unit tests OK (132).
+- With S1-S4 (068 and the S4 patches on top): PASS, exit 0, 13m18s; `b04_s1..s4_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-068; FK total 0/752 (+32 at 068); `ledger_schemas` "fin,inv"; gate unit tests OK (132)
 - The shared files (governance, gates, fixture, tests/postgres.py, the B02 suite) are NOT committed on this branch. They are delivered only
   as the patches under `b04/handoff/<slice>/`, so the committed branch alone does not run the B04 suites.
 
