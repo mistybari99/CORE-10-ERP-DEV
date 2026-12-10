@@ -21,6 +21,8 @@
 //   HW1-R04..R07  the full chain for each family (R07 also: unregistered package edge, AMBIGUOUS_UNIT_ALIAS across units): intent -> pair ->
 //           typed request (ordinary route, policy quorum) -> two independent reviews -> register -> exactly one immutable T/315
 //           pol.registered_definition row, its command row and audit; nothing else written.
+//   HW1-R07R AMBIGUOUS_UNIT_ALIAS under concurrency: two approved UNIT_AND_ALIASES registrations of different units sharing one alias key race;
+//           the second waits for the first (per tenant and family lock) and is refused alias_ambiguous; exactly one is registered.
 //   HW1-R08 request negatives: unlisted family, formula_ref, wrong schema, intent of another family / version / digest, artifact bytes altered,
 //           body invalid, definition key or scope mismatch, unknown native parent, variant / supersession HELD, no grant, other tenant, replay.
 //   HW1-R09 register negatives: before approval, self-review, not the requester, wrong family, approval reused, overlap, TRADE interval not the
@@ -343,6 +345,34 @@ await test('HW1-R07',async(o,ok)=>{
   o.alias_ambiguous=await refusal(()=>chain('UNIT_AND_ALIASES',unitDoc(U.pc,'pc',{aliases:[{namespace:'synthetic',normalized_key:'kg-alias',source_alias:'KILO',locale_profile:'ENG_BNG'}]})));
   ok(o.alias_ambiguous==='23514:typed_definition_alias_ambiguous','an alias key of another applicable unit is ambiguous');
 });
+// review round 1, S3: the cross-unit alias check is serialised per (tenant, family), not only per definition key
+await test('HW1-R07R',async(o,ok)=>{
+  const mk=async c=>(await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,${c},'MASS',3::integer) AS id`)[0].id;
+  const units={lb:await mk('lb'),oz:await mk('oz')};
+  const aliases=[{namespace:'synthetic',normalized_key:'race-alias',source_alias:'RACE',locale_profile:'EN'}];
+  const approve=async c=>{const u=units[c],doc=unitDoc(u,c,{aliases}),version=u+'/1';const ev=await evidence(A,'UNIT_AND_ALIASES',version,doc);
+    const q=await treq('req',A,{family:'UNIT_AND_ALIASES',dkey:u,version,...ev,key:key('race-q')});
+    await review('rev1',A,q.request_id);return (await review('rev2',A,q.request_id)).decision_id;};
+  const d1=await approve('lb'),d2=await approve('oz'),from=future(120_000);
+  // T1 registers lb and stays open; T2 registers oz with the same alias key while T1 is uncommitted
+  let release,registered;const gate=new Promise(r=>release=r),first=new Promise(r=>registered=r);
+  const t1=as('req',async tx=>{const r=await tx`SELECT * FROM api.register_method_definition(${S('req')},${A.T}::uuid,${A.R}::uuid,'UNIT_AND_ALIASES',${d1}::uuid,
+    ${from}::timestamptz,${null}::timestamptz,${key('race-1')})`.then(one);registered(r);await gate;return r;});
+  try{
+    await Promise.race([first,t1]);
+    let settled=false;const t2=refusal(()=>treg('req',A,{family:'UNIT_AND_ALIASES',approval:d2,from,key:key('race-2')})).then(x=>{settled=true;return x;});
+    o.t2_waited=false;
+    for(let i=0;i<100&&!settled&&!o.t2_waited;i++){await sleep(100);
+      o.t2_waited=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n>0;}
+    o.t2_settled_before_t1_commit=settled;
+    release();o.t1=(await t1).state;o.t2=await t2;
+  }finally{release();}
+  ok(o.t1==='REGISTERED','the first registration commits');
+  ok(o.t2_waited===true&&o.t2_settled_before_t1_commit===false,'the second registration waits for the first');
+  ok(o.t2==='23514:typed_definition_alias_ambiguous','the second registration sees the first alias and is refused');
+  o.registered=(await admin`SELECT count(*)::int n FROM pol.registered_definition WHERE tenant_id=${A.T} AND family_key='UNIT_AND_ALIASES' AND version_key=ANY(${[units.lb+'/1',units.oz+'/1']})`)[0].n;
+  ok(o.registered===1,'exactly one of the two units holds the alias');
+});
 async function bodyOf(row){const [a]=await admin`SELECT convert_from(object_bytes,'UTF8') b FROM ops.evidence_artifact WHERE tenant_id=${row.tenant_id} AND id=${row.definition_artifact_id}`;return a.b;}
 
 await test('HW1-R08',async(o,ok)=>{
@@ -423,7 +453,7 @@ await test('HW1-R11',async(o,ok)=>{
   o.grants=await q(`SELECT count(*) AS n FROM iam.authority_grant WHERE action_key IN ('RegisterBarcode','CaptureOccurrence','CommitOrder','PublishConversion') AND tenant_id='${A.T}'`);
   ok(Number(o.grants)===0,'no grant for any consumer action');
   o.registered=(await admin`SELECT family_key,count(*)::int n FROM pol.registered_definition WHERE tenant_id=${A.T} AND family_key=ANY(${FAMILIES}) GROUP BY 1 ORDER BY 1`).map(r=>[r.family_key,r.n]);
-  ok(JSON.stringify(o.registered)===JSON.stringify([['TRADE_MEASUREMENT_METHOD',2],['TRADE_SCAN_SCHEME',1],['UNIT_AND_ALIASES',2],['UNIT_ROLE_AND_PACKAGE',1]]),'exactly the definitions of this run');
+  ok(JSON.stringify(o.registered)===JSON.stringify([['TRADE_MEASUREMENT_METHOD',2],['TRADE_SCAN_SCHEME',1],['UNIT_AND_ALIASES',3],['UNIT_ROLE_AND_PACKAGE',1]]),'exactly the definitions of this run');
 });
 
 await test('HW1-12',async(o,ok)=>{
