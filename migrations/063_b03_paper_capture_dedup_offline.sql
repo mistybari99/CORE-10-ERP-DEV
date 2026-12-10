@@ -36,8 +36,10 @@
 -- Review 063 round 1 (test O-13):
 --   * identity_keys name required fields only, so every capture carries its whole identity; identity and origin facts are hashed in a
 --     normal form (DECIMAL without trailing zeros, DATETIME as the instant); DATETIME has at most 6 fractional digits.
---   * The sensitive hold reads the named form before authority, as D-37 requires: an actor without the grant who knows a form id learns
---     that one of its fields is sensitive (same tenant only; disclosed). DISTINCT_OCCURRENCE is HELD before the case is read.
+--   * The sensitive hold reads the named form before authority, as D-37 requires, but only for a caller who is a current member of the
+--     tenant (iam._tenant_actor, the lookup authority uses): a member without the grant who knows a form id learns that one of its
+--     fields is sensitive (disclosed); a non-member meets authority (42501) for a known and an unknown form alike (review 063 round 2).
+--     DISTINCT_OCCURRENCE is HELD before the case is read.
 --   * A capture on a revision is refused (23514 form_superseded) once a later revision of the same (scope, form_key) is in force at
 --     occurred_at. Duplicates are matched within one form version (D-36).
 --   * The origin path answers a capture by its origin (the same actor, the same normalised facts) and returns the original receipt; it
@@ -392,7 +394,9 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
     SELECT * INTO f FROM ops.paper_form_version x WHERE x.tenant_id = p_tenant AND x.id = (q->>'form_version_id')::uuid;
     PERFORM set_config('c10.aud_tenant', '', true);
-    IF f.id IS NOT NULL AND EXISTS (SELECT FROM jsonb_array_elements(af->'values') v JOIN jsonb_array_elements(f.field_schema->'fields') x ON x->>'key' = v->>'key'
+    -- D-37 before authority, for members of the tenant only: a non-member meets authority (42501) whether the form exists or not
+    IF f.id IS NOT NULL AND EXISTS (SELECT FROM iam._tenant_actor(p_subject, p_tenant) m WHERE m.principal_id IS NOT NULL)
+       AND EXISTS (SELECT FROM jsonb_array_elements(af->'values') v JOIN jsonb_array_elements(f.field_schema->'fields') x ON x->>'key' = v->>'key'
                WHERE (x->>'sensitive')::boolean) THEN
         RAISE EXCEPTION 'HELD: CAPTURE_SENSITIVE_FACT_HELD: CaptureOccurrence value of a sensitive field (no reviewed privacy / retention rule for captured facts); re-entry: an Owner-approved privacy and retention rule (OD-A8 candidate)'
             USING ERRCODE='55000'; END IF;
