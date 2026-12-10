@@ -1,0 +1,76 @@
+{
+ "run": "tests/postgres.py full suite, item 1 (HW1), local PG17 container, synthetic only",
+ "finished_utc": "2026-12-10T22:43Z",
+ "exit_code": 0,
+ "base": "6927d0f",
+ "patches_applied": "b03/held-work/handoff/HW1/*.patch",
+ "inputs_sha256": {
+  "migrations/065_b03_e2_family_delta.sql": "8e396a269e3a390c6aab3065c52907e722c031a6171f2143facfcba5f53786d6",
+  "tests/b03-hw1-postgres.mjs": "c9dd454bd885d05ec2bc281808ffcdb3b0cadf0efb057468928f8279bf9b8954",
+  "tests/b02-capability-method-postgres.mjs": "011e3e0b589032f7640429d9dc8cda355c87dadb42528eba9c8c4dafa5f8d9df",
+  "governance/B02.json": "3ee7dba394f9c95836f019ea60142738eaf4fd83d6f45294934cb77ca34c13b7",
+  "tools/b02_gates.py": "290daf025da3658199b0b18deb45da81cefc641e60b8d1158a25525c8935e28e",
+  "tests/postgres.py": "b10fa3abebb16dc0ae4ac0c4cecaf65005d79d7a42058d86aa5d7686ba29ddd5"
+ },
+ "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
+ "b03_slices_postgres": {
+  "b03_s1_postgres": "pass",
+  "b03_s1_not_run": {},
+  "b03_s1r_postgres": "pass",
+  "b03_s1r_not_run": {
+   "R-NOT-RUN": [
+    "contiguous events -> CURRENT",
+    "gap -> LAGGING with lag visible",
+    "same snapshot same drilldown",
+    "grant revoked between pages on real rows",
+    "stale cursor recovery on real rows"
+   ]
+  },
+  "b03_s2_postgres": "pass",
+  "b03_s2_not_run": {},
+  "b03_s3a_postgres": "pass",
+  "b03_s3a_not_run": {},
+  "b03_s3b_postgres": "pass",
+  "b03_s3b_not_run": {},
+  "b03_s4_postgres": "pass",
+  "b03_s4_not_run": {},
+  "b03_s5_postgres": "pass",
+  "b03_s5_not_run": {},
+  "b03_hw1_postgres": "pass",
+  "b03_hw1_not_run": {}
+ },
+ "function_ownership": {
+  "violations": [],
+  "changed_065": [
+   "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+   "pol.require_native_definition()",
+   "pol.require_native_request()",
+   "pol.valid_definition_family(family text, schema_key text)"
+  ]
+ },
+ "capability_method_census": {
+  "api_functions_owned_by_definer": 8,
+  "app_writer_executable": "preview_activation,register_capability,register_method_definition,register_method_definition,request_method_definition,request_method_definition,review_capability_registration"
+ },
+ "fk_unvalidated_over_total": "0/684",
+ "migrations_last": [
+  "64:064_b03_opening_import_crosswalk.sql:cb92236f4c19a3e87cb2a49bd8431935c15a59e21aa30e0ac7d2ffd60964d105",
+  "65:065_b03_e2_family_delta.sql:8e396a269e3a390c6aab3065c52907e722c031a6171f2143facfcba5f53786d6"
+ ],
+ "gate_checks": {
+  "b02_gates.validate(receipt)": true,
+  "unittest tests.test_b02_gates": "132 OK"
+ },
+ "attempt_1": "exit 1: shared b02-capability-method census 6 vs 8 (fixed by b02-capability-census-repin.patch)",
+ "after_run": "tools/b02_gates.py (census pin _eq(8) and FK comment) and tests/fixtures/b02_receipt_valid.json were re-pinned after the run. postgres.py does not call validate(), so the run is unaffected; validate() and test_b02_gates were then run on the final files, whose sha256 are listed in final_sha256.",
+ "final_sha256": {
+  "tools/b02_gates.py": "e287a2bf345d3d8c13491433def6532da2c12d030d762f55c60419f176f9c834",
+  "tests/fixtures/b02_receipt_valid.json": "84e93fb838366886b37b7dd02acee2294cb1bb62ee5f5c136922e4ad3159ce30",
+  "governance/B02.json": "3ee7dba394f9c95836f019ea60142738eaf4fd83d6f45294934cb77ca34c13b7",
+  "tests/postgres.py": "b10fa3abebb16dc0ae4ac0c4cecaf65005d79d7a42058d86aa5d7686ba29ddd5",
+  ".github/workflows/b01.yml": "18cb8e3543434dbf43280f874dda1c0dba441f1b0b66ffc6e4cedccbdadde7aa",
+  "tests/b02-capability-method-postgres.mjs": "011e3e0b589032f7640429d9dc8cda355c87dadb42528eba9c8c4dafa5f8d9df",
+  "migrations/065_b03_e2_family_delta.sql": "8e396a269e3a390c6aab3065c52907e722c031a6171f2143facfcba5f53786d6",
+  "tests/b03-hw1-postgres.mjs": "c9dd454bd885d05ec2bc281808ffcdb3b0cadf0efb057468928f8279bf9b8954"
+ }
+}
