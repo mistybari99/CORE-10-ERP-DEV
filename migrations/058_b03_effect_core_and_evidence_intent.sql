@@ -79,6 +79,24 @@ CREATE TABLE ops.effect_binding (
         WHEN 'INV_RECALL_SCOPE_REVISION' THEN recall_scope_revision_id IS NOT NULL
         WHEN 'INV_RECALL_DISPOSITION' THEN recall_disposition_event_id IS NOT NULL
         WHEN 'INV_RECALL_CLOSURE' THEN recall_closure_event_id IS NOT NULL END),
+    -- MC04 C1 (FE-067..077, FE-118): every typed target is physically NULL-only, also with triggers off, until its owner's package
+    -- (B04, or B06 for payrun_snapshot_event_id) admits its writer and exact native FK: that package drops only its own CHECK below.
+    -- Named effect_binding_unadmitted_* so that, in PostgreSQL's name order, the shape checks above report first.
+    CONSTRAINT effect_binding_unadmitted_journal_id CHECK (journal_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_movement_id CHECK (movement_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_tender_id CHECK (tender_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_tender_allocation_line_id CHECK (tender_allocation_line_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_open_item_allocation_id CHECK (open_item_allocation_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_open_item_id CHECK (open_item_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_clearing_item_id CHECK (clearing_item_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_settlement_id CHECK (settlement_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_reservation_event_id CHECK (reservation_event_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_commitment_event_id CHECK (commitment_event_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_payrun_snapshot_event_id CHECK (payrun_snapshot_event_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_recall_open_event_id CHECK (recall_open_event_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_recall_scope_revision_id CHECK (recall_scope_revision_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_recall_disposition_event_id CHECK (recall_disposition_event_id IS NULL),
+    CONSTRAINT effect_binding_unadmitted_recall_closure_event_id CHECK (recall_closure_event_id IS NULL),
     UNIQUE (tenant_id, id),
     UNIQUE (tenant_id, slot_id),
     UNIQUE (tenant_id, id, slot_id, target_kind),
@@ -162,9 +180,18 @@ BEGIN
             q->>'intent_kind' USING ERRCODE='55000'; END IF;
     IF (q->>'intent_kind') NOT IN ('CAPABILITY_BLUEPRINT','RULE_DEFINITION') THEN
         RAISE EXCEPTION 'evidence_intent_kind_unknown' USING ERRCODE='23514'; END IF;
+    IF (q->>'intent_kind') = 'RULE_DEFINITION' AND (q->>'target_key') NOT IN ('APPROVAL','method_version_ref')
+       AND (q->>'target_key') NOT IN ('formula_ref','TRADE_SCAN_SCHEME','TRADE_MEASUREMENT_METHOD','UNIT_AND_ALIASES','UNIT_ROLE_AND_PACKAGE') THEN
+        RAISE EXCEPTION 'HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target %; no B03 re-entry: only APPROVAL and method_version_ref are qualified here',
+            q->>'target_key' USING ERRCODE='55000'; END IF;
     IF (q->>'intent_kind') = 'RULE_DEFINITION' AND (q->>'target_key') NOT IN ('APPROVAL','method_version_ref') THEN
         RAISE EXCEPTION 'HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target %; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED: only formula_ref, TRADE_SCAN_SCHEME, TRADE_MEASUREMENT_METHOD, UNIT_AND_ALIASES, UNIT_ROLE_AND_PACKAGE, each after its source-certified schema, handler, consumer, proof and admission, the B03 foundation-style re-entry item and the K-3 handover of pol.require_native_request / pol.require_native_definition',
             q->>'target_key' USING ERRCODE='55000'; END IF;
+    -- CAPABILITY_BLUEPRINT and method_version_ref are consumed only inside a live synthetic isolation context (053 B-2); outside it an
+    -- intent would be a dead end (MC04 1yIAjyfw A5), so it is HELD before authority, like its consumer.
+    IF ((q->>'intent_kind') = 'CAPABILITY_BLUEPRINT' OR (q->>'target_key') = 'method_version_ref') AND sas.live_synthetic_marker() IS NULL THEN
+        RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: OpenEvidenceIntent % / % has no admitted consumer outside a live synthetic isolation context (B-2); re-entry: the consumer''s own non-synthetic admission',
+            q->>'intent_kind', q->>'target_key' USING ERRCODE='55000'; END IF;
     h := ops.flat_evidence_hash(q);
     -- 3. authority at the intent scope, context, admission
     SELECT * INTO w FROM api._mint_scoped(p_subject, p_tenant, sc, 'OpenEvidenceIntent');
@@ -224,7 +251,7 @@ BEGIN
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'evidence_artifact_request_invalid' USING ERRCODE='23514'; END IF;
     IF (q->>'kind', q->>'subject_kind') IN (('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),('CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'),
                                             ('CAPABILITY_TEST_PLAN','CAPABILITY_BLUEPRINT')) THEN
-        RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / % keeps its B02 producer; re-entry MC04 19:53 Q-1: one native writer per admitted pair; the three 0.24r originals keep their B02 producer',
+        RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / % is a 0.24r original pair; no native producer is admitted in B02 or B03 (only synthetic fixtures write it); re-entry MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover',
             q->>'kind', q->>'subject_kind' USING ERRCODE='55000'; END IF;
     RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / %; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes',
         q->>'kind', q->>'subject_kind' USING ERRCODE='55000';
@@ -243,8 +270,8 @@ DO $$ DECLARE r record; BEGIN
              WHERE (n.nspname='ops' AND p.proname IN ('guard_b03_effect_insert'))
                 OR (n.nspname='api' AND p.proname IN ('open_evidence_intent','register_evidence_artifact')) LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);
-        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_definer', r.sig);
         IF r.prosecdef THEN
+            EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_definer', r.sig);
             EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);
             EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_writer', r.sig);
         END IF;

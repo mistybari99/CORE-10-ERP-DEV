@@ -4,7 +4,7 @@
 //          no foreign key (F-S1-1), the one-target XOR and the kind/column match.
 //   S1-02  no effect kind is admitted: even the table owner gets 55000 EFFECT_KIND_NOT_ADMITTED on each of the three tables; nothing written.
 //   S1-03  constraint probes (owner, session_replication_role=replica, rolled back): two targets, a kind/column mismatch, an unknown kind,
-//          and each of the 15 typed targets is physically NULL-only (MC04 C1: CHECK effect_binding_held_<column>, also with triggers off).
+//          and each of the 15 typed targets is physically NULL-only (MC04 C1: CHECK effect_binding_unadmitted_<column>, also with triggers off).
 //   S1-04  OpenEvidenceIntent RULE_DEFINITION / APPROVAL: intent, RECORDED no-effect receipt (effect_refs [], committed_at NULL), occurrence,
 //          audit row; ops.bind_evidence_source accepted it (source_result = the receipt's native_evidence_result).
 //   S1-05  OpenEvidenceIntent CAPABILITY_BLUEPRINT and RULE_DEFINITION / method_version_ref.
@@ -114,9 +114,9 @@ await test('S1-03',async(o,ok)=>{
   o.null_only={};
   for(const c of TARGETS){o.null_only[c]=await probe(tx=>tx.unsafe(`INSERT INTO ops.effect_binding (id,tenant_id,slot_id,target_kind,${c},target_digest)
     VALUES (gen_random_uuid(),'${A.T}',gen_random_uuid(),'${KIND[c]}',gen_random_uuid(),'${sha('t')}')`));
-    ok(o.null_only[c].startsWith('23514:')&&o.null_only[c].includes('effect_binding_held_'+c),`${c}: NULL-only with triggers off (C1)`);}
-  const defs=await admin`SELECT conname,pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='ops.effect_binding'::regclass AND contype='c' AND conname LIKE 'effect_binding_held_%'`;
-  ok(defs.length===15&&TARGETS.every(c=>defs.some(r=>r.conname==='effect_binding_held_'+c&&r.d===`CHECK ((${c} IS NULL))`)),'15 NULL-only CHECKs');
+    ok(o.null_only[c].startsWith('23514:')&&o.null_only[c].includes('effect_binding_unadmitted_'+c),`${c}: NULL-only with triggers off (C1)`);}
+  const defs=await admin`SELECT conname,pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='ops.effect_binding'::regclass AND contype='c' AND conname LIKE 'effect_binding_unadmitted_%'`;
+  ok(defs.length===15&&TARGETS.every(c=>defs.some(r=>r.conname==='effect_binding_unadmitted_'+c&&r.d===`CHECK ((${c} IS NULL))`)),'15 NULL-only CHECKs');
 });
 
 await test('S1-04',async(o,ok)=>{
