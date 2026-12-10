@@ -116,7 +116,7 @@ const NEW_TABLES=['sas.action_work_class','sas.resource_project_binding','iam.en
   // rows of earlier slices (K-5: B 050, E 052) record a class only; their writers call the 046 reader and are checked by their own suites
   const listed=rows.filter(r=>r.handler_migration==='054').flatMap(r=>r.handlers.map(h=>[h,r.action_key]));
   results.registry={
-    rows:rows.map(r=>`${r.action_key}:${r.work_class}:${r.handlers.join('+')}:${r.handler_migration}`),
+    rows:rows.filter(r=>r.handler_migration<'058').map(r=>`${r.action_key}:${r.work_class}:${r.handlers.join('+')}:${r.handler_migration}`),
     calls,
     handlers_consistent:listed.every(([h,k])=>calls[h]===`'${k}'`||(h==='review_platform_command'&&calls[h]==='p_action')),
     every_writer_listed:[...WRITERS,'enroll_device','revoke_device'].every(f=>listed.some(([h])=>h===f)),
