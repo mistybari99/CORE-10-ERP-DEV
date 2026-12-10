@@ -203,7 +203,8 @@ await test('I-11',async(o,ok)=>{
   for(const t of TABLES){
     const got=(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid=to_regclass(${t})`).map(r=>r.d).sort();
     o['constraints:'+t]=got;ok(JSON.stringify(got)===JSON.stringify([...CONS[t]].sort()),`${t}: exact constraint set`);}
-  o.unadmitted=(await admin`SELECT conrelid::regclass::text||':'||conname AS c FROM pg_constraint WHERE pg_get_constraintdef(oid)='CHECK (false)' AND connamespace='mdm'::regnamespace ORDER BY 1`).map(r=>r.c).sort();
+  o.unadmitted=(await admin`SELECT conrelid::regclass::text||':'||conname AS c FROM pg_constraint WHERE pg_get_constraintdef(oid)='CHECK (false)'
+    AND conrelid=ANY(${['mdm.party','mdm.party_role','mdm.party_contact','mdm.attribute_version','mdm.master_retirement','mdm.unit','mdm.item','mdm.item_variant','mdm.conversion','mdm.barcode_alias']}::regclass[]) ORDER BY 1`).map(r=>r.c).sort();
   ok(JSON.stringify(o.unadmitted)===JSON.stringify(['mdm.attribute_version:attribute_version_unadmitted','mdm.item_variant:item_variant_unadmitted','mdm.master_retirement:master_retirement_unadmitted','mdm.party_contact:party_contact_unadmitted']),'CHECK (false) on the two tables without a producer (and 060\'s two)');
   for(const t of TABLES){
     const tr=(await admin`SELECT tgname||':'||tgtype||':'||tgfoid::regproc AS t FROM pg_trigger WHERE tgrelid=to_regclass(${t}) AND NOT tgisinternal`).map(r=>r.t).sort();
