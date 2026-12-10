@@ -472,3 +472,74 @@ Disclosed, not hidden:
 
 Evidence: `tests/b02-evidence-verification-postgres.mjs` (receipt gate `evidence_verification_postgres`, exact) and
 `tests/b02-profile-activation-postgres.mjs` (receipt gate `profile_activation_postgres`, re-pinned for the 049 hold text and B-15).
+
+## 13. Release record: Protected DEV 039-057 and Worker 3a9e34b6 (2026-12-09/10)
+
+Authority: the Owner approved the release on 2026-12-09 at 19:45 and approved the plan at 22:08 (Asia/Dhaka). The plan: two atomic batches, 039-048 and then 049-057, with a read-back after each; the deploy right after; a smoke test; a Worker rollback on failure. Limits: DEMO data only, no new users, no change to Owner permissions, no production, money, extra credentials, schedules, real root or held branches. Standing Decision C10-OWNER-STANDING-2026-12-08-70361b8e188f. Executed by the sole writer, CLAUDE-B02-LEAD-01. MC04 ruled release closure VERIFIED on 2026-12-10, after two earlier readbacks (see Verification below). Times below with a Z are UTC.
+
+Targets: Supabase `oveezwznpqmdehufupbf`; Worker `core10-erp-dev-owner-preview`. Canonical commit `429974c113bc53d12cad74470d4d34135426f141` (merge of PR #42); exact-head CI run 48417919688, success.
+
+**Database** (`protected-dev-db-apply.yml`)
+- Before: ledger 38/38 equal to the repo, DEMO data only, `auth.users` 8.
+- Four failed attempts, each stopped before any SQL was sent; the ledger read 38/38 after each:
+  - runs 48421150460, 48425416026 and 48428505774: the pooler refused the password;
+  - run 48429498307: the secret was empty.
+  The Owner then re-entered the GitHub secret (the Owner did not say whether the password was also reset). No password was shared in chat.
+  The logs show the refusal (or the empty secret) and no SQL; the ledger 38/38 after each was the Lead's read-only check.
+- Disclosed (header of `protected-dev-db-apply.yml`): the batches used TLS with SCRAM, but the pooler's certificate is not verified against the Supabase CA. This differs from the runtime role's `verify-full` in section 3.
+- Batch 039-048: run 48430053637, success. Rendered sha256 `19b9b894…2246220` (561989 bytes, equals the pin). The log shows one transaction, "BATCH COMMITTED", and ledger 48.
+- Batch 049-057: run 48430281683, success. Rendered sha256 `dcaa3427…89387c3` (700840 bytes, equals the pin). The log shows "BATCH COMMITTED" and ledger 57.
+- Read-back after each batch, run read-only by the Lead and recorded in the release checkpoint (not in the Actions logs):
+  - the ledger listing sha256 equals `migrations/` at 429974c;
+  - no unsafe c10 role attributes, and the temporary definer grant was revoked;
+  - `auth.users` is still 8;
+  - forced RLS is on every table.
+  The catalog fingerprint (`deploy/supabase/fingerprint.sql`, 11 parts) equals the local rehearsal at 057.
+
+**Worker** (`protected-dev-worker-deploy.yml`, action `deploy`)
+- Run 48430514278, success. Bundle sha256 `03e03d1f…6b5c`; the dry-run and uploaded bundles are byte-identical (`cmp` in the log).
+- Rollback point printed before the deploy: deployment `419b17d3`, version `d8028161-236b-46c0-b76f-0abf5e8caee6`.
+- New version `3a9e34b6-84ad-44ca-ae29-0d601f5ec556`. Run 48456130270 later read it as the active deployment `37fa28bf-9732-4c27-aff5-3194d8c2ad8b`, at 100%.
+
+**Version previews** (MC04 verification 2026-12-10 §5, fixed by PR #45)
+- Finding: the Worker's subdomain setting had `previews_enabled=true`, although `wrangler.jsonc` sets `preview_urls:false`. An anonymous request to the 3a9e34b6 version preview host reached the app; it returned 200 for `/` and an unauthenticated session JSON. The main host stayed behind Access.
+- Cause: not established. The deploy path requested `false`; the value changed outside a deploy, or the request was not honoured. Run 48456130270 also reads `has_preview: true` in the active version's metadata.
+- Fix, settings only, with no new version and no rollback: the `preview-off` action of the same workflow. Run 48456130270 (job 148844553802) showed:
+  - `{"enabled":true,"previews_enabled":true}` before;
+  - `{"enabled":true,"previews_enabled":false}` read back after;
+  - active deployment 37fa28bf / version 3a9e34b6 at 100%, unchanged.
+- The same guard now runs at the end of every `deploy` (PR #45, merge `db982330`; CI 48453906896 on the reviewed head 05c712e, the same tree). No `deploy` run has executed it yet; `preview-off` has. It sets previews off, reads the setting back, and fails unless the preview host answers 404 and `/`, `/api/approval-settings` and `/assets/` on the main host answer 302 to the Access login.
+- Anonymous checks with no credentials:
+  - the GitHub runner (run 48456130270);
+  - the Lead's container at 02:24Z and again at 02:35:40-43Z: preview hosts `3a9e34b6-` and `d8028161-` returned 404; the three main-host paths returned 302 to Access.
+- Residual risk: a dashboard change between deploys is not guarded; the next deploy or `preview-off` resets it.
+
+**Smoke and language modes**
+- Access: without a session, `/`, `/api/approval-settings` and `/assets/` all answer 302 to the Access login.
+- The Owner checked on a phone, through Access. Two DEMO workspaces showed, with their Approval Settings and held states. No write was attempted on the hosted database.
+- Language modes, all checked by the Owner live on a phone (separate from the CI language-profile tests):
+
+  | Mode | Result | When |
+  |---|---|---|
+  | Eng-Bng | OK | after the deploy |
+  | বাংলা | OK | 2026-12-10 |
+  | English | OK | 2026-12-10 |
+
+- Observation, not a failure: by the Lead's read-only count of `iam.scope_decision`, one viewing session made about 100 `approval_settings.read` scope decisions, more than the 23 seen on 2026-12-09.
+
+**Verification**
+- MC04, 2026-12-10, https://drive.google.com/file/d/1-u9oJyMr0HszYkinmUOweBhrA_zH8jUxho_swwsfW-s/view:
+  - database release 001-057: VERIFIED;
+  - Worker deploy: VERIFIED;
+  - overall: NOT_VERIFIED, because of version previews.
+- MC04 readback, 2026-12-10: preview configuration VERIFIED (fixed); runner anonymous evidence VERIFIED; B03 admission VERIFIED. The MC04 retest from its own environment could not resolve DNS. The runner run 48456130270 and the Lead's own retest were offered instead.
+- MC04 release closure, 2026-12-10, https://docs.google.com/document/d/1QuD3reZB4nXKKObbREIyYI4G9ia4KLKDtK4WCcGg3yA/edit: **VERIFIED**. MC04's own GET-only Cloudflare readback showed `previews_enabled=false`, deployment 37fa28bf and version 3a9e34b6 at 100%, unchanged. MC04 accepted the runner evidence, the Lead's retest (performed by the author, not a third-party probe) and the Owner's language results as Owner smoke evidence. The unknown cause remains a documented nonblocking carry. B03 slice 058 may start in the admitted isolated synthetic scope. C020 is CLOSED; C012 remains DEFERRED_WITH_REASON.
+
+**Not changed:** users, Owner permissions, Cloudflare Access, Hyperdrive, Worker secrets, production, money, schedules, real root/keys/witness, IMG and held branches. The Lead rotated no credential.
+
+**Records:**
+- release checkpoint https://docs.google.com/document/d/1VHd3AYGPsE65KUH1Apu2mi-URa73MeE74RBrIqy7Gdg/edit
+- preview fix https://docs.google.com/document/d/1_2r4ezDCnd7JaAnG2PbmT6iNfbUlu6mGhKaSd23_K64/edit
+- closure evidence https://docs.google.com/document/d/1caZo9-t6UPLnmoNm20tOOCcyBTDvPeQXsvP95Tux80w/edit
+- language result https://docs.google.com/document/d/1a-hZFrc09ntmmj6p7XQha_JICAAvOojIjQxSYz-_rO0/edit
+- MC04 release closure https://docs.google.com/document/d/1QuD3reZB4nXKKObbREIyYI4G9ia4KLKDtK4WCcGg3yA/edit
