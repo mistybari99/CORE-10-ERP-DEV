@@ -3810,15 +3810,19 @@
             ]
           },
           "22": {
-            "outcome": "PROVEN for slices 058-064 (exact-head CI per slice, slices list); exit head PENDING (its exact-head CI is recorded in the exit receipt after the combined MC04 verification)",
+            "outcome": "PENDING: the slice suites of 058-064 pass with exact-head CI per slice (package_gate.exit.slices); the exit suite tests/b03-exit-postgres.mjs (X-01..X-05) has a local PG17 full-suite run only (scoped_proofs.evidence_manifest); its exact-head CI is EXIT_HEAD_CI (open_exit_blockers).",
             "evidence": [
-              "governance/B03.json#package_gate.exit.slices"
-            ]
+              "governance/B03.json#package_gate.exit.slices",
+              "governance/B03.json#package_gate.exit.scoped_proofs.evidence_manifest",
+              "governance/B03.json#package_gate.exit.open_exit_blockers.EXIT_HEAD_CI"
+            ],
+            "re_entry": "Exit-head CI success on the final exit head (tests/postgres.py runs every B03 suite and tools/b02_gates.py validates b03_slices_postgres)."
           },
           "23": {
-            "outcome": "PROVEN_SCOPED: residuals_disclosed and open_parts",
+            "outcome": "PROVEN_SCOPED (documentation clause): each known limitation is written as issue, hold and re-entry with its owner (residuals_disclosed; open_parts of each EG; held_reentry); severity is not graded separately; presence checked by tests/test_b03_exit_record.py test_17.",
             "evidence": [
-              "governance/B03.json#package_gate.exit.residuals_disclosed"
+              "governance/B03.json#package_gate.exit.residuals_disclosed",
+              "governance/B03.json#package_gate.exit.held_reentry"
             ]
           },
           "24": {
@@ -5883,7 +5887,7 @@
           }
         },
         "C009_C016_C018": {
-          "method": "C009: the 25 rows of 12_DEFINITION_OF_DONE_REGISTER.csv joined with package_gate.exit.outcome_matrix.dod (state PASS = PROVEN / PROVEN_SCOPED with a named test and registered receipt key; HELD / BLOCKED as written there; no N/A claimed). C016: the B03 denominator counted three ways (04 DAG, routing CSV, 06 rows) and compared set by set. C018: the owner-readable Bengali exit packet on Drive, written by the Lead.",
+          "method": "C009: the 25 rows of 12_DEFINITION_OF_DONE_REGISTER.csv joined with package_gate.exit.outcome_matrix.dod (state PASS = PROVEN / PROVEN_SCOPED with a named test and registered receipt key, or, for the documentation clause 23 only, named governance sections whose presence tests/test_b03_exit_record.py checks; PENDING / HELD / BLOCKED as written there; no N/A claimed). C016: the B03 denominator counted three ways (04 DAG, routing CSV, 06 rows) and compared set by set. C018: the owner-readable Bengali exit packet on Drive, written by the Lead.",
           "sources": [
             {
               "file": "master/engineering/12_DEFINITION_OF_DONE_REGISTER.csv",
@@ -6235,11 +6239,14 @@
               "required_future_evidence": "Automated test report tied to exact build/commit/environment",
               "applies_to_b03": true,
               "why": "applies: 06 dod_clause_ids 1-25 on all 16 B03 commands; 07e32r_dod \"All 25 clauses remain applicable unless reviewed specific N/A\"",
-              "state": "PASS",
-              "outcome": "PROVEN for slices 058-064 (exact-head CI per slice, slices list); exit head PENDING (its exact-head CI is recorded in the exit receipt after the combined MC04 verification)",
+              "state": "PENDING",
+              "outcome": "PENDING: the slice suites of 058-064 pass with exact-head CI per slice (package_gate.exit.slices); the exit suite tests/b03-exit-postgres.mjs (X-01..X-05) has a local PG17 full-suite run only (scoped_proofs.evidence_manifest); its exact-head CI is EXIT_HEAD_CI (open_exit_blockers).",
               "evidence": [
-                "governance/B03.json#package_gate.exit.slices"
+                "governance/B03.json#package_gate.exit.slices",
+                "governance/B03.json#package_gate.exit.scoped_proofs.evidence_manifest",
+                "governance/B03.json#package_gate.exit.open_exit_blockers.EXIT_HEAD_CI"
               ],
+              "re_entry": "Exit-head CI success on the final exit head (tests/postgres.py runs every B03 suite and tools/b02_gates.py validates b03_slices_postgres).",
               "source_status": "FUTURE_ACCEPTANCE_NOT_CERTIFIED"
             },
             {
@@ -6249,9 +6256,10 @@
               "applies_to_b03": true,
               "why": "applies: 06 dod_clause_ids 1-25 on all 16 B03 commands; 07e32r_dod \"All 25 clauses remain applicable unless reviewed specific N/A\"",
               "state": "PASS",
-              "outcome": "PROVEN_SCOPED: residuals_disclosed and open_parts",
+              "outcome": "PROVEN_SCOPED (documentation clause): each known limitation is written as issue, hold and re-entry with its owner (residuals_disclosed; open_parts of each EG; held_reentry); severity is not graded separately; presence checked by tests/test_b03_exit_record.py test_17.",
               "evidence": [
-                "governance/B03.json#package_gate.exit.residuals_disclosed"
+                "governance/B03.json#package_gate.exit.residuals_disclosed",
+                "governance/B03.json#package_gate.exit.held_reentry"
               ],
               "source_status": "FUTURE_ACCEPTANCE_NOT_CERTIFIED"
             },
@@ -6291,8 +6299,8 @@
             "applicable": 25,
             "by_state": {
               "HELD": 9,
-              "PASS": 15,
-              "PENDING": 1
+              "PASS": 14,
+              "PENDING": 2
             },
             "N/A": 0,
             "source_status_all": [
@@ -9747,7 +9755,7 @@
           ]
         },
         "no_loss_trace": {
-          "method": "EN-01..75 from ERP-BI-01 (lines \"- **EN-nn · title**\"), X1..X16 from ERP-SS-01 (headers \"## Xn · name\"), NE-01..21 from CP0013 02_ENGINE_AND_ITEM_RECONCILIATION.json root_bindings (each NE under its root; B03 targets = exact_candidate_targets with package B03, source-derived), 612 Item rows from BLC02F 05_ITEM_SOURCE_SEMANTICS.json (a row is B03-affected when its group's build_packages contain B03, source-derived). No master source maps EN or X to packages: the EN / X B03 mapping is a LEAD MAPPING (by the native B03 capability the engine text names), open to review. Every ID is retained, affected or not; no engine or shared service is claimed implemented (engine_implemented / service_implemented false).",
+          "method": "EN-01..75 from ERP-BI-01 (lines \"- **EN-nn · title**\"), X1..X16 from ERP-SS-01 (headers \"## Xn · name\"), NE-01..21 from CP0013 02_ENGINE_AND_ITEM_RECONCILIATION.json root_bindings (each NE under its root; B03 targets = exact_candidate_targets with package B03, source-derived), 612 Item rows from BLC02F 05_ITEM_SOURCE_SEMANTICS.json (a row is B03-affected when its group's build_packages contain B03, source-derived). No master source maps EN or X to packages: the EN / X B03 mapping is a LEAD MAPPING (by the native B03 capability the engine text names), open to review. Every ID is retained, affected or not (the 612 Item rows as item_rows_b03 plus item_rows_not_b03); no engine or shared service is claimed implemented (engine_implemented / service_implemented false).",
           "sources": [
             {
               "file": "master/integration/BLC02F/sources/claude/ERP-BI-01_Build-Instructions-All-Engines_v1_0.md",
@@ -13924,6 +13932,1263 @@
               "cp0017_disposition": null
             }
           ],
+          "item_rows_not_b03": [
+            {
+              "id": "B-09.01",
+              "group": "serial-lot",
+              "b03_affected": false
+            },
+            {
+              "id": "B-09.02",
+              "group": "serial-lot",
+              "b03_affected": false
+            },
+            {
+              "id": "B-09.03",
+              "group": "serial-lot",
+              "b03_affected": false
+            },
+            {
+              "id": "B-09.04",
+              "group": "serial-lot",
+              "b03_affected": false
+            },
+            {
+              "id": "B-09.05",
+              "group": "serial-lot",
+              "b03_affected": false
+            },
+            {
+              "id": "B-09.06",
+              "group": "serial-lot",
+              "b03_affected": false
+            },
+            {
+              "id": "C-09.01",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "C-09.02",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "C-09.03",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "C-09.04",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "C-09.05",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "C-09.06",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "C-09.07",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "D-03.04",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "E-01.01",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "E-01.02",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "E-01.03",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "E-01.04",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "E-01.05",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "F-01.01",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-01.02",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-01.03",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-01.04",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-01.05",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-01.06",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-01.07",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-01.08",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "F-02.01",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-02.02",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-02.03",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-02.04",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-02.05",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-02.06",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-02.07",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-03.01",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-03.02",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-03.03",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-03.04",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-03.05",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-04.01",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-04.02",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-04.03",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-04.04",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-04.05",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-05.01",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-05.02",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-05.03",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-05.04",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-05.05",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-05.06",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-06.01",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-06.02",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-06.03",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-06.04",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-06.05",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-07.01",
+              "group": "asset-service",
+              "b03_affected": false
+            },
+            {
+              "id": "F-07.02",
+              "group": "asset-service",
+              "b03_affected": false
+            },
+            {
+              "id": "F-07.03",
+              "group": "asset-service",
+              "b03_affected": false
+            },
+            {
+              "id": "F-07.04",
+              "group": "asset-service",
+              "b03_affected": false
+            },
+            {
+              "id": "F-07.05",
+              "group": "asset-service",
+              "b03_affected": false
+            },
+            {
+              "id": "F-07.06",
+              "group": "asset-service",
+              "b03_affected": false
+            },
+            {
+              "id": "F-09.01",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-09.02",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-09.03",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-09.04",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-09.05",
+              "group": "native-stock-and-trade",
+              "b03_affected": false
+            },
+            {
+              "id": "F-10.01",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-10.02",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-10.03",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-10.04",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "F-10.05",
+              "group": "finance-and-cost",
+              "b03_affected": false
+            },
+            {
+              "id": "G-01.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-01.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-01.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-01.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-01.05",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-02.01",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-02.02",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-02.03",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-02.04",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-02.05",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-02.06",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-03.01",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-03.02",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-03.03",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-03.04",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-03.05",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-03.06",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-03.07",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "G-04.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-04.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-04.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-04.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-04.05",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-05.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-05.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-05.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-05.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-06.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-06.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-06.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-06.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-06.05",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-07.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-07.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-07.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-07.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-07.05",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-08.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-08.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-08.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-08.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-08.05",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-09.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-09.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-09.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-09.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-10.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-10.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-10.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-10.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-10.05",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-11.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-11.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-11.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-11.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-12.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-12.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-12.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-12.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-13.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-13.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-13.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-13.04",
+              "group": "simulation-only",
+              "b03_affected": false
+            },
+            {
+              "id": "G-14.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-14.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-14.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-14.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-14.05",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-15.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-15.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-15.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-15.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-16.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-16.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-16.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-16.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-17.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-17.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-17.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-17.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-18.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-18.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-18.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "G-18.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "H-01.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "H-01.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "H-01.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "H-01.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "H-01.05",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "H-01.06",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "H-01.07",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "H-01.08",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "H-02.01",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-02.02",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-02.03",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-02.04",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-02.05",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-03.01",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-03.02",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-03.03",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-03.04",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-03.05",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-04.01",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-04.02",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-04.03",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-04.04",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-04.05",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-04.06",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-04.07",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-05.01",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-05.02",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-05.03",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-05.04",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-05.05",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-05.06",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-06.01",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-06.02",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-06.03",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-06.04",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-06.05",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-06.06",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-07.01",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-07.02",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-07.03",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-07.04",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-07.05",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-07.06",
+              "group": "advisory-model",
+              "b03_affected": false
+            },
+            {
+              "id": "H-08.01",
+              "group": "simulation-only",
+              "b03_affected": false
+            },
+            {
+              "id": "H-08.02",
+              "group": "simulation-only",
+              "b03_affected": false
+            },
+            {
+              "id": "H-08.03",
+              "group": "simulation-only",
+              "b03_affected": false
+            },
+            {
+              "id": "H-08.04",
+              "group": "simulation-only",
+              "b03_affected": false
+            },
+            {
+              "id": "H-08.05",
+              "group": "simulation-only",
+              "b03_affected": false
+            },
+            {
+              "id": "H-08.06",
+              "group": "simulation-only",
+              "b03_affected": false
+            },
+            {
+              "id": "I-01.01",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-01.02",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-01.03",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-01.04",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-02.01",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-02.02",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-02.03",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-02.04",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-02.05",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-02.06",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-03.01",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-03.02",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-03.03",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-03.04",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-03.05",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-03.06",
+              "group": "authority-and-boundary",
+              "b03_affected": false
+            },
+            {
+              "id": "I-04.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "I-04.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "I-04.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "I-04.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "I-04.05",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "I-04.06",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "I-04.07",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "I-06.01",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "I-06.02",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "I-06.03",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "I-06.04",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "I-06.05",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "I-06.06",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "I-06.07",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "I-07.01",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "I-07.02",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "I-07.03",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "I-07.04",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "I-07.05",
+              "group": "collective-privacy",
+              "b03_affected": false
+            },
+            {
+              "id": "X-01.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "X-01.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "X-01.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "X-01.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "X-02.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "X-02.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "X-02.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "X-02.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "X-07.01",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "X-07.02",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "X-07.03",
+              "group": "private-analytics",
+              "b03_affected": false
+            },
+            {
+              "id": "X-07.04",
+              "group": "private-analytics",
+              "b03_affected": false
+            }
+          ],
           "summary": {
             "EN": 75,
             "EN_b03_affected_lead_mapping": [
@@ -16753,7 +18018,7 @@
           "gate_only_note": "These FE rows do not name B03 as parent or child; they touch B03 only through their gate timing (\"before B03 admission\"), so they are listed here and not in rows."
         },
         "evidence_manifest": {
-          "method": "Each B03 suite file hashed at HEAD. Per-case PASS / NOT_RUN from the receipt section b03_slices_postgres (b03_<slice>_cases, b03_<slice>_not_run, b03_exit_restore) of one PG17 full-suite run of tests/postgres.py at b5271a2, whose suite and migration bytes equal this head. Two independent checks hold that receipt: (1) tests/postgres.py asserts while running that each suite returned pass, that every case is PASS or NOT_RUN, that every NOT_RUN names a re-entry, and the b03_exit restore (row counts equal, committed receipts / slots / bindings / consumption 0/0/0/0); (2) tools/b02_gates.py validates the receipt key b03_slices_postgres strictly and fail-closed (exact key set, every suite pass, the case maps pinned, NOT_RUN keys equal to the not_run lists with non-empty re-entries, restricted-restore shape, 0 unvalidated FKs, committed 0/0/0/0); the receipt of that run validates. Slice reviewed heads and exact-head CI runs from package_gate.exit.slices. The exit-head CI is PENDING (EXIT_HEAD_CI open; recorded in the exit receipt).",
+          "method": "Each B03 suite file hashed at HEAD. Per-case PASS / NOT_RUN from the receipt section b03_slices_postgres (b03_<slice>_cases, b03_<slice>_not_run, b03_exit_restore) of one PG17 full-suite run of tests/postgres.py at b5271a2, whose suite and migration bytes equal this head (the shared harness tests/lib-b03.mjs and tests/postgres.py hashed in harness). Two checks hold that receipt (the second re-checks the key set, case maps, not_run lists and restore shape independently; it re-reads the pass and 0/0/0/0 values the first writes): (1) tests/postgres.py asserts while running that each suite returned pass, that every case is PASS or NOT_RUN, that every NOT_RUN names a re-entry, and the b03_exit restore (row counts equal, committed receipts / slots / bindings / consumption 0/0/0/0); (2) tools/b02_gates.py validates the receipt key b03_slices_postgres strictly and fail-closed (exact key set, every suite pass, the case maps pinned, NOT_RUN keys equal to the not_run lists with non-empty re-entries, restricted-restore shape, 0 unvalidated FKs, committed 0/0/0/0); the receipt of that run validates. Slice reviewed heads and exact-head CI runs from package_gate.exit.slices. The exit-head CI is PENDING (EXIT_HEAD_CI open; recorded in the exit receipt).",
           "sources": [
             {
               "file": "tests/postgres.py output (local full run)",
@@ -17043,6 +18308,16 @@
               }
             }
           ],
+          "harness": [
+            {
+              "file": "tests/lib-b03.mjs",
+              "sha256": "c1c27b412301dba48322ee6405565e824ff70d875ec6a6f7f0ada8d10b2e1577"
+            },
+            {
+              "file": "tests/postgres.py",
+              "sha256": "ace74fc3c3febc2ae1356c1761505cdafeda45fd0645c066b004c2802263401f"
+            }
+          ],
           "b03_exit_restore": {
             "owner_acl_policy_census_equal": true,
             "row_census_equal": true,
@@ -17148,7 +18423,7 @@
               "exit_record_round_2": "final independent review (two-round cap): MUST-1 (scoped proofs due at this exit) recorded as open_exit_blockers; hardening e571cd2 and record v4 b5271a2; not reviewed a third time"
             },
             {
-              "scoped_proofs": "independent non-author review of the scoped-proofs PR (rounds recorded in that PR); exact-head CI before merge"
+              "scoped_proofs": "independent non-author review of the scoped-proofs PR: round 1 APPROVE-WITH-FIXES (fixed in 129cffe, d8f88cb, 6d553e9); round 2 (final, two-round cap) APPROVE-WITH-FIXES, no MUST; its two SHOULDs and the NITs fixed after it and not reviewed a third time (disclosed); exact-head CI before merge"
             }
           ],
           "exit_head_ci": "PENDING",
