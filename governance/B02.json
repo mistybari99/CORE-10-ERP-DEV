@@ -3899,7 +3899,8 @@
         "058": "S1",
         "059": "S1R",
         "060": "S2",
-        "061": "S3a"
+        "061": "S3a",
+        "062": "S3b"
       },
       "handover": {
         "pol.require_native_request": {
