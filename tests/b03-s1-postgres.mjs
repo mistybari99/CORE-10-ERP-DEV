@@ -230,9 +230,9 @@ await test('S1-13',async(o,ok)=>{
   o.k5=await admin`SELECT action_key,work_class,handlers,handler_migration FROM sas.action_work_class WHERE action_key IN ('OpenEvidenceIntent','RegisterEvidenceArtifact')`;
   ok(o.k1.length===2&&o.k1[0].state==='SUPPORTED'&&o.k1[1].state==='HELD'&&o.k1.every(r=>r.handler_migration==='058'&&!r.first_owner_default),'K-1 rows');
   ok(o.k5.length===1&&o.k5[0].work_class==='OPTIONAL','K-5 OpenEvidenceIntent OPTIONAL only');
-  // the B02 suites count only handler_migration < '058'; this pins every row 058 and later adds (no stray registry row)
-  o.k1_from_058=(await admin`SELECT action_key||':'||state AS r FROM iam.grantable_action WHERE handler_migration>='058' ORDER BY 1`).map(r=>r.r);
-  o.k5_from_058=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration>='058' ORDER BY 1`).map(r=>r.r);
+  // the B02 suites count only handler_migration < '058'; this pins every row 058 adds (no stray registry row); each later slice pins its own
+  o.k1_from_058=(await admin`SELECT action_key||':'||state AS r FROM iam.grantable_action WHERE handler_migration='058' ORDER BY 1`).map(r=>r.r);
+  o.k5_from_058=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration='058' ORDER BY 1`).map(r=>r.r);
   ok(JSON.stringify(o.k1_from_058)==='["OpenEvidenceIntent:SUPPORTED","RegisterEvidenceArtifact:HELD"]','K-1 rows from 058: exactly these two');
   ok(JSON.stringify(o.k5_from_058)==='["OpenEvidenceIntent:OPTIONAL"]','K-5 rows from 058: exactly this one');
 });
