@@ -8,6 +8,8 @@ Run: python3 -m unittest deploy/release_tooling_test.py   (from the repository r
 2. protected-dev-worker-deploy.yml: manual dispatch only, the one Worker, the GitHub Environment protected-dev-worker, the exact gate
    (canonical head with exact-head b01 CI success) before any build or token, no failure tolerance, the token only in the last step of
    each job, the rollback point printed before deploying, a rollback without force to a recorded version id.
+   MC04 2026-12-10: version previews stay off - every deploy and the settings-only preview-off action set the subdomain to
+   enabled=true, previews_enabled=false, read it back, and prove it from outside (preview host 4xx, main host to the Access login).
 3. protected-dev-db-apply.yml (Owner 2026-12-10: the batches are too large for one connector call, so they run from GitHub with the
    database password as the environment secret SUPABASE_DB_PASSWORD): manual dispatch only, the same environment and exact gate, the
    batch rendered from the dispatched commit and refused unless it is byte-identical to the pinned unit, applied as one simple-query
@@ -128,6 +130,37 @@ ROLLBACK_GATE = """      - name: Check dispatch and version id
           test "$RUNNER_ENVIRONMENT" = github-hosted
           [[ "$VERSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
 """
+PREVIEW_OFF_GATE = """      - name: Check dispatch
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/ccr-8b686ba2-vitt45
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+"""
+PREVIEW_GUARD = r"""          # Version previews off (MC04 2026-12-10): set it, read it back, then prove it from outside with no credentials.
+          subdomain="$(curl --fail-with-body -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data '{"enabled":true,"previews_enabled":false}' "$api/subdomain" | jq -c '.result | {enabled, previews_enabled}')"
+          printf 'Subdomain set: %s\n' "$subdomain"
+          subdomain="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/subdomain" | jq -c '.result | {enabled, previews_enabled}')"
+          printf 'Subdomain read back: %s\n' "$subdomain"
+          test "$subdomain" = '{"enabled":true,"previews_enabled":false}'
+          active="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments" \
+            | jq -r '.result.deployments[0] | if (.versions | length) == 1 and .versions[0].percentage == 100 then .versions[0].version_id else error("not one version at 100%") end')"
+          printf 'Active version %s; its metadata: %s\n' "$active" "$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/versions/$active" | jq -c '.result.metadata | {has_preview, created_on}')"
+          preview="https://${active:0:8}-core10-erp-dev-owner-preview.mistybari99.workers.dev/"
+          for attempt in $(seq 1 24); do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$preview")"
+            if [[ "$code" =~ ^4 ]]; then break; fi
+            sleep 5
+          done
+          printf 'Anonymous GET %s -> %s (attempt %s)\n' "$preview" "$code" "$attempt"
+          [[ "$code" =~ ^4 ]]
+          for path in / /api/approval-settings /assets/; do
+            got="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "https://core10-erp-dev-owner-preview.mistybari99.workers.dev$path")"
+            printf 'Anonymous GET main host %s -> %s\n' "$path" "$got"
+            [[ "$got" == '302 https://weathered-sound-05dd.cloudflareaccess.com/cdn-cgi/access/login/core10-erp-dev-owner-preview.mistybari99.workers.dev?'* ]]
+          done
+"""
 API = 'api=https://api.cloudflare.com/client/v4/accounts/382a468cf1bde26b7b3c480acc409732/workers/scripts/core10-erp-dev-owner-preview'
 
 class DeployWorkflow(unittest.TestCase):
@@ -152,11 +185,12 @@ class DeployWorkflow(unittest.TestCase):
 
     def test_jobs_and_environment(self):
         # review 2026-12-09 M1: both jobs run in the GitHub Environment whose secret only the canonical branch can read
-        self.assertEqual(sorted(self.jobs), ['deploy', 'rollback'])
-        for job, cond in (('deploy', "inputs.action == 'deploy'"), ('rollback', "inputs.action == 'rollback'")):
+        self.assertEqual(sorted(self.jobs), ['deploy', 'preview-off', 'rollback'])
+        for job, cond in (('deploy', "inputs.action == 'deploy'"), ('rollback', "inputs.action == 'rollback'"),
+                          ('preview-off', "inputs.action == 'preview-off'")):
             self.assertEqual(re.findall(r'^    (\w[\w-]*):', self.jobs[job], re.M), ['if', 'runs-on', 'environment', 'timeout-minutes', 'steps'], job)
             self.assertIn(f'    if: {cond}\n    runs-on: ubuntu-24.04\n    environment: protected-dev-worker\n', self.jobs[job])
-        self.assertEqual(self.code.count('environment:'), 2)
+        self.assertEqual(self.code.count('environment:'), 3)
 
     def test_no_failure_tolerance(self):
         for word in ('continue-on-error', 'always()', 'failure()', 'cancelled()', '|| true', 'set +e', '|| :'):
@@ -174,6 +208,9 @@ class DeployWorkflow(unittest.TestCase):
                          'Install pinned CI toolchain', 'Build exactly as the b01.yml dry run (no credentials)', 'Deploy core10-erp-dev-owner-preview'])
         self.assertEqual(rollback[0], ROLLBACK_GATE)
         self.assertEqual([s.split('\n')[0][14:] for s in rollback], ['Check dispatch and version id', 'Roll back core10-erp-dev-owner-preview'])
+        self.assertEqual(self.steps('preview-off')[0], PREVIEW_OFF_GATE)
+        self.assertEqual([s.split('\n')[0][14:] for s in self.steps('preview-off')],
+                         ['Check dispatch', 'Turn version previews off for core10-erp-dev-owner-preview (settings only; the active version is kept)'])
         self.assertIn('        with:\n          ref: ${{ inputs.commit }}\n          persist-credentials: false\n', deploy[1])
         self.assertIn('uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683\n', deploy[1])
         self.assertEqual(len(re.findall(r'uses:', self.code)), 1)
@@ -184,11 +221,18 @@ class DeployWorkflow(unittest.TestCase):
         # review 2026-12-09 S3: every wrangler invocation, in any spelling, is one of exactly these two lines
         self.assertEqual([l.strip() for l in self.code.splitlines() if re.search(r'\bwrangler\b', l)],
                          ['npx wrangler deploy --dry-run --outdir dist', 'npx wrangler deploy --name core10-erp-dev-owner-preview --outdir deployed'])
-        self.assertEqual([l.strip() for l in self.code.splitlines() if l.strip().startswith('api=')], [API, API])
+        self.assertEqual([l.strip() for l in self.code.splitlines() if l.strip().startswith('api=')], [API, API, API])
         curls = [l for l in re.sub(r'\\\n\s*', ' ', self.code).splitlines() if re.search(r'\bcurl\b', l)]
-        self.assertEqual(len(curls), 3)   # deploy: read active deployment; rollback: read, then the one POST
-        for l in curls:   # the only URL any curl reaches is this Worker's deployments endpoint
-            self.assertEqual(re.findall(r'"\$api[^"]*"', l), ['"$api/deployments"'], l); self.assertNotIn('http', l)
+        # MC04 2026-12-10: a token-bearing curl reaches only this Worker's deployments, subdomain and active-version endpoints;
+        # a curl without the token reaches only the version-preview host or the main host (the outside checks)
+        api_urls = {'"$api/deployments"', '"$api/subdomain"', '"$api/versions/$active"'}
+        for l in curls:
+            if 'CLOUDFLARE_API_TOKEN' in l:
+                urls = re.findall(r'"\$api[^"]*"', l); self.assertEqual(len(urls), 1, l); self.assertIn(urls[0], api_urls, l)
+                self.assertNotRegex(l, r'https?://', l)
+            else:
+                self.assertRegex(l, r'="\$\(curl -sS -o /dev/null -w \'[^\']+\' --max-time 20 "(\$preview|https://core10-erp-dev-owner-preview\.mistybari99\.workers\.dev\$path)"\)"$', l)
+        self.assertEqual(len(curls), 3 + 2 * 6 + 4)   # before: 3; the guard twice; preview-off: 4 reads around it
         self.assertNotRegex(self.code, r'force')
 
     def test_deploy_keeps_dashboard_settings(self):
@@ -198,8 +242,8 @@ class DeployWorkflow(unittest.TestCase):
 
     def test_token_only_where_needed(self):
         # review 2026-12-09 N6: the bare word 'secrets' appears exactly twice, each time as the token of the last step of a job
-        self.assertEqual(len(re.findall(r'\bsecrets\b', self.code)), 2)
-        self.assertEqual(self.code.count('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}'), 2)
+        self.assertEqual(len(re.findall(r'\bsecrets\b', self.code)), 3)
+        self.assertEqual(self.code.count('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}'), 3)
         for job in self.jobs:
             holders = [s for s in self.steps(job) if 'secrets' in s]
             self.assertEqual(holders, [self.steps(job)[-1]], job)
@@ -224,6 +268,24 @@ class DeployWorkflow(unittest.TestCase):
         build = self.steps('deploy')[3]
         for needle in ('node build-assets.mjs | tee ../../asset-hashes.txt', 'npx wrangler deploy --dry-run --outdir dist', 'sha256sum dist/worker.js'):
             self.assertIn(needle, build)
+
+    def test_previews_stay_off(self):
+        # MC04 Protected DEV release verification 2026-12-10 section 5: wrangler.jsonc preview_urls false was not what Cloudflare held after
+        # deploy 3a9e34b6. Every deploy and the settings-only preview-off action set it, read it back, and prove it from outside.
+        cfg = (root/'deploy/worker/wrangler.jsonc').read_text()
+        self.assertIn('"workers_dev": true,\n  "preview_urls": false,', cfg)
+        self.assertEqual(self.text.count(PREVIEW_GUARD), 2)   # verbatim, comment included, in exactly two places
+        guard = ''.join(l for l in PREVIEW_GUARD.splitlines(True) if not l.lstrip().startswith('#'))   # steps() is built from code lines
+        deploy, off = self.steps('deploy')[-1], self.steps('preview-off')[-1]
+        self.assertEqual(deploy.count(guard), 1); self.assertEqual(off.count(guard), 1)
+        self.assertTrue(deploy.endswith('cmp dist/worker.js deployed/worker.js\n' + guard))   # right after the bundle check, last
+        # preview-off: settings only, the active deployment is printed before and must be the same after; no build, no deploy, no rollback
+        self.assertNotIn('wrangler', self.jobs['preview-off']); self.assertNotIn('uses:', self.jobs['preview-off'])
+        self.assertNotIn('"$api/deployments" -X POST', off); self.assertEqual(off.count('-X POST'), 1)
+        order = ["printf 'Subdomain before: %s", "printf 'Active deployment before: %s", guard, "printf 'Active deployment after: %s",
+                 'test "$after" = "$before"']
+        self.assertEqual([off.index(x) for x in order], sorted(off.index(x) for x in order))
+        self.assertIn("        options: [deploy, rollback, preview-off]\n", self.text)
 
 DB_GATE_NAMES = ['Check dispatch, canonical head and exact-head CI', 'Check out the canonical head', 'Install pinned CI toolchain',
                  'Render the batch and check its pinned digest (no credentials)', 'Apply the batch to Protected DEV in one transaction']
@@ -311,7 +373,7 @@ class DbApplyWorkflow(DeployWorkflow):
 
     # inherited Worker-only checks that do not apply to this workflow
     test_one_worker_one_account = test_deploy_keeps_dashboard_settings = test_token_only_where_needed = None
-    test_rollback_without_force = test_rollback_point_hashes_and_version_printed = None
+    test_rollback_without_force = test_rollback_point_hashes_and_version_printed = test_previews_stay_off = None
 
 if __name__ == '__main__':
     unittest.main()

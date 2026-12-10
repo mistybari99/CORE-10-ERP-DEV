@@ -7,16 +7,21 @@
 # from deploy/worker/wrangler.jsonc, keep_vars; secrets, Access, routes and domains are untouched). It prints the active deployment first (the
 # rollback point). Rollback: one Cloudflare deployments API call, without force, to a recorded previous version id; if any Worker secret has
 # changed since that version, Cloudflare refuses it (code 10220) and nothing changes.
+# Version previews (MC04 Protected DEV release verification 2026-12-10, section 5): wrangler.jsonc says preview_urls: false, yet Cloudflare
+# reported previews_enabled=true after deploy 3a9e34b6 and the version-preview host answered without Access. Every deploy, and the
+# settings-only action preview-off, now sets the Worker subdomain to enabled=true, previews_enabled=false itself, reads it back and fails
+# unless it holds, then proves it from outside with no credentials: the active version's preview host answers 4xx and the main host
+# sends /, /api/approval-settings and /assets/ to the existing Access login. preview-off changes no version, route, domain or Access policy.
 # The database is never touched here. Self-test: deploy/release_tooling_test.py.
 name: Protected DEV Worker deploy
 on:
   workflow_dispatch:
     inputs:
       action:
-        description: deploy (build and deploy the commit) or rollback (return to a recorded previous version id)
+        description: deploy (build and deploy the commit), rollback (return to a recorded previous version id) or preview-off (subdomain settings only)
         required: true
         type: choice
-        options: [deploy, rollback]
+        options: [deploy, rollback, preview-off]
       commit:
         description: deploy only - full SHA of the canonical head, with exact-head b01.yml CI success
         required: false
@@ -96,6 +101,29 @@ jobs:
           printf 'Bundle (uploaded) sha256: %s\n' "$(sha256sum deployed/worker.js | cut -d' ' -f1)"
           printf 'Asset hashes:\n'; cat ../../asset-hashes.txt
           cmp dist/worker.js deployed/worker.js
+          # Version previews off (MC04 2026-12-10): set it, read it back, then prove it from outside with no credentials.
+          subdomain="$(curl --fail-with-body -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data '{"enabled":true,"previews_enabled":false}' "$api/subdomain" | jq -c '.result | {enabled, previews_enabled}')"
+          printf 'Subdomain set: %s\n' "$subdomain"
+          subdomain="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/subdomain" | jq -c '.result | {enabled, previews_enabled}')"
+          printf 'Subdomain read back: %s\n' "$subdomain"
+          test "$subdomain" = '{"enabled":true,"previews_enabled":false}'
+          active="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments" \
+            | jq -r '.result.deployments[0] | if (.versions | length) == 1 and .versions[0].percentage == 100 then .versions[0].version_id else error("not one version at 100%") end')"
+          printf 'Active version %s; its metadata: %s\n' "$active" "$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/versions/$active" | jq -c '.result.metadata | {has_preview, created_on}')"
+          preview="https://${active:0:8}-core10-erp-dev-owner-preview.mistybari99.workers.dev/"
+          for attempt in $(seq 1 24); do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$preview")"
+            if [[ "$code" =~ ^4 ]]; then break; fi
+            sleep 5
+          done
+          printf 'Anonymous GET %s -> %s (attempt %s)\n' "$preview" "$code" "$attempt"
+          [[ "$code" =~ ^4 ]]
+          for path in / /api/approval-settings /assets/; do
+            got="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "https://core10-erp-dev-owner-preview.mistybari99.workers.dev$path")"
+            printf 'Anonymous GET main host %s -> %s\n' "$path" "$got"
+            [[ "$got" == '302 https://weathered-sound-05dd.cloudflareaccess.com/cdn-cgi/access/login/core10-erp-dev-owner-preview.mistybari99.workers.dev?'* ]]
+          done
   rollback:
     if: inputs.action == 'rollback'
     runs-on: ubuntu-24.04
@@ -126,3 +154,51 @@ jobs:
           curl --fail-with-body -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
             --data "$body" "$api/deployments" | jq -c '{success, errors, deployment: .result.id, versions: .result.versions}'
           printf 'Worker core10-erp-dev-owner-preview rolled back to version %s (no override: Cloudflare refuses if a Worker secret changed since that version)\n' "$VERSION_ID"
+  preview-off:
+    if: inputs.action == 'preview-off'
+    runs-on: ubuntu-24.04
+    environment: protected-dev-worker
+    timeout-minutes: 10
+    steps:
+      - name: Check dispatch
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/ccr-8b686ba2-vitt45
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+      - name: Turn version previews off for core10-erp-dev-owner-preview (settings only; the active version is kept)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          api=https://api.cloudflare.com/client/v4/accounts/382a468cf1bde26b7b3c480acc409732/workers/scripts/core10-erp-dev-owner-preview
+          printf 'Subdomain before: %s\n' "$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/subdomain" | jq -c '.result')"
+          before="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments" | jq -c '.result.deployments[0] | {id, created_on, versions}')"
+          printf 'Active deployment before: %s\n' "$before"
+          printf 'Recent deployments: %s\n' "$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments" | jq -c '[.result.deployments[:3][] | {id, created_on, source, versions}]')"
+          # Version previews off (MC04 2026-12-10): set it, read it back, then prove it from outside with no credentials.
+          subdomain="$(curl --fail-with-body -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data '{"enabled":true,"previews_enabled":false}' "$api/subdomain" | jq -c '.result | {enabled, previews_enabled}')"
+          printf 'Subdomain set: %s\n' "$subdomain"
+          subdomain="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/subdomain" | jq -c '.result | {enabled, previews_enabled}')"
+          printf 'Subdomain read back: %s\n' "$subdomain"
+          test "$subdomain" = '{"enabled":true,"previews_enabled":false}'
+          active="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments" \
+            | jq -r '.result.deployments[0] | if (.versions | length) == 1 and .versions[0].percentage == 100 then .versions[0].version_id else error("not one version at 100%") end')"
+          printf 'Active version %s; its metadata: %s\n' "$active" "$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/versions/$active" | jq -c '.result.metadata | {has_preview, created_on}')"
+          preview="https://${active:0:8}-core10-erp-dev-owner-preview.mistybari99.workers.dev/"
+          for attempt in $(seq 1 24); do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$preview")"
+            if [[ "$code" =~ ^4 ]]; then break; fi
+            sleep 5
+          done
+          printf 'Anonymous GET %s -> %s (attempt %s)\n' "$preview" "$code" "$attempt"
+          [[ "$code" =~ ^4 ]]
+          for path in / /api/approval-settings /assets/; do
+            got="$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "https://core10-erp-dev-owner-preview.mistybari99.workers.dev$path")"
+            printf 'Anonymous GET main host %s -> %s\n' "$path" "$got"
+            [[ "$got" == '302 https://weathered-sound-05dd.cloudflareaccess.com/cdn-cgi/access/login/core10-erp-dev-owner-preview.mistybari99.workers.dev?'* ]]
+          done
+          after="$(curl --fail-with-body -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/deployments" | jq -c '.result.deployments[0] | {id, created_on, versions}')"
+          printf 'Active deployment after: %s\n' "$after"
+          test "$after" = "$before"
