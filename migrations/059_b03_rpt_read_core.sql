@@ -126,8 +126,9 @@ CREATE INDEX source_snapshot_manifest ON rpt.source_snapshot(tenant_id, source_m
 -- ---------------------------------------------------------------- 5. producer guard (zero definitions) and append-only
 -- The hold is twofold: the BEFORE INSERT guard below refuses with the 55000 re-entry text, and each table also carries CHECK (false) named
 -- <table>_unadmitted, so no row exists even with triggers bypassed (replica role, a disabled trigger). The producer that the re-entry admits
--- drops its table's CHECK in its own migration. The CHECK names sort after the tables' other CHECKs, which PostgreSQL evaluates first
--- (name order), so a constraint probe still reports its own constraint.
+-- drops its table's CHECK in its own migration. PostgreSQL evaluates CHECKs in name order, so while the hold stands a row that breaks a CHECK
+-- whose name sorts after <table>_unadmitted (units, updated_at, updated_through, version) is reported as <table>_unadmitted; the row is
+-- refused either way, and those CHECKs can be probed only once the producer's migration drops the hold.
 CREATE FUNCTION rpt.guard_b03_rpt_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN

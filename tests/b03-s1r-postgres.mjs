@@ -189,7 +189,8 @@ await test('R-07',async(o,ok)=>{
   o.definer_hold=await refusal(()=>admin.begin(async tx=>{await tx`ALTER TABLE rpt.report_definition DROP CONSTRAINT report_definition_unadmitted`;
     await tx`SET LOCAL session_replication_role=replica`;await VALID['rpt.report_definition'](tx,A,new Date());await tx`SET LOCAL session_replication_role=origin`;
     await tx`SELECT set_config('c10.aud_tenant','',true)`;await tx`SET LOCAL ROLE c10_definer`;
-    const [x]=await tx`SELECT rpt.refresh_projection(${A.T}::uuid,${tx.json({scope_id:A.R,projection_key:'sales.daily'})}::jsonb) AS r`;return JSON.stringify(x.r);}));
+    const [x]=await tx`SELECT rpt.refresh_projection(${A.T}::uuid,${tx.json({scope_id:A.R,projection_key:'sales.daily'})}::jsonb) AS r`;
+    throw new Error('rollback: '+JSON.stringify(x.r));}));  // always rolled back, also when the job wrongly returns
   ok(HELD_KEY(o.definer_hold,'PROJECTION_REFRESH_NOT_BUILT'),'as c10_definer the job sees the definition and is HELD');
   const r=await nw(()=>job({scope_id:A.R,projection_key:'sales.daily'}).then(x=>{o.result=x;return 'OK';}));
   ok(o.result?.state==='UNKNOWN'&&o.result?.reason_key==='NO_METRIC_DEFINITION','UNKNOWN, no definition');ok(empty(r.changed),'no cursor, nothing written');
