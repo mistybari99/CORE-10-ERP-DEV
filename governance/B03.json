@@ -34,11 +34,12 @@
         "B03 admission at 94d455afec70: PASS (A1-A7 ok)",
         "Ran 132 tests ... OK",
         "scan.py --commit HEAD: no leaks found (the earlier \"leaks found: 1\" line is the scanner self-test positive control)",
-        "release-check \"result\": \"pass\", worker_equivalence all_equal true"
+        "release-check \"result\": \"pass\", worker_equivalence all_equal true (runner-local release rehearsal inside CI, not the Protected DEV release)"
       ],
       "read_by": "the Lead read the run and every step conclusion before merging"
     },
     "review": "independent non-author review, 2 rounds (limit): round 1 on c3d82ef (1 must-fix, 5 should-fix, 8 nits; all fixed in 94d455a); round 2 on 94d455a: nothing left",
+    "review_record": "https://docs.google.com/document/d/1Ewi0f20_49eSbeWRZ-Q9TXGjZElufPHWD6kFtdjNiOY/edit (section REVIEW: round 1 on c3d82ef 1 must-fix, 5 should-fix, 8 nits, all fixed in 94d455a; round 2 on 94d455a nothing left)",
     "gate_at_merge": "package_gate admission B03 PASS and exit B02 PASS at 2699f04 (local, Lead)",
     "checkpoint": "https://docs.google.com/document/d/1Ewi0f20_49eSbeWRZ-Q9TXGjZElufPHWD6kFtdjNiOY/edit",
     "pr": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/37",
@@ -46,7 +47,8 @@
     "open_carries": [
       "C012 Decision Book append (OPEN)",
       "C020 Space freshness: update once after the admission/release checkpoints",
-      "Protected DEV release (2026-12-10) awaits MC04 verification before slice 058"
+      "Protected DEV release (2026-12-10) awaits MC04 verification before slice 058",
+      "B01 test-only fix (tests/genesis-route-postgres.mjs, branch claude/b01-genesis-route-clock-fix): its own narrow PR now due, rebased onto 2699f04, re-reviewed, fresh exact-head CI (ruling 1yIAjyfw section 6)"
     ]
   },
   "counts": {
@@ -2585,7 +2587,7 @@
       "C028": "MC04 ruling 2026-12-09 section 5 (C009 rows 20/24 and C028): C017-COV-1 and C017-COV-2 VERIFIED CLOSED (coverage only) at the admitted synthetic B02 test scope (tests/b02-site-writer-postgres.mjs at c4cda21, CI 48307424630); hierarchy capacity and safe batch size stay HELD/UNMEASURED (B03 S2, before the first scale/bulk fixture or a batch-size choice); the 40P01 carry stays open; no release or real root activation implied"
     }
   },
-  "mandatory_controls_note": "All six controls declared ON. No product file declares a schedule at the exact head (package_gate scheduled_files finds none at 429974c and at this record's head; A7 checks it again at every head), so authorized_schedules is empty. Actual enforcement must still be verified at admission (MC04 C2-A7): real data, operational root, production, hosted, deployment, money, credentials and external/IMG activation remain closed.",
+  "mandatory_controls_note": "All six controls declared ON. No product file declares a schedule at the exact head (package_gate scheduled_files finds none at 429974c and at this record's head; A7 checks it again at every head), so authorized_schedules is empty. Actual enforcement must still be verified at admission (MC04 C2-A7); at admission: A7 ok at 94d455a (CI 48441089704) and at 2699f04 (local), no schedule found, and the items closed in admission_receipt.scope remain closed: real data, operational root, production, hosted, deployment, money, credentials and external/IMG activation remain closed.",
   "admission_blockers_not_detected_by_the_gate": [
     "A6: the exact MC04 verification object is recorded (ruling 1yIAjyfw section 1); it binds only the verified standing authority, not package admission",
     "A5: command tests and EG/DoD wording corrected per ruling section 1 A5 (admitted positives vs required 55000/DENY_NO_BUILD/no-write refusals vs conditional future positives; C22 ApproveOpening B03 refusal and B04 native posting; EG-03/EG-04 replay positives HELD until the admitted C82 path)",
