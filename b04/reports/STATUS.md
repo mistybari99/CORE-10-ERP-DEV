@@ -12,7 +12,7 @@ blocker and re-entry (see each handoff's NOT_RUN and HELD lists).
 | S2 FIN period close / reopen | 066 (provisional) | tests/b04-s2-postgres.mjs | 2 tables, 2 HELD stubs | P-01..P-05 PASS, P-06 NOT_RUN (re-entry named) | ClosePeriod (reconciliation evidence), ReopenPeriod | READY; handoff/S2 |
 | S3 FIN open items | 067 (provisional) | tests/b04-s3-postgres.mjs | 2 tables, 3 HELD stubs | O-01..O-05 PASS, O-06 NOT_RUN (re-entry named) | RecognizeReceivable, AllocateOpenItem, ReverseTenderAllocation | READY; handoff/S3 |
 | S4 INV stock core | 068 (provisional) | tests/b04-s4-postgres.mjs | 7 tables, 4 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | ReserveStock (STOCK_SOURCE_NOT_ADMITTED), ReleaseReservation (STOCK_SOURCE_NOT_ADMITTED), ReverseStockMovement (STOCK_SOURCE_NOT_ADMITTED), RecordDisposition (LOT_BRANCH_HELD) | READY; handoff/S4 |
-| S5 INV transfer / count | 069 (planned) | — | NOT REACHED | — | stands on S4 | after S4 |
+| S5 INV transfer / count | 069 (provisional) | tests/b04-s5-postgres.mjs | 7 tables, 6 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | ApproveCountAdjustment (STOCK_SOURCE_NOT_ADMITTED), ConfirmReceipt (STOCK_SOURCE_NOT_ADMITTED), DispatchStock (STOCK_SOURCE_NOT_ADMITTED), IssueStock (STOCK_SOURCE_NOT_ADMITTED), MoveStockWithinSite (STOCK_SOURCE_NOT_ADMITTED), RecordCount (EVIDENCE_PRODUCER_HELD) | READY; handoff/S5 |
 | S6 INV serial / quality / recall | 070 (planned) | — | NOT REACHED | — | mostly lots (C029), recall C043 | after S5 |
 | S7 PUR procure-to-pay | 071 (planned) | — | NOT REACHED | — | trade shipment / agreement forward links (Q-4), invoice posting (Q-2) | after S6 |
 | S8 PAY tenders | 072 (planned) | — | NOT REACHED | — | provider branch B08, wallets C038, payroll C044 | after S7 |
@@ -38,6 +38,7 @@ blocker and re-entry (see each handoff's NOT_RUN and HELD lists).
   065-067 and the S1-S3 patches on top of `6927d0f`: PASS, exit 0; `b04_s1/s2/s3_postgres = pass`; `validate` True;
   `function_ownership.changed` empty for 065-067; FK total 0/719; gate unit tests OK (132).
 - With S1-S4 (068 and the S4 patches on top): PASS, exit 0, 13m18s; `b04_s1..s4_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-068; FK total 0/752 (+32 at 068); `ledger_schemas` "fin,inv"; gate unit tests OK (132)
+- With S1-S5 (069 and the S5 patches on top): PASS, exit 0, 13m23s; `b04_s1..s5_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-069; FK total 0/783 (+31 at 069); gate unit tests OK (132)
 - The shared files (governance, gates, fixture, tests/postgres.py, the B02 suite) are NOT committed on this branch. They are delivered only
   as the patches under `b04/handoff/<slice>/`, so the committed branch alone does not run the B04 suites.
 
