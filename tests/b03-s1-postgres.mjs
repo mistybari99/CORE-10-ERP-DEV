@@ -3,7 +3,8 @@
 //   S1-01  T/273, T/412, T/457 exist: FORCE RLS, append-only statement trigger, producer guard; T/412 has the 15 typed target columns with
 //          no foreign key (F-S1-1), the one-target XOR and the kind/column match.
 //   S1-02  no effect kind is admitted: even the table owner gets 55000 EFFECT_KIND_NOT_ADMITTED on each of the three tables; nothing written.
-//   S1-03  constraint probes (owner, session_replication_role=replica, rolled back): two targets, a kind/column mismatch, an unknown kind.
+//   S1-03  constraint probes (owner, session_replication_role=replica, rolled back): two targets, a kind/column mismatch, an unknown kind,
+//          and each of the 15 typed targets is physically NULL-only (MC04 C1: CHECK effect_binding_held_<column>, also with triggers off).
 //   S1-04  OpenEvidenceIntent RULE_DEFINITION / APPROVAL: intent, RECORDED no-effect receipt (effect_refs [], committed_at NULL), occurrence,
 //          audit row; ops.bind_evidence_source accepted it (source_result = the receipt's native_evidence_result).
 //   S1-05  OpenEvidenceIntent CAPABILITY_BLUEPRINT and RULE_DEFINITION / method_version_ref.
@@ -43,10 +44,18 @@ try{
 ({A,B}=await setup({A:['adm','adm2','nob'],B:['bown']}));
 await A.grant('adm','OpenEvidenceIntent');await A.grant('adm2','OpenEvidenceIntent');await B.grant('bown','OpenEvidenceIntent');
 await A.grant('adm','RegisterEvidenceArtifact');
-// S1-00: OpenEvidenceIntent is OPTIONAL work (K-5): under the deployment's default resource mode it is HELD by admission (B02 safe default)
+// S1-00: OpenEvidenceIntent is OPTIONAL work (K-5): under the deployment's default resource mode it is HELD by admission (B02 safe default).
+// Outside a live synthetic isolation context, CAPABILITY_BLUEPRINT and RULE_DEFINITION/method_version_ref are HELD before authority: their
+// only consumers are synthetic-only (053 B-2), so an intent there would be a dead end (MC04 1yIAjyfw A5).
 await test('S1-00',async(o,ok)=>{const r=await nw(()=>open('adm',A,intent(A),key('default-mode')));o.out=r.out;
   ok(r.out==='55000:HELD: resource admission: OpenEvidenceIntent is OPTIONAL work and the resource mode of this deployment holds it','held by default resource mode');
-  ok(Object.keys(r.changed).length===0,'nothing written');});
+  ok(Object.keys(r.changed).length===0,'nothing written');
+  o.no_marker=(await admin`SELECT sas.live_synthetic_marker() IS NULL AS n`)[0].n;ok(o.no_marker===true,'no live synthetic marker yet');
+  for(const [n,over] of Object.entries({capability:{intent_kind:'CAPABILITY_BLUEPRINT',target_key:'capability-x'},method:{target_key:'method_version_ref'}})){
+    const x=await nw(()=>open('adm',A,intent(A,over),key('nomarker-'+n)));const nob=await refusal(()=>open('nob',A,intent(A,over),key('nomarker-nob-'+n)));
+    o[n]={out:x.out,ungranted:nob};
+    ok(HELD_KEY(x.out,'SYNTHETIC_CONTEXT_REQUIRED')&&x.out.includes('B-2'),`${n}: held outside the synthetic context`);
+    ok(HELD_KEY(nob,'SYNTHETIC_CONTEXT_REQUIRED'),`${n}: held before authority`);ok(Object.keys(x.changed).length===0,`${n}: nothing written`);}});
 const mode=await H.normalMode();H.OUT.setup_mode={status:mode.optional==='ADMIT'?'PASS':'FAIL',observed:mode};
 
 await test('S1-01',async(o,ok)=>{
@@ -97,6 +106,17 @@ await test('S1-03',async(o,ok)=>{
     VALUES (${uuid()},${A.T},${uuid()},'l',${'INV_MOVEMENT'},0,'INV',${uuid()},${sha('c')},${uuid()})`);
   ok(o.two_targets.includes('effect_binding_one_target'),'two targets refused');ok(o.kind_mismatch.includes('effect_binding_target_matches_kind'),'kind/column mismatch refused');
   ok(o.unknown_kind.startsWith('23514:'),'unknown kind refused');ok(o.zero_factor_slot.startsWith('23514:'),'ordinal >= 1');
+  const KIND={journal_id:'FIN_JOURNAL',movement_id:'INV_MOVEMENT',tender_id:'PAY_TENDER',tender_allocation_line_id:'PAY_ALLOCATION',
+    open_item_allocation_id:'FIN_OPEN_ITEM_ALLOCATION',open_item_id:'FIN_OPEN_ITEM',clearing_item_id:'PAY_CLEARING',settlement_id:'PAY_SETTLEMENT',
+    reservation_event_id:'INV_RESERVATION',commitment_event_id:'TRE_COMMITMENT',payrun_snapshot_event_id:'HR_PAYROLL_SNAPSHOT',
+    recall_open_event_id:'INV_RECALL_OPEN',recall_scope_revision_id:'INV_RECALL_SCOPE_REVISION',recall_disposition_event_id:'INV_RECALL_DISPOSITION',
+    recall_closure_event_id:'INV_RECALL_CLOSURE'};
+  o.null_only={};
+  for(const c of TARGETS){o.null_only[c]=await probe(tx=>tx.unsafe(`INSERT INTO ops.effect_binding (id,tenant_id,slot_id,target_kind,${c},target_digest)
+    VALUES (gen_random_uuid(),'${A.T}',gen_random_uuid(),'${KIND[c]}',gen_random_uuid(),'${sha('t')}')`));
+    ok(o.null_only[c].startsWith('23514:')&&o.null_only[c].includes('effect_binding_held_'+c),`${c}: NULL-only with triggers off (C1)`);}
+  const defs=await admin`SELECT conname,pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='ops.effect_binding'::regclass AND contype='c' AND conname LIKE 'effect_binding_held_%'`;
+  ok(defs.length===15&&TARGETS.every(c=>defs.some(r=>r.conname==='effect_binding_held_'+c&&r.d===`CHECK ((${c} IS NULL))`)),'15 NULL-only CHECKs');
 });
 
 await test('S1-04',async(o,ok)=>{
@@ -138,6 +158,10 @@ await test('S1-07',async(o,ok)=>{
     measure:[{target_key:'TRADE_MEASUREMENT_METHOD'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
     unit_aliases:[{target_key:'UNIT_AND_ALIASES'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
     unit_role:[{target_key:'UNIT_ROLE_AND_PACKAGE'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2']};
+  // a family outside Q-2 is refused too, and its refusal does not point at the Q-2 re-entry
+  {const r=await nw(()=>open('adm',A,intent(A,{target_key:'account_definition_ref'}),key('held-other')));o.other_family=r.out;
+   ok(HELD_KEY(r.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&r.out.includes('no B03 re-entry')&&!r.out.includes('Q-2'),'other family: held, no Q-2 re-entry claimed');
+   ok(Object.keys(r.changed).length===0,'other family: nothing written');}
   for(const [n,[over,k,q]] of Object.entries(cases)){
     const ik=key('held-'+n);
     const r=await nw(()=>open('adm',A,intent(A,over),ik));const nob=await refusal(()=>open('nob',A,intent(A,over),key('held-nob')));
@@ -179,7 +203,7 @@ await test('S1-11',async(o,ok)=>{
   const cases={b02_rule:['RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'],b02_cap:['CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'],
     consent:['PARTY_CONSENT_EVIDENCE','PARTY'],opening:['OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'],retirement:['MASTER_RETIREMENT_EVIDENCE','MASTER_RETIREMENT']};
   for(const [n,[k,sk]] of Object.entries(cases)){const r=await nw(()=>reg('adm',A,req(k,sk),key('reg-'+n)));o[n]=r.out;
-    ok(HELD_KEY(r.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&(n.startsWith('b02_')?r.out.includes('re-entry MC04 19:53 Q-1')&&r.out.includes('keep their B02 producer'):r.out.includes('re-entry MC04 19:53 Q-1(c)')&&r.out.includes('RD-082')),`${n}: held with re-entry`);
+    ok(HELD_KEY(r.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&(n.startsWith('b02_')?r.out.includes('re-entry MC04 19:53 Q-1')&&r.out.includes('no native producer is admitted'):r.out.includes('re-entry MC04 19:53 Q-1(c)')&&r.out.includes('RD-082')),`${n}: held with re-entry`);
     ok(Object.keys(r.changed).length===0,`${n}: nothing written`);}
   o.invalid=await refusal(()=>reg('adm',A,{scope_id:A.R},key('reg-bad')));ok(o.invalid.startsWith('23514:'),'invalid 23514');
   o.unbound=await refusal(()=>unbound(tx=>tx`SELECT * FROM api.register_evidence_artifact(${S('adm')},${A.T}::uuid,${tx.json(req('X','Y'))}::jsonb,${key('rb')})`));
@@ -206,6 +230,11 @@ await test('S1-13',async(o,ok)=>{
   o.k5=await admin`SELECT action_key,work_class,handlers,handler_migration FROM sas.action_work_class WHERE action_key IN ('OpenEvidenceIntent','RegisterEvidenceArtifact')`;
   ok(o.k1.length===2&&o.k1[0].state==='SUPPORTED'&&o.k1[1].state==='HELD'&&o.k1.every(r=>r.handler_migration==='058'&&!r.first_owner_default),'K-1 rows');
   ok(o.k5.length===1&&o.k5[0].work_class==='OPTIONAL','K-5 OpenEvidenceIntent OPTIONAL only');
+  // the B02 suites count only handler_migration < '058'; this pins every row 058 and later adds (no stray registry row)
+  o.k1_from_058=(await admin`SELECT action_key||':'||state AS r FROM iam.grantable_action WHERE handler_migration>='058' ORDER BY 1`).map(r=>r.r);
+  o.k5_from_058=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration>='058' ORDER BY 1`).map(r=>r.r);
+  ok(JSON.stringify(o.k1_from_058)==='["OpenEvidenceIntent:SUPPORTED","RegisterEvidenceArtifact:HELD"]','K-1 rows from 058: exactly these two');
+  ok(JSON.stringify(o.k5_from_058)==='["OpenEvidenceIntent:OPTIONAL"]','K-5 rows from 058: exactly this one');
 });
 
 await test('S1-14',async(o,ok)=>{
