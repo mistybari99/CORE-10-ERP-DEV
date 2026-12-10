@@ -14,8 +14,8 @@
 --     allowed_action_keys; actual_facts.form_schema_version_id and form_hash must agree with the form), receipt CAPTURED with no effect
 --     (effect_refs [], committed_at NULL) holding the facts. Origin = (form version, origin_id): same facts return the original, other facts
 --     23505. Another origin with the same identity_keys values: a T/274 case OPEN, result state CONFLICT (D-36). HELD before authority:
---     non-empty evidence_ids (E-1, Q-1); HELD after the form is read: a REFERENCE value (no reference registry dispatch) and a value of a
---     sensitive field (no privacy / retention rule) (D-37). No posting, no period effect (OD-A2 REFUSE holds trivially).
+--     non-empty evidence_ids (E-1, Q-1), a REFERENCE value (no reference registry dispatch) and a value of a sensitive field of the named
+--     form (no privacy / retention rule) (D-37). No posting, no period effect (OD-A2 REFUSE holds trivially).
 --   * T/274 ops.dedup_case (R02 columns; UNIQUE (tenant, first, second), first < second) plus opened_receipt_id / resolution_receipt_id and
 --     reason: one row per pair whose ONLY change is OPEN (v1, UNRESOLVED) -> RESOLVED (v2), compare-and-swap by the definer (the 054
 --     enrolled_device lifecycle precedent); no delete, no truncate.
@@ -33,6 +33,16 @@
 --   * The writers refuse a non-READ COMMITTED caller (C1E03) first, then bind the subject; a tenant that is not ACTIVE is refused 55000
 --     before authority (and by the private publisher); effective_from and occurred_at are strict ISO-8601 with an explicit offset (hashed
 --     as the instant, api._instant).
+-- Review 063 round 1 (test O-13):
+--   * identity_keys name required fields only, so every capture carries its whole identity; identity and origin facts are hashed in a
+--     normal form (DECIMAL without trailing zeros, DATETIME as the instant); DATETIME has at most 6 fractional digits.
+--   * The sensitive hold reads the named form before authority, as D-37 requires: an actor without the grant who knows a form id learns
+--     that one of its fields is sensitive (same tenant only; disclosed). DISTINCT_OCCURRENCE is HELD before the case is read.
+--   * A capture on a revision is refused (23514 form_superseded) once a later revision of the same (scope, form_key) is in force at
+--     occurred_at. Duplicates are matched within one form version (D-36).
+--   * The origin path answers a capture by its origin (the same actor, the same normalised facts) and returns the original receipt; it
+--     records no receipt for the new idempotency key, so that key stays unbound (disclosed: the origin, not the key, is the identity of
+--     a paper capture). Another actor's origin is refused 23505.
 -- Replaces no function created before 063 (K-3 slice S4).
 
 DO $$ BEGIN
@@ -231,11 +241,11 @@ LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
                     AND (SELECT count(DISTINCT v) FROM jsonb_array_elements(f->'allowed_values') v) = jsonb_array_length(f->'allowed_values'))))
        AND (SELECT count(DISTINCT f->>'key') FROM jsonb_array_elements(p->'fields') f) = jsonb_array_length(p->'fields')
        AND NOT EXISTS (SELECT FROM jsonb_array_elements_text(p->'identity_keys') i
-            WHERE NOT EXISTS (SELECT FROM jsonb_array_elements(p->'fields') f WHERE f->>'key' = i)), false)
+            WHERE NOT EXISTS (SELECT FROM jsonb_array_elements(p->'fields') f WHERE f->>'key' = i AND f->'required' = 'true'::jsonb)), false)
 $$;
 -- C/84 request (without the selected branch): exactly form_id, schema_version, field_schema, scope_id, effective_from
 CREATE FUNCTION ops._form_request_valid(q jsonb) RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE ef timestamptz;
 BEGIN
     IF NOT coalesce(jsonb_typeof(q) = 'object'
@@ -248,7 +258,7 @@ BEGIN
 END $$;
 -- one C/81 value entry: exactly {key, kind, value} with the kind's value type
 CREATE FUNCTION ops._fact_value_valid(v jsonb) RETURNS boolean
-LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
 DECLARE x jsonb := v->'value'; d date; t timestamptz;
 BEGIN
     IF NOT coalesce(jsonb_typeof(v) = 'object' AND (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(v) k) = ARRAY['key','kind','value']
@@ -267,7 +277,7 @@ BEGIN
             BEGIN d := (x #>> '{}')::date; EXCEPTION WHEN OTHERS THEN RETURN false; END;
             RETURN to_char(d, 'YYYY-MM-DD') = x #>> '{}';
         WHEN 'DATETIME' THEN
-            IF jsonb_typeof(x) <> 'string' OR (x #>> '{}') COLLATE "C" !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$' THEN RETURN false; END IF;
+            IF jsonb_typeof(x) <> 'string' OR (x #>> '{}') COLLATE "C" !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$' THEN RETURN false; END IF;
             BEGIN t := (x #>> '{}')::timestamptz; EXCEPTION WHEN OTHERS THEN RETURN false; END;
             RETURN isfinite(t);
         ELSE RETURN false;
@@ -373,12 +383,19 @@ BEGIN
     IF jsonb_array_length(q->'evidence_ids') > 0 THEN
         RAISE EXCEPTION 'HELD: CAPTURE_EVIDENCE_PAIR_NOT_ADMITTED: CaptureOccurrence evidence_ids (no admitted capture evidence pair; physical evidence stays with the client); re-entry MC04 19:53 Q-1 S4 (HELD): the OPS owner proves an existing sealed capture or a reviewed inert typed capture intent, then the exact pair and native writer; a non-empty array is refused, never discarded'
             USING ERRCODE='55000'; END IF;
+    IF EXISTS (SELECT FROM jsonb_array_elements(af->'values') v WHERE v->>'kind' = 'REFERENCE') THEN
+        RAISE EXCEPTION 'HELD: CAPTURE_REFERENCE_NOT_ADMITTED: CaptureOccurrence REFERENCE value (no reference-kind registry dispatch admitted in B03); re-entry: a reviewed reference-kind resolution per reference_kind'
+            USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
     h := api._payload_hash(jsonb_build_object('action','CaptureOccurrence','tenant_id',p_tenant,'request',q - 'occurred_at','occurred_at',api._instant(oa)));
     -- 3. the form fixes the scope; an unknown form meets authority at the tenant root first (no existence oracle)
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
     SELECT * INTO f FROM ops.paper_form_version x WHERE x.tenant_id = p_tenant AND x.id = (q->>'form_version_id')::uuid;
     PERFORM set_config('c10.aud_tenant', '', true);
+    IF f.id IS NOT NULL AND EXISTS (SELECT FROM jsonb_array_elements(af->'values') v JOIN jsonb_array_elements(f.field_schema->'fields') x ON x->>'key' = v->>'key'
+               WHERE (x->>'sensitive')::boolean) THEN
+        RAISE EXCEPTION 'HELD: CAPTURE_SENSITIVE_FACT_HELD: CaptureOccurrence value of a sensitive field (no reviewed privacy / retention rule for captured facts); re-entry: an Owner-approved privacy and retention rule (OD-A8 candidate)'
+            USING ERRCODE='55000'; END IF;
     sc := coalesce(f.scope_id, mdm._tenant_root(p_tenant));
     SELECT * INTO w FROM api._mint_scoped(p_subject, p_tenant, sc, 'CaptureOccurrence');
     PERFORM api._aud_context(p_tenant);
@@ -398,26 +415,25 @@ BEGIN
     at := clock_timestamp();
     IF oa > at + interval '5 seconds' THEN RAISE EXCEPTION 'occurred_at_in_future' USING ERRCODE='23514'; END IF;
     IF oa < f.effective_from THEN RAISE EXCEPTION 'form_not_in_force' USING ERRCODE='23514'; END IF;
+    IF EXISTS (SELECT FROM ops.paper_form_version x WHERE x.tenant_id = p_tenant AND x.scope_id = f.scope_id AND x.form_key = f.form_key
+               AND x.revision > f.revision AND x.effective_from <= oa) THEN RAISE EXCEPTION 'form_superseded' USING ERRCODE='23514'; END IF;
     IF (af->>'form_schema_version_id')::uuid <> f.id OR af->>'form_hash' <> api._payload_hash(f.field_schema) THEN
         RAISE EXCEPTION 'capture_form_mismatch' USING ERRCODE='23514'; END IF;
     IF NOT (f.field_schema->'allowed_action_keys') ? 'CaptureOccurrence' THEN RAISE EXCEPTION 'form_action_not_allowed' USING ERRCODE='23514'; END IF;
     IF NOT ops._form_facts_valid(f.field_schema, af->'values') THEN RAISE EXCEPTION 'capture_facts_invalid' USING ERRCODE='23514'; END IF;
-    IF EXISTS (SELECT FROM jsonb_array_elements(af->'values') v WHERE v->>'kind' = 'REFERENCE') THEN
-        RAISE EXCEPTION 'HELD: CAPTURE_REFERENCE_NOT_ADMITTED: CaptureOccurrence REFERENCE value (no reference-kind registry dispatch admitted in B03); re-entry: a reviewed reference-kind resolution per reference_kind'
-            USING ERRCODE='55000'; END IF;
-    IF EXISTS (SELECT FROM jsonb_array_elements(af->'values') v JOIN jsonb_array_elements(f.field_schema->'fields') x ON x->>'key' = v->>'key'
-               WHERE (x->>'sensitive')::boolean) THEN
-        RAISE EXCEPTION 'HELD: CAPTURE_SENSITIVE_FACT_HELD: CaptureOccurrence value of a sensitive field (no reviewed privacy / retention rule for captured facts); re-entry: an Owner-approved privacy and retention rule (OD-A8 candidate)'
-            USING ERRCODE='55000'; END IF;
     -- 6. origin and duplicate, serialized per form version
     ns := 'b03.capture:'||f.id::text;
-    SELECT coalesce(jsonb_agg(v ORDER BY v->>'key'), '[]'::jsonb) INTO vals FROM jsonb_array_elements(af->'values') v;
+    SELECT coalesce(jsonb_agg(jsonb_build_object('key', v->>'key', 'kind', v->>'kind', 'value', CASE v->>'kind'
+               WHEN 'DECIMAL' THEN to_jsonb(trim_scale((v->>'value')::numeric)::text)
+               WHEN 'DATETIME' THEN to_jsonb(api._instant((v->>'value')::timestamptz))
+               ELSE v->'value' END) ORDER BY v->>'key'), '[]'::jsonb) INTO vals FROM jsonb_array_elements(af->'values') v;
     fp := api._payload_hash(jsonb_build_object('form_version_id', f.id, 'occurred_at', api._instant(oa), 'values', vals));
     idh := api._payload_hash(jsonb_build_object('form_version_id', f.id, 'identity',
         (SELECT coalesce(jsonb_agg(v ORDER BY v->>'key'), '[]'::jsonb) FROM jsonb_array_elements(vals) v WHERE (f.field_schema->'identity_keys') ? (v->>'key'))));
     PERFORM pg_advisory_xact_lock(hashtextextended('ops.capture:'||p_tenant::text||':'||f.id::text, 0));
     SELECT * INTO same FROM ops.occurrence o WHERE o.tenant_id = p_tenant AND o.origin_namespace = ns AND o.origin_id = q->>'origin_id';
     IF FOUND THEN
+        IF same.actor_id <> w.actor_id THEN RAISE EXCEPTION 'occurrence_origin_captured_by_another_actor' USING ERRCODE='23505'; END IF;
         IF same.payload_hash <> fp THEN RAISE EXCEPTION 'occurrence_origin_conflict' USING ERRCODE='23505'; END IF;
         RETURN QUERY SELECT c.occurrence_id, c.id, c.result_projection->>'state', (c.result_projection->>'dedup_case_id')::uuid,
             (SELECT a.seq FROM aud.audit_record a WHERE a.tenant_id=p_tenant AND a.subject_table='ops.occurrence' AND a.subject_id=c.occurrence_id AND a.action_key='CaptureOccurrence'), true
@@ -471,6 +487,9 @@ BEGIN
         RAISE EXCEPTION 'HELD: DEDUP_EVIDENCE_PAIR_NOT_ADMITTED: ResolveDuplicate evidence_ids (evidence-backed decision; no admitted evidence pair); re-entry MC04 19:53 Q-1 S4 (HELD): the OPS owner proves an existing sealed capture or a reviewed inert typed capture intent, then the exact pair and native writer; a non-empty array is refused, never discarded'
             USING ERRCODE='55000'; END IF;
     IF q->>'decision' = 'UNRESOLVED' THEN RAISE EXCEPTION 'dedup_decision_not_resolving' USING ERRCODE='23514'; END IF;
+    IF q->>'decision' = 'DISTINCT_OCCURRENCE' THEN
+        RAISE EXCEPTION 'HELD: DEDUP_DECISION_NOT_PROVEN: ResolveDuplicate % with no evidence (the typed identity facts prove only SAME_OCCURRENCE); re-entry MC04 19:53 Q-1 S4 (HELD): the OPS owner proves an existing sealed capture or a reviewed inert typed capture intent, then the exact pair and native writer',
+            q->>'decision' USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
     h := api._payload_hash(jsonb_build_object('action','ResolveDuplicate','tenant_id',p_tenant,'request',q));
     -- the case fixes the scope (its opening receipt's scope); an unknown case meets authority at the tenant root first
@@ -499,7 +518,7 @@ BEGIN
         RAISE EXCEPTION 'dedup_case_not_open' USING ERRCODE='23514'; END IF;
     -- MC04 19:53 Q-1 (C/83): an empty evidence_ids never manufactures a resolution. Only the original typed facts may prove it: the form's
     -- identity facts of both captures agree, which proves SAME_OCCURRENCE; nothing typed proves DISTINCT_OCCURRENCE, so it waits for evidence.
-    IF q->>'decision' = 'DISTINCT_OCCURRENCE' OR (SELECT count(*) <> 2 OR count(DISTINCT c.result_projection->>'identity_hash') <> 1
+    IF (SELECT count(*) <> 2 OR count(DISTINCT c.result_projection->>'identity_hash') <> 1
             FROM ops.command_receipt c WHERE c.tenant_id = p_tenant AND c.action_key = 'CaptureOccurrence'
               AND c.occurrence_id IN (k.first_occurrence_id, k.second_occurrence_id)) THEN
         RAISE EXCEPTION 'HELD: DEDUP_DECISION_NOT_PROVEN: ResolveDuplicate % with no evidence (the typed identity facts prove only SAME_OCCURRENCE); re-entry MC04 19:53 Q-1 S4 (HELD): the OPS owner proves an existing sealed capture or a reviewed inert typed capture intent, then the exact pair and native writer',

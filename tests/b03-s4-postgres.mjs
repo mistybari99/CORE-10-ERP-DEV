@@ -400,7 +400,7 @@ await test('O-13',async(o,ok)=>{
   const oa=await nw(()=>capture('adm2',A,oq,key('o3')));o.origin_other_actor=oa.out;
   ok(oa.out==='23505:occurrence_origin_captured_by_another_actor'&&onlyDecisions(oa.changed),'another actor\'s origin refused');
   // N2: the validators that cast text to a time are STABLE
-  o.volatility=(await admin`SELECT proname||':'||provolatile AS v FROM pg_proc WHERE pronamespace='ops'::regnamespace AND proname IN ('_form_request_valid','_fact_value_valid') ORDER BY 1`).map(r=>r.v);
+  o.volatility=(await admin`SELECT proname||':'||provolatile::text AS v FROM pg_proc WHERE pronamespace='ops'::regnamespace AND proname IN ('_form_request_valid','_fact_value_valid') ORDER BY 1`).map(r=>r.v);
   ok(JSON.stringify(o.volatility)===JSON.stringify(['_fact_value_valid:s','_form_request_valid:s']),'casting validators are STABLE');
   o.elapsed_ms=Date.now()-at0;
 });
