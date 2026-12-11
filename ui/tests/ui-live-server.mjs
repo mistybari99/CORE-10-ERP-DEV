@@ -161,6 +161,15 @@ const dev=async(device_key,fp)=>(await call('manager','enroll_device',{principal
   valid_from:iso(Date.now()-1000),valid_to:iso(now+180*D)})).receipt?.device_id;
 const devices={working:await dev('synthetic-shop-phone','7c'),old:await dev('synthetic-old-tablet','3d')};
 await call('manager','revoke_device',{device_id:devices.old,reason:'Screen broken',effective_at:iso(Date.now()-500)});
+// B02-H: where I work (051). The owner gives the manager a passable "work here" authority through the console; the one grant at the main
+// site's own scope is FIXTURE setup (the console gives grants at the workspace root only, as in ui/tests/ui-b02h-postgres.mjs). The manager
+// then chooses the whole workspace as the place they work, through the console route.
+await call('owner','grant_authority',{subject_id:P.manager,action_key:'SwitchContext',valid_from:iso(Date.now()-1000),valid_to:iso(now+60*D),effect:'ALLOW',delegable:true});
+const [mainScope]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${Demo.T} AND scope_kind='SITE' AND site_id=${main}`;
+await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+  VALUES (${crypto.randomUUID()},${Demo.T},1,now(),now(),${Demo.m.manager},'SwitchContext',${mainScope.id},NULL,NULL,now()-interval '1 minute',NULL,NULL,'ALLOW')`;
+await call('manager','switch_context',{});
+const workplace={site_scope:mainScope.id};
 // B02-D: one SYNTHETIC money approval request waiting for the two reviewers (the Reviews screen). No console op opens a generic request
 // (each money screen opens its own), so req opens it with the merged api.request_effect_approval (041) under the route set up above.
 await Demo.grant('req','fixture.route.policy');
@@ -183,5 +192,5 @@ const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true})
 const app=await new Promise(r=>{const a=createApp({sql:w,trust,auth,queries:boundQueries,browserAuth:{url:'/auth/v1'}},
   {workspaces:async authorization=>lifecycle.workspaces(authorization).catch(()=>null),workspaceConsole:consoleDeps});a.listen(0,'127.0.0.1',()=>r(a));});
 const users={};for(const u of USERS)users[u]={token:await token(u),subject:S(u),principal:P[u]};
-console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog,units:U,items,form:form.form_version_id,form_from:formFrom,b04,review,hierarchy,roles,devices}));
+console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog,units:U,items,form:form.form_version_id,form_from:formFrom,b04,review,hierarchy,roles,devices,workplace}));
 process.stdin.resume();process.stdin.on('close',async()=>{app.close();await w.end();await admin.end();process.exit(0);});

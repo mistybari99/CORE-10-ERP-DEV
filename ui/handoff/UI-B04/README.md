@@ -34,7 +34,7 @@ Every B04 screen carries the PROVISIONAL mark until its writers reach canonical.
      `tre.credit_policy_digest`). Writes nothing.
    - Same rules as UI-01..UI-08: SECURITY DEFINER, owner `c10_definer`, EXECUTE to `c10_app_writer` only, bound subject,
      READ COMMITTED, audit tenant context set and restored.
-2. **Apply `tests-postgres.py.after-B02-G.patch`** on top of the B02-G patch (which replaces the B02-F one; it is cumulative). It adds `ui-b04-postgres.mjs` and `ui_b04_browser.py`.
+2. **Apply `tests-postgres.py.after-B02-H.patch`** on top of the B02-H patch (which replaces the B02-G one; it is cumulative). It adds `ui-b04-postgres.mjs` and `ui_b04_browser.py`.
 3. **Remove the PROVISIONAL mark** from `b04_treasury` (`provisional: true` in `web/workspace.js`) once S11 is on canonical. The held
    screens keep it until their own writers land.
 

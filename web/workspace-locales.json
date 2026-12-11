@@ -6256,6 +6256,321 @@
    "EN": "Device changes arrived out of order. Reload and try again.",
    "BN": "ডিভাইসের পরিবর্তন ক্রম ছাড়া এসেছে। আবার লোড করে চেষ্টা করুন।",
    "ENG_BNG": "Device-এর Change ক্রম ছাড়া এসেছে। Reload করে আবার চেষ্টা করুন।"
+  },
+  "ws.screen.workplace": {
+   "type": "label",
+   "terms": [],
+   "EN": "Where I work",
+   "BN": "আমি কোথায় কাজ করছি",
+   "ENG_BNG": "আমি কোথায় কাজ করছি"
+  },
+  "ws.intro.workplace": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Where you work now, and the places your own authority lets you work in. Ask \"may I do this here?\" before you start. Authority that was given to you as passable can be passed to another member, for the same work and place and no longer than yours.",
+   "BN": "আপনি এখন কোথায় কাজ করছেন, আর আপনার নিজের অথরিটিতে কোন কোন জায়গায় কাজ করতে পারেন। কাজ শুরুর আগে জেনে নিন \"এখানে কি এই কাজ করতে পারি?\"। যে অথরিটি আপনাকে অন্যকে দেওয়ার মতো করে দেওয়া হয়েছে, তা অন্য সদস্যকে দিতে পারেন: একই কাজ, একই জায়গা, আর আপনার মেয়াদের বেশি নয়।",
+   "ENG_BNG": "আপনি এখন কোথায় কাজ করছেন, আর আপনার নিজের Authority-তে কোন কোন জায়গায় কাজ করতে পারেন। কাজ শুরুর আগে জেনে নিন \"এখানে কি এই কাজ করতে পারি?\"। যে Authority আপনাকে Pass করার মতো করে দেওয়া হয়েছে, তা অন্য Member-কে দিতে পারেন: একই কাজ, একই জায়গা, আর আপনার মেয়াদের বেশি নয়।"
+  },
+  "ws.places": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Places you may work in",
+   "BN": "যেসব জায়গায় কাজ করতে পারেন",
+   "ENG_BNG": "যেসব জায়গায় কাজ করতে পারেন"
+  },
+  "ws.myGrants": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Your authority you may pass on",
+   "BN": "আপনার যে অথরিটি অন্যকে দিতে পারেন",
+   "ENG_BNG": "আপনার যে Authority অন্যকে দিতে পারেন"
+  },
+  "ws.op.switch_context": {
+   "type": "label",
+   "terms": [],
+   "EN": "Work here",
+   "BN": "এখানে কাজ করুন",
+   "ENG_BNG": "এখানে কাজ করুন"
+  },
+  "ws.op.check_scope": {
+   "type": "label",
+   "terms": [],
+   "EN": "May I do this here?",
+   "BN": "এখানে কি এই কাজ করতে পারি?",
+   "ENG_BNG": "এখানে কি এই কাজ করতে পারি?"
+  },
+  "ws.op.delegate_authority": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pass this on",
+   "BN": "এটি অন্যকে দিন",
+   "ENG_BNG": "এটি অন্যকে দিন"
+  },
+  "ws.field.decision_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check record",
+   "BN": "যাচাইয়ের রেকর্ড",
+   "ENG_BNG": "যাচাইয়ের Record"
+  },
+  "ws.field.allowed": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allowed",
+   "BN": "করতে পারবেন",
+   "ENG_BNG": "করতে পারবেন"
+  },
+  "ws.field.reason_code": {
+   "type": "label",
+   "terms": [],
+   "EN": "Why",
+   "BN": "কেন",
+   "ENG_BNG": "কেন"
+  },
+  "ws.field.scope_version": {
+   "type": "label",
+   "terms": [],
+   "EN": "Change number",
+   "BN": "পরিবর্তনের নম্বর",
+   "ENG_BNG": "Change নম্বর"
+  },
+  "ws.field.selection_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Selection",
+   "BN": "বাছাই",
+   "ENG_BNG": "Selection"
+  },
+  "ws.field.place_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Place",
+   "BN": "জায়গা",
+   "ENG_BNG": "জায়গা"
+  },
+  "ws.reason.context_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "This place could not be read. Reload and pick it from the list.",
+   "BN": "এই জায়গাটি পড়া যায়নি। আবার লোড করে তালিকা থেকে বাছুন।",
+   "ENG_BNG": "এই জায়গাটি পড়া যায়নি। Reload করে List থেকে বাছুন।"
+  },
+  "ws.reason.context_hierarchy_mismatch": {
+   "type": "message",
+   "terms": [],
+   "EN": "This place does not sit under the business or company given.",
+   "BN": "এই জায়গাটি দেওয়া ব্যবসা বা কোম্পানির অধীনে নেই।",
+   "ENG_BNG": "এই জায়গাটি দেওয়া Business বা Company-র অধীনে নেই।"
+  },
+  "ws.reason.context_scope_not_current": {
+   "type": "message",
+   "terms": [],
+   "EN": "This place is not open now.",
+   "BN": "এই জায়গাটি এখন চালু নেই।",
+   "ENG_BNG": "এই জায়গাটি এখন চালু নেই।"
+  },
+  "ws.reason.resolve_scope_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Pick a place and a kind of work.",
+   "BN": "একটি জায়গা আর একটি কাজ বাছুন।",
+   "ENG_BNG": "একটি জায়গা আর একটি কাজ বাছুন।"
+  },
+  "ws.reason.resolve_scope_scope_not_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "That place is not in this workspace.",
+   "BN": "ওই জায়গাটি এই ওয়ার্কস্পেসে নেই।",
+   "ENG_BNG": "ওই জায়গাটি এই Workspace-এ নেই।"
+  },
+  "ws.reason.grant_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Some details are missing. Pick the person, the work, the place and the dates.",
+   "BN": "কিছু তথ্য বাকি। ব্যক্তি, কাজ, জায়গা আর তারিখ বাছুন।",
+   "ENG_BNG": "কিছু তথ্য বাকি। ব্যক্তি, কাজ, জায়গা আর Date বাছুন।"
+  },
+  "ws.reason.grant_amount_currency_pair_required": {
+   "type": "message",
+   "terms": [],
+   "EN": "An amount needs its currency, and a currency needs its amount.",
+   "BN": "টাকার অঙ্কের সঙ্গে মুদ্রা লাগে, মুদ্রার সঙ্গে অঙ্ক লাগে।",
+   "ENG_BNG": "Amount-এর সঙ্গে Currency লাগে, Currency-র সঙ্গে Amount লাগে।"
+  },
+  "ws.reason.grant_amount_on_nonmonetary_action": {
+   "type": "message",
+   "terms": [],
+   "EN": "This kind of work has no money limit.",
+   "BN": "এই কাজে টাকার কোনো লিমিট থাকে না।",
+   "ENG_BNG": "এই কাজে টাকার কোনো Limit থাকে না।"
+  },
+  "ws.reason.grant_deny_carries_no_amount": {
+   "type": "message",
+   "terms": [],
+   "EN": "A \"not allowed\" rule cannot have an amount.",
+   "BN": "\"পারমিশন নেই\" নিয়মে টাকার অঙ্ক থাকে না।",
+   "ENG_BNG": "\"পারমিশন নেই\" Rule-এ Amount থাকে না।"
+  },
+  "ws.reason.grant_deny_not_delegable": {
+   "type": "message",
+   "terms": [],
+   "EN": "A \"not allowed\" rule cannot be passed on.",
+   "BN": "\"পারমিশন নেই\" নিয়ম অন্যকে দেওয়া যায় না।",
+   "ENG_BNG": "\"পারমিশন নেই\" Rule অন্যকে দেওয়া যায় না।"
+  },
+  "ws.reason.grant_scope_not_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "That place is not in this workspace.",
+   "BN": "ওই জায়গাটি এই ওয়ার্কস্পেসে নেই।",
+   "ENG_BNG": "ওই জায়গাটি এই Workspace-এ নেই।"
+  },
+  "ws.reason.grant_scope_not_current": {
+   "type": "message",
+   "terms": [],
+   "EN": "That place is not open now.",
+   "BN": "ওই জায়গাটি এখন চালু নেই।",
+   "ENG_BNG": "ওই জায়গাটি এখন চালু নেই।"
+  },
+  "ws.reason.grantee_holds_delegation": {
+   "type": "message",
+   "terms": [],
+   "EN": "This person already has this authority here, passed on by someone.",
+   "BN": "এই ব্যক্তি এখানে এই ক্ষমতা আগেই পেয়েছেন, কেউ তাঁকে দিয়েছেন।",
+   "ENG_BNG": "এই ব্যক্তি এখানে এই Authority আগেই পেয়েছেন, কেউ তাঁকে দিয়েছেন।"
+  },
+  "ws.reason.delegated_deny_unsupported": {
+   "type": "message",
+   "terms": [],
+   "EN": "Only \"allowed\" authority can be passed on.",
+   "BN": "শুধু \"পারমিশন আছে\" ক্ষমতাই অন্যকে দেওয়া যায়।",
+   "ENG_BNG": "শুধু \"পারমিশন আছে\" Authority-ই অন্যকে দেওয়া যায়।"
+  },
+  "ws.reason.parent_grant_not_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "Your own authority was not found in this workspace.",
+   "BN": "আপনার নিজের ক্ষমতা এই ওয়ার্কস্পেসে পাওয়া যায়নি।",
+   "ENG_BNG": "আপনার নিজের Authority এই Workspace-এ পাওয়া যায়নি।"
+  },
+  "ws.reason.parent_grant_not_allow": {
+   "type": "message",
+   "terms": [],
+   "EN": "Your own rule is \"not allowed\", so it cannot be passed on.",
+   "BN": "আপনার নিজের নিয়মটি \"পারমিশন নেই\", তাই দেওয়া যায় না।",
+   "ENG_BNG": "আপনার নিজের Rule \"পারমিশন নেই\", তাই দেওয়া যায় না।"
+  },
+  "ws.reason.parent_grant_not_current": {
+   "type": "message",
+   "terms": [],
+   "EN": "Your own authority has ended or has not started yet.",
+   "BN": "আপনার নিজের ক্ষমতা শেষ হয়েছে বা এখনো শুরু হয়নি।",
+   "ENG_BNG": "আপনার নিজের Authority শেষ হয়েছে বা এখনো শুরু হয়নি।"
+  },
+  "ws.reason.parent_grant_not_delegable": {
+   "type": "message",
+   "terms": [],
+   "EN": "Your own authority may not be passed on.",
+   "BN": "আপনার নিজের ক্ষমতা অন্যকে দেওয়ার পারমিশন নেই।",
+   "ENG_BNG": "আপনার নিজের Authority অন্যকে দেওয়ার পারমিশন নেই।"
+  },
+  "ws.reason.delegation_action_or_scope_mismatch": {
+   "type": "message",
+   "terms": [],
+   "EN": "You can pass on only the same work, at the same place.",
+   "BN": "শুধু একই কাজ, একই জায়গায় দেওয়া যায়।",
+   "ENG_BNG": "শুধু একই কাজ, একই জায়গায় দেওয়া যায়।"
+  },
+  "ws.reason.delegation_currency_mismatch": {
+   "type": "message",
+   "terms": [],
+   "EN": "The currency must match your own authority.",
+   "BN": "মুদ্রা আপনার নিজের ক্ষমতার সঙ্গে মিলতে হবে।",
+   "ENG_BNG": "Currency আপনার নিজের Authority-র সঙ্গে মিলতে হবে।"
+  },
+  "ws.reason.delegation_exceeds_parent": {
+   "type": "message",
+   "terms": [],
+   "EN": "You cannot pass on more than you hold: the dates or the amount go beyond your own.",
+   "BN": "আপনার যা আছে তার বেশি দেওয়া যায় না: তারিখ বা অঙ্ক আপনার নিজেরটার বাইরে যাচ্ছে।",
+   "ENG_BNG": "আপনার যা আছে তার বেশি দেওয়া যায় না: Date বা Amount আপনার নিজেরটার বাইরে যাচ্ছে।"
+  },
+  "ws.value.reason_code.ROOT_ALLOW_FACT": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allowed for the whole workspace",
+   "BN": "পুরো ওয়ার্কস্পেসে করতে পারবেন",
+   "ENG_BNG": "পুরো Workspace-এ করতে পারবেন"
+  },
+  "ws.value.reason_code.SCOPED_ALLOW_FACT": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allowed at this part only",
+   "BN": "শুধু এই অংশে করতে পারবেন",
+   "ENG_BNG": "শুধু এই Scope-এ করতে পারবেন"
+  },
+  "ws.value.reason_code.DELEGATED_ALLOW_FACT": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allowed through a grant passed on to you",
+   "BN": "অন্যের দেওয়া গ্রান্টে করতে পারবেন",
+   "ENG_BNG": "অন্যের দেওয়া Grant-এ করতে পারবেন"
+  },
+  "ws.value.reason_code.DENY_FACT": {
+   "type": "label",
+   "terms": [],
+   "EN": "A blocking grant stops you",
+   "BN": "একটি নিষেধ গ্রান্ট আপনাকে আটকে রেখেছে",
+   "ENG_BNG": "একটি Deny Grant আপনাকে আটকে রেখেছে"
+  },
+  "ws.value.reason_code.NO_CURRENT_GRANT": {
+   "type": "label",
+   "terms": [],
+   "EN": "You have no current grant for this",
+   "BN": "এর জন্য আপনার এখন কোনো গ্রান্ট নেই",
+   "ENG_BNG": "এর জন্য আপনার এখন কোনো Grant নেই"
+  },
+  "ws.value.reason_code.NOT_A_MEMBER": {
+   "type": "label",
+   "terms": [],
+   "EN": "You are not a member of this workspace",
+   "BN": "আপনি এই ওয়ার্কস্পেসের সদস্য নন",
+   "ENG_BNG": "আপনি এই Workspace-এর Member নন"
+  },
+  "ws.value.reason_code.ACTION_NOT_REGISTERED": {
+   "type": "label",
+   "terms": [],
+   "EN": "This action is not registered",
+   "BN": "এই কাজটি রেজিস্টার করা নেই",
+   "ENG_BNG": "এই Action রেজিস্টার করা নেই"
+  },
+  "ws.value.reason_code.SCOPE_NOT_CURRENT": {
+   "type": "label",
+   "terms": [],
+   "EN": "This part is not current",
+   "BN": "এই অংশটি এখন চালু নেই",
+   "ENG_BNG": "এই Scope এখন চালু নেই"
+  },
+  "ws.value.reason_code.ANCESTOR_GRANT_NOT_INHERITED": {
+   "type": "label",
+   "terms": [],
+   "EN": "A grant at a higher level does not carry down here",
+   "BN": "উপরের স্তরের গ্রান্ট এখানে খাটে না",
+   "ENG_BNG": "উপরের Level-এর Grant এখানে খাটে না"
+  },
+  "ws.value.reason_code.UNRESOLVED_ANCESTRY": {
+   "type": "label",
+   "terms": [],
+   "EN": "Where this part sits could not be checked",
+   "BN": "এই অংশটি কোথায় আছে যাচাই করা যায়নি",
+   "ENG_BNG": "এই Scope কোথায় আছে যাচাই করা যায়নি"
+  },
+  "ws.value.reason_code.TENANT_SUSPENDED": {
+   "type": "label",
+   "terms": [],
+   "EN": "The workspace is suspended",
+   "BN": "ওয়ার্কস্পেস সাসপেন্ড করা আছে",
+   "ENG_BNG": "Workspace Suspend করা আছে"
   }
  }
 }

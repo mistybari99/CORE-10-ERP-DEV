@@ -70,6 +70,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-10 reader (B02-F): RegisterRoleKey or AssignRoleKey at the scope.
   roles:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_reviewer_roles(${s},${t}::uuid,${sc}::uuid)`}),
   devices:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_devices(${s},${t}::uuid,${sc}::uuid)`}),
+  work_context:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_work_context(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
   hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
@@ -91,6 +92,12 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     ${i.device_key as string},${i.public_key_fingerprint as string},${i.valid_from as string}::timestamptz,${i.valid_to as string}::timestamptz,${k})`),
   revoke_device:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.revoke_device(${s},${t}::uuid,${sc}::uuid,${i.device_id as string}::uuid,
     ${i.reason as string},${i.effective_at as string}::timestamptz,${k})`),
+  switch_context:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.switch_context(${s},${t}::uuid,${json(q,{tenant_id:t,
+    ...Object.fromEntries((['entity_id','business_id','site_id','location_id'] as const).filter(f=>i[f]!==undefined).map(f=>[f,i[f]]))})}::jsonb,${k})`),
+  check_scope:async({q,s,t,i})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.resolve_scope(${s},${t}::uuid,${json(q,{action_key:i.action_key,scope_id:i.place_id})}::jsonb)`),
+  delegate_authority:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.grant_authority(${s},${t}::uuid,${json(q,{
+    subject_id:i.subject_id,action_key:i.action_key,scope_id:i.place_id,valid_from:i.valid_from,valid_to:i.valid_to,effect:'ALLOW',delegable:i.delegable,
+    parent_grant_id:i.parent_grant_id,record_selector_kind:'SCOPE_ALL',field_mode:'REGISTERED_ACTION_DEFAULT'})}::jsonb,${k})`),
   // B02-E (050/051): every writer proves its own action at the workspace's root scope and re-checks every value. The command receipt id and
   // audit sequence are the writer's own; nothing is computed here.
   provision_legal_entity:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.provision_legal_entity(${s},${t}::uuid,${sc}::uuid,

@@ -4,17 +4,17 @@
              # Per-case outcome (MC04 combined ruling 2026-12-11 section 1: PASS / FAIL / NOT_RUN per case in the evidence manifest; review round 2 S8).
              b03_slices[f'b03_{b03_slice}_cases'] = {k: v.get('status') for k, v in sorted(b03_out.get('tests', {}).items())}
              assert b03_slices[f'b03_{b03_slice}_cases'] and all(v in ('PASS', 'NOT_RUN') for v in b03_slices[f'b03_{b03_slice}_cases'].values()), (b03_slice, b03_slices[f'b03_{b03_slice}_cases'])
--        # UI thread screens (ui/workspace handoffs UI-00, B02-A..B03-B, B02-D, B02-E, B02-F, B02-G): the workspace console reads (UI-01..UI-11, numbered by the Lead) and the
-+        # UI thread screens (ui/workspace handoffs UI-00, B02-A..B03-B, B02-D, B02-E, B02-F, B02-G, UI-B04 once the B04 writers are on canonical): the workspace console reads (UI-01..UI-11, numbered by the Lead) and the
+-        # UI thread screens (ui/workspace handoffs UI-00, B02-A..B03-B, B02-D, B02-E, B02-F, B02-G, B02-H): the workspace console reads (UI-01..UI-12, numbered by the Lead) and the
++        # UI thread screens (ui/workspace handoffs UI-00, B02-A..B03-B, B02-D, B02-E, B02-F, B02-G, B02-H, UI-B04 once the B04 writers are on canonical): the workspace console reads (UI-01..UI-12, numbered by the Lead) and the
          # phone-width browser suites over the restricted role. Each runs on its own throwaway database migrated through the whole chain
          # (receipt key ui_<slice>).
          ui_slices = {}
-@@ -620,7 +620,8 @@
-                                               ('b02d_postgres', 'node', 'ui/tests/ui-b02d-postgres.mjs'), ('b02d_browser', sys.executable, 'ui/tests/ui_b02d_browser.py'),
+@@ -621,7 +621,8 @@
                                                ('b02e_postgres', 'node', 'ui/tests/ui-b02e-postgres.mjs'), ('b02e_browser', sys.executable, 'ui/tests/ui_b02e_browser.py'),
                                                ('b02f_postgres', 'node', 'ui/tests/ui-b02f-postgres.mjs'), ('b02f_browser', sys.executable, 'ui/tests/ui_b02f_browser.py'),
--                                              ('b02g_postgres', 'node', 'ui/tests/ui-b02g-postgres.mjs'), ('b02g_browser', sys.executable, 'ui/tests/ui_b02g_browser.py')):
-+                                              ('b02g_postgres', 'node', 'ui/tests/ui-b02g-postgres.mjs'), ('b02g_browser', sys.executable, 'ui/tests/ui_b02g_browser.py'),
+                                               ('b02g_postgres', 'node', 'ui/tests/ui-b02g-postgres.mjs'), ('b02g_browser', sys.executable, 'ui/tests/ui_b02g_browser.py'),
+-                                              ('b02h_postgres', 'node', 'ui/tests/ui-b02h-postgres.mjs'), ('b02h_browser', sys.executable, 'ui/tests/ui_b02h_browser.py')):
++                                              ('b02h_postgres', 'node', 'ui/tests/ui-b02h-postgres.mjs'), ('b02h_browser', sys.executable, 'ui/tests/ui_b02h_browser.py'),
 +                                              ('b04_postgres', 'node', 'ui/tests/ui-b04-postgres.mjs'), ('b04_browser', sys.executable, 'ui/tests/ui_b04_browser.py')):
              ui_db = 'ui_' + ui_slice
              psql(f'CREATE DATABASE {ui_db}'); psql(migration, db=ui_db)

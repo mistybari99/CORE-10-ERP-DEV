@@ -238,3 +238,22 @@ test('UI-C17 B02-G devices: every refusal token of EnrollDevice and RevokeDevice
   assert.ok(!enroll.fields.some(f=>f.name==='principal_id'),'no person field to type');
   assert.ok(s.list.rowActions.find(a=>a.op==='revoke_device').fields.some(f=>f.type==='confirm'),'ending a device needs the tick');
 });
+
+test('UI-C18 B02-H where I work: every refusal token of SwitchContext, ResolveScope and GrantAuthority has plain words; places and grants are filled from the server', async()=>{
+  const {readdirSync}=await import('node:fs');
+  const dir=new URL('../migrations/',import.meta.url),files=readdirSync(dir).filter(f=>/^\d{3}_.*\.sql$/.test(f)).sort();
+  const tokens=new Set();
+  for(const fn of ['switch_context','resolve_scope','grant_authority']){let last=null;
+    for(const f of files){const s=readFileSync(new URL(f,dir),'utf8');let i=-1;while((i=s.indexOf('FUNCTION api.'+fn+'(',i+1))>=0){const e=s.indexOf('\nCREATE ',i+10);last=s.slice(i,e<0?s.length:e);}}
+    assert.ok(last,fn);for(const m of last.matchAll(/RAISE EXCEPTION '([a-z][a-z0-9_]+)'/g))tokens.add(m[1]);}
+  // 42501 refusals: "not allowed" (classifyRefusal passes no reason for 42501)
+  for(const k of ['authority','self_grant_forbidden','owner_protected','delegation_requires_parent_holder','delegator_denied'])tokens.delete(k);
+  assert.ok(tokens.size>=20,'tokens found: '+tokens.size);
+  for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);for(const k of tokens)assert.ok(l.has('ws.reason.'+k),id+' ws.reason.'+k);
+    for(const f of ['ROOT_ALLOW_FACT','ANCESTOR_GRANT_NOT_INHERITED','NO_CURRENT_GRANT','DENY_FACT'])assert.ok(l.has('ws.value.reason_code.'+f),id+' reason_code '+f);}
+  const s=SCREENS.find(x=>x.id==='workplace');assert.equal(s.read,'work_context');
+  const places=s.extraLists.find(x=>x.heading==='ws.places'),grants=s.extraLists.find(x=>x.heading==='ws.myGrants');
+  assert.deepEqual(places.rowActions.find(a=>a.op==='switch_context').fill({kind:'PLACE',scope_id:'s',entity_id:'e',business_id:'b',site_id:'x',location_id:null}),{entity_id:'e',business_id:'b',site_id:'x'});
+  assert.ok(!places.rowActions.find(a=>a.op==='check_scope').fields.some(f=>/amount|currency/.test(f.name)),'no amount field (the writer holds amount resolution)');
+  assert.deepEqual(grants.rowActions[0].fill({id:'g',action_key:'SwitchContext',scope_id:'s'}),{parent_grant_id:'g',action_key:'SwitchContext',place_id:'s'});
+});

@@ -16,7 +16,8 @@ It builds on B02-A..B02-F, UI-00 and UI-F1.
      audit tenant context set and restored. No provider subject, payload hash, idempotency key or whole fingerprint in the rows.
 2. **Apply `tests-postgres.py.patch`** in place of the B02-F one.
    - It is cumulative: UI-00, B02-A..B03-B, B02-D, B02-E, B02-F and B02-G, twenty suites, key `ui_slices`.
-   - The B04 suites then come from `ui/handoff/UI-B04/tests-postgres.py.after-B02-G.patch`.
+   - Superseded by the cumulative B02-H patch (`ui/handoff/B02-H/tests-postgres.py.patch`) when both are integrated together. The B04
+     suites then come from `ui/handoff/UI-B04/tests-postgres.py.after-B02-H.patch`.
 3. The writers are used as they are; no backend file changes: 054 `api.enroll_device` and `api.revoke_device`.
    `api.revalidate_device` is the device's own online check (offline use is B05); it has no console screen and stays in the registry gap.
 

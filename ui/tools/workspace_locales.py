@@ -617,7 +617,9 @@ def build():
         'profiles': base['profiles'], 'system_default': base['system_default'], 'fallback': base['fallback'],
         'eng_bng_style': base.get('eng_bng_style'), 'terms': base['terms'], 'messages': {},
     }
-    for key, typ, terms, params, en, bn, eb in ROWS + B04_ROWS + B02E_ROWS:
+    # B02-H: the resolver's own fact (ResolveScope reason_code) reads in the same words as the authority facts (ws.fact.*)
+    facts = [('ws.value.reason_code.' + r[0][len('ws.fact.'):], L, [], {}, r[4], r[5], r[6]) for r in ROWS if r[0].startswith('ws.fact.')]
+    for key, typ, terms, params, en, bn, eb in ROWS + B04_ROWS + B02E_ROWS + facts:
         if key in bundle['messages']:
             raise SystemExit('duplicate key ' + key)
         entry = {'type': typ, 'terms': terms}
@@ -631,4 +633,4 @@ def build():
 if __name__ == '__main__':
     out = ROOT / 'web/workspace-locales.json'
     out.write_text(json.dumps(build(), ensure_ascii=False, indent=1) + '\n')
-    print(out, len(ROWS) + len(B04_ROWS) + len(B02E_ROWS))
+    print(out, len(build()['messages']))

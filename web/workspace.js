@@ -31,6 +31,10 @@ const roleMember = { read: 'roles', rows: r => r.kind === 'MEMBER', value: r => 
 // B02-E: one server read (UI-09) feeds the business and sites screen's pick lists (evidence records by id and media type only).
 const hier = (kind, ok = () => true, label = r => `${r.label} · ${short(r.id)}`) => ({ read: 'hierarchy', rows: r => r.kind === kind && ok(r), value: r => r.id, label });
 const evidencePick = hier('EVIDENCE', () => true, (r, t) => t('ws.evidenceLabel', { id: short(r.id), type: r.label }));
+// B02-H: the caller's own work-context read (UI-12) feeds the "may I do this here?" action list and the members a grant may be passed to.
+const workAction = { read: 'work_context', rows: r => r.kind === 'ACTION', value: r => r.action_key, label: r => r.action_key };
+const workMember = { read: 'work_context', rows: r => r.kind === 'MEMBER', value: r => r.principal_id, label: (r, t) => t('ws.memberLabel', { id: short(r.principal_id) }) };
+const placeIds = r => Object.fromEntries(['entity_id', 'business_id', 'site_id', 'location_id'].filter(f => r[f]).map(f => [f, r[f]]));
 const grantable = { read: 'staff', rows: r => r.kind === 'ACTION', value: r => r.action_key, label: r => r.action_key, disabled: r => r.state !== 'SUPPORTED' };
 
 // Screen registry. read: the screen's list read; authority: action keys whose OWN facts are shown; actions: command ops (from CONSOLE_OPS);
@@ -111,6 +115,20 @@ export const SCREENS = Object.freeze([
       rowActions: [{ op: 'enroll_device', fill: r => ({ principal_id: r.principal_id }),
         fields: [{ name: 'device_key', type: 'key' }, { name: 'public_key_fingerprint', type: 'key' }, { name: 'valid_from', type: 'start' },
           { name: 'valid_to', type: 'instant' }] }] }] },
+  // B02 catch-up, slice B02-H: where I work (UI-12, 051 C/2 SwitchContext), "may I do this here?" (051 ResolveScope) and passing one's own
+  // passable grant on (051 GrantAuthority, delegation). Places are only those the caller's own SwitchContext grant reaches; the row fills
+  // every id. Passing on keeps the parent's action and place; the writer checks the holder, the chain and the time limits again.
+  { id: 'workplace', group: 'B02', read: 'work_context', authority: ['SwitchContext'],
+    list: { rows: r => r.kind === 'CURRENT', title: r => r.label ?? short(r.scope_id), fields: ['scope_kind', 'version', 'created_at'] },
+    extraLists: [
+      { heading: 'ws.places', rows: r => r.kind === 'PLACE', title_of: r => r.label ?? short(r.scope_id), fields: ['scope_kind'],
+        rowActions: [
+          { op: 'switch_context', fill: placeIds, fields: [] },
+          { op: 'check_scope', fill: r => ({ place_id: r.scope_id }), fields: [{ name: 'action_key', type: 'select', source: workAction }] }] },
+      { heading: 'ws.myGrants', rows: r => r.kind === 'MYGRANT', title_of: r => `${r.action_key} · ${r.label ?? short(r.scope_id)}`, fields: ['scope_kind', 'valid_from', 'valid_to'],
+        rowActions: [{ op: 'delegate_authority', fill: r => ({ parent_grant_id: r.id, action_key: r.action_key, place_id: r.scope_id }),
+          fields: [{ name: 'subject_id', type: 'select', source: workMember }, { name: 'valid_from', type: 'start' }, { name: 'valid_to', type: 'instant' },
+            { name: 'delegable', type: 'bool' }] }] }] },
   // B02 catch-up, slice B02-E: business and sites (UI-09). Entities and businesses are set up here; sites are opened, paused, resumed and
   // closed by the merged 051 command routes; locations sit under a site. Evidence records are picked by id from the server's list; the
   // row fills the site's or business's version exactly as read, and the writer compares it again.

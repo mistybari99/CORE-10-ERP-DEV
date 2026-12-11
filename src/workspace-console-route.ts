@@ -114,6 +114,14 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   devices:R(),
   enroll_device:C('EnrollDevice',{principal_id:'uuid',device_key:'key',public_key_fingerprint:'hash',valid_from:'instant',valid_to:'instant'}),
   revoke_device:C('RevokeDevice',{device_id:'uuid',reason:'text',effective_at:'instant'}),
+  work_context:R(),
+  switch_context:C('SwitchContext',{entity_id:'uuid?',business_id:'uuid?',site_id:'uuid?',location_id:'uuid?'}),
+  // "May I do this here?": the 051 resolver records the decision and answers allowed or not with its own fact. Amount resolution is HELD by
+  // the writer (H3), so the console has no amount field.
+  check_scope:C('ResolveScope',{place_id:'uuid',action_key:'key'}),
+  // Passing on (delegating) one's own passable grant (051 GrantAuthority, delegation branch): same action and place as the parent, ALLOW
+  // only, within the parent's time; the writer checks the holder, the chain and every limit again.
+  delegate_authority:C('GrantAuthority',{parent_grant_id:'uuid',subject_id:'uuid',action_key:'key',place_id:'uuid',valid_from:'instant',valid_to:'instant',delegable:'bool'}),
   // ---- B04 (PROVISIONAL: the writers are on b04/workspace, migrations 067-078, not on canonical; read and basis helper UI-07). Without the
   // B04 chain in the database every B04 op answers HELD B04_NOT_ON_CANONICAL from the adapter. Money commands are MONETARY (056): the
   // effect basis (amount, currency, digest) is computed by the writer's own digest function on the server (api.ui_b04_effect_basis), never

@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "147df726f1899d852020af3c0df1188c7a696a58fea77a77a1fcfed26342945d",
- "inputs": 97,
+ "source_sha256": "101271bfce96836d78b130f4afb57e8a7568a7d0005f2fb89279fdb05024d12b",
+ "inputs": 99,
  "viewports": [
   320,
   360,
@@ -20,10 +20,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 155,
-  "covered": 155,
+  "ops": 159,
+  "covered": 159,
   "held": 99,
-  "gap_functions": 66
+  "gap_functions": 64
  },
  "ops": [
   {
@@ -60,6 +60,7 @@
     "ui/tests/ui_b02e_browser.py",
     "ui/tests/ui_b02f_browser.py",
     "ui/tests/ui_b02g_browser.py",
+    "ui/tests/ui_b02h_browser.py",
     "ui/tests/ui_b03a_browser.py",
     "ui/tests/ui_b03b_browser.py",
     "ui/tests/ui_b04_browser.py",
@@ -93,6 +94,9 @@
     "{lang}-56-devices",
     "EN-57-device-added",
     "EN-58-device-ended",
+    "{lang}-59-workplace",
+    "EN-60-work-here",
+    "EN-61-passed-on",
     "{lang}-14-parties",
     "EN-15-party-refused",
     "BN-15-party-receipt",
@@ -180,6 +184,7 @@
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02f-postgres.mjs",
     "ui/tests/ui-b02g-postgres.mjs",
+    "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-b03b-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -188,6 +193,7 @@
     "ui/tests/ui_b02b_browser.py",
     "ui/tests/ui_b02e_browser.py",
     "ui/tests/ui_b02f_browser.py",
+    "ui/tests/ui_b02h_browser.py",
     "ui/tests/ui_b03b_browser.py",
     "tests/ui-workspace-client.test.mjs"
    ],
@@ -210,6 +216,9 @@
     "{lang}-52-roles",
     "EN-53-role-given",
     "EN-54-role-taken-back",
+    "{lang}-59-workplace",
+    "EN-60-work-here",
+    "EN-61-passed-on",
     "{lang}-20-forms",
     "EN-21-capture-refused",
     "BN-21-capture-receipt",
@@ -307,6 +316,7 @@
    "tests": [
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
+    "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b02a_browser.py",
     "tests/ui-workspace-client.test.mjs"
@@ -3050,6 +3060,7 @@
    ],
    "tests": [
     "ui/tests/ui-b02e-postgres.mjs",
+    "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "tests/ui-workspace-client.test.mjs"
    ],
@@ -3153,6 +3164,7 @@
    ],
    "tests": [
     "ui/tests/ui-b02e-postgres.mjs",
+    "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "tests/ui-workspace-client.test.mjs"
    ],
@@ -3318,6 +3330,7 @@
    ],
    "tests": [
     "ui/tests/ui-b02e-postgres.mjs",
+    "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b02e_browser.py",
     "tests/ui-workspace-client.test.mjs"
@@ -4056,6 +4069,192 @@
     "{lang}-56-devices",
     "EN-57-device-added",
     "EN-58-device-ended"
+   ],
+   "covered": true
+  },
+  {
+   "op": "work_context",
+   "route": "POST /api/v1/workspace/work_context",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "workplace",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_work_context",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02h-postgres.mjs",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "switch_context",
+   "route": "POST /api/v1/workspace/switch_context",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SwitchContext",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "workplace",
+     "as": "row action"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.switch_context",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.switch_context",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02h-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02h_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-59-workplace",
+    "EN-60-work-here",
+    "EN-61-passed-on"
+   ],
+   "covered": true
+  },
+  {
+   "op": "check_scope",
+   "route": "POST /api/v1/workspace/check_scope",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ResolveScope",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "workplace",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "action_key",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.resolve_scope",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.check_scope",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.action_key",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02h-postgres.mjs",
+    "ui/tests/ui_b02h_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-59-workplace",
+    "EN-60-work-here",
+    "EN-61-passed-on"
+   ],
+   "covered": true
+  },
+  {
+   "op": "delegate_authority",
+   "route": "POST /api/v1/workspace/delegate_authority",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "GrantAuthority",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "workplace",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "subject_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_to",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "delegable",
+     "type": "bool",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.grant_authority",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.delegate_authority",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.subject_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_from",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_to",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.delegable",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02h-postgres.mjs",
+    "ui/tests/ui_b02h_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-59-workplace",
+    "EN-60-work-here",
+    "EN-61-passed-on"
    ],
    "covered": true
   },
@@ -7237,14 +7436,6 @@
   {
    "function": "api.publish_locale_policy",
    "migration": "050_business_hierarchy.sql"
-  },
-  {
-   "function": "api.resolve_scope",
-   "migration": "051_scoped_authority.sql"
-  },
-  {
-   "function": "api.switch_context",
-   "migration": "051_scoped_authority.sql"
   },
   {
    "function": "api.request_action",

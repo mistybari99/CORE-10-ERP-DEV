@@ -108,8 +108,10 @@ try:
             end.locator('input[id$="-reason"]').fill('সাপোর্টের কাজ শেষ')
             end.locator('input[id$="-confirm"]').check()   # MC04 §7: a step that cannot be undone needs the tick
             end.locator('button[type=submit]').click()
-            expect(page.locator('#workspace .ws-result.ws-good')).to_contain_text('হয়ে গেছে')
-            o['end_receipt'] = page.locator('#workspace .ws-result.ws-good').inner_text()
+            # the end receipt itself (the earlier grant receipt may still be in view after the language switch)
+            ended = page.locator('#workspace .ws-result.ws-good[data-form^="revoke_support:"]')
+            expect(ended).to_contain_text('হয়ে গেছে')
+            o['end_receipt'] = ended.inner_text()
             shot(page, 'BN-07-support-ended-receipt')
             expect(page.locator('#workspace .ws-row[data-state=REVOKED]')).to_have_count(2)
             assert page.posts.count('revoke_support') == 1, 'exactly one end command'
