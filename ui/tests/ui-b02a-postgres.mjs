@@ -24,6 +24,7 @@ const call=async(who,op,body)=>route({method:'POST',path:'/api/v1/workspace/'+op
 let ok=false;
 try{
   const {A,B}=await setup({A:['owner','staff','other'],B:['outsider']});
+  await H.demoMarker();   // UI-00: commands need the DEMO environment marker (refusal without it: ui/tests/ui-00-postgres.mjs)
   for(const a of ['GrantAuthority','RevokeAuthority'])await A.grant('owner',a);
   await A.grant('other','ReviewAction',{effect:'DENY'});
   await A.grant('staff','RevokeAuthority');

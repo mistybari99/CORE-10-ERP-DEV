@@ -265,7 +265,8 @@ export function mountWorkspace(section, deps = {}) {
     results.set(formKey, { refusal: refusalMessage(out.status, out.body) }); render();
   }
   const outcomeOf = op => catalog?.ops?.[op] ?? null;
-  function resultView(formKey) {
+  function resultView(formKey) { const n = resultNode(formKey); if (n) n.dataset.form = formKey; return n; }
+  function resultNode(formKey) {
     const r = results.get(formKey);
     if (!r) return null;
     if (r.pending) return el('p', { className: 'ws-result', 'aria-live': 'polite', text: t('ws.sending') });
@@ -289,7 +290,9 @@ export function mountWorkspace(section, deps = {}) {
   function fieldView(f, formKey) {
     const state = forms.get(formKey) ?? {}; forms.set(formKey, state); state.values ??= {};
     const id = 'ws-' + formKey.replace(/[^a-z0-9]/gi, '-') + '-' + f.name, cur = state.values[f.name];
-    const set = v => { state.values[f.name] = v; results.delete(formKey); };
+    // A change answers the last warning: drop it from the screen too (no full re-render, so typing keeps its focus). A receipt stays.
+    const set = v => { state.values[f.name] = v; const was = results.get(formKey); results.delete(formKey);
+      if (was && !was.receipt) for (const n of host.querySelectorAll('[data-form]')) if (n.dataset.form === formKey) n.remove(); };
     const hintKey = 'ws.hint.' + f.name, label = el('span', { text: t('ws.field.' + f.name) }, lang.has(hintKey) ? el('small', { className: 'ws-hint', text: t(hintKey) }) : null);
     if (f.type === 'start') {
       const mode = state.values[f.name + ':mode'];
@@ -407,8 +410,11 @@ export function mountWorkspace(section, deps = {}) {
           return [el('dt', { text: t('ws.field.' + f) }), items ? (items.length ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...items.map(x => el('li', { text: x })))) : el('dd', { text: '—' }))
             : el('dd', { text: Array.isArray(r[f]) ? (r[f].length ? r[f].map(x => value(f, x)).join(', ') : '—') : value(f, r[f]) })];
         })));
-      for (const ra of spec.rowActions ?? []) if (!ra.when || ra.when(r))
-        card.append(actionView(ra.facts ? { ...ra, fields: [...(ra.fields ?? []), ...ra.facts(r)] } : ra, { fill: ra.fill(r), formKey: ra.op + ':' + (r.id ?? ''), titleKey: 'ws.op.' + ra.op }));
+      for (const ra of spec.rowActions ?? []) {
+        const formKey = ra.op + ':' + (r.id ?? '');
+        if (!ra.when || ra.when(r)) card.append(actionView(ra.facts ? { ...ra, fields: [...(ra.fields ?? []), ...ra.facts(r)] } : ra, { fill: ra.fill(r), formKey, titleKey: 'ws.op.' + ra.op }));
+        else if (results.get(formKey)?.receipt) card.append(resultView(formKey));   // the step is over for this row: keep its receipt in view
+      }
       wrap.append(card);
     }
     return wrap;
@@ -432,7 +438,7 @@ export function mountWorkspace(section, deps = {}) {
     nav.addEventListener('change', () => { screenId = nav.value; void load(); });
     head.append(el('label', { className: 'ws-field', for: 'ws-screen' }, el('span', { text: t('ws.screen') }), nav));
     host.append(head);
-    if (!online) host.append(el('p', { className: 'ws-offline', role: 'status', text: t('ws.offline') }));
+    if (!online) host.append(el('p', { className: 'ws-offline', role: 'note', 'aria-live': 'polite', text: t('ws.offline') }));
     if (row) {
       host.append(el('p', { className: 'ws-context' }, el('strong', { text: row.tenant_name }), ' · ', el('span', { text: value('scope_kind', row.scope_kind) }), ' · ',
         el('span', { className: 'ws-chip', text: value('tenant_state', row.tenant_state) })));

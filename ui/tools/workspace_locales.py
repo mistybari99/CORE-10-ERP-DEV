@@ -587,7 +587,7 @@ ROWS = [
   ('ws.reason.dedup_case_not_open', M, [], {}, 'This case is already decided.', 'এই কেসের সিদ্ধান্ত আগেই হয়েছে।', 'এই Case-এর সিদ্ধান্ত আগেই হয়েছে।'),
   ('ws.reason.dedup_decision_not_resolving', M, [], {}, '"Not decided" is not a decision. Choose one.', '"সিদ্ধান্ত হয়নি" কোনো সিদ্ধান্ত নয়। একটি বেছে নিন।', '"সিদ্ধান্ত হয়নি" কোনো সিদ্ধান্ত নয়। একটি বেছে নিন।'),
   # ---- UI-00 (MC04 2026-12-11 §7/§8): DEMO environment marker, offline status, confirmation of an action that cannot be undone
-  ('ws.demoMark', S, [], {}, 'DEMO · SYNTHETIC · NOT OPERATIONAL', 'DEMO · SYNTHETIC · বাস্তব কাজে চালু নয়', 'DEMO · SYNTHETIC · NOT OPERATIONAL'),
+  ('ws.demoMark', S, [], {}, 'DEMO · SYNTHETIC · NOT OPERATIONAL', 'DEMO · SYNTHETIC · বাস্তব কাজে চালু নয়', 'DEMO · SYNTHETIC · Real কাজে চালু নয়'),
   ('ws.envUnverified', S, [], {}, 'NOT A VERIFIED DEMO ENVIRONMENT', 'যাচাই করা DEMO পরিবেশ নয়', 'Verified DEMO Environment নয়'),
   ('ws.envUnverifiedWhy', M, [], {}, 'The server did not confirm that this is a DEMO environment, so every change is refused here. You can still look.',
      'সার্ভার নিশ্চিত করেনি যে এটি DEMO পরিবেশ, তাই এখানে কোনো পরিবর্তন করা যাবে না। শুধু দেখা যাবে।',

@@ -3661,7 +3661,7 @@
    "terms": [],
    "EN": "DEMO · SYNTHETIC · NOT OPERATIONAL",
    "BN": "DEMO · SYNTHETIC · বাস্তব কাজে চালু নয়",
-   "ENG_BNG": "DEMO · SYNTHETIC · NOT OPERATIONAL"
+   "ENG_BNG": "DEMO · SYNTHETIC · Real কাজে চালু নয়"
   },
   "ws.envUnverified": {
    "type": "status",

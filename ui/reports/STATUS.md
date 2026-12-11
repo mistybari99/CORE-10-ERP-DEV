@@ -2,8 +2,9 @@
 
 Updated: 2026-12-11. Role: UI thread (not the Lead). No PR, merge, CI dispatch, workflow change, hosted action, credential or real data.
 Base: `a5ca4b87` (PR #58 head, exact-head CI run 48690976456 success; tree identical to canonical `565850d`).
-MC04 ruling `CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11`: **not on Drive yet** (checked at each slice boundary). Until it
-exists the DEMO banner comes only from the database's own synthetic marker (`sas.live_synthetic_marker()`), never from the browser.
+MC04 ruling `CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11` (Drive): **read in full and applied** — §7 UI plan (UI-00, B02/B03
+catch-up, UI-B04-S1..S12), the UI acceptance (coverage manifest, viewports 320/360/390/411 + desktop, 44 px targets, confirm, offline) and
+§8 DEMO-ENV-r1 (server-only marker fields, default deny, fail closed; a browser header, query, storage, domain or role is never proof).
 
 ## Slices
 
@@ -14,7 +15,9 @@ exists the DEMO banner comes only from the database's own synthetic marker (`sas
 | B02-C | Configuration settings (extra fields for parties / item variants, version in effect, add a field or new version; reference, unit, tracking, publish and reset shown HELD); profile activation preview (catalog, plans with result and plain reasons, put together, check what turning on would change; turning on HELD) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 118/118; typecheck; scan no leaks; build OK; `ui/tests/run_pg.py` → all six UI suites PASS (UA, UB, UB2, UC-01..09); handoff `ui/handoff/B02-C` |
 | B03-A | Parties & roles (organisations with a role; person, other name, contact, extra field HELD); items (base unit, tracking shown UNKNOWN; variant, alias, retirement HELD); units & conversions (exact factors, in effect now; new unit HELD: test units only); barcodes (plain branch; scheme, pack, variant HELD) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 120/120; typecheck; `ui/tests/run_pg.py` → all eight UI suites PASS (UA, UB, UB2, UC, UD-01..09); handoff `ui/handoff/B03-A` |
 | B03-B | Paper forms & capture (forms with typed fields, in force, capture from the form's own fields; private and link fields, new form, photo/scan, offline HELD); duplicate review (both entries, what they share, mark as one event with a reason; "two different events" HELD); opening import (nothing imported, said plainly; bring in, post, match old numbers HELD) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 121/121; typecheck; scan no leaks; build OK; `ui/tests/run_pg.py` → all ten UI suites PASS (UA, UB, UB2, UC, UD, UE-01..08; EXIT 0); handoff `ui/handoff/B03-B` |
-| B04 | ledger, period close, open items, stock, purchase, payments, treasury | **BLOCKED: waits for B04 writers on canonical** | canonical `ccr-8b686ba2-vitt45` is still `565850d` (no B04 migration). B04 writers exist only on the unmerged `b04/workspace` branch (being renumbered 067–078); screens are not built on non-canonical writers |
+| UI-F1 | Runtime fix handoff: the composed runtime binds the caller's token before the session and workspace reads (`bindSubject:'when_required'`) | **READY_FOR_INTEGRATION** (handoff patch, Lead merges with the screens) | `ui/handoff/UI-F1/runtime-bind.patch` (`git apply --check` clean on `ui/workspace`); red first: F1-01/02/04 FAIL (session 503) unpatched; patched F1-01..04 PASS, `tests/runtime-compose.mjs` pass, `npm test` 121/121, typecheck |
+| UI-00 | MC04 §7/§8 common layer: DEMO banner from the server's DEMO-ENV-r1 fields on every screen (UNVERIFIED otherwise, actions disabled); commands refused `ENVIRONMENT_NOT_DEMO` by the server without the marker (UI-06); offline banner, nothing sent offline; confirm tick on steps that cannot be undone (end access, end support, merge duplicates); receipt stays on the row after the step; 44 px targets; coverage manifest | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 123/123 (UI-C12, UI-C13); typecheck; scan no leaks; build OK; `ui/tests/run_pg.py` → all twelve UI suites PASS, 53 tests (U0-01..04 red first without the gate; U0B-01..05: every screen × BN/Eng-Bng/EN × 320/360/390/411/1280 px, no sideways scroll, no target under 44 px); `ui/reports/COVERAGE.json` 55/55 ops covered, 27 HELD |
+| B04 | ledger, period close, open items, stock, purchase, payments, treasury (UI-B04-S1..S12) | **IN_PROGRESS — PROVISIONAL** (built on a local, never-pushed merge of `b04/workspace`; marked PROVISIONAL until its writers reach canonical) | see B04 section below |
 
 Status words: READY_FOR_INTEGRATION means the UI thread's local tests pass on synthetic data; it is not INTEGRATED, not reviewed and not hosted.
 
@@ -25,7 +28,13 @@ shown disabled with the caller's own authority fact. Receipts are shown only aft
 but held is shown as held, never as done). One idempotency key per attempt: a second tap, a retry or a language switch can only replay.
 
 ## Findings (for the Lead / MC04)
-- **UI-F1 (runtime, B02 040):** once a subject trust key is pinned (`iam.subject_trust_key`, needed for any writer), the composed runtime's
+- **UI-F11 (UI-00, receipts):** after a row step (end access / end support / merge) the list reloads, the row no longer offers the step and
+  its receipt vanished with it, so the person never saw the receipt. Fixed: the receipt stays on the row (U0B-05 red first).
+- **UI-F12 (registry gap, MC04 acceptance "no hidden route"):** `ui/reports/COVERAGE.json → registry_gap` lists every `api.*` function in
+  the numbered chain that no Worker route calls (80 today: B02 business hierarchy 050, sites, role keys, requests/reviews 052, devices 054,
+  configuration resolve/publish 055, evidence 058/059, B03 contact/attribute/retire/form/opening writers, and platform-operator writers).
+  The tenant-facing ones are the B02/B03 catch-up screens still to build; platform-operator writers are not tenant screens.
+- **UI-F1 (runtime, B02 040) — handoff written (`ui/handoff/UI-F1`):** once a subject trust key is pinned (`iam.subject_trust_key`, needed for any writer), the composed runtime's
   `/api/v1/session` answers 503 and the workspace list fails: `api.session_registered` and `api.workspace_overview` require a bound subject,
   but `createRestrictedRootQueries` / `createRestrictedLifecycle` (as `src/runtime.ts` wires them, without `bindSubject`) do not bind. The UI
   live fixture (`ui/tests/ui-live-server.mjs`) composes the same pieces with binding on, and says so. Not changed by the UI thread
@@ -54,10 +63,16 @@ but held is shown as held, never as done). One idempotency key per attempt: a se
 - **UI-F4 (B02-B suspension):** the history read shows nothing until the platform suspends a workspace; the suspension and resume
   controls stay disabled (HELD) as the writers stand.
 
-## Open questions (bundled into the final MC04 prompt)
-1. DEMO environment marker: is `sas.live_synthetic_marker()` the marker to show, or will MC04 name another?
-2. Read gates: the staff list requires GrantAuthority or RevokeAuthority at the scope. Should list reads have their own read capabilities?
-3. UI-F1: wire `bindSubject` into the runtime session/workspace reads (Lead).
+## DEMO environment (MC04 §8 DEMO-ENV-r1) as applied
+- `api.ui_workspace_status` (UI-01) returns `environment_kind` ('DEMO' only under the database's own `sas.live_synthetic_marker()`, else
+  'UNVERIFIED'), `synthetic_scope`, and `production_allowed`, `outbound_allowed`, `operational_activation` (always false here).
+- The screen shows DEMO only when all five fields say so (`isDemoEnvironment`); otherwise UNVERIFIED and every action disabled.
+- The server refuses every command without the marker (`api.ui_require_demo_environment`, UI-06, HELD `ENVIRONMENT_NOT_DEMO`), so a
+  browser cannot claim DEMO (U0-03: a client environment field is `invalid_request`). Reads stay open (local work continues).
+- Hosted: no hosted synthetic write is made by the UI thread; the Lead's hosted attestation decides.
+
+## Open questions
+1. Read gates: the staff list requires GrantAuthority or RevokeAuthority at the scope. Should list reads have their own read capabilities?
 4. Language: `web/workspace-locales.json` is an engineering draft (468 messages); native/domain review is the Owner's.
 5. Suspension history read gate: every current root member may see why and since when the workspace is suspended (UI-02). Agree?
 6. UI-F3: should a support-principal and consent-record pick list exist (new read), or stay typed ids?

@@ -106,6 +106,7 @@ try:
             end = row.locator('details.ws-action[data-op=revoke_support]')
             end.locator('summary').click()
             end.locator('input[id$="-reason"]').fill('সাপোর্টের কাজ শেষ')
+            end.locator('input[id$="-confirm"]').check()   # MC04 §7: a step that cannot be undone needs the tick
             end.locator('button[type=submit]').click()
             expect(page.locator('#workspace .ws-result.ws-good')).to_contain_text('হয়ে গেছে')
             o['end_receipt'] = page.locator('#workspace .ws-result.ws-good').inner_text()

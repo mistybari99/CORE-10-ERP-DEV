@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {validateBundle,createLanguage,PROFILE_IDS} from '../web/language.js';
-import {SCREENS,buildInput,localInstant,attemptKey,refusalMessage,NOW,FIELD_TYPES} from '../web/workspace.js';
+import {SCREENS,buildInput,localInstant,attemptKey,refusalMessage,NOW,FIELD_TYPES,isDemoEnvironment} from '../web/workspace.js';
 import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
 
 const bundle=JSON.parse(readFileSync(new URL('../web/workspace-locales.json',import.meta.url),'utf8'));
@@ -125,7 +125,7 @@ test('UI-C11 B03-B: typed paper-form facts, held capture and duplicate branches,
   assert.deepEqual(capture.fill(row),{form_version_id:'f1',form_hash:'a'.repeat(64)});assert.deepEqual(capture.facts(row).map(f=>f.name),['fact:lot']);
   assert.equal(capture.when({...row,can_capture:false}),false,'no capture row action where the server says capture is not possible');
   const resolve=dups.list.rowActions.find(x=>x.op==='resolve_duplicate');
-  assert.deepEqual(resolve.fields.map(f=>f.name),['reason']);assert.deepEqual(resolve.fill({id:'c1'}),{dedup_case_id:'c1',decision:'SAME_OCCURRENCE'});
+  assert.deepEqual(resolve.fields.map(f=>f.name),['reason','confirm']);assert.deepEqual(resolve.fill({id:'c1'}),{dedup_case_id:'c1',decision:'SAME_OCCURRENCE'});
   assert.equal(resolve.when({state:'OPEN',can_resolve:false}),false);assert.equal(resolve.when({state:'RESOLVED',can_resolve:true}),false);
   assert.deepEqual(open.actions.map(x=>x.op),['stage_opening','approve_opening','register_identity_crosswalk']);
   for(const x of open.actions)assert.equal(CONSOLE_OPS[x.op].outcome,'HELD',x.op+' held');
@@ -139,4 +139,35 @@ test('UI-C11 B03-B: typed paper-form facts, held capture and duplicate branches,
     for(const k of ['factSensitive','factReference','optional','captureList','formLabel.synthetic.form.lot','formLabel.synthetic.form.qty'])assert.ok(l.has('ws.'+k),id+' ws.'+k);
     for(const x of [...forms.extraLists,...[dups.list,forms.list,open.list]])for(const f of x.fields)assert.ok(l.has('ws.field.'+f),id+' ws.field.'+f);
     for(const f of ['origin_id','occurred_at'])assert.ok(l.has('ws.hint.'+f),id+' ws.hint.'+f);}
+});
+
+// UI-00 (MC04 2026-12-11 §7/§8): DEMO-ENV-r1 from the server row only, confirmation of what cannot be undone, offline words, no hidden route.
+test('UI-C12 UI-00: DEMO environment only from every ruled server field; confirm tick; offline words; every server op is on a screen', ()=>{
+  const demo={environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false};
+  assert.equal(isDemoEnvironment(demo),true);
+  for(const [k,v] of [['environment_kind','UNVERIFIED'],['synthetic_scope',false],['production_allowed',true],['outbound_allowed',true],['operational_activation',true],['environment_kind',undefined]])
+    assert.equal(isDemoEnvironment({...demo,[k]:v}),false,k);
+  assert.equal(isDemoEnvironment(null),false);assert.equal(isDemoEnvironment({synthetic:true}),false,'the old flag alone is not the ruled marker');
+  // confirm: required, never sent
+  const a={fields:[{name:'reason',type:'text'},{name:'confirm',type:'confirm'}]};
+  assert.deepEqual(buildInput(a,{reason:'gone'}),{input:{reason:'gone'},missing:['confirm']});
+  assert.deepEqual(buildInput(a,{reason:'gone',confirm:'yes'}).missing,['confirm'],'only a real tick counts');
+  assert.deepEqual(buildInput(a,{reason:'gone',confirm:true}),{input:{reason:'gone'},missing:[]});
+  // every revoking or merging row action asks for the tick
+  const row=op=>SCREENS.flatMap(x=>x.list?.rowActions??[]).find(r=>r.op===op);
+  for(const op of ['revoke_authority','revoke_support','resolve_duplicate'])assert.ok(row(op).fields.some(f=>f.type==='confirm'),op);
+  for(const k of ['ws.demoMark','ws.demo','ws.envUnverified','ws.envUnverifiedWhy','ws.envUnverifiedAction','ws.offline','ws.offlineNotSent','ws.field.confirm','ws.hold.ENVIRONMENT_NOT_DEMO'])
+    for(const p of PROFILE_IDS){const r=createLanguage(bundle,p).resolve(k,{});assert.ok(!r.missing&&!r.fallback,`${p}:${k}`);}
+  // no hidden route: every op the server route serves is reached from a screen (its read, a pick list, an action or a row action)
+  const used=new Set(['status','my_authority']);
+  for(const x of SCREENS){if(x.read)used.add(x.read);
+    for(const a of [...(x.actions??[]),...(x.list?.rowActions??[]),...(x.extraLists??[]).flatMap(l=>l.rowActions??[])]){used.add(a.op);for(const f of a.fields??[])if(f.source?.read)used.add(f.source.read);}}
+  assert.deepEqual(Object.keys(CONSOLE_OPS).filter(k=>!used.has(k)),[],'every console op is on a screen');
+  assert.deepEqual([...used].filter(k=>!CONSOLE_OPS[k]),[],'every screen op is a console op');
+});
+
+test('UI-C13 MC04 UI acceptance: the coverage manifest is current and every route op has a screen, words in three languages and a test', async()=>{
+  const {execFileSync}=await import('node:child_process');
+  const out=execFileSync(process.execPath,[new URL('../ui/tools/coverage.mjs',import.meta.url).pathname,'--check'],{encoding:'utf8'});
+  const t=JSON.parse(out);assert.equal(t.covered,t.ops);
 });

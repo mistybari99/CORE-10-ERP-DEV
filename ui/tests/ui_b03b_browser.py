@@ -156,6 +156,7 @@ try:
             card = page.locator('#workspace .ws-row', has_text='online-0007').locator('details.ws-action[data-op=resolve_duplicate]')
             card.locator('summary').click()
             card.locator('input[id$="-reason"]').fill('Demo: the phone entry repeats paper 0001')
+            card.locator('input[id$="-confirm"]').check()   # MC04 §7: a step that cannot be undone needs the tick
             card.locator('button[type=submit]').click()
             expect(card.locator('.ws-result.ws-good')).to_contain_text('Done')
             o['receipt'] = card.locator('.ws-result.ws-good').inner_text()

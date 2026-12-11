@@ -97,5 +97,8 @@ export async function uiHarness(tag,names,{socketDir,database}){
     return failed.length===0;};
   // The same synthetic key as server trust (for a live local server: /api/v1/session verifies it before listing workspaces).
   const trust={issuer:ISS,audience:AUD,algorithm:'ES256',publicKeys:{keys:[{...j,kid:KID,alg:'ES256',use:'sig'}]}};
-  return {admin,w,P,PLAN,S,key,token,bearer,verify,as,census,delta,test,setup,finish,normalMode,profileCatalog,OUT,run,trust};
+  // The DEMO environment marker (MC04 DEMO-ENV-r1 until the Lead's registry exists): this database's live synthetic isolation marker,
+  // provisioned as the merged suites do it (tests/lib-synthetic-root.mjs). The console refuses every command without it (UI-06).
+  const demoMarker=async()=>{const [{m}]=await admin`SELECT foundation.live_synthetic_marker() AS m`;return m??await provisionIsolation(admin,database);};
+  return {admin,w,P,PLAN,S,key,token,bearer,verify,as,census,delta,test,setup,finish,normalMode,profileCatalog,demoMarker,OUT,run,trust};
 }

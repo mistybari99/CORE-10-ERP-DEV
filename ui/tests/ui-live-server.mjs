@@ -25,6 +25,7 @@ for(const a of ['GrantAuthority','RevokeAuthority','GrantSupport','RevokeSupport
   'RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','CaptureOccurrence','ResolveDuplicate'])await Demo.grant('owner',a);
 await Demo.grant('staff','CaptureOccurrence');
 await normalMode();
+await H.demoMarker();   // DEMO-ENV-r1 (MC04 §8): the server-side synthetic marker; without it every command is HELD ENVIRONMENT_NOT_DEMO
 // Support lifecycle mode D1 (042) through the tenant's own request -> independent review -> apply, exactly as the merged support suite does it;
 // the consent records are SYNTHETIC evidence artifacts of this workspace.
 const TOK={};for(const k of ['owner',...ROUTE])TOK[k]=await bearer(k);

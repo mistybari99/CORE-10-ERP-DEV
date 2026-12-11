@@ -1,0 +1,3060 @@
+{
+ "manifest": "CORE10-UI-COVERAGE",
+ "ruling": "MC04 2026-12-11 UI acceptance",
+ "branch": "ui/workspace",
+ "status": "LOCAL_CANDIDATE",
+ "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
+ "source_sha256": "6a04b32bbe9ddafb7fb815e744b8a49bc18de6bac6d04ba3164251aa774536c1",
+ "inputs": 86,
+ "viewports": [
+  320,
+  360,
+  390,
+  411,
+  1280
+ ],
+ "languages": [
+  "BN",
+  "ENG_BNG",
+  "EN"
+ ],
+ "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
+ "totals": {
+  "ops": 55,
+  "covered": 55,
+  "held": 27,
+  "gap_functions": 80
+ },
+ "ops": [
+  {
+   "op": "status",
+   "route": "POST /api/v1/workspace/status",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "overview",
+     "as": "list"
+    },
+    {
+     "screen": "*",
+     "as": "every screen (context, DEMO banner, caller authority)"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_workspace_status",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs",
+    "ui/tests/ui-b02a-postgres.mjs",
+    "ui/tests/ui_00_browser.py",
+    "ui/tests/ui_b02a_browser.py",
+    "ui/tests/ui_b02b_browser.py",
+    "ui/tests/ui_b02c_browser.py",
+    "ui/tests/ui_b03a_browser.py",
+    "ui/tests/ui_b03b_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-30-demo-banner",
+    "EN-31-offline",
+    "EN-33-desktop-forms",
+    "{lang}-01-overview",
+    "{lang}-02-staff",
+    "BN-03-grant-receipt",
+    "EN-04-not-allowed",
+    "{lang}-05-refused",
+    "{lang}-06-support",
+    "EN-07-support-refused",
+    "BN-07-support-ended-receipt",
+    "{lang}-08-suspension",
+    "{lang}-09-resource",
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt",
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused",
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "my_authority",
+   "route": "POST /api/v1/workspace/my_authority",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "*",
+     "as": "every screen (context, DEMO banner, caller authority)"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_my_authority",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
+    "ui/tests/ui_b02a_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-01-overview",
+    "{lang}-02-staff",
+    "BN-03-grant-receipt",
+    "EN-04-not-allowed",
+    "{lang}-05-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "staff",
+   "route": "POST /api/v1/workspace/staff",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "staff",
+     "as": "list"
+    },
+    {
+     "screen": "staff",
+     "as": "pick list for grant_authority"
+    },
+    {
+     "screen": "staff",
+     "as": "pick list for grant_authority"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_staff_authority",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs",
+    "ui/tests/ui-b02a-postgres.mjs",
+    "ui/tests/ui-b02b-postgres.mjs",
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_00_browser.py",
+    "ui/tests/ui_b02a_browser.py",
+    "ui/tests/ui_b02b_browser.py",
+    "ui/tests/ui_b03b_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-30-demo-banner",
+    "EN-31-offline",
+    "EN-33-desktop-forms",
+    "{lang}-01-overview",
+    "{lang}-02-staff",
+    "BN-03-grant-receipt",
+    "EN-04-not-allowed",
+    "{lang}-05-refused",
+    "{lang}-06-support",
+    "EN-07-support-refused",
+    "BN-07-support-ended-receipt",
+    "{lang}-08-suspension",
+    "{lang}-09-resource",
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "grant_authority",
+   "route": "POST /api/v1/workspace/grant_authority",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "GrantAuthority",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "staff",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "subject_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "action_key",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "effect",
+     "type": "choice",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_to",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "delegable",
+     "type": "bool",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": "api.grant_authority",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.grant_authority",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.subject_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.action_key",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.effect",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.valid_from",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.valid_to",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.delegable",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs",
+    "ui/tests/ui-b02a-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02a_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-01-overview",
+    "{lang}-02-staff",
+    "BN-03-grant-receipt",
+    "EN-04-not-allowed",
+    "{lang}-05-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "revoke_authority",
+   "route": "POST /api/v1/workspace/revoke_authority",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RevokeAuthority",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "staff",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "confirm",
+     "type": "confirm",
+     "optional": false,
+     "sent": false
+    }
+   ],
+   "api": "api.revoke_authority",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.revoke_authority",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.confirm",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_00_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-30-demo-banner",
+    "EN-31-offline",
+    "EN-33-desktop-forms"
+   ],
+   "covered": true
+  },
+  {
+   "op": "grant_authority_below_root",
+   "route": "POST /api/v1/workspace/grant_authority_below_root",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "GrantAuthority",
+   "held_reason": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "staff",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.grant_authority_below_root",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs",
+    "ui/tests/ui-b02a-postgres.mjs",
+    "ui/tests/ui_b02a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-01-overview",
+    "{lang}-02-staff",
+    "BN-03-grant-receipt",
+    "EN-04-not-allowed",
+    "{lang}-05-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "support",
+   "route": "POST /api/v1/workspace/support",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "support",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "api": "api.support_grants",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02b-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02b_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-06-support",
+    "EN-07-support-refused",
+    "BN-07-support-ended-receipt",
+    "{lang}-08-suspension",
+    "{lang}-09-resource"
+   ],
+   "covered": true
+  },
+  {
+   "op": "grant_support",
+   "route": "POST /api/v1/workspace/grant_support",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "GrantSupport",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "support",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "support_principal_id",
+     "type": "uuid",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "expires_at",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "consent_evidence_id",
+     "type": "uuid",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": "api.grant_support",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.grant_support",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.support_principal_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.expires_at",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.consent_evidence_id",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02b-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02b_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-06-support",
+    "EN-07-support-refused",
+    "BN-07-support-ended-receipt",
+    "{lang}-08-suspension",
+    "{lang}-09-resource"
+   ],
+   "covered": true
+  },
+  {
+   "op": "revoke_support",
+   "route": "POST /api/v1/workspace/revoke_support",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RevokeSupport",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "support",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "confirm",
+     "type": "confirm",
+     "optional": false,
+     "sent": false
+    }
+   ],
+   "api": "api.revoke_support",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.revoke_support",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.confirm",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02b-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02b_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-06-support",
+    "EN-07-support-refused",
+    "BN-07-support-ended-receipt",
+    "{lang}-08-suspension",
+    "{lang}-09-resource"
+   ],
+   "covered": true
+  },
+  {
+   "op": "suspend_tenant",
+   "route": "POST /api/v1/workspace/suspend_tenant",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "SuspendTenant",
+   "held_reason": "TENANT_SUSPEND_ACTION_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "suspension",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.suspend_tenant",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.TENANT_SUSPEND_ACTION_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02b-postgres.mjs",
+    "ui/tests/ui_b02b_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-06-support",
+    "EN-07-support-refused",
+    "BN-07-support-ended-receipt",
+    "{lang}-08-suspension",
+    "{lang}-09-resource"
+   ],
+   "covered": true
+  },
+  {
+   "op": "resume_tenant",
+   "route": "POST /api/v1/workspace/resume_tenant",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ResumeTenant",
+   "held_reason": "RESUME_IS_PLATFORM_ACTION",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "suspension",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.resume_tenant",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.RESUME_IS_PLATFORM_ACTION",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02b-postgres.mjs",
+    "ui/tests/ui_b02b_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-06-support",
+    "EN-07-support-refused",
+    "BN-07-support-ended-receipt",
+    "{lang}-08-suspension",
+    "{lang}-09-resource"
+   ],
+   "covered": true
+  },
+  {
+   "op": "lifecycle",
+   "route": "POST /api/v1/workspace/lifecycle",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "suspension",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_tenant_lifecycle",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02b-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "resource",
+   "route": "POST /api/v1/workspace/resource",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "resource",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_resource_mode",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02b-postgres.mjs",
+    "ui/tests/ui_b02b_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-06-support",
+    "EN-07-support-refused",
+    "BN-07-support-ended-receipt",
+    "{lang}-08-suspension",
+    "{lang}-09-resource"
+   ],
+   "covered": true
+  },
+  {
+   "op": "configuration",
+   "route": "POST /api/v1/workspace/configuration",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "configuration",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_attribute_schemas",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui_b02c_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "define_attribute",
+   "route": "POST /api/v1/workspace/define_attribute",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "DefineAttribute",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "configuration",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "entity_kind",
+     "type": "choice",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "attribute_key",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "value_type",
+     "type": "choice",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "sensitivity",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "allowed_values",
+     "type": "list",
+     "optional": true,
+     "sent": true
+    },
+    {
+     "name": "precision",
+     "type": "int",
+     "optional": true,
+     "sent": true
+    },
+    {
+     "name": "effective_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "expected_version",
+     "type": "int",
+     "optional": true,
+     "sent": true
+    }
+   ],
+   "api": "api.define_attribute",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.define_attribute",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.entity_kind",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.attribute_key",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.value_type",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.sensitivity",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.allowed_values",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.precision",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.effective_from",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.expected_version",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02c_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "define_attribute_reference",
+   "route": "POST /api/v1/workspace/define_attribute_reference",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "DefineAttribute",
+   "held_reason": "ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "configuration",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.define_attribute_reference",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui_b02c_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "define_attribute_units",
+   "route": "POST /api/v1/workspace/define_attribute_units",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "DefineAttribute",
+   "held_reason": "ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "configuration",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.define_attribute_units",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui_b02c_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "enable_tracking",
+   "route": "POST /api/v1/workspace/enable_tracking",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "EnableTracking",
+   "held_reason": "PREVIEW_CHAIN_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "configuration",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.enable_tracking",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.PREVIEW_CHAIN_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui_b02c_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "publish_configuration_assignment",
+   "route": "POST /api/v1/workspace/publish_configuration_assignment",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PublishConfigurationAssignment",
+   "held_reason": "PUBLISH_SET_SOURCE_MEMBER_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "configuration",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.publish_configuration_assignment",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.PUBLISH_SET_SOURCE_MEMBER_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui_b02c_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "reset_configuration_assignment",
+   "route": "POST /api/v1/workspace/reset_configuration_assignment",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ResetConfigurationAssignment",
+   "held_reason": "PREVIEW_CHAIN_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "configuration",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.reset_configuration_assignment",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.PREVIEW_CHAIN_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui_b02c_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "profile",
+   "route": "POST /api/v1/workspace/profile",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "profile",
+     "as": "list"
+    },
+    {
+     "screen": "profile",
+     "as": "pick list for compose_profile"
+    },
+    {
+     "screen": "profile",
+     "as": "pick list for compose_profile"
+    },
+    {
+     "screen": "profile",
+     "as": "pick list for compose_profile"
+    },
+    {
+     "screen": "profile",
+     "as": "pick list for compose_profile"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_profile_catalog",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui_b02c_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "compose_profile",
+   "route": "POST /api/v1/workspace/compose_profile",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ComposeProfile",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "profile",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "business_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "profile_version_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "pack_version_ids",
+     "type": "multi",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "method_version_ids",
+     "type": "multi",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": "api.compose_profile",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.compose_profile",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.business_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.profile_version_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.pack_version_ids",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.method_version_ids",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02c_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "preview_activation",
+   "route": "POST /api/v1/workspace/preview_activation",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PreviewActivation",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "profile",
+     "as": "row action"
+    }
+   ],
+   "fields": [],
+   "api": "api.preview_activation",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.preview_activation",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02c_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "activate_profile",
+   "route": "POST /api/v1/workspace/activate_profile",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ActivateProfile",
+   "held_reason": "PROFILE_ACTIVATION_PROOF_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "profile",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.activate_profile",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.PROFILE_ACTIVATION_PROOF_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui_b02c_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-10-configuration",
+    "EN-11-configuration-refused",
+    "BN-11-configuration-receipt",
+    "{lang}-12-profile",
+    "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "parties",
+   "route": "POST /api/v1/workspace/parties",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "parties",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_parties",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_00_browser.py",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-30-demo-banner",
+    "EN-31-offline",
+    "EN-33-desktop-forms",
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_party",
+   "route": "POST /api/v1/workspace/register_party",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterParty",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "parties",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "party_name",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "role_key",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_to",
+     "type": "instant",
+     "optional": true,
+     "sent": true
+    }
+   ],
+   "api": "api.register_party",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_party",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.party_name",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.role_key",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.valid_to",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_00_browser.py",
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-30-demo-banner",
+    "EN-31-offline",
+    "EN-33-desktop-forms",
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_party_person",
+   "route": "POST /api/v1/workspace/register_party_person",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterParty",
+   "held_reason": "PARTY_KIND_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "parties",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_party_person",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.PARTY_KIND_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_party_alias",
+   "route": "POST /api/v1/workspace/register_party_alias",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterParty",
+   "held_reason": "PARTY_ALIAS_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "parties",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_party_alias",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.PARTY_ALIAS_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_party_contact",
+   "route": "POST /api/v1/workspace/register_party_contact",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterPartyContact",
+   "held_reason": "CONTACT_CONSENT_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "parties",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_party_contact",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.CONTACT_CONSENT_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "publish_master_attribute",
+   "route": "POST /api/v1/workspace/publish_master_attribute",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PublishMasterAttribute",
+   "held_reason": "ATTRIBUTE_PUBLICATION_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "parties",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.publish_master_attribute",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.ATTRIBUTE_PUBLICATION_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "items",
+   "route": "POST /api/v1/workspace/items",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "items",
+     "as": "list"
+    },
+    {
+     "screen": "items",
+     "as": "pick list for register_item"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_item_master",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_item",
+   "route": "POST /api/v1/workspace/register_item",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterItem",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "items",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "item_name",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "item_kind",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "base_uom_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": "api.register_item",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_item",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.item_name",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.item_kind",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.base_uom_id",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui-live-server.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "register_item_variant",
+   "route": "POST /api/v1/workspace/register_item_variant",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterItem",
+   "held_reason": "VARIANT_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "items",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_item_variant",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.VARIANT_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_item_alias",
+   "route": "POST /api/v1/workspace/register_item_alias",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterItem",
+   "held_reason": "ITEM_ALIAS_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "items",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_item_alias",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.ITEM_ALIAS_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "retire_master_identity",
+   "route": "POST /api/v1/workspace/retire_master_identity",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RetireMasterIdentity",
+   "held_reason": "RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "items",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.retire_master_identity",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "units",
+   "route": "POST /api/v1/workspace/units",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "units",
+     "as": "list"
+    },
+    {
+     "screen": "units",
+     "as": "pick list for publish_conversion"
+    },
+    {
+     "screen": "units",
+     "as": "pick list for publish_conversion"
+    },
+    {
+     "screen": "units",
+     "as": "pick list for publish_conversion"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_item_master",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "publish_conversion",
+   "route": "POST /api/v1/workspace/publish_conversion",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PublishConversion",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "units",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "from_uom_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "to_uom_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "numerator",
+     "type": "decimal",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "denominator",
+     "type": "decimal",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "rounding",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "effective_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "item_id",
+     "type": "select",
+     "optional": true,
+     "sent": true
+    }
+   ],
+   "api": "api.publish_conversion",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.publish_conversion",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.from_uom_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.to_uom_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.numerator",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.denominator",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.rounding",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.effective_from",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.item_id",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "publish_unit",
+   "route": "POST /api/v1/workspace/publish_unit",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PublishUnit",
+   "held_reason": "UNIT_REGISTRY_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "units",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.publish_unit",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.UNIT_REGISTRY_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "barcodes",
+   "route": "POST /api/v1/workspace/barcodes",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "barcodes",
+     "as": "list"
+    },
+    {
+     "screen": "barcodes",
+     "as": "pick list for register_barcode"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_item_master",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_barcode",
+   "route": "POST /api/v1/workspace/register_barcode",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterBarcode",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "barcodes",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "code",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "scheme",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": "api.register_barcode",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_barcode",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.code",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.scheme",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_barcode_variant",
+   "route": "POST /api/v1/workspace/register_barcode_variant",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterBarcode",
+   "held_reason": "BARCODE_VARIANT_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "barcodes",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_barcode_variant",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.BARCODE_VARIANT_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_barcode_scheme",
+   "route": "POST /api/v1/workspace/register_barcode_scheme",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterBarcode",
+   "held_reason": "BARCODE_SCHEME_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "barcodes",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_barcode_scheme",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.BARCODE_SCHEME_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_barcode_pack",
+   "route": "POST /api/v1/workspace/register_barcode_pack",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterBarcode",
+   "held_reason": "BARCODE_PACK_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "barcodes",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_barcode_pack",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.BARCODE_PACK_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui_b03a_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-14-parties",
+    "EN-15-party-refused",
+    "BN-15-party-receipt",
+    "{lang}-16-items",
+    "{lang}-17-units",
+    "{lang}-18-barcodes",
+    "EN-19-barcode-refused"
+   ],
+   "covered": true
+  },
+  {
+   "op": "forms",
+   "route": "POST /api/v1/workspace/forms",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "forms",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_paper_forms",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui_00_browser.py",
+    "ui/tests/ui_b03b_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-30-demo-banner",
+    "EN-31-offline",
+    "EN-33-desktop-forms",
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "capture_occurrence",
+   "route": "POST /api/v1/workspace/capture_occurrence",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CaptureOccurrence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "forms",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "origin_id",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "occurred_at",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": "api.capture_occurrence",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.capture_occurrence",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.origin_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.occurred_at",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b03b_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "publish_form_version",
+   "route": "POST /api/v1/workspace/publish_form_version",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PublishFormVersion",
+   "held_reason": "FORM_PRINT_MAPPING_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "forms",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.publish_form_version",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORM_PRINT_MAPPING_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui_b03b_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "capture_with_evidence",
+   "route": "POST /api/v1/workspace/capture_with_evidence",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "CaptureOccurrence",
+   "held_reason": "CAPTURE_EVIDENCE_PAIR_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "forms",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.capture_with_evidence",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.CAPTURE_EVIDENCE_PAIR_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui_b03b_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "offline_replay",
+   "route": "POST /api/v1/workspace/offline_replay",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ReplayEnvelope",
+   "held_reason": "OFFLINE_ACTIONS_OFF",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "forms",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.offline_replay",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.OFFLINE_ACTIONS_OFF",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui_b03b_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "duplicates",
+   "route": "POST /api/v1/workspace/duplicates",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "duplicates",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_duplicate_cases",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui_b03b_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "resolve_duplicate",
+   "route": "POST /api/v1/workspace/resolve_duplicate",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ResolveDuplicate",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "duplicates",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "confirm",
+     "type": "confirm",
+     "optional": false,
+     "sent": false
+    }
+   ],
+   "api": "api.resolve_duplicate",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.resolve_duplicate",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.confirm",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b03b_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "resolve_duplicate_distinct",
+   "route": "POST /api/v1/workspace/resolve_duplicate_distinct",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ResolveDuplicate",
+   "held_reason": "DEDUP_DECISION_NOT_PROVEN",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "duplicates",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.resolve_duplicate_distinct",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.DEDUP_DECISION_NOT_PROVEN",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui_b03b_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "openings",
+   "route": "POST /api/v1/workspace/openings",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "openings",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_opening_status",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui_b03b_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "stage_opening",
+   "route": "POST /api/v1/workspace/stage_opening",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "StageOpening",
+   "held_reason": "OPENING_EVIDENCE_PAIR_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "openings",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.stage_opening",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.OPENING_EVIDENCE_PAIR_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui_b03b_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "approve_opening",
+   "route": "POST /api/v1/workspace/approve_opening",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ApproveOpening",
+   "held_reason": "OPENING_POSTING_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "openings",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.approve_opening",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.OPENING_POSTING_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui_b03b_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_identity_crosswalk",
+   "route": "POST /api/v1/workspace/register_identity_crosswalk",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterIdentityCrosswalk",
+   "held_reason": "CROSSWALK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "openings",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.register_identity_crosswalk",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.CROSSWALK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b03b-postgres.mjs",
+    "ui/tests/ui_b03b_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-20-forms",
+    "EN-21-capture-refused",
+    "BN-21-capture-receipt",
+    "{lang}-22-duplicates",
+    "EN-23-duplicate-resolved",
+    "{lang}-24-openings"
+   ],
+   "covered": true
+  }
+ ],
+ "registry_gap": [
+  {
+   "function": "api.workspaces",
+   "migration": "034_restricted_runtime.sql"
+  },
+  {
+   "function": "api.assert_enforced",
+   "migration": "035_policy_lifecycle_and_enforcement.sql"
+  },
+  {
+   "function": "api.create_site",
+   "migration": "038_site_and_support_lifecycle.sql"
+  },
+  {
+   "function": "api.pause_site",
+   "migration": "038_site_and_support_lifecycle.sql"
+  },
+  {
+   "function": "api.resume_site",
+   "migration": "038_site_and_support_lifecycle.sql"
+  },
+  {
+   "function": "api.support_access",
+   "migration": "038_site_and_support_lifecycle.sql"
+  },
+  {
+   "function": "api.close_site",
+   "migration": "042_support_revocation_and_site_scope_close.sql"
+  },
+  {
+   "function": "api.activate_profile",
+   "migration": "043_pack_catalog_and_profile_activation.sql"
+  },
+  {
+   "function": "api.retire_pack",
+   "migration": "043_pack_catalog_and_profile_activation.sql"
+  },
+  {
+   "function": "api.transition_capability_assignment",
+   "migration": "043_pack_catalog_and_profile_activation.sql"
+  },
+  {
+   "function": "api.set_business_reactivation",
+   "migration": "043_pack_catalog_and_profile_activation.sql"
+  },
+  {
+   "function": "api.review_platform_command",
+   "migration": "044_platform_commercial_lifecycle.sql"
+  },
+  {
+   "function": "api.transition_activation_lane",
+   "migration": "044_platform_commercial_lifecycle.sql"
+  },
+  {
+   "function": "api.provision_independent_tenant",
+   "migration": "044_platform_commercial_lifecycle.sql"
+  },
+  {
+   "function": "api.publish_platform_plan",
+   "migration": "044_platform_commercial_lifecycle.sql"
+  },
+  {
+   "function": "api.transition_platform_subscription",
+   "migration": "044_platform_commercial_lifecycle.sql"
+  },
+  {
+   "function": "api.renew_platform_subscription",
+   "migration": "044_platform_commercial_lifecycle.sql"
+  },
+  {
+   "function": "api.issue_platform_invoice",
+   "migration": "044_platform_commercial_lifecycle.sql"
+  },
+  {
+   "function": "api.record_platform_settlement",
+   "migration": "044_platform_commercial_lifecycle.sql"
+  },
+  {
+   "function": "api.suspend_tenant",
+   "migration": "045_tenant_suspension.sql"
+  },
+  {
+   "function": "api.platform_suspend_tenant",
+   "migration": "045_tenant_suspension.sql"
+  },
+  {
+   "function": "api.resume_tenant",
+   "migration": "045_tenant_suspension.sql"
+  },
+  {
+   "function": "api.request_resource_policy",
+   "migration": "046_resource_budget_and_mode.sql"
+  },
+  {
+   "function": "api.review_resource_policy",
+   "migration": "046_resource_budget_and_mode.sql"
+  },
+  {
+   "function": "api.apply_resource_policy",
+   "migration": "046_resource_budget_and_mode.sql"
+  },
+  {
+   "function": "api.resource_policy",
+   "migration": "046_resource_budget_and_mode.sql"
+  },
+  {
+   "function": "api.evaluate_resource_budget",
+   "migration": "046_resource_budget_and_mode.sql"
+  },
+  {
+   "function": "api.set_resource_mode",
+   "migration": "046_resource_budget_and_mode.sql"
+  },
+  {
+   "function": "api.resource_mode_status",
+   "migration": "046_resource_budget_and_mode.sql"
+  },
+  {
+   "function": "api.consent_platform_support",
+   "migration": "047_platform_support_branch.sql"
+  },
+  {
+   "function": "api.withdraw_platform_support_consent",
+   "migration": "047_platform_support_branch.sql"
+  },
+  {
+   "function": "api.platform_grant_support",
+   "migration": "047_platform_support_branch.sql"
+  },
+  {
+   "function": "api.platform_revoke_support",
+   "migration": "047_platform_support_branch.sql"
+  },
+  {
+   "function": "api.choose_first_owner_actions",
+   "migration": "048_staff_authority.sql"
+  },
+  {
+   "function": "api.add_member",
+   "migration": "048_staff_authority.sql"
+  },
+  {
+   "function": "api.record_evidence",
+   "migration": "049_evidence_verification_audit.sql"
+  },
+  {
+   "function": "api.set_verification_independence",
+   "migration": "049_evidence_verification_audit.sql"
+  },
+  {
+   "function": "api.assign_independent_check",
+   "migration": "049_evidence_verification_audit.sql"
+  },
+  {
+   "function": "api.resolve_discrepancy",
+   "migration": "049_evidence_verification_audit.sql"
+  },
+  {
+   "function": "api.provision_legal_entity",
+   "migration": "050_business_hierarchy.sql"
+  },
+  {
+   "function": "api.provision_business",
+   "migration": "050_business_hierarchy.sql"
+  },
+  {
+   "function": "api.configure_location",
+   "migration": "050_business_hierarchy.sql"
+  },
+  {
+   "function": "api.transition_business_lifecycle",
+   "migration": "050_business_hierarchy.sql"
+  },
+  {
+   "function": "api.preflight_business_hierarchy",
+   "migration": "050_business_hierarchy.sql"
+  },
+  {
+   "function": "api.provision_business_hierarchy",
+   "migration": "050_business_hierarchy.sql"
+  },
+  {
+   "function": "api.publish_locale_policy",
+   "migration": "050_business_hierarchy.sql"
+  },
+  {
+   "function": "api.resolve_scope",
+   "migration": "051_scoped_authority.sql"
+  },
+  {
+   "function": "api.switch_context",
+   "migration": "051_scoped_authority.sql"
+  },
+  {
+   "function": "api.register_role_key",
+   "migration": "051_scoped_authority.sql"
+  },
+  {
+   "function": "api.assign_role_key",
+   "migration": "051_scoped_authority.sql"
+  },
+  {
+   "function": "api.command_create_site",
+   "migration": "051_scoped_authority.sql"
+  },
+  {
+   "function": "api.command_pause_site",
+   "migration": "051_scoped_authority.sql"
+  },
+  {
+   "function": "api.command_resume_site",
+   "migration": "051_scoped_authority.sql"
+  },
+  {
+   "function": "api.command_close_site",
+   "migration": "051_scoped_authority.sql"
+  },
+  {
+   "function": "api.request_action",
+   "migration": "052_request_lifecycle.sql"
+  },
+  {
+   "function": "api.review_action",
+   "migration": "052_request_lifecycle.sql"
+  },
+  {
+   "function": "api.transition_request",
+   "migration": "052_request_lifecycle.sql"
+  },
+  {
+   "function": "api.adopt_request",
+   "migration": "052_request_lifecycle.sql"
+  },
+  {
+   "function": "api.review_capability_registration",
+   "migration": "053_capability_and_method_definitions.sql"
+  },
+  {
+   "function": "api.register_capability",
+   "migration": "053_capability_and_method_definitions.sql"
+  },
+  {
+   "function": "api.request_method_definition",
+   "migration": "053_capability_and_method_definitions.sql"
+  },
+  {
+   "function": "api.register_method_definition",
+   "migration": "053_capability_and_method_definitions.sql"
+  },
+  {
+   "function": "api.enroll_device",
+   "migration": "054_guards.sql"
+  },
+  {
+   "function": "api.revoke_device",
+   "migration": "054_guards.sql"
+  },
+  {
+   "function": "api.revalidate_device",
+   "migration": "054_guards.sql"
+  },
+  {
+   "function": "api.resolve_effective_configuration",
+   "migration": "055_configuration_engine.sql"
+  },
+  {
+   "function": "api.enable_tracking",
+   "migration": "055_configuration_engine.sql"
+  },
+  {
+   "function": "api.create_impact_preview",
+   "migration": "055_configuration_engine.sql"
+  },
+  {
+   "function": "api.publish_configuration_assignment",
+   "migration": "055_configuration_engine.sql"
+  },
+  {
+   "function": "api.reset_configuration_assignment",
+   "migration": "055_configuration_engine.sql"
+  },
+  {
+   "function": "api.open_evidence_intent",
+   "migration": "058_b03_effect_core_and_evidence_intent.sql"
+  },
+  {
+   "function": "api.register_evidence_artifact",
+   "migration": "058_b03_effect_core_and_evidence_intent.sql"
+  },
+  {
+   "function": "api.read_scoped_projection",
+   "migration": "059_b03_rpt_read_core.sql"
+  },
+  {
+   "function": "api.register_party_contact",
+   "migration": "060_b03_party_master_and_attribute.sql"
+  },
+  {
+   "function": "api.publish_master_attribute",
+   "migration": "060_b03_party_master_and_attribute.sql"
+  },
+  {
+   "function": "api.retire_master_identity",
+   "migration": "062_b03_item_conversion_barcode.sql"
+  },
+  {
+   "function": "api.publish_form_version",
+   "migration": "063_b03_paper_capture_dedup_offline.sql"
+  },
+  {
+   "function": "api.stage_opening",
+   "migration": "064_b03_opening_import_crosswalk.sql"
+  },
+  {
+   "function": "api.approve_opening",
+   "migration": "064_b03_opening_import_crosswalk.sql"
+  },
+  {
+   "function": "api.register_identity_crosswalk",
+   "migration": "064_b03_opening_import_crosswalk.sql"
+  }
+ ]
+}
