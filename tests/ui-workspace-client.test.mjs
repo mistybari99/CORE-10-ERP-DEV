@@ -52,6 +52,8 @@ test('UI-C05 refusals become plain messages; only a well-formed hold key is pass
   assert.deepEqual(refusalMessage(403,{code:'not_authorized'}),{key:'ws.err.not_authorized',reason:null});
   assert.deepEqual(refusalMessage(409,{code:'held',reason:'PARTY_KIND_HELD'}),{key:'ws.err.held',reason:'PARTY_KIND_HELD'});
   assert.equal(refusalMessage(409,{code:'held',reason:'<script>'}).reason,null);
+  assert.deepEqual(refusalMessage(422,{code:'refused_invalid',reason:'support_expiry_outside_policy'}),{key:'ws.err.refused_invalid',reason:'support_expiry_outside_policy'});
+  assert.equal(refusalMessage(422,{code:'refused_invalid',reason:'violates "x"'}).reason,null);
   assert.equal(refusalMessage(500,{code:'stack trace here'}).key,'ws.err.unavailable');
   assert.equal(refusalMessage(503,null).key,'ws.err.unavailable');
 });
@@ -60,4 +62,12 @@ test('UI-C06 the screens add no second status landmark to the shared page (the s
   const src=readFileSync(new URL('../web/workspace.js',import.meta.url),'utf8');
   assert.doesNotMatch(src,/role: 'status'/);
   assert.match(src,/'aria-live': 'polite'/);
+});
+test('UI-C07 every writer refusal token the B02 screens can meet has plain words in all three languages', ()=>{
+  const tokens=['support_expiry_outside_policy','support_lifecycle_not_configured','support_principal_not_active','support_scope_not_current_in_tenant',
+    'support_self_grant','support_site_not_active','support_grant_already_revoked','support_grant_not_in_tenant','support_revocation_reason_required',
+    'evidence_reference_not_in_tenant','grant_interval_not_live','grant_interval_invalid','grantee_not_current_member','self_grant_forbidden','owner_protected',
+    'grantee_holds_root_grant','grant_already_revoked','owner_bootstrap_grant_protected','revocation_reason_required','self_deny_revocation_forbidden',
+    'idempotency_key_reused_with_different_payload','idempotency_key_reused_by_another_actor'];
+  for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);for(const k of tokens)assert.ok(l.has('ws.reason.'+k),id+' ws.reason.'+k);}
 });

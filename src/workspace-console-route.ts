@@ -29,8 +29,11 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   support:R(),
   grant_support:C('GrantSupport',{support_principal_id:'uuid',expires_at:'instant',consent_evidence_id:'uuid'}),
   revoke_support:C('RevokeSupport',{support_grant_id:'uuid',reason:'text'}),
-  suspend_tenant:C('SuspendTenant',{reason:'text',effective_from:'instant',policy_version_id:'uuid',expected_version:'int'}),
-  resume_tenant:C('ResumeTenant',{effective_at:'instant',review_id:'uuid',reconciliation_ids:'uuid[]',expected_version:'int'}),
+  // SuspendTenant is HELD in the 048 grantable-action registry (no workspace member can be given it); ResumeTenant is a platform-side
+  // writer (045 _platform_tenant_actor). Both are shown, disabled, with the plain reason; the platform branch is not a workspace screen.
+  suspend_tenant:H('SuspendTenant','TENANT_SUSPEND_ACTION_HELD'),
+  resume_tenant:H('ResumeTenant','RESUME_IS_PLATFORM_ACTION'),
+  lifecycle:R(),
   resource:R(),
   configuration:R({setting_key:'key?'}),
   profile:R(),
@@ -133,8 +136,11 @@ export function classifyRefusal(e:unknown):RouteResponse{
   if(e instanceof TypeError&&message==='restricted_unauthenticated')return refuse(401,'unauthenticated');
   if(code==='42501')return refuse(403,'not_authorized');
   if(code==='55000'){const m=/^HELD: ([A-Z][A-Z0-9_]{2,80}):/.exec(message);return refuse(409,'held',{reason:m?m[1]:null});}
-  if(code==='23505')return refuse(409,'conflict');
-  if(typeof code==='string'&&(code.startsWith('22')||code==='23514'||code==='23503'||code==='23502'))return refuse(422,'refused_invalid');
+  // A writer's own refusal token (lower-case words joined by '_', e.g. support_expiry_outside_policy) is passed on so the screen can say WHICH
+  // rule refused, in plain words; any other database text (constraint names, values, detail) is never passed on.
+  const token=/^[a-z][a-z0-9_]{2,80}$/.test(message)?{reason:message}:{};
+  if(code==='23505')return refuse(409,'conflict',token);
+  if(typeof code==='string'&&(code.startsWith('22')||code==='23514'||code==='23503'||code==='23502'))return refuse(422,'refused_invalid',code.startsWith('22')?{}:token);
   if(code==='40001'||code==='40P01')return refuse(503,'retry');
   return refuse(503,'unavailable');
 }

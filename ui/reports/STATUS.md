@@ -9,9 +9,9 @@ exists the DEMO banner comes only from the database's own synthetic marker (`sas
 
 | Slice | Screens | Status | Evidence (local) |
 |---|---|---|---|
-| B02-A | Workspace overview (tenant, state, level, DEMO banner, own authority); Staff & authority (grants with from/until/state, members, give, revoke, held branch/site control); link to existing Approval settings | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 113/113; typecheck; `ui/tests/run_pg.py` → UA-01..04 PASS, UB-01..05 PASS (Chromium, 320/360/390 px, BN / Eng-Bng / EN); full merged `tests/postgres.py` see below |
-| B02-B | Support access (72 h, revoke); tenant suspension / resume; resource mode | NEXT | — |
-| B02-C | Configuration settings; profile activation preview | planned | — |
+| B02-A | Workspace overview (tenant, state, level, DEMO banner, own authority); Staff & authority (grants with from/until/state, members, give, revoke, held branch/site control); link to existing Approval settings | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 113/113 (at B02-A); typecheck; `ui/tests/run_pg.py` → UA-01..04 PASS, UB-01..05 PASS (Chromium, 320/360/390 px, BN / Eng-Bng / EN); full merged `tests/postgres.py` see below |
+| B02-B | Support access (list, give ≤ 72 h with consent record, end from the row); workspace suspension (history; suspend/resume shown HELD with reason); resource mode (mode in force, what each kind of work gets now) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 115/115; typecheck; `ui/tests/run_pg.py` → UA-01..04, UB2-01..05, UB-01..05, UB2-06..10 all PASS (Chromium, 320/360/390 px, three languages); handoff `ui/handoff/B02-B` |
+| B02-C | Configuration settings; profile activation preview | NEXT | — |
 | B03-A/B | Parties & roles; items & variants; units & conversions; barcodes; paper forms & capture; duplicate review; opening import status | planned | — |
 | B04 | ledger, period close, open items, stock, purchase, payments, treasury | waits for B04 writers | — |
 
@@ -32,12 +32,19 @@ but held is shown as held, never as done). One idempotency key per attempt: a se
 - **UI-F2 (B02 048 grant interval):** `api.grant_authority` refuses `valid_from` more than 5 s before its own clock. A phone time picker has
   minute precision, so the screen offers "Start: now", fixed once per attempt from the server clock (HTTP `Date` header), and "Pick a time"
   for later starts. A device clock far off can still be refused (plain message, nothing written).
+- **UI-F3 (B02-B support):** giving support access needs two ids typed in: the support person's principal id and the consent record
+  (evidence artifact) id. No read lists support principals or a workspace's consent artifacts for a member, so the screen cannot offer a
+  pick list without a new read (and which principals are "support" is a platform decision). Plain refusals cover a wrong id.
+- **UI-F4 (B02-B suspension):** the history read shows nothing until the platform suspends a workspace; the suspension and resume
+  controls stay disabled (HELD) as the writers stand.
 
 ## Open questions (bundled into the final MC04 prompt)
 1. DEMO environment marker: is `sas.live_synthetic_marker()` the marker to show, or will MC04 name another?
 2. Read gates: the staff list requires GrantAuthority or RevokeAuthority at the scope. Should list reads have their own read capabilities?
 3. UI-F1: wire `bindSubject` into the runtime session/workspace reads (Lead).
-4. Language: `web/workspace-locales.json` is an engineering draft; native/domain review is the Owner's.
+4. Language: `web/workspace-locales.json` is an engineering draft (190 messages); native/domain review is the Owner's.
+5. Suspension history read gate: every current root member may see why and since when the workspace is suspended (UI-02). Agree?
+6. UI-F3: should a support-principal and consent-record pick list exist (new read), or stay typed ids?
 
 ## Full merged suite (`tests/postgres.py`) on this branch
 See the latest line below (filled after each run).

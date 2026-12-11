@@ -237,6 +237,160 @@
   }
  },
  "messages": {
+  "ws.reason.support_expiry_outside_policy": {
+   "type": "message",
+   "terms": [],
+   "EN": "The end time must be later than now and at most 72 hours from now.",
+   "BN": "শেষ সময় এখনকার পরে এবং এখন থেকে সর্বোচ্চ ৭২ ঘণ্টার মধ্যে হতে হবে।",
+   "ENG_BNG": "End Time এখনকার পরে এবং এখন থেকে সর্বোচ্চ ৭২ ঘণ্টার মধ্যে হতে হবে।"
+  },
+  "ws.reason.support_lifecycle_not_configured": {
+   "type": "message",
+   "terms": [],
+   "EN": "Support access is not set up in this workspace yet. Its support setting must be chosen and reviewed first.",
+   "BN": "এই ওয়ার্কস্পেসে সাপোর্ট অ্যাক্সেস এখনো সেট করা হয়নি। আগে এর সাপোর্ট সেটিং বেছে রিভিউ করাতে হবে।",
+   "ENG_BNG": "এই Workspace-এ Support Access এখনো Set করা হয়নি। আগে এর Support Setting বেছে Review করাতে হবে।"
+  },
+  "ws.reason.support_principal_not_active": {
+   "type": "message",
+   "terms": [],
+   "EN": "This support person is not an active account.",
+   "BN": "এই সাপোর্ট ব্যক্তির অ্যাকাউন্ট চালু নেই।",
+   "ENG_BNG": "এই Support ব্যক্তির Account চালু নেই।"
+  },
+  "ws.reason.support_scope_not_current_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "This workspace level is not current, so support cannot be given here.",
+   "BN": "এই ওয়ার্কস্পেস লেভেল এখন চালু নেই, তাই এখানে সাপোর্ট দেওয়া যাবে না।",
+   "ENG_BNG": "এই Workspace Level এখন চালু নেই, তাই এখানে Support দেওয়া যাবে না।"
+  },
+  "ws.reason.support_self_grant": {
+   "type": "message",
+   "terms": [],
+   "EN": "You cannot give support access to yourself.",
+   "BN": "নিজেকে সাপোর্ট অ্যাক্সেস দেওয়া যায় না।",
+   "ENG_BNG": "নিজেকে Support Access দেওয়া যায় না।"
+  },
+  "ws.reason.support_site_not_active": {
+   "type": "message",
+   "terms": [],
+   "EN": "This site is not open, so support cannot be given for it.",
+   "BN": "এই সাইট খোলা নেই, তাই এর জন্য সাপোর্ট দেওয়া যাবে না।",
+   "ENG_BNG": "এই Site খোলা নেই, তাই এর জন্য Support দেওয়া যাবে না।"
+  },
+  "ws.reason.support_grant_already_revoked": {
+   "type": "message",
+   "terms": [],
+   "EN": "This support access has already ended.",
+   "BN": "এই সাপোর্ট অ্যাক্সেস আগেই বন্ধ হয়েছে।",
+   "ENG_BNG": "এই Support Access আগেই বন্ধ হয়েছে।"
+  },
+  "ws.reason.support_grant_not_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "This support access is not part of this workspace.",
+   "BN": "এই সাপোর্ট অ্যাক্সেস এই ওয়ার্কস্পেসের নয়।",
+   "ENG_BNG": "এই Support Access এই Workspace-এর নয়।"
+  },
+  "ws.reason.support_revocation_reason_required": {
+   "type": "message",
+   "terms": [],
+   "EN": "Write why you are ending it.",
+   "BN": "কেন বন্ধ করছেন তা লিখুন।",
+   "ENG_BNG": "কেন বন্ধ করছেন তা লিখুন।"
+  },
+  "ws.reason.evidence_reference_not_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "This consent record is not one of this workspace's records.",
+   "BN": "এই সম্মতির রেকর্ড এই ওয়ার্কস্পেসের রেকর্ড নয়।",
+   "ENG_BNG": "এই Consent Record এই Workspace-এর Record নয়।"
+  },
+  "ws.reason.grant_interval_not_live": {
+   "type": "message",
+   "terms": [],
+   "EN": "The start time has already passed. Choose to start now, or a later time.",
+   "BN": "শুরুর সময় পেরিয়ে গেছে। এখনই শুরু, অথবা পরের কোনো সময় বেছে নিন।",
+   "ENG_BNG": "Start Time পেরিয়ে গেছে। এখনই শুরু, অথবা পরের কোনো সময় বেছে নিন।"
+  },
+  "ws.reason.grant_interval_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The end must be after the start.",
+   "BN": "শেষ সময় শুরুর পরে হতে হবে।",
+   "ENG_BNG": "End Time শুরুর পরে হতে হবে।"
+  },
+  "ws.reason.grantee_not_current_member": {
+   "type": "message",
+   "terms": [],
+   "EN": "This person is not a current member of this workspace.",
+   "BN": "এই ব্যক্তি এখন এই ওয়ার্কস্পেসের সদস্য নন।",
+   "ENG_BNG": "এই ব্যক্তি এখন এই Workspace-এর Member নন।"
+  },
+  "ws.reason.self_grant_forbidden": {
+   "type": "message",
+   "terms": [],
+   "EN": "You cannot give authority to yourself.",
+   "BN": "নিজেকে অথরিটি দেওয়া যায় না।",
+   "ENG_BNG": "নিজেকে Authority দেওয়া যায় না।"
+  },
+  "ws.reason.owner_protected": {
+   "type": "message",
+   "terms": [],
+   "EN": "The owner's authority cannot be changed from here.",
+   "BN": "মালিকের অথরিটি এখান থেকে বদলানো যায় না।",
+   "ENG_BNG": "Owner-এর Authority এখান থেকে বদলানো যায় না।"
+  },
+  "ws.reason.grantee_holds_root_grant": {
+   "type": "message",
+   "terms": [],
+   "EN": "This person already holds this authority for the whole workspace.",
+   "BN": "এই ব্যক্তির কাছে পুরো ওয়ার্কস্পেসের জন্য এই অথরিটি আগে থেকেই আছে।",
+   "ENG_BNG": "এই ব্যক্তির কাছে পুরো Workspace-এর জন্য এই Authority আগে থেকেই আছে।"
+  },
+  "ws.reason.grant_already_revoked": {
+   "type": "message",
+   "terms": [],
+   "EN": "This authority has already been taken back.",
+   "BN": "এই অথরিটি আগেই ফিরিয়ে নেওয়া হয়েছে।",
+   "ENG_BNG": "এই Authority আগেই ফিরিয়ে নেওয়া হয়েছে।"
+  },
+  "ws.reason.owner_bootstrap_grant_protected": {
+   "type": "message",
+   "terms": [],
+   "EN": "The owner's first authority cannot be taken back.",
+   "BN": "মালিকের প্রথম অথরিটি ফিরিয়ে নেওয়া যায় না।",
+   "ENG_BNG": "Owner-এর প্রথম Authority ফিরিয়ে নেওয়া যায় না।"
+  },
+  "ws.reason.revocation_reason_required": {
+   "type": "message",
+   "terms": [],
+   "EN": "Write why you are taking it back.",
+   "BN": "কেন ফিরিয়ে নিচ্ছেন তা লিখুন।",
+   "ENG_BNG": "কেন ফিরিয়ে নিচ্ছেন তা লিখুন।"
+  },
+  "ws.reason.self_deny_revocation_forbidden": {
+   "type": "message",
+   "terms": [],
+   "EN": "You cannot remove a block that applies to yourself.",
+   "BN": "নিজের ওপর থাকা নিষেধ নিজে সরানো যায় না।",
+   "ENG_BNG": "নিজের ওপর থাকা Deny নিজে সরানো যায় না।"
+  },
+  "ws.reason.idempotency_key_reused_with_different_payload": {
+   "type": "message",
+   "terms": [],
+   "EN": "This attempt was already sent with different details. Start again as a new request.",
+   "BN": "এই চেষ্টা আগেই অন্য তথ্য দিয়ে পাঠানো হয়েছিল। নতুন অনুরোধ হিসেবে আবার শুরু করুন।",
+   "ENG_BNG": "এই চেষ্টা আগেই অন্য তথ্য দিয়ে পাঠানো হয়েছিল। নতুন Request হিসেবে আবার শুরু করুন।"
+  },
+  "ws.reason.idempotency_key_reused_by_another_actor": {
+   "type": "message",
+   "terms": [],
+   "EN": "This attempt belongs to another person. Start again.",
+   "BN": "এই চেষ্টা অন্য একজনের। আবার শুরু করুন।",
+   "ENG_BNG": "এই চেষ্টা অন্য একজনের। আবার শুরু করুন।"
+  },
   "ws.title": {
    "type": "heading",
    "terms": [
@@ -774,6 +928,455 @@
    "EN": "Conditions such as time of day or amount are not open yet.",
    "BN": "সময় বা পরিমাণের মতো শর্ত এখনো চালু হয়নি।",
    "ENG_BNG": "সময় বা Amount-এর মতো Condition এখনো চালু হয়নি।"
+  },
+  "ws.screen.support": {
+   "type": "label",
+   "terms": [],
+   "EN": "Support access",
+   "BN": "সাপোর্ট অ্যাক্সেস",
+   "ENG_BNG": "Support Access"
+  },
+  "ws.intro.support": {
+   "type": "guidance",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Who from support may enter this workspace, until when (at most 72 hours), and on which consent record. You can end access at any time.",
+   "BN": "সাপোর্টের কে এই ওয়ার্কস্পেসে ঢুকতে পারবে, কবে পর্যন্ত (সর্বোচ্চ ৭২ ঘণ্টা), আর কোন সম্মতির রেকর্ডে। আপনি যেকোনো সময় অ্যাক্সেস বন্ধ করতে পারেন।",
+   "ENG_BNG": "Support-এর কে এই Workspace-এ ঢুকতে পারবে, কবে পর্যন্ত (সর্বোচ্চ ৭২ ঘণ্টা), আর কোন Consent Record-এ। আপনি যেকোনো সময় Access বন্ধ করতে পারেন।"
+  },
+  "ws.consents": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Consents given to the platform",
+   "BN": "প্ল্যাটফর্মকে দেওয়া সম্মতি",
+   "ENG_BNG": "Platform Consents"
+  },
+  "ws.op.grant_support": {
+   "type": "label",
+   "terms": [],
+   "EN": "Give support access",
+   "BN": "সাপোর্ট অ্যাক্সেস দিন",
+   "ENG_BNG": "Give Support Access"
+  },
+  "ws.op.revoke_support": {
+   "type": "label",
+   "terms": [],
+   "EN": "End this support access",
+   "BN": "এই সাপোর্ট অ্যাক্সেস বন্ধ করুন",
+   "ENG_BNG": "End Support Access"
+  },
+  "ws.screen.suspension": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Workspace suspension",
+   "BN": "ওয়ার্কস্পেস সাসপেন্ড",
+   "ENG_BNG": "Workspace Suspension"
+  },
+  "ws.intro.suspension": {
+   "type": "guidance",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Whether this workspace is suspended, since when and why. While suspended, nobody can work in it and support access ends.",
+   "BN": "এই ওয়ার্কস্পেস সাসপেন্ড কিনা, কবে থেকে আর কেন। সাসপেন্ড থাকলে কেউ এতে কাজ করতে পারে না আর সাপোর্ট অ্যাক্সেস বন্ধ হয়।",
+   "ENG_BNG": "এই Workspace Suspend কিনা, কবে থেকে আর কেন। Suspend থাকলে কেউ এতে কাজ করতে পারে না আর Support Access বন্ধ হয়।"
+  },
+  "ws.op.suspend_tenant": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE",
+    "LT-SUSPEND"
+   ],
+   "EN": "Suspend this workspace",
+   "BN": "এই ওয়ার্কস্পেস সাসপেন্ড করুন",
+   "ENG_BNG": "Suspend Workspace"
+  },
+  "ws.op.resume_tenant": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Resume this workspace",
+   "BN": "এই ওয়ার্কস্পেস আবার চালু করুন",
+   "ENG_BNG": "Resume Workspace"
+  },
+  "ws.hold.TENANT_SUSPEND_ACTION_HELD": {
+   "type": "message",
+   "terms": [
+    "LT-WORKSPACE",
+    "LT-SUSPEND"
+   ],
+   "EN": "Suspending a workspace from inside it is not open yet: nobody in a workspace can be given this.",
+   "BN": "ওয়ার্কস্পেসের ভেতর থেকে সাসপেন্ড করা এখনো চালু হয়নি: ওয়ার্কস্পেসের কাউকে এটি দেওয়া যায় না।",
+   "ENG_BNG": "Workspace-এর ভেতর থেকে Suspend করা এখনো চালু হয়নি: Workspace-এর কাউকে এটি দেওয়া যায় না।"
+  },
+  "ws.hold.RESUME_IS_PLATFORM_ACTION": {
+   "type": "message",
+   "terms": [
+    "LT-WORKSPACE",
+    "LT-REVIEW"
+   ],
+   "EN": "A suspended workspace is resumed by CORE 10 platform staff after a review, not from here.",
+   "BN": "সাসপেন্ড হওয়া ওয়ার্কস্পেস রিভিউর পরে CORE 10 প্ল্যাটফর্ম স্টাফ আবার চালু করে, এখান থেকে নয়।",
+   "ENG_BNG": "Suspend হওয়া Workspace Review-এর পরে CORE 10 Platform Staff আবার চালু করে, এখান থেকে নয়।"
+  },
+  "ws.screen.resource": {
+   "type": "label",
+   "terms": [],
+   "EN": "Resource mode",
+   "BN": "রিসোর্স মোড",
+   "ENG_BNG": "Resource Mode"
+  },
+  "ws.intro.resource": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "How much the system can take on right now, and what each kind of work gets now: it goes through, goes through with a warning, or waits. Exports always go through.",
+   "BN": "সিস্টেম এখন কতটা কাজ নিতে পারে, আর প্রতিটি ধরনের কাজ এখন কী পায়: চলে যায়, সতর্কবার্তা দিয়ে চলে যায়, নাকি অপেক্ষা করে। এক্সপোর্ট সবসময় চলে।",
+   "ENG_BNG": "System এখন কতটা কাজ নিতে পারে, আর প্রতিটি ধরনের কাজ এখন কী পায়: চলে যায়, Warning দিয়ে চলে যায়, নাকি অপেক্ষা করে। Export সবসময় চলে।"
+  },
+  "ws.field.support_principal_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Support person ID",
+   "BN": "সাপোর্ট ব্যক্তির আইডি",
+   "ENG_BNG": "Support Person ID"
+  },
+  "ws.field.expires_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ends at (at most 72 hours)",
+   "BN": "শেষ হবে (সর্বোচ্চ ৭২ ঘণ্টা)",
+   "ENG_BNG": "Ends At (max 72 hours)"
+  },
+  "ws.field.consent_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Consent record reference",
+   "BN": "সম্মতির রেকর্ডের রেফারেন্স",
+   "ENG_BNG": "Consent Record Reference"
+  },
+  "ws.field.support_grant_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Support access",
+   "BN": "সাপোর্ট অ্যাক্সেস",
+   "ENG_BNG": "Support Access"
+  },
+  "ws.field.revocation_id": {
+   "type": "label",
+   "terms": [
+    "LT-REFERENCE"
+   ],
+   "EN": "Reference",
+   "BN": "রেফারেন্স",
+   "ENG_BNG": "Reference"
+  },
+  "ws.field.branch": {
+   "type": "label",
+   "terms": [],
+   "EN": "Given by",
+   "BN": "কে দিয়েছে",
+   "ENG_BNG": "Given By"
+  },
+  "ws.field.suspension_mode": {
+   "type": "label",
+   "terms": [
+    "LT-SUSPEND"
+   ],
+   "EN": "If a site is suspended",
+   "BN": "সাইট সাসপেন্ড হলে",
+   "ENG_BNG": "If Site Suspended"
+  },
+  "ws.field.end_cause": {
+   "type": "label",
+   "terms": [],
+   "EN": "Why it ended",
+   "BN": "কেন শেষ হলো",
+   "ENG_BNG": "End Reason"
+  },
+  "ws.field.effective_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "From",
+   "BN": "কবে থেকে",
+   "ENG_BNG": "From"
+  },
+  "ws.field.observed_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recorded at",
+   "BN": "রেকর্ডের সময়",
+   "ENG_BNG": "Recorded At"
+  },
+  "ws.field.basis": {
+   "type": "label",
+   "terms": [],
+   "EN": "Basis",
+   "BN": "ভিত্তি",
+   "ENG_BNG": "Basis"
+  },
+  "ws.field.environment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Environment",
+   "BN": "এনভায়রনমেন্ট",
+   "ENG_BNG": "Environment"
+  },
+  "ws.field.mode_version": {
+   "type": "label",
+   "terms": [
+    "LT-VERSION"
+   ],
+   "EN": "Mode version",
+   "BN": "মোডের ভার্সন",
+   "ENG_BNG": "Mode Version"
+  },
+  "ws.field.measured_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Last measured",
+   "BN": "শেষ মাপা হয়েছে",
+   "ENG_BNG": "Last Measured"
+  },
+  "ws.field.stale": {
+   "type": "label",
+   "terms": [],
+   "EN": "Measurement out of date",
+   "BN": "মাপ পুরোনো",
+   "ENG_BNG": "Measurement Stale"
+  },
+  "ws.field.optional_work": {
+   "type": "label",
+   "terms": [],
+   "EN": "Optional work",
+   "BN": "ঐচ্ছিক কাজ",
+   "ENG_BNG": "Optional Work"
+  },
+  "ws.field.mandatory_work": {
+   "type": "label",
+   "terms": [],
+   "EN": "Required work",
+   "BN": "জরুরি কাজ",
+   "ENG_BNG": "Required Work"
+  },
+  "ws.field.export_work": {
+   "type": "label",
+   "terms": [],
+   "EN": "Exports",
+   "BN": "এক্সপোর্ট",
+   "ENG_BNG": "Exports"
+  },
+  "ws.field.version": {
+   "type": "label",
+   "terms": [
+    "LT-VERSION"
+   ],
+   "EN": "Version",
+   "BN": "ভার্সন",
+   "ENG_BNG": "Version"
+  },
+  "ws.value.branch.TENANT": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "This workspace",
+   "BN": "এই ওয়ার্কস্পেস",
+   "ENG_BNG": "This Workspace"
+  },
+  "ws.value.branch.PLATFORM": {
+   "type": "label",
+   "terms": [],
+   "EN": "CORE 10 platform",
+   "BN": "CORE 10 প্ল্যাটফর্ম",
+   "ENG_BNG": "CORE 10 Platform"
+  },
+  "ws.value.SUSPEND": {
+   "type": "label",
+   "terms": [
+    "LT-SUSPEND"
+   ],
+   "EN": "Suspended",
+   "BN": "সাসপেন্ড",
+   "ENG_BNG": "Suspended"
+  },
+  "ws.value.RESUME": {
+   "type": "label",
+   "terms": [],
+   "EN": "Resumed",
+   "BN": "আবার চালু",
+   "ENG_BNG": "Resumed"
+  },
+  "ws.value.COMMERCIAL": {
+   "type": "label",
+   "terms": [],
+   "EN": "Subscription or payment",
+   "BN": "সাবস্ক্রিপশন বা পেমেন্ট",
+   "ENG_BNG": "Subscription / Payment"
+  },
+  "ws.value.TENANT_ADMINISTRATOR": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Workspace administrator",
+   "BN": "ওয়ার্কস্পেস অ্যাডমিন",
+   "ENG_BNG": "Workspace Admin"
+  },
+  "ws.value.REVERSIBLE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pause, comes back",
+   "BN": "বিরতি, আবার ফিরবে",
+   "ENG_BNG": "Pause & Return"
+  },
+  "ws.value.TERMINAL": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ends for good",
+   "BN": "চিরতরে শেষ",
+   "ENG_BNG": "Ends for Good"
+  },
+  "ws.value.CONSENT_WITHDRAWN": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ended by this workspace",
+   "BN": "এই ওয়ার্কস্পেস বন্ধ করেছে",
+   "ENG_BNG": "Ended by Workspace"
+  },
+  "ws.value.SITE_CLOSED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site closed",
+   "BN": "সাইট বন্ধ",
+   "ENG_BNG": "Site Closed"
+  },
+  "ws.value.SITE_PAUSED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site paused",
+   "BN": "সাইট বিরতিতে",
+   "ENG_BNG": "Site Paused"
+  },
+  "ws.value.TENANT_SUSPENDED": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE",
+    "LT-SUSPEND"
+   ],
+   "EN": "Workspace suspended",
+   "BN": "ওয়ার্কস্পেস সাসপেন্ড",
+   "ENG_BNG": "Workspace Suspended"
+  },
+  "ws.value.PLATFORM_REVOKED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ended by the platform",
+   "BN": "প্ল্যাটফর্ম বন্ধ করেছে",
+   "ENG_BNG": "Ended by Platform"
+  },
+  "ws.value.OPEN": {
+   "type": "label",
+   "terms": [],
+   "EN": "Open",
+   "BN": "খোলা",
+   "ENG_BNG": "Open"
+  },
+  "ws.value.USED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Used",
+   "BN": "ব্যবহার হয়েছে",
+   "ENG_BNG": "Used"
+  },
+  "ws.value.WITHDRAWN": {
+   "type": "label",
+   "terms": [],
+   "EN": "Withdrawn",
+   "BN": "তুলে নেওয়া",
+   "ENG_BNG": "Withdrawn"
+  },
+  "ws.value.ISSUER_AUTHORITY_ENDED": {
+   "type": "label",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "Giver's authority ended",
+   "BN": "যিনি দিয়েছেন তাঁর অথরিটি শেষ",
+   "ENG_BNG": "Giver-এর Authority শেষ"
+  },
+  "ws.value.NORMAL": {
+   "type": "label",
+   "terms": [],
+   "EN": "Normal",
+   "BN": "স্বাভাবিক",
+   "ENG_BNG": "Normal"
+  },
+  "ws.value.WARN": {
+   "type": "label",
+   "terms": [],
+   "EN": "Warning",
+   "BN": "সতর্কতা",
+   "ENG_BNG": "Warning"
+  },
+  "ws.value.RESTRICTED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Restricted",
+   "BN": "সীমিত চাপ",
+   "ENG_BNG": "Restricted"
+  },
+  "ws.value.CRITICAL": {
+   "type": "label",
+   "terms": [],
+   "EN": "Critical",
+   "BN": "গুরুতর",
+   "ENG_BNG": "Critical"
+  },
+  "ws.value.UNAVAILABLE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Unavailable",
+   "BN": "বন্ধ",
+   "ENG_BNG": "Unavailable"
+  },
+  "ws.value.UNKNOWN": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not known",
+   "BN": "জানা নেই",
+   "ENG_BNG": "Not Known"
+  },
+  "ws.value.ADMIT": {
+   "type": "label",
+   "terms": [],
+   "EN": "Goes through",
+   "BN": "চলবে",
+   "ENG_BNG": "Goes Through"
+  },
+  "ws.value.optional_work.HELD": {
+   "type": "label",
+   "terms": [],
+   "EN": "Waits",
+   "BN": "অপেক্ষা করবে",
+   "ENG_BNG": "Waits"
+  },
+  "ws.value.mandatory_work.HELD": {
+   "type": "label",
+   "terms": [],
+   "EN": "Waits",
+   "BN": "অপেক্ষা করবে",
+   "ENG_BNG": "Waits"
+  },
+  "ws.value.export_work.HELD": {
+   "type": "label",
+   "terms": [],
+   "EN": "Waits",
+   "BN": "অপেক্ষা করবে",
+   "ENG_BNG": "Waits"
   },
   "ws.field.tenant_name": {
    "type": "label",
