@@ -11,8 +11,8 @@ exists the DEMO banner comes only from the database's own synthetic marker (`sas
 |---|---|---|---|
 | B02-A | Workspace overview (tenant, state, level, DEMO banner, own authority); Staff & authority (grants with from/until/state, members, give, revoke, held branch/site control); link to existing Approval settings | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 113/113 (at B02-A); typecheck; `ui/tests/run_pg.py` → UA-01..04 PASS, UB-01..05 PASS (Chromium, 320/360/390 px, BN / Eng-Bng / EN); full merged `tests/postgres.py` see below |
 | B02-B | Support access (list, give ≤ 72 h with consent record, end from the row); workspace suspension (history; suspend/resume shown HELD with reason); resource mode (mode in force, what each kind of work gets now) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 115/115; typecheck; `ui/tests/run_pg.py` → UA-01..04, UB2-01..05, UB-01..05, UB2-06..10 all PASS (Chromium, 320/360/390 px, three languages); handoff `ui/handoff/B02-B` |
-| B02-C | Configuration settings; profile activation preview | NEXT | — |
-| B03-A/B | Parties & roles; items & variants; units & conversions; barcodes; paper forms & capture; duplicate review; opening import status | planned | — |
+| B02-C | Configuration settings (extra fields for parties / item variants, version in effect, add a field or new version; reference, unit, tracking, publish and reset shown HELD); profile activation preview (catalog, plans with result and plain reasons, put together, check what turning on would change; turning on HELD) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 118/118; typecheck; scan no leaks; build OK; `ui/tests/run_pg.py` → all six UI suites PASS (UA, UB, UB2, UC-01..09); handoff `ui/handoff/B02-C` |
+| B03-A/B | Parties & roles; items & variants; units & conversions; barcodes; paper forms & capture; duplicate review; opening import status | NEXT | — |
 | B04 | ledger, period close, open items, stock, purchase, payments, treasury | waits for B04 writers | — |
 
 Status words: READY_FOR_INTEGRATION means the UI thread's local tests pass on synthetic data; it is not INTEGRATED, not reviewed and not hosted.
@@ -35,6 +35,11 @@ but held is shown as held, never as done). One idempotency key per attempt: a se
 - **UI-F3 (B02-B support):** giving support access needs two ids typed in: the support person's principal id and the consent record
   (evidence artifact) id. No read lists support principals or a workspace's consent artifacts for a member, so the screen cannot offer a
   pick list without a new read (and which principals are "support" is a platform decision). Plain refusals cover a wrong id.
+- **UI-F5 (B02-C configuration):** the sensitivity label of an attribute is a typed key (e.g. `internal`); no read or registry lists the
+  allowed labels, so the screen cannot offer a pick list. Units and reference targets have no admitted registry yet, so those field kinds
+  stay HELD. The list read is gated on ResolveEffectiveConfiguration (the resolver's own action), not on DefineAttribute.
+- **UI-F6 (B02-C profile):** turning a profile on cannot complete (kept hold 043 B-15: no proof can PASS); the screen names this hold
+  `PROFILE_ACTIVATION_PROOF_HELD`. "Check what turning it on would change" stores a preview, so the console treats it as a command.
 - **UI-F4 (B02-B suspension):** the history read shows nothing until the platform suspends a workspace; the suspension and resume
   controls stay disabled (HELD) as the writers stand.
 
@@ -42,9 +47,13 @@ but held is shown as held, never as done). One idempotency key per attempt: a se
 1. DEMO environment marker: is `sas.live_synthetic_marker()` the marker to show, or will MC04 name another?
 2. Read gates: the staff list requires GrantAuthority or RevokeAuthority at the scope. Should list reads have their own read capabilities?
 3. UI-F1: wire `bindSubject` into the runtime session/workspace reads (Lead).
-4. Language: `web/workspace-locales.json` is an engineering draft (190 messages); native/domain review is the Owner's.
+4. Language: `web/workspace-locales.json` is an engineering draft (292 messages); native/domain review is the Owner's.
 5. Suspension history read gate: every current root member may see why and since when the workspace is suspended (UI-02). Agree?
 6. UI-F3: should a support-principal and consent-record pick list exist (new read), or stay typed ids?
+7. UI-F5: should attribute sensitivity labels come from a registry (pick list), and is ResolveEffectiveConfiguration the right list gate?
+8. UI-F6: confirm the hold key name `PROFILE_ACTIVATION_PROOF_HELD` for 043 B-15, and that preview is recorded as a command.
 
 ## Full merged suite (`tests/postgres.py`) on this branch
 See the latest line below (filled after each run).
+- 2026-12-11, commit `92b7be8` (B02-A): `python3 tests/postgres.py` (unchanged shared file, Chromium) → **EXIT 0**, every merged suite
+  passing with the UI files present. Not yet rerun on `bae376c` (B02-B: UI-owned files only; UI suites green via `ui/tests/run_pg.py`).

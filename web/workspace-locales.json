@@ -237,6 +237,744 @@
   }
  },
  "messages": {
+  "ws.composeReason.business_not_active_with_this_profile": {
+   "type": "message",
+   "terms": [],
+   "EN": "This business is not set up with this profile.",
+   "BN": "এই ব্যবসা এই প্রোফাইল দিয়ে সেট করা নেই।",
+   "ENG_BNG": "এই Business এই Profile দিয়ে Set করা নেই।"
+  },
+  "ws.composeReason.profile_not_published": {
+   "type": "message",
+   "terms": [],
+   "EN": "This profile is not ready for use.",
+   "BN": "এই প্রোফাইল ব্যবহারের জন্য প্রস্তুত নয়।",
+   "ENG_BNG": "এই Profile ব্যবহারের জন্য প্রস্তুত নয়।"
+  },
+  "ws.composeReason.capability_not_registered": {
+   "type": "message",
+   "terms": [],
+   "params": {
+    "x": "text"
+   },
+   "EN": "Feature {x} is not registered yet.",
+   "BN": "ফিচার {x} এখনো রেজিস্টার হয়নি।",
+   "ENG_BNG": "Feature {x} এখনো Register হয়নি।"
+  },
+  "ws.composeReason.method_version_unresolved": {
+   "type": "message",
+   "terms": [],
+   "params": {
+    "x": "text"
+   },
+   "EN": "No working method is set for {x}.",
+   "BN": "{x}-এর জন্য কোনো কাজের পদ্ধতি ঠিক করা নেই।",
+   "ENG_BNG": "{x}-এর জন্য কোনো Method ঠিক করা নেই।"
+  },
+  "ws.composeReason.method_version_conflict": {
+   "type": "message",
+   "terms": [],
+   "params": {
+    "x": "text"
+   },
+   "EN": "More than one method was chosen for {x}.",
+   "BN": "{x}-এর জন্য একাধিক পদ্ধতি বাছা হয়েছে।",
+   "ENG_BNG": "{x}-এর জন্য একাধিক Method বাছা হয়েছে।"
+  },
+  "ws.composeReason.pack_dependency_missing": {
+   "type": "message",
+   "terms": [],
+   "params": {
+    "x": "text"
+   },
+   "EN": "Pack {x} needs another pack that was not chosen.",
+   "BN": "প্যাক {x}-এর জন্য আরেকটি প্যাক লাগে, যা বাছা হয়নি।",
+   "ENG_BNG": "Pack {x}-এর জন্য আরেকটি Pack লাগে, যা বাছা হয়নি।"
+  },
+  "ws.composeReason.pack_exclusive_conflict": {
+   "type": "message",
+   "terms": [],
+   "params": {
+    "x": "text"
+   },
+   "EN": "Pack {x} cannot be used together with another chosen pack.",
+   "BN": "প্যাক {x} বাছা আরেকটি প্যাকের সাথে একসাথে চলে না।",
+   "ENG_BNG": "Pack {x} বাছা আরেকটি Pack-এর সাথে একসাথে চলে না।"
+  },
+  "ws.composeReason.pack_incompatible": {
+   "type": "message",
+   "terms": [],
+   "params": {
+    "x": "text"
+   },
+   "EN": "Pack {x} does not fit this profile.",
+   "BN": "প্যাক {x} এই প্রোফাইলের সাথে মেলে না।",
+   "ENG_BNG": "Pack {x} এই Profile-এর সাথে মেলে না।"
+  },
+  "ws.composeReason.pack_not_published": {
+   "type": "message",
+   "terms": [],
+   "params": {
+    "x": "text"
+   },
+   "EN": "Pack {x} is not ready for use.",
+   "BN": "প্যাক {x} ব্যবহারের জন্য প্রস্তুত নয়।",
+   "ENG_BNG": "Pack {x} ব্যবহারের জন্য প্রস্তুত নয়।"
+  },
+  "ws.composeReason.pack_proof_not_pass": {
+   "type": "message",
+   "terms": [],
+   "params": {
+    "x": "text"
+   },
+   "EN": "Pack {x} has no passed proof yet.",
+   "BN": "প্যাক {x}-এর এখনো পাস করা প্রমাণ নেই।",
+   "ENG_BNG": "Pack {x}-এর এখনো Pass করা Proof নেই।"
+  },
+  "ws.screen.configuration": {
+   "type": "label",
+   "terms": [],
+   "EN": "Configuration settings",
+   "BN": "কনফিগারেশন সেটিং",
+   "ENG_BNG": "Configuration Settings"
+  },
+  "ws.intro.configuration": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Extra fields this workspace keeps for parties and item variants, and which version of each is in effect now. Other setting families are not open yet.",
+   "BN": "এই ওয়ার্কস্পেস পার্টি আর আইটেম ভ্যারিয়েন্টের জন্য যে বাড়তি ঘর রাখে, আর এখন প্রতিটির কোন ভার্সন চালু। অন্য সেটিং এখনো খোলা হয়নি।",
+   "ENG_BNG": "এই Workspace Party আর Item Variant-এর জন্য যে বাড়তি Field রাখে, আর এখন প্রতিটির কোন Version চালু। অন্য Setting এখনো খোলা হয়নি।"
+  },
+  "ws.screen.profile": {
+   "type": "label",
+   "terms": [],
+   "EN": "Profile activation preview",
+   "BN": "প্রোফাইল চালুর প্রিভিউ",
+   "ENG_BNG": "Profile Activation Preview"
+  },
+  "ws.intro.profile": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Put together a business profile with its packs, check it, and see what turning it on would change. Turning it on is not open yet.",
+   "BN": "প্যাকসহ একটি ব্যবসার প্রোফাইল সাজান, যাচাই করুন, আর চালু করলে কী বদলাবে তা দেখুন। চালু করা এখনো খোলা হয়নি।",
+   "ENG_BNG": "Pack-সহ একটি Business Profile সাজান, যাচাই করুন, আর চালু করলে কী বদলাবে তা দেখুন। চালু করা এখনো খোলা হয়নি।"
+  },
+  "ws.catalog": {
+   "type": "heading",
+   "terms": [],
+   "EN": "What you can choose from",
+   "BN": "যা থেকে বেছে নিতে পারেন",
+   "ENG_BNG": "Choose From"
+  },
+  "ws.noChoices": {
+   "type": "message",
+   "terms": [],
+   "EN": "Nothing to choose from yet.",
+   "BN": "বেছে নেওয়ার মতো এখনো কিছু নেই।",
+   "ENG_BNG": "বেছে নেওয়ার মতো এখনো কিছু নেই।"
+  },
+  "ws.onePerLine": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "One per line.",
+   "BN": "প্রতি লাইনে একটি।",
+   "ENG_BNG": "প্রতি লাইনে একটি।"
+  },
+  "ws.op.define_attribute": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a field or a new version",
+   "BN": "ঘর বা নতুন ভার্সন যোগ করুন",
+   "ENG_BNG": "Add Field or Version"
+  },
+  "ws.op.define_attribute_reference": {
+   "type": "label",
+   "terms": [],
+   "EN": "Field that points to another record",
+   "BN": "অন্য রেকর্ডের দিকে নির্দেশ করা ঘর",
+   "ENG_BNG": "Reference Field"
+  },
+  "ws.op.define_attribute_units": {
+   "type": "label",
+   "terms": [],
+   "EN": "Field with a unit of measure",
+   "BN": "মাপের এককসহ ঘর",
+   "ENG_BNG": "Field with Unit"
+  },
+  "ws.op.enable_tracking": {
+   "type": "label",
+   "terms": [],
+   "EN": "Turn on lot or expiry tracking",
+   "BN": "লট বা মেয়াদ ট্র্যাকিং চালু করুন",
+   "ENG_BNG": "Turn On Tracking"
+  },
+  "ws.op.publish_configuration_assignment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set a setting value",
+   "BN": "সেটিংয়ের মান ঠিক করুন",
+   "ENG_BNG": "Set Setting Value"
+  },
+  "ws.op.reset_configuration_assignment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reset a setting value",
+   "BN": "সেটিংয়ের মান আগের মতো করুন",
+   "ENG_BNG": "Reset Setting Value"
+  },
+  "ws.op.compose_profile": {
+   "type": "label",
+   "terms": [],
+   "EN": "Put together a profile",
+   "BN": "প্রোফাইল সাজান",
+   "ENG_BNG": "Compose Profile"
+  },
+  "ws.op.preview_activation": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check what turning it on would change",
+   "BN": "চালু করলে কী বদলাবে দেখুন",
+   "ENG_BNG": "Preview Activation"
+  },
+  "ws.op.activate_profile": {
+   "type": "label",
+   "terms": [],
+   "EN": "Turn this profile on",
+   "BN": "এই প্রোফাইল চালু করুন",
+   "ENG_BNG": "Activate Profile"
+  },
+  "ws.hold.ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Fields that point to another record open with the item and barcode records.",
+   "BN": "অন্য রেকর্ডের দিকে নির্দেশ করা ঘর আইটেম আর বারকোড রেকর্ডের সাথে খুলবে।",
+   "ENG_BNG": "অন্য Record-এর দিকে নির্দেশ করা Field, Item আর Barcode Record-এর সাথে খুলবে।"
+  },
+  "ws.hold.ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Fields with a unit open once the list of units is set up.",
+   "BN": "এককসহ ঘর খুলবে এককের তালিকা তৈরি হলে।",
+   "ENG_BNG": "Unit-সহ Field খুলবে Unit-এর তালিকা তৈরি হলে।"
+  },
+  "ws.hold.ATTRIBUTE_RULE_HANDLER_NOT_CERTIFIED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Fields with a checking rule are not open yet.",
+   "BN": "যাচাইয়ের নিয়মসহ ঘর এখনো খোলা হয়নি।",
+   "ENG_BNG": "যাচাইয়ের Rule-সহ Field এখনো খোলা হয়নি।"
+  },
+  "ws.hold.ATTRIBUTE_SUBJECT_REGISTRY_NOT_FOUND": {
+   "type": "message",
+   "terms": [],
+   "EN": "Fields can be added only for parties and item variants for now.",
+   "BN": "আপাতত শুধু পার্টি আর আইটেম ভ্যারিয়েন্টের জন্য ঘর যোগ করা যায়।",
+   "ENG_BNG": "আপাতত শুধু Party আর Item Variant-এর জন্য Field যোগ করা যায়।"
+  },
+  "ws.hold.PREVIEW_CHAIN_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "This needs a checked preview of its effects first, and that preview is not open yet.",
+   "BN": "এর জন্য আগে প্রভাবের যাচাই করা প্রিভিউ লাগবে, আর সেই প্রিভিউ এখনো খোলা হয়নি।",
+   "ENG_BNG": "এর জন্য আগে প্রভাবের যাচাই করা Preview লাগবে, আর সেই Preview এখনো খোলা হয়নি।"
+  },
+  "ws.hold.PUBLISH_SET_SOURCE_MEMBER_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Setting values opens after a separate approval and a checked preview of its effects.",
+   "BN": "আলাদা অ্যাপ্রুভাল আর প্রভাবের যাচাই করা প্রিভিউর পরে সেটিংয়ের মান ঠিক করা খুলবে।",
+   "ENG_BNG": "আলাদা Approval আর প্রভাবের যাচাই করা Preview-এর পরে Setting Value ঠিক করা খুলবে।"
+  },
+  "ws.hold.PROFILE_ACTIVATION_PROOF_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Turning a profile on needs passed proof records, and no proof can pass yet. You can still put it together and check it.",
+   "BN": "প্রোফাইল চালু করতে পাস করা প্রমাণ রেকর্ড লাগে, আর এখনো কোনো প্রমাণ পাস করতে পারে না। তবে সাজানো আর যাচাই করা যায়।",
+   "ENG_BNG": "Profile চালু করতে Pass করা Proof Record লাগে, আর এখনো কোনো Proof Pass করতে পারে না। তবে সাজানো আর যাচাই করা যায়।"
+  },
+  "ws.field.entity_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Kept for",
+   "BN": "কার জন্য",
+   "ENG_BNG": "Kept For"
+  },
+  "ws.field.attribute_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Field name (letters, digits, . _ -)",
+   "BN": "ঘরের নাম (অক্ষর, সংখ্যা, . _ -)",
+   "ENG_BNG": "Field Name (letters, digits, . _ -)"
+  },
+  "ws.field.value_type": {
+   "type": "label",
+   "terms": [],
+   "EN": "Kind of value",
+   "BN": "মানের ধরন",
+   "ENG_BNG": "Value Type"
+  },
+  "ws.field.sensitivity": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sensitivity label (e.g. internal)",
+   "BN": "গোপনীয়তার লেবেল (যেমন internal)",
+   "ENG_BNG": "Sensitivity Label (e.g. internal)"
+  },
+  "ws.field.allowed_values": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allowed values (list kind only)",
+   "BN": "অনুমোদিত মান (শুধু তালিকা ধরনের জন্য)",
+   "ENG_BNG": "Allowed Values (list only)"
+  },
+  "ws.field.precision": {
+   "type": "label",
+   "terms": [],
+   "EN": "Decimal places (decimal only)",
+   "BN": "দশমিকের ঘর (শুধু দশমিকের জন্য)",
+   "ENG_BNG": "Decimal Places"
+  },
+  "ws.field.effective_from": {
+   "type": "label",
+   "terms": [],
+   "EN": "In effect from",
+   "BN": "কবে থেকে চালু",
+   "ENG_BNG": "Effective From"
+  },
+  "ws.field.expected_version": {
+   "type": "label",
+   "terms": [],
+   "EN": "Current version (only for a new version)",
+   "BN": "বর্তমান ভার্সন (শুধু নতুন ভার্সনের জন্য)",
+   "ENG_BNG": "Current Version (new version only)"
+  },
+  "ws.field.in_effect": {
+   "type": "label",
+   "terms": [],
+   "EN": "In effect now",
+   "BN": "এখন চালু",
+   "ENG_BNG": "In Effect Now"
+  },
+  "ws.field.effective_state": {
+   "type": "label",
+   "terms": [],
+   "EN": "This field now",
+   "BN": "এই ঘর এখন",
+   "ENG_BNG": "Field Now"
+  },
+  "ws.field.valid_until": {
+   "type": "label",
+   "terms": [],
+   "EN": "Until",
+   "BN": "কবে পর্যন্ত",
+   "ENG_BNG": "Until"
+  },
+  "ws.field.attribute_schema_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Field version",
+   "BN": "ঘরের ভার্সন",
+   "ENG_BNG": "Field Version"
+  },
+  "ws.field.definition_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Definition fingerprint",
+   "BN": "সংজ্ঞার ছাপ",
+   "ENG_BNG": "Definition Fingerprint"
+  },
+  "ws.field.command_receipt_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Receipt",
+   "BN": "রসিদ",
+   "ENG_BNG": "Receipt"
+  },
+  "ws.field.audit_seq": {
+   "type": "label",
+   "terms": [],
+   "EN": "Audit number",
+   "BN": "অডিট নম্বর",
+   "ENG_BNG": "Audit Number"
+  },
+  "ws.field.kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Kind",
+   "BN": "ধরন",
+   "ENG_BNG": "Kind"
+  },
+  "ws.field.result": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check result",
+   "BN": "যাচাইয়ের ফল",
+   "ENG_BNG": "Check Result"
+  },
+  "ws.field.reasons": {
+   "type": "label",
+   "terms": [],
+   "EN": "Why",
+   "BN": "কেন",
+   "ENG_BNG": "Why"
+  },
+  "ws.field.business_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business",
+   "BN": "ব্যবসা",
+   "ENG_BNG": "Business"
+  },
+  "ws.field.profile_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Profile",
+   "BN": "প্রোফাইল",
+   "ENG_BNG": "Profile"
+  },
+  "ws.field.pack_version_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Packs",
+   "BN": "প্যাক",
+   "ENG_BNG": "Packs"
+  },
+  "ws.field.method_version_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Methods",
+   "BN": "পদ্ধতি",
+   "ENG_BNG": "Methods"
+  },
+  "ws.field.previewed": {
+   "type": "label",
+   "terms": [],
+   "EN": "Checked",
+   "BN": "যাচাই হয়েছে",
+   "ENG_BNG": "Checked"
+  },
+  "ws.field.activation_plan_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Plan",
+   "BN": "পরিকল্পনা",
+   "ENG_BNG": "Plan"
+  },
+  "ws.field.preview_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Preview fingerprint",
+   "BN": "প্রিভিউর ছাপ",
+   "ENG_BNG": "Preview Fingerprint"
+  },
+  "ws.field.eligible_actions": {
+   "type": "label",
+   "terms": [],
+   "EN": "Would be allowed by the plan",
+   "BN": "প্ল্যান অনুযায়ী চালু হবে",
+   "ENG_BNG": "Allowed by Plan"
+  },
+  "ws.field.not_eligible_actions": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not covered by the plan",
+   "BN": "প্ল্যানে পড়ে না",
+   "ENG_BNG": "Not in Plan"
+  },
+  "ws.field.open_obligations": {
+   "type": "label",
+   "terms": [],
+   "EN": "Open work items",
+   "BN": "খোলা কাজ",
+   "ENG_BNG": "Open Work Items"
+  },
+  "ws.field.reactivation_mode": {
+   "type": "label",
+   "terms": [],
+   "EN": "If a profile is already on",
+   "BN": "আগে থেকে প্রোফাইল চালু থাকলে",
+   "ENG_BNG": "If Already On"
+  },
+  "ws.field.active_plan_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Profile on now",
+   "BN": "এখন চালু প্রোফাইল",
+   "ENG_BNG": "Active Now"
+  },
+  "ws.field.capabilities_added": {
+   "type": "label",
+   "terms": [],
+   "EN": "Would be added",
+   "BN": "যোগ হবে",
+   "ENG_BNG": "Would Add"
+  },
+  "ws.field.capabilities_removed": {
+   "type": "label",
+   "terms": [],
+   "EN": "Would be removed",
+   "BN": "বাদ যাবে",
+   "ENG_BNG": "Would Remove"
+  },
+  "ws.value.entity_kind.mdm.party": {
+   "type": "label",
+   "terms": [],
+   "EN": "Parties",
+   "BN": "পার্টি",
+   "ENG_BNG": "Parties"
+  },
+  "ws.value.entity_kind.mdm.item_variant": {
+   "type": "label",
+   "terms": [],
+   "EN": "Item variants",
+   "BN": "আইটেম ভ্যারিয়েন্ট",
+   "ENG_BNG": "Item Variants"
+  },
+  "ws.value.value_type.TEXT": {
+   "type": "label",
+   "terms": [],
+   "EN": "Text",
+   "BN": "লেখা",
+   "ENG_BNG": "Text"
+  },
+  "ws.value.value_type.DECIMAL": {
+   "type": "label",
+   "terms": [],
+   "EN": "Decimal number",
+   "BN": "দশমিক সংখ্যা",
+   "ENG_BNG": "Decimal"
+  },
+  "ws.value.value_type.INTEGER": {
+   "type": "label",
+   "terms": [],
+   "EN": "Whole number",
+   "BN": "পূর্ণ সংখ্যা",
+   "ENG_BNG": "Whole Number"
+  },
+  "ws.value.value_type.BOOLEAN": {
+   "type": "label",
+   "terms": [],
+   "EN": "Yes or no",
+   "BN": "হ্যাঁ বা না",
+   "ENG_BNG": "Yes / No"
+  },
+  "ws.value.value_type.DATE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Date",
+   "BN": "তারিখ",
+   "ENG_BNG": "Date"
+  },
+  "ws.value.value_type.ENUM": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pick from a list",
+   "BN": "তালিকা থেকে বাছাই",
+   "ENG_BNG": "Pick from List"
+  },
+  "ws.value.INHERITED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Taken from the whole workspace",
+   "BN": "পুরো ওয়ার্কস্পেস থেকে নেওয়া",
+   "ENG_BNG": "From Whole Workspace"
+  },
+  "ws.value.NO_CURRENT_EFFECT": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not in effect yet",
+   "BN": "এখনো চালু হয়নি",
+   "ENG_BNG": "Not in Effect Yet"
+  },
+  "ws.value.COMPATIBLE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Fits together",
+   "BN": "মিলে যায়",
+   "ENG_BNG": "Compatible"
+  },
+  "ws.value.REJECTED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Does not fit",
+   "BN": "মেলে না",
+   "ENG_BNG": "Rejected"
+  },
+  "ws.value.PREVIEWED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Checked",
+   "BN": "যাচাই হয়েছে",
+   "ENG_BNG": "Previewed"
+  },
+  "ws.value.RETIRED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Retired",
+   "BN": "অবসরে",
+   "ENG_BNG": "Retired"
+  },
+  "ws.value.PUBLISHED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Published",
+   "BN": "পাবলিশ করা",
+   "ENG_BNG": "Published"
+  },
+  "ws.value.READY": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ready",
+   "BN": "প্রস্তুত",
+   "ENG_BNG": "Ready"
+  },
+  "ws.value.kind.PROFILE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Profile",
+   "BN": "প্রোফাইল",
+   "ENG_BNG": "Profile"
+  },
+  "ws.value.kind.PACK": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pack",
+   "BN": "প্যাক",
+   "ENG_BNG": "Pack"
+  },
+  "ws.value.kind.METHOD": {
+   "type": "label",
+   "terms": [],
+   "EN": "Method",
+   "BN": "পদ্ধতি",
+   "ENG_BNG": "Method"
+  },
+  "ws.value.REFUSE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Refuse the new one",
+   "BN": "নতুনটি ফিরিয়ে দিন",
+   "ENG_BNG": "Refuse New"
+  },
+  "ws.value.SUPERSEDE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Replace it after review",
+   "BN": "রিভিউর পরে বদলে দিন",
+   "ENG_BNG": "Replace after Review"
+  },
+  "ws.reason.attribute_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Some details of the field do not fit its kind. Check the name, kind of value and the extra entries.",
+   "BN": "ঘরের কিছু তথ্য এর ধরনের সাথে মেলে না। নাম, মানের ধরন আর বাড়তি তথ্য দেখুন।",
+   "ENG_BNG": "Field-এর কিছু তথ্য এর ধরনের সাথে মেলে না। নাম, Value Type আর বাড়তি তথ্য দেখুন।"
+  },
+  "ws.reason.attribute_type_incoherent": {
+   "type": "message",
+   "terms": [],
+   "EN": "Allowed values are only for the list kind, and decimal places only for decimal numbers.",
+   "BN": "অনুমোদিত মান শুধু তালিকা ধরনের জন্য, আর দশমিকের ঘর শুধু দশমিক সংখ্যার জন্য।",
+   "ENG_BNG": "Allowed Values শুধু List ধরনের জন্য, আর Decimal Places শুধু Decimal-এর জন্য।"
+  },
+  "ws.reason.effective_time_not_live": {
+   "type": "message",
+   "terms": [],
+   "EN": "The start time has already passed. Choose to start now, or a later time.",
+   "BN": "শুরুর সময় পেরিয়ে গেছে। এখনই শুরু, অথবা পরের কোনো সময় বেছে নিন।",
+   "ENG_BNG": "Start Time পেরিয়ে গেছে। এখনই শুরু, অথবা পরের কোনো সময় বেছে নিন।"
+  },
+  "ws.reason.attribute_scope_kind_not_allowed": {
+   "type": "message",
+   "terms": [],
+   "EN": "Fields can be added only for the whole workspace or a business.",
+   "BN": "শুধু পুরো ওয়ার্কস্পেস বা একটি ব্যবসার জন্য ঘর যোগ করা যায়।",
+   "ENG_BNG": "শুধু পুরো Workspace বা একটি Business-এর জন্য Field যোগ করা যায়।"
+  },
+  "ws.reason.attribute_type_conflict": {
+   "type": "message",
+   "terms": [],
+   "EN": "A field with this name already has another kind of value. Use another name.",
+   "BN": "এই নামের ঘরে আগে থেকেই অন্য ধরনের মান আছে। অন্য নাম দিন।",
+   "ENG_BNG": "এই নামের Field-এ আগে থেকেই অন্য ধরনের Value আছে। অন্য নাম দিন।"
+  },
+  "ws.reason.expected_version_required": {
+   "type": "message",
+   "terms": [],
+   "EN": "This field already exists. Enter its current version to add a new one.",
+   "BN": "এই ঘর আগে থেকেই আছে। নতুন ভার্সন যোগ করতে এর বর্তমান ভার্সন লিখুন।",
+   "ENG_BNG": "এই Field আগে থেকেই আছে। নতুন Version যোগ করতে এর বর্তমান Version লিখুন।"
+  },
+  "ws.reason.stale_expected_version": {
+   "type": "message",
+   "terms": [],
+   "EN": "Someone changed this field in the meantime. Look at the list again and use its current version.",
+   "BN": "এর মধ্যে কেউ এই ঘর বদলেছে। তালিকা আবার দেখে এর বর্তমান ভার্সন দিন।",
+   "ENG_BNG": "এর মধ্যে কেউ এই Field বদলেছে। তালিকা আবার দেখে এর বর্তমান Version দিন।"
+  },
+  "ws.reason.attribute_version_effective_from_conflict": {
+   "type": "message",
+   "terms": [],
+   "EN": "A version already starts at this time. Choose another time.",
+   "BN": "এই সময়ে আগে থেকেই একটি ভার্সন শুরু হয়। অন্য সময় বেছে নিন।",
+   "ENG_BNG": "এই সময়ে আগে থেকেই একটি Version শুরু হয়। অন্য সময় বেছে নিন।"
+  },
+  "ws.reason.attribute_version_effective_from_not_later": {
+   "type": "message",
+   "terms": [],
+   "EN": "A new version must start after the current one.",
+   "BN": "নতুন ভার্সন বর্তমানটির পরে শুরু হতে হবে।",
+   "ENG_BNG": "নতুন Version বর্তমানটির পরে শুরু হতে হবে।"
+  },
+  "ws.reason.compose_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Choose a business and a profile.",
+   "BN": "একটি ব্যবসা আর একটি প্রোফাইল বেছে নিন।",
+   "ENG_BNG": "একটি Business আর একটি Profile বেছে নিন।"
+  },
+  "ws.reason.compose_duplicate_pack_version": {
+   "type": "message",
+   "terms": [],
+   "EN": "The same pack was chosen twice.",
+   "BN": "একই প্যাক দুবার বাছা হয়েছে।",
+   "ENG_BNG": "একই Pack দুবার বাছা হয়েছে।"
+  },
+  "ws.reason.compose_subject_not_found": {
+   "type": "message",
+   "terms": [],
+   "EN": "This business or profile was not found.",
+   "BN": "এই ব্যবসা বা প্রোফাইল পাওয়া যায়নি।",
+   "ENG_BNG": "এই Business বা Profile পাওয়া যায়নি।"
+  },
+  "ws.reason.business_scope_not_current": {
+   "type": "message",
+   "terms": [],
+   "EN": "This business is not open now.",
+   "BN": "এই ব্যবসা এখন খোলা নেই।",
+   "ENG_BNG": "এই Business এখন খোলা নেই।"
+  },
+  "ws.reason.activation_plan_not_found": {
+   "type": "message",
+   "terms": [],
+   "EN": "This plan was not found.",
+   "BN": "এই পরিকল্পনা পাওয়া যায়নি।",
+   "ENG_BNG": "এই Plan পাওয়া যায়নি।"
+  },
+  "ws.reason.activation_plan_not_previewable": {
+   "type": "message",
+   "terms": [],
+   "EN": "Only a plan that fits together can be checked.",
+   "BN": "শুধু মিলে যাওয়া পরিকল্পনাই যাচাই করা যায়।",
+   "ENG_BNG": "শুধু Compatible Plan-ই যাচাই করা যায়।"
+  },
+  "ws.reason.catalog_changed_since_compose": {
+   "type": "message",
+   "terms": [],
+   "EN": "The packs or profile changed since this plan was put together. Put it together again.",
+   "BN": "পরিকল্পনা সাজানোর পরে প্যাক বা প্রোফাইল বদলেছে। আবার সাজান।",
+   "ENG_BNG": "Plan সাজানোর পরে Pack বা Profile বদলেছে। আবার সাজান।"
+  },
   "ws.reason.support_expiry_outside_policy": {
    "type": "message",
    "terms": [],

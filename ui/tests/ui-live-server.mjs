@@ -21,7 +21,7 @@ const ROUTE=['req','sign','publisher','adopter','rev1','rev2','support'];   // t
 const H=await uiHarness('uil',USERS,{socketDir,database});
 const {admin,w,S,setup,bearer,verify,token,normalMode,trust,key}=H;
 const {Demo}=await setup({Demo:['owner','staff','viewer',...ROUTE],Other:['outsider']});
-for(const a of ['GrantAuthority','RevokeAuthority','GrantSupport','RevokeSupport'])await Demo.grant('owner',a);
+for(const a of ['GrantAuthority','RevokeAuthority','GrantSupport','RevokeSupport','DefineAttribute','ResolveEffectiveConfiguration','ComposeProfile','PreviewActivation'])await Demo.grant('owner',a);
 await normalMode();
 // Support lifecycle mode D1 (042) through the tenant's own request -> independent review -> apply, exactly as the merged support suite does it;
 // the consent records are SYNTHETIC evidence artifacts of this workspace.
@@ -31,6 +31,7 @@ const rt={store:createRestrictedSettingsStore(w,verify,ropts),authority:createRe
 const {seedEvidence}=makeFixtures(admin,H.P.maker);
 const SH=supportHarness({admin,rt,service:createApprovalSettingsService(rt.store,rt.authority),seedEvidence,tok:k=>TOK[k],P:H.P,A:Demo});
 await SH.routePolicy({quorum:2});await SH.configure('REVERSIBLE');
+const catalog=await H.profileCatalog(Demo,'uil');
 const consent=await seedEvidence(Demo.T,Demo.R,new Date(Date.now()-3600_000),{key:'demo-consent',body:'{"consent":"demo"}'});
 const consoleDeps=createWorkspaceConsole(w,verify);
 const route=createWorkspaceConsoleRoute(consoleDeps);
@@ -46,6 +47,11 @@ await call('owner','revoke_authority',{grant_id:g2.receipt.grant_id,reason:'Demo
 await call('owner','grant_support',{support_principal_id:P.support,expires_at:iso(now+48*H1),consent_evidence_id:consent.artifact});
 const s2=await call('owner','grant_support',{support_principal_id:P.support,expires_at:iso(now+24*H1),consent_evidence_id:consent.artifact});
 await call('owner','revoke_support',{support_grant_id:s2.receipt.support_grant_id,reason:'Demo: support finished'});
+// B02-C: one list field (in effect), a fitting profile plan (checked) and a non-fitting one (with the writer's reasons).
+await call('owner','define_attribute',{entity_kind:'mdm.party',attribute_key:'customer_grade',value_type:'ENUM',sensitivity:'internal',allowed_values:['A','B','C'],effective_from:iso(Date.now()+1000)});
+const plan=await call('owner','compose_profile',{business_id:catalog.business,profile_version_id:catalog.PROFILE.basic,pack_version_ids:[],method_version_ids:[]});
+await call('owner','preview_activation',{activation_plan_id:plan.receipt.activation_plan_id});
+await call('owner','compose_profile',{business_id:catalog.business,profile_version_id:catalog.PROFILE.pharmacy,pack_version_ids:[catalog.pack],method_version_ids:[]});
 await call('owner','grant_authority',{subject_id:P.viewer,action_key:'ReviewAction',valid_from:iso(Date.now()+1000),valid_to:iso(now+14*D),effect:'DENY',delegable:false});
 
 // The ACTUAL runtime composition (src/runtime.ts composeRuntime) over the restricted role; only the provider session lookup is a stub.
@@ -62,5 +68,5 @@ const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true})
 const app=await new Promise(r=>{const a=createApp({sql:w,trust,auth,queries:boundQueries,browserAuth:{url:'/auth/v1'}},
   {workspaces:async authorization=>lifecycle.workspaces(authorization).catch(()=>null),workspaceConsole:consoleDeps});a.listen(0,'127.0.0.1',()=>r(a));});
 const users={};for(const u of USERS)users[u]={token:await token(u),subject:S(u),principal:P[u]};
-console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact}));
+console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog}));
 process.stdin.resume();process.stdin.on('close',async()=>{app.close();await w.end();await admin.end();process.exit(0);});

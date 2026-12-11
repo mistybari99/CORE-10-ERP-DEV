@@ -7,6 +7,7 @@ import postgres from 'postgres';
 import {SignJWT,importJWK} from 'jose';
 import {seedPlan,world} from '../../tests/lib-settings-flow.mjs';
 import {provisionIsolation,syntheticRoot,platformGrant} from '../../tests/lib-synthetic-root.mjs';
+import {makeFixtures} from '../../tests/lib-pg-fixtures.mjs';
 
 export {uuid};
 export const fmt=e=>e?.code?`${e.code}:${e.message}`:String(e?.message??e);
@@ -67,11 +68,34 @@ export async function uiHarness(tag,names,{socketDir,database}){
     const [b]=await admin`SELECT id FROM sas.resource_budget WHERE project_ref=${PROJ} ORDER BY created_at DESC LIMIT 1`;
     await as('setter',tx=>tx`SELECT * FROM api.set_resource_mode(${S('setter')},${b.id},'NORMAL','synthetic UI suite: optional work admitted',0,${key('mode')})`);
     return {marker,env:ENV,provider:PROV,project:PROJ};};
+  // Profile catalog (deployment-owned, no writer: 043 B-3), as tests/b02-profile-activation-postgres.mjs seeds it: two READY profile versions,
+  // one ACTIVE business with its entity and BUSINESS scope, one PUBLISHED pack whose proof receipt is not a PASS (B-15 stands).
+  const profileCatalog=async(A,tag)=>{
+    const PROFILE={basic:uuid(),pharmacy:uuid()};
+    const prof=(id,k,req)=>admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${id},1,now(),now(),${k},
+      ${admin.json({family:'PROFILE',schema_version:'profile.v1',artifact_hash:'a'.repeat(64),effective_from:'2026-01-01T00:00:00Z',
+        parameters:{profile_key:k,required_methods:req,conditional_methods:[],excluded_methods:[],pack_version_ids:[],proof_id:uuid()}})},'READY')`;
+    await prof(PROFILE.basic,'synthetic-basic-shop',[]);await prof(PROFILE.pharmacy,'synthetic-pharmacy',['cap.alpha']);
+    const E=uuid(),since=new Date(A.vf.getTime()),BZ=uuid();
+    await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
+      VALUES (${E},${A.T},1,now(),now(),'Synthetic legal name',NULL,'BDT','ACTIVE',${'legal-'+tag},'BD',${since})`;
+    await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${uuid()},${A.T},'ENTITY',${E},${since})`;
+    await admin.begin(async tx=>{
+      await tx`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key) VALUES (${BZ},${A.T},1,now(),now(),'Synthetic shop',${PROFILE.basic},'ACTIVE',${'setup-'+tag})`;
+      await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to) VALUES (${uuid()},${A.T},1,now(),now(),${BZ},${E},${since},NULL)`;
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to) VALUES (${uuid()},${A.T},'BUSINESS',${E},${BZ},${since},NULL)`;});
+    const {seedEvidence}=makeFixtures(admin,P.maker);
+    const proof=await seedEvidence(A.T,A.R,A.vf,{key:tag+'-pack-proof',body:'{"proof":"not-run"}'});
+    const PACK=uuid();
+    await admin`INSERT INTO pro.pack_version (id,tenant_id,version,created_at,updated_at,pack_key,revision,definition,proof_ref,state,proof_ref_kind)
+      VALUES (${PACK},${A.T},1,now(),now(),'synthetic-pos-pack',1,${admin.json({family:'PACK',schema_version:'pack.v1',artifact_hash:'f'.repeat(64),effective_from:'2026-01-01T00:00:00Z',
+        parameters:{pack_key:'synthetic-pos-pack',action_keys:['cap.beta'],required_pack_ids:[],exclusive_pack_ids:[],proof_id:proof.receipt}})},${proof.receipt},'PUBLISHED','aud.evidence_receipt')`;
+    return {PROFILE,business:BZ,pack:PACK};};
   const finish=async(receiptKey)=>{await w.end();await admin.end();
     const failed=Object.entries(OUT).filter(([,v])=>v.status!=='PASS').map(([k])=>k);
     console.log(JSON.stringify({[receiptKey]:failed.length?'fail':'pass',failed,tests:OUT},null,1));
     return failed.length===0;};
   // The same synthetic key as server trust (for a live local server: /api/v1/session verifies it before listing workspaces).
   const trust={issuer:ISS,audience:AUD,algorithm:'ES256',publicKeys:{keys:[{...j,kid:KID,alg:'ES256',use:'sig'}]}};
-  return {admin,w,P,PLAN,S,key,token,bearer,verify,as,census,delta,test,setup,finish,normalMode,OUT,run,trust};
+  return {admin,w,P,PLAN,S,key,token,bearer,verify,as,census,delta,test,setup,finish,normalMode,profileCatalog,OUT,run,trust};
 }

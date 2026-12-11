@@ -8,7 +8,7 @@
 import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
-type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'values'|readonly string[];
+type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|readonly string[];
 export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly fields:Readonly<Record<string,Rule>>}
 const R=(fields:Record<string,Rule>={},action?:string):OpSpec=>({kind:'read',outcome:'SUPPORTED',fields,...(action?{action}:{})});
 const C=(action:string,fields:Record<string,Rule>):OpSpec=>({kind:'command',outcome:'SUPPORTED',action,fields});
@@ -35,10 +35,21 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   resume_tenant:H('ResumeTenant','RESUME_IS_PLATFORM_ACTION'),
   lifecycle:R(),
   resource:R(),
-  configuration:R({setting_key:'key?'}),
+  // ---- B02 configuration settings (055) and profile activation preview (043/053) (slice B02-C; reads UI-03)
+  configuration:R(),
+  define_attribute:C('DefineAttribute',{entity_kind:['mdm.party','mdm.item_variant'],attribute_key:'key',value_type:['TEXT','DECIMAL','INTEGER','BOOLEAN','DATE','ENUM'],
+    sensitivity:'key',allowed_values:'text[]?',precision:'int?',effective_from:'instant',expected_version:'int?'}),
+  define_attribute_reference:H('DefineAttribute','ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED'),
+  define_attribute_units:H('DefineAttribute','ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED'),
+  enable_tracking:H('EnableTracking','PREVIEW_CHAIN_HELD'),
+  publish_configuration_assignment:H('PublishConfigurationAssignment','PUBLISH_SET_SOURCE_MEMBER_HELD'),
+  reset_configuration_assignment:H('ResetConfigurationAssignment','PREVIEW_CHAIN_HELD'),
   profile:R(),
   compose_profile:C('ComposeProfile',{business_id:'uuid',profile_version_id:'uuid',pack_version_ids:'uuid[]',method_version_ids:'uuid[]'}),
-  preview_activation:R({activation_plan_id:'uuid'},'PreviewActivation'),
+  // PreviewActivation records the preview on the plan (state PREVIEWED, preview hash): a command; repeating it recomputes the same preview.
+  preview_activation:C('PreviewActivation',{activation_plan_id:'uuid'}),
+  // 043 kept hold B-15: no evidence receipt can PASS, so ActivateProfile cannot complete; the key is the console's name for that hold.
+  activate_profile:H('ActivateProfile','PROFILE_ACTIVATION_PROOF_HELD'),
   // ---- B03 master data, paper capture, duplicates, opening import (slices B03-A, B03-B; reads UI-02)
   parties:R(),
   register_party:C('RegisterParty',{party_name:'text',role_key:'key',valid_to:'instant?'}),
@@ -108,6 +119,7 @@ function check(rule:Rule,v:unknown):boolean{
     case 'int':return Number.isSafeInteger(v)&&(v as number)>=0;
     case 'bool':return typeof v==='boolean';
     case 'uuid[]':return Array.isArray(v)&&v.length<=200&&v.every(isUuid)&&new Set(v).size===v.length;
+    case 'text[]':return Array.isArray(v)&&v.length>=1&&v.length<=1000&&v.every(text)&&new Set(v).size===v.length;
     case 'key[]':return Array.isArray(v)&&v.length>=1&&v.length<=64&&v.every(x=>typeof x==='string'&&KEY.test(x))&&new Set(v).size===v.length;
     case 'values':return Array.isArray(v)&&v.length>=1&&v.length<=200&&v.every(value)&&new Set(v.map(x=>(x as {key:string}).key)).size===v.length;
     default:return false;
@@ -141,7 +153,7 @@ export function classifyRefusal(e:unknown):RouteResponse{
   const token=/^[a-z][a-z0-9_]{2,80}$/.test(message)?{reason:message}:{};
   if(code==='23505')return refuse(409,'conflict',token);
   if(typeof code==='string'&&(code.startsWith('22')||code==='23514'||code==='23503'||code==='23502'))return refuse(422,'refused_invalid',code.startsWith('22')?{}:token);
-  if(code==='40001'||code==='40P01')return refuse(503,'retry');
+  if(code==='40001'||code==='40P01')return refuse(503,'retry',token);
   return refuse(503,'unavailable');
 }
 

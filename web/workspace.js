@@ -9,6 +9,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const short = v => typeof v === 'string' && UUID.test(v) ? v.slice(0, 8) : String(v ?? '');
 // Selects fed from a server read: {read, rows: row => bool, value: row => string, label: (row, t) => text}
 const member = { read: 'staff', rows: r => r.kind === 'MEMBER' && r.state === 'ACTIVE', value: r => r.principal_id, label: (r, t) => t('ws.memberLabel', { id: short(r.principal_id) }) };
+const catalogRow = (kind, label) => ({ read: 'profile', rows: r => r.kind === kind, value: r => r.id, label: label });
+const business = catalogRow('BUSINESS', r => `${r.label} · ${short(r.id)}`);
+const profileVersion = catalogRow('PROFILE', r => `${r.label} v${r.version}`);
+const packVersion = catalogRow('PACK', r => `${r.label} r${r.version}`);
+const methodVersion = catalogRow('METHOD', r => r.label);
 const grantable = { read: 'staff', rows: r => r.kind === 'ACTION', value: r => r.action_key, label: r => r.action_key, disabled: r => r.state !== 'SUPPORTED' };
 
 // Screen registry. read: the screen's list read; authority: action keys whose OWN facts are shown; actions: command ops (from CONSOLE_OPS);
@@ -37,9 +42,26 @@ export const SCREENS = Object.freeze([
     actions: [{ op: 'suspend_tenant' }, { op: 'resume_tenant' }] },
   { id: 'resource', group: 'B02', read: 'resource',
     list: { title: r => r.resource_mode ?? 'UNKNOWN', fields: ['optional_work', 'mandatory_work', 'export_work', 'stale', 'measured_at', 'mode_version', 'environment'] }, actions: [] },
+  { id: 'configuration', group: 'B02', read: 'configuration', authority: ['ResolveEffectiveConfiguration', 'DefineAttribute', 'EnableTracking'],
+    list: { title: r => r.attribute_key, fields: ['entity_kind', 'value_type', 'in_effect', 'effective_state', 'effective_from', 'valid_until', 'version', 'sensitivity', 'allowed_values', 'precision'] },
+    actions: [
+      { op: 'define_attribute', fields: [{ name: 'entity_kind', type: 'choice', options: ['mdm.party', 'mdm.item_variant'] }, { name: 'attribute_key', type: 'key' },
+        { name: 'value_type', type: 'choice', options: ['TEXT', 'DECIMAL', 'INTEGER', 'BOOLEAN', 'DATE', 'ENUM'] }, { name: 'sensitivity', type: 'key' },
+        { name: 'allowed_values', type: 'list', optional: true }, { name: 'precision', type: 'int', optional: true }, { name: 'effective_from', type: 'start' },
+        { name: 'expected_version', type: 'int', optional: true }] },
+      { op: 'define_attribute_reference' }, { op: 'define_attribute_units' }, { op: 'enable_tracking' },
+      { op: 'publish_configuration_assignment' }, { op: 'reset_configuration_assignment' }] },
+  { id: 'profile', group: 'B02', read: 'profile', authority: ['ComposeProfile', 'PreviewActivation', 'ActivateProfile'],
+    list: { rows: r => r.kind === 'PLAN', title: r => short(r.id), fields: ['state', 'result', 'reasons', 'business_id', 'profile_version_id', 'previewed', 'created_at'],
+      rowActions: [{ op: 'preview_activation', when: r => r.state === 'COMPATIBLE' || r.state === 'PREVIEWED', fill: r => ({ activation_plan_id: r.id }), fields: [] }] },
+    extraLists: [{ heading: 'ws.catalog', rows: r => r.kind !== 'PLAN', title_of: r => r.label ?? short(r.id), fields: ['kind', 'version', 'state'] }],
+    actions: [
+      { op: 'compose_profile', fields: [{ name: 'business_id', type: 'select', source: business }, { name: 'profile_version_id', type: 'select', source: profileVersion },
+        { name: 'pack_version_ids', type: 'multi', source: packVersion }, { name: 'method_version_ids', type: 'multi', source: methodVersion }] },
+      { op: 'activate_profile' }] },
   { id: 'approval', group: 'B02', link: '#approval-settings' },
 ]);
-export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant', 'start', 'bool', 'key', 'decimal', 'uuid']);
+export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant', 'start', 'bool', 'key', 'decimal', 'uuid', 'int', 'list', 'multi']);
 export const NOW = '@now'; // 'start now': resolved once per attempt from the SERVER clock (see submit)
 
 // Refusal body -> message key (plain words), plus the writer's hold key when the server gave one.
@@ -61,7 +83,15 @@ export function buildInput(action, values) {
       if (mode === 'now') input[f.name] = NOW; else if (iso) input[f.name] = iso; else missing.push(f.name);
       continue;
     }
+    // multi: the ticked server rows, always sent (an empty list is a real choice); list: one value per line, as typed; int: digits only.
+    if (f.type === 'multi') { input[f.name] = Array.isArray(raw) ? [...raw] : []; continue; }
+    if (f.type === 'list') {
+      const items = String(raw ?? '').split('\n').map(x => x.trim()).filter(Boolean);
+      if (items.length) input[f.name] = items; else if (!f.optional) missing.push(f.name);
+      continue;
+    }
     if (raw === undefined || raw === null || String(raw).trim() === '') { if (!f.optional) missing.push(f.name); continue; }
+    if (f.type === 'int') { const v = String(raw).trim(); if (/^[0-9]{1,15}$/.test(v)) input[f.name] = Number(v); else missing.push(f.name); continue; }
     if (f.type === 'instant') { const iso = localInstant(String(raw)); if (iso) input[f.name] = iso; else missing.push(f.name); continue; }
     input[f.name] = f.type === 'text' ? String(raw).trim() : String(raw);
   }
@@ -96,6 +126,11 @@ export function mountWorkspace(section, deps = {}) {
     if (v === null || v === undefined || v === '') return '—';
     if (typeof v === 'boolean') return t(v ? 'ws.yes' : 'ws.no');
     if (/(_at|_from|_to|^at)$/.test(field) && typeof v === 'string' && !Number.isNaN(Date.parse(v))) return fmtInstant(v);
+    if (field === 'reasons' && typeof v === 'string') { // a writer's reason token, optionally naming a pack or action: plain words when known
+      const m = /^([a-z][a-z_]{2,60})(?::(.{1,160}))?$/.exec(v);
+      if (m && lang?.has('ws.composeReason.' + m[1])) return t('ws.composeReason.' + m[1], { x: m[2] ?? '' });
+    }
+    if (typeof v === 'string' && /^[a-z][a-z_]{0,40}\.[a-z_.]{1,60}$/.test(v) && lang?.has('ws.value.' + field + '.' + v)) return t('ws.value.' + field + '.' + v); // e.g. mdm.party
     if (typeof v === 'string' && /^[A-Z][A-Z_]{1,40}$/.test(v)) {
       const own = 'ws.value.' + field + '.' + v, key = 'ws.value.' + v; // a field's own word first (e.g. branch TENANT), then the shared one
       if (lang?.has(own)) return t(own);
@@ -165,7 +200,7 @@ export function mountWorkspace(section, deps = {}) {
     return el('div', { className: 'ws-result ' + (held ? 'ws-bad' : 'ws-good'), 'aria-live': 'polite' },
       el('p', { text: t(held ? 'ws.recordedHeld' : rc.status === 'REPLAYED' ? 'ws.replayed' : 'ws.committed') }),
       hr ? el('p', { className: 'ws-hold', text: lang.has('ws.hold.' + hr) ? t('ws.hold.' + hr) : t('ws.holdUnnamed') }) : null,
-      el('dl', {}, ...Object.entries(rc.receipt ?? {}).filter(([, v]) => v !== null && v !== '').flatMap(([k, v]) => [el('dt', { text: lang.has('ws.field.' + k) ? t('ws.field.' + k) : k }), el('dd', { text: Array.isArray(v) ? v.map(x => value(k, x)).join(', ') : value(k, v) })])));
+      el('dl', {}, ...Object.entries(rc.receipt ?? {}).filter(([, v]) => v !== null && v !== '').flatMap(([k, v]) => [el('dt', { text: lang.has('ws.field.' + k) ? t('ws.field.' + k) : k }), (k === 'reasons' && Array.isArray(v) && v.length) ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...v.map(x => el('li', { text: value(k, x) })))) : el('dd', { text: Array.isArray(v) ? v.map(x => value(k, x)).join(', ') : value(k, v) })])));
   }
   // Which rule refused, in plain words: a hold key (upper case) or a writer's refusal token (lower case); the key itself stays as a small reference.
   function reasonView(refusal) {
@@ -191,6 +226,23 @@ export function mountWorkspace(section, deps = {}) {
       box.append(at);
       return box;
     }
+    if (f.type === 'multi') {
+      const resp = data.get(f.source.read), rows = resp?.status === 200 ? (resp.body.rows ?? []).filter(f.source.rows) : [];
+      const chosen = new Set(Array.isArray(cur) ? cur : []);
+      const box = el('fieldset', { className: 'ws-choice', id }, el('legend', { text: t('ws.field.' + f.name) }));
+      if (!rows.length) box.append(el('p', { className: 'ws-empty', text: t('ws.noChoices') }));
+      for (const r of rows) {
+        const v = f.source.value(r), input = el('input', { type: 'checkbox', value: v, checked: chosen.has(v), disabled: f.source.disabled?.(r) ?? false });
+        input.addEventListener('change', () => { if (input.checked) chosen.add(v); else chosen.delete(v); set([...chosen]); });
+        box.append(el('label', {}, input, el('span', { text: f.source.label(r, t) })));
+      }
+      return box;
+    }
+    if (f.type === 'list') {
+      const area = el('textarea', { id, rows: 4, autocomplete: 'off' }); area.value = cur ?? '';
+      area.addEventListener('input', () => set(area.value));
+      return el('label', { className: 'ws-field', for: id }, label, el('small', { text: t('ws.onePerLine') }), area);
+    }
     if (f.type === 'choice' || f.type === 'bool') {
       const opts = f.type === 'bool' ? [true, false] : f.options;
       return el('fieldset', { className: 'ws-choice' }, el('legend', { text: t('ws.field.' + f.name) }), ...opts.map(o => {
@@ -205,7 +257,7 @@ export function mountWorkspace(section, deps = {}) {
       sel.addEventListener('change', () => set(sel.value));
       return el('label', { className: 'ws-field', for: id }, label, sel);
     }
-    const input = el('input', { id, type: f.type === 'instant' ? 'datetime-local' : 'text', value: cur ?? '', autocomplete: 'off', inputMode: f.type === 'decimal' ? 'decimal' : undefined });
+    const input = el('input', { id, type: f.type === 'instant' ? 'datetime-local' : 'text', value: cur ?? '', autocomplete: 'off', inputMode: f.type === 'decimal' ? 'decimal' : f.type === 'int' ? 'numeric' : undefined });
     input.addEventListener('input', () => set(input.value));
     return el('label', { className: 'ws-field', for: id }, label, input);
   }
@@ -242,7 +294,7 @@ export function mountWorkspace(section, deps = {}) {
       const title = spec.title ? spec.title(r) : spec.title_of ? spec.title_of(r) : null;
       const card = el('article', { className: 'ws-row', 'data-state': r.state ?? r.tenant_state ?? '' },
         title ? el('h4', { text: value('title', title) }) : null,
-        el('dl', {}, ...spec.fields.filter(f => r[f] !== undefined).flatMap(f => [el('dt', { text: t('ws.field.' + f) }), el('dd', { text: value(f, r[f]) })])));
+        el('dl', {}, ...spec.fields.filter(f => r[f] !== undefined).flatMap(f => [el('dt', { text: t('ws.field.' + f) }), (f === 'reasons' && Array.isArray(r[f]) && r[f].length) ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...r[f].map(x => el('li', { text: value(f, x) })))) : el('dd', { text: Array.isArray(r[f]) ? (r[f].length ? r[f].map(x => value(f, x)).join(', ') : '—') : value(f, r[f]) })])));
       for (const ra of spec.rowActions ?? []) if (!ra.when || ra.when(r)) card.append(actionView(ra, { fill: ra.fill(r), formKey: ra.op + ':' + (r.id ?? ''), titleKey: 'ws.op.' + ra.op }));
       wrap.append(card);
     }

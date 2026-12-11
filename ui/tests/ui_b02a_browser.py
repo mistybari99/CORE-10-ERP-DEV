@@ -72,7 +72,7 @@ try:
                 expect(ws.locator('.ws-context')).to_contain_text('Synthetic')
                 expect(ws.locator('.ws-authority summary')).to_contain_text(authority)
                 o[lang] = ws.locator('.ws-authority summary').inner_text()
-                assert ws.locator('.ws-authority li[data-allowed=true]').count() == 4, 'owner holds exactly GrantAuthority, RevokeAuthority, GrantSupport, RevokeSupport'
+                assert ws.locator('.ws-authority li[data-allowed=true]').count() == 6, 'owner holds exactly GrantAuthority, RevokeAuthority, GrantSupport, RevokeSupport, ComposeProfile, PreviewActivation'
                 shot(page, f'{lang}-01-overview')
                 page.close()
         test('UB-01', ub01)
