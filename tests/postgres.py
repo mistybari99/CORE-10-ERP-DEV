@@ -612,7 +612,7 @@ def run_suite(socket_dir):
         # b04_<slice>_postgres); NOT_RUN items carry a named re-entry; the per-case outcome is recorded and pinned by tools/b02_gates.py.
         # A slice's suite is listed here in the change that adds its migration.
         b04_slices = {}
-        for b04_slice, b04_suite in (('s1', 'tests/b04-s1-postgres.mjs'), ('s2', 'tests/b04-s2-postgres.mjs')):
+        for b04_slice, b04_suite in (('s1', 'tests/b04-s1-postgres.mjs'), ('s2', 'tests/b04-s2-postgres.mjs'), ('s3', 'tests/b04-s3-postgres.mjs')):
             b04_db = 'b04_' + b04_slice
             psql(f'CREATE DATABASE {b04_db}'); psql(migration, db=b04_db)
             b04_run = subprocess.run(['node', str(root/b04_suite), 'local', str(socket_dir), b04_db], capture_output=True, text=True, env=fixture_env)
