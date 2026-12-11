@@ -5538,7 +5538,7 @@
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/708",
+   "fk_unvalidated_over_total": "0/717",
    "history_immutable_after_restore": "refused",
    "owner_acl_policy_census_equal": true,
    "platform_resume_after_restore": "42501:platform_authority_not_current",
@@ -9670,6 +9670,22 @@
    "F-08": "PASS",
    "F-09": "NOT_RUN",
    "F-10": "PASS"
+  },
+  "b04_s2_postgres": "pass",
+  "b04_s2_not_run": {
+   "P-06": [
+    "B04 admission: the Q-2 journal routes (MC04 combined ruling 2026-12-11)",
+    "an admitted certified-reconciliation receipt producer (B04 S9 or an MC04 ruling)",
+    "the ClosePeriod writer with its K-3 handover of the 067 fiscal_period history trigger"
+   ]
+  },
+  "b04_s2_cases": {
+   "P-01": "PASS",
+   "P-02": "PASS",
+   "P-03": "PASS",
+   "P-04": "PASS",
+   "P-05": "PASS",
+   "P-06": "NOT_RUN"
   }
  }
 }
