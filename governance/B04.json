@@ -1,12 +1,12 @@
 {
   "package_id": "B04",
   "status": "NOT_ADMITTED",
-  "note": "B04 admission CANDIDATE (Owner instruction 2026-12-11 step 3; MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 3-4, record MC04-COMBINED-B03EXIT-B04-20261211). B04 stays NOT_ADMITTED: this record is not merged before the one combined final MC04 verification of B03 exit, the TR/E-2 delta and this admission. A1 needs the B03 exit receipt (written only after that verification); C029 needs TR-01..TR-08 technical PASS before the admission request (ruling 5.4). Test plans are planned suites (b04/workspace slice plan, provisional numbers 065+), not PASS outcomes. CLOSED_OPTIONAL_LINK is recorded as the gate state CLOSED with the ruling words in the evidence.",
+  "note": "B04 admission CANDIDATE (Owner instruction 2026-12-11 step 3; MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 3-4, record MC04-COMBINED-B03EXIT-B04-20261211). B04 stays NOT_ADMITTED: this record is not merged before the one combined final MC04 verification of B03 exit, the TR/E-2 delta and this admission. A1 needs the B03 exit receipt (written only after that verification); C029 needs TR-01..TR-08 technical PASS before the admission request (ruling 5.4). Test plans are planned suites (b04/workspace slice plan, provisional numbers 065-076), not PASS outcomes. Final B04 migration numbers start at 067: 065 (HW1) and 066 (HW2) are B03 held-work migrations, so every B04 slice moves up by two (S1 067 .. S12 078), assigned by the Lead at integration. CLOSED_OPTIONAL_LINK is recorded as the gate state CLOSED with the ruling words in the evidence.",
   "basis": {
     "ruling": "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view",
     "ruling_sha256_text_export": "76a0d6c56128cfc878f41ea9db1a27d190f7c3b4134d887dcfc88b60a92deb98",
-    "canonical_base": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
-    "b04_workspace_pinned_head": "c48033bffd1e22078ac009a8a2974300ea35bba7",
+    "canonical_base": "565850d628c1948a4f2056575c8f5cab0e181e8c",
+    "b04_workspace_pinned_head": "97ec5f37f623680a494a17d246d9be72abf4884e",
     "master_pins": "tools/package_gate.py SOURCE_PINS (01 tables cae3bc34, 02 commands e2870d32, 04 DAG 7577c99d)"
   },
   "counts": {
@@ -2539,7 +2539,7 @@
         ],
         "ClosePeriod": [
           "tests/b04-s2-postgres.mjs",
-          "tests/b04-s2-postgres.mjs#ClosePeriod refusal: a valid request is refused 55000 before any write (the period lock is planned (S2, b04/workspace provisional 066; not proven in this tree); the command stays HELD while no native producer of the close reconciliation evidence exists); nothing written, no receipt, no effect",
+          "tests/b04-s2-postgres.mjs#ClosePeriod refusal: a valid request is refused 55000 before any write (the period lock is planned (S2, b04/workspace provisional 066, final number 068 because 065 / 066 are the B03 held-work migrations HW1 / HW2; not proven in this tree); the command stays HELD while no native producer of the close reconciliation evidence exists); nothing written, no receipt, no effect",
           "tests/b04-s2-postgres.mjs#ClosePeriod negative: unauthorized, cross-tenant, invalid payload and direct table write refused",
           "tests/b04-s2-postgres.mjs#ClosePeriod conditional future positive (not a B04 admission positive): after S2 close evidence producer, with its own tests",
           "tests/b04-s2-postgres.mjs#ClosePeriod Q-1 synthetic fiscal period fixture: marker absent / dead / copied / restored, wrong tenant / entity, direct insert refused",
@@ -3082,8 +3082,8 @@
     }
   },
   "admission_blockers_not_detected_by_the_gate": {
-    "TR-01..TR-08": "Technical PASS of TR-01..TR-08 (ruling 5.4) before the admission request: mandatory (C029#B04-part); no TR handoff or PASS exists at this commit, so the B04 admission request stays BLOCKED.",
-    "B03-PRE-B04-E2-TR": "The E-2 / TR predecessor bridge record (ruling 5.1) and the TR-08 change record, integrated by the Lead after independent non-author and qualified domain (stock / food-safety and accounting) review; not present at this commit.",
+    "TR-01..TR-08": "Technical PASS of TR-01..TR-08 (ruling 5.4) before the admission request: mandatory (C029#B04-part). The TR handoff is integrated as far as the rules allow (HW1 migration 065, HW2 migration 066), but no TR item is PASS (governance/B03-PRE-B04-E2-TR.json tr.items), so the B04 admission request stays BLOCKED.",
+    "B03-PRE-B04-E2-TR": "The E-2 / TR predecessor bridge record (ruling 5.1) and the TR-08 change record: governance/B03-PRE-B04-E2-TR.json is present with HW1 (065) and HW2 (066) integrated after independent non-author review, exact-head CI and merge; the qualified domain (stock / food-safety and accounting) review has not happened (no such reviewer is available in this lane), so the record is not complete.",
     "B03_EXIT_RECEIPT": "A1: the B03 exit receipt, written only after the combined MC04 verification and the exit merge (governance/B03.json#package_gate.exit.open_exit_blockers).",
     "INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI": "Independent non-author review and exact-head CI success of this record at its final head.",
     "MC04_COMBINED_VERIFICATION": "The one combined MC04 final verification of the B03 exit, the TR / E-2 delta and this admission (ruling section 0).",
