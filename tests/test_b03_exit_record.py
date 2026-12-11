@@ -63,6 +63,21 @@ def reference_count(text):
     return len(re.findall(r'\bREFERENCES\s+[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*', strip_comments(text), re.I))
 
 
+def admission_definitions():
+    """Every definition of pol.typed_definition_admission in migration order: [(migration, {family: hold text, 'ELSE': text})]."""
+    out = []
+    for n in sorted(x for x in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if x.endswith('.sql')):
+        sql = head_file(n)
+        for m in re.finditer(r'CREATE (?:OR REPLACE )?FUNCTION pol\.typed_definition_admission\(', sql):
+            body = sql[m.start():sql.index('$$;', m.start())]
+            fam = {}
+            for w in re.finditer(r"WHEN '([A-Za-z_]+)' THEN (.*?)(?=\n\s*(?:WHEN|ELSE) )", body, re.S):
+                fam[w.group(1)] = ''.join(re.findall(r"'((?:[^']|'')*)'", w.group(2))).replace("''", "'")
+            e = re.search(r'ELSE (.*?)END', body, re.S)
+            fam['ELSE'] = ''.join(re.findall(r"'((?:[^']|'')*)'", e.group(1))).replace("''", "'")
+            out.append((n, fam))
+    return out
+
 # ---- review round 1 (APPROVE-WITH-FIXES) additions: re-derivation helpers (literals and comments blanked, newlines kept)
 C018_URL = 'https://docs.google.com/document/d/11ktKmBhq_7S9CXT1_IJceCxwYs-ikhaCaV2-iaO_xa8/view'
 NAME = r'([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)'
@@ -389,13 +404,10 @@ class B03ExitScopedProofs(unittest.TestCase):
         (tools/package_gate.py E3) with a fixed HELD record whose text is the migration's own refusal, not only in a record no gate reads."""
         import package_gate as pg
         sql = head_file('migrations/065_b03_e2_family_delta.sql')
-        body = sql[sql.index('CREATE FUNCTION pol.typed_definition_admission'):]
-        body = body[:body.index('$$;')]
-        texts = {}
-        for m in re.finditer(r"WHEN '([A-Za-z_]+)' THEN (.*?)(?=\n\s*(?:WHEN|ELSE) )", body, re.S):
-            texts[m.group(1)] = ''.join(re.findall(r"'((?:[^']|'')*)'", m.group(2))).replace("''", "'")
-        self.assertEqual(sorted(texts), sorted(['formula_ref', 'TRADE_SCAN_SCHEME', 'TRADE_MEASUREMENT_METHOD', 'UNIT_AND_ALIASES',
-                                                'UNIT_ROLE_AND_PACKAGE']))
+        # the live hold of each family is its text in the latest definition of the single admission point (065, replaced by 066 HW2)
+        texts = {k: v for k, v in admission_definitions()[-1][1].items() if k != 'ELSE'}
+        self.assertEqual(sorted(texts), sorted(['formula_ref', 'formula_version_ref', 'TRADE_SCAN_SCHEME', 'TRADE_MEASUREMENT_METHOD',
+                                                'UNIT_AND_ALIASES', 'UNIT_ROLE_AND_PACKAGE']))
         for code in ('VARIANT_BRANCH_HELD', 'SUPERSESSION_HELD'):
             m = re.search(r"RAISE EXCEPTION 'HELD: (%s: (?:[^']|'')*)'" % code, sql)
             self.assertTrue(m, code + ' refusal not found in 065')
@@ -421,6 +433,7 @@ class B03ExitScopedProofs(unittest.TestCase):
             p = self.proofs[k]
             self.assertIn('058-064', p.get('scope', ''), k + ' has no scope statement')
             self.assertIn('065', p['scope'], k + ' does not say where 065 stands')
+            self.assertIn('066', p['scope'], k + ' does not say where 066 stands')
             for src in p.get('sources', []):
                 if src['file'] != 'governance/storage-sources.json':
                     continue
@@ -444,6 +457,32 @@ class B03ExitScopedProofs(unittest.TestCase):
         for part, code in (('variant_id branch (UNIT families)', 'VARIANT_BRANCH_HELD'), ('supersedes_version_id (UNIT families)', 'SUPERSESSION_HELD')):
             m = re.search(r"%s: [^']*?; re-entry ((?:[^']|'')*)'" % code, sql)
             self.assertEqual(holds[part]['reentry'], m.group(1).replace("''", "'"), part)
+
+    # ---- HW2 integration (066): holds are never weakened by a replacement; the TR record carries TR-01..TR-08
+    def test_23_admission_holds_kept_across_replacements(self):
+        """A later definition of pol.typed_definition_admission keeps every earlier family's hold text byte-equal: a replacement may add a
+        family, never drop or reword an existing hold (HW1 round-1 N2 added the C/299 precondition; 066 must keep it)."""
+        defs = admission_definitions()
+        self.assertGreaterEqual(len(defs), 2)
+        for (m0, a), (m1, b) in zip(defs, defs[1:]):
+            for fam, text in a.items():
+                if fam == 'ELSE':
+                    continue
+                self.assertIn(fam, b, '%s drops the %s hold of %s' % (m1, fam, m0))
+                self.assertEqual(b[fam], text, '%s rewords the %s hold of %s' % (m1, fam, m0))
+
+    def test_24_e2tr_record_carries_tr_items(self):
+        rec = json.loads(head_file('governance/B03-PRE-B04-E2-TR.json'))
+        tr = rec.get('tr') or {}
+        items = tr.get('items') or {}
+        self.assertEqual(sorted(items), ['TR-%02d' % i for i in range(1, 9)])
+        for k, v in items.items():
+            self.assertNotRegex(v['status'], r'\bPASS\b', k + ' claims PASS')
+            self.assertTrue(v.get('blocks_pass'), k + ' names nothing that blocks PASS')
+        self.assertTrue(tr['b04_admission'].startswith('BLOCKED'))
+        self.assertEqual(tr['migration'], 'migrations/066_b03_tracking_prerequisites.sql')
+        clauses = tr['tr07_interface']['contract_clauses']
+        self.assertTrue(clauses and all(c.get('id') and c.get('clause') and c.get('source') for c in clauses))
 
 
 class B03SlicesReceiptGate(unittest.TestCase):
