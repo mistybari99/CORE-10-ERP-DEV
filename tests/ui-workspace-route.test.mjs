@@ -1,0 +1,105 @@
+// UI thread (ui/workspace): route tests for POST /api/v1/workspace/<op> (src/workspace-console-route.ts) with injected fakes.
+// Every decision stays server-side: the route validates shape only, refuses HELD / real-only commands before any database call,
+// forwards a supported request to the injected adapter, and turns database refusals into plain, non-leaking codes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorkspaceConsoleRoute,CONSOLE_OPS,classifyRefusal} from '../src/workspace-console-route.ts';
+
+const T='12345678-1234-4012-8123-123456789001',S='12345678-1234-4012-8123-123456789002',U='12345678-1234-4012-8123-123456789003';
+const AUTH='Bearer synthetic';
+const fakes=(over={})=>{const calls=[];return {calls,deps:{
+  read:async(op,authorization,tenant,scope,input)=>{calls.push(['read',op,authorization,tenant,scope,input]);return over.read?over.read(op,input):{rows:[]};},
+  command:async(op,authorization,tenant,scope,input,key)=>{calls.push(['command',op,authorization,tenant,scope,input,key]);return over.command?over.command(op,input):{receipt_id:U,replayed:false};},
+}};};
+const post=(route,op,body,authorization=AUTH,method='POST')=>route({method,path:'/api/v1/workspace/'+op,authorization,body});
+const err=(code,message)=>Object.assign(new Error(message),{code});
+
+test('UI-R01 unknown ops and wrong methods are refused uniformly; the prefix is not probe-able',async()=>{
+  const {deps,calls}=fakes();const route=createWorkspaceConsoleRoute(deps);
+  for(const op of ['nope','status/x','../session',''])assert.deepEqual(await post(route,op,{tenant_id:T,scope_id:S}),{status:403,body:{code:'held',effect_refs:[]}});
+  assert.equal((await post(route,'status',{tenant_id:T,scope_id:S},AUTH,'GET')).status,403);
+  assert.equal(await route({method:'POST',path:'/api/v1/other',authorization:AUTH,body:{}}),null);
+  assert.equal(calls.length,0);
+});
+test('UI-R02 authentication and exact body shape are checked before any adapter call',async()=>{
+  const {deps,calls}=fakes();const route=createWorkspaceConsoleRoute(deps);
+  assert.equal((await post(route,'status',{tenant_id:T,scope_id:S},null)).status,401);
+  assert.equal((await post(route,'status',{tenant_id:T,scope_id:S},'')).status,401);
+  for(const body of [null,[],'x',{tenant_id:T},{tenant_id:'x',scope_id:S},{tenant_id:T,scope_id:S,input:{},extra:1},{tenant_id:T,scope_id:S,input:{bogus:1}},
+    {tenant_id:T,scope_id:S,input:[]}])
+    assert.deepEqual(await post(route,'status',body),{status:400,body:{code:'invalid_request',effect_refs:[]}},JSON.stringify(body));
+  assert.equal(calls.length,0);
+});
+test('UI-R03 the catalog lists every op with its server outcome; HELD and REAL_ONLY commands never reach the database',async()=>{
+  const {deps,calls}=fakes();const route=createWorkspaceConsoleRoute(deps);
+  const r=await post(route,'catalog',{tenant_id:T,scope_id:S});
+  assert.equal(r.status,200);
+  for(const [name,spec] of Object.entries(CONSOLE_OPS)){
+    assert.deepEqual(r.body.ops[name],{kind:spec.kind,outcome:spec.outcome,action:spec.action??null,reason:spec.reason??null},name);
+    assert.ok(['SUPPORTED','HELD','REAL_ONLY'].includes(spec.outcome),name);
+    if(spec.outcome!=='SUPPORTED'){assert.equal(spec.kind,'command',name);assert.match(spec.reason,/^[A-Z][A-Z0-9_]{2,80}$/,name);}
+  }
+  const held=Object.entries(CONSOLE_OPS).filter(([,s])=>s.outcome!=='SUPPORTED');
+  assert.ok(held.length>0,'at least one held command is listed (visible, disabled)');
+  for(const [name,spec] of held){
+    const out=await post(route,name,{tenant_id:T,scope_id:S,input:{},idempotency_key:'ui-x-1'});
+    assert.deepEqual(out,{status:403,body:{code:spec.outcome==='HELD'?'held':'real_only',reason:spec.reason,effect_refs:[]}},name);
+  }
+  assert.equal(calls.length,0);
+});
+test('UI-R04 a supported command forwards only validated input and the caller key; the receipt is returned as committed or replayed',async()=>{
+  let replay=false;
+  const {deps,calls}=fakes({command:()=>({grant_id:U,state:'COMMITTED',replayed:replay})});const route=createWorkspaceConsoleRoute(deps);
+  const input={subject_id:U,action_key:'ReviewAction',valid_from:'2026-12-11T00:00:00Z',valid_to:'2026-12-12T00:00:00Z',effect:'ALLOW',delegable:false};
+  const ok=await post(route,'grant_authority',{tenant_id:T,scope_id:S,input,idempotency_key:'ui-grant-1'});
+  assert.deepEqual(ok,{status:200,body:{status:'COMMITTED',receipt:{grant_id:U,state:'COMMITTED'},effect_refs:[]}});
+  assert.deepEqual(calls[0],['command','grant_authority',AUTH,T,S,input,'ui-grant-1']);
+  replay=true;
+  assert.equal((await post(route,'grant_authority',{tenant_id:T,scope_id:S,input,idempotency_key:'ui-grant-1'})).body.status,'REPLAYED');
+  // a missing or malformed key, a missing field, a bad enum / instant / uuid never reaches the adapter
+  const n=calls.length;
+  for(const bad of [{idempotency_key:undefined},{idempotency_key:'bad key'},{input:{...input,effect:'MAYBE'}},{input:{...input,valid_to:'tomorrow'}},
+    {input:{...input,subject_id:'x'}},{input:{...input,delegable:'no'}},{input:(({effect,...r})=>r)(input)}]){
+    const body={tenant_id:T,scope_id:S,input,idempotency_key:'ui-grant-2',...bad};if(body.idempotency_key===undefined)delete body.idempotency_key;
+    assert.equal((await post(route,'grant_authority',body)).status,400,JSON.stringify(bad));
+  }
+  assert.equal(calls.length,n);
+});
+test('UI-R05 reads take no idempotency key and return the adapter rows',async()=>{
+  const {deps,calls}=fakes({read:()=>({rows:[{tenant_name:'Synthetic',tenant_state:'ACTIVE'}]})});const route=createWorkspaceConsoleRoute(deps);
+  assert.deepEqual(await post(route,'status',{tenant_id:T,scope_id:S}),{status:200,body:{rows:[{tenant_name:'Synthetic',tenant_state:'ACTIVE'}]}});
+  assert.equal((await post(route,'status',{tenant_id:T,scope_id:S,idempotency_key:'ui-1'})).status,400);
+  assert.deepEqual(calls[0],['read','status',AUTH,T,S,{}]);
+  const mine=await post(route,'my_authority',{tenant_id:T,scope_id:S,input:{actions:['GrantAuthority','RevokeAuthority']}});
+  assert.equal(mine.status,200);
+  for(const bad of [[],['bad key'],Array.from({length:65},(_,i)=>'A'+i),'GrantAuthority'])
+    assert.equal((await post(route,'my_authority',{tenant_id:T,scope_id:S,input:{actions:bad}})).status,400);
+});
+test('UI-R06 database refusals become plain codes; no database text, detail or stack leaks',async()=>{
+  const cases=[
+    [err('42501','authority held'),403,{code:'not_authorized'}],
+    [err('55000','HELD: PARTY_KIND_HELD: RegisterParty party_kind PERSON (C034 ...); re-entry ...'),409,{code:'held',reason:'PARTY_KIND_HELD'}],
+    [err('55000','HELD: tenant not ACTIVE'),409,{code:'held',reason:null}],
+    [err('55000','HELD: provider-signed subject binding is not configured'),409,{code:'held',reason:null}],
+    [err('23514','party_request_invalid'),422,{code:'refused_invalid'}],
+    [err('22023','bad value'),422,{code:'refused_invalid'}],
+    [err('23503','parent_grant_not_in_tenant'),422,{code:'refused_invalid'}],
+    [err('23505','idempotency_key_reused_with_different_payload'),409,{code:'conflict'}],
+    [err('40001','serialization'),503,{code:'retry'}],[err('40P01','deadlock'),503,{code:'retry'}],
+    [new TypeError('restricted_unauthenticated'),401,{code:'unauthenticated'}],
+    [new Error('socket hang up'),503,{code:'unavailable'}],
+  ];
+  for(const [e,status,body] of cases){
+    assert.deepEqual(classifyRefusal(e),{status,body:{...body,effect_refs:[]}},e.message);
+    const {deps}=fakes({read:()=>{throw e;},command:()=>{throw e;}});const route=createWorkspaceConsoleRoute(deps);
+    const r=await post(route,'status',{tenant_id:T,scope_id:S});
+    assert.deepEqual(r,{status,body:{...body,effect_refs:[]}});
+    assert.ok(!JSON.stringify(r).includes(e.message),e.message);
+  }
+});
+test('UI-R07 receipts carry only primitive, JSON-safe values (no database objects pass through)',async()=>{
+  const {deps}=fakes({command:()=>({grant_id:U,at:new Date('2026-12-11T00:00:00Z'),ids:[U],n:3n,nested:{x:1},replayed:false})});
+  const route=createWorkspaceConsoleRoute(deps);
+  const r=await post(route,'revoke_authority',{tenant_id:T,scope_id:S,input:{grant_id:U,reason:'left the team'},idempotency_key:'ui-rv-1'});
+  assert.deepEqual(r.body.receipt,{grant_id:U,at:'2026-12-11T00:00:00.000Z',ids:[U],n:'3'});
+});

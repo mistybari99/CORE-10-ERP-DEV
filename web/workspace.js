@@ -1,0 +1,279 @@
+// CORE 10 workspace screens (UI thread, ui/workspace; LOCAL CANDIDATE, unreviewed). Mobile-first, three language profiles.
+// The browser decides nothing: every list comes from a server read and every action is one server command (/api/v1/workspace/<op>),
+// re-authorized by its api.* writer. Held and real-only actions are shown, disabled, with the plain reason the server catalog gives; the
+// caller's own authority (a server read) is shown on every screen. A receipt is shown only after the server returns one. Nothing here is
+// a business value, an amount or a total computed in the browser; fields are passed as typed, and the server validates them again.
+import { createLanguage, validateBundle, isProfileId } from './language.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const short = v => typeof v === 'string' && UUID.test(v) ? v.slice(0, 8) : String(v ?? '');
+// Selects fed from a server read: {read, rows: row => bool, value: row => string, label: (row, t) => text}
+const member = { read: 'staff', rows: r => r.kind === 'MEMBER' && r.state === 'ACTIVE', value: r => r.principal_id, label: (r, t) => t('ws.memberLabel', { id: short(r.principal_id) }) };
+const grantable = { read: 'staff', rows: r => r.kind === 'ACTION', value: r => r.action_key, label: r => r.action_key, disabled: r => r.state !== 'SUPPORTED' };
+
+// Screen registry. read: the screen's list read; authority: action keys whose OWN facts are shown; actions: command ops (from CONSOLE_OPS);
+// list.rowActions: commands started from one row (the row fills the id field).
+export const SCREENS = Object.freeze([
+  { id: 'overview', group: 'B02', read: 'status', authority: ['GrantAuthority', 'RevokeAuthority', 'AddMember', 'GrantSupport', 'RevokeSupport', 'SuspendTenant', 'ResumeTenant',
+      'ComposeProfile', 'PreviewActivation', 'ActivateProfile', 'RegisterParty', 'RegisterItem', 'PublishConversion', 'RegisterBarcode', 'CaptureOccurrence', 'ResolveDuplicate',
+      'StageOpening', 'ApproveOpening', 'ReviewAction'],
+    list: { fields: ['tenant_name', 'tenant_state', 'scope_kind', 'tenant_version'] }, actions: [] },
+  { id: 'staff', group: 'B02', read: 'staff', authority: ['GrantAuthority', 'RevokeAuthority'],
+    list: { rows: r => r.kind === 'GRANT', title: r => r.action_key, fields: ['state', 'effect', 'principal_id', 'valid_from', 'valid_to', 'ended_at'],
+      rowActions: [{ op: 'revoke_authority', when: r => r.state === 'CURRENT' || r.state === 'FUTURE', fill: r => ({ grant_id: r.id }), fields: [{ name: 'reason', type: 'text' }] }] },
+    extraLists: [{ heading: 'ws.members', rows: r => r.kind === 'MEMBER', title_of: r => short(r.principal_id), fields: ['state', 'valid_from', 'valid_to'] }],
+    actions: [
+      { op: 'grant_authority', fields: [{ name: 'subject_id', type: 'select', source: member }, { name: 'action_key', type: 'select', source: grantable },
+        { name: 'effect', type: 'choice', options: ['ALLOW', 'DENY'] }, { name: 'valid_from', type: 'start' }, { name: 'valid_to', type: 'instant' },
+        { name: 'delegable', type: 'bool' }] },
+      { op: 'grant_authority_below_root' }] },
+  { id: 'approval', group: 'B02', link: '#approval-settings' },
+]);
+export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant', 'start', 'bool', 'key', 'decimal', 'uuid']);
+export const NOW = '@now'; // 'start now': resolved once per attempt from the SERVER clock (see submit)
+
+// Refusal body -> message key (plain words), plus the writer's hold key when the server gave one.
+export function refusalMessage(status, body) {
+  const code = typeof body?.code === 'string' ? body.code : (status >= 500 ? 'unavailable' : 'unavailable');
+  const known = ['not_authorized', 'held', 'real_only', 'conflict', 'refused_invalid', 'retry', 'unavailable', 'unauthenticated', 'invalid_request'];
+  return { key: 'ws.err.' + (known.includes(code) ? code : 'unavailable'), reason: typeof body?.reason === 'string' && /^[A-Z][A-Z0-9_]{2,80}$/.test(body.reason) ? body.reason : null };
+}
+// The typed input of one action from the person's entries. Only listed fields are sent; an empty optional field is left out; nothing is
+// defaulted on the person's behalf (no preselected choice, no assumed date). datetime-local values carry the device's own offset.
+export function buildInput(action, values) {
+  const input = {}, missing = [];
+  for (const f of action.fields ?? []) {
+    const raw = values?.[f.name];
+    if (f.type === 'bool') { if (raw === true || raw === false) input[f.name] = raw; else missing.push(f.name); continue; }
+    if (f.type === 'start') {
+      const mode = values?.[f.name + ':mode'], iso = mode === 'later' ? localInstant(String(raw ?? '')) : null;
+      if (mode === 'now') input[f.name] = NOW; else if (iso) input[f.name] = iso; else missing.push(f.name);
+      continue;
+    }
+    if (raw === undefined || raw === null || String(raw).trim() === '') { if (!f.optional) missing.push(f.name); continue; }
+    if (f.type === 'instant') { const iso = localInstant(String(raw)); if (iso) input[f.name] = iso; else missing.push(f.name); continue; }
+    input[f.name] = f.type === 'text' ? String(raw).trim() : String(raw);
+  }
+  return { input, missing };
+}
+export function localInstant(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v);
+  if (!m) return null;
+  const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  if (Number.isNaN(d.getTime())) return null;
+  const off = -d.getTimezoneOffset(), sign = off >= 0 ? '+' : '-', a = Math.abs(off);
+  return `${v}:00${sign}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+}
+// One idempotency key per attempted request: the same key while the input is unchanged (a retry, a language switch or a second tap can
+// only replay), a new key once the input changes or after a committed receipt.
+export function attemptKey(state, op, input, mint = () => crypto.randomUUID()) {
+  const sig = JSON.stringify(input);
+  if (!state.key || state.sig !== sig || state.done) { state.key = 'ui-' + op.replace(/_/g, '-') + '-' + mint(); state.sig = sig; state.done = false; }
+  return state.key;
+}
+
+export function mountWorkspace(section, deps = {}) {
+  const doc = section.ownerDocument ?? document;
+  const host = section.querySelector?.('.panel') ?? section; // the page's rail/panel frame stays; only the panel content is rendered
+  const el = (tag, attrs = {}, ...kids) => { const n = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v === undefined || v === null || v === false) continue; if (k === 'text') n.textContent = v; else if (k in n && k !== 'list') n[k] = v; else n.setAttribute(k, v === true ? '' : v); } n.append(...kids.filter(Boolean)); return n; };
+  let bundle = null, lang = null, profile = null, conn = null, ws = null, screenId = 'overview', catalog = null;
+  const data = new Map(), authority = new Map(), forms = new Map(), results = new Map(), openCards = new Set(); // open cards survive a re-render (language switch)
+  let busy = false, loadVersion = 0, skew = 0; // skew: server clock minus device clock, from each response's Date header
+  const t = (k, p) => lang ? lang.t(k, p) : '';
+  const fmtInstant = v => { const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : new Intl.DateTimeFormat(lang?.formatter ?? 'en', { dateStyle: 'medium', timeStyle: 'short', numberingSystem: bundle?.profiles?.find(p => p.id === profile)?.numbering ?? 'latn' }).format(d); };
+  const value = (field, v) => {
+    if (v === null || v === undefined || v === '') return '—';
+    if (typeof v === 'boolean') return t(v ? 'ws.yes' : 'ws.no');
+    if (/(_at|_from|_to|^at)$/.test(field) && typeof v === 'string' && !Number.isNaN(Date.parse(v))) return fmtInstant(v);
+    const key = 'ws.value.' + String(v);
+    if (typeof v === 'string' && /^[A-Z][A-Z_]{1,40}$/.test(v) && lang?.has(key)) return t(key);
+    return UUID.test(String(v)) ? short(v) : String(v);
+  };
+  async function loadBundle() {
+    if (bundle) return bundle;
+    const r = await fetch('/workspace-locales.json', { cache: 'no-store' });
+    const b = await r.json();
+    if (validateBundle(b, { structuralOnly: true }).length) throw new Error('locale_unavailable');
+    return (bundle = b);
+  }
+  const screen = () => SCREENS.find(s => s.id === screenId) ?? SCREENS[0];
+  const post = async (op, extra) => {
+    const r = await conn.post(op, { tenant_id: ws.tenant_id, scope_id: ws.scope_id, ...extra });
+    const at = r?.date ? Date.parse(r.date) : NaN;
+    if (!Number.isNaN(at)) skew = at - Date.now();
+    return r;
+  };
+  async function load() {
+    if (!conn || !ws) return;
+    const v = ++loadVersion, s = screen();
+    if (s.link) { render(); return; }
+    data.set('loading', true); render();
+    try {
+      const reads = [...new Set([s.read, 'status', ...(s.actions ?? []).flatMap(a => (a.fields ?? []).map(f => f.source?.read)).filter(Boolean)])].filter(Boolean);
+      const [cat, ...rs] = await Promise.all([catalog ? Promise.resolve({ status: 200, body: catalog }) : post('catalog', {}), ...reads.map(op => post(op, {})),
+        s.authority?.length ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
+      if (v !== loadVersion) return;
+      if (cat.status === 200) catalog = cat.body;
+      reads.forEach((op, i) => data.set(op, rs[i]));
+      const mine = rs[reads.length];
+      authority.clear();
+      if (mine?.status === 200) for (const row of mine.body.rows ?? []) authority.set(row.action_key, row);
+    } catch { if (v !== loadVersion) return; data.set(s.read, { status: 503, body: { code: 'unavailable' } }); }
+    data.set('loading', false); render();
+  }
+  async function submit(op, fill, fields, formKey) {
+    if (busy) return;
+    const state = forms.get(formKey) ?? {}; forms.set(formKey, state);
+    const { input, missing } = buildInput({ fields }, state.values ?? {});
+    Object.assign(input, fill ?? {});
+    if (missing.length) { results.set(formKey, { missing }); render(); return; }
+    const key = attemptKey(state, op, input);
+    // 'Start now' is fixed once per attempt from the server's clock, so a retry of the same attempt sends the same instant and replays.
+    if (state.nowKey !== key) { state.nowKey = key; state.nowAt = new Date(Date.now() + skew).toISOString(); }
+    for (const [k, v] of Object.entries(input)) if (v === NOW) input[k] = state.nowAt;
+    busy = true; results.set(formKey, { pending: true }); render();
+    let out;
+    try { out = await post(op, { input, idempotency_key: key }); } catch { out = { status: 503, body: { code: 'unavailable' } }; }
+    busy = false;
+    if (out.status === 200 && (out.body?.status === 'COMMITTED' || out.body?.status === 'REPLAYED')) { state.done = true; state.values = {}; results.set(formKey, { receipt: out.body }); await load(); return; }
+    results.set(formKey, { refusal: refusalMessage(out.status, out.body) }); render();
+  }
+  const outcomeOf = op => catalog?.ops?.[op] ?? null;
+  function resultView(formKey) {
+    const r = results.get(formKey);
+    if (!r) return null;
+    if (r.pending) return el('p', { className: 'ws-result', role: 'status', text: t('ws.sending') });
+    if (r.missing) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.missing', { fields: r.missing.map(f => t('ws.field.' + f)).join(', ') }) });
+    if (r.refusal) return el('div', { className: 'ws-result ws-bad', role: 'alert' }, el('p', { text: t(r.refusal.key) }),
+      r.refusal.reason ? el('p', { className: 'ws-hold' }, el('span', { text: lang.has('ws.hold.' + r.refusal.reason) ? t('ws.hold.' + r.refusal.reason) : t('ws.holdUnnamed') }), el('small', { text: ' · ' + r.refusal.reason })) : null);
+    const rc = r.receipt, held = rc.receipt?.state === 'HELD'; // a writer may record a request and hold it: never shown as done
+    const hr = held && typeof rc.receipt.hold_reason === 'string' ? rc.receipt.hold_reason : null;
+    return el('div', { className: 'ws-result ' + (held ? 'ws-bad' : 'ws-good'), role: 'status' },
+      el('p', { text: t(held ? 'ws.recordedHeld' : rc.status === 'REPLAYED' ? 'ws.replayed' : 'ws.committed') }),
+      hr ? el('p', { className: 'ws-hold', text: lang.has('ws.hold.' + hr) ? t('ws.hold.' + hr) : t('ws.holdUnnamed') }) : null,
+      el('dl', {}, ...Object.entries(rc.receipt ?? {}).filter(([, v]) => v !== null && v !== '').flatMap(([k, v]) => [el('dt', { text: lang.has('ws.field.' + k) ? t('ws.field.' + k) : k }), el('dd', { text: Array.isArray(v) ? v.map(x => value(k, x)).join(', ') : value(k, v) })])));
+  }
+  function fieldView(f, formKey) {
+    const state = forms.get(formKey) ?? {}; forms.set(formKey, state); state.values ??= {};
+    const id = 'ws-' + formKey.replace(/[^a-z0-9]/gi, '-') + '-' + f.name, cur = state.values[f.name];
+    const set = v => { state.values[f.name] = v; results.delete(formKey); };
+    const label = el('span', { text: t('ws.field.' + f.name) });
+    if (f.type === 'start') {
+      const mode = state.values[f.name + ':mode'];
+      const box = el('fieldset', { className: 'ws-choice' }, el('legend', { text: t('ws.field.' + f.name) }));
+      const at = el('input', { id, type: 'datetime-local', value: cur ?? '', hidden: mode !== 'later', 'aria-label': t('ws.field.' + f.name) });
+      at.addEventListener('input', () => set(at.value));
+      for (const m of ['now', 'later']) {
+        const r = el('input', { type: 'radio', name: id + '-mode', checked: mode === m });
+        r.addEventListener('change', () => { state.values[f.name + ':mode'] = m; results.delete(formKey); at.hidden = m !== 'later'; });
+        box.append(el('label', {}, r, el('span', { text: t(m === 'now' ? 'ws.startNow' : 'ws.startLater') })));
+      }
+      box.append(at);
+      return box;
+    }
+    if (f.type === 'choice' || f.type === 'bool') {
+      const opts = f.type === 'bool' ? [true, false] : f.options;
+      return el('fieldset', { className: 'ws-choice' }, el('legend', { text: t('ws.field.' + f.name) }), ...opts.map(o => {
+        const input = el('input', { type: 'radio', name: id, checked: cur === o });
+        input.addEventListener('change', () => set(o));
+        return el('label', {}, input, el('span', { text: f.type === 'bool' ? t(o ? 'ws.yes' : 'ws.no') : value(f.name, o) }));
+      }));
+    }
+    if (f.type === 'select') {
+      const resp = data.get(f.source.read), rows = resp?.status === 200 ? (resp.body.rows ?? []).filter(f.source.rows) : [];
+      const sel = el('select', { id }, el('option', { value: '', text: t('ws.choose') }), ...rows.map(r => el('option', { value: f.source.value(r), text: f.source.label(r, t), disabled: f.source.disabled?.(r) ?? false, selected: cur === f.source.value(r) })));
+      sel.addEventListener('change', () => set(sel.value));
+      return el('label', { className: 'ws-field', for: id }, label, sel);
+    }
+    const input = el('input', { id, type: f.type === 'instant' ? 'datetime-local' : 'text', value: cur ?? '', autocomplete: 'off', inputMode: f.type === 'decimal' ? 'decimal' : undefined });
+    input.addEventListener('input', () => set(input.value));
+    return el('label', { className: 'ws-field', for: id }, label, input);
+  }
+  function actionView(a, opts = {}) {
+    const op = a.op, spec = outcomeOf(op), formKey = opts.formKey ?? op;
+    const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op });
+    card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
+    const fact = spec?.action ? authority.get(spec.action) : null;
+    const status = !spec ? 'unknown' : spec.outcome !== 'SUPPORTED' ? spec.outcome : fact && !fact.allowed ? 'NOT_ALLOWED' : 'OK';
+    card.append(el('summary', {}, el('span', { text: t(opts.titleKey ?? 'ws.op.' + op) }), status !== 'OK' ? el('span', { className: 'ws-chip ws-chip-' + status.toLowerCase(), text: t('ws.outcome.' + status) }) : null));
+    if (spec && spec.outcome !== 'SUPPORTED') {
+      card.append(el('p', { className: 'ws-hold', text: lang.has('ws.hold.' + spec.reason) ? t('ws.hold.' + spec.reason) : t('ws.holdUnnamed') }),
+        el('p', {}, el('small', { text: t('ws.holdRef', { ref: spec.reason }) })),
+        el('button', { type: 'button', disabled: true, text: t('ws.op.' + op) }));
+      return card;
+    }
+    if (status === 'NOT_ALLOWED') card.append(el('p', { className: 'ws-hold', text: t('ws.notAllowed', { fact: t('ws.fact.' + (fact.fact ?? 'NO_CURRENT_GRANT')) }) }));
+    const form = el('form', { className: 'ws-form', noValidate: true });
+    for (const f of a.fields ?? []) form.append(fieldView(f, formKey));
+    const button = el('button', { type: 'submit', disabled: busy || status !== 'OK', text: t('ws.op.' + op) });
+    form.append(button);
+    form.addEventListener('submit', ev => { ev.preventDefault(); void submit(op, opts.fill, a.fields ?? [], formKey); });
+    card.append(form);
+    const res = resultView(formKey); if (res) card.append(res);
+    return card;
+  }
+  function listView(s, spec, resp) {
+    const wrap = el('div', { className: 'ws-list' });
+    if (!resp) return wrap;
+    if (resp.status !== 200) { const m = refusalMessage(resp.status, resp.body); wrap.append(el('p', { className: 'ws-bad', role: 'alert', text: t(m.key) })); return wrap; }
+    const rows = (resp.body.rows ?? []).filter(spec.rows ?? (() => true));
+    if (!rows.length) { wrap.append(el('p', { className: 'ws-empty', text: t('ws.empty') })); return wrap; }
+    for (const r of rows) {
+      const title = spec.title ? spec.title(r) : spec.title_of ? spec.title_of(r) : null;
+      const card = el('article', { className: 'ws-row', 'data-state': r.state ?? r.tenant_state ?? '' },
+        title ? el('h4', { text: title }) : null,
+        el('dl', {}, ...spec.fields.filter(f => r[f] !== undefined).flatMap(f => [el('dt', { text: t('ws.field.' + f) }), el('dd', { text: value(f, r[f]) })])));
+      for (const ra of spec.rowActions ?? []) if (!ra.when || ra.when(r)) card.append(actionView(ra, { fill: ra.fill(r), formKey: ra.op + ':' + (r.id ?? ''), titleKey: 'ws.op.' + ra.op }));
+      wrap.append(card);
+    }
+    return wrap;
+  }
+  function render() {
+    if (!lang) return;
+    host.replaceChildren();
+    section.hidden = !conn || !ws;
+    if (section.hidden) return;
+    const s = screen(), st = data.get('status'), row = st?.status === 200 ? st.body.rows?.[0] : null;
+    const head = el('div', { className: 'ws-head' }, el('h2', { id: 'ws-title', text: t('ws.title') }));
+    if (conn.workspaces.length > 1) {
+      const pick = el('select', { id: 'ws-workspace', 'aria-label': t('ws.workspace') }, ...conn.workspaces.map((w, i) => el('option', { value: String(i), text: w.name ?? short(w.tenant_id), selected: w === ws })));
+      pick.addEventListener('change', () => { ws = conn.workspaces[Number(pick.value)]; catalog = null; data.clear(); results.clear(); void load(); });
+      head.append(el('label', { className: 'ws-field', for: 'ws-workspace' }, el('span', { text: t('ws.workspace') }), pick));
+    }
+    const nav = el('select', { id: 'ws-screen', 'aria-label': t('ws.screen') }, ...['B02', 'B03', 'B04'].map(g => {
+      const items = SCREENS.filter(x => x.group === g);
+      return items.length ? el('optgroup', { label: t('ws.group.' + g) }, ...items.map(x => el('option', { value: x.id, text: t('ws.screen.' + x.id), selected: x.id === s.id }))) : null;
+    }).filter(Boolean));
+    nav.addEventListener('change', () => { screenId = nav.value; void load(); });
+    head.append(el('label', { className: 'ws-field', for: 'ws-screen' }, el('span', { text: t('ws.screen') }), nav));
+    host.append(head);
+    if (row) {
+      host.append(el('p', { className: 'ws-context' }, el('strong', { text: row.tenant_name }), ' · ', el('span', { text: value('scope_kind', row.scope_kind) }), ' · ',
+        el('span', { className: 'ws-chip', text: value('tenant_state', row.tenant_state) })));
+      if (row.synthetic === true) host.append(el('p', { className: 'ws-demo', role: 'note', text: t('ws.demo') }));
+    }
+    host.append(el('h3', { text: t('ws.screen.' + s.id) }), el('p', { className: 'ws-intro', text: t('ws.intro.' + s.id) }));
+    if (s.link) { host.append(el('p', {}, el('a', { href: s.link, text: t('ws.open.' + s.id) }))); return; }
+    if (data.get('loading')) host.append(el('p', { role: 'status', text: t('ws.loading') }));
+    if (s.authority?.length) {
+      const facts = s.authority.map(k => authority.get(k)).filter(Boolean);
+      const box = el('details', { className: 'ws-authority', open: openCards.has('authority:' + s.id) || s.id === 'overview' || undefined }, el('summary', { text: t('ws.yourAuthority', { n: facts.filter(f => f.allowed).length }) }));
+      box.append(el('ul', {}, ...facts.map(f => el('li', { 'data-allowed': String(f.allowed) }, el('span', { text: f.action_key }), ' — ',
+        el('span', { text: f.allowed ? (f.valid_to ? t('ws.allowedUntil', { until: fmtInstant(f.valid_to) }) : t('ws.allowedOpen')) : t('ws.fact.' + f.fact) })))));
+      box.addEventListener('toggle', () => { if (box.open) openCards.add('authority:' + s.id); else openCards.delete('authority:' + s.id); });
+      host.append(box);
+    }
+    host.append(listView(s, s.list, data.get(s.read)));
+    for (const x of s.extraLists ?? []) { host.append(el('h4', { className: 'ws-subhead', text: t(x.heading) })); host.append(listView(s, x, data.get(s.read))); }
+    if (s.actions?.length) { host.append(el('h4', { className: 'ws-subhead', text: t('ws.actions') })); for (const a of s.actions) host.append(actionView(a)); }
+  }
+  return {
+    async setProfile(id) { if (!isProfileId(id)) return; try { await loadBundle(); profile = id; lang = createLanguage(bundle, id); } catch { lang = null; } render(); },
+    connect(next) {
+      conn = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
+      ws = conn ? conn.workspaces[0] : null; catalog = null; data.clear(); results.clear(); forms.clear(); authority.clear();
+      if (conn) void load(); else render();
+    },
+    render, get screen() { return screenId; }, show(id) { if (SCREENS.some(s => s.id === id)) { screenId = id; void load(); } },
+  };
+}
