@@ -1,10 +1,10 @@
--- B03 held work HW1 (provisional number 065; branch b03/held-work; NOT admitted; the Lead assigns the final number and integrates it
--- through b03/held-work/handoff/HW1).
+-- B03 held work HW1, migration 065 (final number; K-3 slice HW1), integrated by the Lead (CLAUDE-B02-LEAD-01) on claude/b03-hw1-065 from the
+-- b03/held-work HW1 handoff (0ea01b7). No family admitted (see ADMISSION below).
 -- Sources: MC04 Q1/Q2 ruling (Drive 1RD7w8piDh-rrr5JO5PpPiGJCQ3gz9zgS4KfuJ4TkiFU) s2.1-2.4: E-2 ACCEPT-MODIFIED, exactly the five-family
 -- whitelist, the native chain C/301 -> C/299 -> POL review -> C/278, the K-3 handover of the POL functions 053 owns; MC04 combined ruling
 -- MC04-COMBINED-B03EXIT-B04-20261211 (Drive 1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY) s5.1-5.3: the bounded E-2 predecessor bridge,
 -- "Do not register all by default", each family only after its schema/version/handler/consumer proof, B04 needs only the TR-qualified
--- subset; foundation-style re-entry record B03-PRE-B04-E2-TR (b03/held-work/design/B03-PRE-B04-E2-TR.json; FND-B02-23 / C029 / AP03,
+-- subset; foundation-style re-entry record B03-PRE-B04-E2-TR (governance/B03-PRE-B04-E2-TR.json; FND-B02-23 / C029 / AP03,
 -- C10-DEC-0015 AP06-D2 / AP07-D2, RD-029 / RD-030).
 -- Exact schemas (pinned in pol.definition_family_source, member sha256 + JSON pointer + canonical schema sha256):
 --   TRADE_SCAN_SCHEME / TRADE_MEASUREMENT_METHOD: R02 master/effective/work/integration/18_EFFECTIVE_STORAGE_AND_DEFINITIONS.json
@@ -35,7 +35,7 @@
 --     artifact, digest, registration interval) and the full composed request is validated against the exact schema at request and at register;
 --   * HELD inside the delta: variant_id (VARIANT_BRANCH_HELD, no variant producer, C032), supersedes_version_id (SUPERSESSION_HELD), C/299
 --     public route (K-1 HELD 058; the evidence pair stays a synthetic fixture until its own successor admission), formula_ref.
--- K-3 (provisional slice HW1): replaces api.open_evidence_intent (058, unlisted), pol.valid_definition_family (013, unlisted),
+-- K-3 (slice HW1): replaces api.open_evidence_intent (058, unlisted), pol.valid_definition_family (013, unlisted),
 -- pol.require_native_request (handover chain E -> F -> HW1, gate patch), pol.require_native_definition (handover F -> HW1); adds overloads of
 -- api.request_method_definition / api.register_method_definition (053, unlisted names).
 
@@ -178,7 +178,9 @@ BEGIN
         END LOOP;
         RETURN NULL;
     END IF;
-    RETURN 'schema_keyword_unsupported:'||p;   -- fail closed on any keyword this interpreter does not know
+    -- fails closed only on a missing or unknown `type` (a schema without const); an unknown keyword inside a known type is ignored, which
+    -- is safe only because the four schemas are pinned (pol.definition_family_source: canonical sha256) and use exactly the keywords above
+    RETURN 'schema_keyword_unsupported:'||p;
 END $$;
 
 -- the schema, then the source rules of each family (rules text: 18_EFFECTIVE typed_definitions[2|3].rules; UNIT_PUBLISH runtime_acceptance;
@@ -244,6 +246,8 @@ BEGIN
         'effective_from','effective_to']) y WHERE body ? y;
     IF k IS NOT NULL THEN RAISE EXCEPTION 'typed_definition_parameters_invalid: chain_bound:%', k USING ERRCODE='23514'; END IF;
     RETURN body || jsonb_build_object('policy_version_id', p_policy::text, 'policy_digest', p_policy_digest,
+        -- the zero UUID is a validation-only placeholder (the request is validated before its review binding exists); it is never stored:
+        -- the stored request binds no envelope, and register composes the document again with the real review binding
         'review_binding_id', coalesce(p_review_binding, '00000000-0000-4000-8000-000000000000'::uuid)::text,
         'definition_artifact_id', p_artifact::text, 'definition_digest', p_digest,
         'effective_from', to_char(coalesce(p_from, clock_timestamp()) AT TIME ZONE 'UTC', ts))
@@ -256,20 +260,21 @@ END $$;
 -- families is proven yet and B04 admission needs only the TR-qualified subset, so this function returns the HELD reason for every family.
 -- It is the single admission point: a later forward migration admits one family by replacing it (K-3 HW1 may_replace) once that family's
 -- consumer is proven. NULL means admitted; nothing is admitted in 065.
+-- IMMUTABLE within one migration state only: never use it in an index, constraint or generated column, because a later migration replaces it.
 CREATE FUNCTION pol.typed_definition_admission(p_family text) RETURNS text
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
     SELECT CASE p_family
         WHEN 'formula_ref' THEN 'FORMULA_REF_SCHEMA_ABSENT: the Master report.metric record (CP0025 configuration/02 /records/37) has parameter_schema null; '
             || 'formula_ref is the RPT metric family, not the tracking formula_version_ref (combined ruling s5.3); re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the exact selected AP06-D2 '
-            || 'schema, its deterministic handler and a proven RPT metric consumer, then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)'
+            || 'schema, its deterministic handler and a proven RPT metric consumer and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)'
         WHEN 'TRADE_SCAN_SCHEME' THEN 'TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_scan_scheme pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: '
-            || 'the first selected C81/C84/C169 branch that actually uses it, with issuer/version/digest/collision and unknown denial proof, before that consumer, then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)'
+            || 'the first selected C81/C84/C169 branch that actually uses it, with issuer/version/digest/collision and unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)'
         WHEN 'TRADE_MEASUREMENT_METHOD' THEN 'TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_measurement_method pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: '
-            || 'the first selected C81/C84/C169 measured branch that actually uses it, with dimension/precision/unknown denial proof, before that consumer, then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)'
+            || 'the first selected C81/C84/C169 measured branch that actually uses it, with dimension/precision/unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)'
         WHEN 'UNIT_AND_ALIASES' THEN 'TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/0 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: '
-            || 'C032, the first measured unit consumer (B04 first measured use) with its native publisher, before that consumer, then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)'
+            || 'C032, the first measured unit consumer (B04 first measured use) with its native publisher, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)'
         WHEN 'UNIT_ROLE_AND_PACKAGE' THEN 'TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/1 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: '
-            || 'C032, the pack/variant measured consumer (CP0021 UNIT_PACK / CP0023 CommitVariantPreviewSet), before that consumer, then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)'
+            || 'C032, the pack/variant measured consumer (CP0021 UNIT_PACK / CP0023 CommitVariantPreviewSet), before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)'
         ELSE 'UNKNOWN_TYPED_FAMILY: no B03 re-entry; only APPROVAL, method_version_ref and the five typed families formula_ref, TRADE_SCAN_SCHEME, '
             || 'TRADE_MEASUREMENT_METHOD, UNIT_AND_ALIASES and UNIT_ROLE_AND_PACKAGE are known here' END
 $$;
@@ -655,6 +660,9 @@ BEGIN
     END IF;
     src := pol.definition_family_source(p_family_key);
     IF p_schema_version IS DISTINCT FROM src->>'schema_version' THEN RAISE EXCEPTION 'typed_definition_schema_not_selected' USING ERRCODE='23514'; END IF;
+    -- lock order (request and register): the UNIT_AND_ALIASES family lock first, then the definition key lock
+    IF p_family_key='UNIT_AND_ALIASES' THEN
+        PERFORM pg_advisory_xact_lock(hashtextextended('pol.typed_definition_family:'||p_tenant::text||':'||p_family_key, 0)); END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('pol.typed_definition:'||p_tenant::text||':'||p_family_key||':'||p_definition_key, 0));
     IF EXISTS (SELECT FROM pol.registered_definition d WHERE (d.tenant_id,d.scope_id,d.family_key,d.version_key)=(p_tenant,p_scope,p_family_key,p_version_key)) THEN
         RAISE EXCEPTION 'typed_definition_version_already_registered' USING ERRCODE='23505'; END IF;
@@ -743,6 +751,11 @@ BEGIN
         RAISE EXCEPTION 'review_request_unknown' USING ERRCODE='23514'; END IF;
     IF w.actor_id<>r.requested_by THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     dk := r.payload->>'definition_key';
+    -- AMBIGUOUS_UNIT_ALIAS spans units (definition keys): a per (tenant, family) lock serialises the cross-unit alias check below, so of two
+    -- concurrent registrations of different units sharing one alias key the second sees the first (READ COMMITTED, the check runs after the
+    -- lock). Lock order as in the request: the family lock first, then the definition key lock.
+    IF p_family_key='UNIT_AND_ALIASES' THEN
+        PERFORM pg_advisory_xact_lock(hashtextextended('pol.typed_definition_family:'||p_tenant::text||':'||p_family_key, 0)); END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('pol.typed_definition:'||p_tenant::text||':'||p_family_key||':'||dk, 0));
     IF EXISTS (SELECT FROM pol.registered_definition x JOIN pol.review_decision xd ON (xd.tenant_id,xd.id)=(x.tenant_id,x.approval_id)
                 WHERE x.tenant_id=p_tenant AND (x.approval_id=p_approval_id OR xd.request_id=r.id)) THEN

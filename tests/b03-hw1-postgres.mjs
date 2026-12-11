@@ -1,16 +1,18 @@
-// B03 held work HW1 (migration 065, provisional; receipt key b03_hw1_postgres): the E-2 family delta MC04 accepted conditionally in its Q1/Q2
+// B03 held work HW1 (migration 065, K-3 slice HW1; receipt key b03_hw1_postgres): the E-2 family delta MC04 accepted conditionally in its Q1/Q2
 // ruling (Drive 1RD7w8piDh-rrr5JO5PpPiGJCQ3gz9zgS4KfuJ4TkiFU, s2.1-2.4), bounded by the combined ruling MC04-COMBINED-B03EXIT-B04-20261211
 // (Drive 1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY) s5.2: "Do not register all by default"; each family only after its schema / version /
 // handler / consumer proof; B04 admission needs only the TR-qualified subset. 065 therefore admits NO family: the exact schemas, validators,
 // handler and native chain C/301 OpenEvidenceIntent -> C/299 evidence pair (K-1 HELD: synthetic fixture, as the 053 suite) -> POL independent
 // review -> C/278 RegisterRuleDefinition are built and pinned, and pol.typed_definition_admission (the single admission point) holds all five.
-// Foundation-style re-entry record: b03/held-work/design/B03-PRE-B04-E2-TR.json.
+// Foundation-style re-entry record: governance/B03-PRE-B04-E2-TR.json.
 // PRODUCT STATE (065 as shipped):
 //   HW1-00  outside a live synthetic isolation context: the five families HELD at C/301 and at C/278 (55000), nothing written.
 //   HW1-01  source pins: pol.definition_family_source(family) returns the exact Master member, its sha256, the JSON pointer and the schema whose
 //           canonical sha256 is pinned here; formula_ref returns HELD; pol.valid_definition_family admits exactly the two CP0021 UNIT pairs.
 //   HW1-02  exact schema validators (pol.typed_definition_violation, pure): one valid document per family, then every schema and rule violation.
 //   HW1-03  under the live marker: every family still HELD at C/301, request and register with its own due trigger; nothing written.
+//   HW1-03T under the live marker, without the api producers: the owner's fully typed request insert and the native writer's (c10_definer)
+//           definition insert of each family are refused 55000 RULE_DEFINITION_FAMILY_NOT_ADMITTED by the POL guards themselves; nothing written.
 // RE-ENTRY REHEARSAL (HW1-R*: NOT admission, NOT product acceptance). In this disposable database only, the database owner replaces
 // pol.typed_definition_admission to admit the four sourced families, exactly as the later forward migration of each family would, to prove
 // the prepared handler and chain end to end; HW1-13 restores the shipped function and proves the holds again.
@@ -19,6 +21,8 @@
 //   HW1-R04..R07  the full chain for each family (R07 also: unregistered package edge, AMBIGUOUS_UNIT_ALIAS across units): intent -> pair ->
 //           typed request (ordinary route, policy quorum) -> two independent reviews -> register -> exactly one immutable T/315
 //           pol.registered_definition row, its command row and audit; nothing else written.
+//   HW1-R07R AMBIGUOUS_UNIT_ALIAS under concurrency: two approved UNIT_AND_ALIASES registrations of different units sharing one alias key race;
+//           the second waits for the first (per tenant and family lock) and is refused alias_ambiguous; exactly one is registered.
 //   HW1-R08 request negatives: unlisted family, formula_ref, wrong schema, intent of another family / version / digest, artifact bytes altered,
 //           body invalid, definition key or scope mismatch, unknown native parent, variant / supersession HELD, no grant, other tenant, replay.
 //   HW1-R09 register negatives: before approval, self-review, not the requester, wrong family, approval reused, overlap, TRADE interval not the
@@ -258,6 +262,26 @@ async function productHolds(o,ok,tag){
   return o;
 }
 await test('HW1-03',async(o,ok)=>{await productHolds(o,ok,'ship');ok(o.registered===0,'no typed definition exists');});
+// HW1-03T (review round 1, S2): the admission check inside each POL guard, reached without the api producers. Under the live marker the database
+// owner inserts a fully typed RegisterRuleDefinition request (pol.require_native_request), and the native writer role c10_definer inserts a
+// typed definition row (pol.require_native_definition), for each of the four families: each guard itself refuses 55000
+// RULE_DEFINITION_FAMILY_NOT_ADMITTED before its payload / approval checks; nothing written (each attempt also rolls back).
+await test('HW1-03T',async(o,ok)=>{
+  o.marker=(await admin`SELECT sas.live_synthetic_marker() IS NOT NULL AS m`)[0].m;ok(o.marker===true,'the live synthetic marker exists');
+  const guard=f=>`55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: the ${f} family is not admitted (MC04 combined ruling 2026-12-11 s5.2)`;
+  for(const f of FAMILIES){
+    const payload={family_key:f,definition_key:'guard-'+f.toLowerCase(),version_key:'guard-'+f.toLowerCase()+'/1',schema_version:SCHEMA[f],
+      definition_artifact_id:uuid(),definition_hash:sha('guard'+f),evidence_intent_id:uuid()};
+    const q=await nw(()=>admin.begin(async tx=>{await tx`INSERT INTO pol.action_request (id,tenant_id,version,created_at,updated_at,scope_id,action_key,payload_hash,payload,requested_by,occurrence_id,state)
+      VALUES (${uuid()},${A.T},1,now(),now(),${A.R},'RegisterRuleDefinition',${sha(canon(payload))},${tx.json(payload)},${P.req},NULL,'SUBMITTED')`;throw new Error('rollback: request accepted');}));
+    o[f]={request:q.out};ok(q.out===guard(f),`${f}: pol.require_native_request refuses the typed request (got ${q.out})`);ok(empty(q.changed),`${f}: request guard wrote nothing`);
+    const d=await nw(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;
+      await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from)
+        VALUES (${uuid()},${A.T},${f},${payload.version_key},${A.R},${SCHEMA[f]},${payload.definition_artifact_id},${payload.definition_hash},${uuid()},now()+interval '1 day')`;
+      throw new Error('rollback: definition accepted');}));
+    o[f].definition=d.out;ok(d.out===guard(f),`${f}: pol.require_native_definition refuses the native writer (got ${d.out})`);ok(empty(d.changed),`${f}: definition guard wrote nothing`);
+  }
+});
 
 // ---------------------------------------------------------------- RE-ENTRY REHEARSAL (disposable database; not admission)
 let SHIPPED;
@@ -320,6 +344,34 @@ await test('HW1-R07',async(o,ok)=>{
   // AMBIGUOUS_UNIT_ALIAS: another unit may not take an alias key an applicable unit of the scope already has
   o.alias_ambiguous=await refusal(()=>chain('UNIT_AND_ALIASES',unitDoc(U.pc,'pc',{aliases:[{namespace:'synthetic',normalized_key:'kg-alias',source_alias:'KILO',locale_profile:'ENG_BNG'}]})));
   ok(o.alias_ambiguous==='23514:typed_definition_alias_ambiguous','an alias key of another applicable unit is ambiguous');
+});
+// review round 1, S3: the cross-unit alias check is serialised per (tenant, family), not only per definition key
+await test('HW1-R07R',async(o,ok)=>{
+  const mk=async c=>(await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,${c},'MASS',3::integer) AS id`)[0].id;
+  const units={lb:await mk('lb'),oz:await mk('oz')};
+  const aliases=[{namespace:'synthetic',normalized_key:'race-alias',source_alias:'RACE',locale_profile:'EN'}];
+  const approve=async c=>{const u=units[c],doc=unitDoc(u,c,{aliases}),version=u+'/1';const ev=await evidence(A,'UNIT_AND_ALIASES',version,doc);
+    const q=await treq('req',A,{family:'UNIT_AND_ALIASES',dkey:u,version,...ev,key:key('race-q')});
+    await review('rev1',A,q.request_id);return (await review('rev2',A,q.request_id)).decision_id;};
+  const d1=await approve('lb'),d2=await approve('oz'),from=future(120_000);
+  // T1 registers lb and stays open; T2 registers oz with the same alias key while T1 is uncommitted
+  let release,registered;const gate=new Promise(r=>release=r),first=new Promise(r=>registered=r);
+  const t1=as('req',async tx=>{const r=await tx`SELECT * FROM api.register_method_definition(${S('req')},${A.T}::uuid,${A.R}::uuid,'UNIT_AND_ALIASES',${d1}::uuid,
+    ${from}::timestamptz,${null}::timestamptz,${key('race-1')})`.then(one);registered(r);await gate;return r;});
+  try{
+    await Promise.race([first,t1]);
+    let settled=false;const t2=refusal(()=>treg('req',A,{family:'UNIT_AND_ALIASES',approval:d2,from,key:key('race-2')})).then(x=>{settled=true;return x;});
+    o.t2_waited=false;
+    for(let i=0;i<100&&!settled&&!o.t2_waited;i++){await sleep(100);
+      o.t2_waited=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n>0;}
+    o.t2_settled_before_t1_commit=settled;
+    release();o.t1=(await t1).state;o.t2=await t2;
+  }finally{release();}
+  ok(o.t1==='REGISTERED','the first registration commits');
+  ok(o.t2_waited===true&&o.t2_settled_before_t1_commit===false,'the second registration waits for the first');
+  ok(o.t2==='23514:typed_definition_alias_ambiguous','the second registration sees the first alias and is refused');
+  o.registered=(await admin`SELECT count(*)::int n FROM pol.registered_definition WHERE tenant_id=${A.T} AND family_key='UNIT_AND_ALIASES' AND version_key=ANY(${[units.lb+'/1',units.oz+'/1']})`)[0].n;
+  ok(o.registered===1,'exactly one of the two units holds the alias');
 });
 async function bodyOf(row){const [a]=await admin`SELECT convert_from(object_bytes,'UTF8') b FROM ops.evidence_artifact WHERE tenant_id=${row.tenant_id} AND id=${row.definition_artifact_id}`;return a.b;}
 
@@ -401,7 +453,7 @@ await test('HW1-R11',async(o,ok)=>{
   o.grants=await q(`SELECT count(*) AS n FROM iam.authority_grant WHERE action_key IN ('RegisterBarcode','CaptureOccurrence','CommitOrder','PublishConversion') AND tenant_id='${A.T}'`);
   ok(Number(o.grants)===0,'no grant for any consumer action');
   o.registered=(await admin`SELECT family_key,count(*)::int n FROM pol.registered_definition WHERE tenant_id=${A.T} AND family_key=ANY(${FAMILIES}) GROUP BY 1 ORDER BY 1`).map(r=>[r.family_key,r.n]);
-  ok(JSON.stringify(o.registered)===JSON.stringify([['TRADE_MEASUREMENT_METHOD',2],['TRADE_SCAN_SCHEME',1],['UNIT_AND_ALIASES',2],['UNIT_ROLE_AND_PACKAGE',1]]),'exactly the definitions of this run');
+  ok(JSON.stringify(o.registered)===JSON.stringify([['TRADE_MEASUREMENT_METHOD',2],['TRADE_SCAN_SCHEME',1],['UNIT_AND_ALIASES',3],['UNIT_ROLE_AND_PACKAGE',1]]),'exactly the definitions of this run');
 });
 
 await test('HW1-12',async(o,ok)=>{

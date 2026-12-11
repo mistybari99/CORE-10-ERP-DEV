@@ -1,8 +1,8 @@
-// B03 held work HW2 (migration 066, provisional; receipt key b03_hw2_postgres): TR-01..TR-08 of the EnableTracking re-entry (MC04 tracking
+// B03 held work HW2 (migration 066, K-3 slice HW2; receipt key b03_hw2_postgres): TR-01..TR-08 of the EnableTracking re-entry (MC04 tracking
 // ruling 2026-12-08, Drive 1rXInFhC9ohs5ET6yeDNuGQ9dK2WuXhzJiLzUVluhKco, s7.2), bounded by the combined ruling MC04-COMBINED-B03EXIT-B04-20261211
-// (Drive 1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY) s5.3 / s5.4. Re-entry record: b03/held-work/design/B03-PRE-B04-E2-TR.json.
+// (Drive 1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY) s5.3 / s5.4. Re-entry record: governance/B03-PRE-B04-E2-TR.json.
 // What this suite proves is a technical prerequisite only: no TR item is PASS without its independent non-author review, the qualified
-// stock / food-safety and accounting review, exact-head CI and the final MC04 readback (b03/held-work/reports/TR_STATUS.md).
+// stock / food-safety and accounting review, exact-head CI and the final MC04 readback (governance/B03-PRE-B04-E2-TR.json tr).
 //   HW2-01  TR-01 source pins: pol.tracking_model_source() holds the selected formula record whose canonical sha256 is the source record hash
 //           57a60c90..., the source fixtures (canonical sha256 pinned here), the exact member hashes / pointers, the 17 07E40R manifest fields in
 //           source order with their disposition (four NOT_IN_SOURCE, model_input_schema prose only), family formula_version_ref, HELD status.
@@ -68,6 +68,12 @@ await test('HW2-01',async(o,ok)=>{
   ok(SRC.manifest.filter(m=>m.disposition==='NOT_IN_SOURCE').every(m=>m.value===null),'no invented value');
   ok(SRC.manifest.find(m=>m.field==='model_input_schema').disposition==='SOURCE_PROSE_ONLY','input schema is prose only in the source');
   ok(SRC.manifest.find(m=>m.field==='formula_digest').value===FORMULA_SHA,'formula digest is the source record hash');
+  // review round 1 S3/S4: a SOURCE_DEFINED row carries its source value (paraphrases are SOURCE_DERIVED, an unpinned schema is SOURCE_NOT_PINNED);
+  // every source is hash-pinned or says it is not
+  o.source_defined_without_value=SRC.manifest.filter(m=>m.disposition==='SOURCE_DEFINED'&&m.value===null).map(m=>m.field);
+  ok(o.source_defined_without_value.length===0,'no SOURCE_DEFINED row without its source value');
+  o.unpinned=SRC.sources.filter(s=>!s.member_sha256).map(s=>[s.role,s.pin_status??null]);
+  ok(o.unpinned.every(([,p])=>typeof p==='string'&&p.startsWith('NOT_PINNED')),'every unpinned source says NOT_PINNED');
   ok(SRC.family_key==='formula_version_ref'&&SRC.publication_status==='HELD_MODEL_FAMILY_SCHEMA_AND_EVIDENCE_PAIR_REVIEW','family and held publication status');
   o.fn=(await admin`SELECT provolatile v, prosecdef d FROM pg_proc WHERE oid='pol.tracking_model_source()'::regprocedure`)[0];ok(o.fn.v==='i'&&o.fn.d===false,'immutable code');
 });

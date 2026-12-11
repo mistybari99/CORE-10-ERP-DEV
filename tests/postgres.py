@@ -590,10 +590,11 @@ def run_suite(socket_dir):
                             "WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* 'insert\\s+into\\s+org\\.site\\s*\\(';", db='b02_site_writer_restore'),
             'pairs_without_scope': int(psql("SELECT count(*) FROM org.site s WHERE NOT EXISTS (SELECT FROM iam.scope_registry r WHERE r.tenant_id=s.tenant_id "
                                             "AND r.scope_kind='SITE' AND r.site_id=s.id);", db='b02_site_writer_restore'))}
+        # B03 exit suite (MC04 ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1: the missing EG cases, receipt key b03_exit_postgres).
         # B03 slices (MC04 ruling 1yIAjyfw section 8: 058-064, one PR each, in order). Each merged slice suite runs on its own throwaway database
         # migrated through the whole chain and must pass (receipt key b03_<slice>_postgres). A slice's suite is listed here in the PR that adds its migration.
         b03_slices = {}
-        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs'), ('s3a', 'tests/b03-s3a-postgres.mjs'), ('s3b', 'tests/b03-s3b-postgres.mjs'), ('s4', 'tests/b03-s4-postgres.mjs'), ('s5', 'tests/b03-s5-postgres.mjs')):
+        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs'), ('s3a', 'tests/b03-s3a-postgres.mjs'), ('s3b', 'tests/b03-s3b-postgres.mjs'), ('s4', 'tests/b03-s4-postgres.mjs'), ('s5', 'tests/b03-s5-postgres.mjs'), ('exit', 'tests/b03-exit-postgres.mjs'), ('hw1', 'tests/b03-hw1-postgres.mjs'), ('hw2', 'tests/b03-hw2-postgres.mjs')):
             b03_db = 'b03_' + b03_slice
             psql(f'CREATE DATABASE {b03_db}'); psql(migration, db=b03_db)
             b03_run = subprocess.run(['node', str(root/b03_suite), 'local', str(socket_dir), b03_db], capture_output=True, text=True, env=fixture_env)
@@ -603,6 +604,28 @@ def run_suite(socket_dir):
             # NOT_RUN items are recorded with their re-entry, never dropped and never counted as a pass (review 060 round 1, S5).
             b03_slices[f'b03_{b03_slice}_not_run'] = {k: v.get('observed', {}).get('not_run_reentry') for k, v in sorted(b03_out.get('tests', {}).items()) if v.get('status') == 'NOT_RUN'}
             assert all(isinstance(v, list) and v for v in b03_slices[f'b03_{b03_slice}_not_run'].values()), (b03_slice, 'NOT_RUN without a named re-entry')
+            # Per-case outcome (MC04 combined ruling 2026-12-11 section 1: PASS / FAIL / NOT_RUN per case in the evidence manifest; review round 2 S8).
+            b03_slices[f'b03_{b03_slice}_cases'] = {k: v.get('status') for k, v in sorted(b03_out.get('tests', {}).items())}
+            assert b03_slices[f'b03_{b03_slice}_cases'] and all(v in ('PASS', 'NOT_RUN') for v in b03_slices[f'b03_{b03_slice}_cases'].values()), (b03_slice, b03_slices[f'b03_{b03_slice}_cases'])
+        # EG-05 (MC04 ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1): the exit suite's database, after its injected-fault
+        # rollbacks and clean retries, survives a dump WITH owners and a restore with the listed B03 tables (the master, receipt, occurrence,
+        # dedup, form, offline and projection rows the writers touch; not every B03 table) equal, no receipt committed and no effect slot,
+        # binding or consumption row on either side, plus the standard owner / ACL / RLS / FK / restricted-role checks.
+        b03_tables = ('mdm.party','mdm.party_role','mdm.party_contact','mdm.item','mdm.item_variant','mdm.unit','mdm.conversion','mdm.barcode_alias',
+                      'mdm.attribute_version','mdm.identity_crosswalk','mdm.opening_batch','ops.occurrence','ops.command_receipt','ops.dedup_case',
+                      'ops.paper_form_version','ops.offline_envelope','ops.offline_dependency','rpt.source_snapshot','rpt.projection_cursor')
+        b03_census = ("SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (" + ' UNION ALL '.join(
+            f"SELECT '{t}:'||row_to_json(r)::text AS x FROM {t} r" for t in b03_tables) + ") q;")
+        b03_counts = "SELECT " + "||','||".join(f"(SELECT count(*) FROM {t})" for t in b03_tables) + ";"
+        b03_zero = ("SELECT (SELECT count(*) FROM ops.command_receipt WHERE committed_at IS NOT NULL)||'/'||(SELECT count(*) FROM ops.committed_effect_slot)"
+                    "||'/'||(SELECT count(*) FROM ops.effect_binding)||'/'||(SELECT count(*) FROM ops.configuration_consumption_effect);")
+        b03_exit_restore = restricted_restore('b03_exit', 'b03_exit_restore', b03_census, subject_pinned=True)
+        assert psql(b03_counts, db='b03_exit_restore') == psql(b03_counts, db='b03_exit'), 'B03 row counts differ after restore'
+        assert psql(b03_zero, db='b03_exit') == psql(b03_zero, db='b03_exit_restore') == '0/0/0/0', 'committed receipt, effect or consumption after restore'
+        b03_exit_restore['b03_row_counts'] = dict(zip(b03_tables, map(int, psql(b03_counts, db='b03_exit_restore').split(','))))
+        assert b03_exit_restore['b03_row_counts']['ops.command_receipt'] > 0 and b03_exit_restore['b03_row_counts']['ops.occurrence'] > 0
+        b03_exit_restore['committed_receipts_slots_bindings_consumption'] = '0/0/0/0'
+        b03_slices['b03_exit_restore'] = b03_exit_restore
         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
         dump=dump_database('postgres')
         psql('CREATE DATABASE b01_restore;')

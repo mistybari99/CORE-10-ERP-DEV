@@ -1347,7 +1347,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/679',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064
+ 'fk_unvalidated_over_total': '0/684',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2)
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -3405,8 +3405,8 @@ register('capability_method_postgres', [], {
  'states': {'CreateSite': 'REGISTRY_DRIFT', 'GrantAuthority': 'NONMONETARY', 'SwitchContext': 'REGISTRY_DRIFT'},
  'states_again': {'CreateSite': 'NONMONETARY', 'SwitchContext': 'NONMONETARY'}}),
     'security_definer_outside_api': _eq(3),
-    'api_functions_owned_by_definer': _eq(6),
-    'app_writer_executable': _eq('preview_activation,register_capability,register_method_definition,request_method_definition,review_capability_registration'),
+    'api_functions_owned_by_definer': _eq(8),  # 6 at 053; +2 at 065 (HW1): the typed overloads of request/register_method_definition
+    'app_writer_executable': _eq('preview_activation,register_capability,register_method_definition,register_method_definition,request_method_definition,request_method_definition,review_capability_registration'),
     'forced_rls': _eq(4),
 })
 
@@ -4382,6 +4382,56 @@ register('guards_postgres', [], {
  'q3_set_resource_mode_has_no_review': 6})})
 
 
+
+# B03 slices 058-064, the B03 exit suite and HW1 (065, E-2 family delta; pinned from the measured run at c4e6176) (MC04 combined ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1; exit
+# scoped proofs review round 1 M2): receipt key b03_slices_postgres of tests/postgres.py, fail-closed. Exact key set
+# b03_<slice>_{postgres,not_run,cases} for the eight suites plus b03_exit_restore; every suite 'pass'; the case map of each suite pinned
+# exactly from the measured run (case -> PASS / NOT_RUN: a dropped, unlisted, failed or downgraded case fails); the NOT_RUN cases are
+# exactly the keys of b03_<slice>_not_run and each names a non-empty re-entry list; the b03_exit restore has the restricted_restore
+# shape plus b03_row_counts (pinned table set, non-negative counts, receipts and occurrences present) and
+# committed_receipts_slots_bindings_consumption '0/0/0/0', with 0 unvalidated foreign keys.
+B03_SUITES = ('s1', 's1r', 's2', 's3a', 's3b', 's4', 's5', 'exit', 'hw1', 'hw2')
+B03_CASES = {"s1": {"S1-00": "PASS", "S1-01": "PASS", "S1-02": "PASS", "S1-03": "PASS", "S1-04": "PASS", "S1-05": "PASS", "S1-06": "PASS", "S1-07": "PASS", "S1-08": "PASS", "S1-09": "PASS", "S1-10": "PASS", "S1-11": "PASS", "S1-12": "PASS", "S1-13": "PASS", "S1-14": "PASS", "setup_mode": "PASS"}, "s1r": {"R-00": "PASS", "R-01": "PASS", "R-02": "PASS", "R-03": "PASS", "R-04": "PASS", "R-05": "PASS", "R-06": "PASS", "R-07": "PASS", "R-08": "PASS", "R-NOT-RUN": "NOT_RUN", "setup_mode": "PASS"}, "s2": {"P-01": "PASS", "P-02": "PASS", "P-03": "PASS", "P-04": "PASS", "P-05": "PASS", "P-06": "PASS", "P-07": "PASS", "P-08": "PASS", "P-09": "PASS", "P-10": "PASS", "P-11": "PASS", "P-12": "PASS"}, "s3a": {"U-01": "PASS", "U-02": "PASS", "U-03": "PASS", "U-04": "PASS", "U-05": "PASS", "U-06": "PASS", "U-07": "PASS", "U-08": "PASS"}, "s3b": {"I-01": "PASS", "I-02": "PASS", "I-03": "PASS", "I-04": "PASS", "I-05": "PASS", "I-06": "PASS", "I-07": "PASS", "I-08": "PASS", "I-09": "PASS", "I-10": "PASS", "I-11": "PASS", "I-12": "PASS", "I-13": "PASS", "I-14": "PASS", "I-15": "PASS"}, "s4": {"O-01": "PASS", "O-02": "PASS", "O-03": "PASS", "O-04": "PASS", "O-05": "PASS", "O-06": "PASS", "O-07": "PASS", "O-08": "PASS", "O-09": "PASS", "O-10": "PASS", "O-11": "PASS", "O-12": "PASS", "O-13": "PASS"}, "s5": {"O5-01": "PASS", "O5-02": "PASS", "O5-03": "PASS", "O5-04": "PASS", "O5-05": "PASS", "O5-06": "PASS", "O5-07": "PASS", "O5-08": "PASS", "O5-09": "PASS", "O5-10": "PASS", "O5-11": "PASS", "O5-12": "PASS", "O5-13": "PASS"}, "exit": {"X-01": "PASS", "X-01N": "NOT_RUN", "X-02": "PASS", "X-03": "PASS", "X-03N": "NOT_RUN", "X-04": "PASS", "X-05": "PASS"}, "hw1": {"HW1-00": "PASS", "HW1-01": "PASS", "HW1-02": "PASS", "HW1-03": "PASS", "HW1-03T": "PASS", "HW1-12": "PASS", "HW1-13": "PASS", "HW1-R00": "PASS", "HW1-R03": "PASS", "HW1-R04": "PASS", "HW1-R05": "PASS", "HW1-R06": "PASS", "HW1-R07": "PASS", "HW1-R07R": "PASS", "HW1-R08": "PASS", "HW1-R09": "PASS", "HW1-R10": "PASS", "HW1-R11": "PASS", "setup_mode": "PASS", "setup_route": "PASS"}, "hw2": {"HW2-01": "PASS", "HW2-02": "PASS", "HW2-03": "PASS", "HW2-04": "PASS", "HW2-05": "PASS", "HW2-06": "PASS", "HW2-07": "PASS", "setup_mode": "PASS"}}
+B03_ROW_COUNT_TABLES = ["mdm.party", "mdm.party_role", "mdm.party_contact", "mdm.item", "mdm.item_variant", "mdm.unit", "mdm.conversion", "mdm.barcode_alias", "mdm.attribute_version", "mdm.identity_crosswalk", "mdm.opening_batch", "ops.occurrence", "ops.command_receipt", "ops.dedup_case", "ops.paper_form_version", "ops.offline_envelope", "ops.offline_dependency", "rpt.source_snapshot", "rpt.projection_cursor"]
+
+
+def _b03_slices(entry, gate):
+    if not isinstance(entry, dict):
+        raise ValueError(gate + ': section must be an object')
+    expected = {'b03_%s_%s' % (k, part) for k in B03_SUITES for part in ('postgres', 'not_run', 'cases')} | {'b03_exit_restore'}
+    if set(entry) != expected:
+        raise ValueError(f'{gate}: key set differs; missing {sorted(expected - set(entry))} unexpected {sorted(set(entry) - expected)}')
+    for k in B03_SUITES:
+        if entry['b03_%s_postgres' % k] != PASS:
+            raise ValueError(f'{gate}.b03_{k}_postgres is not pass: {entry["b03_%s_postgres" % k]!r}')
+        cases, not_run = entry['b03_%s_cases' % k], entry['b03_%s_not_run' % k]
+        if not isinstance(cases, dict) or any(v not in ('PASS', 'NOT_RUN') for v in cases.values()):
+            raise ValueError(f'{gate}.b03_{k}_cases: every case must be PASS or NOT_RUN, got {cases!r}')
+        if cases != B03_CASES[k]:
+            raise ValueError(f'{gate}.b03_{k}_cases differs from the pinned case map: {sorted(set(cases.items()) ^ set(B03_CASES[k].items()))}')
+        if not isinstance(not_run, dict) or set(not_run) != {c for c, v in cases.items() if v == 'NOT_RUN'}:
+            raise ValueError(f'{gate}.b03_{k}_not_run must list exactly the NOT_RUN cases, got {sorted(not_run) if isinstance(not_run, dict) else not_run!r}')
+        for c, r in not_run.items():
+            if not (isinstance(r, list) and r and all(isinstance(x, str) and x.strip() for x in r)):
+                raise ValueError(f'{gate}.b03_{k}_not_run.{c}: a NOT_RUN case needs a non-empty re-entry list')
+    rs = entry['b03_exit_restore']
+    extra = {'b03_row_counts', 'committed_receipts_slots_bindings_consumption'}
+    if not isinstance(rs, dict) or not extra <= set(rs):
+        raise ValueError(gate + '.b03_exit_restore: b03_row_counts and committed_receipts_slots_bindings_consumption required')
+    _restricted_restore({k: v for k, v in rs.items() if k not in extra}, gate + '.b03_exit_restore')
+    if rs['committed_receipts_slots_bindings_consumption'] != '0/0/0/0':
+        raise ValueError(f'{gate}.b03_exit_restore: committed receipts / slots / bindings / consumption must be 0/0/0/0, got {rs["committed_receipts_slots_bindings_consumption"]!r}')
+    counts = rs['b03_row_counts']
+    if not isinstance(counts, dict) or list(counts) != list(B03_ROW_COUNT_TABLES) or \
+            any(not isinstance(v, int) or isinstance(v, bool) or v < 0 for v in counts.values()):
+        raise ValueError(f'{gate}.b03_exit_restore.b03_row_counts: pinned table set with non-negative integer counts required, got {counts!r}')
+    if counts['ops.command_receipt'] < 1 or counts['ops.occurrence'] < 1:
+        raise ValueError(gate + '.b03_exit_restore: the restored database must hold receipts and occurrences')
+
+
+SPEC['b03_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b03_slices}
+
+
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
 # Record and check only: governance/B02.json must keep every Lane C correction row and FE link in its package group, and the
 # stored register snapshot must equal the pinned digest of the Lane C register as read from Drive. Empty list, lost ID or a
@@ -5052,8 +5102,9 @@ def check_function_ownership(gov, migrations):
             if s in slice_num and not (n in first and first[n] < slice_num[s]):
                 _k3_fail('%s is listed for slice %s but no earlier migration creates it' % (n, s))
     for n, h in (k3.get('handover') or {}).items():
-        if not (h['from'] in slice_num and h['to'] in slice_num and slice_num[h['from']] < slice_num[h['to']]):
-            _k3_fail('handover of %s must go from an earlier slice to a later one (%s -> %s)' % (n, h['from'], h['to']))
+        for frm, to in _k3_handover_steps(n, h):
+            if not (frm in slice_num and to in slice_num and slice_num[frm] < slice_num[to]):
+                _k3_fail('handover of %s must go from an earlier slice to a later one (%s -> %s)' % (n, frm, to))
 
     def resolve(name):
         """Every known function a name can mean: a bare name means public.name and that name in every schema."""
@@ -5094,10 +5145,25 @@ def check_function_ownership(gov, migrations):
     return True
 
 
+def _k3_handover_steps(n, h):
+    """The steps of one K-3.handover entry: a {from, to, reason} object (two owners), or a list of at least two such objects that form one
+    chain, each step starting where the previous ended (B03 held work HW1, MC04 Q1/Q2 2026-12-11: E -> F -> HW1). Returns [(from, to)]."""
+    one = lambda x: isinstance(x, dict) and set(x) == {'from', 'to', 'reason'} and all(isinstance(x[y], str) and x[y].strip() for y in x)
+    if one(h):
+        return [(h['from'], h['to'])]
+    if not (isinstance(h, list) and len(h) >= 2 and all(one(x) for x in h)):
+        _k3_fail('handover of %s must name from, to and a reason, nothing else (or a chain of at least two such steps)' % n)
+    steps = [(x['from'], x['to']) for x in h]
+    if any(a[1] != b[0] for a, b in zip(steps, steps[1:])):
+        _k3_fail('handover chain of %s must start each step where the previous one ended' % n)
+    return steps
+
+
 def _k3_owner_sets(k3):
-    """{function: set of slices}. A function has one owner slice; it may have two only through an explicit K-3.handover entry
+    """{function: set of slices}. A function has one owner slice; it may have more only through an explicit K-3.handover entry: either
     {function: {from, to, reason}} naming exactly those two slices (Lead amendment 2026-12-08: the earlier slice merged first, the later
-    one continues the same function in number order; slice F FND-B02-20)."""
+    one continues the same function in number order; slice F FND-B02-20), or {function: [step, step, ...]}, a chain whose slices are
+    exactly the slices that list it, each slice once (B03 held work HW1)."""
     owners, hand = k3.get('may_replace'), k3.get('handover', {})
     if not isinstance(hand, dict):
         _k3_fail('handover must be an object')
@@ -5108,10 +5174,10 @@ def _k3_owner_sets(k3):
                 _k3_fail('%s lists %r: write it as schema.function in lower case' % (s, n))
             owner_of.setdefault(n, set()).add(s)
     for n, h in hand.items():
-        if not (isinstance(h, dict) and set(h) == {'from', 'to', 'reason'} and all(isinstance(h[x], str) and h[x].strip() for x in h)):
-            _k3_fail('handover of %s must name from, to and a reason, nothing else' % n)
-        if owner_of.get(n) != {h['from'], h['to']} or h['from'] == h['to']:
-            _k3_fail('handover of %s must name exactly the two slices that list it (%s)' % (n, ', '.join(sorted(owner_of.get(n, ())))))
+        steps = _k3_handover_steps(n, h)
+        chain = [steps[0][0]] + [t for _, t in steps]
+        if owner_of.get(n) != set(chain) or len(set(chain)) != len(chain):
+            _k3_fail('handover of %s must name exactly the slices that list it, each once (%s)' % (n, ', '.join(sorted(owner_of.get(n, ())))))
     for n, ss in owner_of.items():
         if len(ss) > 1 and n not in hand:
             _k3_fail('%s is listed for two slices (%s); a function has one owner' % (n, ', '.join(sorted(ss))))
@@ -5330,7 +5396,17 @@ def _k3_self_test():
             k['handover'] = {name: {'from': frm, 'to': to, 'reason': reason}}
         return edit
     replace_old_a_in_050 = add(50, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 3 $$;')
-    handover_accepted = {'handover_d_to_b': (replace_old_a_in_050, handover('D', 'B'))}
+    # B03 held work HW1: a chain D -> B -> E, each step after the previous slice; every slice on it lists the function, each once
+    def chain(*steps, name='api.old_a', listed=None):
+        def edit(k):
+            for s in (listed if listed is not None else [t for _, t in steps]):
+                if name not in k['may_replace'][s]:
+                    k['may_replace'][s].append(name)
+            k['handover'] = {name: [{'from': f, 'to': t, 'reason': 'HW1 chain step %s -> %s' % (f, t)} for f, t in steps]}
+        return edit
+    replace_old_a_in_050_052 = lambda m: (replace_old_a_in_050(m), add(52, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 4 $$;')(m))
+    handover_accepted = {'handover_d_to_b': (replace_old_a_in_050, handover('D', 'B')),
+                         'handover_chain_d_b_e': (replace_old_a_in_050_052, chain(('D', 'B'), ('B', 'E')))}
     handover_refused = {
         # both B and D list the function, so only the slice order refuses a later-to-earlier entry (review F round 1, M1)
         'handover_backward': (replace_old_a_in_050, lambda k: (k['may_replace']['B'].append('api.old_a'), handover('B', 'D')(k))),
@@ -5342,6 +5418,13 @@ def _k3_self_test():
         'handover_not_listed_to': (replace_old_a_in_050, lambda k: k.__setitem__('handover', {'api.old_a': {'from': 'D', 'to': 'B', 'reason': 'x'}})),
         'handover_extra_key': (replace_old_a_in_050, lambda k: (handover('D', 'B')(k), k['handover']['api.old_a'].__setitem__('also', 'E'))),
         'handover_third_slice_touch': (add(52, 'CREATE OR REPLACE FUNCTION api.old_a() RETURNS int AS $$ SELECT 4 $$;'), handover('D', 'B')),
+        # chains (HW1): broken, backward, a slice of the chain not listing it, a slice twice, a one-step list, a step without a reason
+        'handover_chain_broken': (replace_old_a_in_050_052, chain(('D', 'B'), ('D', 'E'))),
+        'handover_chain_backward': (replace_old_a_in_050_052, chain(('D', 'E'), ('E', 'B'))),
+        'handover_chain_unlisted_slice': (replace_old_a_in_050_052, chain(('D', 'B'), ('B', 'E'), listed=['B'])),
+        'handover_chain_repeat': (replace_old_a_in_050_052, chain(('D', 'B'), ('B', 'D'))),
+        'handover_chain_one_step_list': (replace_old_a_in_050, chain(('D', 'B'))),
+        'handover_chain_step_no_reason': (replace_old_a_in_050_052, lambda k: (chain(('D', 'B'), ('B', 'E'))(k), k['handover']['api.old_a'][1].__setitem__('reason', ' '))),
     }
     bad = [k for k, e in refused.items() if run(mig_edit=e) is not False]
     bad += [k for k, e in gov_refused.items() if run(gov_edit=e) is not False]
@@ -5395,6 +5478,9 @@ def validate(receipt):
         entry = receipt.get(gate)
         if not isinstance(entry, dict) or not entry:
             raise ValueError('B02 gate missing from PostgreSQL receipt: ' + gate)
+        if spec.get('whole'):  # a section checked as one object (cross-key rules), fail-closed
+            spec['whole'](entry, gate)
+            continue
         expected = set(spec['pass']) | set(spec['other'])
         if set(entry) != expected:
             raise ValueError(f'{gate}: scenario set differs; missing {sorted(expected - set(entry))} unexpected {sorted(set(entry) - expected)}')

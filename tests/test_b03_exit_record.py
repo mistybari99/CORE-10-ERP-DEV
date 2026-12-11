@@ -1,0 +1,534 @@
+"""B03 exit record: the MC04 combined ruling (CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11) section 1 scoped proofs.
+
+Reads governance/B03.json and the migrations from the committed HEAD (git show HEAD:<path>), like tools/package_gate.py, and checks that
+package_gate.exit.scoped_proofs carries every required proof and that the proofs agree with the repository:
+  C014  every table created by migrations 058-064 is listed with its migration and line;
+  C017  every function defined in migrations 058-064 is listed, and every table it writes directly;
+  C022  every foreign key declared in migrations 058-064 is listed;
+  C008  the 16 B03 commands and all 64 routed B03 acceptance IDs are present;
+  evidence_manifest  the sha256 of each B03 suite file equals the file at HEAD and every case has PASS or NOT_RUN;
+and that open_exit_blockers marks a scoped proof DELIVERED only when the proof is present, while the exit-head CI and the combined MC04
+verification stay OPEN and package_exit / exit_receipt stay unset. Records only; admits nothing. Stdlib only.
+"""
+import hashlib
+import json
+import re
+import sys
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SLICES = ('058', '059', '060', '061', '062', '063', '064')
+REQUIRED = ('C007', 'C008', 'C009_C016_C018', 'C014', 'C017', 'C022', 'no_loss_trace', 'fe_matrix', 'evidence_manifest')
+# every B03 suite the strict receipt gate pins (tools/b02_gates.py B03_SUITES), not a second hand-kept list (exit review round 2)
+sys.path.insert(0, str(ROOT / 'tools'))
+import b02_gates as _gates  # noqa: E402
+SUITES = tuple('tests/b03-%s-postgres.mjs' % k for k in _gates.B03_SUITES)
+COMMANDS = ('ApproveOpening', 'CaptureOccurrence', 'OpenEvidenceIntent', 'PublishConversion', 'PublishFormVersion', 'PublishMasterAttribute',
+            'RegisterBarcode', 'RegisterEvidenceArtifact', 'RegisterIdentityCrosswalk', 'RegisterItem', 'RegisterParty', 'RegisterPartyContact',
+            'ReplayEnvelope', 'ResolveDuplicate', 'RetireMasterIdentity', 'StageOpening')
+
+
+def git(*args, binary=False):
+    out = subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True, check=True)
+    return out.stdout if binary else out.stdout.decode('utf-8')
+
+
+def head_file(path, binary=False):
+    return git('show', 'HEAD:' + path, binary=binary)
+
+
+def slice_migrations():
+    names = [n for n in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if re.match(r'migrations/(\d{3})_', n)]
+    return [n for n in names if n.split('/')[1][:3] in SLICES]
+
+
+def strip_comments(s):
+    s = re.sub(r'/\*.*?\*/', ' ', s, flags=re.S)
+    return re.sub(r'--[^\n]*', '', s)
+
+
+def created_tables(text):
+    return {m.group(1).lower() for m in re.finditer(r'^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)\s*\(',
+                                                     strip_comments(text), re.I | re.M)}
+
+
+def defined_functions(text):
+    return {m.group(1).lower() for m in re.finditer(r'\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)\s*\(',
+                                                     strip_comments(text), re.I)}
+
+
+def reference_count(text):
+    return len(re.findall(r'\bREFERENCES\s+[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*', strip_comments(text), re.I))
+
+
+def admission_definitions():
+    """Every definition of pol.typed_definition_admission in migration order: [(migration, {family: hold text, 'ELSE': text})]."""
+    out = []
+    for n in sorted(x for x in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if x.endswith('.sql')):
+        sql = head_file(n)
+        for m in re.finditer(r'CREATE (?:OR REPLACE )?FUNCTION pol\.typed_definition_admission\(', sql):
+            body = sql[m.start():sql.index('$$;', m.start())]
+            fam = {}
+            for w in re.finditer(r"WHEN '([A-Za-z_]+)' THEN (.*?)(?=\n\s*(?:WHEN|ELSE) )", body, re.S):
+                fam[w.group(1)] = ''.join(re.findall(r"'((?:[^']|'')*)'", w.group(2))).replace("''", "'")
+            e = re.search(r'ELSE (.*?)END', body, re.S)
+            fam['ELSE'] = ''.join(re.findall(r"'((?:[^']|'')*)'", e.group(1))).replace("''", "'")
+            out.append((n, fam))
+    return out
+
+# ---- review round 1 (APPROVE-WITH-FIXES) additions: re-derivation helpers (literals and comments blanked, newlines kept)
+C018_URL = 'https://docs.google.com/document/d/11ktKmBhq_7S9CXT1_IJceCxwYs-ikhaCaV2-iaO_xa8/view'
+NAME = r'([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)'
+DOLLAR = re.compile(r'\$([A-Za-z_]*)\$')
+
+
+def blank(s):
+    """Comments removed and string-literal contents emptied ('' kept), newlines preserved; dollar-quoted bodies kept as SQL."""
+    out, i, n = [], 0, len(s)
+    while i < n:
+        if s.startswith('--', i):
+            j = s.find('\n', i); i = n if j < 0 else j
+        elif s.startswith('/*', i):
+            j = s.find('*/', i + 2); j = n if j < 0 else j + 2; out.append('\n' * s.count('\n', i, j)); i = j
+        elif s[i] == "'":
+            j = i + 1
+            while j < n and not (s[j] == "'" and (j + 1 >= n or s[j + 1] != "'")):
+                j += 2 if s[j] == "'" else 1
+            out.append("''" + '\n' * s.count('\n', i, j)); i = j + 1
+        else:
+            out.append(s[i]); i += 1
+    return ''.join(out)
+
+
+def statements(s):
+    """Top-level statements of a blanked text with their 1-based start line; dollar-quoted bodies stay inside their statement."""
+    res, start, i, n = [], 0, 0, len(s)
+    while i < n:
+        m = DOLLAR.match(s, i) if s[i] == '$' else None
+        if m:
+            j = s.find(m.group(0), m.end()); i = n if j < 0 else j + len(m.group(0)); continue
+        if s[i] == ';':
+            res.append(start); start = i + 1
+        i += 1
+    res.append(start)
+    out = []
+    for k, a in enumerate(res):
+        b = res[k + 1] - 1 if k + 1 < len(res) else n
+        t = s[a:b]
+        if t.strip():
+            lead = len(t) - len(t.lstrip())
+            out.append((t.strip(), s.count('\n', 0, a + lead) + 1))
+    return out
+
+
+def function_bodies(s):
+    """{name: body} of every CREATE [OR REPLACE] FUNCTION in a blanked text (the last definition wins)."""
+    res = {}
+    for st, _ in statements(s):
+        m = re.match(r'CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+' + NAME + r'\s*\(', st, re.I)
+        if m:
+            b = DOLLAR.search(st)
+            e = st.find(b.group(0), b.end()) if b else -1
+            res[m.group(1).lower()] = st[b.end():e] if b and e > 0 else ''
+    return res
+
+
+DML = (('INSERT', r'\bINSERT\s+INTO\s+' + NAME), ('UPDATE', r'\bUPDATE\s+' + NAME + r'\s+(?:AS\s+\w+\s+|\w+\s+)?SET\b'),
+       ('DELETE', r'\bDELETE\s+FROM\s+' + NAME))
+TOP = (('INSERT', r'INSERT\s+INTO\s+' + NAME), ('UPDATE', r'UPDATE\s+(?:ONLY\s+)?' + NAME), ('DELETE', r'DELETE\s+FROM\s+' + NAME),
+       ('ALTER TABLE', r'ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?' + NAME),
+       ('CREATE INDEX', r'CREATE\s+(?:UNIQUE\s+)?INDEX\b.*?\bON\s+(?:ONLY\s+)?' + NAME),
+       ('CREATE TRIGGER', r'CREATE\s+(?:OR\s+REPLACE\s+)?(?:CONSTRAINT\s+)?TRIGGER\b.*?\bON\s+' + NAME),
+       ('CREATE POLICY', r'CREATE\s+POLICY\b.*?\bON\s+' + NAME), ('GRANT/REVOKE', r'(?:GRANT|REVOKE)\b[^;]*?\bON\s+(?:TABLE\s+)?' + NAME),
+       ('COMMENT', r'COMMENT\s+ON\s+(?:TABLE|COLUMN)\s+' + NAME), ('TRUNCATE', r'TRUNCATE\s+(?:TABLE\s+)?' + NAME),
+       ('DROP', r'DROP\s+(?:TABLE|INDEX|VIEW|TRIGGER|POLICY)\s+(?:IF\s+EXISTS\s+)?' + NAME))
+
+
+def master_b03():
+    import sys
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import package_gate
+    return package_gate.load_master()
+
+
+def table_owner():
+    m = master_b03()
+    own = {}
+    for pkg, v in sorted(m['packages'].items()):
+        for t in v['tables']:
+            own.setdefault(t, pkg)
+    for t, v in json.loads(head_file('governance/storage-sources.json'))['support_tables']['tables'].items():
+        own.setdefault(t, v.get('package', 'NOT_IN_DAG'))
+    return own
+
+
+class B03ExitScopedProofs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = json.loads(head_file('governance/B03.json'))
+        cls.exit = cls.doc['package_gate']['exit']
+        cls.proofs = cls.exit.get('scoped_proofs')
+        cls.migrations = {n: head_file(n) for n in slice_migrations()}
+
+    def test_00_never_exited_or_admitted_by_this_record(self):
+        self.assertIsNot(self.doc.get('package_exit'), True)
+        self.assertNotIn('exit_receipt', self.doc['package_gate'])
+        self.assertEqual(self.doc.get('status'), 'ADMITTED')
+
+    def test_01_every_scoped_proof_is_present(self):
+        self.assertIsInstance(self.proofs, dict, 'package_gate.exit.scoped_proofs is missing')
+        missing = [k for k in REQUIRED if not isinstance(self.proofs.get(k), dict) or not self.proofs[k]]
+        self.assertEqual(missing, [], 'scoped proofs missing: %s' % missing)
+        for k in REQUIRED:
+            p = self.proofs[k]
+            self.assertTrue(p.get('method') and p.get('summary'), k + ' has no method or summary')
+            for src in p.get('sources', []):
+                self.assertRegex(src.get('sha256', ''), r'^[0-9a-f]{64}$', k + ' source without sha256')
+
+    def test_02_C014_every_created_table(self):
+        self.assertEqual(len(self.migrations), 7)
+        created = set().union(*(created_tables(t) for t in self.migrations.values()))
+        rows = {r['table']: r for r in self.proofs['C014']['rows']}
+        self.assertEqual(sorted(created - set(rows)), [], 'C014 misses tables created by 058-064')
+        for t in created:
+            self.assertIn(rows[t]['migration'], self.migrations, t)
+            self.assertIsInstance(rows[t]['line'], int, t)
+            self.assertTrue(rows[t].get('master_layer') or rows[t].get('support_table'), t + ' has neither a Master layer nor a support listing')
+
+    def test_03_C017_every_function_and_direct_write(self):
+        defined = set().union(*(defined_functions(t) for t in self.migrations.values()))
+        rows = {r['function']: r for r in self.proofs['C017']['rows']}
+        self.assertEqual(sorted(defined - set(rows)), [], 'C017 misses functions defined in 058-064')
+        for f, r in rows.items():
+            for t, kinds in r['writes'].items():
+                self.assertTrue(kinds and r['target_owner'].get(t), '%s writes %s without a native owner' % (f, t))
+            if r.get('k3_cross_package_write'):
+                self.assertTrue(r.get('k3_disposition'), f + ' writes another package table without a disposition')
+
+    def test_04_C022_every_foreign_key(self):
+        declared = sum(reference_count(t) for t in self.migrations.values())
+        rows = self.proofs['C022']['rows']
+        self.assertEqual(len(rows), declared, 'C022 lists %d FKs, the migrations declare %d' % (len(rows), declared))
+        self.assertTrue(all(r['migration'] in self.migrations and r['target'] for r in rows))
+        self.assertRegex(self.proofs['C022']['restored_census'], r'^0/\d+$')
+
+    def test_05_C008_commands_and_acceptance_ids(self):
+        rows = {r['action']: r for r in self.proofs['C008']['rows']}
+        self.assertEqual(sorted(rows), sorted(COMMANDS))
+        ids = {i for r in rows.values() for i in r['acceptance_ids']}
+        self.assertEqual(len(ids), 64, 'expected the 64 routed B03 acceptance IDs')
+        for r in rows.values():
+            self.assertIn(r['state'], ('EVIDENCED', 'HELD', 'NOT_ROUTED'))
+            self.assertTrue(r['version'])
+        den = self.proofs['C008']['denominators']
+        self.assertEqual((den['current']['acceptance_rows'], den['current']['base_commands']), (651, 310))
+        self.assertEqual((den['historical']['source_cases'], den['historical']['candidate_actions']), (520, 268))
+
+    def test_06_evidence_manifest_hashes_and_cases(self):
+        man = self.proofs['evidence_manifest']
+        files = {s['file']: s for s in man['suites']}
+        self.assertEqual(sorted(files), sorted(SUITES))
+        for f, s in files.items():
+            self.assertEqual(s['sha256'], hashlib.sha256(head_file(f, binary=True)).hexdigest(), f + ' changed since the manifest')
+            self.assertTrue(s['cases'], f + ' has no per-case outcome')
+            self.assertTrue(all(v in ('PASS', 'NOT_RUN') for v in s['cases'].values()), f)
+        self.assertEqual(man['exit_head_ci'], 'PENDING')
+
+    def test_07_other_proofs_have_rows(self):
+        self.assertEqual(len(self.proofs['C007']['rows']), 6)
+        self.assertEqual(len(self.proofs['C009_C016_C018']['dod_rows']), 25)
+        nl = self.proofs['no_loss_trace']
+        self.assertEqual((len(nl['EN']), len(nl['X']), len(nl['NE']), nl['item_rows_total']), (75, 16, 21, 612))
+        self.assertTrue(self.proofs['fe_matrix']['rows'])
+
+    def test_08_blockers_follow_the_proofs(self):
+        blk = self.exit['open_exit_blockers']
+        for k in ('EXIT_HEAD_CI', 'MC04_COMBINED_VERIFICATION'):
+            self.assertEqual(blk[k]['state'], 'OPEN', k)
+        for k, b in blk.items():
+            if b['state'] == 'DELIVERED':
+                key = b['proof_location'].split('scoped_proofs.')[-1].split(' ')[0]
+                self.assertIn(key, self.proofs, k + ' marked DELIVERED without its proof')
+
+    # ---- review round 1 (APPROVE-WITH-FIXES) additions
+    def test_09_dod_rows_follow_outcome_matrix(self):
+        om = self.exit['outcome_matrix']['dod']
+        p = self.proofs['C009_C016_C018']
+        rows = {str(r['dod_id']): r for r in p['dod_rows']}
+        self.assertEqual(sorted(rows, key=int), sorted(om, key=int))
+        for k, r in rows.items():
+            self.assertEqual(r['outcome'], om[k]['outcome'], 'dod_rows[%s] differs from outcome_matrix.dod' % k)
+        from collections import Counter
+        self.assertEqual(dict(p['dod_summary']['by_state']), dict(Counter(r['state'] for r in rows.values())))
+        if any(b['state'] == 'OPEN' for b in self.exit['open_exit_blockers'].values()):
+            self.assertTrue(om['24']['outcome'].startswith('PENDING:'), 'DoD 24 must stay PENDING while an exit blocker is OPEN')
+            self.assertNotEqual(rows['24']['state'], 'PASS')
+        # review round 2 SHOULD-1: no outcome that is PENDING anywhere maps to PASS (not only DoD 24)
+        for k, r in rows.items():
+            if 'PENDING' in r['outcome']:
+                self.assertNotEqual(r['state'], 'PASS', 'DoD %s is PENDING in its outcome but PASS in dod_rows' % k)
+
+    def test_10_master_extract(self):
+        b = master_b03()['packages']['B03']
+        p = self.proofs
+        self.assertEqual(sorted(r['action'] for r in p['C008']['rows']), sorted(b['actions']))
+        self.assertEqual(sorted(r['workflow'] for r in p['C007']['rows']), sorted(b['workflows']))
+        c014 = {r['table'] for r in p['C014']['rows'] if r['dag_owner'] == 'B03'} | {r['table'] for r in p['C014']['dag_refs_not_created_by_slices']}
+        self.assertEqual(sorted(c014), sorted(b['tables']))
+        acc = {i for c in self.exit['outcome_matrix']['commands'].values() for i in c.get('source_acceptance_refs', [])}
+        ids = {i for r in p['C008']['rows'] for i in r['acceptance_ids']}
+        self.assertEqual(ids, acc)
+        self.assertEqual(len(ids), self.exit['counts']['source_acceptance_refs'])
+        self.assertEqual({s['selected_successor_id'] for s in p['C008']['successors']}, ids)
+
+    def test_11_C022_table_target_multiset(self):
+        from collections import Counter
+        got = Counter()
+        for t in self.migrations.values():
+            s = blank(t)
+            heads = [(m.start(), m.group(1).lower()) for m in re.finditer(
+                r'\b(?:CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?|ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?)' + NAME, s, re.I)]
+            for m in re.finditer(r'\bREFERENCES\s+' + NAME, s, re.I):
+                owner = [h for pos, h in heads if pos < m.start()][-1]
+                got[(owner, m.group(1).lower())] += 1
+        listed = Counter((r['table'], r['target']) for r in self.proofs['C022']['rows'])
+        self.assertEqual(listed, got)
+
+    def test_12_C017_writes_and_calls_rederived(self):
+        bodies = {}
+        for name in sorted(self.migrations):
+            bodies.update(function_bodies(blank(self.migrations[name])))
+        rows = {r['function']: r for r in self.proofs['C017']['rows']}
+        self.assertEqual(sorted(rows), sorted(bodies))
+        for f, body in bodies.items():
+            w = {}
+            for kind, rx in DML:
+                for t in re.findall(rx, body, re.I):
+                    w.setdefault(t.lower(), set()).add(kind)
+            self.assertEqual({t: sorted(k) for t, k in w.items()}, {t: sorted(k) for t, k in rows[f]['writes'].items()}, f)
+            for c in rows[f]['calls']:
+                self.assertRegex(body.lower(), re.escape(c) + r'\s*\(', '%s: call %s not in its body' % (f, c))
+            for c in rows[f]['indirect_writes_via_called_functions']:
+                self.assertIn(c, rows[f]['calls'], f)
+
+    def test_13_C017_migration_level_cross_package(self):
+        own = table_owner()
+        want = {}
+        for name in sorted(self.migrations):
+            for st, line in statements(blank(self.migrations[name])):
+                for kind, rx in TOP:
+                    m = re.match(rx, st, re.I | re.S)
+                    if m:
+                        o = m.group(1).lower()
+                        if own.get(o, 'NOT_IN_DAG') != 'B03':
+                            want[(name, line, o)] = (kind, own.get(o, 'NOT_IN_DAG'))
+                        break
+        rows = self.proofs['C017']['migration_level_cross_package']['rows']
+        got = {(r['migration'], r['line'], r['object']): (r['statement_kind'], r['owner_package']) for r in rows}
+        self.assertEqual(got, want)
+        self.assertTrue(all(r.get('disposition') for r in rows))
+
+    def test_14_C018_packet_and_mapping_basis(self):
+        c018 = self.proofs['C009_C016_C018']['C018']
+        self.assertEqual(c018['url'], C018_URL)
+        self.assertIn(C018_URL, self.exit['open_exit_blockers']['C009/C016/C018']['proof_location'])
+        nl = self.proofs['no_loss_trace']
+        self.assertTrue(all(v.get('mapping_basis') == 'LEAD_MAPPING' for v in list(nl['EN'].values()) + list(nl['X'].values())))
+        self.assertTrue(all(v.get('mapping_basis') == 'SOURCE' for v in nl['NE'].values()))
+
+    def test_15_C008_mixed_acceptance_states(self):
+        rows = {r['action']: r['state'] for r in self.proofs['C008']['rows']}
+        for s in self.proofs['C008']['successors']:
+            states = {c: rows[c] for c in s['b03_commands']}
+            self.assertEqual(s['b03_command_states'], states)
+            mixed = 'EVIDENCED' in states.values() and len(set(states.values())) > 1
+            self.assertEqual(s.get('mixed', False), mixed)
+            if mixed:
+                self.assertEqual(s['b03_state'], 'EVIDENCED_IN_PART')
+
+    # ---- review round 2 (final, APPROVE-WITH-FIXES) additions
+    def test_17_dod_23_documentation_basis(self):
+        p = self.proofs['C009_C016_C018']
+        self.assertIn('documentation clause 23', p['method'])
+        self.assertTrue(self.exit['residuals_disclosed'])
+        r23 = [r for r in p['dod_rows'] if r['dod_id'] == 23][0]
+        for ev in r23['evidence']:
+            node = self.doc
+            for part in ev.split('#', 1)[1].split('.'):
+                node = node[part]
+            self.assertTrue(node, ev + ' is empty')
+
+    def test_18_no_loss_item_rows_every_id(self):
+        nl = self.proofs['no_loss_trace']
+        ids = [r['id'] for r in nl['item_rows_b03']] + [r['id'] for r in nl['item_rows_not_b03']]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len(ids), nl['item_rows_total'])
+        self.assertTrue(all(r['b03_affected'] is False for r in nl['item_rows_not_b03']))
+
+    def test_19_manifest_case_pins_equal_gate_pins_and_harness_hashed(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import b02_gates
+        man = self.proofs['evidence_manifest']
+        for s in man['suites']:
+            key = s['receipt_key'][len('b03_'):-len('_postgres')]
+            self.assertEqual(dict(s['cases']), dict(b02_gates.B03_CASES[key]), s['file'])
+        harness = {h['file']: h['sha256'] for h in man['harness']}
+        self.assertEqual(sorted(harness), ['tests/lib-b03.mjs', 'tests/postgres.py'])
+        for f, h in harness.items():
+            self.assertEqual(h, hashlib.sha256(head_file(f, binary=True)).hexdigest(), f + ' changed since the manifest')
+        self.assertNotIn('independent checks', man['method'])
+
+    def test_16_evidence_manifest_names_the_gate(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import b02_gates
+        man = self.proofs['evidence_manifest']
+        if 'b02_gates' in man['method']:
+            self.assertIn('b03_slices_postgres', b02_gates.SPEC, 'the manifest cites a b02_gates check that is not registered')
+        self.assertIn('b03_slices_postgres', man['method'])
+        # the run is named by its commit, and every input of that run (suites, shared harness, migrations) is byte-equal at HEAD
+        run_commit = man['run']['commit']
+        self.assertRegex(run_commit, r'^[0-9a-f]{7,40}$')
+        self.assertIn(run_commit, man['run']['label'])
+        diff = subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, 'HEAD', '--', 'migrations', 'tests/postgres.py',
+                               'tests/lib-b03.mjs', *SUITES], capture_output=True)
+        self.assertEqual(diff.returncode, 0, 'an input of the recorded run differs at HEAD')
+        self.assertIn('superseded by the exit-head CI', man['run']['label'])
+
+    # ---- HW1 review round 2 (APPROVE-WITH-FIXES) SHOULD-1, SHOULD-2, NIT-1
+    def test_20_hw1_holds_have_exit_records(self):
+        """Every hold of migration 065 (the five typed families, the variant branch and supersession) is a HELD item of the B03 exit gate
+        (tools/package_gate.py E3) with a fixed HELD record whose text is the migration's own refusal, not only in a record no gate reads."""
+        import package_gate as pg
+        sql = head_file('migrations/065_b03_e2_family_delta.sql')
+        # the live hold of each family is its text in the latest definition of the single admission point (065, replaced by 066 HW2)
+        texts = {k: v for k, v in admission_definitions()[-1][1].items() if k != 'ELSE'}
+        self.assertEqual(sorted(texts), sorted(['formula_ref', 'formula_version_ref', 'TRADE_SCAN_SCHEME', 'TRADE_MEASUREMENT_METHOD',
+                                                'UNIT_AND_ALIASES', 'UNIT_ROLE_AND_PACKAGE']))
+        for code in ('VARIANT_BRANCH_HELD', 'SUPERSESSION_HELD'):
+            m = re.search(r"RAISE EXCEPTION 'HELD: (%s: (?:[^']|'')*)'" % code, sql)
+            self.assertTrue(m, code + ' refusal not found in 065')
+            texts[code] = m.group(1).replace("''", "'")
+        held = pg.held_items(self.doc)
+        records = self.exit['held_reentry']
+        own = sorted(k for k in held if k.startswith(('e2_family_delta_hw1', 'tracking_prerequisites_hw2')))
+        self.assertEqual(len(own), len(texts), 'the HW1 / HW2 sections add items beyond their holds: %s' % own)
+        for name, text in texts.items():
+            keys = [k for k in held if k.endswith(':%s.%s' % ('HW2' if name == 'formula_version_ref' else 'HW1', name))]
+            self.assertEqual(len(keys), 1, 'hold %s is not exactly one HELD item of governance/B03.json: %s' % (name, keys))
+            rec = records.get(keys[0])
+            self.assertIsNone(pg.decided(rec), keys[0])
+            self.assertEqual(rec['state'], 'HELD', keys[0])
+            self.assertIn(text, rec['reason'] + ' ' + rec['re_entry'], keys[0] + ' does not carry the 065 refusal text')
+
+    def test_21_scoped_proofs_name_their_scope_and_support_tables(self):
+        """C014/C017/C022 are scoped to 058-064: each says so and names 065 as outside it; no source label claims a support-table count or
+        package split that differs from governance/storage-sources.json at HEAD."""
+        support = json.loads(head_file('governance/storage-sources.json'))['support_tables']['tables']
+        b03 = sorted(t for t, v in support.items() if v.get('package') == 'B03')
+        for k in ('C014', 'C017', 'C022'):
+            p = self.proofs[k]
+            self.assertIn('058-064', p.get('scope', ''), k + ' has no scope statement')
+            self.assertIn('065', p['scope'], k + ' does not say where 065 stands')
+            self.assertIn('066', p['scope'], k + ' does not say where 066 stands')
+            for src in p.get('sources', []):
+                if src['file'] != 'governance/storage-sources.json':
+                    continue
+                self.assertNotIn('none for B03', src['field'] if b03 else '', k + ' claims no B03 support table: ' + ', '.join(b03))
+                n = re.search(r'\((\d+)', src['field'])
+                self.assertTrue(n and int(n.group(1)) == len(support), k + ' support-table count differs: ' + src['field'])
+                for t in b03:
+                    self.assertIn(t, src['field'], k + ' does not name the B03 support table ' + t)
+
+    def test_22_e2tr_record_follows_065_and_the_gate(self):
+        import b02_gates
+        rec = json.loads(head_file('governance/B03-PRE-B04-E2-TR.json'))
+        sql = head_file('migrations/065_b03_e2_family_delta.sql')
+        listed = rec['tests']['product_state'] + rec['tests']['rehearsal']
+        pinned = sorted(c for c in b02_gates.B03_CASES['hw1'] if not c.startswith('setup_'))
+        self.assertEqual(sorted(listed), pinned, 'E2-TR case lists differ from the gate pins')
+        self.assertIn('%d cases' % len(pinned), rec['tests']['suite'])
+        self.assertNotIn('065 provisional', json.dumps(rec), 'the record still calls 065 provisional')
+        holds = {h['part']: h for h in rec['held_with_reentry']}
+        self.assertIn('TYPED_DEFINITION_SYNTHETIC_ONLY', holds['non-synthetic tenants']['hold'])
+        for part, code in (('variant_id branch (UNIT families)', 'VARIANT_BRANCH_HELD'), ('supersedes_version_id (UNIT families)', 'SUPERSESSION_HELD')):
+            m = re.search(r"%s: [^']*?; re-entry ((?:[^']|'')*)'" % code, sql)
+            self.assertEqual(holds[part]['reentry'], m.group(1).replace("''", "'"), part)
+
+    # ---- HW2 integration (066): holds are never weakened by a replacement; the TR record carries TR-01..TR-08
+    def test_23_admission_holds_kept_across_replacements(self):
+        """A later definition of pol.typed_definition_admission keeps every earlier family's hold text byte-equal: a replacement may add a
+        family, never drop or reword an existing hold (HW1 round-1 N2 added the C/299 precondition; 066 must keep it)."""
+        defs = admission_definitions()
+        self.assertGreaterEqual(len(defs), 2)
+        for (m0, a), (m1, b) in zip(defs, defs[1:]):
+            for fam, text in a.items():
+                if fam == 'ELSE':
+                    continue
+                self.assertIn(fam, b, '%s drops the %s hold of %s' % (m1, fam, m0))
+                self.assertEqual(b[fam], text, '%s rewords the %s hold of %s' % (m1, fam, m0))
+
+    def test_24_e2tr_record_carries_tr_items(self):
+        rec = json.loads(head_file('governance/B03-PRE-B04-E2-TR.json'))
+        tr = rec.get('tr') or {}
+        items = tr.get('items') or {}
+        self.assertEqual(sorted(items), ['TR-%02d' % i for i in range(1, 9)])
+        for k, v in items.items():
+            self.assertNotRegex(v['status'], r'\bPASS\b', k + ' claims PASS')
+            self.assertTrue(v.get('blocks_pass'), k + ' names nothing that blocks PASS')
+        self.assertTrue(tr['b04_admission'].startswith('BLOCKED'))
+        self.assertEqual(tr['migration'], 'migrations/066_b03_tracking_prerequisites.sql')
+        clauses = tr['tr07_interface']['contract_clauses']
+        self.assertTrue(clauses and all(c.get('id') and c.get('clause') and c.get('source') for c in clauses))
+
+
+class B03SlicesReceiptGate(unittest.TestCase):
+    """Strict gate of the receipt section b03_slices_postgres in tools/b02_gates.py (review round 1 M2), in the mutation style of
+    tests/test_b02_gates.py on the shared fixture tests/fixtures/b02_receipt_valid.json. Kept here because this file is on the CI allow-list."""
+    @classmethod
+    def setUpClass(cls):
+        import sys
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import b02_gates
+        cls.gates = b02_gates
+        cls.valid = json.loads((ROOT / 'tests/fixtures/b02_receipt_valid.json').read_text())
+
+    def rejects(self, fn):
+        import copy
+        r = copy.deepcopy(self.valid); fn(r)
+        with self.assertRaises(ValueError):
+            self.gates.validate(r)
+
+    def test_b03_valid_fixture_passes(self): self.assertTrue(self.gates.validate(self.valid))
+    # B03 exit (MC04 combined ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1; review round 1 M2): strict b03_slices_postgres
+    def test_b03_gate_registered(self): self.assertIn('b03_slices_postgres', self.gates.SPEC)
+    def test_b03_gate_absent(self): self.rejects(lambda r: r.pop('b03_slices_postgres'))
+    def test_b03_failed_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s2_cases'].__setitem__('P-02', 'FAIL'))
+    def test_b03_missing_key(self): self.rejects(lambda r: r['b03_slices_postgres'].pop('b03_s4_cases'))
+    def test_b03_extra_key(self): self.rejects(lambda r: r['b03_slices_postgres'].__setitem__('b03_s6_postgres', 'pass'))
+    def test_b03_suite_not_pass(self): self.rejects(lambda r: r['b03_slices_postgres'].__setitem__('b03_exit_postgres', 'fail'))
+    def test_b03_dropped_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_cases'].pop('X-05'))
+    def test_b03_unlisted_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s1_cases'].__setitem__('S1-99', 'PASS'))
+    def test_b03_pass_downgraded(self):
+        def f(r):
+            r['b03_slices_postgres']['b03_s5_cases']['O5-01'] = 'NOT_RUN'; r['b03_slices_postgres']['b03_s5_not_run']['O5-01'] = ['later']
+        self.rejects(f)
+    def test_b03_not_run_without_reentry(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s1r_not_run'].__setitem__('R-NOT-RUN', []))
+    def test_b03_not_run_keys_differ(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s1_not_run'].__setitem__('S1-01', ['x']))
+    def test_b03_restore_committed(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('committed_receipts_slots_bindings_consumption', '1/0/0/0'))
+    def test_b03_restore_unvalidated_fk(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('fk_unvalidated_over_total', '1/679'))
+    def test_b03_restore_acl_drift(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('owner_acl_policy_census_equal', False))
+    def test_b03_restore_row_counts_missing(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].pop('b03_row_counts'))
+    def test_b03_restore_no_receipts(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore']['b03_row_counts'].__setitem__('ops.command_receipt', 0))
+    def test_b03_fixture_restore_equals_exit_manifest(self):
+        man = json.loads(head_file('governance/B03.json'))['package_gate']['exit']['scoped_proofs']['evidence_manifest']
+        self.assertEqual(self.valid['b03_slices_postgres']['b03_exit_restore']['fk_unvalidated_over_total'],
+                         man['b03_exit_restore']['fk_unvalidated_over_total'])
+    def test_b03_restore_extra_field(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('note', 'ok'))
+
+
+if __name__ == '__main__':
+    unittest.main()
