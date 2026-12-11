@@ -44,10 +44,24 @@ blocker and re-entry (see each handoff's NOT_RUN and HELD lists).
 - With S1-S8 (072 and the S8 patches on top): PASS, exit 0, 13m25s; `b04_s1..s8_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-072; FK total 0/1091 (+15 at 072); `ledger_schemas` "fin,inv,pay"; gate unit tests OK (132)
 - With S1-S9 (073 and the S9 patches on top): PASS, exit 0, 14m16s; `b04_s1..s9_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-073; FK total 0/1149 (+58 at 073); gate unit tests OK (132)
 - With S1-S10 (074 and the S10 patches on top): PASS, exit 0, 14m15s; `b04_s1..s10_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-074; FK total 0/1175 (+26 at 074); gate unit tests OK (132)
+- S11, first full run (075 as first generated): FAILED, exit 1. The B04 suites were not reached: the B02 configuration-engine
+  suite failed H09 (P 52 pass / 1 fail), because the ApproveFundingPlan HELD message named `sim.forecast_version`, and H09's K-3 text scan
+  treats `sim.` as a 055 G object. Fixed in B04 only (D-29): the message now says "forecast_version in schema sim", and lib T-02 runs
+  the same scan over every slice stub (red on the old 075, green on the new one). H09 is green again (P 53 / 0). B02's test is unchanged.
 - With S1-S11 (075 and the S11 patches on top): PASS, exit 0, 14m21s; `b04_s1..s11_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-075; FK total 0/1261 (+86 at 075); gate unit tests OK (132)
 - With S1-S12 (076 and the S12 patches on top): PASS, exit 0, 14m38s; `b04_s1..s12_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-076; FK total 0/1373 (+112 at 076); gate unit tests OK (132)
 - The shared files (governance, gates, fixture, tests/postgres.py, the B02 suite) are NOT committed on this branch. They are delivered only
   as the patches under `b04/handoff/<slice>/`, so the committed branch alone does not run the B04 suites.
+
+## Summary (2026-12-11)
+
+- All slices S1-S12 are READY (READY_FOR_INTEGRATION as storage plus HELD commands): migrations 065-076 (provisional), 136 tables,
+  75 HELD stubs, 4 held contracts with no route (79 commands; the ruling's B04 counts). Every command is HELD with its exact reason and re-entry.
+- Last full suite with S1-S12: PASS, exit 0; all 12 B04 suites pass; `validate` True; `function_ownership.changed` empty for 065-076;
+  FK total 0/1373; gate unit tests OK (132).
+- The handoff patch chain S1 -> S12, applied in order to the shared files of `6927d0f`, reproduces the tested shared files exactly.
+- Nothing is admitted. Next: the Lead's one combined final MC04 verification (B03 exit + TR-01..TR-08 + B04 admission, ruling §7).
+  Items for that packet: D-25, D-27 and D-29 in b04/DECISIONS.md.
 
 ## MC04 rulings
 
