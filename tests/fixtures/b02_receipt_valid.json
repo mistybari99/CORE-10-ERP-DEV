@@ -1686,7 +1686,8 @@
     "064_b03_opening_import_crosswalk.sql",
     "065_b03_e2_family_delta.sql",
     "066_b03_tracking_prerequisites.sql",
-    "067_ui_b02a_workspace_authority_reads.sql"
+    "067_ui_b02a_workspace_authority_reads.sql",
+    "068_ui_b02b_workspace_lifecycle_reads.sql"
   ],
   "violations": [],
   "changed": {
@@ -1759,7 +1760,8 @@
    "066_b03_tracking_prerequisites.sql": [
     "pol.typed_definition_admission(p_family text)"
    ],
-   "067_ui_b02a_workspace_authority_reads.sql": []
+   "067_ui_b02a_workspace_authority_reads.sql": [],
+   "068_ui_b02b_workspace_lifecycle_reads.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -9674,6 +9676,20 @@
    "UA-02": "PASS",
    "UA-03": "PASS",
    "UA-04": "PASS"
+  },
+  "ui_b02b_browser": {
+   "UB2-06": "PASS",
+   "UB2-07": "PASS",
+   "UB2-08": "PASS",
+   "UB2-09": "PASS",
+   "UB2-10": "PASS"
+  },
+  "ui_b02b_postgres": {
+   "UB2-01": "PASS",
+   "UB2-02": "PASS",
+   "UB2-03": "PASS",
+   "UB2-04": "PASS",
+   "UB2-05": "PASS"
   }
  }
 }

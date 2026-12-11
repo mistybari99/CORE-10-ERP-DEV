@@ -4440,7 +4440,10 @@ SPEC['b03_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b03_slices}
 # key set is ui_<suite> for the integrated suites, and each case map is pinned exactly from the measured run (every case PASS: a dropped,
 # unlisted, failed or downgraded case fails). B02-A: migration 067 (UI-01) with ui-b02a-postgres.mjs and ui_b02a_browser.py.
 UI_CASES = {"b02a_postgres": {"UA-01": "PASS", "UA-02": "PASS", "UA-03": "PASS", "UA-04": "PASS"},
-            "b02a_browser": {"UB-01": "PASS", "UB-02": "PASS", "UB-03": "PASS", "UB-04": "PASS", "UB-05": "PASS"}}
+            "b02a_browser": {"UB-01": "PASS", "UB-02": "PASS", "UB-03": "PASS", "UB-04": "PASS", "UB-05": "PASS"},
+            # B02-B: migration 068 (UI-02) with ui-b02b-postgres.mjs and ui_b02b_browser.py.
+            "b02b_postgres": {"UB2-01": "PASS", "UB2-02": "PASS", "UB2-03": "PASS", "UB2-04": "PASS", "UB2-05": "PASS"},
+            "b02b_browser": {"UB2-06": "PASS", "UB2-07": "PASS", "UB2-08": "PASS", "UB2-09": "PASS", "UB2-10": "PASS"}}
 
 
 def _ui_slices(entry, gate):
