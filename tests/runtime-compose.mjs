@@ -106,6 +106,23 @@ const pc=createProviderSessionClient(`http://127.0.0.1:${fake.address().port}/au
 assert.equal((await pc.getUser('good')).data.user.id,SUB.owner);assert.equal((await pc.getUser('bad')).data.user,null);assert.equal((await pc.getUser('weird')).data.user,null);
 assert.equal((await createProviderSessionClient('http://127.0.0.1:1/auth/v1').getUser('good')).data.user,null);
 results.provider_client='fail_closed';
+// 6. UI-F1 (ui/workspace finding, B02 040): once a subject trust key is pinned the database refuses every subject-taking api.* call that has
+// no bound subject. The composed runtime binds the caller's provider token to each call's own transaction when the database requires it, so
+// the session, the workspace list, the settings routes and the root-scope reads keep working; a token the database cannot verify is refused.
+// Pinning is one-way, so this runs last on this database (the earlier sections ran unpinned: the compatibility stage stays covered).
+const [{x,y}]=[{x:Buffer.from(jwk.x,'base64url'),y:Buffer.from(jwk.y,'base64url')}];
+await sql`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y) VALUES (${issuer},'authenticated','k1','ES256',${x},${y})`;
+const pinned=composeRuntime(cfg,{createApp,sql:appSql,auth:stubAuth});const papp=await listen(pinned.app);
+const psess=async(who,token)=>{const r=await fetch(url(papp,'/api/v1/session'),{headers:{Authorization:token??await bearer(SUB[who])}});return {status:r.status,body:await r.json().catch(()=>null)};};
+const po=await psess('owner');
+results.pinned_key={session:po.status,authenticated:po.body?.authenticated===true,workspaces:(po.body?.workspaces??[]).map(w=>w.tenant_id).join()===T};
+const other=await generateKeyPair('ES256');
+const forged='Bearer '+await new SignJWT({session_id:uuid()}).setProtectedHeader({alg:'ES256',kid:'k1'}).setIssuer(issuer).setAudience('authenticated').setSubject(SUB.owner).setExpirationTime('5m').sign(other.privateKey);
+const pf=await psess('owner',forged);results.pinned_key.unverifiable_token_authenticated=pf.body?.authenticated===true;
+results.pinned_key.catalog=(await post(papp,'/api/v1/approval-settings/catalog','owner',ctx)).status;
+results.pinned_key.outsider_history=(await post(papp,'/api/v1/approval-settings/history','outsider',ctx)).status;
+await new Promise(r=>papp.close(r));
+assert.deepEqual(results.pinned_key,{session:200,authenticated:true,workspaces:true,unverifiable_token_authenticated:false,catalog:200,outsider_history:403});
 for(const s of [bare,app,fake])await new Promise(r=>s.close(r));
 console.log(JSON.stringify({runtime_compose:'pass',...results}));
 await appSql.end();await sql.unsafe(`DROP OWNED BY ${RT}`).then(()=>sql.unsafe(`DROP ROLE ${RT}`));await sql.end();
