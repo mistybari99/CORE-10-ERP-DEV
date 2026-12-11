@@ -6,7 +6,8 @@ package_gate.exit.scoped_proofs carries every required proof and that the proofs
   C017  every function defined in migrations 058-064 is listed, and every table it writes directly;
   C022  every foreign key declared in migrations 058-064 is listed;
   C008  the 16 B03 commands and all 64 routed B03 acceptance IDs are present;
-  evidence_manifest  the sha256 of each B03 suite file equals the file at HEAD and every case has PASS or NOT_RUN;
+  evidence_manifest  the sha256 of each B03 suite file equals the file at HEAD and every case has PASS or NOT_RUN; the recorded run's inputs
+                     equal the accepted exit commit, and after it HEAD only adds forward migrations (> 066) and evolves tests/postgres.py;
 and that open_exit_blockers marks a scoped proof DELIVERED only when the proof is present, while the exit-head CI and the combined MC04
 verification stay OPEN and package_exit / exit_receipt stay unset. Records only; admits nothing. Stdlib only.
 """
@@ -30,6 +31,8 @@ REQUIRED = ('C007', 'C008', 'C009_C016_C018', 'C014', 'C017', 'C022', 'no_loss_t
 sys.path.insert(0, str(ROOT / 'tools'))
 import b02_gates as _gates  # noqa: E402
 SUITES = tuple('tests/b03-%s-postgres.mjs' % k for k in _gates.B03_SUITES)
+# The highest migration number of the accepted exit commit: after the exit only forward migrations above it are added (ruling section 4).
+FORWARD_FROM = 66
 COMMANDS = ('ApproveOpening', 'CaptureOccurrence', 'OpenEvidenceIntent', 'PublishConversion', 'PublishFormVersion', 'PublishMasterAttribute',
             'RegisterBarcode', 'RegisterEvidenceArtifact', 'RegisterIdentityCrosswalk', 'RegisterItem', 'RegisterParty', 'RegisterPartyContact',
             'ReplayEnvelope', 'ResolveDuplicate', 'RetireMasterIdentity', 'StageOpening')
@@ -42,6 +45,25 @@ def git(*args, binary=False):
 
 def head_file(path, binary=False):
     return git('show', 'HEAD:' + path, binary=binary)
+
+
+def forward_input_problems(lines):
+    """The git diff --name-status lines (EXIT_COMMIT..HEAD, recorded-run inputs) that are not forward-only: allowed are an added migration
+    NNN_name.sql numbered above FORWARD_FROM and a modified tests/postgres.py (its later runs are held by the strict receipt gate, which pins
+    the B03 cases at every head); every other change (an applied migration, a B03 suite, tests/lib-b03.mjs, a rename or delete) is returned."""
+    bad = []
+    for line in lines:
+        if not line.strip():
+            continue
+        status, *paths = line.split('\t')
+        path = paths[-1]
+        if status == 'M' and path == 'tests/postgres.py':
+            continue
+        m = re.fullmatch(r'migrations/(\d{3})_[a-z0-9_]+\.sql', path)
+        if status == 'A' and m and int(m.group(1)) > FORWARD_FROM:
+            continue
+        bad.append(line)
+    return bad
 
 
 def slice_migrations():
@@ -392,7 +414,9 @@ class B03ExitScopedProofs(unittest.TestCase):
         harness = {h['file']: h['sha256'] for h in man['harness']}
         self.assertEqual(sorted(harness), ['tests/lib-b03.mjs', 'tests/postgres.py'])
         for f, h in harness.items():
-            self.assertEqual(h, hashlib.sha256(head_file(f, binary=True)).hexdigest(), f + ' changed since the manifest')
+            # tests/postgres.py may evolve after the exit (test 21): its manifest hash is the file at the accepted exit commit
+            ref = EXIT_COMMIT if f == 'tests/postgres.py' else 'HEAD'
+            self.assertEqual(h, hashlib.sha256(git('show', ref + ':' + f, binary=True)).hexdigest(), f + ' changed since the manifest')
         self.assertNotIn('independent checks', man['method'])
 
     def test_16_evidence_manifest_names_the_gate(self):
@@ -407,9 +431,12 @@ class B03ExitScopedProofs(unittest.TestCase):
         run_commit = man['run']['commit']
         self.assertRegex(run_commit, r'^[0-9a-f]{7,40}$')
         self.assertIn(run_commit, man['run']['label'])
-        diff = subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, 'HEAD', '--', 'migrations', 'tests/postgres.py',
+        # every input of that run equals the accepted exit commit; after it, HEAD is forward-only (test 21)
+        diff = subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, EXIT_COMMIT, '--', 'migrations', 'tests/postgres.py',
                                'tests/lib-b03.mjs', *SUITES], capture_output=True)
-        self.assertEqual(diff.returncode, 0, 'an input of the recorded run differs at HEAD')
+        self.assertEqual(diff.returncode, 0, 'an input of the recorded run differs at the accepted exit commit')
+        lines = git('diff', '--name-status', EXIT_COMMIT, 'HEAD', '--', 'migrations', 'tests/postgres.py', 'tests/lib-b03.mjs', *SUITES).splitlines()
+        self.assertEqual(forward_input_problems(lines), [], 'a recorded-run input changed after the exit other than forward-only')
         self.assertIn('superseded by the exit-head CI', man['run']['label'])
 
     # ---- HW1 review round 2 (APPROVE-WITH-FIXES) SHOULD-1, SHOULD-2, NIT-1
