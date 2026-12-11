@@ -119,11 +119,11 @@ H.OUT['X-01N']={status:'NOT_RUN',observed:{not_run_reentry:[
 const race=async(first,second)=>{
   let release,ran=false;const gate=new Promise(r=>{release=r;});
   const p1=first(async()=>{ran=true;await gate;}).then(x=>({out:'OK',x}),e=>({out:`${e.code}:${e.message}`}));
-  for(let i=0;!ran&&i<200;i++)await sleep(25);
+  for(let i=0;!ran&&i<1200;i++)await sleep(25);  // up to 30 s (review round 2 NIT)
   const before=await H.census();
   let waited=false;
   const p2=second().then(x=>({out:'OK',x}),e=>({out:`${e.code}:${e.message}`}));
-  for(let i=0;i<200;i++){
+  for(let i=0;i<1200;i++){
     const [x]=await admin`SELECT count(*)::int n FROM pg_locks l JOIN pg_stat_activity a ON a.pid=l.pid WHERE l.locktype='advisory' AND NOT l.granted AND a.datname=current_database()`;
     if(x.n>0){waited=true;break;}await sleep(25);}
   release();const r1=await p1,r2=await p2;const after=await H.census();
@@ -142,6 +142,7 @@ await test('X-02',async(o,ok)=>{
   ok(b.first.out==='OK'&&b.second.out==='23505:barcode_collision','barcode: exactly one commit, the other 23505 barcode_collision (no silent merge)');
   const [n]=await admin`SELECT count(*)::int n,min(item_id::text) it FROM mdm.barcode_alias WHERE tenant_id=${A.T} AND code='2000000000093'`;
   o.barcode_rows=n;ok(n.n===1&&n.it===I1.item_id,'one alias row, bound to the first item');
+  o.barcode_delta=b.changed;ok(b.changed['ops.command_receipt']===1&&b.changed['mdm.barcode_alias']===1,'the race left exactly the winner\'s receipt and alias: the loser wrote nothing');
   const cv=x=>({from_uom_id:U.box,to_uom_id:U.pc,numerator:x,denominator:'1',rounding:'HALF_EVEN',effective_from:soon(5*3_600_000)});
   const req1=cv('12'),req2={...cv('10'),effective_from:req1.effective_from};
   const c=await race(holding('adm','publish_conversion',A,req1,key('pc1')),plain('adm2','publish_conversion',A,req2,key('pc2')));
@@ -150,6 +151,7 @@ await test('X-02',async(o,ok)=>{
   ok(c.first.out==='OK'&&c.second.out==='23505:conversion_exists','conversion: exactly one commit, the other 23505 conversion_exists');
   const [cn]=await admin`SELECT count(*)::int n,min(numerator)::text num FROM mdm.conversion WHERE tenant_id=${A.T} AND from_uom_id=${U.box} AND to_uom_id=${U.pc}`;
   o.conversion_rows=cn;ok(cn.n===1&&cn.num==='12.000000000000','one conversion row, the first factors');
+  o.conversion_delta=c.changed;ok(c.changed['ops.command_receipt']===1&&c.changed['mdm.conversion']===1,'the race left exactly the winner\'s receipt and conversion: the loser wrote nothing');
   // the same barcode key in another tenant is not a collision
   const IB=await regItem('bown',B,{item_name:'Synthetic Item B',item_kind:'GOODS',base_uom_id:UB},key('ib'));
   const ob=await nw(async()=>{o.other_tenant=await regBarcode('bown',B,{item_id:IB.item_id,code:'2000000000093',scheme:'EAN13',scope_id:B.R},key('rbb'));return 'OK';});
@@ -237,6 +239,8 @@ await test('X-04',async(o,ok)=>{
 
 // ---------------------------------------------------------------- EG-05
 await test('X-05',async(o,ok)=>{
+  try{
+  // the fault schema, function and trigger are created inside the try, so a partial setup failure is dropped in finally (review round 2 NIT)
   await admin.unsafe(`CREATE SCHEMA c10test_fault`);
   // SECURITY DEFINER owned by the superuser (reads past RLS); counts the rows this transaction wrote and has not committed (xmin in progress;
   // the suite runs nothing else concurrently here), so the message proves the occurrence, receipt and domain writes came before the fault
@@ -253,7 +257,6 @@ await test('X-05',async(o,ok)=>{
     END $f$`);
   await admin.unsafe(`GRANT USAGE ON SCHEMA c10test_fault TO PUBLIC`);
   await admin.unsafe(`CREATE TRIGGER zz_c10test_fault AFTER INSERT ON aud.audit_record FOR EACH ROW EXECUTE FUNCTION c10test_fault.raise()`);
-  try{
     const fault=t=>tx=>tx`SELECT set_config('c10test.fault',${t},true)`;
     const lot='LOT-X5-'+H.run;
     const first=await capture('adm',A,{form_version_id:F.form_version_id,origin_id:'x5-a-'+H.run,occurred_at:new Date().toISOString(),actual_facts:await facts(V(lot)),evidence_ids:[]},key('x5a'));
@@ -280,7 +283,7 @@ await test('X-05',async(o,ok)=>{
     }
     const [dc]=await admin`SELECT state,version FROM ops.dedup_case WHERE id=${DC5}`;o.case_after=dc;ok(dc.state==='RESOLVED'&&Number(dc.version)===2,'the case went OPEN -> RESOLVED exactly once');
   }finally{
-    await admin.unsafe(`DROP SCHEMA c10test_fault CASCADE`);
+    await admin.unsafe(`DROP SCHEMA IF EXISTS c10test_fault CASCADE`);
   }
   o.fault_removed=one(await admin`SELECT to_regnamespace('c10test_fault') IS NULL AS gone,
     NOT EXISTS (SELECT FROM pg_trigger WHERE tgname='zz_c10test_fault') AS no_trigger`);
