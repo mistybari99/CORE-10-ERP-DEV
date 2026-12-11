@@ -724,6 +724,30 @@ class B03LegacyExitReceipt(unittest.TestCase):
         r = subprocess.run([sys.executable, 'tools/package_gate.py', 'exit', 'B02'], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout[-600:])
 
+    def test_review_round_2_findings(self):
+        # Review round 2 (final) of PR #60, failing first: R2-S1 verdict counts, R2-N1 authoring agents, R2-N2 C012 / C020 follow-ups,
+        # R2-N3 per-part due dates, R2-N4 C/168 re_entry successor, R2-N5 B02 successor list.
+        rc = self.rc
+        chain = {c['pr']: c['reviewers'] for c in rc['chain']}
+        self.assertIn('MUST 1 / SHOULD 10 / NIT 6', chain[55]['2']['verdict'])
+        self.assertIn('b5271a2', chain[55]['2']['verdict'])
+        self.assertIn('MUST 2', chain[56]['1']['verdict'])
+        self.assertIn('a5b95d2ce2455fe97', rc['review_identity'])
+        ob = {o['id']: o for o in rc['predecessor_bridge']['catch_up_obligations']}
+        for word in ('CR-OWNER-SYNTHETIC-COMPLETE-20261211', 'MC04-FINAL-B03EXIT-B04-20261211', 'v2 0013/0014', '0015', 'C020'):
+            self.assertIn(word, ob['E3-23']['what'], word)
+        for i, o in ob.items():
+            if o['later_part'] == 'none':
+                self.assertNotIn('later_due', o, i)
+            else:
+                self.assertEqual(o['later_due'], o['due'], i)
+                self.assertTrue(o['catch_up_due'].startswith('B02 / B03 current-policy final exit'), i)
+        res = self.doc['package_gate']['exit']['residuals_disclosed']
+        self.assertTrue(any('open MC04 question C/168 vs bundle 3.10' in r and 'Q-D-060-C168' in r and 'superseded' in r for r in res))
+        note = json.loads(head_file('governance/B02.json'))['legacy_exit_successor_2026_12_11']['note']
+        for i in ('UI-00', 'DEMO-ENV-r1', 'SYNTHETIC-GENESIS'):
+            self.assertIn(i, note, i)
+
     def test_gates_pass_at_head(self):
         for gate in ('exit', 'admission'):
             r = subprocess.run([sys.executable, 'tools/package_gate.py', gate, 'B03'], cwd=ROOT, capture_output=True, text=True)

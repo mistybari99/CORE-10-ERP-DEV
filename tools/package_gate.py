@@ -2117,6 +2117,32 @@ def self_test():
     cases.append(('L the real legacy pins name their successors (B02 -> B03, B03 -> B04)',
                   {k: v.get('successor') for k, v in LEGACY_TECHNICAL_EXITS.items()} == {'B02': 'B03', 'B03': 'B04'},
                   {k: v.get('successor') for k, v in LEGACY_TECHNICAL_EXITS.items()}, {'B02': 'B03', 'B03': 'B04'}))
+    # review round 2 of the transition (NIT-1, NIT-2), failing first: malformed bridge / acknowledgement / pin shapes fail closed, never crash
+    def safe_lt(*a):
+        try:
+            return _legacy_transition(*a)
+        except Exception as e:  # a crash is a failed case, not a finding
+            return ['CRASH %s: %s' % (type(e).__name__, e)]
+    rc_ok = {'exit_scope': LEGACY_SCOPE, 'synthetic_complete': False, 'ui_catchup': 'UI_CATCHUP_OPEN', 'transition_ruling': LEGACY_TRANSITION_RULING,
+             'predecessor_bridge': {'successor': 'B04', 'catch_up_obligations': [{'id': 'TR-A'}]}}
+    for label, bridge_obl, ack, frag in (
+            ('obligation entries that are strings', ['TR-A'], None, 'predecessor_bridge'),
+            ('obligations that are a string', 'TR-A', None, 'predecessor_bridge'),
+            ('a predecessor_transition that is a list', None, [], 'does not acknowledge'),
+            ('a predecessor_transition whose B03 entry is a list', None, {'B03': []}, 'does not acknowledge')):
+        rcx = json.loads(json.dumps(rc_ok))
+        if bridge_obl is not None:
+            rcx['predecessor_bridge']['catch_up_obligations'] = bridge_obl
+        pinx = {'B03': {'receipt_sha256': snapshot_digest(rcx), 'labelled': True, 'successor': 'B04'}}
+        reqx = {'predecessor_transition': ack} if ack is not None else {}
+        got = safe_lt('B04', 'B03', rcx, reqx, pinx)
+        cases.append(('L A1 %s fails closed' % label, any(frag in x for x in got) and not any(x.startswith('CRASH') for x in got), got, frag))
+    for label, bad in (('a string pin', 'x'), ('a list pin', [])):
+        got = safe_lt('B04', 'B03', rc_ok, {}, {'B03': bad})
+        cases.append(('L A1 %s fails closed' % label, bool(got) and not any(x.startswith('CRASH') for x in got), got, 'a finding, no crash'))
+    got = safe_lt('B08', 'B07', {'exit_scope': LEGACY_SCOPE}, {}, {})
+    cases.append(('L A1 with no labelled pin the message says not grandfathered for any package',
+                  any('is not grandfathered for any package' in x for x in got), got, 'is not grandfathered for any package'))
     # the tool's own integrity: the embedded extract and its pin, and gate splitting as the compass does it
     try:
         load_master(MASTER_EXTRACT.replace('"B03"', '"B33"', 1))
