@@ -1,14 +1,16 @@
 {
   "package_id": "B04",
   "status": "NOT_ADMITTED",
-  "note": "B04 admission record (MC04 final ruling 2026-12-11 section 4, MC04-FINAL-B03EXIT-B04-20261211; Owner instruction 2026-12-11 17:58 item 4b). Status stays NOT_ADMITTED in this record; ADMITTED_SYNTHETIC is written by the admission receipt after independent review, exact-head CI and a pure merge. A1 accepts the B03 legacy scoped technical exit and acknowledges its catch-up obligations (predecessor_transition); the B04 final exit requires their evidence. Test plans are planned suites, not PASS outcomes. B04 migration numbers start at 067, assigned by the Lead at integration. Earlier note: B04 admission CANDIDATE (Owner instruction 2026-12-11 step 3; MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 3-4, record MC04-COMBINED-B03EXIT-B04-20261211). B04 stays NOT_ADMITTED: this record is not merged before the one combined final MC04 verification of B03 exit, the TR/E-2 delta and this admission. A1 needs the B03 exit receipt (written only after that verification); C029 needs TR-01..TR-08 technical PASS before the admission request (ruling 5.4). Test plans are planned suites (b04/workspace slice plan, provisional numbers 065-076), not PASS outcomes. Final B04 migration numbers start at 067: 065 (HW1) and 066 (HW2) are B03 held-work migrations, so every B04 slice moves up by two (S1 067 .. S12 078), assigned by the Lead at integration. CLOSED_OPTIONAL_LINK is recorded as the gate state CLOSED with the ruling words in the evidence.",
+  "note": "B04 admission record (MC04 final ruling 2026-12-11 section 4, MC04-FINAL-B03EXIT-B04-20261211; Owner instruction 2026-12-11 17:58 item 4b). Status stays NOT_ADMITTED in this record; ADMITTED_SYNTHETIC is written by the admission receipt after independent review, exact-head CI and a pure merge. A1 accepts the B03 legacy scoped technical exit and acknowledges its catch-up obligations (predecessor_transition); the B04 final exit requires their evidence. Test plans are planned suites, not PASS outcomes. B04 migration numbers 067-078 are provisional; the Lead allocates the next free forward number at integration; 067 is not reserved (ruling section 4). Earlier note: B04 admission CANDIDATE (Owner instruction 2026-12-11 step 3; MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 3-4, record MC04-COMBINED-B03EXIT-B04-20261211). B04 stays NOT_ADMITTED: this record is not merged before the one combined final MC04 verification of B03 exit, the TR/E-2 delta and this admission. A1 needs the B03 exit receipt (written only after that verification); C029 needs TR-01..TR-08 technical PASS before the admission request (ruling 5.4). Test plans are planned suites (b04/workspace slice plan, provisional numbers 065-076), not PASS outcomes. Final B04 migration numbers start at 067: 065 (HW1) and 066 (HW2) are B03 held-work migrations, so every B04 slice moves up by two (S1 067 .. S12 078), assigned by the Lead at integration. CLOSED_OPTIONAL_LINK is recorded as the gate state CLOSED with the ruling words in the evidence.",
   "basis": {
     "ruling": "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view",
     "ruling_sha256_text_export": "76a0d6c56128cfc878f41ea9db1a27d190f7c3b4134d887dcfc88b60a92deb98",
     "canonical_base": "565850d628c1948a4f2056575c8f5cab0e181e8c",
     "b04_workspace_pinned_head": "97ec5f37f623680a494a17d246d9be72abf4884e",
     "master_pins": "tools/package_gate.py SOURCE_PINS (01 tables cae3bc34, 02 commands e2870d32, 04 DAG 7577c99d)",
-    "final_ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view"
+    "final_ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
+    "final_ruling_sha256_text_export": "6273a9a3280fe904df2fe1a33dc1338f7d1cbbbe943769c0bcdc95274fa1b7d4",
+    "final_ruling_text_export_note": "sha256 of the Google Docs text/plain export (68967 bytes, UTF-8 with BOM, CRLF) of document 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI at modifiedTime 2026-12-11T14:58:26.850Z, fetched by the Lead"
   },
   "counts": {
     "tables": 136,
@@ -48,7 +50,14 @@
           "record": "MC04-FINAL-B03EXIT-B04-20261211",
           "title": "CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11",
           "link": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
-          "verdict": "B04 Admission AUTHORIZED - LEAD-CLOSES; PR #59 at 3ef8da3 was a readiness candidate, not admitted; CI 48694975359 not reused"
+          "verdict": "B04 conditional admission AUTHORIZED (LEAD-CLOSES); B03/B02 synthetic-complete exit NOT YET VERIFIED; TR-01..08 NOT PASS; PR #59 at 3ef8da3 was a readiness candidate, not admitted; CI 48694975359 not reused",
+          "verified_source": {
+            "canonical": "565850d628c1948a4f2056575c8f5cab0e181e8c",
+            "tree": "8a6bbab951c5a046ed6137e9d2f7d25baf121ac0",
+            "ci_run": 48690976456,
+            "ci_job": 149665968900
+          },
+          "owner_vote": "none: no Owner question or vote; LEAD-CLOSES under the standing rule (ruling section 4 A6)"
         }
       },
       "earlier_table_decisions": {},
@@ -726,14 +735,15 @@
             "governance/B02.json#package_gate.exit.carried_records.C029.superseding_decision (carried from B02 unchanged; held outside this fixed-form record)",
             "superseding decision: foundation_closure_register.owner_decision_g_partial_start_2026_12_08 ; MC04: CARRY B03 before first affected item writer; TR-01..TR-08 before B04 admission and before lot/expiry/production use. ACCEPT superseding exit timing under documented G partial-start decision; preserve register's original wording and attach the precise superseding decision and fail-closed evidence. No claim tracking commit is closed. (https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view)",
             "governance/B02.json#package_gate.exit.carried_records.C029",
-            "governance/B03.json#package_gate.admission.carried_records.C029 (historical text carried at the B03 admission 2699f04, file unchanged at 4f8dc9d)"
+            "governance/B03.json#package_gate.admission.carried_records.C029 (historical text carried at the B03 admission 2699f04, file unchanged at 4f8dc9d)",
+            "superseded for B04 admission by MC04 final ruling 2026-12-11 section 3 (https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#3): the TR proof is writer-local, see carried_records.C029#B04-part; reason and re_entry above stay verbatim"
           ],
           "decision_id": "C10-DEC-0015"
         },
         "C029#B04-part": {
           "state": "HELD",
-          "reason": "C029 B04 part, writer-local (MC04 final ruling 2026-12-11 section 3, superseding the global TR admission block of ruling 5.4 of the combined pre-ruling): no lot / expiry / tracking-dependent writer is active, even in DEMO, until the relevant TR proof passes (TR-A..TR-D, TR-01..TR-08 PASS_SYNTHETIC); inv.stock_lot storage only, every lot_id NULL for explicitly eligible untracked stock; unknown tracking is not untracked. Current TR statuses: TR-01 IMPLEMENTED_LOCAL, TR-02 HELD, TR-03 BLOCKED, TR-04 BLOCKED, TR-05 PARTIAL_EVIDENCE, TR-06 BLOCKED, TR-07 INTERFACE_DRAFTED, TR-08 OPEN (none PASS).",
-          "re_entry": "Writer-local: TR proof for the affected path (TR-A manifest / pair / registry, TR-B RPT source / cursor, TR-C SIM / preview / commit, TR-D INV interface and acceptance) before B04 S4 / S6 lot / expiry / tracking-dependent writers (RecordDisposition, S6 lot / quality / recall commands); then their own gates; no fake dates or shelf life. At B04 exit every due B04-owned lot / expiry function has actual synthetic positives (R1 / R5 / R7 portions at OA).",
+          "reason": "C029 B04 part, writer-local (MC04 final ruling 2026-12-11 section 3, superseding the global TR admission block of ruling 5.4 of the combined pre-ruling): no lot / expiry / tracking-dependent writer is active, even in DEMO, until the relevant TR proof is complete (TR-A..TR-D, TR-01..TR-08 PASS_SYNTHETIC); inv.stock_lot storage only, every lot_id NULL for explicitly eligible untracked stock; unknown tracking is not untracked. Current TR statuses: TR-01 IMPLEMENTED_LOCAL, TR-02 HELD, TR-03 BLOCKED, TR-04 BLOCKED, TR-05 PARTIAL_EVIDENCE, TR-06 BLOCKED, TR-07 INTERFACE_DRAFTED, TR-08 OPEN (none PASS).",
+          "re_entry": "Writer-local: TR proof for the affected path (TR-A manifest / pair / registry, TR-B RPT source / cursor, TR-C SIM / preview / commit, TR-D INV interface and acceptance) before B04 S4 / S6 lot / expiry / tracking-dependent writers (RecordDisposition, S6 lot / quality / recall commands; the S4 ReserveStock, ReleaseReservation, ReverseStockMovement, the S5 ApproveCountAdjustment, ConfirmReceipt, DispatchStock, IssueStock, MoveStockWithinSite, RecordCount and the S7 ReturnSupplierGoods, RecordReceiptEvidence stock paths run only on explicitly eligible untracked sources until then); then their own gates; no fake dates or shelf life. At B04 exit every due B04-owned lot / expiry function has actual synthetic positives (R1 / R5 / R7 portions at OA).",
           "evidence": [
             "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#5.4",
             "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#4 A4",
@@ -3107,7 +3117,7 @@
       "predecessor_transition": {
         "B03": {
           "receipt_scope": "LEGACY_SCOPED_TECHNICAL_EXIT",
-          "receipt_sha256": "c1dea8ebdb39a941dcbd6fcd299c1027b0eb4314fcdacd31942c39e830a1e6ee",
+          "receipt_sha256": "d40067e8920260cb36c9d9c174379440e672a4aae363cd4aece5dde5c4700d9a",
           "catch_up_obligations": [
             "UI-00",
             "UI-B02-A",
@@ -3173,11 +3183,11 @@
     }
   },
   "admission_blockers_not_detected_by_the_gate": {
-    "TR-01..TR-08": "Superseded as an admission blocker by the MC04 final ruling 2026-12-11 section 3: the C029 / TR proof moves to the affected writer boundary (carried_records.C029#B04-part). No TR item is PASS; none is claimed.",
-    "B03-PRE-B04-E2-TR": "The E-2 / TR predecessor bridge record (ruling 5.1) and the TR-08 change record: governance/B03-PRE-B04-E2-TR.json is present with HW1 (065) and HW2 (066) integrated after independent non-author review, exact-head CI (b01.yml run 48680500804 on 6823e39, PR 57, merge 68f0824; run 48690976456 on a5ca4b8, PR 58, merge 565850d; both success) and pure merge; the qualified domain (stock / food-safety and accounting) review has not happened (no such reviewer is available in this lane), so the record is not complete. Qualified domain review is R1 / OA; synthetic role review now, labelled NOT QUALIFIED (ruling section 3 E-4).",
-    "B03_EXIT_RECEIPT": "MET: governance/B03.json#package_gate.exit_receipt (LEGACY_SCOPED_TECHNICAL_EXIT, acknowledged in package_gate.admission.predecessor_transition).",
-    "INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI": "Independent non-author review and exact-head CI success of this record at its final head (recorded in the admission receipt).",
-    "MC04_COMBINED_VERIFICATION": "MET: MC04 final ruling 2026-12-11 (https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view), section 4: B04 admission AUTHORIZED, LEAD-CLOSES.",
+    "TR-01..TR-08": "Superseded as an admission blocker by the MC04 final ruling 2026-12-11 section 3: the C029 / TR proof moves to the affected writer boundary (carried_records.C029#B04-part). No TR item is PASS; none is claimed. Superseded wording (kept): Technical PASS of TR-01..TR-08 (ruling 5.4) before the admission request: mandatory (C029#B04-part). The TR handoff is integrated as far as the rules allow (HW1 migration 065, HW2 migration 066), but no TR item is PASS (governance/B03-PRE-B04-E2-TR.json tr.items), so the B04 admission request stays BLOCKED.",
+    "B03-PRE-B04-E2-TR": "The E-2 / TR predecessor bridge record (ruling 5.1) and the TR-08 change record: governance/B03-PRE-B04-E2-TR.json is present with HW1 (065) and HW2 (066) integrated after independent non-author review, exact-head CI (b01.yml run 48680500804 on 6823e39, PR 57, merge 68f0824; run 48690976456 on a5ca4b8, PR 58, merge 565850d; both success) and pure merge; the qualified domain (stock / food-safety and accounting) review has not happened (no such reviewer is available in this lane), so the record is not complete. Qualified domain review is R1 / OA; synthetic role review now, labelled NOT QUALIFIED (ruling section 3 E-4). Not an admission blocker under the MC04 final ruling section 3 (TR / E-2 completion is writer-local: C029#B04-part, TR-A..TR-D; qualified domain review is OA-R1, E-4).",
+    "B03_EXIT_RECEIPT": "MET: merged by PR #60 at fc89fb402e3c29bf7a1b465326ca24bcc6611b3d (tree 4a797a4012530186cff349498a8190d13e540c1d; pure merge of the reviewed head, exact-head CI read by the Lead): governance/B03.json#package_gate.exit_receipt (LEGACY_SCOPED_TECHNICAL_EXIT, acknowledged in package_gate.admission.predecessor_transition); this record is on that merged predecessor (ruling section 4 steps 1-2). Superseded wording (kept): A1: the B03 exit receipt, written only after the combined MC04 verification and the exit merge (governance/B03.json#package_gate.exit.open_exit_blockers).",
+    "INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI": "Independent non-author review and exact-head CI success of this record at its final head (recorded in the admission receipt). Ruling section 4(4) conditions, all at the final head: package_gate admission B04 A1-A7 PASS; exit B02 and exit B03 (legacy gates) PASS; the strict PG17 receipt of the full suite validated in exact-head CI; every mandatory reviewer finding fixed; exact-head CI success of the final reviewed head; tree equality of the reviewed head and the merge; pure merge. No hidden unfulfilled condition.",
+    "MC04_COMBINED_VERIFICATION": "MET: MC04 final ruling 2026-12-11 (https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view), section 4: B04 conditional admission AUTHORIZED, LEAD-CLOSES; B03/B02 synthetic-complete exit NOT YET VERIFIED; TR-01..08 NOT PASS. Superseded wording (kept): The one combined MC04 final verification of the B03 exit, the TR / E-2 delta and this admission (ruling section 0).",
     "E1C_RD-082": "E1C / RD-082 is a separate hold (ruling 5.5), not a prerequisite of this admission and not opened by it.",
     "G-PAID": "Paid platform invoice / subscription branches and G-PAID remain HELD (ruling section 4 additional carry conditions)."
   },
@@ -3754,67 +3764,286 @@
     "AttributeVerifiedRefundRemainder@0.24r-held-direct": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal.",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S9",
+        "linked": "B05",
+        "what": "refund source: original-linked immutable attribution and conservation",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S9",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "CertifyFinancialSourceLine@0.24r-held-direct": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal.",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S12",
+        "linked": "B06 / B07",
+        "what": "native certification; B06 asset / B07 marketing links as needed",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S12",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "CloseRecall@0.24r-held-direct": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal.",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S6",
+        "linked": "B05",
+        "what": "recall closure only when every required synthetic disposition is reviewed",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "CorrectFinancialSourceAttribution@0.26r-held-direct-response-normalized": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal.",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S12",
+        "linked": "B06 / B07",
+        "what": "native correction of a certified line",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S12",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "CorrectProcurementSpendAttribution@0.26r-held-direct-response-normalized": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal. (07E35R DENY_NO_BUILD applies to its 0.35r-held-* successor version, not to this 0.26r version.)",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S11",
+        "linked": "S7",
+        "what": "exact commitment / actual spend",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S11",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "CorrectVerifiedRefundAttribution@0.26r-held-direct-response-normalized": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal.",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S9",
+        "linked": "B05",
+        "what": "refund correction: original-linked immutable, conservation",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S9",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "ExtendRecallScope@0.24r-held-direct": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal.",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S6",
+        "linked": "B05",
+        "what": "recall scope extension with provenance",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "PrepareSupplierClaimRecognitionBasis@0.26r-held-direct-response-normalized": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal.",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S7",
+        "linked": "S12",
+        "what": "one certified evidence / basis / recognition; no double recognition",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "PublishAssetDepreciationSlot@0.24r-held-direct": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal.",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S12",
+        "linked": "B06",
+        "what": "one slot per period",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S12",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "PublishVerifiedShipmentManifest@0.24r-held-direct": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal.",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S7",
+        "linked": "B07",
+        "what": "verified shipment manifest for the B07 trade parent",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "RecognizeCertifiedSupplierClaim@0.26r-held-direct-response-normalized": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal. (07E35R DENY_NO_BUILD applies to its 0.35r-held-* successor version, not to this 0.26r version.)",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S7",
+        "linked": "S12",
+        "what": "one certified evidence / basis / recognition; no double recognition",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "RecordRecallDisposition@0.24r-held-direct": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal.",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S6",
+        "linked": "B05",
+        "what": "recall disposition, B05 linked deliveries / returns where needed",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     },
     "RecordSupplierClaimEvidence@0.26r-held-direct-response-normalized": {
       "state": "HELD",
       "reason": "HELD_NO_ROUTE_OR_GRANT_ADMISSION in the Master: no public function and no grant; storage of its tables CHECK (false) in the owning slice; the suite proves the no-write refusal.",
-      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5)."
+      "re_entry": "Its own exact held-contract admission with source proof, independent review and K-3 handover; never registered SUPPORTED by a B04 slice (ruling A5).",
+      "successor": {
+        "classification": "BUILD-NOW",
+        "owner_slice": "S7",
+        "linked": "S12",
+        "what": "one certified evidence / basis / recognition; no double recognition",
+        "synthetic_positive": "PLANNED (no PASS from a plan): versioned synthetic successor with typed shape, independent review, positive / negative / replay / restore tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
+        "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
+      }
     }
   },
   "workflow_plan": {
@@ -3916,18 +4145,21 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S10",
         "oa_subchecks": [
-          "OA-R6"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "due_trigger": "after S1 posting and the typed method (C039)"
       },
       "AllocateLandedCost": {
         "slice": "S10",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B07 trade shipment / landed-cost source",
         "ui": "UI-B04-S10",
         "oa_subchecks": [
-          "OA-R6"
+          "none: no REAL-ONLY dependency (no OA subcheck)"
         ],
-        "later_parent": "B07 trade shipment / landed-cost source"
+        "later_parent": "B07 trade shipment / landed-cost source",
+        "due_trigger": "after S1 posting and the typed method (C039)",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B07 trade shipment / landed-cost source)"
       },
       "AllocateOpenItem": {
         "slice": "S3",
@@ -3937,7 +4169,8 @@
         "oa_subchecks": [
           "OA-R3",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after the S8 verified synthetic tender (allocation revisit S8, ruling section 6 S3)"
       },
       "ApproveCountAdjustment": {
         "slice": "S5",
@@ -3945,13 +4178,15 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S5",
         "oa_subchecks": [
-          "none (software complete without a real dependency)"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "after S4 storage and the first native stock producer; C299 count evidence pair (ruling section 6 S5)"
       },
       "ApproveFEFOException": {
         "slice": "S6",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 order parent (DEF-B02-07 bounded exception now)",
         "ui": "UI-B04-S6",
         "oa_subchecks": [
           "OA-R1",
@@ -3960,12 +4195,14 @@
           "OA-R7"
         ],
         "later_parent": "B05 order parent (DEF-B02-07 bounded exception now)",
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 order parent (DEF-B02-07 bounded exception now))"
       },
       "ApproveFundingPlan": {
         "slice": "S11",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B07 agreement / forecast; B06 project / budget / BoQ",
         "ui": "UI-B04-S11",
         "oa_subchecks": [
           "OA-R3",
@@ -3973,7 +4210,9 @@
           "OA-R5",
           "OA-R7"
         ],
-        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ"
+        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ",
+        "due_trigger": "after the S1 posting routes are merged",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B07 agreement / forecast; B06 project / budget / BoQ)"
       },
       "ApproveSupplierQualification": {
         "slice": "S7",
@@ -3985,12 +4224,13 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers"
       },
       "AssignRestrictedFund": {
         "slice": "S11",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B07 agreement / forecast; B06 project / budget / BoQ",
         "ui": "UI-B04-S11",
         "oa_subchecks": [
           "OA-R3",
@@ -3998,7 +4238,9 @@
           "OA-R5",
           "OA-R7"
         ],
-        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ"
+        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ",
+        "due_trigger": "after the S1 posting routes are merged",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B07 agreement / forecast; B06 project / budget / BoQ)"
       },
       "AuthorizePurchase": {
         "slice": "S7",
@@ -4010,24 +4252,27 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after the S11 minimal native headroom precursor if required (ruling section 4, section 6 S7)"
       },
       "AuthorizeRefund": {
         "slice": "S9",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 customer remedy / order / check allocation parents",
         "ui": "UI-B04-S9",
         "oa_subchecks": [
           "OA-R3",
           "OA-R4",
           "OA-R5"
         ],
-        "later_parent": "B05 customer remedy / order / check allocation parents"
+        "later_parent": "B05 customer remedy / order / check allocation parents",
+        "due_trigger": "after S8 verified synthetic tender and S1 posting",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 customer remedy / order / check allocation parents)"
       },
       "CertifyGrowerDelivery": {
         "slice": "S7",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B07 agreement / grower parent",
         "ui": "UI-B04-S7",
         "oa_subchecks": [
           "OA-R1",
@@ -4035,7 +4280,9 @@
           "OA-R4",
           "OA-R5"
         ],
-        "later_parent": "B07 agreement / grower parent"
+        "later_parent": "B07 agreement / grower parent",
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B07 agreement / grower parent)"
       },
       "ClosePeriod": {
         "slice": "S2",
@@ -4043,8 +4290,9 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S2",
         "oa_subchecks": [
-          "none (software complete without a real dependency)"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "due_trigger": "after S1 posting; ClosePeriod / ReopenPeriod after the S9 reconciliation evidence producer if the close needs it (ruling section 6 S2)"
       },
       "ClosePurchaseOrder": {
         "slice": "S7",
@@ -4056,12 +4304,13 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers"
       },
       "CloseRecall": {
         "slice": "S6",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 linked deliveries / returns where needed (ruling section 6 S6)",
         "ui": "UI-B04-S6",
         "oa_subchecks": [
           "OA-R1",
@@ -4069,12 +4318,15 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "later_parent": "B05 linked deliveries / returns where needed (ruling section 6 S6)",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 linked deliveries / returns where needed (ruling section 6 S6))"
       },
       "CloseRestrictedFund": {
         "slice": "S11",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B07 agreement / forecast; B06 project / budget / BoQ",
         "ui": "UI-B04-S11",
         "oa_subchecks": [
           "OA-R3",
@@ -4082,7 +4334,9 @@
           "OA-R5",
           "OA-R7"
         ],
-        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ"
+        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ",
+        "due_trigger": "after the S1 posting routes are merged",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B07 agreement / forecast; B06 project / budget / BoQ)"
       },
       "ConfirmReceipt": {
         "slice": "S5",
@@ -4090,8 +4344,10 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S5",
         "oa_subchecks": [
-          "none (software complete without a real dependency)"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "after S4 storage and the first native stock producer; C299 count evidence pair (ruling section 6 S5)"
       },
       "DefineConsolidationPerimeter": {
         "slice": "S12",
@@ -4103,7 +4359,8 @@
           "OA-R3",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "after the DEF-B02-01 ChangeGroup native successor in the B02 catch-up, before S12 (WF-GROUP; ruling section 6 S12)"
       },
       "DispatchStock": {
         "slice": "S5",
@@ -4111,8 +4368,10 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S5",
         "oa_subchecks": [
-          "none (software complete without a real dependency)"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "after S4 storage and the first native stock producer; C299 count evidence pair (ruling section 6 S5)"
       },
       "ExecutePeriodAllocationSlot": {
         "slice": "S10",
@@ -4121,12 +4380,13 @@
         "ui": "UI-B04-S10",
         "oa_subchecks": [
           "OA-R6"
-        ]
+        ],
+        "due_trigger": "after S1 posting and the typed method (C039)"
       },
       "ExtendRecallScope": {
         "slice": "S6",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 linked deliveries / returns where needed (ruling section 6 S6)",
         "ui": "UI-B04-S6",
         "oa_subchecks": [
           "OA-R1",
@@ -4134,7 +4394,10 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "later_parent": "B05 linked deliveries / returns where needed (ruling section 6 S6)",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 linked deliveries / returns where needed (ruling section 6 S6))"
       },
       "GenerateConsolidatedClose": {
         "slice": "S12",
@@ -4146,7 +4409,8 @@
           "OA-R3",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "after DefineConsolidationPerimeter and the DEF-B02-01 ChangeGroup successor (ruling section 6 S12)"
       },
       "ImportBankStatement": {
         "slice": "S9",
@@ -4157,7 +4421,8 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after S8 verified synthetic tender and S1 posting"
       },
       "IssueStock": {
         "slice": "S5",
@@ -4165,8 +4430,10 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S5",
         "oa_subchecks": [
-          "none (software complete without a real dependency)"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "after S4 storage and the first native stock producer; C299 count evidence pair (ruling section 6 S5)"
       },
       "ManageCashShift": {
         "slice": "S8",
@@ -4174,11 +4441,10 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S8",
         "oa_subchecks": [
-          "OA-R2",
           "OA-R3",
-          "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after the S1 posting routes are merged"
       },
       "MatchBankStatement": {
         "slice": "S9",
@@ -4189,7 +4455,8 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after S8 verified synthetic tender and S1 posting"
       },
       "MatchIntercompany": {
         "slice": "S12",
@@ -4201,7 +4468,8 @@
           "OA-R3",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "after the DEF-B02-01 ChangeGroup successor and S1 posting in both entities (ruling section 6 S12)"
       },
       "MatchSettlement": {
         "slice": "S9",
@@ -4212,7 +4480,8 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after the S8 tender and S1 posting (ruling section 6 S9)"
       },
       "MatchSupplierInvoice": {
         "slice": "S7",
@@ -4224,7 +4493,8 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers"
       },
       "MoveStockWithinSite": {
         "slice": "S5",
@@ -4232,8 +4502,10 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S5",
         "oa_subchecks": [
-          "none (software complete without a real dependency)"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "after S4 storage and the first native stock producer; C299 count evidence pair (ruling section 6 S5)"
       },
       "OpenRecall": {
         "slice": "S6",
@@ -4246,7 +4518,8 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)"
       },
       "PackStock": {
         "slice": "S6",
@@ -4259,7 +4532,8 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)"
       },
       "PlaceQualityHold": {
         "slice": "S6",
@@ -4272,7 +4546,8 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)"
       },
       "PostJournal": {
         "slice": "S1",
@@ -4284,12 +4559,13 @@
           "OA-R3",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "native DefineFiscalPeriod support and the S1 posting routes in the S1 PR"
       },
       "PrepareAssetEffectBasis": {
         "slice": "S12",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B06 ast.asset",
         "ui": "UI-B04-S12",
         "oa_subchecks": [
           "OA-R1",
@@ -4297,7 +4573,9 @@
           "OA-R5",
           "OA-R7"
         ],
-        "later_parent": "B06 ast.asset"
+        "later_parent": "B06 ast.asset",
+        "due_trigger": "after the S1 posting routes are merged",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B06 ast.asset)"
       },
       "PrepareRecallTraceSnapshot": {
         "slice": "S6",
@@ -4310,12 +4588,13 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)"
       },
       "PublishAssetBookVersion": {
         "slice": "S12",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B06 ast.asset",
         "ui": "UI-B04-S12",
         "oa_subchecks": [
           "OA-R1",
@@ -4323,7 +4602,9 @@
           "OA-R5",
           "OA-R7"
         ],
-        "later_parent": "B06 ast.asset"
+        "later_parent": "B06 ast.asset",
+        "due_trigger": "after the S1 posting routes are merged",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B06 ast.asset)"
       },
       "PublishBudget": {
         "slice": "S11",
@@ -4335,7 +4616,8 @@
           "OA-R4",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "after the S1 posting routes are merged"
       },
       "PublishChartOfAccounts": {
         "slice": "S1",
@@ -4344,10 +4626,10 @@
         "ui": "UI-B04-S1",
         "oa_subchecks": [
           "OA-R1",
-          "OA-R3",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "native DefineFiscalPeriod support and the S1 posting routes in the S1 PR"
       },
       "PublishCreditPolicy": {
         "slice": "S11",
@@ -4359,7 +4641,8 @@
           "OA-R4",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "after the S1 posting routes are merged"
       },
       "PublishFXRate": {
         "slice": "S1",
@@ -4371,7 +4654,8 @@
           "OA-R3",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "after the C299 typed FX source evidence pair (explicit synthetic rate, no real rate; ruling section 6 S1)"
       },
       "PublishPeriodAllocationSchedule": {
         "slice": "S10",
@@ -4380,7 +4664,8 @@
         "ui": "UI-B04-S10",
         "oa_subchecks": [
           "OA-R6"
-        ]
+        ],
+        "due_trigger": "after S1 posting and the typed method (C039)"
       },
       "PublishRFQ": {
         "slice": "S7",
@@ -4392,12 +4677,13 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers"
       },
       "RecognizeAssetEffect": {
         "slice": "S12",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B06 ast.asset",
         "ui": "UI-B04-S12",
         "oa_subchecks": [
           "OA-R1",
@@ -4405,7 +4691,9 @@
           "OA-R5",
           "OA-R7"
         ],
-        "later_parent": "B06 ast.asset"
+        "later_parent": "B06 ast.asset",
+        "due_trigger": "after the S1 posting routes are merged",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B06 ast.asset)"
       },
       "RecognizeReceivable": {
         "slice": "S3",
@@ -4415,7 +4703,8 @@
         "oa_subchecks": [
           "OA-R3",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after the S1 posting routes are merged"
       },
       "RecognizeSupplierCreditNote": {
         "slice": "S7",
@@ -4428,7 +4717,8 @@
           "OA-R4",
           "OA-R5"
         ],
-        "note": "07E35R DENY_NO_BUILD version stays denied; a separate reviewed synthetic version on exact non-invoice credit / match (ruling section 6 S7)"
+        "note": "07E35R DENY_NO_BUILD version stays denied; a separate reviewed synthetic version on exact non-invoice credit / match (ruling section 6 S7)",
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers"
       },
       "RecordCashHandover": {
         "slice": "S8",
@@ -4436,11 +4726,10 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S8",
         "oa_subchecks": [
-          "OA-R2",
           "OA-R3",
-          "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after the S1 posting routes are merged"
       },
       "RecordCashTender": {
         "slice": "S8",
@@ -4448,11 +4737,10 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S8",
         "oa_subchecks": [
-          "OA-R2",
           "OA-R3",
-          "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after the S1 posting routes are merged"
       },
       "RecordCount": {
         "slice": "S5",
@@ -4460,8 +4748,10 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S5",
         "oa_subchecks": [
-          "none (software complete without a real dependency)"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "after S4 storage and the first native stock producer; C299 count evidence pair (ruling section 6 S5)"
       },
       "RecordDisposition": {
         "slice": "S6",
@@ -4474,7 +4764,9 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "due_trigger": "S6 after TR-D (one writer; ruling section 6 S4 / S6)",
+        "ownership_note": "S4 note / S6 test reconciled: one writer in S6 after TR-D (LOT_BRANCH_HELD until then); no duplicate writer (ruling section 6 S4)"
       },
       "RecordInspection": {
         "slice": "S6",
@@ -4487,7 +4779,8 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)"
       },
       "RecordManualBankTender": {
         "slice": "S8",
@@ -4495,24 +4788,26 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S8",
         "oa_subchecks": [
-          "OA-R2",
           "OA-R3",
-          "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after the S1 posting routes are merged"
       },
       "RecordPayrollPayment": {
         "slice": "S8",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
-        "ui": "UI-B04-S8",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B06 payrun / worker, then native PAY successor",
+        "ui": "UI-B04-S9",
         "oa_subchecks": [
           "OA-R2",
           "OA-R3",
           "OA-R4",
           "OA-R5"
         ],
-        "later_parent": "B06 payrun / worker, then native PAY successor"
+        "later_parent": "B06 payrun / worker, then native PAY successor",
+        "due_trigger": "after the S1 posting routes are merged",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B06 payrun / worker, then native PAY successor)",
+        "ownership_note": "S8 plan / S9 notes reconciled: one native writer and one registry row in S8; the screen is UI-B04-S9 (ruling section 7 lists payroll under S9; ruling section 6 S8)"
       },
       "RecordPurchaseRequest": {
         "slice": "S7",
@@ -4524,12 +4819,13 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers"
       },
       "RecordRecallDisposition": {
         "slice": "S6",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 linked deliveries / returns where needed (ruling section 6 S6)",
         "ui": "UI-B04-S6",
         "oa_subchecks": [
           "OA-R1",
@@ -4537,7 +4833,10 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "later_parent": "B05 linked deliveries / returns where needed (ruling section 6 S6)",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 linked deliveries / returns where needed (ruling section 6 S6))"
       },
       "RecordReceiptEvidence": {
         "slice": "S7",
@@ -4549,7 +4848,9 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers"
       },
       "RecordSupplierQuote": {
         "slice": "S7",
@@ -4561,12 +4862,13 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers"
       },
       "RecordTradeDocument": {
         "slice": "S7",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B07 trade parent",
         "ui": "UI-B04-S7",
         "oa_subchecks": [
           "OA-R1",
@@ -4574,12 +4876,14 @@
           "OA-R4",
           "OA-R5"
         ],
-        "later_parent": "B07 trade parent"
+        "later_parent": "B07 trade parent",
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B07 trade parent)"
       },
       "RecordVerifiedCapture": {
         "slice": "S8",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B08 provider simulator / native connection parent (B04 S8 manual route now)",
         "ui": "UI-B04-S8",
         "oa_subchecks": [
           "OA-R2",
@@ -4587,19 +4891,23 @@
           "OA-R4",
           "OA-R5"
         ],
-        "later_parent": "B08 provider simulator / native connection parent (B04 S8 manual route now)"
+        "later_parent": "B08 provider simulator / native connection parent (B04 S8 manual route now)",
+        "due_trigger": "after the S1 posting routes are merged",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B08 provider simulator / native connection parent (B04 S8 manual route now))"
       },
       "RecordVerifiedRefund": {
         "slice": "S9",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 customer remedy / order / check allocation parents",
         "ui": "UI-B04-S9",
         "oa_subchecks": [
           "OA-R3",
           "OA-R4",
           "OA-R5"
         ],
-        "later_parent": "B05 customer remedy / order / check allocation parents"
+        "later_parent": "B05 customer remedy / order / check allocation parents",
+        "due_trigger": "after S8 verified synthetic tender and S1 posting",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 customer remedy / order / check allocation parents)"
       },
       "RegisterBankInstrument": {
         "slice": "S11",
@@ -4611,7 +4919,8 @@
           "OA-R4",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "after the S1 posting routes are merged"
       },
       "RegisterNonInvoiceSupplierCreditBasis": {
         "slice": "S7",
@@ -4623,12 +4932,13 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers"
       },
       "RegisterTradeShipment": {
         "slice": "S7",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B07 trade parent",
         "ui": "UI-B04-S7",
         "oa_subchecks": [
           "OA-R1",
@@ -4636,7 +4946,9 @@
           "OA-R4",
           "OA-R5"
         ],
-        "later_parent": "B07 trade parent"
+        "later_parent": "B07 trade parent",
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B07 trade parent)"
       },
       "ReleaseCommitment": {
         "slice": "S11",
@@ -4648,7 +4960,8 @@
           "OA-R4",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "after the S1 posting routes are merged"
       },
       "ReleaseQuality": {
         "slice": "S6",
@@ -4661,7 +4974,8 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)"
       },
       "ReleaseReservation": {
         "slice": "S4",
@@ -4669,8 +4983,10 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S4",
         "oa_subchecks": [
-          "none (software complete without a real dependency)"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "S4 storage first, then the first native stock producer (S7 goods receipt or the C21 / C22 opening), then immediate S4 writer re-entry; no fake stock (ruling section 4, section 6 S4)"
       },
       "ReopenPeriod": {
         "slice": "S2",
@@ -4678,8 +4994,9 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S2",
         "oa_subchecks": [
-          "none (software complete without a real dependency)"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "due_trigger": "after S1 posting; ClosePeriod / ReopenPeriod after the S9 reconciliation evidence producer if the close needs it (ruling section 6 S2)"
       },
       "ReserveHeadroom": {
         "slice": "S11",
@@ -4691,7 +5008,8 @@
           "OA-R4",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "after the S1 posting routes are merged"
       },
       "ReserveStock": {
         "slice": "S4",
@@ -4699,13 +5017,15 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S4",
         "oa_subchecks": [
-          "none (software complete without a real dependency)"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "S4 storage first, then the first native stock producer (S7 goods receipt or the C21 / C22 opening), then immediate S4 writer re-entry; no fake stock (ruling section 4, section 6 S4)"
       },
       "ResolveAdvance": {
         "slice": "S7",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B06 worker",
         "ui": "UI-B04-S7",
         "oa_subchecks": [
           "OA-R1",
@@ -4713,7 +5033,9 @@
           "OA-R4",
           "OA-R5"
         ],
-        "later_parent": "B06 worker"
+        "later_parent": "B06 worker",
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B06 worker)"
       },
       "ResolveDiversion": {
         "slice": "S8",
@@ -4721,11 +5043,10 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S8",
         "oa_subchecks": [
-          "OA-R2",
           "OA-R3",
-          "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after the S1 posting routes are merged"
       },
       "ReturnSupplierGoods": {
         "slice": "S7",
@@ -4737,7 +5058,9 @@
           "OA-R3",
           "OA-R4",
           "OA-R5"
-        ]
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers"
       },
       "ReverseJournal": {
         "slice": "S1",
@@ -4749,20 +5072,24 @@
           "OA-R3",
           "OA-R5",
           "OA-R7"
-        ]
+        ],
+        "due_trigger": "native DefineFiscalPeriod support and the S1 posting routes in the S1 PR"
       },
       "ReversePayrollPayment": {
         "slice": "S8",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
-        "ui": "UI-B04-S8",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B06 payrun / worker, then native PAY successor",
+        "ui": "UI-B04-S9",
         "oa_subchecks": [
           "OA-R2",
           "OA-R3",
           "OA-R4",
           "OA-R5"
         ],
-        "later_parent": "B06 payrun / worker, then native PAY successor"
+        "later_parent": "B06 payrun / worker, then native PAY successor",
+        "due_trigger": "after the S1 posting routes are merged",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B06 payrun / worker, then native PAY successor)",
+        "ownership_note": "S8 plan / S9 notes reconciled: one native writer and one registry row in S8; the screen is UI-B04-S9 (ruling section 7 lists payroll under S9; ruling section 6 S8)"
       },
       "ReverseStockMovement": {
         "slice": "S4",
@@ -4770,8 +5097,10 @@
         "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
         "ui": "UI-B04-S4",
         "oa_subchecks": [
-          "none (software complete without a real dependency)"
-        ]
+          "none: no REAL-ONLY dependency (no OA subcheck)"
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "S4 storage first, then the first native stock producer (S7 goods receipt or the C21 / C22 opening), then immediate S4 writer re-entry; no fake stock (ruling section 4, section 6 S4)"
       },
       "ReverseTenderAllocation": {
         "slice": "S3",
@@ -4781,19 +5110,22 @@
         "oa_subchecks": [
           "OA-R3",
           "OA-R5"
-        ]
+        ],
+        "due_trigger": "after the S8 verified synthetic tender and its allocation (ruling section 6 S3)"
       },
       "SplitTender": {
         "slice": "S9",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 customer order / check allocation parents",
         "ui": "UI-B04-S9",
         "oa_subchecks": [
           "OA-R3",
           "OA-R4",
           "OA-R5"
         ],
-        "later_parent": "B05 customer order / check allocation parents"
+        "later_parent": "B05 customer order / check allocation parents",
+        "due_trigger": "after S8 verified synthetic tender and S1 posting",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 customer order / check allocation parents)"
       },
       "TraceLotGenealogy": {
         "slice": "S6",
@@ -4806,7 +5138,8 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)"
       },
       "ValidateMaterialCompatibility": {
         "slice": "S6",
@@ -4819,12 +5152,13 @@
           "OA-R5",
           "OA-R7"
         ],
-        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
+        "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)"
       },
       "ValidateRestrictedSpend": {
         "slice": "S11",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B07 agreement / forecast; B06 project / budget / BoQ",
         "ui": "UI-B04-S11",
         "oa_subchecks": [
           "OA-R3",
@@ -4832,15 +5166,49 @@
           "OA-R5",
           "OA-R7"
         ],
-        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ"
+        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ",
+        "due_trigger": "after the S1 posting routes are merged",
+        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B07 agreement / forecast; B06 project / budget / BoQ)"
       }
     },
-    "held_contract_successors": "held_contract_plan (13): versioned synthetic successors with independent review per ruling section 6; DENY_NO_BUILD versions stay denied",
-    "ui_rule": "Each slice UI merged before the slice is declared synthetic ready (ruling section 7); three languages, 320-411 px, no client bypass"
+    "held_contract_successors": "held_contract_plan (13): versioned synthetic successors with independent review per ruling section 6; DENY_NO_BUILD versions stay denied; per contract: held_contract_plan.<key>.successor",
+    "ui_rule": "Each slice UI merged before the slice is declared synthetic ready (ruling section 7); three languages, 320-411 px, no client bypass",
+    "oa_none_meaning": "none: no REAL-ONLY dependency (no OA subcheck)"
   },
   "demo_and_preview": {
-    "demo_marker": "DEMO-ENV-r1 (ruling section 8): server-only marker bound to the existing Protected DEV project / Worker; hosted synthetic writes refused until it exists",
-    "preview": "Owner standing approval (ruling section 9): existing Supabase project and Worker core10-erp-dev-owner-preview only, canonical exact-head-CI commits, atomic migration batches with readback, previews_enabled false, DEMO data via the system's own commands by synthetic @core10-demo.test users",
-    "absent": "production, real data, real money, credentials, real root, IMG, schedules, external providers"
+    "demo_marker": {
+      "name": "DEMO-ENV-r1",
+      "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#8",
+      "environment_kind": "DEMO",
+      "synthetic_scope": true,
+      "production_allowed": false,
+      "outbound_allowed": false,
+      "operational_activation": false,
+      "default": "DENY",
+      "binding": "server-only environment identity bound to the existing Protected DEV project / Worker and the live database marker, verified at the transaction boundary",
+      "fail_closed": "missing, mismatched, expired or revoked marker, untrusted instance or restore, production host / database, stale deployment epoch: refused; hosted synthetic writes refused until the marker exists",
+      "not_proof": "browser header, query, localStorage, domain suffix, client role, copied database value or an environment variable alone",
+      "not_a_bypass": "not a blanket permission or auth bypass: IAM, tenant ACTIVE, current grant, independent approval, native writer, K1 / K5 and scope rules still apply",
+      "production_rejects": "production rejects synthetic identity, data and marker at schema / API / runtime; DEMO data is never promoted"
+    },
+    "preview": {
+      "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#9",
+      "supabase_project": "oveezwznpqmdehufupbf",
+      "worker": "core10-erp-dev-owner-preview",
+      "previews_enabled": false,
+      "paid_actions": 0,
+      "access": "existing Access protection only; no new domain, route or Access policy",
+      "commits": "canonical commits with exact-head CI success and independent review, deployed through the existing reviewed workflows with existing secrets",
+      "migrations": "atomic migration batches with readback, Worker deploy right after",
+      "data": "DEMO / synthetic only, through the system's own commands, synthetic users @core10-demo.test",
+      "readback_and_rollback": "per-update Lead readback (ruling section 9), smoke check, rollback of the Worker on failure, Drive checkpoint",
+      "new_resources": "none: no new project, resource, upgrade, credential or external right"
+    },
+    "absent": "production, real data, real money, credentials, real root, IMG, schedules, external providers, paid services, new resources / upgrades",
+    "superseded_wording_kept": {
+      "demo_marker": "DEMO-ENV-r1 (ruling section 8): server-only marker bound to the existing Protected DEV project / Worker; hosted synthetic writes refused until it exists",
+      "preview": "Owner standing approval (ruling section 9): existing Supabase project and Worker core10-erp-dev-owner-preview only, canonical exact-head-CI commits, atomic migration batches with readback, previews_enabled false, DEMO data via the system's own commands by synthetic @core10-demo.test users",
+      "absent": "production, real data, real money, credentials, real root, IMG, schedules, external providers"
+    }
   }
 }
