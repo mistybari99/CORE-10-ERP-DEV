@@ -21,7 +21,8 @@ ADMISSION <pkg> fails when (Owner items 1-7):
      own EXIT check (below) does not pass at the current commit, or the receipt is not one of the pinned legacy technical exits of the
      MC04 final ruling 2026-12-11 transition rule (LEGACY_TECHNICAL_EXITS: B02 as it is; B03 labelled LEGACY_SCOPED_TECHNICAL_EXIT,
      synthetic_complete false, UI_CATCHUP_OPEN, with a predecessor_bridge that this admission acknowledges in
-     package_gate.admission.predecessor_transition); any other predecessor fails until a current-policy final exit gate exists;
+     package_gate.admission.predecessor_transition; each pin admits only its named successor: B02 -> B03, B03 -> B04); any other
+     predecessor fails until a current-policy final exit gate exists;
   A2 a table of this package has a foreign key to a table of an EARLIER package that no migration has created, and no decision.
      Comments, strings and function bodies create nothing; DROP TABLE, ALTER TABLE .. RENAME TO / SET SCHEMA and DROP SCHEMA remove
      tables wherever they appear, ALTER SCHEMA .. RENAME removes its schema's tables; a CREATE TABLE or a removal the parser cannot
@@ -133,7 +134,7 @@ LEGACY_TRANSITION_RULING = 'https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19c
 LEGACY_LABELS = {'exit_scope': LEGACY_SCOPE, 'synthetic_complete': False, 'ui_catchup': 'UI_CATCHUP_OPEN', 'transition_ruling': LEGACY_TRANSITION_RULING}
 LEGACY_TECHNICAL_EXITS = {
     'B02': {'receipt_sha256': '68cc354bb1d86c5ac29de903f69b2c0637571229908e3a8de082e5d5c666865b', 'labelled': False, 'successor': 'B03'},
-    'B03': {'receipt_sha256': 'c1dea8ebdb39a941dcbd6fcd299c1027b0eb4314fcdacd31942c39e830a1e6ee', 'labelled': True, 'successor': 'B04'},
+    'B03': {'receipt_sha256': 'd40067e8920260cb36c9d9c174379440e672a4aae363cd4aece5dde5c4700d9a', 'labelled': True, 'successor': 'B04'},
 }
 STANDING_ID = re.compile(r'C10-OWNER-STANDING-(\d{4}-\d{2}-\d{2})-([0-9a-f]{12})')
 MC04_RULING = re.compile(r'https://drive\.google\.com/file/d/(?=[A-Za-z0-9_-]*[A-Za-z0-9][A-Za-z0-9_-]*[A-Za-z0-9])[A-Za-z0-9_-]{20,}/view')
@@ -1050,10 +1051,14 @@ def _legacy_transition(pkg, dep, rc, req, pins):
     if pin is None:
         if rc.get('exit_scope') == LEGACY_SCOPE:
             labelled = sorted(k for k, v in pins.items() if isinstance(v, dict) and v.get('labelled') is True)
-            out.append('%s: the legacy scoped technical exit is grandfathered for %s only; no later package may use it' % (dep, '/'.join(labelled) or 'no package'))
+            out.append(('%s: the legacy scoped technical exit is grandfathered for %s only; no later package may use it' % (dep, '/'.join(labelled))) if labelled
+                       else ('%s: the legacy scoped technical exit is not grandfathered for any package; no later package may use it' % dep))
         else:
             out.append('%s: no current-policy final exit gate exists yet (real synthetic positives, all due screens, protected preview evidence); '
                        'a technical exit receipt alone does not admit a successor' % dep)
+        return out
+    if not isinstance(pin, dict):
+        out.append('%s: its legacy pin is malformed (not an object); no current-policy final exit gate exists yet' % dep)
         return out
     if pin.get('successor') != pkg:
         out.append('%s: its legacy receipt admits only %s, not %s' % (dep, pin.get('successor'), pkg))
@@ -2117,6 +2122,34 @@ def self_test():
     cases.append(('L the real legacy pins name their successors (B02 -> B03, B03 -> B04)',
                   {k: v.get('successor') for k, v in LEGACY_TECHNICAL_EXITS.items()} == {'B02': 'B03', 'B03': 'B04'},
                   {k: v.get('successor') for k, v in LEGACY_TECHNICAL_EXITS.items()}, {'B02': 'B03', 'B03': 'B04'}))
+    # review round 2 of the transition (NIT-1, NIT-2), failing first: malformed bridge / acknowledgement / pin shapes fail closed, never crash
+    def safe_lt(*a):
+        try:
+            return _legacy_transition(*a)
+        except Exception as e:  # a crash is a failed case, not a finding
+            return ['CRASH %s: %s' % (type(e).__name__, e)]
+    rc_ok = {'exit_scope': LEGACY_SCOPE, 'synthetic_complete': False, 'ui_catchup': 'UI_CATCHUP_OPEN', 'transition_ruling': LEGACY_TRANSITION_RULING,
+             'predecessor_bridge': {'successor': 'B04', 'catch_up_obligations': [{'id': 'TR-A'}]}}
+    for label, bridge_obl, ack, frag in (
+            ('obligation entries that are strings', ['TR-A'], None, 'predecessor_bridge'),
+            ('obligations that are a string', 'TR-A', None, 'predecessor_bridge'),
+            ('obligations that are a number', 5, None, 'predecessor_bridge'),
+            ('a predecessor_transition that is a list', None, [], 'does not acknowledge'),
+            ('a predecessor_transition that is a non-empty list', None, ['B03'], 'does not acknowledge'),
+            ('a predecessor_transition whose B03 entry is a list', None, {'B03': []}, 'does not acknowledge')):
+        rcx = json.loads(json.dumps(rc_ok))
+        if bridge_obl is not None:
+            rcx['predecessor_bridge']['catch_up_obligations'] = bridge_obl
+        pinx = {'B03': {'receipt_sha256': snapshot_digest(rcx), 'labelled': True, 'successor': 'B04'}}
+        reqx = {'predecessor_transition': ack} if ack is not None else {}
+        got = safe_lt('B04', 'B03', rcx, reqx, pinx)
+        cases.append(('L A1 %s fails closed' % label, any(frag in x for x in got) and not any(x.startswith('CRASH') for x in got), got, frag))
+    for label, bad in (('a string pin', 'x'), ('a list pin', [])):
+        got = safe_lt('B04', 'B03', rc_ok, {}, {'B03': bad})
+        cases.append(('L A1 %s fails closed' % label, bool(got) and not any(x.startswith('CRASH') for x in got), got, 'a finding, no crash'))
+    got = safe_lt('B08', 'B07', {'exit_scope': LEGACY_SCOPE}, {}, {})
+    cases.append(('L A1 with no labelled pin the message says not grandfathered for any package',
+                  any('is not grandfathered for any package' in x for x in got), got, 'is not grandfathered for any package'))
     # the tool's own integrity: the embedded extract and its pin, and gate splitting as the compass does it
     try:
         load_master(MASTER_EXTRACT.replace('"B03"', '"B33"', 1))

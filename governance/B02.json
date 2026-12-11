@@ -8263,6 +8263,6 @@
     "synthetic_complete": false,
     "ui_catchup": "UI_CATCHUP_OPEN",
     "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
-    "note": "Appended successor; the B02 exit_receipt stays as it is (pinned in tools/package_gate.py LEGACY_TECHNICAL_EXITS, successor B03 only). package_exit true means the legacy technical exit; the B02 current-policy synthetic-complete exit is NOT VERIFIED. B02 catch-up obligations: UI-B02-A, UI-B02-B, UI-B02-C, DEF-B02-01, DEF-B02-07, C045, C017-BOUNDED-EXCEPTION, WF-SETUP (governance/B03.json#package_gate.exit_receipt.predecessor_bridge)."
+    "note": "Appended successor; the B02 exit_receipt stays as it is (pinned in tools/package_gate.py LEGACY_TECHNICAL_EXITS, successor B03 only). package_exit true means the legacy technical exit; the B02 current-policy synthetic-complete exit is NOT VERIFIED. B02 catch-up obligations: UI-00, UI-B02-A, UI-B02-B, UI-B02-C, DEF-B02-01, DEF-B02-07, C045, C017-BOUNDED-EXCEPTION, WF-SETUP, DEMO-ENV-r1, SYNTHETIC-GENESIS; the bridge is the full list (governance/B03.json#package_gate.exit_receipt.predecessor_bridge)."
   }
 }

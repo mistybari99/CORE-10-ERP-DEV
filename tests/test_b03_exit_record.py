@@ -559,7 +559,7 @@ REVIEWERS = {55: {'1': 'a3426ef5f490ec5b6', '2': 'a19d5f631b402779f'}, 56: {'1':
              57: {'1': 'a5da24dcdea1fc2ed', '2': 'a792fc610dd3a0a03'}, 58: {'1': 'ade44ffe8c658cd7a', '2': 'a3a6eec88f4eb62db'}}
 CI_JOBS = {55: 149574118709, 56: 149599874938, 57: 149629792364, 58: 149665968900}
 B02_RECEIPT_SHA256 = '68cc354bb1d86c5ac29de903f69b2c0637571229908e3a8de082e5d5c666865b'
-B03_RECEIPT_SHA256 = 'c1dea8ebdb39a941dcbd6fcd299c1027b0eb4314fcdacd31942c39e830a1e6ee'
+B03_RECEIPT_SHA256 = 'd40067e8920260cb36c9d9c174379440e672a4aae363cd4aece5dde5c4700d9a'
 # MC04 final ruling section 2: the verified chain (reviewed head, merge, tree, CI run) and the Lead gate digests it cites
 CHAIN = {
     55: ('b5271a2080ed5950d1547cbc011178c4bb76ed12', '092d2e1f1b62ab31a8e4aaf39c9abf51981706b5', '16d044d2c200b897d1c74a54d3a50a9297a060bd', 48664571059),
@@ -723,6 +723,30 @@ class B03LegacyExitReceipt(unittest.TestCase):
         self.assertEqual(self.pg.snapshot_digest(b02['package_gate']['exit_receipt']), B02_RECEIPT_SHA256)
         r = subprocess.run([sys.executable, 'tools/package_gate.py', 'exit', 'B02'], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout[-600:])
+
+    def test_review_round_2_findings(self):
+        # Review round 2 (final) of PR #60, failing first: R2-S1 verdict counts, R2-N1 authoring agents, R2-N2 C012 / C020 follow-ups,
+        # R2-N3 per-part due dates, R2-N4 C/168 re_entry successor, R2-N5 B02 successor list.
+        rc = self.rc
+        chain = {c['pr']: c['reviewers'] for c in rc['chain']}
+        self.assertIn('MUST 1 / SHOULD 10 / NIT 6', chain[55]['2']['verdict'])
+        self.assertIn('b5271a2', chain[55]['2']['verdict'])
+        self.assertIn('MUST 2', chain[56]['1']['verdict'])
+        self.assertIn('a5b95d2ce2455fe97', rc['review_identity'])
+        ob = {o['id']: o for o in rc['predecessor_bridge']['catch_up_obligations']}
+        for word in ('CR-OWNER-SYNTHETIC-COMPLETE-20261211', 'MC04-FINAL-B03EXIT-B04-20261211', 'v2 0013/0014', '0015', 'C020'):
+            self.assertIn(word, ob['E3-23']['what'], word)
+        for i, o in ob.items():
+            if o['later_part'] == 'none':
+                self.assertNotIn('later_due', o, i)
+            else:
+                self.assertEqual(o['later_due'], o['due'], i)
+                self.assertTrue(o['catch_up_due'].startswith('B02 / B03 current-policy final exit'), i)
+        res = self.doc['package_gate']['exit']['residuals_disclosed']
+        self.assertTrue(any('open MC04 question C/168 vs bundle 3.10' in r and 'Q-D-060-C168' in r and 'superseded' in r for r in res))
+        note = json.loads(head_file('governance/B02.json'))['legacy_exit_successor_2026_12_11']['note']
+        for i in ('UI-00', 'DEMO-ENV-r1', 'SYNTHETIC-GENESIS'):
+            self.assertIn(i, note, i)
 
     def test_gates_pass_at_head(self):
         for gate in ('exit', 'admission'):
