@@ -1462,7 +1462,7 @@ def _fixture():
              'migrations/001_a.sql': 'CREATE TABLE s2.p (id int); CREATE TABLE IF NOT EXISTS s4.z (id int);',
              '.github/workflows/ci.yml': 'on:\n  push:\n'}
     m['register_snapshot_sha256'] = snapshot_digest(dap['register_snapshot'])
-    m['legacy_technical_exits'] = {'B02': {'receipt_sha256': snapshot_digest(b02['package_gate']['exit_receipt']), 'labelled': False}}
+    m['legacy_technical_exits'] = {'B02': {'receipt_sha256': snapshot_digest(b02['package_gate']['exit_receipt']), 'labelled': False, 'successor': 'B03'}}
     return m, files
 
 
@@ -1620,7 +1620,8 @@ def self_test():
     case('R7 A1 the predecessor exit gate must pass at the current commit', 'admission', 'B03',
          lambda m, d: b02(d)['package_gate']['exit']['workflows'].pop('WF-SPAN'), (B, ['A1']))
     case('R7 A1 receipt evidence must exist at the current commit', 'admission', 'B03',
-         lambda m, d: b02(d)['package_gate']['exit_receipt'].__setitem__('evidence', ['no/such/file.md']), (B, ['A1']))
+         lambda m, d: (b02(d)['package_gate']['exit_receipt'].__setitem__('evidence', ['no/such/file.md']),
+                       m['legacy_technical_exits']['B02'].__setitem__('receipt_sha256', snapshot_digest(b02(d)['package_gate']['exit_receipt']))), (B, ['A1']))
     # second review (843ce45), failing first
     case('S1 A4 a successor copy cannot postpone a predecessor record', 'admission', 'B03',
          lambda m, d: d['governance/B03.json'].__setitem__('downstream_admission_preconditions', dict(
@@ -2021,7 +2022,7 @@ def self_test():
               'ui_catchup': 'UI_CATCHUP_OPEN', 'transition_ruling': LEGACY_TRANSITION_RULING,
               'predecessor_bridge': {'successor': 'B04', 'catch_up_obligations': [{'id': 'UI-B03-1'}, {'id': 'TR-A'}]}}
         d['governance/B03.json']['package_gate']['exit_receipt'] = rc
-        m['legacy_technical_exits'] = dict(m['legacy_technical_exits'], B03={'receipt_sha256': snapshot_digest(rc), 'labelled': labelled})
+        m['legacy_technical_exits'] = dict(m['legacy_technical_exits'], B03={'receipt_sha256': snapshot_digest(rc), 'labelled': labelled, 'successor': 'B04'})
         if ack:
             d['governance/B04.json']['package_gate']['admission']['predecessor_transition'] = {
                 'B03': {'receipt_scope': LEGACY_SCOPE, 'receipt_sha256': snapshot_digest(rc), 'catch_up_obligations': ['UI-B03-1', 'TR-A']}}
@@ -2082,6 +2083,37 @@ def self_test():
     cases.append(('L the real legacy pins are exactly B02 (unlabelled) and B03 (labelled)',
                   real_pins == ['B02', 'B03'] and LEGACY_TECHNICAL_EXITS['B02']['labelled'] is False and LEGACY_TECHNICAL_EXITS['B03']['labelled'] is True,
                   real_pins, ['B02', 'B03']))
+    # review round 1 of the transition (S1, N1-N3), failing first
+    def evidence_gone_pin_kept(m, d):
+        rc = b02(d)['package_gate']['exit_receipt']
+        rc['evidence'] = ['no/such/file.md']
+        m['legacy_technical_exits']['B02']['receipt_sha256'] = snapshot_digest(rc)
+    lcase('A1 pinned receipt evidence missing at HEAD is still refused by the evidence check', evidence_gone_pin_kept, 'exit receipt evidence not in the current commit')
+
+    def relabel(key, value, ack_ids=None):
+        def mut(m, d):
+            rc = legacy_b04(m, d)
+            if key == 'obligations':
+                rc['predecessor_bridge']['catch_up_obligations'] = [{'id': i} for i in value]
+            else:
+                rc[key] = value
+            m['legacy_technical_exits']['B03']['receipt_sha256'] = snapshot_digest(rc)
+            ack = d['governance/B04.json']['package_gate']['admission']['predecessor_transition']['B03']
+            ack['receipt_sha256'] = snapshot_digest(rc)
+            if ack_ids is not None:
+                ack['catch_up_obligations'] = ack_ids
+        return mut
+    lcase('A1 synthetic_complete 0 is not the label false', relabel('synthetic_complete', 0), 'synthetic_complete')
+    lcase('A1 a duplicate catch-up obligation id', relabel('obligations', ['TR-A', 'TR-A'], ['TR-A', 'TR-A']), 'predecessor_bridge')
+    lcase('A1 a placeholder catch-up obligation id', relabel('obligations', ['TR-A', 'TBD'], ['TR-A', 'TBD']), 'predecessor_bridge')
+    pins = {'B02': {'receipt_sha256': 'x', 'labelled': False, 'successor': 'B03'}, 'B03': {'receipt_sha256': 'y', 'labelled': True, 'successor': 'B04'}}
+    got = _legacy_transition('B12', 'B02', {'commit': 'a' * 40}, {}, dict(pins, B02=dict(pins['B02'], receipt_sha256=snapshot_digest({'commit': 'a' * 40}))))
+    cases.append(('L A1 an unlabelled legacy pin admits only its named successor', any('admits only B03' in x for x in got), got, 'admits only B03'))
+    got = _legacy_transition('B08', 'B07', {'exit_scope': LEGACY_SCOPE}, {}, pins)
+    cases.append(('L A1 the grandfathered message names only the labelled pins', any('grandfathered for B03 only' in x for x in got), got, 'grandfathered for B03 only'))
+    cases.append(('L the real legacy pins name their successors (B02 -> B03, B03 -> B04)',
+                  {k: v.get('successor') for k, v in LEGACY_TECHNICAL_EXITS.items()} == {'B02': 'B03', 'B03': 'B04'},
+                  {k: v.get('successor') for k, v in LEGACY_TECHNICAL_EXITS.items()}, {'B02': 'B03', 'B03': 'B04'}))
     # the tool's own integrity: the embedded extract and its pin, and gate splitting as the compass does it
     try:
         load_master(MASTER_EXTRACT.replace('"B03"', '"B33"', 1))

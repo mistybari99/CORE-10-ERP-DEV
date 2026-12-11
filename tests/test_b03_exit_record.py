@@ -550,7 +550,16 @@ CATCH_UP_OBLIGATIONS = (
     'TR-A', 'TR-B', 'TR-C', 'TR-D',
     'E3-09', 'E3-10', 'E3-11', 'E3-13', 'E3-14', 'E3-15', 'E3-16', 'E3-17', 'E3-18', 'E3-19', 'E3-20', 'E3-21', 'E3-23',
     'E3-26', 'E3-27', 'E3-28', 'E3-29', 'E3-30', 'E3-31', 'E3-32', 'E3-33',
-    'Q-D-060-C168', 'Q-D-063-D36', 'Q-D-063-D37', 'B03-COMMAND-RESIDUALS', 'DEF-B02-01', 'DEF-B02-07', 'DEMO-ENV-r1')
+    'Q-D-060-C168', 'Q-D-063-D36', 'Q-D-063-D37', 'B03-COMMAND-RESIDUALS', 'DEF-B02-01', 'DEF-B02-07', 'DEMO-ENV-r1',
+    # review round 1 SHOULD-1: the further B02 / B03 BUILD-NOW items of ruling sections 3 E-4, 5 and 8
+    'E-4', 'DOD-INHERITANCE-RESOLVER', 'C017-BOUNDED-EXCEPTION', 'C003', 'C005', 'C023', 'C033', 'C045', 'FE-001', 'FE-002', 'FE-003',
+    'WF-IMPORT', 'WF-OFFLINE', 'WF-PAPER', 'WF-SETUP', 'SYNTHETIC-GENESIS')
+# review round 1: reviewer agent ids per round (Lead session transcript) and the pinned receipt digests
+REVIEWERS = {55: {'1': 'a3426ef5f490ec5b6', '2': 'a19d5f631b402779f'}, 56: {'1': 'a98393efc1e6bce88', '2': 'a76b8bcde574fac4c'},
+             57: {'1': 'a5da24dcdea1fc2ed', '2': 'a792fc610dd3a0a03'}, 58: {'1': 'ade44ffe8c658cd7a', '2': 'a3a6eec88f4eb62db'}}
+CI_JOBS = {55: 149574118709, 56: 149599874938, 57: 149629792364, 58: 149665968900}
+B02_RECEIPT_SHA256 = '68cc354bb1d86c5ac29de903f69b2c0637571229908e3a8de082e5d5c666865b'
+B03_RECEIPT_SHA256 = 'TO_BE_PINNED'
 # MC04 final ruling section 2: the verified chain (reviewed head, merge, tree, CI run) and the Lead gate digests it cites
 CHAIN = {
     55: ('b5271a2080ed5950d1547cbc011178c4bb76ed12', '092d2e1f1b62ab31a8e4aaf39c9abf51981706b5', '16d044d2c200b897d1c74a54d3a50a9297a060bd', 48664571059),
@@ -586,6 +595,8 @@ class B03LegacyExitReceipt(unittest.TestCase):
         self.assertEqual(rev('rev-parse', EXIT_COMMIT + '^2'), EXIT_CI_HEAD)
         subprocess.run(['git', 'merge-base', '--is-ancestor', EXIT_COMMIT, 'HEAD'], cwd=ROOT, check=True)
         self.assertIn('not backdated', rc['formally_recorded'])
+        before = json.loads(rev('show', EXIT_COMMIT + ':governance/B03.json'))
+        self.assertEqual((before.get('package_exit'), 'exit_receipt' in before['package_gate'], before['status']), (None, False, 'ADMITTED'))
 
     def test_labels_and_ruling(self):
         rc = self.rc
@@ -610,8 +621,12 @@ class B03LegacyExitReceipt(unittest.TestCase):
             self.assertEqual(rev('rev-parse', merge + '^{tree}'), tree, pr)
             self.assertEqual(rev('rev-parse', head + '^{tree}'), tree, pr)
         for r in self.rc['chain']:
-            self.assertRegex(str(r['ci_job']), r'^\d{12}$')
-            self.assertTrue(r['review'], r['pr'])
+            self.assertEqual(r['ci_job'], CI_JOBS[int(r['pr'])], r['pr'])
+            self.assertEqual({k: v['agent_id'] for k, v in r['reviewers'].items()}, REVIEWERS[int(r['pr'])], r['pr'])
+            self.assertIn('not reviewed a third time', r['review'], r['pr'])
+        merges = [CHAIN[pr][1] for pr in sorted(CHAIN)]
+        for prev, nxt in zip(merges, merges[1:]):
+            self.assertEqual(rev('rev-parse', nxt + '^1'), prev, 'first-parent sequence ' + nxt)
 
     def test_gate_reports_are_the_cited_digests(self):
         got = {k: v['sha256'] for k, v in self.rc['gate_reports'].items()}
@@ -641,16 +656,20 @@ class B03LegacyExitReceipt(unittest.TestCase):
         ids = [o['id'] for o in br['catch_up_obligations']]
         self.assertEqual(ids, list(CATCH_UP_OBLIGATIONS))
         for o in br['catch_up_obligations']:
-            self.assertTrue(o['ruling_section'] and o['owner'] and o['due'] and o['what'], o['id'])
+            self.assertTrue(o['ruling_section'] and o['owner'] and o['due'] and o['what'] and o['catch_up_part'] and o['later_part'], o['id'])
             self.assertEqual(o['state'], 'OPEN_BUILD_NOW', o['id'])
-        self.assertIn('B04 final exit', br['b04_final_exit_requires'])
+        self.assertIn('catch_up_part', br['b04_final_exit_requires'])
+        self.assertIn('later_part', br['b04_final_exit_requires'])
+        later = {o['id'] for o in br['catch_up_obligations'] if o['later_part'] != 'none'}
+        self.assertTrue({'E3-14', 'E3-16', 'E3-11', 'E3-09'} <= later, later)
 
     def test_gate_pins_this_receipt_and_the_b02_receipt(self):
         pins = self.pg.LEGACY_TECHNICAL_EXITS
         self.assertEqual(sorted(pins), ['B02', 'B03'])
         b02 = json.loads(head_file('governance/B02.json'))['package_gate']['exit_receipt']
-        self.assertEqual(pins['B02'], {'receipt_sha256': self.pg.snapshot_digest(b02), 'labelled': False})
-        self.assertEqual(pins['B03'], {'receipt_sha256': self.pg.snapshot_digest(self.rc), 'labelled': True})
+        self.assertEqual(pins['B02'], {'receipt_sha256': self.pg.snapshot_digest(b02), 'labelled': False, 'successor': 'B03'})
+        self.assertEqual(pins['B03'], {'receipt_sha256': self.pg.snapshot_digest(self.rc), 'labelled': True, 'successor': 'B04'})
+        self.assertEqual((pins['B02']['receipt_sha256'], pins['B03']['receipt_sha256']), (B02_RECEIPT_SHA256, B03_RECEIPT_SHA256))
         self.assertEqual(self.pg.LEGACY_TRANSITION_RULING, FINAL_RULING)
 
     def test_dod_22_24_reconciled(self):
@@ -663,6 +682,47 @@ class B03LegacyExitReceipt(unittest.TestCase):
         for k in ('22', '24'):
             self.assertTrue(om[k]['previous_outcome'].startswith('PENDING:'), k)
             self.assertEqual(rows[k]['previous_outcome'], om[k]['previous_outcome'], k)
+
+    def test_held_reentry_reconciled_with_the_ruling(self):
+        ex = self.doc['package_gate']['exit']
+        hr = ex['held_reentry']
+        c020 = hr['mc04_admission_verification_2026_12_09.prior_text.C020']
+        self.assertEqual(c020['state'], 'CLOSED')
+        self.assertTrue(any(FINAL_RULING in e for e in c020['evidence']))
+        self.assertTrue(any(e.startswith('superseded (kept): DEFERRED_WITH_REASON') for e in c020['evidence']))
+        cl = ex['held_reentry_classification_2026_12_11']
+        self.assertEqual(list(cl), list(hr))
+        ids = {o['id'] for o in self.rc['predecessor_bridge']['catch_up_obligations']}
+        for i, (k, c) in enumerate(cl.items(), 1):
+            self.assertEqual(c['ruling_item'], 'E3-%02d' % i, k)
+            if c['classification'] == 'BUILD-NOW':
+                self.assertIn(c['obligation'], ids, k)
+            else:
+                self.assertIn(c['classification'], ('CLOSED_HISTORICAL_RECONCILIATION', 'CLOSED'), k)
+        self.assertEqual(sum(c['classification'] == 'BUILD-NOW' for c in cl.values()), 21)
+        succ = [r for r in ex['residuals_disclosed'] if r.startswith('MC04 final ruling 2026-12-11')]
+        self.assertTrue(succ and 'C020 CLOSED' in ' '.join(succ) and 'Q-C' in ' '.join(succ))
+
+    def test_stale_texts_reconciled(self):
+        ex = self.doc['package_gate']['exit']
+        man = ex['scoped_proofs']['evidence_manifest']
+        self.assertEqual(man['summary']['exit_head_ci'], 'RECORDED')
+        self.assertIn('Successor 2026-12-11', man['method'])
+        self.assertIn('OPEN_BUILD_NOW', ex['scoped_proofs']['C009_C016_C018']['method'])
+        self.assertIn('Successor 2026-12-11', self.doc['note'])
+        self.assertNotIn('item 4a', json.dumps(self.rc))
+        rows = {str(r['dod_id']): r for r in ex['scoped_proofs']['C009_C016_C018']['dod_rows']}
+        self.assertIn('DEF-B02-07', rows['16']['residual_note'])
+        self.assertEqual(ex['outcome_matrix']['dod']['16']['residual_note'], rows['16']['residual_note'])
+
+    def test_b02_successor_record(self):
+        b02 = json.loads(head_file('governance/B02.json'))
+        s = b02['legacy_exit_successor_2026_12_11']
+        self.assertEqual((s['exit_scope'], s['synthetic_complete'], s['ui_catchup'], s['ruling']), ('LEGACY_SCOPED_TECHNICAL_EXIT', False, 'UI_CATCHUP_OPEN', FINAL_RULING))
+        self.assertEqual(b02['package_exit'], True)
+        self.assertEqual(self.pg.snapshot_digest(b02['package_gate']['exit_receipt']), B02_RECEIPT_SHA256)
+        r = subprocess.run([sys.executable, 'tools/package_gate.py', 'exit', 'B02'], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout[-600:])
 
     def test_gates_pass_at_head(self):
         for gate in ('exit', 'admission'):
