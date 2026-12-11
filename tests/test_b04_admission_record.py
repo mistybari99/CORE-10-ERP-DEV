@@ -175,7 +175,7 @@ def b03_receipt_problems(text):
     if not git_ok('cat-file', '-e', merge + '^{commit}'):
         return bad + ['unknown commit']
     if git_out('rev-list', '--parents', '-n1', merge).split()[1:] != [PR60['base'], PR60['head']]:
-        bad.append('not a two-parent merge of the canonical base and the reviewed head')
+        return bad + ['not a two-parent merge of the canonical base and the reviewed head']
     if not (git_out('rev-parse', merge + '^{tree}') == tree == git_out('rev-parse', merge + '^2^{tree}')):
         bad.append('cited tree is not the merge tree of a pure merge')
     if not git_ok('merge-base', '--is-ancestor', merge, 'HEAD'):

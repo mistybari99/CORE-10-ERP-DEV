@@ -398,7 +398,7 @@
         },
         "C001": {
           "state": "HELD",
-          "reason": "B04 admission restatement (ruling A4: new state evidence in carried_records): Kept HELD (ruling item 13 allows CLOSED only when qualified base capture, optional storage, receipt, ACL, retention and missing-parent tests cite LC-B03-C001 / CP0001 / FND14 / FND16; that citation set is not assembled). S1 / S4 capture runs with evidence_ids HELD (E-1) and no receipt ACL / retention class. The trigger's time point (\"before first B03 capture\") was reached by 063 CaptureOccurrence under synthetic fixture forms only with evidence HELD; whether it now reads \"before the first non-synthetic or evidence-bearing capture\" is put to MC04 in the final verification request.",
+          "reason": "B04 admission restatement (ruling A4: new state evidence in carried_records): Kept HELD (ruling item 13 allows CLOSED only when qualified base capture, optional storage, receipt, ACL, retention and missing-parent tests cite LC-B03-C001 / CP0001 / FND14 / FND16; that citation set is not assembled). S1 / S4 capture runs with evidence_ids HELD (E-1) and no receipt ACL / retention class. The trigger's time point (\"before first B03 capture\") was reached by 063 CaptureOccurrence under synthetic fixture forms only with evidence HELD; MC04 final ruling https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#3 Q-A answered it: the trigger is before the first evidence-bearing / admitted capture (including DEMO), not only before real capture; BUILD-NOW B03 S1 / S4 catch-up E3-13 (native optional storage / ACL / retention / missing parent / receipt proof citing LC-B03-C001 / CP0001 / FND14 / FND16); real evidence OA-R5, authoritative retention OA-R7.",
           "re_entry": "B03 first capture; later native owner (register C001); the Lead reconciled the substantive source row on 2026-12-09; reconciliation VERIFIED by MC04 2026-12-09 (ruling 1yIAjyfw section 4); binding trigger in mc04_admission_verification_2026_12_09.lane_c_verification.C001",
           "evidence": [
             "tests/b03-s4-postgres.mjs#O-04",
@@ -406,7 +406,8 @@
             "tests/b03-s1-postgres.mjs#S1-12",
             "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#2 E3 item 13",
             "governance/B03.json#package_gate.exit.held_reentry.mc04_admission_verification_2026_12_09.lane_c_verification.C001",
-            "governance/B03.json#package_gate.admission.carried_records.C001 (historical text carried at the B03 admission 2699f04, file unchanged at 4f8dc9d)"
+            "governance/B03.json#package_gate.admission.carried_records.C001 (historical text carried at the B03 admission 2699f04, file unchanged at 4f8dc9d)",
+            "superseded wording (kept): reason: B04 admission restatement (ruling A4: new state evidence in carried_records): Kept HELD (ruling item 13 allows CLOSED only when qualified base capture, optional storage, receipt, ACL, retention and missing-parent tests cite LC-B03-C001 / CP0001 / FND14 / FND16; that citation set is not assembled). S1 / S4 capture runs with evidence_ids HELD (E-1) and no receipt ACL / retention class. The trigger's time point (\"before first B03 capture\") was reached by 063 CaptureOccurrence under synthetic fixture forms only with evidence HELD; whether it now reads \"before the first non-synthetic or evidence-bearing capture\" is put to MC04 in the final verification request."
           ]
         },
         "C002": {
@@ -549,7 +550,8 @@
             "governance/B02.json#foundation_closure_register.owner_standing_instruction_2026_12_08",
             "governance/B03.json#mc04_admission_verification_2026_12_09.prior_text.C012",
             "https://docs.google.com/document/d/1n56Dk7_fNzzR0wjFnqPqSX3eTN-DrwYLFj_GKqJuaoo (Workspace Index entries linking the v2 IDs)",
-            "governance/B03.json#package_gate.admission.carried_records.C012 (historical text carried at the B03 admission 2699f04, file unchanged at 4f8dc9d)"
+            "governance/B03.json#package_gate.admission.carried_records.C012 (historical text carried at the B03 admission 2699f04, file unchanged at 4f8dc9d)",
+            "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#8: C012 correct DEFERRED_WITH_REASON, BUILD-NOW governance only: recover the exact v2 0013 / 0014, 0015, the Dec 8 standing decision and the new rule; exact append on an authorized edit path with CAS / revision and readback; reconcile 03 / 04 / 05; never invent decision numbers or rewrite the original; no new Owner question, no global block (ruling E3-23)"
           ]
         },
         "C014": {
@@ -612,10 +614,10 @@
           ]
         },
         "C020": {
-          "state": "DEFERRED_WITH_REASON",
-          "reason": "MC04 ruling 2026-12-09 section 3 (C020 verdict: VERIFIED canonical pointer/source identity; NOT_VERIFIED status freshness, stale, directly observed): MC04 read the live Space CORE 10 ERP — Build Control Room (root page_6b1184fa9f1c8191b10b28a6dfca1d96, current_sequence=34, updated_at 2026-12-06T09:09:52Z), the same root named by CR-RECORD-HUB-20261203-01 in the Workspace Index; it says the Drive log governs and holds no second Master, task queue or approval authority; its status text is stale (earlier B01/B02 position). DUPLICATE_POINTER_ONLY remains; freshness is carried DEFERRED_WITH_REASON to the existing authorized checkpoint update cycle. Prior reason kept in history.",
-          "re_entry": "Update the existing Space once after the actual admission/release checkpoints, with the same unique event ID, exact GitHub commit/CI, Drive receipt and current release/B03 status; record last verified time and readback; no second tracker, no new schedule, no permission change (MC04 ruling section 3)",
+          "state": "CLOSED",
           "evidence": [
+            "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#8: C020 correct CLOSED / readback verified for the Dec 10 release / 058 status (prior MC04 record: Space CR-RECORD-HUB-20261203-01 sequence 35, block ids 56f1ccce-4682-4d38-a6d1-e1ae476af887 and 254d1a9f-bfc4-4acb-b9ca-7f2308510c84); the stale DEFERRED text is superseded with its historical state kept; a later status refresh is a new update, not a reopening (as governance/B03.json#package_gate.exit.held_reentry.mc04_admission_verification_2026_12_09.prior_text.C020, CLOSED; ruling E3-24)",
+            "superseded (kept): DEFERRED_WITH_REASON; reason: MC04 ruling 2026-12-09 section 3 (C020 verdict: VERIFIED canonical pointer/source identity; NOT_VERIFIED status freshness, stale, directly observed): MC04 read the live Space CORE 10 ERP — Build Control Room (root page_6b1184fa9f1c8191b10b28a6dfca1d96, current_sequence=34, updated_at 2026-12-06T09:09:52Z), the same root named by CR-RECORD-HUB-20261203-01 in the Workspace Index; it says the Drive log governs and holds no second Master, task queue or approval authority; its status text is stale (earlier B01/B02 position). DUPLICATE_POINTER_ONLY remains; freshness is carried DEFERRED_WITH_REASON to the existing authorized checkpoint update cycle. Prior reason kept in history.; re_entry: Update the existing Space once after the actual admission/release checkpoints, with the same unique event ID, exact GitHub commit/CI, Drive receipt and current release/B03 status; record last verified time and readback; no second tracker, no new schedule, no permission change (MC04 ruling section 3)",
             "governance/B02.json#package_gate.exit.carried_records.C020",
             "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view#A3",
             "https://drive.google.com/file/d/1n56Dk7_fNzzR0wjFnqPqSX3eTN-DrwYLFj_GKqJuaoo/view",
@@ -743,7 +745,7 @@
         "C029#B04-part": {
           "state": "HELD",
           "reason": "C029 B04 part, writer-local (MC04 final ruling 2026-12-11 section 3, superseding the global TR admission block of ruling 5.4 of the combined pre-ruling): no lot / expiry / tracking-dependent writer is active, even in DEMO, until the relevant TR proof is complete (TR-A..TR-D, TR-01..TR-08 PASS_SYNTHETIC); inv.stock_lot storage only, every lot_id NULL for explicitly eligible untracked stock; unknown tracking is not untracked. Current TR statuses: TR-01 IMPLEMENTED_LOCAL, TR-02 HELD, TR-03 BLOCKED, TR-04 BLOCKED, TR-05 PARTIAL_EVIDENCE, TR-06 BLOCKED, TR-07 INTERFACE_DRAFTED, TR-08 OPEN (none PASS).",
-          "re_entry": "Writer-local: TR proof for the affected path (TR-A manifest / pair / registry, TR-B RPT source / cursor, TR-C SIM / preview / commit, TR-D INV interface and acceptance) before B04 S4 / S6 lot / expiry / tracking-dependent writers (RecordDisposition, S6 lot / quality / recall commands; the S4 ReserveStock, ReleaseReservation, ReverseStockMovement, the S5 ApproveCountAdjustment, ConfirmReceipt, DispatchStock, IssueStock, MoveStockWithinSite, RecordCount and the S7 ReturnSupplierGoods, RecordReceiptEvidence stock paths run only on explicitly eligible untracked sources until then); then their own gates; no fake dates or shelf life. At B04 exit every due B04-owned lot / expiry function has actual synthetic positives (R1 / R5 / R7 portions at OA).",
+          "re_entry": "Writer-local: TR proof for the affected path (TR-A manifest / pair / registry, TR-B RPT source / cursor, TR-C SIM / preview / commit, TR-D INV interface and acceptance) before B04 S4 / S6 lot / expiry / tracking-dependent writers (RecordDisposition, S6 lot / quality / recall commands; the S4 ReserveStock, ReleaseReservation, ReverseStockMovement, the S5 ApproveCountAdjustment, ConfirmReceipt, DispatchStock, IssueStock, MoveStockWithinSite, RecordCount the S7 ReturnSupplierGoods, RecordReceiptEvidence and the S12 C22 ApproveOpening stock paths run only on explicitly eligible untracked sources until then); then their own gates; no fake dates or shelf life. At B04 exit every due B04-owned lot / expiry function has actual synthetic positives (R1 / R5 / R7 portions at OA).",
           "evidence": [
             "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#5.4",
             "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#4 A4",
@@ -754,7 +756,8 @@
             "migrations/066_b03_tracking_prerequisites.sql",
             "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#3",
             "superseded wording (kept): reason: C029 B04 part: lot / expiry writers HELD; inv.stock_lot storage only, every lot_id NULL for untracked stock. Ruling section 4 / 5.4: TR-01..TR-08 technical PASS is mandatory before the B04 admission request; this HELD record alone does not permit admission. State at this commit: the b03/held-work handoff is merged as migrations 065 (HW1) and 066 (HW2); no TR item is PASS (TR-01 IMPLEMENTED_LOCAL, TR-02 HELD, TR-03..TR-08 BLOCKED / PARTIAL_EVIDENCE / INTERFACE_DRAFTED / OPEN), so the admission request stays BLOCKED.",
-            "superseded wording (kept): re_entry: TR-01..TR-08 technical PASS (ruling 5.4, TR-08 change record); then B04 S4-S6 lot / expiry capture under their own gates; no fake dates or shelf life."
+            "superseded wording (kept): re_entry: TR-01..TR-08 technical PASS (ruling 5.4, TR-08 change record); then B04 S4-S6 lot / expiry capture under their own gates; no fake dates or shelf life.",
+            "superseded wording (kept): re_entry (review round 1): Writer-local: TR proof for the affected path (TR-A manifest / pair / registry, TR-B RPT source / cursor, TR-C SIM / preview / commit, TR-D INV interface and acceptance) before B04 S4 / S6 lot / expiry / tracking-dependent writers (RecordDisposition, S6 lot / quality / recall commands; the S4 ReserveStock, ReleaseReservation, ReverseStockMovement, the S5 ApproveCountAdjustment, ConfirmReceipt, DispatchStock, IssueStock, MoveStockWithinSite, RecordCount and the S7 ReturnSupplierGoods, RecordReceiptEvidence stock paths run only on explicitly eligible untracked sources until then); then their own gates; no fake dates or shelf life. At B04 exit every due B04-owned lot / expiry function has actual synthetic positives (R1 / R5 / R7 portions at OA)."
           ]
         },
         "C031": {
@@ -918,14 +921,15 @@
         },
         "C049": {
           "state": "HELD",
-          "reason": "B04 admission restatement (ruling A4: new state evidence in carried_records): Actual form / field / line-group / serial / print binding HELD; the S4 form is a fixture, not an admitted publication (O-02, O-03). The 1,246-field PaperOps trace is preserved. The trigger's time point (\"before B03 capture\") was reached by 063 under synthetic fixture forms only; its reading for the first admitted (non-synthetic) form capture is put to MC04 in the final verification request.",
+          "reason": "B04 admission restatement (ruling A4: new state evidence in carried_records): Actual form / field / line-group / serial / print binding HELD; the S4 form is a fixture, not an admitted publication (O-02, O-03). The 1,246-field PaperOps trace is preserved. The trigger's time point (\"before B03 capture\") was reached by 063 under synthetic fixture forms only; MC04 final ruling https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#3 Q-B answered it: before the first admitted form capture, including DEMO, implement the versioned PublishFormVersion with the selected field / line-group / serial / print mapping and immutable copy / void history; BUILD-NOW B03 S4 catch-up E3-21; real protected forms OA-R5 / IMG.",
           "re_entry": "Before B03 capture; each owning package print (register C049); the Lead reconciled the substantive source row on 2026-12-09; reconciliation VERIFIED by MC04 2026-12-09 (ruling 1yIAjyfw section 4); binding trigger in mc04_admission_verification_2026_12_09.lane_c_verification.C049",
           "evidence": [
             "tests/b03-s4-postgres.mjs#O-02",
             "tests/b03-s4-postgres.mjs#O-03",
             "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#2 E3 item 21",
             "governance/B03.json#package_gate.exit.held_reentry.mc04_admission_verification_2026_12_09.lane_c_verification.C049",
-            "governance/B03.json#package_gate.admission.carried_records.C049 (historical text carried at the B03 admission 2699f04, file unchanged at 4f8dc9d)"
+            "governance/B03.json#package_gate.admission.carried_records.C049 (historical text carried at the B03 admission 2699f04, file unchanged at 4f8dc9d)",
+            "superseded wording (kept): reason: B04 admission restatement (ruling A4: new state evidence in carried_records): Actual form / field / line-group / serial / print binding HELD; the S4 form is a fixture, not an admitted publication (O-02, O-03). The 1,246-field PaperOps trace is preserved. The trigger's time point (\"before B03 capture\") was reached by 063 under synthetic fixture forms only; its reading for the first admitted (non-synthetic) form capture is put to MC04 in the final verification request."
           ]
         },
         "FE-001": {
@@ -3185,8 +3189,8 @@
   "admission_blockers_not_detected_by_the_gate": {
     "TR-01..TR-08": "Superseded as an admission blocker by the MC04 final ruling 2026-12-11 section 3: the C029 / TR proof moves to the affected writer boundary (carried_records.C029#B04-part). No TR item is PASS; none is claimed. Superseded wording (kept): Technical PASS of TR-01..TR-08 (ruling 5.4) before the admission request: mandatory (C029#B04-part). The TR handoff is integrated as far as the rules allow (HW1 migration 065, HW2 migration 066), but no TR item is PASS (governance/B03-PRE-B04-E2-TR.json tr.items), so the B04 admission request stays BLOCKED.",
     "B03-PRE-B04-E2-TR": "The E-2 / TR predecessor bridge record (ruling 5.1) and the TR-08 change record: governance/B03-PRE-B04-E2-TR.json is present with HW1 (065) and HW2 (066) integrated after independent non-author review, exact-head CI (b01.yml run 48680500804 on 6823e39, PR 57, merge 68f0824; run 48690976456 on a5ca4b8, PR 58, merge 565850d; both success) and pure merge; the qualified domain (stock / food-safety and accounting) review has not happened (no such reviewer is available in this lane), so the record is not complete. Qualified domain review is R1 / OA; synthetic role review now, labelled NOT QUALIFIED (ruling section 3 E-4). Not an admission blocker under the MC04 final ruling section 3 (TR / E-2 completion is writer-local: C029#B04-part, TR-A..TR-D; qualified domain review is OA-R1, E-4).",
-    "B03_EXIT_RECEIPT": "MET: merged by PR #60 at fc89fb402e3c29bf7a1b465326ca24bcc6611b3d (tree 4a797a4012530186cff349498a8190d13e540c1d; pure merge of the reviewed head, exact-head CI read by the Lead): governance/B03.json#package_gate.exit_receipt (LEGACY_SCOPED_TECHNICAL_EXIT, acknowledged in package_gate.admission.predecessor_transition); this record is on that merged predecessor (ruling section 4 steps 1-2). Superseded wording (kept): A1: the B03 exit receipt, written only after the combined MC04 verification and the exit merge (governance/B03.json#package_gate.exit.open_exit_blockers).",
-    "INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI": "Independent non-author review and exact-head CI success of this record at its final head (recorded in the admission receipt). Ruling section 4(4) conditions, all at the final head: package_gate admission B04 A1-A7 PASS; exit B02 and exit B03 (legacy gates) PASS; the strict PG17 receipt of the full suite validated in exact-head CI; every mandatory reviewer finding fixed; exact-head CI success of the final reviewed head; tree equality of the reviewed head and the merge; pure merge. No hidden unfulfilled condition.",
+    "B03_EXIT_RECEIPT": "MET: merged by PR #60 at fc89fb402e3c29bf7a1b465326ca24bcc6611b3d (tree 4a797a4012530186cff349498a8190d13e540c1d; pure merge: parents 565850d628c1948a4f2056575c8f5cab0e181e8c and the reviewed head 82620fbdf758da47c468f2385f760f6b6fb1711c, same tree; exact-head CI b01.yml run 48837586649 job 150168438996 success on that head, read by the Lead; independent review rounds wf_a264af3e-309 and wf_dd74e170-b97): governance/B03.json#package_gate.exit_receipt (LEGACY_SCOPED_TECHNICAL_EXIT, acknowledged in package_gate.admission.predecessor_transition); this record is on that merged predecessor (ruling section 4 steps 1-2). Superseded wording (kept): A1: the B03 exit receipt, written only after the combined MC04 verification and the exit merge (governance/B03.json#package_gate.exit.open_exit_blockers).",
+    "INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI": "NOT MET in this record (it is met only by the admission receipt, after the final-head review and CI). Independent non-author review and exact-head CI success of this record at its final head (recorded in the admission receipt). Ruling section 4(4) conditions, all at the final head: package_gate admission B04 A1-A7 PASS; exit B02 and exit B03 (legacy gates) PASS; the strict PG17 receipt of the full suite validated in exact-head CI; every mandatory reviewer finding fixed; exact-head CI success of the final reviewed head; tree equality of the reviewed head and the merge; pure merge. No hidden unfulfilled condition.",
     "MC04_COMBINED_VERIFICATION": "MET: MC04 final ruling 2026-12-11 (https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view), section 4: B04 conditional admission AUTHORIZED, LEAD-CLOSES; B03/B02 synthetic-complete exit NOT YET VERIFIED; TR-01..08 NOT PASS. Superseded wording (kept): The one combined MC04 final verification of the B03 exit, the TR / E-2 delta and this admission (ruling section 0).",
     "E1C_RD-082": "E1C / RD-082 is a separate hold (ruling 5.5), not a prerequisite of this admission and not opened by it.",
     "G-PAID": "Paid platform invoice / subscription branches and G-PAID remain HELD (ruling section 4 additional carry conditions)."
@@ -3821,6 +3825,7 @@
           "OA-R5",
           "OA-R7"
         ],
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
         "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
         "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
         "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
@@ -3908,6 +3913,7 @@
           "OA-R5",
           "OA-R7"
         ],
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
         "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
         "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
         "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
@@ -4018,6 +4024,7 @@
           "OA-R5",
           "OA-R7"
         ],
+        "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
         "denied_versions": "the held version above and every 0.35r-held-* / 07E35R DENY_NO_BUILD version stays denied; no existing forbidden route or grant until the qualified successor",
         "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6",
         "note": "Successor plan appended (ruling section 6); state, reason and re_entry above stay as history: the held version is never registered SUPPORTED, the successor is a new version."
@@ -4134,7 +4141,7 @@
     "Q-4": "ACCEPT: of the 16 readiness rows (ruling A3 rows 01-16) 12 required edges keep NOT NULL with storage CHECK (false), no FK, and 4 nullable edges are NULL-only; the 15 further gate edges (8 required, 7 optional) follow A3's default (hold required, close optional NULL-only): 20 HELD and 11 CLOSED_OPTIONAL_LINK in all.",
     "A2": "22 earlier parents exist (gate A2: 0 not created; reconciled against the pinned extract, listed in earlier_parents). The 17 readiness parents plus the B03 support tables. mdm.item / mdm.party / mdm.unit real same-tenant FKs; variant_id NULL-only (C032); units only under the live synthetic marker; T273 / T412 / T457 guards stay until each owner + effect basis (K-3 from 058, 055 FE-051..066)."
   },
-  "mandatory_controls_note": "All six controls ON. No product file declares a schedule (A7 checks scheduled_files at every head), so authorized_schedules is empty. No real root, IMG, hosted / deploy / production, real data, real money or credentials. MC04 final ruling 2026-12-11 section 4 A7: schedules OFF; DEMO marker and scoped preview rule in demo_and_preview.",
+  "mandatory_controls_note": "All six controls ON. No product file declares a schedule (A7 checks scheduled_files at every head), so authorized_schedules is empty. No production, real root, IMG, real data, real money or credentials; hosted Protected DEV preview updates only under ruling section 9 (demo_and_preview.preview), which supersedes the earlier blanket no-hosted limitation solely for those updates. MC04 final ruling 2026-12-11 section 4 A7: schedules OFF; DEMO marker and scoped preview rule in demo_and_preview. Superseded wording (kept): All six controls ON. No product file declares a schedule (A7 checks scheduled_files at every head), so authorized_schedules is empty. No real root, IMG, hosted / deploy / production, real data, real money or credentials. MC04 final ruling 2026-12-11 section 4 A7: schedules OFF; DEMO marker and scoped preview rule in demo_and_preview.",
   "synthetic_completion_plan": {
     "basis": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6-7",
     "rule": "CR-OWNER-SYNTHETIC-COMPLETE-20261211: every command BUILD-NOW; real dependencies only at the single Operational Activation gate OA (OA-R1..R7). States are plans until actual proof.",
@@ -4310,7 +4317,7 @@
       "CloseRecall": {
         "slice": "S6",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 linked deliveries / returns where needed (ruling section 6 S6)",
+        "synthetic_positive": "PLANNED (no PASS from a plan): the S6 versioned synthetic successor (held_contract_plan.CloseRecall@0.24r-held-direct.successor) with a real DEMO positive through the system's own command at the B04 S6 exit; only the B05-linked delivery / return branch waits for B05 (ruling section 6 S6)",
         "ui": "UI-B04-S6",
         "oa_subchecks": [
           "OA-R1",
@@ -4319,9 +4326,11 @@
           "OA-R7"
         ],
         "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
-        "later_parent": "B05 linked deliveries / returns where needed (ruling section 6 S6)",
+        "held_successor": "CloseRecall@0.24r-held-direct",
+        "linked_later_part": "B05 linked deliveries / returns where needed (ruling section 6 S6)",
         "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)",
-        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 linked deliveries / returns where needed (ruling section 6 S6))"
+        "b04_exit_deliverable": "B04 S6 delivers storage, the screen, the interface and the versioned synthetic successor with its real DEMO positive (recall closure only when every required synthetic disposition is reviewed); only the B05-linked delivery / return branch is shown disabled with its re-entry reason and refused (tested) until B05 (ruling section 6 S6)",
+        "superseded_wording_kept": "review round 2 (ruling section 6 S6: the S6 exact reviewed synthetic successor; B05 only for linked deliveries / returns): synthetic_positive: PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 linked deliveries / returns where needed (ruling section 6 S6); later_parent: B05 linked deliveries / returns where needed (ruling section 6 S6); b04_exit_deliverable: B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 linked deliveries / returns where needed (ruling section 6 S6))"
       },
       "CloseRestrictedFund": {
         "slice": "S11",
@@ -4386,7 +4395,7 @@
       "ExtendRecallScope": {
         "slice": "S6",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 linked deliveries / returns where needed (ruling section 6 S6)",
+        "synthetic_positive": "PLANNED (no PASS from a plan): the S6 versioned synthetic successor (held_contract_plan.ExtendRecallScope@0.24r-held-direct.successor) with a real DEMO positive through the system's own command at the B04 S6 exit; only the B05-linked delivery / return branch waits for B05 (ruling section 6 S6)",
         "ui": "UI-B04-S6",
         "oa_subchecks": [
           "OA-R1",
@@ -4395,9 +4404,11 @@
           "OA-R7"
         ],
         "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
-        "later_parent": "B05 linked deliveries / returns where needed (ruling section 6 S6)",
+        "held_successor": "ExtendRecallScope@0.24r-held-direct",
+        "linked_later_part": "B05 linked deliveries / returns where needed (ruling section 6 S6)",
         "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)",
-        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 linked deliveries / returns where needed (ruling section 6 S6))"
+        "b04_exit_deliverable": "B04 S6 delivers storage, the screen, the interface and the versioned synthetic successor with its real DEMO positive (recall scope extension with provenance); only the B05-linked delivery / return branch is shown disabled with its re-entry reason and refused (tested) until B05 (ruling section 6 S6)",
+        "superseded_wording_kept": "review round 2 (ruling section 6 S6: the S6 exact reviewed synthetic successor; B05 only for linked deliveries / returns): synthetic_positive: PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 linked deliveries / returns where needed (ruling section 6 S6); later_parent: B05 linked deliveries / returns where needed (ruling section 6 S6); b04_exit_deliverable: B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 linked deliveries / returns where needed (ruling section 6 S6))"
       },
       "GenerateConsolidatedClose": {
         "slice": "S12",
@@ -4422,7 +4433,8 @@
           "OA-R4",
           "OA-R5"
         ],
-        "due_trigger": "after S8 verified synthetic tender and S1 posting"
+        "due_trigger": "after the C299 typed synthetic bank statement evidence pair at its first own consumer (E-3) and S1 posting (ruling section 6 S9)",
+        "due_trigger_superseded_wording_kept": "review round 2: after S8 verified synthetic tender and S1 posting"
       },
       "IssueStock": {
         "slice": "S5",
@@ -4444,7 +4456,8 @@
           "OA-R3",
           "OA-R5"
         ],
-        "due_trigger": "after the S1 posting routes are merged"
+        "due_trigger": "after S1 posting and the typed C299 cash custody evidence pair at its first own consumer (E-3); custody on actual synthetic tenders only, immutable count / handover, no unexplained adjustment (ruling section 6 S8)",
+        "due_trigger_superseded_wording_kept": "review round 2: after the S1 posting routes are merged"
       },
       "MatchBankStatement": {
         "slice": "S9",
@@ -4456,7 +4469,8 @@
           "OA-R4",
           "OA-R5"
         ],
-        "due_trigger": "after S8 verified synthetic tender and S1 posting"
+        "due_trigger": "after ImportBankStatement (typed synthetic statement), the S8 verified synthetic tender and S1 posting (ruling section 6 S9)",
+        "due_trigger_superseded_wording_kept": "review round 2: after S8 verified synthetic tender and S1 posting"
       },
       "MatchIntercompany": {
         "slice": "S12",
@@ -4729,7 +4743,8 @@
           "OA-R3",
           "OA-R5"
         ],
-        "due_trigger": "after the S1 posting routes are merged"
+        "due_trigger": "after S1 posting and the typed C299 cash custody evidence pair at its first own consumer (E-3); custody on actual synthetic tenders only, immutable count / handover, no unexplained adjustment (ruling section 6 S8)",
+        "due_trigger_superseded_wording_kept": "review round 2: after the S1 posting routes are merged"
       },
       "RecordCashTender": {
         "slice": "S8",
@@ -4825,7 +4840,7 @@
       "RecordRecallDisposition": {
         "slice": "S6",
         "classification": "BUILD-NOW",
-        "synthetic_positive": "PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 linked deliveries / returns where needed (ruling section 6 S6)",
+        "synthetic_positive": "PLANNED (no PASS from a plan): the S6 versioned synthetic successor (held_contract_plan.RecordRecallDisposition@0.24r-held-direct.successor) with a real DEMO positive through the system's own command at the B04 S6 exit; only the B05-linked delivery / return branch waits for B05 (ruling section 6 S6)",
         "ui": "UI-B04-S6",
         "oa_subchecks": [
           "OA-R1",
@@ -4834,9 +4849,11 @@
           "OA-R7"
         ],
         "tr_gate": "Writer-local C029: TR proof (TR-A..TR-D) for the affected lot / expiry / tracking path before the writer is active, even in DEMO; unknown tracking is not untracked",
-        "later_parent": "B05 linked deliveries / returns where needed (ruling section 6 S6)",
+        "held_successor": "RecordRecallDisposition@0.24r-held-direct",
+        "linked_later_part": "B05 linked deliveries / returns where needed (ruling section 6 S6)",
         "due_trigger": "after the writer-local TR proof for the affected path (C029#B04-part)",
-        "b04_exit_deliverable": "B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 linked deliveries / returns where needed (ruling section 6 S6))"
+        "b04_exit_deliverable": "B04 S6 delivers storage, the screen, the interface and the versioned synthetic successor with its real DEMO positive (recall disposition, B05 linked deliveries / returns where needed); only the B05-linked delivery / return branch is shown disabled with its re-entry reason and refused (tested) until B05 (ruling section 6 S6)",
+        "superseded_wording_kept": "review round 2 (ruling section 6 S6: the S6 exact reviewed synthetic successor; B05 only for linked deliveries / returns): synthetic_positive: PLANNED (no PASS from a plan): B04 storage / UI / interface and a tested refusal now; the real DEMO positive through the system's own command at the re-entry of B05 linked deliveries / returns where needed (ruling section 6 S6); later_parent: B05 linked deliveries / returns where needed (ruling section 6 S6); b04_exit_deliverable: B04 delivers storage, the screen with the action shown disabled with its re-entry reason, the interface and a tested refusal; the native positive comes at the later owner (B05 linked deliveries / returns where needed (ruling section 6 S6))"
       },
       "RecordReceiptEvidence": {
         "slice": "S7",
@@ -4920,7 +4937,8 @@
           "OA-R5",
           "OA-R7"
         ],
-        "due_trigger": "after the S1 posting routes are merged"
+        "due_trigger": "after S1 posting and the typed C299 bank instrument evidence pair at its first own consumer (E-3; ruling section 6 S11)",
+        "due_trigger_superseded_wording_kept": "review round 2: after the S1 posting routes are merged"
       },
       "RegisterNonInvoiceSupplierCreditBasis": {
         "slice": "S7",
@@ -5046,7 +5064,8 @@
           "OA-R3",
           "OA-R5"
         ],
-        "due_trigger": "after the S1 posting routes are merged"
+        "due_trigger": "after S1 posting and the typed C299 cash custody evidence pair at its first own consumer (E-3); custody on actual synthetic tenders only, immutable count / handover, no unexplained adjustment (ruling section 6 S8)",
+        "due_trigger_superseded_wording_kept": "review round 2: after the S1 posting routes are merged"
       },
       "ReturnSupplierGoods": {
         "slice": "S7",
@@ -5060,7 +5079,8 @@
           "OA-R5"
         ],
         "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
-        "due_trigger": "after S1 posting; the typed evidence pairs (C299) for evidence writers"
+        "due_trigger": "after S4 storage and a native S7 goods receipt of the returned stock, and S1 posting; no fake stock (ruling section 6 S4 / S7)",
+        "due_trigger_superseded_wording_kept": "review round 2: after S1 posting; the typed evidence pairs (C299) for evidence writers"
       },
       "ReverseJournal": {
         "slice": "S1",
@@ -5173,7 +5193,24 @@
     },
     "held_contract_successors": "held_contract_plan (13): versioned synthetic successors with independent review per ruling section 6; DENY_NO_BUILD versions stay denied; per contract: held_contract_plan.<key>.successor",
     "ui_rule": "Each slice UI merged before the slice is declared synthetic ready (ruling section 7); three languages, 320-411 px, no client bypass",
-    "oa_none_meaning": "none: no REAL-ONLY dependency (no OA subcheck)"
+    "oa_none_meaning": "none: no REAL-ONLY dependency (no OA subcheck)",
+    "extra_native_support": {
+      "ApproveOpening": {
+        "source": "C22 ApproveOpening (B03 064 refuses OPENING_POSTING_HELD; carried_records.C035#B04-part; B03 obligation E3-19): ruling section 6 S12 native opening posting and section 7 UI-B04-S12 opening posting; not one of the 79 command refs (extra native support row)",
+        "slice": "S12",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S12",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: explicitly eligible untracked source only (every lot_id NULL); a lot / expiry / tracking-dependent path, or an item whose tracking is unknown, is refused until the TR proof (TR-A..TR-D) for that path; unknown tracking is not untracked",
+        "due_trigger": "after the C21 exact typed staging and source (E3-19); one atomic native movement + journal + receipt on the original lot / open-item / cost / cash basis; no second PostOpeningBatch (ruling section 6 S12)"
+      }
+    }
   },
   "demo_and_preview": {
     "demo_marker": {
@@ -5185,8 +5222,10 @@
       "outbound_allowed": false,
       "operational_activation": false,
       "default": "DENY",
-      "binding": "server-only environment identity bound to the existing Protected DEV project / Worker and the live database marker, verified at the transaction boundary",
-      "fail_closed": "missing, mismatched, expired or revoked marker, untrusted instance or restore, production host / database, stale deployment epoch: refused; hosted synthetic writes refused until the marker exists",
+      "binding": "server-only environment identity bound to the existing Protected DEV project / Worker and a database environment fingerprint (project / environment identifier, immutable DB instance / installation ID, reviewed deployment commit, epoch), signed / attested by the existing trusted reviewed workflow, no new real root trust; a private immutable definer-only environment registry, not an ordinary tenant setting; the runtime verifies the matching live database marker and the expected project identity at the transaction boundary",
+      "ci_marker": "a separate local isolated CI test marker; private fixture helpers stay in isolated CI only",
+      "k3_compatibility": "the existing 061 marker stays compatible only through a reviewed K3 handover; no fixture helper publicly exposed",
+      "fail_closed": "missing, mismatched, expired or revoked marker, untrusted instance or restore, production host / database, stale deployment epoch: refused; while no safe existing attestation exists, hosted synthetic writes are refused (local work continues; no new real secret or root is requested)",
       "not_proof": "browser header, query, localStorage, domain suffix, client role, copied database value or an environment variable alone",
       "not_a_bypass": "not a blanket permission or auth bypass: IAM, tenant ACTIVE, current grant, independent approval, native writer, K1 / K5 and scope rules still apply",
       "production_rejects": "production rejects synthetic identity, data and marker at schema / API / runtime; DEMO data is never promoted"
@@ -5200,15 +5239,19 @@
       "access": "existing Access protection only; no new domain, route or Access policy",
       "commits": "canonical commits with exact-head CI success and independent review, deployed through the existing reviewed workflows with existing secrets",
       "migrations": "atomic migration batches with readback, Worker deploy right after",
-      "data": "DEMO / synthetic only, through the system's own commands, synthetic users @core10-demo.test",
-      "readback_and_rollback": "per-update Lead readback (ruling section 9), smoke check, rollback of the Worker on failure, Drive checkpoint",
+      "data": "DEMO / synthetic only, through the system's own authorized synthetic commands and audited synthetic genesis (no raw SQL insert or seed into hosted business tables, no real data import); synthetic users @core10-demo.test are non-deliverable role identities: a verified immutable synthetic subject flag + tenant scope + server marker is required, not the suffix alone; the Owner preview identity may view permitted DEMO context, and is not a synthetic qualified approver or real-data actor",
+      "readback_and_rollback": "per-update Lead readback (ruling section 9): before, pin the canonical full SHA / tree, the reviewed CI run / job / strict receipt, the target project / Worker, the migration range, the prior schema / census, the backup / rollback plan and the prior deployment; apply only the reviewed atomic batch; keep the old version available, quiesce writes on a schema incompatibility, no destructive rollback or data loss; on failure stop, disable the affected route and restore the prior compatible Worker / schema through tested rollback or forward repair preserving receipts; after, re-read the applied versions, schema / ACL / RLS / FK / census / marker identity and synthetic command receipts, the Worker version, bundle hash, deployment ID, previews_enabled=false, credential-free main routes redirect / deny, version preview 404; smoke check in three languages; one Drive checkpoint",
       "new_resources": "none: no new project, resource, upgrade, credential or external right"
     },
     "absent": "production, real data, real money, credentials, real root, IMG, schedules, external providers, paid services, new resources / upgrades",
     "superseded_wording_kept": {
       "demo_marker": "DEMO-ENV-r1 (ruling section 8): server-only marker bound to the existing Protected DEV project / Worker; hosted synthetic writes refused until it exists",
       "preview": "Owner standing approval (ruling section 9): existing Supabase project and Worker core10-erp-dev-owner-preview only, canonical exact-head-CI commits, atomic migration batches with readback, previews_enabled false, DEMO data via the system's own commands by synthetic @core10-demo.test users",
-      "absent": "production, real data, real money, credentials, real root, IMG, schedules, external providers"
+      "absent": "production, real data, real money, credentials, real root, IMG, schedules, external providers",
+      "binding": "server-only environment identity bound to the existing Protected DEV project / Worker and the live database marker, verified at the transaction boundary",
+      "fail_closed": "missing, mismatched, expired or revoked marker, untrusted instance or restore, production host / database, stale deployment epoch: refused; hosted synthetic writes refused until the marker exists",
+      "data": "DEMO / synthetic only, through the system's own commands, synthetic users @core10-demo.test",
+      "readback_and_rollback": "per-update Lead readback (ruling section 9), smoke check, rollback of the Worker on failure, Drive checkpoint"
     }
   }
 }
