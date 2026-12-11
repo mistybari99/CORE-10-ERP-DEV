@@ -1,7 +1,7 @@
 {
   "package_id": "B03",
   "status": "EXITED_LEGACY_SCOPED_TECHNICAL",
-  "note": "B03 ADMITTED for synthetic package work only (MC04 ruling 1yIAjyfw; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f, standing instruction item 4: package gate PASS + exact-head CI success + MC04 verification). Admission receipt below. Admission builds nothing and lifts no hold: slices 058-064 start one PR at a time, only after MC04 verifies the Protected DEV release (Owner release-first sequence), each with failing test first, independent review, exact-head CI and a pure merge. Test plans (exit_gate_plan, dod_plan, command_tests) are planned suites, not PASS outcomes. CLOSED_OPTIONAL_LINK is not a gate state: it is recorded as CLOSED with the ruling words kept in the evidence text. Previous note: Admission record; B03 stays NOT_ADMITTED until this record passes the package gate A1-A7 at the exact head, is independently reviewed, has exact-head CI success and is merged by a pure merge; the admission receipt (status, merge commit, CI) is recorded after the merge. A6 holds the exact MC04 verification object (ruling 1yIAjyfw section 1). Test plans (exit_gate_plan, dod_plan, command_tests) are planned suites, not PASS outcomes; the named B03 test files do not exist yet; positives are planned only for admitted branches, held branches carry required refusal tests and conditional future positives. CLOSED_OPTIONAL_LINK is not a gate state: it is recorded as CLOSED with the ruling words kept in the evidence text.",
+  "note": "B03 ADMITTED for synthetic package work only (MC04 ruling 1yIAjyfw; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f, standing instruction item 4: package gate PASS + exact-head CI success + MC04 verification). Admission receipt below. Admission builds nothing and lifts no hold: slices 058-064 start one PR at a time, only after MC04 verifies the Protected DEV release (Owner release-first sequence), each with failing test first, independent review, exact-head CI and a pure merge. Test plans (exit_gate_plan, dod_plan, command_tests) are planned suites, not PASS outcomes. CLOSED_OPTIONAL_LINK is not a gate state: it is recorded as CLOSED with the ruling words kept in the evidence text. Previous note: Admission record; B03 stays NOT_ADMITTED until this record passes the package gate A1-A7 at the exact head, is independently reviewed, has exact-head CI success and is merged by a pure merge; the admission receipt (status, merge commit, CI) is recorded after the merge. A6 holds the exact MC04 verification object (ruling 1yIAjyfw section 1). Test plans (exit_gate_plan, dod_plan, command_tests) are planned suites, not PASS outcomes; the named B03 test files do not exist yet; positives are planned only for admitted branches, held branches carry required refusal tests and conditional future positives. CLOSED_OPTIONAL_LINK is not a gate state: it is recorded as CLOSED with the ruling words kept in the evidence text. Successor 2026-12-11: EXITED_LEGACY_SCOPED_TECHNICAL (package_gate.exit_receipt); the ADMITTED text above is history.",
   "basis": {
     "mc04_ruling": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view",
     "mc04_ruling_parts": "Part A sections A3-A5 and Part C (C1 86 forward edges, C2 A1-A7) of CORE10 MC04 B02 exit verification / B03 admission pre-ruling, 2026-12-08 16:08 Asia/Dhaka",
@@ -3218,9 +3218,11 @@
           "re_entry": "At the next edit-capable governance checkpoint append exact v2 0013 / 0014, 0015 and the standing decision with supersessions and source links to the existing 03/04/05 records, then read back; CLOSED only with the actual append (ruling item 23). Missing source authority holds the consumer; not an Owner question."
         },
         "mc04_admission_verification_2026_12_09.prior_text.C020": {
-          "state": "DEFERRED_WITH_REASON",
-          "reason": "The Space status pointer is still stale (not updated since the B03 admission; the Drive connector cannot edit the canonical pointer).",
-          "re_entry": "After the exit checkpoint, update the existing canonical pointer / status once with a unique event ID and the actual commits, CI and Drive receipt, then read back; CLOSED only when verified fresh (ruling item 24). No second source of truth, no schedule."
+          "state": "CLOSED",
+          "evidence": [
+            "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#8: C020 correct CLOSED / readback verified for the Dec 10 release / 058 status (prior MC04 record: Space CR-RECORD-HUB-20261203-01 sequence 35, block ids 56f1ccce-4682-4d38-a6d1-e1ae476af887 and 254d1a9f-bfc4-4acb-b9ca-7f2308510c84); a later status refresh is a new update, not a reopening",
+            "superseded (kept): DEFERRED_WITH_REASON; reason: The Space status pointer is still stale (not updated since the B03 admission; the Drive connector cannot edit the canonical pointer).; re_entry: After the exit checkpoint, update the existing canonical pointer / status once with a unique event ID and the actual commits, CI and Drive receipt, then read back; CLOSED only when verified fresh (ruling item 24). No second source of truth, no schedule."
+          ]
         },
         "note": {
           "state": "CLOSED",
@@ -3841,7 +3843,8 @@
             "evidence": [
               "tests/b03-s4-postgres.mjs#O-06"
             ],
-            "re_entry": "PublishBoundedException"
+            "re_entry": "PublishBoundedException",
+            "residual_note": "Residual (MC04 final ruling section 2): no bounded-exception family yet; obligations DEF-B02-07 and C017-BOUNDED-EXCEPTION (exit_receipt.predecessor_bridge)."
           },
           "17": {
             "outcome": "PROVEN_SCOPED: producer guards, CHECK (false), append-only, NULL-only links",
@@ -3935,7 +3938,8 @@
         "C012 Decision Book append and C020 Space status: DEFERRED_WITH_REASON (Drive edit right missing); see held_reentry.",
         "Source acceptance refs come from master/engineering/02_SOURCE_ACCEPTANCE_PACKAGE_ROUTING.csv (sha256 54c7b7df..., same cp0022 master folder; this CSV is not among the gate's pinned sources) and the pinned 04 DAG (7577c99d...): 64 B03 refs, all mapped to a command.",
         "Review round 2 (final, independent) MUST-1: the ruling section 1 scoped proofs fall due at this exit (their carried triggers are \"each package\", \"each affected exit\", \"each package exit\"); they are listed in open_exit_blockers and the exit stays BLOCKED until they are delivered with their own review and exact-head CI. The round 2 fixes in this record are not reviewed a third time (two-round cap).",
-        "WF-IMPORT, WF-OFFLINE, WF-PAPER (owner B03) and WF-SETUP (B02/B03) are HELD or DEFERRED_WITH_REASON with B03 as their last owning package; the holds (C21 / C22, C82, C049) are put to MC04 for explicit acknowledgement in the combined final verification."
+        "WF-IMPORT, WF-OFFLINE, WF-PAPER (owner B03) and WF-SETUP (B02/B03) are HELD or DEFERRED_WITH_REASON with B03 as their last owning package; the holds (C21 / C22, C82, C049) are put to MC04 for explicit acknowledgement in the combined final verification.",
+        "MC04 final ruling 2026-12-11 (https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view) successor: the carried MC04 questions are answered (section 3 Q-D: 058 RULE_DEFINITION / APPROVAL intents ACCEPT, 059 K-1 SUPPORTED / K-5 MANDATORY ACCEPT, 060 C/168 ACCEPT-MODIFIED with BUILD-NOW S2-C168, 063 D-36 / D-37 ACCEPT-MODIFIED with BUILD-NOW work); WF-IMPORT / WF-OFFLINE / WF-PAPER / WF-SETUP are acknowledged as BUILD-NOW components (Q-C); C020 CLOSED (section 8); C012 stays DEFERRED_WITH_REASON as BUILD-NOW governance. Every remaining hold is classified in held_reentry_classification_2026_12_11. The entries above are kept as history."
       ],
       "carried_at_exit_notes": {
         "C029": "Its \"before B03 item writer\" point was reached by 062 RegisterItem under the MC04 C029 ruling of 2026-12-08: base writer allowed, tracking UNKNOWN, no tracking-dependent write (062 header D-47; tests/b03-s3b-postgres.mjs#I-02). The record stays HELD; TR-01..TR-08 before B04 admission (ruling 5.4).",
@@ -5966,7 +5970,7 @@
           }
         },
         "C009_C016_C018": {
-          "method": "C009: the 25 rows of 12_DEFINITION_OF_DONE_REGISTER.csv joined with package_gate.exit.outcome_matrix.dod (state PASS = PROVEN / PROVEN_SCOPED with a named test and registered receipt key, or, for the documentation clause 23 only, named governance sections whose presence tests/test_b03_exit_record.py checks; PENDING / HELD / BLOCKED as written there; no N/A claimed). C016: the B03 denominator counted three ways (04 DAG, routing CSV, 06 rows) and compared set by set. C018: the owner-readable Bengali exit packet on Drive, written by the Lead.",
+          "method": "C009: the 25 rows of 12_DEFINITION_OF_DONE_REGISTER.csv joined with package_gate.exit.outcome_matrix.dod (state PASS = PROVEN / PROVEN_SCOPED with a named test and registered receipt key, or, for the documentation clause 23 only, named governance sections whose presence tests/test_b03_exit_record.py checks; PENDING / HELD / BLOCKED as written there; no N/A claimed). C016: the B03 denominator counted three ways (04 DAG, routing CSV, 06 rows) and compared set by set. C018: the owner-readable Bengali exit packet on Drive, written by the Lead. Successor 2026-12-11: OPEN_BUILD_NOW marks a clause accepted for the legacy scoped technical exit but not met for the current-policy final exit (DoD 24).",
           "sources": [
             {
               "file": "master/engineering/12_DEFINITION_OF_DONE_REGISTER.csv",
@@ -6230,7 +6234,8 @@
                 "tests/b03-s4-postgres.mjs#O-06"
               ],
               "re_entry": "PublishBoundedException",
-              "source_status": "FUTURE_ACCEPTANCE_NOT_CERTIFIED"
+              "source_status": "FUTURE_ACCEPTANCE_NOT_CERTIFIED",
+              "residual_note": "Residual (MC04 final ruling section 2): no bounded-exception family yet; obligations DEF-B02-07 and C017-BOUNDED-EXCEPTION (exit_receipt.predecessor_bridge)."
             },
             {
               "dod_id": 17,
@@ -18102,7 +18107,7 @@
           "gate_only_note": "These FE rows do not name B03 as parent or child; they touch B03 only through their gate timing (\"before B03 admission\"), so they are listed here and not in rows."
         },
         "evidence_manifest": {
-          "method": "Each B03 suite file hashed at HEAD. Per-case PASS / NOT_RUN from the receipt section b03_slices_postgres (b03_<slice>_cases, b03_<slice>_not_run, b03_exit_restore) of one PG17 full-suite run of tests/postgres.py at eaeacf9, whose suite, harness and migration bytes equal this head (the shared harness tests/lib-b03.mjs and tests/postgres.py hashed in harness). Two checks hold that receipt (the second re-checks the key set, case maps, not_run lists and restore shape independently; it re-reads the pass and 0/0/0/0 values the first writes): (1) tests/postgres.py asserts while running that each suite returned pass, that every case is PASS or NOT_RUN, that every NOT_RUN names a re-entry, and the b03_exit restore (row counts equal, committed receipts / slots / bindings / consumption 0/0/0/0); (2) tools/b02_gates.py validates the receipt key b03_slices_postgres strictly and fail-closed (exact key set, every suite pass, the case maps pinned, NOT_RUN keys equal to the not_run lists with non-empty re-entries, restricted-restore shape, 0 unvalidated FKs, committed 0/0/0/0); the receipt of that run validates. Slice reviewed heads and exact-head CI runs from package_gate.exit.slices. The exit-head CI is PENDING (EXIT_HEAD_CI open; recorded in the exit receipt).",
+          "method": "Each B03 suite file hashed at HEAD. Per-case PASS / NOT_RUN from the receipt section b03_slices_postgres (b03_<slice>_cases, b03_<slice>_not_run, b03_exit_restore) of one PG17 full-suite run of tests/postgres.py at eaeacf9, whose suite, harness and migration bytes equal this head (the shared harness tests/lib-b03.mjs and tests/postgres.py hashed in harness). Two checks hold that receipt (the second re-checks the key set, case maps, not_run lists and restore shape independently; it re-reads the pass and 0/0/0/0 values the first writes): (1) tests/postgres.py asserts while running that each suite returned pass, that every case is PASS or NOT_RUN, that every NOT_RUN names a re-entry, and the b03_exit restore (row counts equal, committed receipts / slots / bindings / consumption 0/0/0/0); (2) tools/b02_gates.py validates the receipt key b03_slices_postgres strictly and fail-closed (exact key set, every suite pass, the case maps pinned, NOT_RUN keys equal to the not_run lists with non-empty re-entries, restricted-restore shape, 0 unvalidated FKs, committed 0/0/0/0); the receipt of that run validates. Slice reviewed heads and exact-head CI runs from package_gate.exit.slices. The exit-head CI is PENDING (EXIT_HEAD_CI open; recorded in the exit receipt). Successor 2026-12-11: the exit-head CI is recorded (run 48690976456, job 149665968900; exit_receipt.ci); the PENDING words above are history.",
           "sources": [
             {
               "file": "tests/postgres.py output (local full run)",
@@ -18580,12 +18585,200 @@
             "FAIL": 0,
             "restored_fk_census": "0/684",
             "committed_receipts_slots_bindings_consumption": "0/0/0/0",
-            "exit_head_ci": "PENDING"
+            "exit_head_ci": "RECORDED"
           }
         }
       },
       "pre_receipt_record": "B03 exit candidate record (Owner instruction 2026-12-11 step 1; governance only). Reconciled with the MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 1-2 (record MC04-COMBINED-B03EXIT-B04-20261211). PENDING the one combined MC04 final verification and PENDING on open_exit_blockers (exit-head CI and the combined MC04 verification); the ruling section 1 scoped proofs are delivered in scoped_proofs: status stays ADMITTED and package_exit is not set; the exit_receipt is written only after that verification and a pure merge. A structural gate PASS is not MC04 acceptance.",
-      "pre_receipt_status": "PENDING: the ruling section 1 scoped proofs are delivered (scoped_proofs); still open: EXIT_HEAD_CI and MC04_COMBINED_VERIFICATION (open_exit_blockers). A structural gate PASS is not an exit; no package_exit and no exit_receipt before the combined MC04 verification."
+      "pre_receipt_status": "PENDING: the ruling section 1 scoped proofs are delivered (scoped_proofs); still open: EXIT_HEAD_CI and MC04_COMBINED_VERIFICATION (open_exit_blockers). A structural gate PASS is not an exit; no package_exit and no exit_receipt before the combined MC04 verification.",
+      "held_reentry_classification_2026_12_11": {
+        "admission_blockers_not_detected_by_the_gate.1": {
+          "ruling_item": "E3-01",
+          "classification": "CLOSED_HISTORICAL_RECONCILIATION",
+          "note": "closed for historical reconciliation only, not the underlying feature (ruling section 5)"
+        },
+        "admission_blockers_not_detected_by_the_gate.4": {
+          "ruling_item": "E3-02",
+          "classification": "CLOSED_HISTORICAL_RECONCILIATION",
+          "note": "closed for historical reconciliation only, not the underlying feature (ruling section 5)"
+        },
+        "admission_blockers_not_detected_by_the_gate.5": {
+          "ruling_item": "E3-03",
+          "classification": "CLOSED_HISTORICAL_RECONCILIATION",
+          "note": "closed for historical reconciliation only, not the underlying feature (ruling section 5)"
+        },
+        "admission_blockers_not_detected_by_the_gate.6": {
+          "ruling_item": "E3-04",
+          "classification": "CLOSED_HISTORICAL_RECONCILIATION",
+          "note": "closed for historical reconciliation only, not the underlying feature (ruling section 5)"
+        },
+        "admission_receipt": {
+          "ruling_item": "E3-05",
+          "classification": "CLOSED_HISTORICAL_RECONCILIATION",
+          "note": "closed for historical reconciliation only, not the underlying feature (ruling section 5)"
+        },
+        "counts.carried_records.HELD": {
+          "ruling_item": "E3-06",
+          "classification": "CLOSED_HISTORICAL_RECONCILIATION",
+          "note": "closed for historical reconciliation only, not the underlying feature (ruling section 5)"
+        },
+        "counts.earlier_table_decisions.HELD": {
+          "ruling_item": "E3-07",
+          "classification": "CLOSED_HISTORICAL_RECONCILIATION",
+          "note": "closed for historical reconciliation only, not the underlying feature (ruling section 5)"
+        },
+        "counts.forward_fk_dispositions.HELD": {
+          "ruling_item": "E3-08",
+          "classification": "CLOSED_HISTORICAL_RECONCILIATION",
+          "note": "closed for historical reconciliation only, not the underlying feature (ruling section 5)"
+        },
+        "held_contract:PrepareLegacyIdentitySourceManifest@0.26r-held-legacy-manifest": {
+          "ruling_item": "E3-09",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-09",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "held_contract:RegisterEvidenceArtifact@0.24r-evidence-pair-design": {
+          "ruling_item": "E3-10",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-10",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "held_contract:RegisterIdentityCrosswalk@0.26r-held-crosswalk": {
+          "ruling_item": "E3-11",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-11",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "mc04_admission_verification_2026_12_09": {
+          "ruling_item": "E3-12",
+          "classification": "CLOSED_HISTORICAL_RECONCILIATION",
+          "note": "closed for historical reconciliation only, not the underlying feature (ruling section 5)"
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C001": {
+          "ruling_item": "E3-13",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-13",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C002": {
+          "ruling_item": "E3-14",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-14",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C006": {
+          "ruling_item": "E3-15",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-15",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C031": {
+          "ruling_item": "E3-16",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-16",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C032": {
+          "ruling_item": "E3-17",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-17",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C034": {
+          "ruling_item": "E3-18",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-18",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C035": {
+          "ruling_item": "E3-19",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-19",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C036": {
+          "ruling_item": "E3-20",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-20",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "mc04_admission_verification_2026_12_09.lane_c_verification.C049": {
+          "ruling_item": "E3-21",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-21",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "mc04_admission_verification_2026_12_09.c017_coverage_closure": {
+          "ruling_item": "E3-22",
+          "classification": "CLOSED_HISTORICAL_RECONCILIATION",
+          "note": "closed for historical reconciliation only, not the underlying feature (ruling section 5)"
+        },
+        "mc04_admission_verification_2026_12_09.prior_text.C012": {
+          "ruling_item": "E3-23",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-23",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "mc04_admission_verification_2026_12_09.prior_text.C020": {
+          "ruling_item": "E3-24",
+          "classification": "CLOSED",
+          "note": "ruling section 8; held_reentry record superseded with its old text kept"
+        },
+        "note": {
+          "ruling_item": "E3-25",
+          "classification": "CLOSED_HISTORICAL_RECONCILIATION",
+          "note": "closed for historical reconciliation only, not the underlying feature (ruling section 5)"
+        },
+        "e2_family_delta_hw1.held.0:HW1.formula_ref": {
+          "ruling_item": "E3-26",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-26",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "e2_family_delta_hw1.held.1:HW1.TRADE_SCAN_SCHEME": {
+          "ruling_item": "E3-27",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-27",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "e2_family_delta_hw1.held.2:HW1.TRADE_MEASUREMENT_METHOD": {
+          "ruling_item": "E3-28",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-28",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "e2_family_delta_hw1.held.3:HW1.UNIT_AND_ALIASES": {
+          "ruling_item": "E3-29",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-29",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "e2_family_delta_hw1.held.4:HW1.UNIT_ROLE_AND_PACKAGE": {
+          "ruling_item": "E3-30",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-30",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "e2_family_delta_hw1.held.5:HW1.VARIANT_BRANCH_HELD": {
+          "ruling_item": "E3-31",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-31",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "e2_family_delta_hw1.held.6:HW1.SUPERSESSION_HELD": {
+          "ruling_item": "E3-32",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-32",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        },
+        "tracking_prerequisites_hw2.held.0:HW2.formula_version_ref": {
+          "ruling_item": "E3-33",
+          "classification": "BUILD-NOW",
+          "obligation": "E3-33",
+          "note": "owner and due trigger in exit_receipt.predecessor_bridge; real portions only at OA"
+        }
+      }
     },
     "exit_receipt": {
       "commit": "565850d628c1948a4f2056575c8f5cab0e181e8c",
@@ -18601,7 +18794,7 @@
         "CR-OWNER-SYNTHETIC-COMPLETE-20261211",
         "MC04-FINAL-B03EXIT-B04-20261211"
       ],
-      "decision_basis": "Owner standing instruction 2026-12-08 item 4 (gate PASS + exact-head CI + MC04 verification), Owner instruction 2026-12-11 17:58 item 4a, and the MC04 final ruling 2026-12-11 sections 0 and 2 (B03 scoped technical exit ACCEPTED at 565850d; receipt authority to the Lead; no second routine MC04 verification for this bounded receipt)",
+      "decision_basis": "Owner standing instruction 2026-12-08 item 4 (gate PASS + exact-head CI + MC04 verification), the Owner's instruction document of 2026-12-11 17:58 (work order when the ruling arrives: first the B03 exit receipt), and the MC04 final ruling 2026-12-11 sections 0 and 2 (B03 scoped technical exit ACCEPTED at 565850d; receipt authority to the Lead; no second routine MC04 verification for this bounded receipt)",
       "mc04_final_verification": {
         "title": "CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11",
         "link": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
@@ -18659,7 +18852,17 @@
           "ci_run": 48664571059,
           "ci_job": 149574118709,
           "what": "B03 exit record",
-          "review": "Independent non-author review, round 1 (MUST 2 / SHOULD 7 / NIT 5, all addressed) and round 2 (final) APPROVE-WITH-FIXES; fixes e571cd2 and b5271a2 not reviewed a third time (two-round cap)"
+          "review": "Independent non-author review, round 1 (MUST 2 / SHOULD 7 / NIT 5, all addressed) and round 2 (final) APPROVE-WITH-FIXES; fixes e571cd2 and b5271a2 not reviewed a third time (two-round cap)",
+          "reviewers": {
+            "1": {
+              "agent_id": "a3426ef5f490ec5b6",
+              "verdict": "MUST 2 / SHOULD 7 / NIT 5, all addressed"
+            },
+            "2": {
+              "agent_id": "a19d5f631b402779f",
+              "verdict": "APPROVE-WITH-FIXES (final)"
+            }
+          }
         },
         {
           "pr": 56,
@@ -18669,7 +18872,17 @@
           "ci_run": 48671902157,
           "ci_job": 149599874938,
           "what": "B03 exit scoped proofs",
-          "review": "Independent non-author review, rounds 1 and 2 (final) APPROVE-WITH-FIXES, no MUST in round 2; round-2 fixes in ae01076 not reviewed a third time (two-round cap)"
+          "review": "Independent non-author review, rounds 1 and 2 (final) APPROVE-WITH-FIXES, no MUST in round 2; round-2 fixes in ae01076 not reviewed a third time (two-round cap)",
+          "reviewers": {
+            "1": {
+              "agent_id": "a98393efc1e6bce88",
+              "verdict": "APPROVE-WITH-FIXES"
+            },
+            "2": {
+              "agent_id": "a76b8bcde574fac4c",
+              "verdict": "APPROVE-WITH-FIXES, no MUST (final)"
+            }
+          }
         },
         {
           "pr": 57,
@@ -18679,7 +18892,17 @@
           "ci_run": 48680500804,
           "ci_job": 149629792364,
           "what": "HW1 065 E2 family delta",
-          "review": "Independent non-author review, round 1 APPROVE-WITH-FIXES and round 2 (final) APPROVE-WITH-FIXES, no MUST"
+          "review": "Independent non-author review, round 1 APPROVE-WITH-FIXES and round 2 (final) APPROVE-WITH-FIXES, no MUST; round-2 fixes 4294420, c8f0a63 and 6823e39 not reviewed a third time (two-round cap)",
+          "reviewers": {
+            "1": {
+              "agent_id": "a5da24dcdea1fc2ed",
+              "verdict": "APPROVE-WITH-FIXES"
+            },
+            "2": {
+              "agent_id": "a792fc610dd3a0a03",
+              "verdict": "APPROVE-WITH-FIXES, no MUST (final)"
+            }
+          }
         },
         {
           "pr": 58,
@@ -18689,10 +18912,20 @@
           "ci_run": 48690976456,
           "ci_job": 149665968900,
           "what": "HW2 066 tracking prerequisites",
-          "review": "Independent non-author review, round 1 and round 2 (final) APPROVE-WITH-FIXES, no MUST; record wording fixed in a5ca4b8. Qualified domain review: not provided, not claimed (R1, OA)"
+          "review": "Independent non-author review, round 1 and round 2 (final) APPROVE-WITH-FIXES, no MUST; record wording fixed in a5ca4b8. Qualified domain review: not provided, not claimed (R1, OA); a5ca4b8 (round-2 wording fixes) not reviewed a third time (two-round cap)",
+          "reviewers": {
+            "1": {
+              "agent_id": "ade44ffe8c658cd7a",
+              "verdict": "APPROVE-WITH-FIXES, no MUST"
+            },
+            "2": {
+              "agent_id": "a3a6eec88f4eb62db",
+              "verdict": "APPROVE-WITH-FIXES, no MUST (final)"
+            }
+          }
         }
       ],
-      "review_identity": "Reviews were independent non-author reviewer agents launched by the Lead session https://claude.ai/code/session_017ymuiVD2dJPQcZesCGGJPH with no authoring context; their agent ids are in that session transcript and are not reproduced here. No qualified domain review is claimed (R1, OA).",
+      "review_identity": "Each review round is an independent non-author agent launched by the Lead session https://claude.ai/code/session_017ymuiVD2dJPQcZesCGGJPH with no authoring context; agent ids per round in chain[].reviewers. Authoring agents, not reviewers: PR 56 fork a217ea3b806ef1cb6, PR 57 fixer a47aa47a00bcd80f7. No qualified domain review is claimed (R1, OA).",
       "gate_reports": {
         "exit B02": {
           "command": "python3 tools/package_gate.py exit B02",
@@ -18759,7 +18992,9 @@
             "ruling_section": "7",
             "owner": "Lead (screens from ui/workspace, one PR each)",
             "due": "Before the first catch-up screen merge",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "UI-B02-A",
@@ -18767,7 +19002,9 @@
             "ruling_section": "7",
             "owner": "Lead (B02 catch-up)",
             "due": "B02 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "UI-B02-B",
@@ -18775,7 +19012,9 @@
             "ruling_section": "7",
             "owner": "Lead (B02 catch-up)",
             "due": "B02 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "UI-B02-C",
@@ -18783,7 +19022,9 @@
             "ruling_section": "7",
             "owner": "Lead (B02 catch-up)",
             "due": "B02 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "UI-B03-1",
@@ -18791,7 +19032,9 @@
             "ruling_section": "7",
             "owner": "Lead (B03 catch-up)",
             "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "UI-B03-2",
@@ -18799,7 +19042,9 @@
             "ruling_section": "7",
             "owner": "Lead (B03 catch-up)",
             "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "UI-B03-3",
@@ -18807,7 +19052,9 @@
             "ruling_section": "7",
             "owner": "Lead (B03 catch-up)",
             "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "UI-B03-4",
@@ -18815,7 +19062,9 @@
             "ruling_section": "7",
             "owner": "Lead (B03 catch-up)",
             "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "UI-B03-5",
@@ -18823,7 +19072,9 @@
             "ruling_section": "7",
             "owner": "Lead (B03 catch-up)",
             "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "UI-B03-TR",
@@ -18831,7 +19082,9 @@
             "ruling_section": "7",
             "owner": "Lead (B03 catch-up)",
             "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "TR-A",
@@ -18839,7 +19092,9 @@
             "ruling_section": "3",
             "owner": "B03 catch-up / B04 predecessor-owned bridge",
             "due": "Before any lot / expiry / tracking-dependent writer is active, even in DEMO (B04 S4 / S6 affected paths); TR-01..TR-08 PASS_SYNTHETIC only after actual proof (section 3)",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "TR-B",
@@ -18847,7 +19102,9 @@
             "ruling_section": "3",
             "owner": "B03 catch-up / B04 predecessor-owned bridge",
             "due": "Before any lot / expiry / tracking-dependent writer is active, even in DEMO (B04 S4 / S6 affected paths); TR-01..TR-08 PASS_SYNTHETIC only after actual proof (section 3)",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "TR-C",
@@ -18855,7 +19112,9 @@
             "ruling_section": "3",
             "owner": "B03 catch-up / B04 predecessor-owned bridge",
             "due": "Before any lot / expiry / tracking-dependent writer is active, even in DEMO (B04 S4 / S6 affected paths); TR-01..TR-08 PASS_SYNTHETIC only after actual proof (section 3)",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "TR-D",
@@ -18863,7 +19122,9 @@
             "ruling_section": "3",
             "owner": "B03 catch-up / B04 predecessor-owned bridge (B04 storage admitted first if TR-D needs it)",
             "due": "Before any lot / expiry / tracking-dependent writer is active, even in DEMO (B04 S4 / S6 affected paths); TR-01..TR-08 PASS_SYNTHETIC only after actual proof (section 3)",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "Interface, synthetic contract and acceptance tests (B03 catch-up / B04 predecessor-owned bridge)",
+            "later_part": "B04-owned T207 storage and lot / expiry writers (B04 own exit evidence; B04 storage admitted first if needed)"
           },
           {
             "id": "E3-09",
@@ -18871,7 +19132,9 @@
             "ruling_section": "5",
             "owner": "B03 S5-Legacy; B09 recovery positive",
             "due": "Before the actual consumer (section 5)",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S5-Legacy foundation / manifest with native synthetic input",
+            "later_part": "B09 recovery positive before the actual consumer; real legacy data OA-R5"
           },
           {
             "id": "E3-10",
@@ -18879,7 +19142,9 @@
             "ruling_section": "5",
             "owner": "B03 S1-E1C / TR-A",
             "due": "At each pair's first own consumer (section 3 E-3, section 5)",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "Pairs whose first consumer is in B03 (rule definition, opening, consent, retirement)",
+            "later_part": "Pairs whose first consumer is later (count, FX, close, supplier, bank in B04 slices) at that consumer"
           },
           {
             "id": "E3-11",
@@ -18887,7 +19152,9 @@
             "ruling_section": "5",
             "owner": "B03 S5-Crosswalk; B06 HR / asset targets; B09 recovery",
             "due": "When each target parent exists (section 5)",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S5-Crosswalk with typed eligible existing native targets",
+            "later_part": "B06 HR / asset targets when their parents exist; B09 governed recovery"
           },
           {
             "id": "E3-13",
@@ -18895,7 +19162,9 @@
             "ruling_section": "3 Q-A, 5",
             "owner": "B03 S1 / S4",
             "due": "Before the first evidence-bearing capture, including DEMO; C82 before B05 offline",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S1 / S4 evidence capture / ACL / retention / receipt and replay boundary",
+            "later_part": "C82 replay before B05 offline; real evidence OA-R5, retention OA-R7"
           },
           {
             "id": "E3-14",
@@ -18903,7 +19172,9 @@
             "ruling_section": "5",
             "owner": "B03 S2; B05 RecordConsent; B06 HR",
             "due": "B05 earliest COM native single RecordConsent",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S2 contact / consent interface",
+            "later_part": "B05 RecordConsent; B06 HR usage"
           },
           {
             "id": "E3-15",
@@ -18911,7 +19182,9 @@
             "ruling_section": "5",
             "owner": "B04 S1; B09; B11",
             "due": "Each posting slice",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "none: no B03 part (posting restore is B04 S1 own work)",
+            "later_part": "B04 S1 and each posting restore; B09 full recovery; B11 operational drill"
           },
           {
             "id": "E3-16",
@@ -18919,7 +19192,9 @@
             "ruling_section": "5",
             "owner": "B03 S1; B09",
             "due": "B09 (R7 legal retention at OA)",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S1 conservative RETAIN / no delete",
+            "later_part": "B09 typed synthetic retention class; OA-R7 legal retention"
           },
           {
             "id": "E3-17",
@@ -18927,7 +19202,9 @@
             "ruling_section": "5",
             "owner": "B03 S3a / S3b; B04 S4 / S6; B07",
             "due": "Before B04 measured S4",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S3a / S3b UNIT_PUBLISH and variant / pack native producer",
+            "later_part": "B04 S4 / S6 measured conversion with exact factors / cost; B07 reporting"
           },
           {
             "id": "E3-18",
@@ -18935,7 +19212,9 @@
             "ruling_section": "5",
             "owner": "B03 S2; B05; B06",
             "due": "B03 catch-up",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S2 native person / contact / alias / relationship schema with masks",
+            "later_part": "B05 consent; B06 HR"
           },
           {
             "id": "E3-19",
@@ -18943,7 +19222,9 @@
             "ruling_section": "5",
             "owner": "B03 S5; B04 S12",
             "due": "B04 S12",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S5 C21 typed staging with opening evidence",
+            "later_part": "B04 S12 native C22 atomic posting"
           },
           {
             "id": "E3-20",
@@ -18951,7 +19232,9 @@
             "ruling_section": "5",
             "owner": "B03 S1R / TR-B; B07",
             "due": "TR-B",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S1R / TR-B qualified metric, cursor and source producer",
+            "later_part": "B04 / B05 report acceptance; B07 analytics"
           },
           {
             "id": "E3-21",
@@ -18959,7 +19242,9 @@
             "ruling_section": "3 Q-B, 5",
             "owner": "B03 S4; B05 / B06 / B07 links",
             "due": "Before the first admitted form capture, including DEMO",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S4 synthetic form publication and print binding",
+            "later_part": "B05 / B06 / B07 native print mapping"
           },
           {
             "id": "E3-23",
@@ -18967,7 +19252,9 @@
             "ruling_section": "5, 8",
             "owner": "Lead",
             "due": "DEFERRED_WITH_REASON until a safe edit / readback path exists; not REAL-ONLY",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "E3-26",
@@ -18975,7 +19262,9 @@
             "ruling_section": "5",
             "owner": "TR-A / TR-B",
             "due": "Per E-2",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "E3-27",
@@ -18983,7 +19272,9 @@
             "ruling_section": "5",
             "owner": "B03 S3b; B04 S6 / S7; B07",
             "due": "B03 catch-up",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S3b schema and native consumer / issuer / collision",
+            "later_part": "B04 S6 / S7; B07 trade"
           },
           {
             "id": "E3-28",
@@ -18991,7 +19282,9 @@
             "ruling_section": "5",
             "owner": "B03 S3b; B04 S6 / S7; B07",
             "due": "B03 catch-up",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S3b schema and native consumer / issuer / collision",
+            "later_part": "B04 S6 / S7; B07 trade"
           },
           {
             "id": "E3-29",
@@ -18999,7 +19292,9 @@
             "ruling_section": "5",
             "owner": "B03 S3a",
             "due": "Before B04 measured S4",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "E3-30",
@@ -19007,7 +19302,9 @@
             "ruling_section": "5",
             "owner": "B03 S3b; B04 S6",
             "due": "B04 S6 native pack",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S3b role / package",
+            "later_part": "B04 S6 native pack"
           },
           {
             "id": "E3-31",
@@ -19015,7 +19312,9 @@
             "ruling_section": "5",
             "owner": "B03 S3b; B04 S4 / S6",
             "due": "B04 S4 / S6",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S3b variant branch",
+            "later_part": "B04 S4 / S6"
           },
           {
             "id": "E3-32",
@@ -19023,7 +19322,9 @@
             "ruling_section": "5",
             "owner": "TR-A / B03 S3",
             "due": "B03 catch-up",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "E3-33",
@@ -19031,7 +19332,9 @@
             "ruling_section": "3, 5",
             "owner": "TR-A / TR-B / TR-C / TR-D",
             "due": "Before any lot / expiry / tracking-dependent writer is active, even in DEMO (B04 S4 / S6 affected paths); TR-01..TR-08 PASS_SYNTHETIC only after actual proof (section 3)",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "Q-D-060-C168",
@@ -19039,7 +19342,9 @@
             "ruling_section": "3 Q-D",
             "owner": "B03 catch-up",
             "due": "B03 current-policy final exit",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "Q-D-063-D36",
@@ -19047,7 +19352,9 @@
             "ruling_section": "3 Q-D",
             "owner": "B03 catch-up",
             "due": "B03 current-policy final exit",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "Q-D-063-D37",
@@ -19055,7 +19362,9 @@
             "ruling_section": "3 Q-D",
             "owner": "B03 catch-up",
             "due": "Now (not OA)",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "B03-COMMAND-RESIDUALS",
@@ -19063,7 +19372,9 @@
             "ruling_section": "5",
             "owner": "B03 S1..S5 / S1R; ApproveOpening at B04 S12",
             "due": "Each command's owning slice; B10 full workflow scenarios",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 S1..S5 / S1R command residuals",
+            "later_part": "ApproveOpening at B04 S12 (C22); B10 full workflow scenarios"
           },
           {
             "id": "DEF-B02-01",
@@ -19071,7 +19382,9 @@
             "ruling_section": "5, 6",
             "owner": "B02 catch-up",
             "due": "Before B04 S12",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           },
           {
             "id": "DEF-B02-07",
@@ -19079,7 +19392,9 @@
             "ruling_section": "5, 6",
             "owner": "B02 catch-up / B04 S6",
             "due": "Before the affected first native use",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B02 bounded exception family",
+            "later_part": "B04 S6 FEFO use"
           },
           {
             "id": "DEMO-ENV-r1",
@@ -19087,10 +19402,172 @@
             "ruling_section": "8",
             "owner": "Lead",
             "due": "Before the first hosted synthetic write",
-            "state": "OPEN_BUILD_NOW"
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
+          },
+          {
+            "id": "E-4",
+            "what": "Reviewer roles, qualification state, applicable checklists, separate reviewer / author, conflict denial, approval / rejection / expiry and immutable synthetic review evidence; SYNTHETIC_ACCEPTANCE labelled NOT QUALIFIED / NOT OPERATIONAL",
+            "ruling_section": "3 E-4",
+            "owner": "B03 catch-up / TR bridge",
+            "due": "Before any SYNTHETIC_ACCEPTANCE is recorded (TR-08)",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "Synthetic reviewer roles, qualification state and evidence",
+            "later_part": "Real qualified reviewer OA-R1"
+          },
+          {
+            "id": "DOD-INHERITANCE-RESOLVER",
+            "what": "B03 DoD inheritance: optional, OFF by default; implement the exact scoped resolver now",
+            "ruling_section": "5",
+            "owner": "B03 catch-up",
+            "due": "B03 current-policy final exit (the B04 final exit checks it too)",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
+          },
+          {
+            "id": "C017-BOUNDED-EXCEPTION",
+            "what": "Bounded exceptions C017 / DEF-B02-07 before the affected first native use; mandatory controls not overrideable",
+            "ruling_section": "5",
+            "owner": "B02 / B03 catch-up",
+            "due": "Before the affected first native use",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
+          },
+          {
+            "id": "C003",
+            "what": "Franchise identity (no IMG)",
+            "ruling_section": "5",
+            "owner": "B03; B07 terms",
+            "due": "B03 current-policy final exit (the B04 final exit checks it too)",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 franchise identity",
+            "later_part": "B07 terms"
+          },
+          {
+            "id": "C005",
+            "what": "Native consumer of the carried record",
+            "ruling_section": "5",
+            "owner": "B03; B04",
+            "due": "B03 current-policy final exit (the B04 final exit checks it too)",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 native consumer",
+            "later_part": "B04 native consumer"
+          },
+          {
+            "id": "C023",
+            "what": "Tracking (TR) part, then the full SIM",
+            "ruling_section": "5",
+            "owner": "B03 TR; B07",
+            "due": "TR-A..TR-D",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 TR part",
+            "later_part": "B07 full SIM"
+          },
+          {
+            "id": "C033",
+            "what": "C82 envelope replay",
+            "ruling_section": "5",
+            "owner": "B03 C82; B05 offline",
+            "due": "Before B05 offline",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B03 C82 replay",
+            "later_part": "B05 offline"
+          },
+          {
+            "id": "C045",
+            "what": "Hard floor of independent review",
+            "ruling_section": "5",
+            "owner": "B02; B04 / B06 independent review",
+            "due": "B02 current-policy final exit",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B02 hard floor",
+            "later_part": "B04 / B06 independent review"
+          },
+          {
+            "id": "FE-001",
+            "what": "Earlier-parent exact consumer (forward edge FE-001)",
+            "ruling_section": "5",
+            "owner": "B03",
+            "due": "At the consumer's slice",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
+          },
+          {
+            "id": "FE-002",
+            "what": "Earlier-parent exact consumer (forward edge FE-002)",
+            "ruling_section": "5",
+            "owner": "B03",
+            "due": "At the consumer's slice",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
+          },
+          {
+            "id": "FE-003",
+            "what": "Earlier-parent exact consumer (forward edge FE-003)",
+            "ruling_section": "5",
+            "owner": "B03",
+            "due": "At the consumer's slice",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
+          },
+          {
+            "id": "WF-IMPORT",
+            "what": "Workflow components: C21 typed staging",
+            "ruling_section": "3 Q-C, 5",
+            "owner": "B03 S5",
+            "due": "B03 current-policy final exit (the B04 final exit checks it too)",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "C21 staging (B03)",
+            "later_part": "C22 posting at B04 S12; B10 full scenario"
+          },
+          {
+            "id": "WF-OFFLINE",
+            "what": "Workflow components: C82 replay",
+            "ruling_section": "3 Q-C, 5",
+            "owner": "B03 S4",
+            "due": "B03 current-policy final exit (the B04 final exit checks it too)",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "C82 replay (B03)",
+            "later_part": "B05 offline; B10 full scenario"
+          },
+          {
+            "id": "WF-PAPER",
+            "what": "Workflow components: C049 form publication and paper capture",
+            "ruling_section": "3 Q-C, 5",
+            "owner": "B03 S4",
+            "due": "B03 current-policy final exit (the B04 final exit checks it too)",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "C049 (B03 S4)",
+            "later_part": "B10 full scenario"
+          },
+          {
+            "id": "WF-SETUP",
+            "what": "Workflow components: B02 / B03 setup",
+            "ruling_section": "3 Q-C, 5",
+            "owner": "B02 / B03 catch-up",
+            "due": "B02 / B03 current-policy final exits",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "B02 / B03 setup components",
+            "later_part": "B04 setup components; B10 full scenario"
+          },
+          {
+            "id": "SYNTHETIC-GENESIS",
+            "what": "Authorized synthetic genesis commands for hosted DEMO data (tenants, definitions, evidence, stock and accounting facts through native commands, receipts and audit; no raw SQL seed into hosted business tables); private fixture helpers stay CI-only",
+            "ruling_section": "8",
+            "owner": "Lead",
+            "due": "Before the first hosted synthetic write",
+            "state": "OPEN_BUILD_NOW",
+            "catch_up_part": "all of it (B02 / B03 catch-up)",
+            "later_part": "none"
           }
         ],
-        "b04_final_exit_requires": "B04 admission is allowed during the B02 / B03 catch-up; the B04 final exit requires the catch-up evidence of every obligation above as well as its own (MC04 final ruling section 0)",
+        "b04_final_exit_requires": "B04 admission is allowed during the B02 / B03 catch-up. The B04 final exit requires the evidence of every obligation's catch_up_part (the B02 / B03 portion, also checked at the B02 / B03 current-policy final exits) as well as its own; each later_part is owned and checked at the exit of the package it names (B04 own parts at the B04 exit, B05 and later at theirs), never waived (MC04 final ruling section 0).",
         "held_reentry": "governance/B03.json#package_gate.exit.held_reentry (33 records; 11 CLOSED for historical reconciliation only, the rest BUILD-NOW per ruling section 5)"
       },
       "evidence": [

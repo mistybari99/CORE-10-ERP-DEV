@@ -559,7 +559,7 @@ REVIEWERS = {55: {'1': 'a3426ef5f490ec5b6', '2': 'a19d5f631b402779f'}, 56: {'1':
              57: {'1': 'a5da24dcdea1fc2ed', '2': 'a792fc610dd3a0a03'}, 58: {'1': 'ade44ffe8c658cd7a', '2': 'a3a6eec88f4eb62db'}}
 CI_JOBS = {55: 149574118709, 56: 149599874938, 57: 149629792364, 58: 149665968900}
 B02_RECEIPT_SHA256 = '68cc354bb1d86c5ac29de903f69b2c0637571229908e3a8de082e5d5c666865b'
-B03_RECEIPT_SHA256 = 'TO_BE_PINNED'
+B03_RECEIPT_SHA256 = 'c1dea8ebdb39a941dcbd6fcd299c1027b0eb4314fcdacd31942c39e830a1e6ee'
 # MC04 final ruling section 2: the verified chain (reviewed head, merge, tree, CI run) and the Lead gate digests it cites
 CHAIN = {
     55: ('b5271a2080ed5950d1547cbc011178c4bb76ed12', '092d2e1f1b62ab31a8e4aaf39c9abf51981706b5', '16d044d2c200b897d1c74a54d3a50a9297a060bd', 48664571059),

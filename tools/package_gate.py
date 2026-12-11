@@ -124,7 +124,7 @@ STANDING_DECISIONS = {
 # admitted then. Under CR-OWNER-SYNTHETIC-COMPLETE-20261211 that is not the current-policy final exit (real synthetic positives, all due
 # screens, protected preview evidence), which no gate checks yet. So a predecessor's receipt is accepted only as one of these pinned
 # legacy technical exits: sha256 of the receipt as canonical JSON (snapshot_digest), so receipt history is immutable and successors are
-# appended elsewhere. B02's receipt predates the rule and is pinned as it is (unlabelled). B03's must carry the labels below and a
+# appended elsewhere; each pin names the one successor it may admit. B02's receipt predates the rule and is pinned as it is (unlabelled). B03's must carry the labels below and a
 # predecessor_bridge naming the admitted successor and its catch-up obligations, and that successor's admission must acknowledge them
 # (package_gate.admission.predecessor_transition). No other package may use this grandfathered transition; any other predecessor fails A1
 # until a current-policy final exit gate exists.
@@ -132,8 +132,8 @@ LEGACY_SCOPE = 'LEGACY_SCOPED_TECHNICAL_EXIT'
 LEGACY_TRANSITION_RULING = 'https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view'
 LEGACY_LABELS = {'exit_scope': LEGACY_SCOPE, 'synthetic_complete': False, 'ui_catchup': 'UI_CATCHUP_OPEN', 'transition_ruling': LEGACY_TRANSITION_RULING}
 LEGACY_TECHNICAL_EXITS = {
-    'B02': {'receipt_sha256': '68cc354bb1d86c5ac29de903f69b2c0637571229908e3a8de082e5d5c666865b', 'labelled': False},
-    'B03': {'receipt_sha256': '2a4e74baeb9be69ab6160d4d4b00949217328010c559c8732af43d78868ea9b3', 'labelled': True},
+    'B02': {'receipt_sha256': '68cc354bb1d86c5ac29de903f69b2c0637571229908e3a8de082e5d5c666865b', 'labelled': False, 'successor': 'B03'},
+    'B03': {'receipt_sha256': 'c1dea8ebdb39a941dcbd6fcd299c1027b0eb4314fcdacd31942c39e830a1e6ee', 'labelled': True, 'successor': 'B04'},
 }
 STANDING_ID = re.compile(r'C10-OWNER-STANDING-(\d{4}-\d{2}-\d{2})-([0-9a-f]{12})')
 MC04_RULING = re.compile(r'https://drive\.google\.com/file/d/(?=[A-Za-z0-9_-]*[A-Za-z0-9][A-Za-z0-9_-]*[A-Za-z0-9])[A-Za-z0-9_-]{20,}/view')
@@ -1049,11 +1049,14 @@ def _legacy_transition(pkg, dep, rc, req, pins):
     pin = pins.get(dep)
     if pin is None:
         if rc.get('exit_scope') == LEGACY_SCOPE:
-            out.append('%s: the legacy scoped technical exit is grandfathered for %s only; no later package may use it' % (dep, '/'.join(sorted(pins)) or 'no package'))
+            labelled = sorted(k for k, v in pins.items() if isinstance(v, dict) and v.get('labelled') is True)
+            out.append('%s: the legacy scoped technical exit is grandfathered for %s only; no later package may use it' % (dep, '/'.join(labelled) or 'no package'))
         else:
             out.append('%s: no current-policy final exit gate exists yet (real synthetic positives, all due screens, protected preview evidence); '
                        'a technical exit receipt alone does not admit a successor' % dep)
         return out
+    if pin.get('successor') != pkg:
+        out.append('%s: its legacy receipt admits only %s, not %s' % (dep, pin.get('successor'), pkg))
     if snapshot_digest(rc) != pin.get('receipt_sha256'):
         out.append('%s: its exit receipt differs from the pinned legacy receipt (receipt history is immutable; append successor records instead)' % dep)
     if pin.get('labelled') is not True:
