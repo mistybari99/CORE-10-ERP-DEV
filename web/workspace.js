@@ -86,8 +86,32 @@ export const SCREENS = Object.freeze([
     actions: [
       { op: 'register_barcode', fields: [{ name: 'item_id', type: 'select', source: itemOf('barcodes') }, { name: 'code', type: 'key' }, { name: 'scheme', type: 'key' }] },
       { op: 'register_barcode_scheme' }, { op: 'register_barcode_pack' }, { op: 'register_barcode_variant' }] },
+  // B03-B. A form version is published by the deployment (PublishFormVersion is held); each form in force offers a capture built from its
+  // own typed fields (row action; the form hash the server read returned is sent back and checked again by the writer). No evidence field.
+  { id: 'forms', group: 'B03', read: 'forms', authority: ['CaptureOccurrence', 'PublishFormVersion'],
+    list: { rows: r => r.kind === 'FORM', title: r => `${r.form_name} · r${r.revision}`, fields: ['effective_from', 'in_force', 'can_capture', 'fields', 'created_at'],
+      show: { fields: (r, t) => (r.fields ?? []).map(f => `${factLabel(f, t)} · ${t('ws.factKind.' + f.kind)}${f.required ? '' : ' · ' + t('ws.optional')}${f.sensitive ? ' · ' + t('ws.factSensitive') : ''}`) },
+      rowActions: [{ op: 'capture_occurrence', when: r => r.can_capture === true, fill: r => ({ form_version_id: r.id, form_hash: r.form_hash }),
+        fields: [{ name: 'origin_id', type: 'key' }, { name: 'occurred_at', type: 'instant' }],
+        facts: r => (r.fields ?? []).map(f => ({ name: 'fact:' + f.key, type: 'fact', fact: f })) }] },
+    extraLists: [{ heading: 'ws.captureList', rows: r => r.kind === 'CAPTURE', title_of: r => r.origin_id, fields: ['form_name', 'occurred_at', 'capture_state', 'facts', 'dedup_case_id', 'created_at'],
+      show: { facts: (r, t) => (r.facts ?? []).map(f => `${factLabel(f, t)}: ${factValue(f, t)}`) } }],
+    actions: [{ op: 'publish_form_version' }, { op: 'capture_with_evidence' }, { op: 'offline_replay' }] },
+  { id: 'duplicates', group: 'B03', read: 'duplicates', authority: ['ResolveDuplicate', 'CaptureOccurrence'],
+    list: { title: r => `${r.first_origin} / ${r.second_origin}`, fields: ['state', 'decision', 'form_name', 'identity', 'first_origin', 'first_at', 'second_origin', 'second_at', 'reason', 'updated_at'],
+      show: { identity: (r, t) => (r.identity ?? []).map(f => `${factLabel(f, t)}: ${factValue(f, t)}`) },
+      rowActions: [{ op: 'resolve_duplicate', when: r => r.state === 'OPEN' && r.can_resolve === true, fill: r => ({ dedup_case_id: r.id, decision: 'SAME_OCCURRENCE' }),
+        fields: [{ name: 'reason', type: 'text' }] }] },
+    actions: [{ op: 'resolve_duplicate_distinct' }] },
+  { id: 'openings', group: 'B03', read: 'openings', authority: ['StageOpening', 'ApproveOpening'],
+    list: { title: r => r.kind === 'BATCH' ? r.as_of : r.legacy_namespace, fields: ['kind', 'state', 'row_count', 'subject_kind', 'created_at'] },
+    actions: [{ op: 'stage_opening' }, { op: 'approve_opening' }, { op: 'register_identity_crosswalk' }] },
 ]);
-export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant', 'start', 'bool', 'key', 'decimal', 'uuid', 'int', 'list', 'multi']);
+// A paper form's own field label: the deployment's words for its label key when the catalog has them, else the field key as published.
+// A captured value as the server returned it (text); only yes/no gets words, nothing is recomputed.
+function factValue(f, t) { return f.kind === 'BOOLEAN' && (f.value === 'true' || f.value === 'false') ? t(f.value === 'true' ? 'ws.yes' : 'ws.no') : String(f.value ?? '—'); }
+function factLabel(f, t) { const k = 'ws.formLabel.' + f.label_key; return t.has?.(k) ? t(k) : f.key; }
+export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant', 'start', 'bool', 'key', 'decimal', 'uuid', 'int', 'list', 'multi', 'fact']);
 export const NOW = '@now'; // 'start now': resolved once per attempt from the SERVER clock (see submit)
 
 // Refusal body -> message key (plain words), plus the writer's hold key when the server gave one.
@@ -111,6 +135,19 @@ export function buildInput(action, values) {
     }
     // multi: the ticked server rows, always sent (an empty list is a real choice); list: one value per line, as typed; int: digits only.
     if (f.type === 'multi') { input[f.name] = Array.isArray(raw) ? [...raw] : []; continue; }
+    // fact: one typed value of a paper form, collected into values[{key, kind, value}] in the form's order. A sensitive or REFERENCE fact is
+    // never sent (the writer holds both); a decimal goes as typed text, a whole number as a number, a date-time with the device's offset.
+    if (f.type === 'fact') {
+      const d = f.fact;
+      if (d.sensitive || d.kind === 'REFERENCE') continue;
+      if (raw === undefined || raw === null || String(raw).trim() === '') { if (d.required) missing.push(f.name); continue; }
+      const x = String(raw).trim();
+      const v = d.kind === 'BOOLEAN' ? (raw === true || raw === false ? raw : null) : d.kind === 'INTEGER' ? (/^-?[0-9]{1,15}$/.test(x) ? Number(x) : null)
+        : d.kind === 'DATETIME' ? localInstant(x) : x;
+      if (v === null) { missing.push(f.name); continue; }
+      (input.values ??= []).push({ key: d.key, kind: d.kind, value: v });
+      continue;
+    }
     if (f.type === 'list') {
       const items = String(raw ?? '').split('\n').map(x => x.trim()).filter(Boolean);
       if (items.length) input[f.name] = items; else if (!f.optional) missing.push(f.name);
@@ -147,6 +184,7 @@ export function mountWorkspace(section, deps = {}) {
   const data = new Map(), authority = new Map(), forms = new Map(), results = new Map(), openCards = new Set(); // open cards survive a re-render (language switch)
   let busy = false, loadVersion = 0, skew = 0; // skew: server clock minus device clock, from each response's Date header
   const t = (k, p) => lang ? lang.t(k, p) : '';
+  t.has = k => !!lang?.has(k);
   const fmtInstant = v => { const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : new Intl.DateTimeFormat(lang?.formatter ?? 'en', { dateStyle: 'medium', timeStyle: 'short', numberingSystem: bundle?.profiles?.find(p => p.id === profile)?.numbering ?? 'latn' }).format(d); };
   const value = (field, v) => {
     if (v === null || v === undefined || v === '') return '—';
@@ -201,7 +239,7 @@ export function mountWorkspace(section, deps = {}) {
     const state = forms.get(formKey) ?? {}; forms.set(formKey, state);
     const { input, missing } = buildInput({ fields }, state.values ?? {});
     Object.assign(input, fill ?? {});
-    if (missing.length) { results.set(formKey, { missing }); render(); return; }
+    if (missing.length) { results.set(formKey, { missing: missing.map(n => { const f = fields.find(x => x.name === n); return f?.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + n); }) }); render(); return; }
     const key = attemptKey(state, op, input);
     // 'Start now' is fixed once per attempt from the server's clock, so a retry of the same attempt sends the same instant and replays.
     if (state.nowKey !== key) { state.nowKey = key; state.nowAt = new Date(Date.now() + skew).toISOString(); }
@@ -218,7 +256,7 @@ export function mountWorkspace(section, deps = {}) {
     const r = results.get(formKey);
     if (!r) return null;
     if (r.pending) return el('p', { className: 'ws-result', 'aria-live': 'polite', text: t('ws.sending') });
-    if (r.missing) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.missing', { fields: r.missing.map(f => t('ws.field.' + f)).join(', ') }) });
+    if (r.missing) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.missing', { fields: r.missing.join(', ') }) });
     if (r.refusal) return el('div', { className: 'ws-result ws-bad', role: 'alert' }, el('p', { text: t(r.refusal.key) }),
       r.refusal.reason ? reasonView(r.refusal) : null);
     const rc = r.receipt, held = rc.receipt?.state === 'HELD'; // a writer may record a request and hold it: never shown as done
@@ -252,6 +290,7 @@ export function mountWorkspace(section, deps = {}) {
       box.append(at);
       return box;
     }
+    if (f.type === 'fact') return factView(f, id, cur, set);
     if (f.type === 'multi') {
       const resp = data.get(f.source.read), rows = resp?.status === 200 ? (resp.body.rows ?? []).filter(f.source.rows) : [];
       const chosen = new Set(Array.isArray(cur) ? cur : []);
@@ -287,6 +326,29 @@ export function mountWorkspace(section, deps = {}) {
     input.addEventListener('input', () => set(input.value));
     return el('label', { className: 'ws-field', for: id }, label, input);
   }
+  // One typed fact of a paper form: the input fits the kind; a sensitive or REFERENCE field is shown, disabled, with the plain reason.
+  function factView(f, id, cur, set) {
+    const d = f.fact, name = factLabel(d, t);
+    const hint = el('small', { className: 'ws-hint', text: [t('ws.factKind.' + d.kind), d.unit_key, d.required ? null : t('ws.optional')].filter(Boolean).join(' · ') });
+    if (d.sensitive || d.kind === 'REFERENCE')
+      return el('label', { className: 'ws-field', for: id }, el('span', { text: name }, hint), el('input', { id, type: 'text', disabled: true, value: '' }),
+        el('small', { className: 'ws-hold', text: t(d.sensitive ? 'ws.factSensitive' : 'ws.factReference') }));
+    if (d.kind === 'BOOLEAN')
+      return el('fieldset', { className: 'ws-choice' }, el('legend', { text: name }), hint, ...[true, false].map(o => {
+        const input = el('input', { type: 'radio', name: id, checked: cur === o });
+        input.addEventListener('change', () => set(o));
+        return el('label', {}, input, el('span', { text: t(o ? 'ws.yes' : 'ws.no') }));
+      }));
+    if (d.kind === 'ENUM' && Array.isArray(d.allowed_values)) {
+      const sel = el('select', { id }, el('option', { value: '', text: t('ws.choose') }), ...d.allowed_values.map(v => el('option', { value: v, text: v, selected: cur === v })));
+      sel.addEventListener('change', () => set(sel.value));
+      return el('label', { className: 'ws-field', for: id }, el('span', { text: name }, hint), sel);
+    }
+    const type = d.kind === 'DATE' ? 'date' : d.kind === 'DATETIME' ? 'datetime-local' : 'text';
+    const input = el('input', { id, type, value: cur ?? '', autocomplete: 'off', inputMode: d.kind === 'DECIMAL' ? 'decimal' : d.kind === 'INTEGER' ? 'numeric' : undefined });
+    input.addEventListener('input', () => set(input.value));
+    return el('label', { className: 'ws-field', for: id }, el('span', { text: name }, hint), input);
+  }
   function actionView(a, opts = {}) {
     const op = a.op, spec = outcomeOf(op), formKey = opts.formKey ?? op;
     const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op });
@@ -320,8 +382,13 @@ export function mountWorkspace(section, deps = {}) {
       const title = spec.title ? spec.title(r) : spec.title_of ? spec.title_of(r) : null;
       const card = el('article', { className: 'ws-row', 'data-state': r.state ?? r.tenant_state ?? '' },
         title ? el('h4', { text: value('title', title) }) : null,
-        el('dl', {}, ...spec.fields.filter(f => r[f] !== undefined).flatMap(f => [el('dt', { text: t('ws.field.' + f) }), (f === 'reasons' && Array.isArray(r[f]) && r[f].length) ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...r[f].map(x => el('li', { text: value(f, x) })))) : el('dd', { text: Array.isArray(r[f]) ? (r[f].length ? r[f].map(x => value(f, x)).join(', ') : '—') : value(f, r[f]) })])));
-      for (const ra of spec.rowActions ?? []) if (!ra.when || ra.when(r)) card.append(actionView(ra, { fill: ra.fill(r), formKey: ra.op + ':' + (r.id ?? ''), titleKey: 'ws.op.' + ra.op }));
+        el('dl', {}, ...spec.fields.filter(f => r[f] !== undefined).flatMap(f => {
+          const items = spec.show?.[f] ? spec.show[f](r, t) : (f === 'reasons' && Array.isArray(r[f])) ? r[f].map(x => value(f, x)) : null;
+          return [el('dt', { text: t('ws.field.' + f) }), items ? (items.length ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...items.map(x => el('li', { text: x })))) : el('dd', { text: '—' }))
+            : el('dd', { text: Array.isArray(r[f]) ? (r[f].length ? r[f].map(x => value(f, x)).join(', ') : '—') : value(f, r[f]) })];
+        })));
+      for (const ra of spec.rowActions ?? []) if (!ra.when || ra.when(r))
+        card.append(actionView(ra.facts ? { ...ra, fields: [...(ra.fields ?? []), ...ra.facts(r)] } : ra, { fill: ra.fill(r), formKey: ra.op + ':' + (r.id ?? ''), titleKey: 'ws.op.' + ra.op }));
       wrap.append(card);
     }
     return wrap;

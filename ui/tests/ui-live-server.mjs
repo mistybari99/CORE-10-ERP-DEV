@@ -22,7 +22,8 @@ const H=await uiHarness('uil',USERS,{socketDir,database});
 const {admin,w,S,setup,bearer,verify,token,normalMode,trust,key}=H;
 const {Demo}=await setup({Demo:['owner','staff','viewer',...ROUTE],Other:['outsider']});
 for(const a of ['GrantAuthority','RevokeAuthority','GrantSupport','RevokeSupport','DefineAttribute','ResolveEffectiveConfiguration','ComposeProfile','PreviewActivation',
-  'RegisterParty','RegisterItem','PublishConversion','RegisterBarcode'])await Demo.grant('owner',a);
+  'RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','CaptureOccurrence','ResolveDuplicate'])await Demo.grant('owner',a);
+await Demo.grant('staff','CaptureOccurrence');
 await normalMode();
 // Support lifecycle mode D1 (042) through the tenant's own request -> independent review -> apply, exactly as the merged support suite does it;
 // the consent records are SYNTHETIC evidence artifacts of this workspace.
@@ -66,6 +67,22 @@ await call('owner','publish_conversion',{from_uom_id:U.box,to_uom_id:U.pc,numera
 await call('owner','publish_conversion',{from_uom_id:U.kg,to_uom_id:U.g,numerator:'1000',denominator:'1',rounding:'HALF_EVEN',effective_from:iso(now+7*D)});
 await call('owner','register_barcode',{item_id:rice.receipt.item_id,code:'2000000000017',scheme:'EAN13'});
 const items={rice:rice.receipt.item_id,lentil:lentil.receipt.item_id};
+// B03-B: a paper form version has no workspace writer (PublishFormVersion HELD; 063 private synthetic publisher under the live marker): one
+// SYNTHETIC form is FIXTURE setup, as tests/b03-exit-postgres.mjs does it. Captures and the duplicate decision then go through the console route.
+const ff=(k,kind,x={})=>({key:k,kind,label_key:'synthetic.form.'+k,required:false,sensitive:false,...x});
+const FORM_SCHEMA={schema_version:'synthetic-goods-received-v1',fields:[ff('lot','KEY',{required:true}),ff('qty','DECIMAL',{required:true,precision:3,unit_key:'kg'}),
+  ff('checked','BOOLEAN'),ff('note','TEXT',{sensitive:true})],print_template_version_id:crypto.randomUUID(),allowed_action_keys:['CaptureOccurrence'],identity_keys:['lot']};
+const formFrom=Date.now()-1000;
+const [form]=await admin`SELECT * FROM api._publish_synthetic_form_version(${Demo.T}::uuid,${admin.json({form_id:crypto.randomUUID(),schema_version:FORM_SCHEMA.schema_version,
+  field_schema:FORM_SCHEMA,scope_id:Demo.R,effective_from:iso(formFrom)})}::jsonb)`;
+const [{h:formHash}]=await admin`SELECT api._payload_hash(${admin.json(FORM_SCHEMA)}::jsonb) h`;
+const capture=(who,origin,lot,qty,extra=[])=>call(who,'capture_occurrence',{form_version_id:form.form_version_id,form_hash:formHash,origin_id:origin,occurred_at:iso(Date.now()),
+  values:[{key:'lot',kind:'KEY',value:lot},{key:'qty',kind:'DECIMAL',value:qty},...extra]});
+await capture('owner','paper-0001','LOT-A','25.5',[{key:'checked',kind:'BOOLEAN',value:true}]);
+await capture('owner','paper-0002','LOT-B','10');
+await capture('staff','online-0007','LOT-A','25.5');
+const dupB=await capture('staff','paper-0003','LOT-B','10');
+await call('owner','resolve_duplicate',{dedup_case_id:dupB.receipt.dedup_case_id,decision:'SAME_OCCURRENCE',reason:'Demo: the same delivery note was entered twice'});
 await call('owner','grant_authority',{subject_id:P.viewer,action_key:'ReviewAction',valid_from:iso(Date.now()+1000),valid_to:iso(now+14*D),effect:'DENY',delegable:false});
 
 // The ACTUAL runtime composition (src/runtime.ts composeRuntime) over the restricted role; only the provider session lookup is a stub.
@@ -82,5 +99,5 @@ const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true})
 const app=await new Promise(r=>{const a=createApp({sql:w,trust,auth,queries:boundQueries,browserAuth:{url:'/auth/v1'}},
   {workspaces:async authorization=>lifecycle.workspaces(authorization).catch(()=>null),workspaceConsole:consoleDeps});a.listen(0,'127.0.0.1',()=>r(a));});
 const users={};for(const u of USERS)users[u]={token:await token(u),subject:S(u),principal:P[u]};
-console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog,units:U,items}));
+console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog,units:U,items,form:form.form_version_id,form_from:formFrom}));
 process.stdin.resume();process.stdin.on('close',async()=>{app.close();await w.end();await admin.end();process.exit(0);});
