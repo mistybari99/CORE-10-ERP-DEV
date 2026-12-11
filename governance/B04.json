@@ -715,11 +715,16 @@
         },
         "C029#B04-part": {
           "state": "HELD",
-          "reason": "C029 B04 part: lot / expiry writers HELD; inv.stock_lot storage only, every lot_id NULL for untracked stock. Ruling section 4 / 5.4: TR-01..TR-08 technical PASS is mandatory before the B04 admission request; this HELD record alone does not permit admission.",
+          "reason": "C029 B04 part: lot / expiry writers HELD; inv.stock_lot storage only, every lot_id NULL for untracked stock. Ruling section 4 / 5.4: TR-01..TR-08 technical PASS is mandatory before the B04 admission request; this HELD record alone does not permit admission. State at this commit: the b03/held-work handoff is merged as migrations 065 (HW1) and 066 (HW2); no TR item is PASS (TR-01 IMPLEMENTED_LOCAL, TR-02 HELD, TR-03..TR-08 BLOCKED / PARTIAL_EVIDENCE / INTERFACE_DRAFTED / OPEN), so the admission request stays BLOCKED.",
           "re_entry": "TR-01..TR-08 technical PASS (ruling 5.4, TR-08 change record); then B04 S4-S6 lot / expiry capture under their own gates; no fake dates or shelf life.",
           "evidence": [
             "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#5.4",
-            "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#4 A4"
+            "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#4 A4",
+            "governance/B03-PRE-B04-E2-TR.json#tr.items",
+            "governance/B03.json#e2_family_delta_hw1",
+            "governance/B03.json#tracking_prerequisites_hw2",
+            "migrations/065_b03_e2_family_delta.sql",
+            "migrations/066_b03_tracking_prerequisites.sql"
           ]
         },
         "C031": {
