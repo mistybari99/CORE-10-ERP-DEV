@@ -1,8 +1,8 @@
-// B03 held work HW2 (migration 066, provisional; receipt key b03_hw2_postgres): TR-01..TR-08 of the EnableTracking re-entry (MC04 tracking
+// B03 held work HW2 (migration 066, K-3 slice HW2; receipt key b03_hw2_postgres): TR-01..TR-08 of the EnableTracking re-entry (MC04 tracking
 // ruling 2026-12-08, Drive 1rXInFhC9ohs5ET6yeDNuGQ9dK2WuXhzJiLzUVluhKco, s7.2), bounded by the combined ruling MC04-COMBINED-B03EXIT-B04-20261211
-// (Drive 1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY) s5.3 / s5.4. Re-entry record: b03/held-work/design/B03-PRE-B04-E2-TR.json.
+// (Drive 1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY) s5.3 / s5.4. Re-entry record: governance/B03-PRE-B04-E2-TR.json.
 // What this suite proves is a technical prerequisite only: no TR item is PASS without its independent non-author review, the qualified
-// stock / food-safety and accounting review, exact-head CI and the final MC04 readback (b03/held-work/reports/TR_STATUS.md).
+// stock / food-safety and accounting review, exact-head CI and the final MC04 readback (governance/B03-PRE-B04-E2-TR.json tr).
 //   HW2-01  TR-01 source pins: pol.tracking_model_source() holds the selected formula record whose canonical sha256 is the source record hash
 //           57a60c90..., the source fixtures (canonical sha256 pinned here), the exact member hashes / pointers, the 17 07E40R manifest fields in
 //           source order with their disposition (four NOT_IN_SOURCE, model_input_schema prose only), family formula_version_ref, HELD status.
