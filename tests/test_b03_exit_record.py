@@ -49,8 +49,8 @@ def head_file(path, binary=False):
 
 def forward_input_problems(lines):
     """The git diff --name-status lines (EXIT_COMMIT..HEAD, recorded-run inputs) that are not forward-only: allowed are an added migration
-    NNN_name.sql numbered above FORWARD_FROM and a modified tests/postgres.py (its later runs are held by the strict receipt gate, which pins
-    the B03 cases at every head); every other change (an applied migration, a B03 suite, tests/lib-b03.mjs, a rename or delete) is returned."""
+    NNN_name.sql numbered above FORWARD_FROM and a modified tests/postgres.py (whose B03 blocks postgres_b03_problems then checks); every
+    other change (an applied migration, a B03 suite, tests/lib-b03.mjs, a rename, type change or delete, a malformed line) is returned."""
     bad = []
     for line in lines:
         if not line:
@@ -72,6 +72,42 @@ def forward_input_problems(lines):
 RUN_INPUTS = ('migrations', 'tests/postgres.py', 'tests/lib-b03.mjs')
 
 
+def postgres_b03_blocks(text):
+    """The B03 parts of tests/postgres.py that hold the recorded proofs: the B03 suite loop, the EG-05 restore block and restricted_restore."""
+    lines = text.splitlines()
+
+    def at(pred):
+        hits = [i for i, l in enumerate(lines) if pred(l.strip())]
+        assert len(hits) == 1, hits
+        return hits[0]
+    loop, eg05 = at(lambda l: l.startswith('# B03 exit suite')), at(lambda l: l.startswith('# EG-05 (MC04 ruling'))
+    end = at(lambda l: l == "b03_slices['b03_exit_restore'] = b03_exit_restore")
+    rr = at(lambda l: l.startswith('def restricted_restore('))
+    indent = len(lines[rr]) - len(lines[rr].lstrip())
+    j = rr + 1
+    while j < len(lines) and (not lines[j].strip() or len(lines[j]) - len(lines[j].lstrip()) > indent):
+        j += 1
+    while not lines[j - 1].strip():
+        j -= 1
+    return {'B03 suite loop': lines[loop:eg05], 'EG-05 restore block': lines[eg05:end + 1], 'restricted_restore': lines[rr:j]}
+
+
+def postgres_b03_problems(head):
+    """After the exit tests/postgres.py may grow (forward suites inserted between blocks), but each B03 block of the accepted exit commit
+    appears at head exactly once, byte-equal and contiguous (no line removed, changed or inserted inside it), and the receipt still carries
+    b03_slices_postgres. The strict receipt gate checks only the shape and literals those blocks write (PR #61 review round 1 MUST-1)."""
+    text = git('show', head + ':tests/postgres.py')
+    hay = text.splitlines()
+    bad = []
+    for name, block in postgres_b03_blocks(git('show', EXIT_COMMIT + ':tests/postgres.py')).items():
+        n = len(block)
+        if sum(hay[i:i + n] == block for i in range(len(hay) - n + 1)) != 1:
+            bad.append('tests/postgres.py: the %s of the accepted exit commit is not present once, unchanged and contiguous' % name)
+    if not any(l.lstrip().startswith('return dict(') and 'b03_slices_postgres=b03_slices,' in l for l in hay):
+        bad.append('tests/postgres.py: the receipt no longer returns b03_slices_postgres=b03_slices')
+    return bad
+
+
 def manifest_input_problems(run_commit, head):
     """Why the recorded run's inputs do not hold at head: they must equal the accepted exit commit, and head must be forward-only after it."""
     bad = []
@@ -79,6 +115,8 @@ def manifest_input_problems(run_commit, head):
         bad.append('an input of the recorded run differs at the accepted exit commit')
     lines = git('diff', '--name-status', EXIT_COMMIT, head, '--', *RUN_INPUTS, *SUITES).splitlines()
     bad += forward_input_problems(lines)
+    if 'M\ttests/postgres.py' in lines:
+        bad += postgres_b03_problems(head)
     return bad
 
 
