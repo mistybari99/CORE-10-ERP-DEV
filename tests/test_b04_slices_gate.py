@@ -50,5 +50,31 @@ class B04SlicesReceiptGate(unittest.TestCase):
         self.assertEqual(gov['thread_contracts']['K-3']['migrations'].get('067'), 'B04-S1')
 
 
+
+class B04SchemasCovered(unittest.TestCase):
+    """Every schema a B04 migration (from 067) creates is inside the shared restore owner/ACL/RLS census of tests/postgres.py and every
+    core-schema list of deploy/release-check.py and deploy/supabase/fingerprint.sql, so a dump/restore or release rehearsal that loses
+    its ownership, ACL or forced RLS fails (review of 068 round 1, SHOULD-1: fin was missing from the census)."""
+    def test_b04_schemas_in_every_core_list(self):
+        import re
+        created = set()
+        for m in sorted((ROOT / 'migrations').glob('*.sql')):
+            if int(m.name[:3]) >= 67:
+                created |= set(re.findall(r'CREATE SCHEMA (?:IF NOT EXISTS )?([a-z_]+)', m.read_text(encoding='utf-8')))
+        self.assertIn('fin', created)
+        pg = (ROOT / 'tests/postgres.py').read_text(encoding='utf-8')
+        census = pg[pg.index('owner_census = """'):pg.index('def restricted_restore(')]
+        lists = re.findall(r"nspname IN \(([^)]*)\)", census)
+        self.assertEqual(len(lists), 2)
+        rc = (ROOT / 'deploy/release-check.py').read_text(encoding='utf-8') + (ROOT / 'deploy/supabase/fingerprint.sql').read_text(encoding='utf-8')
+        rc_lists = [l for l in re.findall(r"\(('foundation'[^)]*|'api','aud'[^)]*)\)", rc)]
+        self.assertGreaterEqual(len(rc_lists), 8)
+        for schema in sorted(created):
+            for l in lists:
+                self.assertIn("'%s'" % schema, l, 'tests/postgres.py owner_census misses ' + schema)
+            for l in rc_lists:
+                self.assertIn("'%s'" % schema, l, 'a release-check core-schema list misses ' + schema)
+
+
 if __name__ == '__main__':
     unittest.main()

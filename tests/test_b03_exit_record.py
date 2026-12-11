@@ -44,6 +44,12 @@ B04_BLOCK_END = '        # EG-05 ('
 # sha256 of the B04 slice loop of tests/postgres.py, from its start marker up to (not including) its end marker. Every B04 slice change
 # that edits the loop updates this pin in the same commit, so any edit inside the block is explicit and reviewed (review of 067, SHOULD-1).
 B04_BLOCK_SHA256 = '038081756ac5857c3fdd127691825daa948387f869175e686c824b2c4a475858'
+# Pinned edits of tests/postgres.py outside the B04 loop made after the recorded B03 run: (text at HEAD, text in the run, exact count).
+# b03_harness_view turns each back before comparing, so the run's bytes plus exactly these edits are what HEAD may hold.
+POST_B03_HARNESS_EDITS = (
+    # B04 S1 (067) schema fin joins the restore owner/ACL/RLS census (review of 068 round 1, SHOULD-1)
+    ("'sas','foundation','org','pro','sim','rpt','mdm','fin')", "'sas','foundation','org','pro','sim','rpt','mdm')", 2),
+)
 
 
 def b03_harness_view(text):
@@ -63,7 +69,12 @@ def b03_harness_view(text):
     token = 'b04_slices_postgres=b04_slices, '
     if out.count(token) != 1 or out.count('return dict(') != 1 or out.index(token) < out.index('return dict('):
         raise AssertionError('the b04_slices_postgres receipt key must appear exactly once, inside the return dict')
-    return out.replace(token, '')
+    out = out.replace(token, '')
+    for new, old, n in POST_B03_HARNESS_EDITS:
+        if out.count(new) != n:
+            raise AssertionError('pinned post-B03 harness edit expected %d times: %r' % (n, new))
+        out = out.replace(new, old)
+    return out
 
 
 def run_migrations(commit):
@@ -579,14 +590,24 @@ class B03HarnessViewAfterB04(unittest.TestCase):
             "        # EG-05 (x)\nreturn dict(b03_slices_postgres=b03_slices, b04_slices_postgres=b04_slices, grant=1)\n")
 
     def setUp(self):
-        global B04_BLOCK_SHA256
-        self._pin = B04_BLOCK_SHA256
+        global B04_BLOCK_SHA256, POST_B03_HARNESS_EDITS
+        self._pin, self._edits = B04_BLOCK_SHA256, POST_B03_HARNESS_EDITS
+        POST_B03_HARNESS_EDITS = ()
         i = self.WITH.index(B04_BLOCK_START); j = self.WITH.index(B04_BLOCK_END, i)
         B04_BLOCK_SHA256 = hashlib.sha256(self.WITH[i:j].encode('utf-8')).hexdigest()
 
     def tearDown(self):
-        global B04_BLOCK_SHA256
-        B04_BLOCK_SHA256 = self._pin
+        global B04_BLOCK_SHA256, POST_B03_HARNESS_EDITS
+        B04_BLOCK_SHA256, POST_B03_HARNESS_EDITS = self._pin, self._edits
+
+    def test_pinned_edit_count_enforced(self):
+        global POST_B03_HARNESS_EDITS
+        POST_B03_HARNESS_EDITS = (("grant=2", "grant=1", 1),)
+        self.assertEqual(b03_harness_view(self.WITH.replace('grant=1', 'grant=2')), self.BASE)
+        with self.assertRaises(AssertionError):
+            b03_harness_view(self.WITH)   # the pinned edit is absent
+        with self.assertRaises(AssertionError):
+            b03_harness_view(self.WITH.replace('grant=1', 'grant=2, grant=2'))   # applied twice
 
     def test_b04_block_removed(self): self.assertEqual(b03_harness_view(self.WITH), self.BASE)
     def test_marker_comment_bypass_refused(self):
