@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {validateBundle,createLanguage,PROFILE_IDS} from '../web/language.js';
-import {SCREENS,buildInput,localInstant,attemptKey,refusalMessage,NOW} from '../web/workspace.js';
+import {SCREENS,buildInput,localInstant,attemptKey,refusalMessage,NOW,FIELD_TYPES} from '../web/workspace.js';
 import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
 
 const bundle=JSON.parse(readFileSync(new URL('../web/workspace-locales.json',import.meta.url),'utf8'));
@@ -68,6 +68,25 @@ test('UI-C07 every writer refusal token the B02 screens can meet has plain words
     'support_self_grant','support_site_not_active','support_grant_already_revoked','support_grant_not_in_tenant','support_revocation_reason_required',
     'evidence_reference_not_in_tenant','grant_interval_not_live','grant_interval_invalid','grantee_not_current_member','self_grant_forbidden','owner_protected',
     'grantee_holds_root_grant','grant_already_revoked','owner_bootstrap_grant_protected','revocation_reason_required','self_deny_revocation_forbidden',
-    'idempotency_key_reused_with_different_payload','idempotency_key_reused_by_another_actor'];
+    'idempotency_key_reused_with_different_payload','idempotency_key_reused_by_another_actor',
+    'attribute_request_invalid','attribute_type_incoherent','effective_time_not_live','attribute_scope_kind_not_allowed','attribute_type_conflict',
+    'expected_version_required','stale_expected_version','attribute_version_effective_from_conflict','attribute_version_effective_from_not_later',
+    'compose_request_invalid','compose_duplicate_pack_version','compose_subject_not_found','business_scope_not_current','activation_plan_not_found',
+    'activation_plan_not_previewable','catalog_changed_since_compose'];
   for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);for(const k of tokens)assert.ok(l.has('ws.reason.'+k),id+' ws.reason.'+k);}
+});
+test('UI-C08 input kinds of B02-C: whole numbers, one value per line, ticked server rows', ()=>{
+  const a={fields:[{name:'precision',type:'int',optional:true},{name:'allowed_values',type:'list',optional:true},{name:'pack_version_ids',type:'multi'},{name:'expected_version',type:'int'}]};
+  const r=buildInput(a,{precision:' 2 ',allowed_values:' red \n\n blue\n',expected_version:'0'});
+  assert.deepEqual(r.input,{precision:2,allowed_values:['red','blue'],pack_version_ids:[],expected_version:0});assert.deepEqual(r.missing,[]);
+  assert.deepEqual(buildInput(a,{precision:'2.5',expected_version:'-1'}).missing,['precision','expected_version'],'not a whole number: asked again, never rounded');
+  const b=buildInput(a,{pack_version_ids:['p1'],expected_version:'3'});
+  assert.deepEqual(b.input,{pack_version_ids:['p1'],expected_version:3},'empty optional list and number left out');
+  for(const s of SCREENS)for(const x of [...(s.actions??[]),...(s.list?.rowActions??[])])for(const f of x.fields??[])assert.ok(FIELD_TYPES.includes(f.type),f.name+' '+f.type);
+});
+test('UI-C09 every reason a profile plan can carry (043/053 compile_manifest) has plain words in all three languages', ()=>{
+  for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);
+    for(const k of ['business_not_active_with_this_profile','profile_not_published','capability_not_registered','method_version_unresolved','method_version_conflict',
+      'pack_dependency_missing','pack_exclusive_conflict','pack_incompatible','pack_not_published','pack_proof_not_pass']){
+      const r=l.resolve('ws.composeReason.'+k,{x:'synthetic-pack'});assert.ok(!r.missing&&!r.fallback,id+' '+k);}}
 });

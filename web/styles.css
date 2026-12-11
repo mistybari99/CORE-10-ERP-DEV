@@ -40,3 +40,4 @@ header{position:sticky;top:0;z-index:5}[data-fallback]{outline:1px dashed #98763
 #workspace button:disabled{background:#9aa9a3;cursor:not-allowed}#workspace .ws-hold{color:#6b4a10}#workspace .ws-hold small,#workspace small{color:#5b6b66}
 #workspace .ws-result{max-width:none;margin-top:.6rem;padding:.55rem .75rem;border-radius:.4rem;background:#eef3ef}#workspace .ws-good{border-inline-start:.3rem solid #2f7a4f}#workspace .ws-bad{border-inline-start:.3rem solid #8a3b2a;background:#fbefec;color:#5a2a1c}
 @media (max-width:480px){#workspace .panel button{width:100%}#workspace dl{grid-template-columns:1fr}#workspace dd{margin-bottom:.25rem}}
+#workspace .ws-reasons{margin:.1rem 0 0;padding-inline-start:1.1rem}#workspace .ws-reasons li{margin:.15rem 0}

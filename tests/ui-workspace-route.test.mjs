@@ -87,7 +87,8 @@ test('UI-R06 database refusals become plain codes; no database text, detail or s
     [err('23503','parent_grant_not_in_tenant'),422,{code:'refused_invalid',reason:'parent_grant_not_in_tenant'}],
     [err('23505','idempotency_key_reused_with_different_payload'),409,{code:'conflict',reason:'idempotency_key_reused_with_different_payload'}],
     [err('23505','duplicate key value violates unique constraint "x"'),409,{code:'conflict'}],
-    [err('40001','serialization'),503,{code:'retry'}],[err('40P01','deadlock'),503,{code:'retry'}],
+    [err('40001','could not serialize access due to concurrent update'),503,{code:'retry'}],[err('40P01','deadlock detected'),503,{code:'retry'}],
+    [err('40001','stale_expected_version'),503,{code:'retry',reason:'stale_expected_version'}],
     [new TypeError('restricted_unauthenticated'),401,{code:'unauthenticated'}],
     [new Error('socket hang up'),503,{code:'unavailable'}],
   ];
@@ -104,4 +105,24 @@ test('UI-R07 receipts carry only primitive, JSON-safe values (no database object
   const route=createWorkspaceConsoleRoute(deps);
   const r=await post(route,'revoke_authority',{tenant_id:T,scope_id:S,input:{grant_id:U,reason:'left the team'},idempotency_key:'ui-rv-1'});
   assert.deepEqual(r.body.receipt,{grant_id:U,at:'2026-12-11T00:00:00.000Z',ids:[U],n:'3'});
+});
+test('UI-R08 B02-C: DefineAttribute takes only offered kinds and types, allowed values as unique text; held configuration and activation never reach the database',async()=>{
+  const {deps,calls}=fakes();const route=createWorkspaceConsoleRoute(deps);
+  const input={entity_kind:'mdm.party',attribute_key:'colour',value_type:'ENUM',sensitivity:'internal',allowed_values:['red','blue'],effective_from:'2026-12-11T00:00:00Z'};
+  assert.equal((await post(route,'define_attribute',{tenant_id:T,scope_id:S,input,idempotency_key:'ui-def-1'})).status,200);
+  assert.deepEqual(calls[0][5],input);
+  const n=calls.length;
+  for(const bad of [{value_type:'REFERENCE'},{entity_kind:'mdm.location'},{allowed_values:['red','red']},{allowed_values:[]},{allowed_values:[' red']},{precision:-1},{precision:1.5},
+    {expected_version:'1'},{units:'kg'},{rule_handler:'x'},{sensitivity:'not ok!'}]){
+    assert.equal((await post(route,'define_attribute',{tenant_id:T,scope_id:S,input:{...input,...bad},idempotency_key:'ui-def-2'})).status,400,JSON.stringify(bad));
+  }
+  for(const [op,reason] of [['define_attribute_reference','ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED'],['define_attribute_units','ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED'],
+    ['enable_tracking','PREVIEW_CHAIN_HELD'],['publish_configuration_assignment','PUBLISH_SET_SOURCE_MEMBER_HELD'],['reset_configuration_assignment','PREVIEW_CHAIN_HELD'],
+    ['activate_profile','PROFILE_ACTIVATION_PROOF_HELD']]){
+    const r=await post(route,op,{tenant_id:T,scope_id:S,input:{},idempotency_key:'ui-h-1'});
+    assert.deepEqual(r,{status:403,body:{code:'held',reason,effect_refs:[]}},op);
+  }
+  assert.equal(calls.length,n);
+  assert.equal((await post(route,'preview_activation',{tenant_id:T,scope_id:S,input:{activation_plan_id:U},idempotency_key:'ui-pv-1'})).status,200);
+  assert.deepEqual(calls.at(-1).slice(0,2),['command','preview_activation']);
 });
