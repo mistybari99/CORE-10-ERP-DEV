@@ -53,9 +53,12 @@ def forward_input_problems(lines):
     the B03 cases at every head); every other change (an applied migration, a B03 suite, tests/lib-b03.mjs, a rename or delete) is returned."""
     bad = []
     for line in lines:
-        if not line.strip():
+        if not line:
             continue
         status, *paths = line.split('\t')
+        if not paths or not status.strip():
+            bad.append(line)
+            continue
         path = paths[-1]
         if status == 'M' and path == 'tests/postgres.py':
             continue
@@ -64,6 +67,41 @@ def forward_input_problems(lines):
             continue
         bad.append(line)
     return bad
+
+
+RUN_INPUTS = ('migrations', 'tests/postgres.py', 'tests/lib-b03.mjs')
+
+
+def manifest_input_problems(run_commit, head):
+    """Why the recorded run's inputs do not hold at head: they must equal the accepted exit commit, and head must be forward-only after it."""
+    bad = []
+    if subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, EXIT_COMMIT, '--', *RUN_INPUTS, *SUITES]).returncode != 0:
+        bad.append('an input of the recorded run differs at the accepted exit commit')
+    lines = git('diff', '--name-status', EXIT_COMMIT, head, '--', *RUN_INPUTS, *SUITES).splitlines()
+    bad += forward_input_problems(lines)
+    return bad
+
+
+def synthetic_head(changes):
+    """A test-only commit object on top of EXIT_COMMIT with {path: bytes | None} applied, built in a private index: the work tree, the real
+    index and every ref stay untouched (the objects are unreferenced). Used to prove the forward-only rule on real forward heads."""
+    import os
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(d, 'index'), GIT_AUTHOR_NAME='synthetic', GIT_AUTHOR_EMAIL='synthetic@local.invalid',
+                   GIT_COMMITTER_NAME='synthetic', GIT_COMMITTER_EMAIL='synthetic@local.invalid', GIT_AUTHOR_DATE='2026-12-11T00:00:00Z',
+                   GIT_COMMITTER_DATE='2026-12-11T00:00:00Z')
+
+        def run(*a, data=None):
+            return subprocess.run(['git', '-C', str(ROOT), *a], env=env, input=data, capture_output=True, check=True).stdout.decode().strip()
+        run('read-tree', EXIT_COMMIT)
+        for path, data in changes.items():
+            if data is None:
+                run('update-index', '--force-remove', path)
+            else:
+                blob = run('hash-object', '-w', '--stdin', data=data)
+                run('update-index', '--add', '--cacheinfo', '100644,%s,%s' % (blob, path))
+        return run('commit-tree', run('write-tree'), '-p', EXIT_COMMIT, '-m', 'synthetic forward head (test only, unreferenced)')
 
 
 def slice_migrations():
@@ -427,17 +465,17 @@ class B03ExitScopedProofs(unittest.TestCase):
         if 'b02_gates' in man['method']:
             self.assertIn('b03_slices_postgres', b02_gates.SPEC, 'the manifest cites a b02_gates check that is not registered')
         self.assertIn('b03_slices_postgres', man['method'])
-        # the run is named by its commit, and every input of that run (suites, shared harness, migrations) is byte-equal at HEAD
+        # the run is named by its commit; its inputs equal the accepted exit commit and HEAD is forward-only after it (test 23)
         run_commit = man['run']['commit']
         self.assertRegex(run_commit, r'^[0-9a-f]{7,40}$')
         self.assertIn(run_commit, man['run']['label'])
-        # every input of that run equals the accepted exit commit; after it, HEAD is forward-only (test 21)
-        diff = subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, EXIT_COMMIT, '--', 'migrations', 'tests/postgres.py',
-                               'tests/lib-b03.mjs', *SUITES], capture_output=True)
-        self.assertEqual(diff.returncode, 0, 'an input of the recorded run differs at the accepted exit commit')
-        lines = git('diff', '--name-status', EXIT_COMMIT, 'HEAD', '--', 'migrations', 'tests/postgres.py', 'tests/lib-b03.mjs', *SUITES).splitlines()
-        self.assertEqual(forward_input_problems(lines), [], 'a recorded-run input changed after the exit other than forward-only')
+        self.assertEqual(manifest_input_problems(run_commit, 'HEAD'), [])
         self.assertIn('superseded by the exit-head CI', man['run']['label'])
+        # PR #61 review round 1 SHOULD-1: the record says which head 'this head' is, and the forward-only rule, so text and test agree
+        for text in (man['method'], man['run']['label']):
+            self.assertIn('accepted exit commit ' + EXIT_COMMIT, text)
+        self.assertIn('forward-only', man['method'])
+        self.assertIn('above 066', man['method'])
 
     # ---- HW1 review round 2 (APPROVE-WITH-FIXES) SHOULD-1, SHOULD-2, NIT-1
     def test_20_hw1_holds_have_exit_records(self):
@@ -527,25 +565,53 @@ class B03ExitScopedProofs(unittest.TestCase):
 
 
     # ---- after the exit (UI catch-up 067+, B04 slices): the recorded run's inputs stay frozen at the accepted exit commit, and a later head
-    # may only add forward migrations above the exit's highest number and evolve tests/postgres.py; an applied migration, a B03 suite or
-    # tests/lib-b03.mjs never changes (MC04 final ruling section 2: the accepted exit is EXIT_COMMIT; section 4: forward numbers only)
-    def test_21_run_inputs_frozen_at_exit_and_forward_only_at_head(self):
+    # may only add forward migrations above the exit's highest number and extend tests/postgres.py while its B03 suite loop, EG-05 restore
+    # block and restricted_restore stay byte-equal; an applied migration, a B03 suite or tests/lib-b03.mjs never changes (MC04 final ruling
+    # section 2: the accepted exit is EXIT_COMMIT; section 4: forward numbers only). PR #61 review round 1 MUST-1, TQ-1..TQ-4.
+    def test_23_run_inputs_frozen_at_exit_and_forward_only_at_head(self):
         self.assertEqual(FORWARD_FROM, max(int(n.split('/')[1][:3]) for n in git('ls-tree', '--name-only', EXIT_COMMIT, 'migrations/').split()
                                            if re.match(r'migrations/\d{3}_', n)))
         ok = ['A\tmigrations/067_ui_b02a_workspace_authority_reads.sql', 'M\ttests/postgres.py', '']
         self.assertEqual(forward_input_problems(ok), [])
         for bad in ('M\tmigrations/058_b03_effect_core_and_evidence_intent.sql', 'D\tmigrations/064_b03_opening_import_crosswalk.sql',
-                    'R100\tmigrations/065_b03_e2_family_delta.sql\tmigrations/099_b03_e2_family_delta.sql',
-                    'A\tmigrations/066_b03_second_066.sql', 'A\tmigrations/067-bad-name.sql', 'M\ttests/lib-b03.mjs',
-                    'M\ttests/b03-s1-postgres.mjs', 'D\ttests/b03-s5-postgres.mjs', 'D\ttests/postgres.py'):
-            self.assertEqual(forward_input_problems([bad]), [bad], bad)
-        man = self.proofs['evidence_manifest']
-        same = subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', man['run']['commit'], EXIT_COMMIT, '--', 'migrations', 'tests/postgres.py',
-                               'tests/lib-b03.mjs', *SUITES], capture_output=True)
-        self.assertEqual(same.returncode, 0, 'an input of the recorded run differs at the accepted exit commit')
-        lines = git('diff', '--name-status', EXIT_COMMIT, 'HEAD', '--', 'migrations', 'tests/postgres.py', 'tests/lib-b03.mjs', *SUITES).splitlines()
-        self.assertEqual(forward_input_problems(lines), [])
-
+                    'R100\tmigrations/065_b03_e2_family_delta.sql\tmigrations/099_b03_e2_family_delta.sql', 'T\tmigrations/066_b03_tracking_prerequisites.sql',
+                    'A\tmigrations/066_b03_second_066.sql', 'A\tmigrations/067-bad-name.sql', 'A\tmigrations/067_X.sql', 'A\tmigrations/1067_x.sql',
+                    'A\tmigrations/67_x.sql', 'A\tmigrations/067_notes.md', 'A\tmigrations/067_x.sql.bak', 'A\tmigrations/sub/067_x.sql',
+                    'A\tmigrations/README.md', 'M\ttests/lib-b03.mjs', 'M\ttests/b03-s1-postgres.mjs', 'D\ttests/b03-s5-postgres.mjs',
+                    'D\ttests/postgres.py', 'A migrations/067_x.sql', '\t', '   '):
+            self.assertEqual(forward_input_problems([bad]), [bad], repr(bad))
+        # real forward heads (unreferenced commit objects on EXIT_COMMIT): the UI catch-up shape passes; any weakening of the B03 proofs fails
+        run_commit = self.proofs['evidence_manifest']['run']['commit']
+        pg = git('show', EXIT_COMMIT + ':tests/postgres.py')
+        eg05 = '        # EG-05 (MC04 ruling'
+        ret = 'b03_slices_postgres=b03_slices, '
+        assert pg.count(eg05) == 1 and pg.count(ret) == 1
+        ui = pg.replace(eg05, '        ui_slices = {}  # forward work inserted between the B03 blocks\n' + eg05).replace(ret, ret + 'ui_slices=ui_slices, ')
+        forward = synthetic_head({'migrations/067_ui_forward_reads.sql': b'SELECT 1;\n', 'tests/postgres.py': ui.encode()})
+        self.assertEqual(manifest_input_problems(run_commit, forward), [])
+        # the pre-PR rule (byte-equal at HEAD) refused exactly this forward head
+        self.assertNotEqual(subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, forward, '--', *RUN_INPUTS]).returncode, 0)
+        drop_assert = [l for l in pg.splitlines(True) if "'B03 row counts differ after restore'" not in l]
+        assert len(drop_assert) == len(pg.splitlines(True)) - 1
+        weakened = {
+            'restore assert dropped': ''.join(drop_assert),
+            'zero assert dropped': ''.join(l for l in pg.splitlines(True) if "'committed receipt, effect or consumption after restore'" not in l),
+            'suite tuple dropped': pg.replace("('hw2', 'tests/b03-hw2-postgres.mjs')", '', 1).replace(", )", ")", 1),
+            'chain migration changed': pg.replace("psql(migration, db=b03_db)", "psql('SELECT 1', db=b03_db)", 1),
+            'restricted_restore weakened': pg.replace('def restricted_restore(source, target, census, subject_pinned=False):',
+                                                      'def restricted_restore(source, target, census, subject_pinned=False):\n            return {}', 1),
+            'line inserted inside the EG-05 block': pg.replace("        b03_exit_restore['committed_receipts_slots_bindings_consumption'] = '0/0/0/0'",
+                                                               "        b03_zero = 'SELECT 1'\n        b03_exit_restore['committed_receipts_slots_bindings_consumption'] = '0/0/0/0'", 1),
+            'receipt key dropped from the return': pg.replace(ret, '', 1),
+        }
+        for name, text in weakened.items():
+            self.assertNotEqual(text, pg, name)
+            head = synthetic_head({'tests/postgres.py': text.encode()})
+            self.assertTrue(manifest_input_problems(run_commit, head), name)
+        for name, change in (('applied migration edited', {'migrations/058_b03_effect_core_and_evidence_intent.sql': b'-- edited\n'}),
+                             ('lib-b03 edited', {'tests/lib-b03.mjs': b'// edited\n'}), ('suite deleted', {'tests/b03-s5-postgres.mjs': None}),
+                             ('old number added', {'migrations/066_b03_second.sql': b'SELECT 1;\n'})):
+            self.assertTrue(manifest_input_problems(run_commit, synthetic_head(change)), name)
 
 class B03SlicesReceiptGate(unittest.TestCase):
     """Strict gate of the receipt section b03_slices_postgres in tools/b02_gates.py (review round 1 M2), in the mutation style of
