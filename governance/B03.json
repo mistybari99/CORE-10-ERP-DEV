@@ -2609,8 +2609,8 @@
         "exit_gate_evidence": 5,
         "workflows_cross_package": 2,
         "workflows_recorded": 6,
-        "held_reentry": 25,
-        "held_items_read_by_gate": 25,
+        "held_reentry": 32,
+        "held_items_read_by_gate": 32,
         "slices": 7,
         "commands": 16,
         "dod_clauses": 25,
@@ -3226,6 +3226,74 @@
             "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#2 E3 item 25: CLOSED for the reconciliation of the historical note (admission, then slices 058-064 in order, synthetic scope only); the outstanding holds are kept in this exit record and the carried inventory.",
             "governance/B03.json#package_gate.exit.slices",
             "governance/B03.json#package_gate.exit.outcome_matrix"
+          ]
+        },
+        "e2_family_delta_hw1.held.0:HW1.formula_ref": {
+          "state": "HELD",
+          "reason": "065 pol.typed_definition_admission(formula_ref) returns the hold, so C/301, the request, the register and both guards refuse 55000 before any write (synthetic isolation only; no consumer, grant or effect): FORMULA_REF_SCHEMA_ABSENT: the Master report.metric record (CP0025 configuration/02 /records/37) has parameter_schema null; formula_ref is the RPT metric family, not the tracking formula_version_ref (combined ruling s5.3); re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the exact selected AP06-D2 schema, its deterministic handler and a proven RPT metric consumer and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)",
+          "re_entry": "MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the exact selected AP06-D2 schema, its deterministic handler and a proven RPT metric consumer and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)",
+          "evidence": [
+            "governance/B03-PRE-B04-E2-TR.json#families",
+            "tests/b03-hw1-postgres.mjs#HW1-00",
+            "tests/b03-hw1-postgres.mjs#HW1-03T"
+          ]
+        },
+        "e2_family_delta_hw1.held.1:HW1.TRADE_SCAN_SCHEME": {
+          "state": "HELD",
+          "reason": "065 pol.typed_definition_admission(TRADE_SCAN_SCHEME) returns the hold, so C/301, the request, the register and both guards refuse 55000 before any write (synthetic isolation only; no consumer, grant or effect): TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_scan_scheme pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 branch that actually uses it, with issuer/version/digest/collision and unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)",
+          "re_entry": "MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 branch that actually uses it, with issuer/version/digest/collision and unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)",
+          "evidence": [
+            "governance/B03-PRE-B04-E2-TR.json#families",
+            "tests/b03-hw1-postgres.mjs#HW1-00",
+            "tests/b03-hw1-postgres.mjs#HW1-03T"
+          ]
+        },
+        "e2_family_delta_hw1.held.2:HW1.TRADE_MEASUREMENT_METHOD": {
+          "state": "HELD",
+          "reason": "065 pol.typed_definition_admission(TRADE_MEASUREMENT_METHOD) returns the hold, so C/301, the request, the register and both guards refuse 55000 before any write (synthetic isolation only; no consumer, grant or effect): TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_measurement_method pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 measured branch that actually uses it, with dimension/precision/unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)",
+          "re_entry": "MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 measured branch that actually uses it, with dimension/precision/unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)",
+          "evidence": [
+            "governance/B03-PRE-B04-E2-TR.json#families",
+            "tests/b03-hw1-postgres.mjs#HW1-00",
+            "tests/b03-hw1-postgres.mjs#HW1-03T"
+          ]
+        },
+        "e2_family_delta_hw1.held.3:HW1.UNIT_AND_ALIASES": {
+          "state": "HELD",
+          "reason": "065 pol.typed_definition_admission(UNIT_AND_ALIASES) returns the hold, so C/301, the request, the register and both guards refuse 55000 before any write (synthetic isolation only; no consumer, grant or effect): TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/0 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the first measured unit consumer (B04 first measured use) with its native publisher, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)",
+          "re_entry": "MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the first measured unit consumer (B04 first measured use) with its native publisher, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)",
+          "evidence": [
+            "governance/B03-PRE-B04-E2-TR.json#families",
+            "tests/b03-hw1-postgres.mjs#HW1-00",
+            "tests/b03-hw1-postgres.mjs#HW1-03T"
+          ]
+        },
+        "e2_family_delta_hw1.held.4:HW1.UNIT_ROLE_AND_PACKAGE": {
+          "state": "HELD",
+          "reason": "065 pol.typed_definition_admission(UNIT_ROLE_AND_PACKAGE) returns the hold, so C/301, the request, the register and both guards refuse 55000 before any write (synthetic isolation only; no consumer, grant or effect): TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/1 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the pack/variant measured consumer (CP0021 UNIT_PACK / CP0023 CommitVariantPreviewSet), before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)",
+          "re_entry": "MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the pack/variant measured consumer (CP0021 UNIT_PACK / CP0023 CommitVariantPreviewSet), before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission)",
+          "evidence": [
+            "governance/B03-PRE-B04-E2-TR.json#families",
+            "tests/b03-hw1-postgres.mjs#HW1-00",
+            "tests/b03-hw1-postgres.mjs#HW1-03T"
+          ]
+        },
+        "e2_family_delta_hw1.held.5:HW1.VARIANT_BRANCH_HELD": {
+          "state": "HELD",
+          "reason": "065 refuses 55000 VARIANT_BRANCH_HELD: UNIT_ROLE_AND_PACKAGE variant_id (mdm.item_variant has no producer in B03, C032); re-entry C032 closed: CP0021/CP0023 reuse proof or a reviewed AP07 delta",
+          "re_entry": "C032 closed: CP0021/CP0023 reuse proof or a reviewed AP07 delta",
+          "evidence": [
+            "governance/B03-PRE-B04-E2-TR.json#held_with_reentry",
+            "tests/b03-hw1-postgres.mjs#HW1-R08"
+          ]
+        },
+        "e2_family_delta_hw1.held.6:HW1.SUPERSESSION_HELD": {
+          "state": "HELD",
+          "reason": "065 refuses 55000 SUPERSESSION_HELD: % supersedes_version_id (prospective supersession of a registered version); re-entry B03-PRE-B04-E2-TR successor: a reviewed supersession rule (UNIT_PUBLISH runtime_acceptance) with its own proof",
+          "re_entry": "B03-PRE-B04-E2-TR successor: a reviewed supersession rule (UNIT_PUBLISH runtime_acceptance) with its own proof",
+          "evidence": [
+            "governance/B03-PRE-B04-E2-TR.json#held_with_reentry",
+            "tests/b03-hw1-postgres.mjs#HW1-R08"
           ]
         }
       },
@@ -6350,6 +6418,7 @@
           "summary": "C009 25/25 clauses applicable, states as in dod_summary; C016 B03 denominators agree (16 commands, 64 acceptance IDs) across the DAG, the routing CSV and 06; C018 Bengali exit packet on Drive (read back)."
         },
         "C014": {
+          "scope": "Migrations 058-064 (B03 slices S1..S5): each table created there. Migration 065 (K-3 slice HW1, E-2 family delta, record governance/B03-PRE-B04-E2-TR.json) is outside this proof. Its table pol.typed_definition_command (support table, package B03, governance/storage-sources.json), its 14 functions (new: pol.definition_family_source, pol.require_typed_definition_family, pol.require_typed_definition_parents, pol.typed_definition_admission, pol.typed_definition_document, pol.typed_definition_key, pol.typed_definition_violation, pol.typed_schema_violation; replaced under the K-3 HW1 handover: api.open_evidence_intent (058), api.register_method_definition, api.request_method_definition, pol.require_native_definition, pol.require_native_request (053), pol.valid_definition_family (013)) and its 5 foreign keys are proven by the HW1 suite tests/b03-hw1-postgres.mjs (receipt b03_hw1_*), tools/b02_gates.py (support tables, K-3 function ownership, capability census) and governance/B02.json thread_contracts.K-3 slice HW1, not here; every 065 family stays HELD (package_gate.exit.held_reentry HW1.*). The C017 row of api.open_evidence_intent describes its 058 definition; 065 replaces it (a typed family opens an intent only once admitted and only under the live synthetic marker; 065 header).",
           "method": "tools/package_gate.py sql_tables over migrations/058..064 at HEAD (the same parser the B02 storage gate uses); each created table looked up in master/current/01_TABLE_DESIGN_CANDIDATE.json (selected_layer and that layer's definition sha256) or, failing that, in governance/storage-sources.json support_tables; owner from the 04 DAG table_refs. The 9 of the 31 DAG B03 table_refs not created by 058..064 are listed under dag_refs_not_created_by_slices with the migration that created them or NOT_CREATED.",
           "sources": [
             {
@@ -6364,8 +6433,8 @@
             },
             {
               "file": "governance/storage-sources.json",
-              "sha256": "269f91a09ab9d7a98403f6facb34e4085f80bafe9f30fa86adb229c4ae8d27e7",
-              "field": "support_tables.tables (61; none for B03)"
+              "sha256": "2c274555ff0f92c7536b52c7189f25ea74039aba2e238195be9ffb64b4e122cf",
+              "field": "support_tables.tables (62; B03: pol.typed_definition_command, created by migration 065, outside this proof (scope))"
             }
           ],
           "rows": [
@@ -6744,6 +6813,7 @@
           }
         },
         "C017": {
+          "scope": "Migrations 058-064 (B03 slices S1..S5): each function defined there. Migration 065 (K-3 slice HW1, E-2 family delta, record governance/B03-PRE-B04-E2-TR.json) is outside this proof. Its table pol.typed_definition_command (support table, package B03, governance/storage-sources.json), its 14 functions (new: pol.definition_family_source, pol.require_typed_definition_family, pol.require_typed_definition_parents, pol.typed_definition_admission, pol.typed_definition_document, pol.typed_definition_key, pol.typed_definition_violation, pol.typed_schema_violation; replaced under the K-3 HW1 handover: api.open_evidence_intent (058), api.register_method_definition, api.request_method_definition, pol.require_native_definition, pol.require_native_request (053), pol.valid_definition_family (013)) and its 5 foreign keys are proven by the HW1 suite tests/b03-hw1-postgres.mjs (receipt b03_hw1_*), tools/b02_gates.py (support tables, K-3 function ownership, capability census) and governance/B02.json thread_contracts.K-3 slice HW1, not here; every 065 family stays HELD (package_gate.exit.held_reentry HW1.*). The C017 row of api.open_evidence_intent describes its 058 definition; 065 replaces it (a typed family opens an intent only once admitted and only under the live synthetic marker; 065 header).",
           "method": "Every CREATE [OR REPLACE] FUNCTION in migrations/058..064 at HEAD (latest definition per name), parsed after removing comments and splitting top-level statements with dollar quoting respected (scoped/sqlscan.py in the Lead scratchpad, reproduced by gen_b03scoped.py). Direct INSERT INTO / UPDATE ... SET / DELETE FROM targets of each body; native owner of each target from the 04 DAG table_refs; calls restricted to function names defined by some migration; one level of indirect writes through those called functions. A direct write to a table whose DAG owner is not B03 is flagged k3_cross_package_write. No function body in 058..064 uses EXECUTE (dynamic_sql_in_body); dynamic SQL occurs only in top-level DO blocks (grants, policies, triggers). Live proof of the function-replace rule: tools/b02_gates.py check_function_ownership over 049..064 (thread_contracts.K-3.migrations 058..064 = S1..S5) and the receipt section function_ownership of tests/postgres.py.",
           "sources": [
             {
@@ -6753,7 +6823,7 @@
             },
             {
               "file": "governance/B02.json",
-              "sha256": "f17ac17992c00a076803967696ab6366ed9da8dfd71775d9cd8eff71b2e91960",
+              "sha256": "ed32b9e9275d605822768b7d23aaae0892d9d2094fc4b59cdd1261d5dea9b1ce",
               "field": "thread_contracts.K-3"
             }
           ],
@@ -7999,6 +8069,7 @@
           ]
         },
         "C022": {
+          "scope": "Migrations 058-064 (B03 slices S1..S5): each foreign key declared there. Migration 065 (K-3 slice HW1, E-2 family delta, record governance/B03-PRE-B04-E2-TR.json) is outside this proof. Its table pol.typed_definition_command (support table, package B03, governance/storage-sources.json), its 14 functions (new: pol.definition_family_source, pol.require_typed_definition_family, pol.require_typed_definition_parents, pol.typed_definition_admission, pol.typed_definition_document, pol.typed_definition_key, pol.typed_definition_violation, pol.typed_schema_violation; replaced under the K-3 HW1 handover: api.open_evidence_intent (058), api.register_method_definition, api.request_method_definition, pol.require_native_definition, pol.require_native_request (053), pol.valid_definition_family (013)) and its 5 foreign keys are proven by the HW1 suite tests/b03-hw1-postgres.mjs (receipt b03_hw1_*), tools/b02_gates.py (support tables, K-3 function ownership, capability census) and governance/B02.json thread_contracts.K-3 slice HW1, not here; every 065 family stays HELD (package_gate.exit.held_reentry HW1.*). The C017 row of api.open_evidence_intent describes its 058 definition; 065 replaces it (a typed family opens an intent only once admitted and only under the live synthetic marker; 065 header).",
           "method": "Every REFERENCES in migrations/058..064 at HEAD in all three forms (table constraint FOREIGN KEY ... REFERENCES, inline column REFERENCES, ALTER TABLE ... ADD CONSTRAINT ... FOREIGN KEY), comments removed (scoped/sqlscan.py); validated = no NOT VALID; target owner from the 04 DAG. The restored census is the PG17 count of pg_constraint FKs with convalidated = false over all FKs after the dump WITH owners and restricted restore of b03_exit (tests/postgres.py restricted_restore, receipt b03_slices_postgres.b03_exit_restore.fk_unvalidated_over_total).",
           "sources": [
             {
@@ -8008,7 +8079,7 @@
             },
             {
               "file": "tests/postgres.py output of the run at the exit head",
-              "sha256": "ad219eb94d03c3c85730129af5f242406306ef89f9095c3943fd750149d8669a"
+              "sha256": "21f7736653fbba1b5ca05d50cd35bd5ddfc060aeb2ca4c6d6eca14e6f6c35d5d"
             }
           ],
           "rows": [
@@ -9677,7 +9748,7 @@
               "cross_package": false
             }
           ],
-          "restored_census": "0/679",
+          "restored_census": "0/684",
           "summary": {
             "fks": 95,
             "references_in_text": 95,
@@ -9747,7 +9818,7 @@
               "B08": 1,
               "NOT_IN_DAG": 2
             },
-            "restored_unvalidated_over_total": "0/679"
+            "restored_unvalidated_over_total": "0/684"
           },
           "notes": [
             "Forward FKs to absent tables are not declared: the absent parents are NULL-only columns with no FK (admission forward_fk_dispositions, fe_matrix); the census counts declared FKs only.",
@@ -9779,7 +9850,7 @@
             },
             {
               "file": "governance/B02.json",
-              "sha256": "f17ac17992c00a076803967696ab6366ed9da8dfd71775d9cd8eff71b2e91960",
+              "sha256": "ed32b9e9275d605822768b7d23aaae0892d9d2094fc4b59cdd1261d5dea9b1ce",
               "field": "foundation_closure_register.engines (B02 precedent)"
             }
           ],
@@ -15239,7 +15310,7 @@
           "sources": [
             {
               "file": "governance/B02.json",
-              "sha256": "f17ac17992c00a076803967696ab6366ed9da8dfd71775d9cd8eff71b2e91960",
+              "sha256": "ed32b9e9275d605822768b7d23aaae0892d9d2094fc4b59cdd1261d5dea9b1ce",
               "field": "downstream_admission_preconditions.register_snapshot.FE (145)"
             },
             {
@@ -18018,26 +18089,27 @@
           "gate_only_note": "These FE rows do not name B03 as parent or child; they touch B03 only through their gate timing (\"before B03 admission\"), so they are listed here and not in rows."
         },
         "evidence_manifest": {
-          "method": "Each B03 suite file hashed at HEAD. Per-case PASS / NOT_RUN from the receipt section b03_slices_postgres (b03_<slice>_cases, b03_<slice>_not_run, b03_exit_restore) of one PG17 full-suite run of tests/postgres.py at b5271a2, whose suite and migration bytes equal this head (the shared harness tests/lib-b03.mjs and tests/postgres.py hashed in harness). Two checks hold that receipt (the second re-checks the key set, case maps, not_run lists and restore shape independently; it re-reads the pass and 0/0/0/0 values the first writes): (1) tests/postgres.py asserts while running that each suite returned pass, that every case is PASS or NOT_RUN, that every NOT_RUN names a re-entry, and the b03_exit restore (row counts equal, committed receipts / slots / bindings / consumption 0/0/0/0); (2) tools/b02_gates.py validates the receipt key b03_slices_postgres strictly and fail-closed (exact key set, every suite pass, the case maps pinned, NOT_RUN keys equal to the not_run lists with non-empty re-entries, restricted-restore shape, 0 unvalidated FKs, committed 0/0/0/0); the receipt of that run validates. Slice reviewed heads and exact-head CI runs from package_gate.exit.slices. The exit-head CI is PENDING (EXIT_HEAD_CI open; recorded in the exit receipt).",
+          "method": "Each B03 suite file hashed at HEAD. Per-case PASS / NOT_RUN from the receipt section b03_slices_postgres (b03_<slice>_cases, b03_<slice>_not_run, b03_exit_restore) of one PG17 full-suite run of tests/postgres.py at c4e6176, whose suite, harness and migration bytes equal this head (the shared harness tests/lib-b03.mjs and tests/postgres.py hashed in harness). Two checks hold that receipt (the second re-checks the key set, case maps, not_run lists and restore shape independently; it re-reads the pass and 0/0/0/0 values the first writes): (1) tests/postgres.py asserts while running that each suite returned pass, that every case is PASS or NOT_RUN, that every NOT_RUN names a re-entry, and the b03_exit restore (row counts equal, committed receipts / slots / bindings / consumption 0/0/0/0); (2) tools/b02_gates.py validates the receipt key b03_slices_postgres strictly and fail-closed (exact key set, every suite pass, the case maps pinned, NOT_RUN keys equal to the not_run lists with non-empty re-entries, restricted-restore shape, 0 unvalidated FKs, committed 0/0/0/0); the receipt of that run validates. Slice reviewed heads and exact-head CI runs from package_gate.exit.slices. The exit-head CI is PENDING (EXIT_HEAD_CI open; recorded in the exit receipt).",
           "sources": [
             {
               "file": "tests/postgres.py output (local full run)",
-              "sha256": "ad219eb94d03c3c85730129af5f242406306ef89f9095c3943fd750149d8669a",
+              "sha256": "21f7736653fbba1b5ca05d50cd35bd5ddfc060aeb2ca4c6d6eca14e6f6c35d5d",
               "field": "b03_slices_postgres"
             },
             {
               "file": "tests/postgres.py",
-              "sha256": "ace74fc3c3febc2ae1356c1761505cdafeda45fd0645c066b004c2802263401f",
+              "sha256": "4654cd2a56f83bdfbc0dd73486f63caf4e189ab9abd7a5c1fabd77cb99db56a8",
               "field": "b03_<slice>_cases, b03_<slice>_not_run, b03_exit_restore"
             }
           ],
           "run": {
             "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
             "image": "postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7",
-            "migrations": 64,
-            "function_ownership_checked": 16,
+            "migrations": 65,
+            "function_ownership_checked": 17,
             "function_ownership_violations": [],
-            "label": "PG17 full-suite run at b5271a2 (suite and migration bytes equal to this head); its output lives in the Lead scratchpad (not in the repository) and is superseded by the exit-head CI log (EXIT_HEAD_CI open)",
+            "commit": "c4e6176",
+            "label": "PG17 full-suite run at c4e6176 (suite, harness and migration bytes equal to this head); its output lives in the Lead scratchpad (not in the repository) and is superseded by the exit-head CI log (EXIT_HEAD_CI open)",
             "receipt_validated_by": "tools/b02_gates.py validate (b03_slices_postgres strict gate)"
           },
           "suites": [
@@ -18306,6 +18378,38 @@
                   "same-envelope replay positive: C/82 ReplayEnvelope not routed (D-35, OD-A6 OFF); re-entry an admitted C82 path"
                 ]
               }
+            },
+            {
+              "file": "tests/b03-hw1-postgres.mjs",
+              "sha256": "d5c50b49f763f48766748cc78a483117651fbc45bff70953797aebc6e530961b",
+              "receipt_key": "b03_hw1_postgres",
+              "receipt": "pass",
+              "cases": {
+                "HW1-00": "PASS",
+                "HW1-01": "PASS",
+                "HW1-02": "PASS",
+                "HW1-03": "PASS",
+                "HW1-03T": "PASS",
+                "HW1-12": "PASS",
+                "HW1-13": "PASS",
+                "HW1-R00": "PASS",
+                "HW1-R03": "PASS",
+                "HW1-R04": "PASS",
+                "HW1-R05": "PASS",
+                "HW1-R06": "PASS",
+                "HW1-R07": "PASS",
+                "HW1-R07R": "PASS",
+                "HW1-R08": "PASS",
+                "HW1-R09": "PASS",
+                "HW1-R10": "PASS",
+                "HW1-R11": "PASS",
+                "setup_mode": "PASS",
+                "setup_route": "PASS"
+              },
+              "counts": {
+                "PASS": 20
+              },
+              "not_run_reentry": {}
             }
           ],
           "harness": [
@@ -18315,13 +18419,13 @@
             },
             {
               "file": "tests/postgres.py",
-              "sha256": "ace74fc3c3febc2ae1356c1761505cdafeda45fd0645c066b004c2802263401f"
+              "sha256": "4654cd2a56f83bdfbc0dd73486f63caf4e189ab9abd7a5c1fabd77cb99db56a8"
             }
           ],
           "b03_exit_restore": {
             "owner_acl_policy_census_equal": true,
             "row_census_equal": true,
-            "fk_unvalidated_over_total": "0/679",
+            "fk_unvalidated_over_total": "0/684",
             "restricted_behaviour_after_restore": true,
             "b03_row_counts": {
               "mdm.party": 3,
@@ -18428,12 +18532,12 @@
           ],
           "exit_head_ci": "PENDING",
           "summary": {
-            "suites": 8,
-            "cases": 95,
-            "PASS": 92,
+            "suites": 9,
+            "cases": 115,
+            "PASS": 112,
             "NOT_RUN": 3,
             "FAIL": 0,
-            "restored_fk_census": "0/679",
+            "restored_fk_census": "0/684",
             "committed_receipts_slots_bindings_consumption": "0/0/0/0",
             "exit_head_ci": "PENDING"
           }
@@ -18521,5 +18625,19 @@
     "B03 slices 058-064 (ruling section 8): one PR each, in order, only after B03 admission and the separate MC04 verification of the Protected DEV release (Owner release-first sequence); the release ran 2026-12-10 (Drive 1VHd3AYGPsE65KUH1Apu2mi-URa73MeE74RBrIqy7Gdg) and awaits MC04",
     "IMG R2 (img/workspace-r2 at 914a9e5) information only: sealed until B09, no merge (ruling section 7)",
     "A gate PASS on A1-A7 does not by itself admit B03: independent review, exact-head CI and a pure merge are also required"
-  ]
+  ],
+  "e2_family_delta_hw1": {
+    "migration": "migrations/065_b03_e2_family_delta.sql (K-3 slice HW1)",
+    "record": "governance/B03-PRE-B04-E2-TR.json",
+    "note": "Each entry is refused 55000 before any write by migration 065. Its fixed record and re-entry are in package_gate.exit, one record per entry, keyed by this list path, position and entry name. Nothing here admits a family.",
+    "held": [
+      "HW1.formula_ref",
+      "HW1.TRADE_SCAN_SCHEME",
+      "HW1.TRADE_MEASUREMENT_METHOD",
+      "HW1.UNIT_AND_ALIASES",
+      "HW1.UNIT_ROLE_AND_PACKAGE",
+      "HW1.VARIANT_BRANCH_HELD",
+      "HW1.SUPERSESSION_HELD"
+    ]
+  }
 }

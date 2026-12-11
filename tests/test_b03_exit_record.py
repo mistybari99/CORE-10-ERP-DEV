@@ -13,6 +13,7 @@ verification stay OPEN and package_exit / exit_receipt stay unset. Records only;
 import hashlib
 import json
 import re
+import sys
 import subprocess
 import unittest
 from pathlib import Path
@@ -20,8 +21,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SLICES = ('058', '059', '060', '061', '062', '063', '064')
 REQUIRED = ('C007', 'C008', 'C009_C016_C018', 'C014', 'C017', 'C022', 'no_loss_trace', 'fe_matrix', 'evidence_manifest')
-SUITES = ('tests/b03-s1-postgres.mjs', 'tests/b03-s1r-postgres.mjs', 'tests/b03-s2-postgres.mjs', 'tests/b03-s3a-postgres.mjs',
-          'tests/b03-s3b-postgres.mjs', 'tests/b03-s4-postgres.mjs', 'tests/b03-s5-postgres.mjs', 'tests/b03-exit-postgres.mjs')
+# every B03 suite the strict receipt gate pins (tools/b02_gates.py B03_SUITES), not a second hand-kept list (exit review round 2)
+sys.path.insert(0, str(ROOT / 'tools'))
+import b02_gates as _gates  # noqa: E402
+SUITES = tuple('tests/b03-%s-postgres.mjs' % k for k in _gates.B03_SUITES)
 COMMANDS = ('ApproveOpening', 'CaptureOccurrence', 'OpenEvidenceIntent', 'PublishConversion', 'PublishFormVersion', 'PublishMasterAttribute',
             'RegisterBarcode', 'RegisterEvidenceArtifact', 'RegisterIdentityCrosswalk', 'RegisterItem', 'RegisterParty', 'RegisterPartyContact',
             'ReplayEnvelope', 'ResolveDuplicate', 'RetireMasterIdentity', 'StageOpening')
@@ -371,8 +374,76 @@ class B03ExitScopedProofs(unittest.TestCase):
         if 'b02_gates' in man['method']:
             self.assertIn('b03_slices_postgres', b02_gates.SPEC, 'the manifest cites a b02_gates check that is not registered')
         self.assertIn('b03_slices_postgres', man['method'])
-        self.assertIn('b5271a2', man['run']['label'])
+        # the run is named by its commit, and every input of that run (suites, shared harness, migrations) is byte-equal at HEAD
+        run_commit = man['run']['commit']
+        self.assertRegex(run_commit, r'^[0-9a-f]{7,40}$')
+        self.assertIn(run_commit, man['run']['label'])
+        diff = subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, 'HEAD', '--', 'migrations', 'tests/postgres.py',
+                               'tests/lib-b03.mjs', *SUITES], capture_output=True)
+        self.assertEqual(diff.returncode, 0, 'an input of the recorded run differs at HEAD')
         self.assertIn('superseded by the exit-head CI', man['run']['label'])
+
+    # ---- HW1 review round 2 (APPROVE-WITH-FIXES) SHOULD-1, SHOULD-2, NIT-1
+    def test_20_hw1_holds_have_exit_records(self):
+        """Every hold of migration 065 (the five typed families, the variant branch and supersession) is a HELD item of the B03 exit gate
+        (tools/package_gate.py E3) with a fixed HELD record whose text is the migration's own refusal, not only in a record no gate reads."""
+        import package_gate as pg
+        sql = head_file('migrations/065_b03_e2_family_delta.sql')
+        body = sql[sql.index('CREATE FUNCTION pol.typed_definition_admission'):]
+        body = body[:body.index('$$;')]
+        texts = {}
+        for m in re.finditer(r"WHEN '([A-Za-z_]+)' THEN (.*?)(?=\n\s*(?:WHEN|ELSE) )", body, re.S):
+            texts[m.group(1)] = ''.join(re.findall(r"'((?:[^']|'')*)'", m.group(2))).replace("''", "'")
+        self.assertEqual(sorted(texts), sorted(['formula_ref', 'TRADE_SCAN_SCHEME', 'TRADE_MEASUREMENT_METHOD', 'UNIT_AND_ALIASES',
+                                                'UNIT_ROLE_AND_PACKAGE']))
+        for code in ('VARIANT_BRANCH_HELD', 'SUPERSESSION_HELD'):
+            m = re.search(r"RAISE EXCEPTION 'HELD: (%s: (?:[^']|'')*)'" % code, sql)
+            self.assertTrue(m, code + ' refusal not found in 065')
+            texts[code] = m.group(1).replace("''", "'")
+        held = pg.held_items(self.doc)
+        records = self.exit['held_reentry']
+        own = sorted(k for k in held if k.startswith('e2_family_delta_hw1'))
+        self.assertEqual(len(own), len(texts), 'the HW1 section adds items beyond its holds: %s' % own)
+        for name, text in texts.items():
+            keys = [k for k in held if k.endswith(':HW1.' + name)]
+            self.assertEqual(len(keys), 1, 'hold %s is not exactly one HELD item of governance/B03.json: %s' % (name, keys))
+            rec = records.get(keys[0])
+            self.assertIsNone(pg.decided(rec), keys[0])
+            self.assertEqual(rec['state'], 'HELD', keys[0])
+            self.assertIn(text, rec['reason'] + ' ' + rec['re_entry'], keys[0] + ' does not carry the 065 refusal text')
+
+    def test_21_scoped_proofs_name_their_scope_and_support_tables(self):
+        """C014/C017/C022 are scoped to 058-064: each says so and names 065 as outside it; no source label claims a support-table count or
+        package split that differs from governance/storage-sources.json at HEAD."""
+        support = json.loads(head_file('governance/storage-sources.json'))['support_tables']['tables']
+        b03 = sorted(t for t, v in support.items() if v.get('package') == 'B03')
+        for k in ('C014', 'C017', 'C022'):
+            p = self.proofs[k]
+            self.assertIn('058-064', p.get('scope', ''), k + ' has no scope statement')
+            self.assertIn('065', p['scope'], k + ' does not say where 065 stands')
+            for src in p.get('sources', []):
+                if src['file'] != 'governance/storage-sources.json':
+                    continue
+                self.assertNotIn('none for B03', src['field'] if b03 else '', k + ' claims no B03 support table: ' + ', '.join(b03))
+                n = re.search(r'\((\d+)', src['field'])
+                self.assertTrue(n and int(n.group(1)) == len(support), k + ' support-table count differs: ' + src['field'])
+                for t in b03:
+                    self.assertIn(t, src['field'], k + ' does not name the B03 support table ' + t)
+
+    def test_22_e2tr_record_follows_065_and_the_gate(self):
+        import b02_gates
+        rec = json.loads(head_file('governance/B03-PRE-B04-E2-TR.json'))
+        sql = head_file('migrations/065_b03_e2_family_delta.sql')
+        listed = rec['tests']['product_state'] + rec['tests']['rehearsal']
+        pinned = sorted(c for c in b02_gates.B03_CASES['hw1'] if not c.startswith('setup_'))
+        self.assertEqual(sorted(listed), pinned, 'E2-TR case lists differ from the gate pins')
+        self.assertIn('%d cases' % len(pinned), rec['tests']['suite'])
+        self.assertNotIn('065 provisional', json.dumps(rec), 'the record still calls 065 provisional')
+        holds = {h['part']: h for h in rec['held_with_reentry']}
+        self.assertIn('TYPED_DEFINITION_SYNTHETIC_ONLY', holds['non-synthetic tenants']['hold'])
+        for part, code in (('variant_id branch (UNIT families)', 'VARIANT_BRANCH_HELD'), ('supersedes_version_id (UNIT families)', 'SUPERSESSION_HELD')):
+            m = re.search(r"%s: [^']*?; re-entry ((?:[^']|'')*)'" % code, sql)
+            self.assertEqual(holds[part]['reentry'], m.group(1).replace("''", "'"), part)
 
 
 class B03SlicesReceiptGate(unittest.TestCase):
@@ -413,6 +484,10 @@ class B03SlicesReceiptGate(unittest.TestCase):
     def test_b03_restore_acl_drift(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('owner_acl_policy_census_equal', False))
     def test_b03_restore_row_counts_missing(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].pop('b03_row_counts'))
     def test_b03_restore_no_receipts(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore']['b03_row_counts'].__setitem__('ops.command_receipt', 0))
+    def test_b03_fixture_restore_equals_exit_manifest(self):
+        man = json.loads(head_file('governance/B03.json'))['package_gate']['exit']['scoped_proofs']['evidence_manifest']
+        self.assertEqual(self.valid['b03_slices_postgres']['b03_exit_restore']['fk_unvalidated_over_total'],
+                         man['b03_exit_restore']['fk_unvalidated_over_total'])
     def test_b03_restore_extra_field(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('note', 'ok'))
 
 
