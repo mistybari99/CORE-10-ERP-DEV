@@ -19,7 +19,7 @@ blocker and re-entry (see each handoff's NOT_RUN and HELD lists).
 | S9 PAY bank / settlement / refund | 073 (provisional) | tests/b04-s9-postgres.mjs | 13 tables, 8 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | AuthorizeRefund (FORWARD_LINK_HELD), ImportBankStatement (EVIDENCE_PRODUCER_HELD), MatchSettlement (TENDER_NOT_ADMITTED), RecordPayrollPayment (FORWARD_LINK_HELD), RecordVerifiedRefund (FORWARD_LINK_HELD), ReversePayrollPayment (FORWARD_LINK_HELD), SplitTender (FORWARD_LINK_HELD), MatchBankStatement (TENDER_NOT_ADMITTED) | READY; handoff/S9 |
 | S10 FIN costing | 074 (provisional) | tests/b04-s10-postgres.mjs | 7 tables, 4 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | AllocateCost (POSTING_NOT_ADMITTED), AllocateLandedCost (FORWARD_LINK_HELD), ExecutePeriodAllocationSlot (POSTING_NOT_ADMITTED), PublishPeriodAllocationSchedule (POSTING_NOT_ADMITTED) | READY; handoff/S10 |
 | S11 TRE budget / commitments | 075 (provisional) | tests/b04-s11-postgres.mjs | 15 tables, 9 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | ApproveFundingPlan (FORWARD_LINK_HELD), AssignRestrictedFund (FORWARD_LINK_HELD), CloseRestrictedFund (FORWARD_LINK_HELD), PublishCreditPolicy (B04_NOT_ADMITTED), RegisterBankInstrument (EVIDENCE_PRODUCER_HELD), ReleaseCommitment (B04_NOT_ADMITTED), ReserveHeadroom (B04_NOT_ADMITTED), PublishBudget (B04_NOT_ADMITTED), ValidateRestrictedSpend (FORWARD_LINK_HELD) | READY; handoff/S11 |
-| S12 FIN consolidation / assets / tax; opening posting | 076 (planned) | — | NOT REACHED | — | WF-GROUP, C037, C026, C035 | last |
+| S12 FIN consolidation / assets / tax; opening posting | 076 (provisional) | tests/b04-s12-postgres.mjs | 15 tables, 6 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | DefineConsolidationPerimeter (HELD_CONTRACT), GenerateConsolidatedClose (POSTING_NOT_ADMITTED), MatchIntercompany (POSTING_NOT_ADMITTED), RecognizeAssetEffect (FORWARD_LINK_HELD), PrepareAssetEffectBasis (FORWARD_LINK_HELD), PublishAssetBookVersion (FORWARD_LINK_HELD) | READY; handoff/S12 |
 
 ## Full suite (`tests/postgres.py`)
 
@@ -45,6 +45,7 @@ blocker and re-entry (see each handoff's NOT_RUN and HELD lists).
 - With S1-S9 (073 and the S9 patches on top): PASS, exit 0, 14m16s; `b04_s1..s9_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-073; FK total 0/1149 (+58 at 073); gate unit tests OK (132)
 - With S1-S10 (074 and the S10 patches on top): PASS, exit 0, 14m15s; `b04_s1..s10_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-074; FK total 0/1175 (+26 at 074); gate unit tests OK (132)
 - With S1-S11 (075 and the S11 patches on top): PASS, exit 0, 14m21s; `b04_s1..s11_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-075; FK total 0/1261 (+86 at 075); gate unit tests OK (132)
+- With S1-S12 (076 and the S12 patches on top): PASS, exit 0, 14m38s; `b04_s1..s12_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-076; FK total 0/1373 (+112 at 076); gate unit tests OK (132)
 - The shared files (governance, gates, fixture, tests/postgres.py, the B02 suite) are NOT committed on this branch. They are delivered only
   as the patches under `b04/handoff/<slice>/`, so the committed branch alone does not run the B04 suites.
 
