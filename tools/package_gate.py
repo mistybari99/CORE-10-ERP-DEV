@@ -21,7 +21,8 @@ ADMISSION <pkg> fails when (Owner items 1-7):
      own EXIT check (below) does not pass at the current commit, or the receipt is not one of the pinned legacy technical exits of the
      MC04 final ruling 2026-12-11 transition rule (LEGACY_TECHNICAL_EXITS: B02 as it is; B03 labelled LEGACY_SCOPED_TECHNICAL_EXIT,
      synthetic_complete false, UI_CATCHUP_OPEN, with a predecessor_bridge that this admission acknowledges in
-     package_gate.admission.predecessor_transition); any other predecessor fails until a current-policy final exit gate exists;
+     package_gate.admission.predecessor_transition; each pin admits only its named successor: B02 -> B03, B03 -> B04); any other
+     predecessor fails until a current-policy final exit gate exists;
   A2 a table of this package has a foreign key to a table of an EARLIER package that no migration has created, and no decision.
      Comments, strings and function bodies create nothing; DROP TABLE, ALTER TABLE .. RENAME TO / SET SCHEMA and DROP SCHEMA remove
      tables wherever they appear, ALTER SCHEMA .. RENAME removes its schema's tables; a CREATE TABLE or a removal the parser cannot
@@ -133,7 +134,7 @@ LEGACY_TRANSITION_RULING = 'https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19c
 LEGACY_LABELS = {'exit_scope': LEGACY_SCOPE, 'synthetic_complete': False, 'ui_catchup': 'UI_CATCHUP_OPEN', 'transition_ruling': LEGACY_TRANSITION_RULING}
 LEGACY_TECHNICAL_EXITS = {
     'B02': {'receipt_sha256': '68cc354bb1d86c5ac29de903f69b2c0637571229908e3a8de082e5d5c666865b', 'labelled': False, 'successor': 'B03'},
-    'B03': {'receipt_sha256': 'c1dea8ebdb39a941dcbd6fcd299c1027b0eb4314fcdacd31942c39e830a1e6ee', 'labelled': True, 'successor': 'B04'},
+    'B03': {'receipt_sha256': 'd40067e8920260cb36c9d9c174379440e672a4aae363cd4aece5dde5c4700d9a', 'labelled': True, 'successor': 'B04'},
 }
 STANDING_ID = re.compile(r'C10-OWNER-STANDING-(\d{4}-\d{2}-\d{2})-([0-9a-f]{12})')
 MC04_RULING = re.compile(r'https://drive\.google\.com/file/d/(?=[A-Za-z0-9_-]*[A-Za-z0-9][A-Za-z0-9_-]*[A-Za-z0-9])[A-Za-z0-9_-]{20,}/view')
@@ -1050,10 +1051,14 @@ def _legacy_transition(pkg, dep, rc, req, pins):
     if pin is None:
         if rc.get('exit_scope') == LEGACY_SCOPE:
             labelled = sorted(k for k, v in pins.items() if isinstance(v, dict) and v.get('labelled') is True)
-            out.append('%s: the legacy scoped technical exit is grandfathered for %s only; no later package may use it' % (dep, '/'.join(labelled) or 'no package'))
+            out.append(('%s: the legacy scoped technical exit is grandfathered for %s only; no later package may use it' % (dep, '/'.join(labelled))) if labelled
+                       else ('%s: the legacy scoped technical exit is not grandfathered for any package; no later package may use it' % dep))
         else:
             out.append('%s: no current-policy final exit gate exists yet (real synthetic positives, all due screens, protected preview evidence); '
                        'a technical exit receipt alone does not admit a successor' % dep)
+        return out
+    if not isinstance(pin, dict):
+        out.append('%s: its legacy pin is malformed (not an object); no current-policy final exit gate exists yet' % dep)
         return out
     if pin.get('successor') != pkg:
         out.append('%s: its legacy receipt admits only %s, not %s' % (dep, pin.get('successor'), pkg))
@@ -2128,7 +2133,9 @@ def self_test():
     for label, bridge_obl, ack, frag in (
             ('obligation entries that are strings', ['TR-A'], None, 'predecessor_bridge'),
             ('obligations that are a string', 'TR-A', None, 'predecessor_bridge'),
+            ('obligations that are a number', 5, None, 'predecessor_bridge'),
             ('a predecessor_transition that is a list', None, [], 'does not acknowledge'),
+            ('a predecessor_transition that is a non-empty list', None, ['B03'], 'does not acknowledge'),
             ('a predecessor_transition whose B03 entry is a list', None, {'B03': []}, 'does not acknowledge')):
         rcx = json.loads(json.dumps(rc_ok))
         if bridge_obl is not None:
