@@ -5540,7 +5540,7 @@
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/717",
+   "fk_unvalidated_over_total": "0/725",
    "history_immutable_after_restore": "refused",
    "owner_acl_policy_census_equal": true,
    "platform_resume_after_restore": "42501:platform_authority_not_current",
@@ -9688,6 +9688,22 @@
    "P-04": "PASS",
    "P-05": "PASS",
    "P-06": "NOT_RUN"
+  },
+  "b04_s3_postgres": "pass",
+  "b04_s3_not_run": {
+   "O-06": [
+    "B04 admission: the Q-2(i) native journal route (journal lines)",
+    "an admitted certified recognition basis kind",
+    "B04 S8 tender writer with the FIN_OPEN_ITEM_ALLOCATION effect kind (K-3 handover on 058)"
+   ]
+  },
+  "b04_s3_cases": {
+   "O-01": "PASS",
+   "O-02": "PASS",
+   "O-03": "PASS",
+   "O-04": "PASS",
+   "O-05": "PASS",
+   "O-06": "NOT_RUN"
   }
  }
 }
