@@ -1,0 +1,38 @@
+--- a/tests/b03-hw2-postgres.mjs
++++ b/tests/b03-hw2-postgres.mjs
+@@ -13,8 +13,8 @@
+ //           mode, missing key vs explicit null, wrong type, extra key (callback / effect opcode), empty set, two unknowns (no ratio), all
+ //           determinate (AVAILABLE), replay identical.
+ //   HW2-05  purity: immutable, not SECURITY DEFINER, executable by the definer only (the app role is refused), nothing written by any call.
+-//   HW2-06  TR-02 hold: formula_version_ref is HELD 55000 TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED at C/301 and at C/278, before any write,
+-//           naming the four missing fields; the five HW1 families keep their HW1 holds.
++//   HW2-06  TR-02 (HW4, 068): formula_version_ref admitted at the single admission point once the MC04 ruling completed the manifest;
++//           C/278 still needs authority; the five HW1 families keep their HW1 holds.
+ //   HW2-07  TR-03 / TR-04 / TR-06 holds unchanged: EnableTracking and CreateImpactPreview PREVIEW_CHAIN_HELD, rpt.source_snapshot
+ //           EVIDENCE_PAIR_NOT_ADMITTED, sim.* and pol.tracking_version empty.
+ // Usage: node tests/b03-hw2-postgres.mjs local <unix-socket-dir> <database>
+@@ -134,18 +134,17 @@
+ });
+ 
+ await test('HW2-06',async(o,ok)=>{
+-  const r=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:'fvr-'+H.run,target_key:'formula_version_ref',version_key:'x/1',
+-    target_digest:sha('fvr'),expires_at:future()},key('fvr')));
+-  o.open=r.out;ok(HELD_KEY(r.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&r.out.includes('TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED'),'C/301 formula_version_ref HELD');
+-  for(const f of ['readiness_rules','supported_profile_pack_versions','constraint_spec','runtime_compute_limits'])ok(r.out.includes(f),`names ${f}`);
+-  ok(empty(r.changed),'C/301 wrote nothing');
++  // HW4 (068): the MC04 final ruling (MC04-TR-MANIFEST-SYN-20261211-r1) completes the manifest; formula_version_ref is admitted at the single
++  // admission point (registration itself: tests/b03-hw4-postgres.mjs). The HW1 families keep their holds.
++  o.admission=(await admin`SELECT pol.typed_definition_admission('formula_version_ref') AS a`)[0].a;ok(o.admission===null,'formula_version_ref admitted (068)');
++  o.manifest=(await admin`SELECT pol.tracking_manifest_resolved()->>'state' AS s`)[0].s;ok(o.manifest==='COMPLETE','the manifest is COMPLETE');
+   const q=await nw(()=>treq('req',A,{family:'formula_version_ref',dkey:'x',version:'x/1',schema:'x.v1',key:key('fvrq')}));
+-  o.request=q.out;ok(HELD_KEY(q.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&q.out.includes('TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED')&&empty(q.changed),'C/278 formula_version_ref HELD, nothing written');
++  o.request=q.out;ok(q.out.startsWith('42501:')&&empty(q.changed),'C/278 without a grant: authority held, nothing written');
+   o.hw1=(await admin`SELECT f, pol.typed_definition_admission(f) AS why FROM unnest(ARRAY['formula_ref','TRADE_SCAN_SCHEME','TRADE_MEASUREMENT_METHOD','UNIT_AND_ALIASES','UNIT_ROLE_AND_PACKAGE','other_ref']) f`)
+     .map(x=>[x.f,(x.why||'').split(':')[0]]);
+   ok(JSON.stringify(o.hw1)===JSON.stringify([['formula_ref','FORMULA_REF_SCHEMA_ABSENT'],['TRADE_SCAN_SCHEME','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['TRADE_MEASUREMENT_METHOD','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],
+     ['UNIT_AND_ALIASES','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['UNIT_ROLE_AND_PACKAGE','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['other_ref','UNKNOWN_TYPED_FAMILY']]),'the HW1 holds are unchanged');
+-  o.registered=(await admin`SELECT count(*)::int n FROM pol.registered_definition WHERE family_key='formula_version_ref'`)[0].n;ok(o.registered===0,'no formula_version_ref definition exists');
++  o.registered=(await admin`SELECT count(*)::int n FROM pol.registered_definition WHERE family_key='formula_version_ref'`)[0].n;ok(o.registered===0,'no formula_version_ref definition in this suite');
+ });
+ 
+ await test('HW2-07',async(o,ok)=>{

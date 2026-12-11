@@ -1,0 +1,23 @@
+--- a/tests/b03-hw1-postgres.mjs
++++ b/tests/b03-hw1-postgres.mjs
+@@ -31,6 +31,7 @@
+ //   HW1-R11 no consumer, no effect: no grant, effect slot, barcode scheme binding or capability is created by the chain.
+ // PRODUCT STATE again:
+ //   HW1-12  registry: K-1 / K-5 rows unchanged (RegisterRuleDefinition SUPPORTED, handlers request/register_method_definition); C/299 still K-1
++//           (HW4: the RULE_DEFINITION pair is the synthetic-only r1 schema behind the successor key RegisterRuleDefinitionEvidence)
+ //           HELD with its 058 text; every api function that calls resource admission is a K-5 handler.
+ //   HW1-13  the shipped admission function restored: every family HELD again at every write point; the admission function is immutable,
+ //           definer-only and returns a due trigger for every family.
+@@ -462,7 +463,11 @@
+   ok(o.k5&&JSON.stringify([...o.k5.handlers].sort())===JSON.stringify(['register_method_definition','request_method_definition']),'K-5 handlers unchanged (the overloads share them)');
+   o.c299=(await admin`SELECT state FROM iam.grantable_action WHERE action_key='RegisterEvidenceArtifact'`)[0]?.state;ok(o.c299==='HELD','C/299 stays K-1 HELD');
+   o.c299_refusal=await refusal(()=>as('req',tx=>tx`SELECT * FROM api.register_evidence_artifact(${S('req')},${A.T}::uuid,${tx.json({scope_id:A.R,kind:'RULE_DEFINITION_DOCUMENT',subject_kind:'RULE_DEFINITION_INTENT',subject_id:uuid(),expected_content_hash:sha('c')})}::jsonb,${key('c299')})`));
+-  ok(HELD_KEY(o.c299_refusal,'EVIDENCE_PAIR_NOT_ADMITTED')&&o.c299_refusal.includes('0.24r original pair'),'C/299 refusal unchanged');
++  // HW4 (068, MC04 E-3): the RULE_DEFINITION pair has a separately versioned synthetic-only schema; an incomplete request is invalid. The
++  // original pair stays K-1 HELD; the capability pairs keep the 058 hold.
++  ok(o.c299_refusal==='23514:evidence_artifact_request_invalid','C/299 RULE_DEFINITION pair: an incomplete request is invalid (HW4 synthetic-only pair)');
++  o.c299_capability=await refusal(()=>as('req',tx=>tx`SELECT * FROM api.register_evidence_artifact(${S('req')},${A.T}::uuid,${tx.json({scope_id:A.R,kind:'CAPABILITY_SCHEMA',subject_kind:'CAPABILITY_BLUEPRINT',subject_id:uuid(),expected_content_hash:sha('c')})}::jsonb,${key('c299c')})`));
++  ok(HELD_KEY(o.c299_capability,'EVIDENCE_PAIR_NOT_ADMITTED')&&o.c299_capability.includes('0.24r original pair'),'C/299 capability pair refusal unchanged');
+   // the canonical K-5 census (tests/b02-configuration-engine-postgres.mjs): every api function that calls resource admission is a handler
+   const rows=await admin`SELECT handlers FROM sas.action_work_class`;
+   o.unregistered=(await admin`SELECT DISTINCT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace

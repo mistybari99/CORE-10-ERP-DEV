@@ -2,7 +2,11 @@
 // E-2 formula_version_ref registration and TR-01 / TR-02 / TR-06 under the Owner rule CR-OWNER-SYNTHETIC-COMPLETE-20261211 (MC04 ruling
 // CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11 not yet on Drive: "prepare the code paths and tests that do not depend on the missing
 // values"). Every write path stays HELD at one single admission point; no value is invented.
-// PRODUCT STATE (067 as shipped):
+// HW4 (068) applied the MC04 final ruling on top of 067 (MC04-TR-MANIFEST-SYN-20261211-r1): the plug point now carries the six ruling values
+// (provenance MC04_CORRECTION), the manifest is COMPLETE and formula_version_ref is admitted at the single admission point. The cases below that
+// read the plug points assert the 068 state (marked [068]); the rest is unchanged 067 behaviour. The rehearsal now runs on the real manifest
+// with a SYNTHETIC profile / pack binding (the catalog is deployment-owned, 043 B-3).
+// PRODUCT STATE (067 as shipped, [068] where HW4 changed it):
 //   HW3-01  TR-01 manifest plug point: pol.tracking_manifest_supplied() is empty; pol.tracking_manifest_resolved() is INCOMPLETE, missing
 //           exactly the four NOT_IN_SOURCE fields, model_input_schema (prose only) and output_schema (not pinned); every SOURCE_DEFINED /
 //           SOURCE_DERIVED value is the 066 pin (provenance SOURCE); the four CHAIN_BOUND fields are chain-bound.
@@ -116,9 +120,11 @@ async function evidence(X,version,doc,{digest=null}={}){
   return {intent:it.intent_id,artifact:pr.artifact,hash:h};
 }
 
-let A,SRC,route,PV,DEF,DEFART;
+let A,SRC,route,PV,DEF,DEFART,PAIR,RM;
 // the registration document, built independently of the resolver: the 066 source values and the SYNTHETIC constants above
-const docOf=(o={})=>{const d={scope_id:A.R};for(const m of SRC.manifest){if(CHAIN.includes(m.field))continue;d[m.field]=MISSING.includes(m.field)?SYN[m.field]:m.value;}return {...d,...o};};
+// [068] the 066 source values and the ruling's values (read from the shipped resolver), with the SYNTHETIC profile / pack binding below
+const docOf=(o={})=>{const d={scope_id:A.R};for(const m of SRC.manifest){if(CHAIN.includes(m.field))continue;
+  d[m.field]=m.field==='supported_profile_pack_versions'?[PAIR]:MISSING.includes(m.field)?RM.fields[m.field].value:m.value;}return {...d,...o};};
 const base=(o={})=>({scope_id:A.R,dimension:'LOT',mode:'REQUIRED',effective_from:future(120_000),policy_version_id:PV.id,...o});
 const th=q=>admin`SELECT pol.enable_tracking_target_hash(${A.T}::uuid,${admin.json(q)}::jsonb) AS h`.then(r=>r[0].h);
 // the synthetic preview chain C/78 / C/300 would produce (no producer: the database owner writes it, the producer guard off for these rows only).
@@ -151,18 +157,20 @@ for(const k of ['req','op'])await A.grant(k,'OpenEvidenceIntent');
 SRC=(await admin`SELECT pol.tracking_model_source() AS s`)[0].s;
 
 await test('HW3-01',async(o,ok)=>{
-  o.supplied=(await admin`SELECT pol.tracking_manifest_supplied() AS s`)[0].s;ok(JSON.stringify(o.supplied)==='{}','the plug point is empty: no value invented');
+  const sup=(await admin`SELECT pol.tracking_manifest_supplied() AS s`)[0].s;o.supplied=Object.fromEntries(Object.entries(sup).map(([k,v])=>[k,[v.provenance,v.source]]));
+  ok(JSON.stringify(Object.keys(sup).sort())===JSON.stringify([...MISSING].sort())&&Object.values(sup).every(v=>v.provenance==='MC04_CORRECTION'&&v.source==='MC04-TR-MANIFEST-SYN-20261211-r1'),
+    '[068] the plug point carries exactly the six ruling values, provenance MC04_CORRECTION');
   const r=await resolved();o.state=r.state;o.missing=r.missing;o.conflicts=r.conflicts;
-  ok(r.state==='INCOMPLETE','INCOMPLETE');ok(JSON.stringify(r.missing)===JSON.stringify(MISSING),'missing: the four NOT_IN_SOURCE fields, the prose input schema and the unpinned output schema');
+  ok(r.state==='COMPLETE','[068] COMPLETE');ok(r.missing.length===0,'[068] nothing missing');
   ok(r.conflicts.length===0&&r.synthetic===false,'no conflict, nothing synthetic');ok(JSON.stringify(r.order)===JSON.stringify(MANIFEST),'all 17 fields, source order');
   o.source=SRC.manifest.filter(m=>['SOURCE_DEFINED','SOURCE_DERIVED'].includes(m.disposition)).map(m=>[m.field,JSON.stringify(r.fields[m.field].value)===JSON.stringify(m.value)&&r.fields[m.field].provenance==='SOURCE']);
   ok(o.source.length===7&&o.source.every(x=>x[1]),'every source value is the 066 pin, provenance SOURCE');
   ok(CHAIN.every(f=>r.fields[f].provenance==='CHAIN_BOUND'&&r.fields[f].value===null),'the four chain-bound fields stay chain-bound');
-  ok(MISSING.every(f=>r.fields[f].value===null&&r.fields[f].provenance===null),'no value for a missing field');
+  ok(MISSING.every(f=>r.fields[f].value!==null&&r.fields[f].provenance==='MC04_CORRECTION'),'[068] every formerly missing field carries the ruling value');
 });
 
 await test('HW3-02',async(o,ok)=>{
-  o.doc=await mviol({scope_id:A.R});ok(o.doc==='manifest_incomplete:model_input_schema','any document refused while the manifest is incomplete');
+  o.doc=await mviol({scope_id:A.R});ok(o.doc==='required:model_key','[068] the complete manifest validates field by field (first: model_key)');
   o.typed=await tviol({scope_id:A.R});ok(o.typed===o.doc,'the typed validator dispatches formula_version_ref to the manifest validator');
 });
 
@@ -174,12 +182,12 @@ await test('HW3-03',async(o,ok)=>{
   o.key=(await admin`SELECT pol.typed_definition_key(${FAMILY},${admin.json({model_key:MODEL})}::jsonb) AS k`)[0].k;ok(o.key===MODEL,'definition key = model_key');
   o.check=(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname='typed_definition_command_family_key_check'`)[0].d;ok(o.check.includes("'formula_version_ref'"),'command table admits the family');
   const r=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:'hw3-held',target_key:FAMILY,version_key:MODEL+'/1',target_digest:sha('x'),expires_at:future()},key('held')));
-  o.open=r.out;ok(HELD_KEY(r.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&r.out.includes('TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED')&&empty(r.changed),'C/301 still HELD (066), nothing written');
+  o.open=r.out;ok(HELD_KEY(r.out,'SYNTHETIC_CONTEXT_REQUIRED')&&empty(r.changed),'[068] C/301 admitted for the family, still synthetic-only (066 B-2) outside the isolation context, nothing written');
   const q=await nw(()=>treq('req',A,{version:MODEL+'/1',artifact:uuid(),hash:sha('x'),intent:uuid(),key:key('heldq')}));
-  o.request=q.out;ok(HELD_KEY(q.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&q.out.includes('TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED')&&empty(q.changed),'C/278 still HELD (066), nothing written');
-  o.hw1=(await admin`SELECT f, split_part(pol.typed_definition_admission(f),':',1) AS why FROM unnest(ARRAY['formula_version_ref','formula_ref','TRADE_SCAN_SCHEME','UNIT_AND_ALIASES','other_ref']) f`).map(x=>[x.f,x.why]);
-  ok(JSON.stringify(o.hw1)===JSON.stringify([['formula_version_ref','TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED'],['formula_ref','FORMULA_REF_SCHEMA_ABSENT'],
-    ['TRADE_SCAN_SCHEME','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['UNIT_AND_ALIASES','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['other_ref','UNKNOWN_TYPED_FAMILY']]),'the single admission point is unchanged');
+  o.request=q.out;ok(HELD_KEY(q.out,'TYPED_DEFINITION_SYNTHETIC_ONLY')&&empty(q.changed),'[068] C/278 admitted for the family, still synthetic-only outside the isolation context, nothing written');
+  o.hw1=(await admin`SELECT f, coalesce(split_part(pol.typed_definition_admission(f),':',1),'') AS why FROM unnest(ARRAY['formula_version_ref','formula_ref','TRADE_SCAN_SCHEME','UNIT_AND_ALIASES','other_ref']) f`).map(x=>[x.f,x.why]);
+  ok(JSON.stringify(o.hw1)===JSON.stringify([['formula_version_ref',''],['formula_ref','FORMULA_REF_SCHEMA_ABSENT'],
+    ['TRADE_SCAN_SCHEME','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['UNIT_AND_ALIASES','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['other_ref','UNKNOWN_TYPED_FAMILY']]),'[068] the single admission point admits formula_version_ref only');
 });
 
 await test('HW3-04',async(o,ok)=>{
@@ -227,7 +235,19 @@ const mode=await H.normalMode();H.OUT.setup_mode={status:mode.optional==='ADMIT'
   const fx=makeFixtures(admin,P.maker);
   try{route=await supportHarness({admin,rt,service:createApprovalSettingsService(rt.store,rt.authority),seedEvidence:fx.seedEvidence,tok,P,A}).routePolicy({quorum:2});
     H.OUT.setup_route={status:route?.quorum===2?'PASS':'FAIL',observed:route};}
-  catch(e){H.OUT.setup_route={status:'FAIL',observed:{error:`${e.code}:${e.message}`}};}}
+  catch(e){H.OUT.setup_route={status:'FAIL',observed:{error:`${e.code}:${e.message}`}};}
+  // a SYNTHETIC profile + pack + compatibility rule for the exact binding (the catalog is deployment-owned, 043 B-3: database owner)
+  const proof=await fx.seedEvidence(A.T,A.R,A.vf,{key:'hw3-pack-proof',body:'{"proof":"SYNTHETIC HW3 pack (NOT OPERATIONAL)"}'});
+  PAIR={profile_version_id:uuid(),pack_version_id:uuid()};
+  await admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${PAIR.profile_version_id},1,now(),now(),${'synthetic-hw3-profile-'+H.run},
+    ${admin.json({family:'PROFILE',schema_version:'profile.v1',artifact_hash:'a'.repeat(64),effective_from:'2026-01-01T00:00:00Z',
+      parameters:{profile_key:'synthetic-hw3-profile-'+H.run,required_methods:[],conditional_methods:[],excluded_methods:[],pack_version_ids:[],proof_id:uuid()}})},'READY')`;
+  await admin`INSERT INTO pro.pack_version (id,tenant_id,version,created_at,updated_at,pack_key,revision,definition,proof_ref,state,proof_ref_kind)
+    VALUES (${PAIR.pack_version_id},${A.T},1,now(),now(),'synthetic-hw3-pack',1,${admin.json({family:'PACK',schema_version:'pack.v1',artifact_hash:'f'.repeat(64),effective_from:'2026-01-01T00:00:00Z',
+      parameters:{pack_key:'synthetic-hw3-pack',action_keys:['EnableTracking'],required_pack_ids:[],exclusive_pack_ids:[],proof_id:proof.receipt}})},${proof.receipt},'PUBLISHED','aud.evidence_receipt')`;
+  await admin`INSERT INTO pro.compatibility_rule (id,tenant_id,version,created_at,updated_at,profile_version_id,pack_version_id,rule_kind,definition,state)
+    VALUES (${uuid()},${A.T},1,now(),now(),${PAIR.profile_version_id},${PAIR.pack_version_id},'COMPATIBLE',${admin.json({family:'COMPATIBILITY_RULE',schema_version:'rule.v1',artifact_hash:'f'.repeat(64),effective_from:'2026-01-01T00:00:00Z',parameters:{}})},'ACTIVE')`;}
+RM=await resolved();
 PV=(await admin`SELECT id, definition_hash FROM pol.policy_version WHERE tenant_id=${A.T} AND scope_id=${A.R} AND effective_from<=now() AND (effective_to IS NULL OR effective_to>now()) ORDER BY effective_from DESC LIMIT 1`)[0];
 const SHIPPED={};
 for(const s of ['pol.tracking_manifest_supplied()','pol.typed_definition_admission(text)','pol.tracking_chain_admission(text)','pol.tracking_mandatory_source(uuid,uuid,text,timestamptz)'])SHIPPED[s]=await fdef(s);
@@ -254,7 +274,7 @@ await test('HW3-R01',async(o,ok)=>{
   ok(o.cases.synthetic_reading[1][0]==='source_value_replaced:unit_and_currency_basis','a synthetic setting cannot replace a source reading');
   ok(o.cases.mc04_reading[0]==='COMPLETE','MC04 may correct a SOURCE_DERIVED reading');
   await setSupplied(cases.source_replaced);o.conflict_doc=await mviol(docOf());ok(o.conflict_doc==='manifest_conflict:source_value_replaced:formula_digest','a conflicting manifest refuses every document');
-  await setSupplied(supplied());
+  await admin.unsafe(SHIPPED['pol.tracking_manifest_supplied()']);o.restored=(await resolved()).state;ok(o.restored==='COMPLETE','[068] the shipped (ruling) plug point restored');
 });
 
 await test('HW3-R02',async(o,ok)=>{
@@ -263,7 +283,7 @@ await test('HW3-R02',async(o,ok)=>{
   o.extra=await mviol(docOf({effect:'WRITE'}));ok(o.extra==='unknown_property:effect','an extra field (effect opcode)');
   o.chain=await mviol(docOf({effective_scope:A.R}));ok(o.chain==='unknown_property:effective_scope','a chain-bound field is not in the document');
   o.changed=await mviol(docOf({formula_digest:sha('other')}));ok(o.changed==='const:formula_digest','a changed source value');
-  o.changed_syn=await mviol(docOf({runtime_compute_limits:{max_cases:1}}));ok(o.changed_syn==='const:runtime_compute_limits','a changed setting value');
+  o.changed_syn=await mviol(docOf({runtime_compute_limits:{max_cases:1}}));ok(o.changed_syn==='const:runtime_compute_limits','a changed ruling value');
   o.scope=await mviol(docOf({scope_id:'not-a-uuid'}));ok(o.scope==='format:scope_id','scope format');
   o.not_object=await mviol([]);ok(o.not_object==='type:','not an object');
 });
@@ -278,7 +298,7 @@ await test('HW3-R03',async(o,ok)=>{
   const bad=await evidence(A,version,docOf({formula_digest:sha('other')}));
   const b=await nw(()=>treq('req',A,{version,...bad,key:key('bad')}));o.bad_digest=b.out;ok(b.out==='23514:typed_definition_parameters_invalid: const:formula_digest'&&empty(b.changed),'a changed formula digest is refused, nothing written');
   const bad2=await evidence(A,version,docOf({supported_profile_pack_versions:['REAL-PACK@9']}));
-  const b2=await nw(()=>treq('req',A,{version,...bad2,key:key('bad2')}));o.bad_value=b2.out;ok(b2.out==='23514:typed_definition_parameters_invalid: const:supported_profile_pack_versions'&&empty(b2.changed),'a value not in the manifest is refused');
+  const b2=await nw(()=>treq('req',A,{version,...bad2,key:key('bad2')}));o.bad_value=b2.out;ok(b2.out==='23514:typed_definition_parameters_invalid: binding_item:supported_profile_pack_versions'&&empty(b2.changed),'[068] a pack reference that is not an exact binding is refused');
   const ws=await nw(()=>treq('req',A,{version,...bad,schema:'x.v1',key:key('ws')}));o.wrong_schema=ws.out;ok(ws.out==='23514:typed_definition_schema_not_selected','wrong schema version');
   // the chain
   const ev=await evidence(A,version,doc);
@@ -344,10 +364,11 @@ await test('HW3-R04',async(o,ok)=>{
 await test('HW3-R05',async(o,ok)=>{
   for(const d of Object.values(SHIPPED))await admin.unsafe(d);
   o.restored={};for(const [s,d] of Object.entries(SHIPPED))o.restored[s]=(await fdef(s))===d;ok(Object.values(o.restored).every(Boolean),'the shipped functions restored byte for byte');
-  const r=await resolved();ok(r.state==='INCOMPLETE'&&JSON.stringify(r.missing)===JSON.stringify(MISSING),'the manifest is incomplete again');
+  const r=await resolved();ok(r.state==='COMPLETE'&&r.synthetic===false,'[068] the manifest is the ruling manifest again');
   const e=await nw(()=>enable('req',A,base(),key('after')));o.enable=e.out;ok(e.out===ET_HELD&&empty(e.changed),'EnableTracking HELD again, exactly the 055 text');
   const op=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:'hw3-after',target_key:FAMILY,version_key:MODEL+'/2',target_digest:sha('y'),expires_at:future()},key('after')));
-  o.open=op.out;ok(HELD_KEY(op.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&op.out.includes('TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED')&&empty(op.changed),'formula_version_ref HELD again');
+  o.open=op.out;o.admission=(await admin`SELECT f, coalesce(split_part(pol.typed_definition_admission(f),':',1),'') w FROM unnest(ARRAY['formula_version_ref','formula_ref']) f`).map(x=>[x.f,x.w]);
+  ok(JSON.stringify(o.admission)==='[["formula_version_ref",""],["formula_ref","FORMULA_REF_SCHEMA_ABSENT"]]','[068] the shipped admission point again: formula_version_ref only');
   o.mandatory=(await admin`SELECT pol.tracking_mandatory_source(${A.T}::uuid,${A.R}::uuid,'LOT',now()) m`)[0].m;ok(o.mandatory==='UNKNOWN','mandatory source UNKNOWN again');
 });
 }catch(e){H.OUT.fatal={status:'FAIL',observed:{error:`${e.code}:${e.message}`,stack:String(e.stack).split('\n').slice(0,4)}};}

@@ -1,0 +1,48 @@
+--- a/tests/fixtures/b02_receipt_valid.json
++++ b/tests/fixtures/b02_receipt_valid.json
+@@ -1686,7 +1686,8 @@
+     "064_b03_opening_import_crosswalk.sql",
+     "065_b03_e2_family_delta.sql",
+     "066_b03_tracking_prerequisites.sql",
+-    "067_b03_hw3_tracking_chain_prep.sql"
++    "067_b03_hw3_tracking_chain_prep.sql",
++    "068_b03_hw4_tr_a_registration.sql"
+   ],
+   "violations": [],
+   "changed": {
+@@ -1767,6 +1768,13 @@
+     "pol.require_native_request()",
+     "pol.typed_definition_key(p_family text, d jsonb)",
+     "pol.typed_definition_violation(p_family text, d jsonb)"
++   ],
++   "068_b03_hw4_tr_a_registration.sql": [
++    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
++    "pol.tracking_manifest_resolved()",
++    "pol.tracking_manifest_supplied()",
++    "pol.tracking_manifest_violation(d jsonb)",
++    "pol.typed_definition_admission(p_family text)"
+    ]
+   }
+  },
+@@ -9644,6 +9652,21 @@
+    "setup_mode": "PASS",
+    "setup_route": "PASS"
+   },
++  "b03_hw4_postgres": "pass",
++  "b03_hw4_not_run": {},
++  "b03_hw4_cases": {
++   "HW4-00": "PASS",
++   "HW4-01": "PASS",
++   "HW4-02": "PASS",
++   "HW4-03": "PASS",
++   "HW4-04": "PASS",
++   "HW4-05": "PASS",
++   "HW4-06": "PASS",
++   "HW4-07": "PASS",
++   "setup_mode": "PASS",
++   "setup_route": "PASS",
++   "tr02_definition": "PASS"
++  },
+   "b03_exit_restore": {
+    "owner_acl_policy_census_equal": true,
+    "row_census_equal": true,

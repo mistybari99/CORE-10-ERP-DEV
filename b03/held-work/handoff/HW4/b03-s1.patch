@@ -1,0 +1,24 @@
+--- a/tests/b03-s1-postgres.mjs
++++ b/tests/b03-s1-postgres.mjs
+@@ -16,7 +16,8 @@
+ //   S1-08  invalid requests (missing, extra or non-string field, bad digest, bad time, past expiry, unknown kind): 23514, nothing written.
+ //   S1-09  authority: unbound, another bound subject, no grant, other tenant: refused, nothing written.
+ //   S1-10  one intent per (tenant, scope, kind, key): a second key for the same intent key is 23505.
+-//   S1-11  RegisterEvidenceArtifact: K-1 HELD; B02 pair and B03 subjects (consent, opening, retirement) 55000 EVIDENCE_PAIR_NOT_ADMITTED,
++//   S1-11  RegisterEvidenceArtifact: the B02 CAPABILITY pair and B03 subjects (consent, opening, retirement) 55000 EVIDENCE_PAIR_NOT_ADMITTED,
++//          [068 HW4] the RULE_DEFINITION pair is native (synthetic only): an incomplete request is 23514, nothing written;
+ //          re-entry MC04 19:53 Q-1(c) RD-082 (the candidate itself: b03/candidate, suite b03-e1c).
+ //   S1-12  AP05-D1: retention_policy_id stays NULL-only; no UPDATE/DELETE/TRUNCATE privilege for the runtime roles; owner DELETE refused.
+ //   S1-13  registry: K-1 OpenEvidenceIntent SUPPORTED / RegisterEvidenceArtifact HELD (058); K-5 OpenEvidenceIntent OPTIONAL.
+@@ -200,7 +201,10 @@
+ await test('S1-11',async(o,ok)=>{
+   const req=(kind,sk)=>({scope_id:A.R,kind,subject_kind:sk,subject_id:uuid(),quarantined_object_ref:'x',expected_content_hash:sha('a'),
+     captured_at:new Date().toISOString(),source_description:'synthetic'});
+-  const cases={b02_rule:['RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'],b02_cap:['CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'],
++  // [068 HW4, MC04 final ruling TR-A] the RULE_DEFINITION pair has its native synthetic writer now: this incomplete request is 23514
++  {const r=await nw(()=>reg('adm',A,req('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),key('reg-b02_rule')));o.b02_rule=r.out;
++   ok(r.out==='23514:evidence_artifact_request_invalid','b02_rule: [068] native pair, incomplete request 23514');ok(Object.keys(r.changed).length===0,'b02_rule: nothing written');}
++  const cases={b02_cap:['CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'],
+     consent:['PARTY_CONSENT_EVIDENCE','PARTY'],opening:['OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'],retirement:['MASTER_RETIREMENT_EVIDENCE','MASTER_RETIREMENT']};
+   for(const [n,[k,sk]] of Object.entries(cases)){const r=await nw(()=>reg('adm',A,req(k,sk),key('reg-'+n)));o[n]=r.out;
+     ok(HELD_KEY(r.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&(n.startsWith('b02_')?r.out.includes('re-entry MC04 19:53 Q-1')&&r.out.includes('no native producer is admitted'):r.out.includes('re-entry MC04 19:53 Q-1(c)')&&r.out.includes('RD-082')),`${n}: held with re-entry`);

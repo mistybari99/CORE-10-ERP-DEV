@@ -1,4 +1,28 @@
-# TR-01..TR-08 status (EnableTracking re-entry), B03 held work HW2 + HW3
+# TR-01..TR-08 status (EnableTracking re-entry), B03 held work HW2..HW6
+
+## Current (MC04 final ruling MC04-FINAL-B03EXIT-B04-20261211, applied from HW4)
+
+The MC04 final ruling (`CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11`) gives the values, schemas and evaluator choices. Status words follow the evidence; "SYNTHETIC_RUNTIME_VERIFIED locally" means PG17 tests and the full suite pass on this branch, before the Lead's independent review and exact-head CI (TR-08), so no item is PASS_SYNTHETIC yet.
+
+| Item | Slice | Status | Evidence / what remains |
+|---|---|---|---|
+| TR-01 manifest supplement, schemas, limits | HW4 (068) | **SYNTHETIC_RUNTIME_VERIFIED locally** | HW4-01..03, HW4-07; full run `HW4_FULL_RUN.json`. Remains: independent review, CI |
+| TR-02 formula_version_ref registration | HW4 (068) | **SYNTHETIC_RUNTIME_VERIFIED locally** | HW4-04..06, tr02_definition: C/301 -> C/299 (synthetic-only r1 pair) -> POL review by 2 synthetic role-holders (SYNTHETIC_ACCEPTANCE, NOT QUALIFIED / NOT OPERATIONAL) -> C/278. Remains: review, CI |
+| TR-03 formula_ref METRIC_COVERAGE, T363, T366 | HW5 (069) | IN_PROGRESS | built and suite-green in a mirror tree; full run pending |
+| TR-04 C/78, C/300 | HW6 (070) | IN_PROGRESS | design drafted |
+| TR-05 acceptance (G03_39 A/B/C through C/78) | HW6 | IN_PROGRESS | r1 adapter reproduces A/B/C already (HW4-02) |
+| TR-06 C/8 commit | HW6 | IN_PROGRESS | commit path from HW3; admission pending TR-04 |
+| TR-07 B04 INV T207 | B04 | BLOCKED (ordering) | needs B04 INV storage admitted first (ruling TR-07, TR-D) |
+| TR-08 release evidence | Lead | OPEN | exact-head CI, independent non-author review |
+
+REAL-ONLY, visibly HELD (not TR synthetic blockers, ruling "R1/R5/R7 ... are OA subchecks"):
+- **OA-R1**: actual qualified stock / food-safety / accounting reviewer. Only SYNTHETIC_ACCEPTANCE exists.
+- **OA-R5**: real business data, real profile / pack catalog contents.
+- **OA-R7**: legally authoritative values (none used).
+
+---
+
+# Earlier record (HW2 + HW3, before the final ruling)
 
 Record: B03-PRE-B04-E2-TR (`b03/held-work/design/B03-PRE-B04-E2-TR.json`).
 

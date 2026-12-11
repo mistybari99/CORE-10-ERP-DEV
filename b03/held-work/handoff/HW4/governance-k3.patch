@@ -1,0 +1,38 @@
+--- a/governance/B02.json
++++ b/governance/B02.json
+@@ -3905,7 +3905,8 @@
+         "064": "S5",
+         "065": "HW1",
+         "066": "HW2",
+-        "067": "HW3"
++        "067": "HW3",
++        "068": "HW4"
+       },
+       "handover": {
+         "pol.require_native_request": [
+@@ -3951,6 +3952,11 @@
+           "from": "H",
+           "to": "Q",
+           "reason": "Lead-approved exact K-3 handover 2026-12-08 under the MC04 Q-E2 Part B ruling (ACCEPT conditional, Drive doc 1sJCr8kO1ZGk2Jmjp7zSbxNW1HjFLXP7XW2OAin5c6QI): H (054) merged first; migration 056 (slice Q) replaces this one function so the writer derives its effect basis (plan price and currency) and consumes the approval through api._consume_native_effect_approval"
++        },
++        "pol.typed_definition_admission": {
++          "from": "HW2",
++          "to": "HW4",
++          "reason": "B03 HW4, TR-A of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-1 MC04-TR-MANIFEST-SYN-20261211-r1, E-3, E-5, E-6; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211; record B03-PRE-B04-E2-TR): HW2 (066) merged first; migration 068 (PROVISIONAL number, slice HW4) replaces the single typed admission point so that exactly formula_version_ref is admitted once the ruling completed its manifest; every other family keeps its exact hold text; volatility (IMMUTABLE), ACL and search_path unchanged"
+         }
+       },
+       "may_replace": {
+@@ -4034,6 +4040,13 @@
+           "pol.require_native_definition",
+           "api.enable_tracking",
+           "pol.guard_configuration_insert"
++        ],
++        "HW4": [
++          "pol.tracking_manifest_supplied",
++          "pol.tracking_manifest_resolved",
++          "pol.tracking_manifest_violation",
++          "pol.typed_definition_admission",
++          "api.register_evidence_artifact"
+         ]
+       }
+     },

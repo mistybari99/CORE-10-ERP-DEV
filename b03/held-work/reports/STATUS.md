@@ -6,7 +6,30 @@
 - Shared files are delivered **only** as handoff patches under `b03/held-work/handoff/<item>/`. They were changed locally to run the suite and never committed.
 - Migration numbers and slice names (HW3 = 067) are **provisional**; the Lead assigns the final ones (B04 S1-S3 are planned at 067-069).
 
-## Current instruction: Owner 2026-12-11, CR-OWNER-SYNTHETIC-COMPLETE-20261211
+## Current instruction: MC04 final ruling is on Drive (Owner 2026-12-11, second message)
+
+The ruling `CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11` (record MC04-FINAL-B03EXIT-B04-20261211, Drive `1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI`) was published after the HW3 checks and read in full. It supersedes the combined ruling's s5.4 global block and orders TR-A (manifest + pair + registry), TR-B (RPT source / cursor), TR-C (SIM / preview / commit), TR-D (INV interface, B04).
+
+Plan on this branch (numbers provisional): **HW4 = TR-A (068)**, **HW5 = TR-B (069)**, **HW6 = TR-C (070)**. TR-D / TR-07 needs B04 INV T207 (ordering, not this thread). R1 parts use clearly labelled synthetic role-holders (SYNTHETIC_ACCEPTANCE, NOT QUALIFIED / NOT OPERATIONAL); REAL-ONLY parts stay HELD with their OA reason (OA-R1 qualified reviewer, OA-R5 real data, OA-R7 legal values).
+
+### HW4 (provisional 068): TR-A — checkpoint
+
+| Step | Result |
+|---|---|
+| fail-first: HW4 suite on a fresh DB 001-067 | FAIL as expected (HW4-00..07: functions missing) |
+| HW4 suite on a fresh DB 001-068 | PASS (HW4-00..07, tr02_definition, setup_mode, setup_route) |
+| neighbours changed by 068 | s1 S1-11, hw1, hw2, hw3 (RULE_DEFINITION pair native; formula_version_ref admitted): updated, each PASS |
+| **full `tests/postgres.py`**, HW3 + HW4 + all patches | **exit 0** (2026-12-11 18:06 UTC). Every B03 key passes incl. `b03_hw4_postgres`. K-3 violations []. FK 0/684. Evidence: `reports/evidence/HW4_FULL_RUN.json` |
+| gates (throwaway local worktree commit, never pushed) | `validate` True; `test_b02_gates` 132 OK; `package_gate self-test` 471/0; B02:exit / B03:admission PASS / PASS, held_items 84 |
+| patch check | the eight HW4 patches apply on the HW3-patched base and reproduce the tested files byte for byte |
+
+TR-01 and TR-02: **SYNTHETIC_RUNTIME_VERIFIED locally** (pending the Lead's independent review and exact-head CI; R1 = SYNTHETIC_ACCEPTANCE only). Details: `handoff/HW4/NOTES.md`, `reports/TR_STATUS.md`.
+
+HW5 (TR-B) and HW6 (TR-C): in progress; this file is updated at each checkpoint.
+
+---
+
+## Earlier instruction (HW3): Owner 2026-12-11, CR-OWNER-SYNTHETIC-COMPLETE-20261211
 
 The rule is written in MC04's ruling `CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11` (Drive 10_AGENT_WORK_REPORTS). Its values, schemas and evaluator choices drive TR-01..TR-08 to synthetic PASS; until it exists, step 4 applies: "prepare the code paths and tests that do not depend on the missing values."
 
