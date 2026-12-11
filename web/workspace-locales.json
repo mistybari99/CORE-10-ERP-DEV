@@ -6018,6 +6018,244 @@
    "EN": "There is no role with this name. Create it first.",
    "BN": "এই নামের কোনো রোল নেই। আগে তৈরি করুন।",
    "ENG_BNG": "এই নামের কোনো Role নেই। আগে তৈরি করুন।"
+  },
+  "ws.screen.devices": {
+   "type": "label",
+   "terms": [],
+   "EN": "Devices",
+   "BN": "ডিভাইস",
+   "ENG_BNG": "Devices"
+  },
+  "ws.intro.devices": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "The phones and tablets enrolled for this workspace. You can add only a device of your own. Ending a lost device needs a reason; its unsent work is kept for review, and nothing is wiped from the phone.",
+   "BN": "এই ওয়ার্কস্পেসে যুক্ত করা ফোন আর ট্যাবলেট। শুধু নিজের ডিভাইস যোগ করা যায়। হারানো ডিভাইস বন্ধ করতে কারণ লাগে; তার না-পাঠানো কাজ রিভিউয়ের জন্য রাখা থাকে, আর ফোন থেকে কিছু মোছা হয় না।",
+   "ENG_BNG": "এই Workspace-এ যুক্ত করা Phone আর Tablet। শুধু নিজের Device যোগ করা যায়। হারানো Device বন্ধ করতে কারণ লাগে; তার না-পাঠানো কাজ Review-এর জন্য রাখা থাকে, আর Phone থেকে কিছু মোছা হয় না।"
+  },
+  "ws.deviceSelf": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Add a device of your own",
+   "BN": "নিজের ডিভাইস যোগ করুন",
+   "ENG_BNG": "নিজের Device যোগ করুন"
+  },
+  "ws.op.enroll_device": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add my device",
+   "BN": "আমার ডিভাইস যোগ করুন",
+   "ENG_BNG": "আমার Device যোগ করুন"
+  },
+  "ws.op.revoke_device": {
+   "type": "label",
+   "terms": [],
+   "EN": "End this device",
+   "BN": "এই ডিভাইস বন্ধ করুন",
+   "ENG_BNG": "এই Device বন্ধ করুন"
+  },
+  "ws.field.device_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Device name",
+   "BN": "ডিভাইসের নাম",
+   "ENG_BNG": "Device-এর নাম"
+  },
+  "ws.hint.device_key": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Letters, digits and - _ . : / only, e.g. shop-phone-1.",
+   "BN": "শুধু অক্ষর, সংখ্যা আর - _ . : /, যেমন shop-phone-1।",
+   "ENG_BNG": "শুধু Letter, Digit আর - _ . : /, যেমন shop-phone-1।"
+  },
+  "ws.field.public_key_fingerprint": {
+   "type": "label",
+   "terms": [],
+   "EN": "Device fingerprint",
+   "BN": "ডিভাইসের ফিঙ্গারপ্রিন্ট",
+   "ENG_BNG": "Device Fingerprint"
+  },
+  "ws.hint.public_key_fingerprint": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "64 small letters a-f and digits, shown by the device when it is set up. Never a password or private key.",
+   "BN": "ডিভাইস সেটআপের সময় দেখানো ৬৪টি ছোট হাতের a-f অক্ষর ও সংখ্যা। কখনো পাসওয়ার্ড বা প্রাইভেট কি নয়।",
+   "ENG_BNG": "Device Setup-এর সময় দেখানো ৬৪টি ছোট হাতের a-f Letter ও Digit। কখনো Password বা Private Key নয়।"
+  },
+  "ws.field.own_device": {
+   "type": "label",
+   "terms": [],
+   "EN": "Your own device",
+   "BN": "আপনার নিজের ডিভাইস",
+   "ENG_BNG": "আপনার নিজের Device"
+  },
+  "ws.field.fingerprint_prefix": {
+   "type": "label",
+   "terms": [],
+   "EN": "Fingerprint starts with",
+   "BN": "ফিঙ্গারপ্রিন্টের শুরু",
+   "ENG_BNG": "Fingerprint-এর শুরু"
+  },
+  "ws.field.device_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Device",
+   "BN": "ডিভাইস",
+   "ENG_BNG": "Device"
+  },
+  "ws.field.replay_epoch": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sync round",
+   "BN": "সিঙ্ক রাউন্ড",
+   "ENG_BNG": "Sync Round"
+  },
+  "ws.field.revision_seq": {
+   "type": "label",
+   "terms": [],
+   "EN": "Change number",
+   "BN": "পরিবর্তনের নম্বর",
+   "ENG_BNG": "Change নম্বর"
+  },
+  "ws.field.queue_disposition": {
+   "type": "label",
+   "terms": [],
+   "EN": "Unsent work",
+   "BN": "না-পাঠানো কাজ",
+   "ENG_BNG": "না-পাঠানো কাজ"
+  },
+  "ws.field.remote_wipe": {
+   "type": "label",
+   "terms": [],
+   "EN": "Phone wipe",
+   "BN": "ফোন মোছা",
+   "ENG_BNG": "Phone মোছা"
+  },
+  "ws.field.subject_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Device",
+   "BN": "ডিভাইস",
+   "ENG_BNG": "Device"
+  },
+  "ws.field.evidence_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Records",
+   "BN": "রেকর্ড",
+   "ENG_BNG": "Records"
+  },
+  "ws.field.effect_refs": {
+   "type": "label",
+   "terms": [],
+   "EN": "Change records",
+   "BN": "পরিবর্তনের রেকর্ড",
+   "ENG_BNG": "Change Records"
+  },
+  "ws.value.PRESERVED_FOR_REVIEW": {
+   "type": "label",
+   "terms": [],
+   "EN": "Kept for review",
+   "BN": "রিভিউয়ের জন্য রাখা আছে",
+   "ENG_BNG": "Review-এর জন্য রাখা আছে"
+  },
+  "ws.value.NOT_CLAIMED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not done (nothing is wiped)",
+   "BN": "করা হয়নি (কিছু মোছা হয়নি)",
+   "ENG_BNG": "করা হয়নি (কিছু মোছা হয়নি)"
+  },
+  "ws.reason.device_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Give a device name, a 64-character fingerprint and an end time later than the start.",
+   "BN": "ডিভাইসের নাম, ৬৪ অক্ষরের ফিঙ্গারপ্রিন্ট আর শুরুর পরের একটি শেষ সময় দিন।",
+   "ENG_BNG": "Device-এর নাম, ৬৪ অক্ষরের Fingerprint আর শুরুর পরের একটি শেষ সময় দিন।"
+  },
+  "ws.reason.device_revocation_reason_required": {
+   "type": "message",
+   "terms": [],
+   "EN": "Write why this device is being ended.",
+   "BN": "ডিভাইসটি কেন বন্ধ হচ্ছে লিখুন।",
+   "ENG_BNG": "Device-টি কেন বন্ধ হচ্ছে লিখুন।"
+  },
+  "ws.reason.device_scope_not_tenant_root": {
+   "type": "message",
+   "terms": [],
+   "EN": "Devices belong to the whole workspace, not to one part of it.",
+   "BN": "ডিভাইস পুরো ওয়ার্কস্পেসের, কোনো এক অংশের নয়।",
+   "ENG_BNG": "Device পুরো Workspace-এর, কোনো এক অংশের নয়।"
+  },
+  "ws.reason.device_enrollment_principal_mismatch": {
+   "type": "message",
+   "terms": [],
+   "EN": "You can add only a device of your own.",
+   "BN": "শুধু নিজের ডিভাইস যোগ করা যায়।",
+   "ENG_BNG": "শুধু নিজের Device যোগ করা যায়।"
+  },
+  "ws.reason.device_key_already_enrolled": {
+   "type": "message",
+   "terms": [],
+   "EN": "A device with this name is already added.",
+   "BN": "এই নামের ডিভাইস আগেই যোগ করা আছে।",
+   "ENG_BNG": "এই নামের Device আগেই যোগ করা আছে।"
+  },
+  "ws.reason.device_fingerprint_already_enrolled": {
+   "type": "message",
+   "terms": [],
+   "EN": "A device with this fingerprint is already added.",
+   "BN": "এই ফিঙ্গারপ্রিন্টের ডিভাইস আগেই যোগ করা আছে।",
+   "ENG_BNG": "এই Fingerprint-এর Device আগেই যোগ করা আছে।"
+  },
+  "ws.reason.device_not_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "That device is not in this workspace.",
+   "BN": "ওই ডিভাইস এই ওয়ার্কস্পেসে নেই।",
+   "ENG_BNG": "ওই Device এই Workspace-এ নেই।"
+  },
+  "ws.reason.device_already_revoked": {
+   "type": "message",
+   "terms": [],
+   "EN": "This device is already ended.",
+   "BN": "এই ডিভাইস আগেই বন্ধ করা হয়েছে।",
+   "ENG_BNG": "এই Device আগেই বন্ধ করা হয়েছে।"
+  },
+  "ws.reason.device_not_current": {
+   "type": "message",
+   "terms": [],
+   "EN": "This device is not current here.",
+   "BN": "এই ডিভাইস এখানে এখন চালু নেই।",
+   "ENG_BNG": "এই Device এখানে এখন চালু নেই।"
+  },
+  "ws.reason.device_replay_epoch_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "The device reports a sync round the server does not know.",
+   "BN": "ডিভাইসটি এমন সিঙ্ক রাউন্ড বলছে যা সার্ভার জানে না।",
+   "ENG_BNG": "Device-টি এমন Sync Round বলছে যা Server জানে না।"
+  },
+  "ws.reason.enrolled_device_insert_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The device record is not valid.",
+   "BN": "ডিভাইসের রেকর্ড সঠিক নয়।",
+   "ENG_BNG": "Device-এর Record সঠিক নয়।"
+  },
+  "ws.reason.enrolled_device_transition_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "This change to the device is not allowed.",
+   "BN": "ডিভাইসে এই পরিবর্তন করা যায় না।",
+   "ENG_BNG": "Device-এ এই Change করা যায় না।"
+  },
+  "ws.reason.device_revision_out_of_order": {
+   "type": "message",
+   "terms": [],
+   "EN": "Device changes arrived out of order. Reload and try again.",
+   "BN": "ডিভাইসের পরিবর্তন ক্রম ছাড়া এসেছে। আবার লোড করে চেষ্টা করুন।",
+   "ENG_BNG": "Device-এর Change ক্রম ছাড়া এসেছে। Reload করে আবার চেষ্টা করুন।"
   }
  }
 }

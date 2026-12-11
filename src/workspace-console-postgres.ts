@@ -69,6 +69,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-10 reader (B02-F): RegisterRoleKey or AssignRoleKey at the scope.
   roles:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_reviewer_roles(${s},${t}::uuid,${sc}::uuid)`}),
+  devices:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_devices(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
   hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
@@ -86,6 +87,10 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     ${i.principal_id as string}::uuid,'ASSIGN',${i.expected_version as number}::integer,${(i.valid_to as string|undefined)??null}::timestamptz,NULL::text,${k})`),
   revoke_role:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.assign_role_key(${s},${t}::uuid,${sc}::uuid,${i.reviewer_role as string},
     ${i.principal_id as string}::uuid,'REVOKE',${i.expected_version as number}::integer,NULL::timestamptz,${i.reason as string},${k})`),
+  enroll_device:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.enroll_device(${s},${t}::uuid,${sc}::uuid,${i.principal_id as string}::uuid,
+    ${i.device_key as string},${i.public_key_fingerprint as string},${i.valid_from as string}::timestamptz,${i.valid_to as string}::timestamptz,${k})`),
+  revoke_device:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.revoke_device(${s},${t}::uuid,${sc}::uuid,${i.device_id as string}::uuid,
+    ${i.reason as string},${i.effective_at as string}::timestamptz,${k})`),
   // B02-E (050/051): every writer proves its own action at the workspace's root scope and re-checks every value. The command receipt id and
   // audit sequence are the writer's own; nothing is computed here.
   provision_legal_entity:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.provision_legal_entity(${s},${t}::uuid,${sc}::uuid,

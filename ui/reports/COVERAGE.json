@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "e51c6b2d8587bdfc6ef1bf1614326e40c2c62e27bbd3c56fd9be176e5228ea73",
- "inputs": 95,
+ "source_sha256": "147df726f1899d852020af3c0df1188c7a696a58fea77a77a1fcfed26342945d",
+ "inputs": 97,
  "viewports": [
   320,
   360,
@@ -20,10 +20,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 152,
-  "covered": 152,
+  "ops": 155,
+  "covered": 155,
   "held": 99,
-  "gap_functions": 68
+  "gap_functions": 66
  },
  "ops": [
   {
@@ -59,6 +59,7 @@
     "ui/tests/ui_b02d_browser.py",
     "ui/tests/ui_b02e_browser.py",
     "ui/tests/ui_b02f_browser.py",
+    "ui/tests/ui_b02g_browser.py",
     "ui/tests/ui_b03a_browser.py",
     "ui/tests/ui_b03b_browser.py",
     "ui/tests/ui_b04_browser.py",
@@ -89,6 +90,9 @@
     "{lang}-52-roles",
     "EN-53-role-given",
     "EN-54-role-taken-back",
+    "{lang}-56-devices",
+    "EN-57-device-added",
+    "EN-58-device-ended",
     "{lang}-14-parties",
     "EN-15-party-refused",
     "BN-15-party-receipt",
@@ -175,6 +179,7 @@
     "ui/tests/ui-b02c-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02f-postgres.mjs",
+    "ui/tests/ui-b02g-postgres.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-b03b-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -3878,6 +3883,183 @@
    "covered": true
   },
   {
+   "op": "devices",
+   "route": "POST /api/v1/workspace/devices",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "devices",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_devices",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02g-postgres.mjs",
+    "ui/tests/ui_b02g_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-56-devices",
+    "EN-57-device-added",
+    "EN-58-device-ended"
+   ],
+   "covered": true
+  },
+  {
+   "op": "enroll_device",
+   "route": "POST /api/v1/workspace/enroll_device",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "EnrollDevice",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "devices",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "device_key",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "public_key_fingerprint",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_to",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.enroll_device",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.enroll_device",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.device_key",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.public_key_fingerprint",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_from",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_to",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02g-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02g_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-56-devices",
+    "EN-57-device-added",
+    "EN-58-device-ended"
+   ],
+   "covered": true
+  },
+  {
+   "op": "revoke_device",
+   "route": "POST /api/v1/workspace/revoke_device",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RevokeDevice",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "devices",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "effective_at",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "confirm",
+     "type": "confirm",
+     "optional": false,
+     "sent": false
+    }
+   ],
+   "database_function": "api.revoke_device",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.revoke_device",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_at",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.confirm",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02g-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02g_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-56-devices",
+    "EN-57-device-added",
+    "EN-58-device-ended"
+   ],
+   "covered": true
+  },
+  {
    "op": "treasury",
    "route": "POST /api/v1/workspace/treasury",
    "kind": "read",
@@ -7091,14 +7273,6 @@
   {
    "function": "api.register_method_definition",
    "migration": "053_capability_and_method_definitions.sql"
-  },
-  {
-   "function": "api.enroll_device",
-   "migration": "054_guards.sql"
-  },
-  {
-   "function": "api.revoke_device",
-   "migration": "054_guards.sql"
   },
   {
    "function": "api.revalidate_device",

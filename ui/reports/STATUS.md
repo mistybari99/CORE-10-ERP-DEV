@@ -1,6 +1,6 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
-Updated: 2026-12-11 (B02-F members and reviewer roles; B02-E business and sites; B04 PROVISIONAL). Role: UI thread (not the Lead). No PR, merge, CI dispatch, workflow change, hosted action, credential or real data.
+Updated: 2026-12-11 (B02-G devices; B02-F members and reviewer roles; B02-E business and sites; B04 PROVISIONAL). Role: UI thread (not the Lead). No PR, merge, CI dispatch, workflow change, hosted action, credential or real data.
 Base: `a5ca4b87` (PR #58 head, exact-head CI run 48690976456 success; tree identical to canonical `565850d`).
 MC04 ruling `CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11` (Drive): **read in full and applied** — §7 UI plan (UI-00, B02/B03
 catch-up, UI-B04-S1..S12), the UI acceptance (coverage manifest, viewports 320/360/390/411 + desktop, 44 px targets, confirm, offline) and
@@ -20,6 +20,7 @@ catch-up, UI-B04-S1..S12), the UI acceptance (coverage manifest, viewports 320/3
 | B02-D | Reviews (B02 catch-up): the requests waiting for the caller's decision (amount, approvals so far of how many, until when); approve with a reason, reject with a reason and the confirm tick; the receipt stays after the request leaves the list | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 124/124; typecheck; `ui/tests/run_pg.py` on canonical → 14 UI suites PASS, 59 tests, EXIT 0 (UR-01..03 approve, replay, independence, already decided, stale version, payload / route mismatch with nothing written, reject; UR-04..06 three languages, 320/360/390 px); handoff `ui/handoff/B02-D` |
 | B02-E | Business and sites (B02 catch-up): legal companies, businesses, sites (state + version as the site writer computes them), places; add a company / business; open a site; add a place; pause (plan record), reopen (check + settling records), close (tick); pause / reopen / archive a business; evidence records picked from the server's list | **READY_FOR_INTEGRATION** (local candidate; see UI-F17: four 050 actions cannot be granted in a real tenant today) | `npm test` 125/125 (UI-C15: every refusal token of the 050/051/038/042 writers has words); typecheck; `ui/tests/ui-b02e-postgres.mjs` UH-01..04 PASS (red first: all four FAILED before route + adapter); `ui/tests/ui_b02e_browser.py` UH-05..07 PASS (red first: UH-05 FAILED on the repeated refusal, fixed as UI-F16); handoff `ui/handoff/B02-E` |
 | B02-F | Members and reviewer roles (B02 catch-up): who has which reviewer role (last change, has it now, version, from / until, reason); take a role back (reason + tick); the registered roles with "give this role" to a current member picked from the server's list; create a reviewer role; add a member by person id on the Staff screen | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 126/126 (UI-C16: every refusal token of AddMember / RegisterRoleKey / AssignRoleKey has words); typecheck; `ui/tests/ui-b02f-postgres.mjs` UF-01..04 PASS (red first: all four FAILED before route + adapter); `ui/tests/ui_b02f_browser.py` UF-05..07 PASS; handoff `ui/handoff/B02-F` |
+| B02-G | Devices (B02 catch-up): enrolled devices with state, own device, fingerprint start, from / until; end a device (reason + tick; unsent work kept for review, nothing wiped); add a device of your own (the person comes from the server) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 127/127 (UI-C17: every refusal token of EnrollDevice / RevokeDevice has words; the holder is filled from the server); typecheck; `ui/tests/ui-b02g-postgres.mjs` UG-01..04 PASS (red first: all four FAILED before route + adapter); `ui/tests/ui_b02g_browser.py` UG-05..07 PASS; handoff `ui/handoff/B02-G` |
 | B04-S11 | Budgets and credit (PROVISIONAL): budgets with what is still free, money set aside, credit limits, approval requests; ask for approval (server computes the digest), two other people approve on Reviews, use the approval once; let go of set-aside money (reason + tick); spending it HELD | **READY_FOR_INTEGRATION — PROVISIONAL** (until the S11 writers reach canonical; tested on the never-pushed local merge `ui/b04-local`) | `ui/tests/ui-b04-postgres.mjs` U4-01..07 PASS (red first: U4-02 FAILS without the C1E01 mapping); `ui/tests/ui_b04_browser.py` UB4-01..05 PASS; on canonical both report **skipped** and every S11 step is HELD `B04_NOT_ON_CANONICAL`; handoff `ui/handoff/UI-B04` |
 | B04 held | Ledger, period close, open items, stock, transfer, quality, purchase, tenders, bank, costing, group (UI-B04-S1..S10, S12): PROVISIONAL mark; all 72 not-built B04 steps shown disabled with the writer's own hold key in plain words | **READY_FOR_INTEGRATION — PROVISIONAL** (held screens; each becomes a working screen when its writer lands: `b04/workspace` still `1d628da`, no new writer) | U4-05 (all 72 HELD before the database, nothing written); UB4-04 (three languages); UB4-05 (320/360/390 px) |
 
@@ -102,6 +103,7 @@ but held is shown as held, never as done). One idempotency key per attempt: a se
 12. UI-08 gate: the review queue needs `ReviewAction` at the tenant root and shows every waiting request of the workspace the caller did
     not ask for and has not decided (the writer decides again). Agree, or should it be narrowed to the caller's reviewer roles?
 16. B02-F AddMember takes a typed person id; there is no invite flow or person search yet. Invites first, or is the id form enough for B02?
+17. B02-G: the device fingerprint is typed. Should the browser make a device key itself (WebCrypto) and send only the fingerprint?
 13. UI-07: B04 budgets and credit are readable by any holder of one of the four S11 actions. Should there be a read capability?
 1. Read gates: the staff list requires GrantAuthority or RevokeAuthority at the scope. Should list reads have their own read capabilities?
 4. Language: `web/workspace-locales.json` is an engineering draft (468 messages); native/domain review is the Owner's.
@@ -128,6 +130,10 @@ See the latest line below (filled after each run).
   the reason), and UF-06 took its last screenshot while the list was being read again (now waits until it settles). Both suites
   rerun → UB-01..05 and UF-05..07 PASS. The b04 suites report skipped on canonical, as before. `npm test` 126/126, typecheck,
   `tools/scan.py` no leaks (after UI-F18), `tools/build.mjs` OK.
+- 2026-12-11, B02-G (this commit): every UI suite with `ui/tests/run_pg.py` on canonical → **EXIT 0**, 80 of 80 tests PASS (00,
+  B02-A..G, B03-A/B; b04 suites skipped on canonical). `npm test` 127/127, typecheck, coverage 155/155, `tools/scan.py` no leaks.
+- 2026-12-11, local B04 merge (`ui/b04-local` = `1cb434a` + `b04/workspace` `1d628da`, never pushed): U4-01..07, UB4-01..05, UH-01..04,
+  UF-01..07 all PASS: the B04 screens still work after B02-E / B02-F.
 
 ## Base and B04 sources (checked 2026-12-11)
 - Canonical `ccr-8b686ba2-vitt45` moved `565850d` → `fc89fb4` (PR #60: B03 exit receipt; governance, gate tool and its test only: no
@@ -141,8 +147,8 @@ See the latest line below (filled after each run).
   (status NOT_ADMITTED) and the admission record test; it contains no B04 writer.
 - `governance/B03.json` (in `fc89fb4`) names the UI catch-up obligations. Mapping to these slices:
   - **UI-00** → UI-00.
-  - **UI-B02-A** → B02-A staff and authority; B02-D reviews; B02-E business / site / location; B02-F members (AddMember) and reviewer roles. Still to screen:
-    invites, delegation, context switch, devices (registry gap).
+  - **UI-B02-A** → B02-A staff and authority; B02-D reviews; B02-E business / site / location; B02-F members (AddMember) and reviewer roles; B02-G devices. Still to
+    screen: invites and delegation (no writer yet), context switch (051 switch_context / resolve_scope).
   - **UI-B02-B** → B02-C configuration and profile. Still to screen: rule / version publish and review, hierarchy changes.
   - **UI-B02-C** → B02-B support, suspension and resource mode; the coverage manifest. Still to screen: release, diagnostics, owner
     summary, export settings.
@@ -152,4 +158,4 @@ See the latest line below (filled after each run).
   - **UI-B03-4** → B03-B forms, capture and duplicates.
   - **UI-B03-5** → B03-B opening status.
   - **UI-B03-TR** → not yet.
-  - The remaining functions are listed in `ui/reports/COVERAGE.json → registry_gap` (68 after B02-F).
+  - The remaining functions are listed in `ui/reports/COVERAGE.json → registry_gap` (66 after B02-G).

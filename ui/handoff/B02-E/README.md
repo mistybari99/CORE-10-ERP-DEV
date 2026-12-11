@@ -19,8 +19,8 @@ site / location). It builds on B02-A..B02-D, UI-00 and UI-F1.
      audit tenant context set and restored.
 2. **Apply `tests-postgres.py.patch`** in place of the B02-D one.
    - It is cumulative: UI-00, B02-A..B03-B, B02-D and B02-E, sixteen suites, key `ui_slices`.
-   - Superseded by the cumulative B02-F patch (`ui/handoff/B02-F/tests-postgres.py.patch`) when both are integrated together. The B04
-     suites then come from `ui/handoff/UI-B04/tests-postgres.py.after-B02-F.patch`.
+   - Superseded by the cumulative B02-G patch (`ui/handoff/B02-G/tests-postgres.py.patch`) when they are integrated together. The B04
+     suites then come from `ui/handoff/UI-B04/tests-postgres.py.after-B02-G.patch`.
 3. The writers are used as they are; no backend file changes:
    - 050 `api.provision_legal_entity`: the caller's idempotency key is the setup key. `registration_ref` is always NULL (R-06 HELD).
    - 050 `api.provision_business`.

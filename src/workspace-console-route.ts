@@ -111,6 +111,9 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   register_role_key:C('RegisterRoleKey',{reviewer_role:'key',role_kind:['REVIEWER']}),
   assign_role:C('AssignRoleKey',{reviewer_role:'key',principal_id:'uuid',expected_version:'int',valid_to:'instant?'}),
   revoke_role:C('AssignRoleKey',{reviewer_role:'key',principal_id:'uuid',expected_version:'int',reason:'text'}),
+  devices:R(),
+  enroll_device:C('EnrollDevice',{principal_id:'uuid',device_key:'key',public_key_fingerprint:'hash',valid_from:'instant',valid_to:'instant'}),
+  revoke_device:C('RevokeDevice',{device_id:'uuid',reason:'text',effective_at:'instant'}),
   // ---- B04 (PROVISIONAL: the writers are on b04/workspace, migrations 067-078, not on canonical; read and basis helper UI-07). Without the
   // B04 chain in the database every B04 op answers HELD B04_NOT_ON_CANONICAL from the adapter. Money commands are MONETARY (056): the
   // effect basis (amount, currency, digest) is computed by the writer's own digest function on the server (api.ui_b04_effect_basis), never

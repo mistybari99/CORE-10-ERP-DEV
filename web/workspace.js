@@ -99,6 +99,18 @@ export const SCREENS = Object.freeze([
       rowActions: [{ op: 'assign_role', fill: r => ({ reviewer_role: r.reviewer_role, expected_version: 0 }),
         fields: [{ name: 'principal_id', type: 'select', source: roleMember }, { name: 'valid_to', type: 'instant', optional: true }] }] }],
     actions: [{ op: 'register_role_key', fields: [{ name: 'reviewer_role', type: 'key' }, { name: 'role_kind', type: 'choice', options: ['REVIEWER'] }] }] },
+  // B02 catch-up, slice B02-G: devices (UI-11, 054). A device is enrolled only by its own holder: the server's SELF row fills the person.
+  // Ending a device needs a reason and the confirm tick; its unsent work stays for review and nothing is wiped (the writer's own facts).
+  { id: 'devices', group: 'B02', read: 'devices', authority: ['EnrollDevice', 'RevokeDevice'],
+    list: { rows: r => r.kind === 'DEVICE', title: r => `${r.device_key} · ${short(r.principal_id)}`,
+      fields: ['state', 'own_device', 'fingerprint_prefix', 'valid_from', 'valid_to', 'revoked_at', 'reason', 'queue_disposition', 'remote_wipe'],
+      rowActions: [
+        { op: 'revoke_device', when: r => r.state === 'ACTIVE', fill: r => ({ device_id: r.id }),
+          fields: [{ name: 'reason', type: 'text' }, { name: 'effective_at', type: 'start' }, { name: 'confirm', type: 'confirm' }] }] },
+    extraLists: [{ heading: 'ws.deviceSelf', rows: r => r.kind === 'SELF', title_of: r => short(r.principal_id), fields: [],
+      rowActions: [{ op: 'enroll_device', fill: r => ({ principal_id: r.principal_id }),
+        fields: [{ name: 'device_key', type: 'key' }, { name: 'public_key_fingerprint', type: 'key' }, { name: 'valid_from', type: 'start' },
+          { name: 'valid_to', type: 'instant' }] }] }] },
   // B02 catch-up, slice B02-E: business and sites (UI-09). Entities and businesses are set up here; sites are opened, paused, resumed and
   // closed by the merged 051 command routes; locations sit under a site. Evidence records are picked by id from the server's list; the
   // row fills the site's or business's version exactly as read, and the writer compares it again.
@@ -401,7 +413,7 @@ export function mountWorkspace(section, deps = {}) {
     return el('div', { className: 'ws-result ' + (held ? 'ws-bad' : 'ws-good'), 'aria-live': 'polite' },
       el('p', { text: t(held ? 'ws.recordedHeld' : rc.status === 'REPLAYED' ? 'ws.replayed' : 'ws.committed') }),
       hr ? el('p', { className: 'ws-hold', text: lang.has('ws.hold.' + hr) ? t('ws.hold.' + hr) : t('ws.holdUnnamed') }) : null,
-      el('dl', {}, ...Object.entries(rc.receipt ?? {}).filter(([, v]) => v !== null && v !== '').flatMap(([k, v]) => [el('dt', { text: lang.has('ws.field.' + k) ? t('ws.field.' + k) : k }), (k === 'reasons' && Array.isArray(v) && v.length) ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...v.map(x => el('li', { text: value(k, x) })))) : el('dd', { text: Array.isArray(v) ? v.map(x => value(k, x)).join(', ') : value(k, v) })])));
+      el('dl', {}, ...Object.entries(rc.receipt ?? {}).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && v.length === 0)).flatMap(([k, v]) => [el('dt', { text: lang.has('ws.field.' + k) ? t('ws.field.' + k) : k }), (k === 'reasons' && Array.isArray(v) && v.length) ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...v.map(x => el('li', { text: value(k, x) })))) : el('dd', { text: Array.isArray(v) ? v.map(x => value(k, x)).join(', ') : value(k, v) })])));
   }
   // Which rule refused, in plain words: a hold key (upper case) or a writer's refusal token (lower case); the key itself stays as a small reference.
   function reasonView(refusal) {

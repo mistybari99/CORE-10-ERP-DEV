@@ -16,7 +16,8 @@ It builds on B02-A..B02-E, UI-00 and UI-F1.
      audit tenant context set and restored. No provider subject, payload hash or idempotency key in the rows.
 2. **Apply `tests-postgres.py.patch`** in place of the B02-E one.
    - It is cumulative: UI-00, B02-A..B03-B, B02-D, B02-E and B02-F, eighteen suites, key `ui_slices`.
-   - The B04 suites then come from `ui/handoff/UI-B04/tests-postgres.py.after-B02-F.patch`.
+   - Superseded by the cumulative B02-G patch (`ui/handoff/B02-G/tests-postgres.py.patch`) when both are integrated together. The B04
+     suites then come from `ui/handoff/UI-B04/tests-postgres.py.after-B02-G.patch`.
 3. The writers are used as they are; no backend file changes:
    - 040 `api.add_member` (AddMember).
    - 051 `api.register_role_key` (RegisterRoleKey; kind REVIEWER only).

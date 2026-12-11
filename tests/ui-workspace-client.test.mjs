@@ -221,3 +221,20 @@ test('UI-C16 B02-F members and reviewer roles: every refusal token of AddMember,
   const s=SCREENS.find(x=>x.id==='roles');assert.equal(s.read,'roles');
   assert.ok(SCREENS.find(x=>x.id==='staff').actions.some(a=>a.op==='add_member'),'AddMember on the staff screen');
 });
+
+test('UI-C17 B02-G devices: every refusal token of EnrollDevice and RevokeDevice has plain words; the screen fills the holder from the server', async()=>{
+  const {readdirSync}=await import('node:fs');
+  const dir=new URL('../migrations/',import.meta.url),files=readdirSync(dir).filter(f=>/^\d{3}_.*\.sql$/.test(f)).sort();
+  const tokens=new Set();
+  for(const fn of ['enroll_device','revoke_device']){let last=null;
+    for(const f of files){const s=readFileSync(new URL(f,dir),'utf8');let i=-1;while((i=s.indexOf('FUNCTION api.'+fn+'(',i+1))>=0){const e=s.indexOf('\nCREATE ',i+10);last=s.slice(i,e<0?s.length:e);}}
+    assert.ok(last,fn);for(const m of last.matchAll(/RAISE EXCEPTION '([a-z][a-z0-9_]+)'/g))tokens.add(m[1]);}
+  assert.ok(tokens.size>=8,'tokens found: '+tokens.size);
+  for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);for(const k of tokens)assert.ok(l.has('ws.reason.'+k),id+' ws.reason.'+k);
+    for(const v of ['PRESERVED_FOR_REVIEW','NOT_CLAIMED'])assert.ok(l.has('ws.value.'+v),id+' ws.value.'+v);}
+  const s=SCREENS.find(x=>x.id==='devices');assert.equal(s.read,'devices');
+  const enroll=s.extraLists[0].rowActions.find(a=>a.op==='enroll_device');
+  assert.deepEqual(enroll.fill({kind:'SELF',principal_id:'p-1'}),{principal_id:'p-1'},'the holder comes from the server row, not a typed field');
+  assert.ok(!enroll.fields.some(f=>f.name==='principal_id'),'no person field to type');
+  assert.ok(s.list.rowActions.find(a=>a.op==='revoke_device').fields.some(f=>f.type==='confirm'),'ending a device needs the tick');
+});
