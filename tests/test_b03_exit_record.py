@@ -39,6 +39,32 @@ def head_file(path, binary=False):
     return git('show', 'HEAD:' + path, binary=binary)
 
 
+B04_BLOCK_START = '        # B04 slices ('
+B04_BLOCK_END = '        # EG-05 ('
+
+
+def b03_harness_view(text):
+    """tests/postgres.py as the recorded B03 run saw it: the B04 slice loop (added after the B03 exit run, from 067) and its receipt key are
+    removed. Fail-closed: the block must start and end at its fixed markers and every line in it must be a comment or name b04, so a
+    change hidden inside it is still a change of the B03 harness."""
+    if B04_BLOCK_START not in text:
+        return text
+    i = text.index(B04_BLOCK_START)
+    j = text.index(B04_BLOCK_END, i)
+    block = text[i:j].splitlines()
+    bad = [l for l in block if not (l.strip().startswith('#') or 'b04' in l)]
+    if bad:
+        raise AssertionError('the B04 block of tests/postgres.py holds a line that is not B04: %r' % bad[:3])
+    out = text[:i] + text[j:]
+    if out.count('b04_slices_postgres=b04_slices, ') != 1:
+        raise AssertionError('the b04_slices_postgres receipt key must appear exactly once')
+    return out.replace('b04_slices_postgres=b04_slices, ', '')
+
+
+def run_migrations(commit):
+    return sorted(n for n in git('ls-tree', '--name-only', commit, 'migrations/').split() if re.match(r'migrations/\d{3}_', n))
+
+
 def slice_migrations():
     names = [n for n in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if re.match(r'migrations/(\d{3})_', n)]
     return [n for n in names if n.split('/')[1][:3] in SLICES]
@@ -378,7 +404,8 @@ class B03ExitScopedProofs(unittest.TestCase):
         harness = {h['file']: h['sha256'] for h in man['harness']}
         self.assertEqual(sorted(harness), ['tests/lib-b03.mjs', 'tests/postgres.py'])
         for f, h in harness.items():
-            self.assertEqual(h, hashlib.sha256(head_file(f, binary=True)).hexdigest(), f + ' changed since the manifest')
+            got = b03_harness_view(head_file(f)).encode('utf-8') if f == 'tests/postgres.py' else head_file(f, binary=True)
+            self.assertEqual(h, hashlib.sha256(got).hexdigest(), f + ' changed since the manifest (outside the B04 slice loop)')
         self.assertNotIn('independent checks', man['method'])
 
     def test_16_evidence_manifest_names_the_gate(self):
@@ -393,9 +420,16 @@ class B03ExitScopedProofs(unittest.TestCase):
         run_commit = man['run']['commit']
         self.assertRegex(run_commit, r'^[0-9a-f]{7,40}$')
         self.assertIn(run_commit, man['run']['label'])
-        diff = subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, 'HEAD', '--', 'migrations', 'tests/postgres.py',
+        # B04 slices (from 067) may add later migrations and the B04 slice loop of tests/postgres.py; nothing the run read may change.
+        ran = run_migrations(run_commit)
+        self.assertEqual(len(ran), man['run']['migrations'])
+        later = [n for n in run_migrations('HEAD') if n not in ran]
+        self.assertTrue(all(n.split('/')[1][:3] > ran[-1].split('/')[1][:3] for n in later), 'a migration was added inside the recorded run')
+        diff = subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, 'HEAD', '--', *ran,
                                'tests/lib-b03.mjs', *SUITES], capture_output=True)
         self.assertEqual(diff.returncode, 0, 'an input of the recorded run differs at HEAD')
+        self.assertEqual(b03_harness_view(head_file('tests/postgres.py')), git('show', run_commit + ':tests/postgres.py'),
+                         'tests/postgres.py differs from the recorded run outside the B04 slice loop')
         self.assertIn('superseded by the exit-head CI', man['run']['label'])
 
     # ---- HW1 review round 2 (APPROVE-WITH-FIXES) SHOULD-1, SHOULD-2, NIT-1
@@ -528,6 +562,28 @@ class B03SlicesReceiptGate(unittest.TestCase):
         self.assertEqual(self.valid['b03_slices_postgres']['b03_exit_restore']['fk_unvalidated_over_total'],
                          man['b03_exit_restore']['fk_unvalidated_over_total'])
     def test_b03_restore_extra_field(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('note', 'ok'))
+
+
+class B03HarnessViewAfterB04(unittest.TestCase):
+    """The B03 exit manifest binds the recorded run's inputs; B04 slices (from 067) may add only later migrations and the B04 slice loop
+    of tests/postgres.py (Owner instruction 2026-12-11 17:58 item 3). These cases show the narrowed binding stays fail-closed."""
+    BASE = "a\n        # EG-05 (x)\nreturn dict(b03_slices_postgres=b03_slices, grant=1)\n"
+    WITH = ("a\n        # B04 slices (y)\n        b04_slices = {}\n        for b04_slice in ():\n"
+            "        # EG-05 (x)\nreturn dict(b03_slices_postgres=b03_slices, b04_slices_postgres=b04_slices, grant=1)\n")
+
+    def test_b04_block_removed(self): self.assertEqual(b03_harness_view(self.WITH), self.BASE)
+    def test_no_block_unchanged(self): self.assertEqual(b03_harness_view(self.BASE), self.BASE)
+    def test_change_outside_block_seen(self):
+        self.assertNotEqual(b03_harness_view(self.WITH.replace('grant=1', 'grant=2')), self.BASE)
+    def test_non_b04_line_in_block_refused(self):
+        with self.assertRaises(AssertionError):
+            b03_harness_view(self.WITH.replace('        b04_slices = {}\n', '        b04_slices = {}\n        psql(migration)\n'))
+    def test_receipt_key_missing_refused(self):
+        with self.assertRaises(AssertionError):
+            b03_harness_view(self.WITH.replace('b04_slices_postgres=b04_slices, ', ''))
+    def test_block_without_end_marker_refused(self):
+        with self.assertRaises(ValueError):
+            b03_harness_view(self.WITH.replace('# EG-05 (x)', '# other'))
 
 
 if __name__ == '__main__':
