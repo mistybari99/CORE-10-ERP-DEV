@@ -90,3 +90,14 @@ test('UI-C09 every reason a profile plan can carry (043/053 compile_manifest) ha
       'pack_dependency_missing','pack_exclusive_conflict','pack_incompatible','pack_not_published','pack_proof_not_pass']){
       const r=l.resolve('ws.composeReason.'+k,{x:'synthetic-pack'});assert.ok(!r.missing&&!r.fallback,id+' '+k);}}
 });
+test('UI-C10 every writer refusal token the B03 master-data screens can meet has plain words in all three languages', ()=>{
+  const tokens=['party_request_invalid','effective_time_not_live','item_request_invalid','unit_unknown','item_unknown','conversion_request_invalid',
+    'conversion_exists','conversion_not_later','conversion_inverse_exists','conversion_dimension_mismatch','barcode_request_invalid','barcode_collision',
+    'idempotency_key_reused_with_different_payload','idempotency_key_reused_by_another_actor'];
+  for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);for(const k of tokens)assert.ok(l.has('ws.reason.'+k),id+' ws.reason.'+k);
+    for(const f of ['role_key','item_kind','rounding','scheme','code','numerator'])assert.ok(l.has('ws.hint.'+f),id+' ws.hint.'+f);}
+  // B03 screens add no option the writers do not take: one role per new party, no variant, alias or evidence fields
+  const ops=SCREENS.filter(s=>s.group==='B03').flatMap(s=>s.actions??[]);
+  assert.deepEqual(ops.find(a=>a.op==='register_party').fields.map(f=>f.name),['party_name','role_key','valid_to']);
+  assert.deepEqual(ops.find(a=>a.op==='register_barcode').fields.map(f=>f.name),['item_id','code','scheme']);
+});

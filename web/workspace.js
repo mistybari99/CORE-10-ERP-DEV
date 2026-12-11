@@ -14,6 +14,9 @@ const business = catalogRow('BUSINESS', r => `${r.label} · ${short(r.id)}`);
 const profileVersion = catalogRow('PROFILE', r => `${r.label} v${r.version}`);
 const packVersion = catalogRow('PACK', r => `${r.label} r${r.version}`);
 const methodVersion = catalogRow('METHOD', r => r.label);
+// B03 master data: one server read (UI-04) serves the item, unit and barcode screens, so each screen's own read feeds its pick lists.
+const unitOf = read => ({ read, rows: r => r.kind === 'UNIT', value: r => r.id, label: r => `${r.code} · ${r.dimension}` });
+const itemOf = read => ({ read, rows: r => r.kind === 'ITEM' && r.state === 'ACTIVE', value: r => r.id, label: r => `${r.label} · ${r.code}` });
 const grantable = { read: 'staff', rows: r => r.kind === 'ACTION', value: r => r.action_key, label: r => r.action_key, disabled: r => r.state !== 'SUPPORTED' };
 
 // Screen registry. read: the screen's list read; authority: action keys whose OWN facts are shown; actions: command ops (from CONSOLE_OPS);
@@ -60,6 +63,29 @@ export const SCREENS = Object.freeze([
         { name: 'pack_version_ids', type: 'multi', source: packVersion }, { name: 'method_version_ids', type: 'multi', source: methodVersion }] },
       { op: 'activate_profile' }] },
   { id: 'approval', group: 'B02', link: '#approval-settings' },
+  { id: 'parties', group: 'B03', read: 'parties', authority: ['RegisterParty', 'RegisterPartyContact', 'PublishMasterAttribute'],
+    list: { title: r => r.name, fields: ['party_code', 'party_kind', 'roles', 'roles_later', 'roles_ended', 'role_until', 'state', 'created_at'] },
+    actions: [
+      { op: 'register_party', fields: [{ name: 'party_name', type: 'text' }, { name: 'role_key', type: 'key' }, { name: 'valid_to', type: 'instant', optional: true }] },
+      { op: 'register_party_person' }, { op: 'register_party_alias' }, { op: 'register_party_contact' }, { op: 'publish_master_attribute' }] },
+  { id: 'items', group: 'B03', read: 'items', authority: ['RegisterItem', 'RetireMasterIdentity'],
+    list: { rows: r => r.kind === 'ITEM', title: r => r.label, fields: ['code', 'item_kind', 'base_unit', 'state', 'created_at'] },
+    actions: [
+      { op: 'register_item', fields: [{ name: 'item_name', type: 'text' }, { name: 'item_kind', type: 'key' }, { name: 'base_uom_id', type: 'select', source: unitOf('items') }] },
+      { op: 'register_item_variant' }, { op: 'register_item_alias' }, { op: 'retire_master_identity' }] },
+  { id: 'units', group: 'B03', read: 'units', authority: ['PublishConversion'],
+    list: { rows: r => r.kind === 'CONVERSION', title: r => `${r.from_unit} → ${r.to_unit}`, fields: ['numerator', 'denominator', 'item_label', 'rounding', 'effective_from', 'in_effect', 'created_at'] },
+    extraLists: [{ heading: 'ws.unitList', rows: r => r.kind === 'UNIT', title_of: r => r.code, fields: ['dimension', 'unit_precision'] }],
+    actions: [
+      { op: 'publish_conversion', fields: [{ name: 'from_uom_id', type: 'select', source: unitOf('units') }, { name: 'to_uom_id', type: 'select', source: unitOf('units') },
+        { name: 'numerator', type: 'decimal' }, { name: 'denominator', type: 'decimal' }, { name: 'rounding', type: 'key' }, { name: 'effective_from', type: 'start' },
+        { name: 'item_id', type: 'select', source: itemOf('units'), optional: true }] },
+      { op: 'publish_unit' }] },
+  { id: 'barcodes', group: 'B03', read: 'barcodes', authority: ['RegisterBarcode'],
+    list: { rows: r => r.kind === 'BARCODE', title: r => r.code, fields: ['scheme', 'item_label', 'state', 'created_at'] },
+    actions: [
+      { op: 'register_barcode', fields: [{ name: 'item_id', type: 'select', source: itemOf('barcodes') }, { name: 'code', type: 'key' }, { name: 'scheme', type: 'key' }] },
+      { op: 'register_barcode_scheme' }, { op: 'register_barcode_pack' }, { op: 'register_barcode_variant' }] },
 ]);
 export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant', 'start', 'bool', 'key', 'decimal', 'uuid', 'int', 'list', 'multi']);
 export const NOW = '@now'; // 'start now': resolved once per attempt from the SERVER clock (see submit)
@@ -125,7 +151,7 @@ export function mountWorkspace(section, deps = {}) {
   const value = (field, v) => {
     if (v === null || v === undefined || v === '') return '—';
     if (typeof v === 'boolean') return t(v ? 'ws.yes' : 'ws.no');
-    if (/(_at|_from|_to|^at)$/.test(field) && typeof v === 'string' && !Number.isNaN(Date.parse(v))) return fmtInstant(v);
+    if (/(_at|_from|_to|_until|^at)$/.test(field) && typeof v === 'string' && !Number.isNaN(Date.parse(v))) return fmtInstant(v);
     if (field === 'reasons' && typeof v === 'string') { // a writer's reason token, optionally naming a pack or action: plain words when known
       const m = /^([a-z][a-z_]{2,60})(?::(.{1,160}))?$/.exec(v);
       if (m && lang?.has('ws.composeReason.' + m[1])) return t('ws.composeReason.' + m[1], { x: m[2] ?? '' });
@@ -212,7 +238,7 @@ export function mountWorkspace(section, deps = {}) {
     const state = forms.get(formKey) ?? {}; forms.set(formKey, state); state.values ??= {};
     const id = 'ws-' + formKey.replace(/[^a-z0-9]/gi, '-') + '-' + f.name, cur = state.values[f.name];
     const set = v => { state.values[f.name] = v; results.delete(formKey); };
-    const label = el('span', { text: t('ws.field.' + f.name) });
+    const hintKey = 'ws.hint.' + f.name, label = el('span', { text: t('ws.field.' + f.name) }, lang.has(hintKey) ? el('small', { className: 'ws-hint', text: t(hintKey) }) : null);
     if (f.type === 'start') {
       const mode = state.values[f.name + ':mode'];
       const box = el('fieldset', { className: 'ws-choice' }, el('legend', { text: t('ws.field.' + f.name) }));

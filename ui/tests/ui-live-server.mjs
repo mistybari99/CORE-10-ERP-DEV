@@ -21,7 +21,8 @@ const ROUTE=['req','sign','publisher','adopter','rev1','rev2','support'];   // t
 const H=await uiHarness('uil',USERS,{socketDir,database});
 const {admin,w,S,setup,bearer,verify,token,normalMode,trust,key}=H;
 const {Demo}=await setup({Demo:['owner','staff','viewer',...ROUTE],Other:['outsider']});
-for(const a of ['GrantAuthority','RevokeAuthority','GrantSupport','RevokeSupport','DefineAttribute','ResolveEffectiveConfiguration','ComposeProfile','PreviewActivation'])await Demo.grant('owner',a);
+for(const a of ['GrantAuthority','RevokeAuthority','GrantSupport','RevokeSupport','DefineAttribute','ResolveEffectiveConfiguration','ComposeProfile','PreviewActivation',
+  'RegisterParty','RegisterItem','PublishConversion','RegisterBarcode'])await Demo.grant('owner',a);
 await normalMode();
 // Support lifecycle mode D1 (042) through the tenant's own request -> independent review -> apply, exactly as the merged support suite does it;
 // the consent records are SYNTHETIC evidence artifacts of this workspace.
@@ -52,6 +53,19 @@ await call('owner','define_attribute',{entity_kind:'mdm.party',attribute_key:'cu
 const plan=await call('owner','compose_profile',{business_id:catalog.business,profile_version_id:catalog.PROFILE.basic,pack_version_ids:[],method_version_ids:[]});
 await call('owner','preview_activation',{activation_plan_id:plan.receipt.activation_plan_id});
 await call('owner','compose_profile',{business_id:catalog.business,profile_version_id:catalog.PROFILE.pharmacy,pack_version_ids:[catalog.pack],method_version_ids:[]});
+// B03-A: units have no workspace writer (061 private genesis under the live synthetic marker): four SYNTHETIC units are FIXTURE setup, as
+// tests/b03-exit-postgres.mjs does it. Parties, items, conversions and barcodes then go through the console route.
+const U={};
+for(const [c,d,p] of [['kg','MASS',3],['g','MASS',0],['pc','COUNT',0],['box','COUNT',0]])
+  U[c]=(await admin`SELECT api._publish_synthetic_unit(${Demo.T}::uuid,${c},${d},${p}::integer) AS id`)[0].id;
+await call('owner','register_party',{party_name:'Synthetic Wholesale Ltd',role_key:'supplier'});
+await call('owner','register_party',{party_name:'Synthetic Corner Shop',role_key:'customer',valid_to:iso(now+90*D)});
+const rice=await call('owner','register_item',{item_name:'Synthetic Rice 5kg',item_kind:'GOODS',base_uom_id:U.pc});
+const lentil=await call('owner','register_item',{item_name:'Synthetic Lentils',item_kind:'GOODS',base_uom_id:U.kg});
+await call('owner','publish_conversion',{from_uom_id:U.box,to_uom_id:U.pc,numerator:'12',denominator:'1',rounding:'HALF_EVEN',effective_from:iso(Date.now()+1000)});
+await call('owner','publish_conversion',{from_uom_id:U.kg,to_uom_id:U.g,numerator:'1000',denominator:'1',rounding:'HALF_EVEN',effective_from:iso(now+7*D)});
+await call('owner','register_barcode',{item_id:rice.receipt.item_id,code:'2000000000017',scheme:'EAN13'});
+const items={rice:rice.receipt.item_id,lentil:lentil.receipt.item_id};
 await call('owner','grant_authority',{subject_id:P.viewer,action_key:'ReviewAction',valid_from:iso(Date.now()+1000),valid_to:iso(now+14*D),effect:'DENY',delegable:false});
 
 // The ACTUAL runtime composition (src/runtime.ts composeRuntime) over the restricted role; only the provider session lookup is a stub.
@@ -68,5 +82,5 @@ const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true})
 const app=await new Promise(r=>{const a=createApp({sql:w,trust,auth,queries:boundQueries,browserAuth:{url:'/auth/v1'}},
   {workspaces:async authorization=>lifecycle.workspaces(authorization).catch(()=>null),workspaceConsole:consoleDeps});a.listen(0,'127.0.0.1',()=>r(a));});
 const users={};for(const u of USERS)users[u]={token:await token(u),subject:S(u),principal:P[u]};
-console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog}));
+console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog,units:U,items}));
 process.stdin.resume();process.stdin.on('close',async()=>{app.close();await w.end();await admin.end();process.exit(0);});
