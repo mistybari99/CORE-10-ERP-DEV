@@ -499,6 +499,27 @@ class B03ExitScopedProofs(unittest.TestCase):
         self.assertTrue(clauses and all(c.get('id') and c.get('clause') and c.get('source') for c in clauses))
 
 
+    # ---- after the exit (UI catch-up 067+, B04 slices): the recorded run's inputs stay frozen at the accepted exit commit, and a later head
+    # may only add forward migrations above the exit's highest number and evolve tests/postgres.py; an applied migration, a B03 suite or
+    # tests/lib-b03.mjs never changes (MC04 final ruling section 2: the accepted exit is EXIT_COMMIT; section 4: forward numbers only)
+    def test_21_run_inputs_frozen_at_exit_and_forward_only_at_head(self):
+        self.assertEqual(FORWARD_FROM, max(int(n.split('/')[1][:3]) for n in git('ls-tree', '--name-only', EXIT_COMMIT, 'migrations/').split()
+                                           if re.match(r'migrations/\d{3}_', n)))
+        ok = ['A\tmigrations/067_ui_b02a_workspace_authority_reads.sql', 'M\ttests/postgres.py', '']
+        self.assertEqual(forward_input_problems(ok), [])
+        for bad in ('M\tmigrations/058_b03_effect_core_and_evidence_intent.sql', 'D\tmigrations/064_b03_opening_import_crosswalk.sql',
+                    'R100\tmigrations/065_b03_e2_family_delta.sql\tmigrations/099_b03_e2_family_delta.sql',
+                    'A\tmigrations/066_b03_second_066.sql', 'A\tmigrations/067-bad-name.sql', 'M\ttests/lib-b03.mjs',
+                    'M\ttests/b03-s1-postgres.mjs', 'D\ttests/b03-s5-postgres.mjs', 'D\ttests/postgres.py'):
+            self.assertEqual(forward_input_problems([bad]), [bad], bad)
+        man = self.proofs['evidence_manifest']
+        same = subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', man['run']['commit'], EXIT_COMMIT, '--', 'migrations', 'tests/postgres.py',
+                               'tests/lib-b03.mjs', *SUITES], capture_output=True)
+        self.assertEqual(same.returncode, 0, 'an input of the recorded run differs at the accepted exit commit')
+        lines = git('diff', '--name-status', EXIT_COMMIT, 'HEAD', '--', 'migrations', 'tests/postgres.py', 'tests/lib-b03.mjs', *SUITES).splitlines()
+        self.assertEqual(forward_input_problems(lines), [])
+
+
 class B03SlicesReceiptGate(unittest.TestCase):
     """Strict gate of the receipt section b03_slices_postgres in tools/b02_gates.py (review round 1 M2), in the mutation style of
     tests/test_b02_gates.py on the shared fixture tests/fixtures/b02_receipt_valid.json. Kept here because this file is on the CI allow-list."""
