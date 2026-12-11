@@ -91,6 +91,26 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   reviews:R(),
   review_approve:C('ReviewAction',{request_id:'uuid',reason:'text',expected_request_version:'int',review_stage_key:'key',request_payload_hash:'hash',route_version_id:'uuid',stage_assignment_id:'uuid'}),
   review_reject:C('ReviewAction',{request_id:'uuid',reason:'text',expected_request_version:'int',review_stage_key:'key',request_payload_hash:'hash',route_version_id:'uuid',stage_assignment_id:'uuid'}),
+  // ---- B02 catch-up, slice B02-E: business and sites (read UI-09). The merged writers decide everything: 050 ProvisionLegalEntity (the
+  // caller's key is the setup key; registration numbers stay HELD by R-06 and are never sent), ProvisionBusiness, ConfigureLocation,
+  // TransitionBusinessLifecycle; the 051 command routes of the 038/042 site writers. Evidence records go by id; the read lists them.
+  hierarchy:R(),
+  provision_legal_entity:C('ProvisionLegalEntity',{legal_name:'text',base_currency:'key',jurisdiction_key:'key',effective_from:'instant',evidence_id:'uuid?'}),
+  provision_business:C('ProvisionBusiness',{entity_id:'uuid',business_name:'text',profile_version_id:'uuid',locale:['BN','ENG_BNG','EN'],base_currency:'key',timezone:'key',effective_from:'instant'}),
+  transition_business_lifecycle:C('TransitionBusinessLifecycle',{business_id:'uuid',transition:['PAUSE','RESUME','ARCHIVE'],effective_at:'instant',reason:'text',
+    review_evidence_id:'uuid',reconciliation_ids:'uuid[]',expected_version:'int'}),
+  create_site:C('CreateSite',{business_id:'uuid',site_name:'text',site_kind:'key',site_code:'key',effective_from:'instant'}),
+  configure_location:C('ConfigureLocation',{site_id:'uuid',parent_location_id:'uuid?',location_code:'key',location_kind:'key',custodian_id:'uuid?',effective_from:'instant'}),
+  pause_site:C('PauseSite',{site_id:'uuid',reason:'text',effective_from:'instant',disposition_plan_id:'uuid'}),
+  resume_site:C('ResumeSite',{site_id:'uuid',effective_at:'instant',review_evidence_id:'uuid',reconciliation_ids:'uuid[]',expected_version:'int'}),
+  close_site:C('CloseSite',{site_id:'uuid',effective_at:'instant',reason:'text',review_evidence_id:'uuid',reconciliation_ids:'uuid[]',expected_version:'int'}),
+  // ---- B02 catch-up, slice B02-F: members (048 AddMember, on the staff screen) and reviewer roles (051 R-09; read UI-10). A role is given
+  // or taken back at the workspace's root scope; the row fills the assignment's version exactly as read and the writer compares it again.
+  add_member:C('AddMember',{principal_id:'uuid',valid_to:'instant?'}),
+  roles:R(),
+  register_role_key:C('RegisterRoleKey',{reviewer_role:'key',role_kind:['REVIEWER']}),
+  assign_role:C('AssignRoleKey',{reviewer_role:'key',principal_id:'uuid',expected_version:'int',valid_to:'instant?'}),
+  revoke_role:C('AssignRoleKey',{reviewer_role:'key',principal_id:'uuid',expected_version:'int',reason:'text'}),
   // ---- B04 (PROVISIONAL: the writers are on b04/workspace, migrations 067-078, not on canonical; read and basis helper UI-07). Without the
   // B04 chain in the database every B04 op answers HELD B04_NOT_ON_CANONICAL from the adapter. Money commands are MONETARY (056): the
   // effect basis (amount, currency, digest) is computed by the writer's own digest function on the server (api.ui_b04_effect_basis), never

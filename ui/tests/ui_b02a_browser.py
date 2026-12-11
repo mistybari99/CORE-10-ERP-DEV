@@ -125,7 +125,7 @@ try:
             o['receipt'] = page.locator('#workspace .ws-result.ws-good').inner_text()
             shot(page, 'BN-03-grant-receipt')
             rows = page.locator('#workspace .ws-row[data-state=CURRENT]', has_text='RevokeAuthority')
-            expect(rows).to_have_count(3)  # owner, staff and the new viewer grant, once the list is read again
+            expect(rows).to_have_count(4)  # owner, staff, the manager (B02-F demo: RevokeAuthority is the staff screen's read gate) and the new viewer grant, once the list is read again
             o['revoke_rows'] = rows.count()
             page.close()
         test('UB-03', ub03)

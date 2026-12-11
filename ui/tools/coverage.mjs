@@ -49,10 +49,10 @@ const ops = Object.entries(CONSOLE_OPS).map(([op, spec]) => {
     authority: spec.kind === 'command' ? 'the writer proves the caller\'s grant for the action at the workspace scope' : 'the UI-xx reader re-proves the caller\'s grant',
     screens: at.map(({screen, as}) => ({screen, as})),
     fields: fields.map(f => ({name: f.name, type: f.type, optional: !!f.optional, sent: f.type !== 'confirm'})),
-    api: spec.outcome === 'HELD' ? null : apiCall(op),
+    database_function: spec.outcome === 'HELD' ? null : apiCall(op),
     demo_gate: spec.kind === 'command' && spec.outcome !== 'HELD' ? 'api.ui_require_demo_environment (UI-06)' : null,
     refusals: 'classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable',
-    language_keys: keys.map(k => ({key: k, all_profiles: keyOk(k)})),
+    language_keys: keys.map(k => ({message: k, all_profiles: keyOk(k)})),
     tests: named, screenshots: [...new Set(named.flatMap(f => shotsOf[f]))],
     covered: at.length > 0 && keys.every(keyOk) && named.length > 0,
   };

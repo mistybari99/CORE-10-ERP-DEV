@@ -17,7 +17,7 @@ import {supportHarness} from '../../tests/b02-synthetic-harness.mjs';
 import {moneyFixtures} from './lib-ui-money.mjs';
 
 const [socketDir,database]=process.argv.slice(2);
-const USERS=['owner','staff','viewer','outsider','req','sign','publisher','adopter','support','rev1','rev2'];
+const USERS=['owner','staff','viewer','outsider','req','sign','publisher','adopter','support','rev1','rev2','manager','newcomer'];
 // B04 (PROVISIONAL) demo work is done by its own synthetic member, so the B02/B03 screens keep exactly the owner they show today.
 const B04USERS=['treasurer'];
 const ROUTE=['req','sign','publisher','adopter','rev1','rev2','support'];   // the review route and support lifecycle setup (tests/b02-synthetic-harness.mjs)
@@ -25,7 +25,7 @@ const H=await uiHarness('uil',[...USERS,...B04USERS],{socketDir,database});
 const [{f:hasB04}]=await H.admin`SELECT to_regprocedure('api.ui_b04_treasury(text,uuid,uuid)') IS NOT NULL AS f`;
 if(hasB04)USERS.push(...B04USERS);
 const {admin,w,S,setup,bearer,verify,token,normalMode,trust,key}=H;
-const {Demo}=await setup({Demo:['owner','staff','viewer',...ROUTE,...(hasB04?B04USERS:[])],Other:['outsider']});
+const {Demo}=await setup({Demo:['owner','staff','viewer','manager',...ROUTE,...(hasB04?B04USERS:[])],Other:['outsider','newcomer']});
 for(const a of ['GrantAuthority','RevokeAuthority','GrantSupport','RevokeSupport','DefineAttribute','ResolveEffectiveConfiguration','ComposeProfile','PreviewActivation',
   'RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','CaptureOccurrence','ResolveDuplicate'])await Demo.grant('owner',a);
 await Demo.grant('staff','CaptureOccurrence');
@@ -129,6 +129,31 @@ if(hasB04){
   const b4p=await call('treasurer','request_budget_approval',{entity_id:E,period_id:PJ,purpose_key:'ops.marketing',approved_amount:'400',valid_until:until});
   b04={entity:E,periods:{dec:PD,jan:PJ},budget:BID,repairs,unused:b3.receipt.approval_request_id,pending:b4p.receipt.approval_request_id,party:party.id};
 }
+// B02-E: business and sites, done by its own synthetic member (manager) so the other screens keep exactly the owner they show today. The
+// three evidence records the site writers take by id are FIXTURE setup (seedEvidence, as tests/b02-site-writer-postgres.mjs); the company,
+// business, sites, place and the paused site go through the console route.
+for(const a of ['ProvisionLegalEntity','ProvisionBusiness','TransitionBusinessLifecycle','ConfigureLocation','CreateSite','PauseSite','ResumeSite','CloseSite'])
+  await Demo.grant('manager',a);
+const ev={};for(const t of ['plan','review','recon'])ev[t]=(await seedEvidence(Demo.T,Demo.R,new Date(Date.now()-3600_000),{key:'demo-site-'+t,body:JSON.stringify({site:t})})).artifact;
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+const ent=await call('manager','provision_legal_entity',{legal_name:'Synthetic Traders Ltd',base_currency:'BDT',jurisdiction_key:'BD',effective_from:iso(Date.now()-1000)});
+await pause(300);
+const biz=await call('manager','provision_business',{entity_id:ent.receipt.entity_id,business_name:'Synthetic Corner Shop',profile_version_id:catalog.PROFILE.basic,
+  locale:'BN',base_currency:'BDT',timezone:'Asia/Dhaka',effective_from:iso(Date.now()-100)});
+await pause(300);
+const site=async(name,code)=>(await call('manager','create_site',{business_id:biz.receipt.business_id,site_name:name,site_kind:'SHOP',site_code:code,effective_from:iso(Date.now()-50)})).receipt.site_id;
+const main=await site('Synthetic Main Branch','MAIN'),second=await site('Synthetic Lake Road Branch','LAKE');
+await pause(300);
+await call('manager','configure_location',{site_id:main,location_code:'SHELF-A',location_kind:'SHELF',effective_from:iso(Date.now()-50)});
+await call('manager','pause_site',{site_id:second,reason:'Demo: stock count',effective_from:iso(Date.now()),disposition_plan_id:ev.plan});
+const hierarchy={entity:ent.receipt.entity_id,business:biz.receipt.business_id,main,paused:second,evidence:ev};
+// B02-F: reviewer roles (051) by the same manager, who may also add members (048) and read the staff screen (RevokeAuthority is its read
+// gate). One role is given to staff; a second role is held by nobody yet. The newcomer is an active person who is not a member here.
+for(const a of ['RegisterRoleKey','AssignRoleKey','AddMember','RevokeAuthority'])await Demo.grant('manager',a);
+await call('manager','register_role_key',{reviewer_role:'stock_checker',role_kind:'REVIEWER'});
+await call('manager','register_role_key',{reviewer_role:'cash_checker',role_kind:'REVIEWER'});
+await call('manager','assign_role',{reviewer_role:'stock_checker',principal_id:P.staff,expected_version:0});
+const roles={given:'stock_checker',free:'cash_checker'};
 // B02-D: one SYNTHETIC money approval request waiting for the two reviewers (the Reviews screen). No console op opens a generic request
 // (each money screen opens its own), so req opens it with the merged api.request_effect_approval (041) under the route set up above.
 await Demo.grant('req','fixture.route.policy');
@@ -151,5 +176,5 @@ const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true})
 const app=await new Promise(r=>{const a=createApp({sql:w,trust,auth,queries:boundQueries,browserAuth:{url:'/auth/v1'}},
   {workspaces:async authorization=>lifecycle.workspaces(authorization).catch(()=>null),workspaceConsole:consoleDeps});a.listen(0,'127.0.0.1',()=>r(a));});
 const users={};for(const u of USERS)users[u]={token:await token(u),subject:S(u),principal:P[u]};
-console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog,units:U,items,form:form.form_version_id,form_from:formFrom,b04,review}));
+console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog,units:U,items,form:form.form_version_id,form_from:formFrom,b04,review,hierarchy,roles}));
 process.stdin.resume();process.stdin.on('close',async()=>{app.close();await w.end();await admin.end();process.exit(0);});

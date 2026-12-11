@@ -10,6 +10,7 @@ Each row: key, type, terms, params, EN, BN, ENG_BNG. Run: python3 ui/tools/works
 import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from workspace_locales_b04 import B04_ROWS  # review queue (B02 catch-up) and B04 screens (PROVISIONAL)
+from workspace_locales_b02e import B02E_ROWS  # business and sites (B02 catch-up, slice B02-E)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 L, H, S, M, E, G, A, T = 'label', 'heading', 'status', 'message', 'error', 'guidance', 'accessibility', 'template'
@@ -616,7 +617,7 @@ def build():
         'profiles': base['profiles'], 'system_default': base['system_default'], 'fallback': base['fallback'],
         'eng_bng_style': base.get('eng_bng_style'), 'terms': base['terms'], 'messages': {},
     }
-    for key, typ, terms, params, en, bn, eb in ROWS + B04_ROWS:
+    for key, typ, terms, params, en, bn, eb in ROWS + B04_ROWS + B02E_ROWS:
         if key in bundle['messages']:
             raise SystemExit('duplicate key ' + key)
         entry = {'type': typ, 'terms': terms}
@@ -630,4 +631,4 @@ def build():
 if __name__ == '__main__':
     out = ROOT / 'web/workspace-locales.json'
     out.write_text(json.dumps(build(), ensure_ascii=False, indent=1) + '\n')
-    print(out, len(ROWS) + len(B04_ROWS))
+    print(out, len(ROWS) + len(B04_ROWS) + len(B02E_ROWS))

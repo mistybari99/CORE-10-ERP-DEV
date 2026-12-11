@@ -26,6 +26,11 @@ const partyPick = { read: 'parties', rows: r => r.state === 'ACTIVE', value: r =
 const approvalOf = (action, r) => r.action_key === action && r.state === 'APPROVED' && r.used === false && !!r.review_id;
 // B04 slices whose every command is HELD by its writer: the screen lists them, disabled, with the writer's own reason.
 const heldScreen = (id, ops) => ({ id, group: 'B04', provisional: true, authority: [...new Set(ops.map(o => o[1]))], actions: ops.map(o => ({ op: 'b04_' + o[0] })) });
+// B02-F: the current members a reviewer role can be given to (UI-10 MEMBER rows).
+const roleMember = { read: 'roles', rows: r => r.kind === 'MEMBER', value: r => r.principal_id, label: (r, t) => t('ws.memberLabel', { id: short(r.principal_id) }) };
+// B02-E: one server read (UI-09) feeds the business and sites screen's pick lists (evidence records by id and media type only).
+const hier = (kind, ok = () => true, label = r => `${r.label} · ${short(r.id)}`) => ({ read: 'hierarchy', rows: r => r.kind === kind && ok(r), value: r => r.id, label });
+const evidencePick = hier('EVIDENCE', () => true, (r, t) => t('ws.evidenceLabel', { id: short(r.id), type: r.label }));
 const grantable = { read: 'staff', rows: r => r.kind === 'ACTION', value: r => r.action_key, label: r => r.action_key, disabled: r => r.state !== 'SUPPORTED' };
 
 // Screen registry. read: the screen's list read; authority: action keys whose OWN facts are shown; actions: command ops (from CONSOLE_OPS);
@@ -35,7 +40,7 @@ export const SCREENS = Object.freeze([
       'ComposeProfile', 'PreviewActivation', 'ActivateProfile', 'RegisterParty', 'RegisterItem', 'PublishConversion', 'RegisterBarcode', 'CaptureOccurrence', 'ResolveDuplicate',
       'StageOpening', 'ApproveOpening', 'ReviewAction'],
     list: { fields: ['tenant_name', 'tenant_state', 'scope_kind', 'tenant_version'] }, actions: [] },
-  { id: 'staff', group: 'B02', read: 'staff', authority: ['GrantAuthority', 'RevokeAuthority'],
+  { id: 'staff', group: 'B02', read: 'staff', authority: ['GrantAuthority', 'RevokeAuthority', 'AddMember'],
     list: { rows: r => r.kind === 'GRANT', title: r => r.action_key, fields: ['state', 'effect', 'principal_id', 'valid_from', 'valid_to', 'ended_at'],
       rowActions: [{ op: 'revoke_authority', when: r => r.state === 'CURRENT' || r.state === 'FUTURE', fill: r => ({ grant_id: r.id }), fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
     extraLists: [{ heading: 'ws.members', rows: r => r.kind === 'MEMBER', title_of: r => short(r.principal_id), fields: ['state', 'valid_from', 'valid_to'] }],
@@ -43,7 +48,9 @@ export const SCREENS = Object.freeze([
       { op: 'grant_authority', fields: [{ name: 'subject_id', type: 'select', source: member }, { name: 'action_key', type: 'select', source: grantable },
         { name: 'effect', type: 'choice', options: ['ALLOW', 'DENY'] }, { name: 'valid_from', type: 'start' }, { name: 'valid_to', type: 'instant' },
         { name: 'delegable', type: 'bool' }] },
-      { op: 'grant_authority_below_root' }] },
+      { op: 'grant_authority_below_root' },
+      // B02-F: AddMember (048). A person is named by id (there is no invitation or person search yet); the writer checks they are active.
+      { op: 'add_member', fields: [{ name: 'principal_id', type: 'uuid' }, { name: 'valid_to', type: 'instant', optional: true }] }] },
   { id: 'support', group: 'B02', read: 'support', authority: ['GrantSupport', 'RevokeSupport'],
     list: { rows: r => r.kind === 'GRANT', title: r => short(r.support_principal_id), fields: ['state', 'branch', 'expires_at', 'created_at', 'suspension_mode', 'ended_at', 'end_cause'],
       rowActions: [{ op: 'revoke_support', when: r => r.state === 'ACTIVE', fill: r => ({ support_grant_id: r.id }), fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
@@ -79,6 +86,55 @@ export const SCREENS = Object.freeze([
         request_payload_hash: r.request_payload_hash, route_version_id: r.route_version_id, stage_assignment_id: r.stage_assignment_id }),
         fields: op === 'review_reject' ? [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] : [{ name: 'reason', type: 'text' }] })) },
     actions: [] },
+  // B02 catch-up, slice B02-F: reviewer roles (051 R-09; read UI-10). A role key is registered once; it is given to a current member and
+  // taken back with a reason. The row fills the assignment's version exactly as read (0 for someone who never had the role).
+  { id: 'roles', group: 'B02', read: 'roles', authority: ['RegisterRoleKey', 'AssignRoleKey'],
+    list: { rows: r => r.kind === 'ASSIGNMENT', title: r => `${r.reviewer_role} · ${short(r.principal_id)}`, fields: ['operation', 'holds_role', 'version', 'valid_from', 'valid_to', 'reason'],
+      rowActions: [
+        { op: 'revoke_role', when: r => r.holds_role === true, fill: r => ({ reviewer_role: r.reviewer_role, principal_id: r.principal_id, expected_version: Number(r.version) }),
+          fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] },
+        { op: 'assign_role', when: r => r.holds_role === false, fill: r => ({ reviewer_role: r.reviewer_role, principal_id: r.principal_id, expected_version: Number(r.version) }),
+          fields: [{ name: 'valid_to', type: 'instant', optional: true }] }] },
+    extraLists: [{ heading: 'ws.roleKeys', rows: r => r.kind === 'ROLE', title_of: r => r.reviewer_role, fields: ['role_kind', 'created_at'],
+      rowActions: [{ op: 'assign_role', fill: r => ({ reviewer_role: r.reviewer_role, expected_version: 0 }),
+        fields: [{ name: 'principal_id', type: 'select', source: roleMember }, { name: 'valid_to', type: 'instant', optional: true }] }] }],
+    actions: [{ op: 'register_role_key', fields: [{ name: 'reviewer_role', type: 'key' }, { name: 'role_kind', type: 'choice', options: ['REVIEWER'] }] }] },
+  // B02 catch-up, slice B02-E: business and sites (UI-09). Entities and businesses are set up here; sites are opened, paused, resumed and
+  // closed by the merged 051 command routes; locations sit under a site. Evidence records are picked by id from the server's list; the
+  // row fills the site's or business's version exactly as read, and the writer compares it again.
+  { id: 'business', group: 'B02', read: 'hierarchy', authority: ['ProvisionLegalEntity', 'ProvisionBusiness', 'TransitionBusinessLifecycle', 'CreateSite',
+      'ConfigureLocation', 'PauseSite', 'ResumeSite', 'CloseSite'],
+    list: { rows: r => r.kind === 'SITE', title: r => `${r.label} · ${r.code}`, fields: ['state', 'version', 'subkind', 'effective_from'],
+      rowActions: [
+        { op: 'configure_location', when: r => r.state === 'ACTIVE', fill: r => ({ site_id: r.id }),
+          fields: [{ name: 'location_code', type: 'key' }, { name: 'location_kind', type: 'key' }, { name: 'parent_location_id', type: 'select', source: hier('LOCATION'), optional: true },
+            { name: 'effective_from', type: 'start' }] },
+        { op: 'pause_site', when: r => r.state === 'ACTIVE', fill: r => ({ site_id: r.id }),
+          fields: [{ name: 'reason', type: 'text' }, { name: 'effective_from', type: 'start' }, { name: 'disposition_plan_id', type: 'select', source: evidencePick }] },
+        { op: 'resume_site', when: r => r.state === 'PAUSED', fill: r => ({ site_id: r.id, expected_version: Number(r.version) }),
+          fields: [{ name: 'effective_at', type: 'start' }, { name: 'review_evidence_id', type: 'select', source: evidencePick },
+            { name: 'reconciliation_ids', type: 'multi', source: evidencePick }] },
+        { op: 'close_site', when: r => r.state !== 'CLOSED', fill: r => ({ site_id: r.id, expected_version: Number(r.version) }),
+          fields: [{ name: 'reason', type: 'text' }, { name: 'effective_at', type: 'start' }, { name: 'review_evidence_id', type: 'select', source: evidencePick },
+            { name: 'reconciliation_ids', type: 'multi', source: evidencePick }, { name: 'confirm', type: 'confirm' }] }] },
+    extraLists: [
+      { heading: 'ws.businesses', rows: r => r.kind === 'BUSINESS', title_of: r => r.label, fields: ['state', 'version', 'subkind', 'effective_from'],
+        rowActions: [
+          { op: 'create_site', when: r => r.state === 'ACTIVE', fill: r => ({ business_id: r.id }),
+            fields: [{ name: 'site_name', type: 'text' }, { name: 'site_code', type: 'key' }, { name: 'site_kind', type: 'key' }, { name: 'effective_from', type: 'start' }] },
+          { op: 'transition_business_lifecycle', when: r => r.state === 'ACTIVE' || r.state === 'PAUSED', fill: r => ({ business_id: r.id, expected_version: Number(r.version) }),
+            fields: [{ name: 'transition', type: 'choice', options: ['PAUSE', 'RESUME', 'ARCHIVE'] }, { name: 'reason', type: 'text' }, { name: 'effective_at', type: 'start' },
+              { name: 'review_evidence_id', type: 'select', source: evidencePick }, { name: 'reconciliation_ids', type: 'multi', source: evidencePick },
+              { name: 'confirm', type: 'confirm' }] }] },
+      { heading: 'ws.entities', rows: r => r.kind === 'ENTITY', title_of: r => r.label, fields: ['currency', 'code', 'state', 'effective_from'] },
+      { heading: 'ws.locations', rows: r => r.kind === 'LOCATION', title_of: r => r.label, fields: ['subkind', 'state', 'effective_from'] }],
+    actions: [
+      { op: 'provision_legal_entity', fields: [{ name: 'legal_name', type: 'text' }, { name: 'base_currency', type: 'key' }, { name: 'jurisdiction_key', type: 'key' },
+        { name: 'effective_from', type: 'start' }, { name: 'evidence_id', type: 'select', source: evidencePick, optional: true }] },
+      { op: 'provision_business', fields: [{ name: 'entity_id', type: 'select', source: hier('ENTITY', r => r.state === 'ACTIVE', r => `${r.label} · ${r.currency}`) },
+        { name: 'business_name', type: 'text' }, { name: 'profile_version_id', type: 'select', source: hier('PROFILE', () => true, r => `${r.label} v${r.version}`) },
+        { name: 'locale', type: 'choice', options: ['BN', 'ENG_BNG', 'EN'] }, { name: 'base_currency', type: 'key' }, { name: 'timezone', type: 'key' },
+        { name: 'effective_from', type: 'start' }] }] },
   { id: 'parties', group: 'B03', read: 'parties', authority: ['RegisterParty', 'RegisterPartyContact', 'PublishMasterAttribute'],
     list: { title: r => r.name, fields: ['party_code', 'party_kind', 'roles', 'roles_later', 'roles_ended', 'role_until', 'state', 'created_at'] },
     actions: [
@@ -534,8 +590,11 @@ export function mountWorkspace(section, deps = {}) {
       box.addEventListener('toggle', () => { if (box.open) openCards.add('authority:' + s.id); else openCards.delete('authority:' + s.id); });
       host.append(box);
     }
-    host.append(listView(s, s.list, data.get(s.read)));
-    for (const x of s.extraLists ?? []) { host.append(el('h4', { className: 'ws-subhead', text: t(x.heading) })); host.append(listView(s, x, data.get(s.read))); }
+    // One read feeds the main list and every extra list: a refused read is said once (UI-F16), not once per list.
+    const resp = data.get(s.read);
+    host.append(listView(s, s.list, resp));
+    if (!resp || resp.status === 200)
+      for (const x of s.extraLists ?? []) { host.append(el('h4', { className: 'ws-subhead', text: t(x.heading) })); host.append(listView(s, x, resp)); }
     if (s.actions?.length) { host.append(el('h4', { className: 'ws-subhead', text: t('ws.actions') })); for (const a of s.actions) host.append(actionView(a)); }
   }
   return {

@@ -67,12 +67,49 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
   reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
+  // UI-10 reader (B02-F): RegisterRoleKey or AssignRoleKey at the scope.
+  roles:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_reviewer_roles(${s},${t}::uuid,${sc}::uuid)`}),
+  // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
+  hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
 };
 // The B03 writers take one jsonb request (060-063); the request is built here from the typed console fields exactly as the writer reads it.
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  // B02-F: AddMember (048) adds a membership at the workspace's root (the writer finds the root itself); RegisterRoleKey and AssignRoleKey (051)
+  // at the workspace's root scope. ASSIGN carries no reason and REVOKE no end time, exactly as the writer requires.
+  add_member:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.add_member(${s},${t}::uuid,${i.principal_id as string}::uuid,
+    ${(i.valid_to as string|undefined)??null}::timestamptz,${k})`),
+  register_role_key:async({q,s,t,k,i})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_role_key(${s},${t}::uuid,${i.reviewer_role as string},${i.role_kind as string},${k})`),
+  assign_role:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.assign_role_key(${s},${t}::uuid,${sc}::uuid,${i.reviewer_role as string},
+    ${i.principal_id as string}::uuid,'ASSIGN',${i.expected_version as number}::integer,${(i.valid_to as string|undefined)??null}::timestamptz,NULL::text,${k})`),
+  revoke_role:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.assign_role_key(${s},${t}::uuid,${sc}::uuid,${i.reviewer_role as string},
+    ${i.principal_id as string}::uuid,'REVOKE',${i.expected_version as number}::integer,NULL::timestamptz,${i.reason as string},${k})`),
+  // B02-E (050/051): every writer proves its own action at the workspace's root scope and re-checks every value. The command receipt id and
+  // audit sequence are the writer's own; nothing is computed here.
+  provision_legal_entity:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.provision_legal_entity(${s},${t}::uuid,${sc}::uuid,
+    ${i.legal_name as string},${i.base_currency as string},${i.jurisdiction_key as string},NULL::text,${k},${i.effective_from as string}::timestamptz,
+    ${(i.evidence_id as string|undefined)??null}::uuid)`),
+  provision_business:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.provision_business(${s},${t}::uuid,${sc}::uuid,
+    ${i.entity_id as string}::uuid,${i.business_name as string},${i.profile_version_id as string}::uuid,${i.locale as string},${i.base_currency as string},
+    ${i.timezone as string},${k},${i.effective_from as string}::timestamptz)`),
+  transition_business_lifecycle:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.transition_business_lifecycle(${s},${t}::uuid,${sc}::uuid,
+    ${i.business_id as string}::uuid,${i.transition as string},${i.effective_at as string}::timestamptz,${i.reason as string},${i.review_evidence_id as string}::uuid,
+    ${i.reconciliation_ids as string[]}::uuid[],${i.expected_version as number}::bigint,${k})`),
+  create_site:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.command_create_site(${s},${t}::uuid,${sc}::uuid,
+    ${i.business_id as string}::uuid,${i.site_name as string},${i.site_kind as string},${i.effective_from as string}::timestamptz,${i.site_code as string},${k})`),
+  configure_location:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.configure_location(${s},${t}::uuid,${sc}::uuid,
+    ${i.site_id as string}::uuid,${(i.parent_location_id as string|undefined)??null}::uuid,${i.location_code as string},${i.location_kind as string},
+    ${(i.custodian_id as string|undefined)??null}::uuid,${i.effective_from as string}::timestamptz,${k})`),
+  pause_site:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.command_pause_site(${s},${t}::uuid,${sc}::uuid,
+    ${i.site_id as string}::uuid,${i.reason as string},${i.effective_from as string}::timestamptz,${i.disposition_plan_id as string}::uuid,${k})`),
+  resume_site:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.command_resume_site(${s},${t}::uuid,${sc}::uuid,
+    ${i.site_id as string}::uuid,${i.effective_at as string}::timestamptz,${i.reconciliation_ids as string[]}::uuid[],${i.review_evidence_id as string}::uuid,
+    ${i.expected_version as number}::integer,${k})`),
+  close_site:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.command_close_site(${s},${t}::uuid,${sc}::uuid,
+    ${i.site_id as string}::uuid,${i.effective_at as string}::timestamptz,${i.reason as string},${i.review_evidence_id as string}::uuid,
+    ${i.reconciliation_ids as string[]}::uuid[],${i.expected_version as number}::integer,${k})`),
   // GrantAuthority (048/051): the workspace scope is the grant scope; SCOPE_ALL and the registered field default are the only supported narrowing.
   grant_authority:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.grant_authority(${s},${t}::uuid,${json(q,{
     subject_id:i.subject_id,action_key:i.action_key,scope_id:sc,valid_from:i.valid_from,valid_to:i.valid_to,effect:i.effect,delegable:i.delegable,

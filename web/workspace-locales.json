@@ -3974,9 +3974,16 @@
   "ws.field.currency": {
    "type": "label",
    "terms": [],
-   "EN": "Currency (3 capital letters, e.g. XTS)",
-   "BN": "মুদ্রা (৩টি বড় হাতের অক্ষর, যেমন XTS)",
-   "ENG_BNG": "Currency (৩টি Capital অক্ষর, যেমন XTS)"
+   "EN": "Currency",
+   "BN": "মুদ্রা",
+   "ENG_BNG": "Currency"
+  },
+  "ws.hint.currency": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "3 capital letters, e.g. XTS.",
+   "BN": "৩টি বড় হাতের ইংরেজি অক্ষর, যেমন XTS।",
+   "ENG_BNG": "৩টি Capital অক্ষর, যেমন XTS।"
   },
   "ws.field.is_current": {
    "type": "label",
@@ -5188,6 +5195,829 @@
    "EN": "The approval check did not let this money step through. Nothing was changed.",
    "BN": "অ্যাপ্রুভাল যাচাইয়ে টাকার এই ধাপটি পার হয়নি। কিছুই বদলানো হয়নি।",
    "ENG_BNG": "Approval যাচাইয়ে টাকার এই Step পার হয়নি। কিছুই বদলানো হয়নি।"
+  },
+  "ws.screen.business": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business and sites",
+   "BN": "ব্যবসা ও শাখা",
+   "ENG_BNG": "Business ও Sites"
+  },
+  "ws.intro.business": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Your legal companies, the businesses under them, their sites (shops, branches, stores) and the places inside a site. Pausing, reopening or closing a site needs the paper records listed here.",
+   "BN": "আপনার আইনি কোম্পানি, তার অধীনের ব্যবসা, ব্যবসার শাখা (দোকান, ব্রাঞ্চ, গুদাম) আর শাখার ভেতরের জায়গাগুলো। শাখা থামাতে, আবার খুলতে বা বন্ধ করতে এখানে দেখানো কাগজের রেকর্ড লাগে।",
+   "ENG_BNG": "আপনার Legal Company, তার অধীনের Business, Business-এর Site (দোকান, Branch, গুদাম) আর Site-এর ভেতরের জায়গাগুলো। Site থামাতে, আবার খুলতে বা বন্ধ করতে এখানে দেখানো Record লাগে।"
+  },
+  "ws.businesses": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Businesses",
+   "BN": "ব্যবসা",
+   "ENG_BNG": "Business"
+  },
+  "ws.entities": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Legal companies",
+   "BN": "আইনি কোম্পানি",
+   "ENG_BNG": "Legal Company"
+  },
+  "ws.locations": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Places inside sites",
+   "BN": "শাখার ভেতরের জায়গা",
+   "ENG_BNG": "Site-এর ভেতরের জায়গা"
+  },
+  "ws.evidenceLabel": {
+   "type": "label",
+   "terms": [],
+   "params": {
+    "id": "text",
+    "type": "text"
+   },
+   "EN": "Record {id} · {type}",
+   "BN": "রেকর্ড {id} · {type}",
+   "ENG_BNG": "Record {id} · {type}"
+  },
+  "ws.op.provision_legal_entity": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a legal company",
+   "BN": "আইনি কোম্পানি যোগ করুন",
+   "ENG_BNG": "Legal Company যোগ করুন"
+  },
+  "ws.op.provision_business": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a business",
+   "BN": "ব্যবসা যোগ করুন",
+   "ENG_BNG": "Business যোগ করুন"
+  },
+  "ws.op.transition_business_lifecycle": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pause, reopen or archive the business",
+   "BN": "ব্যবসা থামান, আবার খুলুন বা আর্কাইভ করুন",
+   "ENG_BNG": "Business থামান, আবার খুলুন বা Archive করুন"
+  },
+  "ws.op.create_site": {
+   "type": "label",
+   "terms": [],
+   "EN": "Open a site",
+   "BN": "শাখা খুলুন",
+   "ENG_BNG": "Site খুলুন"
+  },
+  "ws.op.configure_location": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a place in this site",
+   "BN": "এই শাখায় জায়গা যোগ করুন",
+   "ENG_BNG": "এই Site-এ জায়গা যোগ করুন"
+  },
+  "ws.op.pause_site": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pause this site",
+   "BN": "শাখা সাময়িক থামান",
+   "ENG_BNG": "Site Pause করুন"
+  },
+  "ws.op.resume_site": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reopen this site",
+   "BN": "শাখা আবার খুলুন",
+   "ENG_BNG": "Site আবার খুলুন"
+  },
+  "ws.op.close_site": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close this site for good",
+   "BN": "শাখা পুরোপুরি বন্ধ করুন",
+   "ENG_BNG": "Site পুরোপুরি বন্ধ করুন"
+  },
+  "ws.field.legal_name": {
+   "type": "label",
+   "terms": [],
+   "EN": "Legal name",
+   "BN": "আইনি নাম",
+   "ENG_BNG": "Legal নাম"
+  },
+  "ws.field.base_currency": {
+   "type": "label",
+   "terms": [],
+   "EN": "Currency",
+   "BN": "মুদ্রা",
+   "ENG_BNG": "Currency"
+  },
+  "ws.hint.base_currency": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "3 capital letters, e.g. BDT.",
+   "BN": "৩টি বড় হাতের ইংরেজি অক্ষর, যেমন BDT।",
+   "ENG_BNG": "৩টি Capital অক্ষর, যেমন BDT।"
+  },
+  "ws.field.jurisdiction_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Country or area code",
+   "BN": "দেশ বা এলাকার কোড",
+   "ENG_BNG": "দেশ বা এলাকার Code"
+  },
+  "ws.hint.jurisdiction_key": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "e.g. BD.",
+   "BN": "যেমন BD।",
+   "ENG_BNG": "যেমন BD।"
+  },
+  "ws.field.evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Supporting record (optional)",
+   "BN": "সহায়ক রেকর্ড (ঐচ্ছিক)",
+   "ENG_BNG": "Supporting Record (Optional)"
+  },
+  "ws.field.business_name": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business name",
+   "BN": "ব্যবসার নাম",
+   "ENG_BNG": "Business-এর নাম"
+  },
+  "ws.field.locale": {
+   "type": "label",
+   "terms": [],
+   "EN": "Language",
+   "BN": "ভাষা",
+   "ENG_BNG": "ভাষা"
+  },
+  "ws.field.timezone": {
+   "type": "label",
+   "terms": [],
+   "EN": "Time zone",
+   "BN": "সময় অঞ্চল",
+   "ENG_BNG": "Time Zone"
+  },
+  "ws.hint.timezone": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "e.g. Asia/Dhaka.",
+   "BN": "যেমন Asia/Dhaka।",
+   "ENG_BNG": "যেমন Asia/Dhaka।"
+  },
+  "ws.field.transition": {
+   "type": "label",
+   "terms": [],
+   "EN": "Change",
+   "BN": "পরিবর্তন",
+   "ENG_BNG": "Change"
+  },
+  "ws.field.review_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record of the check",
+   "BN": "যাচাইয়ের রেকর্ড",
+   "ENG_BNG": "Check-এর Record"
+  },
+  "ws.field.reconciliation_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Records showing everything is settled",
+   "BN": "সব মিটে গেছে তার রেকর্ড",
+   "ENG_BNG": "সব মিটে গেছে তার Record"
+  },
+  "ws.field.disposition_plan_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record of the plan for stock and staff",
+   "BN": "মাল ও কর্মীদের পরিকল্পনার রেকর্ড",
+   "ENG_BNG": "মাল ও Staff-এর Plan-এর Record"
+  },
+  "ws.field.site_name": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site name",
+   "BN": "শাখার নাম",
+   "ENG_BNG": "Site-এর নাম"
+  },
+  "ws.field.site_code": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site code",
+   "BN": "শাখার কোড",
+   "ENG_BNG": "Site Code"
+  },
+  "ws.field.site_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site type",
+   "BN": "শাখার ধরন",
+   "ENG_BNG": "Site-এর ধরন"
+  },
+  "ws.hint.site_kind": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Capital letters, e.g. SHOP or STORE.",
+   "BN": "বড় হাতের ইংরেজি অক্ষর, যেমন SHOP বা STORE।",
+   "ENG_BNG": "Capital অক্ষর, যেমন SHOP বা STORE।"
+  },
+  "ws.field.site_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site",
+   "BN": "শাখা",
+   "ENG_BNG": "Site"
+  },
+  "ws.field.location_code": {
+   "type": "label",
+   "terms": [],
+   "EN": "Place code",
+   "BN": "জায়গার কোড",
+   "ENG_BNG": "জায়গার Code"
+  },
+  "ws.field.location_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Place type",
+   "BN": "জায়গার ধরন",
+   "ENG_BNG": "জায়গার ধরন"
+  },
+  "ws.hint.location_kind": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Capital letters, e.g. SHELF or ROOM.",
+   "BN": "বড় হাতের ইংরেজি অক্ষর, যেমন SHELF বা ROOM।",
+   "ENG_BNG": "Capital অক্ষর, যেমন SHELF বা ROOM।"
+  },
+  "ws.field.location_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Place",
+   "BN": "জায়গা",
+   "ENG_BNG": "জায়গা"
+  },
+  "ws.field.parent_location_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Inside which place (optional)",
+   "BN": "কোন জায়গার ভেতরে (ঐচ্ছিক)",
+   "ENG_BNG": "কোন জায়গার ভেতরে (Optional)"
+  },
+  "ws.field.subkind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Type",
+   "BN": "ধরন",
+   "ENG_BNG": "ধরন"
+  },
+  "ws.field.entity_scope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Company area",
+   "BN": "কোম্পানির এলাকা",
+   "ENG_BNG": "Company Scope"
+  },
+  "ws.field.business_scope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business area",
+   "BN": "ব্যবসার এলাকা",
+   "ENG_BNG": "Business Scope"
+  },
+  "ws.field.site_scope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site area",
+   "BN": "শাখার এলাকা",
+   "ENG_BNG": "Site Scope"
+  },
+  "ws.field.location_scope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Place area",
+   "BN": "জায়গার এলাকা",
+   "ENG_BNG": "জায়গার Scope"
+  },
+  "ws.field.association_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Company link",
+   "BN": "কোম্পানির সাথে সংযোগ",
+   "ENG_BNG": "Company Link"
+  },
+  "ws.field.locale_policy_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Language setting",
+   "BN": "ভাষার সেটিং",
+   "ENG_BNG": "ভাষার Setting"
+  },
+  "ws.field.custodian_link_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Person in charge link",
+   "BN": "দায়িত্বপ্রাপ্ত ব্যক্তির সংযোগ",
+   "ENG_BNG": "দায়িত্বপ্রাপ্ত ব্যক্তির Link"
+  },
+  "ws.field.lifecycle_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Change record",
+   "BN": "পরিবর্তনের রেকর্ড",
+   "ENG_BNG": "Change Record"
+  },
+  "ws.value.PAUSED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Paused",
+   "BN": "সাময়িক থামানো",
+   "ENG_BNG": "Paused"
+  },
+  "ws.value.CLOSED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Closed",
+   "BN": "বন্ধ",
+   "ENG_BNG": "Closed"
+  },
+  "ws.value.ARCHIVED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Archived",
+   "BN": "আর্কাইভ করা",
+   "ENG_BNG": "Archived"
+  },
+  "ws.value.PAUSE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pause",
+   "BN": "থামান",
+   "ENG_BNG": "Pause"
+  },
+  "ws.value.ARCHIVE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Archive",
+   "BN": "আর্কাইভ",
+   "ENG_BNG": "Archive"
+  },
+  "ws.value.BN": {
+   "type": "label",
+   "terms": [],
+   "EN": "Bangla",
+   "BN": "বাংলা",
+   "ENG_BNG": "বাংলা"
+  },
+  "ws.value.ENG_BNG": {
+   "type": "label",
+   "terms": [],
+   "EN": "Eng-Bng",
+   "BN": "ইংরেজি-বাংলা",
+   "ENG_BNG": "Eng-Bng"
+  },
+  "ws.value.EN": {
+   "type": "label",
+   "terms": [],
+   "EN": "English",
+   "BN": "ইংরেজি",
+   "ENG_BNG": "English"
+  },
+  "ws.reason.legal_entity_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Fill in the name, a 3-letter currency, the country code and the start time.",
+   "BN": "নাম, ৩ অক্ষরের মুদ্রা, দেশের কোড আর শুরুর সময় দিন।",
+   "ENG_BNG": "নাম, ৩ অক্ষরের Currency, দেশের Code আর শুরুর সময় দিন।"
+  },
+  "ws.reason.legal_entity_setup_key_already_used": {
+   "type": "message",
+   "terms": [],
+   "EN": "This company was already added with this request.",
+   "BN": "এই অনুরোধে কোম্পানিটি আগেই যোগ হয়েছে।",
+   "ENG_BNG": "এই Request-এ Company আগেই যোগ হয়েছে।"
+  },
+  "ws.reason.business_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Fill in the company, name, profile, language, currency, time zone and start time.",
+   "BN": "কোম্পানি, নাম, প্রোফাইল, ভাষা, মুদ্রা, সময় অঞ্চল আর শুরুর সময় দিন।",
+   "ENG_BNG": "Company, নাম, Profile, ভাষা, Currency, Time Zone আর শুরুর সময় দিন।"
+  },
+  "ws.reason.business_currency_not_entity_currency": {
+   "type": "message",
+   "terms": [],
+   "EN": "The business must use its company's currency.",
+   "BN": "ব্যবসাকে তার কোম্পানির মুদ্রাই ব্যবহার করতে হবে।",
+   "ENG_BNG": "Business-কে তার Company-র Currency-ই ব্যবহার করতে হবে।"
+  },
+  "ws.reason.business_entity_not_current_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "That company is not active here.",
+   "BN": "ওই কোম্পানি এখানে চালু নেই।",
+   "ENG_BNG": "ওই Company এখানে চালু নেই।"
+  },
+  "ws.reason.business_profile_not_ready": {
+   "type": "message",
+   "terms": [],
+   "EN": "That profile is not ready to use.",
+   "BN": "ওই প্রোফাইল এখনো ব্যবহারের জন্য তৈরি নয়।",
+   "ENG_BNG": "ওই Profile এখনো Use করার জন্য Ready নয়।"
+  },
+  "ws.reason.business_setup_key_already_used": {
+   "type": "message",
+   "terms": [],
+   "EN": "This business was already added with this request.",
+   "BN": "এই অনুরোধে ব্যবসাটি আগেই যোগ হয়েছে।",
+   "ENG_BNG": "এই Request-এ Business আগেই যোগ হয়েছে।"
+  },
+  "ws.reason.locale_profile_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "Choose one of the three languages.",
+   "BN": "তিনটি ভাষার একটি বেছে নিন।",
+   "ENG_BNG": "তিনটি ভাষার একটি Choose করুন।"
+  },
+  "ws.reason.timezone_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "That time zone is not known. Write it like Asia/Dhaka.",
+   "BN": "এই সময় অঞ্চল চেনা নয়। Asia/Dhaka-র মতো করে লিখুন।",
+   "ENG_BNG": "এই Time Zone চেনা নয়। Asia/Dhaka-র মতো করে লিখুন।"
+  },
+  "ws.reason.location_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Fill in the site, a place code, its type and the start time.",
+   "BN": "শাখা, জায়গার কোড, তার ধরন আর শুরুর সময় দিন।",
+   "ENG_BNG": "Site, জায়গার Code, তার ধরন আর শুরুর সময় দিন।"
+  },
+  "ws.reason.location_code_already_used": {
+   "type": "message",
+   "terms": [],
+   "EN": "This site already has a place with that code.",
+   "BN": "এই শাখায় ওই কোডের জায়গা আগেই আছে।",
+   "ENG_BNG": "এই Site-এ ওই Code-এর জায়গা আগেই আছে।"
+  },
+  "ws.reason.location_custodian_not_current_member": {
+   "type": "message",
+   "terms": [],
+   "EN": "The person in charge must be a current member.",
+   "BN": "দায়িত্বপ্রাপ্ত ব্যক্তিকে এখনকার সদস্য হতে হবে।",
+   "ENG_BNG": "দায়িত্বপ্রাপ্ত ব্যক্তিকে এখনকার Member হতে হবে।"
+  },
+  "ws.reason.location_parent_not_in_site": {
+   "type": "message",
+   "terms": [],
+   "EN": "The outer place must be in the same site.",
+   "BN": "বাইরের জায়গাটি একই শাখায় হতে হবে।",
+   "ENG_BNG": "বাইরের জায়গাটি একই Site-এ হতে হবে।"
+  },
+  "ws.reason.location_site_not_active_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "Places can be added only to an open site.",
+   "BN": "শুধু খোলা শাখায় জায়গা যোগ করা যায়।",
+   "ENG_BNG": "শুধু খোলা Site-এ জায়গা যোগ করা যায়।"
+  },
+  "ws.reason.business_lifecycle_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Choose the change, give a reason, the record of the check and at least one settling record.",
+   "BN": "পরিবর্তন বেছে নিন, কারণ দিন, যাচাইয়ের রেকর্ড আর অন্তত একটি মিটে যাওয়ার রেকর্ড দিন।",
+   "ENG_BNG": "Change বেছে নিন, কারণ দিন, Check-এর Record আর অন্তত একটি মিটে যাওয়ার Record দিন।"
+  },
+  "ws.reason.business_not_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "That business is not here.",
+   "BN": "ওই ব্যবসা এখানে নেই।",
+   "ENG_BNG": "ওই Business এখানে নেই।"
+  },
+  "ws.reason.business_version_conflict": {
+   "type": "message",
+   "terms": [],
+   "EN": "Someone changed this business just now. Reload and try again.",
+   "BN": "এইমাত্র কেউ ব্যবসাটি বদলেছে। আবার লোড করে চেষ্টা করুন।",
+   "ENG_BNG": "এইমাত্র কেউ Business বদলেছে। Reload করে আবার চেষ্টা করুন।"
+  },
+  "ws.reason.business_state_does_not_allow_pause": {
+   "type": "message",
+   "terms": [],
+   "EN": "Only an active business can be paused.",
+   "BN": "শুধু চালু ব্যবসা থামানো যায়।",
+   "ENG_BNG": "শুধু Active Business Pause করা যায়।"
+  },
+  "ws.reason.business_state_does_not_allow_resume": {
+   "type": "message",
+   "terms": [],
+   "EN": "Only a paused business can be reopened.",
+   "BN": "শুধু থামানো ব্যবসা আবার খোলা যায়।",
+   "ENG_BNG": "শুধু Paused Business আবার খোলা যায়।"
+  },
+  "ws.reason.business_state_does_not_allow_archive": {
+   "type": "message",
+   "terms": [],
+   "EN": "This business cannot be archived now.",
+   "BN": "এই ব্যবসা এখন আর্কাইভ করা যাবে না।",
+   "ENG_BNG": "এই Business এখন Archive করা যাবে না।"
+  },
+  "ws.reason.business_archive_requires_closed_sites": {
+   "type": "message",
+   "terms": [],
+   "EN": "Close every site of this business first.",
+   "BN": "আগে এই ব্যবসার সব শাখা বন্ধ করুন।",
+   "ENG_BNG": "আগে এই Business-এর সব Site বন্ধ করুন।"
+  },
+  "ws.reason.site_command_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Some details are missing. Fill in every field.",
+   "BN": "কিছু তথ্য বাকি আছে। সব ঘর পূরণ করুন।",
+   "ENG_BNG": "কিছু তথ্য বাকি আছে। সব Field পূরণ করুন।"
+  },
+  "ws.reason.site_business_not_active_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "A site can be opened only under an active business here.",
+   "BN": "এখানকার চালু ব্যবসার অধীনেই শুধু শাখা খোলা যায়।",
+   "ENG_BNG": "এখানকার Active Business-এর অধীনেই শুধু Site খোলা যায়।"
+  },
+  "ws.reason.site_not_in_tenant": {
+   "type": "message",
+   "terms": [],
+   "EN": "That site is not here.",
+   "BN": "ওই শাখা এখানে নেই।",
+   "ENG_BNG": "ওই Site এখানে নেই।"
+  },
+  "ws.reason.site_state_does_not_allow_pause": {
+   "type": "message",
+   "terms": [],
+   "EN": "Only an open site can be paused.",
+   "BN": "শুধু খোলা শাখা থামানো যায়।",
+   "ENG_BNG": "শুধু খোলা Site Pause করা যায়।"
+  },
+  "ws.reason.site_state_does_not_allow_resume": {
+   "type": "message",
+   "terms": [],
+   "EN": "Only a paused site can be reopened.",
+   "BN": "শুধু থামানো শাখা আবার খোলা যায়।",
+   "ENG_BNG": "শুধু Paused Site আবার খোলা যায়।"
+  },
+  "ws.reason.site_state_does_not_allow_close": {
+   "type": "message",
+   "terms": [],
+   "EN": "This site is already closed.",
+   "BN": "এই শাখা আগেই বন্ধ।",
+   "ENG_BNG": "এই Site আগেই বন্ধ।"
+  },
+  "ws.reason.site_expected_version_required": {
+   "type": "message",
+   "terms": [],
+   "EN": "Reload the list and try again.",
+   "BN": "তালিকা আবার লোড করে চেষ্টা করুন।",
+   "ENG_BNG": "List Reload করে আবার চেষ্টা করুন।"
+  },
+  "ws.reason.site_version_conflict": {
+   "type": "message",
+   "terms": [],
+   "EN": "Someone changed this site just now. Reload and try again.",
+   "BN": "এইমাত্র কেউ শাখাটি বদলেছে। আবার লোড করে চেষ্টা করুন।",
+   "ENG_BNG": "এইমাত্র কেউ Site বদলেছে। Reload করে আবার চেষ্টা করুন।"
+  },
+  "ws.reason.site_close_reason_required": {
+   "type": "message",
+   "terms": [],
+   "EN": "Write why the site is closing.",
+   "BN": "শাখা কেন বন্ধ হচ্ছে লিখুন।",
+   "ENG_BNG": "Site কেন বন্ধ হচ্ছে লিখুন।"
+  },
+  "ws.reason.site_reconciliation_required": {
+   "type": "message",
+   "terms": [],
+   "EN": "Pick at least one record showing everything is settled.",
+   "BN": "সব মিটে গেছে এমন অন্তত একটি রেকর্ড বেছে নিন।",
+   "ENG_BNG": "সব মিটে গেছে এমন অন্তত একটি Record বেছে নিন।"
+  },
+  "ws.reason.idempotency_key_used_outside_command_route": {
+   "type": "message",
+   "terms": [],
+   "EN": "This request was already used by another screen. Start again.",
+   "BN": "এই অনুরোধ আগেই অন্য জায়গা থেকে ব্যবহার হয়েছে। আবার শুরু করুন।",
+   "ENG_BNG": "এই Request আগেই অন্য জায়গা থেকে Use হয়েছে। আবার শুরু করুন।"
+  },
+  "ws.screen.roles": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reviewer roles",
+   "BN": "রিভিউয়ার রোল",
+   "ENG_BNG": "Reviewer Roles"
+  },
+  "ws.intro.roles": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Named reviewer roles of this workspace and who has them now. Give a role to a current member; take it back with a reason. You cannot give a role to yourself.",
+   "BN": "এই ওয়ার্কস্পেসের রিভিউয়ার রোলগুলো আর এখন কার কাছে কোনটি আছে। এখনকার সদস্যকে রোল দিন; কারণ লিখে ফিরিয়ে নিন। নিজেকে রোল দেওয়া যায় না।",
+   "ENG_BNG": "এই Workspace-এর Reviewer Role আর এখন কার কাছে কোনটি আছে। এখনকার Member-কে Role দিন; কারণ লিখে ফিরিয়ে নিন। নিজেকে Role দেওয়া যায় না।"
+  },
+  "ws.roleKeys": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Roles",
+   "BN": "রোল",
+   "ENG_BNG": "Roles"
+  },
+  "ws.op.add_member": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a member",
+   "BN": "সদস্য যোগ করুন",
+   "ENG_BNG": "Member যোগ করুন"
+  },
+  "ws.op.register_role_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Create a reviewer role",
+   "BN": "রিভিউয়ার রোল তৈরি করুন",
+   "ENG_BNG": "Reviewer Role তৈরি করুন"
+  },
+  "ws.op.assign_role": {
+   "type": "label",
+   "terms": [],
+   "EN": "Give this role",
+   "BN": "এই রোল দিন",
+   "ENG_BNG": "এই Role দিন"
+  },
+  "ws.op.revoke_role": {
+   "type": "label",
+   "terms": [],
+   "EN": "Take this role back",
+   "BN": "এই রোল ফিরিয়ে নিন",
+   "ENG_BNG": "এই Role ফিরিয়ে নিন"
+  },
+  "ws.field.reviewer_role": {
+   "type": "label",
+   "terms": [],
+   "EN": "Role name",
+   "BN": "রোলের নাম",
+   "ENG_BNG": "Role-এর নাম"
+  },
+  "ws.hint.reviewer_role": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Small letters and _, e.g. stock_checker.",
+   "BN": "ছোট হাতের ইংরেজি অক্ষর ও _, যেমন stock_checker।",
+   "ENG_BNG": "ছোট হাতের অক্ষর ও _, যেমন stock_checker।"
+  },
+  "ws.field.role_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Kind of role",
+   "BN": "রোলের ধরন",
+   "ENG_BNG": "Role-এর ধরন"
+  },
+  "ws.field.operation": {
+   "type": "label",
+   "terms": [],
+   "EN": "Last change",
+   "BN": "শেষ পরিবর্তন",
+   "ENG_BNG": "শেষ Change"
+  },
+  "ws.field.holds_role": {
+   "type": "label",
+   "terms": [],
+   "EN": "Has it now",
+   "BN": "এখন আছে",
+   "ENG_BNG": "এখন আছে"
+  },
+  "ws.field.role_key_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Role",
+   "BN": "রোল",
+   "ENG_BNG": "Role"
+  },
+  "ws.field.assignment_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Role record",
+   "BN": "রোলের রেকর্ড",
+   "ENG_BNG": "Role Record"
+  },
+  "ws.value.REVIEWER": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reviewer",
+   "BN": "রিভিউয়ার",
+   "ENG_BNG": "Reviewer"
+  },
+  "ws.value.ASSIGN": {
+   "type": "label",
+   "terms": [],
+   "EN": "Given",
+   "BN": "দেওয়া হয়েছে",
+   "ENG_BNG": "দেওয়া হয়েছে"
+  },
+  "ws.value.REVOKE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Taken back",
+   "BN": "ফিরিয়ে নেওয়া হয়েছে",
+   "ENG_BNG": "ফিরিয়ে নেওয়া হয়েছে"
+  },
+  "ws.reason.member_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Give the person and, if any, a real end time.",
+   "BN": "ব্যক্তি আর (থাকলে) একটি সঠিক শেষ সময় দিন।",
+   "ENG_BNG": "ব্যক্তি আর (থাকলে) একটি সঠিক শেষ সময় দিন।"
+  },
+  "ws.reason.membership_interval_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The end time must be later than now.",
+   "BN": "শেষ সময় এখনকার পরে হতে হবে।",
+   "ENG_BNG": "শেষ সময় এখনকার পরে হতে হবে।"
+  },
+  "ws.reason.principal_not_active": {
+   "type": "message",
+   "terms": [],
+   "EN": "That person is not active, so they cannot be added.",
+   "BN": "ওই ব্যক্তি সক্রিয় নন, তাই যোগ করা যাবে না।",
+   "ENG_BNG": "ওই ব্যক্তি Active নন, তাই যোগ করা যাবে না।"
+  },
+  "ws.reason.member_already_current": {
+   "type": "message",
+   "terms": [],
+   "EN": "That person is already a member.",
+   "BN": "ওই ব্যক্তি আগেই সদস্য।",
+   "ENG_BNG": "ওই ব্যক্তি আগেই Member।"
+  },
+  "ws.reason.role_key_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Write the role name with letters, digits and - _ . : / only.",
+   "BN": "রোলের নাম শুধু অক্ষর, সংখ্যা আর - _ . : / দিয়ে লিখুন।",
+   "ENG_BNG": "Role-এর নাম শুধু Letter, Digit আর - _ . : / দিয়ে লিখুন।"
+  },
+  "ws.reason.role_key_already_registered": {
+   "type": "message",
+   "terms": [],
+   "EN": "A role with this name already exists.",
+   "BN": "এই নামের রোল আগেই আছে।",
+   "ENG_BNG": "এই নামের Role আগেই আছে।"
+  },
+  "ws.reason.role_assignment_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Some details are missing. Giving needs no reason; taking back needs one.",
+   "BN": "কিছু তথ্য বাকি। রোল দিতে কারণ লাগে না; ফিরিয়ে নিতে কারণ লাগে।",
+   "ENG_BNG": "কিছু তথ্য বাকি। Role দিতে কারণ লাগে না; ফিরিয়ে নিতে কারণ লাগে।"
+  },
+  "ws.reason.role_assignment_version_conflict": {
+   "type": "message",
+   "terms": [],
+   "EN": "This person has or had this role already. Use their row in the list (reload first).",
+   "BN": "এই ব্যক্তির কাছে রোলটি আছে বা ছিল। তালিকায় তাঁর সারি থেকে করুন (আগে আবার লোড করুন)।",
+   "ENG_BNG": "এই ব্যক্তির কাছে Role আছে বা ছিল। List-এ তাঁর Row থেকে করুন (আগে Reload করুন)।"
+  },
+  "ws.reason.role_assignment_already_current": {
+   "type": "message",
+   "terms": [],
+   "EN": "This person already has this role.",
+   "BN": "এই ব্যক্তির কাছে রোলটি আগেই আছে।",
+   "ENG_BNG": "এই ব্যক্তির কাছে Role আগেই আছে।"
+  },
+  "ws.reason.role_assignment_interval_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The end time must be later than now.",
+   "BN": "শেষ সময় এখনকার পরে হতে হবে।",
+   "ENG_BNG": "শেষ সময় এখনকার পরে হতে হবে।"
+  },
+  "ws.reason.role_assignee_not_current_member": {
+   "type": "message",
+   "terms": [],
+   "EN": "A role can be given only to a current member.",
+   "BN": "শুধু এখনকার সদস্যকে রোল দেওয়া যায়।",
+   "ENG_BNG": "শুধু এখনকার Member-কে Role দেওয়া যায়।"
+  },
+  "ws.reason.role_assignment_not_assigned": {
+   "type": "message",
+   "terms": [],
+   "EN": "This person does not have this role now.",
+   "BN": "এই ব্যক্তির কাছে এখন রোলটি নেই।",
+   "ENG_BNG": "এই ব্যক্তির কাছে এখন Role নেই।"
+  },
+  "ws.reason.role_key_not_registered": {
+   "type": "message",
+   "terms": [],
+   "EN": "There is no role with this name. Create it first.",
+   "BN": "এই নামের কোনো রোল নেই। আগে তৈরি করুন।",
+   "ENG_BNG": "এই নামের কোনো Role নেই। আগে তৈরি করুন।"
   }
  }
 }

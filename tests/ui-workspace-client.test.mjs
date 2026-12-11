@@ -186,3 +186,38 @@ test('UI-C14 money steps: a C1E01 enforcement refusal is "not approved" with its
   for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);
     for(const k of holds)assert.ok(l.has('ws.hold.'+k),id+' ws.hold.'+k);for(const k of reasons)assert.ok(l.has('ws.reason.'+k),id+' ws.reason.'+k);}
 });
+
+test('UI-C15 B02-E business and sites: every refusal token the hierarchy and site writers raise has plain words in all three languages', async()=>{
+  const {readdirSync}=await import('node:fs');
+  const dir=new URL('../migrations/',import.meta.url),files=readdirSync(dir).filter(f=>/^\d{3}_.*\.sql$/.test(f)).sort();
+  const body=fn=>{let last=null;for(const f of files){const s=readFileSync(new URL(f,dir),'utf8');let i=-1;
+    while((i=s.indexOf('FUNCTION api.'+fn+'(',i+1))>=0){const e=s.indexOf('\nCREATE ',i+10);last=s.slice(i,e<0?s.length:e);}}
+    assert.ok(last,'writer '+fn+' found');return last;};
+  const fns=['provision_legal_entity','provision_business','_provision_business','configure_location','_create_location','transition_business_lifecycle',
+    'command_create_site','create_site','command_pause_site','command_resume_site','command_close_site','_site_event','_tenant_artifact','_live_instant'];
+  const tokens=new Set();
+  for(const fn of fns)for(const m of body(fn).matchAll(/RAISE EXCEPTION '([a-z][a-z0-9_%]+)'/g)){
+    const t=m[1];if(!t.endsWith('_%')){tokens.add(t);continue;}
+    const opts=t.startsWith('site_')?['pause','resume','close']:['pause','resume','archive'];for(const o of opts)tokens.add(t.slice(0,-1)+o);}
+  assert.ok(tokens.size>=30,'tokens found: '+tokens.size);
+  for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);for(const k of tokens)assert.ok(l.has('ws.reason.'+k),id+' ws.reason.'+k);}
+  // The screen's own read is said once when refused (UI-F16), and the hierarchy ops are on the business screen.
+  const s=SCREENS.find(x=>x.id==='business');assert.equal(s.read,'hierarchy');
+  const ops=new Set([...(s.actions??[]),...(s.list.rowActions??[]),...s.extraLists.flatMap(x=>x.rowActions??[])].map(a=>a.op));
+  for(const op of ['provision_legal_entity','provision_business','transition_business_lifecycle','create_site','configure_location','pause_site','resume_site','close_site'])
+    assert.ok(ops.has(op)&&CONSOLE_OPS[op]?.outcome==='SUPPORTED',op);
+});
+
+test('UI-C16 B02-F members and reviewer roles: every refusal token of AddMember, RegisterRoleKey and AssignRoleKey has plain words', async()=>{
+  const {readdirSync}=await import('node:fs');
+  const dir=new URL('../migrations/',import.meta.url),files=readdirSync(dir).filter(f=>/^\d{3}_.*\.sql$/.test(f)).sort();
+  const tokens=new Set();
+  for(const fn of ['add_member','register_role_key','assign_role_key']){let last=null;
+    for(const f of files){const s=readFileSync(new URL(f,dir),'utf8');let i=-1;while((i=s.indexOf('FUNCTION api.'+fn+'(',i+1))>=0){const e=s.indexOf('\nCREATE ',i+10);last=s.slice(i,e<0?s.length:e);}}
+    assert.ok(last,fn);for(const m of last.matchAll(/RAISE EXCEPTION '([a-z][a-z0-9_]+)'/g))tokens.add(m[1]);}
+  tokens.delete('self_role_assignment_forbidden');   // 42501: "not allowed" (classifyRefusal passes no reason for 42501)
+  assert.ok(tokens.size>=13,'tokens found: '+tokens.size);
+  for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);for(const k of tokens)assert.ok(l.has('ws.reason.'+k),id+' ws.reason.'+k);}
+  const s=SCREENS.find(x=>x.id==='roles');assert.equal(s.read,'roles');
+  assert.ok(SCREENS.find(x=>x.id==='staff').actions.some(a=>a.op==='add_member'),'AddMember on the staff screen');
+});

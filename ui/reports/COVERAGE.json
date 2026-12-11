@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "3ccbb8ea4083f1b7e80a97dd104a73854b52141ea590ba9dcbd1e5a0c59b1734",
- "inputs": 91,
+ "source_sha256": "e51c6b2d8587bdfc6ef1bf1614326e40c2c62e27bbd3c56fd9be176e5228ea73",
+ "inputs": 95,
  "viewports": [
   320,
   360,
@@ -20,10 +20,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 138,
-  "covered": 138,
+  "ops": 152,
+  "covered": 152,
   "held": 99,
-  "gap_functions": 79
+  "gap_functions": 68
  },
  "ops": [
   {
@@ -45,7 +45,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_workspace_status",
+   "database_function": "api.ui_workspace_status",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -57,6 +57,8 @@
     "ui/tests/ui_b02b_browser.py",
     "ui/tests/ui_b02c_browser.py",
     "ui/tests/ui_b02d_browser.py",
+    "ui/tests/ui_b02e_browser.py",
+    "ui/tests/ui_b02f_browser.py",
     "ui/tests/ui_b03a_browser.py",
     "ui/tests/ui_b03b_browser.py",
     "ui/tests/ui_b04_browser.py",
@@ -82,6 +84,11 @@
     "{lang}-12-profile",
     "EN-13-profile-preview-receipt",
     "{lang}-46-reviews",
+    "{lang}-48-business",
+    "EN-51-site-reopened",
+    "{lang}-52-roles",
+    "EN-53-role-given",
+    "EN-54-role-taken-back",
     "{lang}-14-parties",
     "EN-15-party-refused",
     "BN-15-party-receipt",
@@ -116,7 +123,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_my_authority",
+   "database_function": "api.ui_my_authority",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -157,7 +164,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_staff_authority",
+   "database_function": "api.ui_staff_authority",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -166,13 +173,18 @@
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02b-postgres.mjs",
     "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui-b02e-postgres.mjs",
+    "ui/tests/ui-b02f-postgres.mjs",
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-b03b-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_00_browser.py",
     "ui/tests/ui_b02a_browser.py",
     "ui/tests/ui_b02b_browser.py",
-    "ui/tests/ui_b03b_browser.py"
+    "ui/tests/ui_b02e_browser.py",
+    "ui/tests/ui_b02f_browser.py",
+    "ui/tests/ui_b03b_browser.py",
+    "tests/ui-workspace-client.test.mjs"
    ],
    "screenshots": [
     "{lang}-30-demo-banner",
@@ -188,6 +200,11 @@
     "BN-07-support-ended-receipt",
     "{lang}-08-suspension",
     "{lang}-09-resource",
+    "{lang}-48-business",
+    "EN-51-site-reopened",
+    "{lang}-52-roles",
+    "EN-53-role-given",
+    "EN-54-role-taken-back",
     "{lang}-20-forms",
     "EN-21-capture-refused",
     "BN-21-capture-receipt",
@@ -249,36 +266,36 @@
      "sent": true
     }
    ],
-   "api": "api.grant_authority",
+   "database_function": "api.grant_authority",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.grant_authority",
+     "message": "ws.op.grant_authority",
      "all_profiles": true
     },
     {
-     "key": "ws.field.subject_id",
+     "message": "ws.field.subject_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.action_key",
+     "message": "ws.field.action_key",
      "all_profiles": true
     },
     {
-     "key": "ws.field.effect",
+     "message": "ws.field.effect",
      "all_profiles": true
     },
     {
-     "key": "ws.field.valid_from",
+     "message": "ws.field.valid_from",
      "all_profiles": true
     },
     {
-     "key": "ws.field.valid_to",
+     "message": "ws.field.valid_to",
      "all_profiles": true
     },
     {
-     "key": "ws.field.delegable",
+     "message": "ws.field.delegable",
      "all_profiles": true
     }
    ],
@@ -326,20 +343,20 @@
      "sent": false
     }
    ],
-   "api": "api.revoke_authority",
+   "database_function": "api.revoke_authority",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.revoke_authority",
+     "message": "ws.op.revoke_authority",
      "all_profiles": true
     },
     {
-     "key": "ws.field.reason",
+     "message": "ws.field.reason",
      "all_profiles": true
     },
     {
-     "key": "ws.field.confirm",
+     "message": "ws.field.confirm",
      "all_profiles": true
     }
    ],
@@ -371,16 +388,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.grant_authority_below_root",
+     "message": "ws.op.grant_authority_below_root",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+     "message": "ws.hold.SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
      "all_profiles": true
     }
    ],
@@ -413,7 +430,7 @@
     }
    ],
    "fields": [],
-   "api": "api.support_grants",
+   "database_function": "api.support_grants",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -465,24 +482,24 @@
      "sent": true
     }
    ],
-   "api": "api.grant_support",
+   "database_function": "api.grant_support",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.grant_support",
+     "message": "ws.op.grant_support",
      "all_profiles": true
     },
     {
-     "key": "ws.field.support_principal_id",
+     "message": "ws.field.support_principal_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.expires_at",
+     "message": "ws.field.expires_at",
      "all_profiles": true
     },
     {
-     "key": "ws.field.consent_evidence_id",
+     "message": "ws.field.consent_evidence_id",
      "all_profiles": true
     }
    ],
@@ -528,20 +545,20 @@
      "sent": false
     }
    ],
-   "api": "api.revoke_support",
+   "database_function": "api.revoke_support",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.revoke_support",
+     "message": "ws.op.revoke_support",
      "all_profiles": true
     },
     {
-     "key": "ws.field.reason",
+     "message": "ws.field.reason",
      "all_profiles": true
     },
     {
-     "key": "ws.field.confirm",
+     "message": "ws.field.confirm",
      "all_profiles": true
     }
    ],
@@ -575,16 +592,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.suspend_tenant",
+     "message": "ws.op.suspend_tenant",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.TENANT_SUSPEND_ACTION_HELD",
+     "message": "ws.hold.TENANT_SUSPEND_ACTION_HELD",
      "all_profiles": true
     }
    ],
@@ -616,16 +633,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.resume_tenant",
+     "message": "ws.op.resume_tenant",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.RESUME_IS_PLATFORM_ACTION",
+     "message": "ws.hold.RESUME_IS_PLATFORM_ACTION",
      "all_profiles": true
     }
    ],
@@ -657,7 +674,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_tenant_lifecycle",
+   "database_function": "api.ui_tenant_lifecycle",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -682,7 +699,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_resource_mode",
+   "database_function": "api.ui_resource_mode",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -714,7 +731,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_attribute_schemas",
+   "database_function": "api.ui_attribute_schemas",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -795,44 +812,44 @@
      "sent": true
     }
    ],
-   "api": "api.define_attribute",
+   "database_function": "api.define_attribute",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.define_attribute",
+     "message": "ws.op.define_attribute",
      "all_profiles": true
     },
     {
-     "key": "ws.field.entity_kind",
+     "message": "ws.field.entity_kind",
      "all_profiles": true
     },
     {
-     "key": "ws.field.attribute_key",
+     "message": "ws.field.attribute_key",
      "all_profiles": true
     },
     {
-     "key": "ws.field.value_type",
+     "message": "ws.field.value_type",
      "all_profiles": true
     },
     {
-     "key": "ws.field.sensitivity",
+     "message": "ws.field.sensitivity",
      "all_profiles": true
     },
     {
-     "key": "ws.field.allowed_values",
+     "message": "ws.field.allowed_values",
      "all_profiles": true
     },
     {
-     "key": "ws.field.precision",
+     "message": "ws.field.precision",
      "all_profiles": true
     },
     {
-     "key": "ws.field.effective_from",
+     "message": "ws.field.effective_from",
      "all_profiles": true
     },
     {
-     "key": "ws.field.expected_version",
+     "message": "ws.field.expected_version",
      "all_profiles": true
     }
    ],
@@ -865,16 +882,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.define_attribute_reference",
+     "message": "ws.op.define_attribute_reference",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED",
+     "message": "ws.hold.ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED",
      "all_profiles": true
     }
    ],
@@ -906,16 +923,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.define_attribute_units",
+     "message": "ws.op.define_attribute_units",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED",
+     "message": "ws.hold.ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -947,16 +964,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.enable_tracking",
+     "message": "ws.op.enable_tracking",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.PREVIEW_CHAIN_HELD",
+     "message": "ws.hold.PREVIEW_CHAIN_HELD",
      "all_profiles": true
     }
    ],
@@ -988,16 +1005,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.publish_configuration_assignment",
+     "message": "ws.op.publish_configuration_assignment",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.PUBLISH_SET_SOURCE_MEMBER_HELD",
+     "message": "ws.hold.PUBLISH_SET_SOURCE_MEMBER_HELD",
      "all_profiles": true
     }
    ],
@@ -1029,16 +1046,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.reset_configuration_assignment",
+     "message": "ws.op.reset_configuration_assignment",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.PREVIEW_CHAIN_HELD",
+     "message": "ws.hold.PREVIEW_CHAIN_HELD",
      "all_profiles": true
     }
    ],
@@ -1086,7 +1103,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_profile_catalog",
+   "database_function": "api.ui_profile_catalog",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -1143,28 +1160,28 @@
      "sent": true
     }
    ],
-   "api": "api.compose_profile",
+   "database_function": "api.compose_profile",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.compose_profile",
+     "message": "ws.op.compose_profile",
      "all_profiles": true
     },
     {
-     "key": "ws.field.business_id",
+     "message": "ws.field.business_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.profile_version_id",
+     "message": "ws.field.profile_version_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.pack_version_ids",
+     "message": "ws.field.pack_version_ids",
      "all_profiles": true
     },
     {
-     "key": "ws.field.method_version_ids",
+     "message": "ws.field.method_version_ids",
      "all_profiles": true
     }
    ],
@@ -1197,12 +1214,12 @@
     }
    ],
    "fields": [],
-   "api": "api.preview_activation",
+   "database_function": "api.preview_activation",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.preview_activation",
+     "message": "ws.op.preview_activation",
      "all_profiles": true
     }
    ],
@@ -1235,16 +1252,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.activate_profile",
+     "message": "ws.op.activate_profile",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.PROFILE_ACTIVATION_PROOF_HELD",
+     "message": "ws.hold.PROFILE_ACTIVATION_PROOF_HELD",
      "all_profiles": true
     }
    ],
@@ -1280,7 +1297,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_parties",
+   "database_function": "api.ui_parties",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -1338,24 +1355,24 @@
      "sent": true
     }
    ],
-   "api": "api.register_party",
+   "database_function": "api.register_party",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_party",
+     "message": "ws.op.register_party",
      "all_profiles": true
     },
     {
-     "key": "ws.field.party_name",
+     "message": "ws.field.party_name",
      "all_profiles": true
     },
     {
-     "key": "ws.field.role_key",
+     "message": "ws.field.role_key",
      "all_profiles": true
     },
     {
-     "key": "ws.field.valid_to",
+     "message": "ws.field.valid_to",
      "all_profiles": true
     }
    ],
@@ -1396,16 +1413,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_party_person",
+     "message": "ws.op.register_party_person",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.PARTY_KIND_HELD",
+     "message": "ws.hold.PARTY_KIND_HELD",
      "all_profiles": true
     }
    ],
@@ -1439,16 +1456,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_party_alias",
+     "message": "ws.op.register_party_alias",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.PARTY_ALIAS_HELD",
+     "message": "ws.hold.PARTY_ALIAS_HELD",
      "all_profiles": true
     }
    ],
@@ -1482,16 +1499,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_party_contact",
+     "message": "ws.op.register_party_contact",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.CONTACT_CONSENT_HELD",
+     "message": "ws.hold.CONTACT_CONSENT_HELD",
      "all_profiles": true
     }
    ],
@@ -1525,16 +1542,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.publish_master_attribute",
+     "message": "ws.op.publish_master_attribute",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.ATTRIBUTE_PUBLICATION_HELD",
+     "message": "ws.hold.ATTRIBUTE_PUBLICATION_HELD",
      "all_profiles": true
     }
    ],
@@ -1572,7 +1589,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_item_master",
+   "database_function": "api.ui_item_master",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -1625,24 +1642,24 @@
      "sent": true
     }
    ],
-   "api": "api.register_item",
+   "database_function": "api.register_item",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_item",
+     "message": "ws.op.register_item",
      "all_profiles": true
     },
     {
-     "key": "ws.field.item_name",
+     "message": "ws.field.item_name",
      "all_profiles": true
     },
     {
-     "key": "ws.field.item_kind",
+     "message": "ws.field.item_kind",
      "all_profiles": true
     },
     {
-     "key": "ws.field.base_uom_id",
+     "message": "ws.field.base_uom_id",
      "all_profiles": true
     }
    ],
@@ -1668,16 +1685,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_item_variant",
+     "message": "ws.op.register_item_variant",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.VARIANT_BRANCH_HELD",
+     "message": "ws.hold.VARIANT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -1711,16 +1728,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_item_alias",
+     "message": "ws.op.register_item_alias",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.ITEM_ALIAS_HELD",
+     "message": "ws.hold.ITEM_ALIAS_HELD",
      "all_profiles": true
     }
    ],
@@ -1754,16 +1771,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.retire_master_identity",
+     "message": "ws.op.retire_master_identity",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED",
+     "message": "ws.hold.RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -1809,7 +1826,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_item_master",
+   "database_function": "api.ui_item_master",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -1886,40 +1903,40 @@
      "sent": true
     }
    ],
-   "api": "api.publish_conversion",
+   "database_function": "api.publish_conversion",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.publish_conversion",
+     "message": "ws.op.publish_conversion",
      "all_profiles": true
     },
     {
-     "key": "ws.field.from_uom_id",
+     "message": "ws.field.from_uom_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.to_uom_id",
+     "message": "ws.field.to_uom_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.numerator",
+     "message": "ws.field.numerator",
      "all_profiles": true
     },
     {
-     "key": "ws.field.denominator",
+     "message": "ws.field.denominator",
      "all_profiles": true
     },
     {
-     "key": "ws.field.rounding",
+     "message": "ws.field.rounding",
      "all_profiles": true
     },
     {
-     "key": "ws.field.effective_from",
+     "message": "ws.field.effective_from",
      "all_profiles": true
     },
     {
-     "key": "ws.field.item_id",
+     "message": "ws.field.item_id",
      "all_profiles": true
     }
    ],
@@ -1954,16 +1971,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.publish_unit",
+     "message": "ws.op.publish_unit",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.UNIT_REGISTRY_NOT_ADMITTED",
+     "message": "ws.hold.UNIT_REGISTRY_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -2001,7 +2018,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_item_master",
+   "database_function": "api.ui_item_master",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -2054,24 +2071,24 @@
      "sent": true
     }
    ],
-   "api": "api.register_barcode",
+   "database_function": "api.register_barcode",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_barcode",
+     "message": "ws.op.register_barcode",
      "all_profiles": true
     },
     {
-     "key": "ws.field.item_id",
+     "message": "ws.field.item_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.code",
+     "message": "ws.field.code",
      "all_profiles": true
     },
     {
-     "key": "ws.field.scheme",
+     "message": "ws.field.scheme",
      "all_profiles": true
     }
    ],
@@ -2107,16 +2124,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_barcode_variant",
+     "message": "ws.op.register_barcode_variant",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.BARCODE_VARIANT_BRANCH_HELD",
+     "message": "ws.hold.BARCODE_VARIANT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -2150,16 +2167,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_barcode_scheme",
+     "message": "ws.op.register_barcode_scheme",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.BARCODE_SCHEME_BRANCH_HELD",
+     "message": "ws.hold.BARCODE_SCHEME_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -2193,16 +2210,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_barcode_pack",
+     "message": "ws.op.register_barcode_pack",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.BARCODE_PACK_BRANCH_HELD",
+     "message": "ws.hold.BARCODE_PACK_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -2236,7 +2253,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_paper_forms",
+   "database_function": "api.ui_paper_forms",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -2287,20 +2304,20 @@
      "sent": true
     }
    ],
-   "api": "api.capture_occurrence",
+   "database_function": "api.capture_occurrence",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.capture_occurrence",
+     "message": "ws.op.capture_occurrence",
      "all_profiles": true
     },
     {
-     "key": "ws.field.origin_id",
+     "message": "ws.field.origin_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.occurred_at",
+     "message": "ws.field.occurred_at",
      "all_profiles": true
     }
    ],
@@ -2335,16 +2352,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.publish_form_version",
+     "message": "ws.op.publish_form_version",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORM_PRINT_MAPPING_HELD",
+     "message": "ws.hold.FORM_PRINT_MAPPING_HELD",
      "all_profiles": true
     }
    ],
@@ -2377,16 +2394,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.capture_with_evidence",
+     "message": "ws.op.capture_with_evidence",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.CAPTURE_EVIDENCE_PAIR_NOT_ADMITTED",
+     "message": "ws.hold.CAPTURE_EVIDENCE_PAIR_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -2419,16 +2436,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.offline_replay",
+     "message": "ws.op.offline_replay",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.OFFLINE_ACTIONS_OFF",
+     "message": "ws.hold.OFFLINE_ACTIONS_OFF",
      "all_profiles": true
     }
    ],
@@ -2461,7 +2478,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_duplicate_cases",
+   "database_function": "api.ui_duplicate_cases",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -2508,20 +2525,20 @@
      "sent": false
     }
    ],
-   "api": "api.resolve_duplicate",
+   "database_function": "api.resolve_duplicate",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.resolve_duplicate",
+     "message": "ws.op.resolve_duplicate",
      "all_profiles": true
     },
     {
-     "key": "ws.field.reason",
+     "message": "ws.field.reason",
      "all_profiles": true
     },
     {
-     "key": "ws.field.confirm",
+     "message": "ws.field.confirm",
      "all_profiles": true
     }
    ],
@@ -2556,16 +2573,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.resolve_duplicate_distinct",
+     "message": "ws.op.resolve_duplicate_distinct",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.DEDUP_DECISION_NOT_PROVEN",
+     "message": "ws.hold.DEDUP_DECISION_NOT_PROVEN",
      "all_profiles": true
     }
    ],
@@ -2598,7 +2615,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_opening_status",
+   "database_function": "api.ui_opening_status",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -2632,16 +2649,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.stage_opening",
+     "message": "ws.op.stage_opening",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.OPENING_EVIDENCE_PAIR_NOT_ADMITTED",
+     "message": "ws.hold.OPENING_EVIDENCE_PAIR_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -2675,16 +2692,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.approve_opening",
+     "message": "ws.op.approve_opening",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.OPENING_POSTING_HELD",
+     "message": "ws.hold.OPENING_POSTING_HELD",
      "all_profiles": true
     }
    ],
@@ -2718,16 +2735,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.register_identity_crosswalk",
+     "message": "ws.op.register_identity_crosswalk",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.CROSSWALK_HELD",
+     "message": "ws.hold.CROSSWALK_HELD",
      "all_profiles": true
     }
    ],
@@ -2761,7 +2778,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_review_queue",
+   "database_function": "api.ui_review_queue",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -2802,16 +2819,16 @@
      "sent": true
     }
    ],
-   "api": null,
+   "database_function": null,
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.review_approve",
+     "message": "ws.op.review_approve",
      "all_profiles": true
     },
     {
-     "key": "ws.field.reason",
+     "message": "ws.field.reason",
      "all_profiles": true
     }
    ],
@@ -2858,20 +2875,20 @@
      "sent": false
     }
    ],
-   "api": null,
+   "database_function": null,
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.review_reject",
+     "message": "ws.op.review_reject",
      "all_profiles": true
     },
     {
-     "key": "ws.field.reason",
+     "message": "ws.field.reason",
      "all_profiles": true
     },
     {
-     "key": "ws.field.confirm",
+     "message": "ws.field.confirm",
      "all_profiles": true
     }
    ],
@@ -2886,6 +2903,977 @@
     "{lang}-40-budgets",
     "{lang}-41-reviews",
     "{lang}-45-ledger-held"
+   ],
+   "covered": true
+  },
+  {
+   "op": "hierarchy",
+   "route": "POST /api/v1/workspace/hierarchy",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "business",
+     "as": "list"
+    },
+    {
+     "screen": "business",
+     "as": "pick list for provision_legal_entity"
+    },
+    {
+     "screen": "business",
+     "as": "pick list for provision_business"
+    },
+    {
+     "screen": "business",
+     "as": "pick list for provision_business"
+    },
+    {
+     "screen": "business",
+     "as": "pick list for configure_location"
+    },
+    {
+     "screen": "business",
+     "as": "pick list for pause_site"
+    },
+    {
+     "screen": "business",
+     "as": "pick list for resume_site"
+    },
+    {
+     "screen": "business",
+     "as": "pick list for resume_site"
+    },
+    {
+     "screen": "business",
+     "as": "pick list for close_site"
+    },
+    {
+     "screen": "business",
+     "as": "pick list for close_site"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_business_hierarchy",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02e-postgres.mjs",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "provision_legal_entity",
+   "route": "POST /api/v1/workspace/provision_legal_entity",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ProvisionLegalEntity",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "business",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "legal_name",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "base_currency",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "jurisdiction_key",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "effective_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "evidence_id",
+     "type": "select",
+     "optional": true,
+     "sent": true
+    }
+   ],
+   "database_function": "api.provision_legal_entity",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.provision_legal_entity",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.legal_name",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.base_currency",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.jurisdiction_key",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.evidence_id",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02e-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "provision_business",
+   "route": "POST /api/v1/workspace/provision_business",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ProvisionBusiness",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "business",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "entity_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "business_name",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "profile_version_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "locale",
+     "type": "choice",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "base_currency",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "timezone",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "effective_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.provision_business",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.provision_business",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.entity_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.business_name",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.profile_version_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.locale",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.base_currency",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.timezone",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02e-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "transition_business_lifecycle",
+   "route": "POST /api/v1/workspace/transition_business_lifecycle",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "TransitionBusinessLifecycle",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "business",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "transition",
+     "type": "choice",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "effective_at",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "review_evidence_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "reconciliation_ids",
+     "type": "multi",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "confirm",
+     "type": "confirm",
+     "optional": false,
+     "sent": false
+    }
+   ],
+   "database_function": "api.transition_business_lifecycle",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.transition_business_lifecycle",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.transition",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_at",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.review_evidence_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reconciliation_ids",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.confirm",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02e-postgres.mjs",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "create_site",
+   "route": "POST /api/v1/workspace/create_site",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CreateSite",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "business",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "site_name",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "site_code",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "site_kind",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "effective_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.command_create_site",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.create_site",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.site_name",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.site_code",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.site_kind",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02e-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02e_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-48-business",
+    "EN-51-site-reopened"
+   ],
+   "covered": true
+  },
+  {
+   "op": "configure_location",
+   "route": "POST /api/v1/workspace/configure_location",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ConfigureLocation",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "business",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "location_code",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "location_kind",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "parent_location_id",
+     "type": "select",
+     "optional": true,
+     "sent": true
+    },
+    {
+     "name": "effective_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.configure_location",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.configure_location",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.location_code",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.location_kind",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.parent_location_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02e-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02e_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-48-business",
+    "EN-51-site-reopened"
+   ],
+   "covered": true
+  },
+  {
+   "op": "pause_site",
+   "route": "POST /api/v1/workspace/pause_site",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PauseSite",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "business",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "effective_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "disposition_plan_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.command_pause_site",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.pause_site",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.disposition_plan_id",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02e-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02e_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-48-business",
+    "EN-51-site-reopened"
+   ],
+   "covered": true
+  },
+  {
+   "op": "resume_site",
+   "route": "POST /api/v1/workspace/resume_site",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ResumeSite",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "business",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "effective_at",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "review_evidence_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "reconciliation_ids",
+     "type": "multi",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.command_resume_site",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.resume_site",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_at",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.review_evidence_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reconciliation_ids",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02e-postgres.mjs",
+    "ui/tests/ui_b02e_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-48-business",
+    "EN-51-site-reopened"
+   ],
+   "covered": true
+  },
+  {
+   "op": "close_site",
+   "route": "POST /api/v1/workspace/close_site",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CloseSite",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "business",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "effective_at",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "review_evidence_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "reconciliation_ids",
+     "type": "multi",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "confirm",
+     "type": "confirm",
+     "optional": false,
+     "sent": false
+    }
+   ],
+   "database_function": "api.command_close_site",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.close_site",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_at",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.review_evidence_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reconciliation_ids",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.confirm",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02e-postgres.mjs",
+    "ui/tests/ui_b02e_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-48-business",
+    "EN-51-site-reopened"
+   ],
+   "covered": true
+  },
+  {
+   "op": "add_member",
+   "route": "POST /api/v1/workspace/add_member",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "AddMember",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "staff",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "principal_id",
+     "type": "uuid",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_to",
+     "type": "instant",
+     "optional": true,
+     "sent": true
+    }
+   ],
+   "database_function": "api.add_member",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.add_member",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.principal_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_to",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02f-postgres.mjs",
+    "ui/tests/ui_b02f_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-52-roles",
+    "EN-53-role-given",
+    "EN-54-role-taken-back"
+   ],
+   "covered": true
+  },
+  {
+   "op": "roles",
+   "route": "POST /api/v1/workspace/roles",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "roles",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_reviewer_roles",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02f-postgres.mjs",
+    "ui/tests/ui_b02f_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-52-roles",
+    "EN-53-role-given",
+    "EN-54-role-taken-back"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_role_key",
+   "route": "POST /api/v1/workspace/register_role_key",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterRoleKey",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "roles",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "reviewer_role",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "role_kind",
+     "type": "choice",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.register_role_key",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.register_role_key",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reviewer_role",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.role_kind",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02f-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "assign_role",
+   "route": "POST /api/v1/workspace/assign_role",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "AssignRoleKey",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "roles",
+     "as": "row action"
+    },
+    {
+     "screen": "roles",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "valid_to",
+     "type": "instant",
+     "optional": true,
+     "sent": true
+    },
+    {
+     "name": "principal_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.assign_role_key",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.assign_role",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_to",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.principal_id",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02f-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02f_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-52-roles",
+    "EN-53-role-given",
+    "EN-54-role-taken-back"
+   ],
+   "covered": true
+  },
+  {
+   "op": "revoke_role",
+   "route": "POST /api/v1/workspace/revoke_role",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "AssignRoleKey",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "roles",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "confirm",
+     "type": "confirm",
+     "optional": false,
+     "sent": false
+    }
+   ],
+   "database_function": "api.assign_role_key",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.revoke_role",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.confirm",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02f-postgres.mjs",
+    "ui/tests/ui_b02f_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-52-roles",
+    "EN-53-role-given",
+    "EN-54-role-taken-back"
    ],
    "covered": true
   },
@@ -2920,7 +3908,7 @@
     }
    ],
    "fields": [],
-   "api": "api.ui_b04_treasury",
+   "database_function": "api.ui_b04_treasury",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
@@ -2977,32 +3965,32 @@
      "sent": true
     }
    ],
-   "api": null,
+   "database_function": null,
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.request_budget_approval",
+     "message": "ws.op.request_budget_approval",
      "all_profiles": true
     },
     {
-     "key": "ws.field.entity_id",
+     "message": "ws.field.entity_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.period_id",
+     "message": "ws.field.period_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.purpose_key",
+     "message": "ws.field.purpose_key",
      "all_profiles": true
     },
     {
-     "key": "ws.field.approved_amount",
+     "message": "ws.field.approved_amount",
      "all_profiles": true
     },
     {
-     "key": "ws.field.valid_until",
+     "message": "ws.field.valid_until",
      "all_profiles": true
     }
    ],
@@ -3047,24 +4035,24 @@
      "sent": true
     }
    ],
-   "api": null,
+   "database_function": null,
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.publish_budget",
+     "message": "ws.op.publish_budget",
      "all_profiles": true
     },
     {
-     "key": "ws.field.entity_id",
+     "message": "ws.field.entity_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.period_id",
+     "message": "ws.field.period_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.purpose_key",
+     "message": "ws.field.purpose_key",
      "all_profiles": true
     }
    ],
@@ -3126,32 +4114,32 @@
      "sent": true
     }
    ],
-   "api": null,
+   "database_function": null,
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.request_reserve_approval",
+     "message": "ws.op.request_reserve_approval",
      "all_profiles": true
     },
     {
-     "key": "ws.field.budget_envelope_id",
+     "message": "ws.field.budget_envelope_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.amount",
+     "message": "ws.field.amount",
      "all_profiles": true
     },
     {
-     "key": "ws.field.purpose_ref",
+     "message": "ws.field.purpose_ref",
      "all_profiles": true
     },
     {
-     "key": "ws.field.commitment_until",
+     "message": "ws.field.commitment_until",
      "all_profiles": true
     },
     {
-     "key": "ws.field.valid_until",
+     "message": "ws.field.valid_until",
      "all_profiles": true
     }
    ],
@@ -3196,24 +4184,24 @@
      "sent": true
     }
    ],
-   "api": null,
+   "database_function": null,
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.reserve_headroom",
+     "message": "ws.op.reserve_headroom",
      "all_profiles": true
     },
     {
-     "key": "ws.field.budget_envelope_id",
+     "message": "ws.field.budget_envelope_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.purpose_ref",
+     "message": "ws.field.purpose_ref",
      "all_profiles": true
     },
     {
-     "key": "ws.field.commitment_until",
+     "message": "ws.field.commitment_until",
      "all_profiles": true
     }
    ],
@@ -3252,20 +4240,20 @@
      "sent": false
     }
    ],
-   "api": "api.release_commitment",
+   "database_function": "api.release_commitment",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.release_commitment",
+     "message": "ws.op.release_commitment",
      "all_profiles": true
     },
     {
-     "key": "ws.field.reason",
+     "message": "ws.field.reason",
      "all_profiles": true
     },
     {
-     "key": "ws.field.confirm",
+     "message": "ws.field.confirm",
      "all_profiles": true
     }
    ],
@@ -3327,36 +4315,36 @@
      "sent": true
     }
    ],
-   "api": null,
+   "database_function": null,
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.request_credit_approval",
+     "message": "ws.op.request_credit_approval",
      "all_profiles": true
     },
     {
-     "key": "ws.field.party_id",
+     "message": "ws.field.party_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.credit_limit",
+     "message": "ws.field.credit_limit",
      "all_profiles": true
     },
     {
-     "key": "ws.field.currency",
+     "message": "ws.field.currency",
      "all_profiles": true
     },
     {
-     "key": "ws.field.valid_from",
+     "message": "ws.field.valid_from",
      "all_profiles": true
     },
     {
-     "key": "ws.field.valid_to",
+     "message": "ws.field.valid_to",
      "all_profiles": true
     },
     {
-     "key": "ws.field.valid_until",
+     "message": "ws.field.valid_until",
      "all_profiles": true
     }
    ],
@@ -3401,24 +4389,24 @@
      "sent": true
     }
    ],
-   "api": "api.ui_require_demo_environment",
+   "database_function": "api.ui_require_demo_environment",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.publish_credit_policy",
+     "message": "ws.op.publish_credit_policy",
      "all_profiles": true
     },
     {
-     "key": "ws.field.party_id",
+     "message": "ws.field.party_id",
      "all_profiles": true
     },
     {
-     "key": "ws.field.valid_from",
+     "message": "ws.field.valid_from",
      "all_profiles": true
     },
     {
-     "key": "ws.field.valid_to",
+     "message": "ws.field.valid_to",
      "all_profiles": true
     }
    ],
@@ -3444,16 +4432,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_consume_commitment",
+     "message": "ws.op.b04_consume_commitment",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.ACTUAL_SPEND_NOT_ADMITTED",
+     "message": "ws.hold.ACTUAL_SPEND_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3483,16 +4471,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_post_journal",
+     "message": "ws.op.b04_post_journal",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "message": "ws.hold.POSTING_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3522,16 +4510,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_reverse_journal",
+     "message": "ws.op.b04_reverse_journal",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "message": "ws.hold.POSTING_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3561,16 +4549,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_publish_chart_of_accounts",
+     "message": "ws.op.b04_publish_chart_of_accounts",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.ACCOUNT_DEFINITION_FAMILY_NOT_ADMITTED",
+     "message": "ws.hold.ACCOUNT_DEFINITION_FAMILY_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3600,16 +4588,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_publish_fx_rate",
+     "message": "ws.op.b04_publish_fx_rate",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FX_SOURCE_EVIDENCE_NOT_ADMITTED",
+     "message": "ws.hold.FX_SOURCE_EVIDENCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3639,16 +4627,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_close_period",
+     "message": "ws.op.b04_close_period",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.RECONCILIATION_EVIDENCE_NOT_ADMITTED",
+     "message": "ws.hold.RECONCILIATION_EVIDENCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3673,16 +4661,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_reopen_period",
+     "message": "ws.op.b04_reopen_period",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.PERIOD_NOT_CLOSABLE",
+     "message": "ws.hold.PERIOD_NOT_CLOSABLE",
      "all_profiles": true
     }
    ],
@@ -3707,16 +4695,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_recognize_receivable",
+     "message": "ws.op.b04_recognize_receivable",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.RECOGNITION_BASIS_NOT_ADMITTED",
+     "message": "ws.hold.RECOGNITION_BASIS_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3741,16 +4729,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_allocate_open_item",
+     "message": "ws.op.b04_allocate_open_item",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.TENDER_NOT_ADMITTED",
+     "message": "ws.hold.TENDER_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3775,16 +4763,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_reverse_tender_allocation",
+     "message": "ws.op.b04_reverse_tender_allocation",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.ALLOCATION_NOT_ADMITTED",
+     "message": "ws.hold.ALLOCATION_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3809,16 +4797,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_reserve_stock",
+     "message": "ws.op.b04_reserve_stock",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3843,16 +4831,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_release_reservation",
+     "message": "ws.op.b04_release_reservation",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3877,16 +4865,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_reverse_stock_movement",
+     "message": "ws.op.b04_reverse_stock_movement",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3911,16 +4899,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_disposition",
+     "message": "ws.op.b04_record_disposition",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.LOT_BRANCH_HELD",
+     "message": "ws.hold.LOT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -3945,16 +4933,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_approve_count_adjustment",
+     "message": "ws.op.b04_approve_count_adjustment",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -3979,16 +4967,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_confirm_receipt",
+     "message": "ws.op.b04_confirm_receipt",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -4013,16 +5001,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_dispatch_stock",
+     "message": "ws.op.b04_dispatch_stock",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -4047,16 +5035,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_issue_stock",
+     "message": "ws.op.b04_issue_stock",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -4081,16 +5069,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_move_stock_within_site",
+     "message": "ws.op.b04_move_stock_within_site",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -4115,16 +5103,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_count",
+     "message": "ws.op.b04_record_count",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "message": "ws.hold.EVIDENCE_PRODUCER_HELD",
      "all_profiles": true
     }
    ],
@@ -4149,16 +5137,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_approve_fefo_exception",
+     "message": "ws.op.b04_approve_fefo_exception",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -4183,16 +5171,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_open_recall",
+     "message": "ws.op.b04_open_recall",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.LOT_BRANCH_HELD",
+     "message": "ws.hold.LOT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -4217,16 +5205,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_pack_stock",
+     "message": "ws.op.b04_pack_stock",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.LOT_BRANCH_HELD",
+     "message": "ws.hold.LOT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -4251,16 +5239,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_place_quality_hold",
+     "message": "ws.op.b04_place_quality_hold",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.LOT_BRANCH_HELD",
+     "message": "ws.hold.LOT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -4285,16 +5273,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_inspection",
+     "message": "ws.op.b04_record_inspection",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.LOT_BRANCH_HELD",
+     "message": "ws.hold.LOT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -4319,16 +5307,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_release_quality",
+     "message": "ws.op.b04_release_quality",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.LOT_BRANCH_HELD",
+     "message": "ws.hold.LOT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -4353,16 +5341,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_prepare_recall_trace_snapshot",
+     "message": "ws.op.b04_prepare_recall_trace_snapshot",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.LOT_BRANCH_HELD",
+     "message": "ws.hold.LOT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -4387,16 +5375,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_trace_lot_genealogy",
+     "message": "ws.op.b04_trace_lot_genealogy",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.LOT_BRANCH_HELD",
+     "message": "ws.hold.LOT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -4421,16 +5409,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_validate_material_compatibility",
+     "message": "ws.op.b04_validate_material_compatibility",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.LOT_BRANCH_HELD",
+     "message": "ws.hold.LOT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -4455,16 +5443,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_approve_supplier_qualification",
+     "message": "ws.op.b04_approve_supplier_qualification",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "message": "ws.hold.EVIDENCE_PRODUCER_HELD",
      "all_profiles": true
     }
    ],
@@ -4489,16 +5477,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_authorize_purchase",
+     "message": "ws.op.b04_authorize_purchase",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.MASTER_CONTRACT_GAP",
+     "message": "ws.hold.MASTER_CONTRACT_GAP",
      "all_profiles": true
     }
    ],
@@ -4523,16 +5511,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_certify_grower_delivery",
+     "message": "ws.op.b04_certify_grower_delivery",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -4557,16 +5545,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_close_purchase_order",
+     "message": "ws.op.b04_close_purchase_order",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "message": "ws.hold.POSTING_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -4591,16 +5579,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_match_supplier_invoice",
+     "message": "ws.op.b04_match_supplier_invoice",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "message": "ws.hold.POSTING_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -4625,16 +5613,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_publish_rfq",
+     "message": "ws.op.b04_publish_rfq",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.PURCHASE_REQUEST_SOURCE_HELD",
+     "message": "ws.hold.PURCHASE_REQUEST_SOURCE_HELD",
      "all_profiles": true
     }
    ],
@@ -4659,16 +5647,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_receipt_evidence",
+     "message": "ws.op.b04_record_receipt_evidence",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "message": "ws.hold.EVIDENCE_PRODUCER_HELD",
      "all_profiles": true
     }
    ],
@@ -4693,16 +5681,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_supplier_quote",
+     "message": "ws.op.b04_record_supplier_quote",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "message": "ws.hold.EVIDENCE_PRODUCER_HELD",
      "all_profiles": true
     }
    ],
@@ -4727,16 +5715,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_trade_document",
+     "message": "ws.op.b04_record_trade_document",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -4761,16 +5749,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_register_trade_shipment",
+     "message": "ws.op.b04_register_trade_shipment",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -4795,16 +5783,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_resolve_advance",
+     "message": "ws.op.b04_resolve_advance",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -4829,16 +5817,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_return_supplier_goods",
+     "message": "ws.op.b04_return_supplier_goods",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -4863,16 +5851,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_purchase_request",
+     "message": "ws.op.b04_record_purchase_request",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.DEMAND_SOURCE_HELD",
+     "message": "ws.hold.DEMAND_SOURCE_HELD",
      "all_profiles": true
     }
    ],
@@ -4897,16 +5885,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_register_non_invoice_supplier_credit_basis",
+     "message": "ws.op.b04_register_non_invoice_supplier_credit_basis",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "message": "ws.hold.EVIDENCE_PRODUCER_HELD",
      "all_profiles": true
     }
    ],
@@ -4931,16 +5919,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_cash_handover",
+     "message": "ws.op.b04_record_cash_handover",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.CASH_CUSTODY_NOT_ADMITTED",
+     "message": "ws.hold.CASH_CUSTODY_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -4965,16 +5953,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_cash_tender",
+     "message": "ws.op.b04_record_cash_tender",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "message": "ws.hold.POSTING_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -4999,16 +5987,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_manual_bank_tender",
+     "message": "ws.op.b04_record_manual_bank_tender",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "message": "ws.hold.POSTING_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -5033,16 +6021,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_verified_capture",
+     "message": "ws.op.b04_record_verified_capture",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.PROVIDER_BRANCH_HELD",
+     "message": "ws.hold.PROVIDER_BRANCH_HELD",
      "all_profiles": true
     }
    ],
@@ -5067,16 +6055,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_resolve_diversion",
+     "message": "ws.op.b04_resolve_diversion",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.CASH_CUSTODY_NOT_ADMITTED",
+     "message": "ws.hold.CASH_CUSTODY_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -5101,16 +6089,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_manage_cash_shift",
+     "message": "ws.op.b04_manage_cash_shift",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.CASH_CUSTODY_NOT_ADMITTED",
+     "message": "ws.hold.CASH_CUSTODY_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -5135,16 +6123,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_authorize_refund",
+     "message": "ws.op.b04_authorize_refund",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5169,16 +6157,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_import_bank_statement",
+     "message": "ws.op.b04_import_bank_statement",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "message": "ws.hold.EVIDENCE_PRODUCER_HELD",
      "all_profiles": true
     }
    ],
@@ -5203,16 +6191,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_match_settlement",
+     "message": "ws.op.b04_match_settlement",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.TENDER_NOT_ADMITTED",
+     "message": "ws.hold.TENDER_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -5237,16 +6225,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_payroll_payment",
+     "message": "ws.op.b04_record_payroll_payment",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5271,16 +6259,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_record_verified_refund",
+     "message": "ws.op.b04_record_verified_refund",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5305,16 +6293,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_reverse_payroll_payment",
+     "message": "ws.op.b04_reverse_payroll_payment",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5339,16 +6327,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_split_tender",
+     "message": "ws.op.b04_split_tender",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5373,16 +6361,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_match_bank_statement",
+     "message": "ws.op.b04_match_bank_statement",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.TENDER_NOT_ADMITTED",
+     "message": "ws.hold.TENDER_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -5407,16 +6395,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_allocate_cost",
+     "message": "ws.op.b04_allocate_cost",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "message": "ws.hold.POSTING_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -5441,16 +6429,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_allocate_landed_cost",
+     "message": "ws.op.b04_allocate_landed_cost",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5475,16 +6463,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_execute_period_allocation_slot",
+     "message": "ws.op.b04_execute_period_allocation_slot",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "message": "ws.hold.POSTING_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -5509,16 +6497,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_publish_period_allocation_schedule",
+     "message": "ws.op.b04_publish_period_allocation_schedule",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "message": "ws.hold.POSTING_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -5543,16 +6531,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_approve_funding_plan",
+     "message": "ws.op.b04_approve_funding_plan",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5577,16 +6565,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_assign_restricted_fund",
+     "message": "ws.op.b04_assign_restricted_fund",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5611,16 +6599,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_close_restricted_fund",
+     "message": "ws.op.b04_close_restricted_fund",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5645,16 +6633,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_register_bank_instrument",
+     "message": "ws.op.b04_register_bank_instrument",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "message": "ws.hold.EVIDENCE_PRODUCER_HELD",
      "all_profiles": true
     }
    ],
@@ -5679,16 +6667,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_validate_restricted_spend",
+     "message": "ws.op.b04_validate_restricted_spend",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5713,16 +6701,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_define_consolidation_perimeter",
+     "message": "ws.op.b04_define_consolidation_perimeter",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.HELD_CONTRACT",
+     "message": "ws.hold.HELD_CONTRACT",
      "all_profiles": true
     }
    ],
@@ -5747,16 +6735,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_generate_consolidated_close",
+     "message": "ws.op.b04_generate_consolidated_close",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "message": "ws.hold.POSTING_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -5781,16 +6769,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_match_intercompany",
+     "message": "ws.op.b04_match_intercompany",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "message": "ws.hold.POSTING_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
@@ -5815,16 +6803,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_recognize_asset_effect",
+     "message": "ws.op.b04_recognize_asset_effect",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5849,16 +6837,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_prepare_asset_effect_basis",
+     "message": "ws.op.b04_prepare_asset_effect_basis",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -5883,16 +6871,16 @@
     }
    ],
    "fields": [],
-   "api": null,
+   "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "key": "ws.op.b04_publish_asset_book_version",
+     "message": "ws.op.b04_publish_asset_book_version",
      "all_profiles": true
     },
     {
-     "key": "ws.hold.FORWARD_LINK_HELD",
+     "message": "ws.hold.FORWARD_LINK_HELD",
      "all_profiles": true
     }
    ],
@@ -6041,10 +7029,6 @@
    "migration": "048_staff_authority.sql"
   },
   {
-   "function": "api.add_member",
-   "migration": "048_staff_authority.sql"
-  },
-  {
    "function": "api.record_evidence",
    "migration": "049_evidence_verification_audit.sql"
   },
@@ -6059,22 +7043,6 @@
   {
    "function": "api.resolve_discrepancy",
    "migration": "049_evidence_verification_audit.sql"
-  },
-  {
-   "function": "api.provision_legal_entity",
-   "migration": "050_business_hierarchy.sql"
-  },
-  {
-   "function": "api.provision_business",
-   "migration": "050_business_hierarchy.sql"
-  },
-  {
-   "function": "api.configure_location",
-   "migration": "050_business_hierarchy.sql"
-  },
-  {
-   "function": "api.transition_business_lifecycle",
-   "migration": "050_business_hierarchy.sql"
   },
   {
    "function": "api.preflight_business_hierarchy",
@@ -6094,30 +7062,6 @@
   },
   {
    "function": "api.switch_context",
-   "migration": "051_scoped_authority.sql"
-  },
-  {
-   "function": "api.register_role_key",
-   "migration": "051_scoped_authority.sql"
-  },
-  {
-   "function": "api.assign_role_key",
-   "migration": "051_scoped_authority.sql"
-  },
-  {
-   "function": "api.command_create_site",
-   "migration": "051_scoped_authority.sql"
-  },
-  {
-   "function": "api.command_pause_site",
-   "migration": "051_scoped_authority.sql"
-  },
-  {
-   "function": "api.command_resume_site",
-   "migration": "051_scoped_authority.sql"
-  },
-  {
-   "function": "api.command_close_site",
    "migration": "051_scoped_authority.sql"
   },
   {
