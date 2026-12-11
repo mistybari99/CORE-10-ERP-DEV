@@ -1,0 +1,1087 @@
+{
+ "schema": "core10.language-bundle/1",
+ "bundle_version": "ui-workspace-1",
+ "source": {
+  "policy": "CP0025 master/language/OWNER_LANGUAGE_SYSTEM_ORIGINAL.md sha256 ac10d989d9c80ebab7773939b7c1cdad16c76f74e8e67ff556401e520df78374",
+  "architecture": "CP0025 master/language/01_LANGUAGE_ARCHITECTURE.md sha256 ff40b707aaee1c62281979abd3d7619fe0a57c3f2bdb13ecb44ce844da809e5e",
+  "terminology": "CP0025 master/language/06_TERMINOLOGY_AND_MESSAGE_EXAMPLES.json sha256 900e2343b3e99f1e67118ff2ace6b3b861a30759a589f54514596ba081e81c16"
+ },
+ "review": {
+  "status": "ENGINEERING_DRAFT_UI_THREAD_NATIVE_DOMAIN_REVIEW_PENDING",
+  "note": "UI thread draft for the workspace screens. Automated checks only; native and domain review is a separate Owner review."
+ },
+ "profiles": [
+  {
+   "id": "BN",
+   "name": "বাংলা",
+   "lang": "bn",
+   "formatter": "bn-BD",
+   "numbering": "latn"
+  },
+  {
+   "id": "ENG_BNG",
+   "name": "Eng-Bng",
+   "lang": "bn",
+   "formatter": "bn-BD",
+   "numbering": "latn"
+  },
+  {
+   "id": "EN",
+   "name": "English",
+   "lang": "en",
+   "formatter": "en",
+   "numbering": "latn"
+  }
+ ],
+ "system_default": "EN",
+ "fallback": [
+  "EN",
+  "BN"
+ ],
+ "eng_bng_style": "Eng-Bng: field labels and headings in Title Case English terms, action buttons equal to the English button text, explanations in Bengali grammar with English terms (suffixes such as Customer-এর).",
+ "terms": {
+  "TERM-002": {
+   "EN": "Customer",
+   "BN": "কাস্টমার",
+   "ENG_BNG": "Customer",
+   "avoid_BN": [
+    "গ্রাহক"
+   ],
+   "status": "OWNER_SOURCE"
+  },
+  "TERM-004": {
+   "EN": "Settings",
+   "BN": "সেটিংস",
+   "ENG_BNG": "Settings",
+   "avoid_BN": [
+    "বিন্যাস"
+   ],
+   "status": "OWNER_SOURCE"
+  },
+  "TERM-011": {
+   "EN": "Stock",
+   "BN": "স্টক",
+   "ENG_BNG": "Stock",
+   "avoid_BN": [
+    "মজুত"
+   ],
+   "status": "OWNER_SOURCE"
+  },
+  "TERM-034": {
+   "EN": "Save",
+   "BN": "সেভ",
+   "ENG_BNG": "Save",
+   "avoid_BN": [
+    "সংরক্ষ"
+   ],
+   "status": "OWNER_SOURCE"
+  },
+  "TERM-040": {
+   "EN": "Password",
+   "BN": "পাসওয়ার্ড",
+   "ENG_BNG": "Password",
+   "avoid_BN": [
+    "গুপ্তসংকেত"
+   ],
+   "status": "OWNER_SOURCE"
+  },
+  "TERM-042": {
+   "EN": "Approval",
+   "BN": "অ্যাপ্রুভাল",
+   "ENG_BNG": "Approval",
+   "avoid_BN": [
+    "অনুমোদন"
+   ],
+   "status": "OWNER_SOURCE"
+  },
+  "TERM-043": {
+   "EN": "Limit",
+   "BN": "লিমিট",
+   "ENG_BNG": "Limit",
+   "avoid_BN": [
+    "সীমা"
+   ],
+   "status": "OWNER_SOURCE"
+  },
+  "LT-WORKSPACE": {
+   "EN": "Workspace",
+   "BN": "ওয়ার্কস্পেস",
+   "ENG_BNG": "Workspace",
+   "avoid_BN": [
+    "কর্মক্ষেত্র"
+   ],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-REVIEW": {
+   "EN": "Review",
+   "BN": "রিভিউ",
+   "ENG_BNG": "Review",
+   "avoid_BN": [
+    "পর্যালোচনা"
+   ],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-REVIEWER": {
+   "EN": "Reviewer",
+   "BN": "রিভিউয়ার",
+   "ENG_BNG": "Reviewer",
+   "avoid_BN": [
+    "পর্যালোচক"
+   ],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-PUBLISH": {
+   "EN": "Publish",
+   "BN": "পাবলিশ",
+   "ENG_BNG": "Publish",
+   "avoid_BN": [
+    "প্রকাশ"
+   ],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-TENANT": {
+   "EN": "Tenant",
+   "BN": "টেন্যান্ট",
+   "ENG_BNG": "Tenant",
+   "avoid_BN": [],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-OWNER": {
+   "EN": "Owner",
+   "BN": "মালিক",
+   "ENG_BNG": "Owner",
+   "avoid_BN": [],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "TERM-005": {
+   "EN": "Permission",
+   "BN": "পারমিশন",
+   "ENG_BNG": "Permission",
+   "avoid_BN": [
+    "অনুমতি"
+   ],
+   "status": "OWNER_SOURCE"
+  },
+  "LT-AUTHORITY": {
+   "EN": "Authority",
+   "BN": "অথরিটি",
+   "ENG_BNG": "Authority",
+   "avoid_BN": [
+    "কর্তৃত্ব"
+   ],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-SUSPEND": {
+   "EN": "Suspend",
+   "BN": "সাসপেন্ড",
+   "ENG_BNG": "Suspend",
+   "avoid_BN": [],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-AUDIT": {
+   "EN": "Audit",
+   "BN": "অডিট",
+   "ENG_BNG": "Audit",
+   "avoid_BN": [
+    "নিরীক্ষা"
+   ],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-REFERENCE": {
+   "EN": "Reference",
+   "BN": "রেফারেন্স",
+   "ENG_BNG": "Reference",
+   "avoid_BN": [],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-VERSION": {
+   "EN": "Version",
+   "BN": "ভার্সন",
+   "ENG_BNG": "Version",
+   "avoid_BN": [
+    "সংস্করণ"
+   ],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-SIGNIN": {
+   "EN": "Sign in",
+   "BN": "সাইন ইন",
+   "ENG_BNG": "Sign in",
+   "avoid_BN": [],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-EMAIL": {
+   "EN": "Email",
+   "BN": "ইমেইল",
+   "ENG_BNG": "Email",
+   "avoid_BN": [],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-ROLE": {
+   "EN": "Role",
+   "BN": "রোল",
+   "ENG_BNG": "Role",
+   "avoid_BN": [
+    "ভূমিকা"
+   ],
+   "status": "ENGINEERING_DRAFT"
+  },
+  "LT-REGISTER": {
+   "EN": "Register",
+   "BN": "রেজিস্টার",
+   "ENG_BNG": "Register",
+   "avoid_BN": [
+    "নিবন্ধ"
+   ],
+   "status": "ENGINEERING_DRAFT"
+  }
+ },
+ "messages": {
+  "ws.title": {
+   "type": "heading",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Work in this workspace",
+   "BN": "এই ওয়ার্কস্পেসে কাজ",
+   "ENG_BNG": "Workspace Work"
+  },
+  "ws.workspace": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Workspace",
+   "BN": "ওয়ার্কস্পেস",
+   "ENG_BNG": "Workspace"
+  },
+  "ws.screen": {
+   "type": "label",
+   "terms": [],
+   "EN": "Screen",
+   "BN": "স্ক্রিন",
+   "ENG_BNG": "Screen"
+  },
+  "ws.group.B02": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Workspace and staff",
+   "BN": "ওয়ার্কস্পেস ও স্টাফ",
+   "ENG_BNG": "Workspace & Staff"
+  },
+  "ws.group.B03": {
+   "type": "label",
+   "terms": [],
+   "EN": "Master records",
+   "BN": "মাস্টার রেকর্ড",
+   "ENG_BNG": "Master Records"
+  },
+  "ws.group.B04": {
+   "type": "label",
+   "terms": [
+    "TERM-011"
+   ],
+   "EN": "Accounts and stock",
+   "BN": "হিসাব ও স্টক",
+   "ENG_BNG": "Accounts & Stock"
+  },
+  "ws.demo": {
+   "type": "message",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "DEMO workspace: test data made through the system by test users. Nothing here is a real business record.",
+   "BN": "DEMO ওয়ার্কস্পেস: টেস্ট ইউজাররা সিস্টেম দিয়ে এই টেস্ট ডেটা বানিয়েছে। এখানে কিছুই আসল ব্যবসার রেকর্ড নয়।",
+   "ENG_BNG": "DEMO Workspace: Test User-রা System দিয়ে এই Test Data বানিয়েছে। এখানে কিছুই আসল Business Record নয়।"
+  },
+  "ws.loading": {
+   "type": "status",
+   "terms": [],
+   "EN": "Loading…",
+   "BN": "লোড হচ্ছে…",
+   "ENG_BNG": "লোড হচ্ছে…"
+  },
+  "ws.sending": {
+   "type": "status",
+   "terms": [],
+   "EN": "Sending to the server…",
+   "BN": "সার্ভারে পাঠানো হচ্ছে…",
+   "ENG_BNG": "Server-এ পাঠানো হচ্ছে…"
+  },
+  "ws.empty": {
+   "type": "message",
+   "terms": [],
+   "EN": "Nothing here yet.",
+   "BN": "এখানে এখনো কিছু নেই।",
+   "ENG_BNG": "এখানে এখনো কিছু নেই।"
+  },
+  "ws.actions": {
+   "type": "heading",
+   "terms": [],
+   "EN": "What you can do",
+   "BN": "আপনি যা করতে পারেন",
+   "ENG_BNG": "Actions"
+  },
+  "ws.members": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Members",
+   "BN": "সদস্যরা",
+   "ENG_BNG": "Members"
+  },
+  "ws.choose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose…",
+   "BN": "বেছে নিন…",
+   "ENG_BNG": "Choose…"
+  },
+  "ws.startNow": {
+   "type": "label",
+   "terms": [],
+   "EN": "Now",
+   "BN": "এখন",
+   "ENG_BNG": "Now"
+  },
+  "ws.startLater": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pick a time",
+   "BN": "সময় বেছে নিন",
+   "ENG_BNG": "Pick a Time"
+  },
+  "ws.yes": {
+   "type": "label",
+   "terms": [],
+   "EN": "Yes",
+   "BN": "হ্যাঁ",
+   "ENG_BNG": "Yes"
+  },
+  "ws.no": {
+   "type": "label",
+   "terms": [],
+   "EN": "No",
+   "BN": "না",
+   "ENG_BNG": "No"
+  },
+  "ws.memberLabel": {
+   "type": "label",
+   "terms": [],
+   "params": {
+    "id": "text"
+   },
+   "EN": "Member {id}",
+   "BN": "সদস্য {id}",
+   "ENG_BNG": "Member {id}"
+  },
+  "ws.yourAuthority": {
+   "type": "template",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "params": {
+    "n": "count"
+   },
+   "EN": "Your authority here: {n, plural, one {# action allowed} other {# actions allowed}}",
+   "BN": "এখানে আপনার অথরিটি: {n}টি কাজ করতে পারবেন",
+   "ENG_BNG": "এখানে আপনার Authority: {n}টি Action করতে পারবেন"
+  },
+  "ws.allowedUntil": {
+   "type": "template",
+   "terms": [],
+   "params": {
+    "until": "text"
+   },
+   "EN": "Allowed until {until}",
+   "BN": "{until} পর্যন্ত করতে পারবেন",
+   "ENG_BNG": "{until} পর্যন্ত করতে পারবেন"
+  },
+  "ws.allowedOpen": {
+   "type": "status",
+   "terms": [],
+   "EN": "Allowed, no end date",
+   "BN": "করতে পারবেন, শেষ তারিখ নেই",
+   "ENG_BNG": "করতে পারবেন, End Date নেই"
+  },
+  "ws.notAllowed": {
+   "type": "template",
+   "terms": [],
+   "params": {
+    "fact": "text"
+   },
+   "EN": "You cannot do this now: {fact}",
+   "BN": "আপনি এখন এটি করতে পারবেন না: {fact}",
+   "ENG_BNG": "আপনি এখন এটি করতে পারবেন না: {fact}"
+  },
+  "ws.missing": {
+   "type": "template",
+   "terms": [],
+   "params": {
+    "fields": "text"
+   },
+   "EN": "Fill in: {fields}",
+   "BN": "এগুলো পূরণ করুন: {fields}",
+   "ENG_BNG": "এগুলো পূরণ করুন: {fields}"
+  },
+  "ws.committed": {
+   "type": "message",
+   "terms": [],
+   "EN": "Done. The server recorded it. Receipt:",
+   "BN": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:",
+   "ENG_BNG": "হয়ে গেছে। Server এটি Record করেছে। Receipt:"
+  },
+  "ws.replayed": {
+   "type": "message",
+   "terms": [],
+   "EN": "This was already done earlier by the same request. Nothing new was recorded. Receipt:",
+   "BN": "একই অনুরোধে এটি আগেই হয়েছিল। নতুন কিছু রেকর্ড হয়নি। রসিদ:",
+   "ENG_BNG": "একই Request-এ এটি আগেই হয়েছিল। নতুন কিছু Record হয়নি। Receipt:"
+  },
+  "ws.recordedHeld": {
+   "type": "message",
+   "terms": [],
+   "EN": "The server recorded this request but held it. It was not applied.",
+   "BN": "সার্ভার অনুরোধটি রেকর্ড করেছে, কিন্তু আটকে রেখেছে। এটি কার্যকর হয়নি।",
+   "ENG_BNG": "Server Request-টি Record করেছে, কিন্তু Hold করেছে। এটি কার্যকর হয়নি।"
+  },
+  "ws.holdUnnamed": {
+   "type": "message",
+   "terms": [],
+   "EN": "This is not open yet.",
+   "BN": "এটি এখনো চালু হয়নি।",
+   "ENG_BNG": "এটি এখনো চালু হয়নি।"
+  },
+  "ws.holdRef": {
+   "type": "label",
+   "terms": [
+    "LT-REFERENCE"
+   ],
+   "params": {
+    "ref": "text"
+   },
+   "EN": "Reference: {ref}",
+   "BN": "রেফারেন্স: {ref}",
+   "ENG_BNG": "Reference: {ref}"
+  },
+  "ws.outcome.HELD": {
+   "type": "status",
+   "terms": [],
+   "EN": "Not open yet",
+   "BN": "এখনো চালু হয়নি",
+   "ENG_BNG": "এখনো চালু হয়নি"
+  },
+  "ws.outcome.REAL_ONLY": {
+   "type": "status",
+   "terms": [],
+   "EN": "Real business only",
+   "BN": "শুধু আসল ব্যবসার জন্য",
+   "ENG_BNG": "শুধু Real Business-এর জন্য"
+  },
+  "ws.outcome.NOT_ALLOWED": {
+   "type": "status",
+   "terms": [],
+   "EN": "Not allowed for you",
+   "BN": "আপনার জন্য খোলা নেই",
+   "ENG_BNG": "আপনার জন্য খোলা নেই"
+  },
+  "ws.outcome.unknown": {
+   "type": "status",
+   "terms": [],
+   "EN": "Status not known",
+   "BN": "অবস্থা জানা নেই",
+   "ENG_BNG": "Status জানা নেই"
+  },
+  "ws.fact.ROOT_ALLOW_FACT": {
+   "type": "status",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Allowed for the whole workspace",
+   "BN": "পুরো ওয়ার্কস্পেসে করতে পারবেন",
+   "ENG_BNG": "পুরো Workspace-এ করতে পারবেন"
+  },
+  "ws.fact.SCOPED_ALLOW_FACT": {
+   "type": "status",
+   "terms": [],
+   "EN": "Allowed at this part only",
+   "BN": "শুধু এই অংশে করতে পারবেন",
+   "ENG_BNG": "শুধু এই Scope-এ করতে পারবেন"
+  },
+  "ws.fact.DELEGATED_ALLOW_FACT": {
+   "type": "status",
+   "terms": [],
+   "EN": "Allowed through a grant passed on to you",
+   "BN": "অন্যের দেওয়া গ্রান্টে করতে পারবেন",
+   "ENG_BNG": "অন্যের দেওয়া Grant-এ করতে পারবেন"
+  },
+  "ws.fact.DENY_FACT": {
+   "type": "status",
+   "terms": [],
+   "EN": "A blocking grant stops you",
+   "BN": "একটি নিষেধ গ্রান্ট আপনাকে আটকে রেখেছে",
+   "ENG_BNG": "একটি Deny Grant আপনাকে আটকে রেখেছে"
+  },
+  "ws.fact.NO_CURRENT_GRANT": {
+   "type": "status",
+   "terms": [],
+   "EN": "You have no current grant for this",
+   "BN": "এর জন্য আপনার এখন কোনো গ্রান্ট নেই",
+   "ENG_BNG": "এর জন্য আপনার এখন কোনো Grant নেই"
+  },
+  "ws.fact.NOT_A_MEMBER": {
+   "type": "status",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "You are not a member of this workspace",
+   "BN": "আপনি এই ওয়ার্কস্পেসের সদস্য নন",
+   "ENG_BNG": "আপনি এই Workspace-এর Member নন"
+  },
+  "ws.fact.ACTION_NOT_REGISTERED": {
+   "type": "status",
+   "terms": [],
+   "EN": "This action is not registered",
+   "BN": "এই কাজটি রেজিস্টার করা নেই",
+   "ENG_BNG": "এই Action রেজিস্টার করা নেই"
+  },
+  "ws.fact.SCOPE_NOT_CURRENT": {
+   "type": "status",
+   "terms": [],
+   "EN": "This part is not current",
+   "BN": "এই অংশটি এখন চালু নেই",
+   "ENG_BNG": "এই Scope এখন চালু নেই"
+  },
+  "ws.fact.ANCESTOR_GRANT_NOT_INHERITED": {
+   "type": "status",
+   "terms": [],
+   "EN": "A grant at a higher level does not carry down here",
+   "BN": "উপরের স্তরের গ্রান্ট এখানে খাটে না",
+   "ENG_BNG": "উপরের Level-এর Grant এখানে খাটে না"
+  },
+  "ws.fact.UNRESOLVED_ANCESTRY": {
+   "type": "status",
+   "terms": [],
+   "EN": "Where this part sits could not be checked",
+   "BN": "এই অংশটি কোথায় আছে যাচাই করা যায়নি",
+   "ENG_BNG": "এই Scope কোথায় আছে যাচাই করা যায়নি"
+  },
+  "ws.fact.TENANT_SUSPENDED": {
+   "type": "status",
+   "terms": [
+    "LT-WORKSPACE",
+    "LT-SUSPEND"
+   ],
+   "EN": "The workspace is suspended",
+   "BN": "ওয়ার্কস্পেস সাসপেন্ড করা আছে",
+   "ENG_BNG": "Workspace Suspend করা আছে"
+  },
+  "ws.err.not_authorized": {
+   "type": "error",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "You do not have current authority for this. Nothing was changed.",
+   "BN": "এর জন্য আপনার এখন অথরিটি নেই। কিছুই বদলানো হয়নি।",
+   "ENG_BNG": "এর জন্য আপনার এখন Authority নেই। কিছুই বদলানো হয়নি।"
+  },
+  "ws.err.held": {
+   "type": "error",
+   "terms": [],
+   "EN": "This is not open yet. Nothing was changed.",
+   "BN": "এটি এখনো চালু হয়নি। কিছুই বদলানো হয়নি।",
+   "ENG_BNG": "এটি এখনো চালু হয়নি। কিছুই বদলানো হয়নি।"
+  },
+  "ws.err.real_only": {
+   "type": "error",
+   "terms": [],
+   "EN": "This works only for a real, activated business. Nothing was changed.",
+   "BN": "এটি শুধু চালু করা আসল ব্যবসার জন্য। কিছুই বদলানো হয়নি।",
+   "ENG_BNG": "এটি শুধু Activate করা Real Business-এর জন্য। কিছুই বদলানো হয়নি।"
+  },
+  "ws.err.conflict": {
+   "type": "error",
+   "terms": [],
+   "EN": "This clashes with an earlier request or an existing record. Nothing was changed.",
+   "BN": "এটি আগের একটি অনুরোধ বা থাকা রেকর্ডের সাথে মেলে না। কিছুই বদলানো হয়নি।",
+   "ENG_BNG": "এটি আগের একটি Request বা থাকা Record-এর সাথে মেলে না। কিছুই বদলানো হয়নি।"
+  },
+  "ws.err.refused_invalid": {
+   "type": "error",
+   "terms": [],
+   "EN": "Some details were not accepted. Check them and try again. Nothing was changed.",
+   "BN": "কিছু তথ্য গ্রহণ করা হয়নি। দেখে আবার চেষ্টা করুন। কিছুই বদলানো হয়নি।",
+   "ENG_BNG": "কিছু Detail গ্রহণ করা হয়নি। দেখে আবার চেষ্টা করুন। কিছুই বদলানো হয়নি।"
+  },
+  "ws.err.retry": {
+   "type": "error",
+   "terms": [],
+   "EN": "The system was busy. Try again; the same request is never done twice.",
+   "BN": "সিস্টেম ব্যস্ত ছিল। আবার চেষ্টা করুন; একই অনুরোধ কখনো দুবার হয় না।",
+   "ENG_BNG": "System ব্যস্ত ছিল। আবার চেষ্টা করুন; একই Request কখনো দুবার হয় না।"
+  },
+  "ws.err.unavailable": {
+   "type": "error",
+   "terms": [],
+   "EN": "The service did not answer. Try again; the same request is never done twice.",
+   "BN": "সার্ভিস উত্তর দেয়নি। আবার চেষ্টা করুন; একই অনুরোধ কখনো দুবার হয় না।",
+   "ENG_BNG": "Service উত্তর দেয়নি। আবার চেষ্টা করুন; একই Request কখনো দুবার হয় না।"
+  },
+  "ws.err.unauthenticated": {
+   "type": "error",
+   "terms": [],
+   "EN": "Your sign-in has ended. Sign in again.",
+   "BN": "আপনার সাইন ইন শেষ হয়েছে। আবার সাইন ইন করুন।",
+   "ENG_BNG": "আপনার Sign in শেষ হয়েছে। আবার Sign in করুন।"
+  },
+  "ws.err.invalid_request": {
+   "type": "error",
+   "terms": [],
+   "EN": "The request was not understood. Nothing was changed.",
+   "BN": "অনুরোধটি বোঝা যায়নি। কিছুই বদলানো হয়নি।",
+   "ENG_BNG": "Request বোঝা যায়নি। কিছুই বদলানো হয়নি।"
+  },
+  "ws.screen.overview": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Workspace overview",
+   "BN": "ওয়ার্কস্পেসের সারসংক্ষেপ",
+   "ENG_BNG": "Workspace Overview"
+  },
+  "ws.intro.overview": {
+   "type": "guidance",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "What this workspace is, its state, and what you yourself can do here. Every action is checked again by the server when you use it.",
+   "BN": "এই ওয়ার্কস্পেস কী, এর অবস্থা, আর এখানে আপনি নিজে কী করতে পারেন। প্রতিটি কাজ করার সময় সার্ভার আবার যাচাই করে।",
+   "ENG_BNG": "এই Workspace কী, এর Status, আর এখানে আপনি নিজে কী করতে পারেন। প্রতিটি Action করার সময় Server আবার যাচাই করে।"
+  },
+  "ws.screen.staff": {
+   "type": "label",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "Staff and authority",
+   "BN": "স্টাফ ও অথরিটি",
+   "ENG_BNG": "Staff & Authority"
+  },
+  "ws.intro.staff": {
+   "type": "guidance",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "Who has which authority here, from when and until when. Giving or revoking authority is checked by the server, and each change gets a receipt.",
+   "BN": "এখানে কার কোন অথরিটি আছে, কবে থেকে কবে পর্যন্ত। অথরিটি দেওয়া বা বাতিল করা সার্ভার যাচাই করে, আর প্রতিটি পরিবর্তনের রসিদ থাকে।",
+   "ENG_BNG": "এখানে কার কোন Authority আছে, কবে থেকে কবে পর্যন্ত। Authority দেওয়া বা Revoke করা Server যাচাই করে, আর প্রতিটি Change-এর Receipt থাকে।"
+  },
+  "ws.screen.approval": {
+   "type": "label",
+   "terms": [
+    "TERM-042",
+    "TERM-004"
+   ],
+   "EN": "Approval settings",
+   "BN": "অ্যাপ্রুভাল সেটিংস",
+   "ENG_BNG": "Approval Settings"
+  },
+  "ws.intro.approval": {
+   "type": "guidance",
+   "terms": [
+    "TERM-042",
+    "TERM-004"
+   ],
+   "EN": "Approval rules are set in the approval settings panel on this page.",
+   "BN": "অ্যাপ্রুভালের নিয়ম এই পাতার অ্যাপ্রুভাল সেটিংস অংশে ঠিক করা হয়।",
+   "ENG_BNG": "Approval-এর নিয়ম এই Page-এর Approval Settings অংশে ঠিক করা হয়।"
+  },
+  "ws.open.approval": {
+   "type": "label",
+   "terms": [
+    "TERM-042",
+    "TERM-004"
+   ],
+   "EN": "Open approval settings",
+   "BN": "অ্যাপ্রুভাল সেটিংস খুলুন",
+   "ENG_BNG": "Open Approval Settings"
+  },
+  "ws.op.grant_authority": {
+   "type": "label",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "Give authority",
+   "BN": "অথরিটি দিন",
+   "ENG_BNG": "Give Authority"
+  },
+  "ws.op.revoke_authority": {
+   "type": "label",
+   "terms": [],
+   "EN": "Revoke this grant",
+   "BN": "এই গ্রান্ট বাতিল করুন",
+   "ENG_BNG": "Revoke Grant"
+  },
+  "ws.op.grant_authority_below_root": {
+   "type": "label",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "Give authority for one branch or site",
+   "BN": "একটি শাখা বা সাইটের জন্য অথরিটি দিন",
+   "ENG_BNG": "Give Branch/Site Authority"
+  },
+  "ws.hold.SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED": {
+   "type": "message",
+   "terms": [
+    "LT-AUTHORITY",
+    "LT-WORKSPACE"
+   ],
+   "EN": "Authority for a single branch, site or location is not open yet. For now authority can be given for the whole workspace only.",
+   "BN": "একটি শাখা, সাইট বা লোকেশনের জন্য অথরিটি এখনো চালু হয়নি। এখন শুধু পুরো ওয়ার্কস্পেসের জন্য অথরিটি দেওয়া যায়।",
+   "ENG_BNG": "একটি Branch, Site বা Location-এর জন্য Authority এখনো চালু হয়নি। এখন শুধু পুরো Workspace-এর জন্য Authority দেওয়া যায়।"
+  },
+  "ws.hold.RECORD_SELECTOR_NARROWING_UNSUPPORTED": {
+   "type": "message",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "Authority limited to some records only is not open yet.",
+   "BN": "শুধু কিছু রেকর্ডের জন্য অথরিটি এখনো চালু হয়নি।",
+   "ENG_BNG": "শুধু কিছু Record-এর জন্য Authority এখনো চালু হয়নি।"
+  },
+  "ws.hold.FIELD_NARROWING_UNSUPPORTED": {
+   "type": "message",
+   "terms": [
+    "LT-AUTHORITY"
+   ],
+   "EN": "Authority limited to some fields only is not open yet.",
+   "BN": "শুধু কিছু ঘরের জন্য অথরিটি এখনো চালু হয়নি।",
+   "ENG_BNG": "শুধু কিছু Field-এর জন্য Authority এখনো চালু হয়নি।"
+  },
+  "ws.hold.COMPETENCY_UNSUPPORTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Checking a skill or qualification before giving this is not open yet.",
+   "BN": "এটি দেওয়ার আগে দক্ষতা বা যোগ্যতা যাচাই এখনো চালু হয়নি।",
+   "ENG_BNG": "এটি দেওয়ার আগে Skill বা Qualification যাচাই এখনো চালু হয়নি।"
+  },
+  "ws.hold.CONTEXT_RULE_UNSUPPORTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Conditions such as time of day or amount are not open yet.",
+   "BN": "সময় বা পরিমাণের মতো শর্ত এখনো চালু হয়নি।",
+   "ENG_BNG": "সময় বা Amount-এর মতো Condition এখনো চালু হয়নি।"
+  },
+  "ws.field.tenant_name": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Workspace name",
+   "BN": "ওয়ার্কস্পেসের নাম",
+   "ENG_BNG": "Workspace Name"
+  },
+  "ws.field.tenant_state": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Workspace state",
+   "BN": "ওয়ার্কস্পেসের অবস্থা",
+   "ENG_BNG": "Workspace Status"
+  },
+  "ws.field.scope_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Level",
+   "BN": "স্তর",
+   "ENG_BNG": "Level"
+  },
+  "ws.field.tenant_version": {
+   "type": "label",
+   "terms": [
+    "LT-VERSION"
+   ],
+   "EN": "Version",
+   "BN": "ভার্সন",
+   "ENG_BNG": "Version"
+  },
+  "ws.field.state": {
+   "type": "label",
+   "terms": [],
+   "EN": "State",
+   "BN": "অবস্থা",
+   "ENG_BNG": "Status"
+  },
+  "ws.field.effect": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allow or block",
+   "BN": "দেবে না আটকাবে",
+   "ENG_BNG": "Allow / Deny"
+  },
+  "ws.field.principal_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Person",
+   "BN": "ব্যক্তি",
+   "ENG_BNG": "Person"
+  },
+  "ws.field.subject_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Person",
+   "BN": "ব্যক্তি",
+   "ENG_BNG": "Person"
+  },
+  "ws.field.action_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Action",
+   "BN": "কাজ",
+   "ENG_BNG": "Action"
+  },
+  "ws.field.valid_from": {
+   "type": "label",
+   "terms": [],
+   "EN": "From",
+   "BN": "কবে থেকে",
+   "ENG_BNG": "From"
+  },
+  "ws.field.valid_to": {
+   "type": "label",
+   "terms": [],
+   "EN": "Until",
+   "BN": "কবে পর্যন্ত",
+   "ENG_BNG": "Until"
+  },
+  "ws.field.ended_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ended at",
+   "BN": "শেষ হয়েছে",
+   "ENG_BNG": "Ended At"
+  },
+  "ws.field.delegable": {
+   "type": "label",
+   "terms": [],
+   "EN": "Can pass it on",
+   "BN": "অন্যকে দিতে পারবে",
+   "ENG_BNG": "Can Delegate"
+  },
+  "ws.field.reason": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reason",
+   "BN": "কারণ",
+   "ENG_BNG": "Reason"
+  },
+  "ws.field.grant_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Grant",
+   "BN": "গ্রান্ট",
+   "ENG_BNG": "Grant"
+  },
+  "ws.field.membership_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Membership",
+   "BN": "সদস্যপদ",
+   "ENG_BNG": "Membership"
+  },
+  "ws.field.revoked_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Revoked at",
+   "BN": "বাতিলের সময়",
+   "ENG_BNG": "Revoked At"
+  },
+  "ws.field.created_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recorded at",
+   "BN": "রেকর্ডের সময়",
+   "ENG_BNG": "Recorded At"
+  },
+  "ws.field.recorded_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recorded at",
+   "BN": "রেকর্ডের সময়",
+   "ENG_BNG": "Recorded At"
+  },
+  "ws.field.scope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Part",
+   "BN": "অংশ",
+   "ENG_BNG": "Scope"
+  },
+  "ws.field.tenant_id": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Workspace",
+   "BN": "ওয়ার্কস্পেস",
+   "ENG_BNG": "Workspace"
+  },
+  "ws.field.parent_grant_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Passed on from",
+   "BN": "যার থেকে পাওয়া",
+   "ENG_BNG": "Delegated From"
+  },
+  "ws.field.command_id": {
+   "type": "label",
+   "terms": [
+    "LT-REFERENCE"
+   ],
+   "EN": "Reference",
+   "BN": "রেফারেন্স",
+   "ENG_BNG": "Reference"
+  },
+  "ws.field.revision_epoch": {
+   "type": "label",
+   "terms": [],
+   "EN": "Change number",
+   "BN": "পরিবর্তন নম্বর",
+   "ENG_BNG": "Change No."
+  },
+  "ws.field.hold_reason": {
+   "type": "label",
+   "terms": [],
+   "EN": "Why held",
+   "BN": "কেন আটকে আছে",
+   "ENG_BNG": "Hold Reason"
+  },
+  "ws.field.revoked_grant_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Grants ended",
+   "BN": "যে গ্রান্ট শেষ হলো",
+   "ENG_BNG": "Grants Ended"
+  },
+  "ws.value.COMMITTED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Done",
+   "BN": "হয়ে গেছে",
+   "ENG_BNG": "Done"
+  },
+  "ws.value.ACTIVE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Active",
+   "BN": "চালু",
+   "ENG_BNG": "Active"
+  },
+  "ws.value.SUSPENDED": {
+   "type": "label",
+   "terms": [
+    "LT-SUSPEND"
+   ],
+   "EN": "Suspended",
+   "BN": "সাসপেন্ড",
+   "ENG_BNG": "Suspended"
+  },
+  "ws.value.CURRENT": {
+   "type": "label",
+   "terms": [],
+   "EN": "Current",
+   "BN": "চালু আছে",
+   "ENG_BNG": "Current"
+  },
+  "ws.value.REVOKED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Revoked",
+   "BN": "বাতিল",
+   "ENG_BNG": "Revoked"
+  },
+  "ws.value.EXPIRED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expired",
+   "BN": "মেয়াদ শেষ",
+   "ENG_BNG": "Expired"
+  },
+  "ws.value.FUTURE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Starts later",
+   "BN": "পরে শুরু হবে",
+   "ENG_BNG": "Starts Later"
+  },
+  "ws.value.ALLOW": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allow",
+   "BN": "দেবে",
+   "ENG_BNG": "Allow"
+  },
+  "ws.value.DENY": {
+   "type": "label",
+   "terms": [],
+   "EN": "Block",
+   "BN": "আটকাবে",
+   "ENG_BNG": "Deny"
+  },
+  "ws.value.SUPPORTED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Open",
+   "BN": "চালু",
+   "ENG_BNG": "Open"
+  },
+  "ws.value.HELD": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not open yet",
+   "BN": "এখনো চালু হয়নি",
+   "ENG_BNG": "এখনো চালু হয়নি"
+  },
+  "ws.value.TENANT": {
+   "type": "label",
+   "terms": [
+    "LT-WORKSPACE"
+   ],
+   "EN": "Whole workspace",
+   "BN": "পুরো ওয়ার্কস্পেস",
+   "ENG_BNG": "Whole Workspace"
+  },
+  "ws.value.BUSINESS": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business",
+   "BN": "ব্যবসা",
+   "ENG_BNG": "Business"
+  },
+  "ws.value.ENTITY": {
+   "type": "label",
+   "terms": [],
+   "EN": "Entity",
+   "BN": "এনটিটি",
+   "ENG_BNG": "Entity"
+  },
+  "ws.value.SITE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site",
+   "BN": "সাইট",
+   "ENG_BNG": "Site"
+  },
+  "ws.value.LOCATION": {
+   "type": "label",
+   "terms": [],
+   "EN": "Location",
+   "BN": "লোকেশন",
+   "ENG_BNG": "Location"
+  }
+ }
+}

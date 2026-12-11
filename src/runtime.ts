@@ -14,6 +14,7 @@ import {createRestrictedSettingsAuthority,createRestrictedSettingsStore,createRe
 import {createTrustAnchorService} from './trust-anchor.ts';
 import {createPostgresTrustStore} from './trust-anchor-postgres.ts';
 import {createPrincipalResolver} from './trust-setup-route.ts';
+import {createWorkspaceConsole} from './workspace-console-postgres.ts';
 import type {ProviderSessionClient,SubjectTrust} from './verified-subject.ts';
 
 // Server-side session lookup against the configured provider (GoTrue /user). The bearer is the caller's, the endpoint is the operator's.
@@ -73,6 +74,8 @@ export function composeRuntime(config:RuntimeConfig,parts:RuntimeParts){
       mandatoryReview:async(authorization,tenantId,scopeId,actionKey)=>(await lifecycle.actionSubjectKind(authorization,tenantId,scopeId,actionKey))==='MONETARY'?true:null,
       isEffective:async(v,authorization)=>(await lifecycle.effective(authorization,v.tenantId,v.scopeId,v.actionKey))?.settingsVersionId===v.id,
       lifecycle},
+    // Workspace screens (UI thread): every op is one api.* call bound to the caller's own provider token (040), re-proving authority.
+    workspaceConsole:createWorkspaceConsole(sql,native.verifySubject),
     ...(ceremonySql?{trustSetup:{service:createTrustAnchorService(createPostgresTrustStore(ceremonySql),{}),principalOf:createPrincipalResolver(ceremonySql,native.verifySubject)}}:{}),
   };
   const app=parts.createApp({trust,sql,auth,queries,...(config.browserAuthUrl?{browserAuth:{url:config.browserAuthUrl,publishableKey:config.browserPublishableKey}}:{})},extras);
