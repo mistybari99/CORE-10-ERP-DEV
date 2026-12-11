@@ -53,6 +53,9 @@ R = {
  'PROVIDER': ('PROVIDER_BRANCH_HELD', '{c} needs a verified provider message or connection (int.provider_connection, B08)', 'B08 provider connection admission'),
  'EVID': ('EVIDENCE_PRODUCER_HELD', '{c} requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14)', 'an admitted evidence artifact producer (C/299) for this evidence kind'),
  'CASH': ('CASH_CUSTODY_NOT_ADMITTED', '{c} records cash custody, count or handover and needs a verified cash tender and custodian evidence (C/299 HELD) with FIN cash effects (Q-2(i) native journal route, not admitted)', 'B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind'),
+ 'DEMAND': ('DEMAND_SOURCE_HELD', '{c} requires demand_ref, and every Master demand kind belongs to a later package that is not built (rpt.demand_proposal B07, com.customer_order B05, mfg.work_order B05, job.project B06); its request lines, needed_at and reason also have no Master storage in pur.purchase_request (there is no purchase request line table)', 'the first owning package of a demand kind with its exact same-tenant reference (MC04 combined ruling 2026-12-11 Q-4), and an MC04 / Lane C Master correction that adds purchase request line storage'),
+ 'PRSRC': ('PURCHASE_REQUEST_SOURCE_HELD', '{c} requires an existing pur.purchase_request and its only producer RecordPurchaseRequest is HELD (DEMAND_SOURCE_HELD)', 'the RecordPurchaseRequest writer, once its demand source and line storage exist'),
+ 'POGAP': ('MASTER_CONTRACT_GAP', '{c} must write pur.purchase_order.entity_id and pur.purchase_line.description (both NOT NULL), and its Master request carries no entity, no purchase request and no line description; service_ref and project_spend_basis also point to later packages (B06)', 'an MC04 / Lane C Master correction that names the source of the order entity and the line description (no value is invented, R02)'),
  'NOTBUILT': ('B04_NOT_ADMITTED', '{c} has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 §0, CONDITIONAL GO) and a writer is built only in the admitted slice (§6)', 'B04 admission; then the {c} writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)'),
 }
 CAT = {
@@ -61,10 +64,10 @@ CAT = {
  'OpenRecall': 'LOT', 'PackStock': 'LOT', 'PlaceQualityHold': 'LOT', 'RecordInspection': 'LOT', 'ReleaseQuality': 'LOT', 'TraceLotGenealogy': 'LOT',
  'ValidateMaterialCompatibility': 'LOT', 'ApproveFEFOException': 'FWD:com.customer_order', 'RecordRecallDisposition': 'NOROUTE', 'CloseRecall': 'NOROUTE', 'ExtendRecallScope': 'NOROUTE',
  'PrepareRecallTraceSnapshot': 'LOT',
- 'ApproveSupplierQualification': 'EVID', 'AuthorizePurchase': 'NOTBUILT', 'CertifyGrowerDelivery': 'FWD:agr.grower_contract', 'ClosePurchaseOrder': 'POST',
- 'MatchSupplierInvoice': 'POST', 'PublishRFQ': 'NOTBUILT', 'RecordReceiptEvidence': 'EVID', 'RecordSupplierQuote': 'EVID', 'RecordTradeDocument': 'FWD:agr.agreement_version',
+ 'ApproveSupplierQualification': 'EVID', 'AuthorizePurchase': 'POGAP', 'CertifyGrowerDelivery': 'FWD:agr.grower_contract', 'ClosePurchaseOrder': 'POST',
+ 'MatchSupplierInvoice': 'POST', 'PublishRFQ': 'PRSRC', 'RecordReceiptEvidence': 'EVID', 'RecordSupplierQuote': 'EVID', 'RecordTradeDocument': 'FWD:agr.agreement_version',
  'RegisterTradeShipment': 'FWD:agr.agreement_version', 'ResolveAdvance': 'FWD:hr.worker', 'ReturnSupplierGoods': 'STOCK', 'RecognizeSupplierCreditNote': 'NOROUTE',
- 'RecordPurchaseRequest': 'NOTBUILT', 'RegisterNonInvoiceSupplierCreditBasis': 'EVID',
+ 'RecordPurchaseRequest': 'DEMAND', 'RegisterNonInvoiceSupplierCreditBasis': 'EVID',
  'RecordCashHandover': 'CASH', 'RecordCashTender': 'POST', 'RecordManualBankTender': 'POST', 'RecordVerifiedCapture': 'PROVIDER', 'ResolveDiversion': 'CASH', 'ManageCashShift': 'CASH',
  'AuthorizeRefund': 'FWD:com.return_case', 'ImportBankStatement': 'EVID', 'MatchSettlement': 'TENDER', 'RecordPayrollPayment': 'FWD:hr.pay_run', 'RecordVerifiedRefund': 'FWD:com.return_case',
  'ReversePayrollPayment': 'FWD:hr.pay_run', 'SplitTender': 'FWD:com.customer_order', 'MatchBankStatement': 'TENDER',
@@ -120,7 +123,7 @@ EXTRA = {
              'movement_only_on_consume': {'movement_id': 'gen_random_uuid()'}}},
 }
 hold = {'S4': 'no stock movement producer is admitted; lots C029', 'S5': 'no stock source; transfer and count writers wait for stock', 'S6': 'lot branch C029; recall held contracts get no route (A5)',
-        'S7': 'procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5)', 'S8': 'tenders: posting Q-2(i); provider B08; cash custody evidence; no wallet method (C038)', 'S9': 'bank evidence C/299; refunds and payroll forward links Q-4',
+        'S7': 'procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5)', 'S8': 'tenders: posting Q-2(i); provider B08; cash custody evidence; no wallet method (C038)', 'S9': 'bank evidence C/299; refunds and payroll forward links Q-4',
         'S10': 'costing posts through the native journal route (Q-2(i)), not admitted', 'S11': 'treasury writers not built; forecast / agreement forward links Q-4', 'S12': 'consolidation WF-GROUP; assets B06; tax B07; posting Q-2(i)'}
 slices = {}
 for s in SLICES:

@@ -3010,7 +3010,7 @@
   "AuthorizePurchase": {
    "fn": "authorize_purchase",
    "kind": "MONETARY",
-   "message": "55000:HELD: B04_NOT_ADMITTED: AuthorizePurchase has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76); re-entry B04 admission; then the AuthorizePurchase writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
+   "message": "55000:HELD: MASTER_CONTRACT_GAP: AuthorizePurchase must write pur.purchase_order.entity_id and pur.purchase_line.description (both NOT NULL), and its Master request carries no entity, no purchase request and no line description; service_ref and project_spend_basis also point to later packages (B06); re-entry an MC04 / Lane C Master correction that names the source of the order entity and the line description (no value is invented, R02)"
   },
   "CertifyGrowerDelivery": {
    "fn": "certify_grower_delivery",
@@ -3030,7 +3030,7 @@
   "PublishRFQ": {
    "fn": "publish_rfq",
    "kind": "MONETARY",
-   "message": "55000:HELD: B04_NOT_ADMITTED: PublishRFQ has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76); re-entry B04 admission; then the PublishRFQ writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
+   "message": "55000:HELD: PURCHASE_REQUEST_SOURCE_HELD: PublishRFQ requires an existing pur.purchase_request and its only producer RecordPurchaseRequest is HELD (DEMAND_SOURCE_HELD); re-entry the RecordPurchaseRequest writer, once its demand source and line storage exist"
   },
   "RecordReceiptEvidence": {
    "fn": "record_receipt_evidence",
@@ -3065,7 +3065,7 @@
   "RecordPurchaseRequest": {
    "fn": "record_purchase_request",
    "kind": "NONMONETARY",
-   "message": "55000:HELD: B04_NOT_ADMITTED: RecordPurchaseRequest has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76); re-entry B04 admission; then the RecordPurchaseRequest writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
+   "message": "55000:HELD: DEMAND_SOURCE_HELD: RecordPurchaseRequest requires demand_ref, and every Master demand kind belongs to a later package that is not built (rpt.demand_proposal B07, com.customer_order B05, mfg.work_order B05, job.project B06); its request lines, needed_at and reason also have no Master storage in pur.purchase_request (there is no purchase request line table); re-entry the first owning package of a demand kind with its exact same-tenant reference (MC04 combined ruling 2026-12-11 Q-4), and an MC04 / Lane C Master correction that adds purchase request line storage"
   },
   "RegisterNonInvoiceSupplierCreditBasis": {
    "fn": "register_non_invoice_supplier_credit_basis",

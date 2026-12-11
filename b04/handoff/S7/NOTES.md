@@ -48,18 +48,18 @@ Apply after B04-S6. The Lead assigns the final number.
 
 ## Commands (HELD 55000 before authority; K-1 HELD at 073; no K-5)
 - ApproveSupplierQualification (`api.approve_supplier_qualification`, NONMONETARY): `EVIDENCE_PRODUCER_HELD`. Re-entry: an admitted evidence artifact producer (C/299) for this evidence kind.
-- AuthorizePurchase (`api.authorize_purchase`, MONETARY): `B04_NOT_ADMITTED`. Re-entry: B04 admission; then the AuthorizePurchase writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore).
+- AuthorizePurchase (`api.authorize_purchase`, MONETARY): `MASTER_CONTRACT_GAP` (D-34). Why: AuthorizePurchase must write pur.purchase_order.entity_id and pur.purchase_line.description (both NOT NULL), and its Master request carries no entity, no purchase request and no line description; service_ref and project_spend_basis also point to later packages (B06). Re-entry: an MC04 / Lane C Master correction that names the source of the order entity and the line description (no value is invented, R02).
 - CertifyGrowerDelivery (`api.certify_grower_delivery`, MONETARY): `FORWARD_LINK_HELD`. Re-entry: the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4).
 - ClosePurchaseOrder (`api.close_purchase_order`, MONETARY): `POSTING_NOT_ADMITTED`. Re-entry: B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058.
 - MatchSupplierInvoice (`api.match_supplier_invoice`, MONETARY): `POSTING_NOT_ADMITTED`. Re-entry: B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058.
-- PublishRFQ (`api.publish_rfq`, MONETARY): `B04_NOT_ADMITTED`. Re-entry: B04 admission; then the PublishRFQ writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore).
+- PublishRFQ (`api.publish_rfq`, MONETARY): `PURCHASE_REQUEST_SOURCE_HELD` (D-34). Why: PublishRFQ requires an existing pur.purchase_request and its only producer RecordPurchaseRequest is HELD (DEMAND_SOURCE_HELD). Re-entry: the RecordPurchaseRequest writer, once its demand source and line storage exist.
 - RecordReceiptEvidence (`api.record_receipt_evidence`, MONETARY): `EVIDENCE_PRODUCER_HELD`. Re-entry: an admitted evidence artifact producer (C/299) for this evidence kind.
 - RecordSupplierQuote (`api.record_supplier_quote`, MONETARY): `EVIDENCE_PRODUCER_HELD`. Re-entry: an admitted evidence artifact producer (C/299) for this evidence kind.
 - RecordTradeDocument (`api.record_trade_document`, NONMONETARY): `FORWARD_LINK_HELD`. Re-entry: the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4).
 - RegisterTradeShipment (`api.register_trade_shipment`, MONETARY): `FORWARD_LINK_HELD`. Re-entry: the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4).
 - ResolveAdvance (`api.resolve_advance`, MONETARY): `FORWARD_LINK_HELD`. Re-entry: the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4).
 - ReturnSupplierGoods (`api.return_supplier_goods`, MONETARY): `STOCK_SOURCE_NOT_ADMITTED`. Re-entry: the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11).
-- RecordPurchaseRequest (`api.record_purchase_request`, NONMONETARY): `B04_NOT_ADMITTED`. Re-entry: B04 admission; then the RecordPurchaseRequest writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore).
+- RecordPurchaseRequest (`api.record_purchase_request`, NONMONETARY): `DEMAND_SOURCE_HELD` (D-34). Why: RecordPurchaseRequest requires demand_ref, and every Master demand kind belongs to a later package that is not built (rpt.demand_proposal B07, com.customer_order B05, mfg.work_order B05, job.project B06); its request lines, needed_at and reason also have no Master storage in pur.purchase_request (there is no purchase request line table). Re-entry: the first owning package of a demand kind with its exact same-tenant reference (MC04 combined ruling 2026-12-11 Q-4), and an MC04 / Lane C Master correction that adds purchase request line storage.
 - RegisterNonInvoiceSupplierCreditBasis (`api.register_non_invoice_supplier_credit_basis`, MONETARY): `EVIDENCE_PRODUCER_HELD`. Re-entry: an admitted evidence artifact producer (C/299) for this evidence kind.
 
 ## Held contracts with no route (ruling §4 A5, D-26)
@@ -76,7 +76,7 @@ Apply after B04-S6. The Lead assigns the final number.
 
 ## NOT_RUN (T-06, re-entry named in the suite)
 G3 three-way match (PO x receipt x invoice, exact match by default with tolerance as a setting), purchase authorization against TRE headroom, receipt into stock, supplier returns and credit notes need the PUR writers, which are HELD or not written, and posting (Q-2).
-Re-entry: B04 admission, then the PUR writers in the admitted slice (RecordPurchaseRequest, PublishRFQ, AuthorizePurchase: B04_NOT_ADMITTED, D-28); the Q-2(i) native journal route for invoice posting (MC04 combined ruling 2026-12-11); RecognizeSupplierCreditNote stays a held contract with no route (A5); C/299 evidence producer for receipt evidence; B07 agreement / grower contract for trade shipments (Q-4).
+Re-entry: RecordPurchaseRequest: a demand source from its owning package (B05/B06/B07, Q-4) and an MC04 / Lane C Master correction adding purchase request line storage (DEMAND_SOURCE_HELD, D-34); PublishRFQ follows it (PURCHASE_REQUEST_SOURCE_HELD); AuthorizePurchase: an MC04 / Lane C Master correction naming the source of the order entity and the line description (MASTER_CONTRACT_GAP, D-34); the Q-2(i) native journal route for invoice posting (MC04 combined ruling 2026-12-11); RecognizeSupplierCreditNote stays a held contract with no route (A5); C/299 evidence producer for receipt evidence; B07 agreement / grower contract for trade shipments (Q-4).
 
 ## Shared-file patches (not committed to the shared files)
 Apply after `b04/handoff/S6/*.patch`. Each is generated against the S6 result:
@@ -87,3 +87,13 @@ Apply after `b04/handoff/S6/*.patch`. Each is generated against the S6 result:
 
 ## Not changed
 No 058 object, no B02 / B03 hold lifted, no effect kind opened, no workflow, no hosted service. Synthetic data only.
+
+## Reclassification 2026-12-11 (CR-OWNER-SYNTHETIC-COMPLETE-20261211, D-34)
+The three S7 commands left as `B04_NOT_ADMITTED` were checked for a synthetic writer. None can be written without inventing a value or a
+parent row, so each now carries its exact blocker instead (073 regenerated; only messages and the table HELD comments change; FK, K-1 and
+K-5 unchanged; no shared-file patch):
+- RecordPurchaseRequest -> `DEMAND_SOURCE_HELD` (demand_ref kinds are B05/B06/B07 tables; request lines, needed_at and reason have no Master storage).
+- PublishRFQ -> `PURCHASE_REQUEST_SOURCE_HELD` (needs a purchase request; its only producer is held).
+- AuthorizePurchase -> `MASTER_CONTRACT_GAP` (purchase_order.entity_id and purchase_line.description are NOT NULL with no request source).
+None of them is REAL-ONLY (R1-R7); they wait for a later package or an MC04 / Lane C Master correction (bundled MC04 prompt).
+S7 suite: T-01..T-05 PASS, T-06 NOT_RUN. Full suite S7R: EXIT 0 (16m51s), inputs unchanged during the run, validate True, all 12 B04 and 10 B03 suites pass, FK 0/1379 everywhere (enforcement 0/585), function_ownership for 067-078 only ops.guard_b03_effect_insert() at 077, violations [], gate unit tests 132 OK.

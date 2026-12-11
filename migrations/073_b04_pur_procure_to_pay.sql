@@ -55,7 +55,7 @@ CREATE TABLE pur.purchase_order (
     approved_limit numeric(38,8) NOT NULL CONSTRAINT purchase_order_approved_limit_check CHECK (approved_limit >= 0),
     state text NOT NULL CONSTRAINT purchase_order_state_check CHECK (state COLLATE "C" ~ '^[A-Za-z0-9_.:/-]+$') CONSTRAINT purchase_order_state_check1 CHECK (char_length(state) BETWEEN 1 AND 160),
     CONSTRAINT purchase_order_updated_after_created CHECK (updated_at >= created_at),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT purchase_order_unadmitted CHECK (false),
     CONSTRAINT purchase_order_key UNIQUE (tenant_id, id),
     CONSTRAINT purchase_order_key1 UNIQUE (tenant_id, entity_id, order_code),
@@ -82,7 +82,7 @@ CREATE TABLE pur.receipt_evidence (
     evidence_ref uuid NOT NULL,
     state text NOT NULL CONSTRAINT receipt_evidence_state_check CHECK (state COLLATE "C" ~ '^[A-Za-z0-9_.:/-]+$') CONSTRAINT receipt_evidence_state_check1 CHECK (char_length(state) BETWEEN 1 AND 160),
     CONSTRAINT receipt_evidence_updated_after_created CHECK (updated_at >= created_at),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT receipt_evidence_unadmitted CHECK (false),
     CONSTRAINT receipt_evidence_key UNIQUE (tenant_id, id),
     CONSTRAINT receipt_evidence_key1 UNIQUE (tenant_id, occurrence_id),
@@ -113,7 +113,7 @@ CREATE TABLE pur.purchase_line (
     uom_id uuid NOT NULL,
     unit_price numeric(38,8) NOT NULL CONSTRAINT purchase_line_unit_price_check CHECK (unit_price >= 0),
     CONSTRAINT purchase_line_updated_after_created CHECK (updated_at >= created_at),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT purchase_line_unadmitted CHECK (false),
     CONSTRAINT purchase_line_key UNIQUE (tenant_id, id),
     CONSTRAINT purchase_line_key1 UNIQUE (tenant_id, po_id, line_no),
@@ -142,7 +142,7 @@ CREATE TABLE pur.receipt_line (
     inspection_ref uuid,
     location_id uuid NOT NULL,
     condition text NOT NULL CONSTRAINT receipt_line_condition_check CHECK (condition COLLATE "C" ~ '^[A-Za-z0-9_.:/-]+$') CONSTRAINT receipt_line_condition_check1 CHECK (char_length(condition) BETWEEN 1 AND 160),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT receipt_line_unadmitted CHECK (false),
     CONSTRAINT receipt_line_key UNIQUE (tenant_id, id),
     CONSTRAINT receipt_line_key1 UNIQUE (tenant_id, parent_id, line_no),
@@ -174,7 +174,7 @@ CREATE TABLE inv.lot_receipt_origin (
     unit_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
     evidence_id uuid NOT NULL,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT lot_receipt_origin_unadmitted CHECK (false),
     CONSTRAINT lot_receipt_origin_key UNIQUE (tenant_id, id),
     CONSTRAINT lot_receipt_origin_key1 UNIQUE (tenant_id, lot_id, receipt_line_id, occurrence_id),
@@ -206,7 +206,7 @@ CREATE TABLE inv.serial_receipt_origin (
     movement_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
     CONSTRAINT serial_receipt_origin_lot_id_c029 CHECK (lot_id IS NULL),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT serial_receipt_origin_unadmitted CHECK (false),
     CONSTRAINT serial_receipt_origin_key UNIQUE (tenant_id, id),
     CONSTRAINT serial_receipt_origin_key1 UNIQUE (tenant_id, serial_id, receipt_line_id),
@@ -239,7 +239,7 @@ CREATE TABLE pur.supplier_return (
     return_lines jsonb NOT NULL,
     reason text NOT NULL CONSTRAINT supplier_return_reason_check CHECK (char_length(reason) BETWEEN 1 AND 4000),
     evidence_id uuid NOT NULL,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT supplier_return_unadmitted CHECK (false),
     CONSTRAINT supplier_return_key UNIQUE (tenant_id, id),
     CONSTRAINT supplier_return_occurrence_id_fkey FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
@@ -269,7 +269,7 @@ CREATE TABLE pur.supplier_return_line (
     conversion_version_ref uuid NOT NULL,
     base_qty numeric(38,12) NOT NULL,
     CONSTRAINT supplier_return_line_lot_id_c029 CHECK (lot_id IS NULL),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT supplier_return_line_unadmitted CHECK (false),
     CONSTRAINT supplier_return_line_key UNIQUE (tenant_id, id),
     CONSTRAINT supplier_return_line_key1 UNIQUE (tenant_id, return_id, line_no),
@@ -298,7 +298,7 @@ CREATE TABLE inv.serial_supplier_return_link (
     return_line_id uuid NOT NULL,
     movement_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT serial_supplier_return_link_unadmitted CHECK (false),
     CONSTRAINT serial_supplier_return_link_key UNIQUE (tenant_id, id),
     CONSTRAINT serial_supplier_return_link_key1 UNIQUE (tenant_id, serial_receipt_origin_id),
@@ -332,7 +332,7 @@ CREATE TABLE pur.trade_shipment (
     title_rule_ref uuid NOT NULL,
     currency text NOT NULL CONSTRAINT trade_shipment_currency_check CHECK (currency COLLATE "C" ~ '^[A-Z]{3}$'),
     planned_at timestamptz NOT NULL CONSTRAINT trade_shipment_planned_at_check CHECK (isfinite(planned_at)),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT trade_shipment_unadmitted CHECK (false),
     CONSTRAINT trade_shipment_key UNIQUE (tenant_id, id),
     CONSTRAINT trade_shipment_occurrence_id_fkey FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
@@ -360,7 +360,7 @@ CREATE TABLE pur.trade_document (
     document_hash text NOT NULL CONSTRAINT trade_document_document_hash_check CHECK (document_hash COLLATE "C" ~ '^[0-9a-f]{64}$'),
     issued_at timestamptz NOT NULL CONSTRAINT trade_document_issued_at_check CHECK (isfinite(issued_at)),
     document_ref_kind text NOT NULL CONSTRAINT trade_document_document_ref_kind_check CHECK (document_ref_kind IN ('ops.evidence_artifact', 'job.project_document', 'pur.trade_document')),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT trade_document_unadmitted CHECK (false),
     CONSTRAINT trade_document_key UNIQUE (tenant_id, id),
     CONSTRAINT trade_document_occurrence_id_fkey FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
@@ -387,7 +387,7 @@ CREATE TABLE pur.shipment_manifest_version (
     occurrence_id uuid NOT NULL,
     manifest_hash char(64) NOT NULL CONSTRAINT shipment_manifest_version_manifest_hash_check CHECK (manifest_hash COLLATE "C" ~ '^[0-9a-f]{64}$'),
     status text NOT NULL CONSTRAINT shipment_manifest_version_status_check CHECK (status IN ('INCOMPLETE', 'VERIFIED')),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT shipment_manifest_version_unadmitted CHECK (false),
     CONSTRAINT shipment_manifest_version_key UNIQUE (tenant_id, id),
     CONSTRAINT shipment_manifest_version_key1 UNIQUE (tenant_id, shipment_id, revision),
@@ -414,7 +414,7 @@ CREATE TABLE pur.shipment_manifest_package (
     package_kind text NOT NULL CONSTRAINT shipment_manifest_package_package_kind_check CHECK (package_kind IN ('CONTAINER', 'PACKAGE')),
     seal_provenance_id uuid,
     package_status text NOT NULL CONSTRAINT shipment_manifest_package_package_status_check CHECK (package_status IN ('CLOSED', 'OPEN', 'DAMAGED')),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT shipment_manifest_package_unadmitted CHECK (false),
     CONSTRAINT shipment_manifest_package_key UNIQUE (tenant_id, id),
     CONSTRAINT shipment_manifest_package_key1 UNIQUE (tenant_id, manifest_id, package_key),
@@ -445,7 +445,7 @@ CREATE TABLE inv.shipment_manifest_member (
     base_quantity numeric(38,12),
     base_uom_id uuid,
     CONSTRAINT shipment_manifest_member_stock_lot_id_c029 CHECK (stock_lot_id IS NULL),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT shipment_manifest_member_unadmitted CHECK (false),
     CONSTRAINT shipment_manifest_member_key UNIQUE (tenant_id, id),
     CONSTRAINT shipment_manifest_member_key1 UNIQUE (tenant_id, manifest_id, parent_package_id, member_ordinal),
@@ -490,7 +490,7 @@ CREATE TABLE pur.grower_delivery (
     grade text NOT NULL CONSTRAINT grower_delivery_grade_check CHECK (grade COLLATE "C" ~ '^[A-Za-z0-9_.:/-]+$') CONSTRAINT grower_delivery_grade_check1 CHECK (char_length(grade) BETWEEN 1 AND 160),
     inspection_id uuid NOT NULL,
     evidence_id uuid NOT NULL,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT grower_delivery_unadmitted CHECK (false),
     CONSTRAINT grower_delivery_key UNIQUE (tenant_id, id),
     CONSTRAINT grower_delivery_occurrence_id_fkey FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
@@ -524,7 +524,7 @@ CREATE TABLE pur.invoice_match (
     currency char(3) NOT NULL CONSTRAINT invoice_match_currency_check CHECK (currency COLLATE "C" ~ '^[A-Z]{3}$'),
     state text NOT NULL CONSTRAINT invoice_match_state_check CHECK (state COLLATE "C" ~ '^[A-Za-z0-9_.:/-]+$') CONSTRAINT invoice_match_state_check1 CHECK (char_length(state) BETWEEN 1 AND 160),
     CONSTRAINT invoice_match_updated_after_created CHECK (updated_at >= created_at),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT invoice_match_unadmitted CHECK (false),
     CONSTRAINT invoice_match_key UNIQUE (tenant_id, id),
     CONSTRAINT invoice_match_key1 UNIQUE (tenant_id, supplier_id, entity_id, invoice_number),
@@ -549,7 +549,7 @@ CREATE TABLE pur.invoice_match_line (
     unit_price numeric(28,8) NOT NULL CONSTRAINT invoice_match_line_unit_price_check CHECK (unit_price >= 0),
     tax_amount numeric(28,8) NOT NULL CONSTRAINT invoice_match_line_tax_amount_check CHECK (tax_amount >= 0),
     receipt_line_ids jsonb NOT NULL,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT invoice_match_line_unadmitted CHECK (false),
     CONSTRAINT invoice_match_line_key UNIQUE (tenant_id, id),
     CONSTRAINT invoice_match_line_key1 UNIQUE (tenant_id, parent_id, line_no),
@@ -573,7 +573,7 @@ CREATE TABLE pur.invoice_receipt_allocation (
     base_uom_id uuid NOT NULL,
     conversion_version_ref uuid NOT NULL,
     occurrence_id uuid NOT NULL,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT invoice_receipt_allocation_unadmitted CHECK (false),
     CONSTRAINT invoice_receipt_allocation_key UNIQUE (tenant_id, id),
     CONSTRAINT invoice_receipt_allocation_key1 UNIQUE (tenant_id, invoice_line_id, receipt_line_id),
@@ -604,7 +604,7 @@ CREATE TABLE pur.noninvoice_credit_basis (
     currency char(3) NOT NULL CONSTRAINT noninvoice_credit_basis_currency_check CHECK (currency COLLATE "C" ~ '^[A-Z]{3}$'),
     review_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT noninvoice_credit_basis_unadmitted CHECK (false),
     CONSTRAINT noninvoice_credit_basis_key UNIQUE (tenant_id, id),
     CONSTRAINT noninvoice_credit_basis_key1 UNIQUE (tenant_id, entity_id, supplier_id, document_kind, document_number, return_id),
@@ -636,7 +636,7 @@ CREATE TABLE pur.noninvoice_credit_basis_line (
     net_cap numeric(38,8) NOT NULL,
     tax_cap numeric(38,8) NOT NULL,
     original_open_item_id uuid,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT noninvoice_credit_basis_line_unadmitted CHECK (false),
     CONSTRAINT noninvoice_credit_basis_line_key UNIQUE (tenant_id, id),
     CONSTRAINT noninvoice_credit_basis_line_key1 UNIQUE (tenant_id, basis_id, return_line_id),
@@ -667,7 +667,7 @@ CREATE TABLE pur.purchase_advance_case (
     due_at timestamptz NOT NULL CONSTRAINT purchase_advance_case_due_at_check CHECK (isfinite(due_at)),
     state text NOT NULL CONSTRAINT purchase_advance_case_state_check CHECK (state COLLATE "C" ~ '^[A-Za-z0-9_.:/-]+$') CONSTRAINT purchase_advance_case_state_check1 CHECK (char_length(state) BETWEEN 1 AND 160),
     CONSTRAINT purchase_advance_case_updated_after_created CHECK (updated_at >= created_at),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT purchase_advance_case_unadmitted CHECK (false),
     CONSTRAINT purchase_advance_case_key UNIQUE (tenant_id, id),
     CONSTRAINT purchase_advance_case_entity_id_fkey FOREIGN KEY (tenant_id, entity_id) REFERENCES org.legal_entity(tenant_id, id) ON DELETE RESTRICT
@@ -694,7 +694,7 @@ CREATE TABLE pur.purchase_close (
     closure_hash char(64) NOT NULL CONSTRAINT purchase_close_closure_hash_check CHECK (closure_hash COLLATE "C" ~ '^[0-9a-f]{64}$'),
     state text NOT NULL CONSTRAINT purchase_close_state_check CHECK (state COLLATE "C" ~ '^[A-Za-z0-9_.:/-]+$') CONSTRAINT purchase_close_state_check1 CHECK (char_length(state) BETWEEN 1 AND 160),
     CONSTRAINT purchase_close_updated_after_created CHECK (updated_at >= created_at),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT purchase_close_unadmitted CHECK (false),
     CONSTRAINT purchase_close_key UNIQUE (tenant_id, id),
     CONSTRAINT purchase_close_key1 UNIQUE (tenant_id, po_id),
@@ -727,7 +727,7 @@ CREATE TABLE pur.purchase_request (
     state text NOT NULL CONSTRAINT purchase_request_state_check CHECK (state COLLATE "C" ~ '^[A-Za-z0-9_.:/-]+$') CONSTRAINT purchase_request_state_check1 CHECK (char_length(state) BETWEEN 1 AND 160),
     demand_ref_kind text CONSTRAINT purchase_request_demand_ref_kind_check CHECK (demand_ref_kind IN ('rpt.demand_proposal', 'com.customer_order', 'mfg.work_order', 'job.project')),
     CONSTRAINT purchase_request_updated_after_created CHECK (updated_at >= created_at),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT purchase_request_unadmitted CHECK (false),
     CONSTRAINT purchase_request_key UNIQUE (tenant_id, id),
     CONSTRAINT purchase_request_entity_id_fkey FOREIGN KEY (tenant_id, entity_id) REFERENCES org.legal_entity(tenant_id, id) ON DELETE RESTRICT,
@@ -756,7 +756,7 @@ CREATE TABLE pur.rfq (
     lines jsonb NOT NULL,
     close_at timestamptz NOT NULL CONSTRAINT rfq_close_at_check CHECK (isfinite(close_at)),
     currency text NOT NULL CONSTRAINT rfq_currency_check CHECK (currency COLLATE "C" ~ '^[A-Z]{3}$'),
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT rfq_unadmitted CHECK (false),
     CONSTRAINT rfq_key UNIQUE (tenant_id, id),
     CONSTRAINT rfq_occurrence_id_fkey FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
@@ -782,7 +782,7 @@ CREATE TABLE pur.shipment_manifest_receipt_lineage (
     base_uom_id uuid NOT NULL,
     evidence_provenance_id uuid NOT NULL,
     line_ordinal bigint NOT NULL,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT shipment_manifest_receipt_lineage_unadmitted CHECK (false),
     CONSTRAINT shipment_manifest_receipt_lineage_key UNIQUE (tenant_id, id),
     CONSTRAINT shipment_manifest_receipt_lineage_key1 UNIQUE (tenant_id, occurrence_id, line_ordinal),
@@ -818,7 +818,7 @@ CREATE TABLE pur.supplier_credit_note (
     journal_id uuid,
     basis_kind text NOT NULL CONSTRAINT supplier_credit_note_basis_kind_check CHECK (basis_kind IN ('INVOICE', 'NONINVOICE')),
     noninvoice_basis_id uuid,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT supplier_credit_note_unadmitted CHECK (false),
     CONSTRAINT supplier_credit_note_key UNIQUE (tenant_id, id),
     CONSTRAINT supplier_credit_note_key1 UNIQUE (tenant_id, entity_id, supplier_id, supplier_credit_number),
@@ -858,7 +858,7 @@ CREATE TABLE pur.supplier_credit_line (
     tax_amount numeric(30,8) NOT NULL,
     original_invoice_line_id uuid,
     noninvoice_basis_line_id uuid,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT supplier_credit_line_unadmitted CHECK (false),
     CONSTRAINT supplier_credit_line_key UNIQUE (tenant_id, id),
     CONSTRAINT supplier_credit_line_key1 UNIQUE (tenant_id, credit_id, line_no),
@@ -890,7 +890,7 @@ CREATE TABLE pur.supplier_qualification (
     valid_to timestamptz NOT NULL CONSTRAINT supplier_qualification_valid_to_check CHECK (isfinite(valid_to)),
     evidence_id uuid NOT NULL,
     review_id uuid NOT NULL,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT supplier_qualification_unadmitted CHECK (false),
     CONSTRAINT supplier_qualification_key UNIQUE (tenant_id, id),
     CONSTRAINT supplier_qualification_occurrence_id_fkey FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
@@ -925,7 +925,7 @@ CREATE TABLE pur.supplier_quote (
     valid_to timestamptz NOT NULL CONSTRAINT supplier_quote_valid_to_check CHECK (isfinite(valid_to)),
     delivery_at timestamptz NOT NULL CONSTRAINT supplier_quote_delivery_at_check CHECK (isfinite(delivery_at)),
     evidence_id uuid NOT NULL,
-    -- HELD storage, no producer admitted: procurement writers not admitted; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
+    -- HELD storage, no producer admitted: procurement: demand source and purchase request lines held (Q-4, Master gap), purchase order entity and line description Master gap; posting Q-2(i); forward links Q-4; RecognizeSupplierCreditNote no route (A5),
     CONSTRAINT supplier_quote_unadmitted CHECK (false),
     CONSTRAINT supplier_quote_key UNIQUE (tenant_id, id),
     CONSTRAINT supplier_quote_occurrence_id_fkey FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
@@ -963,7 +963,7 @@ BEGIN
     IF p_tenant IS NULL OR jsonb_typeof(p_request) IS DISTINCT FROM 'object' OR p_idempotency_key IS NULL
        OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'authorize_purchase_request_invalid' USING ERRCODE='23514'; END IF;
-    RAISE EXCEPTION 'HELD: B04_NOT_ADMITTED: AuthorizePurchase has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 §0, CONDITIONAL GO) and a writer is built only in the admitted slice (§6); re-entry B04 admission; then the AuthorizePurchase writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)' USING ERRCODE='55000';
+    RAISE EXCEPTION 'HELD: MASTER_CONTRACT_GAP: AuthorizePurchase must write pur.purchase_order.entity_id and pur.purchase_line.description (both NOT NULL), and its Master request carries no entity, no purchase request and no line description; service_ref and project_spend_basis also point to later packages (B06); re-entry an MC04 / Lane C Master correction that names the source of the order entity and the line description (no value is invented, R02)' USING ERRCODE='55000';
 END $$;
 CREATE FUNCTION api.certify_grower_delivery(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
@@ -1007,7 +1007,7 @@ BEGIN
     IF p_tenant IS NULL OR jsonb_typeof(p_request) IS DISTINCT FROM 'object' OR p_idempotency_key IS NULL
        OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'publish_rfq_request_invalid' USING ERRCODE='23514'; END IF;
-    RAISE EXCEPTION 'HELD: B04_NOT_ADMITTED: PublishRFQ has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 §0, CONDITIONAL GO) and a writer is built only in the admitted slice (§6); re-entry B04 admission; then the PublishRFQ writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)' USING ERRCODE='55000';
+    RAISE EXCEPTION 'HELD: PURCHASE_REQUEST_SOURCE_HELD: PublishRFQ requires an existing pur.purchase_request and its only producer RecordPurchaseRequest is HELD (DEMAND_SOURCE_HELD); re-entry the RecordPurchaseRequest writer, once its demand source and line storage exist' USING ERRCODE='55000';
 END $$;
 CREATE FUNCTION api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
@@ -1085,7 +1085,7 @@ BEGIN
     IF p_tenant IS NULL OR jsonb_typeof(p_request) IS DISTINCT FROM 'object' OR p_idempotency_key IS NULL
        OR p_idempotency_key COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$' THEN
         RAISE EXCEPTION 'record_purchase_request_request_invalid' USING ERRCODE='23514'; END IF;
-    RAISE EXCEPTION 'HELD: B04_NOT_ADMITTED: RecordPurchaseRequest has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 §0, CONDITIONAL GO) and a writer is built only in the admitted slice (§6); re-entry B04 admission; then the RecordPurchaseRequest writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)' USING ERRCODE='55000';
+    RAISE EXCEPTION 'HELD: DEMAND_SOURCE_HELD: RecordPurchaseRequest requires demand_ref, and every Master demand kind belongs to a later package that is not built (rpt.demand_proposal B07, com.customer_order B05, mfg.work_order B05, job.project B06); its request lines, needed_at and reason also have no Master storage in pur.purchase_request (there is no purchase request line table); re-entry the first owning package of a demand kind with its exact same-tenant reference (MC04 combined ruling 2026-12-11 Q-4), and an MC04 / Lane C Master correction that adds purchase request line storage' USING ERRCODE='55000';
 END $$;
 CREATE FUNCTION api.register_non_invoice_supplier_credit_basis(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)

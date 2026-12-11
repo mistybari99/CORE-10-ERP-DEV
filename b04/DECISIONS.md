@@ -202,3 +202,18 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   admitted (Q-2). EXPIRE has no command (it would be a live schedule, R6).
   Shared-test patch: `tests/b03-s1-postgres.mjs` S1-03 expected 15 NULL-only CHECKs. The patch expects 14 plus the commitment_event FK and
   still proves that every other target is NULL-only with triggers off. B03's own file is delivered as a handoff patch only.
+- **D-34 S7 procurement commands: exact blockers instead of B04_NOT_ADMITTED (CR-OWNER-SYNTHETIC-COMPLETE-20261211).** The Owner asked
+  for a synthetic writer for every command whose only hold was "B04 not admitted". The three S7 commands in that group were checked
+  against the Master request and storage, and none can be written without an invented value or a missing parent:
+  (a) RecordPurchaseRequest: `demand_ref` is required, and its four Master kinds (`rpt.demand_proposal` B07, `com.customer_order` B05,
+  `mfg.work_order` B05, `job.project` B06) are later-package tables that are not built (Q-4). The request's `lines`, `needed_at` and
+  `reason` have no column in `pur.purchase_request` and there is no purchase request line table, so a writer would drop them silently.
+  Code `DEMAND_SOURCE_HELD`; re-entry: the owning package of a demand kind, plus an MC04 / Lane C Master correction for line storage.
+  (b) PublishRFQ: needs an existing purchase request, whose only producer is (a). Code `PURCHASE_REQUEST_SOURCE_HELD`.
+  (c) AuthorizePurchase: `pur.purchase_order.entity_id` and `pur.purchase_line.description` are NOT NULL, and the Master request has no
+  entity, no purchase request and no description (the supplier is a tenant-wide party). `service_ref` and `project_spend_basis` point to
+  B06. Code `MASTER_CONTRACT_GAP`; re-entry: an MC04 / Lane C correction naming both sources. None of the three is REAL-ONLY (R1-R7).
+  Mechanics: new categories DEMAND, PRSRC, POGAP in `b04/design/holds_src.py`. `holds.json` was patched for exactly these three commands
+  and the S7 HELD comment from a holds_src.py run (a fresh run on today's repository sees the B04 tables as created and would empty the
+  slices). 073 is regenerated: only the three HELD messages and the S7 table comments change; FK, K-1 and K-5 are unchanged, so no
+  shared-file patch is needed.
