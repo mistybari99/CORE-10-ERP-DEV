@@ -4449,7 +4449,10 @@ UI_CASES = {"b02a_postgres": {"UA-01": "PASS", "UA-02": "PASS", "UA-03": "PASS",
             "b02c_browser": {"UC-05": "PASS", "UC-06": "PASS", "UC-07": "PASS", "UC-08": "PASS", "UC-09": "PASS"},
             # B03-A: migration 070 (UI-04) with ui-b03a-postgres.mjs and ui_b03a_browser.py.
             "b03a_postgres": {"UD-01": "PASS", "UD-02": "PASS", "UD-03": "PASS", "UD-04": "PASS"},
-            "b03a_browser": {"UD-05": "PASS", "UD-06": "PASS", "UD-07": "PASS", "UD-08": "PASS", "UD-09": "PASS"}}
+            "b03a_browser": {"UD-05": "PASS", "UD-06": "PASS", "UD-07": "PASS", "UD-08": "PASS", "UD-09": "PASS"},
+            # B03-B: migration 071 (UI-05) with ui-b03b-postgres.mjs and ui_b03b_browser.py.
+            "b03b_postgres": {"UE-01": "PASS", "UE-02": "PASS", "UE-03": "PASS"},
+            "b03b_browser": {"UE-04": "PASS", "UE-05": "PASS", "UE-06": "PASS", "UE-07": "PASS", "UE-08": "PASS"}}
 
 
 def _ui_slices(entry, gate):

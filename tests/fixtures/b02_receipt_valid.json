@@ -1689,7 +1689,8 @@
     "067_ui_b02a_workspace_authority_reads.sql",
     "068_ui_b02b_workspace_lifecycle_reads.sql",
     "069_ui_b02c_configuration_and_profile_reads.sql",
-    "070_ui_b03a_master_data_reads.sql"
+    "070_ui_b03a_master_data_reads.sql",
+    "071_ui_b03b_capture_duplicate_opening_reads.sql"
   ],
   "violations": [],
   "changed": {
@@ -1765,7 +1766,8 @@
    "067_ui_b02a_workspace_authority_reads.sql": [],
    "068_ui_b02b_workspace_lifecycle_reads.sql": [],
    "069_ui_b02c_configuration_and_profile_reads.sql": [],
-   "070_ui_b03a_master_data_reads.sql": []
+   "070_ui_b03a_master_data_reads.sql": [],
+   "071_ui_b03b_capture_duplicate_opening_reads.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -9720,6 +9722,18 @@
    "UD-02": "PASS",
    "UD-03": "PASS",
    "UD-04": "PASS"
+  },
+  "ui_b03b_browser": {
+   "UE-04": "PASS",
+   "UE-05": "PASS",
+   "UE-06": "PASS",
+   "UE-07": "PASS",
+   "UE-08": "PASS"
+  },
+  "ui_b03b_postgres": {
+   "UE-01": "PASS",
+   "UE-02": "PASS",
+   "UE-03": "PASS"
   }
  }
 }

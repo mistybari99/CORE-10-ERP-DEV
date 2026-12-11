@@ -3908,7 +3908,8 @@
         "067": "UI-B02-A",
         "068": "UI-B02-B",
         "069": "UI-B02-C",
-        "070": "UI-B03-A"
+        "070": "UI-B03-A",
+        "071": "UI-B03-B"
       },
       "handover": {
         "pol.require_native_request": [
