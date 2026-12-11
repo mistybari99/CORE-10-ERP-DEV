@@ -19,6 +19,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# MC04 final ruling 2026-12-11 (MC04-FINAL-B03EXIT-B04-20261211) section 2: the accepted B03 scoped technical exit
+EXIT_COMMIT = '565850d628c1948a4f2056575c8f5cab0e181e8c'
+EXIT_TREE = '8a6bbab951c5a046ed6137e9d2f7d25baf121ac0'
+EXIT_CI_HEAD = 'a5ca4b87d98572dcb15584f68cb21452c955e11c'
+FINAL_RULING = 'https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view'
 SLICES = ('058', '059', '060', '061', '062', '063', '064')
 REQUIRED = ('C007', 'C008', 'C009_C016_C018', 'C014', 'C017', 'C022', 'no_loss_trace', 'fe_matrix', 'evidence_manifest')
 # every B03 suite the strict receipt gate pins (tools/b02_gates.py B03_SUITES), not a second hand-kept list (exit review round 2)
@@ -172,10 +177,14 @@ class B03ExitScopedProofs(unittest.TestCase):
         cls.proofs = cls.exit.get('scoped_proofs')
         cls.migrations = {n: head_file(n) for n in slice_migrations()}
 
-    def test_00_never_exited_or_admitted_by_this_record(self):
-        self.assertIsNot(self.doc.get('package_exit'), True)
-        self.assertNotIn('exit_receipt', self.doc['package_gate'])
-        self.assertEqual(self.doc.get('status'), 'ADMITTED')
+    def test_00_exit_only_as_the_labelled_legacy_scoped_technical_exit(self):
+        # MC04 final ruling 2026-12-11 section 0: package_exit here means the earlier technical gate, so the receipt must say so
+        self.assertIs(self.doc.get('package_exit'), True)
+        self.assertEqual(self.doc.get('status'), 'EXITED_LEGACY_SCOPED_TECHNICAL')
+        rc = self.doc['package_gate']['exit_receipt']
+        self.assertEqual(rc['exit_scope'], 'LEGACY_SCOPED_TECHNICAL_EXIT')
+        self.assertIs(rc['synthetic_complete'], False)
+        self.assertEqual(rc['ui_catchup'], 'UI_CATCHUP_OPEN')
 
     def test_01_every_scoped_proof_is_present(self):
         self.assertIsInstance(self.proofs, dict, 'package_gate.exit.scoped_proofs is missing')
@@ -234,7 +243,9 @@ class B03ExitScopedProofs(unittest.TestCase):
             self.assertEqual(s['sha256'], hashlib.sha256(head_file(f, binary=True)).hexdigest(), f + ' changed since the manifest')
             self.assertTrue(s['cases'], f + ' has no per-case outcome')
             self.assertTrue(all(v in ('PASS', 'NOT_RUN') for v in s['cases'].values()), f)
-        self.assertEqual(man['exit_head_ci'], 'PENDING')
+        ci = man['exit_head_ci']
+        self.assertEqual((ci['state'], ci['run'], ci['job'], ci['head_sha']), ('RECORDED', 48690976456, 149665968900, EXIT_CI_HEAD))
+        self.assertEqual(ci['recorded_in'], 'governance/B03.json#package_gate.exit_receipt.ci')
 
     def test_07_other_proofs_have_rows(self):
         self.assertEqual(len(self.proofs['C007']['rows']), 6)
@@ -245,8 +256,11 @@ class B03ExitScopedProofs(unittest.TestCase):
 
     def test_08_blockers_follow_the_proofs(self):
         blk = self.exit['open_exit_blockers']
-        for k in ('EXIT_HEAD_CI', 'MC04_COMBINED_VERIFICATION'):
-            self.assertEqual(blk[k]['state'], 'OPEN', k)
+        for k, where in (('EXIT_HEAD_CI', 'exit_receipt.ci'), ('MC04_COMBINED_VERIFICATION', 'exit_receipt.mc04_final_verification')):
+            self.assertEqual(blk[k]['state'], 'MET', k)
+            self.assertEqual(blk[k]['proof_location'], 'governance/B03.json#package_gate.' + where, k)
+            self.assertIn(where.split('.')[1], self.doc['package_gate']['exit_receipt'], k)
+        self.assertEqual(sorted({b['state'] for b in blk.values()}), ['DELIVERED', 'MET'])
         for k, b in blk.items():
             if b['state'] == 'DELIVERED':
                 key = b['proof_location'].split('scoped_proofs.')[-1].split(' ')[0]
@@ -528,6 +542,132 @@ class B03SlicesReceiptGate(unittest.TestCase):
         self.assertEqual(self.valid['b03_slices_postgres']['b03_exit_restore']['fk_unvalidated_over_total'],
                          man['b03_exit_restore']['fk_unvalidated_over_total'])
     def test_b03_restore_extra_field(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('note', 'ok'))
+
+
+# MC04 final ruling 2026-12-11 sections 0, 2, 3, 5, 7, 8: the catch-up obligations the legacy receipt hands to B04 (its predecessor bridge)
+CATCH_UP_OBLIGATIONS = (
+    'UI-00', 'UI-B02-A', 'UI-B02-B', 'UI-B02-C', 'UI-B03-1', 'UI-B03-2', 'UI-B03-3', 'UI-B03-4', 'UI-B03-5', 'UI-B03-TR',
+    'TR-A', 'TR-B', 'TR-C', 'TR-D',
+    'E3-09', 'E3-10', 'E3-11', 'E3-13', 'E3-14', 'E3-15', 'E3-16', 'E3-17', 'E3-18', 'E3-19', 'E3-20', 'E3-21', 'E3-23',
+    'E3-26', 'E3-27', 'E3-28', 'E3-29', 'E3-30', 'E3-31', 'E3-32', 'E3-33',
+    'Q-D-060-C168', 'Q-D-063-D36', 'Q-D-063-D37', 'B03-COMMAND-RESIDUALS', 'DEF-B02-01', 'DEF-B02-07', 'DEMO-ENV-r1')
+# MC04 final ruling section 2: the verified chain (reviewed head, merge, tree, CI run) and the Lead gate digests it cites
+CHAIN = {
+    55: ('b5271a2080ed5950d1547cbc011178c4bb76ed12', '092d2e1f1b62ab31a8e4aaf39c9abf51981706b5', '16d044d2c200b897d1c74a54d3a50a9297a060bd', 48664571059),
+    56: ('ae0107611967f55aaa7e08127a9f484b4cad8cc3', 'a876c05f6bd3bef18e2cce30e47ae7049371fbe1', 'c2e9fb375da2766a15bfe309990b3e36ab9d6d13', 48671902157),
+    57: ('6823e39fb860f976cdd1ecb311b1ca3721d5adb5', '68f0824ba54491b4af0321144b1764cc96446ae5', '01d73827abb551453f32f2c8aa221bdbd8465790', 48680500804),
+    58: ('a5ca4b87d98572dcb15584f68cb21452c955e11c', '565850d628c1948a4f2056575c8f5cab0e181e8c', '8a6bbab951c5a046ed6137e9d2f7d25baf121ac0', 48690976456)}
+GATE_DIGESTS = {'exit B02': '7f83a5024f8c61d7f7108d0aebf9102f5eaeed16bb4d5572ca2ed0b6b30361d8',
+                'admission B03': '8dc23f5fff149bdadfe156ae0b0a8b07a2e11a3a1a2f79c803da406593c9dc4e',
+                'exit B03': 'faabf6739bb44c1fae26eba03f1c91a6194210895b9b76f70b3bcf5e3bc21473'}
+
+
+def rev(*args):
+    return subprocess.run(('git',) + args, cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+
+
+class B03LegacyExitReceipt(unittest.TestCase):
+    """The B03 exit receipt under the MC04 final ruling 2026-12-11 transition rule (section 0): the legacy scoped technical exit at
+    565850d, labelled, not synthetic complete, UI catch-up open, with the B04 predecessor bridge; immutable once pinned in the gate."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = json.loads(head_file('governance/B03.json'))
+        cls.rc = cls.doc['package_gate']['exit_receipt']
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import package_gate
+        cls.pg = package_gate
+
+    def test_identity_is_the_accepted_head_not_backdated(self):
+        rc = self.rc
+        self.assertEqual((rc['commit'], rc['tree']), (EXIT_COMMIT, EXIT_TREE))
+        self.assertEqual(rev('rev-parse', EXIT_COMMIT + '^{tree}'), EXIT_TREE)
+        self.assertEqual(rev('rev-parse', EXIT_CI_HEAD + '^{tree}'), EXIT_TREE)
+        self.assertEqual(rev('rev-parse', EXIT_COMMIT + '^2'), EXIT_CI_HEAD)
+        subprocess.run(['git', 'merge-base', '--is-ancestor', EXIT_COMMIT, 'HEAD'], cwd=ROOT, check=True)
+        self.assertIn('not backdated', rc['formally_recorded'])
+
+    def test_labels_and_ruling(self):
+        rc = self.rc
+        self.assertEqual((rc['exit_scope'], rc['synthetic_complete'], rc['ui_catchup']), ('LEGACY_SCOPED_TECHNICAL_EXIT', False, 'UI_CATCHUP_OPEN'))
+        self.assertEqual(rc['transition_ruling'], FINAL_RULING)
+        self.assertEqual(rc['decision_id'], 'C10-OWNER-STANDING-2026-12-08-70361b8e188f')
+        self.assertEqual(sorted(rc['decision_records']), ['CR-OWNER-SYNTHETIC-COMPLETE-20261211', 'MC04-FINAL-B03EXIT-B04-20261211'])
+        self.assertTrue(rc['package_exit_meaning'].startswith('package_exit true means the legacy technical exit gate'))
+
+    def test_exact_head_ci_and_chain(self):
+        ci = self.rc['ci']
+        self.assertEqual((ci['run'], ci['job'], ci['head_sha'], ci['tree'], ci['conclusion'], ci['event']),
+                         (48690976456, 149665968900, EXIT_CI_HEAD, EXIT_TREE, 'success', 'workflow_dispatch'))
+        self.assertEqual(ci['strict_receipt']['cases'], {'suites': 10, 'cases': 123, 'PASS': 120, 'NOT_RUN': 3, 'FAIL': 0})
+        self.assertEqual(sorted(ci['strict_receipt']['not_run_not_counted']), ['R-NOT-RUN', 'X-01N', 'X-03N'])
+        self.assertEqual(ci['strict_receipt']['restore_fk_unvalidated_over_total'], '0/684')
+        self.assertRegex(ci['strict_receipt']['b03_slices_postgres_sha256'], r'^[0-9a-f]{64}$')
+        chain = {int(r['pr']): (r['reviewed_head'], r['merge'], r['tree'], r['ci_run']) for r in self.rc['chain']}
+        self.assertEqual(chain, CHAIN)
+        for pr, (head, merge, tree, _) in CHAIN.items():
+            self.assertEqual(rev('rev-parse', merge + '^2'), head, pr)
+            self.assertEqual(rev('rev-parse', merge + '^{tree}'), tree, pr)
+            self.assertEqual(rev('rev-parse', head + '^{tree}'), tree, pr)
+        for r in self.rc['chain']:
+            self.assertRegex(str(r['ci_job']), r'^\d{12}$')
+            self.assertTrue(r['review'], r['pr'])
+
+    def test_gate_reports_are_the_cited_digests(self):
+        got = {k: v['sha256'] for k, v in self.rc['gate_reports'].items()}
+        self.assertEqual(got, GATE_DIGESTS)
+        self.assertTrue(all(v['status'] == 'PASS' and v['commit'] == EXIT_COMMIT for v in self.rc['gate_reports'].values()))
+
+    def test_evidence_exists_at_head(self):
+        ev = self.rc['evidence']
+        for x in ev:
+            if not x.startswith('https://drive.google.com/'):
+                self.assertTrue((ROOT / x.split('#')[0]).is_file(), x)
+        for need in ('governance/B03.json#package_gate.exit', 'tests/b03-exit-postgres.mjs', 'tests/postgres.py#b03_exit_restore',
+                     'governance/B03-PRE-B04-E2-TR.json', FINAL_RULING):
+            self.assertIn(need, ev)
+
+    def test_residuals_stay_visible(self):
+        vis = self.rc['residuals_visible']
+        self.assertEqual(sorted(vis['ui_dod'], key=int), ['5', '7', '13', '15'])
+        self.assertEqual(sorted(vis['residual_dod'], key=int), ['3', '4', '11', '14', '16'])
+        self.assertEqual(sorted(vis['reconciled_pending_dod'], key=int), ['22', '24'])
+        self.assertEqual(vis['production_denial_dod'], '25')
+        self.assertEqual(vis['record'], 'governance/B03.json#package_gate.exit.residuals_disclosed')
+
+    def test_predecessor_bridge(self):
+        br = self.rc['predecessor_bridge']
+        self.assertEqual(br['successor'], 'B04')
+        ids = [o['id'] for o in br['catch_up_obligations']]
+        self.assertEqual(ids, list(CATCH_UP_OBLIGATIONS))
+        for o in br['catch_up_obligations']:
+            self.assertTrue(o['ruling_section'] and o['owner'] and o['due'] and o['what'], o['id'])
+            self.assertEqual(o['state'], 'OPEN_BUILD_NOW', o['id'])
+        self.assertIn('B04 final exit', br['b04_final_exit_requires'])
+
+    def test_gate_pins_this_receipt_and_the_b02_receipt(self):
+        pins = self.pg.LEGACY_TECHNICAL_EXITS
+        self.assertEqual(sorted(pins), ['B02', 'B03'])
+        b02 = json.loads(head_file('governance/B02.json'))['package_gate']['exit_receipt']
+        self.assertEqual(pins['B02'], {'receipt_sha256': self.pg.snapshot_digest(b02), 'labelled': False})
+        self.assertEqual(pins['B03'], {'receipt_sha256': self.pg.snapshot_digest(self.rc), 'labelled': True})
+        self.assertEqual(self.pg.LEGACY_TRANSITION_RULING, FINAL_RULING)
+
+    def test_dod_22_24_reconciled(self):
+        om = self.doc['package_gate']['exit']['outcome_matrix']['dod']
+        rows = {str(r['dod_id']): r for r in self.doc['package_gate']['exit']['scoped_proofs']['C009_C016_C018']['dod_rows']}
+        self.assertEqual(rows['22']['state'], 'PASS')
+        self.assertIn('48690976456', om['22']['outcome'])
+        self.assertEqual(rows['24']['state'], 'OPEN_BUILD_NOW')
+        self.assertTrue(om['24']['outcome'].startswith('OPEN_BUILD_NOW:'))
+        for k in ('22', '24'):
+            self.assertTrue(om[k]['previous_outcome'].startswith('PENDING:'), k)
+            self.assertEqual(rows[k]['previous_outcome'], om[k]['previous_outcome'], k)
+
+    def test_gates_pass_at_head(self):
+        for gate in ('exit', 'admission'):
+            r = subprocess.run([sys.executable, 'tools/package_gate.py', gate, 'B03'], cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, gate + ' B03: ' + r.stdout[-600:])
 
 
 if __name__ == '__main__':
