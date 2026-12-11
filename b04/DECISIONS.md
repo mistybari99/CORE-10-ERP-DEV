@@ -244,3 +244,34 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
      `forecast_version` in schema `sim` vs the B02 G-object rule): not named. Open.
   Native FIN masters stay bound to the 061 live synthetic marker: that is the local CI form of the §8 DEMO marker (fail closed when
   absent); the hosted DEMO-ENV-r1 registry is the Lead's design.
+- **D-36 S1-W1: native DefineFiscalPeriod and PublishChartOfAccounts (MC04 final verification 2026-12-11 §6 S1, BUILD-NOW, DEMO only).**
+  Technical choices made in migration 067 (slice B04-S1); each stays behind the live synthetic marker (fail closed when absent):
+  1. CHART_OF_ACCOUNTS is a typed RULE_DEFINITION family under the Master's own C/231 field name, family key `account_definition_ref`
+     (already in the 013/065 allowlists), schema `b04.chart_of_accounts.r1`. Document: exact keys `schema_version`, `chart_key`,
+     `scope_id`, `accounts` (1..500); an account has exactly `account_code`, `account_kind`, `currency` (NULL or ISO-style AAA) and
+     `parent_code` (NULL or an earlier code of the same kind, so no cycle). The five kinds ASSET, LIABILITY, EQUITY, INCOME, EXPENSE are a
+     technical classification, not a business value. `fin.chart_definition_violation` names the first fault.
+  2. The chart definition uses the B02/HW1 definition chain unchanged in shape: C/301 RULE_DEFINITION intent, the evidence pair, C/278
+     `api.request_method_definition`, independent review on an ordinary (never genesis) route with the
+     policy quorum, C/278 register `api.register_method_definition`, requester only, approval consumed once.
+     The C/299 pair stays a synthetic fixture (owner B03 S1-E1C/TR-A, E-3). No new overload of the two K-5 handler names is created (the
+     B02 capability suite pins their count; a first try with 10- and 7-argument overloads failed it in the full run): the 065 typed
+     overloads keep their signatures, owner and grants and their body, and gain one delegation at the top for `account_definition_ref` to
+     the private SECURITY INVOKER producers `fin._request_chart_definition` / `fin._register_chart_definition` (definer-only EXECUTE). The
+     request must name schema `b04.chart_of_accounts.r1` and the artifact's own content hash; registration takes no `effective_to`.
+     K-3: slice B04-S1 replaces `api.open_evidence_intent`, `pol.require_native_request`, `pol.require_native_definition` and the two 065
+     overloads by handover HW1 -> B04-S1 (`b04/handoff/S1/governance-k3.patch`). The HW1 suite's "unlisted family" probe moves from `account_definition_ref` to
+     `rate_rule_id`, which stays unadmitted (`b03-hw1-test.patch`); so does the B03 S1 suite's S1-07 "other family" case
+     (`b03-s1-test.patch`).
+  3. Both writers adopt an approved typed request through B02 `api._adopt_request` (C/5 request, C/7 reviews): `review_id` is the final
+     APPROVE review of that request, the effect digest is the hash of the command request without `review_id`, and the adopter is the
+     requester. A spent approval is refused first (23505 `request_already_adopted`), before any domain check. Idempotency is the
+     COMMITTED receipt of the action key (no support table, so no storage-sources change); a replay re-checks authority and returns the
+     prior result.
+  4. DefineFiscalPeriod writes an OPEN period (no revision column is added to `fin.fiscal_period`); overlap 23P01, unknown entity 23503.
+  5. PublishChartOfAccounts: `revision` must equal the number of plans already published for the entity (0 first); a revision only adds
+     codes; an existing code with another kind or currency is refused (`chart_revision_changes_account`). The plan is PUBLISHED with
+     `review_id` = the registered definition; `fin.account_plan.occurrence_id` stays NULL (the receipt and audit carry the trace).
+     Direct inserts into `fin.account_plan` are refused by a producer guard.
+  6. K-1: PublishChartOfAccounts SUPPORTED; new row DefineFiscalPeriod NONMONETARY SUPPORTED; K-5 MANDATORY for both writers.
+  Open for the Lead / MC04: the exact selected contract of DefineFiscalPeriod (MC04 final §1 leaves it to the build thread to propose).

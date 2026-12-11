@@ -6,6 +6,21 @@
 > True, FK total 0/1378, gate unit tests OK. Patches below are regenerated on that base; numbers and FK totals in this note are the
 > renumbered ones (FK totals +5 from HW1 at 065).
 
+> **S1-W1 2026-12-11 (MC04 final verification §6 S1, BUILD-NOW, DEMO only; D-36):** 067 now carries the native
+> DefineFiscalPeriod and PublishChartOfAccounts writers and the CHART_OF_ACCOUNTS definition chain (family `account_definition_ref`,
+> schema `b04.chart_of_accounts.r1`). Both writers adopt an approved typed request (`api._adopt_request`) and work only under the live
+> synthetic marker; outside it they are HELD 55000 before authority. `fin.account_plan` is no longer `CHECK (false)`: a producer guard
+> admits only the definer writer. Suite: F-11 (DefineFiscalPeriod), F-12 (chart definition: C/301 intent, C/278 request and register,
+> independent reviews, replay, invalid documents, direct SQL refused), F-13 (PublishChartOfAccounts: plan + accounts, replay, next
+> revision adds only new codes, a changed account refused), F-14 (K-1 / K-5 / ACL). Red first (F-11..F-14 FAIL on the old 067), then
+> green. The chart family runs through the existing 065 typed overloads of `api.request_method_definition` /
+> `api.register_method_definition` (a delegation to private `fin` producers; no new overload, so the B02 capability pins hold). Patch changes: `governance-k3.patch` gains `may_replace` B04-S1 (api.open_evidence_intent, pol.require_native_request,
+> pol.require_native_definition, api.request_method_definition, api.register_method_definition) with HW1 -> B04-S1 handovers;
+> `b02-fixture.patch` lists the five replaced functions as changed at 067; new `b03-hw1-test.patch` moves the HW1 "unlisted family"
+> probe from `account_definition_ref` (now admitted for DEMO) to `rate_rule_id` (still unadmitted). New `b03-s1-test.patch` does the same for the B03 S1
+> suite's "other family" case (S1-07; found by the full run). S2-S5 fixture patches were
+> regenerated (line context only).
+
 State: READY_FOR_INTEGRATION as storage with every command HELD. B04 is not admitted. The Lead takes this slice only after B03 exits and a
 B04 admission gate passes, and assigns the final number.
 
@@ -46,14 +61,20 @@ with its K-3 handover.
 
 ## HELD (refused before any write)
 - PostJournal, ReverseJournal: `POSTING_NOT_ADMITTED` (Q-2 ruled, not admitted; C024, C025, C037).
-- PublishChartOfAccounts: `ACCOUNT_DEFINITION_FAMILY_NOT_ADMITTED` (Q-1(b): CHART_OF_ACCOUNTS B04 FIN successor, not admitted).
+- PublishChartOfAccounts and DefineFiscalPeriod: BUILT for DEMO (S1-W1, D-36); outside a live synthetic marker HELD
+  `CHART_OF_ACCOUNTS_SYNTHETIC_ONLY` / `FISCAL_PERIOD_SYNTHETIC_ONLY` (Operational Activation).
 - PublishFXRate: `FX_SOURCE_EVIDENCE_NOT_ADMITTED` (C/299 HELD in 058).
 - Fiscal period and account genesis outside the live synthetic marker: `*_GENESIS_NOT_ADMITTED` (Q-1(b): DefineFiscalPeriod and
-  PublishChartOfAccounts are the native producers, designed in `b04/design/Q1_FIN_GENESIS.md`, built at admission).
+  PublishChartOfAccounts are the native producers, designed in `b04/design/Q1_FIN_GENESIS.md`; built for DEMO in S1-W1, D-36;
+  their non-synthetic use waits for Operational Activation).
 
 ## Shared-file patches (not committed to the shared files)
 Apply on canonical `565850d` (B03 merged, with the B03 held work 065/066), in this order. Each is generated against the result of the one before it:
-- `governance-k3.patch` — K-3 map `"067": "B04-S1"` (D-13).
+- `governance-k3.patch` — K-3 map `"067": "B04-S1"` (D-13); S1-W1 (D-36): `may_replace` B04-S1 for the five definition-chain
+  functions and the HW1 -> B04-S1 handovers.
+- `b03-hw1-test.patch` — `tests/b03-hw1-postgres.mjs`: the unlisted-family probe uses `rate_rule_id` (D-36).
+- `b03-s1-test.patch` — `tests/b03-s1-postgres.mjs` S1-07: the "other family" case uses `rate_rule_id` (D-36). (S11 has its own
+  `b03-s1-test.patch` for D-33; apply S1's first.)
 - `b02-gates-fk-pin.patch` — restore FK total `0/684` → `0/708` (+24 at 067: 23 Master FKs and the Q-2 journal → pol.action_request FK).
 - `b02-fixture.patch` — `tests/fixtures/b02_receipt_valid.json`: checked_migrations, changed, FK total.
 - `tests-postgres.patch` — the B04 slice loop (receipt key `b04_slices_postgres`, NOT_RUN with re-entry required).

@@ -8,7 +8,7 @@ blocker and re-entry (see each handoff's NOT_RUN and HELD lists).
 | Slice | Migration | Suite | Built | Tests | HELD | Next |
 |---|---|---|---|---|---|---|
 | Step 0 | — | — | README, READINESS_CHECK, SLICE_PLAN, MC04_QUESTIONS, DECISIONS | — | Q-1..Q-4 ruled 2026-12-11 (D-25) | S1 |
-| S1 FIN ledger core | 067 (provisional) | tests/b04-s1-postgres.mjs | 6 tables (Q-2 journal shape, Q-3 dimension_ref closed), 2 synthetic publishers, 4 HELD stubs | F-01..F-08, F-10 PASS, F-09 NOT_RUN (re-entry named) | PostJournal, ReverseJournal (Q-2 routes not admitted), PublishChartOfAccounts (Q-1(b)), PublishFXRate (no FX evidence pair) | READY; handoff/S1 |
+| S1 FIN ledger core | 067 (provisional) | tests/b04-s1-postgres.mjs | 6 tables (Q-2 journal shape, Q-3 dimension_ref closed), 2 synthetic publishers, 2 native writers (DefineFiscalPeriod, PublishChartOfAccounts; DEMO, D-36), CHART_OF_ACCOUNTS definition chain, 3 HELD stubs | F-01..F-08, F-10..F-14 PASS, F-09 NOT_RUN (re-entry named) | PostJournal, ReverseJournal (posting route: next, S1-W2), PublishFXRate (no FX evidence pair yet) | READY; handoff/S1 |
 | S2 FIN period close / reopen | 068 (provisional) | tests/b04-s2-postgres.mjs | 2 tables, 2 HELD stubs | P-01..P-05 PASS, P-06 NOT_RUN (re-entry named) | ClosePeriod (reconciliation evidence), ReopenPeriod | READY; handoff/S2 |
 | S3 FIN open items | 069 (provisional) | tests/b04-s3-postgres.mjs | 2 tables, 3 HELD stubs | O-01..O-05 PASS, O-06 NOT_RUN (re-entry named) | RecognizeReceivable, AllocateOpenItem, ReverseTenderAllocation | READY; handoff/S3 |
 | S4 INV stock core | 070 (provisional) | tests/b04-s4-postgres.mjs | 7 tables, 4 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | ReserveStock (STOCK_SOURCE_NOT_ADMITTED), ReleaseReservation (STOCK_SOURCE_NOT_ADMITTED), ReverseStockMovement (STOCK_SOURCE_NOT_ADMITTED), RecordDisposition (LOT_BRANCH_HELD) | READY; handoff/S4 |
@@ -67,22 +67,35 @@ blocker and re-entry (see each handoff's NOT_RUN and HELD lists).
 - S7 reclassification (D-34): the three S7 commands left as B04_NOT_ADMITTED have no synthetic writer without an invented value, so they
   carry their exact blocker: RecordPurchaseRequest DEMAND_SOURCE_HELD, PublishRFQ PURCHASE_REQUEST_SOURCE_HELD, AuthorizePurchase
   MASTER_CONTRACT_GAP. 073 regenerated (messages and HELD comments only). S7 suite green. Full suite S7R: EXIT 0 (16m51s), inputs unchanged during the run, validate True, all 12 B04 and 10 B03 suites pass, FK 0/1379 everywhere (enforcement 0/585), function_ownership for 067-078 only ops.guard_b03_effect_insert() at 077, violations [], gate unit tests 132 OK.
+- S1-W1 (MC04 final verification 2026-12-11 §6 S1, D-36): native DefineFiscalPeriod and PublishChartOfAccounts with the
+  CHART_OF_ACCOUNTS definition chain, DEMO only. Red first (F-11..F-14 FAIL on the old 067), then green. Four full runs failed before
+  the green one, each on a check outside S1, all fixed in B04 or by a handoff patch: (1) the B02 capability suite pins the number of
+  C/278 handler functions -> no new overload, the 065 overloads delegate to private fin producers; (2) B03 S1 S1-07 and (3) B03 HW1 used
+  `account_definition_ref` as their "unadmitted family" example -> `b03-s1-test.patch` / `b03-hw1-test.patch` move it to
+  `rate_rule_id`; (4) B04 S2 P-02 writer census -> now names DefineFiscalPeriod; (5) the receipt check (B02 isolation guard: no api
+  body may match ILIKE `%synthetic_isolation_marker%`) -> two HELD texts reworded, and S1 F-14 now runs the same check. Full suite
+  S1W1E: EXIT 0 (16m10s), inputs unchanged during the run, validate True, all 12 B04 and 10 B03 suites pass, FK 0/1379 (enforcement
+  0/585), function_ownership 067 changed = api.open_evidence_intent, the two 065 C/278 overloads, pol.require_native_definition,
+  pol.require_native_request (K-3 B04-S1 with HW1 -> B04-S1 handovers); 077 = ops.guard_b03_effect_insert(); violations [], gate unit
+  tests OK. The S1-S12 patch chain was regenerated (S1 changed; S2-S5 fixture context and S11 K-3 context only) and reproduces the
+  tested shared files.
 - The shared files (governance, gates, fixture, tests/postgres.py, the B02 suite) are NOT committed on this branch. They are delivered only
   as the patches under `b04/handoff/<slice>/`, so the committed branch alone does not run the B04 suites.
 
 ## Summary (2026-12-11)
 
-- **Stopped (truly blocked), 2026-12-11.** 4 of 79 commands have synthetic writers. Every other command waits for an MC04 ruling
-  (posting route, C/299 evidence, lot branch C029, held contracts, S7 Master gaps), a later package (18, Q-4) or a REAL-ONLY item
-  (RecordVerifiedCapture R3/R4; commitment EXPIRE schedule R6). `CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11` was not on
-  Drive at any slice boundary. Report and the bundled MC04 prompt: `b04/reports/REPORT_4_BN.md`.
+- **Working (2026-12-11, MC04 final verification adopted: CR-OWNER-SYNTHETIC-COMPLETE).** 6 of 79 commands have synthetic writers
+  (S1: DefineFiscalPeriod, PublishChartOfAccounts; S11: PublishBudget, PublishCreditPolicy, ReserveHeadroom, ReleaseCommitment).
+  Next in ruling order: the posting route (S1-W2), then S2, S3, S7, S4/S5, S8-S12. REAL-ONLY R1-R7 parts and the 20 required
+  B05-B07 edges stay HELD.
 
 - All slices S1-S12 are READY (READY_FOR_INTEGRATION as storage plus HELD commands): migrations 067-078 (provisional; 065-076 before the
   sync on `565850d`), 136 tables,
-  71 HELD stubs, 4 synthetic writers (S11: PublishBudget, PublishCreditPolicy, ReserveHeadroom, ReleaseCommitment; D-30, D-33), 4 held
+  70 HELD stubs, 6 synthetic writers (S1: DefineFiscalPeriod, PublishChartOfAccounts, D-36; S11: PublishBudget, PublishCreditPolicy, ReserveHeadroom, ReleaseCommitment; D-30, D-33), 4 held
   contracts with no route (79 commands; the ruling's B04 counts). Every other command is HELD with its exact reason and re-entry.
-- Last full suite with S1-S12 (S7R, on `565850d` + S11 writers parts 1 and 2 + S7 reclassification D-34): PASS, exit 0; all 12 B04 and 10 B03 suites pass; `validate` True;
-  `function_ownership.changed` for 067-078 is only `ops.guard_b03_effect_insert()` at 077 (K-3 B04-S11, D-33); FK total 0/1379; gate unit tests OK.
+- Last full suite with S1-S12 (S1W1E, on `565850d` + S11 writers + S7 reclassification + S1-W1): PASS, exit 0; all 12 B04 and 10 B03
+  suites pass; `validate` True; `function_ownership.changed`: 067 the five K-3 B04-S1 functions, 077 `ops.guard_b03_effect_insert()`;
+  FK total 0/1379; gate unit tests OK.
 - The handoff patch chain S1 -> S12, applied in order to the shared files of `565850d`, reproduces the tested shared files exactly.
 - Nothing is admitted. Next: the Lead's one combined final MC04 verification (B03 exit + TR-01..TR-08 + B04 admission, ruling §7).
   Items for that packet: D-25, D-27, D-29 and D-33 in b04/DECISIONS.md.

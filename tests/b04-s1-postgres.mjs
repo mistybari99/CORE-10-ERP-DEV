@@ -29,37 +29,60 @@
 //         same-tenant action request is accepted by storage (the approval and digest checks belong to the HELD writer).
 //   F-09  NOT_RUN with re-entry: committed posting, G4 injected failure in a writer, replay / conflict, C024 negatives and pg_dump restore
 //         equivalence of posted facts need a journal producer (Q-2 routes, at B04 admission).
+//   F-11  DefineFiscalPeriod (MC04 final verification 2026-12-11 s6 S1, native support action, DEMO only): a typed C/5 request with
+//         requested_payload {entity_id, starts_on, ends_on}, C/7 reviews to the quorum (rev1, rev2), the requester (synthetic accountant) adopts
+//         it inside the writer: OPEN period under the marker, COMMITTED receipt, consumption, request ADOPTED, audit; replay; changed payload
+//         23505; digest mismatch, unapproved, another adopter, another action's approval, reused approval, overlap, unknown entity / review, no
+//         grant, unbound, malformed: each refused with nothing written.
+//   F-12  the CHART_OF_ACCOUNTS definition family (account_definition_ref, schema b04.chart_of_accounts.r1): C/301 native intent, C/299 pair
+//         (fixture: B03 S1-E1C/TR-A owns it), C/278 request (chart overload), independent cast_review x2, C/278 register; replay; invalid
+//         document, self-review, unapproved registration, consumed approval and the owner's direct insert refused.
+//   F-13  PublishChartOfAccounts (C/231): approved publication of a registered chart into an entity: one account_plan row and the accounts
+//         (ACTIVE, marker-bound) with COMMITTED receipt and audit; replay; next revision adds only new codes; a revision that changes an account,
+//         a stale revision, an unknown / non-chart definition, a digest mismatch and a malformed request are refused with nothing written.
+//   F-14  registry: K-1 SUPPORTED + K-5 MANDATORY rows for DefineFiscalPeriod and PublishChartOfAccounts (067); the writers and the two C/278
+//         overloads are app-executable definer functions; the document check is definer-only.
 //   F-10  Q-1(a) fixture terms (the 061 terms): marker death (provisioner role changes shape) -> both publishers refuse 55000 and the
 //         definer sees no synthetic period or account, live again -> visible again; a copied / restored database (the marker attested for
 //         another database oid, simulated in a rolled-back transaction) -> the same refusal and invisibility; a publish writes only its own
 //         fin row (no receipt, audit, occurrence or effect row); the publishers have no K-1 / K-5 row and no client EXECUTE.
 // Usage: node tests/b04-s1-postgres.mjs local <unix-socket-dir> <database>
-import {harness,uuid,one,refusal,UNBOUND,ROUTE_MEMBERS} from './lib-b04.mjs';
+import {harness,uuid,one,refusal,UNBOUND,AUTH,ROUTE_MEMBERS,DAY} from './lib-b04.mjs';
+import {createHash} from 'node:crypto';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
 
-const H=await harness('b04s1',['poster','other','nogrant']);
+const H=await harness('b04s1',['poster','other','nogrant','accountant','acct2']);
 const {admin,w,P,S,key,as,unbound,census,delta,nw,test,notRun,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0;
+// A replay re-checks authority, and the authority check logs its decision (iam.scope_decision); nothing else may change.
+const onlyDecisions=c=>Object.keys(c).every(k=>k==='iam.scope_decision');
 const TABLES=['fin.fiscal_period','fin.account_plan','fin.account','fin.fx_rate_version','fin.journal','fin.journal_line'];
-const HELD_TABLES=['fin.account_plan','fin.fx_rate_version','fin.journal','fin.journal_line'];
+const HELD_TABLES=['fin.fx_rate_version','fin.journal','fin.journal_line'];
 const R={
   post:'55000:HELD: POSTING_NOT_ADMITTED: PostJournal is the manual route only (MC04 combined ruling 2026-12-11 Q-2(ii)): posting_basis_id must be an approved pol.action_request whose effect digest binds the server-recomputed canonical lines, checked by api._enforce_native_effect, over an admitted fiscal period and chart version with independent accountant review; none is admitted; re-entry B04 admission with C024, C025 and C037 dimension applicability',
   reverse:'55000:HELD: POSTING_NOT_ADMITTED: ReverseJournal reverses only an original posted journal, exactly once, with its original dimensions, amounts and rate provenance under current approval (MC04 combined ruling 2026-12-11 Q-2), and no journal producer is admitted; re-entry B04 admission with PostJournal',
   coa:'55000:HELD: ACCOUNT_DEFINITION_FAMILY_NOT_ADMITTED: PublishChartOfAccounts publishes one approved registered CHART_OF_ACCOUNTS definition, a separate B04 FIN successor and not an E-2 family (C/301 -> C/299 -> POL review -> C/278 -> C/231, MC04 combined ruling 2026-12-11 Q-1(b)), and it is not admitted; re-entry B04 admission S1 native producers',
   fx:'55000:HELD: FX_SOURCE_EVIDENCE_NOT_ADMITTED: PublishFXRate needs an exact qualified FX evidence pair, source and version and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); no rate is fabricated (MC04 combined ruling 2026-12-11 Q-1); re-entry an admitted FX evidence pair',
-  period_unarmed:'55000:HELD: FISCAL_PERIOD_GENESIS_NOT_ADMITTED: fin.fiscal_period genesis outside a live synthetic isolation context; its native producer is the versioned support action DefineFiscalPeriod (provisional identifier, MC04 combined ruling 2026-12-11 Q-1(b)), not admitted; re-entry B04 admission S1',
-  account_unarmed:'55000:HELD: ACCOUNT_GENESIS_NOT_ADMITTED: fin.account genesis outside a live synthetic isolation context; its native producer is PublishChartOfAccounts from an approved CHART_OF_ACCOUNTS definition (MC04 combined ruling 2026-12-11 Q-1(b)), not admitted; re-entry B04 admission S1',
-  period_guard:'55000:HELD: FISCAL_PERIOD_PRODUCER_ONLY: fin.fiscal_period is produced only by the private synthetic fixture api._publish_synthetic_fiscal_period (MC04 combined ruling 2026-12-11 Q-1(a)); re-entry the native DefineFiscalPeriod support action at B04 admission (Q-1(b))',
-  account_guard:'55000:HELD: ACCOUNT_PRODUCER_ONLY: fin.account is produced only by the private synthetic fixture api._publish_synthetic_account (MC04 combined ruling 2026-12-11 Q-1(a)); re-entry the native PublishChartOfAccounts at B04 admission (Q-1(b))',
+  period_unarmed:'55000:HELD: FISCAL_PERIOD_GENESIS_NOT_ADMITTED: fin.fiscal_period genesis outside a live synthetic isolation context; its native producer DefineFiscalPeriod is DEMO-only too (MC04 final verification 2026-12-11 s6 S1, s8); a real fiscal calendar is Operational Activation (R1, R7)',
+  account_unarmed:'55000:HELD: ACCOUNT_GENESIS_NOT_ADMITTED: fin.account genesis outside a live synthetic isolation context; its native producer PublishChartOfAccounts is DEMO-only too (MC04 final verification 2026-12-11 s6 S1, s8); real accounts are Operational Activation (R1, R5)',
+  period_guard:'55000:HELD: FISCAL_PERIOD_PRODUCER_ONLY: fin.fiscal_period is produced only by the native DefineFiscalPeriod writer (api.define_fiscal_period) and the private synthetic fixture api._publish_synthetic_fiscal_period, both under the live synthetic marker (MC04 final verification 2026-12-11 s6 S1)',
+  account_guard:'55000:HELD: ACCOUNT_PRODUCER_ONLY: fin.account is produced only by the native PublishChartOfAccounts writer (api.publish_chart_of_accounts) and the private synthetic fixture api._publish_synthetic_account, both under the live synthetic marker (MC04 final verification 2026-12-11 s6 S1)',
+  plan_guard:'55000:HELD: ACCOUNT_PLAN_PRODUCER_ONLY: fin.account_plan is produced only by the native PublishChartOfAccounts writer (api.publish_chart_of_accounts; MC04 final verification 2026-12-11 s6 S1)',
+  dfp_unarmed:'55000:HELD: FISCAL_PERIOD_SYNTHETIC_ONLY: DefineFiscalPeriod writes fin.fiscal_period only under a live synthetic isolation context (DEMO, MC04 final verification 2026-12-11 s6 S1, s8 DEMO-ENV-r1); a real fiscal calendar is Operational Activation (R1, R7)',
+  coa_unarmed:'55000:HELD: CHART_OF_ACCOUNTS_SYNTHETIC_ONLY: PublishChartOfAccounts writes fin.account only under a live synthetic isolation context (DEMO, MC04 final verification 2026-12-11 s6 S1, s8 DEMO-ENV-r1); real accounts and a qualified accountant are Operational Activation (R1, R5)',
+  chart_unarmed:'55000:HELD: CHART_DEFINITION_SYNTHETIC_ONLY: the CHART_OF_ACCOUNTS family has no admitted producer outside a live synthetic isolation context (DEMO, MC04 final verification 2026-12-11 s6 S1, s8)',
 };
-const CMDS=[['post_journal','PostJournal','post'],['reverse_journal','ReverseJournal','reverse'],['publish_chart_of_accounts','PublishChartOfAccounts','coa'],
-  ['publish_fx_rate','PublishFXRate','fx']];
+const CMDS=[['post_journal','PostJournal','post'],['reverse_journal','ReverseJournal','reverse'],['publish_fx_rate','PublishFXRate','fx']];
 
 // worlds: A (posting tenant), B (another tenant); the PostJournal approval route is published and adopted at A's root BEFORE the key pin
 // (and at B's root, so that B owns a real pol.action_request for the Q-2 cross-tenant case)
-const worlds=await setup({a:[...ROUTE_MEMBERS,'poster','nogrant'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({postJournal:await H.routePolicy(o.a,'PostJournal'),postJournalB:await H.routePolicy(o.b,'PostJournal')})});
+const worlds=await setup({a:[...ROUTE_MEMBERS,'poster','nogrant','accountant','acct2'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({postJournal:await H.routePolicy(o.a,'PostJournal'),postJournalB:await H.routePolicy(o.b,'PostJournal')})});
 const A=worlds.a,B=worlds.b,POLICY=worlds.extra.postJournal.policyVersionId;
-await A.grant('poster','PostJournal');await A.grant('poster','ReverseJournal');await A.grant('poster','PublishChartOfAccounts');await A.grant('poster','PublishFXRate');
+await A.grant('poster','PostJournal');await A.grant('poster','ReverseJournal');await A.grant('poster','PublishFXRate');
+// the synthetic accountant role (MC04 final verification s6 S1): requests and adopts; rev1 / rev2 review independently (C025, C045)
+for(const a of ['DefineFiscalPeriod','PublishChartOfAccounts','OpenEvidenceIntent','RegisterRuleDefinition'])await A.grant('accountant',a);
+for(const a of ['DefineFiscalPeriod','PublishChartOfAccounts'])await A.grant('acct2',a);
+const REG={};for(const a of ['DefineFiscalPeriod','PublishChartOfAccounts'])REG[a]=await refusal(()=>as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${a}::text,'NONMONETARY'::text)`));
 const entity=async(T,{state='ACTIVE',currency='XTS'}={})=>{const E=uuid();
   await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
     VALUES (${E},${T},1,now(),now(),'Synthetic legal entity',NULL,${currency},${state},${'le-'+E.slice(0,8)},'XX',now()-interval '30 days')`;return E;};
@@ -146,6 +169,12 @@ await test('F-02',async(o,ok)=>{
     const [n]=await admin`SELECT attnotnull FROM pg_attribute WHERE attrelid=to_regclass(${'fin.'+t}) AND attname='synthetic_marker_id'`;ok(n?.attnotnull===true,t+': marker NOT NULL');
     o[t+'_triggers']=(await admin`SELECT tgname||':'||tgtype||':'||tgfoid::regproc AS t FROM pg_trigger WHERE tgrelid=to_regclass(${'fin.'+t}) AND NOT tgisinternal AND tgname LIKE 'guard_%' ORDER BY 1`).map(r=>r.t);
     ok(JSON.stringify(o[t+'_triggers'])===JSON.stringify([g]),t+': BEFORE INSERT ROW producer guard');}
+  o.account_plan_policies=(await admin`SELECT policyname||':'||cmd||':'||roles::text||':'||coalesce(qual,'')||':'||coalesce(with_check,'') AS p FROM pg_policies WHERE schemaname='fin' AND tablename='account_plan' ORDER BY 1`).map(r=>r.p);
+  ok(JSON.stringify(o.account_plan_policies)===JSON.stringify(['c10_definer_insert:INSERT:{c10_definer}::(tenant_id = aud.rls_tenant())','c10_definer_select:SELECT:{c10_definer}:(tenant_id = aud.rls_tenant()):']),'account_plan: tenant-scoped insert and select policies');
+  o.account_plan_triggers=(await admin`SELECT tgname||':'||tgtype||':'||tgfoid::regproc AS t FROM pg_trigger WHERE tgrelid='fin.account_plan'::regclass AND NOT tgisinternal AND tgname LIKE 'guard_%' ORDER BY 1`).map(r=>r.t);
+  ok(JSON.stringify(o.account_plan_triggers)===JSON.stringify(['guard_b04_account_plan_producer:7:fin.guard_b04_account_plan_insert']),'account_plan: BEFORE INSERT ROW producer guard');
+  o.account_plan_unadmitted=(await admin`SELECT count(*)::int n FROM pg_constraint WHERE conrelid='fin.account_plan'::regclass AND conname='account_plan_unadmitted'`)[0].n;
+  ok(o.account_plan_unadmitted===0,'account_plan: the physical hold is lifted (native PublishChartOfAccounts)');
   // HELD tables: no policy and no INSERT grant at all (the physical CHECK is the hold; a producer adds both with its own K-3 handover)
   for(const t of HELD_TABLES){const [x]=await admin`SELECT (SELECT count(*)::int FROM pg_policies WHERE schemaname='fin' AND tablename=${t.split('.')[1]} AND cmd<>'SELECT') AS write_policies,
       has_table_privilege('c10_definer',${t},'INSERT') AS definer_insert`;o[t]=x;ok(x.write_policies===0&&!x.definer_insert,t+': no write policy, no definer INSERT');}
@@ -156,7 +185,8 @@ await test('F-03',async(o,ok)=>{
     WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND (p.prosrc ~* '(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?fin"?\\s*\\.'
       OR EXISTS (SELECT FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.refclassid='pg_class'::regclass
         AND d.refobjid IN (SELECT c.oid FROM pg_class c JOIN pg_namespace m ON m.oid=c.relnamespace WHERE m.nspname='fin'))) ORDER BY 1`).map(r=>r.f);
-  ok(JSON.stringify(o.writers)===JSON.stringify(['api._publish_synthetic_account','api._publish_synthetic_fiscal_period']),'only the two private publishers write fin');
+  ok(JSON.stringify(o.writers)===JSON.stringify(['api._publish_synthetic_account','api._publish_synthetic_fiscal_period','api.define_fiscal_period','api.publish_chart_of_accounts']),
+    'only the two private publishers and the two native S1 writers write fin');
   o.acl=(await admin`SELECT p.proname, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader,
       EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub, p.prosecdef def, pg_get_userbyid(p.proowner) owner,
       p.proconfig::text cfg FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('_publish_synthetic_account','_publish_synthetic_fiscal_period') ORDER BY 1`);
@@ -165,7 +195,8 @@ await test('F-03',async(o,ok)=>{
   ok(o.registry===0,'no K-1 row for the private publishers');
   o.definer_outside_api=(await admin`SELECT count(*)::int n FROM pg_proc p WHERE p.pronamespace='fin'::regnamespace AND p.prosecdef`)[0].n;
   ok(o.definer_outside_api===0,'no SECURITY DEFINER function in fin (B01 restricted-runtime invariant)');
-  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE handler_migration='067'`)[0].n;ok(o.k5===0,'no K-5 row from 067');
+  o.k5=(await admin`SELECT array_agg(action_key ORDER BY action_key) a FROM sas.action_work_class WHERE handler_migration='067'`)[0].a;
+  ok(JSON.stringify(o.k5)===JSON.stringify(['DefineFiscalPeriod','PublishChartOfAccounts']),'K-5 rows from 067: exactly the two native S1 writers');
 });
 
 // ======================================================================== HELD public commands
@@ -195,6 +226,12 @@ await test('F-05',async(o,ok)=>{
   o.armed_before=Boolean(pre);ok(!pre,'the database is not armed yet');
   const a=await nw(()=>period(A.T,EA,'2026-01-01','2026-01-31'));o.period=a.out;ok(a.out===R.period_unarmed&&empty(a.changed),'period: HELD unarmed, nothing written');
   const b=await nw(()=>account(A.T,EA,'1000'));o.account=b.out;ok(b.out===R.account_unarmed&&empty(b.changed),'account: HELD unarmed, nothing written');
+  const c=await nw(()=>as('accountant',tx=>tx`SELECT * FROM api.define_fiscal_period(${S('accountant')},${A.T}::uuid,${tx.json({entity_id:EA,starts_on:'2027-01-01',ends_on:'2027-01-31',review_id:uuid()})},${key('dfp')})`));
+  o.define=c.out;ok(c.out===R.dfp_unarmed&&empty(c.changed),'DefineFiscalPeriod: HELD unarmed (DEMO only), nothing written');
+  const d=await nw(()=>as('accountant',tx=>tx`SELECT * FROM api.publish_chart_of_accounts(${S('accountant')},${A.T}::uuid,${tx.json({entity_id:EA,revision:0,account_definition_ref:uuid(),effective_from:'2027-01-01',review_id:uuid()})},${key('coa')})`));
+  o.publish=d.out;ok(d.out===R.coa_unarmed&&empty(d.changed),'PublishChartOfAccounts: HELD unarmed (DEMO only), nothing written');
+  const e=await nw(()=>as('accountant',tx=>tx`SELECT * FROM api.request_method_definition(${S('accountant')}::text,${A.T}::uuid,${A.R}::uuid,'account_definition_ref'::text,'demo-chart'::text,'demo-chart/1'::text,'b04.chart_of_accounts.r1'::text,${uuid()}::uuid,${'0'.repeat(64)}::text,${uuid()}::uuid,${new Date(Date.now()+DAY)}::timestamptz,${key('cd')}::text)`));
+  o.chart=e.out;ok(e.out===R.chart_unarmed&&empty(e.changed),'chart definition request: HELD unarmed (DEMO only), nothing written');
 });
 const MK=pre??await provisionIsolation(admin,process.argv[4]);
 let PJAN,PFEB,PEA2,PBX,ACASH,AREV,AEA2,ABX;
@@ -251,6 +288,9 @@ await test('F-07',async(o,ok)=>{
     const n=t.split('.')[1];o[t]={u,d};ok(u===`23514:${n} identity is immutable`&&d===`23514:${n} identity is immutable`,t+': update / delete refused');}
   for(const t of TABLES){const r=await refusal(()=>admin`TRUNCATE ${admin.unsafe(t)}`);o['truncate_'+t]=r;
     ok(r===`23514:${t.split('.')[1]} identity is immutable`||r==='0A000:cannot truncate a table referenced in a foreign key constraint',t+': truncate refused');}
+  const ip=await nw(()=>admin`INSERT INTO fin.account_plan (id,tenant_id,occurrence_id,version,created_at,state,entity_id,revision,account_definition_ref,effective_from,review_id)
+    VALUES (${uuid()},${A.T},NULL,1,now(),'PUBLISHED',${EA},0,${uuid()},'2027-01-01',${uuid()})`);o.plan_owner_insert=ip.out;
+  ok(ip.out===R.plan_guard&&empty(ip.changed),'account_plan: owner insert refused by the producer guard');
   // HELD tables refuse even the owner (the physical hold)
   const jx=await nw(()=>admin`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_digest)
     VALUES (${uuid()},${A.T},1,now(),now(),${EA},${PJAN},${uuid()},'FIN_JOURNAL','s1',${POLICY},'2026-01-10T10:00:00Z','SUBLEDGER',${'a'.repeat(64)})`);o.journal_owner=jx.out;
@@ -408,6 +448,216 @@ await test('F-10',async(o,ok)=>{
   o.after=(await admin`SELECT foundation.live_synthetic_marker() m`)[0].m===MK;ok(o.after,'the marker is live again after the rollback');
 });
 
+// ======================================================================== S1 native producers (MC04 final verification 2026-12-11 s6 S1)
+const sha=s=>createHash('sha256').update(s).digest('hex');
+const iso=d=>new Date(d).toISOString().replace(/\.\d+Z$/,'Z');
+const future=(ms=3_600_000)=>iso(Math.ceil((Date.now()+ms)/1000)*1000);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const until=()=>new Date(Date.now()+DAY);
+const reqAction=(who,action,payload)=>as(who,tx=>tx`SELECT * FROM api.request_action(${S(who)},${A.T}::uuid,${A.R}::uuid,${action}::text,${tx.json(payload)}::jsonb,
+  'synthetic request'::text,'{}'::uuid[],NULL::bigint,${until()}::timestamptz,${key('ra')}::text)`.then(one));
+const info=async id=>(await admin`SELECT r.version::int v, r.payload_hash::text h, s.id stage, s.stage_key sk, s.policy_version_id route
+    FROM pol.action_request r JOIN pol.approval_stage_assignment s ON (s.tenant_id,s.request_id)=(r.tenant_id,r.id) WHERE r.id=${id} ORDER BY s.stage_order LIMIT 1`)[0];
+const reviewT=async(who,id)=>{const i=await info(id);return as(who,tx=>tx`SELECT * FROM api.review_action(${S(who)},${A.T}::uuid,${id}::uuid,'APPROVE','synthetic review',
+  '{}'::uuid[],${i.v}::bigint,${i.sk},${i.h},${i.route}::uuid,${i.stage}::uuid,${key('rv')})`.then(one));};
+const approveT=async id=>{await reviewT('rev1',id);return reviewT('rev2',id);};
+const approved=async(action,payload,who='accountant')=>{const r=await reqAction(who,action,payload);const v=await approveT(r.request_id);return {request:r.request_id,review:v.review_id};};
+const define=(who,req,k=key('dfp'))=>as(who,tx=>tx`SELECT * FROM api.define_fiscal_period(${S(who)},${A.T}::uuid,${tx.json(req)},${k})`.then(one));
+const publish=(who,req,k=key('coa'))=>as(who,tx=>tx`SELECT * FROM api.publish_chart_of_accounts(${S(who)},${A.T}::uuid,${tx.json(req)},${k})`.then(one));
+const counted=async f=>{const a=await census();const r=await f();return {r,changed:delta(a,await census())};};
+
+await test('F-11',async(o,ok)=>{
+  o.registered=REG;ok(REG.DefineFiscalPeriod==='OK'&&REG.PublishChartOfAccounts==='OK','both actions registered NONMONETARY at the tenant root');
+  const pl={entity_id:EA2,starts_on:'2027-03-01',ends_on:'2027-03-31'};
+  const ap=await approved('DefineFiscalPeriod',pl);const k=key('dfp');
+  const x=await counted(()=>define('accountant',{...pl,review_id:ap.review},k));o.first=x.r;o.changed=x.changed;
+  ok(x.r.state==='OPEN'&&x.r.replayed===false&&x.r.request_id===ap.request,'OPEN period written, not a replay');
+  ok(x.changed['fin.fiscal_period']===1&&x.changed['ops.command_receipt']===1&&x.changed['pol.review_intent_consumption']===1&&x.changed['aud.audit_record']===2,
+    'one period, one receipt, one consumption, two audit rows (adoption, period)');
+  const [p]=await admin`SELECT entity_id,starts_on::text s,ends_on::text e,state,synthetic_marker_id m FROM fin.fiscal_period WHERE id=${x.r.fiscal_period_id}`;o.period=p;
+  ok(p&&p.entity_id===EA2&&p.s==='2027-03-01'&&p.e==='2027-03-31'&&p.state==='OPEN'&&p.m===MK,'period row: entity, dates, OPEN, live marker');
+  const [rc]=await admin`SELECT action_key,state,request_ref,effect_refs FROM ops.command_receipt WHERE id=${x.r.command_receipt_id}`;o.receipt=rc;
+  ok(rc&&rc.action_key==='DefineFiscalPeriod'&&rc.state==='COMMITTED'&&rc.request_ref===ap.request&&JSON.stringify(rc.effect_refs)===JSON.stringify([x.r.fiscal_period_id]),'COMMITTED receipt bound to the request and the period');
+  o.request_state=(await admin`SELECT state FROM pol.action_request WHERE id=${ap.request}`)[0].state;ok(o.request_state==='ADOPTED','request ADOPTED');
+  const [au]=await admin`SELECT count(*)::int n FROM aud.audit_record WHERE subject_table='fin.fiscal_period' AND subject_id=${x.r.fiscal_period_id} AND action_key='DefineFiscalPeriod'`;ok(au.n===1,'audit row for the period');
+  const y=await counted(()=>define('accountant',{...pl,review_id:ap.review},k));o.replay=y.r;o.replay_changed=y.changed;
+  ok(y.r.fiscal_period_id===x.r.fiscal_period_id&&y.r.replayed===true&&onlyDecisions(y.changed),'same key: replay, nothing written');
+  const z=await nw(()=>define('accountant',{...pl,ends_on:'2027-03-30',review_id:ap.review},k));o.changed_payload=z.out;
+  ok(z.out==='23505:idempotency_key_reused_with_different_payload'&&empty(z.changed),'same key, changed payload: 23505');
+  const reuse=await nw(()=>define('accountant',{...pl,review_id:ap.review}));o.reused_approval=reuse.out;
+  ok(reuse.out==='23505:request_already_adopted'&&empty(reuse.changed),'an adopted approval is never used again');
+  // digest mismatch: the writer's period differs from the approved one
+  const a2=await approved('DefineFiscalPeriod',{entity_id:EA2,starts_on:'2027-04-01',ends_on:'2027-04-30'});
+  const dm=await nw(()=>define('accountant',{entity_id:EA2,starts_on:'2027-04-01',ends_on:'2027-04-29',review_id:a2.review}));o.digest_mismatch=dm.out;
+  ok(dm.out==='23514:adopt_effect_digest_mismatch'&&empty(dm.changed),'not the approved payload: 23514, nothing written');
+  const other=await nw(()=>define('acct2',{entity_id:EA2,starts_on:'2027-04-01',ends_on:'2027-04-30',review_id:a2.review}));o.other_adopter=other.out;
+  ok(other.out==='42501:adopter_not_requester'&&empty(other.changed),'another accountant cannot adopt the request');
+  const ng=await nw(()=>define('nogrant',{entity_id:EA2,starts_on:'2027-04-01',ends_on:'2027-04-30',review_id:a2.review}));o.no_grant=ng.out;
+  ok(ng.out===AUTH&&empty(ng.changed),'no DefineFiscalPeriod grant: 42501');
+  // one review only (quorum 2): not approved
+  const half=await reqAction('accountant','DefineFiscalPeriod',{entity_id:EA2,starts_on:'2027-05-01',ends_on:'2027-05-31'});const hv=await reviewT('rev1',half.request_id);
+  const na=await nw(()=>define('accountant',{entity_id:EA2,starts_on:'2027-05-01',ends_on:'2027-05-31',review_id:hv.review_id}));o.not_approved=na.out;
+  ok(na.out==='23514:request_not_approved'&&empty(na.changed),'incomplete quorum: 23514');
+  // another action's approval
+  const pc=await approved('PublishChartOfAccounts',{entity_id:EA2,starts_on:'2027-06-01',ends_on:'2027-06-30'});
+  const am=await nw(()=>define('accountant',{entity_id:EA2,starts_on:'2027-06-01',ends_on:'2027-06-30',review_id:pc.review}));o.action_mismatch=am.out;
+  ok(am.out==='42501:adopt_action_mismatch'&&empty(am.changed),'an approval of another action is refused');
+  // overlap and unknown entity
+  const ov=await approved('DefineFiscalPeriod',{entity_id:EA2,starts_on:'2027-03-15',ends_on:'2027-04-15'});
+  const ovx=await nw(()=>define('accountant',{entity_id:EA2,starts_on:'2027-03-15',ends_on:'2027-04-15',review_id:ov.review}));o.overlap=ovx.out;
+  ok(ovx.out==='23P01:fiscal_period_overlap'&&empty(ovx.changed),'overlap: 23P01');
+  const E0=uuid();const ue=await approved('DefineFiscalPeriod',{entity_id:E0,starts_on:'2027-03-01',ends_on:'2027-03-31'});
+  const uex=await nw(()=>define('accountant',{entity_id:E0,starts_on:'2027-03-01',ends_on:'2027-03-31',review_id:ue.review}));o.entity_unknown=uex.out;
+  ok(uex.out==='23503:fiscal_period_entity_unknown'&&empty(uex.changed),'unknown entity: 23503');
+  const ur=await nw(()=>define('accountant',{...pl,review_id:uuid()}));o.unknown_review=ur.out;ok(ur.out===AUTH&&empty(ur.changed),'unknown review: 42501');
+  for(const [n,req] of [['inverted',{entity_id:EA2,starts_on:'2027-09-30',ends_on:'2027-09-01',review_id:ap.review}],['extra_key',{...pl,review_id:ap.review,revision:'1'}],
+      ['bad_date',{entity_id:EA2,starts_on:'2027-02-30',ends_on:'2027-03-01',review_id:ap.review}],['missing',{entity_id:EA2,starts_on:'2027-03-01',review_id:ap.review}]]){
+    const r=await nw(()=>define('accountant',req));o['invalid_'+n]=r.out;ok(r.out==='23514:define_fiscal_period_request_invalid'&&empty(r.changed),'malformed ('+n+'): 23514');}
+  const ub=await nw(()=>unbound(tx=>tx`SELECT * FROM api.define_fiscal_period(${S('accountant')},${A.T}::uuid,${tx.json({...pl,review_id:ap.review})},${key('dfp')})`));
+  o.unbound=ub.out;ok(ub.out===UNBOUND&&empty(ub.changed),'unbound: 42501');
+});
+
+// the chart documents: a base chart and a second one that changes account 1100 (its currency)
+const CHART_A={schema_version:'b04.chart_of_accounts.r1',chart_key:'demo-chart',scope_id:A.R,accounts:[
+  {account_code:'1000',account_kind:'ASSET',currency:null,parent_code:null},{account_code:'1100',account_kind:'ASSET',currency:'XTS',parent_code:'1000'},
+  {account_code:'2000',account_kind:'LIABILITY',currency:null,parent_code:null},{account_code:'4000',account_kind:'INCOME',currency:null,parent_code:null}]};
+const CHART_B={...CHART_A,chart_key:'demo-chart-b',accounts:[...CHART_A.accounts.map(a=>a.account_code==='1100'?{...a,currency:'XTT'}:a)]};
+const CHART_C={...CHART_A,chart_key:'demo-chart-c',accounts:[...CHART_A.accounts,{account_code:'5000',account_kind:'EXPENSE',currency:null,parent_code:null}]};
+// C/299 is K-1 HELD (058; recovery owned by B03 S1-E1C/TR-A): the evidence pair is a synthetic fixture written by the database owner (as HW1)
+async function seedPair(intent,body){
+  const b=Buffer.from(body),h=sha(b),at=new Date(Math.ceil((Date.now()+1)/1000)*1000);
+  await sleep(Math.max(0,at.getTime()-Date.now()+20));
+  const artifact=uuid(),prov=uuid(),ref=`${A.T}/${artifact}`;
+  await admin.begin(async tx=>{
+    const occ=uuid(),rcp=uuid();
+    const p={scope_id:A.R,kind:'RULE_DEFINITION_DOCUMENT',subject_kind:'RULE_DEFINITION_INTENT',subject_id:intent,quarantined_object_ref:ref,expected_content_hash:h,captured_at:iso(at),source_description:'Synthetic B04 chart of accounts'};
+    const [{ph}]=await tx`SELECT ops.flat_evidence_hash(${tx.json(p)}::jsonb) AS ph`;
+    await tx`INSERT INTO ops.occurrence(id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
+      VALUES(${occ},${A.T},1,${at},${at},'evidence-test',${rcp},${ph},${P.maker},${new Date(at.getTime()-7200000)},${new Date(at.getTime()-3600000)},'CAPTURED')`;
+    await tx`INSERT INTO ops.command_receipt(id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,contract_version,correlation_id,result_projection,effect_refs,aggregate_versions)
+      VALUES(${rcp},${A.T},1,${at},${at},${occ},'RegisterEvidenceArtifact',${rcp},${ph},'RECORDED',${P.maker},${A.R},'0.24r-evidence-pair-design',${uuid()},${tx.json({artifact_id:artifact,content_hash:h,status:'QUARANTINED'})},'[]','{}')`;
+    await tx`INSERT INTO ops.evidence_artifact(id,tenant_id,version,created_at,updated_at,object_ref,content_hash,media_type,captured_at,state,object_bytes)
+      VALUES(${artifact},${A.T},1,${at},${at},${ref},${h},'application/json',${at},'QUARANTINED',${b})`;
+    await tx`INSERT INTO ops.artifact_provenance(id,tenant_id,artifact_id,scope_id,producer_receipt_id,kind,subject_kind,subject_ref,content_hash,verification_state,source_payload)
+      VALUES(${prov},${A.T},${artifact},${A.R},${rcp},'RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT',${intent},${h},'QUARANTINED',${tx.json(p)})`;
+    await tx`INSERT INTO ops.artifact_typed_subject(id,tenant_id,provenance_id,rule_definition_intent_id) VALUES(${uuid()},${A.T},${prov},${intent})`;
+  });
+  return {artifact,hash:h};
+}
+const chartEvidence=async(doc,version)=>{const body=JSON.stringify(doc),h=sha(Buffer.from(body));
+  const it=await as('accountant',tx=>tx`SELECT * FROM api.open_evidence_intent(${S('accountant')},${A.T}::uuid,${tx.json({scope_id:A.R,intent_kind:'RULE_DEFINITION',
+    intent_key:'chart-'+uuid().slice(0,8),target_key:'account_definition_ref',version_key:version,target_digest:h,expires_at:future()})}::jsonb,${key('intent')})`.then(one));
+  const pr=await seedPair(it.intent_id,body);return {intent:it.intent_id,artifact:pr.artifact,hash:h};};
+const reqDef=(who,dk,vk,ev,k=key('cdr'),u=until())=>as(who,tx=>tx`SELECT * FROM api.request_method_definition(${S(who)}::text,${A.T}::uuid,${A.R}::uuid,'account_definition_ref'::text,
+  ${dk}::text,${vk}::text,'b04.chart_of_accounts.r1'::text,${ev.artifact}::uuid,${ev.hash}::text,${ev.intent}::uuid,${u}::timestamptz,${k}::text)`.then(one));
+const castR=(who,id)=>as(who,tx=>tx`SELECT * FROM api.cast_review(${S(who)},${A.T}::uuid,${id}::uuid,'APPROVE','synthetic chart review')`.then(one));
+const regDef=(who,approval,k=key('cdg'),from=new Date())=>as(who,tx=>tx`SELECT * FROM api.register_method_definition(${S(who)}::text,${A.T}::uuid,${A.R}::uuid,
+  'account_definition_ref'::text,${approval}::uuid,${from}::timestamptz,NULL::timestamptz,${k}::text)`.then(one));
+const chartDefinition=async(doc)=>{const vk=doc.chart_key+'/1';const ev=await chartEvidence(doc,vk);const rq=await reqDef('accountant',doc.chart_key,vk,ev);
+  await castR('rev1',rq.request_id);const d=await castR('rev2',rq.request_id);return (await regDef('accountant',d.decision_id)).definition_id;};
+let DEF_A,DEF_B,DEF_C;
+
+// OpenEvidenceIntent is OPTIONAL work: the chart evidence needs NORMAL resource mode (the synthetic marker already exists).
+await H.normalMode();
+await test('F-12',async(o,ok)=>{
+  const vk='demo-chart/1';const ev=await chartEvidence(CHART_A,vk);o.intent=Boolean(ev.intent);ok(o.intent,'C/301 opens a RULE_DEFINITION intent for the chart family (DEMO)');
+  const k=key('cdr'),u=until();const x=await counted(()=>reqDef('accountant','demo-chart',vk,ev,k,u));o.request=x.r;
+  ok(x.r.replayed===false&&x.r.required_reviewers===2&&x.changed['pol.action_request']===1,'C/278 chart request opened, quorum 2 from the policy');
+  const [rq]=await admin`SELECT action_key,payload FROM pol.action_request WHERE id=${x.r.request_id}`;o.payload=rq.payload;
+  ok(rq.action_key==='RegisterRuleDefinition'&&rq.payload.family_key==='account_definition_ref'&&rq.payload.schema_version==='b04.chart_of_accounts.r1'&&rq.payload.definition_hash===ev.hash,
+    'request payload: chart family, pinned schema, server-derived definition hash');
+  const y=await counted(()=>reqDef('accountant','demo-chart',vk,ev,k,u));ok(y.r.request_id===x.r.request_id&&y.r.replayed===true&&onlyDecisions(y.changed),'request replay');
+  const self=await refusal(()=>castR('accountant',x.r.request_id));o.self_review=self;ok(self.startsWith('42501:')||self.startsWith('23514:'),'the requester cannot review its own chart');
+  const d1=await castR('rev1',x.r.request_id);
+  const early=await nw(()=>regDef('accountant',d1.decision_id));o.unapproved=early.out;ok(early.out==='23514:review_request_unknown'&&empty(early.changed),'registration before the quorum: 23514');
+  const d2=await castR('rev2',x.r.request_id);
+  const bad=await nw(()=>regDef('rev1',d2.decision_id));o.reviewer_registers=bad.out;ok(bad.out.startsWith('42501:')&&empty(bad.changed),'only the requester registers');
+  const kg=key('cdg'),gf=new Date();const g=await counted(()=>regDef('accountant',d2.decision_id,kg,gf));o.register=g.r;DEF_A=g.r.definition_id;
+  ok(g.r.state==='REGISTERED'&&g.r.replayed===false&&g.changed['pol.registered_definition']===1,'chart definition registered');
+  const [rd]=await admin`SELECT family_key,schema_version,version_key,approval_id,definition_hash FROM pol.registered_definition WHERE id=${DEF_A}`;o.definition=rd;
+  ok(rd.family_key==='account_definition_ref'&&rd.schema_version==='b04.chart_of_accounts.r1'&&rd.version_key===vk&&rd.approval_id===d2.decision_id&&rd.definition_hash===ev.hash,'definition row: family, schema, version, approval, hash');
+  const gr=await counted(()=>regDef('accountant',d2.decision_id,kg,gf));ok(gr.r.definition_id===DEF_A&&gr.r.replayed===true&&onlyDecisions(gr.changed),'register replay');
+  const again=await nw(()=>regDef('accountant',d2.decision_id));o.consumed=again.out;ok(again.out==='23505:approval_already_consumed'&&empty(again.changed),'a consumed approval is refused');
+  // an invalid document is refused at the request
+  const dup={...CHART_A,chart_key:'demo-dup',accounts:[...CHART_A.accounts,{account_code:'1000',account_kind:'ASSET',currency:null,parent_code:null}]};
+  const ed=await chartEvidence(dup,'demo-dup/1');const dx=await nw(()=>reqDef('accountant','demo-dup','demo-dup/1',ed));o.duplicate=dx.out;
+  ok(dx.out==='23514:chart_definition_invalid: duplicate_code:1000'&&empty(dx.changed),'duplicate account code: 23514');
+  const cyc={...CHART_A,chart_key:'demo-cyc',accounts:[{account_code:'1000',account_kind:'ASSET',currency:null,parent_code:'1100'},{account_code:'1100',account_kind:'ASSET',currency:null,parent_code:'1000'}]};
+  const ec=await chartEvidence(cyc,'demo-cyc/1');const cx=await nw(()=>reqDef('accountant','demo-cyc','demo-cyc/1',ec));o.cycle=cx.out;
+  ok(cx.out==='23514:chart_definition_invalid: parent_unknown:1000'&&empty(cx.changed),'a parent cycle (forward parent) is refused');
+  const km=await nw(()=>reqDef('accountant','other-key','other-key/1',ev));o.key_mismatch=km.out;ok(km.out==='23514:chart_definition_evidence_mismatch'&&empty(km.changed),'intent of another version: 23514');
+  // the owner's direct insert never passes the native-writer guard
+  const own=await nw(()=>admin`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from)
+    VALUES (${uuid()},${A.T},'account_definition_ref','demo-chart/9',${A.R},'b04.chart_of_accounts.r1',${ev.artifact},${ev.hash},${d2.decision_id},now())`);o.owner_insert=own.out;
+  ok(own.out==='42501:chart_definition_requires_the_native_writer'&&empty(own.changed),'direct SQL path refused');
+  DEF_B=await chartDefinition(CHART_B);DEF_C=await chartDefinition(CHART_C);ok(Boolean(DEF_B&&DEF_C),'two more chart definitions registered');
+});
+
+await test('F-13',async(o,ok)=>{
+  const EC=await entity(A.T);
+  const pub={entity_id:EC,revision:0,account_definition_ref:DEF_A,effective_from:'2027-01-01'};
+  const ap=await approved('PublishChartOfAccounts',pub);const k=key('coa');
+  const x=await counted(()=>publish('accountant',{...pub,review_id:ap.review},k));o.first=x.r;o.changed=x.changed;
+  ok(x.r.replayed===false&&x.changed['fin.account_plan']===1&&x.changed['fin.account']===4&&x.changed['ops.command_receipt']===1&&x.changed['pol.review_intent_consumption']===1,
+    'one plan, four accounts, one receipt, one consumption');
+  const [pl]=await admin`SELECT state,entity_id,revision::int rv,account_definition_ref d,effective_from::text ef,review_id FROM fin.account_plan WHERE id=${x.r.account_plan_id}`;o.plan=pl;
+  ok(pl&&pl.state==='PUBLISHED'&&pl.entity_id===EC&&pl.rv===0&&pl.d===DEF_A&&pl.ef==='2027-01-01'&&pl.review_id===ap.review,'plan row: entity, revision 0, definition, review');
+  o.accounts=(await admin`SELECT account_code||':'||account_kind||':'||coalesce(currency,'-')||':'||state||':'||(synthetic_marker_id=${MK}) a FROM fin.account WHERE entity_id=${EC} ORDER BY 1`).map(r=>r.a);
+  ok(JSON.stringify(o.accounts)===JSON.stringify(['1000:ASSET:-:ACTIVE:true','1100:ASSET:XTS:ACTIVE:true','2000:LIABILITY:-:ACTIVE:true','4000:INCOME:-:ACTIVE:true']),'accounts of the chart, ACTIVE, marker-bound');
+  const [rc]=await admin`SELECT action_key,state,request_ref,jsonb_array_length(effect_refs)::int n FROM ops.command_receipt WHERE id=${x.r.command_receipt_id}`;o.receipt=rc;
+  ok(rc.action_key==='PublishChartOfAccounts'&&rc.state==='COMMITTED'&&rc.request_ref===ap.request&&rc.n===5,'COMMITTED receipt: the plan and the four accounts');
+  const y=await counted(()=>publish('accountant',{...pub,review_id:ap.review},k));ok(y.r.account_plan_id===x.r.account_plan_id&&y.r.replayed===true&&onlyDecisions(y.changed),'replay');
+  // revision 1 of another chart that only adds account 5000
+  const p1={entity_id:EC,revision:1,account_definition_ref:DEF_C,effective_from:'2027-02-01'};const a1=await approved('PublishChartOfAccounts',p1);
+  const r1=await counted(()=>publish('accountant',{...p1,review_id:a1.review}));o.revision1=r1.changed;
+  ok(r1.changed['fin.account_plan']===1&&r1.changed['fin.account']===1,'next revision: one plan, only the new account');
+  // refusals, each writing nothing
+  const p2={entity_id:EC,revision:2,account_definition_ref:DEF_B,effective_from:'2027-03-01'};const a2=await approved('PublishChartOfAccounts',p2);
+  const ch=await nw(()=>publish('accountant',{...p2,review_id:a2.review}));o.changes_account=ch.out;
+  ok(ch.out==='23514:chart_revision_changes_account: 1100'&&empty(ch.changed),'a revision never changes an existing account');
+  const p3={entity_id:EC,revision:0,account_definition_ref:DEF_A,effective_from:'2027-03-01'};const a3=await approved('PublishChartOfAccounts',p3);
+  const st=await nw(()=>publish('accountant',{...p3,review_id:a3.review}));o.stale=st.out;ok(st.out==='23514:chart_revision_not_next'&&empty(st.changed),'stale revision: 23514');
+  const dm=await nw(()=>publish('accountant',{...p3,revision:2,review_id:a3.review}));o.digest_mismatch=dm.out;
+  ok(dm.out==='23514:adopt_effect_digest_mismatch'&&empty(dm.changed),'not the approved publication: 23514');
+  const [appr]=await admin`SELECT id FROM pol.registered_definition WHERE tenant_id=${A.T} AND family_key='APPROVAL' LIMIT 1`;
+  const p4={entity_id:EC,revision:2,account_definition_ref:appr.id,effective_from:'2027-03-01'};const a4=await approved('PublishChartOfAccounts',p4);
+  const nc=await nw(()=>publish('accountant',{...p4,review_id:a4.review}));o.not_a_chart=nc.out;ok(nc.out==='23514:account_definition_not_a_chart'&&empty(nc.changed),'a non-chart definition: 23514');
+  const p5={entity_id:EC,revision:2,account_definition_ref:uuid(),effective_from:'2027-03-01'};const a5=await approved('PublishChartOfAccounts',p5);
+  const ud=await nw(()=>publish('accountant',{...p5,review_id:a5.review}));o.unknown_definition=ud.out;ok(ud.out==='23503:account_definition_unknown'&&empty(ud.changed),'unknown definition: 23503');
+  const other=await nw(()=>publish('acct2',{...p5,review_id:a5.review}));o.other_adopter=other.out;ok(other.out.startsWith('42501:')||other.out.startsWith('23503:'),'another accountant: refused');
+  for(const [n,req] of [['string_revision',{...pub,revision:'0',review_id:ap.review}],['extra_key',{...pub,review_id:ap.review,lines:[]}],['bad_date',{...pub,effective_from:'2027-13-01',review_id:ap.review}]]){
+    const r=await nw(()=>publish('accountant',req));o['invalid_'+n]=r.out;ok(r.out==='23514:publish_chart_of_accounts_request_invalid'&&empty(r.changed),'malformed ('+n+'): 23514');}
+  const ub=await nw(()=>unbound(tx=>tx`SELECT * FROM api.publish_chart_of_accounts(${S('accountant')},${A.T}::uuid,${tx.json({...pub,review_id:ap.review})},${key('coa')})`));
+  o.unbound=ub.out;ok(ub.out===UNBOUND&&empty(ub.changed),'unbound: 42501');
+});
+
+await test('F-14',async(o,ok)=>{
+  o.k1=(await admin`SELECT action_key||':'||subject_kind||':'||handler||':'||handler_migration||':'||state AS r FROM iam.grantable_action WHERE action_key IN ('DefineFiscalPeriod','PublishChartOfAccounts') ORDER BY 1`).map(r=>r.r);
+  ok(JSON.stringify(o.k1)===JSON.stringify(['DefineFiscalPeriod:NONMONETARY:define_fiscal_period:067:SUPPORTED','PublishChartOfAccounts:NONMONETARY:publish_chart_of_accounts:067:SUPPORTED']),'K-1 rows SUPPORTED at 067');
+  o.k5=(await admin`SELECT action_key||':'||work_class||':'||handlers::text AS r FROM sas.action_work_class WHERE action_key IN ('DefineFiscalPeriod','PublishChartOfAccounts') ORDER BY 1`).map(r=>r.r);
+  ok(JSON.stringify(o.k5)===JSON.stringify(['DefineFiscalPeriod:MANDATORY:{define_fiscal_period}','PublishChartOfAccounts:MANDATORY:{publish_chart_of_accounts}']),'K-5 rows MANDATORY');
+  o.acl=(await admin`SELECT p.oid::regprocedure::text f, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, p.prosecdef def, pg_get_userbyid(p.proowner) owner,
+      EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub FROM pg_proc p
+    WHERE p.oid IN ('api.define_fiscal_period(text,uuid,jsonb,text)'::regprocedure,'api.publish_chart_of_accounts(text,uuid,jsonb,text)'::regprocedure,
+      'api.request_method_definition(text,uuid,uuid,text,text,text,text,uuid,text,uuid,timestamptz,text)'::regprocedure,
+      'api.register_method_definition(text,uuid,uuid,text,uuid,timestamptz,timestamptz,text)'::regprocedure) ORDER BY 1`);
+  ok(o.acl.length===4&&o.acl.every(x=>x.app&&x.def&&x.owner==='c10_definer'&&!x.pub),'writers and the 065 typed overloads: app-executable definer functions, no PUBLIC');
+  // no further overload of the two K-5 RegisterRuleDefinition handler names (the B02 capability suite pins their count)
+  o.handlers=(await admin`SELECT p.proname, count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api'
+    AND p.proname IN ('request_method_definition','register_method_definition') GROUP BY 1 ORDER BY 1`).map(r=>r.proname+':'+r.n);
+  ok(JSON.stringify(o.handlers)===JSON.stringify(['register_method_definition:2','request_method_definition:2']),'no new overload of the C/278 handlers');
+  o.helpers=(await admin`SELECT p.oid::regprocedure::text f, p.prosecdef def, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app,
+      has_function_privilege('c10_definer',p.oid,'EXECUTE') definer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='fin' AND p.proname IN ('_request_chart_definition','_register_chart_definition') ORDER BY 1`);
+  ok(o.helpers.length===2&&o.helpers.every(x=>!x.def&&!x.app&&x.definer),'the private chart producers: invoker, definer-only');
+  o.check=(await admin`SELECT has_function_privilege('c10_app_writer','fin.chart_definition_violation(jsonb)','EXECUTE') app,
+    has_function_privilege('c10_definer','fin.chart_definition_violation(jsonb)','EXECUTE') def`)[0];
+  ok(!o.check.app&&o.check.def,'the chart document check: definer-only');
+  // the B02 isolation guard pins: no api function body matches ILIKE '%synthetic_isolation_marker%' (the '_' wildcards match spaces too)
+  o.marker_text=(await admin`SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='api' AND p.prosrc ILIKE '%synthetic_isolation_marker%'`)[0].n;
+  ok(o.marker_text===0,'no api function names the marker table (B02 isolation guard)');
+});
 notRun('F-09','PostJournal and ReverseJournal are HELD (Q-2 routes ruled 2026-12-11, not admitted): no journal producer exists, so no posted fact can be committed. A committed balanced posting, G4 injected failure inside a writer, same-key replay, changed-payload conflict, wrong tenant, no grant at the writer, the C024 negatives (understated / overstated amount, wrong currency, forged / foreign / reused approval) and pg_dump restore equivalence of posted journals (C006) are proven with the first journal producer.',
   ['B04 admission: the Q-2 journal routes (private api._post_native_journal for subledger writers; manual PostJournal bound to an approved pol.action_request) over a native fiscal period and chart version (Q-1(b))','first owning journal writer (SLICE_PLAN S3 RecognizeReceivable or S7 invoice posting) with its K-3 handover opening FIN_JOURNAL on 058']);
 

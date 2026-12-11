@@ -14,8 +14,8 @@
     "066_b03_tracking_prerequisites.sql": [
      "pol.typed_definition_admission(p_family text)"
     ],
--   "067_b04_fin_ledger_core.sql": []
-+   "067_b04_fin_ledger_core.sql": [],
+-   "067_b04_fin_ledger_core.sql": ["api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)", "api.register_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_family_key text, p_approval_id uuid, p_effective_from timestamp with time zone, p_effective_to timestamp with time zone, p_idempotency_key text)", "api.request_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_family_key text, p_definition_key text, p_version_key text, p_schema_version text, p_definition_artifact_id uuid, p_definition_hash text, p_evidence_intent_id uuid, p_review_until timestamp with time zone, p_idempotency_key text)", "pol.require_native_definition()", "pol.require_native_request()"]
++   "067_b04_fin_ledger_core.sql": ["api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)", "api.register_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_family_key text, p_approval_id uuid, p_effective_from timestamp with time zone, p_effective_to timestamp with time zone, p_idempotency_key text)", "api.request_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_family_key text, p_definition_key text, p_version_key text, p_schema_version text, p_definition_artifact_id uuid, p_definition_hash text, p_evidence_intent_id uuid, p_review_until timestamp with time zone, p_idempotency_key text)", "pol.require_native_definition()", "pol.require_native_request()"],
 +   "068_b04_fin_period_close.sql": []
    }
   },

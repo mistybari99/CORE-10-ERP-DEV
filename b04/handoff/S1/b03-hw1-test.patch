@@ -1,0 +1,20 @@
+--- a/tests/b03-hw1-postgres.mjs
++++ b/tests/b03-hw1-postgres.mjs
+@@ -256,7 +256,7 @@
+     if(DUE[f])ok(r.out.includes(DUE[f]),`${tag} ${f}: names its due consumer ${DUE[f]}`);
+   }
+   ok(o.formula_ref.open.includes('formula_version_ref'),'formula_ref is not the tracking formula_version_ref (combined ruling s5.3)');
+-  const u=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:tag+'-acct',target_key:'account_definition_ref',version_key:'x/1',target_digest:sha('a'),expires_at:future()},key(tag)));
++  const u=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:tag+'-rate',target_key:'rate_rule_id',version_key:'x/1',target_digest:sha('a'),expires_at:future()},key(tag)));
+   o.unlisted=u.out;ok(HELD_KEY(u.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&u.out.includes('known here')&&empty(u.changed),`${tag}: an unlisted family is unknown`);
+   o.registered=(await admin`SELECT count(*)::int n FROM pol.registered_definition WHERE family_key=ANY(${[...FAMILIES,'formula_ref']})`)[0].n;
+   return o;
+@@ -304,7 +304,7 @@
+     o[f]={out:r.out,changed:r.changed};ok(r.out==='OK'&&r.changed['ops.evidence_intent']===1&&r.changed['ops.command_receipt']===1,`${f}: C/301 opens the intent`);}
+   const [c]=await admin`SELECT count(*)::int n FROM ops.command_receipt WHERE tenant_id=${A.T} AND action_key='OpenEvidenceIntent' AND (effect_refs<>'[]' OR committed_at IS NOT NULL)`;
+   ok(c.n===0,'no committed or effect-bearing receipt');
+-  for(const t of ['formula_ref','account_definition_ref']){const r=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:'held-'+t,target_key:t,version_key:'x/1',target_digest:sha(t),expires_at:future()},key('held')));
++  for(const t of ['formula_ref','rate_rule_id']){const r=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:'held-'+t,target_key:t,version_key:'x/1',target_digest:sha(t),expires_at:future()},key('held')));
+     o[t]=r.out;ok(HELD_KEY(r.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&empty(r.changed),`${t}: still held`);}
+   ok(o.formula_ref.includes('FORMULA_REF_SCHEMA_ABSENT'),'formula_ref names its blocker');
+ });
