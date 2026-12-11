@@ -4435,6 +4435,31 @@ def _b03_slices(entry, gate):
 SPEC['b03_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b03_slices}
 
 
+# UI catch-up screens (Owner message 2026-12-11 21:30 item 2; MC04 final ruling 2026-12-11 section 7): receipt key ui_slices of tests/postgres.py,
+# fail-closed. Each UI suite (ui/tests, from the ui/workspace handoffs) runs on its own database migrated through the whole chain; the exact
+# key set is ui_<suite> for the integrated suites, and each case map is pinned exactly from the measured run (every case PASS: a dropped,
+# unlisted, failed or downgraded case fails). B02-A: migration 067 (UI-01) with ui-b02a-postgres.mjs and ui_b02a_browser.py.
+UI_CASES = {"b02a_postgres": {"UA-01": "PASS", "UA-02": "PASS", "UA-03": "PASS", "UA-04": "PASS"},
+            "b02a_browser": {"UB-01": "PASS", "UB-02": "PASS", "UB-03": "PASS", "UB-04": "PASS", "UB-05": "PASS"}}
+
+
+def _ui_slices(entry, gate):
+    if not isinstance(entry, dict):
+        raise ValueError(gate + ': section must be an object')
+    expected = {'ui_' + k for k in UI_CASES}
+    if set(entry) != expected:
+        raise ValueError(f'{gate}: key set differs; missing {sorted(expected - set(entry))} unexpected {sorted(set(entry) - expected)}')
+    for k, pinned in UI_CASES.items():
+        cases = entry['ui_' + k]
+        if not isinstance(cases, dict) or any(v != 'PASS' for v in cases.values()):
+            raise ValueError(f'{gate}.ui_{k}: every case must be PASS, got {cases!r}')
+        if cases != pinned:
+            raise ValueError(f'{gate}.ui_{k} differs from the pinned case map: {sorted(set(cases.items()) ^ set(pinned.items()))}')
+
+
+SPEC['ui_slices'] = {'pass': [], 'other': {}, 'whole': _ui_slices}
+
+
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
 # Record and check only: governance/B02.json must keep every Lane C correction row and FE link in its package group, and the
 # stored register snapshot must equal the pinned digest of the Lane C register as read from Drive. Empty list, lost ID or a

@@ -1,4 +1,5 @@
--- UI-01 (PROVISIONAL, UNNUMBERED: the Lead assigns the migration number at integration). CORE 10 UI thread, slice B02-A.
+-- UI-01, migration 067 (number assigned by the Lead, CLAUDE-B02-LEAD-01, at integration from the ui/workspace handoff B02-A, cc81afd / 92b7be8;
+-- Owner message 2026-12-11 21:30 item 2: integrate the catch-up screens before the B04 slices). CORE 10 UI thread, slice B02-A. Read-only.
 -- Read-only functions for the workspace screens: workspace status, the caller's OWN authority, and the staff/authority list.
 -- Rules kept from the B02 readers (037, 047): every reader is SECURITY DEFINER owned by c10_definer, requires the 040 per-transaction
 -- provider-signed subject binding, runs under READ COMMITTED, writes nothing, re-proves the caller's current membership or grant for the

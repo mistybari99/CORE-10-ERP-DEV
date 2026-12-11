@@ -1685,7 +1685,8 @@
     "063_b03_paper_capture_dedup_offline.sql",
     "064_b03_opening_import_crosswalk.sql",
     "065_b03_e2_family_delta.sql",
-    "066_b03_tracking_prerequisites.sql"
+    "066_b03_tracking_prerequisites.sql",
+    "067_ui_b02a_workspace_authority_reads.sql"
   ],
   "violations": [],
   "changed": {
@@ -1757,7 +1758,8 @@
    ],
    "066_b03_tracking_prerequisites.sql": [
     "pol.typed_definition_admission(p_family text)"
-   ]
+   ],
+   "067_ui_b02a_workspace_authority_reads.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -9657,6 +9659,21 @@
     "rpt.projection_cursor": 0
    },
    "committed_receipts_slots_bindings_consumption": "0/0/0/0"
+  }
+ },
+ "ui_slices": {
+  "ui_b02a_browser": {
+   "UB-01": "PASS",
+   "UB-02": "PASS",
+   "UB-03": "PASS",
+   "UB-04": "PASS",
+   "UB-05": "PASS"
+  },
+  "ui_b02a_postgres": {
+   "UA-01": "PASS",
+   "UA-02": "PASS",
+   "UA-03": "PASS",
+   "UA-04": "PASS"
   }
  }
 }

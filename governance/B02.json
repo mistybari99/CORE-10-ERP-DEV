@@ -3904,7 +3904,8 @@
         "063": "S4",
         "064": "S5",
         "065": "HW1",
-        "066": "HW2"
+        "066": "HW2",
+        "067": "UI-B02-A"
       },
       "handover": {
         "pol.require_native_request": [
