@@ -11,6 +11,8 @@ package_gate.exit.scoped_proofs carries every required proof and that the proofs
 and that open_exit_blockers marks a scoped proof DELIVERED only when the proof is present, while the exit-head CI and the combined MC04
 verification stay OPEN and package_exit / exit_receipt stay unset. Records only; admits nothing. Stdlib only.
 """
+import ast
+import builtins
 import hashlib
 import json
 import re
@@ -49,8 +51,8 @@ def head_file(path, binary=False):
 
 def forward_input_problems(lines):
     """The git diff --name-status lines (EXIT_COMMIT..HEAD, recorded-run inputs) that are not forward-only: allowed are an added migration
-    NNN_name.sql numbered above FORWARD_FROM and a modified tests/postgres.py (whose B03 blocks postgres_b03_problems then checks); every
-    other change (an applied migration, a B03 suite, tests/lib-b03.mjs, a rename, type change or delete, a malformed line) is returned."""
+    NNN_name.sql numbered above FORWARD_FROM and a modified tests/postgres.py (which postgres_b03_problems then checks); every other change
+    (an applied migration, a B03 suite, tests/lib-b03.mjs, a harness module, a rename, type change or delete, a malformed line) is returned."""
     bad = []
     for line in lines:
         if not line:
@@ -69,42 +71,195 @@ def forward_input_problems(lines):
     return bad
 
 
-RUN_INPUTS = ('migrations', 'tests/postgres.py', 'tests/lib-b03.mjs')
+# The test-side modules the B03 suites and tests/lib-b03.mjs import (b03_import_closure at EXIT_COMMIT): frozen with the recorded run. The
+# product sources under src/ they import evolve with later packages and are re-proven by the B03 suites of each head's CI full suite.
+B03_HARNESS = ('tests/b02-synthetic-harness.mjs', 'tests/lib-pg-fixtures.mjs', 'tests/lib-settings-flow.mjs', 'tests/lib-synthetic-root.mjs')
+RUN_INPUTS = ('migrations', 'tests/postgres.py', 'tests/lib-b03.mjs', *B03_HARNESS)
+# What statements added in the forward slot of tests/postgres.py may reach outside themselves (PR #61 review round 2 MUST-R2-1).
+SLOT_ATTRIBUTES = frozenset({'subprocess.run', 'json.loads', 'json.dumps', 'os.environ', 'os.devnull', 'sys.executable'})
+SLOT_FORBIDDEN_NAMES = frozenset({'exec', 'eval', 'compile', 'globals', 'locals', 'vars', 'getattr', 'setattr', 'delattr', 'open',
+                                  'breakpoint', 'input'})
+SLOT_FORBIDDEN_NODES = ('Return', 'Yield', 'YieldFrom', 'Await', 'Global', 'Nonlocal', 'Import', 'ImportFrom', 'Delete', 'ClassDef',
+                        'AsyncFunctionDef', 'AsyncFor', 'AsyncWith')
 
 
-def postgres_b03_blocks(text):
-    """The B03 parts of tests/postgres.py that hold the recorded proofs: the B03 suite loop, the EG-05 restore block and restricted_restore."""
-    lines = text.splitlines()
+def scope_bindings(nodes):
+    """The names the nodes bind in their own scope: not inside a nested function, lambda, class body or comprehension (whose walrus
+    targets, decorators and defaults do bind or run here)."""
+    out = set()
 
-    def at(pred):
-        hits = [i for i, l in enumerate(lines) if pred(l.strip())]
-        assert len(hits) == 1, hits
-        return hits[0]
-    loop, eg05 = at(lambda l: l.startswith('# B03 exit suite')), at(lambda l: l.startswith('# EG-05 (MC04 ruling'))
-    end = at(lambda l: l == "b03_slices['b03_exit_restore'] = b03_exit_restore")
-    rr = at(lambda l: l.startswith('def restricted_restore('))
-    indent = len(lines[rr]) - len(lines[rr].lstrip())
-    j = rr + 1
-    while j < len(lines) and (not lines[j].strip() or len(lines[j]) - len(lines[j].lstrip()) > indent):
-        j += 1
-    while not lines[j - 1].strip():
-        j -= 1
-    return {'B03 suite loop': lines[loop:eg05], 'EG-05 restore block': lines[eg05:end + 1], 'restricted_restore': lines[rr:j]}
+    def visit(n):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.add(n.name)
+            args = getattr(n, 'args', None)
+            for d in [*n.decorator_list, *getattr(n, 'bases', []), *(args.defaults if args else []), *(args.kw_defaults if args else [])]:
+                if d is not None:
+                    visit(d)
+            return
+        if isinstance(n, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            out.update(w.target.id for w in ast.walk(n) if isinstance(w, ast.NamedExpr))
+            return
+        if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            out.add(n.id)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            out.update((a.asname or a.name).split('.')[0] for a in n.names)
+        elif isinstance(n, (ast.Global, ast.Nonlocal)):
+            out.update(n.names)
+        elif isinstance(n, ast.ExceptHandler) and n.name:
+            out.add(n.name)
+        elif type(n).__name__ in ('MatchAs', 'MatchStar') and getattr(n, 'name', None):
+            out.add(n.name)
+        elif type(n).__name__ == 'MatchMapping' and getattr(n, 'rest', None):
+            out.add(n.rest)
+        for c in ast.iter_child_nodes(n):
+            visit(c)
+    for n in nodes:
+        visit(n)
+    return out
+
+
+def _path_get(tree, path):
+    node = tree
+    for field, i in path:
+        node = getattr(node, field)
+        if i is not None:
+            node = node[i]
+    return node
+
+
+def b03_slot(tree):
+    """(path to the statement list of run_suite holding the B03 code, index of the forward slot, run_suite node, the B03 statements):
+    the B03 statements run from `b03_slices = {}` through `b03_slices['b03_exit_restore'] = b03_exit_restore`; the slot follows the
+    B03 suite loop (the EG-05 block starts there at the accepted exit commit)."""
+    run_suite = [i for i, n in enumerate(tree.body) if isinstance(n, ast.FunctionDef) and n.name == 'run_suite']
+    assert len(run_suite) == 1, run_suite
+    found = []
+
+    def walk(node, path):
+        for field, value in ast.iter_fields(node):
+            if isinstance(value, list):
+                for i, st in enumerate(value):
+                    if (isinstance(st, ast.Assign) and isinstance(st.value, ast.Dict) and not st.value.keys
+                            and [getattr(t, 'id', None) for t in st.targets] == ['b03_slices']):
+                        found.append((path + ((field, None),), i))
+                    if isinstance(st, ast.AST):
+                        walk(st, path + ((field, i),))
+    rs = tree.body[run_suite[0]]
+    walk(rs, (('body', run_suite[0]),))
+    assert len(found) == 1, found
+    path, first = found[0]
+    stmts = _path_get(tree, path)
+    loop = first + 1
+    assert isinstance(stmts[loop], ast.For) and [getattr(e, 'id', None) for e in getattr(stmts[loop].target, 'elts', [])] == ['b03_slice', 'b03_suite']
+    last = [i for i, st in enumerate(stmts) if isinstance(st, ast.Assign) and ast.unparse(st) == "b03_slices['b03_exit_restore'] = b03_exit_restore"]
+    assert len(last) == 1 and last[0] > loop, last
+    return path, loop + 1, rs, stmts[first:last[0] + 1]
+
+
+def census_widened(exit_sql, head_sql):
+    """head_sql is exit_sql with schema names appended to its IN (...) lists and nothing else changed."""
+    lst = r"IN \(([^()]*)\)"
+    if re.sub(lst, 'IN ()', exit_sql) != re.sub(lst, 'IN ()', head_sql):
+        return False
+    pairs = list(zip(re.findall(lst, exit_sql), re.findall(lst, head_sql)))
+    return all(h.startswith(e) and re.fullmatch(r"(,'[a-z_][a-z0-9_]*')*", h[len(e):]) for e, h in pairs)
+
+
+def _receipt_return(tree):
+    return [n for n in ast.walk(tree) if isinstance(n, ast.Return) and isinstance(n.value, ast.Call) and getattr(n.value.func, 'id', None) == 'dict'
+            and any(k.arg == 'b03_slices_postgres' for k in n.value.keywords)]
+
+
+def _census(tree):
+    return [n for n in ast.walk(tree) if isinstance(n, ast.Assign) and [getattr(t, 'id', None) for t in n.targets] == ['owner_census']]
+
+
+def slot_problems(nodes, protected, owned):
+    """What added code reaches that it may not: a binding of a module or run_suite name, a B03 name, a forbidden statement, reflection,
+    dynamic execution, open or a dunder name, or an outside object other than through SLOT_ATTRIBUTES (mutation through a method, a
+    subscript store or a builtin's method counts)."""
+    local = {n.id for x in nodes for n in ast.walk(x) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} - protected
+    found = {'rebinds %s' % name for name in scope_bindings(nodes) & protected}
+    for x in nodes:
+        for n in ast.walk(x):
+            kind = type(n).__name__
+            if kind in SLOT_FORBIDDEN_NODES:
+                found.add('uses %s' % kind)
+            elif isinstance(n, ast.comprehension):
+                found.update('rebinds %s in a comprehension' % t.id for t in ast.walk(n.target) if isinstance(t, ast.Name) and t.id in protected)
+            elif isinstance(n, ast.arg) and n.arg in protected:
+                found.add('rebinds %s as a parameter' % n.arg)
+            elif isinstance(n, ast.Name):
+                if n.id.startswith('__') or n.id in SLOT_FORBIDDEN_NAMES:
+                    found.add('uses %s' % n.id)
+                elif n.id in owned:
+                    found.add('reaches the B03 name %s' % n.id)
+            elif isinstance(n, (ast.Attribute, ast.Subscript)):
+                if isinstance(n, ast.Attribute) and n.attr.startswith('__'):
+                    found.add('uses .%s' % n.attr)
+                root, chain, pure = n, [], True
+                while isinstance(root, (ast.Attribute, ast.Subscript)):
+                    if isinstance(root, ast.Attribute):
+                        chain.insert(0, root.attr)
+                    else:
+                        pure = pure and root is n
+                    root = root.value
+                if not isinstance(root, ast.Name) or root.id in local:
+                    continue
+                dotted = '.'.join([root.id, *chain])
+                store = isinstance(n.ctx, (ast.Store, ast.Del))
+                # a load through an allowed attribute path, or a subscript load of a name or of an allowed path, reads only
+                if not store and pure and (dotted in SLOT_ATTRIBUTES or (isinstance(n, ast.Subscript) and not chain)):
+                    continue
+                found.add(('writes ' if store else 'reaches ') + dotted)
+    return sorted(found)
 
 
 def postgres_b03_problems(head):
-    """After the exit tests/postgres.py may grow (forward suites inserted between blocks), but each B03 block of the accepted exit commit
-    appears at head exactly once, byte-equal and contiguous (no line removed, changed or inserted inside it), and the receipt still carries
-    b03_slices_postgres. The strict receipt gate checks only the shape and literals those blocks write (PR #61 review round 1 MUST-1)."""
-    text = git('show', head + ':tests/postgres.py')
-    hay = text.splitlines()
-    bad = []
-    for name, block in postgres_b03_blocks(git('show', EXIT_COMMIT + ':tests/postgres.py')).items():
-        n = len(block)
-        if sum(hay[i:i + n] == block for i in range(len(hay) - n + 1)) != 1:
-            bad.append('tests/postgres.py: the %s of the accepted exit commit is not present once, unchanged and contiguous' % name)
-    if not any(l.lstrip().startswith('return dict(') and 'b03_slices_postgres=b03_slices,' in l for l in hay):
-        bad.append('tests/postgres.py: the receipt no longer returns b03_slices_postgres=b03_slices')
+    """tests/postgres.py at head against the accepted exit commit, by syntax tree (comments and layout are free): equal except for statements
+    added in the forward slot (after the B03 suite loop, before the EG-05 block), keyword arguments added to the receipt's return dict(...)
+    and schema names appended to the owner census lists; the added code passes slot_problems (PR #61 review round 2 MUST-R2-1). What the
+    added code does at run time (for example to a database) is left to each head's CI full suite, which reruns the B03 suites."""
+    exit_tree = ast.parse(git('show', EXIT_COMMIT + ':tests/postgres.py'))
+    try:
+        tree = ast.parse(git('show', head + ':tests/postgres.py'))
+    except SyntaxError as e:
+        return ['tests/postgres.py: does not parse (%s)' % e]
+    path, slot, exit_rs, b03 = b03_slot(exit_tree)
+    exit_stmts = _path_get(exit_tree, path)
+    try:
+        stmts = _path_get(tree, path)
+        assert isinstance(stmts, list) and len(stmts) >= len(exit_stmts)
+    except (AttributeError, IndexError, TypeError, AssertionError):
+        return ['tests/postgres.py: the statements holding the B03 code are no longer where the accepted exit commit has them']
+    bad, added_kw = [], []
+    end = len(stmts) - (len(exit_stmts) - slot)
+    added = stmts[slot:end]
+    del stmts[slot:end]
+    exit_ret, ret = _receipt_return(exit_tree), _receipt_return(tree)
+    assert len(exit_ret) == 1
+    if len(ret) == 1:
+        want, keep = [ast.dump(k) for k in exit_ret[0].value.keywords], []
+        for k in ret[0].value.keywords:
+            if len(keep) < len(want) and ast.dump(k) == want[len(keep)]:
+                keep.append(k)
+            else:
+                added_kw.append(k)
+        if len(keep) == len(want):
+            ret[0].value.keywords = keep
+        if any(k.arg is None for k in added_kw):
+            bad.append('tests/postgres.py: a receipt keyword added by ** expansion')
+    exit_census, census = _census(exit_tree), _census(tree)
+    if (len(exit_census) == len(census) == 1 and isinstance(census[0].value, ast.Constant) and isinstance(census[0].value.value, str)
+            and census_widened(exit_census[0].value.value, census[0].value.value)):
+        census[0].value.value = exit_census[0].value.value
+    if ast.dump(tree) != ast.dump(exit_tree):
+        bad.append('tests/postgres.py: changed outside the forward slot (only statements after the B03 suite loop and before the EG-05 '
+                   'block, receipt keywords and owner census schemas may be added)')
+    # a builtin bound anywhere in run_suite becomes local to all of it, so the B03 code after the slot would call the new binding
+    protected = scope_bindings(exit_tree.body) | scope_bindings(exit_rs.body) | {a.arg for a in exit_rs.args.args} | set(dir(builtins))
+    owned = scope_bindings(b03) | {'restricted_restore', 'owner_census'}
+    bad += ['tests/postgres.py: the forward slot %s' % f for f in slot_problems(added + [k.value for k in added_kw], protected, owned)]
     return bad
 
 
@@ -514,7 +669,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         harness = {h['file']: h['sha256'] for h in man['harness']}
         self.assertEqual(sorted(harness), ['tests/lib-b03.mjs', 'tests/postgres.py'])
         for f, h in harness.items():
-            # tests/postgres.py may evolve after the exit (test 21): its manifest hash is the file at the accepted exit commit
+            # tests/postgres.py may evolve after the exit (test_25): its manifest hash is the file at the accepted exit commit
             ref = EXIT_COMMIT if f == 'tests/postgres.py' else 'HEAD'
             self.assertEqual(h, hashlib.sha256(git('show', ref + ':' + f, binary=True)).hexdigest(), f + ' changed since the manifest')
         self.assertNotIn('independent checks', man['method'])
@@ -527,7 +682,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         if 'b02_gates' in man['method']:
             self.assertIn('b03_slices_postgres', b02_gates.SPEC, 'the manifest cites a b02_gates check that is not registered')
         self.assertIn('b03_slices_postgres', man['method'])
-        # the run is named by its commit; its inputs equal the accepted exit commit and HEAD is forward-only after it (test 23)
+        # the run is named by its commit; its inputs equal the accepted exit commit and HEAD is forward-only after it (test_25)
         run_commit = man['run']['commit']
         self.assertRegex(run_commit, r'^[0-9a-f]{7,40}$')
         self.assertIn(run_commit, man['run']['label'])
@@ -709,6 +864,7 @@ for b04_slice, b04_suite in (('s1', 'tests/b04-s1-postgres.mjs'),):
             'exec in the slot': slot("exec('psql = None')"),
             'dunder in the slot': slot('ui_b = __builtins__'),
             'shared list mutated through a builtin': slot("list.append(docker, '--fake')"),
+            'builtin rebound in the slot (local to run_suite, so EG-05 calls it)': slot('zip = lambda *a: iter(())'),
             'comprehension rebinding a shared name': slot("[docker.append('x') for docker in [docker]]"),
             'B03 result read in the slot': slot('ui_b03 = b03_slices'),
             'B03 result overwritten after the EG-05 block': pg.replace(eg05_end, eg05_end + "        b03_slices['b03_exit_restore'] = {}\n", 1),
