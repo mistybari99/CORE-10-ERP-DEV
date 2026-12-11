@@ -41,24 +41,29 @@ def head_file(path, binary=False):
 
 B04_BLOCK_START = '        # B04 slices ('
 B04_BLOCK_END = '        # EG-05 ('
+# sha256 of the B04 slice loop of tests/postgres.py, from its start marker up to (not including) its end marker. Every B04 slice change
+# that edits the loop updates this pin in the same commit, so any edit inside the block is explicit and reviewed (review of 067, SHOULD-1).
+B04_BLOCK_SHA256 = '038081756ac5857c3fdd127691825daa948387f869175e686c824b2c4a475858'
 
 
 def b03_harness_view(text):
     """tests/postgres.py as the recorded B03 run saw it: the B04 slice loop (added after the B03 exit run, from 067) and its receipt key are
-    removed. Fail-closed: the block must start and end at its fixed markers and every line in it must be a comment or name b04, so a
-    change hidden inside it is still a change of the B03 harness."""
+    removed. Fail-closed: the block must start and end at its fixed markers, equal the pinned digest and never name b03, and the receipt key
+    must appear exactly once, inside the return dict, so a change hidden inside the block is still a change of the B03 harness."""
     if B04_BLOCK_START not in text:
         return text
     i = text.index(B04_BLOCK_START)
     j = text.index(B04_BLOCK_END, i)
-    block = text[i:j].splitlines()
-    bad = [l for l in block if not (l.strip().startswith('#') or 'b04' in l)]
-    if bad:
-        raise AssertionError('the B04 block of tests/postgres.py holds a line that is not B04: %r' % bad[:3])
+    block = text[i:j]
+    if 'b03' in block:
+        raise AssertionError('the B04 block of tests/postgres.py names b03')
+    if hashlib.sha256(block.encode('utf-8')).hexdigest() != B04_BLOCK_SHA256:
+        raise AssertionError('the B04 block of tests/postgres.py differs from its pinned digest')
     out = text[:i] + text[j:]
-    if out.count('b04_slices_postgres=b04_slices, ') != 1:
-        raise AssertionError('the b04_slices_postgres receipt key must appear exactly once')
-    return out.replace('b04_slices_postgres=b04_slices, ', '')
+    token = 'b04_slices_postgres=b04_slices, '
+    if out.count(token) != 1 or out.count('return dict(') != 1 or out.index(token) < out.index('return dict('):
+        raise AssertionError('the b04_slices_postgres receipt key must appear exactly once, inside the return dict')
+    return out.replace(token, '')
 
 
 def run_migrations(commit):
@@ -425,6 +430,8 @@ class B03ExitScopedProofs(unittest.TestCase):
         self.assertEqual(len(ran), man['run']['migrations'])
         later = [n for n in run_migrations('HEAD') if n not in ran]
         self.assertTrue(all(n.split('/')[1][:3] > ran[-1].split('/')[1][:3] for n in later), 'a migration was added inside the recorded run')
+        k3 = json.loads(head_file('governance/B02.json'))['thread_contracts']['K-3']['migrations']
+        self.assertTrue(all(str(k3.get(n.split('/')[1][:3], '')).startswith('B04-') for n in later), 'a later migration is not a K-3 B04 slice')
         diff = subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, 'HEAD', '--', *ran,
                                'tests/lib-b03.mjs', *SUITES], capture_output=True)
         self.assertEqual(diff.returncode, 0, 'an input of the recorded run differs at HEAD')
@@ -571,7 +578,30 @@ class B03HarnessViewAfterB04(unittest.TestCase):
     WITH = ("a\n        # B04 slices (y)\n        b04_slices = {}\n        for b04_slice in ():\n"
             "        # EG-05 (x)\nreturn dict(b03_slices_postgres=b03_slices, b04_slices_postgres=b04_slices, grant=1)\n")
 
+    def setUp(self):
+        global B04_BLOCK_SHA256
+        self._pin = B04_BLOCK_SHA256
+        i = self.WITH.index(B04_BLOCK_START); j = self.WITH.index(B04_BLOCK_END, i)
+        B04_BLOCK_SHA256 = hashlib.sha256(self.WITH[i:j].encode('utf-8')).hexdigest()
+
+    def tearDown(self):
+        global B04_BLOCK_SHA256
+        B04_BLOCK_SHA256 = self._pin
+
     def test_b04_block_removed(self): self.assertEqual(b03_harness_view(self.WITH), self.BASE)
+    def test_marker_comment_bypass_refused(self):
+        with self.assertRaises(AssertionError):
+            b03_harness_view(self.WITH.replace('        b04_slices = {}\n', '        b04_slices = {}\n        psql("DELETE FROM ops.dedup_case")  # b04\n'))
+    def test_b03_name_in_block_refused(self):
+        with self.assertRaises(AssertionError):
+            b03_harness_view(self.WITH.replace('        b04_slices = {}\n', '        b04_slices = {}; b03_slices.clear()\n'))
+    def test_receipt_key_outside_return_refused(self):
+        w = self.WITH.replace('b04_slices_postgres=b04_slices, ', '').replace('a\n', 'a\nx(b04_slices_postgres=b04_slices, )\n', 1)
+        with self.assertRaises(AssertionError):
+            b03_harness_view(w)
+    def test_live_pin_matches_head(self):
+        pg = head_file('tests/postgres.py'); i = pg.index(B04_BLOCK_START); j = pg.index(B04_BLOCK_END, i)
+        self.assertEqual(hashlib.sha256(pg[i:j].encode('utf-8')).hexdigest(), self._pin)
     def test_no_block_unchanged(self): self.assertEqual(b03_harness_view(self.BASE), self.BASE)
     def test_change_outside_block_seen(self):
         self.assertNotEqual(b03_harness_view(self.WITH.replace('grant=1', 'grant=2')), self.BASE)
