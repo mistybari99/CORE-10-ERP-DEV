@@ -49,11 +49,16 @@ const askRequest=(action:string,fn:string,pick:(i:In)=>Record<string,unknown>)=>
     ${[] as string[]}::uuid[],NULL::bigint,${i.valid_until as string}::timestamptz,${k})`);
   return {request_id:r.request_id,action_key:action,state:r.state,required_reviewers:r.required_reviewers,audit_seq:r.audit_seq,replayed:r.replayed};});
 // ReviewAction (052): the row's request exactly as read; no evidence ids; the writer compares version, stage, payload hash and route again.
-const review=(decision:'APPROVE'|'REJECT')=>async({q,s,t,i,k}:Ctx)=>{
+const review=(decision:'APPROVE'|'REJECT'|'RETURN'|'ACKNOWLEDGE')=>async({q,s,t,i,k}:Ctx)=>{
   const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.review_action(${s},${t}::uuid,${i.request_id as string}::uuid,${decision},${i.reason as string},
     ${[] as string[]}::uuid[],${i.expected_request_version as number}::bigint,${i.review_stage_key as string},${i.request_payload_hash as string},
     ${i.route_version_id as string}::uuid,${i.stage_assignment_id as string}::uuid,${k})`);
   return {review_id:r.review_id,decision,request_status:r.request_status,stage_state:r.stage_state,replayed:r.replayed};};
+
+const transition=(to:'WITHDRAW'|'EXPIRE')=>async({q,s,t,i,k}:Ctx)=>{
+  const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.transition_request(${s},${t}::uuid,${i.request_id as string}::uuid,${to},${i.reason as string},
+    ${i.expected_version as number}::bigint,${k})`);
+  return {request_id:r.subject_ref,transition:to,state:r.state,version:r.version,transition_id:r.transition_id,audit_seq:r.audit_seq,replayed:r.replayed};};
 
 const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   status:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_workspace_status(${s},${t}::uuid,${sc}::uuid)`}),
@@ -81,6 +86,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   roles:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_reviewer_roles(${s},${t}::uuid,${sc}::uuid)`}),
   devices:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_devices(${s},${t}::uuid,${sc}::uuid)`}),
   work_context:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_work_context(${s},${t}::uuid,${sc}::uuid)`}),
+  my_requests:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_my_requests(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
   hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
@@ -175,6 +181,12 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   revoke_authority:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.revoke_authority(${s},${t}::uuid,${i.grant_id as string}::uuid,${i.reason as string},${k})`),
   review_approve:review('APPROVE'),
   review_reject:review('REJECT'),
+  review_return:review('RETURN'),
+  review_acknowledge:review('ACKNOWLEDGE'),
+  // TransitionRequest (052): WITHDRAW by the requester, EXPIRE once the review window has passed. The request's version is the one the
+  // UI-14 read showed (compare-and-set: 40001 stale_expected_version).
+  withdraw_request:transition('WITHDRAW'),
+  expire_request:transition('EXPIRE'),
   // B04 S11 (077, PROVISIONAL). Budget: the entity's base currency is the writer's only accepted currency, so the basis fills it.
   request_budget_approval:askApproval('PublishBudget',i=>({entity_id:i.entity_id,period_id:i.period_id,purpose_key:i.purpose_key,approved_amount:i.approved_amount})),
   publish_budget:writer('publish_budget','PublishBudget',i=>({entity_id:i.entity_id,period_id:i.period_id,purpose_key:i.purpose_key,approved_amount:i.approved_amount}),

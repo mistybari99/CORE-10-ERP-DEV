@@ -90,10 +90,26 @@ export const SCREENS = Object.freeze([
   // B02 catch-up: the review queue (UI-08) and the merged ReviewAction writer (052). The row fills the request exactly as read.
   { id: 'reviews', group: 'B02', read: 'reviews', authority: ['ReviewAction'],
     list: { title: (r, step) => `${step(r.action_key)}${r.amount ? ' · ' + r.amount + ' ' + (r.currency ?? '') : ''}`, fields: ['state', 'approvals', 'required', 'stage_key', 'valid_until', 'created_at'],
-      rowActions: ['review_approve', 'review_reject'].map(op => ({ op, fill: r => ({ request_id: r.id, expected_request_version: Number(r.request_version), review_stage_key: r.stage_key,
+      // B02-I: RETURN (back to the requester) and ACKNOWLEDGE (seen; never counts) next to approve and reject (052 ReviewAction)
+      rowActions: ['review_approve', 'review_reject', 'review_return', 'review_acknowledge'].map(op => ({ op, fill: r => ({ request_id: r.id, expected_request_version: Number(r.request_version), review_stage_key: r.stage_key,
         request_payload_hash: r.request_payload_hash, route_version_id: r.route_version_id, stage_assignment_id: r.stage_assignment_id }),
-        fields: op === 'review_reject' ? [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] : [{ name: 'reason', type: 'text' }] })) },
+        fields: op === 'review_reject' || op === 'review_return' ? [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] : [{ name: 'reason', type: 'text' }] })) },
     actions: [] },
+  // B02 catch-up, slice B02-I: my requests (UI-14) and TransitionRequest (052). The requester withdraws their own open request; once a
+  // review window has passed, a TransitionRequest holder marks the request expired. The row fills the request and its version exactly as
+  // read; the person types only the reason. Returning a request is a reviewer's step (Reviews); an approval is used inside its own step.
+  { id: 'requests', group: 'B02', read: 'my_requests', authority: ['TransitionRequest'],
+    list: { rows: r => r.kind === 'MINE', title: (r, step) => `${step(r.action_key)}${r.amount ? ' · ' + r.amount + ' ' + (r.currency ?? '') : ''}`,
+      fields: ['state', 'approvals', 'required', 'valid_until', 'window_passed', 'decision_reason', 'created_at'],
+      rowActions: [
+        { op: 'withdraw_request', when: r => r.can_withdraw === true, fill: r => ({ request_id: r.id, expected_version: Number(r.version) }),
+          fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] },
+        { op: 'expire_request', when: r => r.can_withdraw === true && r.window_passed === true, fill: r => ({ request_id: r.id, expected_version: Number(r.version) }),
+          fields: [{ name: 'reason', type: 'text' }] }] },
+    extraLists: [{ heading: 'ws.lapsedRequests', rows: r => r.kind === 'LAPSED', title_of: (r, step) => `${step(r.action_key)}${r.amount ? ' · ' + r.amount + ' ' + (r.currency ?? '') : ''}`,
+      fields: ['state', 'valid_until', 'created_at'],
+      rowActions: [{ op: 'expire_request', fill: r => ({ request_id: r.id, expected_version: Number(r.version) }), fields: [{ name: 'reason', type: 'text' }] }] }],
+    actions: [{ op: 'return_request' }, { op: 'adopt_request' }] },
   // B02 catch-up, slice B02-F: reviewer roles (051 R-09; read UI-10). A role key is registered once; it is given to a current member and
   // taken back with a reason. The row fills the assignment's version exactly as read (0 for someone who never had the role).
   { id: 'roles', group: 'B02', read: 'roles', authority: ['RegisterRoleKey', 'AssignRoleKey'],

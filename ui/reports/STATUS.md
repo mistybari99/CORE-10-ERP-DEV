@@ -1,5 +1,49 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## HANDOVER (2026-12-12, Owner handover to MC04 / Codex; the UI thread is paused)
+
+**Done and pushed (READY_FOR_INTEGRATION, tested):** UI-00, B02-A..H catch-up, B03-A/B, UI-F1 handoff, B04-S11 budgets (PROVISIONAL),
+B04-S1 books (PROVISIONAL), B04 held screens (PROVISIONAL). Last tested commit **`9533e00`**: on canonical every UI suite 87/87 PASS (b04
+suites skipped there), `npm test` 129/129, typecheck, coverage 164/164 (gap 63), `tools/scan.py` no leaks, build OK; on a never-pushed
+local merge with `b04/workspace` `af3476a`: U4-01..07, UB1-01..08, UB4-01..05 PASS.
+
+**WIP (the commit after `9533e00`, NOT TESTED as a whole): slice B02-I "My requests" (052 TransitionRequest + ReviewAction RETURN /
+ACKNOWLEDGE).** In it:
+- `ui/migrations/UI-14_my_requests_reads.sql` (new read `api.ui_my_requests`, unnumbered; the Lead numbers it).
+- Route ops `my_requests`, `withdraw_request`, `expire_request`, `review_return`, `review_acknowledge`; held `return_request`
+  (REVIEWER_RETURNS_REQUEST) and `adopt_request` (ADOPTED_BY_ITS_OWN_STEP); adapter entries; screen `requests` and the two new review
+  decisions in `web/workspace.js`.
+- `ui/tests/ui-b02i-postgres.mjs` UQ-01..04: was red first (all FAIL), now **PASS** (database + route only).
+- **Not done yet:** the three-language words (add a "B02-I" block to `ui/tools/workspace_locales_b02e.py`: `ws.screen.requests`,
+  `ws.intro.requests`, `ws.lapsedRequests`, ops withdraw_request / expire_request / return_request / adopt_request / review_return /
+  review_acknowledge, fields window_passed / decision_reason / transition / transition_id, values RETURNED / RETURN / ACKNOWLEDGE /
+  WITHDRAW / EXPIRE, holds REVIEWER_RETURNS_REQUEST / ADOPTED_BY_ITS_OWN_STEP, reasons request_transition_invalid /
+  request_transition_not_allowed / request_not_expired / request_withdrawn / request_expired; avoid the BN terms the release check
+  rejects), then `python3 ui/tools/workspace_locales.py`; a unit test UI-C20 in `tests/ui-workspace-client.test.mjs`; a browser suite
+  `ui/tests/ui_b02i_browser.py` (three languages, phone widths, screenshots `{lang}-65-my-requests`); the live demo
+  (`ui/tests/ui-live-server.mjs`); `node ui/tools/coverage.mjs`; handoff `ui/handoff/B02-I` with the cumulative `tests/postgres.py` patch
+  (add `ui-b02i-postgres` / `ui_b02i_browser` suites); then the full run. Until then `npm test` may fail UI-C01/UI-C13 (missing words,
+  coverage out of date).
+
+**Exact next step:** finish B02-I as listed above, then the next catch-up from MC04 §7 (remaining functions in `ui/reports/COVERAGE.json
+→ registry_gap`: 055 resolve_effective_configuration read, 058/059 evidence UI-B03-1, 050 hierarchy preflight/locale policy, 053
+capability/method definitions, 054 revalidate_device, 043 retire_pack / capability assignment). Watch `b04/workspace` (now `af3476a`) for
+new B04 writers (S2+) and screen them PROVISIONAL the same way as S1.
+
+**How to run the tests:** `npm test`; `npx tsc --noEmit -p .`; one suite: `python3 ui/tests/run_pg.py ui/tests/<suite>` (local throwaway
+PostgreSQL; browser suites need `CHROMIUM_PATH=/opt/pw-browsers/chromium`, screenshots with `UI_SHOT_DIR=<dir>`); all suites:
+`python3 ui/tests/run_pg.py`. b04 suites run only where migration 077 exists (merge `b04/workspace` into a LOCAL branch, never pushed).
+`node ui/tools/coverage.mjs` then `--check`; `python3 tools/scan.py`; build: `node tools/build.mjs <empty dir>`.
+
+**Handoff patches to apply (Lead, in order):** `ui/handoff/UI-F1` (runtime subject binding); the cumulative
+`ui/handoff/B02-H/tests-postgres.py.after-*.patch` (registers every canonical UI suite); `ui/handoff/UI-B04` (B04 screens, applied only
+with the B04 writers: `tests-postgres.py.after-B02-H.patch` adds the b04 suites; remove PROVISIONAL per its README). The UI-xx read
+migrations under `ui/migrations/` (UI-01..UI-12, UI-14) and `ui/migrations/b04/` (UI-07, UI-13) are unnumbered: the Lead numbers them.
+
+**Open questions (for the Lead / MC04):** Q18 grants below the workspace root (branch/site grants HELD in the console); platform-operator
+writers (044/045/046/047) are not tenant screens: who owns their UI; UI-F13 (effect approvals have no idempotency key); UI-F1 runtime
+binding fix; when canonical gets an exact-head CI success the base moves from `a5ca4b87`.
+
 Updated: 2026-12-11 (UI-B04-S1 books PROVISIONAL; B02-H where I work; B02-G devices; B02-F members and reviewer roles; B02-E business and sites; B04 PROVISIONAL). Role: UI thread (not the Lead). No PR, merge, CI dispatch, workflow change, hosted action, credential or real data.
 Base: `a5ca4b87` (PR #58 head, exact-head CI run 48690976456 success; tree identical to canonical `565850d`).
 MC04 ruling `CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11` (Drive): **read in full and applied** — §7 UI plan (UI-00, B02/B03
