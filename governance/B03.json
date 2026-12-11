@@ -1,6 +1,6 @@
 {
   "package_id": "B03",
-  "status": "ADMITTED",
+  "status": "EXITED_LEGACY_SCOPED_TECHNICAL",
   "note": "B03 ADMITTED for synthetic package work only (MC04 ruling 1yIAjyfw; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f, standing instruction item 4: package gate PASS + exact-head CI success + MC04 verification). Admission receipt below. Admission builds nothing and lifts no hold: slices 058-064 start one PR at a time, only after MC04 verifies the Protected DEV release (Owner release-first sequence), each with failing test first, independent review, exact-head CI and a pure merge. Test plans (exit_gate_plan, dod_plan, command_tests) are planned suites, not PASS outcomes. CLOSED_OPTIONAL_LINK is not a gate state: it is recorded as CLOSED with the ruling words kept in the evidence text. Previous note: Admission record; B03 stays NOT_ADMITTED until this record passes the package gate A1-A7 at the exact head, is independently reviewed, has exact-head CI success and is merged by a pure merge; the admission receipt (status, merge commit, CI) is recorded after the merge. A6 holds the exact MC04 verification object (ruling 1yIAjyfw section 1). Test plans (exit_gate_plan, dod_plan, command_tests) are planned suites, not PASS outcomes; the named B03 test files do not exist yet; positives are planned only for admitted branches, held branches carry required refusal tests and conditional future positives. CLOSED_OPTIONAL_LINK is not a gate state: it is recorded as CLOSED with the ruling words kept in the evidence text.",
   "basis": {
     "mc04_ruling": "https://drive.google.com/file/d/14VG7xykYiavxW3eyT3iurHhdQxHA_eNh_6vvylSW_qs/view",
@@ -2520,8 +2520,8 @@
       }
     },
     "exit": {
-      "record": "B03 exit candidate record (Owner instruction 2026-12-11 step 1; governance only). Reconciled with the MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 1-2 (record MC04-COMBINED-B03EXIT-B04-20261211). PENDING the one combined MC04 final verification and PENDING on open_exit_blockers (exit-head CI and the combined MC04 verification); the ruling section 1 scoped proofs are delivered in scoped_proofs: status stays ADMITTED and package_exit is not set; the exit_receipt is written only after that verification and a pure merge. A structural gate PASS is not MC04 acceptance.",
-      "status": "PENDING: the ruling section 1 scoped proofs are delivered (scoped_proofs); still open: EXIT_HEAD_CI and MC04_COMBINED_VERIFICATION (open_exit_blockers). A structural gate PASS is not an exit; no package_exit and no exit_receipt before the combined MC04 verification.",
+      "record": "B03 exit record. Legacy scoped technical exit ACCEPTED by MC04 at 565850d (MC04 final ruling 2026-12-11 sections 0 and 2) and recorded in package_gate.exit_receipt (LEGACY_SCOPED_TECHNICAL_EXIT, synthetic_complete false, UI_CATCHUP_OPEN, B04 predecessor bridge). The current-policy synthetic-complete exit is NOT VERIFIED. The earlier record text is kept in pre_receipt_record.",
+      "status": "LEGACY_SCOPED_TECHNICAL_EXIT recorded (exit_receipt); synthetic-complete exit NOT VERIFIED; UI catch-up and BUILD-NOW obligations open (exit_receipt.predecessor_bridge).",
       "open_exit_blockers": {
         "C007": {
           "state": "DELIVERED",
@@ -2587,16 +2587,18 @@
           "delivered_note": "Delivered as a record; independent non-author review and exact-head CI of the scoped-proofs PR before merge."
         },
         "EXIT_HEAD_CI": {
-          "state": "OPEN",
+          "state": "MET",
           "requirement": "Exact-head CI success on the final exit head.",
-          "proof_location": "the exit receipt (after verification)",
-          "due": "Before the exit receipt"
+          "proof_location": "governance/B03.json#package_gate.exit_receipt.ci",
+          "due": "Before the exit receipt",
+          "met_note": "CI 48690976456 job 149665968900 success at a5ca4b8, tree equal to 565850d"
         },
         "MC04_COMBINED_VERIFICATION": {
-          "state": "OPEN",
+          "state": "MET",
           "requirement": "The one combined MC04 final verification of the B03 exit, the TR / E-2 bridge and the B04 admission.",
-          "proof_location": "the exit receipt mc04_readback",
-          "due": "Before the exit receipt (ruling section 0)"
+          "proof_location": "governance/B03.json#package_gate.exit_receipt.mc04_final_verification",
+          "due": "Before the exit receipt (ruling section 0)",
+          "met_note": "MC04 final ruling 2026-12-11: B03 scoped technical exit ACCEPTED at 565850d"
         }
       },
       "mc04_combined_ruling": {
@@ -3887,11 +3889,11 @@
             ]
           },
           "22": {
-            "outcome": "PENDING: the slice suites of 058-064 pass with exact-head CI per slice (package_gate.exit.slices); the exit suite tests/b03-exit-postgres.mjs (X-01..X-05) has a local PG17 full-suite run only (scoped_proofs.evidence_manifest); its exact-head CI is EXIT_HEAD_CI (open_exit_blockers).",
+            "outcome": "PROVEN_SCOPED: every B03 suite (058-066 slices and the exit suite X-01..X-05) passes in exact-head CI 48690976456 (job 149665968900) at a5ca4b8, tree equal to 565850d: 10 suites / 123 cases, 120 PASS, 3 NOT_RUN not counted (X-01N, X-03N, R-NOT-RUN), strict receipt validated, restore 0/684 (exit_receipt.ci).",
+            "previous_outcome": "PENDING: the slice suites of 058-064 pass with exact-head CI per slice (package_gate.exit.slices); the exit suite tests/b03-exit-postgres.mjs (X-01..X-05) has a local PG17 full-suite run only (scoped_proofs.evidence_manifest); its exact-head CI is EXIT_HEAD_CI (open_exit_blockers).",
             "evidence": [
-              "governance/B03.json#package_gate.exit.slices",
-              "governance/B03.json#package_gate.exit.scoped_proofs.evidence_manifest",
-              "governance/B03.json#package_gate.exit.open_exit_blockers.EXIT_HEAD_CI"
+              "governance/B03.json#package_gate.exit_receipt.ci",
+              "governance/B03.json#package_gate.exit.slices"
             ],
             "re_entry": "Exit-head CI success on the final exit head (tests/postgres.py runs every B03 suite and tools/b02_gates.py validates b03_slices_postgres)."
           },
@@ -3903,13 +3905,13 @@
             ]
           },
           "24": {
-            "outcome": "PENDING: the ruling section 1 scoped proofs due at this exit are delivered (package_gate.exit.scoped_proofs); open: EXIT_HEAD_CI and MC04_COMBINED_VERIFICATION (open_exit_blockers). Held command positives are outside the admitted scope with a tested denial (outcome_matrix.commands).",
+            "outcome": "OPEN_BUILD_NOW: the legacy scoped technical exit is accepted (MC04 final ruling section 2), but under CR-OWNER-SYNTHETIC-COMPLETE-20261211 mandatory BUILD-NOW work remains (UI catch-up, TR-A..TR-D, the BUILD-NOW E3 items): not met for the current-policy final exit (exit_receipt.predecessor_bridge).",
+            "previous_outcome": "PENDING: the ruling section 1 scoped proofs due at this exit are delivered (package_gate.exit.scoped_proofs); open: EXIT_HEAD_CI and MC04_COMBINED_VERIFICATION (open_exit_blockers). Held command positives are outside the admitted scope with a tested denial (outcome_matrix.commands).",
             "evidence": [
-              "governance/B03.json#package_gate.exit.scoped_proofs",
-              "governance/B03.json#package_gate.exit.open_exit_blockers",
-              "governance/B03.json#package_gate.exit.outcome_matrix.commands"
+              "governance/B03.json#package_gate.exit_receipt.predecessor_bridge",
+              "governance/B03.json#package_gate.exit.held_reentry"
             ],
-            "re_entry": "Exit-head CI success on the final exit head and the combined MC04 verification; then the exit receipt."
+            "re_entry": "Every catch-up obligation of exit_receipt.predecessor_bridge with its synthetic positive, screen and preview evidence (current-policy final exit)"
           },
           "25": {
             "outcome": "HELD: synthetic only; no production use",
@@ -6316,15 +6318,16 @@
               "required_future_evidence": "Automated test report tied to exact build/commit/environment",
               "applies_to_b03": true,
               "why": "applies: 06 dod_clause_ids 1-25 on all 16 B03 commands; 07e32r_dod \"All 25 clauses remain applicable unless reviewed specific N/A\"",
-              "state": "PENDING",
-              "outcome": "PENDING: the slice suites of 058-064 pass with exact-head CI per slice (package_gate.exit.slices); the exit suite tests/b03-exit-postgres.mjs (X-01..X-05) has a local PG17 full-suite run only (scoped_proofs.evidence_manifest); its exact-head CI is EXIT_HEAD_CI (open_exit_blockers).",
+              "state": "PASS",
+              "outcome": "PROVEN_SCOPED: every B03 suite (058-066 slices and the exit suite X-01..X-05) passes in exact-head CI 48690976456 (job 149665968900) at a5ca4b8, tree equal to 565850d: 10 suites / 123 cases, 120 PASS, 3 NOT_RUN not counted (X-01N, X-03N, R-NOT-RUN), strict receipt validated, restore 0/684 (exit_receipt.ci).",
               "evidence": [
-                "governance/B03.json#package_gate.exit.slices",
-                "governance/B03.json#package_gate.exit.scoped_proofs.evidence_manifest",
-                "governance/B03.json#package_gate.exit.open_exit_blockers.EXIT_HEAD_CI"
+                "governance/B03.json#package_gate.exit_receipt.ci",
+                "governance/B03.json#package_gate.exit.slices"
               ],
               "re_entry": "Exit-head CI success on the final exit head (tests/postgres.py runs every B03 suite and tools/b02_gates.py validates b03_slices_postgres).",
-              "source_status": "FUTURE_ACCEPTANCE_NOT_CERTIFIED"
+              "source_status": "FUTURE_ACCEPTANCE_NOT_CERTIFIED",
+              "previous_outcome": "PENDING: the slice suites of 058-064 pass with exact-head CI per slice (package_gate.exit.slices); the exit suite tests/b03-exit-postgres.mjs (X-01..X-05) has a local PG17 full-suite run only (scoped_proofs.evidence_manifest); its exact-head CI is EXIT_HEAD_CI (open_exit_blockers).",
+              "previous_state": "PENDING"
             },
             {
               "dod_id": 23,
@@ -6346,15 +6349,16 @@
               "required_future_evidence": "All required planning and build gates closed, independently reviewed",
               "applies_to_b03": true,
               "why": "applies: 06 dod_clause_ids 1-25 on all 16 B03 commands; 07e32r_dod \"All 25 clauses remain applicable unless reviewed specific N/A\"",
-              "state": "PENDING",
-              "outcome": "PENDING: the ruling section 1 scoped proofs due at this exit are delivered (package_gate.exit.scoped_proofs); open: EXIT_HEAD_CI and MC04_COMBINED_VERIFICATION (open_exit_blockers). Held command positives are outside the admitted scope with a tested denial (outcome_matrix.commands).",
+              "state": "OPEN_BUILD_NOW",
+              "outcome": "OPEN_BUILD_NOW: the legacy scoped technical exit is accepted (MC04 final ruling section 2), but under CR-OWNER-SYNTHETIC-COMPLETE-20261211 mandatory BUILD-NOW work remains (UI catch-up, TR-A..TR-D, the BUILD-NOW E3 items): not met for the current-policy final exit (exit_receipt.predecessor_bridge).",
               "evidence": [
-                "governance/B03.json#package_gate.exit.scoped_proofs",
-                "governance/B03.json#package_gate.exit.open_exit_blockers",
-                "governance/B03.json#package_gate.exit.outcome_matrix.commands"
+                "governance/B03.json#package_gate.exit_receipt.predecessor_bridge",
+                "governance/B03.json#package_gate.exit.held_reentry"
               ],
-              "re_entry": "Exit-head CI success on the final exit head and the combined MC04 verification; then the exit receipt.",
-              "source_status": "FUTURE_ACCEPTANCE_NOT_CERTIFIED"
+              "re_entry": "Every catch-up obligation of exit_receipt.predecessor_bridge with its synthetic positive, screen and preview evidence (current-policy final exit)",
+              "source_status": "FUTURE_ACCEPTANCE_NOT_CERTIFIED",
+              "previous_outcome": "PENDING: the ruling section 1 scoped proofs due at this exit are delivered (package_gate.exit.scoped_proofs); open: EXIT_HEAD_CI and MC04_COMBINED_VERIFICATION (open_exit_blockers). Held command positives are outside the admitted scope with a tested denial (outcome_matrix.commands).",
+              "previous_state": "PENDING"
             },
             {
               "dod_id": 25,
@@ -6376,8 +6380,8 @@
             "applicable": 25,
             "by_state": {
               "HELD": 9,
-              "PASS": 14,
-              "PENDING": 2
+              "OPEN_BUILD_NOW": 1,
+              "PASS": 15
             },
             "N/A": 0,
             "source_status_all": [
@@ -18559,7 +18563,15 @@
               "scoped_proofs": "independent non-author review of the scoped-proofs PR: round 1 APPROVE-WITH-FIXES (fixed in 129cffe, d8f88cb, 6d553e9); round 2 (final, two-round cap) APPROVE-WITH-FIXES, no MUST; its two SHOULDs and the NITs fixed after it and not reviewed a third time (disclosed); exact-head CI before merge"
             }
           ],
-          "exit_head_ci": "PENDING",
+          "exit_head_ci": {
+            "state": "RECORDED",
+            "previous": "PENDING",
+            "run": 48690976456,
+            "job": 149665968900,
+            "head_sha": "a5ca4b87d98572dcb15584f68cb21452c955e11c",
+            "tree": "8a6bbab951c5a046ed6137e9d2f7d25baf121ac0",
+            "recorded_in": "governance/B03.json#package_gate.exit_receipt.ci"
+          },
           "summary": {
             "suites": 10,
             "cases": 123,
@@ -18571,7 +18583,523 @@
             "exit_head_ci": "PENDING"
           }
         }
-      }
+      },
+      "pre_receipt_record": "B03 exit candidate record (Owner instruction 2026-12-11 step 1; governance only). Reconciled with the MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 1-2 (record MC04-COMBINED-B03EXIT-B04-20261211). PENDING the one combined MC04 final verification and PENDING on open_exit_blockers (exit-head CI and the combined MC04 verification); the ruling section 1 scoped proofs are delivered in scoped_proofs: status stays ADMITTED and package_exit is not set; the exit_receipt is written only after that verification and a pure merge. A structural gate PASS is not MC04 acceptance.",
+      "pre_receipt_status": "PENDING: the ruling section 1 scoped proofs are delivered (scoped_proofs); still open: EXIT_HEAD_CI and MC04_COMBINED_VERIFICATION (open_exit_blockers). A structural gate PASS is not an exit; no package_exit and no exit_receipt before the combined MC04 verification."
+    },
+    "exit_receipt": {
+      "commit": "565850d628c1948a4f2056575c8f5cab0e181e8c",
+      "tree": "8a6bbab951c5a046ed6137e9d2f7d25baf121ac0",
+      "exit_scope": "LEGACY_SCOPED_TECHNICAL_EXIT",
+      "synthetic_complete": false,
+      "ui_catchup": "UI_CATCHUP_OPEN",
+      "transition_ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
+      "package_exit_meaning": "package_exit true means the legacy technical exit gate (tools/package_gate.py exit B03: E1-E3) for the scope admitted on 2026-12-10, accepted by MC04 at 565850d; it is not the current-policy final exit of CR-OWNER-SYNTHETIC-COMPLETE-20261211 (real synthetic positives, all due screens, protected preview evidence), which is NOT VERIFIED. No other package may use this transition.",
+      "formally_recorded": "By the pure merge of this receipt PR, not backdated: 565850d was not formally EXITED before; it is the head whose exit evidence MC04 accepted (MC04 final ruling section 2).",
+      "decision_id": "C10-OWNER-STANDING-2026-12-08-70361b8e188f",
+      "decision_records": [
+        "CR-OWNER-SYNTHETIC-COMPLETE-20261211",
+        "MC04-FINAL-B03EXIT-B04-20261211"
+      ],
+      "decision_basis": "Owner standing instruction 2026-12-08 item 4 (gate PASS + exact-head CI + MC04 verification), Owner instruction 2026-12-11 17:58 item 4a, and the MC04 final ruling 2026-12-11 sections 0 and 2 (B03 scoped technical exit ACCEPTED at 565850d; receipt authority to the Lead; no second routine MC04 verification for this bounded receipt)",
+      "mc04_final_verification": {
+        "title": "CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11",
+        "link": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
+        "verdict": "GO: B03 existing scoped technical exit ACCEPTED at 565850d; B03/B02 synthetic-complete exit NOT YET VERIFIED",
+        "scope_note": "MC04 read GitHub directly (merge parents, trees, Actions metadata); the Lead / Analyst outputs it cites are scope-qualified reported outputs, not a fresh MC04 PG17 run (ruling section 2)"
+      },
+      "ci": {
+        "workflow": ".github/workflows/b01.yml",
+        "run": 48690976456,
+        "job": 149665968900,
+        "url": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/48690976456/job/149665968900",
+        "head_sha": "a5ca4b87d98572dcb15584f68cb21452c955e11c",
+        "tree": "8a6bbab951c5a046ed6137e9d2f7d25baf121ac0",
+        "conclusion": "success",
+        "event": "workflow_dispatch",
+        "completed_at": "2026-12-11T01:53:38Z",
+        "identity": "565850d is the pure merge of PR #58 (first parent 68f0824ba54491b4af0321144b1764cc96446ae5, second parent the reviewed head a5ca4b8); tree 8a6bbab is identical at both, so the exact-head CI on a5ca4b8 covers the tree of 565850d",
+        "log_markers": [
+          "Reviewed commit a5ca4b87d98572dcb15584f68cb21452c955e11c tree 8a6bbab951c5a046ed6137e9d2f7d25baf121ac0",
+          "471 cases, 0 failed",
+          "B02 exit at a5ca4b87d985: PASS",
+          "B03 admission at a5ca4b87d985: PASS",
+          "B03 exit at a5ca4b87d985: PASS",
+          "Ran 44 tests ... OK",
+          "fk_unvalidated_over_total \"0/684\""
+        ],
+        "strict_receipt": {
+          "section": "b03_slices_postgres",
+          "validated_by": "tools/verify.py: tools/b02_gates.py validate (strict, fail-closed) inside the same job",
+          "b03_slices_postgres_sha256": "3c3f0fed40c724a6e9a5ec54bd1b38e5b03bc94b1cea32d2e6f02341752ae644",
+          "sha256_method": "sha256 of the section as canonical JSON (sort_keys, separators , :) extracted from the job log",
+          "cases": {
+            "suites": 10,
+            "cases": 123,
+            "PASS": 120,
+            "NOT_RUN": 3,
+            "FAIL": 0
+          },
+          "not_run_not_counted": [
+            "X-01N",
+            "X-03N",
+            "R-NOT-RUN"
+          ],
+          "restore_fk_unvalidated_over_total": "0/684",
+          "equal_to_manifest": "every b03_<slice>_cases map and b03_exit_restore equal governance/B03.json#package_gate.exit.scoped_proofs.evidence_manifest"
+        },
+        "read_by": "the Lead read the run, its head, its tree and every step conclusion before writing this receipt"
+      },
+      "chain": [
+        {
+          "pr": 55,
+          "reviewed_head": "b5271a2080ed5950d1547cbc011178c4bb76ed12",
+          "merge": "092d2e1f1b62ab31a8e4aaf39c9abf51981706b5",
+          "tree": "16d044d2c200b897d1c74a54d3a50a9297a060bd",
+          "ci_run": 48664571059,
+          "ci_job": 149574118709,
+          "what": "B03 exit record",
+          "review": "Independent non-author review, round 1 (MUST 2 / SHOULD 7 / NIT 5, all addressed) and round 2 (final) APPROVE-WITH-FIXES; fixes e571cd2 and b5271a2 not reviewed a third time (two-round cap)"
+        },
+        {
+          "pr": 56,
+          "reviewed_head": "ae0107611967f55aaa7e08127a9f484b4cad8cc3",
+          "merge": "a876c05f6bd3bef18e2cce30e47ae7049371fbe1",
+          "tree": "c2e9fb375da2766a15bfe309990b3e36ab9d6d13",
+          "ci_run": 48671902157,
+          "ci_job": 149599874938,
+          "what": "B03 exit scoped proofs",
+          "review": "Independent non-author review, rounds 1 and 2 (final) APPROVE-WITH-FIXES, no MUST in round 2; round-2 fixes in ae01076 not reviewed a third time (two-round cap)"
+        },
+        {
+          "pr": 57,
+          "reviewed_head": "6823e39fb860f976cdd1ecb311b1ca3721d5adb5",
+          "merge": "68f0824ba54491b4af0321144b1764cc96446ae5",
+          "tree": "01d73827abb551453f32f2c8aa221bdbd8465790",
+          "ci_run": 48680500804,
+          "ci_job": 149629792364,
+          "what": "HW1 065 E2 family delta",
+          "review": "Independent non-author review, round 1 APPROVE-WITH-FIXES and round 2 (final) APPROVE-WITH-FIXES, no MUST"
+        },
+        {
+          "pr": 58,
+          "reviewed_head": "a5ca4b87d98572dcb15584f68cb21452c955e11c",
+          "merge": "565850d628c1948a4f2056575c8f5cab0e181e8c",
+          "tree": "8a6bbab951c5a046ed6137e9d2f7d25baf121ac0",
+          "ci_run": 48690976456,
+          "ci_job": 149665968900,
+          "what": "HW2 066 tracking prerequisites",
+          "review": "Independent non-author review, round 1 and round 2 (final) APPROVE-WITH-FIXES, no MUST; record wording fixed in a5ca4b8. Qualified domain review: not provided, not claimed (R1, OA)"
+        }
+      ],
+      "review_identity": "Reviews were independent non-author reviewer agents launched by the Lead session https://claude.ai/code/session_017ymuiVD2dJPQcZesCGGJPH with no authoring context; their agent ids are in that session transcript and are not reproduced here. No qualified domain review is claimed (R1, OA).",
+      "gate_reports": {
+        "exit B02": {
+          "command": "python3 tools/package_gate.py exit B02",
+          "commit": "565850d628c1948a4f2056575c8f5cab0e181e8c",
+          "status": "PASS",
+          "bytes": 992,
+          "sha256": "7f83a5024f8c61d7f7108d0aebf9102f5eaeed16bb4d5572ca2ed0b6b30361d8"
+        },
+        "admission B03": {
+          "command": "python3 tools/package_gate.py admission B03",
+          "commit": "565850d628c1948a4f2056575c8f5cab0e181e8c",
+          "status": "PASS",
+          "bytes": 1615,
+          "sha256": "8dc23f5fff149bdadfe156ae0b0a8b07a2e11a3a1a2f79c803da406593c9dc4e"
+        },
+        "exit B03": {
+          "command": "python3 tools/package_gate.py exit B03",
+          "commit": "565850d628c1948a4f2056575c8f5cab0e181e8c",
+          "status": "PASS",
+          "bytes": 992,
+          "sha256": "faabf6739bb44c1fae26eba03f1c91a6194210895b9b76f70b3bcf5e3bc21473",
+          "checks": {
+            "E1": "ok, exit_gate_parts=5",
+            "E2": "ok, cross_package_workflows=2",
+            "E3": "ok, held_items=33"
+          }
+        }
+      },
+      "self_test": "python3 tools/package_gate.py self-test: 471 cases, 0 failed at a5ca4b8 (CI job 149665968900)",
+      "tested_refusals": [
+        "tests/b03-exit-postgres.mjs (X-01..X-05)",
+        "tests/postgres.py#b03_exit_restore",
+        "outcome_matrix.commands (held command positives outside the admitted scope with a tested denial)"
+      ],
+      "residuals_visible": {
+        "record": "governance/B03.json#package_gate.exit.residuals_disclosed",
+        "ui_dod": [
+          "5",
+          "7",
+          "13",
+          "15"
+        ],
+        "residual_dod": [
+          "3",
+          "4",
+          "11",
+          "14",
+          "16"
+        ],
+        "reconciled_pending_dod": [
+          "22",
+          "24"
+        ],
+        "production_denial_dod": "25",
+        "not_run": "X-01N, X-03N and R-NOT-RUN stay NOT_RUN until a genuine pass",
+        "scoped_records": "C007 / C008 / C009 / C014 / C016 / C017 / C018 / C022 and the no-loss trace are accepted as scoped records, not closure of later consumers"
+      },
+      "predecessor_bridge": {
+        "successor": "B04",
+        "catch_up_obligations": [
+          {
+            "id": "UI-00",
+            "what": "DEMO banner / context, route capability manifest, common form / list / review / receipt / refusal components, three-language keys, service worker / cache environment partition, phone tests and evidence index",
+            "ruling_section": "7",
+            "owner": "Lead (screens from ui/workspace, one PR each)",
+            "due": "Before the first catch-up screen merge",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "UI-B02-A",
+            "what": "Organization / business / site / location, role / grant / invites / delegation / revocation, authority / approval settings, device enrollment / offline policy screens",
+            "ruling_section": "7",
+            "owner": "Lead (B02 catch-up)",
+            "due": "B02 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "UI-B02-B",
+            "what": "Configuration registry / profile / pack / rules / version / review / preview / audit, policy thresholds, tenant / site hierarchy / group changes, held screens",
+            "ruling_section": "7",
+            "owner": "Lead (B02 catch-up)",
+            "due": "B02 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "UI-B02-C",
+            "what": "Release / status / diagnostics / owner summary, access denial and export settings; every B02 command / read / DoD reconciled from the registry, the 84 carry inventory",
+            "ruling_section": "7",
+            "owner": "Lead (B02 catch-up)",
+            "due": "B02 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "UI-B03-1",
+            "what": "Evidence intent, artifact upload (DEMO only), attachment / review / receipt, projection / cursor / coverage (unknown vs measured zero) for 058 / 059",
+            "ruling_section": "7",
+            "owner": "Lead (B03 catch-up)",
+            "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "UI-B03-2",
+            "what": "Party / role / contact / consent / attribute, current scoped history and approval for 060",
+            "ruling_section": "7",
+            "owner": "Lead (B03 catch-up)",
+            "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "UI-B03-3",
+            "what": "Unit / alias / conversion, item / class / variant / pack / barcode, retirement and rule version for 061 / 062",
+            "ruling_section": "7",
+            "owner": "Lead (B03 catch-up)",
+            "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "UI-B03-4",
+            "what": "Form version / editor / preview, paper / online capture, duplicate resolution, offline queue / replay / revoke / print for 063",
+            "ruling_section": "7",
+            "owner": "Lead (B03 catch-up)",
+            "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "UI-B03-5",
+            "what": "Opening import mapping / stage / validation / review / held posting, crosswalk / legacy manifest for 064",
+            "ruling_section": "7",
+            "owner": "Lead (B03 catch-up)",
+            "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "UI-B03-TR",
+            "what": "Tracking policy, source / readiness, typed baseline / trial preview counts, synthetic qualification acceptance, prospective version activation and audit",
+            "ruling_section": "7",
+            "owner": "Lead (B03 catch-up)",
+            "due": "B03 current-policy final exit (MC04 final ruling section 0 / 7); the B04 final exit checks it too",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "TR-A",
+            "what": "Versioned tracking manifest supplement MC04-TR-MANIFEST-SYN-20261211-r1 (TR-01), formula_version_ref through the exact C/301 -> C/299 -> POL -> C/278 chain (TR-02), RULE_DEFINITION pair (E-3), the 13 evaluator choices (E-5), the H09 exception (E-6), runtime limits and strict input / output schemas",
+            "ruling_section": "3",
+            "owner": "B03 catch-up / B04 predecessor-owned bridge",
+            "due": "Before any lot / expiry / tracking-dependent writer is active, even in DEMO (B04 S4 / S6 affected paths); TR-01..TR-08 PASS_SYNTHETIC only after actual proof (section 3)",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "TR-B",
+            "what": "formula_ref METRIC_COVERAGE (MC04-METRIC-COVERAGE-SYN-20261211-r1), T363 native definition and T366 server-derived RPT manifest / source snapshot, C/192 / C/75 owner, cursor (TR-03, E-2)",
+            "ruling_section": "3",
+            "owner": "B03 catch-up / B04 predecessor-owned bridge",
+            "due": "Before any lot / expiry / tracking-dependent writer is active, even in DEMO (B04 S4 / S6 affected paths); TR-01..TR-08 PASS_SYNTHETIC only after actual proof (section 3)",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "TR-C",
+            "what": "Native T398 scenario, T390 assumption set, T399 run C78, T395 preview C300 (TR-04) and C8 EnableTracking via an approved PREVIEWED request, prospective only (TR-06)",
+            "ruling_section": "3",
+            "owner": "B03 catch-up / B04 predecessor-owned bridge",
+            "due": "Before any lot / expiry / tracking-dependent writer is active, even in DEMO (B04 S4 / S6 affected paths); TR-01..TR-08 PASS_SYNTHETIC only after actual proof (section 3)",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "TR-D",
+            "what": "B04 INV T207 item / variant / lot / expiry predicates and inventory owner (TR-07), the G03_39 fixture A/B/C acceptance (TR-05) and the evidence manifest / synthetic acceptance (TR-08)",
+            "ruling_section": "3",
+            "owner": "B03 catch-up / B04 predecessor-owned bridge (B04 storage admitted first if TR-D needs it)",
+            "due": "Before any lot / expiry / tracking-dependent writer is active, even in DEMO (B04 S4 / S6 affected paths); TR-01..TR-08 PASS_SYNTHETIC only after actual proof (section 3)",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-09",
+            "what": "PrepareLegacyIdentitySourceManifest@0.26r-held-legacy-manifest: S5-Legacy foundation / manifest, native synthetic input via command",
+            "ruling_section": "5",
+            "owner": "B03 S5-Legacy; B09 recovery positive",
+            "due": "Before the actual consumer (section 5)",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-10",
+            "what": "RegisterEvidenceArtifact@0.24r-evidence-pair-design: per-pair C/299 successors (rule, opening, consent, retirement, affected typed native evidence), no generic pair",
+            "ruling_section": "5",
+            "owner": "B03 S1-E1C / TR-A",
+            "due": "At each pair's first own consumer (section 3 E-3, section 5)",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-11",
+            "what": "RegisterIdentityCrosswalk@0.26r-held-crosswalk: typed eligible native targets, exact manifest, one typed target, no inferred mapping",
+            "ruling_section": "5",
+            "owner": "B03 S5-Crosswalk; B06 HR / asset targets; B09 recovery",
+            "due": "When each target parent exists (section 5)",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-13",
+            "what": "C001: evidence capture / ACL / retention / receipt and replay boundary (Q-A)",
+            "ruling_section": "3 Q-A, 5",
+            "owner": "B03 S1 / S4",
+            "due": "Before the first evidence-bearing capture, including DEMO; C82 before B05 offline",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-14",
+            "what": "C002: contact / consent interface",
+            "ruling_section": "5",
+            "owner": "B03 S2; B05 RecordConsent; B06 HR",
+            "due": "B05 earliest COM native single RecordConsent",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-15",
+            "what": "C006: posting restore at B04 S1 and each posting, B09 full recovery, B11 operational drill",
+            "ruling_section": "5",
+            "owner": "B04 S1; B09; B11",
+            "due": "Each posting slice",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-16",
+            "what": "C031: conservative RETAIN / no delete, typed synthetic retention class",
+            "ruling_section": "5",
+            "owner": "B03 S1; B09",
+            "due": "B09 (R7 legal retention at OA)",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-17",
+            "what": "C032: UNIT_PUBLISH, variant / pack native producer, measured conversion with exact factors / cost",
+            "ruling_section": "5",
+            "owner": "B03 S3a / S3b; B04 S4 / S6; B07",
+            "due": "Before B04 measured S4",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-18",
+            "what": "C034: native person / contact / alias / relationship schema with masks",
+            "ruling_section": "5",
+            "owner": "B03 S2; B05; B06",
+            "due": "B03 catch-up",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-19",
+            "what": "C035: C21 typed staging with opening evidence; B04 S12 native C22 atomic posting",
+            "ruling_section": "5",
+            "owner": "B03 S5; B04 S12",
+            "due": "B04 S12",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-20",
+            "what": "C036: qualified metric, cursor and source producer, then B04 / B05 report acceptance",
+            "ruling_section": "5",
+            "owner": "B03 S1R / TR-B; B07",
+            "due": "TR-B",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-21",
+            "what": "C049: versioned PublishFormVersion, field / line-group / serial / print mapping, copy / void history (Q-B)",
+            "ruling_section": "3 Q-B, 5",
+            "owner": "B03 S4; B05 / B06 / B07 links",
+            "due": "Before the first admitted form capture, including DEMO",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-23",
+            "what": "C012: Decision Book append (governance only), byte-preserving with CAS / readback",
+            "ruling_section": "5, 8",
+            "owner": "Lead",
+            "due": "DEFERRED_WITH_REASON until a safe edit / readback path exists; not REAL-ONLY",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-26",
+            "what": "HW1.formula_ref",
+            "ruling_section": "5",
+            "owner": "TR-A / TR-B",
+            "due": "Per E-2",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-27",
+            "what": "HW1.TRADE_SCAN_SCHEME: exact pinned schema 0.1-cp0024-r2-design-trade_scan_scheme, native C81 / C84 / C169 consumer / issuer / collision",
+            "ruling_section": "5",
+            "owner": "B03 S3b; B04 S6 / S7; B07",
+            "due": "B03 catch-up",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-28",
+            "what": "HW1.TRADE_MEASUREMENT_METHOD: exact 0.1-cp0024-r2-design-trade_measurement_method, dimensions / precision / unknown denial",
+            "ruling_section": "5",
+            "owner": "B03 S3b; B04 S6 / S7; B07",
+            "due": "B03 catch-up",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-29",
+            "what": "HW1.UNIT_AND_ALIASES: CP0021 UNIT_PUBLISH oneOf/0, qualified typed native producer",
+            "ruling_section": "5",
+            "owner": "B03 S3a",
+            "due": "Before B04 measured S4",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-30",
+            "what": "HW1.UNIT_ROLE_AND_PACKAGE: CP0021 oneOf/1, positive rational dimension / precision <= 12, barcode pair both / neither and version",
+            "ruling_section": "5",
+            "owner": "B03 S3b; B04 S6",
+            "due": "B04 S6 native pack",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-31",
+            "what": "HW1.VARIANT_BRANCH: C032 CP0023 CommitVariantPreviewSet or exact reviewed AP07 successor",
+            "ruling_section": "5",
+            "owner": "B03 S3b; B04 S4 / S6",
+            "due": "B04 S4 / S6",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-32",
+            "what": "HW1.SUPERSESSION: versioned exact successor, non-overlap, original immutable, scoped supersedes_version_id",
+            "ruling_section": "5",
+            "owner": "TR-A / B03 S3",
+            "due": "B03 catch-up",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "E3-33",
+            "what": "HW2.formula_version_ref",
+            "ruling_section": "3, 5",
+            "owner": "TR-A / TR-B / TR-C / TR-D",
+            "due": "Before any lot / expiry / tracking-dependent writer is active, even in DEMO (B04 S4 / S6 affected paths); TR-01..TR-08 PASS_SYNTHETIC only after actual proof (section 3)",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "Q-D-060-C168",
+            "what": "B03 S2-C168 with the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass; registry SUPPORTED only after positive / negative proof",
+            "ruling_section": "3 Q-D",
+            "owner": "B03 catch-up",
+            "due": "B03 current-policy final exit",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "Q-D-063-D36",
+            "what": "Cross-version explicit compatible form-field identity map and duplicate adjudication; DISTINCT needs proof, no automatic cross-version equality",
+            "ruling_section": "3 Q-D",
+            "owner": "B03 catch-up",
+            "due": "B03 current-policy final exit",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "Q-D-063-D37",
+            "what": "Authorization before any field / existence-specific refusal (fix the member-without-grant leakage now), grace supersession, enums, unindexed lookup, outstanding NITs; reference / sensitive DEMO values only",
+            "ruling_section": "3 Q-D",
+            "owner": "B03 catch-up",
+            "due": "Now (not OA)",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "B03-COMMAND-RESIDUALS",
+            "what": "The other B03 outcome residuals: OpenEvidenceIntent OPENING_IMPORT, RegisterParty / RegisterPartyContact branches, PublishMasterAttribute, RegisterItem variant / alias, PublishConversion, RegisterBarcode, RetireMasterIdentity, CaptureOccurrence, ResolveDuplicate DISTINCT, ReplayEnvelope, StageOpening, ReadScopedProjection / RefreshProjection; native unit / form replace private test fixtures for DEMO data",
+            "ruling_section": "5",
+            "owner": "B03 S1..S5 / S1R; ApproveOpening at B04 S12",
+            "due": "Each command's owning slice; B10 full workflow scenarios",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "DEF-B02-01",
+            "what": "ChangeGroup native successor (WF-GROUP)",
+            "ruling_section": "5, 6",
+            "owner": "B02 catch-up",
+            "due": "Before B04 S12",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "DEF-B02-07",
+            "what": "Bounded FEFO exception",
+            "ruling_section": "5, 6",
+            "owner": "B02 catch-up / B04 S6",
+            "due": "Before the affected first native use",
+            "state": "OPEN_BUILD_NOW"
+          },
+          {
+            "id": "DEMO-ENV-r1",
+            "what": "Server-only DEMO environment marker bound to the existing Protected DEV project / Worker, with its test matrix; hosted synthetic writes refused until it exists",
+            "ruling_section": "8",
+            "owner": "Lead",
+            "due": "Before the first hosted synthetic write",
+            "state": "OPEN_BUILD_NOW"
+          }
+        ],
+        "b04_final_exit_requires": "B04 admission is allowed during the B02 / B03 catch-up; the B04 final exit requires the catch-up evidence of every obligation above as well as its own (MC04 final ruling section 0)",
+        "held_reentry": "governance/B03.json#package_gate.exit.held_reentry (33 records; 11 CLOSED for historical reconciliation only, the rest BUILD-NOW per ruling section 5)"
+      },
+      "evidence": [
+        "governance/B03.json#package_gate.exit",
+        "tests/b03-exit-postgres.mjs",
+        "tests/postgres.py#b03_exit_restore",
+        "governance/B03-PRE-B04-E2-TR.json",
+        "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view"
+      ]
     }
   },
   "mc04_admission_verification_2026_12_09": {
@@ -18676,5 +19204,6 @@
     "held": [
       "HW2.formula_version_ref"
     ]
-  }
+  },
+  "package_exit": true
 }
