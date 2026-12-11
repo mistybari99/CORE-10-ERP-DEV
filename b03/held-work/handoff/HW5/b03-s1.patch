@@ -1,0 +1,34 @@
+--- a/tests/b03-s1-postgres.mjs
++++ b/tests/b03-s1-postgres.mjs
+@@ -10,9 +10,10 @@
+ //   S1-05  OpenEvidenceIntent CAPABILITY_BLUEPRINT and RULE_DEFINITION / method_version_ref.
+ //   S1-06  replay: same key and payload returns the same intent (replayed; only the authority decision row, as in the B02 writers);
+ //          changed payload or another actor: 23505.
+-//   S1-07  HELD before authority, nothing written, key reusable: OPENING_IMPORT (MC04 19:53 Q-1: design candidate, RD-082), the five Q-2
+-//          families formula_ref / TRADE_SCAN_SCHEME / TRADE_MEASUREMENT_METHOD / UNIT_AND_ALIASES / UNIT_ROLE_AND_PACKAGE (ACCEPT-MODIFIED in
++//   S1-07  HELD before authority, nothing written, key reusable: OPENING_IMPORT (MC04 19:53 Q-1: design candidate, RD-082), the four Q-2
++//          families TRADE_SCAN_SCHEME / TRADE_MEASUREMENT_METHOD / UNIT_AND_ALIASES / UNIT_ROLE_AND_PACKAGE (ACCEPT-MODIFIED in
+ //          design, each HELD until its certified schema, handler, proof and admission, K-3 handover); refused even without any grant.
++//          [069 HW5] formula_ref is admitted (MC04 final ruling TR-03): its intent opens with a grant and is refused without one.
+ //   S1-08  invalid requests (missing, extra or non-string field, bad digest, bad time, past expiry, unknown kind): 23514, nothing written.
+ //   S1-09  authority: unbound, another bound subject, no grant, other tenant: refused, nothing written.
+ //   S1-10  one intent per (tenant, scope, kind, key): a second key for the same intent key is 23505.
+@@ -154,7 +155,6 @@
+ 
+ await test('S1-07',async(o,ok)=>{
+   const cases={opening:[{intent_kind:'OPENING_IMPORT',target_key:'opening'},'OPENING_INTENT_KIND_NOT_ADMITTED','Q-1'],
+-    formula:[{target_key:'formula_ref'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
+     scan:[{target_key:'TRADE_SCAN_SCHEME'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
+     measure:[{target_key:'TRADE_MEASUREMENT_METHOD'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
+     unit_aliases:[{target_key:'UNIT_AND_ALIASES'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
+@@ -163,6 +163,10 @@
+   {const r=await nw(()=>open('adm',A,intent(A,{target_key:'account_definition_ref'}),key('held-other')));o.other_family=r.out;
+    ok(HELD_KEY(r.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&r.out.includes('no B03 re-entry')&&!r.out.includes('Q-2'),'other family: held, no Q-2 re-entry claimed');
+    ok(Object.keys(r.changed).length===0,'other family: nothing written');}
++  // [069 HW5] formula_ref is admitted (MC04 final ruling TR-03, METRIC_COVERAGE correction): its RULE_DEFINITION intent opens with a grant
++  {const r=await nw(()=>open('adm',A,intent(A,{target_key:'formula_ref'}),key('open-formula')));o.formula={out:r.out,changed:Object.keys(r.changed)};
++   ok(r.out==='OK'&&r.changed['ops.evidence_intent']===1,'formula: [069] admitted, the intent opens');
++   ok((await refusal(()=>open('nob',A,intent(A,{target_key:'formula_ref'}),key('open-formula-nob')))).startsWith('42501:'),'formula: [069] still needs the grant');}
+   for(const [n,[over,k,q]] of Object.entries(cases)){
+     const ik=key('held-'+n);
+     const r=await nw(()=>open('adm',A,intent(A,over),ik));const nob=await refusal(()=>open('nob',A,intent(A,over),key('held-nob')));

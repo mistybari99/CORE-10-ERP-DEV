@@ -1,0 +1,95 @@
+--- a/governance/B02.json
++++ b/governance/B02.json
+@@ -3906,7 +3906,8 @@
+         "065": "HW1",
+         "066": "HW2",
+         "067": "HW3",
+-        "068": "HW4"
++        "068": "HW4",
++        "069": "HW5"
+       },
+       "handover": {
+         "pol.require_native_request": [
+@@ -3924,6 +3925,11 @@
+             "from": "HW1",
+             "to": "HW3",
+             "reason": "B03 HW3, value-independent TR preparation under the Owner rule CR-OWNER-SYNTHETIC-COMPLETE-20261211 (Owner instruction 2026-12-11 step 4; MC04 ruling CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11 not yet issued; record B03-PRE-B04-E2-TR): migration 067 (PROVISIONAL number, slice HW3) adds formula_version_ref to the typed family list of this guard; the admission check is unchanged (066 hold stands)."
++          },
++          {
++            "from": "HW3",
++            "to": "HW5",
++            "reason": "B03 HW5, TR-B of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-2 MC04-METRIC-COVERAGE-SYN-20261211-r1, TR-03; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): HW3 (067) merged first; migration 069 (slice HW5, provisional number) adds formula_ref to the typed family list of the same native request guard. Synthetic only; the K-3 order is the migration number order."
+           }
+         ],
+         "pol.require_native_definition": [
+@@ -3936,6 +3942,11 @@
+             "from": "HW1",
+             "to": "HW3",
+             "reason": "B03 HW3, value-independent TR preparation under the Owner rule CR-OWNER-SYNTHETIC-COMPLETE-20261211 (Owner instruction 2026-12-11 step 4; MC04 ruling CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11 not yet issued; record B03-PRE-B04-E2-TR): migration 067 (PROVISIONAL number, slice HW3) adds formula_version_ref to the typed family list of this guard; the admission check is unchanged (066 hold stands)."
++          },
++          {
++            "from": "HW3",
++            "to": "HW5",
++            "reason": "B03 HW5, TR-B of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-2 MC04-METRIC-COVERAGE-SYN-20261211-r1, TR-03; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): HW3 (067) merged first; migration 069 (slice HW5, provisional number) adds formula_ref to the typed family list of the same native definition guard. Synthetic only; the K-3 order is the migration number order."
+           }
+         ],
+         "api.enforce_effect": {
+@@ -3953,10 +3964,32 @@
+           "to": "Q",
+           "reason": "Lead-approved exact K-3 handover 2026-12-08 under the MC04 Q-E2 Part B ruling (ACCEPT conditional, Drive doc 1sJCr8kO1ZGk2Jmjp7zSbxNW1HjFLXP7XW2OAin5c6QI): H (054) merged first; migration 056 (slice Q) replaces this one function so the writer derives its effect basis (plan price and currency) and consumes the approval through api._consume_native_effect_approval"
+         },
+-        "pol.typed_definition_admission": {
+-          "from": "HW2",
+-          "to": "HW4",
+-          "reason": "B03 HW4, TR-A of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-1 MC04-TR-MANIFEST-SYN-20261211-r1, E-3, E-5, E-6; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211; record B03-PRE-B04-E2-TR): HW2 (066) merged first; migration 068 (PROVISIONAL number, slice HW4) replaces the single typed admission point so that exactly formula_version_ref is admitted once the ruling completed its manifest; every other family keeps its exact hold text; volatility (IMMUTABLE), ACL and search_path unchanged"
++        "pol.typed_definition_admission": [
++          {
++            "from": "HW2",
++            "to": "HW4",
++            "reason": "B03 HW4, TR-A of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-1 MC04-TR-MANIFEST-SYN-20261211-r1, E-3, E-5, E-6; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211; record B03-PRE-B04-E2-TR): HW2 (066) merged first; migration 068 (PROVISIONAL number, slice HW4) replaces the single typed admission point so that exactly formula_version_ref is admitted once the ruling completed its manifest; every other family keeps its exact hold text; volatility (IMMUTABLE), ACL and search_path unchanged"
++          },
++          {
++            "from": "HW4",
++            "to": "HW5",
++            "reason": "B03 HW5, TR-B of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-2 MC04-METRIC-COVERAGE-SYN-20261211-r1, TR-03; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): HW4 (068) merged first; migration 069 (slice HW5, provisional number) admits formula_ref at the same single admission point. Synthetic only; the K-3 order is the migration number order."
++          }
++        ],
++        "pol.definition_family_source": {
++          "from": "HW3",
++          "to": "HW5",
++          "reason": "B03 HW5, TR-B of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-2 MC04-METRIC-COVERAGE-SYN-20261211-r1, TR-03; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): HW3 (067) merged first; migration 069 (slice HW5, provisional number) replaces the formula_ref hold arm with the labelled MC04 METRIC_COVERAGE correction (not a CP0025 source schema). Synthetic only; the K-3 order is the migration number order."
++        },
++        "pol.typed_definition_violation": {
++          "from": "HW3",
++          "to": "HW5",
++          "reason": "B03 HW5, TR-B of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-2 MC04-METRIC-COVERAGE-SYN-20261211-r1, TR-03; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): HW3 (067) merged first; migration 069 (slice HW5, provisional number) dispatches formula_ref to the METRIC_COVERAGE validator pol.metric_coverage_violation. Synthetic only; the K-3 order is the migration number order."
++        },
++        "pol.typed_definition_key": {
++          "from": "HW3",
++          "to": "HW5",
++          "reason": "B03 HW5, TR-B of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-2 MC04-METRIC-COVERAGE-SYN-20261211-r1, TR-03; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): HW3 (067) merged first; migration 069 (slice HW5, provisional number) adds the formula_ref definition key metric_key:dimension_key. Synthetic only; the K-3 order is the migration number order."
+         }
+       },
+       "may_replace": {
+@@ -4047,6 +4080,21 @@
+           "pol.tracking_manifest_violation",
+           "pol.typed_definition_admission",
+           "api.register_evidence_artifact"
++        ],
++        "HW5": [
++          "pol.definition_family_source",
++          "pol.typed_definition_violation",
++          "pol.typed_definition_key",
++          "pol.require_native_request",
++          "pol.require_native_definition",
++          "pol.require_typed_definition_parents",
++          "pol.typed_definition_admission",
++          "pol.tracking_mandatory_source",
++          "rpt.guard_b03_rpt_insert",
++          "api.read_scoped_projection",
++          "rpt.refresh_projection",
++          "ops.bind_evidence_source",
++          "ops.evidence_result_hash"
+         ]
+       }
+     },

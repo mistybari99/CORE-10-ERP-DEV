@@ -6,7 +6,8 @@
 // (provenance MC04_CORRECTION), the manifest is COMPLETE and formula_version_ref is admitted at the single admission point. The cases below that
 // read the plug points assert the 068 state (marked [068]); the rest is unchanged 067 behaviour. The rehearsal now runs on the real manifest
 // with a SYNTHETIC profile / pack binding (the catalog is deployment-owned, 043 B-3).
-// PRODUCT STATE (067 as shipped, [068] where HW4 changed it):
+// HW5 (069) admitted formula_ref and set a labelled SYNTHETIC mandatory default inside the isolation context (assertions marked [069]).
+// PRODUCT STATE (067 as shipped, [068] / [069] where HW4 / HW5 changed it):
 //   HW3-01  TR-01 manifest plug point: pol.tracking_manifest_supplied() is empty; pol.tracking_manifest_resolved() is INCOMPLETE, missing
 //           exactly the four NOT_IN_SOURCE fields, model_input_schema (prose only) and output_schema (not pinned); every SOURCE_DEFINED /
 //           SOURCE_DERIVED value is the 066 pin (provenance SOURCE); the four CHAIN_BOUND fields are chain-bound.
@@ -186,8 +187,8 @@ await test('HW3-03',async(o,ok)=>{
   const q=await nw(()=>treq('req',A,{version:MODEL+'/1',artifact:uuid(),hash:sha('x'),intent:uuid(),key:key('heldq')}));
   o.request=q.out;ok(HELD_KEY(q.out,'TYPED_DEFINITION_SYNTHETIC_ONLY')&&empty(q.changed),'[068] C/278 admitted for the family, still synthetic-only outside the isolation context, nothing written');
   o.hw1=(await admin`SELECT f, coalesce(split_part(pol.typed_definition_admission(f),':',1),'') AS why FROM unnest(ARRAY['formula_version_ref','formula_ref','TRADE_SCAN_SCHEME','UNIT_AND_ALIASES','other_ref']) f`).map(x=>[x.f,x.why]);
-  ok(JSON.stringify(o.hw1)===JSON.stringify([['formula_version_ref',''],['formula_ref','FORMULA_REF_SCHEMA_ABSENT'],
-    ['TRADE_SCAN_SCHEME','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['UNIT_AND_ALIASES','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['other_ref','UNKNOWN_TYPED_FAMILY']]),'[068] the single admission point admits formula_version_ref only');
+  ok(JSON.stringify(o.hw1)===JSON.stringify([['formula_version_ref',''],['formula_ref',''],
+    ['TRADE_SCAN_SCHEME','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['UNIT_AND_ALIASES','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['other_ref','UNKNOWN_TYPED_FAMILY']]),'[069] the single admission point admits formula_version_ref and formula_ref only');
 });
 
 await test('HW3-04',async(o,ok)=>{
@@ -346,7 +347,7 @@ await test('HW3-R04',async(o,ok)=>{
   o.stale=await refusal(()=>enable('req',A,{...q2,expected_version:0},key('st')));ok(o.stale==='40001:stale_expected_version','stale expected version');
   const q2e={...q2,expected_version:1};
   const m0=await nw(()=>enable('req',A,q2e,key('m0')));o.mandatory_unknown=m0.out;
-  ok(HELD_KEY(m0.out,'TRACKING_MANDATORY_SOURCE_ABSENT')&&empty(m0.changed),'OPTIONAL with no mandatory source: HELD, nothing written');
+  ok(m0.out==='23514:tracking_mandatory_cannot_disable'&&empty(m0.changed),'[069] OPTIONAL LOT under the labelled SYNTHETIC mandatory default: refused, nothing written');
   await admin.unsafe(`CREATE OR REPLACE FUNCTION pol.tracking_mandatory_source(p_tenant uuid, p_scope uuid, p_dimension text, p_at timestamptz) RETURNS text
     LANGUAGE sql STABLE SET search_path=pg_catalog AS $q$ SELECT CASE p_dimension WHEN 'LOT' THEN 'MANDATORY' ELSE 'NOT_MANDATORY' END $q$`);   // SYNTHETIC setting
   o.mandatory=await refusal(()=>enable('req',A,q2e,key('m1')));ok(o.mandatory==='23514:tracking_mandatory_cannot_disable','a mandatory dimension cannot be disabled');
@@ -368,8 +369,8 @@ await test('HW3-R05',async(o,ok)=>{
   const e=await nw(()=>enable('req',A,base(),key('after')));o.enable=e.out;ok(e.out===ET_HELD&&empty(e.changed),'EnableTracking HELD again, exactly the 055 text');
   const op=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:'hw3-after',target_key:FAMILY,version_key:MODEL+'/2',target_digest:sha('y'),expires_at:future()},key('after')));
   o.open=op.out;o.admission=(await admin`SELECT f, coalesce(split_part(pol.typed_definition_admission(f),':',1),'') w FROM unnest(ARRAY['formula_version_ref','formula_ref']) f`).map(x=>[x.f,x.w]);
-  ok(JSON.stringify(o.admission)==='[["formula_version_ref",""],["formula_ref","FORMULA_REF_SCHEMA_ABSENT"]]','[068] the shipped admission point again: formula_version_ref only');
-  o.mandatory=(await admin`SELECT pol.tracking_mandatory_source(${A.T}::uuid,${A.R}::uuid,'LOT',now()) m`)[0].m;ok(o.mandatory==='UNKNOWN','mandatory source UNKNOWN again');
+  ok(JSON.stringify(o.admission)==='[["formula_version_ref",""],["formula_ref",""]]','[069] the shipped admission point again: both admitted');
+  o.mandatory=(await admin`SELECT pol.tracking_mandatory_source(${A.T}::uuid,${A.R}::uuid,'LOT',now()) m`)[0].m;ok(o.mandatory==='MANDATORY','[069] the shipped plug point again: LOT MANDATORY by the labelled SYNTHETIC default (inside the isolation context)');
 });
 }catch(e){H.OUT.fatal={status:'FAIL',observed:{error:`${e.code}:${e.message}`,stack:String(e.stack).split('\n').slice(0,4)}};}
 await finish('b03_hw3_postgres');

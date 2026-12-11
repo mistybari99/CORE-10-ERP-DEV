@@ -1,0 +1,69 @@
+--- a/tests/fixtures/b02_receipt_valid.json
++++ b/tests/fixtures/b02_receipt_valid.json
+@@ -1687,7 +1687,8 @@
+     "065_b03_e2_family_delta.sql",
+     "066_b03_tracking_prerequisites.sql",
+     "067_b03_hw3_tracking_chain_prep.sql",
+-    "068_b03_hw4_tr_a_registration.sql"
++    "068_b03_hw4_tr_a_registration.sql",
++    "069_b03_hw5_tr_b_rpt.sql"
+   ],
+   "violations": [],
+   "changed": {
+@@ -1775,6 +1776,21 @@
+     "pol.tracking_manifest_supplied()",
+     "pol.tracking_manifest_violation(d jsonb)",
+     "pol.typed_definition_admission(p_family text)"
++   ],
++   "069_b03_hw5_tr_b_rpt.sql": [
++    "api.read_scoped_projection(p_subject text, p_tenant uuid, p_request jsonb)",
++    "ops.bind_evidence_source()",
++    "ops.evidence_result_hash(action text, revision text, state text, projection jsonb)",
++    "pol.definition_family_source(p_family text)",
++    "pol.require_native_definition()",
++    "pol.require_native_request()",
++    "pol.require_typed_definition_parents(p_tenant uuid, p_scope uuid, p_family text, d jsonb)",
++    "pol.tracking_mandatory_source(p_tenant uuid, p_scope uuid, p_dimension text, p_at timestamp with time zone)",
++    "pol.typed_definition_admission(p_family text)",
++    "pol.typed_definition_key(p_family text, d jsonb)",
++    "pol.typed_definition_violation(p_family text, d jsonb)",
++    "rpt.guard_b03_rpt_insert()",
++    "rpt.refresh_projection(p_tenant uuid, p_request jsonb)"
+    ]
+   }
+  },
+@@ -5552,7 +5568,7 @@
+    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
+   },
+   "restore": {
+-   "fk_unvalidated_over_total": "0/684",
++   "fk_unvalidated_over_total": "0/685",
+    "history_immutable_after_restore": "refused",
+    "owner_acl_policy_census_equal": true,
+    "platform_resume_after_restore": "42501:platform_authority_not_current",
+@@ -9667,10 +9683,24 @@
+    "setup_route": "PASS",
+    "tr02_definition": "PASS"
+   },
++  "b03_hw5_postgres": "pass",
++  "b03_hw5_not_run": {},
++  "b03_hw5_cases": {
++   "HW5-01": "PASS",
++   "HW5-02": "PASS",
++   "HW5-03": "PASS",
++   "HW5-04": "PASS",
++   "HW5-05": "PASS",
++   "HW5-06": "PASS",
++   "HW5-07": "PASS",
++   "setup_mode": "PASS",
++   "setup_route": "PASS",
++   "setup_sources": "PASS"
++  },
+   "b03_exit_restore": {
+    "owner_acl_policy_census_equal": true,
+    "row_census_equal": true,
+-   "fk_unvalidated_over_total": "0/684",
++   "fk_unvalidated_over_total": "0/685",
+    "restricted_behaviour_after_restore": true,
+    "b03_row_counts": {
+     "mdm.party": 3,

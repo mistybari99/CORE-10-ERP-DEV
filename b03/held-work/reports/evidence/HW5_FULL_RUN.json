@@ -1,0 +1,87 @@
+{
+ "run": "tests/postgres.py full suite, HW5 (provisional 069) with the shared-file patches applied, local PG17 container, synthetic only",
+ "finished_utc": "2026-12-11T18:47Z",
+ "exit_code": 0,
+ "base": "canonical 565850d + b03/held-work 067 (HW3) + 068 (HW4) + 069 (HW5) + handoff HW3 + HW4 + HW5",
+ "note": "tests/fixtures/b02_receipt_valid.json is only read by the gates; it was regenerated from this receipt after the run",
+ "inputs_sha256": {
+  "migrations/069_b03_hw5_tr_b_rpt.sql": "428c24db1f72e16e653f8ec6d268059640239b5cdd35001ce02e45233e077a41",
+  "tests/b03-hw5-postgres.mjs": "0d7a71e7607efd832d44112e3beb70c196aaa0710455de9c8636a5a3d9c758fb",
+  "tests/b03-hw4-postgres.mjs": "c71dd2840b0364a668e8cd409ad8cb44d9190231a3e2b749a4c53ceef4d2229a",
+  "tests/b03-hw3-postgres.mjs": "8a5c6e9aec4a7fb290e2bee04139a80f3a26b19a6fedd1de586a5d35740e77dc",
+  "governance/B02.json": "9419325b785ffdd405987477f9c426a1ed0220290d22cf5f12ecd582efe3fb81",
+  "tests/postgres.py": "f094e5e6d8332470190a636fe0dba118b068e73a76423179f23eb48153897e2f",
+  "tools/b02_gates.py": "b3772ed3274636384ef0d9e4f2c3cf6f255c28cbb8c6c91db6831eedd2ec977f",
+  ".github/workflows/b01.yml": "70eb5843b1e0392a52f73148274fea78e37ce6955e5eb8762fb66b75968c1da6",
+  "tests/fixtures/b02_receipt_valid.json": "652ffa26c365c7511f7bee4454035e148fb437d73a128802549304110ab33343",
+  "tests/b03-s1-postgres.mjs": "4b03fca0767fa7a9f368d34dcfab633255d9e9b4756a8ad70442cb8f46db7aca",
+  "tests/b03-s1r-postgres.mjs": "c0e93fa3f1c7106face73f65ff081f9bbd49c3e3ed1aa766723b7acbb1520c1c",
+  "tests/b03-hw1-postgres.mjs": "b0ab0350a115bbed35e14c4915ae38501dc75a62064b676abde84b0c5bb69dbe",
+  "tests/b03-hw2-postgres.mjs": "e4e0fcd74103844376e642ff9e7e59538f621743e12fe5d4cdcb1e734f3ff6b6"
+ },
+ "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
+ "b03_slices_postgres": {
+  "b03_s1_postgres": "pass",
+  "b03_s1r_postgres": "pass",
+  "b03_s2_postgres": "pass",
+  "b03_s3a_postgres": "pass",
+  "b03_s3b_postgres": "pass",
+  "b03_s4_postgres": "pass",
+  "b03_s5_postgres": "pass",
+  "b03_exit_postgres": "pass",
+  "b03_hw1_postgres": "pass",
+  "b03_hw2_postgres": "pass",
+  "b03_hw3_postgres": "pass",
+  "b03_hw4_postgres": "pass",
+  "b03_hw5_postgres": "pass",
+  "b03_hw5_cases": {
+   "HW5-01": "PASS",
+   "HW5-02": "PASS",
+   "HW5-03": "PASS",
+   "HW5-04": "PASS",
+   "HW5-05": "PASS",
+   "HW5-06": "PASS",
+   "HW5-07": "PASS",
+   "setup_mode": "PASS",
+   "setup_route": "PASS",
+   "setup_sources": "PASS"
+  },
+  "b03_hw5_not_run": {}
+ },
+ "function_ownership": {
+  "violations": [],
+  "changed_by_069": [
+   "api.read_scoped_projection(p_subject text, p_tenant uuid, p_request jsonb)",
+   "ops.bind_evidence_source()",
+   "ops.evidence_result_hash(action text, revision text, state text, projection jsonb)",
+   "pol.definition_family_source(p_family text)",
+   "pol.require_native_definition()",
+   "pol.require_native_request()",
+   "pol.require_typed_definition_parents(p_tenant uuid, p_scope uuid, p_family text, d jsonb)",
+   "pol.tracking_mandatory_source(p_tenant uuid, p_scope uuid, p_dimension text, p_at timestamp with time zone)",
+   "pol.typed_definition_admission(p_family text)",
+   "pol.typed_definition_key(p_family text, d jsonb)",
+   "pol.typed_definition_violation(p_family text, d jsonb)",
+   "rpt.guard_b03_rpt_insert()",
+   "rpt.refresh_projection(p_tenant uuid, p_request jsonb)"
+  ]
+ },
+ "fk_unvalidated_over_total": {
+  "b03_exit_restore": "0/685"
+ },
+ "migrations_last": [
+  "066_b03_tracking_prerequisites.sql",
+  "067_b03_hw3_tracking_chain_prep.sql",
+  "068_b03_hw4_tr_a_registration.sql",
+  "069_b03_hw5_tr_b_rpt.sql"
+ ],
+ "fail_first": "tests/b03-hw5-postgres.mjs on a fresh DB 001-068: HW5-01 FAIL (functions missing), then fatal, as expected",
+ "gates": {
+  "b02_gates.validate(this receipt)": true,
+  "tests.test_b02_gates": "132 OK",
+  "package_gate self-test": "471 cases, 0 failed",
+  "package_gate show B02:exit B03:admission": "PASS / PASS (held_items=84)",
+  "where": "throwaway local worktree commit with byte-identical files, never pushed"
+ },
+ "earlier_run": "full run started 18:13Z, finished 18:26Z, exit 0, before the two gate fixes (api.refresh_projection name, K-3 reason wording); this receipt is the re-run after them"
+}

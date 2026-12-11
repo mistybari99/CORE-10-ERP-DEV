@@ -25,7 +25,21 @@ Plan on this branch (numbers provisional): **HW4 = TR-A (068)**, **HW5 = TR-B (0
 
 TR-01 and TR-02: **SYNTHETIC_RUNTIME_VERIFIED locally** (pending the Lead's independent review and exact-head CI; R1 = SYNTHETIC_ACCEPTANCE only). Details: `handoff/HW4/NOTES.md`, `reports/TR_STATUS.md`.
 
-HW5 (TR-B) and HW6 (TR-C): in progress; this file is updated at each checkpoint.
+### HW5 (provisional 069): TR-B — checkpoint
+
+| Step | Result |
+|---|---|
+| fail-first: HW5 suite on a fresh DB 001-068 | FAIL as expected (HW5-01 fails, then fatal: functions missing) |
+| HW5 suite on a fresh DB 001-069 | PASS (HW5-01..07, setup_mode, setup_route, setup_sources) |
+| neighbours changed by 069 | s1 S1-07, s1r R-01/02/04/07/08, hw1, hw2, hw3, hw4 (formula_ref admitted; the RPT producers exist): updated, each PASS |
+| first gate pass | two findings, fixed: the C/74 writer renamed `api.refresh_scoped_projection` (059's dynamic DDL names the bare `refresh_projection`; the K-3 gate reads a bare name in every schema); a K-3 reason reworded so E3 does not count it as a HELD item. The FK pin moves 0/684 -> 0/685 (069 adds one FK) |
+| **full `tests/postgres.py`**, HW3 + HW4 + HW5 + all patches, after the fixes | **exit 0** (2026-12-11T18:47Z UTC). Every B03 key passes incl. `b03_hw5_postgres`. K-3 violations []. FK 0/685. Evidence: `reports/evidence/HW5_FULL_RUN.json` |
+| gates (throwaway local worktree commit, never pushed) | `validate` True; `test_b02_gates` 132 OK; `package_gate self-test` 471/0; B02:exit / B03:admission PASS / PASS, held_items 84 |
+| patch check | the nine HW5 patches apply on the HW4-patched base and reproduce the tested files byte for byte |
+
+TR-03: **SYNTHETIC_RUNTIME_VERIFIED locally** (pending the Lead's independent review and exact-head CI; R1 = SYNTHETIC_ACCEPTANCE only; the mandatory-source values are a labelled SYNTHETIC default, the legal values are OA-R7). Details: `handoff/HW5/NOTES.md`, `reports/TR_STATUS.md`.
+
+HW6 (TR-C): in progress; this file is updated at each checkpoint.
 
 ---
 

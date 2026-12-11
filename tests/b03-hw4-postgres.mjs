@@ -177,8 +177,8 @@ await test('HW4-03',async(o,ok)=>{
 
 await test('HW4-04',async(o,ok)=>{
   o.admission=(await admin`SELECT f, split_part(coalesce(pol.typed_definition_admission(f),'ADMITTED'),':',1) AS why FROM unnest(ARRAY['formula_version_ref','formula_ref','TRADE_SCAN_SCHEME','TRADE_MEASUREMENT_METHOD','UNIT_AND_ALIASES','UNIT_ROLE_AND_PACKAGE','other_ref']) f`).map(x=>[x.f,x.why]);
-  ok(JSON.stringify(o.admission)===JSON.stringify([['formula_version_ref','ADMITTED'],['formula_ref','FORMULA_REF_SCHEMA_ABSENT'],['TRADE_SCAN_SCHEME','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],
-    ['TRADE_MEASUREMENT_METHOD','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['UNIT_AND_ALIASES','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['UNIT_ROLE_AND_PACKAGE','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['other_ref','UNKNOWN_TYPED_FAMILY']]),'only formula_version_ref is admitted; the other holds unchanged');
+  ok(JSON.stringify(o.admission)===JSON.stringify([['formula_version_ref','ADMITTED'],['formula_ref','ADMITTED'],['TRADE_SCAN_SCHEME','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],
+    ['TRADE_MEASUREMENT_METHOD','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['UNIT_AND_ALIASES','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['UNIT_ROLE_AND_PACKAGE','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['other_ref','UNKNOWN_TYPED_FAMILY']]),'formula_version_ref admitted ([069] and formula_ref, HW5); the other holds unchanged');
   o.vol=(await admin`SELECT provolatile v FROM pg_proc WHERE oid='pol.typed_definition_admission(text)'::regprocedure`)[0].v;ok(o.vol==='i','the admission point stays immutable');
   await A.grant('req','RegisterRuleDefinitionEvidence');
   const cap=await nw(()=>c299('req',A,{scope_id:A.R,kind:'CAPABILITY_SCHEMA',subject_kind:'CAPABILITY_BLUEPRINT',subject_id:uuid(),quarantined_object_ref:`${A.T}/${uuid()}`,expected_content_hash:sha('c'),captured_at:past(),source_description:'x'},key('cap')));

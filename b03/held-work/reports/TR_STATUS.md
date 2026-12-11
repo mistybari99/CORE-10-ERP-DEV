@@ -8,7 +8,7 @@ The MC04 final ruling (`CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11`) 
 |---|---|---|---|
 | TR-01 manifest supplement, schemas, limits | HW4 (068) | **SYNTHETIC_RUNTIME_VERIFIED locally** | HW4-01..03, HW4-07; full run `HW4_FULL_RUN.json`. Remains: independent review, CI |
 | TR-02 formula_version_ref registration | HW4 (068) | **SYNTHETIC_RUNTIME_VERIFIED locally** | HW4-04..06, tr02_definition: C/301 -> C/299 (synthetic-only r1 pair) -> POL review by 2 synthetic role-holders (SYNTHETIC_ACCEPTANCE, NOT QUALIFIED / NOT OPERATIONAL) -> C/278. Remains: review, CI |
-| TR-03 formula_ref METRIC_COVERAGE, T363, T366 | HW5 (069) | IN_PROGRESS | built and suite-green in a mirror tree; full run pending |
+| TR-03 formula_ref METRIC_COVERAGE, T363, T366 | HW5 (069) | **SYNTHETIC_RUNTIME_VERIFIED locally** | HW5-01..07: formula_ref registered (2 synthetic reviewers, SYNTHETIC_ACCEPTANCE), C/192 -> T/363, C/75 -> T/365, C/74 -> T/366 + T/364 with the server-derived RPT_SOURCE_MANIFEST pair (COMPLETE / PARTIAL / UNKNOWN), C/190 reads it; full run `HW5_FULL_RUN.json`. Mandatory source = labelled SYNTHETIC default (OA-R7). Remains: review, CI |
 | TR-04 C/78, C/300 | HW6 (070) | IN_PROGRESS | design drafted |
 | TR-05 acceptance (G03_39 A/B/C through C/78) | HW6 | IN_PROGRESS | r1 adapter reproduces A/B/C already (HW4-02) |
 | TR-06 C/8 commit | HW6 | IN_PROGRESS | commit path from HW3; admission pending TR-04 |

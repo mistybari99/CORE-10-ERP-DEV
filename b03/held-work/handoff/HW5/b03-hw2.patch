@@ -1,0 +1,35 @@
+--- a/tests/b03-hw2-postgres.mjs
++++ b/tests/b03-hw2-postgres.mjs
+@@ -14,9 +14,9 @@
+ //           determinate (AVAILABLE), replay identical.
+ //   HW2-05  purity: immutable, not SECURITY DEFINER, executable by the definer only (the app role is refused), nothing written by any call.
+ //   HW2-06  TR-02 (HW4, 068): formula_version_ref admitted at the single admission point once the MC04 ruling completed the manifest;
+-//           C/278 still needs authority; the five HW1 families keep their HW1 holds.
+-//   HW2-07  TR-03 / TR-04 / TR-06 holds unchanged: EnableTracking and CreateImpactPreview PREVIEW_CHAIN_HELD, rpt.source_snapshot
+-//           EVIDENCE_PAIR_NOT_ADMITTED, sim.* and pol.tracking_version empty.
++//           C/278 still needs authority; the four other HW1 families keep their HW1 holds ([069] HW5 admitted formula_ref).
++//   HW2-07  TR-04 / TR-06 holds unchanged: EnableTracking and CreateImpactPreview PREVIEW_CHAIN_HELD; [069] rpt.source_snapshot
++//           SOURCE_SNAPSHOT_NATIVE_ONLY for an owner insert (HW5 native C/74); sim.* and pol.tracking_version empty.
+ // Usage: node tests/b03-hw2-postgres.mjs local <unix-socket-dir> <database>
+ import {createHash} from 'node:crypto';
+ import {harness,uuid,one,refusal,DAY} from './lib-b03.mjs';
+@@ -142,8 +142,8 @@
+   o.request=q.out;ok(q.out.startsWith('42501:')&&empty(q.changed),'C/278 without a grant: authority held, nothing written');
+   o.hw1=(await admin`SELECT f, pol.typed_definition_admission(f) AS why FROM unnest(ARRAY['formula_ref','TRADE_SCAN_SCHEME','TRADE_MEASUREMENT_METHOD','UNIT_AND_ALIASES','UNIT_ROLE_AND_PACKAGE','other_ref']) f`)
+     .map(x=>[x.f,(x.why||'').split(':')[0]]);
+-  ok(JSON.stringify(o.hw1)===JSON.stringify([['formula_ref','FORMULA_REF_SCHEMA_ABSENT'],['TRADE_SCAN_SCHEME','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['TRADE_MEASUREMENT_METHOD','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],
+-    ['UNIT_AND_ALIASES','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['UNIT_ROLE_AND_PACKAGE','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['other_ref','UNKNOWN_TYPED_FAMILY']]),'the HW1 holds are unchanged');
++  ok(JSON.stringify(o.hw1)===JSON.stringify([['formula_ref',''],['TRADE_SCAN_SCHEME','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['TRADE_MEASUREMENT_METHOD','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],
++    ['UNIT_AND_ALIASES','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['UNIT_ROLE_AND_PACKAGE','TYPED_FAMILY_CONSUMER_NOT_PROVEN'],['other_ref','UNKNOWN_TYPED_FAMILY']]),'the four HW1 holds are unchanged; [069] formula_ref admitted (HW5)');
+   o.registered=(await admin`SELECT count(*)::int n FROM pol.registered_definition WHERE family_key='formula_version_ref'`)[0].n;ok(o.registered===0,'no formula_version_ref definition in this suite');
+ });
+ 
+@@ -154,7 +154,7 @@
+   o.create_preview=pv.out;ok(HELD_KEY(pv.out,'PREVIEW_CHAIN_HELD')&&empty(pv.changed),'TR-04: CreateImpactPreview HELD, nothing written');
+   o.source_snapshot=await refusal(()=>admin`INSERT INTO rpt.source_snapshot (id,tenant_id,scope_id,projection_key,metric_version_id,source_cutoff,filter_digest,source_manifest_ref,snapshot_hash,coverage_state)
+     VALUES (${uuid()},${A.T},${A.R},'tracking.coverage',${uuid()},now(),${sha('f')},${uuid()},${sha('s')},'UNKNOWN')`);
+-  ok(HELD_KEY(o.source_snapshot,'EVIDENCE_PAIR_NOT_ADMITTED'),'TR-03: T/366 source snapshot HELD (no metric definition, no manifest producer)');
++  ok(HELD_KEY(o.source_snapshot,'SOURCE_SNAPSHOT_NATIVE_ONLY'),'[069] TR-03: T/366 written only by its native C/74 producer (b03-hw5 proves it); an owner insert is HELD');
+   o.rows=(await admin`SELECT (SELECT count(*) FROM pol.tracking_version)::int t,(SELECT count(*) FROM sim.scenario)::int s,(SELECT count(*) FROM sim.assumption_set)::int a,
+       (SELECT count(*) FROM sim.simulation_run)::int r,(SELECT count(*) FROM sim.impact_preview)::int p`)[0];
+   ok(Object.values(o.rows).every(v=>v===0),'no tracking version, scenario, assumption, run or preview exists');
