@@ -56,7 +56,7 @@ try:
 
         def screen(page, sid):
             page.select_option('#ws-screen', sid)
-            expect(page.locator('#workspace [role=status]', has_text='…')).to_have_count(0)
+            expect(page.locator('#workspace [aria-live]', has_text='…')).to_have_count(0)
 
         def shot(page, name):
             if shots: page.locator('#workspace').screenshot(path=str(shots / f'{name}.png'))  # the workspace section only, at phone width
@@ -122,8 +122,8 @@ try:
             o['receipt'] = page.locator('#workspace .ws-result.ws-good').inner_text()
             shot(page, 'BN-03-grant-receipt')
             rows = page.locator('#workspace .ws-row[data-state=CURRENT]', has_text='RevokeAuthority')
+            expect(rows).to_have_count(3)  # owner, staff and the new viewer grant, once the list is read again
             o['revoke_rows'] = rows.count()
-            assert o['revoke_rows'] >= 3, 'owner, staff and the new viewer grant are listed'
             page.close()
         test('UB-03', ub03)
 

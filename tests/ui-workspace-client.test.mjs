@@ -55,3 +55,9 @@ test('UI-C05 refusals become plain messages; only a well-formed hold key is pass
   assert.equal(refusalMessage(500,{code:'stack trace here'}).key,'ws.err.unavailable');
   assert.equal(refusalMessage(503,null).key,'ws.err.unavailable');
 });
+
+test('UI-C06 the screens add no second status landmark to the shared page (the shell owns role=status)', ()=>{
+  const src=readFileSync(new URL('../web/workspace.js',import.meta.url),'utf8');
+  assert.doesNotMatch(src,/role: 'status'/);
+  assert.match(src,/'aria-live': 'polite'/);
+});

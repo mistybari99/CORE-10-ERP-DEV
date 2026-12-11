@@ -142,13 +142,13 @@ export function mountWorkspace(section, deps = {}) {
   function resultView(formKey) {
     const r = results.get(formKey);
     if (!r) return null;
-    if (r.pending) return el('p', { className: 'ws-result', role: 'status', text: t('ws.sending') });
+    if (r.pending) return el('p', { className: 'ws-result', 'aria-live': 'polite', text: t('ws.sending') });
     if (r.missing) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.missing', { fields: r.missing.map(f => t('ws.field.' + f)).join(', ') }) });
     if (r.refusal) return el('div', { className: 'ws-result ws-bad', role: 'alert' }, el('p', { text: t(r.refusal.key) }),
       r.refusal.reason ? el('p', { className: 'ws-hold' }, el('span', { text: lang.has('ws.hold.' + r.refusal.reason) ? t('ws.hold.' + r.refusal.reason) : t('ws.holdUnnamed') }), el('small', { text: ' · ' + r.refusal.reason })) : null);
     const rc = r.receipt, held = rc.receipt?.state === 'HELD'; // a writer may record a request and hold it: never shown as done
     const hr = held && typeof rc.receipt.hold_reason === 'string' ? rc.receipt.hold_reason : null;
-    return el('div', { className: 'ws-result ' + (held ? 'ws-bad' : 'ws-good'), role: 'status' },
+    return el('div', { className: 'ws-result ' + (held ? 'ws-bad' : 'ws-good'), 'aria-live': 'polite' },
       el('p', { text: t(held ? 'ws.recordedHeld' : rc.status === 'REPLAYED' ? 'ws.replayed' : 'ws.committed') }),
       hr ? el('p', { className: 'ws-hold', text: lang.has('ws.hold.' + hr) ? t('ws.hold.' + hr) : t('ws.holdUnnamed') }) : null,
       el('dl', {}, ...Object.entries(rc.receipt ?? {}).filter(([, v]) => v !== null && v !== '').flatMap(([k, v]) => [el('dt', { text: lang.has('ws.field.' + k) ? t('ws.field.' + k) : k }), el('dd', { text: Array.isArray(v) ? v.map(x => value(k, x)).join(', ') : value(k, v) })])));
@@ -254,7 +254,7 @@ export function mountWorkspace(section, deps = {}) {
     }
     host.append(el('h3', { text: t('ws.screen.' + s.id) }), el('p', { className: 'ws-intro', text: t('ws.intro.' + s.id) }));
     if (s.link) { host.append(el('p', {}, el('a', { href: s.link, text: t('ws.open.' + s.id) }))); return; }
-    if (data.get('loading')) host.append(el('p', { role: 'status', text: t('ws.loading') }));
+    if (data.get('loading')) host.append(el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
     if (s.authority?.length) {
       const facts = s.authority.map(k => authority.get(k)).filter(Boolean);
       const box = el('details', { className: 'ws-authority', open: openCards.has('authority:' + s.id) || s.id === 'overview' || undefined }, el('summary', { text: t('ws.yourAuthority', { n: facts.filter(f => f.allowed).length }) }));
