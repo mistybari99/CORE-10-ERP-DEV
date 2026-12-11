@@ -17,6 +17,34 @@ const one=<T>(rows:readonly T[]):T=>rows[0]??unavailable();
 const json=(q:Q,v:unknown)=>q.json(v as never);
 const strings=(v:unknown):string[]=>Array.isArray(v)?v.filter((x):x is string=>typeof x==='string'):[];
 
+// B04 is PROVISIONAL: its writers and the UI-07 helpers exist only where the B04 chain (067-078, not on canonical) is applied. A database
+// without them answers HELD B04_NOT_ON_CANONICAL (42883 undefined function), never a generic failure.
+const b04=<T>(f:(c:Ctx)=>Promise<T>)=>async(c:Ctx):Promise<T>=>{
+  try{return await f(c);}catch(e){
+    if((e as {code?:unknown})?.code==='42883')throw Object.assign(new Error('HELD: B04_NOT_ON_CANONICAL: the B04 writers are not merged into this database'),{code:'55000'});
+    throw e;}
+};
+// The writer's own effect basis for exactly this request (UI-07): amount, currency, digest and the request as the writer reads it.
+interface Basis{amount:string;currency:string;effect_digest:string;request:Record<string,unknown>}
+const basis=async(q:Q,s:string,t:string,sc:string,action:string,req:Record<string,unknown>):Promise<Basis>=>
+  one(await q<Basis[]>`SELECT * FROM api.ui_b04_effect_basis(${s},${t}::uuid,${sc}::uuid,${action},${json(q,req)}::jsonb)`);
+// An effect-approval request (041) for that basis; two independent reviewers then decide on the Reviews screen. 041 takes no idempotency
+// key (UI-F13): the screen sends one attempt at a time and shows the request it opened.
+const askApproval=(action:string,pick:(i:In)=>Record<string,unknown>)=>b04(async({q,s,t,sc,i}:Ctx)=>{
+  const b=await basis(q,s,t,sc,action,pick(i));
+  const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_effect_approval(${s},${t}::uuid,${sc}::uuid,${action},${b.amount},${b.currency},
+    ${b.effect_digest},${i.valid_until as string}::timestamptz,NULL)`);
+  return {approval_request_id:r.request_id,action_key:action,amount:b.amount,currency:b.currency,state:'SUBMITTED'};});
+const writer=(fn:string,action:string,pick:(i:In)=>Record<string,unknown>,extra:(i:In)=>Record<string,unknown>=()=>({}))=>b04(async({q,s,t,sc,i,k}:Ctx)=>{
+  const b=await basis(q,s,t,sc,action,pick(i));
+  return one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,{...b.request,...extra(i)} as never,k]));});
+// ReviewAction (052): the row's request exactly as read; no evidence ids; the writer compares version, stage, payload hash and route again.
+const review=(decision:'APPROVE'|'REJECT')=>async({q,s,t,i,k}:Ctx)=>{
+  const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.review_action(${s},${t}::uuid,${i.request_id as string}::uuid,${decision},${i.reason as string},
+    ${[] as string[]}::uuid[],${i.expected_request_version as number}::bigint,${i.review_stage_key as string},${i.request_payload_hash as string},
+    ${i.route_version_id as string}::uuid,${i.stage_assignment_id as string}::uuid,${k})`);
+  return {review_id:r.review_id,decision,request_status:r.request_status,stage_state:r.stage_state,replayed:r.replayed};};
+
 const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   status:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_workspace_status(${s},${t}::uuid,${sc}::uuid)`}),
   my_authority:async({q,s,t,sc,i})=>({rows:await q`SELECT * FROM api.ui_my_authority(${s},${t}::uuid,${sc}::uuid,${i.actions as string[]}::text[])`}),
@@ -37,6 +65,9 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
+  // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
+  reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
+  treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
 };
 // The B03 writers take one jsonb request (060-063); the request is built here from the typed console fields exactly as the writer reads it.
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
@@ -82,6 +113,23 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     actual_facts:{form_schema_version_id:i.form_version_id,values:i.values,form_hash:i.form_hash},evidence_ids:[]},k),
   resolve_duplicate:async({q,s,t,i,k})=>b03('resolve_duplicate')(q,s,t,{dedup_case_id:i.dedup_case_id,decision:i.decision,reason:i.reason,evidence_ids:[]},k),
   revoke_authority:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.revoke_authority(${s},${t}::uuid,${i.grant_id as string}::uuid,${i.reason as string},${k})`),
+  review_approve:review('APPROVE'),
+  review_reject:review('REJECT'),
+  // B04 S11 (077, PROVISIONAL). Budget: the entity's base currency is the writer's only accepted currency, so the basis fills it.
+  request_budget_approval:askApproval('PublishBudget',i=>({entity_id:i.entity_id,period_id:i.period_id,purpose_key:i.purpose_key,approved_amount:i.approved_amount})),
+  publish_budget:writer('publish_budget','PublishBudget',i=>({entity_id:i.entity_id,period_id:i.period_id,purpose_key:i.purpose_key,approved_amount:i.approved_amount}),
+    i=>({review_id:i.review_id})),
+  // Reservation: the entity and currency are the budget's (the writer's only accepted values); the writer finds the approval by its digest.
+  request_reserve_approval:askApproval('ReserveHeadroom',i=>({budget_envelope_id:i.budget_envelope_id,amount:i.amount,purpose_ref:i.purpose_ref,expires_at:i.commitment_until})),
+  reserve_headroom:writer('reserve_headroom','ReserveHeadroom',i=>({budget_envelope_id:i.budget_envelope_id,amount:i.amount,purpose_ref:i.purpose_ref,expires_at:i.commitment_until})),
+  // Release (RELEASE branch only; CONSUME HELD): the commitment and the person's reason.
+  release_commitment:b04(async({q,s,t,i,k})=>one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.release_commitment($1,$2::uuid,$3::jsonb,$4)`,
+    [s,t,{commitment_id:i.commitment_id,reason:i.reason} as never,k]))),
+  // Credit policy: for the workspace's own scope (the console works at the tenant root).
+  request_credit_approval:askApproval('PublishCreditPolicy',i=>({party_id:i.party_id,credit_limit:i.credit_limit,currency:i.currency,valid_from:i.valid_from,
+    ...(i.valid_to===undefined?{}:{valid_to:i.valid_to})})),
+  publish_credit_policy:writer('publish_credit_policy','PublishCreditPolicy',i=>({party_id:i.party_id,credit_limit:i.credit_limit,currency:i.currency,
+    valid_from:i.valid_from,...(i.valid_to===undefined?{}:{valid_to:i.valid_to})}),i=>({review_id:i.review_id})),
 };
 
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):WorkspaceConsoleDeps{

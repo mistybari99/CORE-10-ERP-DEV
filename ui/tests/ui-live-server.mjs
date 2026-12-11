@@ -14,13 +14,18 @@ import {createApprovalSettingsService} from '../../src/approval-settings.ts';
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority} from '../../src/restricted-runtime-postgres.ts';
 import {makeFixtures} from '../../tests/lib-pg-fixtures.mjs';
 import {supportHarness} from '../../tests/b02-synthetic-harness.mjs';
+import {moneyFixtures} from './lib-ui-money.mjs';
 
 const [socketDir,database]=process.argv.slice(2);
-const USERS=['owner','staff','viewer','outsider','req','sign','publisher','adopter','support'];
+const USERS=['owner','staff','viewer','outsider','req','sign','publisher','adopter','support','rev1','rev2'];
+// B04 (PROVISIONAL) demo work is done by its own synthetic member, so the B02/B03 screens keep exactly the owner they show today.
+const B04USERS=['treasurer'];
 const ROUTE=['req','sign','publisher','adopter','rev1','rev2','support'];   // the review route and support lifecycle setup (tests/b02-synthetic-harness.mjs)
-const H=await uiHarness('uil',USERS,{socketDir,database});
+const H=await uiHarness('uil',[...USERS,...B04USERS],{socketDir,database});
+const [{f:hasB04}]=await H.admin`SELECT to_regprocedure('api.ui_b04_treasury(text,uuid,uuid)') IS NOT NULL AS f`;
+if(hasB04)USERS.push(...B04USERS);
 const {admin,w,S,setup,bearer,verify,token,normalMode,trust,key}=H;
-const {Demo}=await setup({Demo:['owner','staff','viewer',...ROUTE],Other:['outsider']});
+const {Demo}=await setup({Demo:['owner','staff','viewer',...ROUTE,...(hasB04?B04USERS:[])],Other:['outsider']});
 for(const a of ['GrantAuthority','RevokeAuthority','GrantSupport','RevokeSupport','DefineAttribute','ResolveEffectiveConfiguration','ComposeProfile','PreviewActivation',
   'RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','CaptureOccurrence','ResolveDuplicate'])await Demo.grant('owner',a);
 await Demo.grant('staff','CaptureOccurrence');
@@ -84,6 +89,52 @@ await capture('owner','paper-0002','LOT-B','10');
 await capture('staff','online-0007','LOT-A','25.5');
 const dupB=await capture('staff','paper-0003','LOT-B','10');
 await call('owner','resolve_duplicate',{dedup_case_id:dupB.receipt.dedup_case_id,decision:'SAME_OCCURRENCE',reason:'Demo: the same delivery note was entered twice'});
+// B04 (PROVISIONAL, only where the B04 writers and the UI-07 reads exist: b04/workspace merged into a local test branch). Money approval
+// routes for the three S11 actions through the B02 pipeline (ordinary route: the genesis route above is this world's first), one legal entity
+// and two fiscal periods are FIXTURE setup (no workspace writer yet), as tests/b04-s11-postgres.mjs does it. Budgets, approvals, reviews,
+// a reservation and a credit limit then go through the console route, as the signed-in synthetic owner and the two reviewers.
+let b04=null;
+if(hasB04){
+  const F=moneyFixtures(H,Demo,{SH});
+  await F.routeMoney(['PublishBudget','ReserveHeadroom','PublishCreditPolicy'],{genesis:false});
+  for(const a of ['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','RegisterParty'])await Demo.grant('treasurer',a);
+  const E=await F.entity('Synthetic Trading Ltd'),PD=await F.period(E,'2026-12-01','2026-12-31'),PJ=await F.period(E,'2027-01-01','2027-01-31');
+  const rowsOf=async who=>(await route({method:'POST',path:'/api/v1/workspace/treasury',authorization:await bearer(who),body:{tenant_id:Demo.T,scope_id:Demo.R}})).body.rows;
+  const queueOf=async who=>(await route({method:'POST',path:'/api/v1/workspace/reviews',authorization:await bearer(who),body:{tenant_id:Demo.T,scope_id:Demo.R}})).body.rows;
+  const both=async id=>{for(const rv of ['rev1','rev2']){const r=(await queueOf(rv)).find(x=>x.id===id);
+    await call(rv,'review_approve',{request_id:r.id,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
+      route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'Demo: checked and agreed'});}};
+  const reviewOf=async id=>(await rowsOf('treasurer')).find(r=>r.kind==='APPROVAL'&&r.id===id).review_id;
+  const until=iso(now+7*D);
+  const b1=await call('treasurer','request_budget_approval',{entity_id:E,period_id:PD,purpose_key:'ops.purchasing',approved_amount:'800',valid_until:until});
+  await both(b1.receipt.approval_request_id);
+  const budget=await call('treasurer','publish_budget',{entity_id:E,period_id:PD,purpose_key:'ops.purchasing',approved_amount:'800',review_id:await reviewOf(b1.receipt.approval_request_id)});
+  const BID=budget.receipt.budget_envelope_id;
+  const b2=await call('treasurer','request_budget_approval',{entity_id:E,period_id:PD,purpose_key:'ops.repairs',approved_amount:'300',valid_until:until});
+  await both(b2.receipt.approval_request_id);
+  await call('treasurer','publish_budget',{entity_id:E,period_id:PD,purpose_key:'ops.repairs',approved_amount:'300',review_id:await reviewOf(b2.receipt.approval_request_id)});
+  const repairs=(await rowsOf('treasurer')).find(r=>r.kind==='BUDGET'&&r.purpose_key==='ops.repairs').id;
+  const commitUntil=iso(Math.ceil((now+30*D)/60_000)*60_000);
+  const rq={budget_envelope_id:BID,amount:'250',purpose_ref:repairs,commitment_until:commitUntil};
+  const r1=await call('treasurer','request_reserve_approval',{...rq,valid_until:until});await both(r1.receipt.approval_request_id);
+  await call('treasurer','reserve_headroom',rq);
+  const party=(await route({method:'POST',path:'/api/v1/workspace/parties',authorization:await bearer('treasurer'),body:{tenant_id:Demo.T,scope_id:Demo.R}})).body.rows
+    .find(r=>r.name==='Synthetic Wholesale Ltd');
+  const cq={party_id:party.id,credit_limit:'1500',currency:'XTS',valid_from:iso(Math.ceil((now+D)/60_000)*60_000)};
+  const c1=await call('treasurer','request_credit_approval',{...cq,valid_until:until});await both(c1.receipt.approval_request_id);
+  await call('treasurer','publish_credit_policy',{...cq,review_id:await reviewOf(c1.receipt.approval_request_id)});
+  // an approved budget approval not used yet (its "use" form on the screen) and one waiting for the reviewers (the Reviews screen)
+  const b3=await call('treasurer','request_budget_approval',{entity_id:E,period_id:PJ,purpose_key:'ops.purchasing',approved_amount:'900',valid_until:until});
+  await both(b3.receipt.approval_request_id);
+  const b4p=await call('treasurer','request_budget_approval',{entity_id:E,period_id:PJ,purpose_key:'ops.marketing',approved_amount:'400',valid_until:until});
+  b04={entity:E,periods:{dec:PD,jan:PJ},budget:BID,repairs,unused:b3.receipt.approval_request_id,pending:b4p.receipt.approval_request_id,party:party.id};
+}
+// B02-D: one SYNTHETIC money approval request waiting for the two reviewers (the Reviews screen). No console op opens a generic request
+// (each money screen opens its own), so req opens it with the merged api.request_effect_approval (041) under the route set up above.
+await Demo.grant('req','fixture.route.policy');
+const [waiting]=await w.begin(async q=>{await q`SELECT * FROM api.bind_subject(${await token('req')})`;
+  return q`SELECT * FROM api.request_effect_approval(${S('req')},${Demo.T}::uuid,${Demo.R}::uuid,'fixture.route.policy','400','XTS',${'ab'.repeat(32)},${new Date(now+7*D)},NULL)`;});
+const review={request_id:waiting.request_id,title:'fixture.route.policy'};
 await call('owner','grant_authority',{subject_id:P.viewer,action_key:'ReviewAction',valid_from:iso(Date.now()+1000),valid_to:iso(now+14*D),effect:'DENY',delegable:false});
 
 // The ACTUAL runtime composition (src/runtime.ts composeRuntime) over the restricted role; only the provider session lookup is a stub.
@@ -100,5 +151,5 @@ const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true})
 const app=await new Promise(r=>{const a=createApp({sql:w,trust,auth,queries:boundQueries,browserAuth:{url:'/auth/v1'}},
   {workspaces:async authorization=>lifecycle.workspaces(authorization).catch(()=>null),workspaceConsole:consoleDeps});a.listen(0,'127.0.0.1',()=>r(a));});
 const users={};for(const u of USERS)users[u]={token:await token(u),subject:S(u),principal:P[u]};
-console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog,units:U,items,form:form.form_version_id,form_from:formFrom}));
+console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog,units:U,items,form:form.form_version_id,form_from:formFrom,b04,review}));
 process.stdin.resume();process.stdin.on('close',async()=>{app.close();await w.end();await admin.end();process.exit(0);});

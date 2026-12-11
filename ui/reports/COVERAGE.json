@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "6a04b32bbe9ddafb7fb815e744b8a49bc18de6bac6d04ba3164251aa774536c1",
- "inputs": 86,
+ "source_sha256": "3ccbb8ea4083f1b7e80a97dd104a73854b52141ea590ba9dcbd1e5a0c59b1734",
+ "inputs": 91,
  "viewports": [
   320,
   360,
@@ -20,10 +20,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 55,
-  "covered": 55,
-  "held": 27,
-  "gap_functions": 80
+  "ops": 138,
+  "covered": 138,
+  "held": 99,
+  "gap_functions": 79
  },
  "ops": [
   {
@@ -56,8 +56,10 @@
     "ui/tests/ui_b02a_browser.py",
     "ui/tests/ui_b02b_browser.py",
     "ui/tests/ui_b02c_browser.py",
+    "ui/tests/ui_b02d_browser.py",
     "ui/tests/ui_b03a_browser.py",
     "ui/tests/ui_b03b_browser.py",
+    "ui/tests/ui_b04_browser.py",
     "tests/ui-workspace-client.test.mjs"
    ],
    "screenshots": [
@@ -79,6 +81,7 @@
     "BN-11-configuration-receipt",
     "{lang}-12-profile",
     "EN-13-profile-preview-receipt",
+    "{lang}-46-reviews",
     "{lang}-14-parties",
     "EN-15-party-refused",
     "BN-15-party-receipt",
@@ -91,7 +94,10 @@
     "BN-21-capture-receipt",
     "{lang}-22-duplicates",
     "EN-23-duplicate-resolved",
-    "{lang}-24-openings"
+    "{lang}-24-openings",
+    "{lang}-40-budgets",
+    "{lang}-41-reviews",
+    "{lang}-45-ledger-held"
    ],
    "covered": true
   },
@@ -1267,6 +1273,10 @@
     {
      "screen": "parties",
      "as": "list"
+    },
+    {
+     "screen": "b04_treasury",
+     "as": "pick list for request_credit_approval"
     }
    ],
    "fields": [],
@@ -1276,6 +1286,7 @@
    "language_keys": [],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_00_browser.py",
     "ui/tests/ui_b03a_browser.py"
    ],
@@ -1350,6 +1361,7 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
+    "ui/tests/ui-b04-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_00_browser.py",
     "ui/tests/ui_b03a_browser.py",
@@ -2733,6 +2745,3162 @@
     "{lang}-24-openings"
    ],
    "covered": true
+  },
+  {
+   "op": "reviews",
+   "route": "POST /api/v1/workspace/reviews",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "reviews",
+     "as": "list"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_review_queue",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02d-postgres.mjs",
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02d_browser.py",
+    "ui/tests/ui_b04_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-46-reviews",
+    "{lang}-40-budgets",
+    "{lang}-41-reviews",
+    "{lang}-45-ledger-held"
+   ],
+   "covered": true
+  },
+  {
+   "op": "review_approve",
+   "route": "POST /api/v1/workspace/review_approve",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReviewAction",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "reviews",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": null,
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.review_approve",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.reason",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02d-postgres.mjs",
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b02d_browser.py",
+    "ui/tests/ui_b04_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-46-reviews",
+    "{lang}-40-budgets",
+    "{lang}-41-reviews",
+    "{lang}-45-ledger-held"
+   ],
+   "covered": true
+  },
+  {
+   "op": "review_reject",
+   "route": "POST /api/v1/workspace/review_reject",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReviewAction",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "reviews",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "confirm",
+     "type": "confirm",
+     "optional": false,
+     "sent": false
+    }
+   ],
+   "api": null,
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.review_reject",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.confirm",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b02d-postgres.mjs",
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui_b02d_browser.py",
+    "ui/tests/ui_b04_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-46-reviews",
+    "{lang}-40-budgets",
+    "{lang}-41-reviews",
+    "{lang}-45-ledger-held"
+   ],
+   "covered": true
+  },
+  {
+   "op": "treasury",
+   "route": "POST /api/v1/workspace/treasury",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "list"
+    },
+    {
+     "screen": "b04_treasury",
+     "as": "pick list for request_budget_approval"
+    },
+    {
+     "screen": "b04_treasury",
+     "as": "pick list for request_budget_approval"
+    },
+    {
+     "screen": "b04_treasury",
+     "as": "pick list for request_reserve_approval"
+    },
+    {
+     "screen": "b04_treasury",
+     "as": "pick list for request_reserve_approval"
+    }
+   ],
+   "fields": [],
+   "api": "api.ui_b04_treasury",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-live-server.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_budget_approval",
+   "route": "POST /api/v1/workspace/request_budget_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PublishBudget",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "entity_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "period_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "purpose_key",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "approved_amount",
+     "type": "decimal",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_until",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": null,
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.request_budget_approval",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.entity_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.period_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.purpose_key",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.approved_amount",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.valid_until",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-live-server.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "publish_budget",
+   "route": "POST /api/v1/workspace/publish_budget",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PublishBudget",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "entity_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "period_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "purpose_key",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": null,
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.publish_budget",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.entity_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.period_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.purpose_key",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b04_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-40-budgets",
+    "{lang}-41-reviews",
+    "{lang}-45-ledger-held"
+   ],
+   "covered": true
+  },
+  {
+   "op": "request_reserve_approval",
+   "route": "POST /api/v1/workspace/request_reserve_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReserveHeadroom",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "budget_envelope_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "amount",
+     "type": "decimal",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "purpose_ref",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "commitment_until",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_until",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": null,
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.request_reserve_approval",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.budget_envelope_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.amount",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.purpose_ref",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.commitment_until",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.valid_until",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-live-server.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "reserve_headroom",
+   "route": "POST /api/v1/workspace/reserve_headroom",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReserveHeadroom",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "budget_envelope_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "purpose_ref",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "commitment_until",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": null,
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.reserve_headroom",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.budget_envelope_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.purpose_ref",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.commitment_until",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-live-server.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "release_commitment",
+   "route": "POST /api/v1/workspace/release_commitment",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReleaseCommitment",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "confirm",
+     "type": "confirm",
+     "optional": false,
+     "sent": false
+    }
+   ],
+   "api": "api.release_commitment",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.release_commitment",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.confirm",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_credit_approval",
+   "route": "POST /api/v1/workspace/request_credit_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PublishCreditPolicy",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "party_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "credit_limit",
+     "type": "decimal",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "currency",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_from",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_to",
+     "type": "instant",
+     "optional": true,
+     "sent": true
+    },
+    {
+     "name": "valid_until",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "api": null,
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.request_credit_approval",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.party_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.credit_limit",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.currency",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.valid_from",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.valid_to",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.valid_until",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-live-server.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "publish_credit_policy",
+   "route": "POST /api/v1/workspace/publish_credit_policy",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PublishCreditPolicy",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "row action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "party_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_from",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_to",
+     "type": "instant",
+     "optional": true,
+     "sent": true
+    }
+   ],
+   "api": "api.ui_require_demo_environment",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.publish_credit_policy",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.party_id",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.valid_from",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.field.valid_to",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-live-server.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_consume_commitment",
+   "route": "POST /api/v1/workspace/b04_consume_commitment",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ReleaseCommitment",
+   "held_reason": "ACTUAL_SPEND_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_consume_commitment",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.ACTUAL_SPEND_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui_b04_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-40-budgets",
+    "{lang}-41-reviews",
+    "{lang}-45-ledger-held"
+   ],
+   "covered": true
+  },
+  {
+   "op": "b04_post_journal",
+   "route": "POST /api/v1/workspace/b04_post_journal",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PostJournal",
+   "held_reason": "POSTING_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_ledger",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_post_journal",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui_b04_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-40-budgets",
+    "{lang}-41-reviews",
+    "{lang}-45-ledger-held"
+   ],
+   "covered": true
+  },
+  {
+   "op": "b04_reverse_journal",
+   "route": "POST /api/v1/workspace/b04_reverse_journal",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ReverseJournal",
+   "held_reason": "POSTING_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_ledger",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_reverse_journal",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui_b04_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-40-budgets",
+    "{lang}-41-reviews",
+    "{lang}-45-ledger-held"
+   ],
+   "covered": true
+  },
+  {
+   "op": "b04_publish_chart_of_accounts",
+   "route": "POST /api/v1/workspace/b04_publish_chart_of_accounts",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PublishChartOfAccounts",
+   "held_reason": "ACCOUNT_DEFINITION_FAMILY_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_ledger",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_publish_chart_of_accounts",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.ACCOUNT_DEFINITION_FAMILY_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui_b04_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-40-budgets",
+    "{lang}-41-reviews",
+    "{lang}-45-ledger-held"
+   ],
+   "covered": true
+  },
+  {
+   "op": "b04_publish_fx_rate",
+   "route": "POST /api/v1/workspace/b04_publish_fx_rate",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PublishFXRate",
+   "held_reason": "FX_SOURCE_EVIDENCE_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_ledger",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_publish_fx_rate",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FX_SOURCE_EVIDENCE_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui_b04_browser.py"
+   ],
+   "screenshots": [
+    "{lang}-40-budgets",
+    "{lang}-41-reviews",
+    "{lang}-45-ledger-held"
+   ],
+   "covered": true
+  },
+  {
+   "op": "b04_close_period",
+   "route": "POST /api/v1/workspace/b04_close_period",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ClosePeriod",
+   "held_reason": "RECONCILIATION_EVIDENCE_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_close",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_close_period",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.RECONCILIATION_EVIDENCE_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_reopen_period",
+   "route": "POST /api/v1/workspace/b04_reopen_period",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ReopenPeriod",
+   "held_reason": "PERIOD_NOT_CLOSABLE",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_close",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_reopen_period",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.PERIOD_NOT_CLOSABLE",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_recognize_receivable",
+   "route": "POST /api/v1/workspace/b04_recognize_receivable",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecognizeReceivable",
+   "held_reason": "RECOGNITION_BASIS_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_open_items",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_recognize_receivable",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.RECOGNITION_BASIS_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_allocate_open_item",
+   "route": "POST /api/v1/workspace/b04_allocate_open_item",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "AllocateOpenItem",
+   "held_reason": "TENDER_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_open_items",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_allocate_open_item",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.TENDER_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_reverse_tender_allocation",
+   "route": "POST /api/v1/workspace/b04_reverse_tender_allocation",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ReverseTenderAllocation",
+   "held_reason": "ALLOCATION_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_open_items",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_reverse_tender_allocation",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.ALLOCATION_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_reserve_stock",
+   "route": "POST /api/v1/workspace/b04_reserve_stock",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ReserveStock",
+   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_stock",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_reserve_stock",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_release_reservation",
+   "route": "POST /api/v1/workspace/b04_release_reservation",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ReleaseReservation",
+   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_stock",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_release_reservation",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_reverse_stock_movement",
+   "route": "POST /api/v1/workspace/b04_reverse_stock_movement",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ReverseStockMovement",
+   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_stock",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_reverse_stock_movement",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_disposition",
+   "route": "POST /api/v1/workspace/b04_record_disposition",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordDisposition",
+   "held_reason": "LOT_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_stock",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_disposition",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.LOT_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_approve_count_adjustment",
+   "route": "POST /api/v1/workspace/b04_approve_count_adjustment",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ApproveCountAdjustment",
+   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_transfer",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_approve_count_adjustment",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_confirm_receipt",
+   "route": "POST /api/v1/workspace/b04_confirm_receipt",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ConfirmReceipt",
+   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_transfer",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_confirm_receipt",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_dispatch_stock",
+   "route": "POST /api/v1/workspace/b04_dispatch_stock",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "DispatchStock",
+   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_transfer",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_dispatch_stock",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_issue_stock",
+   "route": "POST /api/v1/workspace/b04_issue_stock",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "IssueStock",
+   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_transfer",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_issue_stock",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_move_stock_within_site",
+   "route": "POST /api/v1/workspace/b04_move_stock_within_site",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "MoveStockWithinSite",
+   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_transfer",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_move_stock_within_site",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_count",
+   "route": "POST /api/v1/workspace/b04_record_count",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordCount",
+   "held_reason": "EVIDENCE_PRODUCER_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_transfer",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_count",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_approve_fefo_exception",
+   "route": "POST /api/v1/workspace/b04_approve_fefo_exception",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ApproveFEFOException",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_quality",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_approve_fefo_exception",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_open_recall",
+   "route": "POST /api/v1/workspace/b04_open_recall",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "OpenRecall",
+   "held_reason": "LOT_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_quality",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_open_recall",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.LOT_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_pack_stock",
+   "route": "POST /api/v1/workspace/b04_pack_stock",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PackStock",
+   "held_reason": "LOT_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_quality",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_pack_stock",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.LOT_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_place_quality_hold",
+   "route": "POST /api/v1/workspace/b04_place_quality_hold",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PlaceQualityHold",
+   "held_reason": "LOT_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_quality",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_place_quality_hold",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.LOT_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_inspection",
+   "route": "POST /api/v1/workspace/b04_record_inspection",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordInspection",
+   "held_reason": "LOT_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_quality",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_inspection",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.LOT_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_release_quality",
+   "route": "POST /api/v1/workspace/b04_release_quality",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ReleaseQuality",
+   "held_reason": "LOT_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_quality",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_release_quality",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.LOT_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_prepare_recall_trace_snapshot",
+   "route": "POST /api/v1/workspace/b04_prepare_recall_trace_snapshot",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PrepareRecallTraceSnapshot",
+   "held_reason": "LOT_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_quality",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_prepare_recall_trace_snapshot",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.LOT_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_trace_lot_genealogy",
+   "route": "POST /api/v1/workspace/b04_trace_lot_genealogy",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "TraceLotGenealogy",
+   "held_reason": "LOT_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_quality",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_trace_lot_genealogy",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.LOT_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_validate_material_compatibility",
+   "route": "POST /api/v1/workspace/b04_validate_material_compatibility",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ValidateMaterialCompatibility",
+   "held_reason": "LOT_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_quality",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_validate_material_compatibility",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.LOT_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_approve_supplier_qualification",
+   "route": "POST /api/v1/workspace/b04_approve_supplier_qualification",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ApproveSupplierQualification",
+   "held_reason": "EVIDENCE_PRODUCER_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_approve_supplier_qualification",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_authorize_purchase",
+   "route": "POST /api/v1/workspace/b04_authorize_purchase",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "AuthorizePurchase",
+   "held_reason": "MASTER_CONTRACT_GAP",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_authorize_purchase",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.MASTER_CONTRACT_GAP",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_certify_grower_delivery",
+   "route": "POST /api/v1/workspace/b04_certify_grower_delivery",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "CertifyGrowerDelivery",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_certify_grower_delivery",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_close_purchase_order",
+   "route": "POST /api/v1/workspace/b04_close_purchase_order",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ClosePurchaseOrder",
+   "held_reason": "POSTING_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_close_purchase_order",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_match_supplier_invoice",
+   "route": "POST /api/v1/workspace/b04_match_supplier_invoice",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "MatchSupplierInvoice",
+   "held_reason": "POSTING_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_match_supplier_invoice",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_publish_rfq",
+   "route": "POST /api/v1/workspace/b04_publish_rfq",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PublishRFQ",
+   "held_reason": "PURCHASE_REQUEST_SOURCE_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_publish_rfq",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.PURCHASE_REQUEST_SOURCE_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_receipt_evidence",
+   "route": "POST /api/v1/workspace/b04_record_receipt_evidence",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordReceiptEvidence",
+   "held_reason": "EVIDENCE_PRODUCER_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_receipt_evidence",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_supplier_quote",
+   "route": "POST /api/v1/workspace/b04_record_supplier_quote",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordSupplierQuote",
+   "held_reason": "EVIDENCE_PRODUCER_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_supplier_quote",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_trade_document",
+   "route": "POST /api/v1/workspace/b04_record_trade_document",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordTradeDocument",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_trade_document",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_register_trade_shipment",
+   "route": "POST /api/v1/workspace/b04_register_trade_shipment",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterTradeShipment",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_register_trade_shipment",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_resolve_advance",
+   "route": "POST /api/v1/workspace/b04_resolve_advance",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ResolveAdvance",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_resolve_advance",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_return_supplier_goods",
+   "route": "POST /api/v1/workspace/b04_return_supplier_goods",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ReturnSupplierGoods",
+   "held_reason": "STOCK_SOURCE_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_return_supplier_goods",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_purchase_request",
+   "route": "POST /api/v1/workspace/b04_record_purchase_request",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordPurchaseRequest",
+   "held_reason": "DEMAND_SOURCE_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_purchase_request",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.DEMAND_SOURCE_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_register_non_invoice_supplier_credit_basis",
+   "route": "POST /api/v1/workspace/b04_register_non_invoice_supplier_credit_basis",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterNonInvoiceSupplierCreditBasis",
+   "held_reason": "EVIDENCE_PRODUCER_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_purchase",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_register_non_invoice_supplier_credit_basis",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_cash_handover",
+   "route": "POST /api/v1/workspace/b04_record_cash_handover",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordCashHandover",
+   "held_reason": "CASH_CUSTODY_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_tenders",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_cash_handover",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.CASH_CUSTODY_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_cash_tender",
+   "route": "POST /api/v1/workspace/b04_record_cash_tender",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordCashTender",
+   "held_reason": "POSTING_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_tenders",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_cash_tender",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_manual_bank_tender",
+   "route": "POST /api/v1/workspace/b04_record_manual_bank_tender",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordManualBankTender",
+   "held_reason": "POSTING_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_tenders",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_manual_bank_tender",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_verified_capture",
+   "route": "POST /api/v1/workspace/b04_record_verified_capture",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordVerifiedCapture",
+   "held_reason": "PROVIDER_BRANCH_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_tenders",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_verified_capture",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.PROVIDER_BRANCH_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_resolve_diversion",
+   "route": "POST /api/v1/workspace/b04_resolve_diversion",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ResolveDiversion",
+   "held_reason": "CASH_CUSTODY_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_tenders",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_resolve_diversion",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.CASH_CUSTODY_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_manage_cash_shift",
+   "route": "POST /api/v1/workspace/b04_manage_cash_shift",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ManageCashShift",
+   "held_reason": "CASH_CUSTODY_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_tenders",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_manage_cash_shift",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.CASH_CUSTODY_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_authorize_refund",
+   "route": "POST /api/v1/workspace/b04_authorize_refund",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "AuthorizeRefund",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_bank",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_authorize_refund",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_import_bank_statement",
+   "route": "POST /api/v1/workspace/b04_import_bank_statement",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ImportBankStatement",
+   "held_reason": "EVIDENCE_PRODUCER_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_bank",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_import_bank_statement",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_match_settlement",
+   "route": "POST /api/v1/workspace/b04_match_settlement",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "MatchSettlement",
+   "held_reason": "TENDER_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_bank",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_match_settlement",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.TENDER_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_payroll_payment",
+   "route": "POST /api/v1/workspace/b04_record_payroll_payment",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordPayrollPayment",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_bank",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_payroll_payment",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_verified_refund",
+   "route": "POST /api/v1/workspace/b04_record_verified_refund",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecordVerifiedRefund",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_bank",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_record_verified_refund",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_reverse_payroll_payment",
+   "route": "POST /api/v1/workspace/b04_reverse_payroll_payment",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ReversePayrollPayment",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_bank",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_reverse_payroll_payment",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_split_tender",
+   "route": "POST /api/v1/workspace/b04_split_tender",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "SplitTender",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_bank",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_split_tender",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_match_bank_statement",
+   "route": "POST /api/v1/workspace/b04_match_bank_statement",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "MatchBankStatement",
+   "held_reason": "TENDER_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_bank",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_match_bank_statement",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.TENDER_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_allocate_cost",
+   "route": "POST /api/v1/workspace/b04_allocate_cost",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "AllocateCost",
+   "held_reason": "POSTING_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_costing",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_allocate_cost",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_allocate_landed_cost",
+   "route": "POST /api/v1/workspace/b04_allocate_landed_cost",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "AllocateLandedCost",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_costing",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_allocate_landed_cost",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_execute_period_allocation_slot",
+   "route": "POST /api/v1/workspace/b04_execute_period_allocation_slot",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ExecutePeriodAllocationSlot",
+   "held_reason": "POSTING_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_costing",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_execute_period_allocation_slot",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_publish_period_allocation_schedule",
+   "route": "POST /api/v1/workspace/b04_publish_period_allocation_schedule",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PublishPeriodAllocationSchedule",
+   "held_reason": "POSTING_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_costing",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_publish_period_allocation_schedule",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_approve_funding_plan",
+   "route": "POST /api/v1/workspace/b04_approve_funding_plan",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ApproveFundingPlan",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_approve_funding_plan",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_assign_restricted_fund",
+   "route": "POST /api/v1/workspace/b04_assign_restricted_fund",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "AssignRestrictedFund",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_assign_restricted_fund",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_close_restricted_fund",
+   "route": "POST /api/v1/workspace/b04_close_restricted_fund",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "CloseRestrictedFund",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_close_restricted_fund",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_register_bank_instrument",
+   "route": "POST /api/v1/workspace/b04_register_bank_instrument",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterBankInstrument",
+   "held_reason": "EVIDENCE_PRODUCER_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_register_bank_instrument",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.EVIDENCE_PRODUCER_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_validate_restricted_spend",
+   "route": "POST /api/v1/workspace/b04_validate_restricted_spend",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "ValidateRestrictedSpend",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_treasury",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_validate_restricted_spend",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_define_consolidation_perimeter",
+   "route": "POST /api/v1/workspace/b04_define_consolidation_perimeter",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "DefineConsolidationPerimeter",
+   "held_reason": "HELD_CONTRACT",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_group",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_define_consolidation_perimeter",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.HELD_CONTRACT",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_generate_consolidated_close",
+   "route": "POST /api/v1/workspace/b04_generate_consolidated_close",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "GenerateConsolidatedClose",
+   "held_reason": "POSTING_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_group",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_generate_consolidated_close",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_match_intercompany",
+   "route": "POST /api/v1/workspace/b04_match_intercompany",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "MatchIntercompany",
+   "held_reason": "POSTING_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_group",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_match_intercompany",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.POSTING_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_recognize_asset_effect",
+   "route": "POST /api/v1/workspace/b04_recognize_asset_effect",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RecognizeAssetEffect",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_group",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_recognize_asset_effect",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_prepare_asset_effect_basis",
+   "route": "POST /api/v1/workspace/b04_prepare_asset_effect_basis",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PrepareAssetEffectBasis",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_group",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_prepare_asset_effect_basis",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_publish_asset_book_version",
+   "route": "POST /api/v1/workspace/b04_publish_asset_book_version",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "PublishAssetBookVersion",
+   "held_reason": "FORWARD_LINK_HELD",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "b04_group",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "api": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "key": "ws.op.b04_publish_asset_book_version",
+     "all_profiles": true
+    },
+    {
+     "key": "ws.hold.FORWARD_LINK_HELD",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-b04-postgres.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
   }
  ],
  "registry_gap": [
@@ -2954,10 +6122,6 @@
   },
   {
    "function": "api.request_action",
-   "migration": "052_request_lifecycle.sql"
-  },
-  {
-   "function": "api.review_action",
    "migration": "052_request_lifecycle.sql"
   },
   {

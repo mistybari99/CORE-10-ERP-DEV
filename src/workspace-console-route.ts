@@ -86,6 +86,108 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   stage_opening:H('StageOpening','OPENING_EVIDENCE_PAIR_NOT_ADMITTED'),
   approve_opening:H('ApproveOpening','OPENING_POSTING_HELD'),
   register_identity_crosswalk:H('RegisterIdentityCrosswalk','CROSSWALK_HELD'),
+  // ---- B02 catch-up: the review queue (read UI-08) and the merged ReviewAction writer (052 api.review_action). The row fills the request's
+  // version, stage, payload hash and route exactly as read; the writer compares each again. Evidence ids are not offered (sent empty).
+  reviews:R(),
+  review_approve:C('ReviewAction',{request_id:'uuid',reason:'text',expected_request_version:'int',review_stage_key:'key',request_payload_hash:'hash',route_version_id:'uuid',stage_assignment_id:'uuid'}),
+  review_reject:C('ReviewAction',{request_id:'uuid',reason:'text',expected_request_version:'int',review_stage_key:'key',request_payload_hash:'hash',route_version_id:'uuid',stage_assignment_id:'uuid'}),
+  // ---- B04 (PROVISIONAL: the writers are on b04/workspace, migrations 067-078, not on canonical; read and basis helper UI-07). Without the
+  // B04 chain in the database every B04 op answers HELD B04_NOT_ON_CANONICAL from the adapter. Money commands are MONETARY (056): the
+  // effect basis (amount, currency, digest) is computed by the writer's own digest function on the server (api.ui_b04_effect_basis), never
+  // by the browser; an approval needs two independent reviewers, then the writer checks it again (one use only).
+  treasury:R(),
+  request_budget_approval:C('PublishBudget',{entity_id:'uuid',period_id:'uuid',purpose_key:'key',approved_amount:'decimal',valid_until:'instant'}),
+  publish_budget:C('PublishBudget',{entity_id:'uuid',period_id:'uuid',purpose_key:'key',approved_amount:'decimal',review_id:'uuid'}),
+  request_reserve_approval:C('ReserveHeadroom',{budget_envelope_id:'uuid',amount:'decimal',purpose_ref:'uuid',commitment_until:'instant',valid_until:'instant'}),
+  reserve_headroom:C('ReserveHeadroom',{budget_envelope_id:'uuid',amount:'decimal',purpose_ref:'uuid',commitment_until:'instant'}),
+  release_commitment:C('ReleaseCommitment',{commitment_id:'uuid',reason:'text'}),
+  request_credit_approval:C('PublishCreditPolicy',{party_id:'uuid',credit_limit:'decimal',currency:'key',valid_from:'instant',valid_to:'instant?',valid_until:'instant'}),
+  publish_credit_policy:C('PublishCreditPolicy',{party_id:'uuid',credit_limit:'decimal',currency:'key',valid_from:'instant',valid_to:'instant?',review_id:'uuid'}),
+  // ReleaseCommitment CONSUME (actual spend) is held by the same writer; EXPIRE has no command (a live schedule, Operational Activation R6).
+  b04_consume_commitment:H('ReleaseCommitment','ACTUAL_SPEND_NOT_ADMITTED'),
+  // UI-B04-S1 (067): every command HELD by its writer; the key is the writer's own hold key
+  b04_post_journal:H('PostJournal','POSTING_NOT_ADMITTED'),
+  b04_reverse_journal:H('ReverseJournal','POSTING_NOT_ADMITTED'),
+  b04_publish_chart_of_accounts:H('PublishChartOfAccounts','ACCOUNT_DEFINITION_FAMILY_NOT_ADMITTED'),
+  b04_publish_fx_rate:H('PublishFXRate','FX_SOURCE_EVIDENCE_NOT_ADMITTED'),
+  // UI-B04-S2 (068): every command HELD by its writer; the key is the writer's own hold key
+  b04_close_period:H('ClosePeriod','RECONCILIATION_EVIDENCE_NOT_ADMITTED'),
+  b04_reopen_period:H('ReopenPeriod','PERIOD_NOT_CLOSABLE'),
+  // UI-B04-S3 (069): every command HELD by its writer; the key is the writer's own hold key
+  b04_recognize_receivable:H('RecognizeReceivable','RECOGNITION_BASIS_NOT_ADMITTED'),
+  b04_allocate_open_item:H('AllocateOpenItem','TENDER_NOT_ADMITTED'),
+  b04_reverse_tender_allocation:H('ReverseTenderAllocation','ALLOCATION_NOT_ADMITTED'),
+  // UI-B04-S4 (070): every command HELD by its writer; the key is the writer's own hold key
+  b04_reserve_stock:H('ReserveStock','STOCK_SOURCE_NOT_ADMITTED'),
+  b04_release_reservation:H('ReleaseReservation','STOCK_SOURCE_NOT_ADMITTED'),
+  b04_reverse_stock_movement:H('ReverseStockMovement','STOCK_SOURCE_NOT_ADMITTED'),
+  b04_record_disposition:H('RecordDisposition','LOT_BRANCH_HELD'),
+  // UI-B04-S5 (071): every command HELD by its writer; the key is the writer's own hold key
+  b04_approve_count_adjustment:H('ApproveCountAdjustment','STOCK_SOURCE_NOT_ADMITTED'),
+  b04_confirm_receipt:H('ConfirmReceipt','STOCK_SOURCE_NOT_ADMITTED'),
+  b04_dispatch_stock:H('DispatchStock','STOCK_SOURCE_NOT_ADMITTED'),
+  b04_issue_stock:H('IssueStock','STOCK_SOURCE_NOT_ADMITTED'),
+  b04_move_stock_within_site:H('MoveStockWithinSite','STOCK_SOURCE_NOT_ADMITTED'),
+  b04_record_count:H('RecordCount','EVIDENCE_PRODUCER_HELD'),
+  // UI-B04-S6 (072): every command HELD by its writer; the key is the writer's own hold key
+  b04_approve_fefo_exception:H('ApproveFEFOException','FORWARD_LINK_HELD'),
+  b04_open_recall:H('OpenRecall','LOT_BRANCH_HELD'),
+  b04_pack_stock:H('PackStock','LOT_BRANCH_HELD'),
+  b04_place_quality_hold:H('PlaceQualityHold','LOT_BRANCH_HELD'),
+  b04_record_inspection:H('RecordInspection','LOT_BRANCH_HELD'),
+  b04_release_quality:H('ReleaseQuality','LOT_BRANCH_HELD'),
+  b04_prepare_recall_trace_snapshot:H('PrepareRecallTraceSnapshot','LOT_BRANCH_HELD'),
+  b04_trace_lot_genealogy:H('TraceLotGenealogy','LOT_BRANCH_HELD'),
+  b04_validate_material_compatibility:H('ValidateMaterialCompatibility','LOT_BRANCH_HELD'),
+  // UI-B04-S7 (073): every command HELD by its writer; the key is the writer's own hold key
+  b04_approve_supplier_qualification:H('ApproveSupplierQualification','EVIDENCE_PRODUCER_HELD'),
+  b04_authorize_purchase:H('AuthorizePurchase','MASTER_CONTRACT_GAP'),
+  b04_certify_grower_delivery:H('CertifyGrowerDelivery','FORWARD_LINK_HELD'),
+  b04_close_purchase_order:H('ClosePurchaseOrder','POSTING_NOT_ADMITTED'),
+  b04_match_supplier_invoice:H('MatchSupplierInvoice','POSTING_NOT_ADMITTED'),
+  b04_publish_rfq:H('PublishRFQ','PURCHASE_REQUEST_SOURCE_HELD'),
+  b04_record_receipt_evidence:H('RecordReceiptEvidence','EVIDENCE_PRODUCER_HELD'),
+  b04_record_supplier_quote:H('RecordSupplierQuote','EVIDENCE_PRODUCER_HELD'),
+  b04_record_trade_document:H('RecordTradeDocument','FORWARD_LINK_HELD'),
+  b04_register_trade_shipment:H('RegisterTradeShipment','FORWARD_LINK_HELD'),
+  b04_resolve_advance:H('ResolveAdvance','FORWARD_LINK_HELD'),
+  b04_return_supplier_goods:H('ReturnSupplierGoods','STOCK_SOURCE_NOT_ADMITTED'),
+  b04_record_purchase_request:H('RecordPurchaseRequest','DEMAND_SOURCE_HELD'),
+  b04_register_non_invoice_supplier_credit_basis:H('RegisterNonInvoiceSupplierCreditBasis','EVIDENCE_PRODUCER_HELD'),
+  // UI-B04-S8 (074): every command HELD by its writer; the key is the writer's own hold key
+  b04_record_cash_handover:H('RecordCashHandover','CASH_CUSTODY_NOT_ADMITTED'),
+  b04_record_cash_tender:H('RecordCashTender','POSTING_NOT_ADMITTED'),
+  b04_record_manual_bank_tender:H('RecordManualBankTender','POSTING_NOT_ADMITTED'),
+  b04_record_verified_capture:H('RecordVerifiedCapture','PROVIDER_BRANCH_HELD'),
+  b04_resolve_diversion:H('ResolveDiversion','CASH_CUSTODY_NOT_ADMITTED'),
+  b04_manage_cash_shift:H('ManageCashShift','CASH_CUSTODY_NOT_ADMITTED'),
+  // UI-B04-S9 (075): every command HELD by its writer; the key is the writer's own hold key
+  b04_authorize_refund:H('AuthorizeRefund','FORWARD_LINK_HELD'),
+  b04_import_bank_statement:H('ImportBankStatement','EVIDENCE_PRODUCER_HELD'),
+  b04_match_settlement:H('MatchSettlement','TENDER_NOT_ADMITTED'),
+  b04_record_payroll_payment:H('RecordPayrollPayment','FORWARD_LINK_HELD'),
+  b04_record_verified_refund:H('RecordVerifiedRefund','FORWARD_LINK_HELD'),
+  b04_reverse_payroll_payment:H('ReversePayrollPayment','FORWARD_LINK_HELD'),
+  b04_split_tender:H('SplitTender','FORWARD_LINK_HELD'),
+  b04_match_bank_statement:H('MatchBankStatement','TENDER_NOT_ADMITTED'),
+  // UI-B04-S10 (076): every command HELD by its writer; the key is the writer's own hold key
+  b04_allocate_cost:H('AllocateCost','POSTING_NOT_ADMITTED'),
+  b04_allocate_landed_cost:H('AllocateLandedCost','FORWARD_LINK_HELD'),
+  b04_execute_period_allocation_slot:H('ExecutePeriodAllocationSlot','POSTING_NOT_ADMITTED'),
+  b04_publish_period_allocation_schedule:H('PublishPeriodAllocationSchedule','POSTING_NOT_ADMITTED'),
+  // UI-B04-S11 (077): every command HELD by its writer; the key is the writer's own hold key
+  b04_approve_funding_plan:H('ApproveFundingPlan','FORWARD_LINK_HELD'),
+  b04_assign_restricted_fund:H('AssignRestrictedFund','FORWARD_LINK_HELD'),
+  b04_close_restricted_fund:H('CloseRestrictedFund','FORWARD_LINK_HELD'),
+  b04_register_bank_instrument:H('RegisterBankInstrument','EVIDENCE_PRODUCER_HELD'),
+  b04_validate_restricted_spend:H('ValidateRestrictedSpend','FORWARD_LINK_HELD'),
+  // UI-B04-S12 (078): every command HELD by its writer; the key is the writer's own hold key
+  b04_define_consolidation_perimeter:H('DefineConsolidationPerimeter','HELD_CONTRACT'),
+  b04_generate_consolidated_close:H('GenerateConsolidatedClose','POSTING_NOT_ADMITTED'),
+  b04_match_intercompany:H('MatchIntercompany','POSTING_NOT_ADMITTED'),
+  b04_recognize_asset_effect:H('RecognizeAssetEffect','FORWARD_LINK_HELD'),
+  b04_prepare_asset_effect_basis:H('PrepareAssetEffectBasis','FORWARD_LINK_HELD'),
+  b04_publish_asset_book_version:H('PublishAssetBookVersion','FORWARD_LINK_HELD'),
 });
 
 export interface WorkspaceConsoleDeps{
@@ -161,6 +263,8 @@ export function classifyRefusal(e:unknown):RouteResponse{
   if(e instanceof TypeError&&message==='restricted_unauthenticated')return refuse(401,'unauthenticated');
   if(code==='42501')return refuse(403,'not_authorized');
   if(code==='55000'){const m=/^HELD: ([A-Z][A-Z0-9_]{2,80}):/.exec(message);return refuse(409,'held',{reason:m?m[1]:null});}
+  // C1E01 (035 effect enforcement): the money step was not admitted by its approval check; only its key (e.g. APPROVAL_INVALID) is passed on.
+  if(code==='C1E01'){const m=/^enforcement_held:([A-Z][A-Z0-9_]{2,80})$/.exec(message);return refuse(409,'not_approved',{reason:m?m[1]:null});}
   // A writer's own refusal token (lower-case words joined by '_', e.g. support_expiry_outside_policy) is passed on so the screen can say WHICH
   // rule refused, in plain words; any other database text (constraint names, values, detail) is never passed on.
   const token=/^[a-z][a-z0-9_]{2,80}$/.test(message)?{reason:message}:{};

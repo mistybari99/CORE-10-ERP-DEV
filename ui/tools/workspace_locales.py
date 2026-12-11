@@ -7,7 +7,9 @@ is a shared file and is not edited here; ui/handoff/ carries the merge if the Le
 
 Each row: key, type, terms, params, EN, BN, ENG_BNG. Run: python3 ui/tools/workspace_locales.py (writes the JSON).
 """
-import json, pathlib
+import json, pathlib, sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from workspace_locales_b04 import B04_ROWS  # review queue (B02 catch-up) and B04 screens (PROVISIONAL)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 L, H, S, M, E, G, A, T = 'label', 'heading', 'status', 'message', 'error', 'guidance', 'accessibility', 'template'
@@ -126,8 +128,8 @@ ROWS = [
      'এই নামের ঘরে আগে থেকেই অন্য ধরনের মান আছে। অন্য নাম দিন।', 'এই নামের Field-এ আগে থেকেই অন্য ধরনের Value আছে। অন্য নাম দিন।'),
   ('ws.reason.expected_version_required', M, [], {}, 'This field already exists. Enter its current version to add a new one.',
      'এই ঘর আগে থেকেই আছে। নতুন ভার্সন যোগ করতে এর বর্তমান ভার্সন লিখুন।', 'এই Field আগে থেকেই আছে। নতুন Version যোগ করতে এর বর্তমান Version লিখুন।'),
-  ('ws.reason.stale_expected_version', M, [], {}, 'Someone changed this field in the meantime. Look at the list again and use its current version.',
-     'এর মধ্যে কেউ এই ঘর বদলেছে। তালিকা আবার দেখে এর বর্তমান ভার্সন দিন।', 'এর মধ্যে কেউ এই Field বদলেছে। তালিকা আবার দেখে এর বর্তমান Version দিন।'),
+  ('ws.reason.stale_expected_version', M, [], {}, 'Someone changed this in the meantime. The list was read again: check it and try again.',
+     'এর মধ্যে কেউ এটি বদলেছেন। তালিকা আবার পড়া হয়েছে: দেখে আবার চেষ্টা করুন।', 'এর মধ্যে কেউ এটি বদলেছেন। List আবার পড়া হয়েছে: দেখে আবার চেষ্টা করুন।'),
   ('ws.reason.attribute_version_effective_from_conflict', M, [], {}, 'A version already starts at this time. Choose another time.',
      'এই সময়ে আগে থেকেই একটি ভার্সন শুরু হয়। অন্য সময় বেছে নিন।', 'এই সময়ে আগে থেকেই একটি Version শুরু হয়। অন্য সময় বেছে নিন।'),
   ('ws.reason.attribute_version_effective_from_not_later', M, [], {}, 'A new version must start after the current one.',
@@ -614,7 +616,7 @@ def build():
         'profiles': base['profiles'], 'system_default': base['system_default'], 'fallback': base['fallback'],
         'eng_bng_style': base.get('eng_bng_style'), 'terms': base['terms'], 'messages': {},
     }
-    for key, typ, terms, params, en, bn, eb in ROWS:
+    for key, typ, terms, params, en, bn, eb in ROWS + B04_ROWS:
         if key in bundle['messages']:
             raise SystemExit('duplicate key ' + key)
         entry = {'type': typ, 'terms': terms}
@@ -628,4 +630,4 @@ def build():
 if __name__ == '__main__':
     out = ROOT / 'web/workspace-locales.json'
     out.write_text(json.dumps(build(), ensure_ascii=False, indent=1) + '\n')
-    print(out, len(ROWS))
+    print(out, len(ROWS) + len(B04_ROWS))

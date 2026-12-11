@@ -1,6 +1,6 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
-Updated: 2026-12-11. Role: UI thread (not the Lead). No PR, merge, CI dispatch, workflow change, hosted action, credential or real data.
+Updated: 2026-12-11 (B02-D, B04 PROVISIONAL). Role: UI thread (not the Lead). No PR, merge, CI dispatch, workflow change, hosted action, credential or real data.
 Base: `a5ca4b87` (PR #58 head, exact-head CI run 48690976456 success; tree identical to canonical `565850d`).
 MC04 ruling `CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11` (Drive): **read in full and applied** — §7 UI plan (UI-00, B02/B03
 catch-up, UI-B04-S1..S12), the UI acceptance (coverage manifest, viewports 320/360/390/411 + desktop, 44 px targets, confirm, offline) and
@@ -17,9 +17,11 @@ catch-up, UI-B04-S1..S12), the UI acceptance (coverage manifest, viewports 320/3
 | B03-B | Paper forms & capture (forms with typed fields, in force, capture from the form's own fields; private and link fields, new form, photo/scan, offline HELD); duplicate review (both entries, what they share, mark as one event with a reason; "two different events" HELD); opening import (nothing imported, said plainly; bring in, post, match old numbers HELD) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 121/121; typecheck; scan no leaks; build OK; `ui/tests/run_pg.py` → all ten UI suites PASS (UA, UB, UB2, UC, UD, UE-01..08; EXIT 0); handoff `ui/handoff/B03-B` |
 | UI-F1 | Runtime fix handoff: the composed runtime binds the caller's token before the session and workspace reads (`bindSubject:'when_required'`) | **READY_FOR_INTEGRATION** (handoff patch, Lead merges with the screens) | `ui/handoff/UI-F1/runtime-bind.patch` (`git apply --check` clean on `ui/workspace`); red first: F1-01/02/04 FAIL (session 503) unpatched; patched F1-01..04 PASS, `tests/runtime-compose.mjs` pass, `npm test` 121/121, typecheck |
 | UI-00 | MC04 §7/§8 common layer: DEMO banner from the server's DEMO-ENV-r1 fields on every screen (UNVERIFIED otherwise, actions disabled); commands refused `ENVIRONMENT_NOT_DEMO` by the server without the marker (UI-06); offline banner, nothing sent offline; confirm tick on steps that cannot be undone (end access, end support, merge duplicates); receipt stays on the row after the step; 44 px targets; coverage manifest | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 123/123 (UI-C12, UI-C13); typecheck; scan no leaks; build OK; `ui/tests/run_pg.py` → all twelve UI suites PASS, 53 tests (U0-01..04 red first without the gate; U0B-01..05: every screen × BN/Eng-Bng/EN × 320/360/390/411/1280 px, no sideways scroll, no target under 44 px); `ui/reports/COVERAGE.json` 55/55 ops covered, 27 HELD |
-| B04 | ledger, period close, open items, stock, purchase, payments, treasury (UI-B04-S1..S12) | **IN_PROGRESS — PROVISIONAL** (built on a local, never-pushed merge of `b04/workspace`; marked PROVISIONAL until its writers reach canonical) | see B04 section below |
+| B02-D | Reviews (B02 catch-up): the requests waiting for the caller's decision (amount, approvals so far of how many, until when); approve with a reason, reject with a reason and the confirm tick; the receipt stays after the request leaves the list | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 124/124; typecheck; `ui/tests/run_pg.py` on canonical → 14 UI suites PASS, 59 tests, EXIT 0 (UR-01..03 approve, replay, independence, already decided, stale version, payload / route mismatch with nothing written, reject; UR-04..06 three languages, 320/360/390 px); handoff `ui/handoff/B02-D` |
+| B04-S11 | Budgets and credit (PROVISIONAL): budgets with what is still free, money set aside, credit limits, approval requests; ask for approval (server computes the digest), two other people approve on Reviews, use the approval once; let go of set-aside money (reason + tick); spending it HELD | **READY_FOR_INTEGRATION — PROVISIONAL** (until the S11 writers reach canonical; tested on the never-pushed local merge `ui/b04-local`) | `ui/tests/ui-b04-postgres.mjs` U4-01..07 PASS (red first: U4-02 FAILS without the C1E01 mapping); `ui/tests/ui_b04_browser.py` UB4-01..05 PASS; on canonical both report **skipped** and every S11 step is HELD `B04_NOT_ON_CANONICAL`; handoff `ui/handoff/UI-B04` |
+| B04 held | Ledger, period close, open items, stock, transfer, quality, purchase, tenders, bank, costing, group (UI-B04-S1..S10, S12): PROVISIONAL mark; all 72 not-built B04 steps shown disabled with the writer's own hold key in plain words | **READY_FOR_INTEGRATION — PROVISIONAL** (held screens; each becomes a working screen when its writer lands: `b04/workspace` still `1d628da`, no new writer) | U4-05 (all 72 HELD before the database, nothing written); UB4-04 (three languages); UB4-05 (320/360/390 px) |
 
-Status words: READY_FOR_INTEGRATION means the UI thread's local tests pass on synthetic data; it is not INTEGRATED, not reviewed and not hosted.
+Status words: PROVISIONAL means built on writers that are not on canonical (B04); the screen says so. READY_FOR_INTEGRATION means the UI thread's local tests pass on synthetic data; it is not INTEGRATED, not reviewed and not hosted.
 
 ## How the screens decide nothing
 Every list is a server read and every action one server command (`/api/v1/workspace/<op>` → one `api.*` function that re-proves the
@@ -28,6 +30,16 @@ shown disabled with the caller's own authority fact. Receipts are shown only aft
 but held is shown as held, never as done). One idempotency key per attempt: a second tap, a retry or a language switch can only replay.
 
 ## Findings (for the Lead / MC04)
+- **UI-F15 (receipts, lists):** a reviewed request leaves the reviewer's queue when the screen reads again, and its receipt went with it.
+  Fixed: a receipt whose row left the list stays in view as its own card (UB4-02 / UR-05 red first: the receipt was detached).
+- **UI-F14 (reviews, what is approved):** an effect-approval request stores only the action, amount, currency and a digest. The reviewer
+  cannot see which budget, period, purpose, envelope or party is being approved, and the requester must type the same values again to use
+  the approval. Proposal for the Lead: store a typed, non-sensitive summary of the request with it (or a server read that returns it), so
+  the reviewer sees what they approve and the use form can be filled from it.
+- **UI-F13 (money approvals, retries):** `api.request_effect_approval` (041) takes no idempotency key, so a retried tap opens a second
+  request. The screen sends one attempt per tap; the second request is harmless (it needs its own two reviews) but is noise for reviewers.
+- **C1E01 refusals:** the console answered `503 unavailable` for an approval that did not match (C1E01 `enforcement_held:*`). Now
+  `409 not_approved {reason: APPROVAL_INVALID | APPROVAL_REQUIRED | …}` with plain words (UI-C14).
 - **UI-F11 (UI-00, receipts):** after a row step (end access / end support / merge) the list reloads, the row no longer offers the step and
   its receipt vanished with it, so the person never saw the receipt. Fixed: the receipt stays on the row (U0B-05 red first).
 - **UI-F12 (registry gap, MC04 acceptance "no hidden route"):** `ui/reports/COVERAGE.json → registry_gap` lists every `api.*` function in
@@ -72,6 +84,9 @@ but held is shown as held, never as done). One idempotency key per attempt: a se
 - Hosted: no hosted synthetic write is made by the UI thread; the Lead's hosted attestation decides.
 
 ## Open questions
+12. UI-08 gate: the review queue needs `ReviewAction` at the tenant root and shows every waiting request of the workspace the caller did
+    not ask for and has not decided (the writer decides again). Agree, or should it be narrowed to the caller's reviewer roles?
+13. UI-07: B04 budgets and credit are readable by any holder of one of the four S11 actions. Should there be a read capability?
 1. Read gates: the staff list requires GrantAuthority or RevokeAuthority at the scope. Should list reads have their own read capabilities?
 4. Language: `web/workspace-locales.json` is an engineering draft (468 messages); native/domain review is the Owner's.
 5. Suspension history read gate: every current root member may see why and since when the workspace is suspended (UI-02). Agree?
@@ -90,3 +105,24 @@ See the latest line below (filled after each run).
 - 2026-12-11, commit `d5bac75` (B03-B, latest): `python3 tests/postgres.py` (unchanged shared file, Chromium) → **EXIT 0**. The ten UI
   suites were run separately the same day with `ui/tests/run_pg.py` → EXIT 0 (they join `tests/postgres.py` only through the handoff patch).
 - MC04 ruling checked again after B03-B: still not on Drive.
+
+## Base and B04 sources (checked 2026-12-11)
+- Canonical `ccr-8b686ba2-vitt45` moved `565850d` → `fc89fb4` (PR #60: B03 exit receipt; governance, gate tool and its test only: no
+  migration, no app or web file). No exact-head CI run was found for `fc89fb4`, so `ui/workspace` stays on its verified base `a5ca4b87`.
+  Nothing in `fc89fb4` touches a UI file.
+- `b04/workspace` is still `1d628da` (no new writer since S11). `claude/b04-admission` (`b9837f4`) adds `governance/B04.json`
+  (status NOT_ADMITTED) and the admission record test; it contains no B04 writer.
+- `governance/B03.json` (in `fc89fb4`) names the UI catch-up obligations. Mapping to these slices:
+  - **UI-00** → UI-00.
+  - **UI-B02-A** → B02-A staff and authority; B02-D reviews. Still to screen: business / site / location, invites, delegation, devices
+    (registry gap).
+  - **UI-B02-B** → B02-C configuration and profile. Still to screen: rule / version publish and review, hierarchy changes.
+  - **UI-B02-C** → B02-B support, suspension and resource mode; the coverage manifest. Still to screen: release, diagnostics, owner
+    summary, export settings.
+  - **UI-B03-1** (evidence 058/059) → not yet.
+  - **UI-B03-2** → B03-A parties. Contact and attribute are HELD in the console today; consent is not yet screened.
+  - **UI-B03-3** → B03-A items, units and barcodes.
+  - **UI-B03-4** → B03-B forms, capture and duplicates.
+  - **UI-B03-5** → B03-B opening status.
+  - **UI-B03-TR** → not yet.
+  - The remaining functions are listed in `ui/reports/COVERAGE.json → registry_gap` (79).

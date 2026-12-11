@@ -171,3 +171,18 @@ test('UI-C13 MC04 UI acceptance: the coverage manifest is current and every rout
   const out=execFileSync(process.execPath,[new URL('../ui/tools/coverage.mjs',import.meta.url).pathname,'--check'],{encoding:'utf8'});
   const t=JSON.parse(out);assert.equal(t.covered,t.ops);
 });
+
+test('UI-C14 money steps: a C1E01 enforcement refusal is "not approved" with its key, and every S11 and review refusal has plain words', async()=>{
+  const {classifyRefusal}=await import('../src/workspace-console-route.ts');
+  const e=Object.assign(new Error('enforcement_held:APPROVAL_INVALID'),{code:'C1E01'});
+  assert.deepEqual(classifyRefusal(e),{status:409,body:{code:'not_approved',reason:'APPROVAL_INVALID',effect_refs:[]}});
+  assert.deepEqual(refusalMessage(409,{code:'not_approved',reason:'APPROVAL_INVALID'}),{key:'ws.err.not_approved',reason:'APPROVAL_INVALID'});
+  const odd=Object.assign(new Error('enforcement_held: something else'),{code:'C1E01'});
+  assert.equal(classifyRefusal(odd).body.reason,null,'only a key is passed on, never other text');
+  const holds=['APPROVAL_INVALID','APPROVAL_REQUIRED','CURRENCY_MISMATCH','NOT_ENFORCED','SOURCE_MISSING','ACTION_NOT_MONETARY','INPUT_INVALID','B04_NOT_ON_CANONICAL'];
+  const reasons=['budget_envelope_unknown','commitment_unknown','commitment_not_reserved','credit_policy_review_invalid','currency_not_budget','currency_not_entity_base',
+    'headroom_insufficient','publish_budget_request_invalid','publish_credit_policy_request_invalid','release_commitment_request_invalid','reserve_headroom_request_invalid',
+    'request_payload_mismatch','route_version_mismatch','reviewer_not_independent','reviewer_already_decided','review_window_closed','request_not_reviewable','review_stage_unavailable'];
+  for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);
+    for(const k of holds)assert.ok(l.has('ws.hold.'+k),id+' ws.hold.'+k);for(const k of reasons)assert.ok(l.has('ws.reason.'+k),id+' ws.reason.'+k);}
+});

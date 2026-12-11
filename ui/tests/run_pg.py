@@ -15,8 +15,13 @@ image = 'postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376
 docker = ['docker', '--host=unix:///var/run/docker.sock']
 env = {k: v for k, v in os.environ.items() if not k.startswith('DOCKER_')}
 
+# The B04 writers (067-078) are on b04/workspace, not canonical: their UI reads (ui/migrations/b04, PROVISIONAL) and suites (ui-b04-*,
+# ui_b04_*) run only where migration 077 exists; elsewhere they are reported as skipped, never as passed.
+B04 = any((root / 'migrations').glob('077_*.sql'))
+
 def ui_sql():
-    return '\n'.join(p.read_text() for p in sorted((root / 'ui/migrations').glob('UI-*.sql')))
+    files = sorted((root / 'ui/migrations').glob('UI-*.sql')) + (sorted((root / 'ui/migrations/b04').glob('UI-*.sql')) if B04 else [])
+    return '\n'.join(p.read_text() for p in files)
 
 def start(socket_dir):
     cid = subprocess.run([*docker, 'run', '--pull=never', '--rm', '-d', '--network', 'none', '--mount', f'type=bind,src={socket_dir},dst=/var/run/postgresql',
@@ -43,6 +48,8 @@ def main(suites):
             fenv = {'PATH': os.environ['PATH'], 'PGPASSFILE': os.devnull, 'HOME': os.environ.get('HOME', '/tmp'),
                     **{k: os.environ[k] for k in ('CHROMIUM_PATH', 'UI_SHOT_DIR') if k in os.environ}}
             for suite in suites:
+                if 'b04' in Path(suite).stem and not B04:
+                    out[Path(suite).stem] = {'skipped': 'B04 writers (migration 077) are not in this checkout'}; continue
                 db = 'ui_' + Path(suite).stem.replace('-', '_')
                 psql(f'CREATE DATABASE {db}'); psql(chain, db=db)
                 runner = [sys.executable] if suite.endswith('.py') else ['node']

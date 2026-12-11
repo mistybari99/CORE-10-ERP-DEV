@@ -908,9 +908,9 @@
   "ws.reason.stale_expected_version": {
    "type": "message",
    "terms": [],
-   "EN": "Someone changed this field in the meantime. Look at the list again and use its current version.",
-   "BN": "এর মধ্যে কেউ এই ঘর বদলেছে। তালিকা আবার দেখে এর বর্তমান ভার্সন দিন।",
-   "ENG_BNG": "এর মধ্যে কেউ এই Field বদলেছে। তালিকা আবার দেখে এর বর্তমান Version দিন।"
+   "EN": "Someone changed this in the meantime. The list was read again: check it and try again.",
+   "BN": "এর মধ্যে কেউ এটি বদলেছেন। তালিকা আবার পড়া হয়েছে: দেখে আবার চেষ্টা করুন।",
+   "ENG_BNG": "এর মধ্যে কেউ এটি বদলেছেন। List আবার পড়া হয়েছে: দেখে আবার চেষ্টা করুন।"
   },
   "ws.reason.attribute_version_effective_from_conflict": {
    "type": "message",
@@ -3711,6 +3711,1483 @@
    "EN": "I understand this cannot be undone.",
    "BN": "আমি বুঝেছি, এটি আর ফেরানো যাবে না।",
    "ENG_BNG": "আমি বুঝেছি, এটি আর Undo করা যাবে না।"
+  },
+  "ws.provisionalMark": {
+   "type": "label",
+   "terms": [],
+   "EN": "PROVISIONAL",
+   "BN": "অস্থায়ী",
+   "ENG_BNG": "PROVISIONAL · অস্থায়ী"
+  },
+  "ws.provisional": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Built on writers that are still being checked and are not part of the main system yet. Use it only to try things out.",
+   "BN": "এখনো যাচাই চলছে এমন অংশের ওপর বানানো, যা মূল সিস্টেমে এখনো যোগ হয়নি। শুধু চেষ্টা করে দেখার জন্য ব্যবহার করুন।",
+   "ENG_BNG": "এখনো যাচাই চলছে এমন Writer-এর ওপর বানানো, যা Main System-এ এখনো যোগ হয়নি। শুধু Try করে দেখার জন্য ব্যবহার করুন।"
+  },
+  "ws.hold.B04_NOT_ON_CANONICAL": {
+   "type": "message",
+   "terms": [],
+   "EN": "Accounts and stock are not added to this server yet, so nothing here can be done.",
+   "BN": "হিসাব ও স্টকের অংশ এই সার্ভারে এখনো যোগ হয়নি, তাই এখানে কিছুই করা যাবে না।",
+   "ENG_BNG": "Accounts ও Stock-এর অংশ এই Server-এ এখনো যোগ হয়নি, তাই এখানে কিছুই করা যাবে না।"
+  },
+  "ws.screen.reviews": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reviews",
+   "BN": "রিভিউ",
+   "ENG_BNG": "Reviews · রিভিউ"
+  },
+  "ws.intro.reviews": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Requests other people made that need your decision. You cannot decide on your own request; each request needs the number of approvals shown.",
+   "BN": "অন্যদের করা অনুরোধ, যেগুলোতে আপনার সিদ্ধান্ত লাগবে। নিজের অনুরোধে আপনি সিদ্ধান্ত দিতে পারবেন না; প্রতিটি অনুরোধে দেখানো সংখ্যক অ্যাপ্রুভাল লাগে।",
+   "ENG_BNG": "অন্যদের করা Request, যেগুলোতে আপনার Decision লাগবে। নিজের Request-এ আপনি Decision দিতে পারবেন না; প্রতিটি Request-এ দেখানো সংখ্যক Approval লাগে।"
+  },
+  "ws.op.review_approve": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve",
+   "BN": "অ্যাপ্রুভ করুন",
+   "ENG_BNG": "Approve করুন"
+  },
+  "ws.op.review_reject": {
+   "type": "label",
+   "terms": [],
+   "EN": "Turn down",
+   "BN": "ফিরিয়ে দিন",
+   "ENG_BNG": "Reject করুন"
+  },
+  "ws.field.approvals": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approvals so far",
+   "BN": "এ পর্যন্ত অ্যাপ্রুভাল",
+   "ENG_BNG": "এ পর্যন্ত Approval"
+  },
+  "ws.field.required": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approvals needed",
+   "BN": "যত অ্যাপ্রুভাল লাগবে",
+   "ENG_BNG": "যত Approval লাগবে"
+  },
+  "ws.field.stage_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Step",
+   "BN": "ধাপ",
+   "ENG_BNG": "Step · ধাপ"
+  },
+  "ws.screen.b04_treasury": {
+   "type": "label",
+   "terms": [],
+   "EN": "Budgets and credit",
+   "BN": "বাজেট ও ক্রেডিট",
+   "ENG_BNG": "Budget ও Credit"
+  },
+  "ws.intro.b04_treasury": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Budgets for each business and period, money set aside from them, and credit limits for parties. Money steps go in three parts: ask for approval, two other people approve on the Reviews screen, then use that approval once.",
+   "BN": "প্রতিটি ব্যবসা ও সময়কালের বাজেট, তা থেকে আলাদা রাখা টাকা, আর পার্টির ক্রেডিট লিমিট। টাকার কাজ তিন ধাপে হয়: অ্যাপ্রুভাল চান, রিভিউ স্ক্রিনে অন্য দুজন অ্যাপ্রুভ করেন, তারপর সেই অ্যাপ্রুভাল একবার ব্যবহার করুন।",
+   "ENG_BNG": "প্রতিটি Business ও Period-এর Budget, তা থেকে আলাদা রাখা টাকা, আর Party-র Credit Limit। টাকার কাজ তিন ধাপে হয়: Approval চান, Reviews Screen-এ অন্য দুজন Approve করেন, তারপর সেই Approval একবার ব্যবহার করুন।"
+  },
+  "ws.approvals": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Approval requests",
+   "BN": "অ্যাপ্রুভালের অনুরোধ",
+   "ENG_BNG": "Approval Request"
+  },
+  "ws.commitments": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Money set aside",
+   "BN": "আলাদা রাখা টাকা",
+   "ENG_BNG": "আলাদা রাখা টাকা (Commitment)"
+  },
+  "ws.creditPolicies": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Credit limits",
+   "BN": "ক্রেডিট লিমিট",
+   "ENG_BNG": "Credit Limit · ক্রেডিট লিমিট"
+  },
+  "ws.op.request_budget_approval": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ask approval for a budget",
+   "BN": "বাজেটের জন্য অ্যাপ্রুভাল চান",
+   "ENG_BNG": "Budget-এর জন্য Approval চান"
+  },
+  "ws.op.publish_budget": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set this budget",
+   "BN": "এই বাজেট ঠিক করুন",
+   "ENG_BNG": "এই Budget Set করুন"
+  },
+  "ws.op.request_reserve_approval": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ask approval to set money aside",
+   "BN": "টাকা আলাদা রাখার অ্যাপ্রুভাল চান",
+   "ENG_BNG": "টাকা আলাদা রাখার Approval চান"
+  },
+  "ws.op.reserve_headroom": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set the money aside",
+   "BN": "টাকা আলাদা রাখুন",
+   "ENG_BNG": "টাকা আলাদা রাখুন (Reserve)"
+  },
+  "ws.op.release_commitment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Give back what is left",
+   "BN": "বাকি টাকা ফেরত দিন",
+   "ENG_BNG": "বাকি টাকা Release করুন"
+  },
+  "ws.op.request_credit_approval": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ask approval for a credit limit",
+   "BN": "ক্রেডিট লিমিটের অ্যাপ্রুভাল চান",
+   "ENG_BNG": "Credit Limit-এর Approval চান"
+  },
+  "ws.op.publish_credit_policy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set this credit limit",
+   "BN": "এই ক্রেডিট লিমিট ঠিক করুন",
+   "ENG_BNG": "এই Credit Limit Set করুন"
+  },
+  "ws.op.b04_consume_commitment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Use set-aside money for a payment",
+   "BN": "আলাদা রাখা টাকা খরচে ব্যবহার",
+   "ENG_BNG": "আলাদা রাখা টাকা খরচে ব্যবহার (Consume)"
+  },
+  "ws.op.b04_approve_funding_plan": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve a funding plan",
+   "BN": "ফান্ডিং পরিকল্পনা অ্যাপ্রুভ",
+   "ENG_BNG": "Funding Plan Approve করা"
+  },
+  "ws.op.b04_assign_restricted_fund": {
+   "type": "label",
+   "terms": [],
+   "EN": "Tie money to a fixed purpose",
+   "BN": "নির্দিষ্ট কাজের জন্য টাকা বাঁধা",
+   "ENG_BNG": "নির্দিষ্ট কাজের জন্য Fund বাঁধা"
+  },
+  "ws.op.b04_close_restricted_fund": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close a fixed-purpose fund",
+   "BN": "নির্দিষ্ট কাজের ফান্ড বন্ধ",
+   "ENG_BNG": "Restricted Fund বন্ধ করা"
+  },
+  "ws.op.b04_register_bank_instrument": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a bank guarantee or similar",
+   "BN": "ব্যাংক গ্যারান্টি বা এমন কিছু যোগ",
+   "ENG_BNG": "Bank Guarantee বা এমন কিছু যোগ"
+  },
+  "ws.op.b04_validate_restricted_spend": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check spending against a fixed purpose",
+   "BN": "নির্দিষ্ট কাজের সাথে খরচ মিলিয়ে দেখা",
+   "ENG_BNG": "Restricted খরচ যাচাই"
+  },
+  "ws.field.entity_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business (legal entity)",
+   "BN": "ব্যবসা (আইনগত প্রতিষ্ঠান)",
+   "ENG_BNG": "Business (Legal Entity)"
+  },
+  "ws.field.period_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Period",
+   "BN": "সময়কাল",
+   "ENG_BNG": "Period · সময়কাল"
+  },
+  "ws.field.purpose_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purpose (small letters and _, e.g. ops.rent)",
+   "BN": "উদ্দেশ্য (ছোট অক্ষর ও _, যেমন ops.rent)",
+   "ENG_BNG": "Purpose (ছোট অক্ষর ও _, যেমন ops.rent)"
+  },
+  "ws.field.approved_amount": {
+   "type": "label",
+   "terms": [],
+   "EN": "Budget amount",
+   "BN": "বাজেটের পরিমাণ",
+   "ENG_BNG": "Budget Amount"
+  },
+  "ws.field.budget_envelope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Budget",
+   "BN": "বাজেট",
+   "ENG_BNG": "Budget · বাজেট"
+  },
+  "ws.field.amount": {
+   "type": "label",
+   "terms": [],
+   "EN": "Amount",
+   "BN": "পরিমাণ",
+   "ENG_BNG": "Amount · পরিমাণ"
+  },
+  "ws.field.purpose_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "For which budget line",
+   "BN": "কোন বাজেট লাইনের জন্য",
+   "ENG_BNG": "কোন Budget Line-এর জন্য"
+  },
+  "ws.field.commitment_until": {
+   "type": "label",
+   "terms": [],
+   "EN": "Kept aside until",
+   "BN": "কবে পর্যন্ত আলাদা থাকবে",
+   "ENG_BNG": "কবে পর্যন্ত আলাদা থাকবে"
+  },
+  "ws.field.credit_limit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Credit limit",
+   "BN": "ক্রেডিট লিমিট",
+   "ENG_BNG": "Credit Limit"
+  },
+  "ws.field.currency": {
+   "type": "label",
+   "terms": [],
+   "EN": "Currency (3 capital letters, e.g. XTS)",
+   "BN": "মুদ্রা (৩টি বড় হাতের অক্ষর, যেমন XTS)",
+   "ENG_BNG": "Currency (৩টি Capital অক্ষর, যেমন XTS)"
+  },
+  "ws.field.is_current": {
+   "type": "label",
+   "terms": [],
+   "EN": "Latest version",
+   "BN": "সর্বশেষ ভার্সন",
+   "ENG_BNG": "Latest Version · সর্বশেষ"
+  },
+  "ws.field.open_amount": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set aside now",
+   "BN": "এখন আলাদা রাখা",
+   "ENG_BNG": "এখন আলাদা রাখা"
+  },
+  "ws.field.headroom": {
+   "type": "label",
+   "terms": [],
+   "EN": "Still free",
+   "BN": "এখনো খালি",
+   "ENG_BNG": "এখনো খালি (Headroom)"
+  },
+  "ws.field.remaining": {
+   "type": "label",
+   "terms": [],
+   "EN": "Left",
+   "BN": "বাকি",
+   "ENG_BNG": "বাকি (Remaining)"
+  },
+  "ws.field.used": {
+   "type": "label",
+   "terms": [],
+   "EN": "Already used",
+   "BN": "আগেই ব্যবহার হয়েছে",
+   "ENG_BNG": "আগেই Use হয়েছে"
+  },
+  "ws.field.mine": {
+   "type": "label",
+   "terms": [],
+   "EN": "Asked by you",
+   "BN": "আপনি চেয়েছেন",
+   "ENG_BNG": "আপনি Request করেছেন"
+  },
+  "ws.screen.b04_ledger": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ledger",
+   "BN": "খাতা (লেজার)",
+   "ENG_BNG": "Ledger · খাতা"
+  },
+  "ws.intro.b04_ledger": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Journal entries, the chart of accounts and exchange rates. None of these can be recorded yet.",
+   "BN": "জার্নাল এন্ট্রি, হিসাবের তালিকা আর বিনিময় হার। এগুলোর কোনোটাই এখনো রেকর্ড করা যায় না।",
+   "ENG_BNG": "Journal Entry, Chart of Accounts আর Exchange Rate। এগুলোর কোনোটাই এখনো Record করা যায় না।"
+  },
+  "ws.op.b04_post_journal": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a journal entry",
+   "BN": "জার্নাল এন্ট্রি রেকর্ড",
+   "ENG_BNG": "Journal Entry Post করা"
+  },
+  "ws.op.b04_reverse_journal": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reverse a journal entry",
+   "BN": "জার্নাল এন্ট্রি উল্টানো",
+   "ENG_BNG": "Journal Entry Reverse করা"
+  },
+  "ws.op.b04_publish_chart_of_accounts": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set the chart of accounts",
+   "BN": "হিসাবের তালিকা ঠিক করা",
+   "ENG_BNG": "Chart of Accounts Set করা"
+  },
+  "ws.op.b04_publish_fx_rate": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set an exchange rate",
+   "BN": "বিনিময় হার ঠিক করা",
+   "ENG_BNG": "Exchange Rate Set করা"
+  },
+  "ws.screen.b04_close": {
+   "type": "label",
+   "terms": [],
+   "EN": "Period close",
+   "BN": "সময়কাল বন্ধ",
+   "ENG_BNG": "Period Close"
+  },
+  "ws.intro.b04_close": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Closing and reopening an accounting period. Not open yet.",
+   "BN": "হিসাবের সময়কাল বন্ধ ও আবার খোলা। এখনো চালু হয়নি।",
+   "ENG_BNG": "হিসাবের Period বন্ধ ও আবার খোলা। এখনো চালু হয়নি।"
+  },
+  "ws.op.b04_close_period": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close a period",
+   "BN": "সময়কাল বন্ধ করা",
+   "ENG_BNG": "Period Close করা"
+  },
+  "ws.op.b04_reopen_period": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reopen a period",
+   "BN": "সময়কাল আবার খোলা",
+   "ENG_BNG": "Period Reopen করা"
+  },
+  "ws.screen.b04_open_items": {
+   "type": "label",
+   "terms": [],
+   "EN": "Money owed",
+   "BN": "পাওনা ও দেনা",
+   "ENG_BNG": "Open Item · পাওনা"
+  },
+  "ws.intro.b04_open_items": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Money customers owe and how payments are matched to it. Not open yet.",
+   "BN": "কাস্টমারদের কাছে পাওনা টাকা আর পেমেন্ট কীভাবে মেলানো হয়। এখনো চালু হয়নি।",
+   "ENG_BNG": "Customer-দের কাছে পাওনা টাকা আর Payment কীভাবে Match হয়। এখনো চালু হয়নি।"
+  },
+  "ws.op.b04_recognize_receivable": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record money owed",
+   "BN": "পাওনা টাকা রেকর্ড",
+   "ENG_BNG": "Receivable Record করা"
+  },
+  "ws.op.b04_allocate_open_item": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match a payment to what is owed",
+   "BN": "পেমেন্ট পাওনার সাথে মেলানো",
+   "ENG_BNG": "Payment পাওনার সাথে Match করা"
+  },
+  "ws.op.b04_reverse_tender_allocation": {
+   "type": "label",
+   "terms": [],
+   "EN": "Undo a payment match",
+   "BN": "পেমেন্ট মেলানো বাতিল",
+   "ENG_BNG": "Payment Match বাতিল"
+  },
+  "ws.screen.b04_stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock",
+   "BN": "স্টক",
+   "ENG_BNG": "Stock · স্টক"
+  },
+  "ws.intro.b04_stock": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Stock kept aside for orders, stock movements and what happens to damaged goods. Not open yet.",
+   "BN": "অর্ডারের জন্য আলাদা রাখা স্টক, স্টকের চলাচল আর নষ্ট মালের কী হয়। এখনো চালু হয়নি।",
+   "ENG_BNG": "Order-এর জন্য আলাদা রাখা Stock, Stock Movement আর নষ্ট মালের কী হয়। এখনো চালু হয়নি।"
+  },
+  "ws.op.b04_reserve_stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Keep stock aside",
+   "BN": "স্টক আলাদা রাখা",
+   "ENG_BNG": "Stock Reserve করা"
+  },
+  "ws.op.b04_release_reservation": {
+   "type": "label",
+   "terms": [],
+   "EN": "Free kept-aside stock",
+   "BN": "আলাদা রাখা স্টক ছেড়ে দেওয়া",
+   "ENG_BNG": "Reserved Stock ছেড়ে দেওয়া"
+  },
+  "ws.op.b04_reverse_stock_movement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Undo a stock movement",
+   "BN": "স্টক চলাচল বাতিল",
+   "ENG_BNG": "Stock Movement Reverse করা"
+  },
+  "ws.op.b04_record_disposition": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record what happened to damaged goods",
+   "BN": "নষ্ট মালের কী হলো রেকর্ড",
+   "ENG_BNG": "নষ্ট মালের Disposition Record"
+  },
+  "ws.screen.b04_transfer": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transfers and counts",
+   "BN": "স্থানান্তর ও গণনা",
+   "ENG_BNG": "Transfer ও Count"
+  },
+  "ws.intro.b04_transfer": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Sending stock between places, receiving it, and counting it. Not open yet.",
+   "BN": "এক জায়গা থেকে আরেক জায়গায় স্টক পাঠানো, গ্রহণ করা আর গোনা। এখনো চালু হয়নি।",
+   "ENG_BNG": "এক জায়গা থেকে আরেক জায়গায় Stock পাঠানো, Receive করা আর গোনা। এখনো চালু হয়নি।"
+  },
+  "ws.op.b04_dispatch_stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Send stock",
+   "BN": "স্টক পাঠানো",
+   "ENG_BNG": "Stock Dispatch করা"
+  },
+  "ws.op.b04_confirm_receipt": {
+   "type": "label",
+   "terms": [],
+   "EN": "Confirm stock received",
+   "BN": "স্টক পাওয়া নিশ্চিত",
+   "ENG_BNG": "Stock Receive Confirm করা"
+  },
+  "ws.op.b04_issue_stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Give out stock for use",
+   "BN": "ব্যবহারের জন্য স্টক দেওয়া",
+   "ENG_BNG": "ব্যবহারের জন্য Stock Issue"
+  },
+  "ws.op.b04_move_stock_within_site": {
+   "type": "label",
+   "terms": [],
+   "EN": "Move stock inside a place",
+   "BN": "একই জায়গার ভেতরে স্টক সরানো",
+   "ENG_BNG": "Site-এর ভেতরে Stock সরানো"
+  },
+  "ws.op.b04_record_count": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a stock count",
+   "BN": "স্টক গণনা রেকর্ড",
+   "ENG_BNG": "Stock Count Record"
+  },
+  "ws.op.b04_approve_count_adjustment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve a count difference",
+   "BN": "গণনার পার্থক্য অ্যাপ্রুভ",
+   "ENG_BNG": "Count Difference Approve"
+  },
+  "ws.screen.b04_quality": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quality and recalls",
+   "BN": "মান ও রিকল",
+   "ENG_BNG": "Quality ও Recall"
+  },
+  "ws.intro.b04_quality": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Batches on hold, inspections, recalls and expiry order. Not open yet.",
+   "BN": "আটকে রাখা ব্যাচ, পরিদর্শন, রিকল আর মেয়াদের ক্রম। এখনো চালু হয়নি।",
+   "ENG_BNG": "Hold-এ রাখা Batch, Inspection, Recall আর Expiry-র ক্রম। এখনো চালু হয়নি।"
+  },
+  "ws.op.b04_place_quality_hold": {
+   "type": "label",
+   "terms": [],
+   "EN": "Put a batch on hold",
+   "BN": "ব্যাচ আটকে রাখা",
+   "ENG_BNG": "Batch Hold-এ রাখা"
+  },
+  "ws.op.b04_record_inspection": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record an inspection",
+   "BN": "পরিদর্শন রেকর্ড",
+   "ENG_BNG": "Inspection Record"
+  },
+  "ws.op.b04_release_quality": {
+   "type": "label",
+   "terms": [],
+   "EN": "Release a held batch",
+   "BN": "আটকে রাখা ব্যাচ ছাড়া",
+   "ENG_BNG": "Held Batch Release"
+  },
+  "ws.op.b04_open_recall": {
+   "type": "label",
+   "terms": [],
+   "EN": "Start a recall",
+   "BN": "রিকল শুরু",
+   "ENG_BNG": "Recall শুরু"
+  },
+  "ws.op.b04_prepare_recall_trace_snapshot": {
+   "type": "label",
+   "terms": [],
+   "EN": "Prepare a recall trace",
+   "BN": "রিকলের খোঁজ তৈরি",
+   "ENG_BNG": "Recall Trace তৈরি"
+  },
+  "ws.op.b04_trace_lot_genealogy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Trace where a batch came from",
+   "BN": "ব্যাচ কোথা থেকে এলো খোঁজা",
+   "ENG_BNG": "Batch-এর উৎস Trace"
+  },
+  "ws.op.b04_pack_stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pack stock",
+   "BN": "স্টক প্যাক করা",
+   "ENG_BNG": "Stock Pack করা"
+  },
+  "ws.op.b04_approve_fefo_exception": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allow using a later-expiring batch first",
+   "BN": "পরে মেয়াদ শেষ হওয়া ব্যাচ আগে ব্যবহারের ছাড়",
+   "ENG_BNG": "FEFO Exception Approve"
+  },
+  "ws.op.b04_validate_material_compatibility": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check materials go together",
+   "BN": "উপাদান একসাথে চলে কিনা যাচাই",
+   "ENG_BNG": "Material Compatibility যাচাই"
+  },
+  "ws.screen.b04_purchase": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purchasing",
+   "BN": "কেনাকাটা",
+   "ENG_BNG": "Purchase · কেনাকাটা"
+  },
+  "ws.intro.b04_purchase": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "From a purchase request to paying the supplier. Not open yet.",
+   "BN": "কেনার অনুরোধ থেকে সরবরাহকারীকে টাকা দেওয়া পর্যন্ত। এখনো চালু হয়নি।",
+   "ENG_BNG": "Purchase Request থেকে Supplier-কে টাকা দেওয়া পর্যন্ত। এখনো চালু হয়নি।"
+  },
+  "ws.op.b04_record_purchase_request": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ask to buy something",
+   "BN": "কিছু কেনার অনুরোধ",
+   "ENG_BNG": "Purchase Request করা"
+  },
+  "ws.op.b04_publish_rfq": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ask suppliers for prices",
+   "BN": "সরবরাহকারীদের কাছে দাম চাওয়া",
+   "ENG_BNG": "Supplier-দের কাছে RFQ পাঠানো"
+  },
+  "ws.op.b04_record_supplier_quote": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a supplier price",
+   "BN": "সরবরাহকারীর দাম রেকর্ড",
+   "ENG_BNG": "Supplier Quote Record"
+  },
+  "ws.op.b04_approve_supplier_qualification": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve a supplier",
+   "BN": "সরবরাহকারী অ্যাপ্রুভ",
+   "ENG_BNG": "Supplier Qualification Approve"
+  },
+  "ws.op.b04_authorize_purchase": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve a purchase",
+   "BN": "কেনা অ্যাপ্রুভ",
+   "ENG_BNG": "Purchase Authorize করা"
+  },
+  "ws.op.b04_record_receipt_evidence": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record goods received",
+   "BN": "মাল পাওয়ার রেকর্ড",
+   "ENG_BNG": "Receipt Evidence Record"
+  },
+  "ws.op.b04_match_supplier_invoice": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match a supplier bill",
+   "BN": "সরবরাহকারীর বিল মেলানো",
+   "ENG_BNG": "Supplier Invoice Match"
+  },
+  "ws.op.b04_close_purchase_order": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close a purchase order",
+   "BN": "কেনার অর্ডার বন্ধ",
+   "ENG_BNG": "Purchase Order Close"
+  },
+  "ws.op.b04_return_supplier_goods": {
+   "type": "label",
+   "terms": [],
+   "EN": "Return goods to a supplier",
+   "BN": "সরবরাহকারীকে মাল ফেরত",
+   "ENG_BNG": "Supplier-কে মাল Return"
+  },
+  "ws.op.b04_register_non_invoice_supplier_credit_basis": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a supplier credit without a bill",
+   "BN": "বিল ছাড়া সরবরাহকারীর ক্রেডিট রেকর্ড",
+   "ENG_BNG": "Invoice ছাড়া Supplier Credit Record"
+  },
+  "ws.op.b04_resolve_advance": {
+   "type": "label",
+   "terms": [],
+   "EN": "Settle an advance payment",
+   "BN": "অগ্রিম টাকা মেটানো",
+   "ENG_BNG": "Advance Resolve করা"
+  },
+  "ws.op.b04_certify_grower_delivery": {
+   "type": "label",
+   "terms": [],
+   "EN": "Confirm a grower delivery",
+   "BN": "চাষির সরবরাহ নিশ্চিত",
+   "ENG_BNG": "Grower Delivery Certify"
+  },
+  "ws.op.b04_record_trade_document": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a trade document",
+   "BN": "বাণিজ্য কাগজ রেকর্ড",
+   "ENG_BNG": "Trade Document Record"
+  },
+  "ws.op.b04_register_trade_shipment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a shipment",
+   "BN": "চালান রেকর্ড",
+   "ENG_BNG": "Trade Shipment Record"
+  },
+  "ws.screen.b04_tenders": {
+   "type": "label",
+   "terms": [],
+   "EN": "Payments taken",
+   "BN": "নেওয়া পেমেন্ট",
+   "ENG_BNG": "Payment Tender"
+  },
+  "ws.intro.b04_tenders": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Cash and bank payments taken, cash shifts and handovers. Not open yet.",
+   "BN": "নেওয়া নগদ ও ব্যাংক পেমেন্ট, ক্যাশ শিফট আর হস্তান্তর। এখনো চালু হয়নি।",
+   "ENG_BNG": "নেওয়া Cash ও Bank Payment, Cash Shift আর Handover। এখনো চালু হয়নি।"
+  },
+  "ws.op.b04_record_cash_tender": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a cash payment",
+   "BN": "নগদ পেমেন্ট রেকর্ড",
+   "ENG_BNG": "Cash Payment Record"
+  },
+  "ws.op.b04_record_manual_bank_tender": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a bank payment by hand",
+   "BN": "হাতে ব্যাংক পেমেন্ট রেকর্ড",
+   "ENG_BNG": "Manual Bank Payment Record"
+  },
+  "ws.op.b04_record_verified_capture": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a card or mobile payment",
+   "BN": "কার্ড বা মোবাইল পেমেন্ট রেকর্ড",
+   "ENG_BNG": "Card/Mobile Payment Record"
+  },
+  "ws.op.b04_manage_cash_shift": {
+   "type": "label",
+   "terms": [],
+   "EN": "Open or close a cash shift",
+   "BN": "ক্যাশ শিফট খোলা বা বন্ধ",
+   "ENG_BNG": "Cash Shift খোলা/বন্ধ"
+  },
+  "ws.op.b04_record_cash_handover": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a cash handover",
+   "BN": "নগদ হস্তান্তর রেকর্ড",
+   "ENG_BNG": "Cash Handover Record"
+  },
+  "ws.op.b04_resolve_diversion": {
+   "type": "label",
+   "terms": [],
+   "EN": "Resolve missing cash",
+   "BN": "হারানো নগদের মীমাংসা",
+   "ENG_BNG": "Cash Diversion Resolve"
+  },
+  "ws.screen.b04_bank": {
+   "type": "label",
+   "terms": [],
+   "EN": "Bank and refunds",
+   "BN": "ব্যাংক ও ফেরত",
+   "ENG_BNG": "Bank ও Refund"
+  },
+  "ws.intro.b04_bank": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Bank statements, matching settlements, refunds and payroll payments. Not open yet.",
+   "BN": "ব্যাংক স্টেটমেন্ট, সেটেলমেন্ট মেলানো, টাকা ফেরত আর বেতন পেমেন্ট। এখনো চালু হয়নি।",
+   "ENG_BNG": "Bank Statement, Settlement Match, Refund আর Payroll Payment। এখনো চালু হয়নি।"
+  },
+  "ws.op.b04_import_bank_statement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Bring in a bank statement",
+   "BN": "ব্যাংক স্টেটমেন্ট আনা",
+   "ENG_BNG": "Bank Statement Import"
+  },
+  "ws.op.b04_match_bank_statement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match a bank statement",
+   "BN": "ব্যাংক স্টেটমেন্ট মেলানো",
+   "ENG_BNG": "Bank Statement Match"
+  },
+  "ws.op.b04_match_settlement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match a settlement",
+   "BN": "সেটেলমেন্ট মেলানো",
+   "ENG_BNG": "Settlement Match"
+  },
+  "ws.op.b04_split_tender": {
+   "type": "label",
+   "terms": [],
+   "EN": "Split a payment",
+   "BN": "পেমেন্ট ভাগ করা",
+   "ENG_BNG": "Payment Split করা"
+  },
+  "ws.op.b04_authorize_refund": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve a refund",
+   "BN": "টাকা ফেরত অ্যাপ্রুভ",
+   "ENG_BNG": "Refund Authorize"
+  },
+  "ws.op.b04_record_verified_refund": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a refund paid",
+   "BN": "ফেরত দেওয়া টাকা রেকর্ড",
+   "ENG_BNG": "Refund Record"
+  },
+  "ws.op.b04_record_payroll_payment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record a salary payment",
+   "BN": "বেতন পেমেন্ট রেকর্ড",
+   "ENG_BNG": "Payroll Payment Record"
+  },
+  "ws.op.b04_reverse_payroll_payment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Undo a salary payment",
+   "BN": "বেতন পেমেন্ট বাতিল",
+   "ENG_BNG": "Payroll Payment Reverse"
+  },
+  "ws.screen.b04_costing": {
+   "type": "label",
+   "terms": [],
+   "EN": "Costing",
+   "BN": "খরচ ভাগ",
+   "ENG_BNG": "Costing · খরচ ভাগ"
+  },
+  "ws.intro.b04_costing": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Sharing costs across products and periods. Not open yet.",
+   "BN": "পণ্য আর সময়কালের মধ্যে খরচ ভাগ করা। এখনো চালু হয়নি।",
+   "ENG_BNG": "Product আর Period-এর মধ্যে খরচ ভাগ করা। এখনো চালু হয়নি।"
+  },
+  "ws.op.b04_allocate_cost": {
+   "type": "label",
+   "terms": [],
+   "EN": "Share a cost",
+   "BN": "খরচ ভাগ করা",
+   "ENG_BNG": "Cost Allocate করা"
+  },
+  "ws.op.b04_allocate_landed_cost": {
+   "type": "label",
+   "terms": [],
+   "EN": "Share import costs",
+   "BN": "আমদানি খরচ ভাগ করা",
+   "ENG_BNG": "Landed Cost Allocate"
+  },
+  "ws.op.b04_publish_period_allocation_schedule": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set a cost-sharing schedule",
+   "BN": "খরচ ভাগের সময়সূচি ঠিক করা",
+   "ENG_BNG": "Allocation Schedule Set"
+  },
+  "ws.op.b04_execute_period_allocation_slot": {
+   "type": "label",
+   "terms": [],
+   "EN": "Run one scheduled cost share",
+   "BN": "সময়সূচির একটি খরচ ভাগ চালানো",
+   "ENG_BNG": "Allocation Slot চালানো"
+  },
+  "ws.screen.b04_group": {
+   "type": "label",
+   "terms": [],
+   "EN": "Group accounts and assets",
+   "BN": "গ্রুপ হিসাব ও সম্পদ",
+   "ENG_BNG": "Group Account ও Asset"
+  },
+  "ws.intro.b04_group": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Combining several businesses, matching trade between them, and fixed assets. Not open yet.",
+   "BN": "কয়েকটি ব্যবসার হিসাব একসাথে করা, তাদের মধ্যে লেনদেন মেলানো আর স্থায়ী সম্পদ। এখনো চালু হয়নি।",
+   "ENG_BNG": "কয়েকটি Business-এর হিসাব একসাথে করা, তাদের মধ্যে Intercompany লেনদেন মেলানো আর Fixed Asset। এখনো চালু হয়নি।"
+  },
+  "ws.op.b04_define_consolidation_perimeter": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose businesses to combine",
+   "BN": "একসাথে করার ব্যবসা বাছা",
+   "ENG_BNG": "Consolidation Perimeter ঠিক করা"
+  },
+  "ws.op.b04_match_intercompany": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match trade between own businesses",
+   "BN": "নিজের ব্যবসাগুলোর লেনদেন মেলানো",
+   "ENG_BNG": "Intercompany Match"
+  },
+  "ws.op.b04_generate_consolidated_close": {
+   "type": "label",
+   "terms": [],
+   "EN": "Make the combined accounts",
+   "BN": "একসাথের হিসাব তৈরি",
+   "ENG_BNG": "Consolidated Close তৈরি"
+  },
+  "ws.op.b04_publish_asset_book_version": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set the asset book",
+   "BN": "সম্পদের খাতা ঠিক করা",
+   "ENG_BNG": "Asset Book Set করা"
+  },
+  "ws.op.b04_prepare_asset_effect_basis": {
+   "type": "label",
+   "terms": [],
+   "EN": "Prepare an asset change",
+   "BN": "সম্পদের পরিবর্তন তৈরি",
+   "ENG_BNG": "Asset Effect Basis তৈরি"
+  },
+  "ws.op.b04_recognize_asset_effect": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record an asset change",
+   "BN": "সম্পদের পরিবর্তন রেকর্ড",
+   "ENG_BNG": "Asset Effect Record"
+  },
+  "ws.hold.ACTUAL_SPEND_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Using set-aside money needs a checked record of the real payment, and payments cannot be recorded yet.",
+   "BN": "আলাদা রাখা টাকা ব্যবহার করতে আসল পেমেন্টের যাচাই করা রেকর্ড লাগে, আর পেমেন্ট এখনো রেকর্ড করা যায় না।",
+   "ENG_BNG": "আলাদা রাখা টাকা Use করতে আসল Payment-এর যাচাই করা Record লাগে, আর Payment এখনো Record করা যায় না।"
+  },
+  "ws.hold.FORWARD_LINK_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "This needs a part of CORE 10 that comes in a later package.",
+   "BN": "এর জন্য CORE 10-এর এমন অংশ লাগে যা পরের প্যাকেজে আসবে।",
+   "ENG_BNG": "এর জন্য CORE 10-এর এমন অংশ লাগে যা পরের Package-এ আসবে।"
+  },
+  "ws.hold.EVIDENCE_PRODUCER_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "This needs a checked document (proof) from outside, and taking such documents in is not set up yet.",
+   "BN": "এর জন্য বাইরের যাচাই করা কাগজ (প্রমাণ) লাগে, আর এমন কাগজ নেওয়া এখনো সেট হয়নি।",
+   "ENG_BNG": "এর জন্য বাইরের যাচাই করা Document (প্রমাণ) লাগে, আর এমন Document নেওয়া এখনো Set হয়নি।"
+  },
+  "ws.hold.POSTING_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Recording into the accounts is not switched on yet.",
+   "BN": "হিসাবের খাতায় তোলা এখনো চালু হয়নি।",
+   "ENG_BNG": "হিসাবের খাতায় Post করা এখনো চালু হয়নি।"
+  },
+  "ws.hold.ACCOUNT_DEFINITION_FAMILY_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "How accounts are defined is not decided yet.",
+   "BN": "হিসাব কীভাবে সংজ্ঞায়িত হবে তা এখনো ঠিক হয়নি।",
+   "ENG_BNG": "Account কীভাবে Define হবে তা এখনো ঠিক হয়নি।"
+  },
+  "ws.hold.FX_SOURCE_EVIDENCE_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Exchange rates need a checked source, which is not set up yet.",
+   "BN": "বিনিময় হারের জন্য যাচাই করা উৎস লাগে, যা এখনো সেট হয়নি।",
+   "ENG_BNG": "Exchange Rate-এর জন্য যাচাই করা Source লাগে, যা এখনো Set হয়নি।"
+  },
+  "ws.hold.RECONCILIATION_EVIDENCE_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Closing a period needs checked bank and stock matching first, which is not set up yet.",
+   "BN": "সময়কাল বন্ধ করতে আগে ব্যাংক আর স্টক মেলানোর যাচাই লাগে, যা এখনো সেট হয়নি।",
+   "ENG_BNG": "Period বন্ধ করতে আগে Bank আর Stock Reconciliation লাগে, যা এখনো Set হয়নি।"
+  },
+  "ws.hold.PERIOD_NOT_CLOSABLE": {
+   "type": "message",
+   "terms": [],
+   "EN": "No period can be closed yet, so none can be reopened.",
+   "BN": "এখনো কোনো সময়কাল বন্ধ করা যায় না, তাই আবার খোলারও কিছু নেই।",
+   "ENG_BNG": "এখনো কোনো Period বন্ধ করা যায় না, তাই Reopen-এরও কিছু নেই।"
+  },
+  "ws.hold.RECOGNITION_BASIS_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Money owed needs a sale or bill to come from, and those are not built yet.",
+   "BN": "পাওনা টাকার জন্য একটি বিক্রি বা বিল লাগে, যা এখনো বানানো হয়নি।",
+   "ENG_BNG": "Receivable-এর জন্য একটি Sale বা Bill লাগে, যা এখনো বানানো হয়নি।"
+  },
+  "ws.hold.TENDER_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Payments cannot be recorded yet, so there is nothing to match.",
+   "BN": "পেমেন্ট এখনো রেকর্ড করা যায় না, তাই মেলানোর কিছু নেই।",
+   "ENG_BNG": "Payment এখনো Record করা যায় না, তাই Match করার কিছু নেই।"
+  },
+  "ws.hold.ALLOCATION_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "No payment match can be made yet, so none can be undone.",
+   "BN": "এখনো কোনো পেমেন্ট মেলানো যায় না, তাই বাতিলেরও কিছু নেই।",
+   "ENG_BNG": "এখনো কোনো Payment Match করা যায় না, তাই বাতিলেরও কিছু নেই।"
+  },
+  "ws.hold.STOCK_SOURCE_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Stock needs a checked starting count or delivery first, and that is not set up yet.",
+   "BN": "স্টকের জন্য আগে যাচাই করা শুরুর গণনা বা সরবরাহ লাগে, যা এখনো সেট হয়নি।",
+   "ENG_BNG": "Stock-এর জন্য আগে যাচাই করা Opening Count বা Delivery লাগে, যা এখনো Set হয়নি।"
+  },
+  "ws.hold.LOT_BRANCH_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Working by batch (lot) is not decided yet.",
+   "BN": "ব্যাচ (লট) ধরে কাজ করা এখনো ঠিক হয়নি।",
+   "ENG_BNG": "Batch (Lot) ধরে কাজ করা এখনো ঠিক হয়নি।"
+  },
+  "ws.hold.DEMAND_SOURCE_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "A purchase request needs a need to come from (an order or a plan), and those are not built yet.",
+   "BN": "কেনার অনুরোধের জন্য একটি চাহিদার উৎস (অর্ডার বা পরিকল্পনা) লাগে, যা এখনো বানানো হয়নি।",
+   "ENG_BNG": "Purchase Request-এর জন্য একটি Demand Source (Order বা Plan) লাগে, যা এখনো বানানো হয়নি।"
+  },
+  "ws.hold.PURCHASE_REQUEST_SOURCE_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Asking suppliers for prices needs a purchase request first, and those cannot be made yet.",
+   "BN": "সরবরাহকারীদের কাছে দাম চাইতে আগে কেনার অনুরোধ লাগে, যা এখনো করা যায় না।",
+   "ENG_BNG": "Supplier-দের কাছে দাম চাইতে আগে Purchase Request লাগে, যা এখনো করা যায় না।"
+  },
+  "ws.hold.MASTER_CONTRACT_GAP": {
+   "type": "message",
+   "terms": [],
+   "EN": "The rules for this step have a gap that must be decided first.",
+   "BN": "এই ধাপের নিয়মে একটি ফাঁক আছে, যা আগে ঠিক করতে হবে।",
+   "ENG_BNG": "এই ধাপের নিয়মে একটি Gap আছে, যা আগে ঠিক করতে হবে।"
+  },
+  "ws.hold.PROVIDER_BRANCH_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Card and mobile payments need a real payment provider, which is not part of this DEMO.",
+   "BN": "কার্ড ও মোবাইল পেমেন্টের জন্য আসল পেমেন্ট প্রোভাইডার লাগে, যা এই DEMO-র অংশ নয়।",
+   "ENG_BNG": "Card ও Mobile Payment-এর জন্য আসল Payment Provider লাগে, যা এই DEMO-র অংশ নয়।"
+  },
+  "ws.hold.CASH_CUSTODY_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Who holds the cash, and when, is not decided yet.",
+   "BN": "নগদ কে কখন রাখবে তা এখনো ঠিক হয়নি।",
+   "ENG_BNG": "Cash কে কখন রাখবে (Custody) তা এখনো ঠিক হয়নি।"
+  },
+  "ws.hold.HELD_CONTRACT": {
+   "type": "message",
+   "terms": [],
+   "EN": "The rules for this step are not written yet.",
+   "BN": "এই ধাপের নিয়ম এখনো লেখা হয়নি।",
+   "ENG_BNG": "এই ধাপের নিয়ম এখনো লেখা হয়নি।"
+  },
+  "ws.reason.budget_review_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "That approval is not an approved budget request of this workspace.",
+   "BN": "এই অ্যাপ্রুভালটি এই ওয়ার্কস্পেসের অ্যাপ্রুভ হওয়া বাজেট অনুরোধ নয়।",
+   "ENG_BNG": "এই Approval-টি এই Workspace-এর Approve হওয়া Budget Request নয়।"
+  },
+  "ws.reason.period_not_open": {
+   "type": "message",
+   "terms": [],
+   "EN": "That period is closed.",
+   "BN": "এই সময়কাল বন্ধ।",
+   "ENG_BNG": "এই Period বন্ধ।"
+  },
+  "ws.reason.period_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "That period does not belong to the chosen business.",
+   "BN": "এই সময়কাল বাছা ব্যবসার নয়।",
+   "ENG_BNG": "এই Period বাছা Business-এর নয়।"
+  },
+  "ws.reason.entity_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "That business is not in this workspace.",
+   "BN": "এই ব্যবসা এই ওয়ার্কস্পেসে নেই।",
+   "ENG_BNG": "এই Business এই Workspace-এ নেই।"
+  },
+  "ws.reason.budget_below_open_commitments": {
+   "type": "message",
+   "terms": [],
+   "EN": "The new amount is less than the money already set aside from this budget.",
+   "BN": "নতুন পরিমাণ এই বাজেট থেকে আগেই আলাদা রাখা টাকার চেয়ে কম।",
+   "ENG_BNG": "নতুন Amount এই Budget থেকে আগেই আলাদা রাখা টাকার চেয়ে কম।"
+  },
+  "ws.reason.commitment_expiry_not_future": {
+   "type": "message",
+   "terms": [],
+   "EN": "The \"kept aside until\" time has already passed.",
+   "BN": "\"কবে পর্যন্ত আলাদা থাকবে\" সময় পার হয়ে গেছে।",
+   "ENG_BNG": "\"কবে পর্যন্ত আলাদা থাকবে\" সময় পার হয়ে গেছে।"
+  },
+  "ws.reason.commitment_exists_for_purpose": {
+   "type": "message",
+   "terms": [],
+   "EN": "Money is already set aside for that budget line.",
+   "BN": "ওই বাজেট লাইনের জন্য আগেই টাকা আলাদা রাখা আছে।",
+   "ENG_BNG": "ওই Budget Line-এর জন্য আগেই টাকা আলাদা রাখা আছে।"
+  },
+  "ws.reason.budget_not_current": {
+   "type": "message",
+   "terms": [],
+   "EN": "That budget has a newer version; choose the latest one.",
+   "BN": "এই বাজেটের নতুন ভার্সন আছে; সর্বশেষটি বাছুন।",
+   "ENG_BNG": "এই Budget-এর নতুন Version আছে; Latest-টি বাছুন।"
+  },
+  "ws.reason.budget_envelope_other_entity": {
+   "type": "message",
+   "terms": [],
+   "EN": "That budget belongs to another business.",
+   "BN": "এই বাজেট অন্য ব্যবসার।",
+   "ENG_BNG": "এই Budget অন্য Business-এর।"
+  },
+  "ws.reason.party_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "That party is not active in this workspace.",
+   "BN": "এই পার্টি এই ওয়ার্কস্পেসে চালু নেই।",
+   "ENG_BNG": "এই Party এই Workspace-এ Active নেই।"
+  },
+  "ws.reason.credit_policy_not_after_current": {
+   "type": "message",
+   "terms": [],
+   "EN": "A new credit limit must start after the current one starts.",
+   "BN": "নতুন ক্রেডিট লিমিট বর্তমানটি শুরুর পরে শুরু হতে হবে।",
+   "ENG_BNG": "নতুন Credit Limit বর্তমানটি শুরুর পরে শুরু হতে হবে।"
+  },
+  "ws.reason.effect_basis_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "Some details are missing or not in the expected form.",
+   "BN": "কিছু তথ্য নেই বা ঠিক রূপে নেই।",
+   "ENG_BNG": "কিছু তথ্য নেই বা ঠিক Format-এ নেই।"
+  },
+  "ws.reason.review_route_unavailable": {
+   "type": "message",
+   "terms": [],
+   "EN": "This kind of request has no review route set up yet.",
+   "BN": "এই ধরনের অনুরোধের জন্য এখনো রিভিউর পথ সেট হয়নি।",
+   "ENG_BNG": "এই ধরনের Request-এর জন্য এখনো Review Route Set হয়নি।"
+  },
+  "ws.reason.review_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The request could not be opened: check the amount and the \"until\" time.",
+   "BN": "অনুরোধ খোলা গেল না: পরিমাণ আর \"কবে পর্যন্ত\" সময় দেখুন।",
+   "ENG_BNG": "Request খোলা গেল না: Amount আর \"কবে পর্যন্ত\" সময় দেখুন।"
+  },
+  "ws.reason.reviewer_not_independent": {
+   "type": "message",
+   "terms": [],
+   "EN": "You asked for this yourself, so someone else must decide.",
+   "BN": "এটি আপনি নিজেই চেয়েছেন, তাই অন্য কাউকে সিদ্ধান্ত দিতে হবে।",
+   "ENG_BNG": "এটি আপনি নিজেই Request করেছেন, তাই অন্য কাউকে Decision দিতে হবে।"
+  },
+  "ws.reason.reviewer_already_decided": {
+   "type": "message",
+   "terms": [],
+   "EN": "You have already decided on this request.",
+   "BN": "এই অনুরোধে আপনি আগেই সিদ্ধান্ত দিয়েছেন।",
+   "ENG_BNG": "এই Request-এ আপনি আগেই Decision দিয়েছেন।"
+  },
+  "ws.reason.review_window_closed": {
+   "type": "message",
+   "terms": [],
+   "EN": "The time to decide on this request has passed.",
+   "BN": "এই অনুরোধে সিদ্ধান্ত দেওয়ার সময় পার হয়ে গেছে।",
+   "ENG_BNG": "এই Request-এ Decision দেওয়ার সময় পার হয়ে গেছে।"
+  },
+  "ws.reason.request_not_reviewable": {
+   "type": "message",
+   "terms": [],
+   "EN": "This request is already decided.",
+   "BN": "এই অনুরোধের সিদ্ধান্ত আগেই হয়ে গেছে।",
+   "ENG_BNG": "এই Request-এর Decision আগেই হয়ে গেছে।"
+  },
+  "ws.reason.review_stage_unavailable": {
+   "type": "message",
+   "terms": [],
+   "EN": "This step of the request is no longer open.",
+   "BN": "অনুরোধের এই ধাপ আর খোলা নেই।",
+   "ENG_BNG": "Request-এর এই Step আর খোলা নেই।"
+  },
+  "ws.hold.APPROVAL_INVALID": {
+   "type": "message",
+   "terms": [],
+   "EN": "The approval does not match exactly these values, is not fully approved by two other people, or was used already.",
+   "BN": "অ্যাপ্রুভাল এই মানগুলোর সাথে হুবহু মেলে না, অন্য দুজন পুরোপুরি অ্যাপ্রুভ করেননি, অথবা আগেই ব্যবহার হয়েছে।",
+   "ENG_BNG": "Approval এই Value-গুলোর সাথে হুবহু মেলে না, অন্য দুজন পুরোপুরি Approve করেননি, অথবা আগেই Use হয়েছে।"
+  },
+  "ws.hold.APPROVAL_REQUIRED": {
+   "type": "message",
+   "terms": [],
+   "EN": "This amount needs an approval by two other people first. Ask for it, then use it here.",
+   "BN": "এই পরিমাণের জন্য আগে অন্য দুজনের অ্যাপ্রুভাল লাগবে। আগে চেয়ে নিন, তারপর এখানে ব্যবহার করুন।",
+   "ENG_BNG": "এই Amount-এর জন্য আগে অন্য দুজনের Approval লাগবে। আগে Request করুন, তারপর এখানে Use করুন।"
+  },
+  "ws.hold.CURRENCY_MISMATCH": {
+   "type": "message",
+   "terms": [],
+   "EN": "The currency is not the one the approval rules are set for.",
+   "BN": "মুদ্রাটি অ্যাপ্রুভালের নিয়মে ঠিক করা মুদ্রা নয়।",
+   "ENG_BNG": "Currency-টি Approval Rule-এ ঠিক করা Currency নয়।"
+  },
+  "ws.hold.NOT_ENFORCED": {
+   "type": "message",
+   "terms": [],
+   "EN": "No approval rules are in force for this step yet.",
+   "BN": "এই ধাপের জন্য এখনো কোনো অ্যাপ্রুভালের নিয়ম চালু নেই।",
+   "ENG_BNG": "এই Step-এর জন্য এখনো কোনো Approval Rule চালু নেই।"
+  },
+  "ws.hold.SOURCE_MISSING": {
+   "type": "message",
+   "terms": [],
+   "EN": "The approval rules for this step could not be found.",
+   "BN": "এই ধাপের অ্যাপ্রুভালের নিয়ম খুঁজে পাওয়া গেল না।",
+   "ENG_BNG": "এই Step-এর Approval Rule খুঁজে পাওয়া গেল না।"
+  },
+  "ws.hold.ACTION_NOT_MONETARY": {
+   "type": "message",
+   "terms": [],
+   "EN": "This step is not set up as a money step.",
+   "BN": "এই ধাপটি টাকার ধাপ হিসেবে ঠিক করা নেই।",
+   "ENG_BNG": "এই Step-টি Money Step হিসেবে Set করা নেই।"
+  },
+  "ws.hold.INPUT_INVALID": {
+   "type": "message",
+   "terms": [],
+   "EN": "The amount or currency is not in a form the approval rules accept.",
+   "BN": "পরিমাণ বা মুদ্রা অ্যাপ্রুভালের নিয়মে গ্রহণযোগ্য আকারে নেই।",
+   "ENG_BNG": "Amount বা Currency Approval Rule-এ চলে এমন Format-এ নেই।"
+  },
+  "ws.reason.budget_envelope_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "That budget is not in this workspace.",
+   "BN": "এই বাজেট এই ওয়ার্কস্পেসে নেই।",
+   "ENG_BNG": "এই Budget এই Workspace-এ নেই।"
+  },
+  "ws.reason.commitment_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "That reservation is not in this workspace.",
+   "BN": "এই রিজার্ভেশন এই ওয়ার্কস্পেসে নেই।",
+   "ENG_BNG": "এই Reservation এই Workspace-এ নেই।"
+  },
+  "ws.reason.commitment_not_reserved": {
+   "type": "message",
+   "terms": [],
+   "EN": "This reservation is already released or used up.",
+   "BN": "এই রিজার্ভেশন আগেই ছেড়ে দেওয়া হয়েছে বা শেষ হয়ে গেছে।",
+   "ENG_BNG": "এই Reservation আগেই Release হয়েছে বা শেষ হয়ে গেছে।"
+  },
+  "ws.reason.credit_policy_review_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "That approval is not an approval of this credit limit.",
+   "BN": "এই অ্যাপ্রুভাল এই ক্রেডিট লিমিটের অ্যাপ্রুভাল নয়।",
+   "ENG_BNG": "এই Approval এই Credit Limit-এর Approval নয়।"
+  },
+  "ws.reason.currency_not_budget": {
+   "type": "message",
+   "terms": [],
+   "EN": "The currency is not the budget's currency.",
+   "BN": "মুদ্রাটি বাজেটের মুদ্রা নয়।",
+   "ENG_BNG": "Currency-টি Budget-এর Currency নয়।"
+  },
+  "ws.reason.currency_not_entity_base": {
+   "type": "message",
+   "terms": [],
+   "EN": "The currency is not the company's base currency.",
+   "BN": "মুদ্রাটি প্রতিষ্ঠানের মূল মুদ্রা নয়।",
+   "ENG_BNG": "Currency-টি Company-র Base Currency নয়।"
+  },
+  "ws.reason.headroom_insufficient": {
+   "type": "message",
+   "terms": [],
+   "EN": "Not enough of the budget is left for this amount.",
+   "BN": "এই পরিমাণের জন্য বাজেটে যথেষ্ট বাকি নেই।",
+   "ENG_BNG": "এই Amount-এর জন্য Budget-এ যথেষ্ট বাকি নেই।"
+  },
+  "ws.reason.publish_budget_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The budget is not filled in correctly: check the amount (a plain number, at most 6 decimals, no 0 at the end) and the purpose.",
+   "BN": "বাজেট ঠিকমতো লেখা হয়নি: পরিমাণ (সাধারণ সংখ্যা, দশমিকের পরে সর্বোচ্চ ৬ ঘর, শেষে ০ নয়) ও উদ্দেশ্য দেখুন।",
+   "ENG_BNG": "Budget ঠিকমতো Fill হয়নি: Amount (সাধারণ সংখ্যা, দশমিকের পরে সর্বোচ্চ ৬ ঘর, শেষে ০ নয়) আর Purpose দেখুন।"
+  },
+  "ws.reason.publish_credit_policy_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The credit limit is not filled in correctly: check the amount, currency and dates.",
+   "BN": "ক্রেডিট লিমিট ঠিকমতো লেখা হয়নি: পরিমাণ, মুদ্রা ও তারিখ দেখুন।",
+   "ENG_BNG": "Credit Limit ঠিকমতো Fill হয়নি: Amount, Currency আর Date দেখুন।"
+  },
+  "ws.reason.release_commitment_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The release is not filled in correctly: write a reason.",
+   "BN": "ছেড়ে দেওয়ার অনুরোধ ঠিকমতো লেখা হয়নি: একটি কারণ লিখুন।",
+   "ENG_BNG": "Release ঠিকমতো Fill হয়নি: একটি কারণ লিখুন।"
+  },
+  "ws.reason.reserve_headroom_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The reservation is not filled in correctly: check the amount and the end time (it must be in the future).",
+   "BN": "রিজার্ভেশন ঠিকমতো লেখা হয়নি: পরিমাণ আর শেষ সময় দেখুন (সময়টি ভবিষ্যতের হতে হবে)।",
+   "ENG_BNG": "Reservation ঠিকমতো Fill হয়নি: Amount আর শেষ সময় দেখুন (সময়টি ভবিষ্যতের হতে হবে)।"
+  },
+  "ws.reason.request_payload_mismatch": {
+   "type": "message",
+   "terms": [],
+   "EN": "The request changed after you opened it. Open the list again.",
+   "BN": "আপনি খোলার পরে অনুরোধটি বদলে গেছে। তালিকাটি আবার খুলুন।",
+   "ENG_BNG": "আপনি Open করার পরে Request-টি বদলে গেছে। List আবার Open করুন।"
+  },
+  "ws.reason.route_version_mismatch": {
+   "type": "message",
+   "terms": [],
+   "EN": "The approval rules changed after you opened this. Open the list again.",
+   "BN": "আপনি খোলার পরে অ্যাপ্রুভালের নিয়ম বদলে গেছে। তালিকাটি আবার খুলুন।",
+   "ENG_BNG": "আপনি Open করার পরে Approval Rule বদলে গেছে। List আবার Open করুন।"
+  },
+  "ws.field.approval_request_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "Approval request",
+   "BN": "অ্যাপ্রুভালের অনুরোধ",
+   "ENG_BNG": "Approval Request · অনুরোধ"
+  },
+  "ws.field.commitment_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "Money set aside (no.)",
+   "BN": "আলাদা রাখা টাকা (নং)",
+   "ENG_BNG": "Commitment (নং)"
+  },
+  "ws.field.credit_policy_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "Credit limit (no.)",
+   "BN": "ক্রেডিট লিমিট (নং)",
+   "ENG_BNG": "Credit Limit (নং)"
+  },
+  "ws.field.effect_slot_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "Effect record",
+   "BN": "ফলাফলের রেকর্ড",
+   "ENG_BNG": "Effect Record · রেকর্ড"
+  },
+  "ws.field.enforcement_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "Approval check",
+   "BN": "অ্যাপ্রুভাল যাচাই",
+   "ENG_BNG": "Approval যাচাই"
+  },
+  "ws.field.policy_version_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "Approval rules used",
+   "BN": "যে অ্যাপ্রুভাল নিয়ম ব্যবহার হলো",
+   "ENG_BNG": "ব্যবহৃত Approval Rule"
+  },
+  "ws.field.released_amount": {
+   "type": "message",
+   "terms": [],
+   "EN": "Amount let go",
+   "BN": "ছেড়ে দেওয়া পরিমাণ",
+   "ENG_BNG": "Release করা Amount"
+  },
+  "ws.field.request_status": {
+   "type": "message",
+   "terms": [],
+   "EN": "Request now",
+   "BN": "অনুরোধের এখনকার অবস্থা",
+   "ENG_BNG": "Request এখন"
+  },
+  "ws.field.review_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "Decision (no.)",
+   "BN": "সিদ্ধান্ত (নং)",
+   "ENG_BNG": "Decision (নং)"
+  },
+  "ws.field.stage_state": {
+   "type": "message",
+   "terms": [],
+   "EN": "This step now",
+   "BN": "এই ধাপের এখনকার অবস্থা",
+   "ENG_BNG": "এই Step এখন"
+  },
+  "ws.value.APPROVE": {
+   "type": "message",
+   "terms": [],
+   "EN": "Approve",
+   "BN": "অ্যাপ্রুভ",
+   "ENG_BNG": "Approve করা"
+  },
+  "ws.value.REJECT": {
+   "type": "message",
+   "terms": [],
+   "EN": "Reject",
+   "BN": "বাতিল",
+   "ENG_BNG": "Reject করা"
+  },
+  "ws.value.APPROVED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Approved",
+   "BN": "অ্যাপ্রুভ হয়েছে",
+   "ENG_BNG": "Approve হয়েছে"
+  },
+  "ws.value.SUBMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Waiting for reviewers",
+   "BN": "রিভিউয়ের অপেক্ষায়",
+   "ENG_BNG": "Review-এর অপেক্ষায়"
+  },
+  "ws.value.PENDING": {
+   "type": "message",
+   "terms": [],
+   "EN": "Waiting",
+   "BN": "অপেক্ষায়",
+   "ENG_BNG": "Pending · অপেক্ষায়"
+  },
+  "ws.value.RELEASED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Let go",
+   "BN": "ছেড়ে দেওয়া হয়েছে",
+   "ENG_BNG": "Release হয়েছে"
+  },
+  "ws.value.RESERVED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Set aside",
+   "BN": "আলাদা রাখা",
+   "ENG_BNG": "Reserve করা"
+  },
+  "ws.moneyStep.PublishBudget": {
+   "type": "message",
+   "terms": [],
+   "EN": "Budget",
+   "BN": "বাজেট",
+   "ENG_BNG": "Budget · বাজেট"
+  },
+  "ws.moneyStep.ReserveHeadroom": {
+   "type": "message",
+   "terms": [],
+   "EN": "Set money aside",
+   "BN": "টাকা আলাদা রাখা",
+   "ENG_BNG": "টাকা আলাদা রাখা (Reserve)"
+  },
+  "ws.moneyStep.PublishCreditPolicy": {
+   "type": "message",
+   "terms": [],
+   "EN": "Credit limit",
+   "BN": "ক্রেডিট লিমিট",
+   "ENG_BNG": "Credit Limit · ক্রেডিট লিমিট"
+  },
+  "ws.err.not_approved": {
+   "type": "error",
+   "terms": [],
+   "EN": "The approval check did not let this money step through. Nothing was changed.",
+   "BN": "অ্যাপ্রুভাল যাচাইয়ে টাকার এই ধাপটি পার হয়নি। কিছুই বদলানো হয়নি।",
+   "ENG_BNG": "Approval যাচাইয়ে টাকার এই Step পার হয়নি। কিছুই বদলানো হয়নি।"
   }
  }
 }

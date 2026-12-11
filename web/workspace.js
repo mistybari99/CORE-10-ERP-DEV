@@ -17,6 +17,15 @@ const methodVersion = catalogRow('METHOD', r => r.label);
 // B03 master data: one server read (UI-04) serves the item, unit and barcode screens, so each screen's own read feeds its pick lists.
 const unitOf = read => ({ read, rows: r => r.kind === 'UNIT', value: r => r.id, label: r => `${r.code} · ${r.dimension}` });
 const itemOf = read => ({ read, rows: r => r.kind === 'ITEM' && r.state === 'ACTIVE', value: r => r.id, label: r => `${r.label} · ${r.code}` });
+// B04 S11 (PROVISIONAL): one server read (UI-07) feeds the treasury screen's pick lists.
+const tre = (kind, ok, label) => ({ read: 'treasury', rows: r => r.kind === kind && ok(r), value: r => r.id, label });
+const entityPick = tre('ENTITY', () => true, r => `${r.label} · ${r.currency}`);
+const periodPick = tre('PERIOD', r => r.state === 'OPEN', r => r.label);
+const budgetPick = tre('BUDGET', r => r.is_current === true && r.state === 'ACTIVE', r => `${r.label} · v${r.version}`);
+const partyPick = { read: 'parties', rows: r => r.state === 'ACTIVE', value: r => r.id, label: r => r.name };
+const approvalOf = (action, r) => r.action_key === action && r.state === 'APPROVED' && r.used === false && !!r.review_id;
+// B04 slices whose every command is HELD by its writer: the screen lists them, disabled, with the writer's own reason.
+const heldScreen = (id, ops) => ({ id, group: 'B04', provisional: true, authority: [...new Set(ops.map(o => o[1]))], actions: ops.map(o => ({ op: 'b04_' + o[0] })) });
 const grantable = { read: 'staff', rows: r => r.kind === 'ACTION', value: r => r.action_key, label: r => r.action_key, disabled: r => r.state !== 'SUPPORTED' };
 
 // Screen registry. read: the screen's list read; authority: action keys whose OWN facts are shown; actions: command ops (from CONSOLE_OPS);
@@ -63,6 +72,13 @@ export const SCREENS = Object.freeze([
         { name: 'pack_version_ids', type: 'multi', source: packVersion }, { name: 'method_version_ids', type: 'multi', source: methodVersion }] },
       { op: 'activate_profile' }] },
   { id: 'approval', group: 'B02', link: '#approval-settings' },
+  // B02 catch-up: the review queue (UI-08) and the merged ReviewAction writer (052). The row fills the request exactly as read.
+  { id: 'reviews', group: 'B02', read: 'reviews', authority: ['ReviewAction'],
+    list: { title: (r, step) => `${step(r.action_key)}${r.amount ? ' · ' + r.amount + ' ' + (r.currency ?? '') : ''}`, fields: ['state', 'approvals', 'required', 'stage_key', 'valid_until', 'created_at'],
+      rowActions: ['review_approve', 'review_reject'].map(op => ({ op, fill: r => ({ request_id: r.id, expected_request_version: Number(r.request_version), review_stage_key: r.stage_key,
+        request_payload_hash: r.request_payload_hash, route_version_id: r.route_version_id, stage_assignment_id: r.stage_assignment_id }),
+        fields: op === 'review_reject' ? [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] : [{ name: 'reason', type: 'text' }] })) },
+    actions: [] },
   { id: 'parties', group: 'B03', read: 'parties', authority: ['RegisterParty', 'RegisterPartyContact', 'PublishMasterAttribute'],
     list: { title: r => r.name, fields: ['party_code', 'party_kind', 'roles', 'roles_later', 'roles_ended', 'role_until', 'state', 'created_at'] },
     actions: [
@@ -106,6 +122,55 @@ export const SCREENS = Object.freeze([
   { id: 'openings', group: 'B03', read: 'openings', authority: ['StageOpening', 'ApproveOpening'],
     list: { title: r => r.kind === 'BATCH' ? r.as_of : r.legacy_namespace, fields: ['kind', 'state', 'row_count', 'subject_kind', 'created_at'] },
     actions: [{ op: 'stage_opening' }, { op: 'approve_opening' }, { op: 'register_identity_crosswalk' }] },
+  // ---- B04 (PROVISIONAL until the B04 writers reach canonical). S11: budgets, reservations and credit limits. Money steps go: ask for
+  // approval (the server computes what is approved) -> two other people approve on the Reviews screen -> use the approval once.
+  { id: 'b04_treasury', group: 'B04', provisional: true, read: 'treasury', authority: ['PublishBudget', 'ReserveHeadroom', 'ReleaseCommitment', 'PublishCreditPolicy', 'ReviewAction'],
+    list: { rows: r => r.kind === 'BUDGET', title: r => r.label, fields: ['version', 'state', 'is_current', 'amount', 'currency', 'open_amount', 'headroom', 'created_at'] },
+    extraLists: [
+      { heading: 'ws.approvals', rows: r => r.kind === 'APPROVAL', title_of: (r, step) => `${step(r.action_key)} · ${r.amount} ${r.currency}`, fields: ['state', 'used', 'mine', 'created_at'],
+        rowActions: [
+          { op: 'publish_budget', when: r => approvalOf('PublishBudget', r), fill: r => ({ review_id: r.review_id, approved_amount: r.amount }),
+            fields: [{ name: 'entity_id', type: 'select', source: entityPick }, { name: 'period_id', type: 'select', source: periodPick }, { name: 'purpose_key', type: 'key' }] },
+          { op: 'reserve_headroom', when: r => approvalOf('ReserveHeadroom', r), fill: r => ({ amount: r.amount }),
+            fields: [{ name: 'budget_envelope_id', type: 'select', source: budgetPick }, { name: 'purpose_ref', type: 'select', source: budgetPick }, { name: 'commitment_until', type: 'instant' }] },
+          { op: 'publish_credit_policy', when: r => approvalOf('PublishCreditPolicy', r), fill: r => ({ review_id: r.review_id, credit_limit: r.amount, currency: r.currency }),
+            fields: [{ name: 'party_id', type: 'select', source: partyPick }, { name: 'valid_from', type: 'instant' }, { name: 'valid_to', type: 'instant', optional: true }] }] },
+      { heading: 'ws.commitments', rows: r => r.kind === 'COMMITMENT', title_of: r => r.label, fields: ['amount', 'remaining', 'currency', 'state', 'expires_at', 'created_at'],
+        rowActions: [{ op: 'release_commitment', when: r => r.state === 'RESERVED' && r.remaining !== '0', fill: r => ({ commitment_id: r.id }),
+          fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
+      { heading: 'ws.creditPolicies', rows: r => r.kind === 'CREDIT', title_of: r => r.label, fields: ['amount', 'currency', 'version', 'state', 'valid_from', 'valid_to', 'created_at'] }],
+    actions: [
+      { op: 'request_budget_approval', fields: [{ name: 'entity_id', type: 'select', source: entityPick }, { name: 'period_id', type: 'select', source: periodPick },
+        { name: 'purpose_key', type: 'key' }, { name: 'approved_amount', type: 'decimal' }, { name: 'valid_until', type: 'instant' }] },
+      { op: 'request_reserve_approval', fields: [{ name: 'budget_envelope_id', type: 'select', source: budgetPick }, { name: 'amount', type: 'decimal' },
+        { name: 'purpose_ref', type: 'select', source: budgetPick }, { name: 'commitment_until', type: 'instant' }, { name: 'valid_until', type: 'instant' }] },
+      { op: 'request_credit_approval', fields: [{ name: 'party_id', type: 'select', source: partyPick }, { name: 'credit_limit', type: 'decimal' }, { name: 'currency', type: 'key' },
+        { name: 'valid_from', type: 'instant' }, { name: 'valid_to', type: 'instant', optional: true }, { name: 'valid_until', type: 'instant' }] },
+      { op: 'b04_consume_commitment' }, { op: 'b04_approve_funding_plan' }, { op: 'b04_assign_restricted_fund' }, { op: 'b04_close_restricted_fund' },
+      { op: 'b04_register_bank_instrument' }, { op: 'b04_validate_restricted_spend' }] },
+  heldScreen('b04_ledger', [['post_journal', 'PostJournal'], ['reverse_journal', 'ReverseJournal'], ['publish_chart_of_accounts', 'PublishChartOfAccounts'], ['publish_fx_rate', 'PublishFXRate']]),
+  heldScreen('b04_close', [['close_period', 'ClosePeriod'], ['reopen_period', 'ReopenPeriod']]),
+  heldScreen('b04_open_items', [['recognize_receivable', 'RecognizeReceivable'], ['allocate_open_item', 'AllocateOpenItem'], ['reverse_tender_allocation', 'ReverseTenderAllocation']]),
+  heldScreen('b04_stock', [['reserve_stock', 'ReserveStock'], ['release_reservation', 'ReleaseReservation'], ['reverse_stock_movement', 'ReverseStockMovement'], ['record_disposition', 'RecordDisposition']]),
+  heldScreen('b04_transfer', [['dispatch_stock', 'DispatchStock'], ['confirm_receipt', 'ConfirmReceipt'], ['issue_stock', 'IssueStock'], ['move_stock_within_site', 'MoveStockWithinSite'],
+    ['record_count', 'RecordCount'], ['approve_count_adjustment', 'ApproveCountAdjustment']]),
+  heldScreen('b04_quality', [['place_quality_hold', 'PlaceQualityHold'], ['record_inspection', 'RecordInspection'], ['release_quality', 'ReleaseQuality'], ['open_recall', 'OpenRecall'],
+    ['prepare_recall_trace_snapshot', 'PrepareRecallTraceSnapshot'], ['trace_lot_genealogy', 'TraceLotGenealogy'], ['pack_stock', 'PackStock'],
+    ['approve_fefo_exception', 'ApproveFEFOException'], ['validate_material_compatibility', 'ValidateMaterialCompatibility']]),
+  heldScreen('b04_purchase', [['record_purchase_request', 'RecordPurchaseRequest'], ['publish_rfq', 'PublishRFQ'], ['record_supplier_quote', 'RecordSupplierQuote'],
+    ['approve_supplier_qualification', 'ApproveSupplierQualification'], ['authorize_purchase', 'AuthorizePurchase'], ['record_receipt_evidence', 'RecordReceiptEvidence'],
+    ['match_supplier_invoice', 'MatchSupplierInvoice'], ['close_purchase_order', 'ClosePurchaseOrder'], ['return_supplier_goods', 'ReturnSupplierGoods'],
+    ['register_non_invoice_supplier_credit_basis', 'RegisterNonInvoiceSupplierCreditBasis'], ['resolve_advance', 'ResolveAdvance'], ['certify_grower_delivery', 'CertifyGrowerDelivery'],
+    ['record_trade_document', 'RecordTradeDocument'], ['register_trade_shipment', 'RegisterTradeShipment']]),
+  heldScreen('b04_tenders', [['record_cash_tender', 'RecordCashTender'], ['record_manual_bank_tender', 'RecordManualBankTender'], ['record_verified_capture', 'RecordVerifiedCapture'],
+    ['manage_cash_shift', 'ManageCashShift'], ['record_cash_handover', 'RecordCashHandover'], ['resolve_diversion', 'ResolveDiversion']]),
+  heldScreen('b04_bank', [['import_bank_statement', 'ImportBankStatement'], ['match_bank_statement', 'MatchBankStatement'], ['match_settlement', 'MatchSettlement'],
+    ['split_tender', 'SplitTender'], ['authorize_refund', 'AuthorizeRefund'], ['record_verified_refund', 'RecordVerifiedRefund'], ['record_payroll_payment', 'RecordPayrollPayment'],
+    ['reverse_payroll_payment', 'ReversePayrollPayment']]),
+  heldScreen('b04_costing', [['allocate_cost', 'AllocateCost'], ['allocate_landed_cost', 'AllocateLandedCost'], ['publish_period_allocation_schedule', 'PublishPeriodAllocationSchedule'],
+    ['execute_period_allocation_slot', 'ExecutePeriodAllocationSlot']]),
+  heldScreen('b04_group', [['define_consolidation_perimeter', 'DefineConsolidationPerimeter'], ['match_intercompany', 'MatchIntercompany'], ['generate_consolidated_close', 'GenerateConsolidatedClose'],
+    ['publish_asset_book_version', 'PublishAssetBookVersion'], ['prepare_asset_effect_basis', 'PrepareAssetEffectBasis'], ['recognize_asset_effect', 'RecognizeAssetEffect']]),
 ]);
 // A paper form's own field label: the deployment's words for its label key when the catalog has them, else the field key as published.
 // A captured value as the server returned it (text); only yes/no gets words, nothing is recomputed.
@@ -121,8 +186,8 @@ export const NOW = '@now'; // 'start now': resolved once per attempt from the SE
 // Refusal body -> message key (plain words), plus the writer's hold key when the server gave one.
 export function refusalMessage(status, body) {
   const code = typeof body?.code === 'string' ? body.code : (status >= 500 ? 'unavailable' : 'unavailable');
-  const known = ['not_authorized', 'held', 'real_only', 'conflict', 'refused_invalid', 'retry', 'unavailable', 'unauthenticated', 'invalid_request'];
-  return { key: 'ws.err.' + (known.includes(code) ? code : 'unavailable'), reason: typeof body?.reason !== 'string' ? null : code === 'held' ? (/^[A-Z][A-Z0-9_]{2,80}$/.test(body.reason) ? body.reason : null)
+  const known = ['not_authorized', 'held', 'not_approved', 'real_only', 'conflict', 'refused_invalid', 'retry', 'unavailable', 'unauthenticated', 'invalid_request'];
+  return { key: 'ws.err.' + (known.includes(code) ? code : 'unavailable'), reason: typeof body?.reason !== 'string' ? null : (code === 'held' || code === 'not_approved') ? (/^[A-Z][A-Z0-9_]{2,80}$/.test(body.reason) ? body.reason : null)
     : /^[a-z][a-z0-9_]{2,80}$/.test(body.reason) ? body.reason : null };
 }
 // The typed input of one action from the person's entries. Only listed fields are sent; an empty optional field is left out; nothing is
@@ -234,7 +299,8 @@ export function mountWorkspace(section, deps = {}) {
     if (s.link) { render(); return; }
     data.set('loading', true); render();
     try {
-      const reads = [...new Set([s.read, 'status', ...(s.actions ?? []).flatMap(a => (a.fields ?? []).map(f => f.source?.read)).filter(Boolean)])].filter(Boolean);
+      const every = [...(s.actions ?? []), ...(s.list?.rowActions ?? []), ...(s.extraLists ?? []).flatMap(x => x.rowActions ?? [])];
+      const reads = [...new Set([s.read, 'status', ...every.flatMap(a => (a.fields ?? []).map(f => f.source?.read)).filter(Boolean)])].filter(Boolean);
       const [cat, ...rs] = await Promise.all([catalog ? Promise.resolve({ status: 200, body: catalog }) : post('catalog', {}), ...reads.map(op => post(op, {})),
         s.authority?.length ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
       if (v !== loadVersion) return;
@@ -283,8 +349,9 @@ export function mountWorkspace(section, deps = {}) {
   }
   // Which rule refused, in plain words: a hold key (upper case) or a writer's refusal token (lower case); the key itself stays as a small reference.
   function reasonView(refusal) {
-    const k = (refusal.key === 'ws.err.held' ? 'ws.hold.' : 'ws.reason.') + refusal.reason;
-    const words = lang.has(k) ? t(k) : refusal.key === 'ws.err.held' ? t('ws.holdUnnamed') : null;
+    const upper = refusal.key === 'ws.err.held' || refusal.key === 'ws.err.not_approved';
+    const k = (upper ? 'ws.hold.' : 'ws.reason.') + refusal.reason;
+    const words = lang.has(k) ? t(k) : upper ? t('ws.holdUnnamed') : null;
     return el('p', { className: 'ws-hold' }, words ? el('span', { text: words }) : null, el('small', { text: (words ? ' · ' : '') + refusal.reason }));
   }
   function fieldView(f, formKey) {
@@ -400,9 +467,16 @@ export function mountWorkspace(section, deps = {}) {
     if (!resp) return wrap;
     if (resp.status !== 200) { const m = refusalMessage(resp.status, resp.body); wrap.append(el('p', { className: 'ws-bad', role: 'alert', text: t(m.key) })); return wrap; }
     const rows = (resp.body.rows ?? []).filter(spec.rows ?? (() => true));
+    // A row the person just acted on may leave the list (a reviewed request leaves the reviewer's queue): its receipt stays in view (UI-F15).
+    const shown = new Set(rows.map(r => r.id ?? ''));
+    for (const ra of spec.rowActions ?? []) for (const [k, v] of results)
+      if (v?.receipt && k.startsWith(ra.op + ':') && !shown.has(k.slice(ra.op.length + 1)))
+        wrap.append(el('article', { className: 'ws-row ws-done' }, el('h4', { text: t('ws.op.' + ra.op) }), resultView(k)));
     if (!rows.length) { wrap.append(el('p', { className: 'ws-empty', text: t('ws.empty') })); return wrap; }
     for (const r of rows) {
-      const title = spec.title ? spec.title(r) : spec.title_of ? spec.title_of(r) : null;
+      // A title may name an action: its plain name (ws.moneyStep.<action>) when the catalog has one, else the key as the server sent it.
+      const step = k => lang?.has('ws.moneyStep.' + k) ? t('ws.moneyStep.' + k) : k;
+      const title = spec.title ? spec.title(r, step) : spec.title_of ? spec.title_of(r, step) : null;
       const card = el('article', { className: 'ws-row', 'data-state': r.state ?? r.tenant_state ?? '' },
         title ? el('h4', { text: value('title', title) }) : null,
         el('dl', {}, ...spec.fields.filter(f => r[f] !== undefined).flatMap(f => {
@@ -448,6 +522,8 @@ export function mountWorkspace(section, deps = {}) {
         el('strong', { className: 'ws-mark', text: t(demo ? 'ws.demoMark' : 'ws.envUnverified') }), el('p', { text: t(demo ? 'ws.demo' : 'ws.envUnverifiedWhy') })));
     }
     host.append(el('h3', { text: t('ws.screen.' + s.id) }), el('p', { className: 'ws-intro', text: t('ws.intro.' + s.id) }));
+    // PROVISIONAL: built on writers that are not on canonical yet (B04); said on the screen, never hidden.
+    if (s.provisional) host.append(el('p', { className: 'ws-provisional', role: 'note' }, el('strong', { text: t('ws.provisionalMark') }), ' ', el('span', { text: t('ws.provisional') })));
     if (s.link) { host.append(el('p', {}, el('a', { href: s.link, text: t('ws.open.' + s.id) }))); return; }
     if (data.get('loading')) host.append(el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
     if (s.authority?.length) {
