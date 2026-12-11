@@ -414,10 +414,10 @@ class B03ExitScopedProofs(unittest.TestCase):
             texts[code] = m.group(1).replace("''", "'")
         held = pg.held_items(self.doc)
         records = self.exit['held_reentry']
-        own = sorted(k for k in held if k.startswith('e2_family_delta_hw1'))
-        self.assertEqual(len(own), len(texts), 'the HW1 section adds items beyond its holds: %s' % own)
+        own = sorted(k for k in held if k.startswith(('e2_family_delta_hw1', 'tracking_prerequisites_hw2')))
+        self.assertEqual(len(own), len(texts), 'the HW1 / HW2 sections add items beyond their holds: %s' % own)
         for name, text in texts.items():
-            keys = [k for k in held if k.endswith(':HW1.' + name)]
+            keys = [k for k in held if k.endswith(':%s.%s' % ('HW2' if name == 'formula_version_ref' else 'HW1', name))]
             self.assertEqual(len(keys), 1, 'hold %s is not exactly one HELD item of governance/B03.json: %s' % (name, keys))
             rec = records.get(keys[0])
             self.assertIsNone(pg.decided(rec), keys[0])
