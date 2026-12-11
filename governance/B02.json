@@ -3903,7 +3903,8 @@
         "062": "S3b",
         "063": "S4",
         "064": "S5",
-        "065": "HW1"
+        "065": "HW1",
+        "066": "HW2"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4008,6 +4009,9 @@
           "pol.require_native_definition",
           "api.request_method_definition",
           "api.register_method_definition"
+        ],
+        "HW2": [
+          "pol.typed_definition_admission"
         ]
       }
     },

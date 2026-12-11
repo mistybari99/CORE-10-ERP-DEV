@@ -1684,7 +1684,8 @@
     "062_b03_item_conversion_barcode.sql",
     "063_b03_paper_capture_dedup_offline.sql",
     "064_b03_opening_import_crosswalk.sql",
-    "065_b03_e2_family_delta.sql"
+    "065_b03_e2_family_delta.sql",
+    "066_b03_tracking_prerequisites.sql"
   ],
   "violations": [],
   "changed": {
@@ -1753,6 +1754,9 @@
     "pol.require_native_definition()",
     "pol.require_native_request()",
     "pol.valid_definition_family(family text, schema_key text)"
+   ],
+   "066_b03_tracking_prerequisites.sql": [
+    "pol.typed_definition_admission(p_family text)"
    ]
   }
  },
@@ -9601,6 +9605,18 @@
    "HW1-R11": "PASS",
    "setup_mode": "PASS",
    "setup_route": "PASS"
+  },
+  "b03_hw2_postgres": "pass",
+  "b03_hw2_not_run": {},
+  "b03_hw2_cases": {
+   "HW2-01": "PASS",
+   "HW2-02": "PASS",
+   "HW2-03": "PASS",
+   "HW2-04": "PASS",
+   "HW2-05": "PASS",
+   "HW2-06": "PASS",
+   "HW2-07": "PASS",
+   "setup_mode": "PASS"
   },
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,

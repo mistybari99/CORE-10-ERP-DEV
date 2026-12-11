@@ -1,9 +1,9 @@
 {
  "record": "B03-PRE-B04-E2-TR",
  "style": "foundation-style re-entry record; separately identifiable local ID (combined ruling s5.1: \"new local ID e.g. B03-PRE-B04-E2-TR, not claimed existing FND\")",
- "status": "E-2 part (PR 1, migration 065, K-3 slice HW1): integrated by the Lead on claude/b03-hw1-065 from the b03/held-work HW1 handoff as a HELD registry/writer guard; every family stays HELD (combined ruling s5.2). Review, exact-head CI and merge are recorded in the PR and the Drive checkpoint, not here. Not admitted, no family registered, no consumer, no effect. TR part (TR-01..TR-08): NOT delivered; B04 admission stays BLOCKED on C029 until TR-01..TR-08 technical PASS (s5.4 TR-08).",
+ "status": "E-2 part (PR 1, migration 065, K-3 slice HW1): integrated by the Lead on claude/b03-hw1-065 from the b03/held-work HW1 handoff as a HELD registry/writer guard; every family stays HELD (combined ruling s5.2). Review, exact-head CI and merge are recorded in the PR and the Drive checkpoint, not here. Not admitted, no family registered, no consumer, no effect. TR part (PR 2, migration 066, K-3 slice HW2): integrated by the Lead on claude/b03-hw2-066 from the b03/held-work HW2 handoff (e494251): TR-01 source pins and pure evaluator IMPLEMENTED_LOCAL, TR-02 formula_version_ref HELD, TR-03..TR-08 BLOCKED / PARTIAL_EVIDENCE / INTERFACE_DRAFTED / OPEN (see tr). No TR item is PASS; B04 admission stays BLOCKED on C029 until TR-01..TR-08 technical PASS (s5.4 TR-08).",
  "thread": "Prepared by the CORE 10 B03 held-work thread (not the Lead); integrated by CLAUDE-B02-LEAD-01 (sole writer)",
- "branch": "handoff b03/held-work 0ea01b7; integration claude/b03-hw1-065",
+ "branch": "handoff b03/held-work 0ea01b7 (HW1) and e494251 (HW2); integration claude/b03-hw1-065 (PR #57, merged 68f0824) and claude/b03-hw2-066",
  "base": "handoff base 6927d0f; integration base canonical 092d2e1 (PR #55 merge); canonical a876c05 (PR #56 merge, B03 exit scoped proofs) merged into the branch at c4e6176",
  "migration": {
   "file": "migrations/065_b03_e2_family_delta.sql",
@@ -223,6 +223,161 @@
   ],
   "rehearsal": "HW1-R00..R11: in a disposable database the owner replaces the function to admit the four sourced families and proves the prepared chain end to end; HW1-13 restores it and proves the holds again. Rehearsal is technical evidence of the handler, not admission or product acceptance."
  },
+ "tr": {
+  "migration": "migrations/066_b03_tracking_prerequisites.sql",
+  "k3_slice": "HW2 (replaces pol.typed_definition_admission via may_replace.HW2; keeps the five HW1 family holds byte-equal, tests/test_b03_exit_record.py test_23)",
+  "suite": "tests/b03-hw2-postgres.mjs (receipt key b03_hw2_postgres), HW2-01..HW2-07",
+  "fail_first": "builder (e494251 NOTES): on 001-065: HW2-01..HW2-06 FAILed (functions absent); HW2-07 PASSed by design (it guards holds that already stand); reproduced by the independent round-1 reviewer on a private PG17 (HW2-01..05 fail: functions absent; HW2-06 fails on the reason text only, see TR-02); Lead: review_and_ci_hw2.lead_fail_first",
+  "family": "formula_version_ref (tracking-only successor, combined ruling s5.3), NOT formula_ref",
+  "no_invention": "No manifest value, formula parameter, fallback or broad registration is invented (combined ruling s5.3).",
+  "b04_admission": "BLOCKED (combined ruling s5.4: \"If TR cannot prove all prerequisites, B04 admission remains BLOCKED\"); no TR item is PASS",
+  "status_words": "IMPLEMENTED_LOCAL = code and tests pass locally on PG17 (synthetic); HELD = refused 55000 before any write, with re-entry; BLOCKED = needs a missing source value, reviewer or authority; PARTIAL_EVIDENCE = some local evidence, the native parts missing (not the evaluator state PARTIAL); INTERFACE_DRAFTED = a contract record only, no code; OPEN = evidence still to be produced; no item is PASS without its independent non-author review, the qualified stock/food-safety and accounting review where applicable, exact-head CI and the final MC04 readback",
+  "items": {
+   "TR-01": {
+    "status": "IMPLEMENTED_LOCAL (source pins and pure evaluator)",
+    "blocks_pass": "four 07E40R model_manifest_fields have no value in the selected source (readiness_rules, supported_profile_pack_versions, constraint_spec, runtime_compute_limits); model_input_schema is prose only; the independent model/schema and evidence-pair review and the qualified stock/food-safety and accounting review are missing",
+    "evidence": [
+     "migrations/066_b03_tracking_prerequisites.sql#pol.tracking_model_source",
+     "tests/b03-hw2-postgres.mjs#HW2-01",
+     "tests/b03-hw2-postgres.mjs#HW2-05"
+    ]
+   },
+   "TR-02": {
+    "status": "HELD (formula_version_ref refused 55000 TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED at C/301 and C/278 before any write; already refused before 066 as 55000 UNKNOWN_TYPED_FAMILY by the 065 ELSE branch: 066 makes the reason specific, it never was admissible)",
+    "blocks_pass": "the TR-01 source values, the independent review and the exact RULE_DEFINITION C/299 pair recovery (s5.3); registering now would need invented manifest values (forbidden, s5.3)",
+    "evidence": [
+     "tests/b03-hw2-postgres.mjs#HW2-06"
+    ]
+   },
+   "TR-03": {
+    "status": "BLOCKED (nothing new; T/366 rpt.source_snapshot stays 059 EVIDENCE_PAIR_NOT_ADMITTED)",
+    "blocks_pass": "T/366 needs metric_version_id -> T/363 rpt.metric_definition, which needs a registered formula_ref (RPT metric) definition; the Master has no formula_ref / METRIC_COVERAGE parameter schema (CP0025 configuration/02 /records/37 parameter_schema null); the native RefreshProjection RPT_SOURCE_MANIFEST producer has nothing to project",
+    "evidence": [
+     "tests/b03-hw2-postgres.mjs#HW2-07"
+    ]
+   },
+   "TR-04": {
+    "status": "BLOCKED (C/300 CreateImpactPreview stays 055 PREVIEW_CHAIN_HELD; no C/78 RunScenario)",
+    "blocks_pass": "TR-02 (the assumption set needs a registered formula_version_ref) and TR-03 (the baseline is the T/366 snapshot)",
+    "evidence": [
+     "tests/b03-hw2-postgres.mjs#HW2-07"
+    ]
+   },
+   "TR-05": {
+    "status": "PARTIAL_EVIDENCE only (fixture reproduction IMPLEMENTED_LOCAL: expected_by_case, expected_summary, state PARTIAL, share 1/2)",
+    "blocks_pass": "every native part (preview, revocation between preview and apply, concurrent version change, replay/restore) waits for TR-02..04; the qualified stock/food-safety and accounting reviewer",
+    "evidence": [
+     "tests/b03-hw2-postgres.mjs#HW2-02",
+     "tests/b03-hw2-postgres.mjs#HW2-03",
+     "tests/b03-hw2-postgres.mjs#HW2-04"
+    ]
+   },
+   "TR-06": {
+    "status": "BLOCKED (C/8 EnableTracking stays 055 PREVIEW_CHAIN_HELD, nothing written)",
+    "blocks_pass": "TR-01..TR-05",
+    "evidence": [
+     "tests/b03-hw2-postgres.mjs#HW2-07"
+    ]
+   },
+   "TR-07": {
+    "status": "INTERFACE_DRAFTED (contract record tr07_interface; no code: the consumer predicate belongs to INV/B04)",
+    "blocks_pass": "TR-06 (no effective tracking version can exist yet), the B04 owner and the qualified reviewer",
+    "evidence": [
+     "governance/B03-PRE-B04-E2-TR.json#tr.tr07_interface"
+    ]
+   },
+   "TR-08": {
+    "status": "OPEN (this record and the PR evidence)",
+    "blocks_pass": "exact-head CI, the independent review and the MC04 combined readback",
+    "evidence": [
+     "governance/B03-PRE-B04-E2-TR.json#tr"
+    ]
+   }
+  },
+  "evaluator_choices_for_mc04": [
+   "UNSUPPORTED reasons INVALID_INPUT, INVALID_RULE, DIMENSION_OUTSIDE_SELECTED, UNSUPPORTED_TYPE, CONFLICTING_DUPLICATE_CASE; PARTIAL reasons EMPTY_CASE_SET, NO_DETERMINATE_PAIR (the source asks only for a privacy-safe enumerated status reason or null)",
+   "state rule: AVAILABLE when every case is determinate and at least one is comparable; otherwise PARTIAL",
+   "duplicates: an identical duplicate case counts once; a conflicting one is UNSUPPORTED",
+   "order: case_metadata ordered by case_id COLLATE \"C\"",
+   "a case outside the selected dimension refuses the whole request (UNSUPPORTED, results null), not a per-case UNSUPPORTED",
+   "the base and trial rule dimensions must equal p_dimension",
+   "case and rule objects must have exactly their listed keys (an extra key, e.g. a callback or effect opcode, is refused)",
+   "case_id must be 1..160 characters; p_dimension must match ^[A-Za-z0-9_.:/-]{1,160}$",
+   "the order of the checks fixes which reason code wins when several apply",
+   "an identical jsonb value stands in for the source's \"exact duplicate bytes\" (jsonb normalises key order and whitespace and collapses duplicate keys)",
+   "a PARTIAL result with unknown > 0 and comparable > 0 has reason_code null",
+   "the output envelope (formula_version, state, reason_code, results{counts, comparable, changed, unknown, changed_share, case_metadata}, native_effects) is an evaluator choice: G03_39 /output_schema is not pinned here (manifest output_schema SOURCE_NOT_PINNED)",
+   "steps 1 and 5 of the source /order (authenticate, pin watermark, result mask) are left to the native chain (TR-04), not the pure evaluator"
+  ],
+  "shared_guard_exception": "tests/b02-configuration-engine-postgres.mjs H09 (K-3 proxy: no function outside the 055 set may mention a G object) has one exception, pol.tracking_model_source (matched by signature, volatility, security and body md5, see below), which names pol.tracking_version only as source data (G03_39 /exact_projection/binding) and as the T/317 source label; immutable, invoker, definer-only, no write (HW2-05). Narrowed after review round 1 S1 to exactly the zero-argument signature, IMMUTABLE, not SECURITY DEFINER, with its body pinned by md5(prosrc): an overload or a rewritten body is reported again. Accepted by the Lead as integrator; to be put to MC04 for confirmation (G-owner review) in the final verification request",
+  "tr07_interface": {
+   "status": "INTERFACE_DRAFTED (design only; not PASS; no code; owner of the consumer predicates is INV/B04, not SIM or POL)",
+   "sources": {
+    "tracking_ruling": "https://docs.google.com/document/d/1rXInFhC9ohs5ET6yeDNuGQ9dK2WuXhzJiLzUVluhKco/edit (s7.2 TR-07)",
+    "combined_ruling": "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view (s5.4 TR-07)",
+    "native_table": "T/207 inventory lot (B04, not created); T/317 pol.tracking_version (055, empty: EnableTracking commit HELD)"
+   },
+   "lot_fields_from_ruling": [
+    "item_id",
+    "variant_id",
+    "lot_code",
+    "manufactured_at",
+    "expiry_date"
+   ],
+   "contract_clauses": [
+    {
+     "id": "TR07-1",
+     "clause": "the lot tracking requirement is read from the effective pol.tracking_version (dimension, mode, policy_version_id) of the same tenant and scope at the lot event time; no effective version = UNKNOWN, never OPTIONAL",
+     "source": "TR-07 \"exact current tracking consumer predicates\"; G03_39 \"missing mandatory policy yields UNKNOWN, not zero or safe\""
+    },
+    {
+     "id": "TR07-2",
+     "clause": "REQUIRED LOT mode: lot_code is mandatory capture; missing lot_code refuses the stock event",
+     "source": "TR-07 \"lot/serial mandatory capture\""
+    },
+    {
+     "id": "TR07-3",
+     "clause": "unknown expiry is refused where expiry is required; known expiry is a typed fact from a qualified source, never an assumed shelf-life duration",
+     "source": "TR-07 \"unknown/expiry denial\", \"no fake expiry or assumed shelf-life days\""
+    },
+    {
+     "id": "TR07-4",
+     "clause": "expired, quality-held or recall stock is not eligible; FEFO and B05 genealogy never extend expiry",
+     "source": "TR-07 / combined s5.4 TR-07"
+    },
+    {
+     "id": "TR07-5",
+     "clause": "variant_id stays NULL-only until the C032 qualified variant producer (B04 variant references separate C032 NULL-only)",
+     "source": "combined ruling s3 Q-4, s5.4 TR-07 \"Variant/pack dependencies held\""
+    },
+    {
+     "id": "TR07-6",
+     "clause": "an eligible no-stock / service branch needs no lot",
+     "source": "TR-07 \"eligible no-stock/service branch\""
+    },
+    {
+     "id": "TR07-7",
+     "clause": "tracking changes are prospective only: historical unknown / untracked lot facts are preserved, a later version never rewrites an earlier lot",
+     "source": "TR-06 / TR-07 \"versioned prospective changes, historical and restore proof\""
+    },
+    {
+     "id": "TR07-8",
+     "clause": "manufacture and label facts are separate from the rule version and carry their typed origin; one effect per lot receipt",
+     "source": "TR-07 \"separate manufacture/label facts from rule/version and typed origin\", \"no duplicate effect\""
+    }
+   ],
+   "not_decided_here": [
+    "the actual shelf-life / expiry business values (qualified food-safety reviewer)",
+    "the B04 native lot receipt / opening / stock writer (B04 S4-S6 gates)",
+    "the INV predicate function signature (B04 owner)"
+   ],
+   "tests_before_b04_admission": "contract tests only, with synthetic fixtures; no B04 stock effect is built to prove the prerequisite (combined ruling s5.4)",
+   "blocked_by": [
+    "TR-06 (no effective tracking version can exist while EnableTracking commit is HELD)",
+    "qualified stock / food-safety and accounting reviewer"
+   ]
+  }
+ },
  "review_and_ci": {
   "lead_fail_first": "tests/postgres.py at a6c74af (suite registered, 065 absent), local PG17: every earlier suite passed; the HW1 suite failed with all 16 HW1 cases failed (HW1-00..03, R00, R03..R11, 12, 13)",
   "lead_gate_fail_first": "at 0544af6 tools/b02_gates.py check_support_tables refused pol.typed_definition_command (fixed dc4711a); at 0544af6..6f47887 tools/package_gate.py exit B02 was BLOCKED on E3 by the HELD word in two K-3 handover reasons (reworded in the next commit)",
@@ -231,6 +386,16 @@
   "independent_non_author_review_round_2": "final round, independent non-author technical review of a876c05..33f4c1d: APPROVE-WITH-FIXES, no MUST. SHOULD-1 (C014 support-table label; 065 outside the C014/C017/C022 scope) and SHOULD-2 (the 065 holds were visible to no gate: now governance/B03.json e2_family_delta_hw1 with HELD records in package_gate.exit.held_reentry), NIT-1 (this record's case lists, base, hold code, re-entries) and NIT-2 (fixture restore census) fixed with tests failing first (tests/test_b03_exit_record.py test_20..22). Open: NIT-3 (HW1-R07R could also name the waited lock; the test already fails on the no-lock mutant through its alias and count assertions) and NIT-4 (the run commit must stay reachable: merge commits only, no squash).",
   "open_for_family_admission": "not needed for the HELD guard, required before any family is admitted (review round 1 S4): the old-wire fallback (053 7-arg register with a typed approval), intent expired between request and register, concurrent overlap, stale or revoked review",
   "qualified_domain_review": "NOT PROVIDED. Combined ruling s5.1 requires a qualified stock/food-safety and accounting reviewer to sign the applicable proof. PR 1 admits no family and carries no stock, food-safety or accounting proof, so no such signature is claimed for it; TR-05 and TR-08 need one and none is available in this lane (never fabricated).",
+  "exact_head_ci": "PENDING (recorded in the PR)"
+ },
+ "review_and_ci_hw2": {
+  "handoff_full_suite": "builder's tests/postgres.py exit 0 on 6927d0f + HW1 + HW2 handoff patches (e494251:b03/held-work/reports/evidence/HW2_FULL_RUN.json, on the handoff branch, not in this repo); not Lead evidence",
+  "lead_fail_first": "tests/postgres.py at 562a096 (suite registered, 066 absent), local PG17 in a clean worktree: every earlier suite passed; the HW2 suite failed with HW2-01..HW2-05 failed (functions absent) and HW2-06 failed on the reason text only (on 001-065 the 065 ELSE branch already refuses formula_version_ref 55000 UNKNOWN_TYPED_FAMILY; the assertion on TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED fails, see tr.items.TR-02); HW2-07 passed by design (it checks that the TR-03 / TR-04 / TR-06 holds stay unchanged, which is already true without 066)",
+  "lead_record_fix": "the handoff 066 replaced pol.typed_definition_admission with the pre-review 065 texts and dropped the C/299 precondition (HW1 round-1 N2) from all five families; test_23 failed at 78f7e19 and passes after the 066 fix",
+  "lead_full_suite": "tests/postgres.py at eaeacf9 (066 and suite bytes equal to the final head), local PG17 in a clean worktree: exit 0; every B03 suite pass incl. b03_hw2_postgres (HW2-01..HW2-07 + setup_mode, all PASS, no NOT_RUN); K-3 violations [], 066 changes only pol.typed_definition_admission(p_family text) (may_replace.HW2); FK 0/684 (no table at 066); receipt refused by tools/b02_gates.py before the hw2 pin and validates True after it (4138d56)",
+  "independent_non_author_review_round_1": "independent non-author technical review of 68f0824..4616b31: APPROVE-WITH-FIXES, no MUST. Fixed: S1 (H09 exception narrowed to signature + body pin; Lead check, not witnessed by the reviewer: on a private local PG17 with 001-066 applied, before 22e47ff, the narrowed query returned no row for the real 066 and reported an injected pol.tracking_model_source(int) SECURITY DEFINER overload, which the old name-only query missed; scratch database, not in the repository), S2 (all evaluator choices listed), S3/S4 (066 dispositions SOURCE_DERIVED / SOURCE_NOT_PINNED, T/317 pin_status NOT_PINNED; HW2-01 asserts both, failing first), S5 (fail-first attribution; TR-02 relabel), N5, N6, N7. Open NITs: N1 (HW2-05 app-role refusal comes from schema usage; the privilege check is the proof), N2 (HW2-03 mirrors the implementation, base path only), N3 (HW2-06 does not call the register overload or the two POL triggers for formula_version_ref; same admission function), N4 (pol.tracking_case_outcome does not validate p_mode; callable by c10_definer only), N8 (the five HW1 hold texts name the HW1 handover; the function's listed owner is now HW2; kept byte-equal on purpose, test_23)",
+  "independent_non_author_review_round_2": "final round, independent non-author technical review of 4616b31..6757e46 (and 68f0824..6757e46 where a fix touches earlier code): APPROVE-WITH-FIXES, no MUST. SHOULD-1 (lead_fail_first attributed HW2-06 to absent functions), SHOULD-2 (the H09 live check had no actor), NIT-1 (status used PARTIAL for TR-05), NIT-2 (shared_guard_exception said exact-name): wording only, all fixed in this record. The reviewer checked the 066 body md5 against the H09 pin, the five HW1 texts byte-equal between 065 and 066, validate() refusing a receipt with the hw2 keys dropped, a NOT_RUN or a FAIL case, and the recorded hashes against HEAD; it did not run PostgreSQL. Open NITs N1-N4, N8 from round 1 stay open.",
+  "qualified_domain_review": "NOT PROVIDED (TR-01/05/07 need it; none available in this lane; never fabricated)",
   "exact_head_ci": "PENDING (recorded in the PR)"
  }
 }
