@@ -13,6 +13,7 @@ verification stay OPEN and package_exit / exit_receipt stay unset. Records only;
 import hashlib
 import json
 import re
+import sys
 import subprocess
 import unittest
 from pathlib import Path
@@ -20,8 +21,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SLICES = ('058', '059', '060', '061', '062', '063', '064')
 REQUIRED = ('C007', 'C008', 'C009_C016_C018', 'C014', 'C017', 'C022', 'no_loss_trace', 'fe_matrix', 'evidence_manifest')
-SUITES = ('tests/b03-s1-postgres.mjs', 'tests/b03-s1r-postgres.mjs', 'tests/b03-s2-postgres.mjs', 'tests/b03-s3a-postgres.mjs',
-          'tests/b03-s3b-postgres.mjs', 'tests/b03-s4-postgres.mjs', 'tests/b03-s5-postgres.mjs', 'tests/b03-exit-postgres.mjs')
+# every B03 suite the strict receipt gate pins (tools/b02_gates.py B03_SUITES), not a second hand-kept list (exit review round 2)
+sys.path.insert(0, str(ROOT / 'tools'))
+import b02_gates as _gates  # noqa: E402
+SUITES = tuple('tests/b03-%s-postgres.mjs' % k for k in _gates.B03_SUITES)
 COMMANDS = ('ApproveOpening', 'CaptureOccurrence', 'OpenEvidenceIntent', 'PublishConversion', 'PublishFormVersion', 'PublishMasterAttribute',
             'RegisterBarcode', 'RegisterEvidenceArtifact', 'RegisterIdentityCrosswalk', 'RegisterItem', 'RegisterParty', 'RegisterPartyContact',
             'ReplayEnvelope', 'ResolveDuplicate', 'RetireMasterIdentity', 'StageOpening')
@@ -371,7 +374,13 @@ class B03ExitScopedProofs(unittest.TestCase):
         if 'b02_gates' in man['method']:
             self.assertIn('b03_slices_postgres', b02_gates.SPEC, 'the manifest cites a b02_gates check that is not registered')
         self.assertIn('b03_slices_postgres', man['method'])
-        self.assertIn('b5271a2', man['run']['label'])
+        # the run is named by its commit, and every input of that run (suites, shared harness, migrations) is byte-equal at HEAD
+        run_commit = man['run']['commit']
+        self.assertRegex(run_commit, r'^[0-9a-f]{7,40}$')
+        self.assertIn(run_commit, man['run']['label'])
+        diff = subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, 'HEAD', '--', 'migrations', 'tests/postgres.py',
+                               'tests/lib-b03.mjs', *SUITES], capture_output=True)
+        self.assertEqual(diff.returncode, 0, 'an input of the recorded run differs at HEAD')
         self.assertIn('superseded by the exit-head CI', man['run']['label'])
 
 
