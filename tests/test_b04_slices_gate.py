@@ -60,7 +60,11 @@ class B04SchemasCovered(unittest.TestCase):
         created = set()
         for m in sorted((ROOT / 'migrations').glob('*.sql')):
             if int(m.name[:3]) >= 67:
-                created |= set(re.findall(r'CREATE SCHEMA (?:IF NOT EXISTS )?([a-z_]+)', m.read_text(encoding='utf-8')))
+                text = m.read_text(encoding='utf-8')
+                found = set(n.lower() for n in re.findall(r'(?i)\bCREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([A-Za-z_][A-Za-z0-9_]*)"?', text))
+                # a schema created any other way (EXECUTE, quoted dynamic name) must not slip past this test
+                self.assertEqual(len(re.findall(r'(?i)CREATE\s+SCHEMA', text)), len(re.findall(r'(?i)\bCREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?"?[A-Za-z_]', text)), m.name)
+                created |= found
         self.assertIn('fin', created)
         pg = (ROOT / 'tests/postgres.py').read_text(encoding='utf-8')
         census = pg[pg.index('owner_census = """'):pg.index('def restricted_restore(')]
@@ -68,7 +72,8 @@ class B04SchemasCovered(unittest.TestCase):
         self.assertEqual(len(lists), 2)
         rc = (ROOT / 'deploy/release-check.py').read_text(encoding='utf-8') + (ROOT / 'deploy/supabase/fingerprint.sql').read_text(encoding='utf-8')
         rc_lists = [l for l in re.findall(r"\(('foundation'[^)]*|'api','aud'[^)]*)\)", rc)]
-        self.assertGreaterEqual(len(rc_lists), 8)
+        self.assertEqual(len(rc_lists), 8)   # 7 in release-check.py + 1 in fingerprint.sql; a new core-schema list is added here explicitly
+        self.assertEqual(len(re.findall(r"'sim','rpt','mdm'", rc)), 8, 'a core-schema list outside the recognised shapes')
         for schema in sorted(created):
             for l in lists:
                 self.assertIn("'%s'" % schema, l, 'tests/postgres.py owner_census misses ' + schema)
