@@ -1347,7 +1347,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/684',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2)
+ 'fk_unvalidated_over_total': '0/708',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); B04: +24 at 067 (S1)
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -4438,7 +4438,7 @@ SPEC['b03_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b03_slices}
 # measured run (a dropped, unlisted, failed or downgraded case fails); the NOT_RUN cases are exactly the keys of b04_<slice>_not_run and
 # each names a non-empty re-entry list. A slice's suite and its case map are added in the change that adds its migration.
 B04_SUITES = ('s1',)
-B04_CASES = {}
+B04_CASES = {"s1": {"F-01": "PASS", "F-02": "PASS", "F-03": "PASS", "F-04": "PASS", "F-05": "PASS", "F-06": "PASS", "F-07": "PASS", "F-08": "PASS", "F-09": "NOT_RUN", "F-10": "PASS"}}
 
 
 def _b04_slices(entry, gate):

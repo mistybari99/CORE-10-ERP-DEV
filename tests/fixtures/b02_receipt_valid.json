@@ -5536,7 +5536,7 @@
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/684",
+   "fk_unvalidated_over_total": "0/708",
    "history_immutable_after_restore": "refused",
    "owner_acl_policy_census_equal": true,
    "platform_resume_after_restore": "42501:platform_authority_not_current",
@@ -9647,6 +9647,27 @@
     "rpt.projection_cursor": 0
    },
    "committed_receipts_slots_bindings_consumption": "0/0/0/0"
+  }
+ },
+ "b04_slices_postgres": {
+  "b04_s1_postgres": "pass",
+  "b04_s1_not_run": {
+   "F-09": [
+    "B04 admission: the Q-2 journal routes (private api._post_native_journal for subledger writers; manual PostJournal bound to an approved pol.action_request) over a native fiscal period and chart version (Q-1(b))",
+    "first owning journal writer (SLICE_PLAN S3 RecognizeReceivable or S7 invoice posting) with its K-3 handover opening FIN_JOURNAL on 058"
+   ]
+  },
+  "b04_s1_cases": {
+   "F-01": "PASS",
+   "F-02": "PASS",
+   "F-03": "PASS",
+   "F-04": "PASS",
+   "F-05": "PASS",
+   "F-06": "PASS",
+   "F-07": "PASS",
+   "F-08": "PASS",
+   "F-09": "NOT_RUN",
+   "F-10": "PASS"
   }
  }
 }
