@@ -120,6 +120,30 @@ def manifest_input_problems(run_commit, head):
     return bad
 
 
+def b03_import_closure(rev=EXIT_COMMIT):
+    """Every repository file the B03 suites and tests/lib-b03.mjs import (relative imports, transitively) at rev, the seeds excluded."""
+    import posixpath
+    seeds = (*SUITES, 'tests/lib-b03.mjs')
+    seen, todo = set(), list(seeds)
+
+    def text(path):
+        r = subprocess.run(['git', '-C', str(ROOT), 'show', '%s:%s' % (rev, path)], capture_output=True)
+        return r.stdout.decode('utf-8') if r.returncode == 0 else None
+    while todo:
+        path = todo.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        src = text(path)
+        assert src is not None, 'import target missing at %s: %s' % (rev, path)
+        for rel in re.findall(r"""(?:\bfrom|\bimport)\s*\(?\s*['"](\.{1,2}/[^'"]+)['"]""", src):
+            q = posixpath.normpath(posixpath.join(posixpath.dirname(path), rel))
+            if text(q) is None and q.endswith('.js'):
+                q = next((a for a in (q[:-3] + '.ts', q[:-3] + '.mjs') if text(a) is not None), q)
+            todo.append(q)
+    return sorted(seen - set(seeds))
+
+
 def synthetic_head(changes):
     """A test-only commit object on top of EXIT_COMMIT with {path: bytes | None} applied, built in a private index: the work tree, the real
     index and every ref stay untouched (the objects are unreferenced). Used to prove the forward-only rule on real forward heads."""
@@ -603,10 +627,11 @@ class B03ExitScopedProofs(unittest.TestCase):
 
 
     # ---- after the exit (UI catch-up 067+, B04 slices): the recorded run's inputs stay frozen at the accepted exit commit, and a later head
-    # may only add forward migrations above the exit's highest number and extend tests/postgres.py while its B03 suite loop, EG-05 restore
-    # block and restricted_restore stay byte-equal; an applied migration, a B03 suite or tests/lib-b03.mjs never changes (MC04 final ruling
-    # section 2: the accepted exit is EXIT_COMMIT; section 4: forward numbers only). PR #61 review round 1 MUST-1, TQ-1..TQ-4.
-    def test_23_run_inputs_frozen_at_exit_and_forward_only_at_head(self):
+    # may only add forward migrations above the exit's highest number and extend tests/postgres.py by statements in the forward slot (after
+    # the B03 suite loop, before the EG-05 block) that cannot reach the B03 code or rebind what it uses; an applied migration, a B03 suite,
+    # tests/lib-b03.mjs or a test-side harness module the suites import never changes (MC04 final ruling section 2: the accepted exit is
+    # EXIT_COMMIT; section 4: forward numbers only). PR #61 review round 1 MUST-1, TQ-1..TQ-4; review round 2 MUST-R2-1, NIT-R2-1/2.
+    def test_25_run_inputs_frozen_at_exit_and_forward_only_at_head(self):
         self.assertEqual(FORWARD_FROM, max(int(n.split('/')[1][:3]) for n in git('ls-tree', '--name-only', EXIT_COMMIT, 'migrations/').split()
                                            if re.match(r'migrations/\d{3}_', n)))
         ok = ['A\tmigrations/067_ui_b02a_workspace_authority_reads.sql', 'M\ttests/postgres.py', '']
@@ -627,8 +652,37 @@ class B03ExitScopedProofs(unittest.TestCase):
         ui = pg.replace(eg05, '        ui_slices = {}  # forward work inserted between the B03 blocks\n' + eg05).replace(ret, ret + 'ui_slices=ui_slices, ')
         forward = synthetic_head({'migrations/067_ui_forward_reads.sql': b'SELECT 1;\n', 'tests/postgres.py': ui.encode()})
         self.assertEqual(manifest_input_problems(run_commit, forward), [])
+
+        def slot(code, text=pg):
+            return text.replace(eg05, ''.join('        ' + l + '\n' for l in code.splitlines()) + eg05, 1)
+        # the real forward shapes: the UI catch-up loop (claude/ui-b02a..b03b) and the B04 slice loop with the census widened to 'fin'
+        ui_loop = slot("""ui_slices = {}
+for ui_slice, ui_runner, ui_suite in (('b02a_postgres', 'node', 'ui/tests/ui-b02a-postgres.mjs'), ('b02a_browser', sys.executable, 'ui/tests/ui_b02a_browser.py')):
+    ui_db = 'ui_' + ui_slice
+    psql(f'CREATE DATABASE {ui_db}'); psql(migration, db=ui_db)
+    ui_run = subprocess.run([ui_runner, str(root/ui_suite), str(socket_dir), ui_db], capture_output=True, text=True, env={**os.environ, 'PGPASSFILE': os.devnull}, cwd=root)
+    ui_out = json.loads(ui_run.stdout) if ui_run.stdout.strip().startswith('{') else {}
+    assert ui_run.returncode == 0 and ui_out.get(f'ui_{ui_slice}') == 'pass', (ui_slice, ui_out.get('failed'), ui_run.stderr[-2000:])
+    ui_slices[f'ui_{ui_slice}'] = {k: v.get('status') for k, v in sorted(ui_out.get('tests', {}).items())}""").replace(ret, ret + 'ui_slices=ui_slices, ')
+        b04_loop = slot("""b04_slices = {}
+for b04_slice, b04_suite in (('s1', 'tests/b04-s1-postgres.mjs'),):
+    b04_db = 'b04_' + b04_slice
+    psql(f'CREATE DATABASE {b04_db}'); psql(migration, db=b04_db)
+    b04_run = subprocess.run(['node', str(root/b04_suite), 'local', str(socket_dir), b04_db], capture_output=True, text=True, env=fixture_env)
+    b04_out = json.loads(b04_run.stdout) if b04_run.stdout.strip().startswith('{') else {}
+    assert b04_run.returncode == 0 and b04_out.pop(f'b04_{b04_slice}_postgres', None) == 'pass', (b04_slice, b04_out.get('failed'))
+    b04_slices[f'b04_{b04_slice}_cases'] = {k: v.get('status') for k, v in sorted(b04_out.get('tests', {}).items())}""").replace(",'mdm')", ",'mdm','fin')")
+        assert b04_loop.count(",'mdm','fin')") == 2
+        for name, text in (('UI catch-up loop', ui_loop), ('B04 slice loop and census widened', b04_loop),
+                           ('comment reworded inside the EG-05 block', pg.replace(eg05, '        # EG-05, reworded comment (MC04 ruling', 1))):
+            self.assertEqual(manifest_input_problems(run_commit, synthetic_head({'tests/postgres.py': text.encode()})), [], name)
         # the pre-PR rule (byte-equal at HEAD) refused exactly this forward head
         self.assertNotEqual(subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, forward, '--', *RUN_INPUTS]).returncode, 0)
+        b03_loop = next(l for l in pg.splitlines(True) if l.strip().startswith('# B03 exit suite'))
+        eg05_end = "        b03_slices['b03_exit_restore'] = b03_exit_restore\n"
+        assert pg.count(b03_loop) == 1 and pg.count(eg05_end) == 1
+        b03_region = pg[pg.index(b03_loop):pg.index(eg05_end) + len(eg05_end)]
+        assert '"""' not in b03_region
         drop_assert = [l for l in pg.splitlines(True) if "'B03 row counts differ after restore'" not in l]
         assert len(drop_assert) == len(pg.splitlines(True)) - 1
         weakened = {
@@ -641,6 +695,28 @@ class B03ExitScopedProofs(unittest.TestCase):
             'line inserted inside the EG-05 block': pg.replace("        b03_exit_restore['committed_receipts_slots_bindings_consumption'] = '0/0/0/0'",
                                                                "        b03_zero = 'SELECT 1'\n        b03_exit_restore['committed_receipts_slots_bindings_consumption'] = '0/0/0/0'", 1),
             'receipt key dropped from the return': pg.replace(ret, '', 1),
+            # review round 2 MUST-R2-1: byte-equal blocks whose behaviour is changed from outside them
+            'second restricted_restore def in the slot': slot('def restricted_restore(source, target, census, subject_pinned=False):\n'
+                                                              '    return dict(owner_acl_policy_census_equal=True)'),
+            'restricted_restore rebound in the slot': slot('restricted_restore = lambda s, t, c, subject_pinned=False: {}'),
+            'psql rebound in the slot': slot("_p = psql\npsql = lambda sql, db='postgres', failure=None: '0/0/0/0' if 'committed_at' in sql else _p(sql, db=db)"),
+            'root rebound in the slot': slot("root = Path('/tmp/fake-b03')"),
+            'early return before the B03 loop': pg.replace(b03_loop, '        return dict(b03_slices_postgres={})\n' + b03_loop, 1),
+            'B03 blocks wrapped in a string': pg.replace(b03_region, '        _dead = r"""\n' + b03_region + '\n"""\n        b03_slices = {}', 1),
+            'docker mutated in the slot': slot("docker.append('--fake')"),
+            'environment mutated in the slot': slot("os.environ.update(PGHOST='fake')"),
+            'reflection in the slot': slot("getattr(os, 'environ').update(PGHOST='fake')"),
+            'exec in the slot': slot("exec('psql = None')"),
+            'dunder in the slot': slot('ui_b = __builtins__'),
+            'shared list mutated through a builtin': slot("list.append(docker, '--fake')"),
+            'comprehension rebinding a shared name': slot("[docker.append('x') for docker in [docker]]"),
+            'B03 result read in the slot': slot('ui_b03 = b03_slices'),
+            'B03 result overwritten after the EG-05 block': pg.replace(eg05_end, eg05_end + "        b03_slices['b03_exit_restore'] = {}\n", 1),
+            'statement added outside the forward slot': pg.replace(eg05_end, eg05_end + '        ui_after = 1\n', 1),
+            'module-level statement added': pg.replace('def run_suite(', 'FORWARD = 1\ndef run_suite(', 1),
+            'helper read by the B03 blocks changed': pg.replace('fk_state="SELECT', 'fk_state="SELECT 0 WHERE false; SELECT', 1),
+            'owner census narrowed': pg.replace(",'mdm')", ')'),
+            'receipt value changed': pg.replace(ret, 'b03_slices_postgres={}, ', 1),
         }
         for name, text in weakened.items():
             self.assertNotEqual(text, pg, name)
@@ -648,8 +724,15 @@ class B03ExitScopedProofs(unittest.TestCase):
             self.assertTrue(manifest_input_problems(run_commit, head), name)
         for name, change in (('applied migration edited', {'migrations/058_b03_effect_core_and_evidence_intent.sql': b'-- edited\n'}),
                              ('lib-b03 edited', {'tests/lib-b03.mjs': b'// edited\n'}), ('suite deleted', {'tests/b03-s5-postgres.mjs': None}),
-                             ('old number added', {'migrations/066_b03_second.sql': b'SELECT 1;\n'})):
+                             ('old number added', {'migrations/066_b03_second.sql': b'SELECT 1;\n'}),
+                             ('harness module edited', {'tests/lib-synthetic-root.mjs': b'// replaced\n'})):
             self.assertTrue(manifest_input_problems(run_commit, synthetic_head(change)), name)
+        # review round 2 NIT-R2-2: every test-side module the B03 suites import is a frozen run input; the product sources (src/) they import
+        # evolve with later packages and are re-proven by the B03 suites of each head's CI full suite, which the record says
+        closure = b03_import_closure()
+        self.assertEqual([f for f in closure if not f.startswith(('tests/', 'src/'))], [], closure)
+        self.assertEqual([f for f in closure if f.startswith('tests/') and f not in RUN_INPUTS], [])
+        self.assertIn("src/", self.proofs['evidence_manifest']['method'][-1200:])
 
 class B03SlicesReceiptGate(unittest.TestCase):
     """Strict gate of the receipt section b03_slices_postgres in tools/b02_gates.py (review round 1 M2), in the mutation style of
