@@ -217,3 +217,30 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   and the S7 HELD comment from a holds_src.py run (a fresh run on today's repository sees the B04 tables as created and would empty the
   slices). 073 is regenerated: only the three HELD messages and the S7 table comments change; FK, K-1 and K-5 are unchanged, so no
   shared-file patch is needed.
+- **D-35 MC04 final ruling applied (`CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11`, Drive id
+  1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, MC04-FINAL-B03EXIT-B04-20261211).** It adopts CR-OWNER-SYNTHETIC-COMPLETE-20261211:
+  every B04 command is BUILD-NOW as software (§6); only OA-R1..R7 parts and the 20 required B05-B07 parent edges stay held; B04
+  conditional admission is authorized as ADMITTED_SYNTHETIC by the Lead (§4). This branch stays a build thread: it prepares isolated work
+  and handoff patches, no merge or deploy (§10). Report-4 questions against the ruling:
+  1. Posting route: BUILD-NOW in S1 (§6 S1). DefineFiscalPeriod stays the native support action; its exact storage contract is for the
+     build thread to propose and the Lead to close (§1: "Lane C/build thread proposes exact selected contract"). CHART_OF_ACCOUNTS is a
+     separate typed family, not an E-2 sixth (the 065 whitelist already holds `account_definition_ref`, which is the Master's own C/231
+     field). Two posting routes only: the private `_post_native_journal` for owning subledgers, and manual PostJournal bound to an approved
+     `pol.action_request` digest; server-derived gross basis, balanced, atomic slot/binding/receipt/audit, reversal once. R1 accountant:
+     SYNTHETIC_ACCEPTANCE labelled NOT QUALIFIED / NOT OPERATIONAL (E-4, §1). Answered.
+  2. C/299: the RULE_DEFINITION pair is recovered by B03 S1-E1C/TR-A (E-3, E3-10). FX, count, close, supplier quote / qualification /
+     receipt / credit, bank statement / instrument / custody evidence each get a narrow versioned typed pair at their first own consumer
+     (B04). FX: explicit synthetic rate (1 for same-currency DEMO, a non-trivial synthetic test ratio), never a real rate. Answered.
+  3. Lots: TR-01..08 are not PASS. The former global block moves to the affected writer: no lot / expiry / tracking-dependent writer is
+     active, even in DEMO, until the relevant TR proof (TR-D) passes. Untracked, explicitly eligible paths proceed (§3). Answered.
+  4. Held contracts: BUILD-NOW as versioned synthetic successors with independent review; the 07E35R DENY_NO_BUILD versions stay denied
+     (§6, 13 held contracts). DefineConsolidationPerimeter waits for DEF-B02-01 ChangeGroup in the B02 catch-up. Answered.
+  5. S7 gaps (D-34): not named (the ruling read the NOTES at 97ec5f3, before D-34). The general rule applies: no permanent
+     missing-source block; the build thread proposes the exact corrected contract, the Lead closes; later-package parents are ordering.
+     The corrected contracts are proposed in the S7 writer slice. Partly open (exact field choice).
+  6. D-33 receipt branch / 058 guard K-3 / commitment_event FK: consistent with "all native effect K3 and actual FK" (§5, FE068) and
+     "preserve native receipt contract" (E-3); the typed receipt branch itself is not named. Open (confirm in the final bundle).
+  7. D-27: answered by §6 (31 edges: 20 required HELD, 11 optional NULL-only; the existing edge map is authoritative). D-29 (B07
+     `forecast_version` in schema `sim` vs the B02 G-object rule): not named. Open.
+  Native FIN masters stay bound to the 061 live synthetic marker: that is the local CI form of the §8 DEMO marker (fail closed when
+  absent); the hosted DEMO-ENV-r1 registry is the Lead's design.
