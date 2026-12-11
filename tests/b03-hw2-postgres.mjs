@@ -68,6 +68,12 @@ await test('HW2-01',async(o,ok)=>{
   ok(SRC.manifest.filter(m=>m.disposition==='NOT_IN_SOURCE').every(m=>m.value===null),'no invented value');
   ok(SRC.manifest.find(m=>m.field==='model_input_schema').disposition==='SOURCE_PROSE_ONLY','input schema is prose only in the source');
   ok(SRC.manifest.find(m=>m.field==='formula_digest').value===FORMULA_SHA,'formula digest is the source record hash');
+  // review round 1 S3/S4: a SOURCE_DEFINED row carries its source value (paraphrases are SOURCE_DERIVED, an unpinned schema is SOURCE_NOT_PINNED);
+  // every source is hash-pinned or says it is not
+  o.source_defined_without_value=SRC.manifest.filter(m=>m.disposition==='SOURCE_DEFINED'&&m.value===null).map(m=>m.field);
+  ok(o.source_defined_without_value.length===0,'no SOURCE_DEFINED row without its source value');
+  o.unpinned=SRC.sources.filter(s=>!s.member_sha256).map(s=>[s.role,s.pin_status??null]);
+  ok(o.unpinned.every(([,p])=>typeof p==='string'&&p.startsWith('NOT_PINNED')),'every unpinned source says NOT_PINNED');
   ok(SRC.family_key==='formula_version_ref'&&SRC.publication_status==='HELD_MODEL_FAMILY_SCHEMA_AND_EVIDENCE_PAIR_REVIEW','family and held publication status');
   o.fn=(await admin`SELECT provolatile v, prosecdef d FROM pg_proc WHERE oid='pol.tracking_model_source()'::regprocedure`)[0];ok(o.fn.v==='i'&&o.fn.d===false,'immutable code');
 });
