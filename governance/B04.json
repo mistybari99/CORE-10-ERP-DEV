@@ -1,13 +1,14 @@
 {
   "package_id": "B04",
   "status": "NOT_ADMITTED",
-  "note": "B04 admission CANDIDATE (Owner instruction 2026-12-11 step 3; MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 3-4, record MC04-COMBINED-B03EXIT-B04-20261211). B04 stays NOT_ADMITTED: this record is not merged before the one combined final MC04 verification of B03 exit, the TR/E-2 delta and this admission. A1 needs the B03 exit receipt (written only after that verification); C029 needs TR-01..TR-08 technical PASS before the admission request (ruling 5.4). Test plans are planned suites (b04/workspace slice plan, provisional numbers 065-076), not PASS outcomes. Final B04 migration numbers start at 067: 065 (HW1) and 066 (HW2) are B03 held-work migrations, so every B04 slice moves up by two (S1 067 .. S12 078), assigned by the Lead at integration. CLOSED_OPTIONAL_LINK is recorded as the gate state CLOSED with the ruling words in the evidence.",
+  "note": "B04 admission record (MC04 final ruling 2026-12-11 section 4, MC04-FINAL-B03EXIT-B04-20261211; Owner instruction 2026-12-11 17:58 item 4b). Status stays NOT_ADMITTED in this record; ADMITTED_SYNTHETIC is written by the admission receipt after independent review, exact-head CI and a pure merge. A1 accepts the B03 legacy scoped technical exit and acknowledges its catch-up obligations (predecessor_transition); the B04 final exit requires their evidence. Test plans are planned suites, not PASS outcomes. B04 migration numbers start at 067, assigned by the Lead at integration. Earlier note: B04 admission CANDIDATE (Owner instruction 2026-12-11 step 3; MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 3-4, record MC04-COMBINED-B03EXIT-B04-20261211). B04 stays NOT_ADMITTED: this record is not merged before the one combined final MC04 verification of B03 exit, the TR/E-2 delta and this admission. A1 needs the B03 exit receipt (written only after that verification); C029 needs TR-01..TR-08 technical PASS before the admission request (ruling 5.4). Test plans are planned suites (b04/workspace slice plan, provisional numbers 065-076), not PASS outcomes. Final B04 migration numbers start at 067: 065 (HW1) and 066 (HW2) are B03 held-work migrations, so every B04 slice moves up by two (S1 067 .. S12 078), assigned by the Lead at integration. CLOSED_OPTIONAL_LINK is recorded as the gate state CLOSED with the ruling words in the evidence.",
   "basis": {
     "ruling": "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view",
     "ruling_sha256_text_export": "76a0d6c56128cfc878f41ea9db1a27d190f7c3b4134d887dcfc88b60a92deb98",
     "canonical_base": "565850d628c1948a4f2056575c8f5cab0e181e8c",
     "b04_workspace_pinned_head": "97ec5f37f623680a494a17d246d9be72abf4884e",
-    "master_pins": "tools/package_gate.py SOURCE_PINS (01 tables cae3bc34, 02 commands e2870d32, 04 DAG 7577c99d)"
+    "master_pins": "tools/package_gate.py SOURCE_PINS (01 tables cae3bc34, 02 commands e2870d32, 04 DAG 7577c99d)",
+    "final_ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view"
   },
   "counts": {
     "tables": 136,
@@ -32,11 +33,23 @@
         "decision_id": "C10-OWNER-STANDING-2026-12-08-70361b8e188f",
         "verified_by": "MC04",
         "verified_at": "2026-12-11",
-        "ruling": "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view",
+        "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
         "scope": "B04 synthetic package admission",
-        "scope_limit": "standing authority only; final combined MC04 verification of B03 exit and B04 admission required; no held or operational activation",
+        "scope_limit": "standing authority; MC04 final ruling 2026-12-11 section 4: B04 conditional admission AUTHORIZED (LEAD-CLOSES) on the B03 legacy scoped technical exit plus its catch-up obligations; admission is SYNTHETIC only; no held, real or operational activation",
         "source_record": "governance/B02.json#foundation_closure_register.owner_standing_instruction_2026_12_08",
-        "source_head": "6927d0f58394ec49894a9f437a69cd17d95e55ec"
+        "source_head": "6927d0f58394ec49894a9f437a69cd17d95e55ec",
+        "prior_ruling": "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view",
+        "prior_scope_limit": "standing authority only; final combined MC04 verification of B03 exit and B04 admission required; no held or operational activation",
+        "standing_decisions": [
+          "C10-OWNER-STANDING-2026-12-08-70361b8e188f",
+          "CR-OWNER-SYNTHETIC-COMPLETE-20261211"
+        ],
+        "combined_verification": {
+          "record": "MC04-FINAL-B03EXIT-B04-20261211",
+          "title": "CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11",
+          "link": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
+          "verdict": "B04 Admission AUTHORIZED - LEAD-CLOSES; PR #59 at 3ef8da3 was a readiness candidate, not admitted; CI 48694975359 not reused"
+        }
       },
       "earlier_table_decisions": {},
       "forward_fk_dispositions": {
@@ -719,8 +732,8 @@
         },
         "C029#B04-part": {
           "state": "HELD",
-          "reason": "C029 B04 part: lot / expiry writers HELD; inv.stock_lot storage only, every lot_id NULL for untracked stock. Ruling section 4 / 5.4: TR-01..TR-08 technical PASS is mandatory before the B04 admission request; this HELD record alone does not permit admission. State at this commit: the b03/held-work handoff is merged as migrations 065 (HW1) and 066 (HW2); no TR item is PASS (TR-01 IMPLEMENTED_LOCAL, TR-02 HELD, TR-03..TR-08 BLOCKED / PARTIAL_EVIDENCE / INTERFACE_DRAFTED / OPEN), so the admission request stays BLOCKED.",
-          "re_entry": "TR-01..TR-08 technical PASS (ruling 5.4, TR-08 change record); then B04 S4-S6 lot / expiry capture under their own gates; no fake dates or shelf life.",
+          "reason": "C029 B04 part, writer-local (MC04 final ruling 2026-12-11 section 3, superseding the global TR admission block of ruling 5.4 of the combined pre-ruling): no lot / expiry / tracking-dependent writer is active, even in DEMO, until the relevant TR proof passes (TR-A..TR-D, TR-01..TR-08 PASS_SYNTHETIC); inv.stock_lot storage only, every lot_id NULL for explicitly eligible untracked stock; unknown tracking is not untracked. Current TR statuses: TR-01 IMPLEMENTED_LOCAL, TR-02 HELD, TR-03 BLOCKED, TR-04 BLOCKED, TR-05 PARTIAL_EVIDENCE, TR-06 BLOCKED, TR-07 INTERFACE_DRAFTED, TR-08 OPEN (none PASS).",
+          "re_entry": "Writer-local: TR proof for the affected path (TR-A manifest / pair / registry, TR-B RPT source / cursor, TR-C SIM / preview / commit, TR-D INV interface and acceptance) before B04 S4 / S6 lot / expiry / tracking-dependent writers (RecordDisposition, S6 lot / quality / recall commands); then their own gates; no fake dates or shelf life. At B04 exit every due B04-owned lot / expiry function has actual synthetic positives (R1 / R5 / R7 portions at OA).",
           "evidence": [
             "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#5.4",
             "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view#4 A4",
@@ -728,7 +741,10 @@
             "governance/B03.json#e2_family_delta_hw1",
             "governance/B03.json#tracking_prerequisites_hw2",
             "migrations/065_b03_e2_family_delta.sql",
-            "migrations/066_b03_tracking_prerequisites.sql"
+            "migrations/066_b03_tracking_prerequisites.sql",
+            "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#3",
+            "superseded wording (kept): reason: C029 B04 part: lot / expiry writers HELD; inv.stock_lot storage only, every lot_id NULL for untracked stock. Ruling section 4 / 5.4: TR-01..TR-08 technical PASS is mandatory before the B04 admission request; this HELD record alone does not permit admission. State at this commit: the b03/held-work handoff is merged as migrations 065 (HW1) and 066 (HW2); no TR item is PASS (TR-01 IMPLEMENTED_LOCAL, TR-02 HELD, TR-03..TR-08 BLOCKED / PARTIAL_EVIDENCE / INTERFACE_DRAFTED / OPEN), so the admission request stays BLOCKED.",
+            "superseded wording (kept): re_entry: TR-01..TR-08 technical PASS (ruling 5.4, TR-08 change record); then B04 S4-S6 lot / expiry capture under their own gates; no fake dates or shelf life."
           ]
         },
         "C031": {
@@ -3087,15 +3103,81 @@
         "EXTERNAL_CONNECTIONS_OFF": "ON",
         "NO_UNAUTHORIZED_SCHEDULE": "ON"
       },
-      "authorized_schedules": {}
+      "authorized_schedules": {},
+      "predecessor_transition": {
+        "B03": {
+          "receipt_scope": "LEGACY_SCOPED_TECHNICAL_EXIT",
+          "receipt_sha256": "c1dea8ebdb39a941dcbd6fcd299c1027b0eb4314fcdacd31942c39e830a1e6ee",
+          "catch_up_obligations": [
+            "UI-00",
+            "UI-B02-A",
+            "UI-B02-B",
+            "UI-B02-C",
+            "UI-B03-1",
+            "UI-B03-2",
+            "UI-B03-3",
+            "UI-B03-4",
+            "UI-B03-5",
+            "UI-B03-TR",
+            "TR-A",
+            "TR-B",
+            "TR-C",
+            "TR-D",
+            "E3-09",
+            "E3-10",
+            "E3-11",
+            "E3-13",
+            "E3-14",
+            "E3-15",
+            "E3-16",
+            "E3-17",
+            "E3-18",
+            "E3-19",
+            "E3-20",
+            "E3-21",
+            "E3-23",
+            "E3-26",
+            "E3-27",
+            "E3-28",
+            "E3-29",
+            "E3-30",
+            "E3-31",
+            "E3-32",
+            "E3-33",
+            "Q-D-060-C168",
+            "Q-D-063-D36",
+            "Q-D-063-D37",
+            "B03-COMMAND-RESIDUALS",
+            "DEF-B02-01",
+            "DEF-B02-07",
+            "DEMO-ENV-r1",
+            "E-4",
+            "DOD-INHERITANCE-RESOLVER",
+            "C017-BOUNDED-EXCEPTION",
+            "C003",
+            "C005",
+            "C023",
+            "C033",
+            "C045",
+            "FE-001",
+            "FE-002",
+            "FE-003",
+            "WF-IMPORT",
+            "WF-OFFLINE",
+            "WF-PAPER",
+            "WF-SETUP",
+            "SYNTHETIC-GENESIS"
+          ]
+        }
+      }
     }
   },
   "admission_blockers_not_detected_by_the_gate": {
-    "TR-01..TR-08": "Technical PASS of TR-01..TR-08 (ruling 5.4) before the admission request: mandatory (C029#B04-part). The TR handoff is integrated as far as the rules allow (HW1 migration 065, HW2 migration 066), but no TR item is PASS (governance/B03-PRE-B04-E2-TR.json tr.items), so the B04 admission request stays BLOCKED.",
-    "B03-PRE-B04-E2-TR": "The E-2 / TR predecessor bridge record (ruling 5.1) and the TR-08 change record: governance/B03-PRE-B04-E2-TR.json is present with HW1 (065) and HW2 (066) integrated after independent non-author review, exact-head CI (b01.yml run 48680500804 on 6823e39, PR 57, merge 68f0824; run 48690976456 on a5ca4b8, PR 58, merge 565850d; both success) and pure merge; the qualified domain (stock / food-safety and accounting) review has not happened (no such reviewer is available in this lane), so the record is not complete.",
-    "B03_EXIT_RECEIPT": "A1: the B03 exit receipt, written only after the combined MC04 verification and the exit merge (governance/B03.json#package_gate.exit.open_exit_blockers).",
-    "INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI": "Independent non-author review and exact-head CI success of this record at its final head.",
-    "MC04_COMBINED_VERIFICATION": "The one combined MC04 final verification of the B03 exit, the TR / E-2 delta and this admission (ruling section 0).",
+    "TR-01..TR-08": "Superseded as an admission blocker by the MC04 final ruling 2026-12-11 section 3: the C029 / TR proof moves to the affected writer boundary (carried_records.C029#B04-part). No TR item is PASS; none is claimed.",
+    "B03-PRE-B04-E2-TR": "The E-2 / TR predecessor bridge record (ruling 5.1) and the TR-08 change record: governance/B03-PRE-B04-E2-TR.json is present with HW1 (065) and HW2 (066) integrated after independent non-author review, exact-head CI (b01.yml run 48680500804 on 6823e39, PR 57, merge 68f0824; run 48690976456 on a5ca4b8, PR 58, merge 565850d; both success) and pure merge; the qualified domain (stock / food-safety and accounting) review has not happened (no such reviewer is available in this lane), so the record is not complete. Qualified domain review is R1 / OA; synthetic role review now, labelled NOT QUALIFIED (ruling section 3 E-4).",
+    "B03_EXIT_RECEIPT": "MET: governance/B03.json#package_gate.exit_receipt (LEGACY_SCOPED_TECHNICAL_EXIT, acknowledged in package_gate.admission.predecessor_transition).",
+    "INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI": "Independent non-author review and exact-head CI success of this record at its final head (recorded in the admission receipt).",
+    "MC04_COMBINED_VERIFICATION": "MET: MC04 final ruling 2026-12-11 (https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view), section 4: B04 admission AUTHORIZED, LEAD-CLOSES.",
     "E1C_RD-082": "E1C / RD-082 is a separate hold (ruling 5.5), not a prerequisite of this admission and not opened by it.",
     "G-PAID": "Paid platform invoice / subscription branches and G-PAID remain HELD (ruling section 4 additional carry conditions)."
   },
@@ -3823,5 +3905,942 @@
     "Q-4": "ACCEPT: of the 16 readiness rows (ruling A3 rows 01-16) 12 required edges keep NOT NULL with storage CHECK (false), no FK, and 4 nullable edges are NULL-only; the 15 further gate edges (8 required, 7 optional) follow A3's default (hold required, close optional NULL-only): 20 HELD and 11 CLOSED_OPTIONAL_LINK in all.",
     "A2": "22 earlier parents exist (gate A2: 0 not created; reconciled against the pinned extract, listed in earlier_parents). The 17 readiness parents plus the B03 support tables. mdm.item / mdm.party / mdm.unit real same-tenant FKs; variant_id NULL-only (C032); units only under the live synthetic marker; T273 / T412 / T457 guards stay until each owner + effect basis (K-3 from 058, 055 FE-051..066)."
   },
-  "mandatory_controls_note": "All six controls ON. No product file declares a schedule (A7 checks scheduled_files at every head), so authorized_schedules is empty. No real root, IMG, hosted / deploy / production, real data, real money or credentials."
+  "mandatory_controls_note": "All six controls ON. No product file declares a schedule (A7 checks scheduled_files at every head), so authorized_schedules is empty. No real root, IMG, hosted / deploy / production, real data, real money or credentials. MC04 final ruling 2026-12-11 section 4 A7: schedules OFF; DEMO marker and scoped preview rule in demo_and_preview.",
+  "synthetic_completion_plan": {
+    "basis": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view#6-7",
+    "rule": "CR-OWNER-SYNTHETIC-COMPLETE-20261211: every command BUILD-NOW; real dependencies only at the single Operational Activation gate OA (OA-R1..R7). States are plans until actual proof.",
+    "commands": {
+      "AllocateCost": {
+        "slice": "S10",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S10",
+        "oa_subchecks": [
+          "OA-R6"
+        ]
+      },
+      "AllocateLandedCost": {
+        "slice": "S10",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S10",
+        "oa_subchecks": [
+          "OA-R6"
+        ],
+        "later_parent": "B07 trade shipment / landed-cost source"
+      },
+      "AllocateOpenItem": {
+        "slice": "S3",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S3",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R5"
+        ]
+      },
+      "ApproveCountAdjustment": {
+        "slice": "S5",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S5",
+        "oa_subchecks": [
+          "none (software complete without a real dependency)"
+        ]
+      },
+      "ApproveFEFOException": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "later_parent": "B05 order parent (DEF-B02-07 bounded exception now)",
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "ApproveFundingPlan": {
+        "slice": "S11",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S11",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ"
+      },
+      "ApproveSupplierQualification": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "AssignRestrictedFund": {
+        "slice": "S11",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S11",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ"
+      },
+      "AuthorizePurchase": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "AuthorizeRefund": {
+        "slice": "S9",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S9",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "later_parent": "B05 customer remedy / order / check allocation parents"
+      },
+      "CertifyGrowerDelivery": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "later_parent": "B07 agreement / grower parent"
+      },
+      "ClosePeriod": {
+        "slice": "S2",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S2",
+        "oa_subchecks": [
+          "none (software complete without a real dependency)"
+        ]
+      },
+      "ClosePurchaseOrder": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "CloseRecall": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "CloseRestrictedFund": {
+        "slice": "S11",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S11",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ"
+      },
+      "ConfirmReceipt": {
+        "slice": "S5",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S5",
+        "oa_subchecks": [
+          "none (software complete without a real dependency)"
+        ]
+      },
+      "DefineConsolidationPerimeter": {
+        "slice": "S12",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S12",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "DispatchStock": {
+        "slice": "S5",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S5",
+        "oa_subchecks": [
+          "none (software complete without a real dependency)"
+        ]
+      },
+      "ExecutePeriodAllocationSlot": {
+        "slice": "S10",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S10",
+        "oa_subchecks": [
+          "OA-R6"
+        ]
+      },
+      "ExtendRecallScope": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "GenerateConsolidatedClose": {
+        "slice": "S12",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S12",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "ImportBankStatement": {
+        "slice": "S9",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S9",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "IssueStock": {
+        "slice": "S5",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S5",
+        "oa_subchecks": [
+          "none (software complete without a real dependency)"
+        ]
+      },
+      "ManageCashShift": {
+        "slice": "S8",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S8",
+        "oa_subchecks": [
+          "OA-R2",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "MatchBankStatement": {
+        "slice": "S9",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S9",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "MatchIntercompany": {
+        "slice": "S12",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S12",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "MatchSettlement": {
+        "slice": "S9",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S9",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "MatchSupplierInvoice": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "MoveStockWithinSite": {
+        "slice": "S5",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S5",
+        "oa_subchecks": [
+          "none (software complete without a real dependency)"
+        ]
+      },
+      "OpenRecall": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "PackStock": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "PlaceQualityHold": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "PostJournal": {
+        "slice": "S1",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S1",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "PrepareAssetEffectBasis": {
+        "slice": "S12",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S12",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "later_parent": "B06 ast.asset"
+      },
+      "PrepareRecallTraceSnapshot": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "PublishAssetBookVersion": {
+        "slice": "S12",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S12",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "later_parent": "B06 ast.asset"
+      },
+      "PublishBudget": {
+        "slice": "S11",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S11",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "PublishChartOfAccounts": {
+        "slice": "S1",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S1",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "PublishCreditPolicy": {
+        "slice": "S11",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S11",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "PublishFXRate": {
+        "slice": "S1",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S1",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "PublishPeriodAllocationSchedule": {
+        "slice": "S10",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S10",
+        "oa_subchecks": [
+          "OA-R6"
+        ]
+      },
+      "PublishRFQ": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "RecognizeAssetEffect": {
+        "slice": "S12",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S12",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "later_parent": "B06 ast.asset"
+      },
+      "RecognizeReceivable": {
+        "slice": "S3",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S3",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R5"
+        ]
+      },
+      "RecognizeSupplierCreditNote": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "note": "07E35R DENY_NO_BUILD version stays denied; a separate reviewed synthetic version on exact non-invoice credit / match (ruling section 6 S7)"
+      },
+      "RecordCashHandover": {
+        "slice": "S8",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S8",
+        "oa_subchecks": [
+          "OA-R2",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "RecordCashTender": {
+        "slice": "S8",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S8",
+        "oa_subchecks": [
+          "OA-R2",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "RecordCount": {
+        "slice": "S5",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S5",
+        "oa_subchecks": [
+          "none (software complete without a real dependency)"
+        ]
+      },
+      "RecordDisposition": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "RecordInspection": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "RecordManualBankTender": {
+        "slice": "S8",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S8",
+        "oa_subchecks": [
+          "OA-R2",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "RecordPayrollPayment": {
+        "slice": "S8",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S8",
+        "oa_subchecks": [
+          "OA-R2",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "later_parent": "B06 payrun / worker, then native PAY successor"
+      },
+      "RecordPurchaseRequest": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "RecordRecallDisposition": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "RecordReceiptEvidence": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "RecordSupplierQuote": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "RecordTradeDocument": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "later_parent": "B07 trade parent"
+      },
+      "RecordVerifiedCapture": {
+        "slice": "S8",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S8",
+        "oa_subchecks": [
+          "OA-R2",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "later_parent": "B08 provider simulator / native connection parent (B04 S8 manual route now)"
+      },
+      "RecordVerifiedRefund": {
+        "slice": "S9",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S9",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "later_parent": "B05 customer remedy / order / check allocation parents"
+      },
+      "RegisterBankInstrument": {
+        "slice": "S11",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S11",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "RegisterNonInvoiceSupplierCreditBasis": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "RegisterTradeShipment": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "later_parent": "B07 trade parent"
+      },
+      "ReleaseCommitment": {
+        "slice": "S11",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S11",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "ReleaseQuality": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "ReleaseReservation": {
+        "slice": "S4",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S4",
+        "oa_subchecks": [
+          "none (software complete without a real dependency)"
+        ]
+      },
+      "ReopenPeriod": {
+        "slice": "S2",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S2",
+        "oa_subchecks": [
+          "none (software complete without a real dependency)"
+        ]
+      },
+      "ReserveHeadroom": {
+        "slice": "S11",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S11",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "ReserveStock": {
+        "slice": "S4",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S4",
+        "oa_subchecks": [
+          "none (software complete without a real dependency)"
+        ]
+      },
+      "ResolveAdvance": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "later_parent": "B06 worker"
+      },
+      "ResolveDiversion": {
+        "slice": "S8",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S8",
+        "oa_subchecks": [
+          "OA-R2",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "ReturnSupplierGoods": {
+        "slice": "S7",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S7",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ]
+      },
+      "ReverseJournal": {
+        "slice": "S1",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S1",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R3",
+          "OA-R5",
+          "OA-R7"
+        ]
+      },
+      "ReversePayrollPayment": {
+        "slice": "S8",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S8",
+        "oa_subchecks": [
+          "OA-R2",
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "later_parent": "B06 payrun / worker, then native PAY successor"
+      },
+      "ReverseStockMovement": {
+        "slice": "S4",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S4",
+        "oa_subchecks": [
+          "none (software complete without a real dependency)"
+        ]
+      },
+      "ReverseTenderAllocation": {
+        "slice": "S3",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S3",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R5"
+        ]
+      },
+      "SplitTender": {
+        "slice": "S9",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S9",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5"
+        ],
+        "later_parent": "B05 customer order / check allocation parents"
+      },
+      "TraceLotGenealogy": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "ValidateMaterialCompatibility": {
+        "slice": "S6",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S6",
+        "oa_subchecks": [
+          "OA-R1",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "tr_gate": "Writer-local C029: TR proof for the affected lot / expiry / tracking path before the writer is active, even in DEMO"
+      },
+      "ValidateRestrictedSpend": {
+        "slice": "S11",
+        "classification": "BUILD-NOW",
+        "synthetic_positive": "PLANNED (no PASS from a plan): native writer, real DEMO positive through the system's own command, negative / held / rollback tests",
+        "ui": "UI-B04-S11",
+        "oa_subchecks": [
+          "OA-R3",
+          "OA-R4",
+          "OA-R5",
+          "OA-R7"
+        ],
+        "later_parent": "B07 agreement / forecast; B06 project / budget / BoQ"
+      }
+    },
+    "held_contract_successors": "held_contract_plan (13): versioned synthetic successors with independent review per ruling section 6; DENY_NO_BUILD versions stay denied",
+    "ui_rule": "Each slice UI merged before the slice is declared synthetic ready (ruling section 7); three languages, 320-411 px, no client bypass"
+  },
+  "demo_and_preview": {
+    "demo_marker": "DEMO-ENV-r1 (ruling section 8): server-only marker bound to the existing Protected DEV project / Worker; hosted synthetic writes refused until it exists",
+    "preview": "Owner standing approval (ruling section 9): existing Supabase project and Worker core10-erp-dev-owner-preview only, canonical exact-head-CI commits, atomic migration batches with readback, previews_enabled false, DEMO data via the system's own commands by synthetic @core10-demo.test users",
+    "absent": "production, real data, real money, credentials, real root, IMG, schedules, external providers"
+  }
 }
