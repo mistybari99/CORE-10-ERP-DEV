@@ -593,8 +593,13 @@ class B03HarnessViewAfterB04(unittest.TestCase):
         with self.assertRaises(AssertionError):
             b03_harness_view(self.WITH.replace('        b04_slices = {}\n', '        b04_slices = {}\n        psql("DELETE FROM ops.dedup_case")  # b04\n'))
     def test_b03_name_in_block_refused(self):
-        with self.assertRaises(AssertionError):
-            b03_harness_view(self.WITH.replace('        b04_slices = {}\n', '        b04_slices = {}; b03_slices.clear()\n'))
+        # the digest is recomputed for the changed block, so only the no-b03 rule can refuse it (review of 067 round 2 NIT)
+        global B04_BLOCK_SHA256
+        w = self.WITH.replace('        b04_slices = {}\n', '        b04_slices = {}; b03_slices.clear()\n')
+        i = w.index(B04_BLOCK_START); j = w.index(B04_BLOCK_END, i)
+        B04_BLOCK_SHA256 = hashlib.sha256(w[i:j].encode('utf-8')).hexdigest()
+        with self.assertRaisesRegex(AssertionError, 'names b03'):
+            b03_harness_view(w)
     def test_receipt_key_outside_return_refused(self):
         w = self.WITH.replace('b04_slices_postgres=b04_slices, ', '').replace('a\n', 'a\nx(b04_slices_postgres=b04_slices, )\n', 1)
         with self.assertRaises(AssertionError):
