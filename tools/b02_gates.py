@@ -852,7 +852,7 @@ register('profile_activation_postgres', [], {
                    'compose': ['pack_incompatible:pack1']},
  'underscore_action_key': {'result': 'REJECTED', 'reasons': ['method_version_unresolved:cap_x', 'method_version_not_applicable']},
  'plan_row_rewrite': '55000:activation plan changes only by its state progression',
- 'ledger_or_grant_side_effects': {'ledger_schemas': '', 'ledger_rows': 0, 'platform_billing_rows': 0, 'authority_grants_created': 0},
+ 'ledger_or_grant_side_effects': {'ledger_schemas': 'fin', 'ledger_rows': 0, 'platform_billing_rows': 0, 'authority_grants_created': 0},
  'security_definer_outside_api': 3}),
     'app_writer_executable': _eq('activate_profile,compose_profile,preview_activation,retire_pack,set_business_reactivation,transition_capability_assignment'),
     'api_owned_by_definer': _eq(8),
@@ -4430,6 +4430,39 @@ def _b03_slices(entry, gate):
 
 
 SPEC['b03_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b03_slices}
+
+
+# B04 slices from 067 (b04/workspace handoffs; final numbers assigned by the Lead; Owner instruction 2026-12-11 17:58 item 3): receipt key
+# b04_slices_postgres of tests/postgres.py, fail-closed, the same contract as b03_slices_postgres. Exact key set
+# b04_<slice>_{postgres,not_run,cases} for the merged B04 suites; every suite 'pass'; the case map of each suite pinned exactly from the
+# measured run (a dropped, unlisted, failed or downgraded case fails); the NOT_RUN cases are exactly the keys of b04_<slice>_not_run and
+# each names a non-empty re-entry list. A slice's suite and its case map are added in the change that adds its migration.
+B04_SUITES = ('s1',)
+B04_CASES = {}
+
+
+def _b04_slices(entry, gate):
+    if not isinstance(entry, dict):
+        raise ValueError(gate + ': section must be an object')
+    expected = {'b04_%s_%s' % (k, part) for k in B04_SUITES for part in ('postgres', 'not_run', 'cases')}
+    if set(entry) != expected:
+        raise ValueError(f'{gate}: key set differs; missing {sorted(expected - set(entry))} unexpected {sorted(set(entry) - expected)}')
+    for k in B04_SUITES:
+        if entry['b04_%s_postgres' % k] != PASS:
+            raise ValueError(f'{gate}.b04_{k}_postgres is not pass: {entry["b04_%s_postgres" % k]!r}')
+        cases, not_run = entry['b04_%s_cases' % k], entry['b04_%s_not_run' % k]
+        if not isinstance(cases, dict) or any(v not in ('PASS', 'NOT_RUN') for v in cases.values()):
+            raise ValueError(f'{gate}.b04_{k}_cases: every case must be PASS or NOT_RUN, got {cases!r}')
+        if cases != B04_CASES[k]:
+            raise ValueError(f'{gate}.b04_{k}_cases differs from the pinned case map: {sorted(set(cases.items()) ^ set(B04_CASES[k].items()))}')
+        if not isinstance(not_run, dict) or set(not_run) != {c for c, v in cases.items() if v == 'NOT_RUN'}:
+            raise ValueError(f'{gate}.b04_{k}_not_run must list exactly the NOT_RUN cases, got {sorted(not_run) if isinstance(not_run, dict) else not_run!r}')
+        for c, r in not_run.items():
+            if not (isinstance(r, list) and r and all(isinstance(x, str) and x.strip() for x in r)):
+                raise ValueError(f'{gate}.b04_{k}_not_run.{c}: a NOT_RUN case needs a non-empty re-entry list')
+
+
+SPEC['b04_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b04_slices}
 
 
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).

@@ -1685,7 +1685,8 @@
     "063_b03_paper_capture_dedup_offline.sql",
     "064_b03_opening_import_crosswalk.sql",
     "065_b03_e2_family_delta.sql",
-    "066_b03_tracking_prerequisites.sql"
+    "066_b03_tracking_prerequisites.sql",
+    "067_b04_fin_ledger_core.sql"
   ],
   "violations": [],
   "changed": {
@@ -1757,7 +1758,8 @@
    ],
    "066_b03_tracking_prerequisites.sql": [
     "pol.typed_definition_admission(p_family text)"
-   ]
+   ],
+   "067_b04_fin_ledger_core.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -2840,7 +2842,7 @@
      },
      "plan_row_rewrite": "55000:activation plan changes only by its state progression",
      "ledger_or_grant_side_effects": {
-       "ledger_schemas": "",
+       "ledger_schemas": "fin",
        "ledger_rows": 0,
        "platform_billing_rows": 0,
        "authority_grants_created": 0
