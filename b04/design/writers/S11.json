@@ -1,0 +1,10 @@
+{
+ "decision": "D-30",
+ "sql": "S11.sql",
+ "commands": {
+  "PublishBudget": {"work_class": "MANDATORY", "produces": ["tre.budget_envelope"],
+   "rationale": "B04 S11 budget publication: an independently approved effect approval (056 api._enforce_native_effect), synthetic until admission"},
+  "PublishCreditPolicy": {"work_class": "MANDATORY", "produces": ["tre.credit_policy"],
+   "rationale": "B04 S11 credit policy publication: an independently approved effect approval (056 api._enforce_native_effect), synthetic until admission"}
+ }
+}

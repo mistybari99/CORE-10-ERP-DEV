@@ -158,4 +158,20 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   byte-identical (checked line by line with the number normalised). The shared-file patches are regenerated on `565850d`; the FK pins
   move by +5 (HW1) everywhere: S1 `0/684 -> 0/708` ... S12 `0/1266 -> 0/1378`. The B04 block in tests/postgres.py goes after the B03
   loop's `_cases` assertion (the first try put it inside the loop, which made the receipt's B03 key set incomplete; `validate` caught it).
-
+- **D-30 Writers on synthetic data (Owner CR-OWNER-SYNTHETIC-COMPLETE-20261211, step 2).** A B04 command whose only hold was
+  `B04_NOT_ADMITTED` (D-28), or whose route MC04 has already ruled, now gets a real writer. It runs on DEMO / synthetic data only and is
+  still not admitted. Mechanism, kept in the generator so every slice stays reproducible: an optional `b04/design/writers/<slice>.json`
+  names the built commands (work class, produced tables, rationale) and `writers/<slice>.sql` holds the hand-written writer SQL, which
+  `gen_storage.py` appends to the slice migration. For a produced table, the generator emits no `<t>_unadmitted` CHECK; instead it adds
+  the producer guard trigger `guard_b04_producer` (55000 unless `current_user = 'c10_definer'`, i.e. the SECURITY DEFINER writer), INSERT for
+  c10_definer only and one `c10_definer_insert` policy. A built command gets no stub; its K-1 row says SUPPORTED and it gets its K-5
+  `sas.action_work_class` row. Every other slice regenerates byte-identical (`"built": {}` in its spec). `tests/lib-b04-storage.mjs`
+  checks both shapes (T-01..T-05); the writers' behaviour is the slice suite's own W-cases.
+- **D-31 S11 budget and credit-policy choices.** (1) A budget is kept in its legal entity's base currency (23514
+  `currency_not_entity_base`); a budget in another currency would need an exchange-rate source, which is a B04 FX question, not this
+  writer's. (2) Both writers are MONETARY: the effect basis is an independently reviewed 041 effect-approval request whose amount, currency
+  and digest equal the writer's own server-derived values (056 `api._enforce_native_effect`; MC04 Q-E2). The digest binds the exact
+  revision (version), so one approval publishes exactly one version. (3) A budget revision is the next version of its (entity, period,
+  purpose) key; it may not go below the key's open commitments (Master "preserve commitments on revision"). (4) A party's credit policies
+  at one scope form a timeline: each version starts after the earlier ones, is never back-dated beyond the 5 s tolerance, and
+  `valid_to > valid_from`. No business value is invented: amounts, currencies (XTS / XTU) and dates in the suite are synthetic.

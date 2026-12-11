@@ -3079,6 +3079,7 @@
    "reason": "HELD: HELD_CONTRACT_NO_ROUTE: RecognizeSupplierCreditNote is a Master held contract (HELD in the Master) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row; re-entry its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
   }
  },
+ "built": {},
  "schemas_created": [
   "pur"
  ],

@@ -2990,6 +2990,7 @@
    "reason": "HELD: HELD_CONTRACT_NO_ROUTE: ExtendRecallScope is a Master held contract (HELD_NO_ROUTE_OR_GRANT_ADMISSION) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row; re-entry its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
   }
  },
+ "built": {},
  "schemas_created": [],
  "fk_count": 148
 }

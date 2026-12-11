@@ -18,7 +18,7 @@ blocker and re-entry (see each handoff's NOT_RUN and HELD lists).
 | S8 PAY tenders | 074 (provisional) | tests/b04-s8-postgres.mjs | 6 tables, 6 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | RecordCashHandover (CASH_CUSTODY_NOT_ADMITTED), RecordCashTender (POSTING_NOT_ADMITTED), RecordManualBankTender (POSTING_NOT_ADMITTED), RecordVerifiedCapture (PROVIDER_BRANCH_HELD), ResolveDiversion (CASH_CUSTODY_NOT_ADMITTED), ManageCashShift (CASH_CUSTODY_NOT_ADMITTED) | READY; handoff/S8 |
 | S9 PAY bank / settlement / refund | 075 (provisional) | tests/b04-s9-postgres.mjs | 13 tables, 8 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | AuthorizeRefund (FORWARD_LINK_HELD), ImportBankStatement (EVIDENCE_PRODUCER_HELD), MatchSettlement (TENDER_NOT_ADMITTED), RecordPayrollPayment (FORWARD_LINK_HELD), RecordVerifiedRefund (FORWARD_LINK_HELD), ReversePayrollPayment (FORWARD_LINK_HELD), SplitTender (FORWARD_LINK_HELD), MatchBankStatement (TENDER_NOT_ADMITTED) | READY; handoff/S9 |
 | S10 FIN costing | 076 (provisional) | tests/b04-s10-postgres.mjs | 7 tables, 4 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | AllocateCost (POSTING_NOT_ADMITTED), AllocateLandedCost (FORWARD_LINK_HELD), ExecutePeriodAllocationSlot (POSTING_NOT_ADMITTED), PublishPeriodAllocationSchedule (POSTING_NOT_ADMITTED) | READY; handoff/S10 |
-| S11 TRE budget / commitments | 077 (provisional) | tests/b04-s11-postgres.mjs | 15 tables, 9 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | ApproveFundingPlan (FORWARD_LINK_HELD), AssignRestrictedFund (FORWARD_LINK_HELD), CloseRestrictedFund (FORWARD_LINK_HELD), PublishCreditPolicy (B04_NOT_ADMITTED), RegisterBankInstrument (EVIDENCE_PRODUCER_HELD), ReleaseCommitment (B04_NOT_ADMITTED), ReserveHeadroom (B04_NOT_ADMITTED), PublishBudget (B04_NOT_ADMITTED), ValidateRestrictedSpend (FORWARD_LINK_HELD) | READY; handoff/S11 |
+| S11 TRE budget / commitments | 077 (provisional) | tests/b04-s11-postgres.mjs | 15 tables, 7 HELD stubs, 2 writers (D-30) | T-01..T-05 PASS, W-01..W-07 PASS, T-06 NOT_RUN (re-entry named) | ApproveFundingPlan (FORWARD_LINK_HELD), AssignRestrictedFund (FORWARD_LINK_HELD), CloseRestrictedFund (FORWARD_LINK_HELD), PublishCreditPolicy (BUILT, synthetic), RegisterBankInstrument (EVIDENCE_PRODUCER_HELD), ReleaseCommitment (B04_NOT_ADMITTED), ReserveHeadroom (B04_NOT_ADMITTED), PublishBudget (BUILT, synthetic), ValidateRestrictedSpend (FORWARD_LINK_HELD) | READY; handoff/S11 |
 | S12 FIN consolidation / assets / tax; opening posting | 078 (provisional) | tests/b04-s12-postgres.mjs | 15 tables, 6 HELD stubs | T-01..T-05 PASS, T-06 NOT_RUN (re-entry named) | DefineConsolidationPerimeter (HELD_CONTRACT), GenerateConsolidatedClose (POSTING_NOT_ADMITTED), MatchIntercompany (POSTING_NOT_ADMITTED), RecognizeAssetEffect (FORWARD_LINK_HELD), PrepareAssetEffectBasis (FORWARD_LINK_HELD), PublishAssetBookVersion (FORWARD_LINK_HELD) | READY; handoff/S12 |
 
 ## Full suite (`tests/postgres.py`)
@@ -58,6 +58,9 @@ blocker and re-entry (see each handoff's NOT_RUN and HELD lists).
   the tested shared files exactly. Full suite (SYNC3): PASS, exit 0, 16m02s; `b04_s1..s12_postgres = pass`; `validate` True;
   `function_ownership.changed` empty for 067-078; FK total 0/1378; gate unit tests OK. (The first sync run, SYNC2, exited 0 but `validate`
   failed: the B04 loop had been inserted inside the B03 loop of tests/postgres.py, before its `_cases` lines. Fixed in the S1 patch.)
+- S11 writers, part 1 (Owner CR-OWNER-SYNTHETIC-COMPLETE-20261211, D-30, D-31): PublishBudget and PublishCreditPolicy built on
+  SYNTHETIC data. Red first (W-01..W-07 FAIL: no writer), then green. Full suite (S11W): PASS, exit 0, 16m06s;
+  `b04_s1..s12_postgres = pass`; `validate` True; `function_ownership.changed` empty for 067-078; FK total 0/1378; gate unit tests OK.
 - The shared files (governance, gates, fixture, tests/postgres.py, the B02 suite) are NOT committed on this branch. They are delivered only
   as the patches under `b04/handoff/<slice>/`, so the committed branch alone does not run the B04 suites.
 
@@ -65,8 +68,9 @@ blocker and re-entry (see each handoff's NOT_RUN and HELD lists).
 
 - All slices S1-S12 are READY (READY_FOR_INTEGRATION as storage plus HELD commands): migrations 067-078 (provisional; 065-076 before the
   sync on `565850d`), 136 tables,
-  75 HELD stubs, 4 held contracts with no route (79 commands; the ruling's B04 counts). Every command is HELD with its exact reason and re-entry.
-- Last full suite with S1-S12 (SYNC3, on `565850d`): PASS, exit 0; all 12 B04 suites pass; `validate` True; `function_ownership.changed`
+  73 HELD stubs, 2 synthetic writers (S11: PublishBudget, PublishCreditPolicy; D-30), 4 held contracts with no route (79 commands; the
+  ruling's B04 counts). Every other command is HELD with its exact reason and re-entry.
+- Last full suite with S1-S12 (S11W, on `565850d` + S11 writers part 1): PASS, exit 0; all 12 B04 suites pass; `validate` True; `function_ownership.changed`
   empty for 067-078; FK total 0/1378; gate unit tests OK.
 - The handoff patch chain S1 -> S12, applied in order to the shared files of `565850d`, reproduces the tested shared files exactly.
 - Nothing is admitted. Next: the Lead's one combined final MC04 verification (B03 exit + TR-01..TR-08 + B04 admission, ruling §7).

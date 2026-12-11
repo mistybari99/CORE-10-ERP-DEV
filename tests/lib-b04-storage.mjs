@@ -14,16 +14,21 @@
 //   T-05  check preview (acceptance:false, D-14): in ONE rolled-back transaction, with ONLY the *_unadmitted CHECKs of the slice dropped and
 //         session_replication_role = replica (FK and history triggers off; every CHECK, key and NOT NULL still on), the Master sample row of
 //         every table is accepted, and each named invariant CHECK refuses its own violating row. Nothing survives; every hold is back.
+// D-30 (Owner CR-OWNER-SYNTHETIC-COMPLETE-20261211): a command listed in spec.built has a real writer. Its produced tables have no
+// <t>_unadmitted CHECK; instead the producer guard trigger guard_b04_producer refuses every insert not made by c10_definer (T-04: the table
+// owner's insert is 55000), c10_definer has INSERT only and the one c10_definer_insert policy (T-01); T-02 allows exactly the built writers;
+// T-03 checks K-1 SUPPORTED and the K-5 work class of a built command (its behaviour is the slice suite's own W-cases).
 import {readFileSync} from 'node:fs';
 import {harness,uuid,refusal,UNBOUND} from './lib-b04.mjs';
 
-export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null}={}){
+export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,worlds:worldSpec=null,beforePin=null,members=[]}={}){
   const spec=JSON.parse(readFileSync(new URL(`../b04/design/${slice}.json`,import.meta.url),'utf8'));
-  const H=await harness('b04'+slice.toLowerCase(),['clerk','other']);
+  const H=await harness('b04'+slice.toLowerCase(),['clerk','other',...members]);
+  const BUILT=spec.built??{};
   const {admin,w,S,key,as,unbound,census,delta,nw,test,setup,finish}=H;
   const empty=c=>Object.keys(c).length===0;
-  const TABLES=Object.keys(spec.tables);
-  const worlds=await setup({a:['clerk'],b:['other']});
+  const TABLES=Object.keys(spec.tables),HELD_TABLES=TABLES.filter(t=>!spec.tables[t].produced_by);
+  const worlds=await setup(worldSpec??{a:['clerk'],b:['other']},beforePin?{beforePin:o=>beforePin(H,o)}:{});
   const A=worlds.a;
   for(const c of Object.keys(spec.commands))await A.grant('clerk',c);
 
@@ -35,17 +40,23 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null}=
           EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=c.oid AND NOT g.tgisinternal AND (g.tgtype&1)=0 AND (g.tgtype&56)=56 AND g.tgfoid='iam.reject_identity_retarget'::regproc) AS append_only,
           has_table_privilege('c10_app_writer',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') OR has_table_privilege('c10_app_reader',c.oid,'SELECT') AS client,
           EXISTS(SELECT FROM aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a WHERE a.grantee=0) AS public_acl,
-          has_table_privilege('c10_definer',c.oid,'INSERT,UPDATE,DELETE') AS definer_write,
+          has_table_privilege('c10_definer',c.oid,'UPDATE,DELETE') AS definer_write,has_table_privilege('c10_definer',c.oid,'INSERT') AS definer_insert,
           (SELECT count(*)::int FROM pg_policies p WHERE p.schemaname=split_part(${t},'.',1) AND p.tablename=c.relname AND p.cmd<>'SELECT') AS write_policies,
+          (SELECT string_agg(p.policyname||':'||p.cmd,',') FROM pg_policies p WHERE p.schemaname=split_part(${t},'.',1) AND p.tablename=c.relname AND p.cmd<>'SELECT') AS write_policy_names,
+          EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgname='guard_b04_producer' AND NOT g.tgisinternal) AS producer_guard,
           (SELECT string_agg(attname,',' ORDER BY attnum) FROM pg_attribute WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped) AS cols,
           (SELECT string_agg(attname,',' ORDER BY attname) FROM pg_attribute WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped AND attnotnull) AS nn
         FROM pg_class c WHERE c.oid=to_regclass(${t})`;
       if(!x){ok(false,t+': exists');continue;}
-      ok(x.rls&&x.append_only&&!x.client&&!x.public_acl&&!x.definer_write&&x.write_policies===0,t+': FORCE RLS, append-only, no client / PUBLIC / definer write');
+      if(ts.produced_by){r.produced_by=ts.produced_by;
+        ok(x.rls&&x.append_only&&!x.client&&!x.public_acl&&!x.definer_write&&x.definer_insert&&x.write_policy_names==='c10_definer_insert:INSERT'&&x.producer_guard,
+          t+': FORCE RLS, append-only, no client / PUBLIC write; c10_definer INSERT only, behind the producer guard (D-30, '+ts.produced_by+')');}
+      else ok(x.rls&&x.append_only&&!x.client&&!x.public_acl&&!x.definer_write&&!x.definer_insert&&x.write_policies===0&&!x.producer_guard,t+': FORCE RLS, append-only, no client / PUBLIC / definer write');
       ok(x.cols===ts.columns.join(','),t+': exact Master columns');
       ok(x.nn===[...new Set([...ts.not_null,'id'])].sort().join(','),t+': exact NOT NULL set');
       const defs=Object.fromEntries((await admin`SELECT conname, pg_get_constraintdef(oid) d, convalidated v, contype FROM pg_constraint WHERE conrelid=to_regclass(${t})`).map(r=>[r.conname,r]));
-      ok(defs[n+'_unadmitted']?.d==='CHECK (false)',t+': '+n+'_unadmitted CHECK (false)');
+      if(ts.produced_by)ok(!defs[n+'_unadmitted'],t+': no '+n+'_unadmitted (produced by '+ts.produced_by+')');
+      else ok(defs[n+'_unadmitted']?.d==='CHECK (false)',t+': '+n+'_unadmitted CHECK (false)');
       const uq=Object.values(defs).filter(d=>d.contype==='u').map(d=>d.d.replace(/^UNIQUE (NULLS NOT DISTINCT )?\(|\)$/g,''));
       for(const k of ts.uniques)ok(uq.includes(k.join(', ')),t+': unique ('+k.join(', ')+')');
       for(const f of ts.fks){const d=defs[f.name];
@@ -70,10 +81,11 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null}=
     const names=TABLES.map(t=>t.split('.')[1]).join('|');
     o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?(inv|pay|pur|tre|fin)"?\\s*\\.\\s*"?('+names+')\\M'} ORDER BY 1`).map(r=>r.f);
-    ok(o.writers.length===0,'nothing writes the slice tables');
+    const allowed=Object.values(BUILT).filter(b=>b.produces.length).map(b=>'api.'+b.fn).sort();o.allowed=allowed;
+    ok(JSON.stringify(o.writers)===JSON.stringify(allowed),allowed.length?'only the built writers write the slice tables (D-30)':'nothing writes the slice tables');
     // K-3 (B02 configuration engine, 055): no slice function's text matches the B02 G-object pattern that
     // tests/b02-configuration-engine-postgres.mjs H09 scans, not even inside a HELD message (D-29).
-    const fns=Object.values(spec.commands).map(c=>c.fn);
+    const fns=[...Object.values(spec.commands),...Object.values(BUILT)].map(c=>c.fn);
     o.k3_g_refs=(await admin`SELECT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname='api' AND p.proname = ANY(${fns}) AND p.prosrc ~ ${'(pol\\.attribute_schema|pol\\.tracking_version|pol\\.configuration_assignment_event|\\msim\\.|ops\\.configuration_source_member|ops\\.configuration_consumption_receipt|api\\.define_attribute|api\\.resolve_effective_configuration|api\\.enable_tracking|api\\.create_impact_preview|api\\.publish_configuration_assignment|api\\.reset_configuration_assignment)'} ORDER BY 1`).map(r=>r.f);
     ok(o.k3_g_refs.length===0,'no slice function text matches the B02 K-3 G-object pattern (H09)');
@@ -94,6 +106,15 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null}=
       const [x]=await admin`SELECT (SELECT count(*)::int FROM pg_proc WHERE proname=${c.fn}) fns,
         (SELECT count(*)::int FROM iam.grantable_action WHERE action_key=${cmd}) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE action_key=${cmd}) k5`;
       o['no_route:'+cmd]=x;ok(x.fns===0&&x.k1===0&&x.k5===0,cmd+': held contract, no route, no K-1, no K-5 (A5)');}
+    for(const [cmd,c] of Object.entries(BUILT)){
+      const z=await nw(()=>unbound(tx=>tx`SELECT * FROM ${tx.unsafe('api.'+c.fn)}(${S('clerk')},${A.T}::uuid,${tx.json({})},${key(c.fn)})`));
+      ok(z.out===UNBOUND&&empty(z.changed),cmd+': unbound 42501');
+      const bad=await nw(()=>as('clerk',tx=>tx`SELECT * FROM ${tx.unsafe('api.'+c.fn)}(${S('clerk')},${A.T}::uuid,${tx.json('x')},${key(c.fn)})`));
+      ok(bad.out===`23514:${c.fn}_request_invalid`&&empty(bad.changed),cmd+': malformed 23514');
+      const [g]=await admin`SELECT subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action WHERE action_key=${cmd}`;
+      ok(g&&g.subject_kind===c.kind&&g.handler===c.fn&&g.handler_migration===spec.migration&&g.state==='SUPPORTED'&&!g.first_owner_default,cmd+': K-1 '+c.kind+' SUPPORTED at '+spec.migration);
+      const [k5]=await admin`SELECT work_class,handlers::text h,handler_migration m FROM sas.action_work_class WHERE action_key=${cmd}`;
+      o['built:'+cmd]={k1:g,k5};ok(k5&&k5.work_class===c.work_class&&k5.h==='{'+c.fn+'}'&&k5.m===spec.migration,cmd+': K-5 '+c.work_class+' at '+spec.migration);}
   });
 
   const row=(t,over={})=>{const id=uuid(),s={...spec.tables[t].sample,...(spec.tables[t].extra?.valid??{}),...over};
@@ -104,6 +125,8 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null}=
       const u=await refusal(()=>admin`UPDATE ${admin.unsafe(t)} SET id=id`),d=await refusal(()=>admin`DELETE FROM ${admin.unsafe(t)}`);
       const tr=await refusal(()=>admin`TRUNCATE ${admin.unsafe(t)}`);
       ok(u===`23514:${n} identity is immutable`&&d===u&&(tr===u||tr==='0A000:cannot truncate a table referenced in a foreign key constraint'),t+': update / delete / truncate refused');
+      if(spec.tables[t].produced_by){const x=await nw(()=>admin.unsafe(row(t)));
+        o[t]=x.out;ok(x.out===`55000:HELD: ${t} is produced only by its B04 ${slice} writer (D-30)`&&empty(x.changed),t+': owner insert refused by the producer guard');continue;}
       const x=await nw(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(row(t));}));
       o[t]=x.out;ok(x.out.startsWith('23514:')&&x.out.includes(n+'_unadmitted')&&empty(x.changed),t+': owner insert of a valid row refused by the physical hold');}
   });
@@ -113,7 +136,7 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null}=
     const probe=async(tx,sql)=>{await tx`SAVEPOINT p`;try{await tx.unsafe(sql);await tx`RELEASE SAVEPOINT p`;return 'OK';}
       catch(e){await tx`ROLLBACK TO SAVEPOINT p`;return e?.code?`${e.code}:${e.message}`:String(e?.message??e);}};
     try{await admin.begin(async tx=>{
-      for(const t of TABLES)await tx.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_unadmitted`);
+      for(const t of HELD_TABLES)await tx.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_unadmitted`);
       await tx`SET LOCAL session_replication_role=replica`;
       for(const t of TABLES){r[t+':sample']=await probe(tx,row(t));
         for(const [k,over] of Object.entries(spec.tables[t].extra?.bad??{}))r[t+':'+k]=await probe(tx,row(t,over));}
@@ -123,10 +146,10 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null}=
       for(const k of Object.keys(spec.tables[t].extra?.bad??{}))ok(r[t+':'+k]?.startsWith('23514:')&&r[t+':'+k].includes(`"${n}_${k}"`),t+': '+k+' refuses its violating row (got '+r[t+':'+k]+')');}
     const after=await census();o.changed=delta(before,after);ok(empty(o.changed),'nothing survives the preview');
     const [c]=await admin`SELECT count(*)::int n FROM pg_constraint WHERE conrelid = ANY(${TABLES}::regclass[]) AND conname LIKE '%\_unadmitted'`;
-    ok(c.n===TABLES.length,'every hold is back after the rollback');
+    ok(c.n===HELD_TABLES.length,'every hold is back after the rollback');
   });
 
-  if(extraTests)await extraTests(H,spec,{A,worlds});
+  if(extraTests)await extraTests(H,spec,{A,worlds,empty});
   for(const [id,why,reentry] of notRun)H.notRun(id,why,reentry);
   await finish(receiptKey);
 }
