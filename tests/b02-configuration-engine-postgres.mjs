@@ -265,9 +265,12 @@ await test('H09',async(o,ok)=>{
      WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~ '(pol\\.attribute_schema|pol\\.tracking_version|pol\\.configuration_assignment_event|\\msim\\.|ops\\.configuration_source_member|ops\\.configuration_consumption_receipt|api\\.define_attribute|api\\.resolve_effective_configuration|api\\.enable_tracking|api\\.create_impact_preview|api\\.publish_configuration_assignment|api\\.reset_configuration_assignment)'
        AND NOT ((n.nspname='api' AND p.proname IN ('define_attribute','resolve_effective_configuration','enable_tracking','create_impact_preview','publish_configuration_assignment','reset_configuration_assignment','_resolve_attribute_schema','_resolve_tracking_dimension'))
                 OR (n.nspname='pol' AND p.proname IN ('valid_attribute_definition','guard_configuration_insert'))
-                -- B03 held work HW2 (066 provisional, TR-01, MC04 tracking ruling 2026-12-08 s7.2): the EnableTracking source pins name the G table
-                -- pol.tracking_version only as source data (G03_39 /exact_projection/binding); immutable, invoker, definer-only, no write (b03-hw2 HW2-05)
-                OR (n.nspname='pol' AND p.proname='tracking_model_source')) ORDER BY 1`).map(r=>r.f);
+                -- B03 held work HW2 (066, TR-01, MC04 tracking ruling 2026-12-08 s7.2): the EnableTracking source pins name the G table
+                -- pol.tracking_version as source data (G03_39 /exact_projection/binding) and as the T/317 source label; immutable, invoker, definer-only,
+                -- no write (b03-hw2 HW2-05). Exactly this signature and this body (md5 of prosrc pinned; review round 1 S1): an overload or a
+                -- rewritten body is reported again.
+                OR (p.oid=to_regprocedure('pol.tracking_model_source()') AND NOT p.prosecdef AND p.provolatile='i'
+                    AND md5(p.prosrc)='1209f09d4c872fd5196071c894cf7881')) ORDER BY 1`).map(r=>r.f);
   ok(o.k3_foreign_refs.length===0,'no earlier function refers to a G object');
   ok(d.length>0&&r.length>0,'functions exist');
 });
