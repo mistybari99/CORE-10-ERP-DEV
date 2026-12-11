@@ -28,7 +28,7 @@ class B04SlicesReceiptGate(unittest.TestCase):
 
     def test_b04_valid_fixture_passes(self): self.assertTrue(self.gates.validate(self.valid))
     def test_b04_gate_registered(self): self.assertIn('b04_slices_postgres', self.gates.SPEC)
-    def test_b04_suites_pinned(self): self.assertEqual(self.gates.B04_SUITES, ('s1',))
+    def test_b04_suites_pinned(self): self.assertEqual(self.gates.B04_SUITES, ('s1', 's2'))
     def test_b04_gate_absent(self): self.rejects(lambda r: r.pop('b04_slices_postgres'))
     def test_b04_suite_not_pass(self): self.rejects(lambda r: r['b04_slices_postgres'].__setitem__('b04_s1_postgres', 'fail'))
     def test_b04_missing_key(self): self.rejects(lambda r: r['b04_slices_postgres'].pop('b04_s1_cases'))
@@ -48,6 +48,7 @@ class B04SlicesReceiptGate(unittest.TestCase):
     def test_b04_k3_owner(self):
         gov = json.loads((ROOT / 'governance/B02.json').read_text())
         self.assertEqual(gov['thread_contracts']['K-3']['migrations'].get('067'), 'B04-S1')
+        self.assertEqual(gov['thread_contracts']['K-3']['migrations'].get('068'), 'B04-S2')
 
 
 

@@ -43,7 +43,7 @@ B04_BLOCK_START = '        # B04 slices ('
 B04_BLOCK_END = '        # EG-05 ('
 # sha256 of the B04 slice loop of tests/postgres.py, from its start marker up to (not including) its end marker. Every B04 slice change
 # that edits the loop updates this pin in the same commit, so any edit inside the block is explicit and reviewed (review of 067, SHOULD-1).
-B04_BLOCK_SHA256 = '038081756ac5857c3fdd127691825daa948387f869175e686c824b2c4a475858'
+B04_BLOCK_SHA256 = '0907852a1dfd7e0f69a8bf1022a7494f6c3808a18bdab2c66489146807640485'
 # Pinned edits of tests/postgres.py outside the B04 loop made after the recorded B03 run: (text at HEAD, text in the run, exact count).
 # b03_harness_view turns each back before comparing, so the run's bytes plus exactly these edits are what HEAD may hold.
 POST_B03_HARNESS_EDITS = (
