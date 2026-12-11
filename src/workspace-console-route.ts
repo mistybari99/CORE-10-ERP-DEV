@@ -8,7 +8,7 @@
 import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
-type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|readonly string[];
+type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|readonly string[];
 export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly fields:Readonly<Record<string,Rule>>}
 const R=(fields:Record<string,Rule>={},action?:string):OpSpec=>({kind:'read',outcome:'SUPPORTED',fields,...(action?{action}:{})});
 const C=(action:string,fields:Record<string,Rule>):OpSpec=>({kind:'command',outcome:'SUPPORTED',action,fields});
@@ -50,27 +50,38 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   preview_activation:C('PreviewActivation',{activation_plan_id:'uuid'}),
   // 043 kept hold B-15: no evidence receipt can PASS, so ActivateProfile cannot complete; the key is the console's name for that hold.
   activate_profile:H('ActivateProfile','PROFILE_ACTIVATION_PROOF_HELD'),
-  // ---- B03 master data, paper capture, duplicates, opening import (slices B03-A, B03-B; reads UI-02)
+  // ---- B03 master data (slice B03-A; reads UI-04). The adapter adds only the writers' sole admitted options: an ORGANIZATION party with
+  // one role at the workspace root, a barcode at the workspace root on the plain (unselected-scheme) branch.
   parties:R(),
   register_party:C('RegisterParty',{party_name:'text',role_key:'key',valid_to:'instant?'}),
   register_party_person:H('RegisterParty','PARTY_KIND_HELD'),
+  register_party_alias:H('RegisterParty','PARTY_ALIAS_HELD'),
   register_party_contact:H('RegisterPartyContact','CONTACT_CONSENT_HELD'),
   publish_master_attribute:H('PublishMasterAttribute','ATTRIBUTE_PUBLICATION_HELD'),
   items:R(),
   register_item:C('RegisterItem',{item_name:'text',item_kind:'key',base_uom_id:'uuid'}),
   register_item_variant:H('RegisterItem','VARIANT_BRANCH_HELD'),
+  register_item_alias:H('RegisterItem','ITEM_ALIAS_HELD'),
   retire_master_identity:H('RetireMasterIdentity','RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED'),
   units:R(),
   publish_conversion:C('PublishConversion',{from_uom_id:'uuid',to_uom_id:'uuid',numerator:'decimal',denominator:'decimal',rounding:'key',effective_from:'instant',item_id:'uuid?'}),
+  // Units have no workspace writer: 061 publishes them only in a synthetic database (private genesis); the screen says so.
+  publish_unit:H('PublishUnit','UNIT_REGISTRY_NOT_ADMITTED'),
   barcodes:R(),
-  register_barcode:C('RegisterBarcode',{item_id:'uuid',code:'text'}),
+  register_barcode:C('RegisterBarcode',{item_id:'uuid',code:'key',scheme:'key'}),
   register_barcode_variant:H('RegisterBarcode','BARCODE_VARIANT_BRANCH_HELD'),
+  register_barcode_scheme:H('RegisterBarcode','BARCODE_SCHEME_BRANCH_HELD'),
+  register_barcode_pack:H('RegisterBarcode','BARCODE_PACK_BRANCH_HELD'),
+  // ---- B03 paper forms and capture, duplicate review, opening import (slice B03-B; reads UI-05). Capture sends no evidence ids (non-empty
+  // evidence is HELD by the writer); a duplicate is resolved as the same event only (DISTINCT needs proof the writer cannot take yet).
   forms:R(),
-  capture_occurrence:C('CaptureOccurrence',{form_version_id:'uuid',origin_id:'key',occurred_at:'instant',values:'values'}),
-  publish_form_version:H('PublishFormVersion','FORM_SELECTED_BRANCH_HELD'),
+  capture_occurrence:C('CaptureOccurrence',{form_version_id:'uuid',form_hash:'hash',origin_id:'key',occurred_at:'instant',values:'values'}),
+  publish_form_version:H('PublishFormVersion','FORM_PRINT_MAPPING_HELD'),
   capture_with_evidence:H('CaptureOccurrence','CAPTURE_EVIDENCE_PAIR_NOT_ADMITTED'),
+  offline_replay:H('ReplayEnvelope','OFFLINE_ACTIONS_OFF'),
   duplicates:R(),
-  resolve_duplicate:C('ResolveDuplicate',{dedup_case_id:'uuid',decision:['SAME_OCCURRENCE','DISTINCT_OCCURRENCE','UNRESOLVED'],reason:'text'}),
+  resolve_duplicate:C('ResolveDuplicate',{dedup_case_id:'uuid',decision:['SAME_OCCURRENCE'],reason:'text'}),
+  resolve_duplicate_distinct:H('ResolveDuplicate','DEDUP_DECISION_NOT_PROVEN'),
   openings:R(),
   stage_opening:H('StageOpening','OPENING_EVIDENCE_PAIR_NOT_ADMITTED'),
   approve_opening:H('ApproveOpening','OPENING_POSTING_HELD'),
@@ -103,6 +114,7 @@ const value=(v:unknown)=>{
     case 'INTEGER':return Number.isSafeInteger(x);
     case 'BOOLEAN':return typeof x==='boolean';
     case 'DATE':return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
+    case 'DATETIME':return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(x)&&!Number.isNaN(Date.parse(x));
     default:return false; // REFERENCE and unknown kinds: the writer holds REFERENCE; the console does not offer it
   }
 };
@@ -112,6 +124,7 @@ function check(rule:Rule,v:unknown):boolean{
   if(optional&&v===undefined)return true;
   switch((rule as string).replace('?','')){
     case 'uuid':return isUuid(v);
+    case 'hash':return typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
     case 'key':return typeof v==='string'&&KEY.test(v);
     case 'text':return text(v);
     case 'instant':return typeof v==='string'&&INSTANT.test(v)&&!Number.isNaN(Date.parse(v));

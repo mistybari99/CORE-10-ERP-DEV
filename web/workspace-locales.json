@@ -2423,6 +2423,608 @@
    "EN": "Location",
    "BN": "লোকেশন",
    "ENG_BNG": "Location"
+  },
+  "ws.screen.parties": {
+   "type": "label",
+   "terms": [],
+   "EN": "Parties and roles",
+   "BN": "পার্টি ও রোল",
+   "ENG_BNG": "Parties & Roles"
+  },
+  "ws.intro.parties": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Businesses and organisations you deal with, and the role each has here (for example supplier or customer). People, other names and contact details are not open yet.",
+   "BN": "যেসব প্রতিষ্ঠানের সাথে আপনি কাজ করেন, আর এখানে প্রত্যেকের রোল (যেমন সাপ্লায়ার বা কাস্টমার)। ব্যক্তি, অন্য নাম আর যোগাযোগের তথ্য এখনো খোলা হয়নি।",
+   "ENG_BNG": "যেসব Organisation-এর সাথে আপনি কাজ করেন, আর এখানে প্রত্যেকের Role (যেমন Supplier বা Customer)। ব্যক্তি, অন্য নাম আর Contact তথ্য এখনো খোলা হয়নি।"
+  },
+  "ws.screen.items": {
+   "type": "label",
+   "terms": [],
+   "EN": "Items and variants",
+   "BN": "আইটেম ও ভ্যারিয়েন্ট",
+   "ENG_BNG": "Items & Variants"
+  },
+  "ws.intro.items": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "The things you buy, sell or keep, each with the unit it is counted in. Lot or expiry tracking is not chosen yet, so it shows as unknown. Variants are not open yet.",
+   "BN": "যা আপনি কেনেন, বেচেন বা রাখেন, প্রতিটি কোন একক দিয়ে গোনা হয় তা সহ। লট বা মেয়াদ ট্র্যাকিং এখনো ঠিক করা হয়নি, তাই অজানা দেখায়। ভ্যারিয়েন্ট এখনো খোলা হয়নি।",
+   "ENG_BNG": "যা আপনি কেনেন, বেচেন বা রাখেন, প্রতিটি কোন Unit দিয়ে গোনা হয় তা সহ। Lot বা Expiry Tracking এখনো ঠিক করা হয়নি, তাই Unknown দেখায়। Variant এখনো খোলা হয়নি।"
+  },
+  "ws.screen.units": {
+   "type": "label",
+   "terms": [],
+   "EN": "Units and conversions",
+   "BN": "একক ও রূপান্তর",
+   "ENG_BNG": "Units & Conversions"
+  },
+  "ws.intro.units": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "The units this workspace counts in, and how one unit turns into another (for example 1 box = 12 pieces). A conversion starts at a set time and cannot be changed back.",
+   "BN": "এই ওয়ার্কস্পেস যে একক দিয়ে গোনে, আর এক একক কীভাবে আরেক এককে বদলায় (যেমন ১ বক্স = ১২ পিস)। একটি রূপান্তর একটি নির্দিষ্ট সময় থেকে শুরু হয়, পরে আর আগের মতো ফেরানো যায় না।",
+   "ENG_BNG": "এই Workspace যে Unit দিয়ে গোনে, আর এক Unit কীভাবে আরেক Unit-এ বদলায় (যেমন ১ Box = ১২ Piece)। একটি Conversion একটি নির্দিষ্ট সময় থেকে শুরু হয়, পরে আর আগের মতো ফেরানো যায় না।"
+  },
+  "ws.screen.barcodes": {
+   "type": "label",
+   "terms": [],
+   "EN": "Barcodes",
+   "BN": "বারকোড",
+   "ENG_BNG": "Barcodes"
+  },
+  "ws.intro.barcodes": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Barcodes that point to an item in this workspace. One code can belong to only one item here.",
+   "BN": "যে বারকোড এই ওয়ার্কস্পেসের একটি আইটেম দেখায়। এখানে একটি কোড শুধু একটি আইটেমের হতে পারে।",
+   "ENG_BNG": "যে Barcode এই Workspace-এর একটি Item দেখায়। এখানে একটি Code শুধু একটি Item-এর হতে পারে।"
+  },
+  "ws.unitList": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Units in this workspace",
+   "BN": "এই ওয়ার্কস্পেসের একক",
+   "ENG_BNG": "এই Workspace-এর Unit"
+  },
+  "ws.op.register_party": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add an organisation",
+   "BN": "প্রতিষ্ঠান যোগ করুন",
+   "ENG_BNG": "Add Organisation"
+  },
+  "ws.op.register_party_person": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a person",
+   "BN": "ব্যক্তি যোগ করুন",
+   "ENG_BNG": "Add Person"
+  },
+  "ws.op.register_party_alias": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add another name",
+   "BN": "অন্য নাম যোগ করুন",
+   "ENG_BNG": "Add Other Name"
+  },
+  "ws.op.register_party_contact": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add contact details",
+   "BN": "যোগাযোগের তথ্য যোগ করুন",
+   "ENG_BNG": "Add Contact"
+  },
+  "ws.op.publish_master_attribute": {
+   "type": "label",
+   "terms": [],
+   "EN": "Fill an extra field",
+   "BN": "বাড়তি ঘর পূরণ করুন",
+   "ENG_BNG": "Fill Extra Field"
+  },
+  "ws.op.register_item": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add an item",
+   "BN": "আইটেম যোগ করুন",
+   "ENG_BNG": "Add Item"
+  },
+  "ws.op.register_item_variant": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a variant (size, colour)",
+   "BN": "ভ্যারিয়েন্ট যোগ করুন (সাইজ, রং)",
+   "ENG_BNG": "Add Variant (Size, Colour)"
+  },
+  "ws.op.register_item_alias": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add another item name",
+   "BN": "আইটেমের অন্য নাম যোগ করুন",
+   "ENG_BNG": "Add Other Item Name"
+  },
+  "ws.op.retire_master_identity": {
+   "type": "label",
+   "terms": [],
+   "EN": "Retire a record",
+   "BN": "রেকর্ড বন্ধ করুন",
+   "ENG_BNG": "Retire Record"
+  },
+  "ws.op.publish_conversion": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a conversion",
+   "BN": "রূপান্তর যোগ করুন",
+   "ENG_BNG": "Add Conversion"
+  },
+  "ws.op.publish_unit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a unit",
+   "BN": "একক যোগ করুন",
+   "ENG_BNG": "Add Unit"
+  },
+  "ws.op.register_barcode": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a barcode",
+   "BN": "বারকোড যোগ করুন",
+   "ENG_BNG": "Add Barcode"
+  },
+  "ws.op.register_barcode_scheme": {
+   "type": "label",
+   "terms": [],
+   "EN": "Barcode from a registered standard",
+   "BN": "রেজিস্টার করা মানের বারকোড",
+   "ENG_BNG": "Registered Standard Barcode"
+  },
+  "ws.op.register_barcode_pack": {
+   "type": "label",
+   "terms": [],
+   "EN": "Barcode for a pack",
+   "BN": "প্যাকের বারকোড",
+   "ENG_BNG": "Pack Barcode"
+  },
+  "ws.op.register_barcode_variant": {
+   "type": "label",
+   "terms": [],
+   "EN": "Barcode for a variant",
+   "BN": "ভ্যারিয়েন্টের বারকোড",
+   "ENG_BNG": "Variant Barcode"
+  },
+  "ws.hold.PARTY_KIND_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Only organisations can be added now. People need a consent rule that is not decided yet.",
+   "BN": "এখন শুধু প্রতিষ্ঠান যোগ করা যায়। ব্যক্তির জন্য সম্মতির নিয়ম লাগে, যা এখনো ঠিক হয়নি।",
+   "ENG_BNG": "এখন শুধু Organisation যোগ করা যায়। ব্যক্তির জন্য Consent-এর নিয়ম লাগে, যা এখনো ঠিক হয়নি।"
+  },
+  "ws.hold.PARTY_ALIAS_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Other names need the name-matching record, which is not open yet.",
+   "BN": "অন্য নামের জন্য নাম মেলানোর রেকর্ড লাগে, যা এখনো খোলা হয়নি।",
+   "ENG_BNG": "অন্য নামের জন্য নাম মেলানোর Record লাগে, যা এখনো খোলা হয়নি।"
+  },
+  "ws.hold.CONTACT_CONSENT_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Contact details need the person's recorded consent, and consent records come in a later package.",
+   "BN": "যোগাযোগের তথ্যের জন্য ব্যক্তির রেকর্ড করা সম্মতি লাগে, আর সম্মতির রেকর্ড পরের প্যাকেজে আসবে।",
+   "ENG_BNG": "Contact তথ্যের জন্য ব্যক্তির Record করা Consent লাগে, আর Consent Record পরের Package-এ আসবে।"
+  },
+  "ws.hold.ATTRIBUTE_PUBLICATION_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Filling an extra field needs a reviewed request, which is not open yet.",
+   "BN": "বাড়তি ঘর পূরণের জন্য রিভিউ করা অনুরোধ লাগে, যা এখনো খোলা হয়নি।",
+   "ENG_BNG": "বাড়তি Field পূরণের জন্য Review করা Request লাগে, যা এখনো খোলা হয়নি।"
+  },
+  "ws.hold.VARIANT_BRANCH_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Variants (size, colour, pack) are not designed yet.",
+   "BN": "ভ্যারিয়েন্ট (সাইজ, রং, প্যাক) এখনো ডিজাইন করা হয়নি।",
+   "ENG_BNG": "Variant (Size, Colour, Pack) এখনো Design করা হয়নি।"
+  },
+  "ws.hold.ITEM_ALIAS_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Other item names need the name-matching record, which is not open yet.",
+   "BN": "আইটেমের অন্য নামের জন্য নাম মেলানোর রেকর্ড লাগে, যা এখনো খোলা হয়নি।",
+   "ENG_BNG": "Item-এর অন্য নামের জন্য নাম মেলানোর Record লাগে, যা এখনো খোলা হয়নি।"
+  },
+  "ws.hold.RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Retiring a record needs a proof document type that is not admitted yet.",
+   "BN": "রেকর্ড বন্ধ করতে একধরনের প্রমাণ কাগজ লাগে, যা এখনো চালু হয়নি।",
+   "ENG_BNG": "Record বন্ধ করতে একধরনের Proof Document লাগে, যা এখনো চালু হয়নি।"
+  },
+  "ws.hold.UNIT_REGISTRY_NOT_ADMITTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Units come from a shared unit list that is not open yet. This demo has test units only.",
+   "BN": "একক আসে একটি সাধারণ এককের তালিকা থেকে, যা এখনো খোলা হয়নি। এই ডেমোতে শুধু টেস্ট একক আছে।",
+   "ENG_BNG": "Unit আসে একটি Shared Unit List থেকে, যা এখনো খোলা হয়নি। এই Demo-তে শুধু Test Unit আছে।"
+  },
+  "ws.hold.BARCODE_SCHEME_BRANCH_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Checking a barcode against a registered standard is not chosen yet. Plain barcodes work.",
+   "BN": "রেজিস্টার করা মানের সাথে বারকোড মেলানো এখনো ঠিক হয়নি। সাধারণ বারকোড চলে।",
+   "ENG_BNG": "Registered Standard-এর সাথে Barcode মেলানো এখনো ঠিক হয়নি। সাধারণ Barcode চলে।"
+  },
+  "ws.hold.BARCODE_PACK_BRANCH_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Pack barcodes need pack units, which are not designed yet.",
+   "BN": "প্যাকের বারকোডের জন্য প্যাক একক লাগে, যা এখনো ডিজাইন করা হয়নি।",
+   "ENG_BNG": "Pack Barcode-এর জন্য Pack Unit লাগে, যা এখনো Design করা হয়নি।"
+  },
+  "ws.hold.BARCODE_VARIANT_BRANCH_HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "Variant barcodes wait for variants, which are not designed yet.",
+   "BN": "ভ্যারিয়েন্টের বারকোড ভ্যারিয়েন্টের অপেক্ষায়, যা এখনো ডিজাইন করা হয়নি।",
+   "ENG_BNG": "Variant Barcode Variant-এর অপেক্ষায়, যা এখনো Design করা হয়নি।"
+  },
+  "ws.field.party_name": {
+   "type": "label",
+   "terms": [],
+   "EN": "Name",
+   "BN": "নাম",
+   "ENG_BNG": "Name"
+  },
+  "ws.field.role_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Role here",
+   "BN": "এখানে রোল",
+   "ENG_BNG": "Role"
+  },
+  "ws.hint.role_key": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Small letters and _, e.g. supplier or customer.",
+   "BN": "ছোট হাতের ইংরেজি অক্ষর ও _, যেমন supplier বা customer।",
+   "ENG_BNG": "ছোট হাতের অক্ষর ও _, যেমন supplier বা customer।"
+  },
+  "ws.field.party_code": {
+   "type": "label",
+   "terms": [],
+   "EN": "Party code",
+   "BN": "পার্টি কোড",
+   "ENG_BNG": "Party Code"
+  },
+  "ws.field.party_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Kind",
+   "BN": "ধরন",
+   "ENG_BNG": "Kind"
+  },
+  "ws.field.roles": {
+   "type": "label",
+   "terms": [],
+   "EN": "Roles now",
+   "BN": "এখনকার রোল",
+   "ENG_BNG": "Current Roles"
+  },
+  "ws.field.roles_later": {
+   "type": "label",
+   "terms": [],
+   "EN": "Roles starting later",
+   "BN": "পরে শুরু হবে এমন রোল",
+   "ENG_BNG": "Later Roles"
+  },
+  "ws.field.roles_ended": {
+   "type": "label",
+   "terms": [],
+   "EN": "Roles ended",
+   "BN": "শেষ হওয়া রোল",
+   "ENG_BNG": "Ended Roles"
+  },
+  "ws.field.role_until": {
+   "type": "label",
+   "terms": [],
+   "EN": "A role ends",
+   "BN": "একটি রোল শেষ হবে",
+   "ENG_BNG": "Role Ends"
+  },
+  "ws.field.party_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Party",
+   "BN": "পার্টি",
+   "ENG_BNG": "Party"
+  },
+  "ws.field.role_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Roles",
+   "BN": "রোল",
+   "ENG_BNG": "Roles"
+  },
+  "ws.field.code": {
+   "type": "label",
+   "terms": [],
+   "EN": "Code",
+   "BN": "কোড",
+   "ENG_BNG": "Code"
+  },
+  "ws.hint.code": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Letters, digits and - _ . : / only.",
+   "BN": "শুধু অক্ষর, সংখ্যা আর - _ . : /।",
+   "ENG_BNG": "শুধু Letter, Digit আর - _ . : /।"
+  },
+  "ws.field.item_name": {
+   "type": "label",
+   "terms": [],
+   "EN": "Item name",
+   "BN": "আইটেমের নাম",
+   "ENG_BNG": "Item Name"
+  },
+  "ws.field.item_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Item kind",
+   "BN": "আইটেমের ধরন",
+   "ENG_BNG": "Item Kind"
+  },
+  "ws.hint.item_kind": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Capital letters and _, e.g. GOODS or SERVICE.",
+   "BN": "বড় হাতের ইংরেজি অক্ষর ও _, যেমন GOODS বা SERVICE।",
+   "ENG_BNG": "বড় হাতের অক্ষর ও _, যেমন GOODS বা SERVICE।"
+  },
+  "ws.field.base_uom_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Counted in (unit)",
+   "BN": "যে এককে গোনা হয়",
+   "ENG_BNG": "Base Unit"
+  },
+  "ws.field.base_unit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Counted in",
+   "BN": "যে এককে গোনা হয়",
+   "ENG_BNG": "Base Unit"
+  },
+  "ws.field.item_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Item",
+   "BN": "আইটেম",
+   "ENG_BNG": "Item"
+  },
+  "ws.field.item_label": {
+   "type": "label",
+   "terms": [],
+   "EN": "Item",
+   "BN": "আইটেম",
+   "ENG_BNG": "Item"
+  },
+  "ws.field.variant_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Variant",
+   "BN": "ভ্যারিয়েন্ট",
+   "ENG_BNG": "Variant"
+  },
+  "ws.field.tracking_state": {
+   "type": "label",
+   "terms": [],
+   "EN": "Lot / expiry tracking",
+   "BN": "লট / মেয়াদ ট্র্যাকিং",
+   "ENG_BNG": "Lot / Expiry Tracking"
+  },
+  "ws.field.unit_precision": {
+   "type": "label",
+   "terms": [],
+   "EN": "Decimal places",
+   "BN": "দশমিকের ঘর",
+   "ENG_BNG": "Decimal Places"
+  },
+  "ws.field.dimension": {
+   "type": "label",
+   "terms": [],
+   "EN": "Measures",
+   "BN": "যা মাপে",
+   "ENG_BNG": "Dimension"
+  },
+  "ws.field.from_uom_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "From unit",
+   "BN": "যে একক থেকে",
+   "ENG_BNG": "From Unit"
+  },
+  "ws.field.to_uom_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "To unit",
+   "BN": "যে এককে",
+   "ENG_BNG": "To Unit"
+  },
+  "ws.field.numerator": {
+   "type": "label",
+   "terms": [],
+   "EN": "Multiply by",
+   "BN": "যত দিয়ে গুণ",
+   "ENG_BNG": "Multiply By"
+  },
+  "ws.hint.numerator": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "For 1 box = 12 pieces: multiply by 12, divide by 1.",
+   "BN": "১ বক্স = ১২ পিস হলে: ১২ দিয়ে গুণ, ১ দিয়ে ভাগ।",
+   "ENG_BNG": "১ Box = ১২ Piece হলে: ১২ দিয়ে গুণ, ১ দিয়ে ভাগ।"
+  },
+  "ws.field.denominator": {
+   "type": "label",
+   "terms": [],
+   "EN": "Divide by",
+   "BN": "যত দিয়ে ভাগ",
+   "ENG_BNG": "Divide By"
+  },
+  "ws.field.rounding": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rounding rule",
+   "BN": "রাউন্ডিংয়ের নিয়ম",
+   "ENG_BNG": "Rounding Rule"
+  },
+  "ws.hint.rounding": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Capital letters and _, e.g. HALF_EVEN.",
+   "BN": "বড় হাতের ইংরেজি অক্ষর ও _, যেমন HALF_EVEN।",
+   "ENG_BNG": "বড় হাতের অক্ষর ও _, যেমন HALF_EVEN।"
+  },
+  "ws.field.conversion_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Conversion",
+   "BN": "রূপান্তর",
+   "ENG_BNG": "Conversion"
+  },
+  "ws.field.scheme": {
+   "type": "label",
+   "terms": [],
+   "EN": "Barcode type",
+   "BN": "বারকোডের ধরন",
+   "ENG_BNG": "Barcode Type"
+  },
+  "ws.hint.scheme": {
+   "type": "guidance",
+   "terms": [],
+   "EN": "Capital letters, digits and _, e.g. EAN13.",
+   "BN": "বড় হাতের ইংরেজি অক্ষর, সংখ্যা ও _, যেমন EAN13।",
+   "ENG_BNG": "বড় হাতের অক্ষর, সংখ্যা ও _, যেমন EAN13।"
+  },
+  "ws.field.barcode_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Barcode",
+   "BN": "বারকোড",
+   "ENG_BNG": "Barcode"
+  },
+  "ws.value.ORGANIZATION": {
+   "type": "label",
+   "terms": [],
+   "EN": "Organisation",
+   "BN": "প্রতিষ্ঠান",
+   "ENG_BNG": "Organisation"
+  },
+  "ws.value.MASS": {
+   "type": "label",
+   "terms": [],
+   "EN": "Weight",
+   "BN": "ওজন",
+   "ENG_BNG": "Weight"
+  },
+  "ws.value.COUNT": {
+   "type": "label",
+   "terms": [],
+   "EN": "Count",
+   "BN": "সংখ্যা",
+   "ENG_BNG": "Count"
+  },
+  "ws.value.VOLUME": {
+   "type": "label",
+   "terms": [],
+   "EN": "Volume",
+   "BN": "আয়তন",
+   "ENG_BNG": "Volume"
+  },
+  "ws.value.LENGTH": {
+   "type": "label",
+   "terms": [],
+   "EN": "Length",
+   "BN": "দৈর্ঘ্য",
+   "ENG_BNG": "Length"
+  },
+  "ws.reason.party_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The name or role is not in the right form. A role uses small letters and _ only.",
+   "BN": "নাম বা রোল ঠিক রূপে নেই। রোলয় শুধু ছোট হাতের অক্ষর আর _ চলে।",
+   "ENG_BNG": "নাম বা Role ঠিক রূপে নেই। Role-এ শুধু ছোট হাতের অক্ষর আর _ চলে।"
+  },
+  "ws.reason.item_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The item details are not in the right form. The kind uses capital letters and _ only.",
+   "BN": "আইটেমের তথ্য ঠিক রূপে নেই। ধরনে শুধু বড় হাতের অক্ষর আর _ চলে।",
+   "ENG_BNG": "Item-এর তথ্য ঠিক রূপে নেই। Kind-এ শুধু বড় হাতের অক্ষর আর _ চলে।"
+  },
+  "ws.reason.unit_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "That unit does not exist in this workspace.",
+   "BN": "এই একক এই ওয়ার্কস্পেসে নেই।",
+   "ENG_BNG": "এই Unit এই Workspace-এ নেই।"
+  },
+  "ws.reason.item_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "That item does not exist in this workspace.",
+   "BN": "এই আইটেম এই ওয়ার্কস্পেসে নেই।",
+   "ENG_BNG": "এই Item এই Workspace-এ নেই।"
+  },
+  "ws.reason.conversion_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The conversion is not in the right form: two different units, numbers above zero (up to 12 decimals) and a start time.",
+   "BN": "রূপান্তর ঠিক রূপে নেই: দুটি আলাদা একক, শূন্যের বেশি সংখ্যা (১২ দশমিক পর্যন্ত) আর একটি শুরুর সময় লাগে।",
+   "ENG_BNG": "Conversion ঠিক রূপে নেই: দুটি আলাদা Unit, শূন্যের বেশি সংখ্যা (১২ দশমিক পর্যন্ত) আর একটি শুরুর সময় লাগে।"
+  },
+  "ws.reason.conversion_exists": {
+   "type": "message",
+   "terms": [],
+   "EN": "A conversion for these units already starts at that time.",
+   "BN": "এই এককগুলোর একটি রূপান্তর ওই সময়েই শুরু হচ্ছে।",
+   "ENG_BNG": "এই Unit-গুলোর একটি Conversion ওই সময়েই শুরু হচ্ছে।"
+  },
+  "ws.reason.conversion_not_later": {
+   "type": "message",
+   "terms": [],
+   "EN": "A new conversion must start later than the latest one for these units, and at most a year ahead.",
+   "BN": "নতুন রূপান্তর এই এককগুলোর সর্বশেষটির পরে শুরু হতে হবে, আর বড়জোর এক বছর পরে।",
+   "ENG_BNG": "নতুন Conversion এই Unit-গুলোর সর্বশেষটির পরে শুরু হতে হবে, আর বড়জোর এক বছর পরে।"
+  },
+  "ws.reason.conversion_inverse_exists": {
+   "type": "message",
+   "terms": [],
+   "EN": "The opposite conversion for these units already exists.",
+   "BN": "এই এককগুলোর উল্টো রূপান্তর আগেই আছে।",
+   "ENG_BNG": "এই Unit-গুলোর উল্টো Conversion আগেই আছে।"
+  },
+  "ws.reason.conversion_dimension_mismatch": {
+   "type": "message",
+   "terms": [],
+   "EN": "These units measure different things. Across weight and count, choose the item it applies to.",
+   "BN": "এই একক দুটি আলাদা জিনিস মাপে। ওজন আর সংখ্যার মধ্যে হলে কোন আইটেমের জন্য তা বেছে নিন।",
+   "ENG_BNG": "এই Unit দুটি আলাদা জিনিস মাপে। ওজন আর সংখ্যার মধ্যে হলে কোন Item-এর জন্য তা বেছে নিন।"
+  },
+  "ws.reason.barcode_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The barcode details are not in the right form. The type uses capital letters, digits and _.",
+   "BN": "বারকোডের তথ্য ঠিক রূপে নেই। ধরনে বড় হাতের অক্ষর, সংখ্যা আর _ চলে।",
+   "ENG_BNG": "Barcode-এর তথ্য ঠিক রূপে নেই। Type-এ বড় হাতের অক্ষর, সংখ্যা আর _ চলে।"
+  },
+  "ws.reason.barcode_collision": {
+   "type": "message",
+   "terms": [],
+   "EN": "This barcode already belongs to another item here.",
+   "BN": "এই বারকোড এখানে আরেকটি আইটেমের।",
+   "ENG_BNG": "এই Barcode এখানে আরেকটি Item-এর।"
   }
  }
 }

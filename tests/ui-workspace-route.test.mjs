@@ -126,3 +126,26 @@ test('UI-R08 B02-C: DefineAttribute takes only offered kinds and types, allowed 
   assert.equal((await post(route,'preview_activation',{tenant_id:T,scope_id:S,input:{activation_plan_id:U},idempotency_key:'ui-pv-1'})).status,200);
   assert.deepEqual(calls.at(-1).slice(0,2),['command','preview_activation']);
 });
+test('UI-R09 B03-A: master-data commands forward only their typed fields; malformed input never reaches the database; held branches never do',async()=>{
+  const {deps,calls}=fakes();const route=createWorkspaceConsoleRoute(deps);
+  const good={register_party:{party_name:'Synthetic Wholesaler',role_key:'supplier'},register_item:{item_name:'Synthetic Rice',item_kind:'GOODS',base_uom_id:U},
+    publish_conversion:{from_uom_id:U,to_uom_id:'22222222-2222-4222-8222-222222222222',numerator:'12',denominator:'1',rounding:'HALF_EVEN',effective_from:'2026-12-11T00:00:00Z'},
+    register_barcode:{item_id:U,code:'2000000000017',scheme:'EAN13'}};
+  for(const [op,input] of Object.entries(good)){
+    assert.equal((await post(route,op,{tenant_id:T,scope_id:S,input,idempotency_key:'ui-'+op}).then(r=>r.status)),200,op);
+    assert.deepEqual(calls.at(-1).slice(0,2),['command',op]);assert.deepEqual(calls.at(-1)[5],input);
+  }
+  const n=calls.length;
+  for(const [op,bad] of [['register_party',{party_kind:'PERSON'}],['register_party',{roles:[]}],['register_party',{party_name:' x'}],['register_item',{variant_attributes:{}}],
+    ['register_item',{base_uom_id:'kg'}],['publish_conversion',{numerator:1.5}],['publish_conversion',{numerator:'1e3'}],['register_barcode',{code:'has space'}],
+    ['register_barcode',{variant_id:U}],['register_barcode',{scheme_definition_id:U}]]){
+    assert.equal((await post(route,op,{tenant_id:T,scope_id:S,input:{...good[op],...bad},idempotency_key:'ui-bad'})).status,400,op+JSON.stringify(bad));
+  }
+  for(const [op,reason] of [['register_party_person','PARTY_KIND_HELD'],['register_party_alias','PARTY_ALIAS_HELD'],['register_party_contact','CONTACT_CONSENT_HELD'],
+    ['publish_master_attribute','ATTRIBUTE_PUBLICATION_HELD'],['register_item_variant','VARIANT_BRANCH_HELD'],['register_item_alias','ITEM_ALIAS_HELD'],
+    ['retire_master_identity','RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED'],['publish_unit','UNIT_REGISTRY_NOT_ADMITTED'],['register_barcode_scheme','BARCODE_SCHEME_BRANCH_HELD'],
+    ['register_barcode_pack','BARCODE_PACK_BRANCH_HELD'],['register_barcode_variant','BARCODE_VARIANT_BRANCH_HELD']]){
+    assert.deepEqual(await post(route,op,{tenant_id:T,scope_id:S,input:{},idempotency_key:'ui-h'}),{status:403,body:{code:'held',reason,effect_refs:[]}},op);
+  }
+  assert.equal(calls.length,n);
+});
