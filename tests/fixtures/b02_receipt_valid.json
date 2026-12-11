@@ -1688,7 +1688,8 @@
     "066_b03_tracking_prerequisites.sql",
     "067_ui_b02a_workspace_authority_reads.sql",
     "068_ui_b02b_workspace_lifecycle_reads.sql",
-    "069_ui_b02c_configuration_and_profile_reads.sql"
+    "069_ui_b02c_configuration_and_profile_reads.sql",
+    "070_ui_b03a_master_data_reads.sql"
   ],
   "violations": [],
   "changed": {
@@ -1763,7 +1764,8 @@
    ],
    "067_ui_b02a_workspace_authority_reads.sql": [],
    "068_ui_b02b_workspace_lifecycle_reads.sql": [],
-   "069_ui_b02c_configuration_and_profile_reads.sql": []
+   "069_ui_b02c_configuration_and_profile_reads.sql": [],
+   "070_ui_b03a_master_data_reads.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -9705,6 +9707,19 @@
    "UC-02": "PASS",
    "UC-03": "PASS",
    "UC-04": "PASS"
+  },
+  "ui_b03a_browser": {
+   "UD-05": "PASS",
+   "UD-06": "PASS",
+   "UD-07": "PASS",
+   "UD-08": "PASS",
+   "UD-09": "PASS"
+  },
+  "ui_b03a_postgres": {
+   "UD-01": "PASS",
+   "UD-02": "PASS",
+   "UD-03": "PASS",
+   "UD-04": "PASS"
   }
  }
 }
