@@ -120,9 +120,18 @@ const other=await generateKeyPair('ES256');
 const forged='Bearer '+await new SignJWT({session_id:uuid()}).setProtectedHeader({alg:'ES256',kid:'k1'}).setIssuer(issuer).setAudience('authenticated').setSubject(SUB.owner).setExpirationTime('5m').sign(other.privateKey);
 const pf=await psess('owner',forged);results.pinned_key.unverifiable_token_authenticated=pf.body?.authenticated===true;
 results.pinned_key.catalog=(await post(papp,'/api/v1/approval-settings/catalog','owner',ctx)).status;
+// A token this process can verify (its key is in the configured JWKS) but the database cannot (that key is not pinned) is "not signed in":
+// 200 with authenticated false, never 503 and never a session.
+const k2=await generateKeyPair('ES256');const jwk2={...await exportJWK(k2.publicKey),kid:'k2',alg:'ES256',use:'sig'};
+const twoKeys=composeRuntime(readRuntimeConfig({...full,C10_AUTH_PUBLIC_KEYS:JSON.stringify({keys:[jwk,jwk2]})}),{createApp,sql:appSql,auth:stubAuth});const tapp=await listen(twoKeys.app);
+const unpinned='Bearer '+await new SignJWT({session_id:uuid()}).setProtectedHeader({alg:'ES256',kid:'k2'}).setIssuer(issuer).setAudience('authenticated').setSubject(SUB.owner).setExpirationTime('5m').sign(k2.privateKey);
+const tu=await fetch(url(tapp,'/api/v1/session'),{headers:{Authorization:unpinned}});
+results.pinned_key.db_refused_token={status:tu.status,authenticated:(await tu.json().catch(()=>null))?.authenticated===true};
+await new Promise(r=>tapp.close(r));
 results.pinned_key.outsider_history=(await post(papp,'/api/v1/approval-settings/history','outsider',ctx)).status;
 await new Promise(r=>papp.close(r));
-assert.deepEqual(results.pinned_key,{session:200,authenticated:true,workspaces:true,unverifiable_token_authenticated:false,catalog:200,outsider_history:403});
+assert.deepEqual(results.pinned_key,{session:200,authenticated:true,workspaces:true,unverifiable_token_authenticated:false,catalog:200,outsider_history:403,
+  db_refused_token:{status:200,authenticated:false}});
 for(const s of [bare,app,fake])await new Promise(r=>s.close(r));
 console.log(JSON.stringify({runtime_compose:'pass',...results}));
 await appSql.end();await sql.unsafe(`DROP OWNED BY ${RT}`).then(()=>sql.unsafe(`DROP ROLE ${RT}`));await sql.end();

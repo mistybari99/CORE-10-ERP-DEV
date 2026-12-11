@@ -3982,6 +3982,10 @@
   "pinned_key": {
    "authenticated": true,
    "catalog": 200,
+   "db_refused_token": {
+    "authenticated": false,
+    "status": 200
+   },
    "outsider_history": 403,
    "session": 200,
    "unverifiable_token_authenticated": false,

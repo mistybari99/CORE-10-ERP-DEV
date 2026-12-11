@@ -55,7 +55,9 @@ export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql, 
       if (!auth) return false;
       const subject = await verifySubject(authorization);
       if (!subject) return false;
-      return queries.registered(subject, authorization);
+      // UI-F1: a token the database refuses to bind (its key not pinned, or a different subject) is "not signed in", not an outage.
+      try { return await queries.registered(subject, authorization); }
+      catch (e) { if (e instanceof TypeError && e.message === 'restricted_unauthenticated') return false; throw e; }
     },
     async resolveRootMembership(subject: string, tenantId: string, scopeId: string, authorization?: string): Promise<RootIdentity | null> {
       try {

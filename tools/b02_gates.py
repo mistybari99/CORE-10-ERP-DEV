@@ -253,7 +253,8 @@ register('runtime_compose', ['runtime_compose'], {
     'app_role': _eq('42501'), 'lifecycle_routes': _eq({'denied_without_authority': True, 'invalid_rejected': True, 'nothing_effective': True}),
     'trust_mounted': _eq(True), 'provider_client': _eq('fail_closed'),
     # UI-F1: the composed runtime binds the caller's token when a subject trust key is pinned (040); an unverifiable token is not authenticated.
-    'pinned_key': _eq({'session': 200, 'authenticated': True, 'workspaces': True, 'unverifiable_token_authenticated': False, 'catalog': 200, 'outsider_history': 403})})
+    'pinned_key': _eq({'session': 200, 'authenticated': True, 'workspaces': True, 'unverifiable_token_authenticated': False, 'catalog': 200, 'outsider_history': 403,
+                     'db_refused_token': {'status': 200, 'authenticated': False}})})
 
 register('trust_setup_postgres', ['trust_setup'], {
     'shape': _eq({'provenance_on_wire': 400, 'private_key_field': 400, 'actor_override': 400, 'missing_proof': 400, 'unknown_op': 403, 'no_token': 401, 'bad_token': 403}),
