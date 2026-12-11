@@ -1184,9 +1184,9 @@
    "terms": [
     "LT-WORKSPACE"
    ],
-   "EN": "DEMO workspace: test data made through the system by test users. Nothing here is a real business record.",
-   "BN": "DEMO ওয়ার্কস্পেস: টেস্ট ইউজাররা সিস্টেম দিয়ে এই টেস্ট ডেটা বানিয়েছে। এখানে কিছুই আসল ব্যবসার রেকর্ড নয়।",
-   "ENG_BNG": "DEMO Workspace: Test User-রা System দিয়ে এই Test Data বানিয়েছে। এখানে কিছুই আসল Business Record নয়।"
+   "EN": "DEMO workspace: practice data made through the system by test users. No real money, people, records or outside systems; nothing here is switched on for real use.",
+   "BN": "DEMO ওয়ার্কস্পেস: টেস্ট ইউজাররা সিস্টেম দিয়ে এই অনুশীলনের ডেটা বানিয়েছে। আসল টাকা, মানুষ, রেকর্ড বা বাইরের কোনো সিস্টেম নেই; এখানে কিছুই বাস্তব কাজের জন্য চালু নয়।",
+   "ENG_BNG": "DEMO Workspace: Test User-রা System দিয়ে এই Practice Data বানিয়েছে। আসল টাকা, মানুষ, Record বা বাইরের কোনো System নেই; এখানে কিছুই বাস্তব কাজের জন্য চালু নয়।"
   },
   "ws.loading": {
    "type": "status",
@@ -3655,6 +3655,62 @@
    "EN": "\"Not decided\" is not a decision. Choose one.",
    "BN": "\"সিদ্ধান্ত হয়নি\" কোনো সিদ্ধান্ত নয়। একটি বেছে নিন।",
    "ENG_BNG": "\"সিদ্ধান্ত হয়নি\" কোনো সিদ্ধান্ত নয়। একটি বেছে নিন।"
+  },
+  "ws.demoMark": {
+   "type": "status",
+   "terms": [],
+   "EN": "DEMO · SYNTHETIC · NOT OPERATIONAL",
+   "BN": "DEMO · SYNTHETIC · বাস্তব কাজে চালু নয়",
+   "ENG_BNG": "DEMO · SYNTHETIC · NOT OPERATIONAL"
+  },
+  "ws.envUnverified": {
+   "type": "status",
+   "terms": [],
+   "EN": "NOT A VERIFIED DEMO ENVIRONMENT",
+   "BN": "যাচাই করা DEMO পরিবেশ নয়",
+   "ENG_BNG": "Verified DEMO Environment নয়"
+  },
+  "ws.envUnverifiedWhy": {
+   "type": "message",
+   "terms": [],
+   "EN": "The server did not confirm that this is a DEMO environment, so every change is refused here. You can still look.",
+   "BN": "সার্ভার নিশ্চিত করেনি যে এটি DEMO পরিবেশ, তাই এখানে কোনো পরিবর্তন করা যাবে না। শুধু দেখা যাবে।",
+   "ENG_BNG": "Server নিশ্চিত করেনি যে এটি DEMO Environment, তাই এখানে কোনো Change করা যাবে না। শুধু দেখা যাবে।"
+  },
+  "ws.envUnverifiedAction": {
+   "type": "message",
+   "terms": [],
+   "EN": "Changes are off: this is not a verified DEMO environment.",
+   "BN": "পরিবর্তন বন্ধ: এটি যাচাই করা DEMO পরিবেশ নয়।",
+   "ENG_BNG": "Change বন্ধ: এটি Verified DEMO Environment নয়।"
+  },
+  "ws.hold.ENVIRONMENT_NOT_DEMO": {
+   "type": "message",
+   "terms": [],
+   "EN": "This server is not a verified DEMO environment, so no change can be made here.",
+   "BN": "এই সার্ভার যাচাই করা DEMO পরিবেশ নয়, তাই এখানে কোনো পরিবর্তন করা যায় না।",
+   "ENG_BNG": "এই Server Verified DEMO Environment নয়, তাই এখানে কোনো Change করা যায় না।"
+  },
+  "ws.offline": {
+   "type": "status",
+   "terms": [],
+   "EN": "You are offline. Nothing is sent or kept until you are back online; what you typed stays on this screen.",
+   "BN": "আপনি অফলাইনে আছেন। আবার অনলাইনে না আসা পর্যন্ত কিছুই পাঠানো বা রাখা হবে না; যা লিখেছেন তা এই স্ক্রিনেই থাকবে।",
+   "ENG_BNG": "আপনি Offline-এ আছেন। আবার Online-এ না আসা পর্যন্ত কিছুই পাঠানো বা রাখা হবে না; যা লিখেছেন তা এই Screen-এই থাকবে।"
+  },
+  "ws.offlineNotSent": {
+   "type": "error",
+   "terms": [],
+   "EN": "Not sent: you are offline. Nothing was done. Try again when you are back online.",
+   "BN": "পাঠানো হয়নি: আপনি অফলাইনে। কিছুই করা হয়নি। অনলাইনে ফিরে আবার চেষ্টা করুন।",
+   "ENG_BNG": "পাঠানো হয়নি: আপনি Offline-এ। কিছুই করা হয়নি। Online-এ ফিরে আবার চেষ্টা করুন।"
+  },
+  "ws.field.confirm": {
+   "type": "label",
+   "terms": [],
+   "EN": "I understand this cannot be undone.",
+   "BN": "আমি বুঝেছি, এটি আর ফেরানো যাবে না।",
+   "ENG_BNG": "আমি বুঝেছি, এটি আর Undo করা যাবে না।"
   }
  }
 }

@@ -9,8 +9,12 @@
 -- exactly this scope.
 -- synthetic: this database carries a live synthetic isolation marker (044 sas.live_synthetic_marker over 039); the screens then show the
 -- DEMO banner. The marker is the database's own fact, never a browser or request claim.
+-- MC04 DEMO-ENV-r1 (2026-12-11 §8): the environment fields by their ruled names, from the same server fact (environment_kind DEMO only
+-- under the live marker, else UNVERIFIED; production, outbound and operational activation are always false here). Until the Lead's
+-- DEMO-ENV-r1 registry exists the live marker is the only source; the console refuses every command without it (UI-06).
 CREATE FUNCTION api.ui_workspace_status(p_subject text, p_tenant uuid, p_scope uuid)
-RETURNS TABLE (tenant_id uuid, scope_id uuid, tenant_name text, tenant_state text, tenant_version bigint, scope_kind text, synthetic boolean)
+RETURNS TABLE (tenant_id uuid, scope_id uuid, tenant_name text, tenant_state text, tenant_version bigint, scope_kind text, synthetic boolean,
+               environment_kind text, synthetic_scope boolean, production_allowed boolean, outbound_allowed boolean, operational_activation boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 BEGIN
@@ -19,7 +23,8 @@ BEGIN
     IF p_tenant IS NULL OR p_scope IS NULL OR NOT EXISTS (SELECT FROM iam._tenant_actor(p_subject, p_tenant) a WHERE a.root_id=p_scope AND a.principal_id IS NOT NULL) THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     RETURN QUERY SELECT t.id, s.id, t.name::text, t.state::text, t.version::bigint, s.scope_kind::text,
-           sas.live_synthetic_marker() IS NOT NULL
+           sas.live_synthetic_marker() IS NOT NULL,
+           CASE WHEN sas.live_synthetic_marker() IS NOT NULL THEN 'DEMO' ELSE 'UNVERIFIED' END, sas.live_synthetic_marker() IS NOT NULL, false, false, false
       FROM sas.tenant t JOIN iam.scope_registry s ON s.tenant_id=t.id AND s.id=p_scope WHERE t.id=p_tenant;
 END $$;
 

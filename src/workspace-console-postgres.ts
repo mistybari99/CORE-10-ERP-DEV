@@ -85,13 +85,16 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
 };
 
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):WorkspaceConsoleDeps{
-  const run=async<T>(authorization:string,tenantId:string,scopeId:string,input:In,key:string,work:(c:Ctx)=>Promise<T>):Promise<T>=>{
+  // A command first passes the DEMO gate (UI-06, MC04 DEMO-ENV-r1): without this database's live synthetic marker it is refused HELD
+  // ENVIRONMENT_NOT_DEMO in the same transaction, before the writer runs, so nothing is written. Reads are not gated (they write nothing).
+  const run=async<T>(authorization:string,tenantId:string,scopeId:string,input:In,key:string,demoGate:boolean,work:(c:Ctx)=>Promise<T>):Promise<T>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
-    return sql.begin(async q=>{await bindSubject(q,authorization,s);return work({q,s,t:tenantId,sc:scopeId,i:input,k:key});}) as Promise<T>;
+    return sql.begin(async q=>{await bindSubject(q,authorization,s);if(demoGate)await q`SELECT api.ui_require_demo_environment()`;
+      return work({q,s,t:tenantId,sc:scopeId,i:input,k:key});}) as Promise<T>;
   };
   return {
-    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',f):Promise.reject(new Error('unavailable'));},
-    command:(op,authorization,tenantId,scopeId,input,key)=>{const f=COMMANDS[op];return f?run(authorization,tenantId,scopeId,input,key,f):Promise.reject(new Error('unavailable'));},
+    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',false,f):Promise.reject(new Error('unavailable'));},
+    command:(op,authorization,tenantId,scopeId,input,key)=>{const f=COMMANDS[op];return f?run(authorization,tenantId,scopeId,input,key,true,f):Promise.reject(new Error('unavailable'));},
   };
 }

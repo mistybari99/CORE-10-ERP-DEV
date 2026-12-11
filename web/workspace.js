@@ -28,7 +28,7 @@ export const SCREENS = Object.freeze([
     list: { fields: ['tenant_name', 'tenant_state', 'scope_kind', 'tenant_version'] }, actions: [] },
   { id: 'staff', group: 'B02', read: 'staff', authority: ['GrantAuthority', 'RevokeAuthority'],
     list: { rows: r => r.kind === 'GRANT', title: r => r.action_key, fields: ['state', 'effect', 'principal_id', 'valid_from', 'valid_to', 'ended_at'],
-      rowActions: [{ op: 'revoke_authority', when: r => r.state === 'CURRENT' || r.state === 'FUTURE', fill: r => ({ grant_id: r.id }), fields: [{ name: 'reason', type: 'text' }] }] },
+      rowActions: [{ op: 'revoke_authority', when: r => r.state === 'CURRENT' || r.state === 'FUTURE', fill: r => ({ grant_id: r.id }), fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
     extraLists: [{ heading: 'ws.members', rows: r => r.kind === 'MEMBER', title_of: r => short(r.principal_id), fields: ['state', 'valid_from', 'valid_to'] }],
     actions: [
       { op: 'grant_authority', fields: [{ name: 'subject_id', type: 'select', source: member }, { name: 'action_key', type: 'select', source: grantable },
@@ -37,7 +37,7 @@ export const SCREENS = Object.freeze([
       { op: 'grant_authority_below_root' }] },
   { id: 'support', group: 'B02', read: 'support', authority: ['GrantSupport', 'RevokeSupport'],
     list: { rows: r => r.kind === 'GRANT', title: r => short(r.support_principal_id), fields: ['state', 'branch', 'expires_at', 'created_at', 'suspension_mode', 'ended_at', 'end_cause'],
-      rowActions: [{ op: 'revoke_support', when: r => r.state === 'ACTIVE', fill: r => ({ support_grant_id: r.id }), fields: [{ name: 'reason', type: 'text' }] }] },
+      rowActions: [{ op: 'revoke_support', when: r => r.state === 'ACTIVE', fill: r => ({ support_grant_id: r.id }), fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
     extraLists: [{ heading: 'ws.consents', rows: r => r.kind === 'CONSENT', title_of: r => short(r.support_principal_id), fields: ['state', 'expires_at', 'created_at', 'ended_at'] }],
     actions: [{ op: 'grant_support', fields: [{ name: 'support_principal_id', type: 'uuid' }, { name: 'expires_at', type: 'instant' }, { name: 'consent_evidence_id', type: 'uuid' }] }] },
   { id: 'suspension', group: 'B02', read: 'lifecycle', authority: ['SuspendTenant', 'ResumeTenant'],
@@ -101,7 +101,7 @@ export const SCREENS = Object.freeze([
     list: { title: r => `${r.first_origin} / ${r.second_origin}`, fields: ['state', 'decision', 'form_name', 'identity', 'first_origin', 'first_at', 'second_origin', 'second_at', 'reason', 'updated_at'],
       show: { identity: (r, t) => (r.identity ?? []).map(f => `${factLabel(f, t)}: ${factValue(f, t)}`) },
       rowActions: [{ op: 'resolve_duplicate', when: r => r.state === 'OPEN' && r.can_resolve === true, fill: r => ({ dedup_case_id: r.id, decision: 'SAME_OCCURRENCE' }),
-        fields: [{ name: 'reason', type: 'text' }] }] },
+        fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
     actions: [{ op: 'resolve_duplicate_distinct' }] },
   { id: 'openings', group: 'B03', read: 'openings', authority: ['StageOpening', 'ApproveOpening'],
     list: { title: r => r.kind === 'BATCH' ? r.as_of : r.legacy_namespace, fields: ['kind', 'state', 'row_count', 'subject_kind', 'created_at'] },
@@ -111,7 +111,11 @@ export const SCREENS = Object.freeze([
 // A captured value as the server returned it (text); only yes/no gets words, nothing is recomputed.
 function factValue(f, t) { return f.kind === 'BOOLEAN' && (f.value === 'true' || f.value === 'false') ? t(f.value === 'true' ? 'ws.yes' : 'ws.no') : String(f.value ?? '—'); }
 function factLabel(f, t) { const k = 'ws.formLabel.' + f.label_key; return t.has?.(k) ? t(k) : f.key; }
-export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant', 'start', 'bool', 'key', 'decimal', 'uuid', 'int', 'list', 'multi', 'fact']);
+export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant', 'start', 'bool', 'key', 'decimal', 'uuid', 'int', 'list', 'multi', 'fact', 'confirm']);
+// MC04 DEMO-ENV-r1: the environment is DEMO only when the SERVER's status row says so with every ruled field; anything else is unverified.
+export function isDemoEnvironment(row) {
+  return !!row && row.environment_kind === 'DEMO' && row.synthetic_scope === true && row.production_allowed === false && row.outbound_allowed === false && row.operational_activation === false;
+}
 export const NOW = '@now'; // 'start now': resolved once per attempt from the SERVER clock (see submit)
 
 // Refusal body -> message key (plain words), plus the writer's hold key when the server gave one.
@@ -128,6 +132,8 @@ export function buildInput(action, values) {
   for (const f of action.fields ?? []) {
     const raw = values?.[f.name];
     if (f.type === 'bool') { if (raw === true || raw === false) input[f.name] = raw; else missing.push(f.name); continue; }
+    // confirm: a destructive or reversing action needs the person's explicit tick; it is never sent (the server decides again).
+    if (f.type === 'confirm') { if (raw !== true) missing.push(f.name); continue; }
     if (f.type === 'start') {
       const mode = values?.[f.name + ':mode'], iso = mode === 'later' ? localInstant(String(raw ?? '')) : null;
       if (mode === 'now') input[f.name] = NOW; else if (iso) input[f.name] = iso; else missing.push(f.name);
@@ -183,6 +189,12 @@ export function mountWorkspace(section, deps = {}) {
   let bundle = null, lang = null, profile = null, conn = null, ws = null, screenId = 'overview', catalog = null;
   const data = new Map(), authority = new Map(), forms = new Map(), results = new Map(), openCards = new Set(); // open cards survive a re-render (language switch)
   let busy = false, loadVersion = 0, skew = 0; // skew: server clock minus device clock, from each response's Date header
+  // Offline: nothing is sent while the device says it is offline; typed entries stay on the screen (MC04 §7: clear not-committed status).
+  const win = doc.defaultView;
+  let online = win?.navigator?.onLine !== false;
+  win?.addEventListener?.('online', () => { online = true; render(); });
+  win?.addEventListener?.('offline', () => { online = false; render(); });
+  const demoNow = () => { const st = data.get('status'); return isDemoEnvironment(st?.status === 200 ? st.body.rows?.[0] : null); };
   const t = (k, p) => lang ? lang.t(k, p) : '';
   t.has = k => !!lang?.has(k);
   const fmtInstant = v => { const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : new Intl.DateTimeFormat(lang?.formatter ?? 'en', { dateStyle: 'medium', timeStyle: 'short', numberingSystem: bundle?.profiles?.find(p => p.id === profile)?.numbering ?? 'latn' }).format(d); };
@@ -240,6 +252,7 @@ export function mountWorkspace(section, deps = {}) {
     const { input, missing } = buildInput({ fields }, state.values ?? {});
     Object.assign(input, fill ?? {});
     if (missing.length) { results.set(formKey, { missing: missing.map(n => { const f = fields.find(x => x.name === n); return f?.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + n); }) }); render(); return; }
+    if (!online) { results.set(formKey, { offline: true }); render(); return; }
     const key = attemptKey(state, op, input);
     // 'Start now' is fixed once per attempt from the server's clock, so a retry of the same attempt sends the same instant and replays.
     if (state.nowKey !== key) { state.nowKey = key; state.nowAt = new Date(Date.now() + skew).toISOString(); }
@@ -256,6 +269,7 @@ export function mountWorkspace(section, deps = {}) {
     const r = results.get(formKey);
     if (!r) return null;
     if (r.pending) return el('p', { className: 'ws-result', 'aria-live': 'polite', text: t('ws.sending') });
+    if (r.offline) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.offlineNotSent') });
     if (r.missing) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.missing', { fields: r.missing.join(', ') }) });
     if (r.refusal) return el('div', { className: 'ws-result ws-bad', role: 'alert' }, el('p', { text: t(r.refusal.key) }),
       r.refusal.reason ? reasonView(r.refusal) : null);
@@ -291,6 +305,11 @@ export function mountWorkspace(section, deps = {}) {
       return box;
     }
     if (f.type === 'fact') return factView(f, id, cur, set);
+    if (f.type === 'confirm') {
+      const box = el('input', { id, type: 'checkbox', checked: cur === true });
+      box.addEventListener('change', () => set(box.checked));
+      return el('label', { className: 'ws-confirm', for: id }, box, el('span', { text: t('ws.field.confirm') }));
+    }
     if (f.type === 'multi') {
       const resp = data.get(f.source.read), rows = resp?.status === 200 ? (resp.body.rows ?? []).filter(f.source.rows) : [];
       const chosen = new Set(Array.isArray(cur) ? cur : []);
@@ -365,7 +384,8 @@ export function mountWorkspace(section, deps = {}) {
     if (status === 'NOT_ALLOWED') card.append(el('p', { className: 'ws-hold', text: t('ws.notAllowed', { fact: t('ws.fact.' + (fact.fact ?? 'NO_CURRENT_GRANT')) }) }));
     const form = el('form', { className: 'ws-form', noValidate: true });
     for (const f of a.fields ?? []) form.append(fieldView(f, formKey));
-    const button = el('button', { type: 'submit', disabled: busy || status !== 'OK', text: t('ws.op.' + op) });
+    if (status === 'OK' && !demoNow()) card.append(el('p', { className: 'ws-hold', text: t('ws.envUnverifiedAction') }));
+    const button = el('button', { type: 'submit', disabled: busy || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
     form.append(button);
     form.addEventListener('submit', ev => { ev.preventDefault(); void submit(op, opts.fill, a.fields ?? [], formKey); });
     card.append(form);
@@ -412,10 +432,14 @@ export function mountWorkspace(section, deps = {}) {
     nav.addEventListener('change', () => { screenId = nav.value; void load(); });
     head.append(el('label', { className: 'ws-field', for: 'ws-screen' }, el('span', { text: t('ws.screen') }), nav));
     host.append(head);
+    if (!online) host.append(el('p', { className: 'ws-offline', role: 'status', text: t('ws.offline') }));
     if (row) {
       host.append(el('p', { className: 'ws-context' }, el('strong', { text: row.tenant_name }), ' · ', el('span', { text: value('scope_kind', row.scope_kind) }), ' · ',
         el('span', { className: 'ws-chip', text: value('tenant_state', row.tenant_state) })));
-      if (row.synthetic === true) host.append(el('p', { className: 'ws-demo', role: 'note', text: t('ws.demo') }));
+      // The environment banner is always shown and comes only from the server's status row (never from the address, storage or a role).
+      const demo = isDemoEnvironment(row);
+      host.append(el('div', { className: demo ? 'ws-demo' : 'ws-demo ws-unverified', role: 'note', 'data-environment': demo ? 'DEMO' : 'UNVERIFIED' },
+        el('strong', { className: 'ws-mark', text: t(demo ? 'ws.demoMark' : 'ws.envUnverified') }), el('p', { text: t(demo ? 'ws.demo' : 'ws.envUnverifiedWhy') })));
     }
     host.append(el('h3', { text: t('ws.screen.' + s.id) }), el('p', { className: 'ws-intro', text: t('ws.intro.' + s.id) }));
     if (s.link) { host.append(el('p', {}, el('a', { href: s.link, text: t('ws.open.' + s.id) }))); return; }
