@@ -1,0 +1,27 @@
+--- a/tests/b02-configuration-engine-postgres.mjs
++++ b/tests/b02-configuration-engine-postgres.mjs
+@@ -221,7 +221,8 @@
+         WHERE to_regclass(t) IS NOT NULL AND has_table_privilege('c10_definer',t,k)) AS definer_table_writes,
+       (SELECT count(*)::int FROM unnest(${NINE}::text[]) t WHERE to_regclass(t) IS NOT NULL AND has_table_privilege('c10_definer',t,'SELECT')) AS definer_select`;
+   Object.assign(o,r);
+-  ok(r.definer_table_writes==='pol.attribute_schema:INSERT','definer writes on the nine are exactly pol.attribute_schema:INSERT');ok(r.definer_select===9,'definer SELECT on the nine');
++  // B03 held work HW3 (067 PROVISIONAL, K-3 HW3): the C/8 commit path's native writer of pol.tracking_version (behind pol.tracking_chain_admission, HELD as shipped)
++  ok(r.definer_table_writes==='pol.attribute_schema:INSERT,pol.tracking_version:INSERT','definer writes on the nine are exactly pol.attribute_schema:INSERT and pol.tracking_version:INSERT');ok(r.definer_select===9,'definer SELECT on the nine');
+ });
+ // ================================================================= registry ==============================================================
+ await test('K01',async(o,ok)=>{
+@@ -257,9 +258,12 @@
+   o.resolve_order=[pos(r,'api._prove_scoped('),pos(r,"sas.resource_admission('ResolveEffectiveConfiguration')")];
+   ok(o.resolve_order[0]>0&&o.resolve_order[0]<o.resolve_order[1],'resolve: authority < admission');
+   o.no_admission={};
+-  for(const f of ['enable_tracking','create_impact_preview','publish_configuration_assignment','reset_configuration_assignment']){
++  for(const f of ['create_impact_preview','publish_configuration_assignment','reset_configuration_assignment']){
+     const s=await src(f);o.no_admission[f]=s.length>0&&!/resource_admission"?\s*\(/i.test(s);}
+-  ok(Object.values(o.no_admission).every(Boolean),'EnableTracking and the stubs contain no admission call');
++  ok(Object.values(o.no_admission).every(Boolean),'the stubs contain no admission call');
++  // B03 held work HW3 (067 PROVISIONAL): EnableTracking's commit path is behind the chain admission point (HELD as shipped), then authority < admission < key lock
++  const e=await src('enable_tracking');o.enable_order=[pos(e,"pol.tracking_chain_admission('EnableTracking')"),pos(e,'api._mint_scoped('),pos(e,"sas.resource_admission('EnableTracking')"),pos(e,"'pol.tracking_version.key:'")];
++  ok(o.enable_order[0]>0&&o.enable_order[0]<o.enable_order[1]&&o.enable_order[1]<o.enable_order[2]&&o.enable_order[2]<o.enable_order[3],'enable_tracking: chain admission < authority < admission < key lock');
+   // K-3 (proxy here; the runtime backstop is tests/postgres.py function_ownership): no function outside the 055 set refers to a G table or function
+   o.k3_foreign_refs=(await admin`SELECT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~ '(pol\\.attribute_schema|pol\\.tracking_version|pol\\.configuration_assignment_event|\\msim\\.|ops\\.configuration_source_member|ops\\.configuration_consumption_receipt|api\\.define_attribute|api\\.resolve_effective_configuration|api\\.enable_tracking|api\\.create_impact_preview|api\\.publish_configuration_assignment|api\\.reset_configuration_assignment)'

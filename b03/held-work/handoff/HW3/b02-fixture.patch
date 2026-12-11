@@ -1,0 +1,51 @@
+--- a/tests/fixtures/b02_receipt_valid.json
++++ b/tests/fixtures/b02_receipt_valid.json
+@@ -1685,7 +1685,8 @@
+     "063_b03_paper_capture_dedup_offline.sql",
+     "064_b03_opening_import_crosswalk.sql",
+     "065_b03_e2_family_delta.sql",
+-    "066_b03_tracking_prerequisites.sql"
++    "066_b03_tracking_prerequisites.sql",
++    "067_b03_hw3_tracking_chain_prep.sql"
+   ],
+   "violations": [],
+   "changed": {
+@@ -1757,6 +1758,15 @@
+    ],
+    "066_b03_tracking_prerequisites.sql": [
+     "pol.typed_definition_admission(p_family text)"
++   ],
++   "067_b03_hw3_tracking_chain_prep.sql": [
++    "api.enable_tracking(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
++    "pol.definition_family_source(p_family text)",
++    "pol.guard_configuration_insert()",
++    "pol.require_native_definition()",
++    "pol.require_native_request()",
++    "pol.typed_definition_key(p_family text, d jsonb)",
++    "pol.typed_definition_violation(p_family text, d jsonb)"
+    ]
+   }
+  },
+@@ -9618,6 +9628,22 @@
+    "HW2-07": "PASS",
+    "setup_mode": "PASS"
+   },
++  "b03_hw3_postgres": "pass",
++  "b03_hw3_not_run": {},
++  "b03_hw3_cases": {
++   "HW3-01": "PASS",
++   "HW3-02": "PASS",
++   "HW3-03": "PASS",
++   "HW3-04": "PASS",
++   "HW3-05": "PASS",
++   "HW3-R01": "PASS",
++   "HW3-R02": "PASS",
++   "HW3-R03": "PASS",
++   "HW3-R04": "PASS",
++   "HW3-R05": "PASS",
++   "setup_mode": "PASS",
++   "setup_route": "PASS"
++  },
+   "b03_exit_restore": {
+    "owner_acl_policy_census_equal": true,
+    "row_census_equal": true,

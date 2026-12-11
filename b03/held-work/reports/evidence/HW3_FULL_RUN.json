@@ -1,0 +1,73 @@
+{
+ "run": "tests/postgres.py full suite, HW3 (provisional 067) with the HW3 shared-file patches applied, local PG17 container, synthetic only",
+ "finished_utc": "2026-12-11T12:52Z",
+ "exit_code": 0,
+ "base": "canonical 565850d (065 HW1 + 066 HW2 merged) + b03/held-work 067 + handoff HW3",
+ "inputs_sha256": {
+  "migrations/067_b03_hw3_tracking_chain_prep.sql": "eb2e0da6c22a2e0b607ca8dab6206e178219a616a757bf6931c9ae26d0b834ae",
+  "tests/b03-hw3-postgres.mjs": "376e8e7aa891bc76873a0c43778b8b44c3c61d3ae1fec9ab74f687435fdfdbd1",
+  "governance/B02.json": "73d21fb963f41cebf2dfb75fa27d0497afba28ff2e373e28bee6a2daa3fb9ead",
+  "tests/postgres.py": "d1ca6ea026e19bf9f31e1b899bf68fb87c2dbf2d0bb901effb0a1c887069f49a",
+  "tools/b02_gates.py": "613831e335bec8635103e4908a50ebc463158573d45ac37d68a9a76c2c9f5e37",
+  "tests/b02-configuration-engine-postgres.mjs": "cb67fac171aa133a5a52c75d067357965559d3470899b2f1ea03aacd3f6bd692",
+  ".github/workflows/b01.yml": "a808531933f1242298ee1f61786dc1d08b9a4ccf75772336d75a3eccf9b3da91",
+  "tests/fixtures/b02_receipt_valid.json": "8a8f9d79517efb175961979ef6492f8d632576c4901174bdc998639aa48199ca"
+ },
+ "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
+ "b03_slices_postgres": {
+  "b03_s1_postgres": "pass",
+  "b03_s1r_postgres": "pass",
+  "b03_s2_postgres": "pass",
+  "b03_s3a_postgres": "pass",
+  "b03_s3b_postgres": "pass",
+  "b03_s4_postgres": "pass",
+  "b03_s5_postgres": "pass",
+  "b03_exit_postgres": "pass",
+  "b03_hw1_postgres": "pass",
+  "b03_hw2_postgres": "pass",
+  "b03_hw3_postgres": "pass",
+  "b03_hw3_cases": {
+   "HW3-01": "PASS",
+   "HW3-02": "PASS",
+   "HW3-03": "PASS",
+   "HW3-04": "PASS",
+   "HW3-05": "PASS",
+   "HW3-R01": "PASS",
+   "HW3-R02": "PASS",
+   "HW3-R03": "PASS",
+   "HW3-R04": "PASS",
+   "HW3-R05": "PASS",
+   "setup_mode": "PASS",
+   "setup_route": "PASS"
+  },
+  "b03_hw3_not_run": {}
+ },
+ "function_ownership": {
+  "violations": [],
+  "changed_by_067": [
+   "api.enable_tracking(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+   "pol.definition_family_source(p_family text)",
+   "pol.guard_configuration_insert()",
+   "pol.require_native_definition()",
+   "pol.require_native_request()",
+   "pol.typed_definition_key(p_family text, d jsonb)",
+   "pol.typed_definition_violation(p_family text, d jsonb)"
+  ]
+ },
+ "fk_unvalidated_over_total": {
+  "every restore and b03_exit_restore": "0/684",
+  "enforcement_postgres/restore": "0/585 (its own earlier restore point; identical in every earlier full run, incl. the HW2 run)"
+ },
+ "migrations_last": [
+  "65:065_b03_e2_family_delta.sql:abedd0d9cf53cade77e304615703ae96b4ff2a1ed122f5053297b710058a9ca8",
+  "66:066_b03_tracking_prerequisites.sql:a8425ece982cc9567e2458dbeb6caf57bba5cd0cc8afd6c315898158de8afab0",
+  "67:067_b03_hw3_tracking_chain_prep.sql:eb2e0da6c22a2e0b607ca8dab6206e178219a616a757bf6931c9ae26d0b834ae"
+ ],
+ "gates": {
+  "b02_gates.validate(this receipt)": true,
+  "tests.test_b02_gates": "132 OK",
+  "package_gate self-test": "471 cases, 0 failed",
+  "package_gate show B02:exit B03:admission": "PASS / PASS (held_items=84, same as canonical 565850d)",
+  "where": "throwaway local worktree commit with byte-identical files, never pushed"
+ }
+}

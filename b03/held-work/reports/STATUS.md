@@ -1,11 +1,66 @@
 # B03 held work: status
 
-- Branch: `b03/held-work`, from canonical `ccr-8b686ba2-vitt45` at `6927d0f`.
+- Branch: `b03/held-work`. Current base: canonical `ccr-8b686ba2-vitt45` at `565850d` (HW1 065 = PR57 `68f0824`, HW2 066 = PR58 `565850d`, both merged), merged one way into this branch (`1cf7baa`).
 - Builder: the B03 held-work thread (not the Lead).
-- Owner instruction: 2026-12-11.
-- Rules followed: no PR, no merge, no CI dispatch, no hosted action, no credentials, synthetic data only.
-- Shared files are delivered **only** as handoff patches under `b03/held-work/handoff/<item>/`. They were changed locally to run the suite and restored before every commit.
-- Migration numbers (065, 066) and slice names (HW1, HW2) are **provisional**; the Lead assigns the final ones.
+- Rules followed: no PR, no merge, no CI dispatch, no hosted action, no credentials, synthetic data only, Drive read-only.
+- Shared files are delivered **only** as handoff patches under `b03/held-work/handoff/<item>/`. They were changed locally to run the suite and never committed.
+- Migration numbers and slice names (HW3 = 067) are **provisional**; the Lead assigns the final ones (B04 S1-S3 are planned at 067-069).
+
+## Current instruction: Owner 2026-12-11, CR-OWNER-SYNTHETIC-COMPLETE-20261211
+
+The rule is written in MC04's ruling `CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11` (Drive 10_AGENT_WORK_REPORTS). Its values, schemas and evaluator choices drive TR-01..TR-08 to synthetic PASS; until it exists, step 4 applies: "prepare the code paths and tests that do not depend on the missing values."
+
+Ruling checks (Drive, title and full-text search, and everything modified since 12:20Z):
+
+| When (UTC) | Step | Result |
+|---|---|---|
+| ~12:24 | start, after the canonical sync | absent |
+| ~12:36 | before the full run | absent (only the Lead's request doc 02:20Z and the Owner paste-ready doc 12:19Z exist; the latter says item 1 "is not applied before the MC04 ruling arrives; until then the combined ruling 2026-12-11 (incl. s5.4 TR) still binds") |
+| ~12:39 | during the full run | absent |
+| ~12:57 | after the full run and gates, before the commit | absent (new on Drive: a UI screenshots folder only) |
+
+**Outcome: HW3 is built (step 4). No TR item is at synthetic PASS, and no hold is lifted, because the ruling that supplies the values has not arrived.** The stop reason is "truly blocked" on that ruling.
+
+## HW3 (provisional 067): what was prepared
+
+| Part | TR | State |
+|---|---|---|
+| Manifest plug point `pol.tracking_manifest_supplied()` (shipped `{}`), resolver, TR-02 document validator | TR-01 / TR-02 | IMPLEMENTED_LOCAL; resolver reports INCOMPLETE with exactly 6 missing fields |
+| `formula_version_ref` wired into the 065 typed chain | TR-02 | IMPLEMENTED_LOCAL, **HELD** at the 066 admission point (unchanged text) |
+| C/8 `api.enable_tracking` commit path, behind `pol.tracking_chain_admission` (returns the exact 055 hold) and `pol.tracking_mandatory_source` (shipped UNKNOWN) | TR-06 | IMPLEMENTED_LOCAL, **HELD** (shipped behaviour unchanged) |
+| Synthetic rehearsal of the full chain (labelled stand-in values, synthetic reviewers SYNTHETIC_ACCEPTANCE), then restore and re-prove the holds | TR-02 / TR-05 / TR-06 | SYNTHETIC_RUNTIME_VERIFIED as a rehearsal only; **not an acceptance** |
+| C/78, C/300 producers; T/366 snapshot | TR-03 / TR-04 | not built: the values/producers are missing, not code |
+
+Details: `handoff/HW3/NOTES.md`; TR table: `reports/TR_STATUS.md`.
+
+### HW3 test runs (local PG17 container, synthetic only)
+
+| Run | Result |
+|---|---|
+| fail-first: HW3 suite on a fresh DB without 067 | FAIL as expected: HW3-01..05 fail (functions missing), then fatal |
+| HW3 suite on a fresh DB, 001-067 | PASS, failed [] (HW3-01..05, R01..R05, setup_mode, setup_route) |
+| HW1, HW2 and exit suites, each on its own fresh DB, 001-067 | PASS |
+| configuration-engine suite with 067, before its patch | 2 expected failures: R03 (`pol.tracking_version:INSERT` is now a definer write) and H09 (`enable_tracking` now has an admission call). Fixed by `handoff/HW3/b02-configuration-engine.patch` |
+| `tests.test_b02_gates` after the governance edit, before the fixture | 1 expected error (`checked_migrations` lacked 067). Fixed by `handoff/HW3/b02-fixture.patch` |
+| **full `tests/postgres.py`**, HW3 + all HW3 patches | **exit 0** (2026-12-11 12:52 UTC). Every B03 key passes, including `b03_hw3_postgres`. K-3 violations []. FK 0/684. Evidence: `reports/evidence/HW3_FULL_RUN.json` |
+| gates (throwaway local worktree commit with byte-identical files, never pushed) | `b02_gates.validate(receipt)` True; `test_b02_gates` 132 OK; `package_gate self-test` 471/0; `package_gate show B02:exit B03:admission` PASS/PASS, held_items 84, same as canonical `565850d` |
+| patch check | the six HW3 patches apply cleanly on `565850d` and reproduce the tested files byte for byte |
+
+Not run: `npm run typecheck` / `npm test` (no TypeScript or web file changed); hosted CI (not allowed).
+
+## What MC04's ruling must give (one bundled question)
+
+1. The six manifest values for `formula_version_ref`, or the instruction to make each a SYNTHETIC setting with a stated default: `model_input_schema`, `output_schema`, `readiness_rules`, `supported_profile_pack_versions`, `constraint_spec`, `runtime_compute_limits`.
+2. Admission of `formula_version_ref`, and the decision on the C/299 RULE_DEFINITION pair (recover it, or synthetic fixture).
+3. The mandatory posting/custody source for C/8 (which scopes/dimensions are MANDATORY).
+4. TR-03: the formula_ref / METRIC_COVERAGE schema and the RPT_SOURCE_MANIFEST producer, or REAL-ONLY with an OA reason.
+5. TR-04: the C/78 RunScenario and C/300 CreateImpactPreview producer schemas, and a provenance kind for preview evidence.
+6. Confirmation of the HW2 evaluator choices (reason codes, AVAILABLE/PARTIAL rule, duplicates).
+7. Which items are REAL-ONLY (they stay visibly HELD with their OA reason).
+
+---
+
+# Earlier record (HW1 / HW2, 2026-12-10)
 
 ## Governing rulings (checked at the start and at each item boundary)
 
