@@ -16,9 +16,10 @@ interface RootRow {
 // The three database reads the B01 session routes need. Default: direct SQL as the connected role. The restricted runtime injects api.* reads instead
 // (see restricted-runtime-postgres.ts) so the application role needs no table privilege at all.
 export interface RootQueries {
-  registered(subject: string): Promise<boolean>;
-  membership(subject: string, tenantId: string, scopeId: string): Promise<RootRow[]>;
-  denialBasis(subject: string, actor: string, request: ResolveScopeRequest): ReturnType<typeof readDirectScopeDenial>;
+  // authorization: the caller's provider token, for adapters that bind it to the read's transaction (UI-F1); direct SQL ignores it.
+  registered(subject: string, authorization?: string): Promise<boolean>;
+  membership(subject: string, tenantId: string, scopeId: string, authorization?: string): Promise<RootRow[]>;
+  denialBasis(subject: string, actor: string, request: ResolveScopeRequest, authorization?: string): ReturnType<typeof readDirectScopeDenial>;
 }
 export type {RootRow};
 function directQueries(sql: postgres.ISql): RootQueries {
@@ -48,17 +49,17 @@ export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql, 
     async resolveDirectDenial(authorization:string,subject:string,actor:string,request:ResolveScopeRequest) {
       // Request parsing/body delivery may outlive its original provider session.
       if (!auth || await verifySubject(authorization)!==subject) return null;
-      return queries.denialBasis(subject,actor,request);
+      return queries.denialBasis(subject,actor,request,authorization);
     },
     async hasRegisteredSession(authorization: string): Promise<boolean> {
       if (!auth) return false;
       const subject = await verifySubject(authorization);
       if (!subject) return false;
-      return queries.registered(subject);
+      return queries.registered(subject, authorization);
     },
-    async resolveRootMembership(subject: string, tenantId: string, scopeId: string): Promise<RootIdentity | null> {
+    async resolveRootMembership(subject: string, tenantId: string, scopeId: string, authorization?: string): Promise<RootIdentity | null> {
       try {
-        const rows = await queries.membership(subject, tenantId, scopeId);
+        const rows = await queries.membership(subject, tenantId, scopeId, authorization);
         if (rows.length !== 1) return null;
         const [row] = rows;
         return {

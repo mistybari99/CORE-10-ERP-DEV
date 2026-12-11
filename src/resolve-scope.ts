@@ -10,7 +10,7 @@ export interface ResolveScopeSession extends VerifiedSession {
 export interface ResolveScopeBackend {
   verifySubject(authorization: string): Promise<string | null>;
   resolveDirectDenial?(authorization:string,subject:string,actor:string,request:ResolveScopeRequest):Promise<DirectScopeDenial|null>;
-  resolveRootMembership(verifiedSubject: string, tenantId: string, scopeId: string): Promise<ResolveScopeSession | null>;
+  resolveRootMembership(verifiedSubject: string, tenantId: string, scopeId: string, authorization?: string): Promise<ResolveScopeSession | null>;
 }
 interface ScopeEnvelope {
   command_id: string;

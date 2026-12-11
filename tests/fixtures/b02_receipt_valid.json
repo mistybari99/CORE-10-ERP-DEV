@@ -3979,6 +3979,14 @@
    "invalid_rejected": true,
    "nothing_effective": true
   },
+  "pinned_key": {
+   "authenticated": true,
+   "catalog": 200,
+   "outsider_history": 403,
+   "session": 200,
+   "unverifiable_token_authenticated": false,
+   "workspaces": true
+  },
   "provider_client": "fail_closed",
   "runtime_compose": "pass",
   "trust_mounted": true,

@@ -62,11 +62,14 @@ export function composeRuntime(config:RuntimeConfig,parts:RuntimeParts){
   const publicKeys=JSON.parse(config.authPublicKeys);
   const trust:SubjectTrust={issuer:config.authIssuer,audience:config.authAudience,algorithm:config.authAlgorithm,publicKeys};
   const auth=parts.auth??createProviderSessionClient(config.authApiUrl,config.browserPublishableKey);
-  const queries=createRestrictedRootQueries(sql);
+  // UI-F1: every restricted piece binds the caller's provider token to its transaction whenever the database requires it (a pinned key, 040);
+  // before a key is pinned the database answers not_configured and the reads run as before.
+  const bind={bindSubject:'when_required'} as const;
+  const queries=createRestrictedRootQueries(sql,bind);
   const native=createRootScopeBackend(trust,sql,auth,queries);
-  const authority=createRestrictedSettingsAuthority(sql,native.verifySubject);
-  const settings=createApprovalSettingsService(createRestrictedSettingsStore(sql,native.verifySubject),authority);
-  const lifecycle=createRestrictedLifecycle(sql,native.verifySubject);
+  const authority=createRestrictedSettingsAuthority(sql,native.verifySubject,bind);
+  const settings=createApprovalSettingsService(createRestrictedSettingsStore(sql,native.verifySubject,bind),authority);
+  const lifecycle=createRestrictedLifecycle(sql,native.verifySubject,undefined,bind);
   const extras:AppExtras={
     workspaces:async authorization=>lifecycle.workspaces(authorization).catch(()=>null),
     approvalSettings:{service:settings,

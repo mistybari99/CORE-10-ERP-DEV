@@ -7,7 +7,7 @@ import type postgres from 'postgres';
 import type {SettingsAuthority,SettingsOperation,SettingsStore,SettingsTx,SettingsVersion,SettingsAudit} from './approval-settings.ts';
 import {SETTINGS_ACTION_KEYS} from './approval-settings-postgres.ts';
 import {isUuid} from './contract.ts';
-import {bindSubject} from './subject-assertion.ts';
+import {subjectBinder,type SubjectBinding} from './subject-assertion.ts';
 import {key} from './native-wire.ts';
 import {readDirectScopeDenial,type DenySource} from './resolve-authority.ts';
 import type {RootQueries,RootRow} from './root-scope-backend.ts';
@@ -22,13 +22,14 @@ const toVersion=(r:Row):SettingsVersion=>Object.freeze({id:r.id,tenantId:r.tenan
 // A pooled connection carries NO identity: the subject is an argument of every call, never connection state.
 // bindSubject (migration 040): when set, every call first binds the caller's provider token to its own transaction (api.bind_subject), so the
 // database itself verifies the subject; required once the database has a pinned identity-provider key. Off = the pre-040 behaviour.
-export interface RestrictedOptions {readonly bindSubject?:boolean}
+// 'when_required' (UI-F1): bind exactly when the database says a key is pinned, else proceed as before (the composed runtime uses this).
+export interface RestrictedOptions {readonly bindSubject?:SubjectBinding}
 const subjectOf=async(verify:Verify,authorization:string|undefined)=>{const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;return s??fail('restricted_unauthenticated');};
 
 export function createRestrictedSettingsStore(sql:postgres.Sql,verify:Verify,opts:RestrictedOptions={}):SettingsStore{
   return {async transaction<T>(work:(tx:SettingsTx)=>Promise<T>,access?:{readonly authorization:string}){
-    const subject=await subjectOf(verify,access?.authorization);
-    return sql.begin(async q=>{if(opts.bindSubject)await bindSubject(q,access!.authorization,subject);return work({
+    const subject=await subjectOf(verify,access?.authorization);const bind=subjectBinder(opts.bindSubject);
+    return sql.begin(async q=>{if(bind)await bind(q,access!.authorization,subject);return work({
       async lock(){/* the advisory lock is taken inside api.settings_versions(...,true) */},
       async versions(t,s,a){const rows=await q<Row[]>`SELECT * FROM api.settings_versions(${subject},${t}::uuid,${s}::uuid,${a}::text,true)`;return rows.map(toVersion);},
       async append(v:SettingsVersion,a:SettingsAudit){
@@ -48,8 +49,8 @@ export function createRestrictedSettingsStore(sql:postgres.Sql,verify:Verify,opt
 export function createRestrictedSettingsAuthority(sql:postgres.Sql,verify:Verify,opts:RestrictedOptions={}):SettingsAuthority{
   return {async authorize(authorization:string,tenantId:string,scopeId:string,operation:SettingsOperation,q?:unknown){
     const action=SETTINGS_ACTION_KEYS[operation];if(!action||typeof authorization!=='string'||!authorization.length)return null;
-    const subject=await verify(authorization);if(!subject)return null;
-    const run=async(tx:postgres.Sql|postgres.TransactionSql)=>{if(opts.bindSubject)await bindSubject(tx as postgres.TransactionSql,authorization,subject);const [r]=await tx<{actor_id:string;authority_decision_id:string;observed_at:string}[]>`SELECT * FROM api.authorize(${subject},${tenantId}::uuid,${scopeId}::uuid,${action}::text)`;
+    const subject=await verify(authorization);if(!subject)return null;const bind=subjectBinder(opts.bindSubject);
+    const run=async(tx:postgres.Sql|postgres.TransactionSql)=>{if(bind)await bind(tx as postgres.TransactionSql,authorization,subject);const [r]=await tx<{actor_id:string;authority_decision_id:string;observed_at:string}[]>`SELECT * FROM api.authorize(${subject},${tenantId}::uuid,${scopeId}::uuid,${action}::text)`;
       return r?{actorId:r.actor_id,authorityDecisionId:r.authority_decision_id,observedAt:r.observed_at}:null;};
     try{return q?await run(q as postgres.TransactionSql):await sql.begin(run);}catch{return null;}
   }} as SettingsAuthority;
@@ -62,9 +63,10 @@ export interface EffectiveSettings {readonly settingsVersionId:string;readonly v
 export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:()=>Date=()=>new Date(),opts:RestrictedOptions={}){
   const ids=(...v:string[])=>v.every(isUuid);
   // One transaction per call; with bindSubject the provider token is bound to it first. Reads keep the pooled connection when not binding.
+  const bind=subjectBinder(opts.bindSubject);
   const tx=<T>(authorization:string,subject:string,work:(q:postgres.TransactionSql)=>Promise<T>)=>
-    sql.begin(async q=>{if(opts.bindSubject)await bindSubject(q,authorization,subject);return work(q);}) as Promise<T>;
-  const read=<T>(authorization:string,subject:string,work:(q:postgres.Sql|postgres.TransactionSql)=>Promise<T>)=>opts.bindSubject?tx(authorization,subject,work):work(sql);
+    sql.begin(async q=>{if(bind)await bind(q,authorization,subject);return work(q);}) as Promise<T>;
+  const read=<T>(authorization:string,subject:string,work:(q:postgres.Sql|postgres.TransactionSql)=>Promise<T>)=>bind?tx(authorization,subject,work):work(sql);
   return {
     async registerActionSubject(i:{authorization:string;tenantId:string;scopeId:string;actionKey:string;subjectKind:'MONETARY'|'NONMONETARY'}){
       if(!ids(i.tenantId,i.scopeId)||!key(i.actionKey)||!['MONETARY','NONMONETARY'].includes(i.subjectKind))return fail('settings_input_invalid');
@@ -189,11 +191,15 @@ export function createRestrictedLifecycle(sql:postgres.Sql,verify:Verify,clock:(
 }
 
 // The B01 session/root-scope reads as api.* calls: the connected role needs no table privilege for them either.
-export function createRestrictedRootQueries(sql:postgres.Sql):RootQueries{
+// With bindSubject (UI-F1) each read runs in its own transaction with the caller's provider token bound first, as the database requires.
+export function createRestrictedRootQueries(sql:postgres.Sql,opts:RestrictedOptions={}):RootQueries{
+  const bind=subjectBinder(opts.bindSubject);
+  const on=<T>(subject:string,authorization:string|undefined,work:(q:postgres.Sql|postgres.TransactionSql)=>Promise<T>):Promise<T>=>
+    bind?sql.begin(async q=>{await bind(q,authorization,subject);return work(q);}) as Promise<T>:work(sql);
   return {
-    async registered(subject){const [r]=await sql<{ok:boolean}[]>`SELECT api.session_registered(${subject}::text) AS ok`;return r?.ok===true;},
-    membership:(subject,tenantId,scopeId)=>sql<RootRow[]>`SELECT * FROM api.root_membership(${subject}::text,${tenantId}::uuid,${scopeId}::uuid)` as unknown as Promise<RootRow[]>,
-    denialBasis:(subject,actor,request)=>readDirectScopeDenial(sql,subject,actor,request,
-      async(s,t,sc,a)=>(await sql<{basis:DenySource|null}[]>`SELECT api.direct_root_deny_basis(${s}::text,${t}::uuid,${sc}::uuid,${a}::text) AS basis`)[0]?.basis??null),
+    registered:(subject,authorization)=>on(subject,authorization,async q=>(await q<{ok:boolean}[]>`SELECT api.session_registered(${subject}::text) AS ok`)[0]?.ok===true),
+    membership:(subject,tenantId,scopeId,authorization)=>on(subject,authorization,q=>q<RootRow[]>`SELECT * FROM api.root_membership(${subject}::text,${tenantId}::uuid,${scopeId}::uuid)` as unknown as Promise<RootRow[]>),
+    denialBasis:(subject,actor,request,authorization)=>on(subject,authorization,q=>readDirectScopeDenial(q as postgres.Sql,subject,actor,request,
+      async(s,t,sc,a)=>(await q<{basis:DenySource|null}[]>`SELECT api.direct_root_deny_basis(${s}::text,${t}::uuid,${sc}::uuid,${a}::text) AS basis`)[0]?.basis??null)),
   };
 }
