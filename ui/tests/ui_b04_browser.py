@@ -8,7 +8,8 @@ workspace screens against the REAL app, route, adapter, UI-07/UI-08 reads and th
          requester (no ReviewAction) is told so and sees nothing to decide; the reviewer approves it and gets a receipt.
   UB4-03 use an approval: with other values than were approved the server refuses in plain words and nothing is set; with the approved
          values the budget is set and listed; the approval is then no longer offered.
-  UB4-04 not-built B04 screens in all three languages (ledger shown): PROVISIONAL mark, every step shown disabled with its plain reason.
+  UB4-04 not-built B04 steps in all three languages (on the books screen, for a member without the S1 actions): PROVISIONAL mark, every
+        held step shown disabled with its plain reason, nothing can be sent.
   UB4-05 phone layout: no sideways scrolling at 320, 360 and 390 px in all three languages on budgets and credit, reviews and the ledger.
 Usage: python3 ui/tests/ui_b04_browser.py <unix-socket-dir> <database>"""
 import json, os, subprocess, sys, pathlib
@@ -74,7 +75,15 @@ try:
             if shots:
                 page.evaluate("document.querySelector('header').style.setProperty('position', 'static')")
                 page.evaluate('window.scrollTo(0, 0)')
-                (target or page.locator('#workspace')).screenshot(path=str(shots / f'{name}.png'))
+                # UI-F21: a re-read after a step re-renders the screen; wait until it has settled, and take the picture once more if
+                # the element was replaced while it was being taken
+                expect(page.locator('#workspace [aria-live]', has_text='…')).to_have_count(0)
+                for attempt in (1, 2):
+                    try:
+                        (target or page.locator('#workspace')).screenshot(path=str(shots / f'{name}.png')); break
+                    except Exception:
+                        if attempt == 2: raise
+                        page.wait_for_timeout(300)
 
         def ub4_01(o):
             for lang in LANGS:
@@ -169,7 +178,7 @@ try:
                 screen(page, 'b04_ledger')
                 ws = page.locator('#workspace')
                 expect(ws.locator('p.ws-provisional')).to_contain_text(WORDS[lang]['mark'])
-                for op in ('b04_post_journal', 'b04_reverse_journal', 'b04_publish_chart_of_accounts', 'b04_publish_fx_rate'):
+                for op in ('b04_post_journal', 'b04_reverse_journal', 'b04_register_chart_definition', 'b04_publish_fx_rate'):  # UI-B04-S1: the chart is set through its approval now
                     expect(ws.locator(f'details.ws-action[data-op={op}] summary')).to_contain_text(WORDS[lang]['held'])
                 expect(ws.locator('details.ws-action[data-op=b04_post_journal]')).to_contain_text(WORDS[lang]['ledger'])
                 assert ws.locator('details.ws-action button[type=submit]:enabled').count() == 0, 'nothing can be sent'

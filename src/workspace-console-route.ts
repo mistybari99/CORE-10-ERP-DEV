@@ -8,7 +8,7 @@
 import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
-type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|readonly string[];
+type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|readonly string[];
 export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly fields:Readonly<Record<string,Rule>>}
 const R=(fields:Record<string,Rule>={},action?:string):OpSpec=>({kind:'read',outcome:'SUPPORTED',fields,...(action?{action}:{})});
 const C=(action:string,fields:Record<string,Rule>):OpSpec=>({kind:'command',outcome:'SUPPORTED',action,fields});
@@ -139,7 +139,15 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   // UI-B04-S1 (067): every command HELD by its writer; the key is the writer's own hold key
   b04_post_journal:H('PostJournal','POSTING_NOT_ADMITTED'),
   b04_reverse_journal:H('ReverseJournal','POSTING_NOT_ADMITTED'),
-  b04_publish_chart_of_accounts:H('PublishChartOfAccounts','ACCOUNT_DEFINITION_FAMILY_NOT_ADMITTED'),
+  // UI-B04-S1 (PROVISIONAL; reads UI-13): fiscal periods and the chart of accounts through the native S1 writers (067, D-36). Each step is a
+  // 052 request for exactly the payload the writer will adopt, two independent reviews on the Reviews screen, then the writer with the
+  // final review. Registering a chart document needs C/299 RegisterEvidenceArtifact, which is HELD (058).
+  b04_books:R(),
+  b04_request_period_approval:C('DefineFiscalPeriod',{entity_id:'uuid',starts_on:'date',ends_on:'date',reason:'text',valid_until:'instant'}),
+  b04_define_fiscal_period:C('DefineFiscalPeriod',{entity_id:'uuid',starts_on:'date',ends_on:'date',review_id:'uuid'}),
+  b04_request_chart_approval:C('PublishChartOfAccounts',{entity_id:'uuid',revision:'int',account_definition_ref:'uuid',effective_from:'date',reason:'text',valid_until:'instant'}),
+  b04_publish_chart_of_accounts:C('PublishChartOfAccounts',{entity_id:'uuid',revision:'int',account_definition_ref:'uuid',effective_from:'date',review_id:'uuid'}),
+  b04_register_chart_definition:H('PublishChartOfAccounts','EVIDENCE_PRODUCER_HELD'),
   b04_publish_fx_rate:H('PublishFXRate','FX_SOURCE_EVIDENCE_NOT_ADMITTED'),
   // UI-B04-S2 (068): every command HELD by its writer; the key is the writer's own hold key
   b04_close_period:H('ClosePeriod','RECONCILIATION_EVIDENCE_NOT_ADMITTED'),
@@ -260,6 +268,8 @@ function check(rule:Rule,v:unknown):boolean{
     case 'hash':return typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
     case 'key':return typeof v==='string'&&KEY.test(v);
     case 'text':return text(v);
+    // a calendar day that exists (2027-02-30 does not): the request writer takes any payload, so the shape is checked here
+    case 'date':return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
     case 'instant':return typeof v==='string'&&INSTANT.test(v)&&!Number.isNaN(Date.parse(v));
     case 'decimal':return typeof v==='string'&&DECIMAL.test(v);
     case 'int':return Number.isSafeInteger(v)&&(v as number)>=0;
@@ -300,7 +310,8 @@ export function classifyRefusal(e:unknown):RouteResponse{
   // rule refused, in plain words; any other database text (constraint names, values, detail) is never passed on.
   const token=/^[a-z][a-z0-9_]{2,80}$/.test(message)?{reason:message}:{};
   if(code==='23505')return refuse(409,'conflict',token);
-  if(typeof code==='string'&&(code.startsWith('22')||code==='23514'||code==='23503'||code==='23502'))return refuse(422,'refused_invalid',code.startsWith('22')?{}:token);
+  // 23P01 (exclusion, e.g. fiscal_period_overlap of the S1 writer) is a refusal of the request too, not an outage.
+  if(typeof code==='string'&&(code.startsWith('22')||code==='23514'||code==='23503'||code==='23502'||code==='23P01'))return refuse(422,'refused_invalid',code.startsWith('22')?{}:token);
   if(code==='40001'||code==='40P01')return refuse(503,'retry',token);
   return refuse(503,'unavailable');
 }

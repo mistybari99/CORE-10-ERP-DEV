@@ -15,11 +15,12 @@ import {createRestrictedSettingsStore,createRestrictedSettingsAuthority} from '.
 import {makeFixtures} from '../../tests/lib-pg-fixtures.mjs';
 import {supportHarness} from '../../tests/b02-synthetic-harness.mjs';
 import {moneyFixtures} from './lib-ui-money.mjs';
+import {chartFixtures,chartDocument,SMALL_SHOP_ACCOUNTS} from './lib-ui-chart.mjs';
 
 const [socketDir,database]=process.argv.slice(2);
 const USERS=['owner','staff','viewer','outsider','req','sign','publisher','adopter','support','rev1','rev2','manager','newcomer'];
 // B04 (PROVISIONAL) demo work is done by its own synthetic member, so the B02/B03 screens keep exactly the owner they show today.
-const B04USERS=['treasurer'];
+const B04USERS=['treasurer','accountant'];
 const ROUTE=['req','sign','publisher','adopter','rev1','rev2','support'];   // the review route and support lifecycle setup (tests/b02-synthetic-harness.mjs)
 const H=await uiHarness('uil',[...USERS,...B04USERS],{socketDir,database});
 const [{f:hasB04}]=await H.admin`SELECT to_regprocedure('api.ui_b04_treasury(text,uuid,uuid)') IS NOT NULL AS f`;
@@ -93,7 +94,7 @@ await call('owner','resolve_duplicate',{dedup_case_id:dupB.receipt.dedup_case_id
 // routes for the three S11 actions through the B02 pipeline (ordinary route: the genesis route above is this world's first), one legal entity
 // and two fiscal periods are FIXTURE setup (no workspace writer yet), as tests/b04-s11-postgres.mjs does it. Budgets, approvals, reviews,
 // a reservation and a credit limit then go through the console route, as the signed-in synthetic owner and the two reviewers.
-let b04=null;
+let b04=null,b04books=null;
 if(hasB04){
   const F=moneyFixtures(H,Demo,{SH});
   await F.routeMoney(['PublishBudget','ReserveHeadroom','PublishCreditPolicy'],{genesis:false});
@@ -127,6 +128,22 @@ if(hasB04){
   const b3=await call('treasurer','request_budget_approval',{entity_id:E,period_id:PJ,purpose_key:'ops.purchasing',approved_amount:'900',valid_until:until});
   await both(b3.receipt.approval_request_id);
   const b4p=await call('treasurer','request_budget_approval',{entity_id:E,period_id:PJ,purpose_key:'ops.marketing',approved_amount:'400',valid_until:until});
+  // UI-B04-S1 books (067 native S1 writers, PROVISIONAL), by its own synthetic member (accountant). FIXTURE setup: the two actions registered
+  // as NONMONETARY requests and one registered synthetic chart of accounts (lib-ui-chart.mjs; C/299 is HELD, so the console cannot register
+  // one). Through the console route: a February period asked for, approved by both reviewers and opened; a chart approval approved and not
+  // used yet (the screen's "use" step); a March period waiting for the reviewers.
+  for(const a of ['DefineFiscalPeriod','PublishChartOfAccounts','OpenEvidenceIntent','RegisterRuleDefinition'])await Demo.grant('accountant',a);
+  const CH=chartFixtures(H,Demo,{who:'accountant'});await CH.registerActions();
+  const chart=await CH.register(chartDocument(Demo.R,'synthetic-shop-chart',SMALL_SHOP_ACCOUNTS));
+  const booksOf=async()=>(await route({method:'POST',path:'/api/v1/workspace/b04_books',authorization:await bearer('accountant'),body:{tenant_id:Demo.T,scope_id:Demo.R}})).body.rows;
+  const bookApproval=async id=>(await booksOf()).find(r=>r.kind==='APPROVAL'&&r.id===id);
+  const feb=await call('accountant','b04_request_period_approval',{entity_id:E,starts_on:'2027-02-01',ends_on:'2027-02-28',reason:'Demo: February books',valid_until:until});
+  await both(feb.receipt.request_id);const fa=await bookApproval(feb.receipt.request_id);
+  await call('accountant','b04_define_fiscal_period',{entity_id:E,starts_on:fa.starts_on,ends_on:fa.ends_on,review_id:fa.review_id});
+  const ch=await call('accountant','b04_request_chart_approval',{entity_id:E,revision:0,account_definition_ref:chart,effective_from:'2027-01-01',reason:'Demo: first list of accounts',valid_until:until});
+  await both(ch.receipt.request_id);
+  const mar=await call('accountant','b04_request_period_approval',{entity_id:E,starts_on:'2027-03-01',ends_on:'2027-03-31',reason:'Demo: March books',valid_until:until});
+  b04books={chart,chart_approval:ch.receipt.request_id,waiting:mar.receipt.request_id};
   b04={entity:E,periods:{dec:PD,jan:PJ},budget:BID,repairs,unused:b3.receipt.approval_request_id,pending:b4p.receipt.approval_request_id,party:party.id};
 }
 // B02-E: business and sites, done by its own synthetic member (manager) so the other screens keep exactly the owner they show today. The
@@ -192,5 +209,5 @@ const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true})
 const app=await new Promise(r=>{const a=createApp({sql:w,trust,auth,queries:boundQueries,browserAuth:{url:'/auth/v1'}},
   {workspaces:async authorization=>lifecycle.workspaces(authorization).catch(()=>null),workspaceConsole:consoleDeps});a.listen(0,'127.0.0.1',()=>r(a));});
 const users={};for(const u of USERS)users[u]={token:await token(u),subject:S(u),principal:P[u]};
-console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog,units:U,items,form:form.form_version_id,form_from:formFrom,b04,review,hierarchy,roles,devices,workplace}));
+console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact,catalog,units:U,items,form:form.form_version_id,form_from:formFrom,b04,review,hierarchy,roles,devices,workplace,b04books}));
 process.stdin.resume();process.stdin.on('close',async()=>{app.close();await w.end();await admin.end();process.exit(0);});

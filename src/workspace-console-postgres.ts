@@ -38,6 +38,16 @@ const askApproval=(action:string,pick:(i:In)=>Record<string,unknown>)=>b04(async
 const writer=(fn:string,action:string,pick:(i:In)=>Record<string,unknown>,extra:(i:In)=>Record<string,unknown>=()=>({}))=>b04(async({q,s,t,sc,i,k}:Ctx)=>{
   const b=await basis(q,s,t,sc,action,pick(i));
   return one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,{...b.request,...extra(i)} as never,k]));});
+// The S1 writers (067) take (subject, tenant, request jsonb, key). Their absence (canonical today) reads as undefined function -> HELD.
+const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_period(text,uuid,jsonb,text)',publish_chart_of_accounts:'api.publish_chart_of_accounts(text,uuid,jsonb,text)'};
+const present=async(q:Q,fn:string)=>{const [r]=await q<{f:boolean}[]>`SELECT to_regprocedure(${S1_SIG[fn]}) IS NOT NULL AS f`;
+  if(!r?.f)throw Object.assign(new Error('undefined function'),{code:'42883'});};
+const native=(fn:string,pick:(i:In)=>Record<string,unknown>)=>b04(async({q,s,t,i,k}:Ctx)=>{await present(q,fn);
+  return one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,pick(i) as never,k]));});
+const askRequest=(action:string,fn:string,pick:(i:In)=>Record<string,unknown>)=>b04(async({q,s,t,sc,i,k}:Ctx)=>{await present(q,fn);
+  const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_action(${s},${t}::uuid,${sc}::uuid,${action},${json(q,pick(i))}::jsonb,${i.reason as string},
+    ${[] as string[]}::uuid[],NULL::bigint,${i.valid_until as string}::timestamptz,${k})`);
+  return {request_id:r.request_id,action_key:action,state:r.state,required_reviewers:r.required_reviewers,audit_seq:r.audit_seq,replayed:r.replayed};});
 // ReviewAction (052): the row's request exactly as read; no evidence ids; the writer compares version, stage, payload hash and route again.
 const review=(decision:'APPROVE'|'REJECT')=>async({q,s,t,i,k}:Ctx)=>{
   const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.review_action(${s},${t}::uuid,${i.request_id as string}::uuid,${decision},${i.reason as string},
@@ -74,6 +84,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
   hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
+  b04_books:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_books(${s},${t}::uuid,${sc}::uuid)`})),
 };
 // The B03 writers take one jsonb request (060-063); the request is built here from the typed console fields exactly as the writer reads it.
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
@@ -179,6 +190,15 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     ...(i.valid_to===undefined?{}:{valid_to:i.valid_to})})),
   publish_credit_policy:writer('publish_credit_policy','PublishCreditPolicy',i=>({party_id:i.party_id,credit_limit:i.credit_limit,currency:i.currency,
     valid_from:i.valid_from,...(i.valid_to===undefined?{}:{valid_to:i.valid_to})}),i=>({review_id:i.review_id})),
+  // UI-B04-S1 (067, PROVISIONAL). A 052 request for exactly the payload the writer will adopt (the writer compares the digest of its own
+  // request without review_id). The request writer is merged on canonical, so the S1 writer's presence is checked first: without it the
+  // step is HELD B04_NOT_ON_CANONICAL like every other B04 step.
+  b04_request_period_approval:askRequest('DefineFiscalPeriod','define_fiscal_period',i=>({entity_id:i.entity_id,starts_on:i.starts_on,ends_on:i.ends_on})),
+  b04_define_fiscal_period:native('define_fiscal_period',i=>({entity_id:i.entity_id,starts_on:i.starts_on,ends_on:i.ends_on,review_id:i.review_id})),
+  b04_request_chart_approval:askRequest('PublishChartOfAccounts','publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,
+    account_definition_ref:i.account_definition_ref,effective_from:i.effective_from})),
+  b04_publish_chart_of_accounts:native('publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,account_definition_ref:i.account_definition_ref,
+    effective_from:i.effective_from,review_id:i.review_id})),
 };
 
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):WorkspaceConsoleDeps{

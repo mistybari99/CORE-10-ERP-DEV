@@ -35,7 +35,7 @@ const call=async(who,op,body)=>route({method:'POST',path:'/api/v1/workspace/'+op
 const iso=t=>new Date(t).toISOString();
 // Every B04 command that is HELD on the console today, by name (the coverage manifest reads this list): U4-05 checks it is exactly the route's.
 const B04_HELD=[
-  'b04_consume_commitment','b04_post_journal','b04_reverse_journal','b04_publish_chart_of_accounts','b04_publish_fx_rate','b04_close_period',
+  'b04_consume_commitment','b04_post_journal','b04_reverse_journal','b04_register_chart_definition','b04_publish_fx_rate','b04_close_period',
   'b04_reopen_period','b04_recognize_receivable','b04_allocate_open_item','b04_reverse_tender_allocation','b04_reserve_stock',
   'b04_release_reservation','b04_reverse_stock_movement','b04_record_disposition','b04_approve_count_adjustment','b04_confirm_receipt',
   'b04_dispatch_stock','b04_issue_stock','b04_move_stock_within_site','b04_record_count','b04_approve_fefo_exception','b04_open_recall',

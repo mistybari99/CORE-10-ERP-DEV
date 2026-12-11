@@ -23,6 +23,10 @@ const entityPick = tre('ENTITY', () => true, r => `${r.label} · ${r.currency}`)
 const periodPick = tre('PERIOD', r => r.state === 'OPEN', r => r.label);
 const budgetPick = tre('BUDGET', r => r.is_current === true && r.state === 'ACTIVE', r => `${r.label} · v${r.version}`);
 const partyPick = { read: 'parties', rows: r => r.state === 'ACTIVE', value: r => r.id, label: r => r.name };
+// UI-B04-S1: only the requester may use an approval (the writer adopts for the requester only), once.
+const usableApproval = (action, r) => r.action_key === action && r.state === 'APPROVED' && r.used === false && r.mine === true && !!r.review_id;
+const bookEntity = { read: 'b04_books', rows: r => r.kind === 'ENTITY', value: r => r.id, label: r => r.label };
+const bookChart = { read: 'b04_books', rows: r => r.kind === 'CHART', value: r => r.id, label: r => `${r.label} · ${r.accounts}`, disabled: r => r.state !== 'CURRENT' };
 const approvalOf = (action, r) => r.action_key === action && r.state === 'APPROVED' && r.used === false && !!r.review_id;
 // B04 slices whose every command is HELD by its writer: the screen lists them, disabled, with the writer's own reason.
 const heldScreen = (id, ops) => ({ id, group: 'B04', provisional: true, authority: [...new Set(ops.map(o => o[1]))], actions: ops.map(o => ({ op: 'b04_' + o[0] })) });
@@ -234,7 +238,30 @@ export const SCREENS = Object.freeze([
         { name: 'valid_from', type: 'instant' }, { name: 'valid_to', type: 'instant', optional: true }, { name: 'valid_until', type: 'instant' }] },
       { op: 'b04_consume_commitment' }, { op: 'b04_approve_funding_plan' }, { op: 'b04_assign_restricted_fund' }, { op: 'b04_close_restricted_fund' },
       { op: 'b04_register_bank_instrument' }, { op: 'b04_validate_restricted_spend' }] },
-  heldScreen('b04_ledger', [['post_journal', 'PostJournal'], ['reverse_journal', 'ReverseJournal'], ['publish_chart_of_accounts', 'PublishChartOfAccounts'], ['publish_fx_rate', 'PublishFXRate']]),
+  // UI-B04-S1 (PROVISIONAL; read UI-13): the books. Fiscal periods and the chart of accounts go through the native S1 writers (067): ask for
+  // approval of exactly the period or chart revision, two independent reviews on the Reviews screen, then the requester uses the approval
+  // (every value comes from the approved request, nothing typed). Registering a chart document and the journal / FX steps stay HELD.
+  { id: 'b04_ledger', group: 'B04', provisional: true, read: 'b04_books', authority: ['DefineFiscalPeriod', 'PublishChartOfAccounts', 'PostJournal', 'ReverseJournal', 'PublishFXRate'],
+    list: { rows: r => r.kind === 'PERIOD', title: r => r.label, fields: ['state', 'version', 'created_at'] },
+    extraLists: [
+      { heading: 'ws.approvals', rows: r => r.kind === 'APPROVAL', fields: ['state', 'used', 'mine', 'created_at'],
+        title_of: (r, step) => `${step(r.action_key)} · ${r.starts_on ? r.starts_on + ' – ' + r.ends_on : 'r' + r.revision + ' · ' + r.effective_from}`,
+        rowActions: [
+          { op: 'b04_define_fiscal_period', when: r => usableApproval('DefineFiscalPeriod', r),
+            fill: r => ({ entity_id: r.entity_id, starts_on: r.starts_on, ends_on: r.ends_on, review_id: r.review_id }), fields: [] },
+          { op: 'b04_publish_chart_of_accounts', when: r => usableApproval('PublishChartOfAccounts', r),
+            fill: r => ({ entity_id: r.entity_id, revision: Number(r.revision), account_definition_ref: r.definition_id, effective_from: r.effective_from, review_id: r.review_id }), fields: [] }] },
+      { heading: 'ws.companies', rows: r => r.kind === 'ENTITY', title_of: r => r.label, fields: ['currency', 'revision'],
+        rowActions: [{ op: 'b04_request_chart_approval', fill: r => ({ entity_id: r.id, revision: Number(r.revision) }),
+          fields: [{ name: 'account_definition_ref', type: 'select', source: bookChart }, { name: 'effective_from', type: 'date' }, { name: 'reason', type: 'text' },
+            { name: 'valid_until', type: 'instant' }] }] },
+      { heading: 'ws.charts', rows: r => r.kind === 'CHART', title_of: r => r.label, fields: ['accounts', 'state', 'valid_from', 'valid_to'] },
+      { heading: 'ws.accountPlans', rows: r => r.kind === 'PLAN', title_of: r => `${r.label} · r${r.revision}`, fields: ['effective_from', 'state', 'created_at'] },
+      { heading: 'ws.accounts', rows: r => r.kind === 'ACCOUNT', title_of: r => r.label, fields: ['account_kind', 'currency', 'state'] }],
+    actions: [
+      { op: 'b04_request_period_approval', fields: [{ name: 'entity_id', type: 'select', source: bookEntity }, { name: 'starts_on', type: 'date' }, { name: 'ends_on', type: 'date' },
+        { name: 'reason', type: 'text' }, { name: 'valid_until', type: 'instant' }] },
+      { op: 'b04_register_chart_definition' }, { op: 'b04_post_journal' }, { op: 'b04_reverse_journal' }, { op: 'b04_publish_fx_rate' }] },
   heldScreen('b04_close', [['close_period', 'ClosePeriod'], ['reopen_period', 'ReopenPeriod']]),
   heldScreen('b04_open_items', [['recognize_receivable', 'RecognizeReceivable'], ['allocate_open_item', 'AllocateOpenItem'], ['reverse_tender_allocation', 'ReverseTenderAllocation']]),
   heldScreen('b04_stock', [['reserve_stock', 'ReserveStock'], ['release_reservation', 'ReleaseReservation'], ['reverse_stock_movement', 'ReverseStockMovement'], ['record_disposition', 'RecordDisposition']]),
@@ -262,7 +289,7 @@ export const SCREENS = Object.freeze([
 // A captured value as the server returned it (text); only yes/no gets words, nothing is recomputed.
 function factValue(f, t) { return f.kind === 'BOOLEAN' && (f.value === 'true' || f.value === 'false') ? t(f.value === 'true' ? 'ws.yes' : 'ws.no') : String(f.value ?? '—'); }
 function factLabel(f, t) { const k = 'ws.formLabel.' + f.label_key; return t.has?.(k) ? t(k) : f.key; }
-export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant', 'start', 'bool', 'key', 'decimal', 'uuid', 'int', 'list', 'multi', 'fact', 'confirm']);
+export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant', 'date', 'start', 'bool', 'key', 'decimal', 'uuid', 'int', 'list', 'multi', 'fact', 'confirm']);
 // MC04 DEMO-ENV-r1: the environment is DEMO only when the SERVER's status row says so with every ruled field; anything else is unverified.
 export function isDemoEnvironment(row) {
   return !!row && row.environment_kind === 'DEMO' && row.synthetic_scope === true && row.production_allowed === false && row.outbound_allowed === false && row.operational_activation === false;
@@ -313,6 +340,8 @@ export function buildInput(action, values) {
     if (raw === undefined || raw === null || String(raw).trim() === '') { if (!f.optional) missing.push(f.name); continue; }
     if (f.type === 'int') { const v = String(raw).trim(); if (/^[0-9]{1,15}$/.test(v)) input[f.name] = Number(v); else missing.push(f.name); continue; }
     if (f.type === 'instant') { const iso = localInstant(String(raw)); if (iso) input[f.name] = iso; else missing.push(f.name); continue; }
+    // date: a calendar day as the device's date picker gives it (YYYY-MM-DD); the route checks that the day exists
+    if (f.type === 'date') { const v = String(raw).trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(v)) input[f.name] = v; else missing.push(f.name); continue; }
     input[f.name] = f.type === 'text' ? String(raw).trim() : String(raw);
   }
   return { input, missing };
@@ -497,7 +526,7 @@ export function mountWorkspace(section, deps = {}) {
       sel.addEventListener('change', () => set(sel.value));
       return el('label', { className: 'ws-field', for: id }, label, sel);
     }
-    const input = el('input', { id, type: f.type === 'instant' ? 'datetime-local' : 'text', value: cur ?? '', autocomplete: 'off', inputMode: f.type === 'decimal' ? 'decimal' : f.type === 'int' ? 'numeric' : undefined });
+    const input = el('input', { id, type: f.type === 'instant' ? 'datetime-local' : f.type === 'date' ? 'date' : 'text', value: cur ?? '', autocomplete: 'off', inputMode: f.type === 'decimal' ? 'decimal' : f.type === 'int' ? 'numeric' : undefined });
     input.addEventListener('input', () => set(input.value));
     return el('label', { className: 'ws-field', for: id }, label, input);
   }

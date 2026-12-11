@@ -1,6 +1,6 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
-Updated: 2026-12-11 (B02-H where I work; B02-G devices; B02-F members and reviewer roles; B02-E business and sites; B04 PROVISIONAL). Role: UI thread (not the Lead). No PR, merge, CI dispatch, workflow change, hosted action, credential or real data.
+Updated: 2026-12-11 (UI-B04-S1 books PROVISIONAL; B02-H where I work; B02-G devices; B02-F members and reviewer roles; B02-E business and sites; B04 PROVISIONAL). Role: UI thread (not the Lead). No PR, merge, CI dispatch, workflow change, hosted action, credential or real data.
 Base: `a5ca4b87` (PR #58 head, exact-head CI run 48690976456 success; tree identical to canonical `565850d`).
 MC04 ruling `CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11` (Drive): **read in full and applied** — §7 UI plan (UI-00, B02/B03
 catch-up, UI-B04-S1..S12), the UI acceptance (coverage manifest, viewports 320/360/390/411 + desktop, 44 px targets, confirm, offline) and
@@ -23,7 +23,8 @@ catch-up, UI-B04-S1..S12), the UI acceptance (coverage manifest, viewports 320/3
 | B02-G | Devices (B02 catch-up): enrolled devices with state, own device, fingerprint start, from / until; end a device (reason + tick; unsent work kept for review, nothing wiped); add a device of your own (the person comes from the server) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 127/127 (UI-C17: every refusal token of EnrollDevice / RevokeDevice has words; the holder is filled from the server); typecheck; `ui/tests/ui-b02g-postgres.mjs` UG-01..04 PASS (red first: all four FAILED before route + adapter); `ui/tests/ui_b02g_browser.py` UG-05..07 PASS; handoff `ui/handoff/B02-G` |
 | B02-H | Where I work (B02 catch-up): the current place; the places one may work in, by name, with "Work here" and "May I do this here?" (the server's yes / no and the reason in words); one's own passable authority with "Pass this on" to a member picked from the server's list (work and place fixed, no longer than one's own) | **READY_FOR_INTEGRATION** (local candidate; see open question 18) | `npm test` 128/128 (UI-C18: every refusal token of SwitchContext / ResolveScope / GrantAuthority has words; places and grants are filled from the server); typecheck; `ui/tests/ui-b02h-postgres.mjs` UW-01..04 PASS (red first: all four FAILED before route + adapter); `ui/tests/ui_b02h_browser.py` UW-05..07 PASS; handoff `ui/handoff/B02-H` |
 | B04-S11 | Budgets and credit (PROVISIONAL): budgets with what is still free, money set aside, credit limits, approval requests; ask for approval (server computes the digest), two other people approve on Reviews, use the approval once; let go of set-aside money (reason + tick); spending it HELD | **READY_FOR_INTEGRATION — PROVISIONAL** (until the S11 writers reach canonical; tested on the never-pushed local merge `ui/b04-local`) | `ui/tests/ui-b04-postgres.mjs` U4-01..07 PASS (red first: U4-02 FAILS without the C1E01 mapping); `ui/tests/ui_b04_browser.py` UB4-01..05 PASS; on canonical both report **skipped** and every S11 step is HELD `B04_NOT_ON_CANONICAL`; handoff `ui/handoff/UI-B04` |
-| B04 held | Ledger, period close, open items, stock, transfer, quality, purchase, tenders, bank, costing, group (UI-B04-S1..S10, S12): PROVISIONAL mark; all 72 not-built B04 steps shown disabled with the writer's own hold key in plain words | **READY_FOR_INTEGRATION — PROVISIONAL** (held screens; each becomes a working screen when its writer lands: `b04/workspace` still `1d628da`, no new writer) | U4-05 (all 72 HELD before the database, nothing written); UB4-04 (three languages); UB4-05 (320/360/390 px) |
+| B04-S1 | Books (PROVISIONAL): accounting periods per company; ask for approval of exactly a period or a list of accounts (the next change number comes from the server), two other people approve on Reviews, the requester uses it once (nothing typed); the registered lists with their accounts; lists in use; accounts; "add a new list of accounts" HELD (EVIDENCE_PRODUCER_HELD), journal and exchange-rate steps HELD | **READY_FOR_INTEGRATION — PROVISIONAL** (until the S1 writers of 067 reach canonical; tested on the never-pushed local merge `ui/b04-local` with `b04/workspace` `af3476a`) | `npm test` 129/129 (UI-C19: S1 refusal words; `date` field; approvals used only as approved, by the requester, once); `ui/tests/ui-b04s1-postgres.mjs` UB1-01..05 PASS (red first: all five FAILED before UI-13, route and adapter); `ui/tests/ui_b04s1_browser.py` UB1-06..08 PASS; UB4-01..05 and U4-01..07 still PASS on the new merge; on canonical the suites report **skipped** and every S1 step is HELD `B04_NOT_ON_CANONICAL`; handoff `ui/handoff/UI-B04` |
+| B04 held | Journal and exchange rate (on Books), period close, open items, stock, transfer, quality, purchase, tenders, bank, costing, group (UI-B04-S1..S10, S12): PROVISIONAL mark; all 72 not-built B04 steps shown disabled with the writer's own hold key in plain words | **READY_FOR_INTEGRATION — PROVISIONAL** (held steps; each becomes a working step when its writer lands: the S1 period and chart writers landed in `af3476a` and are now screened) | U4-05 (all 72 HELD before the database, nothing written); UB4-04 (three languages); UB4-05 (320/360/390 px) |
 
 Status words: PROVISIONAL means built on writers that are not on canonical (B04); the screen says so. READY_FOR_INTEGRATION means the UI thread's local tests pass on synthetic data; it is not INTEGRATED, not reviewed and not hosted.
 
@@ -34,6 +35,11 @@ shown disabled with the caller's own authority fact. Receipts are shown only aft
 but held is shown as held, never as done). One idempotency key per attempt: a second tap, a retry or a language switch can only replay.
 
 ## Findings (for the Lead / MC04)
+- **UI-F21 (UI thread's own test, fixed):** `ui/tests/ui_b04_browser.py` UB4-03 failed once on the local merge with "element is not
+  attached": the picture was taken while a re-read after a step was re-drawing the screen. The picture helper now waits until nothing is
+  loading and takes it once more if the screen was replaced; UB4-01..05 then PASSED (5/5).
+- **UI-F20 (UI thread's own route, fixed):** a 23P01 refusal (exclusion; the S1 writer's `fiscal_period_overlap`) answered `503
+  unavailable`. It is now `422 refused_invalid` with the rule named, like 23514. Found by UB1-02 before it shipped.
 - **UI-F19 (UI thread's own test, fixed):** `ui/tests/ui_b02b_browser.py` UB2-07 looked for one receipt anywhere on the screen after the
   language switch; the grant receipt can still be in view, so it found two (strict match). It now reads the end-support receipt by its form.
 - **UI-F18 (UI thread's own file, fixed):** `python3 tools/scan.py` on pushed `25f59a7` reported 25 `generic-api-key` hits, all in
@@ -134,13 +140,19 @@ See the latest line below (filled after each run).
   the reason), and UF-06 took its last screenshot while the list was being read again (now waits until it settles). Both suites
   rerun → UB-01..05 and UF-05..07 PASS. The b04 suites report skipped on canonical, as before. `npm test` 126/126, typecheck,
   `tools/scan.py` no leaks (after UI-F18), `tools/build.mjs` OK.
-- 2026-12-11, B02-H (this commit): every UI suite with `ui/tests/run_pg.py` on canonical → 85 of 86 PASS in the full run; UB2-07 (B02-B
+- 2026-12-11, UI-B04-S1 (this commit): every UI suite with `ui/tests/run_pg.py` on canonical → **EXIT 0**, 87 of 87 tests PASS; the
+  four b04 suites (U4, UB1-01..05, UB4, UB1-06..08) report skipped on canonical, as they must. `npm test` 129/129, typecheck, coverage
+  164/164 (gap 63), `tools/scan.py` no leaks, build OK.
+- 2026-12-11, B02-H: every UI suite with `ui/tests/run_pg.py` on canonical → 85 of 86 PASS in the full run; UB2-07 (B02-B
   support, not changed by B02-H) failed once on a test race: after the language switch, the earlier grant receipt was still in view, so the
   check for "the" receipt found two. The test now checks the end receipt itself (UI-F19); `ui_b02b_browser.py` then PASSED twice in a row
   (5/5 each), so **86 of 86** PASS. b04 suites skipped on canonical. `npm test` 128/128, typecheck, coverage current, `tools/scan.py` no
   leaks, build OK.
 - 2026-12-11, B02-G: every UI suite with `ui/tests/run_pg.py` on canonical → **EXIT 0**, 80 of 80 tests PASS (00,
   B02-A..G, B03-A/B; b04 suites skipped on canonical). `npm test` 127/127, typecheck, coverage 155/155, `tools/scan.py` no leaks.
+- 2026-12-11, local B04 merge (`ui/b04-local` = `4502fde` + `b04/workspace` `af3476a`, never pushed): U4-01..07, UB4-01..05 and UW-05..07
+  PASS before the Books work (the screens still work with the new 067); then UB1-01..08 PASS, and UB4-01..05 PASS again after UB4-04
+  moved to the new held step. In the combined run UB4-03 failed once on a picture race (UI-F21); after the fix UB4-01..05 PASS.
 - 2026-12-11, local B04 merge (`ui/b04-local` = `1cb434a` + `b04/workspace` `1d628da`, never pushed): U4-01..07, UB4-01..05, UH-01..04,
   UF-01..07 all PASS: the B04 screens still work after B02-E / B02-F.
 
@@ -152,7 +164,8 @@ See the latest line below (filled after each run).
   governance records, `tools/package_gate.py`, `.github/workflows/b01.yml` and record tests; no migration, no app or web file). The only
   check on that exact head is "Supabase Preview" (skipped); no CI workflow run was found, so `ui/workspace` stays on `a5ca4b87`.
   `governance/B04.json` maps each B04 command's UI to UI-B04-S1..S12, the same slices the B04 screens use.
-- `b04/workspace` is still `1d628da` (no new writer since S11). `claude/b04-admission` (`b9837f4`) adds `governance/B04.json`
+- `b04/workspace` moved `1d628da` → `af3476a` (B04 S1-W1, D-36: native DefineFiscalPeriod and PublishChartOfAccounts in 067). They are
+  screened as Books (PROVISIONAL, row B04-S1). Earlier: `1d628da` had no new writer since S11. `claude/b04-admission` (`b9837f4`) adds `governance/B04.json`
   (status NOT_ADMITTED) and the admission record test; it contains no B04 writer.
 - `governance/B03.json` (in `fc89fb4`) names the UI catch-up obligations. Mapping to these slices:
   - **UI-00** → UI-00.
@@ -167,4 +180,4 @@ See the latest line below (filled after each run).
   - **UI-B03-4** → B03-B forms, capture and duplicates.
   - **UI-B03-5** → B03-B opening status.
   - **UI-B03-TR** → not yet.
-  - The remaining functions are listed in `ui/reports/COVERAGE.json → registry_gap` (64 after B02-H).
+  - The remaining functions are listed in `ui/reports/COVERAGE.json → registry_gap` (63 after UI-B04-S1: `api.request_action` is used now).

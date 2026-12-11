@@ -4030,16 +4030,16 @@
   "ws.screen.b04_ledger": {
    "type": "label",
    "terms": [],
-   "EN": "Ledger",
-   "BN": "খাতা (লেজার)",
-   "ENG_BNG": "Ledger · খাতা"
+   "EN": "Books",
+   "BN": "হিসাবের খাতা",
+   "ENG_BNG": "Books · হিসাবের খাতা"
   },
   "ws.intro.b04_ledger": {
    "type": "guidance",
    "terms": [],
-   "EN": "Journal entries, the chart of accounts and exchange rates. None of these can be recorded yet.",
-   "BN": "জার্নাল এন্ট্রি, হিসাবের তালিকা আর বিনিময় হার। এগুলোর কোনোটাই এখনো রেকর্ড করা যায় না।",
-   "ENG_BNG": "Journal Entry, Chart of Accounts আর Exchange Rate। এগুলোর কোনোটাই এখনো Record করা যায় না।"
+   "EN": "Accounting periods and the list of accounts for each company. Ask for approval of exactly the period or the list; after two other people approve it on the Reviews screen, you use it here once. Journal entries and exchange rates cannot be recorded yet.",
+   "BN": "প্রতিটি কোম্পানির হিসাবের সময়কাল আর হিসাবের তালিকা। ঠিক যে সময়কাল বা তালিকা চান তার জন্য অ্যাপ্রুভাল চান; রিভিউ পাতায় অন্য দুজন অ্যাপ্রুভ করলে এখানে একবার তা ব্যবহার করুন। জার্নাল এন্ট্রি আর বিনিময় হার এখনো রেকর্ড করা যায় না।",
+   "ENG_BNG": "প্রতিটি Company-র হিসাবের Period আর Chart of Accounts। ঠিক যে Period বা Chart চান তার জন্য Approval চান; Reviews পাতায় অন্য দুজন Approve করলে এখানে একবার তা Use করুন। Journal Entry আর Exchange Rate এখনো Record করা যায় না।"
   },
   "ws.op.b04_post_journal": {
    "type": "label",
@@ -4058,9 +4058,303 @@
   "ws.op.b04_publish_chart_of_accounts": {
    "type": "label",
    "terms": [],
-   "EN": "Set the chart of accounts",
-   "BN": "হিসাবের তালিকা ঠিক করা",
-   "ENG_BNG": "Chart of Accounts Set করা"
+   "EN": "Use this approval: set the list of accounts",
+   "BN": "এই অ্যাপ্রুভাল ব্যবহার করুন: হিসাবের তালিকা ঠিক করুন",
+   "ENG_BNG": "এই Approval Use করুন: Chart of Accounts Set করুন"
+  },
+  "ws.op.b04_request_period_approval": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ask approval for an accounting period",
+   "BN": "হিসাবের সময়কালের জন্য অ্যাপ্রুভাল চান",
+   "ENG_BNG": "Accounting Period-এর জন্য Approval চান"
+  },
+  "ws.op.b04_define_fiscal_period": {
+   "type": "label",
+   "terms": [],
+   "EN": "Use this approval: open the period",
+   "BN": "এই অ্যাপ্রুভাল ব্যবহার করুন: সময়কাল খুলুন",
+   "ENG_BNG": "এই Approval Use করুন: Period খুলুন"
+  },
+  "ws.op.b04_request_chart_approval": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ask approval to use a list of accounts",
+   "BN": "একটি হিসাবের তালিকা ব্যবহারের অ্যাপ্রুভাল চান",
+   "ENG_BNG": "একটি Chart of Accounts Use-এর Approval চান"
+  },
+  "ws.op.b04_register_chart_definition": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add a new list of accounts",
+   "BN": "নতুন হিসাবের তালিকা যোগ করুন",
+   "ENG_BNG": "নতুন Chart of Accounts যোগ করুন"
+  },
+  "ws.companies": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Companies",
+   "BN": "কোম্পানি",
+   "ENG_BNG": "Company"
+  },
+  "ws.charts": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Lists of accounts you may use",
+   "BN": "যেসব হিসাবের তালিকা ব্যবহার করতে পারেন",
+   "ENG_BNG": "যেসব Chart of Accounts Use করতে পারেন"
+  },
+  "ws.accountPlans": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Lists of accounts in use",
+   "BN": "চালু হিসাবের তালিকা",
+   "ENG_BNG": "চালু Chart of Accounts"
+  },
+  "ws.accounts": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Accounts",
+   "BN": "হিসাব",
+   "ENG_BNG": "Account · হিসাব"
+  },
+  "ws.field.starts_on": {
+   "type": "label",
+   "terms": [],
+   "EN": "First day",
+   "BN": "প্রথম দিন",
+   "ENG_BNG": "প্রথম দিন"
+  },
+  "ws.field.ends_on": {
+   "type": "label",
+   "terms": [],
+   "EN": "Last day",
+   "BN": "শেষ দিন",
+   "ENG_BNG": "শেষ দিন"
+  },
+  "ws.field.revision": {
+   "type": "label",
+   "terms": [],
+   "EN": "Change number of the list",
+   "BN": "তালিকার পরিবর্তন নম্বর",
+   "ENG_BNG": "Chart-এর Revision নম্বর"
+  },
+  "ws.field.account_definition_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "List of accounts",
+   "BN": "হিসাবের তালিকা",
+   "ENG_BNG": "Chart of Accounts"
+  },
+  "ws.field.accounts": {
+   "type": "label",
+   "terms": [],
+   "EN": "Number of accounts",
+   "BN": "হিসাবের সংখ্যা",
+   "ENG_BNG": "Account-এর সংখ্যা"
+  },
+  "ws.field.account_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Kind of account",
+   "BN": "হিসাবের ধরন",
+   "ENG_BNG": "Account-এর ধরন"
+  },
+  "ws.field.fiscal_period_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Period",
+   "BN": "সময়কাল",
+   "ENG_BNG": "Period"
+  },
+  "ws.field.account_plan_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "List in use",
+   "BN": "চালু তালিকা",
+   "ENG_BNG": "চালু Chart"
+  },
+  "ws.field.request_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request",
+   "BN": "অনুরোধ",
+   "ENG_BNG": "Request"
+  },
+  "ws.field.required_reviewers": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reviewers needed",
+   "BN": "কতজন রিভিউয়ার লাগবে",
+   "ENG_BNG": "কতজন Reviewer লাগবে"
+  },
+  "ws.value.ASSET": {
+   "type": "message",
+   "terms": [],
+   "EN": "What the company owns",
+   "BN": "কোম্পানির সম্পদ",
+   "ENG_BNG": "Asset · সম্পদ"
+  },
+  "ws.value.LIABILITY": {
+   "type": "message",
+   "terms": [],
+   "EN": "What the company owes",
+   "BN": "কোম্পানির দেনা",
+   "ENG_BNG": "Liability · দেনা"
+  },
+  "ws.value.EQUITY": {
+   "type": "message",
+   "terms": [],
+   "EN": "Owners' share",
+   "BN": "মালিকের অংশ",
+   "ENG_BNG": "Equity · মালিকের অংশ"
+  },
+  "ws.value.INCOME": {
+   "type": "message",
+   "terms": [],
+   "EN": "Income",
+   "BN": "আয়",
+   "ENG_BNG": "Income · আয়"
+  },
+  "ws.value.EXPENSE": {
+   "type": "message",
+   "terms": [],
+   "EN": "Expense",
+   "BN": "খরচ",
+   "ENG_BNG": "Expense · খরচ"
+  },
+  "ws.value.ENDED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Ended",
+   "BN": "শেষ হয়েছে",
+   "ENG_BNG": "শেষ হয়েছে"
+  },
+  "ws.value.ADOPTED": {
+   "type": "message",
+   "terms": [],
+   "EN": "Used",
+   "BN": "ব্যবহার হয়েছে",
+   "ENG_BNG": "Use হয়েছে"
+  },
+  "ws.moneyStep.DefineFiscalPeriod": {
+   "type": "message",
+   "terms": [],
+   "EN": "Accounting period",
+   "BN": "হিসাবের সময়কাল",
+   "ENG_BNG": "Accounting Period · হিসাবের সময়কাল"
+  },
+  "ws.moneyStep.PublishChartOfAccounts": {
+   "type": "message",
+   "terms": [],
+   "EN": "List of accounts",
+   "BN": "হিসাবের তালিকা",
+   "ENG_BNG": "Chart of Accounts · হিসাবের তালিকা"
+  },
+  "ws.reason.define_fiscal_period_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The period could not be read. Use the approval from the list again.",
+   "BN": "সময়কালটি পড়া যায়নি। তালিকা থেকে অ্যাপ্রুভালটি আবার ব্যবহার করুন।",
+   "ENG_BNG": "Period-টি পড়া যায়নি। List থেকে Approval-টি আবার Use করুন।"
+  },
+  "ws.reason.fiscal_period_entity_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "That company is not in this workspace.",
+   "BN": "ওই কোম্পানি এই ওয়ার্কস্পেসে নেই।",
+   "ENG_BNG": "ওই Company এই Workspace-এ নেই।"
+  },
+  "ws.reason.fiscal_period_overlap": {
+   "type": "message",
+   "terms": [],
+   "EN": "This period overlaps a period the company already has.",
+   "BN": "এই সময়কাল কোম্পানির আগের একটি সময়কালের সঙ্গে মিলে যাচ্ছে।",
+   "ENG_BNG": "এই Period কোম্পানির আগের একটি Period-এর সঙ্গে Overlap করছে।"
+  },
+  "ws.reason.request_already_adopted": {
+   "type": "message",
+   "terms": [],
+   "EN": "This approval has already been used. Each approval works once.",
+   "BN": "এই অ্যাপ্রুভাল আগেই ব্যবহার হয়েছে। প্রতিটি অ্যাপ্রুভাল একবারই কাজ করে।",
+   "ENG_BNG": "এই Approval আগেই Use হয়েছে। প্রতিটি Approval একবারই কাজ করে।"
+  },
+  "ws.reason.review_not_an_approval": {
+   "type": "message",
+   "terms": [],
+   "EN": "The reviewers did not approve this request.",
+   "BN": "রিভিউয়াররা এই অনুরোধ অ্যাপ্রুভ করেননি।",
+   "ENG_BNG": "Reviewer-রা এই Request Approve করেননি।"
+  },
+  "ws.reason.publish_chart_of_accounts_request_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The list could not be read. Use the approval from the list again.",
+   "BN": "তালিকাটি পড়া যায়নি। তালিকা থেকে অ্যাপ্রুভালটি আবার ব্যবহার করুন।",
+   "ENG_BNG": "Chart-টি পড়া যায়নি। List থেকে Approval-টি আবার Use করুন।"
+  },
+  "ws.reason.account_plan_entity_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "That company is not in this workspace.",
+   "BN": "ওই কোম্পানি এই ওয়ার্কস্পেসে নেই।",
+   "ENG_BNG": "ওই Company এই Workspace-এ নেই।"
+  },
+  "ws.reason.account_definition_unknown": {
+   "type": "message",
+   "terms": [],
+   "EN": "That list of accounts is not registered here.",
+   "BN": "ওই হিসাবের তালিকা এখানে রেজিস্টার করা নেই।",
+   "ENG_BNG": "ওই Chart of Accounts এখানে Registered নেই।"
+  },
+  "ws.reason.account_definition_not_a_chart": {
+   "type": "message",
+   "terms": [],
+   "EN": "That record is not a list of accounts.",
+   "BN": "ওই রেকর্ডটি হিসাবের তালিকা নয়।",
+   "ENG_BNG": "ওই Record-টি Chart of Accounts নয়।"
+  },
+  "ws.reason.account_definition_scope_mismatch": {
+   "type": "message",
+   "terms": [],
+   "EN": "That list of accounts belongs to another part of the workspace.",
+   "BN": "ওই হিসাবের তালিকা ওয়ার্কস্পেসের অন্য অংশের।",
+   "ENG_BNG": "ওই Chart of Accounts Workspace-এর অন্য অংশের।"
+  },
+  "ws.reason.account_definition_not_current": {
+   "type": "message",
+   "terms": [],
+   "EN": "That list of accounts is not in force now.",
+   "BN": "ওই হিসাবের তালিকা এখন চালু নেই।",
+   "ENG_BNG": "ওই Chart of Accounts এখন চালু নেই।"
+  },
+  "ws.reason.account_definition_bytes_altered": {
+   "type": "message",
+   "terms": [],
+   "EN": "The stored list of accounts no longer matches what was checked.",
+   "BN": "রাখা হিসাবের তালিকা আর যাচাই করা তালিকার সঙ্গে মিলছে না।",
+   "ENG_BNG": "রাখা Chart আর যাচাই করা Chart-এর সঙ্গে মিলছে না।"
+  },
+  "ws.reason.account_definition_invalid": {
+   "type": "message",
+   "terms": [],
+   "EN": "The list of accounts has a mistake in it.",
+   "BN": "হিসাবের তালিকায় একটি ভুল আছে।",
+   "ENG_BNG": "Chart of Accounts-এ একটি ভুল আছে।"
+  },
+  "ws.reason.chart_revision_not_next": {
+   "type": "message",
+   "terms": [],
+   "EN": "This change number is not the next one for the company. Ask again with the number shown now.",
+   "BN": "এই পরিবর্তন নম্বর কোম্পানির পরের নম্বর নয়। এখন যে নম্বর দেখা যাচ্ছে তা দিয়ে আবার চান।",
+   "ENG_BNG": "এই Revision নম্বর কোম্পানির পরের নম্বর নয়। এখন যে নম্বর দেখা যাচ্ছে তা দিয়ে আবার চান।"
+  },
+  "ws.reason.chart_revision_changes_account": {
+   "type": "message",
+   "terms": [],
+   "EN": "A new list may only add accounts; it may not change the kind or currency of an existing one.",
+   "BN": "নতুন তালিকা শুধু হিসাব যোগ করতে পারে; আগের হিসাবের ধরন বা মুদ্রা বদলাতে পারে না।",
+   "ENG_BNG": "নতুন Chart শুধু Account যোগ করতে পারে; আগের Account-এর ধরন বা Currency বদলাতে পারে না।"
   },
   "ws.op.b04_publish_fx_rate": {
    "type": "label",

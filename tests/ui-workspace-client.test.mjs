@@ -257,3 +257,32 @@ test('UI-C18 B02-H where I work: every refusal token of SwitchContext, ResolveSc
   assert.ok(!places.rowActions.find(a=>a.op==='check_scope').fields.some(f=>/amount|currency/.test(f.name)),'no amount field (the writer holds amount resolution)');
   assert.deepEqual(grants.rowActions[0].fill({id:'g',action_key:'SwitchContext',scope_id:'s'}),{parent_grant_id:'g',action_key:'SwitchContext',place_id:'s'});
 });
+
+test('UI-C19 UI-B04-S1 books (PROVISIONAL): refusal words, dates, and approvals used only as approved', async()=>{
+  const {readdirSync}=await import('node:fs');
+  // The S1 writers' refusal tokens (067, b04/workspace af3476a). Where 067 is in the checkout the list is read from it; on canonical (no 067)
+  // the list below is the one the screen ships words for.
+  const S1=['define_fiscal_period_request_invalid','fiscal_period_entity_unknown','fiscal_period_overlap','request_already_adopted','review_not_an_approval',
+    'publish_chart_of_accounts_request_invalid','account_plan_entity_unknown','account_definition_unknown','account_definition_not_a_chart',
+    'account_definition_scope_mismatch','account_definition_not_current','account_definition_bytes_altered','account_definition_invalid',
+    'chart_revision_not_next','chart_revision_changes_account'];
+  const dir=new URL('../migrations/',import.meta.url),f067=readdirSync(dir).find(f=>/^067_.*\.sql$/.test(f));
+  const tokens=new Set(S1);
+  if(f067){const s=readFileSync(new URL(f067,dir),'utf8');
+    for(const fn of ['define_fiscal_period','publish_chart_of_accounts']){const i=s.indexOf('FUNCTION api.'+fn+'(');if(i<0)continue;
+      const e=s.indexOf('\nCREATE ',i+10);for(const m of s.slice(i,e<0?s.length:e).matchAll(/RAISE EXCEPTION '([a-z][a-z0-9_]+)[':]/g))tokens.add(m[1]);}}
+  for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);for(const k of tokens)assert.ok(l.has('ws.reason.'+k),id+' ws.reason.'+k);
+    for(const v of ['ASSET','LIABILITY','EQUITY','INCOME','EXPENSE','ADOPTED'])assert.ok(l.has('ws.value.'+v),id+' '+v);}
+  assert.ok(FIELD_TYPES.includes('date'));
+  assert.equal(buildInput({fields:[{name:'starts_on',type:'date'}]},{starts_on:'2027-01-01'}).input.starts_on,'2027-01-01');
+  assert.deepEqual(buildInput({fields:[{name:'starts_on',type:'date'}]},{starts_on:'01/01/2027'}).missing,['starts_on']);
+  const s=SCREENS.find(x=>x.id==='b04_ledger');assert.equal(s.read,'b04_books');assert.ok(s.provisional);
+  const ap=s.extraLists.find(x=>x.heading==='ws.approvals'),use=ap.rowActions.find(a=>a.op==='b04_define_fiscal_period'),pub=ap.rowActions.find(a=>a.op==='b04_publish_chart_of_accounts');
+  const row={kind:'APPROVAL',action_key:'DefineFiscalPeriod',state:'APPROVED',used:false,mine:true,review_id:'r',entity_id:'e',starts_on:'2027-01-01',ends_on:'2027-01-31'};
+  assert.ok(use.when(row));assert.ok(!use.when({...row,mine:false}),'only the requester');assert.ok(!use.when({...row,used:true}),'once');
+  assert.deepEqual(use.fill(row),{entity_id:'e',starts_on:'2027-01-01',ends_on:'2027-01-31',review_id:'r'});assert.equal(use.fields.length,0,'nothing typed');
+  assert.deepEqual(pub.fill({...row,action_key:'PublishChartOfAccounts',revision:'0',definition_id:'d',effective_from:'2027-01-01'}),
+    {entity_id:'e',revision:0,account_definition_ref:'d',effective_from:'2027-01-01',review_id:'r'});
+  assert.equal(pub.fields.length,0);
+  assert.ok(s.actions.some(a=>a.op==='b04_register_chart_definition'),'registering a chart is shown (HELD)');
+});
