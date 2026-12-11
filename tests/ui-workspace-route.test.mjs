@@ -81,10 +81,12 @@ test('UI-R06 database refusals become plain codes; no database text, detail or s
     [err('55000','HELD: PARTY_KIND_HELD: RegisterParty party_kind PERSON (C034 ...); re-entry ...'),409,{code:'held',reason:'PARTY_KIND_HELD'}],
     [err('55000','HELD: tenant not ACTIVE'),409,{code:'held',reason:null}],
     [err('55000','HELD: provider-signed subject binding is not configured'),409,{code:'held',reason:null}],
-    [err('23514','party_request_invalid'),422,{code:'refused_invalid'}],
+    [err('23514','party_request_invalid'),422,{code:'refused_invalid',reason:'party_request_invalid'}],
     [err('22023','bad value'),422,{code:'refused_invalid'}],
-    [err('23503','parent_grant_not_in_tenant'),422,{code:'refused_invalid'}],
-    [err('23505','idempotency_key_reused_with_different_payload'),409,{code:'conflict'}],
+    [err('23514','new row for relation "support_grant" violates check constraint "x"'),422,{code:'refused_invalid'}],
+    [err('23503','parent_grant_not_in_tenant'),422,{code:'refused_invalid',reason:'parent_grant_not_in_tenant'}],
+    [err('23505','idempotency_key_reused_with_different_payload'),409,{code:'conflict',reason:'idempotency_key_reused_with_different_payload'}],
+    [err('23505','duplicate key value violates unique constraint "x"'),409,{code:'conflict'}],
     [err('40001','serialization'),503,{code:'retry'}],[err('40P01','deadlock'),503,{code:'retry'}],
     [new TypeError('restricted_unauthenticated'),401,{code:'unauthenticated'}],
     [new Error('socket hang up'),503,{code:'unavailable'}],
@@ -94,7 +96,7 @@ test('UI-R06 database refusals become plain codes; no database text, detail or s
     const {deps}=fakes({read:()=>{throw e;},command:()=>{throw e;}});const route=createWorkspaceConsoleRoute(deps);
     const r=await post(route,'status',{tenant_id:T,scope_id:S});
     assert.deepEqual(r,{status,body:{...body,effect_refs:[]}});
-    assert.ok(!JSON.stringify(r).includes(e.message),e.message);
+    if(!body.reason)assert.ok(!JSON.stringify(r).includes(e.message),e.message);   // only a writer's own lowercase refusal token passes, never free text
   }
 });
 test('UI-R07 receipts carry only primitive, JSON-safe values (no database objects pass through)',async()=>{

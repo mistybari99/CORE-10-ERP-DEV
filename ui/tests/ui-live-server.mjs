@@ -3,21 +3,35 @@
 // Bootstrap (tenant, root scope, memberships, the owner's starting grants, the synthetic platform root and NORMAL resource mode) is FIXTURE setup
 // exactly as the merged suites do it; the DEMO content the screens show after that is produced through the system's own commands (the console
 // route, signed in as the synthetic owner). Only provider sign-in is replaced: the browser receives a locally signed SYNTHETIC session.
-// Prints one JSON line {origin, users:{name:{token,subject}}, tenant, scope}, then serves until stdin closes.
+// Prints one JSON line {origin, users:{name:{token,subject,principal}}, tenant, scope, consent}, then serves until stdin closes.
 // Usage: node ui/tests/ui-live-server.mjs <unix-socket-dir> <database>
 import {uiHarness} from './lib-ui.mjs';
 import {createApp} from '../../src/server.ts';
 import {createRestrictedLifecycle,createRestrictedRootQueries} from '../../src/restricted-runtime-postgres.ts';
 import {createWorkspaceConsoleRoute} from '../../src/workspace-console-route.ts';
 import {createWorkspaceConsole} from '../../src/workspace-console-postgres.ts';
+import {createApprovalSettingsService} from '../../src/approval-settings.ts';
+import {createRestrictedSettingsStore,createRestrictedSettingsAuthority} from '../../src/restricted-runtime-postgres.ts';
+import {makeFixtures} from '../../tests/lib-pg-fixtures.mjs';
+import {supportHarness} from '../../tests/b02-synthetic-harness.mjs';
 
 const [socketDir,database]=process.argv.slice(2);
-const USERS=['owner','staff','viewer','outsider'];
+const USERS=['owner','staff','viewer','outsider','req','sign','publisher','adopter','support'];
+const ROUTE=['req','sign','publisher','adopter','rev1','rev2','support'];   // the review route and support lifecycle setup (tests/b02-synthetic-harness.mjs)
 const H=await uiHarness('uil',USERS,{socketDir,database});
 const {admin,w,S,setup,bearer,verify,token,normalMode,trust,key}=H;
-const {Demo}=await setup({Demo:['owner','staff','viewer'],Other:['outsider']});
-for(const a of ['GrantAuthority','RevokeAuthority'])await Demo.grant('owner',a);
+const {Demo}=await setup({Demo:['owner','staff','viewer',...ROUTE],Other:['outsider']});
+for(const a of ['GrantAuthority','RevokeAuthority','GrantSupport','RevokeSupport'])await Demo.grant('owner',a);
 await normalMode();
+// Support lifecycle mode D1 (042) through the tenant's own request -> independent review -> apply, exactly as the merged support suite does it;
+// the consent records are SYNTHETIC evidence artifacts of this workspace.
+const TOK={};for(const k of ['owner',...ROUTE])TOK[k]=await bearer(k);
+const ropts={bindSubject:true};
+const rt={store:createRestrictedSettingsStore(w,verify,ropts),authority:createRestrictedSettingsAuthority(w,verify,ropts),life:createRestrictedLifecycle(w,verify,undefined,ropts)};
+const {seedEvidence}=makeFixtures(admin,H.P.maker);
+const SH=supportHarness({admin,rt,service:createApprovalSettingsService(rt.store,rt.authority),seedEvidence,tok:k=>TOK[k],P:H.P,A:Demo});
+await SH.routePolicy({quorum:2});await SH.configure('REVERSIBLE');
+const consent=await seedEvidence(Demo.T,Demo.R,new Date(Date.now()-3600_000),{key:'demo-consent',body:'{"consent":"demo"}'});
 const consoleDeps=createWorkspaceConsole(w,verify);
 const route=createWorkspaceConsoleRoute(consoleDeps);
 const call=async(who,op,input,withKey=true)=>{const r=await route({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer(who),
@@ -29,6 +43,9 @@ const P=H.P;
 await call('owner','grant_authority',{subject_id:P.staff,action_key:'RevokeAuthority',valid_from:iso(Date.now()+1000),valid_to:iso(now+30*D),effect:'ALLOW',delegable:false});
 const g2=await call('owner','grant_authority',{subject_id:P.staff,action_key:'GrantAuthority',valid_from:iso(Date.now()+1000),valid_to:iso(now+7*D),effect:'ALLOW',delegable:false});
 await call('owner','revoke_authority',{grant_id:g2.receipt.grant_id,reason:'Demo: given by mistake, taken back'});
+await call('owner','grant_support',{support_principal_id:P.support,expires_at:iso(now+48*H1),consent_evidence_id:consent.artifact});
+const s2=await call('owner','grant_support',{support_principal_id:P.support,expires_at:iso(now+24*H1),consent_evidence_id:consent.artifact});
+await call('owner','revoke_support',{support_grant_id:s2.receipt.support_grant_id,reason:'Demo: support finished'});
 await call('owner','grant_authority',{subject_id:P.viewer,action_key:'ReviewAction',valid_from:iso(Date.now()+1000),valid_to:iso(now+14*D),effect:'DENY',delegable:false});
 
 // The ACTUAL runtime composition (src/runtime.ts composeRuntime) over the restricted role; only the provider session lookup is a stub.
@@ -45,5 +62,5 @@ const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true})
 const app=await new Promise(r=>{const a=createApp({sql:w,trust,auth,queries:boundQueries,browserAuth:{url:'/auth/v1'}},
   {workspaces:async authorization=>lifecycle.workspaces(authorization).catch(()=>null),workspaceConsole:consoleDeps});a.listen(0,'127.0.0.1',()=>r(a));});
 const users={};for(const u of USERS)users[u]={token:await token(u),subject:S(u),principal:P[u]};
-console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R}));
+console.log(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,users,tenant:Demo.T,scope:Demo.R,consent:consent.artifact}));
 process.stdin.resume();process.stdin.on('close',async()=>{app.close();await w.end();await admin.end();process.exit(0);});

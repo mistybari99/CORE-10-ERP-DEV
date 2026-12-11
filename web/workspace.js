@@ -27,6 +27,16 @@ export const SCREENS = Object.freeze([
         { name: 'effect', type: 'choice', options: ['ALLOW', 'DENY'] }, { name: 'valid_from', type: 'start' }, { name: 'valid_to', type: 'instant' },
         { name: 'delegable', type: 'bool' }] },
       { op: 'grant_authority_below_root' }] },
+  { id: 'support', group: 'B02', read: 'support', authority: ['GrantSupport', 'RevokeSupport'],
+    list: { rows: r => r.kind === 'GRANT', title: r => short(r.support_principal_id), fields: ['state', 'branch', 'expires_at', 'created_at', 'suspension_mode', 'ended_at', 'end_cause'],
+      rowActions: [{ op: 'revoke_support', when: r => r.state === 'ACTIVE', fill: r => ({ support_grant_id: r.id }), fields: [{ name: 'reason', type: 'text' }] }] },
+    extraLists: [{ heading: 'ws.consents', rows: r => r.kind === 'CONSENT', title_of: r => short(r.support_principal_id), fields: ['state', 'expires_at', 'created_at', 'ended_at'] }],
+    actions: [{ op: 'grant_support', fields: [{ name: 'support_principal_id', type: 'uuid' }, { name: 'expires_at', type: 'instant' }, { name: 'consent_evidence_id', type: 'uuid' }] }] },
+  { id: 'suspension', group: 'B02', read: 'lifecycle', authority: ['SuspendTenant', 'ResumeTenant'],
+    list: { title: r => r.kind, fields: ['effective_at', 'basis', 'branch', 'reason', 'tenant_version', 'observed_at'] },
+    actions: [{ op: 'suspend_tenant' }, { op: 'resume_tenant' }] },
+  { id: 'resource', group: 'B02', read: 'resource',
+    list: { title: r => r.resource_mode ?? 'UNKNOWN', fields: ['optional_work', 'mandatory_work', 'export_work', 'stale', 'measured_at', 'mode_version', 'environment'] }, actions: [] },
   { id: 'approval', group: 'B02', link: '#approval-settings' },
 ]);
 export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant', 'start', 'bool', 'key', 'decimal', 'uuid']);
@@ -36,7 +46,8 @@ export const NOW = '@now'; // 'start now': resolved once per attempt from the SE
 export function refusalMessage(status, body) {
   const code = typeof body?.code === 'string' ? body.code : (status >= 500 ? 'unavailable' : 'unavailable');
   const known = ['not_authorized', 'held', 'real_only', 'conflict', 'refused_invalid', 'retry', 'unavailable', 'unauthenticated', 'invalid_request'];
-  return { key: 'ws.err.' + (known.includes(code) ? code : 'unavailable'), reason: typeof body?.reason === 'string' && /^[A-Z][A-Z0-9_]{2,80}$/.test(body.reason) ? body.reason : null };
+  return { key: 'ws.err.' + (known.includes(code) ? code : 'unavailable'), reason: typeof body?.reason !== 'string' ? null : code === 'held' ? (/^[A-Z][A-Z0-9_]{2,80}$/.test(body.reason) ? body.reason : null)
+    : /^[a-z][a-z0-9_]{2,80}$/.test(body.reason) ? body.reason : null };
 }
 // The typed input of one action from the person's entries. Only listed fields are sent; an empty optional field is left out; nothing is
 // defaulted on the person's behalf (no preselected choice, no assumed date). datetime-local values carry the device's own offset.
@@ -85,8 +96,11 @@ export function mountWorkspace(section, deps = {}) {
     if (v === null || v === undefined || v === '') return '—';
     if (typeof v === 'boolean') return t(v ? 'ws.yes' : 'ws.no');
     if (/(_at|_from|_to|^at)$/.test(field) && typeof v === 'string' && !Number.isNaN(Date.parse(v))) return fmtInstant(v);
-    const key = 'ws.value.' + String(v);
-    if (typeof v === 'string' && /^[A-Z][A-Z_]{1,40}$/.test(v) && lang?.has(key)) return t(key);
+    if (typeof v === 'string' && /^[A-Z][A-Z_]{1,40}$/.test(v)) {
+      const own = 'ws.value.' + field + '.' + v, key = 'ws.value.' + v; // a field's own word first (e.g. branch TENANT), then the shared one
+      if (lang?.has(own)) return t(own);
+      if (lang?.has(key)) return t(key);
+    }
     return UUID.test(String(v)) ? short(v) : String(v);
   };
   async function loadBundle() {
@@ -145,13 +159,19 @@ export function mountWorkspace(section, deps = {}) {
     if (r.pending) return el('p', { className: 'ws-result', 'aria-live': 'polite', text: t('ws.sending') });
     if (r.missing) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.missing', { fields: r.missing.map(f => t('ws.field.' + f)).join(', ') }) });
     if (r.refusal) return el('div', { className: 'ws-result ws-bad', role: 'alert' }, el('p', { text: t(r.refusal.key) }),
-      r.refusal.reason ? el('p', { className: 'ws-hold' }, el('span', { text: lang.has('ws.hold.' + r.refusal.reason) ? t('ws.hold.' + r.refusal.reason) : t('ws.holdUnnamed') }), el('small', { text: ' · ' + r.refusal.reason })) : null);
+      r.refusal.reason ? reasonView(r.refusal) : null);
     const rc = r.receipt, held = rc.receipt?.state === 'HELD'; // a writer may record a request and hold it: never shown as done
     const hr = held && typeof rc.receipt.hold_reason === 'string' ? rc.receipt.hold_reason : null;
     return el('div', { className: 'ws-result ' + (held ? 'ws-bad' : 'ws-good'), 'aria-live': 'polite' },
       el('p', { text: t(held ? 'ws.recordedHeld' : rc.status === 'REPLAYED' ? 'ws.replayed' : 'ws.committed') }),
       hr ? el('p', { className: 'ws-hold', text: lang.has('ws.hold.' + hr) ? t('ws.hold.' + hr) : t('ws.holdUnnamed') }) : null,
       el('dl', {}, ...Object.entries(rc.receipt ?? {}).filter(([, v]) => v !== null && v !== '').flatMap(([k, v]) => [el('dt', { text: lang.has('ws.field.' + k) ? t('ws.field.' + k) : k }), el('dd', { text: Array.isArray(v) ? v.map(x => value(k, x)).join(', ') : value(k, v) })])));
+  }
+  // Which rule refused, in plain words: a hold key (upper case) or a writer's refusal token (lower case); the key itself stays as a small reference.
+  function reasonView(refusal) {
+    const k = (refusal.key === 'ws.err.held' ? 'ws.hold.' : 'ws.reason.') + refusal.reason;
+    const words = lang.has(k) ? t(k) : refusal.key === 'ws.err.held' ? t('ws.holdUnnamed') : null;
+    return el('p', { className: 'ws-hold' }, words ? el('span', { text: words }) : null, el('small', { text: (words ? ' · ' : '') + refusal.reason }));
   }
   function fieldView(f, formKey) {
     const state = forms.get(formKey) ?? {}; forms.set(formKey, state); state.values ??= {};
@@ -221,7 +241,7 @@ export function mountWorkspace(section, deps = {}) {
     for (const r of rows) {
       const title = spec.title ? spec.title(r) : spec.title_of ? spec.title_of(r) : null;
       const card = el('article', { className: 'ws-row', 'data-state': r.state ?? r.tenant_state ?? '' },
-        title ? el('h4', { text: title }) : null,
+        title ? el('h4', { text: value('title', title) }) : null,
         el('dl', {}, ...spec.fields.filter(f => r[f] !== undefined).flatMap(f => [el('dt', { text: t('ws.field.' + f) }), el('dd', { text: value(f, r[f]) })])));
       for (const ra of spec.rowActions ?? []) if (!ra.when || ra.when(r)) card.append(actionView(ra, { fill: ra.fill(r), formKey: ra.op + ':' + (r.id ?? ''), titleKey: 'ws.op.' + ra.op }));
       wrap.append(card);

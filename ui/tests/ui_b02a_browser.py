@@ -59,7 +59,10 @@ try:
             expect(page.locator('#workspace [aria-live]', has_text='…')).to_have_count(0)
 
         def shot(page, name):
-            if shots: page.locator('#workspace').screenshot(path=str(shots / f'{name}.png'))  # the workspace section only, at phone width
+            if shots:  # the workspace section only, at phone width; the sticky top bar would be painted over a long element shot
+                page.evaluate("document.querySelector('header').style.setProperty('position', 'static')")
+                page.evaluate('window.scrollTo(0, 0)')
+                page.locator('#workspace').screenshot(path=str(shots / f'{name}.png'))
 
         def ub01(o):
             for lang, demo, authority in (('EN', 'DEMO workspace', 'actions allowed'), ('BN', 'DEMO ওয়ার্কস্পেস', 'অথরিটি'), ('ENG_BNG', 'DEMO Workspace', 'Authority')):
@@ -69,7 +72,7 @@ try:
                 expect(ws.locator('.ws-context')).to_contain_text('Synthetic')
                 expect(ws.locator('.ws-authority summary')).to_contain_text(authority)
                 o[lang] = ws.locator('.ws-authority summary').inner_text()
-                assert ws.locator('.ws-authority li[data-allowed=true]').count() == 2, 'owner holds exactly GrantAuthority and RevokeAuthority'
+                assert ws.locator('.ws-authority li[data-allowed=true]').count() == 4, 'owner holds exactly GrantAuthority, RevokeAuthority, GrantSupport, RevokeSupport'
                 shot(page, f'{lang}-01-overview')
                 page.close()
         test('UB-01', ub01)

@@ -610,7 +610,7 @@ def run_suite(socket_dir):
         # UI thread screens (ui/workspace handoff B02-A): the workspace console reads (UI-01, numbered by the Lead) and the phone-width browser
         # suite over the restricted role. Each runs on its own throwaway database migrated through the whole chain (receipt key ui_<slice>).
         ui_slices = {}
-        for ui_slice, ui_runner, ui_suite in (('b02a_postgres', 'node', 'ui/tests/ui-b02a-postgres.mjs'), ('b02a_browser', sys.executable, 'ui/tests/ui_b02a_browser.py')):
+        for ui_slice, ui_runner, ui_suite in (('b02a_postgres', 'node', 'ui/tests/ui-b02a-postgres.mjs'), ('b02a_browser', sys.executable, 'ui/tests/ui_b02a_browser.py'), ('b02b_postgres', 'node', 'ui/tests/ui-b02b-postgres.mjs'), ('b02b_browser', sys.executable, 'ui/tests/ui_b02b_browser.py')):
             ui_db = 'ui_' + ui_slice
             psql(f'CREATE DATABASE {ui_db}'); psql(migration, db=ui_db)
             ui_run = subprocess.run([ui_runner, str(root/ui_suite), str(socket_dir), ui_db], capture_output=True, text=True, env={**os.environ, 'PGPASSFILE': os.devnull}, cwd=root)  # the browser suite needs CHROMIUM_PATH / LD_LIBRARY_PATH, as settings_live
