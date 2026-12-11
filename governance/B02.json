@@ -8257,5 +8257,12 @@
       "disclosed_to_mc04_ruling": "all five disclosures accepted by MC04 B02 bounded readback 2, 2026-12-09 06:10 Asia/Dhaka (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view): C017 CLOSED, classifications MET, 40P01 carry kept, state_rule kept, the replay vs CloseSite race carried (C017-COV-1) together with the 5 s per-site hierarchy recheck (C017-COV-2); three 057 behaviour changes ACCEPTED",
       "merge_precondition_met": "the MC04 bounded readback 2 is MET (https://drive.google.com/file/d/1XJr6ZUovMKjjc61TIjYRYqlaSl2tDOUxe4vtn5bVQoU/view); this final head merges only after independent review, package_gate exit B02 PASS and its own exact-head CI success, as a pure merge"
     }
+  },
+  "legacy_exit_successor_2026_12_11": {
+    "exit_scope": "LEGACY_SCOPED_TECHNICAL_EXIT",
+    "synthetic_complete": false,
+    "ui_catchup": "UI_CATCHUP_OPEN",
+    "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
+    "note": "Appended successor; the B02 exit_receipt stays as it is (pinned in tools/package_gate.py LEGACY_TECHNICAL_EXITS, successor B03 only). package_exit true means the legacy technical exit; the B02 current-policy synthetic-complete exit is NOT VERIFIED. B02 catch-up obligations: UI-B02-A, UI-B02-B, UI-B02-C, DEF-B02-01, DEF-B02-07, C045, C017-BOUNDED-EXCEPTION, WF-SETUP (governance/B03.json#package_gate.exit_receipt.predecessor_bridge)."
   }
 }
