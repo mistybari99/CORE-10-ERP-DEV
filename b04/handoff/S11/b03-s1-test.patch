@@ -1,0 +1,54 @@
+--- a/tests/b03-s1-postgres.mjs
++++ b/tests/b03-s1-postgres.mjs
+@@ -1,10 +1,13 @@
+ // B03 pre-build slice S1 (migration 058, provisional): effect core held, C/301 OpenEvidenceIntent, C/299 held, AP05-D1 (receipt key
+ // b03_s1_postgres). Real PostgreSQL, an ACTUAL restricted LOGIN role (member of c10_app_writer), SYNTHETIC data only.
+ //   S1-01  T/273, T/412, T/457 exist: FORCE RLS, append-only statement trigger, producer guard; T/412 has the 15 typed target columns with
+-//          no foreign key (F-S1-1), the one-target XOR and the kind/column match.
+-//   S1-02  no effect kind is admitted: even the table owner gets 55000 EFFECT_KIND_NOT_ADMITTED on each of the three tables; nothing written.
++//          no foreign key (F-S1-1) except the targets an owning package has admitted with their exact native FK (ADMITTED: B04 S11
++//          commitment_event_id -> tre.commitment_event, b04/DECISIONS.md D-33), the one-target XOR and the kind/column match.
++//   S1-02  no effect kind is admitted to anyone but its owning writer: even the table owner gets 55000 EFFECT_KIND_NOT_ADMITTED on each of
++//          the three tables; nothing written. (B04 S11 admits TRE_COMMITMENT for c10_definer only; its own suite proves it.)
+ //   S1-03  constraint probes (owner, session_replication_role=replica, rolled back): two targets, a kind/column mismatch, an unknown kind,
+-//          and each of the 15 typed targets is physically NULL-only (MC04 C1: CHECK effect_binding_unadmitted_<column>, also with triggers off).
++//          and each typed target not ADMITTED (14 of 15) is physically NULL-only (MC04 C1: CHECK effect_binding_unadmitted_<column>, also
++//          with triggers off).
+ //   S1-04  OpenEvidenceIntent RULE_DEFINITION / APPROVAL: intent, RECORDED no-effect receipt (effect_refs [], committed_at NULL), occurrence,
+ //          audit row; ops.bind_evidence_source accepted it (source_result = the receipt's native_evidence_result).
+ //   S1-05  OpenEvidenceIntent CAPABILITY_BLUEPRINT and RULE_DEFINITION / method_version_ref.
+@@ -38,6 +41,9 @@
+ const TARGETS=['journal_id','movement_id','tender_id','tender_allocation_line_id','open_item_allocation_id','open_item_id','clearing_item_id',
+   'settlement_id','reservation_event_id','commitment_event_id','payrun_snapshot_event_id','recall_open_event_id','recall_scope_revision_id',
+   'recall_disposition_event_id','recall_closure_event_id'];
++// a typed target its owning package has admitted with its exact same-tenant FK (MC04 C1: that package drops only its own NULL-only CHECK)
++const ADMITTED={commitment_event_id:'FOREIGN KEY (tenant_id, commitment_event_id) REFERENCES tre.commitment_event(tenant_id, id) ON DELETE RESTRICT'};
++const HELD_TARGETS=TARGETS.filter(c=>!ADMITTED[c]);
+ 
+ let A,B;const receipts=[];
+ try{
+@@ -71,7 +77,8 @@
+     AND atttypid='uuid'::regtype AND attname NOT IN ('id','tenant_id','slot_id')`).map(r=>r.attname);
+   o.target_columns=cols.length;ok(JSON.stringify([...cols].sort())===JSON.stringify([...TARGETS].sort()),'15 typed target columns');
+   const fk=await admin`SELECT conname,pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='ops.effect_binding'::regclass AND contype='f'`;
+-  o.binding_fks=fk.map(r=>r.d);ok(fk.every(r=>!TARGETS.some(c=>r.d.includes(c))),'no FK on a typed target column (F-S1-1)');
++  o.binding_fks=fk.map(r=>r.d);ok(fk.every(r=>!HELD_TARGETS.some(c=>r.d.includes(c))),'no FK on a typed target column not admitted (F-S1-1)');
++  ok(Object.values(ADMITTED).every(d=>fk.some(r=>r.d===d)),'each admitted target has its exact native FK');
+   const [d]=await admin`SELECT condeferrable AND condeferred AS d FROM pg_constraint WHERE conname='committed_effect_slot_binding'`;
+   ok(d?.d===true,'slot -> binding FK deferred');
+ });
+@@ -112,11 +119,12 @@
+     recall_open_event_id:'INV_RECALL_OPEN',recall_scope_revision_id:'INV_RECALL_SCOPE_REVISION',recall_disposition_event_id:'INV_RECALL_DISPOSITION',
+     recall_closure_event_id:'INV_RECALL_CLOSURE'};
+   o.null_only={};
+-  for(const c of TARGETS){o.null_only[c]=await probe(tx=>tx.unsafe(`INSERT INTO ops.effect_binding (id,tenant_id,slot_id,target_kind,${c},target_digest)
++  for(const c of HELD_TARGETS){o.null_only[c]=await probe(tx=>tx.unsafe(`INSERT INTO ops.effect_binding (id,tenant_id,slot_id,target_kind,${c},target_digest)
+     VALUES (gen_random_uuid(),'${A.T}',gen_random_uuid(),'${KIND[c]}',gen_random_uuid(),'${sha('t')}')`));
+     ok(o.null_only[c].startsWith('23514:')&&o.null_only[c].includes('effect_binding_unadmitted_'+c),`${c}: NULL-only with triggers off (C1)`);}
+   const defs=await admin`SELECT conname,pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='ops.effect_binding'::regclass AND contype='c' AND conname LIKE 'effect_binding_unadmitted_%'`;
+-  ok(defs.length===15&&TARGETS.every(c=>defs.some(r=>r.conname==='effect_binding_unadmitted_'+c&&r.d===`CHECK ((${c} IS NULL))`)),'15 NULL-only CHECKs');
++  ok(defs.length===HELD_TARGETS.length&&HELD_TARGETS.every(c=>defs.some(r=>r.conname==='effect_binding_unadmitted_'+c&&r.d===`CHECK ((${c} IS NULL))`)),
++    `${HELD_TARGETS.length} NULL-only CHECKs (every target not admitted)`);
+ });
+ 
+ await test('S1-04',async(o,ok)=>{

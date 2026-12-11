@@ -5,6 +5,8 @@
 > as the Lead's request names. Re-run of the whole suite on that base (SYNC3): exit 0, 16m02s, `b04_s1..s12_postgres = pass`, `validate`
 > True, FK total 0/1378, gate unit tests OK. Patches below are regenerated on that base; numbers and FK totals in this note are the
 > renumbered ones (FK totals +5 from HW1 at 065).
+> **Regenerated 2026-12-11 after S11 writers part 2 (D-33):** S11 adds one FK (077: 87), so this slice's patches move by +1:
+> restore FK total `0/1267` → `0/1379`. Nothing else in S12 changes.
 
 State: READY_FOR_INTEGRATION as storage with every command HELD. B04 is not admitted (MC04 combined ruling 2026-12-11: CONDITIONAL GO).
 Apply after B04-S11. The Lead assigns the final number.
@@ -56,7 +58,7 @@ Re-entry: MC04 WF-GROUP / DEF-B02-01 ruling; B06 assets and B07 tax rule version
 ## Shared-file patches (not committed to the shared files)
 Apply after `b04/handoff/S11/*.patch`. Each is generated against the S11 result:
 - `b02-fixture.patch` — checked_migrations, changed, FK total.
-- `b02-gates-fk-pin.patch` — restore FK total `0/1266` → `0/1378` (+112 at 078).
+- `b02-gates-fk-pin.patch` — restore FK total `0/1267` → `0/1379` (+112 at 078; the base moved by +1 with the S11 D-33 FK).
 - `governance-k3.patch` — `"078": "B04-S12"`.
 - `tests-postgres.patch` — the suite entry `('s12','tests/b04-s12-postgres.mjs')`.
 

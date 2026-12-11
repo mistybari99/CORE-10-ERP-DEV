@@ -4,7 +4,8 @@
 //     iam.subject_trust_key. The B02 restricted policy pipeline (tests/b02-synthetic-harness.mjs routePolicy: Owner genesis route ->
 //     independent review -> register -> publish -> adopt) runs there through the unbound restricted adapters, exactly as the B02 suites run
 //     it, so a B04 table that names pol.policy_version gets a REAL published and adopted policy version, never a fabricated parent.
-//   * routePolicy(A, action): that pipeline for one MONETARY action at a world's tenant root; returns {policyVersionId}.
+//   * routePolicy(A, action): that pipeline for one MONETARY action at a world's tenant root; returns {policyVersionId}. Several
+//     actions may be routed in one world (one support harness per world).
 // Everything else (ACTUAL restricted LOGIN role, bind_subject per transaction, census, nothing-written, test runner, NORMAL resource mode,
 // finish) is the B03 behaviour. Synthetic principals, tenants, keys and data only, in a throwaway database.
 import {createHash,generateKeyPairSync,randomUUID as uuid} from 'node:crypto';
@@ -16,6 +17,7 @@ import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {supportHarness} from './b02-synthetic-harness.mjs';
 import {createApprovalSettingsService} from '../src/approval-settings.ts';
 import {SETTINGS_ACTION_KEYS as K} from '../src/approval-settings-postgres.ts';
+import {settingsArtifactBytes} from '../src/approval-settings.ts';
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../src/restricted-runtime-postgres.ts';
 
 export {uuid};
@@ -66,8 +68,36 @@ export async function harness(tag,names){
   const service=createApprovalSettingsService(rt.store,rt.authority);
   const {seedEvidence}=makeFixtures(admin,P.maker);
   let pinned=false;
+  // one support harness per world, so a second routed action in the same world reuses its grants (its own de-duplication)
+  const harnesses=new Map();
   const routePolicy=async(A,action)=>{if(pinned)throw new Error('routePolicy runs only before the provider key is pinned (beforePin)');
-    return supportHarness({admin,rt,service,seedEvidence,tok,P,A}).routePolicy({action});};
+    if(!harnesses.has(A.T)){harnesses.set(A.T,supportHarness({admin,rt,service,seedEvidence,tok,P,A}));return harnesses.get(A.T).routePolicy({action});}
+    return routeNext(A,action);};
+  // a further MONETARY action in a world that already has its first (genesis) policy: the ordinary route of the same pipeline, without the
+  // Owner genesis ceremony (once per scope and family): register the action subject, propose, independently reviewed definition
+  // registration and publication (quorum 2, rev1 + rev2), publish, adopt. The grants are the first route's.
+  const routeNext=async(A,action)=>{
+    const vote=(k,requestId)=>rt.life.castReview({authorization:tok(k),tenantId:A.T,requestId,decision:'APPROVE',reason:'synthetic review'});
+    const approve=async id=>{let last;for(const k of ['rev1','rev2'])last=await vote(k,id);return last;};
+    await rt.life.registerActionSubject({authorization:tok('owner'),tenantId:A.T,scopeId:A.R,actionKey:action,subjectKind:'MONETARY'});
+    const params={action_key:action,threshold_amount:'1000',currency:'XTS',reviewer_role_keys:['fixture.reviewer'],independent:true,expiry_minutes:30,
+      qualification_age_minutes:5,required_reviewer_count:2};
+    const v=await service.propose(tok('owner'),A.T,A.R,action,false,params);
+    const ev=await seedEvidence(A.T,A.R,A.vf,{key:'route-'+uuid().slice(0,8),body:settingsArtifactBytes(v.parameters).toString('utf8')});
+    if(ev.hash!==v.artifactHash)throw new Error('artifact hash mismatch');
+    const base={tenantId:A.T,scopeId:A.R,actionKey:action,settingsVersionId:v.id,authorization:tok('req')};
+    const reg=await rt.life.requestDefinitionRegistration({...base,reviewUntil:new Date(Date.now()+DAY)});
+    const r=await approve(reg.requestId);
+    const def=await rt.life.registerDefinition({authorization:tok('req'),tenantId:A.T,scopeId:A.R,approvalId:r.decisionId,versionKey:'route-'+uuid().slice(0,6),
+      schemaVersion:'fixture.v1',artifactId:ev.artifact});
+    const effFrom=new Date(Math.ceil((Date.now()+3000)/1000)*1000);
+    const prq=await rt.life.requestPolicyPublication({...base,proofId:ev.receipt,effectiveFrom:effFrom,effectiveTo:null,reviewUntil:new Date(Date.now()+DAY)});
+    const p=await approve(prq.requestId);
+    const pub=await rt.life.publishSettings({authorization:tok('publisher'),tenantId:A.T,scopeId:A.R,actionKey:action,settingsVersionId:v.id,approvalId:p.decisionId,
+      ruleDefinitionId:def.definitionId,proofId:ev.receipt,effectiveFrom:effFrom,effectiveTo:null,schemaVersion:'fixture.v1'});
+    await new Promise(res=>setTimeout(res,Math.max(0,effFrom.getTime()-Date.now()+300)));
+    await rt.life.adopt({authorization:tok('adopter'),tenantId:A.T,scopeId:A.R,actionKey:action,publicationId:pub.publicationId});
+    return {policyVersionId:pub.policyVersionId,quorum:2};};
   const setup=async(worlds,{beforePin}={})=>{
     await seedPlan(admin,P,PLAN);
     const out={};for(const [wname,members] of Object.entries(worlds))out[wname]=await world(admin,P,PLAN,`${tag}-${wname}`,members);

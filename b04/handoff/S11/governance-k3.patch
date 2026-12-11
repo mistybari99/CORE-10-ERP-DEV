@@ -10,3 +10,13 @@
        },
        "handover": {
          "pol.require_native_request": [
+@@ -4022,6 +4023,9 @@
+         ],
+         "HW2": [
+           "pol.typed_definition_admission"
++        ],
++        "B04-S11": [
++          "ops.guard_b03_effect_insert"
+         ]
+       }
+     },

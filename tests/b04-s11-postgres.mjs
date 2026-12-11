@@ -20,8 +20,25 @@
 //   W-07  PublishCreditPolicy: a party (api.register_party) at the tenant root, credit limit with its approval -> version 1 ACTIVE, review_id
 //         the final APPROVE, occurrence named; replay; version 2 later in time; a start not after the current one 23514; back-dated 23514
 //         effective_time_not_live; valid_to <= valid_from 23514 invalid; unknown party 23503; a review of another action 23514.
-//   T-06  NOT_RUN: ReserveHeadroom / ReleaseCommitment (the TRE_COMMITMENT effect needs the K-3 of the B03 058 effect guard and of the
-//         B01/B02 receipt contract) and the held branches of the slice.
+//   W-08  ReserveHeadroom (D-33): an independently reviewed effect approval of tre.reserve_headroom_digest -> RESERVED 300 of a 1000
+//         budget: commitment, ISSUE event (0 -> 300), TRE_COMMITMENT slot + binding of the event, the COMMITTED native-effect receipt
+//         (CR-B04-NATIVE-EFFECT/v1) naming exactly that slot, occurrence, audit, one enforcement; open commitments 300.
+//   W-09  replay (also under another offset of expires_at): same commitment, receipt and slot; changed payload / other actor 23505.
+//   W-10  headroom under the budget-key lock: 800 of 700 left 23514; exactly 700 reserves; a budget revision below the commitments
+//         23514; revision to 1200; the superseded version takes no reservation; 200 of the new headroom; then none left.
+//   W-11  ReleaseCommitment: RELEASE of the whole remaining 300 (ISSUE -> RELEASE, 300 -> 0), slot + binding + COMMITTED receipt keeping
+//         the reason; replay; never released twice; unknown 23503; malformed 23514; CONSUME (actual spend) 55000 HELD before authority;
+//         unbound / no grant 42501.
+//   W-12  approval refusals (C1E01 APPROVAL_INVALID, nothing written): none for this digest, another digest, half-reviewed, reviewed by
+//         the reserving actor.
+//   W-13  ReserveHeadroom refusals, nothing written: malformed 23514 (extra key, 0, 1.0, 7 fraction digits, lower-case currency, no
+//         offset, missing key); past expiry; unknown / other-tenant entity; unknown envelope; envelope of another entity; currency;
+//         unresolved purpose 55000 HELD; a purpose already committed 23505; unbound / no grant 42501.
+//   W-14  race of two 600 reservations on a 1000 budget: exactly one; injected rollback leaves nothing and the key is usable after.
+//   W-15  the effect core outside the writers: the table owner and every other kind stay 55000 EFFECT_KIND_NOT_ADMITTED; a COMMITTED
+//         native receipt claiming another occurrence's slot 23514; an untyped COMMITTED receipt 23514 b01_receipt_evidence; only
+//         commitment_event_id is admitted, with its exact FK, and the 14 other targets stay NULL-only.
+//   T-06  NOT_RUN: ReleaseCommitment CONSUME, EXPIRE and restoration (actual spend / posting not admitted) and the held branches.
 // Usage: node tests/b04-s11-postgres.mjs local <unix-socket-dir> <database>
 import {storageSuite} from './lib-b04-storage.mjs';
 import {uuid,one,refusal,DAY,ROUTE_MEMBERS,UNBOUND,AUTH} from './lib-b04.mjs';
@@ -31,9 +48,9 @@ const APPROVAL_INVALID='C1E01:enforcement_held:APPROVAL_INVALID';
 await storageSuite('S11','b04_s11_postgres',{
   members:['clerk2','nob'],
   worlds:{a:[...ROUTE_MEMBERS,'clerk','clerk2','nob'],b:['other'],c:[...ROUTE_MEMBERS,'clerk','clerk2']},
-  beforePin:async(H,o)=>({budget:await H.routePolicy(o.a,'PublishBudget'),credit:await H.routePolicy(o.c,'PublishCreditPolicy')}),
-  notRun:[['T-06',"ReserveHeadroom and ReleaseCommitment write a TRE_COMMITMENT effect slot: the B03 058 effect guard and the B01/B02 receipt contract (a COMMITTED receipt only for ProvisionTenant or a typed adoption) must first be handed over (K-3) for a native B04 effect receipt; the other S11 commands keep their exact held reasons (T-03).",
-    ["K-3 handover of ops.guard_b03_effect_insert (058) and of the b01_receipt_evidence receipt contract (052) for the TRE_COMMITMENT kind", "B07 agreement / forecast targets (MC04 combined ruling 2026-12-11 Q-4)", "C/299 evidence producer for bank instruments"]]],
+  beforePin:async(H,o)=>({budget:await H.routePolicy(o.a,'PublishBudget'),reserve:await H.routePolicy(o.a,'ReserveHeadroom'),credit:await H.routePolicy(o.c,'PublishCreditPolicy')}),
+  notRun:[['T-06',"ReleaseCommitment CONSUME (actual spend), EXPIRE (no command: a live schedule) and the spend attribution correction / restoration need verified actual-spend receipts and FIN/PAY posting writers that are not admitted; the other S11 commands keep their exact held reasons (T-03).",
+    ["the admitted FIN/PAY actual-spend writer and its receipt (MC04 combined ruling 2026-12-11 Q-2)", "B07 agreement / forecast targets (MC04 combined ruling 2026-12-11 Q-4)", "C/299 evidence producer for bank instruments", "Operational Activation R6 for a live expiry schedule"]]],
   extraTests:async(H,spec,{worlds,empty})=>{
     const {admin,S,key,as,unbound,nw,test}=H;
     const A=worlds.a,B=worlds.b,C=worlds.c,PA=worlds.extra.budget.policyVersionId,PC=worlds.extra.credit.policyVersionId;
@@ -170,5 +187,170 @@ await storageSuite('S11','b04_s11_postgres',{
         ok(oa.out==='23514:credit_policy_review_invalid'&&empty(oa.changed),'a review of another action 23514');}
       else ok(false,'a review of another action exists in world C (route pipeline)');
       o.policy=PC;
+    });
+    // ---------------------------------------------------------------- ReserveHeadroom / ReleaseCommitment: TRE_COMMITMENT (world A, D-33)
+    for(const k of ['clerk','clerk2']){await grant(A,k,'ReserveHeadroom');await grant(A,k,'ReleaseCommitment');}
+    const NATIVE='CR-B04-NATIVE-EFFECT/v1';
+    const rdig=req=>admin`SELECT tre.reserve_headroom_digest(${A.T}::uuid,${admin.json(req)}) AS d`.then(r=>r[0].d);
+    const rsv=(who,req,ik)=>as(who,tx=>tx`SELECT * FROM api.reserve_headroom(${S(who)},${A.T}::uuid,${tx.json(req)},${ik})`.then(one));
+    const rel=(who,req,ik)=>as(who,tx=>tx`SELECT * FROM api.release_commitment(${S(who)},${A.T}::uuid,${tx.json(req)},${ik})`.then(one));
+    const openOf=E=>admin`SELECT tre.open_commitments(${A.T}::uuid,b.entity_id,b.period_id,b.purpose_key)::text o FROM tre.budget_envelope b WHERE b.id=${E}`.then(r=>r[0].o);
+    // purposes: the budget envelopes of entity EA that no commitment names yet (one commitment per entity and purpose)
+    const unused=async(n=1)=>{const r=(await admin`SELECT b.id FROM tre.budget_envelope b WHERE b.tenant_id=${A.T} AND b.entity_id=${EA}
+        AND NOT EXISTS (SELECT FROM tre.spend_commitment c WHERE c.tenant_id=b.tenant_id AND c.purpose_ref=b.id) ORDER BY b.created_at,b.id LIMIT ${n}`).map(x=>x.id);
+      if(r.length<n)throw new Error('out of synthetic purposes');return r;};
+    const future=(h=24)=>new Date(Date.now()+h*3600_000).toISOString();
+    const reserveReq=async(E,o={})=>({entity_id:EA,budget_envelope_id:E,amount:'300',currency:'XTS',purpose_ref:(await unused())[0],expires_at:future(),...o});
+    const approve=async(req,ap={})=>{await approval(A,'ReserveHeadroom',ap.amount??req.amount,ap.currency??req.currency,ap.digest??await rdig(req),ap);return req;};
+    // the budget the reservations draw on: 1000 for (EA, February, ops.reserve)
+    const pubOk=async(o,v=1)=>pub('clerk',A,await approvedBudget(o,v),key('b'));
+    const E1=(await pubOk({period_id:PF,purpose_key:'ops.reserve',approved_amount:'1000'})).budget_envelope_id;
+
+    let C1,Q1,K1r;
+    await test('W-08',async(o,ok)=>{
+      Q1=await approve(await reserveReq(E1));K1r=key('rsv');
+      const x=await nw(async()=>{C1=await rsv('clerk',Q1,K1r);return 'OK';});o.out=x.out;o.changed=x.changed;
+      ok(x.out==='OK'&&C1.state==='RESERVED'&&Number(C1.remaining)===300&&C1.budget_envelope_id===E1&&C1.replayed===false,'RESERVED 300 on the budget');
+      const c=x.changed;ok(c['tre.spend_commitment']===1&&c['tre.commitment_event']===1&&c['ops.committed_effect_slot']===1&&c['ops.effect_binding']===1
+        &&c['ops.command_receipt']===1&&c['ops.occurrence']===1&&c['aud.audit_record']===1&&c['pol.effect_enforcement']===1,'commitment, ISSUE event, slot, binding, receipt, occurrence, audit, enforcement');
+      const [r]=await admin`SELECT state,contract_version cv,effect_refs,committed_at IS NOT NULL AS at,request_ref,occurrence_id occ FROM ops.command_receipt WHERE id=${C1.command_receipt_id}`;o.receipt=r;
+      ok(r.state==='COMMITTED'&&r.cv===NATIVE&&r.at&&r.request_ref===null&&JSON.stringify(r.effect_refs)===JSON.stringify([{id:C1.effect_slot_id,kind:'ops.committed_effect_slot'}]),
+        'COMMITTED native-effect receipt naming exactly its slot');
+      const [s]=await admin`SELECT s.effect_kind k,s.writer_domain d,s.occurrence_id occ,s.ordinal,e.event_kind ev,e.event_ordinal n,e.before_remaining::text b,e.after_remaining::text a,
+          e.previous_event_id prev,b.commitment_event_id=e.id AS bound,s.effect_ref=e.id AS ref,s.commit_hash=b.target_digest AS dg,s.source_line_key=e.source_line_key AS line
+        FROM ops.committed_effect_slot s JOIN ops.effect_binding b ON (b.tenant_id,b.slot_id)=(s.tenant_id,s.id) AND b.id=s.typed_binding_id
+        JOIN tre.commitment_event e ON (e.tenant_id,e.id)=(b.tenant_id,b.commitment_event_id) WHERE s.id=${C1.effect_slot_id}`;o.slot=s;
+      ok(s&&s.k==='TRE_COMMITMENT'&&s.d==='TRE'&&s.occ===r.occ&&s.ordinal==='1'&&s.ev==='ISSUE'&&s.n==='1'&&s.b==='0.00000000'&&s.a==='300.00000000'&&s.prev===null&&s.bound&&s.ref&&s.dg&&s.line,
+        'slot -> binding -> ISSUE event of the receipt occurrence (0 -> 300)');
+      const [h]=await admin`SELECT amount::text a,state,purpose_ref_kind k,version FROM tre.spend_commitment WHERE id=${C1.commitment_id}`;o.commitment=h;
+      ok(h.a==='300.00000000'&&h.state==='RESERVED'&&h.k==='tre.budget_envelope'&&h.version==='1','commitment header');
+      o.open=await openOf(E1);ok(Number(o.open)===300,'open commitments of the budget key: 300');
+    });
+    await test('W-09',async(o,ok)=>{
+      const x=await nw(async()=>{const r=await rsv('clerk',Q1,K1r);o.same=r.commitment_id===C1.commitment_id&&r.replayed===true&&r.command_receipt_id===C1.command_receipt_id&&r.effect_slot_id===C1.effect_slot_id;return 'OK';});
+      ok(x.out==='OK'&&o.same,'same commitment, receipt and slot, replayed');ok(onlyDecisions(x.changed),'replay writes only authority decisions');
+      o.changed_payload=await refusal(()=>rsv('clerk',{...Q1,amount:'301'},K1r));o.other_actor=await refusal(()=>rsv('clerk2',Q1,K1r));
+      ok(o.changed_payload==='23505:idempotency_key_reused_with_different_payload'&&o.other_actor==='23505:idempotency_key_reused_by_another_actor','23505');
+      const offs=await nw(async()=>{const r=await rsv('clerk',{...Q1,expires_at:new Date(new Date(Q1.expires_at).getTime()+6*3600_000).toISOString().replace('Z','+06:00')},K1r);o.offset=r.replayed;return 'OK';});
+      ok(offs.out==='OK'&&o.offset===true,'the same instant under another offset is the same request');
+    });
+    let E2;
+    await test('W-10',async(o,ok)=>{
+      const over=await approve(await reserveReq(E1,{amount:'800'}));
+      const a=await nw(()=>rsv('clerk',over,key('over')));o.over_headroom=a.out;ok(a.out==='23514:headroom_insufficient'&&empty(a.changed),'800 > 700 headroom: 23514, nothing written');
+      const full=await approve(await reserveReq(E1,{amount:'700'}));
+      const b=await nw(async()=>{const r=await rsv('clerk',full,key('full'));o.full=r.state;return 'OK';});ok(b.out==='OK'&&o.full==='RESERVED','exactly the 700 headroom reserves');
+      o.open=await openOf(E1);ok(Number(o.open)===1000,'open commitments 1000 = the budget');
+      const low=await approvedBudget({period_id:PF,purpose_key:'ops.reserve',approved_amount:'900'},2);
+      const c=await nw(()=>pub('clerk',A,low,key('low')));o.revision_below=c.out;ok(c.out==='23514:budget_below_open_commitments'&&empty(c.changed),'a revision below the commitments is refused');
+      const up=await approvedBudget({period_id:PF,purpose_key:'ops.reserve',approved_amount:'1200'},2);
+      const d=await nw(async()=>{const r=await pub('clerk',A,up,key('up'));E2=r.budget_envelope_id;o.revision=r.version;return 'OK';});ok(d.out==='OK'&&o.revision==='2','revision to 1200 (version 2)');
+      const stale=await approve(await reserveReq(E1,{amount:'100'}));
+      const e=await nw(()=>rsv('clerk',stale,key('stale')));o.old_version=e.out;ok(e.out==='23514:budget_not_current'&&empty(e.changed),'the superseded version takes no reservation');
+      const more=await approve(await reserveReq(E2,{amount:'200'}));
+      const f=await nw(async()=>{const r=await rsv('clerk',more,key('more'));o.on_v2=r.remaining;return 'OK';});ok(f.out==='OK'&&Number(o.on_v2)===200,'200 of the new headroom (1200 - 1000)');
+      const g=await nw(async()=>rsv('clerk',await approve(await reserveReq(E2,{amount:'1'})),key('none')));o.exhausted=g.out;ok(g.out==='23514:headroom_insufficient','headroom exhausted');
+    });
+    await test('W-11',async(o,ok)=>{
+      const R={commitment_id:C1.commitment_id,reason:'synthetic: the purchase was cancelled'},k=key('rel');let out;
+      const x=await nw(async()=>{out=await rel('clerk',R,k);return 'OK';});o.out=x.out;o.changed=x.changed;o.result=out;
+      ok(x.out==='OK'&&out.state==='RELEASED'&&Number(out.released_amount)===300&&out.commitment_id===C1.commitment_id,'RELEASED the remaining 300');
+      const c=x.changed;ok(c['tre.commitment_event']===1&&c['ops.committed_effect_slot']===1&&c['ops.effect_binding']===1&&c['ops.command_receipt']===1
+        &&c['ops.occurrence']===1&&c['aud.audit_record']===1&&!c['tre.spend_commitment']&&!c['pol.effect_enforcement'],'RELEASE event, slot, binding, receipt, occurrence, audit; no new commitment');
+      const [e]=await admin`SELECT e.event_kind k,e.event_ordinal n,e.before_remaining::text b,e.after_remaining::text a,p.event_kind pk,r.state rs,r.contract_version cv,r.result_projection->>'reason' why,
+          r.effect_refs=jsonb_build_array(jsonb_build_object('kind','ops.committed_effect_slot','id',s.id::text)) AS refs
+        FROM ops.committed_effect_slot s JOIN ops.effect_binding b ON b.id=s.typed_binding_id JOIN tre.commitment_event e ON e.id=b.commitment_event_id
+        JOIN tre.commitment_event p ON p.id=e.previous_event_id JOIN ops.command_receipt r ON r.id=${out.command_receipt_id} WHERE s.id=${out.effect_slot_id}`;o.event=e;
+      ok(e&&e.k==='RELEASE'&&e.n==='2'&&e.b==='300.00000000'&&e.a==='0.00000000'&&e.pk==='ISSUE'&&e.rs==='COMMITTED'&&e.cv===NATIVE&&e.why===R.reason&&e.refs,
+        'RELEASE 300 -> 0 after the ISSUE; COMMITTED receipt names its slot and keeps the reason');
+      o.open=await openOf(E2);ok(Number(o.open)===900,'open commitments of the key: 1200 - 300 released ... 900');
+      const y=await nw(async()=>{const r=await rel('clerk',R,k);o.replay=r.replayed===true&&r.command_receipt_id===out.command_receipt_id;return 'OK';});
+      ok(y.out==='OK'&&o.replay&&onlyDecisions(y.changed),'replay');
+      const again=await nw(()=>rel('clerk',R,key('again')));o.again=again.out;ok(again.out==='23514:commitment_not_reserved'&&empty(again.changed),'a released commitment is never released again');
+      const cases={unknown:[{...R,commitment_id:uuid()},'23503:commitment_unknown'],empty_reason:[{...R,reason:''},'23514:release_commitment_request_invalid'],
+        extra:[{...R,x:1},'23514:release_commitment_request_invalid'],
+        alloc_without_receipt:[{...R,actual_spend_allocations:[{cost_basis_id:uuid(),allocated_base_amount:'1'}]},'23514:release_commitment_request_invalid'],
+        consume:[{...R,actual_spend_receipt_id:uuid(),actual_spend_allocations:[{cost_basis_id:uuid(),allocated_base_amount:'1'}]},
+          '55000:HELD: ACTUAL_SPEND_NOT_ADMITTED: ReleaseCommitment CONSUME needs a verified actual spend receipt and fin.project_cost_line_basis, whose FIN/PAY actual-spend writers are not admitted (MC04 combined ruling 2026-12-11 Q-2: public posting HELD); re-entry the admitted actual-spend writer and its receipt; RELEASE without actual spend is built']};
+      for(const [n,[req,want]] of Object.entries(cases)){const z=await nw(()=>rel('clerk',req,key('rc-'+n)));o[n]=z.out;ok(z.out===want&&empty(z.changed),`${n}: ${want.slice(0,60)}, nothing written`);}
+      const u=await nw(()=>unbound(tx=>tx`SELECT * FROM api.release_commitment(${S('clerk')},${A.T}::uuid,${tx.json(R)},${key('u')})`));o.unbound=u.out;ok(u.out===UNBOUND&&empty(u.changed),'unbound 42501');
+      const g=await nw(()=>rel('nob',R,key('nob')));o.no_grant=g.out;ok(g.out===AUTH&&empty(g.changed),'no grant 42501');
+    });
+    await test('W-12',async(o,ok)=>{
+      const unapproved=await reserveReq(E2,{amount:'1'});
+      const a=await nw(()=>rsv('clerk',unapproved,key('na')));o.no_approval=a.out;ok(a.out===APPROVAL_INVALID&&empty(a.changed),'no approval of this digest: APPROVAL_INVALID');
+      const other=await reserveReq(E2,{amount:'1'});await approval(A,'ReserveHeadroom','1','XTS',await rdig({...other,amount:'2'}));
+      const b=await nw(()=>rsv('clerk',other,key('od')));o.other_digest=b.out;ok(b.out===APPROVAL_INVALID&&empty(b.changed),'an approval of another request digest');
+      const half=await approve(await reserveReq(E2,{amount:'1'}),{reviewers:['rev1']});
+      const c=await nw(()=>rsv('clerk',half,key('half')));o.half_reviewed=c.out;ok(c.out===APPROVAL_INVALID&&empty(c.changed),'one of two reviewers');
+      const self=await approve(await reserveReq(E2,{amount:'1'}),{requester:'clerk2',reviewers:['clerk','rev1']});
+      const d=await nw(()=>rsv('clerk',self,key('self')));o.self_review=d.out;ok(d.out===APPROVAL_INVALID&&empty(d.changed),'the reserving actor reviewed it: not independent');
+    });
+    await test('W-13',async(o,ok)=>{
+      const good=await reserveReq(E2,{amount:'1'});
+      const cases={extra:[{...good,note:'x'},'23514:reserve_headroom_request_invalid'],zero:[{...good,amount:'0'},'23514:reserve_headroom_request_invalid'],
+        noncanonical:[{...good,amount:'1.0'},'23514:reserve_headroom_request_invalid'],seven:[{...good,amount:'0.0000001'},'23514:reserve_headroom_request_invalid'],
+        lower:[{...good,currency:'xts'},'23514:reserve_headroom_request_invalid'],no_offset:[{...good,expires_at:'2027-01-01T00:00:00'},'23514:reserve_headroom_request_invalid'],
+        missing:[(({purpose_ref,...r})=>r)(good),'23514:reserve_headroom_request_invalid'],
+        past:[{...good,expires_at:new Date(Date.now()-60_000).toISOString()},'23514:commitment_expiry_not_future'],
+        entity:[{...good,entity_id:uuid()},'23503:entity_unknown'],other_tenant_entity:[{...good,entity_id:EB},'23503:entity_unknown'],
+        envelope:[{...good,budget_envelope_id:uuid()},'23503:budget_envelope_unknown'],other_entity:[{...good,entity_id:EA2},'23514:budget_envelope_other_entity'],
+        currency:[{...good,currency:'XTU'},'23514:currency_not_budget'],
+        purpose_unresolved:[{...good,purpose_ref:uuid()},'55000:HELD: PURPOSE_REF_UNRESOLVED: purpose_ref is no budget envelope or purchase request of this entity; customer order, work order, project and service job purposes belong to B05/B06/B07 and are not built; re-entry the owning package with its native writer'],
+        purpose_taken:[{...good,purpose_ref:Q1.purpose_ref},'23505:commitment_exists_for_purpose']};
+      for(const [n,[req,want]] of Object.entries(cases)){const x=await nw(()=>rsv('clerk',req,key('r-'+n)));o[n]=x.out;ok(x.out===want&&empty(x.changed),`${n}: ${want.slice(0,60)}, nothing written`);}
+      const u=await nw(()=>unbound(tx=>tx`SELECT * FROM api.reserve_headroom(${S('clerk')},${A.T}::uuid,${tx.json(good)},${key('u')})`));o.unbound=u.out;ok(u.out===UNBOUND&&empty(u.changed),'unbound 42501');
+      const g=await nw(()=>rsv('nob',good,key('nob')));o.no_grant=g.out;ok(g.out===AUTH&&empty(g.changed),'no grant 42501');
+    });
+    await test('W-14',async(o,ok)=>{
+      // race: two reservations of 600 on a fresh 1000 budget: the budget-key lock lets exactly one through
+      const E3=(await pubOk({period_id:PF,purpose_key:'ops.reserve.race',approved_amount:'1000'})).budget_envelope_id;
+      const [p1,p2]=await unused(2);
+      const r1=await approve(await reserveReq(E3,{amount:'600',purpose_ref:p1})),r2=await approve(await reserveReq(E3,{amount:'600',purpose_ref:p2}));
+      const out=await Promise.all([refusal(()=>rsv('clerk',r1,key('race1'))),refusal(()=>rsv('clerk2',r2,key('race2')))]);o.race=out;
+      ok(out.filter(x=>x==='OK').length===1&&out.filter(x=>x==='23514:headroom_insufficient').length===1,'exactly one wins; the other finds no headroom');
+      o.open=await openOf(E3);ok(Number(o.open)===600,'600 committed');
+      // injected rollback: nothing of the effect survives; the key and approval are usable afterwards
+      const q=await approve(await reserveReq(E3,{amount:'100'})),ik=key('rb');const ROLL=new Error('injected');
+      const x=await nw(async()=>{try{await as('clerk',async tx=>{await tx`SELECT * FROM api.reserve_headroom(${S('clerk')},${A.T}::uuid,${tx.json(q)},${ik})`;throw ROLL;});}
+        catch(e){if(e!==ROLL)throw e;}return 'rolled back';});
+      o.rolled=x.changed;ok(x.out==='rolled back'&&empty(x.changed),'nothing survives the injected failure (commitment, event, slot, binding, receipt)');
+      const y=await nw(()=>rsv('clerk',q,key('rb')).then(()=>'OK'));o.after=y.out;ok(y.out==='OK'&&y.changed['ops.committed_effect_slot']===1,'usable afterwards');
+    });
+    await test('W-15',async(o,ok)=>{
+      // the effect core outside the writers: every other kind and every other writer stays HELD (058); the receipt contract is exact
+      const at=new Date(),occ=uuid();
+      const [who]=await admin`SELECT actor_id a,scope_id s FROM ops.command_receipt WHERE id=${C1.command_receipt_id}`;
+      const slot=(kind,dom)=>tx=>tx`INSERT INTO ops.committed_effect_slot (id,tenant_id,occurrence_id,source_line_key,effect_kind,ordinal,writer_domain,effect_ref,commit_hash,typed_binding_id)
+        VALUES (${uuid()},${A.T},${occ},'probe',${kind},1,${dom},${uuid()},${'a'.repeat(64)},${uuid()})`;
+      const occur=tx=>tx`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
+        VALUES (${occ},${A.T},1,${at},${at},'b04.s11.probe',${occ},${'b'.repeat(64)},${who.a},${at},${at},'RECORDED')`;
+      const HELD_EFFECT=s=>s.startsWith('55000:HELD: EFFECT_KIND_NOT_ADMITTED');
+      const a=await nw(()=>admin.begin(async tx=>{await occur(tx);await slot('TRE_COMMITMENT','TRE')(tx);}));o.owner_tre=a.out;
+      ok(HELD_EFFECT(a.out)&&empty(a.changed),'the table owner cannot write a TRE_COMMITMENT slot');
+      const b=await nw(()=>admin.begin(async tx=>{await occur(tx);await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await slot('INV_MOVEMENT','INV')(tx);}));
+      o.definer_other_kind=b.out;ok(HELD_EFFECT(b.out)&&empty(b.changed),'c10_definer: any other kind stays HELD');
+      const c=await nw(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;
+        await tx`INSERT INTO ops.configuration_consumption_effect (id,tenant_id,consumption_receipt_id,effect_slot_id,link_kind,effect_digest)
+          VALUES (${uuid()},${A.T},${uuid()},${C1.effect_slot_id},'RESULTING_EFFECT',${'c'.repeat(64)})`;}));
+      o.definer_consumption=c.out;ok(c.out.startsWith('42501:')||HELD_EFFECT(c.out),'c10_definer: configuration consumption effect stays closed');
+      // a COMMITTED native-effect receipt naming a slot of ANOTHER occurrence is refused by the receipt contract trigger
+      const d=await nw(()=>admin.begin(async tx=>{await occur(tx);
+        await tx`INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,
+          contract_version,correlation_id,result_hash,result_projection,effect_refs,aggregate_versions,committed_at)
+          VALUES (${uuid()},${A.T},1,${at},${at},${occ},'ReserveHeadroom',${key('forged')},${'d'.repeat(64)},'COMMITTED',${who.a},${who.s},${NATIVE},${uuid()},${'e'.repeat(64)},'{}',
+            ${admin.json([{kind:'ops.committed_effect_slot',id:C1.effect_slot_id}])},'{}',${at})`;}));
+      o.forged_receipt=d.out;ok(d.out==='23514:a native effect receipt names exactly the committed effect slots of its occurrence'&&empty(d.changed),'a receipt cannot claim another occurrence\'s effect');
+      const e=await nw(()=>admin.begin(async tx=>{await occur(tx);
+        await tx`INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,
+          contract_version,correlation_id,result_hash,result_projection,effect_refs,aggregate_versions,committed_at)
+          VALUES (${uuid()},${A.T},1,${at},${at},${occ},'ReserveHeadroom',${key('noref')},${'d'.repeat(64)},'COMMITTED',${who.a},${who.s},${'0.4-semantic-audit-candidate'},${uuid()},${'e'.repeat(64)},'{}',
+            ${admin.json([{kind:'ops.committed_effect_slot',id:C1.effect_slot_id}])},'{}',${at})`;}));
+      o.untyped_committed=e.out;ok(e.out.startsWith('23514:')&&e.out.includes('b01_receipt_evidence')&&empty(e.changed),'a COMMITTED receipt outside the typed branches is refused');
+      const defs=await admin`SELECT conname FROM pg_constraint WHERE conrelid='ops.effect_binding'::regclass AND conname LIKE 'effect_binding_unadmitted_%' ORDER BY 1`;
+      const [fk]=await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname='effect_binding_commitment_event_id_fkey'`;
+      o.unadmitted=defs.length;o.fk=fk?.d;
+      ok(defs.length===14&&!defs.some(r=>r.conname==='effect_binding_unadmitted_commitment_event_id')&&fk?.d==='FOREIGN KEY (tenant_id, commitment_event_id) REFERENCES tre.commitment_event(tenant_id, id) ON DELETE RESTRICT',
+        'only commitment_event_id is admitted, with its exact same-tenant FK; the 14 other targets stay NULL-only');
     });
   }});

@@ -59,6 +59,7 @@
     "state",
     "purpose_ref_kind"
    ],
+   "produced_by": "ReserveHeadroom",
    "sample": {
     "id": "$id",
     "tenant_id": "gen_random_uuid()",
@@ -303,6 +304,7 @@
     "before_remaining",
     "after_remaining"
    ],
+   "produced_by": "ReleaseCommitment / ReserveHeadroom",
    "sample": {
     "id": "$id",
     "tenant_id": "gen_random_uuid()",
@@ -1828,16 +1830,6 @@
    "kind": "MONETARY",
    "message": "55000:HELD: EVIDENCE_PRODUCER_HELD: RegisterBankInstrument requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted evidence artifact producer (C/299) for this evidence kind"
   },
-  "ReleaseCommitment": {
-   "fn": "release_commitment",
-   "kind": "NONMONETARY",
-   "message": "55000:HELD: B04_NOT_ADMITTED: ReleaseCommitment has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76); re-entry B04 admission; then the ReleaseCommitment writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
-  },
-  "ReserveHeadroom": {
-   "fn": "reserve_headroom",
-   "kind": "MONETARY",
-   "message": "55000:HELD: B04_NOT_ADMITTED: ReserveHeadroom has its storage in this slice and no specific ruling or held source blocks it, but B04 is not admitted (MC04 combined ruling 2026-12-11 \u00a70, CONDITIONAL GO) and a writer is built only in the admitted slice (\u00a76); re-entry B04 admission; then the ReserveHeadroom writer in its admitted slice (bound subject, K-1 SUPPORTED, receipt, audit, replay, injected rollback, restore)"
-  },
   "ValidateRestrictedSpend": {
    "fn": "validate_restricted_spend",
    "kind": "MONETARY",
@@ -1852,6 +1844,23 @@
    "work_class": "MANDATORY",
    "produces": [
     "tre.credit_policy"
+   ]
+  },
+  "ReleaseCommitment": {
+   "fn": "release_commitment",
+   "kind": "NONMONETARY",
+   "work_class": "MANDATORY",
+   "produces": [
+    "tre.commitment_event"
+   ]
+  },
+  "ReserveHeadroom": {
+   "fn": "reserve_headroom",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "produces": [
+    "tre.spend_commitment",
+    "tre.commitment_event"
    ]
   },
   "PublishBudget": {

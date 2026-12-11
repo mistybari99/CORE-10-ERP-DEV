@@ -29,7 +29,7 @@ uniques = {k: [tuple(u) for u in v] for k, v in cat['uniques'].items()}
 WFILE = ROOT / 'b04' / 'design' / 'writers' / f'{sl}.json'
 WR = json.loads(WFILE.read_text()) if WFILE.exists() else {'commands': {}}
 BUILT = WR['commands']
-PRODUCED = {t: c for c, v in BUILT.items() for t in v['produces']}
+PRODUCED = {t: ' / '.join(sorted(c for c, v in BUILT.items() if t in v['produces'])) for v0 in BUILT.values() for t in v0['produces']}
 
 
 def ident(*parts):

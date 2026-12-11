@@ -175,3 +175,30 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   purpose) key; it may not go below the key's open commitments (Master "preserve commitments on revision"). (4) A party's credit policies
   at one scope form a timeline: each version starts after the earlier ones, is never back-dated beyond the 5 s tolerance, and
   `valid_to > valid_from`. No business value is invented: amounts, currencies (XTS / XTU) and dates in the suite are synthetic.
+- **D-33 TRE_COMMITMENT admitted for its owning TRE writers (ReserveHeadroom, ReleaseCommitment).** The Master requires an E16
+  TRE_COMMITMENT effect slot for every successful reservation and release, and a COMMITTED receipt with "exact effect refs". Three
+  shared contracts are touched, each by its already-ruled route, in migration 077:
+  (a) `ops.guard_b03_effect_insert` (058) is replaced so that c10_definer may insert a `TRE_COMMITMENT` / `TRE` slot and its
+  `TRE_COMMITMENT` binding. Every other kind, every other role and `ops.configuration_consumption_effect` stay HELD with the same 058
+  message. Route: MC04 combined ruling 2026-12-11 A2 (the B03 effect guards stay until the owner and the effect basis exist, with an
+  explicit K-3 from 058). K-3: `may_replace["B04-S11"] = ["ops.guard_b03_effect_insert"]` (governance patch).
+  (b) `effect_binding_unadmitted_commitment_event_id` is dropped and `effect_binding.commitment_event_id` gets its exact same-tenant FK to
+  `tre.commitment_event`, plus a unique index (one binding per event). Route: MC04 C1 / the 058 comment: the owning package drops only its
+  own NULL-only CHECK and adds the exact native FK. The 14 other typed targets stay NULL-only. +1 FK at 077 (86 -> 87; total 0/1379).
+  (c) `b01_receipt_evidence` (006/025/052) gets one more typed branch, `CR-B04-NATIVE-EFFECT/v1`: a COMMITTED receipt with
+  `request_ref` NULL, `committed_at`, an occurrence and 1..1000 effect refs. Trigger `ops.require_native_effect_receipt` binds those refs to
+  exactly the committed effect slots of the receipt's own occurrence (each once, as `{"kind":"ops.committed_effect_slot","id"}`). The
+  three existing branches are byte-identical; an untyped COMMITTED receipt is still refused. This is a receipt-contract change owned by
+  B01/B02, so the bundled MC04 prompt asks MC04 to confirm it (or name another receipt form).
+  Writer choices: reservations need an approval like the other MONETARY writers. The Master request has no review field, so the writer
+  finds the APPROVED request whose digest equals `tre.reserve_headroom_digest` of this request, and 056 enforces it once. A reservation
+  amount is > 0 with at most 6 fraction digits (the 056 effect-basis format). It needs the current ACTIVE version of its budget key in an
+  OPEN period. Headroom = approved amount - open commitments of the key, recomputed under the same budget-key lock PublishBudget takes.
+  A restricted fund cannot exist yet (B07 agreement version, Q-4); if one did, the writer would be HELD rather than ignore it.
+  `purpose_ref` resolves to a budget envelope or a purchase request of the same entity; other kinds belong to later packages and are HELD.
+  There is one commitment per (entity, purpose). `tre.spend_commitment` is append-only, so its header keeps `RESERVED`; the current state
+  is the latest `commitment_event` (`tre.commitment_remaining`). Release releases the whole remaining amount once. CONSUME (actual spend)
+  is HELD before authority: verified actual-spend receipts and `fin.project_cost_line_basis` come from FIN/PAY writers that are not
+  admitted (Q-2). EXPIRE has no command (it would be a live schedule, R6).
+  Shared-test patch: `tests/b03-s1-postgres.mjs` S1-03 expected 15 NULL-only CHECKs. The patch expects 14 plus the commitment_event FK and
+  still proves that every other target is NULL-only with triggers off. B03's own file is delivered as a handoff patch only.

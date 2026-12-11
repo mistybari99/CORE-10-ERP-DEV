@@ -2,9 +2,34 @@
  "decision": "D-30",
  "sql": "S11.sql",
  "commands": {
-  "PublishBudget": {"work_class": "MANDATORY", "produces": ["tre.budget_envelope"],
-   "rationale": "B04 S11 budget publication: an independently approved effect approval (056 api._enforce_native_effect), synthetic until admission"},
-  "PublishCreditPolicy": {"work_class": "MANDATORY", "produces": ["tre.credit_policy"],
-   "rationale": "B04 S11 credit policy publication: an independently approved effect approval (056 api._enforce_native_effect), synthetic until admission"}
+  "PublishBudget": {
+   "work_class": "MANDATORY",
+   "produces": [
+    "tre.budget_envelope"
+   ],
+   "rationale": "B04 S11 budget publication: an independently approved effect approval (056 api._enforce_native_effect), synthetic until admission"
+  },
+  "PublishCreditPolicy": {
+   "work_class": "MANDATORY",
+   "produces": [
+    "tre.credit_policy"
+   ],
+   "rationale": "B04 S11 credit policy publication: an independently approved effect approval (056 api._enforce_native_effect), synthetic until admission"
+  },
+  "ReserveHeadroom": {
+   "work_class": "MANDATORY",
+   "produces": [
+    "tre.spend_commitment",
+    "tre.commitment_event"
+   ],
+   "rationale": "B04 S11 budget headroom reservation: an independently approved effect approval (056 api._enforce_native_effect) and a TRE_COMMITMENT ISSUE effect (D-33), synthetic until admission"
+  },
+  "ReleaseCommitment": {
+   "work_class": "MANDATORY",
+   "produces": [
+    "tre.commitment_event"
+   ],
+   "rationale": "B04 S11 commitment release: a TRE_COMMITMENT RELEASE effect of the remaining amount (D-33), synthetic until admission; CONSUME held"
+  }
  }
 }
