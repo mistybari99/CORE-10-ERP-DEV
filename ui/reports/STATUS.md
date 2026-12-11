@@ -14,7 +14,7 @@ exists the DEMO banner comes only from the database's own synthetic marker (`sas
 | B02-C | Configuration settings (extra fields for parties / item variants, version in effect, add a field or new version; reference, unit, tracking, publish and reset shown HELD); profile activation preview (catalog, plans with result and plain reasons, put together, check what turning on would change; turning on HELD) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 118/118; typecheck; scan no leaks; build OK; `ui/tests/run_pg.py` → all six UI suites PASS (UA, UB, UB2, UC-01..09); handoff `ui/handoff/B02-C` |
 | B03-A | Parties & roles (organisations with a role; person, other name, contact, extra field HELD); items (base unit, tracking shown UNKNOWN; variant, alias, retirement HELD); units & conversions (exact factors, in effect now; new unit HELD: test units only); barcodes (plain branch; scheme, pack, variant HELD) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 120/120; typecheck; `ui/tests/run_pg.py` → all eight UI suites PASS (UA, UB, UB2, UC, UD-01..09); handoff `ui/handoff/B03-A` |
 | B03-B | Paper forms & capture (forms with typed fields, in force, capture from the form's own fields; private and link fields, new form, photo/scan, offline HELD); duplicate review (both entries, what they share, mark as one event with a reason; "two different events" HELD); opening import (nothing imported, said plainly; bring in, post, match old numbers HELD) | **READY_FOR_INTEGRATION** (local candidate) | `npm test` 121/121; typecheck; scan no leaks; build OK; `ui/tests/run_pg.py` → all ten UI suites PASS (UA, UB, UB2, UC, UD, UE-01..08; EXIT 0); handoff `ui/handoff/B03-B` |
-| B04 | ledger, period close, open items, stock, purchase, payments, treasury | waits for B04 writers | — |
+| B04 | ledger, period close, open items, stock, purchase, payments, treasury | **BLOCKED: waits for B04 writers on canonical** | canonical `ccr-8b686ba2-vitt45` is still `565850d` (no B04 migration). B04 writers exist only on the unmerged `b04/workspace` branch (being renumbered 067–078); screens are not built on non-canonical writers |
 
 Status words: READY_FOR_INTEGRATION means the UI thread's local tests pass on synthetic data; it is not INTEGRATED, not reviewed and not hosted.
 
@@ -71,4 +71,7 @@ but held is shown as held, never as done). One idempotency key per attempt: a se
 ## Full merged suite (`tests/postgres.py`) on this branch
 See the latest line below (filled after each run).
 - 2026-12-11, commit `92b7be8` (B02-A): `python3 tests/postgres.py` (unchanged shared file, Chromium) → **EXIT 0**, every merged suite
-  passing with the UI files present. Not yet rerun on `bae376c` (B02-B: UI-owned files only; UI suites green via `ui/tests/run_pg.py`).
+  passing with the UI files present.
+- 2026-12-11, commit `d5bac75` (B03-B, latest): `python3 tests/postgres.py` (unchanged shared file, Chromium) → **EXIT 0**. The ten UI
+  suites were run separately the same day with `ui/tests/run_pg.py` → EXIT 0 (they join `tests/postgres.py` only through the handoff patch).
+- MC04 ruling checked again after B03-B: still not on Drive.
