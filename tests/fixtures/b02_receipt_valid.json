@@ -1687,7 +1687,8 @@
     "065_b03_e2_family_delta.sql",
     "066_b03_tracking_prerequisites.sql",
     "067_b04_fin_ledger_core.sql",
-    "068_b04_fin_period_close.sql"
+    "068_b04_fin_period_close.sql",
+    "069_b04_fin_open_items.sql"
   ],
   "violations": [],
   "changed": {
@@ -1761,7 +1762,8 @@
     "pol.typed_definition_admission(p_family text)"
    ],
    "067_b04_fin_ledger_core.sql": [],
-   "068_b04_fin_period_close.sql": []
+   "068_b04_fin_period_close.sql": [],
+   "069_b04_fin_open_items.sql": []
   }
  },
  "genesis_coordinator_postgres": {
