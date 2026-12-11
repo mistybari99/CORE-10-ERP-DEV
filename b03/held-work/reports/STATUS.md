@@ -1,5 +1,65 @@
 # B03 held work: status
 
+## HANDOVER (Owner 2026-12-12 01:15 Dhaka: Claude stops; ChatGPT (MC04) and Codex continue)
+
+Written by the B03 held-work build thread (not the Lead). This thread does not write the Lead's Drive handoff doc: it is not the Lead, and it holds Drive read-only.
+
+**State at handover**
+- Branch `b03/held-work`, last commit `08798f7` (pushed; working tree clean). No PR, no merge, no CI run was started by this thread, so there is no CI run id to report. No hosted action.
+- Base: canonical `ccr-8b686ba2-vitt45` at `565850d` (HW1 065 = PR57, HW2 066 = PR58, both merged), merged one way into this branch (`1cf7baa`).
+
+**Done (each: fail-first, suite PASS, full `tests/postgres.py` exit 0, gates PASS, patches verified byte for byte)**
+
+| Slice | Migration (PROVISIONAL) | Commit | What | Status |
+|---|---|---|---|---|
+| HW3 | `067_b03_hw3_tracking_chain_prep.sql` | `5c3f3da`, `0ac4a20` | tracking chain prepared behind its holds | IMPLEMENTED_LOCAL |
+| HW4 | `068_b03_hw4_tr_a_registration.sql` | `d7ac936` | TR-A: TR-01 manifest supplement, TR-02 formula_version_ref registration | SYNTHETIC_RUNTIME_VERIFIED locally |
+| HW5 | `069_b03_hw5_tr_b_rpt.sql` | `aa63b9e` | TR-B: TR-03 formula_ref METRIC_COVERAGE, C/192, C/75, C/74 (`api.refresh_scoped_projection`), C/190 | SYNTHETIC_RUNTIME_VERIFIED locally |
+| HW6 | `070_b03_hw6_tr_c_preview_commit.sql` | `08798f7` | TR-C: TR-04 C/78 + C/300, TR-05 G03_39 A/B/C, TR-06 C/8 commit (synthetic only) | SYNTHETIC_RUNTIME_VERIFIED locally |
+
+"SYNTHETIC_RUNTIME_VERIFIED locally" = local PG17, synthetic data only, before independent review and exact-head CI. R1 reviewers are synthetic role-holders (SYNTHETIC_ACCEPTANCE, NOT QUALIFIED / NOT OPERATIONAL).
+
+**In progress / WIP:** none. Nothing uncommitted.
+
+**Not done, and why**
+- TR-07: BLOCKED by ordering. B04 INV T207 storage must be admitted first (ruling TR-07 / TR-D). Not this thread.
+- TR-08: OPEN. Exact-head CI and an independent non-author review. These belong to the Lead.
+- REAL-ONLY, HELD: OA-R1 (qualified stock / food-safety / accounting reviewer), OA-R5 (real business data, real profile / pack catalog), OA-R7 (legally authoritative values; HW5 uses a labelled SYNTHETIC mandatory-source default).
+
+**Exact next step (Lead / integrator)**
+1. Decide the final migration numbers. **Conflict:** B04 S1-S3 are planned at 067-069, and this branch uses 067-070 provisionally. Renaming a migration changes the names in `governance/B02.json` K-3 `migrations`, the CI allow-list, `tests/postgres.py` (suite list only), the fixture `checked_migrations` / `changed` keys, and the `[0NN]` notes in the suites. If the numbers change, re-run the full suite, then regenerate the fixture from the new receipt.
+2. On canonical `565850d`, take the commits above (or merge `b03/held-work`), then apply the shared-file patches **in this order**, each folder's patches in the order of its NOTES table:
+   - `handoff/HW3/`: governance-k3, tests-postgres, b02-gates, b02-configuration-engine, ci-allowlist, b02-fixture
+   - `handoff/HW4/`: governance-k3, tests-postgres, b02-gates, ci-allowlist, b02-fixture, b03-s1, b03-hw1, b03-hw2
+   - `handoff/HW5/`: governance-k3, tests-postgres, b02-gates, ci-allowlist, b02-fixture, b03-s1, b03-s1r, b03-hw1, b03-hw2
+   - `handoff/HW6/`: governance-k3, tests-postgres, b02-gates, ci-allowlist, b02-fixture, b02-configuration-engine, b03-hw2
+
+   Apply them with `patch -p1 < <file>`. Each patch is made against the state left by the previous ones; they were checked to apply cleanly and reproduce the tested files byte for byte.
+3. Run the full suite and the gates (below), then an independent non-author review, then exact-head CI (TR-08).
+
+**How to run the tests**
+- Full: `python3 tests/postgres.py > receipt.json` (needs Docker and the local PG17 image; takes about 15-40 minutes; exit 0 expected). Every B03 key `b03_<slice>_postgres` must be `pass`, `function_ownership.violations` must be `[]`, and FK must be `0/686` after HW6.
+- One suite: on a database migrated through the whole chain, run `node tests/b03-hw6-postgres.mjs local <unix-socket-dir> <db>`. The same form works for hw3, hw4 and hw5.
+- Gates, on a commit holding the patched files:
+  - `python3 -c "import json,sys; sys.path.insert(0,'tools'); import b02_gates as g; print(g.validate(json.load(open('receipt.json'))))"`
+  - `python3 -m unittest tests.test_b02_gates` (132 OK)
+  - `python3 tools/package_gate.py self-test` (471 cases, 0 failed)
+  - `python3 tools/package_gate.py show B02:exit B03:admission` (PASS / PASS, held_items 84)
+- Fixture: insert the new keys as text, keeping the file's original layout. Do not re-dump the whole file with `json.dumps`, because that rewrites its layout. See the HW4-HW6 `b02-fixture.patch` files for the exact shape.
+- Evidence: `reports/evidence/HW{3,4,5,6}_FULL_RUN.json`.
+
+**Open questions for MC04 / the Lead**
+1. Final migration numbers, and their order against B04 S1-S3 (see the conflict above).
+2. Accept or refine the disclosed HW6 residuals:
+   - the authority epoch is scope-local;
+   - everything runs at the synthetic tenant root, with no separate BUSINESS_OR_SITE readiness scope;
+   - the consumed-preview refusal is defense in depth.
+3. When TR-07 can start: B04 INV T207 admission.
+4. Who supplies the REAL-ONLY items: OA-R1, OA-R5 and OA-R7.
+
+---
+
+
 - Branch: `b03/held-work`. Current base: canonical `ccr-8b686ba2-vitt45` at `565850d` (HW1 065 = PR57 `68f0824`, HW2 066 = PR58 `565850d`, both merged), merged one way into this branch (`1cf7baa`).
 - Builder: the B03 held-work thread (not the Lead).
 - Rules followed: no PR, no merge, no CI dispatch, no hosted action, no credentials, synthetic data only, Drive read-only.
