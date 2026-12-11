@@ -1,6 +1,6 @@
 --- a/tests/postgres.py
 +++ b/tests/postgres.py
-@@ -607,7 +607,7 @@
+@@ -611,7 +611,7 @@
          # slice suite runs on its own throwaway database migrated through the whole chain and must pass (receipt key b04_<slice>_postgres);
          # NOT_RUN items carry a named re-entry. A slice's suite is listed here in the change that adds its migration.
          b04_slices = {}

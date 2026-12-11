@@ -1,4 +1,4 @@
-// B04 pre-build slice S3 (migration 067, provisional): FIN open items and their allocations (receipt key b04_s3_postgres). Real PostgreSQL,
+// B04 pre-build slice S3 (migration 069, provisional): FIN open items and their allocations (receipt key b04_s3_postgres). Real PostgreSQL,
 // SYNTHETIC data only, a throwaway database. NOT admitted (b04/README.md). Sources: R02 fin.open_item, fin.open_item_allocation; C/49
 // RecognizeReceivable, C/201 AllocateOpenItem, C/262 ReverseTenderAllocation; b04/reports/SLICE_PLAN.md S3; b04/DECISIONS.md D-17, D-18.
 //   O-01  structure: FORCE RLS, append-only, no client or PUBLIC privilege, no write policy or definer INSERT, FKs indexed and validated;
@@ -7,7 +7,7 @@
 //         per-open-item advisory lock (D-18).
 //   O-02  no writer: no function writes either table.
 //   O-03  RecognizeReceivable / AllocateOpenItem / ReverseTenderAllocation HELD 55000 before authority with the exact re-entry; unbound 42501;
-//         malformed 23514; K-1 rows MONETARY HELD (067); no K-5 row.
+//         malformed 23514; K-1 rows MONETARY HELD (069); no K-5 row.
 //   O-04  history and direct writes refused (owner hits the physical hold; app role 42501; UPDATE / DELETE / TRUNCATE refused).
 //   O-05  hold_lifted_preview (acceptance:false; D-14): in ONE rolled-back transaction with ONLY the four *_unadmitted CHECKs dropped (journal,
 //         journal line, open item, allocation), a balanced journal names the REAL PostJournal policy version (B02 pipeline) and its open item
@@ -95,7 +95,7 @@ await test('O-03',async(o,ok)=>{
     const bad=await nw(()=>as('clerk',tx=>tx`SELECT * FROM ${tx.unsafe('api.'+fn)}(${S('clerk')},${A.T}::uuid,${tx.json('x')},${key(fn)})`));
     ok(bad.out===`23514:${fn}_request_invalid`&&empty(bad.changed),action+': malformed request 23514');
     const [g]=await admin`SELECT subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action WHERE action_key=${action}`;
-    o[action+'_k1']=g;ok(g&&g.subject_kind==='MONETARY'&&g.handler===fn&&g.handler_migration==='067'&&g.state==='HELD'&&!g.first_owner_default,action+': K-1 MONETARY HELD at 067');
+    o[action+'_k1']=g;ok(g&&g.subject_kind==='MONETARY'&&g.handler===fn&&g.handler_migration==='069'&&g.state==='HELD'&&!g.first_owner_default,action+': K-1 MONETARY HELD at 069');
     const [k5]=await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE action_key=${action}`;ok(k5.n===0,action+': no K-5 row');}
 });
 
@@ -111,7 +111,7 @@ await test('O-04',async(o,ok)=>{
   ok(x.out.startsWith('23514:')&&x.out.includes('open_item_unadmitted')&&empty(x.changed),'owner insert refused by the physical hold');
 });
 
-// armed: periods and accounts (065 publishers); REAL parties through the B03 RegisterParty writer
+// armed: periods and accounts (067 publishers); REAL parties through the B03 RegisterParty writer
 const [{m:pre}]=await admin`SELECT foundation.live_synthetic_marker() AS m`;
 if(!pre)await provisionIsolation(admin,process.argv[4]);
 const period=(T,E,s,e)=>admin`SELECT api._publish_synthetic_fiscal_period(${T}::uuid,${E}::uuid,${s}::date,${e}::date) AS id`.then(r=>r[0].id);
@@ -138,7 +138,7 @@ await test('O-05',async(o,ok)=>{
     for(const [t,c] of [['journal','journal_unadmitted'],['journal_line','journal_line_unadmitted'],['open_item','open_item_unadmitted'],['open_item_allocation','open_item_allocation_unadmitted']])
       await tx.unsafe(`ALTER TABLE fin.${t} DROP CONSTRAINT ${c}`);
     await tx`SET CONSTRAINTS ALL DEFERRED`;
-    // a balanced journal of entity EA (065 invariants), lines in the posting transaction
+    // a balanced journal of entity EA (067 invariants), lines in the posting transaction
     const J=uuid(),L1=uuid(),L2=uuid(),jo=await occ(tx,'fin.journal');
     r.journal=await probe(tx,async()=>{
       await tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_digest)

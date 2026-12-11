@@ -4,8 +4,8 @@
      'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
      'restore': _eq({'owner_acl_policy_census_equal': True,
   'row_census_equal': True,
-- 'fk_unvalidated_over_total': '0/931',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; B04 (provisional): +24 at 065, +9 at 066, +8 at 067, +32 at 068, +31 at 069, +148 at 070
-+ 'fk_unvalidated_over_total': '0/1076',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; B04 (provisional): +24 at 065, +9 at 066, +8 at 067, +32 at 068, +31 at 069, +148 at 070, +145 at 071
+- 'fk_unvalidated_over_total': '0/936',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); B04 (provisional): +24 at 067, +9 at 068, +8 at 069, +32 at 070, +31 at 071, +148 at 072
++ 'fk_unvalidated_over_total': '0/1081',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); B04 (provisional): +24 at 067, +9 at 068, +8 at 069, +32 at 070, +31 at 071, +148 at 072, +145 at 073
   'restricted_behaviour_after_restore': True,
   'projection_guard_after_restore': 'refused',
   'version_rewind_after_restore': 'refused',

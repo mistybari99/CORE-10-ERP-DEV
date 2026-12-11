@@ -1,4 +1,10 @@
-# B04-S3 handoff (migration 067, provisional): FIN open items and allocations
+# B04-S3 handoff (migration 069, provisional): FIN open items and allocations
+
+> **Sync 2026-12-11 (Owner CR-OWNER-SYNTHETIC-COMPLETE-20261211):** rebased one way on canonical `565850d` (exact-head CI success; it
+> includes `065_b03_e2_family_delta` and `066_b03_tracking_prerequisites`). Provisional B04 numbers now start at 067 (this slice: 069),
+> as the Lead's request names. Re-run of the whole suite on that base (SYNC3): exit 0, 16m02s, `b04_s1..s12_postgres = pass`, `validate`
+> True, FK total 0/1378, gate unit tests OK. Patches below are regenerated on that base; numbers and FK totals in this note are the
+> renumbered ones (FK totals +5 from HW1 at 065).
 
 State: READY_FOR_INTEGRATION as storage with every command HELD. B04 is not admitted. Apply after B04-S2. The Lead assigns the final number.
 
@@ -9,7 +15,7 @@ State: READY_FOR_INTEGRATION as storage with every command HELD. B04 is not admi
     occurrence, slot) (G5);
   - no over-allocation and no over-reversal, checked under a per-open-item advisory lock (D-18); a reversal names a forward allocation of the
     same item and is never itself reversed; no stored balance;
-  - HELD stubs `api.recognize_receivable`, `api.allocate_open_item`, `api.reverse_tender_allocation`; K-1 MONETARY HELD at 067; no K-5.
+  - HELD stubs `api.recognize_receivable`, `api.allocate_open_item`, `api.reverse_tender_allocation`; K-1 MONETARY HELD at 069; no K-5.
 - `tests/b04-s3-postgres.mjs` (O-01..O-06).
 
 ## What is proven (local, synthetic, throwaway PostgreSQL 17, pinned image)
@@ -25,8 +31,8 @@ FIN_OPEN_ITEM_ALLOCATION effect kind (K-3 handover on 058).
 
 ## Shared-file patches (not committed to the shared files)
 Apply after `b04/handoff/S2/*.patch`. Each is generated against the S2 result:
-- `governance-k3.patch` — `"067": "B04-S3"`.
-- `b02-gates-fk-pin.patch` — restore FK total `0/712` → `0/720` (+8 at 067).
+- `governance-k3.patch` — `"069": "B04-S3"`.
+- `b02-gates-fk-pin.patch` — restore FK total `0/717` → `0/725` (+8 at 069).
 - `b02-fixture.patch` — checked_migrations, changed, FK total.
 - `tests-postgres.patch` — the suite entry `('s3','tests/b04-s3-postgres.mjs')`.
 

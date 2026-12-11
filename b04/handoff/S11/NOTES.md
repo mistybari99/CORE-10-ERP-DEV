@@ -1,4 +1,10 @@
-# B04-S11 handoff (migration 075, provisional): TRE budget commitments
+# B04-S11 handoff (migration 077, provisional): TRE budget commitments
+
+> **Sync 2026-12-11 (Owner CR-OWNER-SYNTHETIC-COMPLETE-20261211):** rebased one way on canonical `565850d` (exact-head CI success; it
+> includes `065_b03_e2_family_delta` and `066_b03_tracking_prerequisites`). Provisional B04 numbers now start at 067 (this slice: 077),
+> as the Lead's request names. Re-run of the whole suite on that base (SYNC3): exit 0, 16m02s, `b04_s1..s12_postgres = pass`, `validate`
+> True, FK total 0/1378, gate unit tests OK. Patches below are regenerated on that base; numbers and FK totals in this note are the
+> renumbered ones (FK totals +5 from HW1 at 065).
 
 State: READY_FOR_INTEGRATION as storage with every command HELD. B04 is not admitted (MC04 combined ruling 2026-12-11: CONDITIONAL GO).
 Apply after B04-S10. The Lead assigns the final number.
@@ -26,7 +32,7 @@ Apply after B04-S10. The Lead assigns the final number.
 - `tre.liquidity_projection`: HELD required forward link (Q-4): forecast_version_ref → sim.forecast_version
 - `tre.reserve_policy`
 
-## Commands (HELD 55000 before authority; K-1 HELD at 075; no K-5)
+## Commands (HELD 55000 before authority; K-1 HELD at 077; no K-5)
 - ApproveFundingPlan (`api.approve_funding_plan`, NONMONETARY): `FORWARD_LINK_HELD`. Re-entry: the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4).
 - AssignRestrictedFund (`api.assign_restricted_fund`, NONMONETARY): `FORWARD_LINK_HELD`. Re-entry: the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4).
 - CloseRestrictedFund (`api.close_restricted_fund`, MONETARY): `FORWARD_LINK_HELD`. Re-entry: the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4).
@@ -44,7 +50,7 @@ Apply after B04-S10. The Lead assigns the final number.
 - T-04: app role 42501; UPDATE / DELETE / TRUNCATE refused; an owner insert of a valid row refused by the physical hold.
 - T-05: **hold_lifted_preview, acceptance:false** (D-24): with only the `*_unadmitted` checks dropped in a rolled-back transaction, the
   sample row is accepted and every named row check refuses its violating row; nothing survives; the holds come back.
-- Full suite: PASS, exit 0, 14m21s; `b04_s1..s11_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-075; FK total 0/1261 (+86 at 075); gate unit tests OK (132).
+- Full suite: PASS, exit 0, 14m21s; `b04_s1..s11_postgres = pass`; `validate` True; `function_ownership.changed` empty for 067-077; FK total 0/1266 (+86 at 077); gate unit tests OK (132).
 
 ## NOT_RUN (T-06, re-entry named in the suite)
 Budget headroom reservation and release under lock, commitment from purchase, credit and reserve policy publication need writers, which wait for B04 admission (B04_NOT_ADMITTED: PublishBudget, ReserveHeadroom, ReleaseCommitment, PublishCreditPolicy) and evidence or B07 targets for the rest.
@@ -53,8 +59,8 @@ Re-entry: B04 admission, then the TRE writers in the admitted slice (D-28); B07 
 ## Shared-file patches (not committed to the shared files)
 Apply after `b04/handoff/S10/*.patch`. Each is generated against the S10 result:
 - `b02-fixture.patch` — checked_migrations, changed, FK total.
-- `b02-gates-fk-pin.patch` — restore FK total `0/1175` → `0/1261` (+86 at 075).
-- `governance-k3.patch` — `"075": "B04-S11"`.
+- `b02-gates-fk-pin.patch` — restore FK total `0/1180` → `0/1266` (+86 at 077).
+- `governance-k3.patch` — `"077": "B04-S11"`.
 - `tests-postgres.patch` — the suite entry `('s11','tests/b04-s11-postgres.mjs')`.
 
 ## Not changed

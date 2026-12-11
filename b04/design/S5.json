@@ -1,6 +1,6 @@
 {
  "slice": "S5",
- "migration": "069",
+ "migration": "071",
  "tables": {
   "inv.bin_move": {
    "columns": [

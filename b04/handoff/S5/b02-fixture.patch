@@ -1,31 +1,40 @@
 --- a/tests/fixtures/b02_receipt_valid.json
 +++ b/tests/fixtures/b02_receipt_valid.json
-@@ -1687,7 +1687,8 @@
-     "065_b04_fin_ledger_core.sql",
-     "066_b04_fin_period_close.sql",
-     "067_b04_fin_open_items.sql",
--    "068_b04_inv_stock_core.sql"
-+    "068_b04_inv_stock_core.sql",
-+    "069_b04_inv_transfer_count.sql"
+@@ -1689,7 +1689,8 @@
+     "067_b04_fin_ledger_core.sql",
+     "068_b04_fin_period_close.sql",
+     "069_b04_fin_open_items.sql",
+-    "070_b04_inv_stock_core.sql"
++    "070_b04_inv_stock_core.sql",
++    "071_b04_inv_transfer_count.sql"
    ],
    "violations": [],
    "changed": {
-@@ -1754,7 +1755,8 @@
-    "065_b04_fin_ledger_core.sql": [],
-    "066_b04_fin_period_close.sql": [],
-    "067_b04_fin_open_items.sql": [],
--   "068_b04_inv_stock_core.sql": []
-+   "068_b04_inv_stock_core.sql": [],
-+   "069_b04_inv_transfer_count.sql": []
+@@ -1765,7 +1766,8 @@
+    "067_b04_fin_ledger_core.sql": [],
+    "068_b04_fin_period_close.sql": [],
+    "069_b04_fin_open_items.sql": [],
+-   "070_b04_inv_stock_core.sql": []
++   "070_b04_inv_stock_core.sql": [],
++   "071_b04_inv_transfer_count.sql": []
    }
   },
   "genesis_coordinator_postgres": {
-@@ -5531,7 +5533,7 @@
+@@ -5542,7 +5544,7 @@
     "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
    },
    "restore": {
--   "fk_unvalidated_over_total": "0/752",
-+   "fk_unvalidated_over_total": "0/783",
+-   "fk_unvalidated_over_total": "0/757",
++   "fk_unvalidated_over_total": "0/788",
     "history_immutable_after_restore": "refused",
     "owner_acl_policy_census_equal": true,
     "platform_resume_after_restore": "42501:platform_authority_not_current",
+@@ -9629,7 +9631,7 @@
+   "b03_exit_restore": {
+    "owner_acl_policy_census_equal": true,
+    "row_census_equal": true,
+-   "fk_unvalidated_over_total": "0/757",
++   "fk_unvalidated_over_total": "0/788",
+    "restricted_behaviour_after_restore": true,
+    "b03_row_counts": {
+     "mdm.party": 3,

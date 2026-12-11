@@ -1,4 +1,4 @@
--- B04 pre-build slice S3 (provisional number 067; branch b04/workspace; NOT admitted, delivered through b04/handoff/S3). The Lead assigns the
+-- B04 pre-build slice S3 (provisional number 069; branch b04/workspace; NOT admitted, delivered through b04/handoff/S3). The Lead assigns the
 -- final number. Sources: R02 table design fin.open_item (OpenItem), fin.open_item_allocation (OpenItemAllocation); commands C/49
 -- RecognizeReceivable, C/201 AllocateOpenItem, C/262 ReverseTenderAllocation; b04/reports/SLICE_PLAN.md S3; b04/DECISIONS.md D-17, D-18.
 --
@@ -13,14 +13,14 @@
 --       a journal line, which cannot exist while no journal producer is admitted (Q-2).
 --       AllocateOpenItem: needs a verified pay.tender (B04 S8) and the FIN_OPEN_ITEM_ALLOCATION effect kind with its owning writer.
 --       ReverseTenderAllocation: reverses only an existing allocation (none can exist) and delegates to the PAY line writer (S8).
--- Replaces no function created before 067 (K-3 slice B04-S3).
+-- Replaces no function created before 069 (K-3 slice B04-S3).
 
 DO $$ BEGIN
     IF to_regclass('fin.journal_line') IS NULL OR to_regclass('mdm.party') IS NULL OR to_regclass('ops.occurrence') IS NULL
        OR to_regprocedure('api._require_bound_subject(text)') IS NULL THEN
-        RAISE EXCEPTION '067 requires 001-066' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '069 requires 001-068' USING ERRCODE='55000'; END IF;
     IF to_regclass('fin.open_item') IS NOT NULL OR to_regclass('fin.open_item_allocation') IS NOT NULL THEN
-        RAISE EXCEPTION '067 expects no S3 table before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '069 expects no S3 table before it' USING ERRCODE='55000'; END IF;
 END $$;
 
 -- ---------------------------------------------------------------- 1. fin.open_item (OpenItem; HELD)
@@ -165,9 +165,9 @@ END $$;
 
 -- ---------------------------------------------------------------- 5. registry (K-1 HELD x3; no K-5)
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RecognizeReceivable','MONETARY','recognize_receivable','067','HELD',false),
-    ('AllocateOpenItem','MONETARY','allocate_open_item','067','HELD',false),
-    ('ReverseTenderAllocation','MONETARY','reverse_tender_allocation','067','HELD',false);
+    ('RecognizeReceivable','MONETARY','recognize_receivable','069','HELD',false),
+    ('AllocateOpenItem','MONETARY','allocate_open_item','069','HELD',false),
+    ('ReverseTenderAllocation','MONETARY','reverse_tender_allocation','069','HELD',false);
 
 -- ---------------------------------------------------------------- 6. ownership and privileges
 DO $$ DECLARE r record; BEGIN

@@ -1,6 +1,6 @@
 {
  "slice": "S12",
- "migration": "076",
+ "migration": "078",
  "tables": {
   "fin.asset_book_version": {
    "columns": [

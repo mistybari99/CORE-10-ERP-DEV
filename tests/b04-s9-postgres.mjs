@@ -1,4 +1,4 @@
-// B04 pre-build slice S9 (migration 073, provisional): PAY bank statement, settlement, refund, payroll payment as HELD storage (receipt key b04_s9_postgres). Real PostgreSQL,
+// B04 pre-build slice S9 (migration 075, provisional): PAY bank statement, settlement, refund, payroll payment as HELD storage (receipt key b04_s9_postgres). Real PostgreSQL,
 // SYNTHETIC data only, a throwaway database. NOT admitted (b04/README.md). Tables, commands, reasons and invariants: b04/design/S9.json, generated
 // from the locked Master by b04/design/gen_storage.py (D-19..D-24). Checks: tests/lib-b04-storage.mjs T-01..T-05; T-06 NOT_RUN with re-entry.
 // Usage: node tests/b04-s9-postgres.mjs local <unix-socket-dir> <database>

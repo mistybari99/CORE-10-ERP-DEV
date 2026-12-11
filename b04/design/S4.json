@@ -1,6 +1,6 @@
 {
  "slice": "S4",
- "migration": "068",
+ "migration": "070",
  "tables": {
   "inv.stock_lot": {
    "columns": [

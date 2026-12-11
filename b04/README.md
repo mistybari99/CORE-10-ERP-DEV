@@ -60,7 +60,7 @@ What this means here:
 Protocol, per slice, in the order of `b04/reports/SLICE_PLAN.md`:
 
 1. Write the failing test first: `tests/b04-<slice>-postgres.mjs`, synthetic data only.
-2. Then the migration: `migrations/065_b04_…sql` onward. Numbers are provisional; the Lead assigns the final ones.
+2. Then the migration: `migrations/067_b04_…sql` onward (067-078 since the sync on canonical 565850d, which holds the B03 065/066). Numbers are provisional; the Lead assigns the final ones.
 3. Run the full `tests/postgres.py` and record the result honestly in `b04/reports/STATUS.md`. PASS means the named suite was run
    here, on a throwaway local PostgreSQL 17 with synthetic data, and exited 0.
 4. Commit and push to `b04/workspace`. When a slice is complete, its handoff note says READY_FOR_INTEGRATION.

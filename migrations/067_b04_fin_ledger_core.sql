@@ -1,4 +1,4 @@
--- B04 pre-build slice S1 (provisional number 065; branch b04/workspace; NOT admitted, delivered through b04/handoff/S1). The Lead assigns the
+-- B04 pre-build slice S1 (provisional number 067; branch b04/workspace; NOT admitted, delivered through b04/handoff/S1). The Lead assigns the
 -- final number. Sources: R02 table design fin.fiscal_period, fin.account_plan, fin.account, fin.fx_rate_version, fin.journal, fin.journal_line;
 -- R02 commands C/46 PostJournal, C/47 ReverseJournal, C/231 PublishChartOfAccounts, C/154 PublishFXRate; b04/reports/SLICE_PLAN.md S1;
 -- b04/DECISIONS.md D-03, D-06..D-10, D-25; MC04 combined ruling 2026-12-11 (CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11) §3 Q-1..Q-3.
@@ -23,7 +23,7 @@
 --     B04 admission; until then no public writer exists.
 --   * No effect kind is opened: 058's ops.committed_effect_slot / ops.effect_binding are untouched (FIN_JOURNAL opens with the first journal
 --     producer and its own K-3 handover, D-04). journal.review_id is NULL-only: the Master gives it no target (D-10).
--- Replaces no function created before 065 (K-3 slice S1).
+-- Replaces no function created before 067 (K-3 slice S1).
 
 DO $$ BEGIN
     IF to_regclass('org.legal_entity') IS NULL OR to_regclass('ops.occurrence') IS NULL OR to_regclass('pol.policy_version') IS NULL
@@ -32,8 +32,8 @@ DO $$ BEGIN
        OR to_regprocedure('aud.rls_tenant()') IS NULL OR to_regprocedure('pol.require_read_committed()') IS NULL
        OR to_regprocedure('api._require_bound_subject(text)') IS NULL OR to_regtype('iam.tenant_identity_range') IS NULL
        OR to_regclass('ops.committed_effect_slot') IS NULL THEN
-        RAISE EXCEPTION '065 requires 001-064 (B01, B02 and the B03 effect core 058)' USING ERRCODE='55000'; END IF;
-    IF to_regnamespace('fin') IS NOT NULL THEN RAISE EXCEPTION '065 expects no fin schema before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '067 requires 001-066 (B01, B02, the B03 effect core 058 and the B03 held work 065-066)' USING ERRCODE='55000'; END IF;
+    IF to_regnamespace('fin') IS NOT NULL THEN RAISE EXCEPTION '067 expects no fin schema before it' USING ERRCODE='55000'; END IF;
 END $$;
 
 CREATE SCHEMA fin;
@@ -418,10 +418,10 @@ END $$;
 
 -- ---------------------------------------------------------------- 11. registry (K-1 HELD x4; no K-5: refused before admission)
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('PostJournal','MONETARY','post_journal','065','HELD',false),
-    ('ReverseJournal','MONETARY','reverse_journal','065','HELD',false),
-    ('PublishChartOfAccounts','NONMONETARY','publish_chart_of_accounts','065','HELD',false),
-    ('PublishFXRate','NONMONETARY','publish_fx_rate','065','HELD',false);
+    ('PostJournal','MONETARY','post_journal','067','HELD',false),
+    ('ReverseJournal','MONETARY','reverse_journal','067','HELD',false),
+    ('PublishChartOfAccounts','NONMONETARY','publish_chart_of_accounts','067','HELD',false),
+    ('PublishFXRate','NONMONETARY','publish_fx_rate','067','HELD',false);
 
 -- ---------------------------------------------------------------- 12. ownership and privileges
 -- trigger functions run through their triggers and need no EXECUTE grant (as 058-064); the private publishers are definer-owned with no

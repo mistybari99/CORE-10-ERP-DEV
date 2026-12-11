@@ -1,6 +1,6 @@
 {
  "slice": "S6",
- "migration": "070",
+ "migration": "072",
  "tables": {
   "inv.serial_count_snapshot": {
    "columns": [

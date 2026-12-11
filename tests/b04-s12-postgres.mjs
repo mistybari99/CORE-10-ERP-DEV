@@ -1,4 +1,4 @@
-// B04 pre-build slice S12 (migration 076, provisional): FIN consolidation, assets, tax, certified sources, supplier claims as HELD storage (receipt key b04_s12_postgres). Real PostgreSQL,
+// B04 pre-build slice S12 (migration 078, provisional): FIN consolidation, assets, tax, certified sources, supplier claims as HELD storage (receipt key b04_s12_postgres). Real PostgreSQL,
 // SYNTHETIC data only, a throwaway database. NOT admitted (b04/README.md). Tables, commands, reasons and invariants: b04/design/S12.json, generated
 // from the locked Master by b04/design/gen_storage.py (D-19..D-24). Checks: tests/lib-b04-storage.mjs T-01..T-05; T-06 NOT_RUN with re-entry.
 // Usage: node tests/b04-s12-postgres.mjs local <unix-socket-dir> <database>

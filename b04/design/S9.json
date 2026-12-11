@@ -1,6 +1,6 @@
 {
  "slice": "S9",
- "migration": "073",
+ "migration": "075",
  "tables": {
   "pay.bank_statement": {
    "columns": [

@@ -1,6 +1,6 @@
 {
  "slice": "S7",
- "migration": "071",
+ "migration": "073",
  "tables": {
   "pur.purchase_order": {
    "columns": [

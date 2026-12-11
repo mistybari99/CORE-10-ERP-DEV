@@ -1,10 +1,10 @@
 --- a/tests/postgres.py
 +++ b/tests/postgres.py
-@@ -603,6 +603,19 @@
-             # NOT_RUN items are recorded with their re-entry, never dropped and never counted as a pass (review 060 round 1, S5).
-             b03_slices[f'b03_{b03_slice}_not_run'] = {k: v.get('observed', {}).get('not_run_reentry') for k, v in sorted(b03_out.get('tests', {}).items()) if v.get('status') == 'NOT_RUN'}
-             assert all(isinstance(v, list) and v for v in b03_slices[f'b03_{b03_slice}_not_run'].values()), (b03_slice, 'NOT_RUN without a named re-entry')
-+        # B04 pre-build slices (b04/workspace, provisional numbers from 065; the Lead assigns the final ones). Same contract as the B03 loop: each
+@@ -607,6 +607,19 @@
+             # Per-case outcome (MC04 combined ruling 2026-12-11 section 1: PASS / FAIL / NOT_RUN per case in the evidence manifest; review round 2 S8).
+             b03_slices[f'b03_{b03_slice}_cases'] = {k: v.get('status') for k, v in sorted(b03_out.get('tests', {}).items())}
+             assert b03_slices[f'b03_{b03_slice}_cases'] and all(v in ('PASS', 'NOT_RUN') for v in b03_slices[f'b03_{b03_slice}_cases'].values()), (b03_slice, b03_slices[f'b03_{b03_slice}_cases'])
++        # B04 pre-build slices (b04/workspace, provisional numbers from 067; the Lead assigns the final ones). Same contract as the B03 loop: each
 +        # slice suite runs on its own throwaway database migrated through the whole chain and must pass (receipt key b04_<slice>_postgres);
 +        # NOT_RUN items carry a named re-entry. A slice's suite is listed here in the change that adds its migration.
 +        b04_slices = {}
@@ -17,10 +17,10 @@
 +            b04_slices[f'b04_{b04_slice}_postgres'] = 'pass'
 +            b04_slices[f'b04_{b04_slice}_not_run'] = {k: v.get('observed', {}).get('not_run_reentry') for k, v in sorted(b04_out.get('tests', {}).items()) if v.get('status') == 'NOT_RUN'}
 +            assert all(isinstance(v, list) and v for v in b04_slices[f'b04_{b04_slice}_not_run'].values()), (b04_slice, 'NOT_RUN without a named re-entry')
-         authority_chain = verify_authority_chain(psql, dump_database, socket_dir)
-         dump=dump_database('postgres')
-         psql('CREATE DATABASE b01_restore;')
-@@ -619,7 +632,7 @@
+         # EG-05 (MC04 ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1): the exit suite's database, after its injected-fault
+         # rollbacks and clean retries, survives a dump WITH owners and a restore with the listed B03 tables (the master, receipt, occurrence,
+         # dedup, form, offline and projection rows the writers touch; not every B03 table) equal, no receipt committed and no effect slot,
+@@ -642,7 +655,7 @@
          psql(identity_checks, db='b01_restore')
          restored_contracts = probe(psql, "b01_restore")
          function_owner = function_ownership(psql, root/'migrations')

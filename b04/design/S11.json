@@ -1,6 +1,6 @@
 {
  "slice": "S11",
- "migration": "075",
+ "migration": "077",
  "tables": {
   "tre.spend_commitment": {
    "columns": [

@@ -1,31 +1,40 @@
 --- a/tests/fixtures/b02_receipt_valid.json
 +++ b/tests/fixtures/b02_receipt_valid.json
-@@ -1688,7 +1688,8 @@
-     "066_b04_fin_period_close.sql",
-     "067_b04_fin_open_items.sql",
-     "068_b04_inv_stock_core.sql",
--    "069_b04_inv_transfer_count.sql"
-+    "069_b04_inv_transfer_count.sql",
-+    "070_b04_inv_serial_quality_recall.sql"
+@@ -1690,7 +1690,8 @@
+     "068_b04_fin_period_close.sql",
+     "069_b04_fin_open_items.sql",
+     "070_b04_inv_stock_core.sql",
+-    "071_b04_inv_transfer_count.sql"
++    "071_b04_inv_transfer_count.sql",
++    "072_b04_inv_serial_quality_recall.sql"
    ],
    "violations": [],
    "changed": {
-@@ -1756,7 +1757,8 @@
-    "066_b04_fin_period_close.sql": [],
-    "067_b04_fin_open_items.sql": [],
-    "068_b04_inv_stock_core.sql": [],
--   "069_b04_inv_transfer_count.sql": []
-+   "069_b04_inv_transfer_count.sql": [],
-+   "070_b04_inv_serial_quality_recall.sql": []
+@@ -1767,7 +1768,8 @@
+    "068_b04_fin_period_close.sql": [],
+    "069_b04_fin_open_items.sql": [],
+    "070_b04_inv_stock_core.sql": [],
+-   "071_b04_inv_transfer_count.sql": []
++   "071_b04_inv_transfer_count.sql": [],
++   "072_b04_inv_serial_quality_recall.sql": []
    }
   },
   "genesis_coordinator_postgres": {
-@@ -5533,7 +5535,7 @@
+@@ -5544,7 +5546,7 @@
     "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
    },
    "restore": {
--   "fk_unvalidated_over_total": "0/783",
-+   "fk_unvalidated_over_total": "0/931",
+-   "fk_unvalidated_over_total": "0/788",
++   "fk_unvalidated_over_total": "0/936",
     "history_immutable_after_restore": "refused",
     "owner_acl_policy_census_equal": true,
     "platform_resume_after_restore": "42501:platform_authority_not_current",
+@@ -9631,7 +9633,7 @@
+   "b03_exit_restore": {
+    "owner_acl_policy_census_equal": true,
+    "row_census_equal": true,
+-   "fk_unvalidated_over_total": "0/788",
++   "fk_unvalidated_over_total": "0/936",
+    "restricted_behaviour_after_restore": true,
+    "b03_row_counts": {
+     "mdm.party": 3,

@@ -1,4 +1,4 @@
-// B04 pre-build slice S1 (migration 065, provisional): FIN ledger core storage (receipt key b04_s1_postgres). Real PostgreSQL, SYNTHETIC data
+// B04 pre-build slice S1 (migration 067, provisional): FIN ledger core storage (receipt key b04_s1_postgres). Real PostgreSQL, SYNTHETIC data
 // only, a throwaway database. NOT admitted: B04 is a pre-build on b04/workspace (b04/README.md). Sources: R02 table design fin.fiscal_period,
 // fin.account_plan, fin.account, fin.fx_rate_version, fin.journal, fin.journal_line; commands C/46 PostJournal, C/47 ReverseJournal, C/231
 // PublishChartOfAccounts, C/154 PublishFXRate; b04/reports/SLICE_PLAN.md S1; b04/DECISIONS.md D-03, D-06..D-10, D-25; MC04 combined ruling 2026-12-11 §3 Q-1..Q-3.
@@ -11,7 +11,7 @@
 //   F-02  fiscal_period and account: bound to the live synthetic marker (NOT NULL + FK + both RLS predicates, the 061 precedent), producer guard.
 //   F-03  no public writer: the only functions that write any fin table are the two private synthetic publishers; nothing writes the journal,
 //         its lines, the account plan or FX rates; both publishers are definer-only; no K-1 / K-5 row for them; no SECURITY DEFINER outside api.
-//   F-04  the four public commands are HELD 55000 before authority, with the exact re-entry; unbound 42501; K-1 rows HELD (065); no K-5 row.
+//   F-04  the four public commands are HELD 55000 before authority, with the exact re-entry; unbound 42501; K-1 rows HELD (067); no K-5 row.
 //   F-05  unarmed database: both publishers refuse 55000 *_GENESIS_NOT_ADMITTED, nothing written.
 //   F-06  armed: periods and accounts are published under the marker; overlap 23P01, inverted dates / bad code / bad currency 23514, duplicate
 //         code 23505, unknown tenant / entity / another tenant's entity 23503, tenant or entity not ACTIVE 55000, REPEATABLE READ C1E03; each
@@ -165,7 +165,7 @@ await test('F-03',async(o,ok)=>{
   ok(o.registry===0,'no K-1 row for the private publishers');
   o.definer_outside_api=(await admin`SELECT count(*)::int n FROM pg_proc p WHERE p.pronamespace='fin'::regnamespace AND p.prosecdef`)[0].n;
   ok(o.definer_outside_api===0,'no SECURITY DEFINER function in fin (B01 restricted-runtime invariant)');
-  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE handler_migration='065'`)[0].n;ok(o.k5===0,'no K-5 row from 065');
+  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE handler_migration='067'`)[0].n;ok(o.k5===0,'no K-5 row from 067');
 });
 
 // ======================================================================== HELD public commands
@@ -179,7 +179,7 @@ await test('F-04',async(o,ok)=>{
     const z=await nw(()=>unbound(tx=>tx`SELECT * FROM ${tx.unsafe('api.'+fn)}(${S('poster')},${A.T}::uuid,${tx.json(req)},${key(fn)})`));
     o[action+'_unbound']=z.out;ok(z.out===UNBOUND&&empty(z.changed),action+': unbound subject 42501 first');
     const [g]=await admin`SELECT subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action WHERE action_key=${action}`;
-    o[action+'_k1']=g;ok(g&&g.handler===fn&&g.handler_migration==='065'&&g.state==='HELD'&&g.first_owner_default===false,action+': K-1 row HELD at 065');
+    o[action+'_k1']=g;ok(g&&g.handler===fn&&g.handler_migration==='067'&&g.state==='HELD'&&g.first_owner_default===false,action+': K-1 row HELD at 067');
     ok(g?.subject_kind===(['PostJournal','ReverseJournal'].includes(action)?'MONETARY':'NONMONETARY'),action+': subject kind');
     const [k5]=await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE action_key=${action}`;ok(k5.n===0,action+': no K-5 row');
     const [acl]=await admin`SELECT has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, pg_get_userbyid(p.proowner) owner, p.prosecdef def

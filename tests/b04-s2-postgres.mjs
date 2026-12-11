@@ -1,17 +1,17 @@
-// B04 pre-build slice S2 (migration 066, provisional): FIN period close and reopen storage (receipt key b04_s2_postgres). Real PostgreSQL,
+// B04 pre-build slice S2 (migration 068, provisional): FIN period close and reopen storage (receipt key b04_s2_postgres). Real PostgreSQL,
 // SYNTHETIC data only, a throwaway database. NOT admitted (b04/README.md). Sources: R02 fin.close_snapshot, fin.period_reopen; C/50 ClosePeriod,
 // C/235 ReopenPeriod; C10-DETAIL-FIN-001-period-close-locks-and-reopen; b04/reports/SLICE_PLAN.md S2; b04/DECISIONS.md D-15, D-16.
 //   P-01  structure: FORCE RLS, append-only, no client or PUBLIC privilege, FKs indexed and validated; close_snapshot_unadmitted and
 //         period_reopen_unadmitted CHECK (false); the reconciliation kind equals what its FK holds (D-15); one snapshot per (tenant, entity,
 //         period, version); one reopen per snapshot (D-16); no write policy and no definer INSERT on either table.
-//   P-02  no writer: no function writes close_snapshot or period_reopen; fin.fiscal_period's 065 history trigger is unchanged.
-//   P-03  ClosePeriod / ReopenPeriod HELD 55000 before authority with the exact re-entry; unbound 42501; K-1 rows HELD (066); no K-5 row.
+//   P-02  no writer: no function writes close_snapshot or period_reopen; fin.fiscal_period's 067 history trigger is unchanged.
+//   P-03  ClosePeriod / ReopenPeriod HELD 55000 before authority with the exact re-entry; unbound 42501; K-1 rows HELD (068); no K-5 row.
 //   P-04  history and direct writes refused (owner hits the physical hold; app role 42501; UPDATE / DELETE / TRUNCATE refused).
 //   P-05  hold_lifted_preview (acceptance:false; D-14): in ONE rolled-back transaction with ONLY the two *_unadmitted CHECKs dropped, a
 //         snapshot names a REAL evidence receipt (the B02 evidence fixture chain) and a reopen names a REAL review decision (the B02 policy
 //         pipeline). Snapshot of a period of another entity, another reconciliation kind, a non-hex hash, a duplicate version, a reopen naming a
 //         snapshot of another period, a second reopen of one snapshot, an empty or padded reason, a cross-tenant snapshot: all refused.
-//         Close lock (065): a CLOSED period refuses a journal. Nothing survives the rollback.
+//         Close lock (067): a CLOSED period refuses a journal. Nothing survives the rollback.
 //   P-06  NOT_RUN with re-entry: the close and reopen writers (trial-balance hash recomputation, concurrent close vs post, reopen by an
 //         independent reviewer C045, the period state transition) need ClosePeriod's reconciliation evidence and a journal producer.
 // Usage: node tests/b04-s2-postgres.mjs local <unix-socket-dir> <database>
@@ -67,9 +67,9 @@ await test('P-01',async(o,ok)=>{
 await test('P-02',async(o,ok)=>{
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
     WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* '(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?fin"?\\s*\\.\\s*"?(close_snapshot|period_reopen|fiscal_period)\\M' ORDER BY 1`).map(r=>r.f);
-  ok(JSON.stringify(o.writers)===JSON.stringify(['api._publish_synthetic_fiscal_period']),'nothing writes the S2 tables; fiscal_period keeps its one 065 publisher');
+  ok(JSON.stringify(o.writers)===JSON.stringify(['api._publish_synthetic_fiscal_period']),'nothing writes the S2 tables; fiscal_period keeps its one 067 publisher');
   o.period_triggers=(await admin`SELECT tgname||':'||tgfoid::regproc AS t FROM pg_trigger WHERE tgrelid='fin.fiscal_period'::regclass AND NOT tgisinternal ORDER BY 1`).map(r=>r.t);
-  ok(JSON.stringify(o.period_triggers)===JSON.stringify(['guard_b04_fiscal_period_producer:fin.guard_b04_fiscal_period_insert','preserve_b04_fiscal_period_history:iam.reject_identity_retarget']),'fiscal_period triggers unchanged by 066');
+  ok(JSON.stringify(o.period_triggers)===JSON.stringify(['guard_b04_fiscal_period_producer:fin.guard_b04_fiscal_period_insert','preserve_b04_fiscal_period_history:iam.reject_identity_retarget']),'fiscal_period triggers unchanged by 068');
 });
 
 await test('P-03',async(o,ok)=>{
@@ -84,7 +84,7 @@ await test('P-03',async(o,ok)=>{
     const bad=await nw(()=>as('closer',tx=>tx`SELECT * FROM ${tx.unsafe('api.'+fn)}(${S('closer')},${A.T}::uuid,${tx.json('x')},${key(fn)})`));
     ok(bad.out===`23514:${fn}_request_invalid`&&empty(bad.changed),action+': malformed request 23514');
     const [g]=await admin`SELECT subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action WHERE action_key=${action}`;
-    o[action+'_k1']=g;ok(g&&g.subject_kind==='NONMONETARY'&&g.handler===fn&&g.handler_migration==='066'&&g.state==='HELD'&&!g.first_owner_default,action+': K-1 HELD at 066');
+    o[action+'_k1']=g;ok(g&&g.subject_kind==='NONMONETARY'&&g.handler===fn&&g.handler_migration==='068'&&g.state==='HELD'&&!g.first_owner_default,action+': K-1 HELD at 068');
     const [k5]=await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE action_key=${action}`;ok(k5.n===0,action+': no K-5 row');}
 });
 
@@ -100,7 +100,7 @@ await test('P-04',async(o,ok)=>{
   ok(x.out.startsWith('23514:')&&x.out.includes('close_snapshot_unadmitted')&&empty(x.changed),'owner insert refused by the physical hold');
 });
 
-// armed: fiscal periods (065 publisher), a real evidence receipt and a real review decision
+// armed: fiscal periods (067 publisher), a real evidence receipt and a real review decision
 const [{m:pre}]=await admin`SELECT foundation.live_synthetic_marker() AS m`;
 const MK=pre??await provisionIsolation(admin,process.argv[4]);
 const period=(T,E,s,e)=>admin`SELECT api._publish_synthetic_fiscal_period(${T}::uuid,${E}::uuid,${s}::date,${e}::date) AS id`.then(r=>r[0].id);
@@ -139,7 +139,7 @@ await test('P-05',async(o,ok)=>{
     r.reopen_unknown_review=await probe(tx,()=>reopen(tx,{snapshot:S2,period:PFEB,review:uuid()}));
     r.reopen_cross_tenant_snapshot=await probe(tx,()=>reopen(tx,{snapshot:S1,tenant:B.T,period:PB}));
     r.update_snapshot=await probe(tx,()=>tx`UPDATE fin.close_snapshot SET state='X' WHERE id=${S1}`);
-    // close lock (065 storage): a CLOSED period refuses a journal, whatever S2 holds
+    // close lock (067 storage): a CLOSED period refuses a journal, whatever S2 holds
     const closed=uuid();
     await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;
     await tx`INSERT INTO fin.fiscal_period (id,tenant_id,version,created_at,updated_at,entity_id,starts_on,ends_on,state,synthetic_marker_id) VALUES (${closed},${A.T},1,now(),now(),${EA},'2025-12-01','2025-12-31','CLOSED',${MK})`;
@@ -164,6 +164,6 @@ await test('P-05',async(o,ok)=>{
 });
 
 notRun('P-06','ClosePeriod and ReopenPeriod are HELD: a committed close (trial-balance hash recomputed from posted lines and compared), close vs concurrent posting (one wins, no half state), the period state transition, reopen by an independent reviewer (self-review refused, C045) and the superseded-report marking need certified reconciliation evidence and a journal producer.',
-  ['B04 admission: the Q-2 journal routes (MC04 combined ruling 2026-12-11)','an admitted certified-reconciliation receipt producer (B04 S9 or an MC04 ruling)','the ClosePeriod writer with its K-3 handover of the 065 fiscal_period history trigger']);
+  ['B04 admission: the Q-2 journal routes (MC04 combined ruling 2026-12-11)','an admitted certified-reconciliation receipt producer (B04 S9 or an MC04 ruling)','the ClosePeriod writer with its K-3 handover of the 067 fiscal_period history trigger']);
 
 await finish('b04_s2_postgres');

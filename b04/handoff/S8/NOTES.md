@@ -1,4 +1,10 @@
-# B04-S8 handoff (migration 072, provisional): PAY tenders
+# B04-S8 handoff (migration 074, provisional): PAY tenders
+
+> **Sync 2026-12-11 (Owner CR-OWNER-SYNTHETIC-COMPLETE-20261211):** rebased one way on canonical `565850d` (exact-head CI success; it
+> includes `065_b03_e2_family_delta` and `066_b03_tracking_prerequisites`). Provisional B04 numbers now start at 067 (this slice: 074),
+> as the Lead's request names. Re-run of the whole suite on that base (SYNC3): exit 0, 16m02s, `b04_s1..s12_postgres = pass`, `validate`
+> True, FK total 0/1378, gate unit tests OK. Patches below are regenerated on that base; numbers and FK totals in this note are the
+> renumbered ones (FK totals +5 from HW1 at 065).
 
 State: READY_FOR_INTEGRATION as storage with every command HELD. B04 is not admitted (MC04 combined ruling 2026-12-11: CONDITIONAL GO).
 Apply after B04-S7. The Lead assigns the final number.
@@ -17,7 +23,7 @@ Apply after B04-S7. The Lead assigns the final number.
 - `pay.tender`
 - `pay.clearing_item`
 
-## Commands (HELD 55000 before authority; K-1 HELD at 072; no K-5)
+## Commands (HELD 55000 before authority; K-1 HELD at 074; no K-5)
 - RecordCashHandover (`api.record_cash_handover`, MONETARY): `CASH_CUSTODY_NOT_ADMITTED`. Re-entry: B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind.
 - RecordCashTender (`api.record_cash_tender`, MONETARY): `POSTING_NOT_ADMITTED`. Re-entry: B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058.
 - RecordManualBankTender (`api.record_manual_bank_tender`, MONETARY): `POSTING_NOT_ADMITTED`. Re-entry: B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058.
@@ -32,7 +38,7 @@ Apply after B04-S7. The Lead assigns the final number.
 - T-04: app role 42501; UPDATE / DELETE / TRUNCATE refused; an owner insert of a valid row refused by the physical hold.
 - T-05: **hold_lifted_preview, acceptance:false** (D-24): with only the `*_unadmitted` checks dropped in a rolled-back transaction, the
   sample row is accepted and every named row check refuses its violating row; nothing survives; the holds come back.
-- Full suite: PASS, exit 0, 13m25s; `b04_s1..s8_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-072; FK total 0/1091 (+15 at 072); `ledger_schemas` "fin,inv,pay"; gate unit tests OK (132).
+- Full suite: PASS, exit 0, 13m25s; `b04_s1..s8_postgres = pass`; `validate` True; `function_ownership.changed` empty for 067-074; FK total 0/1096 (+15 at 074); `ledger_schemas` "fin,inv,pay"; gate unit tests OK (132).
 
 ## NOT_RUN (T-06, re-entry named in the suite)
 G6 manual bank payment without a gateway, unknown-is-not-failure, cash shift expected vs counted variance, diversion resolution need the tender writers, which post FIN effects (Q-2), and verified captures need B08.
@@ -41,9 +47,9 @@ Re-entry: the Q-2(i) native journal route with the PAY_TENDER effect kind K-3 ha
 ## Shared-file patches (not committed to the shared files)
 Apply after `b04/handoff/S7/*.patch`. Each is generated against the S7 result:
 - `b02-fixture.patch` — checked_migrations, changed, FK total, ledger_schemas.
-- `b02-gates-fk-pin.patch` — restore FK total `0/1076` → `0/1091` (+15 at 072); ledger_schemas pin.
+- `b02-gates-fk-pin.patch` — restore FK total `0/1081` → `0/1096` (+15 at 074); ledger_schemas pin.
 - `b02-profile-ledger-schema.patch` — `tests/b02-profile-activation-postgres.mjs`: `ledger_schemas` gains this slice's new ledger schema (the B02 census counts a later one by design); `ledger_rows` stays 0.
-- `governance-k3.patch` — `"072": "B04-S8"`.
+- `governance-k3.patch` — `"074": "B04-S8"`.
 - `tests-postgres.patch` — the suite entry `('s8','tests/b04-s8-postgres.mjs')`.
 
 ## Not changed

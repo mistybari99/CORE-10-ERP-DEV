@@ -1,4 +1,10 @@
-# B04-S4 handoff (migration 068, provisional): INV stock core
+# B04-S4 handoff (migration 070, provisional): INV stock core
+
+> **Sync 2026-12-11 (Owner CR-OWNER-SYNTHETIC-COMPLETE-20261211):** rebased one way on canonical `565850d` (exact-head CI success; it
+> includes `065_b03_e2_family_delta` and `066_b03_tracking_prerequisites`). Provisional B04 numbers now start at 067 (this slice: 070),
+> as the Lead's request names. Re-run of the whole suite on that base (SYNC3): exit 0, 16m02s, `b04_s1..s12_postgres = pass`, `validate`
+> True, FK total 0/1378, gate unit tests OK. Patches below are regenerated on that base; numbers and FK totals in this note are the
+> renumbered ones (FK totals +5 from HW1 at 065).
 
 State: READY_FOR_INTEGRATION as storage with every command HELD. B04 is not admitted (MC04 combined ruling 2026-12-11: CONDITIONAL GO).
 Apply after B04-S3. The Lead assigns the final number.
@@ -18,7 +24,7 @@ Apply after B04-S3. The Lead assigns the final number.
 - `inv.reservation`: row checks: qty_positive
 - `inv.reservation_event`: row checks: qty_positive, first_is_reserve, later_reduces, movement_only_on_consume
 
-## Commands (HELD 55000 before authority; K-1 HELD at 068; no K-5)
+## Commands (HELD 55000 before authority; K-1 HELD at 070; no K-5)
 - ReserveStock (`api.reserve_stock`, NONMONETARY): `STOCK_SOURCE_NOT_ADMITTED`. Re-entry: the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11).
 - ReleaseReservation (`api.release_reservation`, NONMONETARY): `STOCK_SOURCE_NOT_ADMITTED`. Re-entry: the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11).
 - ReverseStockMovement (`api.reverse_stock_movement`, NONMONETARY): `STOCK_SOURCE_NOT_ADMITTED`. Re-entry: the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11).
@@ -31,7 +37,7 @@ Apply after B04-S3. The Lead assigns the final number.
 - T-04: app role 42501; UPDATE / DELETE / TRUNCATE refused; an owner insert of a valid row refused by the physical hold.
 - T-05: **hold_lifted_preview, acceptance:false** (D-24): with only the `*_unadmitted` checks dropped in a rolled-back transaction, the
   sample row is accepted and every named row check refuses its violating row; nothing survives; the holds come back.
-- Full suite: PASS, exit 0, 13m18s; `b04_s1..s4_postgres = pass`; `validate` True; `function_ownership.changed` empty for 065-068; FK total 0/752 (+32 at 068); `ledger_schemas` "fin,inv"; gate unit tests OK (132).
+- Full suite: PASS, exit 0, 13m18s; `b04_s1..s4_postgres = pass`; `validate` True; `function_ownership.changed` empty for 067-070; FK total 0/757 (+32 at 070); `ledger_schemas` "fin,inv"; gate unit tests OK (132).
 
 ## NOT_RUN (T-06, re-entry named in the suite)
 No stock can exist: no stock movement producer is admitted (opening import C22 HELD; goods receipt HELD in B04-S7), so G2 concurrent reservations (no oversell), the forced 40P01 deadlock rollback, quantity conservation per effect slot, the once-only reversal link and the reservation event chain under lock cannot be driven.
@@ -40,9 +46,9 @@ Re-entry: the first admitted stock movement producer with the INV_MOVEMENT / INV
 ## Shared-file patches (not committed to the shared files)
 Apply after `b04/handoff/S3/*.patch`. Each is generated against the S3 result:
 - `b02-fixture.patch` — checked_migrations, changed, FK total, ledger_schemas.
-- `b02-gates-fk-pin.patch` — restore FK total `0/720` → `0/752` (+32 at 068); ledger_schemas pin.
+- `b02-gates-fk-pin.patch` — restore FK total `0/725` → `0/757` (+32 at 070); ledger_schemas pin.
 - `b02-profile-ledger-schema.patch` — `tests/b02-profile-activation-postgres.mjs`: `ledger_schemas` gains this slice's new ledger schema (the B02 census counts a later one by design); `ledger_rows` stays 0.
-- `governance-k3.patch` — `"068": "B04-S4"`.
+- `governance-k3.patch` — `"070": "B04-S4"`.
 - `tests-postgres.patch` — the suite entry `('s4','tests/b04-s4-postgres.mjs')`.
 
 ## Not changed

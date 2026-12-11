@@ -1,4 +1,4 @@
--- B04 pre-build slice S2 (provisional number 066; branch b04/workspace; NOT admitted, delivered through b04/handoff/S2). The Lead assigns the
+-- B04 pre-build slice S2 (provisional number 068; branch b04/workspace; NOT admitted, delivered through b04/handoff/S2). The Lead assigns the
 -- final number. Sources: R02 table design fin.close_snapshot (CloseSnapshot), fin.period_reopen; commands C/50 ClosePeriod, C/235
 -- ReopenPeriod; atomic source C10-DETAIL-FIN-001-period-close-locks-and-reopen; b04/reports/SLICE_PLAN.md S2; b04/DECISIONS.md D-15, D-16.
 --
@@ -6,7 +6,7 @@
 --   * fin.close_snapshot and fin.period_reopen with the Master invariants that are storage properties: snapshot entity = period entity, one
 --     snapshot per (tenant, entity, period, version), hex trial-balance hash, a reconciliation reference of the one kind its FK can hold
 --     (aud.evidence_receipt, D-15); a reopen names a snapshot OF ITS OWN period and a real review decision, at most one reopen per snapshot
---     (D-16); both append-only. The close lock itself ("close locks posting") is already a 065 storage property (journal_period_not_open).
+--     (D-16); both append-only. The close lock itself ("close locks posting") is already a 067 storage property (journal_period_not_open).
 --   * HELD, physically (CHECK (false), no write policy, no INSERT grant) and as public stubs (K-1 HELD, no K-5):
 --       ClosePeriod: "certified reconciliations for exact period/entity/cutoff, control totals and source hashes, no arbitrary PASS" -- no
 --       producer of a certified reconciliation receipt exists (the reconciliation commands are later B04 slices and C/299 is HELD), and the
@@ -14,14 +14,14 @@
 --       ReopenPeriod: reopens only a closed snapshot, which cannot exist while ClosePeriod is HELD; its independent review (C045) and the
 --       period state transition are designed with ClosePeriod.
 --   * fin.fiscal_period is not changed: the CLOSED/OPEN transition belongs to the ClosePeriod / ReopenPeriod writers and their K-3 handover.
--- Replaces no function created before 066 (K-3 slice B04-S2).
+-- Replaces no function created before 068 (K-3 slice B04-S2).
 
 DO $$ BEGIN
     IF to_regclass('fin.fiscal_period') IS NULL OR to_regclass('aud.evidence_receipt') IS NULL OR to_regclass('pol.review_decision') IS NULL
        OR to_regclass('ops.occurrence') IS NULL OR to_regprocedure('api._require_bound_subject(text)') IS NULL THEN
-        RAISE EXCEPTION '066 requires 001-065' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '068 requires 001-067' USING ERRCODE='55000'; END IF;
     IF to_regclass('fin.close_snapshot') IS NOT NULL OR to_regclass('fin.period_reopen') IS NOT NULL THEN
-        RAISE EXCEPTION '066 expects no S2 table before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '068 expects no S2 table before it' USING ERRCODE='55000'; END IF;
 END $$;
 
 -- ---------------------------------------------------------------- 1. fin.close_snapshot (CloseSnapshot; HELD)
@@ -134,8 +134,8 @@ END $$;
 
 -- ---------------------------------------------------------------- 5. registry (K-1 HELD x2; no K-5)
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('ClosePeriod','NONMONETARY','close_period','066','HELD',false),
-    ('ReopenPeriod','NONMONETARY','reopen_period','066','HELD',false);
+    ('ClosePeriod','NONMONETARY','close_period','068','HELD',false),
+    ('ReopenPeriod','NONMONETARY','reopen_period','068','HELD',false);
 
 -- ---------------------------------------------------------------- 6. ownership and privileges
 DO $$ DECLARE r record; BEGIN
