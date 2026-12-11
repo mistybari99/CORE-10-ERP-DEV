@@ -1,5 +1,57 @@
 # B04 pre-build status
 
+## HANDOVER (2026-12-12 01:15 Dhaka, Owner instruction: Claude stops; MC04 / Codex continue)
+
+Branch `b04/workspace` (this thread's only branch; never push elsewhere). Last commit: `af3476a` "B04 S1-W1: native DefineFiscalPeriod
+and PublishChartOfAccounts (DEMO, D-36)". Base: canonical `565850d` merged in one direction (D-32). Working tree clean, nothing WIP, no PR,
+no CI run started by this thread. Hard limits unchanged: no PR / merge / CI dispatch / hosted action / credentials / real data; the Lead
+alone writes canonical and assigns final migration numbers (067-078 here are provisional); shared files only as handoff patches.
+
+**Done (all tested, last full suite S1W1E green, see "Full suite" below):**
+- S1-S12 storage (migrations 067-078, 136 tables) with every command HELD under its exact reason and re-entry, except:
+- 6 synthetic (DEMO) writers: S1 DefineFiscalPeriod, PublishChartOfAccounts (+ CHART_OF_ACCOUNTS definition chain; D-36);
+  S11 PublishBudget, PublishCreditPolicy, ReserveHeadroom, ReleaseCommitment RELEASE (D-30, D-31, D-33).
+- MC04 final verification (`CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11`, Drive id
+  1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI) crosswalked against report-4 questions: b04/DECISIONS.md D-35.
+
+**In progress / WIP:** none. S1-W2 (posting route) was NOT started.
+
+**Exact next step (ruling order, MC04 final §6, BUILD-NOW, synthetic only; failing test first, then migration, then the full suite):**
+1. S1-W2 in 067: the private `api._post_native_journal` (subledger route) and public PostJournal (manual route) bound to an approved
+   effect-approval `pol.action_request` (041 `api.request_effect_approval` + 056 `api._enforce_native_effect`, the S11 PublishBudget
+   pattern: digest of the server-recomputed canonical lines, amount = total debit, currency = entity base); `fin.journal.posting_basis_request_id`
+   = that request, `policy_version_id` from the enforcement; drop `journal_unadmitted` / `journal_line_unadmitted`; FIN_JOURNAL slot +
+   effect_binding with the 058 guard taken over at 067 (K-3 handover chain 058-slice -> B04-S1 -> B04-S11, and 077's guard body must keep
+   the FIN_JOURNAL branch); ReverseJournal once per original. Then PublishFXRate with a narrow FX typed evidence pair and an explicit
+   synthetic rate (MC04 final §6 / E-3). Un-NOT_RUN S1 F-09.
+2. Then S2, S3, S7 (evidence/receipt producers + writers; D-34 corrected contracts), S4/S5 stock (after the first producer), S8-S12,
+   held-contract synthetic successors. Lot / expiry writers wait for TR-D. REAL-ONLY R1-R7 and the 20 required B05-B07 edges stay HELD.
+3. At the end: one simple-Bangla report to the Owner with ONE bundled MC04 prompt (open questions below).
+
+**How to run the tests (local, synthetic, throwaway PostgreSQL 17, pinned image; needs Docker):**
+1. Start Docker if needed (`dockerd` in the background; wait for `docker info`).
+2. Apply the shared-file patches (below) to the working tree. They are NOT committed here.
+3. Full suite: `CHROMIUM_PATH=<chromium binary> python3 tests/postgres.py > full.json 2> full.err` (about 16 minutes). Check: exit 0;
+   `python3 -c "import json,sys;sys.path.insert(0,'.');from tools import b02_gates as g;print(g.validate(json.load(open('full.json'))))"`
+   prints True; `python3 -m unittest tests.test_b02_gates` OK; `b04_slices_postgres.b04_s1..s12_postgres = pass`.
+4. One B04 suite: migrations applied to a fresh database, then `node tests/b04-s<N>-postgres.mjs local <socket dir> <database>`
+   (tests/postgres.py shows the setup it uses).
+5. Restore the shared files before committing:
+   `git checkout -- governance/B02.json tools/b02_gates.py tests/fixtures/b02_receipt_valid.json tests/postgres.py tests/b02-profile-activation-postgres.mjs tests/b03-s1-postgres.mjs tests/b03-hw1-postgres.mjs`
+
+**Handoff patches to apply** (on the shared files of canonical `565850d`, slice order S1, S2, ... S12; inside a slice in file-name order;
+each slice's patches are generated against the result of the slices before it; verified: the chain reproduces the tested files exactly):
+`for n in 1 2 3 4 5 6 7 8 9 10 11 12; do for p in b04/handoff/S$n/*.patch; do patch -p1 < $p; done; done`
+Files touched: governance/B02.json (K-3 map, may_replace, handovers), tools/b02_gates.py (FK pins), tests/fixtures/b02_receipt_valid.json,
+tests/postgres.py (B04 slice loop), tests/b02-profile-activation-postgres.mjs (ledger_schemas), tests/b03-s1-postgres.mjs (S1 and S11),
+tests/b03-hw1-postgres.mjs (S1). Each slice's NOTES.md explains its patches.
+
+**Open questions (for the one bundled MC04 prompt):**
+- DefineFiscalPeriod exact selected contract (MC04 final §1 leaves it to the build thread to propose; proposal in D-36).
+- D-33: the typed native-effect receipt branch CR-B04-NATIVE-EFFECT/v1 and the 058 guard K-3 (not named by the ruling).
+- D-29: B07 `forecast_version` in schema `sim` vs the B02 G-object rule.
+- S7 (D-34): the exact corrected fields for RecordPurchaseRequest, PublishRFQ, AuthorizePurchase.
+
 PASS below means the named suite was run here, on a throwaway local PostgreSQL 17 (the pinned image) with synthetic data, and exited
 0. Nothing here is admitted, merged or CI-verified. "READY" means READY_FOR_INTEGRATION as storage plus HELD commands: no B04 command
 writes anything yet: B04 is not admitted (MC04 combined ruling 2026-12-11, CONDITIONAL GO), and each command also names its own
