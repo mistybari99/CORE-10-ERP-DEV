@@ -1809,7 +1809,7 @@
   "ApproveFundingPlan": {
    "fn": "approve_funding_plan",
    "kind": "NONMONETARY",
-   "message": "55000:HELD: FORWARD_LINK_HELD: ApproveFundingPlan requires sim.forecast_version owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+   "message": "55000:HELD: FORWARD_LINK_HELD: ApproveFundingPlan requires forecast_version in schema sim owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
   },
   "AssignRestrictedFund": {
    "fn": "assign_restricted_fund",

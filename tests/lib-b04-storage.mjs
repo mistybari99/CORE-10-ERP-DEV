@@ -5,7 +5,8 @@
 //         closed links CHECK (col IS NULL): forward optional with no FK, C029 lot / C032 variant with the Master FK kept; required forward
 //         columns NOT NULL with no FK;
 //         new schemas give the app role no USAGE.
-//   T-02  no writer: no function inserts, updates or deletes any table of the slice.
+//   T-02  no writer: no function inserts, updates or deletes any table of the slice; no slice function's text matches the B02 K-3
+//         G-object pattern (configuration engine 055, H09), not even in a HELD message (D-29).
 //   T-03  every command of the slice HELD 55000 before authority with its exact reason and re-entry; unbound 42501; malformed 23514;
 //         K-1 row (kind, handler, migration, HELD); no K-5 row. A Master held contract under 07E35R DENY_NO_BUILD (MC04 combined
 //         ruling 2026-12-11 A5) has no route at all: no function of its name in any schema, no K-1 row, no K-5 row.
@@ -70,6 +71,12 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null}=
     o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?(inv|pay|pur|tre|fin)"?\\s*\\.\\s*"?('+names+')\\M'} ORDER BY 1`).map(r=>r.f);
     ok(o.writers.length===0,'nothing writes the slice tables');
+    // K-3 (B02 configuration engine, 055): no slice function's text matches the B02 G-object pattern that
+    // tests/b02-configuration-engine-postgres.mjs H09 scans, not even inside a HELD message (D-29).
+    const fns=Object.values(spec.commands).map(c=>c.fn);
+    o.k3_g_refs=(await admin`SELECT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname='api' AND p.proname = ANY(${fns}) AND p.prosrc ~ ${'(pol\\.attribute_schema|pol\\.tracking_version|pol\\.configuration_assignment_event|\\msim\\.|ops\\.configuration_source_member|ops\\.configuration_consumption_receipt|api\\.define_attribute|api\\.resolve_effective_configuration|api\\.enable_tracking|api\\.create_impact_preview|api\\.publish_configuration_assignment|api\\.reset_configuration_assignment)'} ORDER BY 1`).map(r=>r.f);
+    ok(o.k3_g_refs.length===0,'no slice function text matches the B02 K-3 G-object pattern (H09)');
   });
 
   await test('T-03',async(o,ok)=>{

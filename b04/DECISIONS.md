@@ -141,3 +141,13 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   no B04 product admission; §6 writers per slice only after admission; §4 A5 "no route/grant for unadmitted branch") makes their hold
   B04's own non-admission, not a gap in the pre-build. Their stubs now say `B04_NOT_ADMITTED` and name B04 admission as the re-entry. The
   pre-build does not write them: a writer would need its table's physical hold lifted, which is product admission.
+- **D-29 B02 K-3 text check: a HELD message does not name a configuration-engine schema with its dot.** The first S11 full run
+  failed in `tests/b02-configuration-engine-postgres.mjs` H09 (P 52 pass / 1 fail). H09 is B02's K-3 proxy. It scans every function's
+  text for the 055 G objects, including `\msim\.`, and the ApproveFundingPlan stub's HELD message named its B07 forward target as
+  `sim.forecast_version`. The Master puts B07's `forecast_version` in schema `sim`, which 055 already created for the configuration
+  engine. The function only raises, but its text matched. B02's shared test is not loosened. Instead `holds_src.py` names a target in a
+  schema B02 owns as a G schema (`G_SCHEMAS = {'sim'}`) without the dot: "requires forecast_version in schema sim owned by B07". Only
+  that one message changes (holds.json, S11.json, 075). `tests/lib-b04-storage.mjs` T-02 now runs the same pattern over every slice
+  stub, so a later slice cannot reintroduce it. It was red on the old 075 and is green on the new one, and H09 passes again (P 53 / 0).
+  For the Lead's packet: when B07 builds `sim.forecast_version` and its writer, that writer will touch a `sim.` object, which B02's
+  K-3 rule counts as a G object. B07 will need either a K-3 handover for `sim` or a different schema.

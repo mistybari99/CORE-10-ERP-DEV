@@ -810,7 +810,7 @@
    "kind": "NONMONETARY",
    "category": "FWD",
    "code": "FORWARD_LINK_HELD",
-   "why": "ApproveFundingPlan requires sim.forecast_version owned by B07, which is not built",
+   "why": "ApproveFundingPlan requires forecast_version in schema sim owned by B07, which is not built",
    "reentry": "the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
   },
   "AssignRestrictedFund": {

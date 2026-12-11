@@ -75,6 +75,7 @@ CAT = {
  'DefineConsolidationPerimeter': 'HELDC', 'GenerateConsolidatedClose': 'POST', 'MatchIntercompany': 'POST', 'RecognizeAssetEffect': 'FWD:ast.asset',
  'PrepareAssetEffectBasis': 'FWD:ast.asset', 'PublishAssetBookVersion': 'FWD:ast.asset',
 }
+G_SCHEMAS = {'sim'}   # B02 055 configuration engine: CREATE SCHEMA sim
 cmds = {}
 for s, cs in SLICES.items():
     for c in cs:
@@ -83,7 +84,10 @@ for s, cs in SLICES.items():
         st = heldc.get(c, {}).get('status', 'HELD in the Master')
         if c == 'DefineConsolidationPerimeter' and c not in heldc: st = 'WF-GROUP / DEF-B02-01 must be ruled before DefineConsolidationPerimeter'
         pk = owner.get(tg, '?')
-        cmds[c] = {'kind': kind(c), 'category': cat, 'code': code, 'why': why.format(c=c, tg=tg, pk=pk, st=st), 'reentry': re_.format(c=c, pk=pk)}
+        # D-29: a target in a schema that B02 already owns as a configuration-engine G object (sim, 055) is named without the
+        # schema dot, so the HELD text does not read as a K-3 reference to a G object (b02-configuration-engine H09).
+        tgt = f"{tg.split('.', 1)[1]} in schema {tg.split('.', 1)[0]}" if tg.split('.', 1)[0] in G_SCHEMAS else tg
+        cmds[c] = {'kind': kind(c), 'category': cat, 'code': code, 'why': why.format(c=c, tg=tgt, pk=pk, st=st), 'reentry': re_.format(c=c, pk=pk)}
 order = list(SLICES)
 while True:   # a table that points to a table of a later slice moves to that slice (D-23), until no edge points forward inside B04
     late = [(t, tg) for t in todo for c, tg in fks(t) if tg in todo and order.index(slice_of(tg)) > order.index(slice_of(t))]
