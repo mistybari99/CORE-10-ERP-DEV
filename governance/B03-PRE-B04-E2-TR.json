@@ -4,7 +4,7 @@
  "status": "E-2 part (PR 1, migration 065, K-3 slice HW1): integrated by the Lead on claude/b03-hw1-065 from the b03/held-work HW1 handoff as a HELD registry/writer guard; every family stays HELD (combined ruling s5.2). Review, exact-head CI and merge are recorded in the PR and the Drive checkpoint, not here. Not admitted, no family registered, no consumer, no effect. TR part (TR-01..TR-08): NOT delivered; B04 admission stays BLOCKED on C029 until TR-01..TR-08 technical PASS (s5.4 TR-08).",
  "thread": "Prepared by the CORE 10 B03 held-work thread (not the Lead); integrated by CLAUDE-B02-LEAD-01 (sole writer)",
  "branch": "handoff b03/held-work 0ea01b7; integration claude/b03-hw1-065",
- "base": "handoff base 6927d0f; integration base canonical 092d2e1 (PR #55 merge)",
+ "base": "handoff base 6927d0f; integration base canonical 092d2e1 (PR #55 merge); canonical a876c05 (PR #56 merge, B03 exit scoped proofs) merged into the branch at c4e6176",
  "migration": {
   "file": "migrations/065_b03_e2_family_delta.sql",
   "number": "065 (assigned by the Lead; no renumbering: B03 exit PR #55 added no migration)",
@@ -141,12 +141,12 @@
   {
    "part": "variant_id branch (UNIT families)",
    "hold": "55000 VARIANT_BRANCH_HELD",
-   "reentry": "variant subject kind admitted with its own review (B03 S3b successor)"
+   "reentry": "C032 closed: CP0021/CP0023 reuse proof or a reviewed AP07 delta"
   },
   {
    "part": "supersedes_version_id (UNIT families)",
    "hold": "55000 SUPERSESSION_HELD",
-   "reentry": "same-kind successor ruling (MC04)"
+   "reentry": "B03-PRE-B04-E2-TR successor: a reviewed supersession rule (UNIT_PUBLISH runtime_acceptance) with its own proof"
   },
   {
    "part": "C/299 RegisterEvidenceArtifact producer",
@@ -155,7 +155,7 @@
   },
   {
    "part": "non-synthetic tenants",
-   "hold": "55000 SYNTHETIC_CONTEXT_REQUIRED",
+   "hold": "55000 TYPED_DEFINITION_SYNTHETIC_ONLY (typed producers and guards, 065); C/301 OpenEvidenceIntent outside a live synthetic isolation context: 55000 SYNTHETIC_CONTEXT_REQUIRED",
    "reentry": "operational activation (outside B03)"
   },
   {
@@ -176,6 +176,7 @@
    "HW1-01",
    "HW1-02",
    "HW1-03",
+   "HW1-03T",
    "HW1-12",
    "HW1-13"
   ],
@@ -186,6 +187,7 @@
    "HW1-R05",
    "HW1-R06",
    "HW1-R07",
+   "HW1-R07R",
    "HW1-R08",
    "HW1-R09",
    "HW1-R10",
@@ -205,7 +207,7 @@
    "060-062 mdm parents (for the held UNIT families only)"
   ],
   "split": [
-   "PR 1 (065 provisional, HW1): E-2 registry/writer guard, families HELD",
+   "PR 1 (065 final, HW1): E-2 registry/writer guard, families HELD",
    "PR 2 (066 provisional, HW2): tracking formula_version_ref + RPT/SIM source/run/preview",
    "PR 3: native C8 tracking commit + TR-07 interface (may merge with PR 2 if the Lead prefers)"
   ]
@@ -226,7 +228,7 @@
   "lead_gate_fail_first": "at 0544af6 tools/b02_gates.py check_support_tables refused pol.typed_definition_command (fixed dc4711a); at 0544af6..6f47887 tools/package_gate.py exit B02 was BLOCKED on E3 by the HELD word in two K-3 handover reasons (reworded in the next commit)",
   "review_round_1": "independent non-author technical review of 092d2e1..dc4711a: APPROVE-WITH-FIXES, no MUST; S1 stale header, S2 trigger admission checks untested (new case HW1-03T, fail-first on a mutated 065 with both blocks removed), S3 AMBIGUOUS_UNIT_ALIAS race (HW1-R07R, fail-first, then a per-(tenant, family) lock), NITs N1-N4: all fixed",
   "lead_full_suite": "tests/postgres.py at c4e6176 (065 and suite bytes equal to the final head), local PG17 in a clean worktree: exit 0; every B03 suite pass incl. b03_hw1_postgres (18 HW1 cases + 2 setup entries, all PASS, no NOT_RUN); K-3 violations []; FK 0/684; receipt validates under tools/b02_gates.py after the hw1 pin (b38df0b). An earlier run at dc4711a is void: it ran in the worktree being edited and picked up an unfinished test.",
-  "independent_non_author_review_round_2": "PENDING (final round)",
+  "independent_non_author_review_round_2": "final round, independent non-author technical review of a876c05..33f4c1d: APPROVE-WITH-FIXES, no MUST. SHOULD-1 (C014 support-table label; 065 outside the C014/C017/C022 scope) and SHOULD-2 (the 065 holds were visible to no gate: now governance/B03.json e2_family_delta_hw1 with HELD records in package_gate.exit.held_reentry), NIT-1 (this record's case lists, base, hold code, re-entries) and NIT-2 (fixture restore census) fixed with tests failing first (tests/test_b03_exit_record.py test_20..22). Open: NIT-3 (HW1-R07R could also name the waited lock; the test already fails on the no-lock mutant through its alias and count assertions) and NIT-4 (the run commit must stay reachable: merge commits only, no squash).",
   "open_for_family_admission": "not needed for the HELD guard, required before any family is admitted (review round 1 S4): the old-wire fallback (053 7-arg register with a typed approval), intent expired between request and register, concurrent overlap, stale or revoked review",
   "qualified_domain_review": "NOT PROVIDED. Combined ruling s5.1 requires a qualified stock/food-safety and accounting reviewer to sign the applicable proof. PR 1 admits no family and carries no stock, food-safety or accounting proof, so no such signature is claimed for it; TR-05 and TR-08 need one and none is available in this lane (never fabricated).",
   "exact_head_ci": "PENDING (recorded in the PR)"

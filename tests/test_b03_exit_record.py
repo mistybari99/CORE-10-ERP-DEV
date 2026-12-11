@@ -435,7 +435,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         listed = rec['tests']['product_state'] + rec['tests']['rehearsal']
         pinned = sorted(c for c in b02_gates.B03_CASES['hw1'] if not c.startswith('setup_'))
         self.assertEqual(sorted(listed), pinned, 'E2-TR case lists differ from the gate pins')
-        self.assertIn('%d cases' % len(b02_gates.B03_CASES['hw1']), rec['tests']['suite'])
+        self.assertIn('%d cases' % len(pinned), rec['tests']['suite'])
         self.assertNotIn('065 provisional', json.dumps(rec), 'the record still calls 065 provisional')
         holds = {h['part']: h for h in rec['held_with_reentry']}
         self.assertIn('TYPED_DEFINITION_SYNTHETIC_ONLY', holds['non-synthetic tenants']['hold'])
