@@ -18629,7 +18629,7 @@
   "e2_family_delta_hw1": {
     "migration": "migrations/065_b03_e2_family_delta.sql (K-3 slice HW1)",
     "record": "governance/B03-PRE-B04-E2-TR.json",
-    "note": "Each entry is refused 55000 before any write by migration 065; its fixed record and re-entry are package_gate.exit.held_reentry (key e2_family_delta_hw1.held.<n>:<entry>). Nothing here admits a family.",
+    "note": "Each entry is refused 55000 before any write by migration 065. Its fixed record and re-entry are in package_gate.exit, one record per entry, keyed by this list path, position and entry name. Nothing here admits a family.",
     "held": [
       "HW1.formula_ref",
       "HW1.TRADE_SCAN_SCHEME",
