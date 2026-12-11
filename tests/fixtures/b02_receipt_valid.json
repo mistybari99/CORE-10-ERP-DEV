@@ -9606,6 +9606,18 @@
    "setup_mode": "PASS",
    "setup_route": "PASS"
   },
+  "b03_hw2_postgres": "pass",
+  "b03_hw2_not_run": {},
+  "b03_hw2_cases": {
+   "HW2-01": "PASS",
+   "HW2-02": "PASS",
+   "HW2-03": "PASS",
+   "HW2-04": "PASS",
+   "HW2-05": "PASS",
+   "HW2-06": "PASS",
+   "HW2-07": "PASS",
+   "setup_mode": "PASS"
+  },
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
