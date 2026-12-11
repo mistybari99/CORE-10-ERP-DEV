@@ -69,7 +69,7 @@ await test('P-02',async(o,ok)=>{
     WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* '(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?fin"?\\s*\\.\\s*"?(close_snapshot|period_reopen|fiscal_period)\\M' ORDER BY 1`).map(r=>r.f);
   ok(JSON.stringify(o.writers)===JSON.stringify(['api._publish_synthetic_fiscal_period']),'nothing writes the S2 tables; fiscal_period keeps its one 067 publisher');
   o.period_triggers=(await admin`SELECT tgname||':'||tgfoid::regproc AS t FROM pg_trigger WHERE tgrelid='fin.fiscal_period'::regclass AND NOT tgisinternal ORDER BY 1`).map(r=>r.t);
-  ok(JSON.stringify(o.period_triggers)===JSON.stringify(['guard_b04_fiscal_period_producer:fin.guard_b04_fiscal_period_insert','preserve_b04_fiscal_period_history:iam.reject_identity_retarget']),'fiscal_period triggers unchanged by 066');
+  ok(JSON.stringify(o.period_triggers)===JSON.stringify(['guard_b04_fiscal_period_producer:fin.guard_b04_fiscal_period_insert','preserve_b04_fiscal_period_history:iam.reject_identity_retarget']),'fiscal_period triggers unchanged by 068');
 });
 
 await test('P-03',async(o,ok)=>{
