@@ -1,4 +1,4 @@
-# TR-01..TR-08 status (EnableTracking re-entry), B03 held work HW2
+# TR-01..TR-08 status (EnableTracking re-entry), B03 held work HW2 + HW3
 
 Record: B03-PRE-B04-E2-TR (`b03/held-work/design/B03-PRE-B04-E2-TR.json`).
 
@@ -6,25 +6,29 @@ Sources:
 - MC04 tracking ruling 2026-12-08 10:14, s7.2;
 - MC04 combined ruling `MC04-COMBINED-B03EXIT-B04-20261211`, s5.3 and s5.4.
 
-Builder: the B03 held-work thread, not the Lead. Nothing here is integrated, reviewed, CI-verified or admitted.
+Builder: the B03 held-work thread, not the Lead.
+- HW2 (066) is merged into canonical (PR58 `565850d`).
+- HW3 (067, provisional) is on `b03/held-work` only: not integrated, not reviewed, not CI-verified, not admitted.
+
+Standing rule CR-OWNER-SYNTHETIC-COMPLETE-20261211 (Owner 2026-12-11) applies only through the MC04 ruling `CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11`. **That ruling was not on Drive at any check during HW3.** HW3 therefore prepared the code paths and tests that do not depend on the missing values (instruction step 4), and every hold keeps its exact text.
 
 The status words follow the evidence:
 - **IMPLEMENTED_LOCAL**: code and tests exist and pass locally on PG17 (synthetic).
 - **HELD**: refused 55000 before any write, with its re-entry.
 - **BLOCKED**: cannot be built without a missing source value, reviewer or authority.
 
-**No TR item is PASS.** Every TR item needs an independent non-author review. TR-01/05/07 also need the qualified stock/food-safety and accounting reviewer, and TR-08 needs exact-head CI and the final MC04 readback. None of these is available to this thread.
+**No TR item is PASS, not even synthetic PASS.** Under CR-OWNER-SYNTHETIC-COMPLETE-20261211, the R1 reviewers may be synthetic role-holders (SYNTHETIC_ACCEPTANCE) and the missing values may become SYNTHETIC settings. That happens only with the values, schemas and evaluator choices the MC04 ruling gives, and that ruling is absent. The HW3 rehearsals use clearly labelled stand-ins only to prove the code paths; they are not an acceptance.
 
-| Item | What exists on b03/held-work | Status | What blocks PASS |
+| Item | What exists | Status | What blocks synthetic PASS |
 |---|---|---|---|
-| TR-01 source/selection | `pol.tracking_model_source()` (066): exact member hashes and pointers; the selected formula record (canonical sha256 = source record hash `57a60c90…`); the source fixtures; the 17 manifest fields with dispositions. `pol.tracking_coverage_outcome()`: the pure evaluator. | IMPLEMENTED_LOCAL (pins + evaluator) | Four manifest fields have **no value in the source**: `readiness_rules`, `supported_profile_pack_versions`, `constraint_spec`, `runtime_compute_limits`. `model_input_schema` is prose only. The independent model/schema and evidence-pair review is also missing. |
-| TR-02 qualified formula genesis | `formula_version_ref` is HELD at the single admission point: 55000 TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED at C/301 and C/278, before any write. | HELD / BLOCKED | The TR-01 values, the reviewer, and the exact RULE_DEFINITION C/299 pair recovery (s5.3). Registering now would need invented manifest values (forbidden, s5.3). |
-| TR-03 native source snapshot | Nothing new. T/366 `rpt.source_snapshot` stays 059 EVIDENCE_PAIR_NOT_ADMITTED. | BLOCKED | T/366 requires `metric_version_id` -> T/363 `rpt.metric_definition`, which requires a registered `formula_ref` (RPT metric) definition. The Master has no formula_ref or METRIC_COVERAGE parameter schema (CP0025 configuration/02 `/records/37`: `parameter_schema` null). The native RefreshProjection RPT_SOURCE_MANIFEST producer has nothing to project. |
-| TR-04 read-only preview chain | Nothing new. C/300 CreateImpactPreview stays 055 PREVIEW_CHAIN_HELD. No C/78 RunScenario exists. | BLOCKED | TR-02 (the assumption set needs a registered `formula_version_ref`) and TR-03 (the baseline is the T/366 snapshot). |
-| TR-05 acceptance | The fixture reproduction is IMPLEMENTED_LOCAL: the evaluator returns exactly the source `expected_by_case`, `expected_summary` and state PARTIAL. The 27-case evaluator table and the typed refusals also pass (HW2-02..04). | PARTIAL evidence only | Every native part (preview, revocation between preview and apply, concurrent version change, replay/restore) waits for TR-02..04. It also needs the qualified stock/food-safety and accounting reviewer. |
-| TR-06 native commit | Nothing new. C/8 EnableTracking stays 055 PREVIEW_CHAIN_HELD (HW2-07 proves this, with nothing written). | BLOCKED | TR-01..05. |
-| TR-07 B04 interface | Interface contract record `b03/held-work/design/TR-07_INTERFACE.json`: eight clauses, each tied to the ruling sentence it comes from. No code: the consumer predicate belongs to INV/B04. | INTERFACE_DRAFTED | TR-06 (no effective tracking version can exist yet), the B04 owner, and the qualified reviewer. |
-| TR-08 release evidence | This file, the re-entry record and the HW1/HW2 handoff notes. | OPEN | Exact-head CI, independent review, MC04 combined readback. |
+| TR-01 source/selection | 066 (canonical): exact pins, the selected formula record, the fixtures, the 17 manifest dispositions, the pure evaluator. **HW3:** the plug point `pol.tracking_manifest_supplied()` (shipped empty) and the resolver `pol.tracking_manifest_resolved()` (reports exactly 6 missing fields; refuses any value that would replace a source-defined or chain-bound field). | IMPLEMENTED_LOCAL; resolver state INCOMPLETE | The six values: `model_input_schema`, `output_schema`, `readiness_rules`, `supported_profile_pack_versions`, `constraint_spec`, `runtime_compute_limits`. They come from the MC04 ruling (MC04_SUPPLIED) or become SYNTHETIC settings **as the ruling says**. |
+| TR-02 qualified formula genesis | **HW3:** `formula_version_ref` is wired into the whole typed chain (C/301 -> C/299 pair -> POL review -> C/278) with its document validator `pol.tracking_manifest_violation`. The single admission point (066) still refuses it 55000 TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED before any write. Rehearsal HW3-R03 runs the full chain with labelled synthetic values and synthetic reviewers (SYNTHETIC_ACCEPTANCE), then the shipped hold is proved again. | HELD; chain rehearsed (synthetic) | TR-01 values, the ruling's admission decision for `formula_version_ref`, and its decision on the C/299 RULE_DEFINITION pair (K-1 HELD 058). |
+| TR-03 native source snapshot | Nothing new. T/366 stays 059 EVIDENCE_PAIR_NOT_ADMITTED. | BLOCKED | The formula_ref / METRIC_COVERAGE schema (`parameter_schema` null) and the RPT_SOURCE_MANIFEST producer. |
+| TR-04 read-only preview chain | Nothing new. C/300 stays 055 PREVIEW_CHAIN_HELD; no C/78 exists. | BLOCKED | TR-02, TR-03, the C/78 / C/300 producer schemas, and a provenance kind for preview evidence. |
+| TR-05 acceptance | Fixture reproduction (066). **HW3** rehearsal R04: preview -> commit, PARTIAL coverage recorded, UNKNOWN refused, policy mismatch, stale/required expected_version, replay, mandatory guard. | PARTIAL evidence only | The native preview (TR-04) and the qualified stock/food-safety and accounting reviewer (synthetic role-holder allowed only once the ruling says so). |
+| TR-06 native commit | **HW3:** the C/8 `api.enable_tracking` commit path, behind `pol.tracking_chain_admission('EnableTracking')`, which returns exactly the 055 hold. Shipped behaviour is unchanged (HW3-04). Rehearsal R04 writes one immutable T/317 row with receipt and audit, then the hold is proved again. | HELD; commit path rehearsed (synthetic) | TR-01..TR-05, and the mandatory posting/custody source for `pol.tracking_mandatory_source` (shipped UNKNOWN). |
+| TR-07 B04 interface | Interface record `b03/held-work/design/TR-07_INTERFACE.json`. No code (the consumer predicate belongs to INV/B04). | INTERFACE_DRAFTED | TR-06 and the B04 owner. |
+| TR-08 release evidence | This file, the re-entry record, the HW1/HW2/HW3 handoff notes and the full-run receipts. | OPEN | Exact-head CI, review, the MC04 readback. |
 
 ## Consequence (combined ruling s5.4)
 
