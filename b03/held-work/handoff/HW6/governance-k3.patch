@@ -1,0 +1,54 @@
+--- a/governance/B02.json
++++ b/governance/B02.json
+@@ -3907,7 +3907,8 @@
+         "066": "HW2",
+         "067": "HW3",
+         "068": "HW4",
+-        "069": "HW5"
++        "069": "HW5",
++        "070": "HW6"
+       },
+       "handover": {
+         "pol.require_native_request": [
+@@ -3990,6 +3991,26 @@
+           "from": "HW3",
+           "to": "HW5",
+           "reason": "B03 HW5, TR-B of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-2 MC04-METRIC-COVERAGE-SYN-20261211-r1, TR-03; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): HW3 (067) merged first; migration 069 (slice HW5, provisional number) adds the formula_ref definition key metric_key:dimension_key. Synthetic only; the K-3 order is the migration number order."
++        },
++        "pol.guard_configuration_insert": {
++          "from": "HW3",
++          "to": "HW6",
++          "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the producer guard admits the native writers of the four sim tables (c10_definer only); every other G table keeps its 055 hold"
++        },
++        "api.enable_tracking": {
++          "from": "HW3",
++          "to": "HW6",
++          "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 067 commit path refuses a PARTIAL preview (COMPLETE only), a preview of an older authority epoch (40001) and a consumed preview"
++        },
++        "ops.bind_evidence_source": {
++          "from": "HW5",
++          "to": "HW6",
++          "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the IMPACT_PREVIEW_EVIDENCE / SERVER_DERIVED branch (the C/300 receipt wire); the other branches unchanged"
++        },
++        "ops.evidence_result_hash": {
++          "from": "HW5",
++          "to": "HW6",
++          "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the CreateImpactPreview mc04.impact-preview.synthetic.r1 wire"
+         }
+       },
+       "may_replace": {
+@@ -4095,6 +4116,14 @@
+           "rpt.refresh_projection",
+           "ops.bind_evidence_source",
+           "ops.evidence_result_hash"
++        ],
++        "HW6": [
++          "pol.guard_configuration_insert",
++          "api.enable_tracking",
++          "pol.tracking_chain_admission",
++          "api.create_impact_preview",
++          "ops.bind_evidence_source",
++          "ops.evidence_result_hash"
+         ]
+       }
+     },

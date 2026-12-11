@@ -9,9 +9,9 @@ The MC04 final ruling (`CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11`) 
 | TR-01 manifest supplement, schemas, limits | HW4 (068) | **SYNTHETIC_RUNTIME_VERIFIED locally** | HW4-01..03, HW4-07; full run `HW4_FULL_RUN.json`. Remains: independent review, CI |
 | TR-02 formula_version_ref registration | HW4 (068) | **SYNTHETIC_RUNTIME_VERIFIED locally** | HW4-04..06, tr02_definition: C/301 -> C/299 (synthetic-only r1 pair) -> POL review by 2 synthetic role-holders (SYNTHETIC_ACCEPTANCE, NOT QUALIFIED / NOT OPERATIONAL) -> C/278. Remains: review, CI |
 | TR-03 formula_ref METRIC_COVERAGE, T363, T366 | HW5 (069) | **SYNTHETIC_RUNTIME_VERIFIED locally** | HW5-01..07: formula_ref registered (2 synthetic reviewers, SYNTHETIC_ACCEPTANCE), C/192 -> T/363, C/75 -> T/365, C/74 -> T/366 + T/364 with the server-derived RPT_SOURCE_MANIFEST pair (COMPLETE / PARTIAL / UNKNOWN), C/190 reads it; full run `HW5_FULL_RUN.json`. Mandatory source = labelled SYNTHETIC default (OA-R7). Remains: review, CI |
-| TR-04 C/78, C/300 | HW6 (070) | IN_PROGRESS | design drafted |
-| TR-05 acceptance (G03_39 A/B/C through C/78) | HW6 | IN_PROGRESS | r1 adapter reproduces A/B/C already (HW4-02) |
-| TR-06 C/8 commit | HW6 | IN_PROGRESS | commit path from HW3; admission pending TR-04 |
+| TR-04 C/78, C/300 | HW6 (070) | **SYNTHETIC_RUNTIME_VERIFIED locally** | HW6-01 (C/78), HW6-03 (C/300 + server-derived IMPACT_PREVIEW_EVIDENCE pair, own receipt wire); full run `HW6_FULL_RUN.json`. Remains: review, CI |
+| TR-05 acceptance (G03_39 A/B/C through C/78) | HW6 (070) | **SYNTHETIC_RUNTIME_VERIFIED locally** | HW6-02: fixtures A/B/C through C/78 give PARTIAL 2/1/1, 1/2, native_effects 0, the ruling's dispositions. Remains: review, CI |
+| TR-06 C/8 commit | HW6 (070) | **SYNTHETIC_RUNTIME_VERIFIED locally** | HW6-04/05: commits only from a COMPLETE preview with a current authority epoch, once per preview; stale 40001, PARTIAL 23514, consumed 23505; concurrency gives one version, zero business mutations. Outside a synthetic context C/8 stays HELD (TRACKING_SYNTHETIC_ONLY). Remains: review, CI |
 | TR-07 B04 INV T207 | B04 | BLOCKED (ordering) | needs B04 INV storage admitted first (ruling TR-07, TR-D) |
 | TR-08 release evidence | Lead | OPEN | exact-head CI, independent non-author review |
 

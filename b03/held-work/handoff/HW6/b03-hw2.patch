@@ -1,0 +1,25 @@
+--- a/tests/b03-hw2-postgres.mjs
++++ b/tests/b03-hw2-postgres.mjs
+@@ -15,7 +15,8 @@
+ //   HW2-05  purity: immutable, not SECURITY DEFINER, executable by the definer only (the app role is refused), nothing written by any call.
+ //   HW2-06  TR-02 (HW4, 068): formula_version_ref admitted at the single admission point once the MC04 ruling completed the manifest;
+ //           C/278 still needs authority; the four other HW1 families keep their HW1 holds ([069] HW5 admitted formula_ref).
+-//   HW2-07  TR-04 / TR-06 holds unchanged: EnableTracking and CreateImpactPreview PREVIEW_CHAIN_HELD; [069] rpt.source_snapshot
++//   HW2-07  TR-04 / TR-06: [070 HW6] EnableTracking and CreateImpactPreview admitted (synthetic only), nothing written without a grant or a
++//           complete request; [069] rpt.source_snapshot
+ //           SOURCE_SNAPSHOT_NATIVE_ONLY for an owner insert (HW5 native C/74); sim.* and pol.tracking_version empty.
+ // Usage: node tests/b03-hw2-postgres.mjs local <unix-socket-dir> <database>
+ import {createHash} from 'node:crypto';
+@@ -149,9 +150,10 @@
+ 
+ await test('HW2-07',async(o,ok)=>{
+   const et=await nw(()=>as('req',tx=>tx`SELECT * FROM api.enable_tracking(${S('req')},${A.T}::uuid,${tx.json({scope_id:A.R,dimension:'LOT',mode:'REQUIRED',effective_from:future(),policy_version_id:uuid()})}::jsonb,${key('et')})`));
+-  o.enable_tracking=et.out;ok(HELD_KEY(et.out,'PREVIEW_CHAIN_HELD')&&et.out.includes('TR-01..TR-08')&&empty(et.changed),'TR-06: EnableTracking commit HELD, nothing written');
++  // [070 HW6] TR-04 / TR-06 are admitted (synthetic only; b03-hw6 proves the chain): here, without a grant and without a preview, nothing is written
++  o.enable_tracking=et.out;ok(et.out.startsWith('42501:')&&empty(et.changed),'[070] TR-06: EnableTracking admitted; no grant: authority held, nothing written');
+   const pv=await nw(()=>as('req',tx=>tx`SELECT * FROM api.create_impact_preview(${S('req')},${A.T}::uuid,${tx.json({scope_id:A.R})}::jsonb,${key('pv')})`));
+-  o.create_preview=pv.out;ok(HELD_KEY(pv.out,'PREVIEW_CHAIN_HELD')&&empty(pv.changed),'TR-04: CreateImpactPreview HELD, nothing written');
++  o.create_preview=pv.out;ok(pv.out==='23514:impact_preview_request_invalid'&&empty(pv.changed),'[070] TR-04: CreateImpactPreview admitted; an incomplete request is invalid, nothing written');
+   o.source_snapshot=await refusal(()=>admin`INSERT INTO rpt.source_snapshot (id,tenant_id,scope_id,projection_key,metric_version_id,source_cutoff,filter_digest,source_manifest_ref,snapshot_hash,coverage_state)
+     VALUES (${uuid()},${A.T},${A.R},'tracking.coverage',${uuid()},now(),${sha('f')},${uuid()},${sha('s')},'UNKNOWN')`);
+   ok(HELD_KEY(o.source_snapshot,'SOURCE_SNAPSHOT_NATIVE_ONLY'),'[069] TR-03: T/366 written only by its native C/74 producer (b03-hw5 proves it); an owner insert is HELD');

@@ -39,7 +39,23 @@ TR-01 and TR-02: **SYNTHETIC_RUNTIME_VERIFIED locally** (pending the Lead's inde
 
 TR-03: **SYNTHETIC_RUNTIME_VERIFIED locally** (pending the Lead's independent review and exact-head CI; R1 = SYNTHETIC_ACCEPTANCE only; the mandatory-source values are a labelled SYNTHETIC default, the legal values are OA-R7). Details: `handoff/HW5/NOTES.md`, `reports/TR_STATUS.md`.
 
-HW6 (TR-C): in progress; this file is updated at each checkpoint.
+### HW6 (provisional 070): TR-C — checkpoint
+
+| Step | Result |
+|---|---|
+| fail-first: HW6 suite on a fresh DB 001-069 | FAIL as expected (HW6-00..06: functions missing; the setup steps pass) |
+| HW6 suite on a fresh DB 001-070 | PASS (HW6-00..06, setup_mode, setup_route, setup_definition) |
+| neighbours changed by 070 | hw3 (HW3-04/05/R04/R05), hw2 (HW2-07), configuration-engine (R03, A01, E01, H09, K01): updated, each PASS; configuration-engine 77 tests: P 53, H 11, N 13 not run, failed [] |
+| **full `tests/postgres.py`**, HW3..HW6 + all patches | **exit 0** (2026-12-11 18:47 UTC, mirror tree with the same files). Every B03 key passes incl. `b03_hw6_postgres`. K-3 violations []. FK 0/686. Evidence: `reports/evidence/HW6_FULL_RUN.json` |
+| first gate pass | one finding, fixed: the configuration-engine `sim_inventory` pin (INSERT ACL + policy on the four sim tables, the new typed-subject FK) and the FK pin 0/686 were updated from the receipt |
+| gates (throwaway local worktree commit, never pushed) | `validate` True; `test_b02_gates` 132 OK; `package_gate self-test` 471/0; B02:exit / B03:admission PASS / PASS, held_items 84 |
+| patch check | the seven HW6 patches apply on the HW5-patched base and reproduce the tested files byte for byte |
+
+TR-04, TR-05, TR-06: **SYNTHETIC_RUNTIME_VERIFIED locally** (pending the Lead's independent review and exact-head CI; R1 = SYNTHETIC_ACCEPTANCE only). C/8 outside a synthetic isolation context stays HELD (`TRACKING_SYNTHETIC_ONLY`). Residuals: the authority epoch is scope-local; everything runs at the synthetic tenant root (no separate BUSINESS_OR_SITE readiness scope); the consumed-preview refusal is defense in depth. Details: `handoff/HW6/NOTES.md`, `reports/TR_STATUS.md`.
+
+### Where TR stands after HW6
+
+TR-01..TR-06 are SYNTHETIC_RUNTIME_VERIFIED locally. **TR-07 is BLOCKED** by ordering: B04 INV T207 storage must be admitted first (ruling TR-07 / TR-D; not this thread). **TR-08 is OPEN**: exact-head CI and the independent non-author review belong to the Lead. REAL-ONLY parts stay HELD: OA-R1 (qualified reviewer), OA-R5 (real data, real profile / pack catalog), OA-R7 (legal values).
 
 ---
 

@@ -7,7 +7,9 @@
 // read the plug points assert the 068 state (marked [068]); the rest is unchanged 067 behaviour. The rehearsal now runs on the real manifest
 // with a SYNTHETIC profile / pack binding (the catalog is deployment-owned, 043 B-3).
 // HW5 (069) admitted formula_ref and set a labelled SYNTHETIC mandatory default inside the isolation context (assertions marked [069]).
-// PRODUCT STATE (067 as shipped, [068] / [069] where HW4 / HW5 changed it):
+// HW6 (070) admitted EnableTracking at the chain admission point (synthetic only; COMPLETE previews of the current authority epoch, consumed
+// once) and gave the four sim tables their native producers C/78 / C/300 (assertions marked [070]; the native chain is b03-hw6).
+// PRODUCT STATE (067 as shipped, [068] / [069] / [070] where HW4 / HW5 / HW6 changed it):
 //   HW3-01  TR-01 manifest plug point: pol.tracking_manifest_supplied() is empty; pol.tracking_manifest_resolved() is INCOMPLETE, missing
 //           exactly the four NOT_IN_SOURCE fields, model_input_schema (prose only) and output_schema (not pinned); every SOURCE_DEFINED /
 //           SOURCE_DERIVED value is the 066 pin (provenance SOURCE); the four CHAIN_BOUND fields are chain-bound.
@@ -143,7 +145,7 @@ async function seedPreview(q,{coverage='COMPLETE',expires=3_600_000,digest=null,
     await tx`INSERT INTO sim.simulation_run (id,tenant_id,version,created_at,updated_at,scenario_id,assumption_set_id,input_hash,result_hash,state)
       VALUES (${run},${A.T},1,${now},${now},${sc},${as_},${sha('in'+run)},${sha('out'+run)},'SYNTHETIC_FIXTURE')`;
     await tx`INSERT INTO sim.impact_preview (id,tenant_id,scope_id,run_id,target_action_key,target_payload_hash,input_snapshot_hash,policy_digest,authority_epoch,preview_evidence_id,created_at,expires_at,coverage_state)
-      VALUES (${pv},${A.T},${scope??A.R},${run},'EnableTracking',${h},${sha('snap'+pv)},${digest??PV.definition_hash},0,${DEFART},${new Date(Date.now()-60_000)},${new Date(Date.now()+expires)},${coverage})`;
+      VALUES (${pv},${A.T},${scope??A.R},${run},'EnableTracking',${h},${sha('snap'+pv)},${digest??PV.definition_hash},${(await tx`SELECT pol.tracking_authority_epoch(${A.T}::uuid,${A.R}::uuid) e`)[0].e},${DEFART},${new Date(Date.now()-60_000)},${new Date(Date.now()+expires)},${coverage})`;
     for(const t of ['sim.scenario','sim.assumption_set','sim.simulation_run','sim.impact_preview'])await tx.unsafe(`ALTER TABLE ${t} ENABLE TRIGGER guard_configuration_producer`);
   });
   return pv;
@@ -193,10 +195,10 @@ await test('HW3-03',async(o,ok)=>{
 
 await test('HW3-04',async(o,ok)=>{
   o.admission=(await admin`SELECT pol.tracking_chain_admission('EnableTracking') a, pol.tracking_chain_admission('RunScenario') b`)[0];
-  ok('55000:HELD: '+o.admission.a===ET_HELD,'the chain admission point returns exactly the 055 hold');ok(o.admission.b.startsWith('UNKNOWN_TRACKING_CHAIN_STEP:'),'an unknown step is not admitted');
+  ok(o.admission.a===null,'[070] the chain admission point admits EnableTracking');ok(o.admission.b.startsWith('UNKNOWN_TRACKING_CHAIN_STEP:'),'an unknown step is not admitted');
   await A.grant('req','EnableTracking');
   const r=await nw(()=>enable('req',A,{scope_id:A.R,dimension:'LOT',mode:'REQUIRED',effective_from:future(),policy_version_id:uuid()},key('et')));
-  o.enable=r.out;ok(r.out===ET_HELD,'EnableTracking raises exactly the 055 text');ok(empty(r.changed),'nothing written');
+  o.enable=r.out;ok(HELD_KEY(r.out,'TRACKING_SYNTHETIC_ONLY'),'[070] EnableTracking is synthetic only: HELD outside the isolation context');ok(empty(r.changed),'nothing written');
   o.invalid=await refusal(()=>enable('req',A,{scope_id:A.R,dimension:'LOT',mode:'MAYBE',effective_from:future(),policy_version_id:uuid()},key('et')));ok(o.invalid==='23514:tracking_request_invalid','validation first, unchanged');
   o.item=await refusal(()=>enable('req',A,{scope_id:A.R,dimension:'LOT',mode:'REQUIRED',effective_from:future(),policy_version_id:uuid(),selector:{kind:'ITEM',item_id:uuid()}},key('et')));
   ok(HELD_KEY(o.item,'TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED'),'selector holds unchanged and before the chain admission point');
@@ -205,7 +207,7 @@ await test('HW3-04',async(o,ok)=>{
   o.owner_insert=await refusal(()=>admin`INSERT INTO pol.tracking_version (id,tenant_id,version,created_at,updated_at,scope_id,dimension_key,mode,effective_from,policy_version_id,selector_kind,preview_id,command_receipt_id)
     VALUES (${uuid()},${A.T},1,now(),now(),${A.R},'LOT','REQUIRED',now(),${uuid()},'SCOPE',${uuid()},${uuid()})`);
   ok(o.owner_insert==='55000:HELD: a tracking version is produced only by api.enable_tracking','the guard admits only the native writer');
-  o.scenario=await refusal(()=>admin`INSERT INTO sim.scenario (id) VALUES (${uuid()})`);ok(o.scenario.startsWith('55000:HELD: sim.scenario has no producer in 055'),'sim.* keep the 055 hold');
+  o.scenario=await refusal(()=>admin`INSERT INTO sim.scenario (id) VALUES (${uuid()})`);ok(o.scenario==='55000:HELD: a simulation row is produced only by api.run_scenario / api.create_impact_preview','[070] sim.* are written only by their native producers');
 });
 
 await test('HW3-05',async(o,ok)=>{
@@ -226,7 +228,7 @@ await test('HW3-05',async(o,ok)=>{
   o.order=[pos("pol.tracking_chain_admission('EnableTracking')"),pos('api._mint_scoped('),pos("sas.resource_admission('EnableTracking')"),pos("'pol.tracking_version.key:'"),pos('INSERT INTO pol.tracking_version')];
   ok(o.order[0]>0&&o.order.every((v,i)=>i===0||v>o.order[i-1]),'chain admission < authority < admission < key lock < write');
   o.privs=(await admin`SELECT has_table_privilege('c10_definer','pol.tracking_version','INSERT') i, has_table_privilege('c10_definer','sim.impact_preview','INSERT') p,
-    has_table_privilege('c10_app_writer','pol.tracking_version','INSERT') a`)[0];ok(o.privs.i&&!o.privs.p&&!o.privs.a,'definer INSERT on pol.tracking_version only');
+    has_table_privilege('c10_app_writer','pol.tracking_version','INSERT') a`)[0];ok(o.privs.i&&o.privs.p&&!o.privs.a,'[070] definer INSERT on pol.tracking_version and the sim tables (C/300), none for the app role');
 });
 
 // ---------------------------------------------------------------- RE-ENTRY REHEARSAL (disposable database; not admission; SYNTHETIC values)
@@ -352,9 +354,11 @@ await test('HW3-R04',async(o,ok)=>{
     LANGUAGE sql STABLE SET search_path=pg_catalog AS $q$ SELECT CASE p_dimension WHEN 'LOT' THEN 'MANDATORY' ELSE 'NOT_MANDATORY' END $q$`);   // SYNTHETIC setting
   o.mandatory=await refusal(()=>enable('req',A,q2e,key('m1')));ok(o.mandatory==='23514:tracking_mandatory_cannot_disable','a mandatory dimension cannot be disabled');
   const q3=base({dimension:'SYNTH_BATCH',mode:'UNTRACKED'});await seedPreview(q3,{coverage:'PARTIAL'});
+  const p3=await nw(()=>enable('req',A,q3,key('p3')));o.partial_refused=p3.out;ok(p3.out==='23514:tracking_preview_not_complete'&&empty(p3.changed),'[070] a PARTIAL preview is advisory: refused, nothing written');
+  await seedPreview(q3,{coverage:'COMPLETE'});
   const r3=await enable('req',A,q3,key('c3'));o.partial=r3;
   const [t3]=await admin`SELECT t.mode, t.version, c.result_projection->>'coverage_state' cov FROM pol.tracking_version t JOIN ops.command_receipt c ON c.id=t.command_receipt_id WHERE t.id=${r3.tracking_version_id}`;
-  ok(t3?.mode==='UNTRACKED'&&t3.version==1&&t3.cov==='PARTIAL','a non-mandatory dimension commits; PARTIAL coverage recorded as explicit backlog');
+  ok(t3?.mode==='UNTRACKED'&&t3.version==1&&t3.cov==='COMPLETE','[070] a non-mandatory dimension commits from a COMPLETE preview');
   const q4=base({effective_from:future(900_000)});await seedPreview(q4);
   const r4=await enable('req',A,{...q4,expected_version:1},key('c4'));const [t4]=await admin`SELECT version FROM pol.tracking_version WHERE id=${r4.tracking_version_id}`;
   ok(t4.version==2,'REQUIRED needs no mandatory answer; the next version is 2');
@@ -366,7 +370,8 @@ await test('HW3-R05',async(o,ok)=>{
   for(const d of Object.values(SHIPPED))await admin.unsafe(d);
   o.restored={};for(const [s,d] of Object.entries(SHIPPED))o.restored[s]=(await fdef(s))===d;ok(Object.values(o.restored).every(Boolean),'the shipped functions restored byte for byte');
   const r=await resolved();ok(r.state==='COMPLETE'&&r.synthetic===false,'[068] the manifest is the ruling manifest again');
-  const e=await nw(()=>enable('req',A,base(),key('after')));o.enable=e.out;ok(e.out===ET_HELD&&empty(e.changed),'EnableTracking HELD again, exactly the 055 text');
+  const e=await nw(()=>enable('req',A,base(),key('after')));o.enable=e.out;ok(e.out!=='OK'&&empty(e.changed),'[070] EnableTracking is admitted (b03-hw6): without a fresh preview and expected version nothing is committed');
+  o.chain=(await admin`SELECT pol.tracking_chain_admission('EnableTracking') a`)[0].a;ok(o.chain===null,'[070] the shipped chain admission point admits EnableTracking');
   const op=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:'hw3-after',target_key:FAMILY,version_key:MODEL+'/2',target_digest:sha('y'),expires_at:future()},key('after')));
   o.open=op.out;o.admission=(await admin`SELECT f, coalesce(split_part(pol.typed_definition_admission(f),':',1),'') w FROM unnest(ARRAY['formula_version_ref','formula_ref']) f`).map(x=>[x.f,x.w]);
   ok(JSON.stringify(o.admission)==='[["formula_version_ref",""],["formula_ref",""]]','[069] the shipped admission point again: both admitted');

@@ -1,0 +1,78 @@
+{
+ "run": "tests/postgres.py full suite, HW6 (provisional 070) with the shared-file patches applied, local PG17 container, synthetic only",
+ "finished_utc": "2026-12-11T18:47Z",
+ "exit_code": 0,
+ "base": "canonical 565850d + b03/held-work 067-069 (HW3-HW5, aa63b9e) + 070 (HW6) + handoff HW3..HW6, run in a mirror tree with byte-identical files",
+ "note": "tests/fixtures/b02_receipt_valid.json is only read by the gates; it was regenerated from this receipt after the run",
+ "inputs_sha256": {
+  "migrations/070_b03_hw6_tr_c_preview_commit.sql": "4f13bf7653c809d33025e84b1765f9b32bb8b91e36f54a8d981dc39f865e2738",
+  "tests/b03-hw6-postgres.mjs": "cd33b2edaad093e7b34188266394ac6148f6db3dda5be94e4b9a8e0cf3ccc5f5",
+  "tests/b03-hw3-postgres.mjs": "6749e33da5a3a34e63089c0250558e43ddbae30d1fcc390361f1c89d2fc4de0a",
+  "migrations/069_b03_hw5_tr_b_rpt.sql": "428c24db1f72e16e653f8ec6d268059640239b5cdd35001ce02e45233e077a41",
+  "governance/B02.json": "ff8bd23ef35e4384fd88ef7a1b7271527a571172ce93c90ea07889b82e9b1816",
+  "tests/postgres.py": "9f7852ebc93c115b1c0f4fa1de33af2d1f4358550063dd5d180e690790145eb5",
+  ".github/workflows/b01.yml": "351a55b869a294807577d0b495109236301416cfb2170ea5ec51e883298d5dcc",
+  "tests/b02-configuration-engine-postgres.mjs": "060cf9eee08cc588afb0342221d5bc5ad6a357e275c3f7f5ab7ff30c64c5dd81",
+  "tests/b03-hw2-postgres.mjs": "63f00491391f4a433b82c0d7dcb487160323b7c088b68c33849604b360b8c16a"
+ },
+ "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
+ "b03_slices_postgres": {
+  "b03_s1_postgres": "pass",
+  "b03_s1r_postgres": "pass",
+  "b03_s2_postgres": "pass",
+  "b03_s3a_postgres": "pass",
+  "b03_s3b_postgres": "pass",
+  "b03_s4_postgres": "pass",
+  "b03_s5_postgres": "pass",
+  "b03_exit_postgres": "pass",
+  "b03_hw1_postgres": "pass",
+  "b03_hw2_postgres": "pass",
+  "b03_hw3_postgres": "pass",
+  "b03_hw4_postgres": "pass",
+  "b03_hw5_postgres": "pass",
+  "b03_hw6_postgres": "pass",
+  "b03_hw6_cases": {
+   "HW6-00": "PASS",
+   "HW6-01": "PASS",
+   "HW6-02": "PASS",
+   "HW6-03": "PASS",
+   "HW6-04": "PASS",
+   "HW6-05": "PASS",
+   "HW6-06": "PASS",
+   "setup_definition": "PASS",
+   "setup_mode": "PASS",
+   "setup_route": "PASS"
+  },
+  "b03_hw6_not_run": {}
+ },
+ "function_ownership": {
+  "violations": [],
+  "changed_by_070": [
+   "api.create_impact_preview(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+   "api.enable_tracking(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+   "ops.bind_evidence_source()",
+   "ops.evidence_result_hash(action text, revision text, state text, projection jsonb)",
+   "pol.guard_configuration_insert()",
+   "pol.tracking_chain_admission(p_step text)"
+  ]
+ },
+ "fk_unvalidated_over_total": {
+  "b03_exit_restore": "0/686"
+ },
+ "migrations_last": [
+  "067_b03_hw3_tracking_chain_prep.sql",
+  "068_b03_hw4_tr_a_registration.sql",
+  "069_b03_hw5_tr_b_rpt.sql",
+  "070_b03_hw6_tr_c_preview_commit.sql"
+ ],
+ "fail_first": "tests/b03-hw6-postgres.mjs on a fresh DB 001-069: HW6-00..06 FAIL (functions missing), as expected",
+ "gates": {
+  "b02_gates.validate(this receipt)": true,
+  "tests.test_b02_gates": "132 OK",
+  "package_gate self-test": "471 cases, 0 failed",
+  "package_gate show B02:exit B03:admission": "PASS / PASS (held_items=84)",
+  "where": "throwaway local worktree commit with the patched files, never pushed",
+  "pins_updated_after_the_run": "tools/b02_gates.py fk 0/686 and configuration_engine sim_inventory; tests/fixtures/b02_receipt_valid.json (not read by tests/postgres.py)"
+ },
+ "configuration_engine_counts": "77 tests: P 53 pass, H 11 pass, N 13 not_run, failed []"
+}
