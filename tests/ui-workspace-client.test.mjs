@@ -101,3 +101,42 @@ test('UI-C10 every writer refusal token the B03 master-data screens can meet has
   assert.deepEqual(ops.find(a=>a.op==='register_party').fields.map(f=>f.name),['party_name','role_key','valid_to']);
   assert.deepEqual(ops.find(a=>a.op==='register_barcode').fields.map(f=>f.name),['item_id','code','scheme']);
 });
+
+test('UI-C11 B03-B: typed paper-form facts, held capture and duplicate branches, plain words for every refusal', ()=>{
+  const d=(key,kind,x={})=>({name:'fact:'+key,type:'fact',fact:{key,kind,label_key:'synthetic.form.'+key,required:false,sensitive:false,...x}});
+  const a={fields:[{name:'origin_id',type:'key'},{name:'occurred_at',type:'instant'},d('lot','KEY',{required:true}),d('qty','DECIMAL',{required:true}),
+    d('count','INTEGER'),d('ok','BOOLEAN'),d('day','DATE'),d('seen','DATETIME'),d('size','ENUM',{allowed_values:['S','M']}),d('note','TEXT',{sensitive:true}),d('ref','REFERENCE')]};
+  const r=buildInput(a,{origin_id:'paper-1',occurred_at:'2026-12-11T10:00','fact:lot':'LOT-1','fact:qty':'5.250','fact:count':'7','fact:ok':false,
+    'fact:day':'2026-12-11','fact:seen':'2026-12-11T09:30','fact:size':'M','fact:note':'secret','fact:ref':'00000000-0000-4000-8000-000000000000'});
+  assert.deepEqual(r.missing,[]);
+  assert.equal(r.input.origin_id,'paper-1');assert.match(r.input.occurred_at,/^2026-12-11T10:00:00[+-]\d{2}:\d{2}$/);
+  const v=Object.fromEntries(r.input.values.map(x=>[x.key,x]));
+  assert.deepEqual(Object.keys(v),['lot','qty','count','ok','day','seen','size'],'a sensitive or reference fact is never sent (the writer holds both)');
+  assert.deepEqual([v.lot.kind,v.lot.value],['KEY','LOT-1']);assert.deepEqual([v.qty.kind,v.qty.value],['DECIMAL','5.250'],'a decimal is sent as typed, never as a float');
+  assert.equal(v.count.value,7);assert.equal(v.ok.value,false);assert.equal(v.day.value,'2026-12-11');assert.match(v.seen.value,/^2026-12-11T09:30:00[+-]\d{2}:\d{2}$/);
+  assert.deepEqual(buildInput(a,{origin_id:'p',occurred_at:'2026-12-11T10:00','fact:qty':'1','fact:count':'1.5'}).missing,['fact:lot','fact:count'],
+    'a required fact missing, a whole number with a fraction: asked again');
+  assert.equal(buildInput(a,{origin_id:'p',occurred_at:'2026-12-11T10:00','fact:lot':'L','fact:qty':'1'}).input.values.length,2,'empty optional facts are left out');
+  assert.ok(FIELD_TYPES.includes('fact'));
+  const forms=SCREENS.find(s=>s.id==='forms'),dups=SCREENS.find(s=>s.id==='duplicates'),open=SCREENS.find(s=>s.id==='openings');
+  const capture=forms.list.rowActions.find(x=>x.op==='capture_occurrence');
+  assert.deepEqual(capture.fields.map(f=>f.name),['origin_id','occurred_at'],'no evidence field: capture evidence is held');
+  const row={id:'f1',form_hash:'a'.repeat(64),can_capture:true,fields:[{key:'lot',kind:'KEY',label_key:'x',required:true,sensitive:false}]};
+  assert.deepEqual(capture.fill(row),{form_version_id:'f1',form_hash:'a'.repeat(64)});assert.deepEqual(capture.facts(row).map(f=>f.name),['fact:lot']);
+  assert.equal(capture.when({...row,can_capture:false}),false,'no capture row action where the server says capture is not possible');
+  const resolve=dups.list.rowActions.find(x=>x.op==='resolve_duplicate');
+  assert.deepEqual(resolve.fields.map(f=>f.name),['reason']);assert.deepEqual(resolve.fill({id:'c1'}),{dedup_case_id:'c1',decision:'SAME_OCCURRENCE'});
+  assert.equal(resolve.when({state:'OPEN',can_resolve:false}),false);assert.equal(resolve.when({state:'RESOLVED',can_resolve:true}),false);
+  assert.deepEqual(open.actions.map(x=>x.op),['stage_opening','approve_opening','register_identity_crosswalk']);
+  for(const x of open.actions)assert.equal(CONSOLE_OPS[x.op].outcome,'HELD',x.op+' held');
+  const tokens=['capture_request_invalid','form_version_unknown','occurred_at_in_future','form_not_in_force','form_superseded','capture_form_mismatch',
+    'form_action_not_allowed','capture_facts_invalid','occurrence_origin_conflict','occurrence_origin_captured_by_another_actor','dedup_request_invalid',
+    'dedup_case_unknown','dedup_case_not_open','dedup_decision_not_resolving'];
+  const holds=['CAPTURE_SENSITIVE_FACT_HELD','CAPTURE_REFERENCE_NOT_ADMITTED','DEDUP_EVIDENCE_PAIR_NOT_ADMITTED','DEDUP_DECISION_NOT_PROVEN'];
+  for(const id of PROFILE_IDS){const l=createLanguage(bundle,id);
+    for(const k of tokens)assert.ok(l.has('ws.reason.'+k),id+' ws.reason.'+k);for(const k of holds)assert.ok(l.has('ws.hold.'+k),id+' ws.hold.'+k);
+    for(const k of ['TEXT','KEY','ID','DECIMAL','INTEGER','BOOLEAN','DATE','DATETIME','ENUM','REFERENCE'])assert.ok(l.has('ws.factKind.'+k),id+' ws.factKind.'+k);
+    for(const k of ['factSensitive','factReference','optional','captureList','formLabel.synthetic.form.lot','formLabel.synthetic.form.qty'])assert.ok(l.has('ws.'+k),id+' ws.'+k);
+    for(const x of [...forms.extraLists,...[dups.list,forms.list,open.list]])for(const f of x.fields)assert.ok(l.has('ws.field.'+f),id+' ws.field.'+f);
+    for(const f of ['origin_id','occurred_at'])assert.ok(l.has('ws.hint.'+f),id+' ws.hint.'+f);}
+});
