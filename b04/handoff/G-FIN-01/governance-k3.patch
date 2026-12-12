@@ -1,0 +1,22 @@
+--- a/governance/B02.json
++++ b/governance/B02.json
+@@ -3916,7 +3916,8 @@
+         "075": "B04-S9",
+         "076": "B04-S10",
+         "077": "B04-S11",
+-        "078": "B04-S12"
++        "078": "B04-S12",
++        "079": "B04-000R"
+       },
+       "handover": {
+         "pol.require_native_request": [
+@@ -4061,6 +4062,9 @@
+           "pol.require_native_definition",
+           "api.request_method_definition",
+           "api.register_method_definition"
++        ],
++        "B04-000R": [
++          "api.define_fiscal_period"
+         ]
+       }
+     },

@@ -466,6 +466,23 @@ const define=(who,req,k=key('dfp'))=>as(who,tx=>tx`SELECT * FROM api.define_fisc
 const publish=(who,req,k=key('coa'))=>as(who,tx=>tx`SELECT * FROM api.publish_chart_of_accounts(${S(who)},${A.T}::uuid,${tx.json(req)},${k})`.then(one));
 const counted=async f=>{const a=await census();const r=await f();return {r,changed:delta(a,await census())};};
 
+// Real ENTITY leaves and fixture grants, as in B03 S2. 052 approval is at the root.
+// The 051 resolver must also find the action on the current target itself (R-08 OFF).
+const entityScope=async entityId=>{
+  const id=uuid();
+  await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from)
+    VALUES (${id},${A.T},'ENTITY',${entityId},now()-interval '1 day')`;
+  return id;
+};
+const grantPeriod=async(who,scope)=>{
+  const id=uuid();
+  await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
+    valid_from,effect) VALUES (${id},${A.T},1,now(),now(),${A.m[who]},'DefineFiscalPeriod',${scope},now(),'ALLOW')`;
+  return id;
+};
+const leaf=await entityScope(EA2);
+for(const who of ['accountant','acct2'])await grantPeriod(who,leaf);
+
 await test('F-11',async(o,ok)=>{
   o.registered=REG;ok(REG.DefineFiscalPeriod==='OK'&&REG.PublishChartOfAccounts==='OK','both actions registered NONMONETARY at the tenant root');
   const pl={entity_id:EA2,starts_on:'2027-03-01',ends_on:'2027-03-31'};
@@ -518,6 +535,41 @@ await test('F-11',async(o,ok)=>{
 });
 
 // the chart documents: a base chart and a second one that changes account 1100 (its currency)
+await test('MC04-CL-R03',async(o,ok)=>{
+  const noWrite=async(label,req,expected=AUTH,k=key('dfp'))=>{
+    const result=await nw(()=>define('accountant',req,k));
+    o[label]=result;
+    ok(result.out===expected&&empty(result.changed),label+': '+expected+' and no writes');
+  };
+  const ready=async(entity_id,starts_on='2028-01-01',ends_on='2028-01-31')=>{
+    const pl={entity_id,starts_on,ends_on};
+    const ap=await approved('DefineFiscalPeriod',pl);
+    return {...pl,review_id:ap.review};
+  };
+  const sibling=await entity(A.T),sc=await entityScope(sibling);
+  // A real approved request for this sibling. Only EA2 has the grant.
+  await noWrite('sibling',await ready(sibling,'2027-12-01','2027-12-31'));
+  await noWrite('foreign',await ready(EB),'23503:fiscal_period_entity_unknown');
+  const missing=await entity(A.T);
+  await noWrite('no_scope',await ready(missing));
+  const grant=await grantPeriod('accountant',sc);
+  const req=await ready(sibling,'2028-01-02'),k=key('dfp');
+  const x=await define('accountant',req,k);
+  ok(x.state==='OPEN'&&!x.replayed,'current exact ENTITY opens a period');
+  const edge={entity_id:sibling,starts_on:'2028-01-31',ends_on:'2028-02-01'};
+  const ap=await approved('DefineFiscalPeriod',edge);
+  await noWrite('inclusive_overlap',{...edge,review_id:ap.review},'23P01:fiscal_period_overlap');
+  const pending=await ready(sibling,'2028-02-01','2028-02-28');
+  await admin`UPDATE iam.authority_grant SET revoked_at=now() WHERE id=${grant}`;
+  await noWrite('revoked_replay',req,AUTH,k);
+  await noWrite('revoked_before_apply',pending);
+  const expired=await entity(A.T),oldScope=await entityScope(expired);
+  await grantPeriod('accountant',oldScope);
+  const old=await ready(expired);
+  await admin`UPDATE iam.scope_registry SET valid_to=now() WHERE id=${oldScope}`;
+  await noWrite('expired_scope',old);
+});
+
 const CHART_A={schema_version:'b04.chart_of_accounts.r1',chart_key:'demo-chart',scope_id:A.R,accounts:[
   {account_code:'1000',account_kind:'ASSET',currency:null,parent_code:null},{account_code:'1100',account_kind:'ASSET',currency:'XTS',parent_code:'1000'},
   {account_code:'2000',account_kind:'LIABILITY',currency:null,parent_code:null},{account_code:'4000',account_kind:'INCOME',currency:null,parent_code:null}]};

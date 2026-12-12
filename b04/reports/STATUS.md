@@ -1,5 +1,44 @@
 # B04 pre-build status
 
+## G-FIN-01 · B04-000R · CODEX_LOCAL · 2026-12-12
+
+Starting HEAD `084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2` on b04/workspace.
+Clean worktree before and after the single branch fetch/checkout, pinned HEAD exact,
+`git merge-base --is-ancestor 1c3fdc34e9ef6524c6801c3c371356eff1a9f39f HEAD`
+and `test -f b04/reports/STATUS.md` both exit 0. One writer. Separate read-only
+checker reviewed the D36 and D33 contracts, planned negatives, digest formats,
+ordinal discrepancy and K-3 constraints against the pinned source. Author
+verified the tests and implementation. Previous S1W1E and S11W2 results below
+are historical. No previous G-FIN-01 checkpoint was present.
+
+FROM_MASTER and MC04_CORRECTION scope per [B04-000R](../design/mc04/B04-000R.md)
+and [B04-D33-TRE](../design/mc04/B04-D33-TRE.md). Pre-check found 078 last,
+067 checks only review scope, 052 requires root approval, 051 forbids inherited
+ALLOW. 058 has reciprocal FKs, 077 validates the receipt on insert only. The
+RELEASE slot uses 1 while the event uses the next ordinal. Write set limited to
+B04 runner, suites, provisional forward SQL, lane handoff, task and evidence.
+S1–S12 temporary copies only. Docker/provider and exact-head CI DEFERRED_TO_LEAD.
+
+[Evidence](G-FIN-01/) contains the commands, actual outputs and exits.
+- MC04-CL-R01. `preflight.log` exit 0, rootless PG17.12, UID 1000, socket only,
+  query 21 and clean shutdown. `runner-red.log` exit 1 before helper existed.
+  `python3 -B b04/codex-local/test_run_pg.py` exit 0, two tests.
+- R02–R04. `python3 -B b04/codex-local/run_pg.py b04-s1` exit 1 through 078
+  (`d36-red.log`, five real unauthorized outcomes). Through 079 exit 0
+  (`d36.log`), all seven denial probes show zero changes. Same command with
+  `b04-s11` exit 0 (`stage-a-regression.log`). Both restore with owners and
+  FK 0/1379. Initial restore diagnostics in `restore-check.log` identified
+  internal range ACLs. Used the repository function census and pretty-printed
+  trigger definitions for the affected schemas to avoid grouping differences
+  after pg_dump. K-3 uses Git HEAD for the support register.
+- `authority-a.log` exit 0 for b03-s1, s1r, s2, hw1, exit, B02 scoped authority
+  and request lifecycle. `k3-a.log` exit 0, only the fiscal writer replaced
+  at 079, 132 gate tests OK. `npm run typecheck` and `npm test` exit 0
+  (`typecheck-a.log`, `npm-a.log`, 101/101).
+- Next released stage is B04-D33-TRE. F-09, T-06, the journal path, CONSUME,
+  R1–R7 and all other original holds remain. No admission or hosted action.
+
+
 ## HANDOVER (2026-12-12 01:15 Dhaka, Owner instruction: Claude stops; MC04 / Codex continue)
 
 Branch `b04/workspace` (this thread's only branch; never push elsewhere). Last commit: `af3476a` "B04 S1-W1: native DefineFiscalPeriod

@@ -275,3 +275,13 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
      Direct inserts into `fin.account_plan` are refused by a producer guard.
   6. K-1: PublishChartOfAccounts SUPPORTED; new row DefineFiscalPeriod NONMONETARY SUPPORTED; K-5 MANDATORY for both writers.
   Open for the Lead / MC04: the exact selected contract of DefineFiscalPeriod (MC04 final §1 leaves it to the build thread to propose).
+
+- **D-37 · G-FIN-01 / B04-000R · CODEX_LOCAL** at base `084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2`.
+  FROM_MASTER 067 D-36, 050/051 scope chain and 052 adoption. MC04_CORRECTION
+  provisional 079 retains review authority and proves the exact current ENTITY
+  leaf for DefineFiscalPeriod, including replay. A root request needs independent
+  current leaf authority (R-08 OFF). The synthetic fixture grants only test
+  principals at the named scope. No production grant, chart or receipt change.
+  See reports/STATUS.md and reports/G-FIN-01 for the complete command record.
+  Native S1 red on 078, green on 079, S11 and restores, authority/adoption,
+  K-3, npm run typecheck and npm test passed. S1-W2 HELD, next B04-D33-TRE.

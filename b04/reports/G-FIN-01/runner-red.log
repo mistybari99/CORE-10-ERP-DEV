@@ -1,0 +1,6 @@
+$ python3 -B b04/codex-local/test_run_pg.py
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/codex-local/test_run_pg.py", line 9, in <module>
+    import run_pg
+ModuleNotFoundError: No module named 'run_pg'
+exit 1
