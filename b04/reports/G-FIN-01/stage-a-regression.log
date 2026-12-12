@@ -1,0 +1,9 @@
+$ python3 -B b04/codex-local/run_pg.py b04-s11
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01
+b04_s11 migrations 79
+node tests/b04-s11-postgres.mjs local /tmp/b04pg-k72ihqu7/socket b04_s11
+node exit 0
+{"T-01": "PASS", "T-02": "PASS", "T-03": "PASS", "T-04": "PASS", "T-05": "PASS", "W-01": "PASS", "W-02": "PASS", "W-03": "PASS", "W-04": "PASS", "W-05": "PASS", "W-06": "PASS", "W-07": "PASS", "W-08": "PASS", "W-09": "PASS", "W-10": "PASS", "W-11": "PASS", "W-12": "PASS", "W-13": "PASS", "W-14": "PASS", "W-15": "PASS", "T-06": "NOT_RUN"}
+b04_s11_restore owners/ACL/RLS/policies/triggers/rows equal 28f0bed5140039d03e40936ddd65f0ac FK 0/1379 restricted writes denied, marker inert
+b04-s11 clean stop and removal
+exit 0

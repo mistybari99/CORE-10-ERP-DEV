@@ -275,3 +275,40 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
      Direct inserts into `fin.account_plan` are refused by a producer guard.
   6. K-1: PublishChartOfAccounts SUPPORTED; new row DefineFiscalPeriod NONMONETARY SUPPORTED; K-5 MANDATORY for both writers.
   Open for the Lead / MC04: the exact selected contract of DefineFiscalPeriod (MC04 final §1 leaves it to the build thread to propose).
+
+- **D-37 · G-FIN-01 / B04-000R · CODEX_LOCAL** at base `084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2`.
+  FROM_MASTER 067 D-36, 050/051 scope chain and 052 adoption. MC04_CORRECTION
+  provisional 079 retains review authority and proves the exact current ENTITY
+  leaf for DefineFiscalPeriod, including replay. A root request needs independent
+  current leaf authority (R-08 OFF). The synthetic fixture grants only test
+  principals at the named scope. No production grant, chart or receipt change.
+  See reports/STATUS.md and reports/G-FIN-01 for the complete command record.
+  Native S1 red on 078, green on 079, S11 and restores, authority/adoption,
+  K-3, npm run typecheck and npm test passed. S1-W2 HELD, next B04-D33-TRE.
+
+- **D-38 · G-FIN-01 / B04-D33-TRE · CODEX_LOCAL**. Lane base
+  `084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2`, stage base
+  `822c548ecd737bd7c700fe917680e1922f0d175e`. FROM_MASTER 058 reciprocal
+  binding, 077 ISSUE/RELEASE and CR-B04-NATIVE-EFFECT/v1. MC04_CORRECTION
+  provisional 080 preserves receipt branches and immediate proof, adds
+  native-only uniqueness and immutability and serializes three deferred
+  checks by tenant and occurrence. Match the receipt, occurrence, exact
+  slots, typed immutable events and approved ISSUE basis. Recompute ISSUE
+  with trim_scale and RELEASE with eight-place remaining. Use the actual
+  event ordinal on new RELEASE slots. Old data remains unchanged.
+  See handoff/G-FIN-01/NOTES.md and reports/STATUS.md for the checks and
+  reports/G-FIN-01/ for exact commands and outcomes. S11 exited 1 before
+  each fix and 0 after. Native regression, ownership, restore, npm run
+  typecheck and npm test passed. Next is MC04 lane review. S1-W2 and full
+  FIN/TRE combined acceptance remain HELD pending the next released spec.
+
+- **D-39 · G-FIN-01 / B04-000R-R1 · CODEX_LOCAL**. MC04 review of PR #65
+  at `a9de6936d515a17f53c9e8251cbf4443299889c2`. FROM_MASTER D-36, 051
+  scoped authority and 052 reviewed adoption. MC04_CORRECTION provisional
+  081 checks wall-clock validity on the same entity chain and membership
+  and re-proves both reviewed and exact ENTITY authority. Check on replay,
+  after period locks before disclosing overlap, and after adoption just
+  before INSERT. Let 42501 unwind adoption, including its receipt, request
+  transition, consumption, occurrence and audit. See reports/STATUS.md and
+  reports/G-FIN-01/expiry*.log for fail-first and passing results. No change
+  to 001–080, D33, stored hashes or holds. Next is MC04 review of PR #65.

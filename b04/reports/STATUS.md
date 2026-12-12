@@ -1,5 +1,115 @@
 # B04 pre-build status
 
+## G-FIN-01 · MC04 review of PR #65 · B04-000R-R1 · CODEX_LOCAL · 2026-12-12
+
+**Author pre-check.** Clean `codex/g-fin-01` at the reviewed head
+`a9de6936d515a17f53c9e8251cbf4443299889c2`. Draft PR #65 targets
+`b04/workspace` at `084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2`.
+Ancestry and STATUS checks passed. The goal's rootless PG17.12 preflight
+remains in [preflight.log](G-FIN-01/preflight.log). The 079 leaf proof
+preceded both the period lock and 052 adoption. Scope lookups in 010/051
+use the statement start time, which stays fixed while the writer waits.
+
+**MC04-CL-R03 and R04.** Provisional 081 rechecks the current entity chain,
+membership and authority after waits, including immediately after adoption
+before INSERT. See [handoff](../handoff/G-FIN-01/NOTES.md) and D-39.
+All commands, exit codes and observed outcomes are in [G-FIN-01](G-FIN-01/).
+
+| Author check | Outcome |
+| --- | --- |
+| S1 on 080 | `expiry-red.log`, `expiry-overlap-red.log` and [expiry-locks-red.log](G-FIN-01/expiry-locks-red.log) exited 1. PostgreSQL observed the restricted writer blocked before and after expiry. Four cases committed an unauthorized period. An overlapping request disclosed the conflict. |
+| S1 on 081 | [expiry.log](G-FIN-01/expiry.log) and [expiry-repeat.log](G-FIN-01/expiry-repeat.log) exited 0 on separate clusters. All five cases returned 42501, with zero row-count deltas and the entire APPROVED request unchanged. Renewing each expired grant allowed one apply and one replay using the original approval and key. F-11–14 and the existing entity denials passed. |
+| Runner and ownership | `expiry-runner-red.log` exited 1 for an omitted case. `expiry-runner.log` exited 0 for three tests. The first private K-3 patch check failed (`expiry-patch-check.log`). Restoring full trailing context allowed exact application. `expiry-k3.log` exited 0 for static and runtime ownership, fixture equality and 132 tests. |
+| Affected native suites | `expiry-period-close.log`, `expiry-d33.log`, `expiry-authority.log` and `expiry-legacy.log` exited 0. B04 S1/S2/S11 and B03 S1/S1R/S2/HW1/exit total 108 passes, counting S1 once. B01 SQL and B02 request lifecycle, scoped authority, business hierarchy and effect basis passed. |
+| D33 and restore | W-08–15 and MC04-D33-01–05 passed. [expiry-upgrade.log](G-FIN-01/expiry-upgrade.log) exited 0. Historical receipt, slot, binding and event SHA-256 stayed identical across 079 → 080 → 081 → replay. All five ISSUE hashes and the RELEASE hash matched. S1, S11 and B03 exit restores matched, with 1,379 validated FKs and restricted writes denied. |
+| Other checks | `expiry-typecheck.log` and `expiry-npm.log` exited 0 for typecheck and 101 tests. `expiry-postcheck.log` records the scope and history checks. |
+
+**HELD / next.** Six existing deferrals in these suites retain their re-entry
+conditions (F-09, P-06, T-06, R-NOT-RUN, X-01N and X-03N). All holds remain,
+including R1–R7, S1-W2, FIN_JOURNAL, PostJournal and CONSUME. MC04 reviews
+the updated draft. Full Docker/provider and exact-head CI remain with Lead.
+
+## G-FIN-01 · B04-D33-TRE · CODEX_LOCAL · 2026-12-12
+
+The two released stages are complete locally. Starting lane SHA
+`084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2`. Stage A checkpoint
+`822c548ecd737bd7c700fe917680e1922f0d175e`. See the
+[handoff and K-3 order](../handoff/G-FIN-01/NOTES.md), [stage B spec](../design/mc04/B04-D33-TRE.md)
+and [command transcripts](G-FIN-01/). No change to 001–078, shared sources,
+canonical, credentials, hosted services or CI.
+
+**MC04_CORRECTION 080, provisional.** Receipt, slot and binding inserts now
+check the final occurrence under forced tenant isolation. The existing receipt
+branches and immediate trigger remain intact. New RELEASE slots use event
+ordinal n. No migration of historical ordinals or hashes. Both 077 digest
+representations verified, no HELD digest check. The G-FIN-01 patches follow
+S12. Only the fiscal-period and RELEASE functions were replaced at 079 and
+080 respectively.
+
+| Acceptance | Actual evidence in G-FIN-01/ |
+| --- | --- |
+| MC04-D33-01 | `d33-red.log` exit 1 on 079, `d33.log` exit 0 on 080. W-08/W-11 and fractional 12.340001 ISSUE and RELEASE match refs, ordinals and hashes. |
+| -02 | Duplicate, foreign, extra, missing, repeated, unexpected key/kind, orphan and late refs, wrong scope and tenant denied with empty write deltas. |
+| -03 | Wrong target, occurrence, action, domain, line, ordinal, digest, amount and currency refused. Read-only checker flagged origin and result/enforcement linkage. Author reproduced six additional failures (`target-red.log` exit 1), then verified all six denied in `d33.log`. |
+| -04 | Three deferred triggers, definer-only access. W-11, W-13 and W-15 keep CONSUME, unbound, unauthorized and other effects closed. |
+| -05 | Actual late-pair COMMIT rejected. Two restricted retries returned one commit and one replay. Native receipt UPDATE/DELETE denied. `upgrade.log` exit 0 on populated 079 → 080 → replay with five ISSUE and one RELEASE hashes reproduced and unchanged history. `d33.log` and `upgrade.log` show restricted restores with FK 0/1379. |
+| -06 | W-08–15 all PASS. `legacy.log` exit 0 for original B01 SQL and B02 lifecycle, scope, hierarchy and effect basis. The initial effect-basis run missed the marker. The runner now calls tests/lib-synthetic-root.mjs and verifies the live marker before that suite. `restricted.log` exit 0 for restricted runtime through 080 and CP07 enforcement through 055, with restores. |
+
+Author post-checks used `python3 -B b04/codex-local/run_pg.py` with exact
+suite lists and exit codes at the top and bottom of each log. `b03.log`,
+`b04.log` and `d33.log` exit 0, all 10 B03 and 12 B04 suites. 209 cases PASS,
+15 pre-existing NOT_RUN with re-entry, no required case missing. The
+read-only checker flagged handling of absent/deferred mandatory cases.
+`cases-red.log` exit 1 then `runner-final.log` exit 0 for all three helper tests.
+`k3.log` exit 0 for static checks, runtime snapshot, handoff fixture and 132
+gate tests. `typecheck.log` and `npm.log` exit 0 for typecheck and 101/101
+Node tests. `postcheck.log` records chain and scope checks. The post-check
+of review fixes is by the author, pending MC04 verification of the exact PR.
+
+**HELD / next.** All original holds remain, including R1–R7, F-09 and T-06.
+No FIN_JOURNAL, PostJournal or CONSUME admission. Owner creates one PR to
+`b04/workspace` for MC04 CHECK. Lead alone runs full pinned Docker/provider
+and exact-head CI (DEFERRED_TO_LEAD). S1-W2 needs a separate release.
+
+## G-FIN-01 · B04-000R · CODEX_LOCAL · 2026-12-12
+
+Starting HEAD `084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2` on b04/workspace.
+Clean worktree before and after the single branch fetch/checkout, pinned HEAD exact,
+`git merge-base --is-ancestor 1c3fdc34e9ef6524c6801c3c371356eff1a9f39f HEAD`
+and `test -f b04/reports/STATUS.md` both exit 0. One writer. Separate read-only
+checker reviewed the D36 and D33 contracts, planned negatives, digest formats,
+ordinal discrepancy and K-3 constraints against the pinned source. Author
+verified the tests and implementation. Previous S1W1E and S11W2 results below
+are historical. No previous G-FIN-01 checkpoint was present.
+
+FROM_MASTER and MC04_CORRECTION scope per [B04-000R](../design/mc04/B04-000R.md)
+and [B04-D33-TRE](../design/mc04/B04-D33-TRE.md). Pre-check found 078 last,
+067 checks only review scope, 052 requires root approval, 051 forbids inherited
+ALLOW. 058 has reciprocal FKs, 077 validates the receipt on insert only. The
+RELEASE slot uses 1 while the event uses the next ordinal. Write set limited to
+B04 runner, suites, provisional forward SQL, lane handoff, task and evidence.
+S1–S12 temporary copies only. Docker/provider and exact-head CI DEFERRED_TO_LEAD.
+
+[Evidence](G-FIN-01/) contains the commands, actual outputs and exits.
+- MC04-CL-R01. `preflight.log` exit 0, rootless PG17.12, UID 1000, socket only,
+  query 21 and clean shutdown. `runner-red.log` exit 1 before helper existed.
+  `python3 -B b04/codex-local/test_run_pg.py` exit 0, two tests.
+- R02–R04. `python3 -B b04/codex-local/run_pg.py b04-s1` exit 1 through 078
+  (`d36-red.log`, five real unauthorized outcomes). Through 079 exit 0
+  (`d36.log`), all seven denial probes show zero changes. Same command with
+  `b04-s11` exit 0 (`stage-a-regression.log`). Both restore with owners and
+  FK 0/1379. Initial restore diagnostics in `restore-check.log` identified
+  internal range ACLs. Used the repository function census and pretty-printed
+  trigger definitions for the affected schemas to avoid grouping differences
+  after pg_dump. K-3 uses Git HEAD for the support register.
+- `authority-a.log` exit 0 for b03-s1, s1r, s2, hw1, exit, B02 scoped authority
+  and request lifecycle. `k3-a.log` exit 0, only the fiscal writer replaced
+  at 079, 132 gate tests OK. `npm run typecheck` and `npm test` exit 0
+  (`typecheck-a.log`, `npm-a.log`, 101/101).
+- Next released stage is B04-D33-TRE. F-09, T-06, the journal path, CONSUME,
+  R1–R7 and all other original holds remain. No admission or hosted action.
+
+
 ## HANDOVER (2026-12-12 01:15 Dhaka, Owner instruction: Claude stops; MC04 / Codex continue)
 
 Branch `b04/workspace` (this thread's only branch; never push elsewhere). Last commit: `af3476a` "B04 S1-W1: native DefineFiscalPeriod

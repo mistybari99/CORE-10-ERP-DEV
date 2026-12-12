@@ -1,0 +1,84 @@
+$ python3 - <<'PY'
+import os, tempfile, subprocess, re
+from pathlib import Path
+bin = Path((Path.home()/'.core10/pg17-bin').read_text().strip())
+assert bin.is_absolute() and bin.is_dir()
+uid = os.getuid()
+assert uid == os.geteuid() != 0
+print("bin",bin,"uid",uid,flush=True)
+env = dict(PATH=str(bin)+':/usr/bin:/bin',LC_ALL='C',PGPASSFILE='/dev/null')
+def call(name,*args):
+    return subprocess.run([str(bin/name),*args],env=env,text=True,stdout=subprocess.PIPE,check=True).stdout.strip()
+for tool in ('initdb','postgres','pg_ctl','pg_isready','psql','pg_dump'):
+    assert os.access(bin/tool,os.X_OK)
+    ver=call(tool,'--version')
+    print(ver,flush=True)
+    assert re.match(r'^\S+ \(PostgreSQL\) 17\.12( |$)',ver)
+os.umask(0o077)
+with tempfile.TemporaryDirectory(prefix='pgpre-',dir='/tmp') as tmp:
+    base=Path(tmp)
+    data=base/'data'
+    sock=base/'socket'
+    data.mkdir(mode=0o700)
+    sock.mkdir(mode=0o700)
+    for p in (base,data,sock):
+        assert p.stat().st_uid==uid and p.stat().st_mode & 0o777 == 0o700
+    print(call('initdb','-D',data,'-U','postgres','--auth-local=trust','--auth-host=reject','--encoding=UTF8','--locale=C'),flush=True)
+    ctl=['-D',data,'-w']
+    conn=['-h',sock,'-U','postgres','-d','postgres']
+    try:
+        print(call('pg_ctl',*ctl,'-l',base/'log','-o',f"-c listen_addresses='' -k {sock} -c unix_socket_permissions=0700",'start'),flush=True)
+        pid=int((data/'postmaster.pid').read_text().splitlines()[0])
+        print("postmaster uid",Path(f'/proc/{pid}').stat().st_uid,flush=True)
+        assert Path(f'/proc/{pid}').stat().st_uid==uid
+        print(call('pg_isready',*conn),flush=True)
+        row=call('psql','-X','-v','ON_ERROR_STOP=1',*conn,'-Atc',"select current_user,current_setting('server_version_num'),current_setting('listen_addresses'),3*7,inet_server_addr() is null,current_setting('unix_socket_permissions');")
+        print(row,flush=True)
+        assert row=='postgres|170012||21|t|0700'
+    finally:
+        if (data/'postmaster.pid').exists():
+            print(call('pg_ctl',*ctl,'-m','fast','stop'),flush=True)
+        assert not (data/'postmaster.pid').exists()
+assert not base.exists()
+print("private cluster removed")
+PY
+bin /home/agent/.local/opt/postgresql-17/usr/lib/postgresql/17/bin uid 1000
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+The files belonging to this database system will be owned by user "agent".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+fixing permissions on existing directory /tmp/pgpre-lzwn_rcf/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Dhaka
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    /home/agent/.local/opt/postgresql-17/usr/lib/postgresql/17/bin/pg_ctl -D /tmp/pgpre-lzwn_rcf/data -l logfile start
+waiting for server to start.... done
+server started
+postmaster uid 1000
+WARNING: password file "/dev/null" is not a plain file
+/tmp/pgpre-lzwn_rcf/socket:5432 - accepting connections
+WARNING: password file "/dev/null" is not a plain file
+postgres|170012||21|t|0700
+waiting for server to shut down.... done
+server stopped
+private cluster removed
+exit 0

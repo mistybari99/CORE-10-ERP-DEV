@@ -1,0 +1,9 @@
+$ python3 -B b04/codex-local/test_run_pg.py
+test_isolated_and_cleaned (__main__.NativeTest.test_isolated_and_cleaned) ... ok
+test_no_target_or_script_input (__main__.NativeTest.test_no_target_or_script_input) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 2.569s
+
+OK
+exit 0

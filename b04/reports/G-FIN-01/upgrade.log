@@ -1,0 +1,62 @@
+$ python3 -B - <<'PY'
+import json, subprocess, sys, shutil
+from pathlib import Path
+sys.path.insert(0, "b04/codex-local")
+from run_pg import ROOT, cluster, migration_sql, patched_tree, restore
+base = '084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2'
+suite = 'tests/b04-s11-postgres.mjs'
+db = 'b04_s11'
+with patched_tree() as tree, cluster() as pg:
+    # Run the exact original S11 W-08..15 writer suite before applying 080.
+    (tree / suite).write_bytes(subprocess.check_output(['git', 'show', f'{base}:{suite}']))
+    prior = tree / 'through079'
+    prior.mkdir()
+    for path in sorted((ROOT/'migrations').glob('*.sql'))[:79]:
+        shutil.copy(path, prior)
+    pg.sql('CREATE DATABASE b04_s11')
+    pg.sql(migration_sql(prior), db)
+    args = ['node', suite, 'local', str(pg.socket), db]
+    print(base, *args, flush=True)
+    p = subprocess.run(args, cwd=tree, env=pg.env, capture_output=True, text=True)
+    print(f'node exit {p.returncode} {p.stderr}'.rstrip())
+    p.check_returncode()
+    report=json.loads(p.stdout)
+    print({k:v['status'] for k,v in report['tests'].items()})
+    assert report['b04_s11_postgres']=='pass'
+    assert all(report['tests'][f'W-{i:02}']['status']=='PASS' for i in range(8,16))
+    history = """SELECT md5(string_agg(row_to_json(x)::text,'|' ORDER BY x.id))
+        FROM (SELECT r.id, r, s, b, e FROM ops.command_receipt r
+              JOIN ops.committed_effect_slot s USING(tenant_id,occurrence_id)
+              JOIN ops.effect_binding b ON b.id=s.typed_binding_id
+              JOIN tre.commitment_event e ON e.id=b.commitment_event_id
+              WHERE r.contract_version='CR-B04-NATIVE-EFFECT/v1') x"""
+    before = pg.sql(history,db)
+    pg.sql(migration_sql(ROOT/'migrations'),db)
+    pg.sql(migration_sql(ROOT/'migrations'),db)
+    after = pg.sql(history,db)
+    print('history md5 through 079 / 080 / replay',before,after)
+    assert before and before==after
+    proof=pg.sql("""SELECT e.event_kind,count(*),bool_and(tre._commitment_event_digest(e)=b.target_digest
+                          AND b.target_digest=s.commit_hash),min(s.ordinal),min(e.event_ordinal)
+        FROM ops.committed_effect_slot s JOIN ops.effect_binding b ON b.id=s.typed_binding_id
+        JOIN tre.commitment_event e ON e.id=b.commitment_event_id
+        GROUP BY e.event_kind ORDER BY 1""",db)
+    print('kind|count|all historical hashes reproduced|slot ordinal|event ordinal')
+    print(proof)
+    assert len(proof.splitlines())==2 and all(line.split('|')[2]=='t' for line in proof.splitlines())
+    assert proof.splitlines()[1].endswith('|1|2')
+    restore(pg,db)
+print('clean stop and removal')
+PY
+
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01
+084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2 node tests/b04-s11-postgres.mjs local /tmp/b04pg-xbvbjjqf/socket b04_s11
+node exit 0
+{'T-01': 'PASS', 'T-02': 'PASS', 'T-03': 'PASS', 'T-04': 'PASS', 'T-05': 'PASS', 'W-01': 'PASS', 'W-02': 'PASS', 'W-03': 'PASS', 'W-04': 'PASS', 'W-05': 'PASS', 'W-06': 'PASS', 'W-07': 'PASS', 'W-08': 'PASS', 'W-09': 'PASS', 'W-10': 'PASS', 'W-11': 'PASS', 'W-12': 'PASS', 'W-13': 'PASS', 'W-14': 'PASS', 'W-15': 'PASS', 'T-06': 'NOT_RUN'}
+history md5 through 079 / 080 / replay c9166aa0c0e4165616f0a9fc5fd6afe9 c9166aa0c0e4165616f0a9fc5fd6afe9
+kind|count|all historical hashes reproduced|slot ordinal|event ordinal
+ISSUE|5|t|1|1
+RELEASE|1|t|1|2
+b04_s11_restore owners/ACL/RLS/policies/triggers/rows equal d17c1a298cd7d5269c8fdd5133576893 FK 0/1379 restricted writes denied, marker inert
+clean stop and removal
+exit 0

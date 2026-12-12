@@ -1,0 +1,78 @@
+$ python3 -B - <<'PY'
+from pathlib import Path
+import json, shutil, subprocess, sys
+sys.path.insert(0, "b04/codex-local")
+from run_pg import ROOT, cluster, migration_sql, patched_tree, restore
+base = "084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2"
+db = "b04_s11"
+suite = "tests/b04-s11-postgres.mjs"
+history = """SELECT encode(sha256(convert_to(string_agg(row_to_json(x)::text,'|' ORDER BY x.id),'UTF8')),'hex')
+    FROM (SELECT r.id, r, s, b, e FROM ops.command_receipt r
+          JOIN ops.committed_effect_slot s USING(tenant_id,occurrence_id)
+          JOIN ops.effect_binding b ON b.id=s.typed_binding_id
+          JOIN tre.commitment_event e ON e.id=b.commitment_event_id
+          WHERE r.contract_version='CR-B04-NATIVE-EFFECT/v1') x"""
+proof = """SELECT e.event_kind,count(*),bool_and(tre._commitment_event_digest(e)=b.target_digest
+                   AND b.target_digest=s.commit_hash),min(s.ordinal),min(e.event_ordinal)
+    FROM ops.committed_effect_slot s JOIN ops.effect_binding b ON b.id=s.typed_binding_id
+    JOIN tre.commitment_event e ON e.id=b.commitment_event_id
+    GROUP BY e.event_kind ORDER BY 1"""
+with patched_tree() as tree, cluster() as pg:
+    # Generate pre-080 RELEASE and ISSUE rows using the original S11 suite and code.
+    (tree / suite).write_bytes(subprocess.check_output(["git","show",base+":"+suite]))
+    prior = tree / "historical"
+    prior.mkdir()
+    migrations = sorted((ROOT/"migrations").glob("*.sql"))
+    assert len(migrations)==81
+    for path in migrations[:79]:
+        shutil.copy(path, prior)
+    pg.sql("CREATE DATABASE b04_s11")
+    pg.sql(migration_sql(prior), db)
+    args = ["node", suite, "local", str(pg.socket), db]
+    print(base, *args, flush=True)
+    p = subprocess.run(args, cwd=tree, env=pg.env, capture_output=True, text=True)
+    print(f"node exit {p.returncode} {p.stderr}".rstrip())
+    p.check_returncode()
+    report = json.loads(p.stdout)
+    print({k:v["status"] for k,v in report["tests"].items()})
+    assert report["b04_s11_postgres"]=="pass"
+    assert all(report["tests"][f"W-{i:02}"]["status"]=="PASS" for i in range(8,16))
+    before = pg.sql(history, db)
+    print("079 historical receipt, slot, binding, event SHA-256", before)
+    assert len(before)==64
+    shutil.copy(migrations[79], prior)
+    for seq,folder in [(80,prior),(81,ROOT/"migrations"),(81,ROOT/"migrations")]:
+        pg.sql(migration_sql(folder), db)
+        assert int(pg.sql("SELECT max(sequence) FROM foundation.migration",db))==seq
+        after = pg.sql(history,db)
+        print(seq, "history SHA-256", after)
+        assert after==before
+        hashes = pg.sql(proof,db)
+        print("kind|count|all hashes match|slot ordinal|event ordinal")
+        print(hashes)
+        assert len(hashes.splitlines())==2 and all(line.split("|")[2]=="t" for line in hashes.splitlines())
+        assert hashes.splitlines()[1].endswith("|1|2")
+    restore(pg,db)
+print("clean stop and removal")
+PY
+
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01
+084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2 node tests/b04-s11-postgres.mjs local /tmp/b04pg-c7337c0j/socket b04_s11
+node exit 0
+{'T-01': 'PASS', 'T-02': 'PASS', 'T-03': 'PASS', 'T-04': 'PASS', 'T-05': 'PASS', 'W-01': 'PASS', 'W-02': 'PASS', 'W-03': 'PASS', 'W-04': 'PASS', 'W-05': 'PASS', 'W-06': 'PASS', 'W-07': 'PASS', 'W-08': 'PASS', 'W-09': 'PASS', 'W-10': 'PASS', 'W-11': 'PASS', 'W-12': 'PASS', 'W-13': 'PASS', 'W-14': 'PASS', 'W-15': 'PASS', 'T-06': 'NOT_RUN'}
+079 historical receipt, slot, binding, event SHA-256 9e53fe4082bdfb7076437d7dfe2f051f93c37a53cbf61ab788f060bae7a47b95
+80 history SHA-256 9e53fe4082bdfb7076437d7dfe2f051f93c37a53cbf61ab788f060bae7a47b95
+kind|count|all hashes match|slot ordinal|event ordinal
+ISSUE|5|t|1|1
+RELEASE|1|t|1|2
+81 history SHA-256 9e53fe4082bdfb7076437d7dfe2f051f93c37a53cbf61ab788f060bae7a47b95
+kind|count|all hashes match|slot ordinal|event ordinal
+ISSUE|5|t|1|1
+RELEASE|1|t|1|2
+81 history SHA-256 9e53fe4082bdfb7076437d7dfe2f051f93c37a53cbf61ab788f060bae7a47b95
+kind|count|all hashes match|slot ordinal|event ordinal
+ISSUE|5|t|1|1
+RELEASE|1|t|1|2
+b04_s11_restore owners/ACL/RLS/policies/triggers/rows equal 9fb9732134ed84d3e3d96febc14a5640 FK 0/1379 restricted writes denied, marker inert
+clean stop and removal
+exit 0

@@ -1,0 +1,48 @@
+$ python3 -B - <<'PY'
+import json, re, subprocess
+from collections import Counter
+from pathlib import Path
+base="084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2"
+def git(*args): return subprocess.check_output(['git',*args],text=True).strip()
+assert git('branch','--show-current')=='b04/workspace'
+assert git('rev-parse','refs/remotes/origin/b04/workspace')==base
+assert git('rev-parse','work')=='48b04451e23a84648a626d47538fcba55f2e4ad0'
+assert not git('diff',base,'--','b04/design/mc04/GOAL.md','governance','tools','tests/fixtures','tests/postgres.py','.github','deploy','src')
+print("lane ref, original work ref, GOAL and shared paths intact")
+def src(n): return next(Path('migrations').glob(f'{n:03d}_*.sql'))
+for i in range(1,79):
+    path=src(i)
+    assert path.read_bytes()==subprocess.check_output(['git','show',base+':'+str(path)])
+print('001-078 byte-identical')
+def writer(n):
+    text=src(n).read_text()
+    return re.search(r'CREATE (?:OR REPLACE )?FUNCTION api\.release_commitment\(.*?\nEND \$\$;',text,re.S).group(0).replace('CREATE OR REPLACE','CREATE')
+assert writer(80)==writer(77).replace("'TRE_COMMITMENT',1,'TRE',evid","'TRE_COMMITMENT',n,'TRE',evid")
+print('077 -> 080 release_commitment only slot ordinal changed')
+for name in ('b03','b04','d33'):
+    lines=Path(f'b04/reports/G-FIN-01/{name}.log').read_text().splitlines()
+    assert lines[-1]=='exit 0'
+    cases=[json.loads(line) for line in lines if line.startswith('{')]
+    assert len(cases)=={'b03':10,'b04':11,'d33':1}[name]
+    counts=Counter(v for suite in cases for v in suite.values())
+    assert set(counts)=={'PASS','NOT_RUN'}
+    print(name,'suites',len(cases),dict(counts),'existing deferrals',[k for suite in cases for k,v in suite.items() if v=='NOT_RUN'])
+for name in ('typecheck','npm','legacy','restricted','upgrade','runner-final'):
+    output=Path(f'b04/reports/G-FIN-01/{name}.log').read_text()
+    assert output.endswith('exit 0\n')
+    print(name,'exit 0')
+PY
+
+lane ref, original work ref, GOAL and shared paths intact
+001-078 byte-identical
+077 -> 080 release_commitment only slot ordinal changed
+b03 suites 10 {'PASS': 120, 'NOT_RUN': 3} existing deferrals ['X-01N', 'X-03N', 'R-NOT-RUN']
+b04 suites 11 {'PASS': 64, 'NOT_RUN': 11} existing deferrals ['F-09', 'P-06', 'O-06', 'T-06', 'T-06', 'T-06', 'T-06', 'T-06', 'T-06', 'T-06', 'T-06']
+d33 suites 1 {'PASS': 25, 'NOT_RUN': 1} existing deferrals ['T-06']
+typecheck exit 0
+npm exit 0
+legacy exit 0
+restricted exit 0
+upgrade exit 0
+runner-final exit 0
+exit 0

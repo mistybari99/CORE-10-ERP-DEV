@@ -1,0 +1,29 @@
+$ python3 -B b04/codex-local/run_pg.py b03-s1 b03-s1r b03-s2 b03-hw1 b03-exit
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01
+b03_s1 migrations 81
+node tests/b03-s1-postgres.mjs local /tmp/b04pg-khotr2p8/socket b03_s1
+node exit 0
+{"S1-00": "PASS", "setup_mode": "PASS", "S1-01": "PASS", "S1-02": "PASS", "S1-03": "PASS", "S1-04": "PASS", "S1-05": "PASS", "S1-06": "PASS", "S1-07": "PASS", "S1-08": "PASS", "S1-09": "PASS", "S1-10": "PASS", "S1-11": "PASS", "S1-12": "PASS", "S1-13": "PASS", "S1-14": "PASS"}
+b03-s1 clean stop and removal
+b03_s1r migrations 81
+node tests/b03-s1r-postgres.mjs local /tmp/b04pg-i8rcccc7/socket b03_s1r
+node exit 0
+{"R-00": "PASS", "setup_mode": "PASS", "R-01": "PASS", "R-02": "PASS", "R-03": "PASS", "R-04": "PASS", "R-05": "PASS", "R-06": "PASS", "R-07": "PASS", "R-08": "PASS", "R-NOT-RUN": "NOT_RUN"}
+b03-s1r clean stop and removal
+b03_s2 migrations 81
+node tests/b03-s2-postgres.mjs local /tmp/b04pg-egk4vsvi/socket b03_s2
+node exit 0
+{"P-01": "PASS", "P-02": "PASS", "P-03": "PASS", "P-04": "PASS", "P-05": "PASS", "P-06": "PASS", "P-07": "PASS", "P-08": "PASS", "P-09": "PASS", "P-10": "PASS", "P-11": "PASS", "P-12": "PASS"}
+b03-s2 clean stop and removal
+b03_hw1 migrations 81
+node tests/b03-hw1-postgres.mjs local /tmp/b04pg-zlswl8h6/socket b03_hw1
+node exit 0
+{"HW1-00": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "HW1-01": "PASS", "HW1-02": "PASS", "HW1-03": "PASS", "HW1-03T": "PASS", "HW1-R00": "PASS", "HW1-R03": "PASS", "HW1-R04": "PASS", "HW1-R05": "PASS", "HW1-R06": "PASS", "HW1-R07": "PASS", "HW1-R07R": "PASS", "HW1-R08": "PASS", "HW1-R09": "PASS", "HW1-R10": "PASS", "HW1-R11": "PASS", "HW1-12": "PASS", "HW1-13": "PASS"}
+b03-hw1 clean stop and removal
+b03_exit migrations 81
+node tests/b03-exit-postgres.mjs local /tmp/b04pg-iua8g8kv/socket b03_exit
+node exit 0
+{"X-01": "PASS", "X-01N": "NOT_RUN", "X-02": "PASS", "X-03": "PASS", "X-03N": "NOT_RUN", "X-04": "PASS", "X-05": "PASS"}
+b03_exit_restore owners/ACL/RLS/policies/triggers/rows equal 86a616b3afda31059c24d06c68e03824 FK 0/1379 restricted writes denied, marker inert
+b03-exit clean stop and removal
+exit 0

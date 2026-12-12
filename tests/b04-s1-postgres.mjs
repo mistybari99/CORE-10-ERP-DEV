@@ -466,6 +466,24 @@ const define=(who,req,k=key('dfp'))=>as(who,tx=>tx`SELECT * FROM api.define_fisc
 const publish=(who,req,k=key('coa'))=>as(who,tx=>tx`SELECT * FROM api.publish_chart_of_accounts(${S(who)},${A.T}::uuid,${tx.json(req)},${k})`.then(one));
 const counted=async f=>{const a=await census();const r=await f();return {r,changed:delta(a,await census())};};
 
+// Real ENTITY leaves and fixture grants, as in B03 S2. 052 approval is at the root.
+// The 051 resolver must also find the action on the current target itself (R-08 OFF).
+const entityScope=async entityId=>{
+  const id=uuid();
+  await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from)
+    VALUES (${id},${A.T},'ENTITY',${entityId},now()-interval '1 day')`;
+  return id;
+};
+const grantPeriod=async(who,scope,expires=false)=>{
+  const id=uuid();
+  await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
+    valid_from,valid_to,effect) VALUES (${id},${A.T},1,now(),now(),${A.m[who]},'DefineFiscalPeriod',${scope},now(),
+    CASE WHEN ${expires}::boolean THEN clock_timestamp()+interval '2 seconds' END,'ALLOW')`;
+  return id;
+};
+const leaf=await entityScope(EA2);
+for(const who of ['accountant','acct2'])await grantPeriod(who,leaf);
+
 await test('F-11',async(o,ok)=>{
   o.registered=REG;ok(REG.DefineFiscalPeriod==='OK'&&REG.PublishChartOfAccounts==='OK','both actions registered NONMONETARY at the tenant root');
   const pl={entity_id:EA2,starts_on:'2027-03-01',ends_on:'2027-03-31'};
@@ -515,6 +533,92 @@ await test('F-11',async(o,ok)=>{
     const r=await nw(()=>define('accountant',req));o['invalid_'+n]=r.out;ok(r.out==='23514:define_fiscal_period_request_invalid'&&empty(r.changed),'malformed ('+n+'): 23514');}
   const ub=await nw(()=>unbound(tx=>tx`SELECT * FROM api.define_fiscal_period(${S('accountant')},${A.T}::uuid,${tx.json({...pl,review_id:ap.review})},${key('dfp')})`));
   o.unbound=ub.out;ok(ub.out===UNBOUND&&empty(ub.changed),'unbound: 42501');
+});
+
+await test('MC04-CL-R03',async(o,ok)=>{
+  const noWrite=async(label,req,expected=AUTH,k=key('dfp'))=>{
+    const result=await nw(()=>define('accountant',req,k));
+    o[label]=result;
+    ok(result.out===expected&&empty(result.changed),label+': '+expected+' and no writes');
+  };
+  const ready=async(entity_id,starts_on='2028-01-01',ends_on='2028-01-31')=>{
+    const pl={entity_id,starts_on,ends_on};
+    const ap=await approved('DefineFiscalPeriod',pl);
+    return {...pl,review_id:ap.review};
+  };
+  const sibling=await entity(A.T),sc=await entityScope(sibling);
+  // A real approved request for this sibling. Only EA2 has the grant.
+  await noWrite('sibling',await ready(sibling,'2027-12-01','2027-12-31'));
+  await noWrite('foreign',await ready(EB),'23503:fiscal_period_entity_unknown');
+  const missing=await entity(A.T);
+  await noWrite('no_scope',await ready(missing));
+  const grant=await grantPeriod('accountant',sc);
+  const req=await ready(sibling,'2028-01-02'),k=key('dfp');
+  const x=await define('accountant',req,k);
+  ok(x.state==='OPEN'&&!x.replayed,'current exact ENTITY opens a period');
+  const edge={entity_id:sibling,starts_on:'2028-01-31',ends_on:'2028-02-01'};
+  const ap=await approved('DefineFiscalPeriod',edge);
+  await noWrite('inclusive_overlap',{...edge,review_id:ap.review},'23P01:fiscal_period_overlap');
+  const pending=await ready(sibling,'2028-02-01','2028-02-28');
+  await admin`UPDATE iam.authority_grant SET revoked_at=now() WHERE id=${grant}`;
+  await noWrite('revoked_replay',req,AUTH,k);
+  await noWrite('revoked_before_apply',pending);
+  const expired=await entity(A.T),oldScope=await entityScope(expired);
+  await grantPeriod('accountant',oldScope);
+  const old=await ready(expired);
+  await admin`UPDATE iam.scope_registry SET valid_to=now() WHERE id=${oldScope}`;
+  await noWrite('expired_scope',old);
+});
+
+// Hold only the target lock. Observe the actual restricted writer on
+// both sides of expiry using the server clock, then let its statement finish.
+await test('MC04-CL-R03-expiry',async(o,ok)=>{
+  for(const kind of ['period_grant','period_overlap','table_grant','adoption_grant','adoption_scope']){
+    const entity_id=await entity(A.T),scope=await entityScope(entity_id);
+    const pl={entity_id,starts_on:'2028-03-01',ends_on:'2028-03-31'};
+    const ap=await approved('DefineFiscalPeriod',pl),req={...pl,review_id:ap.review},k=key('dfp');
+    // An expired caller must be denied before even learning of an overlap.
+    if(kind==='period_overlap')await period(A.T,entity_id,pl.starts_on,pl.ends_on);
+    const lock=kind.startsWith('period_')?`fin.fiscal_period:${A.T}:${entity_id}`:`pol.action_request:${A.T}:${ap.request}`;
+    const request=async()=>(await admin`SELECT state,row_to_json(r)::text snapshot
+      FROM pol.action_request r WHERE id=${ap.request}`)[0];
+    const before=await request(),probe=o[kind]={};
+    const grant=await grantPeriod('accountant',scope,kind!=='adoption_scope');
+    if(kind==='adoption_scope')await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp()+interval '2 seconds' WHERE id=${scope}`;
+    const result=await nw(async()=>{
+      let pending;
+      await admin.begin(async tx=>{
+        if(kind==='table_grant')await tx`LOCK TABLE fin.fiscal_period IN SHARE MODE`;
+        else await tx`SELECT pg_advisory_xact_lock(hashtextextended(${lock}::text,0))`;
+        pending=refusal(()=>define('accountant',req,k));
+        for(let i=0;i<200;i++){
+          const [sample]=await tx`SELECT EXISTS (SELECT FROM pg_locks l
+              WHERE l.locktype=${kind==='table_grant'?'relation':'advisory'} AND NOT l.granted AND pg_backend_pid()=ANY(pg_blocking_pids(l.pid))) blocked,
+              clock_timestamp()<coalesce(g.valid_to,s.valid_to) live
+            FROM iam.authority_grant g JOIN iam.scope_registry s ON (s.tenant_id,s.id)=(g.tenant_id,g.scope_id)
+            WHERE g.id=${grant}`;
+          if(sample.blocked){
+            if(!sample.live){probe.blocked_expired=true;break;}
+            probe.blocked_live=true;
+          }
+          await sleep(25);
+        }
+      });
+      return pending;
+    });
+    const after=await request();
+    Object.assign(probe,result,{state:after.state,unchanged:after.snapshot===before.snapshot});
+    ok(probe.blocked_live&&probe.blocked_expired,kind+' waited across expiry');
+    ok(result.out===AUTH&&empty(result.changed),kind+' denied with no lasting writes');
+    ok(probe.unchanged&&after.state==='APPROVED',kind+' retained the complete approved request');
+    if(result.out===AUTH&&kind.endsWith('_grant')){
+      await grantPeriod('accountant',scope);
+      const retry=await define('accountant',req,k),replay=await define('accountant',req,k);
+      probe.retry=retry.state==='OPEN'&&!retry.replayed&&replay.replayed&&retry.fiscal_period_id===replay.fiscal_period_id
+        &&retry.command_receipt_id===replay.command_receipt_id;
+      ok(probe.retry,kind+' original approval and key usable once after renewed authority');
+    }
+  }
 });
 
 // the chart documents: a base chart and a second one that changes account 1100 (its currency)
@@ -650,6 +754,10 @@ await test('F-14',async(o,ok)=>{
       has_function_privilege('c10_definer',p.oid,'EXECUTE') definer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
     WHERE n.nspname='fin' AND p.proname IN ('_request_chart_definition','_register_chart_definition') ORDER BY 1`);
   ok(o.helpers.length===2&&o.helpers.every(x=>!x.def&&!x.app&&x.definer),'the private chart producers: invoker, definer-only');
+  const [proof]=await admin`SELECT p.prosecdef def, has_function_privilege('c10_definer',p.oid,'EXECUTE') definer,
+      has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader
+    FROM pg_proc p WHERE p.oid=to_regprocedure('fin._prove_fiscal_period_authority(text,uuid,uuid,uuid,uuid,uuid)')`;
+  ok(proof?.definer&&!proof.def&&!proof.app&&!proof.reader,'private fiscal proof is invoker-only with no client EXECUTE');
   o.check=(await admin`SELECT has_function_privilege('c10_app_writer','fin.chart_definition_violation(jsonb)','EXECUTE') app,
     has_function_privilege('c10_definer','fin.chart_definition_violation(jsonb)','EXECUTE') def`)[0];
   ok(!o.check.app&&o.check.def,'the chart document check: definer-only');

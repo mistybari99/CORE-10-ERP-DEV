@@ -1,0 +1,8 @@
+$ python3 -B b04/codex-local/run_pg.py b04-s2
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01
+b04_s2 migrations 81
+node tests/b04-s2-postgres.mjs local /tmp/b04pg-svxxplhf/socket b04_s2
+node exit 0
+{"P-01": "PASS", "P-02": "PASS", "P-03": "PASS", "P-04": "PASS", "P-05": "PASS", "P-06": "NOT_RUN"}
+b04-s2 clean stop and removal
+exit 0

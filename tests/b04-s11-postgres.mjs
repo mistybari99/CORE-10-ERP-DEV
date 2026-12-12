@@ -353,4 +353,170 @@ await storageSuite('S11','b04_s11_postgres',{
       ok(defs.length===14&&!defs.some(r=>r.conname==='effect_binding_unadmitted_commitment_event_id')&&fk?.d==='FOREIGN KEY (tenant_id, commitment_event_id) REFERENCES tre.commitment_event(tenant_id, id) ON DELETE RESTRICT',
         'only commitment_event_id is admitted, with its exact same-tenant FK; the 14 other targets stay NULL-only');
     });
+    // MC04-D33: inject one bad fact in the normal restricted writer transaction.
+    // All original checks stay enabled. Only this disposable suite installs these
+    // invoker triggers. The late pair is appended AFTER 077 validated the receipt.
+    const envelope=(await pubOk({period_id:PF,purpose_key:'ops.d33',approved_amount:'1000'})).budget_envelope_id;
+    const req=await approve(await reserveReq(envelope,{amount:'12.340001'})),ik=key('d33');
+    const leaf=uuid();
+    await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from)
+      VALUES (${leaf},${A.T},'ENTITY',${EA},now()-interval '1 day')`;
+    const tables=['ops.occurrence','tre.commitment_event','ops.committed_effect_slot','ops.effect_binding','ops.command_receipt'];
+    await admin.begin(async tx=>{
+      await tx`CREATE FUNCTION tre.d33_fault() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+        DECLARE fault text := current_setting('test.d33',true);
+                ev tre.commitment_event; s ops.committed_effect_slot; b ops.effect_binding;
+        BEGIN
+          IF fault IS NULL OR fault='' OR pg_trigger_depth()>1 THEN RETURN NEW; END IF;
+          IF TG_TABLE_NAME='occurrence' THEN
+            IF fault='origin' AND NEW.origin_namespace='tre.spend_commitment' THEN NEW.origin_id:=gen_random_uuid()::text; END IF;
+          ELSIF TG_TABLE_NAME='command_receipt' THEN
+            IF NEW.contract_version<>'CR-B04-NATIVE-EFFECT/v1' THEN RETURN NEW; END IF;
+            IF TG_WHEN='AFTER' THEN
+              IF fault='late' THEN
+                SELECT * INTO STRICT s FROM ops.committed_effect_slot WHERE id=(NEW.effect_refs->0->>'id')::uuid;
+                SELECT * INTO STRICT ev FROM tre.commitment_event WHERE id=s.effect_ref;
+                SELECT * INTO STRICT b FROM ops.effect_binding WHERE id=s.typed_binding_id;
+                ev.id:=gen_random_uuid(); ev.event_ordinal:=2; ev.source_line_key:='late';
+                s.id:=gen_random_uuid(); s.source_line_key:='late'; s.ordinal:=2; s.effect_ref:=ev.id;
+                b.id:=gen_random_uuid(); b.slot_id:=s.id; b.commitment_event_id:=ev.id; s.typed_binding_id:=b.id;
+                INSERT INTO tre.commitment_event SELECT ev.*;
+                INSERT INTO ops.committed_effect_slot SELECT s.*;
+                INSERT INTO ops.effect_binding SELECT b.*;
+              ELSIF fault='duplicate' THEN
+                NEW.id:=gen_random_uuid(); NEW.idempotency_key:=NEW.id::text;
+                INSERT INTO ops.command_receipt(id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,
+                  payload_hash,state,actor_id,scope_id,contract_version,correlation_id,result_hash,result_projection,effect_refs,aggregate_versions,committed_at)
+                VALUES (NEW.id,NEW.tenant_id,1,NEW.created_at,NEW.updated_at,NEW.occurrence_id,NEW.action_key,NEW.idempotency_key,
+                  NEW.payload_hash,NEW.state,NEW.actor_id,NEW.scope_id,NEW.contract_version,gen_random_uuid(),NEW.result_hash,
+                  NEW.result_projection,NEW.effect_refs,NEW.aggregate_versions,NEW.committed_at);
+              END IF;
+            ELSIF fault='orphan' THEN RETURN NULL;
+            ELSIF fault='scope' THEN NEW.scope_id:=current_setting('test.leaf')::uuid;
+            ELSIF fault='foreign' THEN NEW.effect_refs:=jsonb_set(NEW.effect_refs,'{0,id}',to_jsonb(current_setting('test.other_slot')));
+            ELSIF fault='missing' THEN NEW.effect_refs:='[]';
+            ELSIF fault='repeated' THEN NEW.effect_refs:=NEW.effect_refs||NEW.effect_refs;
+            ELSIF fault='extra' THEN NEW.effect_refs:=NEW.effect_refs||jsonb_build_object('kind','ops.committed_effect_slot','id',gen_random_uuid());
+            ELSIF fault='extra_key' THEN NEW.effect_refs:=jsonb_set(NEW.effect_refs,'{0,x}','1');
+            ELSIF fault='kind' THEN NEW.effect_refs:=jsonb_set(NEW.effect_refs,'{0,kind}','"tre.commitment_event"');
+            ELSIF fault='wrong_action' THEN NEW.action_key:='ReleaseCommitment';
+            ELSIF fault IN ('commitment_event_id','commitment_id','enforcement_id','budget_envelope_id') THEN
+              NEW.result_projection:=jsonb_set(NEW.result_projection,ARRAY[fault],to_jsonb(gen_random_uuid()));
+              NEW.result_hash:=api._payload_hash(NEW.result_projection);
+            ELSIF fault='result_hash' THEN NEW.result_hash:=repeat('a',64);
+            END IF;
+          ELSIF TG_TABLE_NAME='committed_effect_slot' THEN
+            IF fault='both_hashes' THEN NEW.commit_hash:=repeat('a',64);
+            ELSIF fault='ref' THEN NEW.effect_ref:=gen_random_uuid();
+            ELSIF fault='typed' THEN NEW.typed_binding_id:=gen_random_uuid();
+            ELSIF fault='domain' THEN NEW.writer_domain:='FIN';
+            ELSIF fault='tenant' THEN NEW.tenant_id:=current_setting('test.other_tenant')::uuid;
+            ELSIF fault='ordinal' THEN NEW.ordinal:=2;
+            ELSIF fault='line' THEN NEW.source_line_key:='other';
+            ELSIF fault='other_kind' THEN NEW.effect_kind:='FIN_JOURNAL';
+            END IF;
+          ELSIF TG_TABLE_NAME='effect_binding' THEN
+            IF fault IN ('both_hashes','binding_hash') THEN NEW.target_digest:=repeat('a',64); END IF;
+          ELSIF TG_TABLE_NAME='commitment_event' THEN
+            IF fault='amount' THEN NEW.amount:=NEW.amount+1;
+            ELSIF fault='currency' THEN NEW.currency:='XTU';
+            ELSIF fault='event_occurrence' THEN
+              SELECT occurrence_id INTO NEW.occurrence_id FROM ops.committed_effect_slot WHERE id=current_setting('test.other_slot')::uuid;
+            ELSIF fault='consume' THEN NEW.event_kind:='CONSUME';
+            END IF;
+          END IF;
+          RETURN NEW;
+        END $$`;
+      await tx`REVOKE ALL ON FUNCTION tre.d33_fault() FROM PUBLIC`;
+      for(const table of tables)await tx.unsafe(`CREATE TRIGGER d33_inject BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION tre.d33_fault()`);
+      await tx`CREATE TRIGGER zz_d33_late AFTER INSERT ON ops.command_receipt FOR EACH ROW EXECUTE FUNCTION tre.d33_fault()`;
+    });
+    const inject=(fault,commit=false)=>nw(()=>as('clerk',async tx=>{
+      await tx`SELECT set_config('test.d33',${fault},true),set_config('test.leaf',${leaf},true),
+        set_config('test.other_slot',${C1.effect_slot_id},true),set_config('test.other_tenant',${B.T},true)`;
+      await tx`SELECT * FROM api.reserve_headroom(${S('clerk')},${A.T}::uuid,${tx.json(req)},${ik})`;
+      if(!commit){
+        await tx`SET CONSTRAINTS ALL IMMEDIATE`;
+        throw new Error('unexpectedly accepted'); // keep the same approval for the next red probe
+      }
+    }));
+    const refused=async(o,ok,fault,want)=>{
+      const {out,changed}=await inject(fault);
+      o[fault]={out,changed};
+      ok(out.startsWith(want)&&empty(changed),fault+' rejected with '+want+' and no writes');
+    };
+    const invalid='23514:native_tre_effect_mismatch',refs='23514:native_effect_refs_mismatch';
+    const immediate='23514:a native effect receipt names exactly the committed effect slots of its occurrence';
+    try{
+      await test('MC04-D33-02',async(o,ok)=>{
+        for(const f of ['foreign','extra','repeated','extra_key','kind'])await refused(o,ok,f,immediate);
+        await refused(o,ok,'missing','23514:');
+        await refused(o,ok,'orphan',refs);
+        await refused(o,ok,'late',refs);
+        await refused(o,ok,'duplicate','23505:duplicate key value violates unique constraint "native_effect_receipt_once"');
+        await refused(o,ok,'scope',invalid);
+        await refused(o,ok,'tenant','42501:');
+      });
+      await test('MC04-D33-03',async(o,ok)=>{
+        for(const f of ['wrong_action','ref','line','ordinal','event_occurrence','binding_hash','both_hashes','amount','currency','consume',
+          'origin','commitment_event_id','commitment_id','enforcement_id','budget_envelope_id','result_hash'])
+          await refused(o,ok,f,invalid);
+        await refused(o,ok,'typed','23503:');
+        await refused(o,ok,'domain','55000:HELD: EFFECT_KIND_NOT_ADMITTED');
+      });
+      await test('MC04-D33-04',async(o,ok)=>{
+        await refused(o,ok,'other_kind','55000:HELD: EFFECT_KIND_NOT_ADMITTED');
+        o.acl=await admin`SELECT p.prosecdef,pg_get_userbyid(p.proowner) owner,
+            has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app,
+            has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader,
+            has_function_privilege('public',p.oid,'EXECUTE') pub,
+            (SELECT count(*)::int FROM pg_trigger t WHERE t.tgfoid=p.oid AND t.tgdeferrable AND t.tginitdeferred) n
+          FROM pg_proc p WHERE p.oid=to_regprocedure('api._check_native_tre_effect()')`;
+        ok(o.acl.length===1&&o.acl.every(x=>x.prosecdef&&x.owner==='c10_definer'&&!x.app&&!x.reader&&!x.pub&&x.n===3),
+          'three deferred triggers, definer only');
+      });
+      await test('MC04-D33-05',async(o,ok)=>{
+        // Real COMMIT failure, then two restricted sessions retry the same key and approval.
+        o.rollback=await inject('late',true);
+        ok(o.rollback.out===refs&&empty(o.rollback.changed),'late pair fails at COMMIT, nothing survives');
+        const race=await Promise.all([rsv('clerk',req,ik),rsv('clerk',req,ik)]);
+        o.replay=race.map(x=>x.replayed);
+        ok(o.replay.filter(Boolean).length===1&&race[0].effect_slot_id===race[1].effect_slot_id&&
+          race[0].command_receipt_id===race[1].command_receipt_id,'one commitment and a replay');
+        const release={commitment_id:race[0].commitment_id,reason:'synthetic d33'};
+        const r=await rel('clerk',release,key('d33release'));
+        for(const [label,statement] of [
+          ['update',()=>admin`UPDATE ops.command_receipt SET version=version+1 WHERE id=${r.command_receipt_id}`],
+          ['delete',()=>admin`DELETE FROM ops.command_receipt WHERE id=${r.command_receipt_id}`]]){
+          const x=await nw(statement);o[label]=x.out;
+          ok(x.out==='23514:command_receipt identity is immutable'&&empty(x.changed),label+' native receipt refused');
+        }
+      });
+    }finally{
+      await admin.begin(async tx=>{
+        for(const table of tables)await tx.unsafe(`DROP TRIGGER d33_inject ON ${table}`);
+        await tx`DROP TRIGGER zz_d33_late ON ops.command_receipt`;
+        await tx`DROP FUNCTION tre.d33_fault()`;
+      });
+    }
+    await test('MC04-D33-01',async(o,ok)=>{
+      o.original=await admin`SELECT e.event_kind,e.event_ordinal,s.ordinal FROM tre.commitment_event e
+        JOIN ops.committed_effect_slot s ON s.effect_ref=e.id WHERE e.commitment_id=${C1.commitment_id} ORDER BY e.event_ordinal`;
+      ok(o.original.length===2&&o.original.every(x=>x.event_ordinal===x.ordinal),'W-08 and W-11 event ordinals match the slots');
+      const rows=await admin`SELECT e.event_kind, e.amount::text amount, e.event_ordinal=s.ordinal AS ordinal,
+          r.state='COMMITTED' AND r.request_ref IS NULL AND r.effect_refs=jsonb_build_array(jsonb_build_object('kind','ops.committed_effect_slot','id',s.id)) AS refs,
+          s.effect_ref=e.id AND s.typed_binding_id=b.id AND b.target_digest=s.commit_hash AND
+            s.commit_hash=api._payload_hash(jsonb_build_object('kind','TRE_COMMITMENT','event',e.event_kind,'commitment_id',e.commitment_id,
+              'event_id',e.id,'ordinal',e.event_ordinal,'budget_envelope_id',e.budget_envelope_id,
+              'amount',CASE WHEN e.event_kind='ISSUE' THEN '12.340001' ELSE '12.34000100' END,'currency','XTS',
+              'before_remaining',CASE WHEN e.event_kind='ISSUE' THEN '0' ELSE '12.34000100' END,
+              'after_remaining',CASE WHEN e.event_kind='ISSUE' THEN '12.340001' ELSE '0' END)) AS digest
+        FROM tre.commitment_event e JOIN ops.effect_binding b ON b.commitment_event_id=e.id
+        JOIN ops.committed_effect_slot s ON s.id=b.slot_id AND s.occurrence_id=e.occurrence_id
+        JOIN ops.command_receipt r ON r.occurrence_id=e.occurrence_id AND r.contract_version=${NATIVE}
+        WHERE e.budget_envelope_id=${envelope} ORDER BY e.event_ordinal`;
+      o.rows=rows;
+      ok(rows.map(x=>x.event_kind).join(',')==='ISSUE,RELEASE'&&rows.every(x=>x.amount==='12.34000100'&&x.refs&&x.ordinal&&x.digest),
+        'fractional ISSUE and RELEASE with exact 077 digest, event ordinal and refs');
+    });
   }});
