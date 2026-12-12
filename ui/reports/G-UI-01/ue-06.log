@@ -1,0 +1,96 @@
+MC04 · PR #64 · UE-06 · CODEX_LOCAL · 2026-12-12
+Author checks with synthetic data. Chromium and rootless PostgreSQL 17.12.
+Disposable 2c59490 copies with the three patches from ui/handoff/UI-002/README.md.
+Selected runner output, suite/test IDs and exits. JSON excerpts compacted.
+Each invocation starts a fresh cluster. Each suite uses its own database.
+
+Unchanged 2c59490
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui_b03b_browser.py
+ui_b03b_browser UE-04 PASS, UE-05 PASS, UE-06 PASS, UE-07 PASS, UE-08 PASS exit 0
+"Done. The server recorded it. Receipt:\n\nDuplicate case\n6f148bf4\nEntries\n2a3a5e01, bb149962\nState\nDecided\nDecision\nOne event\nVersion\n2\nReceipt number\n662023e8\nAudit number\n28"
+runner exit 0
+
+Diagnostic copy of 2c59490. Inserted only these observations before the old line 161
+after the real click, without altering the old assertion, application or responses.
+row = page.locator('#workspace article.ws-row', has_text='paper-0001 / online-0007')
+expect(row).to_have_attribute('data-state', 'RESOLVED')
+o['after_refresh'] = dict(row=row.inner_text(), action_count=card.count(), commands=page.posts.count('resolve_duplicate'))
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui_b03b_browser.py
+ui_b03b_browser UE-04 PASS, UE-05 PASS, UE-06 FAIL, UE-07 PASS, UE-08 PASS exit 1
+{"row": "paper-0001 / online-0007\nState\nDecided\nDecision\nOne event\nForm\nsynthetic-goods-received-v1\nWhat they share\nLot number: LOT-A\nFirst entry\npaper-0001\nFirst: when it happened\nDec 12, 2026, 3:16 PM\nSecond entry\nonline-0007\nSecond: when it happened\nDec 12, 2026, 3:16 PM\nReason\nDemo: the phone entry repeats paper 0001\nLast change\nDec 12, 2026, 3:17 PM\n\nDone. The server recorded it. Receipt:\n\nDuplicate case\nf0e2d819\nEntries\n544ed5ca, 620cb627\nState\nDecided\nDecision\nOne event\nVersion\n2\nReceipt number\n8ad01db8\nAudit number\n28", "action_count": 0, "commands": 1}
+AssertionError: Locator expected to contain text 'Done'
+Actual value: None
+Error: element(s) not found
+Call log:
+  - Expect "to_contain_text" with timeout 5000ms
+  - waiting for locator("#workspace .ws-row").filter(has_text="online-0007").locator("details.ws-action[data-op=resolve_duplicate]").locator(".ws-result.ws-good")
+runner exit 1
+
+Corrected UE-06, full B03-B suite, no retries. After the automatic duplicates read
+the test matches the case, both occurrences, decision, reason and displayed receipt.
+It compares the receipt text again on return from Overview before counting commands.
+$ UI_SHOT_DIR="$PWD/../shots" python3 ui/reports/G-UI-01/native.py ui/tests/ui_b03b_browser.py
+ui_b03b_browser UE-04 PASS, UE-05 PASS, UE-06 PASS, UE-07 PASS, UE-08 PASS exit 0
+{"commands": 1, "native": {"status": "COMMITTED", "receipt": {"dedup_case_id": "4ccc72a7-6930-4014-bee9-33fba3c576de", "occurrence_ids": ["18d99ee6-911f-4eae-b88b-1d72787031f0", "529dbc57-0401-4f90-be82-fb7132629d75"], "state": "RESOLVED", "decision": "SAME_OCCURRENCE", "version": "2", "receipt_id": "46cf4127-0a8f-4ec3-90a2-814ab89fbdc8", "audit_seq": "28"}, "effect_refs": []}, "receipt": "Done. The server recorded it. Receipt:\n\nDuplicate case\n4ccc72a7\nEntries\n18d99ee6, 529dbc57\nState\nDecided\nDecision\nOne event\nVersion\n2\nReceipt number\n46cf4127\nAudit number\n28"}
+runner exit 0
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui_b03b_browser.py
+ui_b03b_browser UE-04 PASS, UE-05 PASS, UE-06 PASS, UE-07 PASS, UE-08 PASS exit 0
+{"commands": 1, "native": {"status": "COMMITTED", "receipt": {"dedup_case_id": "cc2955c4-6510-4178-adbc-f765511f5537", "occurrence_ids": ["7d74ae13-6584-42ee-8922-987f118efc62", "c4008c6f-bf81-4d03-a0c5-c9cd8c6585bc"], "state": "RESOLVED", "decision": "SAME_OCCURRENCE", "version": "2", "receipt_id": "16b25550-30c6-4f6c-a319-ca47ed18bdd5", "audit_seq": "28"}, "effect_refs": []}, "receipt": "Done. The server recorded it. Receipt:\n\nDuplicate case\ncc2955c4\nEntries\n7d74ae13, c4008c6f\nState\nDecided\nDecision\nOne event\nVersion\n2\nReceipt number\n16b25550\nAudit number\n28"}
+runner exit 0
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui_b03b_browser.py
+ui_b03b_browser UE-04 PASS, UE-05 PASS, UE-06 PASS, UE-07 PASS, UE-08 PASS exit 0
+{"commands": 1, "native": {"status": "COMMITTED", "receipt": {"dedup_case_id": "811ad93b-da83-4eb7-b1fb-70153f7efd36", "occurrence_ids": ["0559cc07-a7cd-4491-9d99-a30b9164763e", "4613b75e-db47-4414-a841-493c970b0489"], "state": "RESOLVED", "decision": "SAME_OCCURRENCE", "version": "2", "receipt_id": "db3eafca-399b-4305-bdd8-79ac757531e5", "audit_seq": "28"}, "effect_refs": []}, "receipt": "Done. The server recorded it. Receipt:\n\nDuplicate case\n811ad93b\nEntries\n0559cc07, 4613b75e\nState\nDecided\nDecision\nOne event\nVersion\n2\nReceipt number\ndb3eafca\nAudit number\n28"}
+runner exit 0
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui_b03b_browser.py
+ui_b03b_browser UE-04 PASS, UE-05 PASS, UE-06 PASS, UE-07 PASS, UE-08 PASS exit 0
+{"commands": 1, "native": {"status": "COMMITTED", "receipt": {"dedup_case_id": "4c2b3c5b-22fd-4b8a-b0ff-321d4e9ad7a4", "occurrence_ids": ["3cb8b24b-669e-4157-903f-45030f7de221", "4357de8b-3622-44bc-9bb4-c36862d8f8ae"], "state": "RESOLVED", "decision": "SAME_OCCURRENCE", "version": "2", "receipt_id": "a952fd63-1ebd-4e2d-b7b2-8daf598eb1dc", "audit_seq": "28"}, "effect_refs": []}, "receipt": "Done. The server recorded it. Receipt:\n\nDuplicate case\n4c2b3c5b\nEntries\n3cb8b24b, 4357de8b\nState\nDecided\nDecision\nOne event\nVersion\n2\nReceipt number\na952fd63\nAudit number\n28"}
+runner exit 0
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui_b02e_browser.py ui/tests/ui_b02f_browser.py ui/tests/ui_b02g_browser.py ui/tests/ui_b03a_browser.py ui/tests/ui_b03b_browser.py
+ui_b02e_browser UH-05 PASS, UH-06 PASS, UH-07 PASS exit 0
+ui_b02f_browser UF-05 PASS, UF-06 PASS, UF-07 PASS exit 0
+ui_b02g_browser UG-05 PASS, UG-06 PASS, UG-07 PASS exit 0
+ui_b03a_browser UD-05 PASS, UD-06 PASS, UD-07 PASS, UD-08 PASS, UD-09 PASS exit 0
+ui_b03b_browser UE-04 PASS, UE-05 PASS, UE-06 PASS, UE-07 PASS, UE-08 PASS exit 0
+{"commands": 1, "native": {"status": "COMMITTED", "receipt": {"dedup_case_id": "1d0101df-25e3-46ad-8d87-d765256eee92", "occurrence_ids": ["796a25c4-1eef-4f40-abe3-65ebe7ef7851", "fe9a21c4-f6b6-4354-bf5b-c1ad3675503c"], "state": "RESOLVED", "decision": "SAME_OCCURRENCE", "version": "2", "receipt_id": "8a0a968e-6fc9-49c2-9f6f-041c94e8607a", "audit_seq": "28"}, "effect_refs": []}, "receipt": "Done. The server recorded it. Receipt:\n\nDuplicate case\n1d0101df\nEntries\n796a25c4, fe9a21c4\nState\nDecided\nDecision\nOne event\nVersion\n2\nReceipt number\n8a0a968e\nAudit number\n28"}
+runner exit 0
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui-b03b-postgres.mjs ui/tests/ui_b02b_browser.py ui/tests/ui_b02d_browser.py ui/tests/ui_b02i_browser.py ui/tests/ui_002_browser.py ui/tests/ui_00_browser.py
+ui_b03b_postgres UE-01 PASS, UE-02 PASS, UE-03 PASS exit 0
+{"resolve": {"status": "COMMITTED", "receipt": {"dedup_case_id": "27cf1c54-b3ba-478c-8eaf-0de8d75f8608", "occurrence_ids": ["629c5601-914f-427e-9731-1fbcec4a7898", "811c6336-4f83-4672-90e7-e3fee060e1fe"], "state": "RESOLVED", "decision": "SAME_OCCURRENCE", "version": "2", "receipt_id": "d403fee5-ffcd-4cd8-a292-f7713464aebf", "audit_seq": "3"}, "effect_refs": []}, "after": {"id": "27cf1c54-b3ba-478c-8eaf-0de8d75f8608", "state": "RESOLVED", "decision": "SAME_OCCURRENCE", "reason": "Synthetic: the paper and the online entry are one delivery", "form_version_id": "e3262ec6-8b19-4a60-b7fd-e6fb5023e03c", "form_name": "synthetic-goods-in-v1", "first_occurrence_id": "629c5601-914f-427e-9731-1fbcec4a7898", "first_origin": "paper-28306323", "first_at": "2026-12-12T09:18:22.416Z", "second_occurrence_id": "811c6336-4f83-4672-90e7-e3fee060e1fe", "second_origin": "online-677df922", "second_at": "2026-12-12T09:18:22.727Z", "identity": [{"key": "lot", "kind": "KEY", "value": "LOT-1", "label_key": "synthetic.form.lot"}], "can_resolve": false, "created_at": "2026-12-12T09:18:22.747Z", "updated_at": "2026-12-12T09:18:22.926Z"}, "again": {"code": "refused_invalid", "reason": "dedup_case_not_open", "effect_refs": []}}
+ui_b02b_browser UB2-06 PASS, UB2-07 PASS, UB2-08 PASS, UB2-09 PASS, UB2-10 PASS exit 0
+ui_b02d_browser UR-04 PASS, UR-05 PASS, UR-06 PASS exit 0
+ui_b02i_browser MC04-UI001-04 PASS, MC04-UI001-03 PASS, MC04-UI001-02 PASS exit 0
+ui_002_browser MC04-UI002-04 PASS, MC04-UI002-03 PASS exit 0
+ui_00_browser U0B-01 PASS, U0B-02/03 PASS, U0B-04 PASS, U0B-05 PASS exit 0
+runner exit 0
+
+Unique native test IDs 39 total executions 59
+$ node ui/tools/coverage.mjs
+{"ops":172,"covered":172,"held":101,"gap_functions":61}
+exit 0
+$ node ui/tools/coverage.mjs --check
+{"ops":172,"covered":172,"held":101,"gap_functions":61}
+exit 0
+$ npm run typecheck
+
+> core10-foundation@0.1.0 typecheck
+> tsc --noEmit
+
+exit=0
+$ npm test
+✔ UI-C04 one idempotency key per attempt: same input keeps it, a change or a committed receipt renews it (0.282601ms)
+✔ UI-C11 B03-B: typed paper-form facts, held capture and duplicate branches, plain words for every refusal (5.522323ms)
+✔ UI-C13 MC04 UI acceptance: the coverage manifest is current and every route op has a screen, words in three languages and a test (670.344691ms)
+✔ UI-R04 a supported command forwards only validated input and the caller key; the receipt is returned as committed or replayed (2.243527ms)
+✔ UI-R07 receipts carry only primitive, JSON-safe values (no database objects pass through) (0.66518ms)
+ℹ tests 132
+ℹ suites 0
+ℹ pass 132
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11005.644844
+exit=0
+$ node tools/build.mjs ../build-ue06
+Verified build inputs emitted to /workspace/work/ue06/build-ue06
+exit=0

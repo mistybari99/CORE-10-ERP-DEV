@@ -1,5 +1,13 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## PR #64 · MC04 review of `2c59490` · UE-06 · CODEX_LOCAL · 2026-12-12
+
+Author retest PASS. [Diagnosis](DECISIONS.md) and [commands, observations and exits](G-UI-01/ue-06.log). The original assertion missed the receipt when refresh removed the action. The corrected test checks the resolved row, the native receipt and a return visit. No application changes.
+
+UE-06 passed **5/5** on fresh rootless PostgreSQL 17.12 clusters in Chromium, including the [previously failing group](G-UI-01/regression-browser2.log). Each run sent one `resolve_duplicate`, returned `COMMITTED`, and showed the same receipt after refresh and navigation. The read confirmed `RESOLVED`, `SAME_OCCURRENCE`, the supplied reason and no further action. All ten browser suites exercised here and UE-01..03 passed. Unit tests 132/132, typecheck, build and coverage check 172/172 passed.
+
+Additional reviewer-role matching in 052 remains HELD. B04 remains NOT_RUN because migration 077 is absent. Lead's Docker, provider and exact-head CI gates remain open.
+
 ## G-UI-01 · GOAL_CHECKPOINT_COMPLETE · CODEX_LOCAL · 2026-12-12
 
 UI-001 and UI-002 complete locally. Single Owner PR target **ui/workspace**. [Combined patches and review notes](../handoff/UI-002/README.md) · [decisions](DECISIONS.md) · [evidence](G-UI-01/). No push or external action. Author checks only. MC04 independent review and Lead's full Docker/provider and exact-head CI gates remain open. B04 NOT_RUN, migration 077 absent. No canonical changes.

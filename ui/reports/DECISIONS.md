@@ -15,3 +15,7 @@ FROM_MASTER — [UI-002](../design/mc04/UI-002.md), lane base `17161eae824c0273b
 MC04_CORRECTION — the route checks the exact 055 key list, selector shape and pairing and explicit calendar instant. The form uses the selected context, or the session workspace when no place is selected. It requires a server time, scoped grant and verified DEMO. UI-06 runs inside the bound read transaction. The adapter fixes CURRENT and a null occurrence and allowlists only the resolver's state, public metadata, reason keys and references. The server supplies every result. The configuration view offers no historical dispatch. BLOCKED with HELD is 055's current tracking result. UNKNOWN has words and a neutral presentation, with no invented data to force a result.
 
 [Combined handoff](../handoff/UI-002/README.md) and [test outcomes](STATUS.md). No change to B04. CODEX_LOCAL. Next is MC04 review, then a fresh release for the queued catch-up.
+
+## PR #64 · UE-06 · 2026-12-12
+
+MC04_CORRECTION — At `2c59490`, the refreshed case already showed its native receipt after the resolve action disappeared. Waiting for that refresh reproduced the [old locator failure](G-UI-01/ue-06.log). Keep the application unchanged. Identify the row by both origins in either order, since 063 orders the pair by occurrence UUID. Check the committed receipt against the refreshed case and its visible receipt number and audit number. Return to Duplicate review in the same session and require the same receipt with one command in total.
