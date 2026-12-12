@@ -501,7 +501,9 @@ class CiWorkflow(unittest.TestCase):
 
     def test_no_conditional_or_tolerated_step(self):
         # a skipped or failure-tolerant job or step would show a green check without verification
-        self.assertNotRegex(self.code, r'^\s*(-\s*)?(if|continue-on-error)\s*:', 'conditional or tolerated job/step')
+        self.assertNotRegex(self.code, r'(?m)^\s*(-\s*)?(if|continue-on-error)\s*:', 'conditional or tolerated job/step')
+        self.assertEqual(re.findall(r'(?m)^  (\S+):', self.code.split('\njobs:\n', 1)[1]), ['verify'])   # one job
+        self.assertEqual(re.findall(r'(?m)^    (\S+):', self.code.split('\njobs:\n', 1)[1]), ['runs-on', 'timeout-minutes', 'env', 'steps'])
         # the one tolerated exit status is grep's 'no line left' in the allow-list line (an empty result is the passing case)
         allow = [l for l in self.code.splitlines() if '|| true' in l]
         self.assertEqual(len(allow), 1); self.assertTrue(allow[0].startswith('          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '), allow[0][:120])

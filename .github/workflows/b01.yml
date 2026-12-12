@@ -7,8 +7,10 @@ on:
         required: true
         type: string
   # Q00 (Owner approval CORE10_OWNER_APPROVAL_CI_ON_PR_2026-12-12): also run, test-only, on pull requests whose base is the canonical
-  # branch. contents: read only; no secret, environment, deploy, hosted action or repository write; fork heads are refused below; a
-  # pull-request run never satisfies the Protected DEV release gates, which accept only an exact-head workflow_dispatch success.
+  # branch. contents: read only; no secret, environment, deploy, hosted action or repository write. The unmodified workflow fails a
+  # fork head red; fork safety itself rests on GitHub's read-only, secret-less fork runs. A pull-request run is valid only for the base
+  # it prints (a re-run reuses the same payload), and it never satisfies the Protected DEV release gates, which accept only an exact-head
+  # workflow_dispatch success.
   pull_request:
     branches: [ccr-8b686ba2-vitt45]
 permissions:
@@ -56,7 +58,7 @@ jobs:
       - name: Check out the commit under test
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Confirm independently tested candidate tree
@@ -64,10 +66,16 @@ jobs:
           TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           if test "$GITHUB_EVENT_NAME" = pull_request; then
-            git merge-base --is-ancestor "$PR_BASE_SHA" HEAD
+            parents="$(git rev-list --parents -n 1 HEAD)"
+            printf 'Merge commit and parents: %s; payload base %s\n' "$parents" "$PR_BASE_SHA"
+            [[ " ${parents#* } " == *" $TESTED_SHA "* ]]
+            test "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$TESTED_SHA^{tree}")"
+            git merge-base --is-ancestor "$PR_BASE_SHA" "$TESTED_SHA"
+            git checkout -q --detach "$TESTED_SHA"
           fi
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
           test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = 3ba4e63f5706a0fdf3cce977a269b577bb974f23
           git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
           # Release adapter only: beyond the accepted product tree, nothing may change except the CI workflow, the host-neutral
