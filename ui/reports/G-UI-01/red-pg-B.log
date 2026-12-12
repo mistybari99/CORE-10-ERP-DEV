@@ -1,0 +1,126 @@
+$ python3 ../work/native.py ui/tests/ui-002-postgres.mjs
+$ node ui/tests/ui-002-postgres.mjs /tmp/gu1-y_d4756v/s ui_002_postgres
+{
+ "ui_002_postgres": "fail",
+ "failed": [
+  "MC04-UI002-01",
+  "MC04-UI002-02",
+  "MC04-UI002-03"
+ ],
+ "tests": {
+  "MC04-UI002-01": {
+   "status": "FAIL",
+   "observed": {
+    "role": {
+     "current_user": "c10_uicfg_w_ff1c7661",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "current": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "pair": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "changed": {}
+   },
+   "failed": [
+    "actual definition at the boundary",
+    "exact 055 projection, no extra data",
+    "paired selectors, exact business grant"
+   ]
+  },
+  "MC04-UI002-02": {
+   "status": "FAIL",
+   "observed": {
+    "unverified": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "member": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "unrelated": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "wrongKind": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "history": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "badPair": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "time": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "key": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "changed": {}
+   },
+   "failed": [
+    "database marker required",
+    "unrelated denied without rows or receipt",
+    "wrongKind denied without rows or receipt",
+    "history denied without rows or receipt",
+    "badPair denied without rows or receipt",
+    "time denied without rows or receipt",
+    "key denied without rows or receipt"
+   ]
+  },
+  "MC04-UI002-03": {
+   "status": "FAIL",
+   "observed": {
+    "before": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "tracking": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "generic": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "changed": {}
+   },
+   "failed": [
+    "before native state and reason only",
+    "tracking native state and reason only",
+    "generic native state and reason only"
+   ]
+  }
+ }
+}
+
+
+exit
+1
+waiting for server to shut down.... done
+server stopped
+FAILED ['ui/tests/ui-002-postgres.mjs']
+exit 1

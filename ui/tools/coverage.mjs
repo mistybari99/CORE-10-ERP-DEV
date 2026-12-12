@@ -16,14 +16,16 @@ const bundle = JSON.parse(read('web/workspace-locales.json'));
 const langs = PROFILE_IDS.map(p => [p, createLanguage(bundle, p)]);
 const adapter = read('src/workspace-console-postgres.ts');
 const route = read('src/workspace-console-route.ts');
-const tests = [...list('ui/tests/', /\.(mjs|py)$/), 'tests/ui-workspace-client.test.mjs'];
+const tests = [...list('ui/tests/', /\.(mjs|py)$/), 'tests/ui-workspace-client.test.mjs', 'tests/ui-workspace-route.test.mjs'];
 const testText = Object.fromEntries(tests.map(f => [f, read(f)]));
-const shotsOf = Object.fromEntries(tests.map(f => [f, [...testText[f].matchAll(/shot\(\w+, f?'([^']+)'\)/g)].map(m => m[1])]));
+const shotsOf = Object.fromEntries(tests.map(f => [f, [...testText[f].matchAll(/shot\(\w+,\s*f?'([^']+)'\)/g)].map(m => m[1])]));
 
 const keyOk = k => langs.every(([, l]) => { const r = l.resolve(k, {}); return !r.missing && !r.fallback; });
 const place = op => {
   const at = [];
   for (const s of SCREENS) {
+    if (s.lookup?.op === op) at.push({screen: s.id, as: 'current settings lookup', fields: s.lookup.fields});
+    if (s.lookup && op === 'work_context') at.push({screen: s.id, as: 'current scope for lookup'});
     if (s.read === op) at.push({screen: s.id, as: 'list'});
     for (const a of s.actions ?? []) if (a.op === op) at.push({screen: s.id, as: 'action', fields: a.fields ?? []});
     for (const a of [...(s.list?.rowActions ?? []), ...(s.extraLists ?? []).flatMap(l => l.rowActions ?? [])]) if (a.op === op) at.push({screen: s.id, as: 'row action', fields: a.fields ?? []});
@@ -48,15 +50,16 @@ const apiCall = op => {   // the op's own entry in the adapter: up to the next e
 
 const ops = Object.entries(CONSOLE_OPS).map(([op, spec]) => {
   const at = place(op), fields = [...new Map(at.flatMap(p => p.fields ?? []).map(f => [f.name, f])).values()];
-  const keys = [...(spec.kind === 'command' ? ['ws.op.' + op] : []), ...fields.map(f => 'ws.field.' + f.name), ...(spec.reason ? ['ws.hold.' + spec.reason.split(':')[0]] : [])];
+  const lookup = op === 'resolve_effective_configuration';
+  const keys = [...(spec.kind === 'command' || lookup ? ['ws.op.' + op] : []), ...fields.map(f => 'ws.field.' + f.name), ...(spec.reason ? ['ws.hold.' + spec.reason.split(':')[0]] : [])];
   const named = tests.filter(f => testText[f].includes(`'${op}'`) || testText[f].includes(`=${op}]`) || testText[f].includes(`/${op}`));
   return {
     op, route: 'POST /api/v1/workspace/' + op, kind: spec.kind, outcome: spec.outcome, action: spec.action ?? null, held_reason: spec.reason ?? null,
-    authority: op === 'my_requests' ? 'current member at this root, own requests or lapsed rows with TransitionRequest' : spec.kind === 'command' ? 'the writer proves the caller\'s grant for the action at the workspace scope' : 'the UI-xx reader re-proves the caller\'s grant',
+    authority: lookup ? '055 proves ResolveEffectiveConfiguration at the selected scope' : op === 'my_requests' ? 'current member at this root, own requests or lapsed rows with TransitionRequest' : spec.kind === 'command' ? 'the writer proves the caller\'s grant for the action at the workspace scope' : 'the UI-xx reader re-proves the caller\'s grant',
     screens: at.map(({screen, as}) => ({screen, as})),
     fields: fields.map(f => ({name: f.name, type: f.type, optional: !!f.optional, sent: f.type !== 'confirm'})),
     database_function: spec.outcome === 'HELD' ? null : apiCall(op),
-    demo_gate: spec.kind === 'command' && spec.outcome !== 'HELD' ? 'api.ui_require_demo_environment (UI-06)' : null,
+    demo_gate: (spec.kind === 'command' || lookup) && spec.outcome !== 'HELD' ? 'api.ui_require_demo_environment (UI-06)' : null,
     refusals: 'classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable',
     language_keys: keys.map(k => ({message: k, all_profiles: keyOk(k)})),
     tests: named, screenshots: [...new Set(named.flatMap(f => shotsOf[f]))],

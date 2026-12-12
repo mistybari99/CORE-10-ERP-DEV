@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "11bf2c632fa8aa0e99365061c168a5cc27802568e2d0c9550a5d8b03fc769f7c",
- "inputs": 105,
+ "source_sha256": "622ec02234d7b06177e007cd16a7440b83f0c4b884872c07acbe143bbbeaea00",
+ "inputs": 108,
  "viewports": [
   320,
   360,
@@ -20,10 +20,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 171,
-  "covered": 171,
+  "ops": 172,
+  "covered": 172,
   "held": 101,
-  "gap_functions": 62
+  "gap_functions": 61
  },
  "ops": [
   {
@@ -67,7 +67,8 @@
     "ui/tests/ui_b04_browser.py",
     "ui/tests/ui_b04s1_browser.py",
     "ui/tests/ui_goal_browser.py",
-    "tests/ui-workspace-client.test.mjs"
+    "tests/ui-workspace-client.test.mjs",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-30-demo-banner",
@@ -145,7 +146,8 @@
    "tests": [
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui_b02a_browser.py",
-    "tests/ui-workspace-client.test.mjs"
+    "tests/ui-workspace-client.test.mjs",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-01-overview",
@@ -326,7 +328,8 @@
     "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b02a_browser.py",
-    "tests/ui-workspace-client.test.mjs"
+    "tests/ui-workspace-client.test.mjs",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-01-overview",
@@ -386,7 +389,8 @@
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_00_browser.py",
-    "tests/ui-workspace-client.test.mjs"
+    "tests/ui-workspace-client.test.mjs",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-30-demo-banner",
@@ -759,14 +763,82 @@
    "language_keys": [],
    "tests": [
     "ui/tests/ui-b02c-postgres.mjs",
+    "ui/tests/ui_002_browser.py",
     "ui/tests/ui_b02c_browser.py"
    ],
    "screenshots": [
+    "{lang}-effective-configuration-{width}",
     "{lang}-10-configuration",
     "EN-11-configuration-refused",
     "BN-11-configuration-receipt",
     "{lang}-12-profile",
     "EN-13-profile-preview-receipt"
+   ],
+   "covered": true
+  },
+  {
+   "op": "resolve_effective_configuration",
+   "route": "POST /api/v1/workspace/resolve_effective_configuration",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": "ResolveEffectiveConfiguration",
+   "held_reason": null,
+   "authority": "055 proves ResolveEffectiveConfiguration at the selected scope",
+   "screens": [
+    {
+     "screen": "configuration",
+     "as": "current settings lookup"
+    }
+   ],
+   "fields": [
+    {
+     "name": "setting_key",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "selectors",
+     "type": "selectors",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "as_of",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.resolve_effective_configuration",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.resolve_effective_configuration",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.setting_key",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.selectors",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.as_of",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-002-postgres.mjs",
+    "ui/tests/ui_002_browser.py",
+    "tests/ui-workspace-client.test.mjs",
+    "tests/ui-workspace-route.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-effective-configuration-{width}"
    ],
    "covered": true
   },
@@ -876,9 +948,11 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-002-postgres.mjs",
     "ui/tests/ui-b02c-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
-    "ui/tests/ui_b02c_browser.py"
+    "ui/tests/ui_b02c_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-10-configuration",
@@ -919,7 +993,8 @@
    ],
    "tests": [
     "ui/tests/ui-b02c-postgres.mjs",
-    "ui/tests/ui_b02c_browser.py"
+    "ui/tests/ui_b02c_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-10-configuration",
@@ -960,7 +1035,8 @@
    ],
    "tests": [
     "ui/tests/ui-b02c-postgres.mjs",
-    "ui/tests/ui_b02c_browser.py"
+    "ui/tests/ui_b02c_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-10-configuration",
@@ -1001,7 +1077,8 @@
    ],
    "tests": [
     "ui/tests/ui-b02c-postgres.mjs",
-    "ui/tests/ui_b02c_browser.py"
+    "ui/tests/ui_b02c_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-10-configuration",
@@ -1042,7 +1119,8 @@
    ],
    "tests": [
     "ui/tests/ui-b02c-postgres.mjs",
-    "ui/tests/ui_b02c_browser.py"
+    "ui/tests/ui_b02c_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-10-configuration",
@@ -1083,7 +1161,8 @@
    ],
    "tests": [
     "ui/tests/ui-b02c-postgres.mjs",
-    "ui/tests/ui_b02c_browser.py"
+    "ui/tests/ui_b02c_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-10-configuration",
@@ -1248,7 +1327,8 @@
    "tests": [
     "ui/tests/ui-b02c-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
-    "ui/tests/ui_b02c_browser.py"
+    "ui/tests/ui_b02c_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-10-configuration",
@@ -1289,7 +1369,8 @@
    ],
    "tests": [
     "ui/tests/ui-b02c-postgres.mjs",
-    "ui/tests/ui_b02c_browser.py"
+    "ui/tests/ui_b02c_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-10-configuration",
@@ -1404,7 +1485,8 @@
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_00_browser.py",
     "ui/tests/ui_b03a_browser.py",
-    "tests/ui-workspace-client.test.mjs"
+    "tests/ui-workspace-client.test.mjs",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-30-demo-banner",
@@ -1450,7 +1532,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -1493,7 +1576,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -1536,7 +1620,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -1579,7 +1664,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -1687,7 +1773,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui-live-server.mjs"
+    "ui/tests/ui-live-server.mjs",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -1722,7 +1809,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -1765,7 +1853,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -1808,7 +1897,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -1965,7 +2055,8 @@
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -2008,7 +2099,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -2118,7 +2210,8 @@
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b03a_browser.py",
-    "tests/ui-workspace-client.test.mjs"
+    "tests/ui-workspace-client.test.mjs",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -2161,7 +2254,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -2204,7 +2298,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -2247,7 +2342,8 @@
    ],
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
-    "ui/tests/ui_b03a_browser.py"
+    "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-14-parties",
@@ -4415,6 +4511,10 @@
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
    "screens": [
+    {
+     "screen": "configuration",
+     "as": "current scope for lookup"
+    },
     {
      "screen": "workplace",
      "as": "list"
@@ -8067,10 +8167,6 @@
   {
    "function": "api.revalidate_device",
    "migration": "054_guards.sql"
-  },
-  {
-   "function": "api.resolve_effective_configuration",
-   "migration": "055_configuration_engine.sql"
   },
   {
    "function": "api.enable_tracking",

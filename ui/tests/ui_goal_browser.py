@@ -42,7 +42,10 @@ def shot(page, name):
     settled(page)
     page.evaluate("document.querySelector('header').style.position='static'")
     page.evaluate('document.fonts.ready')
-    page.locator('#workspace').screenshot(path=Path(os.environ['UI_SHOT_DIR']) / (name+'.png'))
+    page.evaluate('scrollTo(0,0)')
+    box = page.locator('#workspace').bounding_box()
+    page.screenshot(path=Path(os.environ['UI_SHOT_DIR']) / (name+'.png'), full_page=True,
+                    clip=dict(x=0, y=int(box['y']), width=page.viewport_size['width'], height=int(box['height'])+2))
 
 
 def run(suite, cases):

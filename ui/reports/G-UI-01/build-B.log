@@ -1,0 +1,3 @@
+$ node tools/build.mjs ../work/build-B
+Verified build inputs emitted to /workspace/work/build-B
+exit 0

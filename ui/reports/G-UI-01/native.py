@@ -18,7 +18,31 @@ def restore(db):
     dest=db+'_restored'
     sql('CREATE DATABASE '+dest)
     dump=run('pg_dump','-h',sock,'-U','postgres','-d',db)
+    assert 'NOT VALID' not in dump and 'session_replication_role' not in dump and 'OWNER TO c10_definer' in dump
     sql(dump+'\n',dest)
+    # Read the existing census SQL literals, without importing or running the Docker suite.
+    import ast
+    census={n.targets[0].id:ast.literal_eval(n.value) for n in ast.walk(ast.parse((root/'tests/postgres.py').read_text()))
+            if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id in ('owner_census','sim_census')}
+    owners=sql(census['owner_census'],db)
+    assert owners and owners==sql(census['owner_census'],dest)
+    print('owner_census equal',owners)
+    if db=='b02_configuration_engine_postgres':
+        def inventory(name):
+            inv=json.loads(sql(census['sim_census'],name))
+            for role in ('c10_app_writer','c10_app_reader'):
+                for stmt in ('SELECT count(*) FROM sim.scenario','SELECT count(*) FROM sim.impact_preview',
+                             'INSERT INTO sim.scenario (id) VALUES (gen_random_uuid())','DELETE FROM sim.assumption_set','TRUNCATE sim.simulation_run'):
+                    try: sql(f'SET ROLE {role}; {stmt};',name)
+                    except RuntimeError as e: assert 'permission denied for schema sim' in str(e)
+                    else: raise AssertionError((role,stmt))
+            return inv
+        inv=inventory(db)
+        assert inv==inventory(dest)
+        assert all(inv[k]==0 for k in ('app_privileges','app_schema_usage','functions','app_column_privileges','column_acls','types'))
+        assert all(t.endswith(':rls=true:force=true') for t in inv['tables']) and all(f.endswith(':validated=true') for f in inv['fks'])
+        print('sim inventory and direct SQL denials equal',json.dumps(inv))
+        return
     checks="""SELECT n.nspname,p.proname,p.proowner::regrole,p.prosecdef,p.proconfig,p.proacl,has_function_privilege('c10_app_writer',p.oid,'execute'),has_function_privilege('c10_app_reader',p.oid,'execute')
        FROM pg_proc p join pg_namespace n on n.oid=p.pronamespace WHERE n.nspname='api' AND p.proname in ('ui_my_requests','ui_review_queue','resolve_effective_configuration','ui_require_demo_environment') ORDER BY 2;
        SELECT c.oid::regclass,c.relrowsecurity,c.relforcerowsecurity,c.relowner::regrole,c.relacl FROM pg_class c WHERE c.oid IN ('pol.action_request'::regclass,'pol.request_transition'::regclass,'pol.review_decision'::regclass,'ops.command_receipt'::regclass) ORDER BY 1::text,c.relname;

@@ -1,0 +1,714 @@
+$ python3 ../work/native.py tests/b02-configuration-engine-postgres.mjs ui/tests/ui-002-postgres.mjs ui/tests/ui-b02c-postgres.mjs ui/tests/ui-b02i-postgres.mjs
+$ node tests/b02-configuration-engine-postgres.mjs local /tmp/gu1-jr5tto4x/s b02_configuration_engine_postgres
+{"configuration_engine_postgres":{"setup":{"hierarchy":10,"marker":true,"normal":"NORMAL","unavailable":"UNAVAILABLE"},"counts":{"total":77,"P":{"pass":53,"fail":0},"H":{"pass":11,"fail":0},"N":{"not_run":13}},"failed":[],"tests":{"R01":{"class":"P","status":"PASS","observed":{"functions":6,"definer_owned_pinned":6,"app_writer_executable":6,"app_reader_executable":0,"public_execute":0,"definer_outside_api":3}},"R02":{"class":"P","status":"PASS","observed":{"helpers":["api._resolve_attribute_schema:INVOKER:-:-","api._resolve_tracking_dimension:INVOKER:-:-","pol.valid_attribute_definition:INVOKER:-:-"],"app_call":"42501:permission denied for function _resolve_tracking_dimension","app_table_privileges":0,"forced_rls":9,"tables":9}},"R03":{"class":"P","status":"PASS","observed":{"definer_table_writes":"pol.attribute_schema:INSERT","definer_select":9}},"H1-01":{"class":"P","status":"PASS","observed":{"calls":{"define":"55000:HELD: provider-signed subject binding is not configured","resolve":"55000:HELD: provider-signed subject binding is not configured","enable_tracking":"55000:HELD: provider-signed subject binding is not configured","create_impact_preview":"55000:HELD: provider-signed subject binding is not configured","publish":"55000:HELD: provider-signed subject binding is not configured","reset":"55000:HELD: provider-signed subject binding is not configured"},"changed":{}}},"H1-02":{"class":"P","status":"PASS","observed":{"unbound":{"define":"42501:subject is not verified in this transaction","resolve":"42501:subject is not verified in this transaction","enable_tracking":"42501:subject is not verified in this transaction","create_impact_preview":"42501:subject is not verified in this transaction","publish":"42501:subject is not verified in this transaction","reset":"42501:subject is not verified in this transaction"},"other_subject":{"define":"42501:subject is not verified in this transaction","resolve":"42501:subject is not verified in this transaction","enable_tracking":"42501:subject is not verified in this transaction","create_impact_preview":"42501:subject is not verified in this transaction","publish":"42501:subject is not verified in this transaction","reset":"42501:subject is not verified in this transaction"},"changed":{}}},"O01":{"class":"P","status":"PASS","observed":{"mode":"UNAVAILABLE","committed_before":"OK","define":{"bad_shape_no_grant":"23514:attribute_request_invalid","owner_hold_no_grant":"55000:HELD: ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED: DefineAttribute value_type REFERENCE; re-entry B03 S3b (item, variant, barcode, catalog, retirement)","valid_no_grant":"42501:authority held","valid_granted":"55000:HELD: resource admission: DefineAttribute is MANDATORY work and the resource mode of this deployment holds it","replay_committed_key":"55000:HELD: resource admission: DefineAttribute is MANDATORY work and the resource mode of this deployment holds it"},"resolve":{"bad_shape_no_grant":"23514:configuration_request_invalid","valid_no_grant":"42501:authority held","valid_granted":"55000:HELD: resource admission: ResolveEffectiveConfiguration is MANDATORY work and the resource mode of this deployment holds it"}}},"A01":{"class":"H","status":"PASS","observed":{"cases":{"trk.v04_business":{"out":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","changed":{},"receipts":0,"reuse":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","reuse_changed":{}},"trk.v05_business":{"out":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","changed":{},"receipts":0,"reuse":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","reuse_changed":{}},"trk.v04_site":{"out":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","changed":{},"receipts":0,"reuse":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","reuse_changed":{}},"trk.v05_site":{"out":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","changed":{},"receipts":0,"reuse":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","reuse_changed":{}},"nob.v04_business":{"out":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","changed":{},"receipts":0,"reuse":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","reuse_changed":{}},"nob.v05_business":{"out":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","changed":{},"receipts":0,"reuse":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","reuse_changed":{}},"nob.v04_site":{"out":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","changed":{},"receipts":0,"reuse":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","reuse_changed":{}},"nob.v05_site":{"out":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","changed":{},"receipts":0,"reuse":"55000:HELD: PREVIEW_CHAIN_HELD: EnableTracking commit; re-entry before B04 admission (B04 stock lot and expiry stand on it): TR-01..TR-08 of mc04_rulings_2026_12_08","reuse_changed":{}}}}},"A02":{"class":"P","status":"PASS","observed":{"cases":{"extra_property":"23514:tracking_request_invalid","missing_field":"23514:tracking_request_invalid","mode_outside_enum":"23514:tracking_request_invalid","bad_dimension":"23514:tracking_request_invalid","negative_expected_version":"23514:tracking_request_invalid","long_dimension":"23514:tracking_request_invalid","bad_effective_from":"23514:tracking_request_invalid","request_not_object":"23514:tracking_request_invalid"}}},"A03":{"class":"P","status":"PASS","observed":{"cases":{"scope_with_target":"23514:tracking_request_invalid","item_without_item_id":"23514:tracking_request_invalid","item_class_with_item_id":"23514:tracking_request_invalid","item_with_class_ref":"23514:tracking_request_invalid","unknown_kind":"23514:tracking_request_invalid"}}},"A04":{"class":"N","status":"NOT_RUN","not_run_reentry":"TR-01 (dimension list / floor class lookup)"},"A05":{"class":"P","status":"PASS","observed":{"root_only":{"out":"42501:authority held","changed":{}},"sibling":{"out":"42501:authority held","changed":{}}}},"A06":{"class":"N","status":"NOT_RUN","not_run_reentry":"TR-06 (EnableTracking authority at an ancestor or sibling scope)"},"A07":{"class":"N","status":"NOT_RUN","not_run_reentry":"TR-01 (policy_version_id foreign / not in force / wrong kind, S10)"},"A08":{"class":"N","status":"NOT_RUN","not_run_reentry":"TR-06 (EnableTracking scope kind TENANT, ENTITY, LOCATION)"},"A09":{"class":"P","status":"PASS","observed":{"rows":{"a09.text.tenant":{"version":1,"value_type":"TEXT","params":"attribute_key,entity_kind,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true},"a09.decimal.tenant":{"version":1,"value_type":"DECIMAL","params":"attribute_key,entity_kind,precision,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true},"a09.integer.tenant":{"version":1,"value_type":"INTEGER","params":"attribute_key,entity_kind,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true},"a09.boolean.tenant":{"version":1,"value_type":"BOOLEAN","params":"attribute_key,entity_kind,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true},"a09.date.tenant":{"version":1,"value_type":"DATE","params":"attribute_key,entity_kind,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true},"a09.enum.tenant":{"version":1,"value_type":"ENUM","params":"allowed_values,attribute_key,entity_kind,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true},"a09.text.business":{"version":1,"value_type":"TEXT","params":"attribute_key,entity_kind,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true},"a09.decimal.business":{"version":1,"value_type":"DECIMAL","params":"attribute_key,entity_kind,precision,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true},"a09.integer.business":{"version":1,"value_type":"INTEGER","params":"attribute_key,entity_kind,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true},"a09.boolean.business":{"version":1,"value_type":"BOOLEAN","params":"attribute_key,entity_kind,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true},"a09.date.business":{"version":1,"value_type":"DATE","params":"attribute_key,entity_kind,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true},"a09.enum.business":{"version":1,"value_type":"ENUM","params":"allowed_values,attribute_key,entity_kind,scope_id,sensitivity,value_type","hash_ok":true,"restore_stable":true}},"precision_hash":{"h1":"6a8bfac72f36d738bbabc88117f9120b227d89d8c68f8fb9a87f3a63c5fe8168","h2":"c5e9a7c8c3d2a72e028c059164e9b54add118d142fa9ea1fdbc66f0901a461bc","p1":2,"p2":3}}},"A10":{"class":"P","status":"PASS","observed":{"p0":"OK","p13":"OK","v4000":"OK","space":"OK","n1000":"OK"}},"A11":{"class":"P","status":"PASS","observed":{"empty_value":"23514:attribute_request_invalid","v4001":"23514:attribute_request_invalid","duplicates":"23514:attribute_request_invalid","n1001":"23514:attribute_request_invalid","precision_negative":"23514:attribute_request_invalid","null_value":"23514:attribute_request_invalid"}},"A12":{"class":"P","status":"PASS","observed":{"precision_on_text":"23514:attribute_type_incoherent","precision_on_integer":"23514:attribute_type_incoherent","enum_without_values":"23514:attribute_type_incoherent","enum_with_empty_array":"23514:attribute_type_incoherent","values_on_text":"23514:attribute_type_incoherent"}},"A13":{"class":"P","status":"PASS","observed":{"entity":{"out":"23514:attribute_scope_kind_not_allowed","changed":{}},"site":{"out":"23514:attribute_scope_kind_not_allowed","changed":{}},"location":{"out":"23514:attribute_scope_kind_not_allowed","changed":{}}}},"A14":{"class":"P","status":"PASS","observed":{"app":{"pol.attribute_schema":["42501:permission denied for schema pol","42501:permission denied for schema pol","42501:permission denied for schema pol","42501:permission denied for schema pol"],"pol.tracking_version":["42501:permission denied for schema pol","42501:permission denied for schema pol","42501:permission denied for schema pol","42501:permission denied for schema pol"],"pol.configuration_assignment_event":["42501:permission denied for schema pol","42501:permission denied for schema pol","42501:permission denied for schema pol","42501:permission denied for schema pol"],"sim.impact_preview":["42501:permission denied for schema sim","42501:permission denied for schema sim","42501:permission denied for schema sim","42501:permission denied for schema sim"],"sim.simulation_run":["42501:permission denied for schema sim","42501:permission denied for schema sim","42501:permission denied for schema sim","42501:permission denied for schema sim"],"sim.scenario":["42501:permission denied for schema sim","42501:permission denied for schema sim","42501:permission denied for schema sim","42501:permission denied for schema sim"],"sim.assumption_set":["42501:permission denied for schema sim","42501:permission denied for schema sim","42501:permission denied for schema sim","42501:permission denied for schema sim"],"ops.configuration_source_member":["42501:permission denied for schema ops","42501:permission denied for schema ops","42501:permission denied for schema ops","42501:permission denied for schema ops"],"ops.configuration_consumption_receipt":["42501:permission denied for schema ops","42501:permission denied for schema ops","42501:permission denied for schema ops","42501:permission denied for schema ops"]},"owner":{"pol.attribute_schema":["55000:HELD: an attribute schema is produced only by api.define_attribute","23514:attribute_schema identity is immutable","23514:attribute_schema identity is immutable","0A000:cannot truncate a table referenced in a foreign key constraint"],"pol.tracking_version":["55000:HELD: pol.tracking_version has no producer in 055 (slice G); its writer opens only with its own re-entry","23514:tracking_version identity is immutable","23514:tracking_version identity is immutable","0A000:cannot truncate a table referenced in a foreign key constraint"],"pol.configuration_assignment_event":["55000:HELD: pol.configuration_assignment_event has no producer in 055 (slice G); its writer opens only with its own re-entry","23514:configuration_assignment_event identity is immutable","23514:configuration_assignment_event identity is immutable","23514:configuration_assignment_event identity is immutable"],"sim.impact_preview":["55000:HELD: sim.impact_preview has no producer in 055 (slice G); its writer opens only with its own re-entry","23514:impact_preview identity is immutable","23514:impact_preview identity is immutable","0A000:cannot truncate a table referenced in a foreign key constraint"],"sim.simulation_run":["55000:HELD: sim.simulation_run has no producer in 055 (slice G); its writer opens only with its own re-entry","23514:simulation_run identity is immutable","23514:simulation_run identity is immutable","0A000:cannot truncate a table referenced in a foreign key constraint"],"sim.scenario":["55000:HELD: sim.scenario has no producer in 055 (slice G); its writer opens only with its own re-entry","23514:scenario identity is immutable","23514:scenario identity is immutable","0A000:cannot truncate a table referenced in a foreign key constraint"],"sim.assumption_set":["55000:HELD: sim.assumption_set has no producer in 055 (slice G); its writer opens only with its own re-entry","23514:assumption_set identity is immutable","23514:assumption_set identity is immutable","0A000:cannot truncate a table referenced in a foreign key constraint"],"ops.configuration_source_member":["55000:HELD: ops.configuration_source_member has no producer in 055 (slice G); its writer opens only with its own re-entry","23514:configuration_source_member identity is immutable","23514:configuration_source_member identity is immutable","0A000:cannot truncate a table referenced in a foreign key constraint"],"ops.configuration_consumption_receipt":["55000:HELD: ops.configuration_consumption_receipt has no producer in 055 (slice G); its writer opens only with its own re-entry","23514:configuration_consumption_receipt identity is immutable","23514:configuration_consumption_receipt identity is immutable","0A000:cannot truncate a table referenced in a foreign key constraint"]},"trigger":{"pol.attribute_schema":[{"name":"preserve_configuration_history","tgtype":58}],"pol.tracking_version":[{"name":"preserve_configuration_history","tgtype":58}],"pol.configuration_assignment_event":[{"name":"preserve_configuration_history","tgtype":58}],"sim.impact_preview":[{"name":"preserve_configuration_history","tgtype":58}],"sim.simulation_run":[{"name":"preserve_configuration_history","tgtype":58}],"sim.scenario":[{"name":"preserve_configuration_history","tgtype":58}],"sim.assumption_set":[{"name":"preserve_configuration_history","tgtype":58}],"ops.configuration_source_member":[{"name":"preserve_configuration_history","tgtype":58}],"ops.configuration_consumption_receipt":[{"name":"preserve_configuration_history","tgtype":58}]},"cascade":{"pol.attribute_schema":"23514:attribute_schema identity is immutable","pol.tracking_version":"23514:tracking_version identity is immutable","pol.configuration_assignment_event":"23514:configuration_assignment_event identity is immutable","sim.impact_preview":"23514:impact_preview identity is immutable","sim.simulation_run":"23514:simulation_run identity is immutable","sim.scenario":"23514:scenario identity is immutable","sim.assumption_set":"23514:assumption_set identity is immutable","ops.configuration_source_member":"23514:configuration_source_member identity is immutable","ops.configuration_consumption_receipt":"23514:configuration_consumption_receipt identity is immutable"}}},"A15":{"class":"P","status":"PASS","observed":{"valid_member":"OK","zero_sources":"23514:new row for relation \"configuration_source_member\" violates check constraint \"source_member_exactly_one_source\"","two_sources":"23514:new row for relation \"configuration_source_member\" violates check constraint \"source_member_exactly_one_source\"","non_admitted_existing_target":"23514:new row for relation \"configuration_source_member\" violates check constraint \"source_member_kind_matches\"","forward":{"inv_stock_lot_id":"23514:new row for relation \"configuration_source_member\" violates check constraint \"source_member_exactly_one_source\"","agr_agreement_version_id":"23514:new row for relation \"configuration_source_member\" violates check constraint \"source_member_agr_agreement_version_id_held\"","tre_restricted_fund_id":"23514:new row for relation \"configuration_source_member\" violates check constraint \"source_member_exactly_one_source\"","hr_shift_id":"23514:new row for relation \"configuration_source_member\" violates check constraint \"source_member_exactly_one_source\"","com_order_line_id":"23514:new row for relation \"configuration_source_member\" violates check constraint \"source_member_com_order_line_id_held\""},"forward_columns_present":5,"forward_checks":74,"forward_fks":25,"attestation":"23514:new row for relation \"configuration_consumption_receipt\" violates check constraint \"consumption_attestation_forward_held\"","receipt_valid":"OK"}},"A16":{"class":"P","status":"PASS","observed":{"out":"42501:authority held","changed":{}}},"A17":{"class":"P","status":"PASS","observed":{"bad_key":"23514:attribute_request_invalid","long_key":"23514:attribute_request_invalid","bad_entity_kind":"23514:attribute_request_invalid","bad_sensitivity":"23514:attribute_request_invalid","value_type_outside_enum":"23514:attribute_request_invalid","missing_key":"23514:attribute_request_invalid","missing_value_type":"23514:attribute_request_invalid","missing_sensitivity":"23514:attribute_request_invalid","missing_scope":"23514:attribute_request_invalid","missing_from":"23514:attribute_request_invalid","bad_idempotency_key":"23514:attribute_request_invalid","negative_expected_version":"23514:attribute_request_invalid","bad_units_pattern":"23514:attribute_request_invalid","infinite_from":"23514:attribute_request_invalid","extra_argument":"42883:function api.define_attribute(unknown, uuid, uuid, unknown, unknown, unknown, unknown, text[], text, integer, text, timestamp with time zone, bigint, unknown, unknown) does not exist","time_not_live":"23514:effective_time_not_live"}},"B01":{"class":"P","status":"PASS","observed":{"v1":1,"missing":{"out":"23514:expected_version_required","changed":{}},"stale":{"out":"40001:stale_expected_version","changed":{}},"v2":2,"first_with_stale":"40001:stale_expected_version","first_with_zero":1}},"B02":{"class":"P","status":"PASS","observed":{"v1":1,"equal":{"out":"23505:attribute_version_effective_from_conflict","changed":{}},"earlier":{"out":"23514:attribute_version_effective_from_not_later","changed":{}},"not_live":{"out":"23514:effective_time_not_live","changed":{}}}},"B03":{"class":"P","status":"PASS","observed":{"outcomes":["40001:stale_expected_version","OK"],"rows":1}},"B04":{"class":"P","status":"PASS","observed":{"other_type":{"out":"23514:attribute_type_conflict","changed":{}}}},"B05":{"class":"P","status":"PASS","observed":{"tenant_then_business":"23514:attribute_type_conflict","business_then_tenant":"23514:attribute_type_conflict","two_businesses":"23514:attribute_type_conflict","same_type_other_scope":"OK"}},"B06":{"class":"P","status":"PASS","observed":{"waited":true,"second":"23514:attribute_type_conflict","first":"OK","rows":1}},"C01":{"class":"P","status":"PASS","observed":{"exists":"42501:authority held","absent":"42501:authority held","detail_exists":"NO_CURRENT_GRANT","detail_absent":"NO_CURRENT_GRANT","non_member":"42501:authority held","detail_non_member":"NOT_A_MEMBER"}},"C02":{"class":"H","status":"PASS","observed":{"normal":{"attribute_granted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"attribute_ungranted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"tracking_granted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"tracking_ungranted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"unsupported_granted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"unsupported_ungranted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"shape_first":"23514:configuration_request_invalid"},"unavailable":{"attribute_granted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"attribute_ungranted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"tracking_granted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"tracking_ungranted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"unsupported_granted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"unsupported_ungranted":{"out":"55000:HELD: RESOLVE_HISTORICAL_VIEW_HELD: ResolveEffectiveConfiguration AUTHORIZED_HISTORICAL view; re-entry: separate authority per source; opens with its own action key in a later approved delta","changed":{}},"shape_first":"23514:configuration_request_invalid"}}},"C03":{"class":"P","status":"PASS","observed":{"other_tenant_scope":{"out":"42501:authority held","changed":{}},"unknown_tenant":"42501:authority held","other_tenant_envelope":"42501:authority held"}},"C04":{"class":"P","status":"PASS","observed":{"under_b":0,"under_a":32,"no_context":0}},"D01":{"class":"P","status":"PASS","observed":{"first":{"replayed":false,"version":1},"replay":{"replayed":true,"same_row":true,"same_receipt":true,"same_audit":true,"same_hash":true},"empty_array":{"stored_null":true,"param_absent":true,"replay_without":true,"same_row":true}}},"D02":{"class":"P","status":"PASS","observed":{"changed_payload":{"out":"23505:idempotency_key_reused_with_different_payload","changed":{}},"changed_scope":"23505:idempotency_key_reused_with_different_payload"}},"D03":{"class":"P","status":"PASS","observed":{"other_actor":{"out":"23505:idempotency_key_reused_by_another_actor","changed":{}}}},"D04":{"class":"P","status":"PASS","observed":{"grant":"COMMITTED","before":"OK","revoke":"OK","after":{"out":"42501:authority held","changed":{}}}},"D05":{"class":"P","status":"PASS","observed":{"first":{"out":"55000:HELD: ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED: DefineAttribute value_type REFERENCE; re-entry B03 S3b (item, variant, barcode, catalog, retirement)","changed":{}},"again":{"out":"55000:HELD: ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED: DefineAttribute value_type REFERENCE; re-entry B03 S3b (item, variant, barcode, catalog, retirement)","changed":{}},"receipts":0,"admitted":{"version":1,"replayed":false}}},"D06":{"class":"N","status":"NOT_RUN","not_run_reentry":"TR-04 (EnableTracking preview binding through G03 TrackingCoverageOutcome reuse)"},"D07":{"class":"P","status":"PASS","observed":{"replay":{"replayed":true,"same_row":true,"same_receipt":true,"same_audit":true,"same_hash":true,"version":1},"retry":"OK","rows":1,"receipts":1,"new_backdated":"23514:effective_time_not_live"}},"E01":{"class":"H","status":"PASS","observed":{"out":"55000:HELD: PREVIEW_CHAIN_HELD: CreateImpactPreview; re-entry when the formula_version_ref producer is released (07E40R SIM_MODEL HELD_MODEL_FAMILY_SCHEMA_AND_EVIDENCE_PAIR_REVIEW) and the read-only preview chain is reviewed","changed":{},"receipts":0,"reuse":"55000:HELD: PREVIEW_CHAIN_HELD: CreateImpactPreview; re-entry when the formula_version_ref producer is released (07E40R SIM_MODEL HELD_MODEL_FAMILY_SCHEMA_AND_EVIDENCE_PAIR_REVIEW) and the read-only preview chain is reviewed","shape":{"not_object":"23514:impact_preview_request_invalid","bad_key":"23514:impact_preview_request_invalid","no_tenant":"23514:impact_preview_request_invalid"}}},"E02":{"class":"P","status":"PASS","observed":{"changed":{"iam.scope_decision":1,"ops.occurrence":1,"aud.audit_record":1,"ops.command_receipt":1,"pol.attribute_schema":1},"receipt":{"state":"RECORDED","committed_at":null,"effect_refs":[],"contract_version":"CR-B02-055/attribute/v1","projection_keys":["attribute_schema_id","definition_hash","version"]}}},"E03":{"class":"P","status":"PASS","observed":{"results":["ACTIVE","BLOCKED","UNSUPPORTED"],"changed":{}}},"E04":{"class":"P","status":"PASS","observed":{"tracking":"23514:generic_assignment_not_allowed","attribute":"23514:generic_assignment_not_allowed"}},"F01":{"class":"N","status":"NOT_RUN","not_run_reentry":"TR-06 (tracking SITE > BUSINESS precedence)"},"F02":{"class":"N","status":"NOT_RUN","not_run_reentry":"TR-01 (optional dimension with no row: NO_CURRENT_EFFECT NO_SOURCE_ROW_AT_AS_OF)"},"F03":{"class":"P","status":"PASS","observed":{"business":{"state":"BLOCKED","reason_keys":["HELD","TRACKING_MANDATORY_SOURCE_ABSENT"],"setting_key":"tracking.dimension","policy_epoch":2,"definition_version":"0.5-g055-ap03-tracking-selector"},"site":{"state":"BLOCKED","reason_keys":["HELD","TRACKING_MANDATORY_SOURCE_ABSENT"],"setting_key":"tracking.dimension","policy_epoch":0,"definition_version":"0.5-g055-ap03-tracking-selector"},"epochs":{"business":2,"site":0}}},"F04":{"class":"N","status":"NOT_RUN","not_run_reentry":"TR-01 (MANDATORY dimension with mode OPTIONAL or UNTRACKED)"},"F05":{"class":"N","status":"NOT_RUN","not_run_reentry":"TR-01/TR-05 (floor re-applied on read; result expression)"},"F06":{"class":"P","status":"PASS","observed":{"before":{"state":"NO_CURRENT_EFFECT","reason_keys":["NO_SOURCE_ROW_AT_AS_OF"],"setting_key":"attribute.schema","policy_epoch":0,"definition_version":"0.5-g055-fnd24-attribute-schema"},"between":{"state":"ACTIVE","reason_keys":[],"setting_key":"attribute.schema","valid_until":"2026-12-12T08:20:59.000000Z","policy_epoch":0,"origin_scope_ref":"05399435-ae23-439e-b84c-69efe11886c4","definition_version":"0.5-g055-fnd24-attribute-schema","effective_value_ref":"c69924ba-fc70-42e1-b75c-7213e4cc5d6a"},"after":{"state":"ACTIVE","reason_keys":[],"setting_key":"attribute.schema","policy_epoch":0,"origin_scope_ref":"05399435-ae23-439e-b84c-69efe11886c4","definition_version":"0.5-g055-fnd24-attribute-schema","effective_value_ref":"5a35522b-eda6-4a09-b540-6315b35dd385"}}},"F07":{"class":"P","status":"PASS","observed":{"in_business":{"state":"ACTIVE","reason_keys":[],"setting_key":"attribute.schema","policy_epoch":0,"origin_scope_ref":"3ec6a3c2-b60d-4f2b-b96e-2ad88254975e","definition_version":"0.5-g055-fnd24-attribute-schema","effective_value_ref":"77f61728-b036-444d-8d5b-bb66b48f7440"},"other_business":{"state":"INHERITED","reason_keys":[],"setting_key":"attribute.schema","policy_epoch":0,"origin_scope_ref":"52d1301d-aaf3-43b0-ae51-f52337490831","definition_version":"0.5-g055-fnd24-attribute-schema","effective_value_ref":"a477c0d0-0e06-4557-820e-5c53b52dbe14"},"at_tenant":{"state":"ACTIVE","reason_keys":[],"setting_key":"attribute.schema","policy_epoch":0,"origin_scope_ref":"52d1301d-aaf3-43b0-ae51-f52337490831","definition_version":"0.5-g055-fnd24-attribute-schema","effective_value_ref":"a477c0d0-0e06-4557-820e-5c53b52dbe14"}}},"F08":{"class":"P","status":"PASS","observed":{"tracking":{"other_kind":"23514:configuration_selector_unsupported","zero":"23514:configuration_selector_unsupported","two":"23514:configuration_selector_unsupported"},"attribute":{"entity_kind_alone":"23514:configuration_selector_unsupported","different_refs":"23514:configuration_selector_unsupported","other_kind":"23514:configuration_selector_unsupported","zero":"23514:configuration_selector_unsupported","three":"23514:configuration_selector_unsupported"},"pair_same_ref":"ACTIVE","unknown":"23503:configuration_selector_unknown","other_tenant":"23503:configuration_selector_unknown"}},"F09":{"class":"P","status":"PASS","observed":{"tracking":{"tenant":"23514:configuration_scope_kind_not_allowed","entity":"23514:configuration_scope_kind_not_allowed","location":"23514:configuration_scope_kind_not_allowed"},"attribute":{"entity":"23514:configuration_scope_kind_not_allowed","site":"23514:configuration_scope_kind_not_allowed","location":"23514:configuration_scope_kind_not_allowed"}}},"F10":{"class":"P","status":"PASS","observed":{"count":57,"bad":[],"outside":"23514:configuration_request_invalid"}},"F11":{"class":"P","status":"PASS","observed":{"e0":0,"before":{"attr":{"state":"NO_CURRENT_EFFECT","reason_keys":["NO_SOURCE_ROW_AT_AS_OF"],"setting_key":"attribute.schema","policy_epoch":0,"definition_version":"0.5-g055-fnd24-attribute-schema"},"trk":{"state":"BLOCKED","reason_keys":["HELD","TRACKING_MANDATORY_SOURCE_ABSENT"],"setting_key":"tracking.dimension","policy_epoch":0,"definition_version":"0.5-g055-ap03-tracking-selector"}},"e1":1,"after":{"attr":{"state":"NO_CURRENT_EFFECT","reason_keys":["NO_SOURCE_ROW_AT_AS_OF"],"setting_key":"attribute.schema","policy_epoch":1,"definition_version":"0.5-g055-fnd24-attribute-schema"},"trk":{"state":"BLOCKED","reason_keys":["HELD","TRACKING_MANDATORY_SOURCE_ABSENT"],"setting_key":"tracking.dimension","policy_epoch":1,"definition_version":"0.5-g055-ap03-tracking-selector"}},"root_epoch":1,"after_ancestor":{"attr":{"state":"NO_CURRENT_EFFECT","reason_keys":["NO_SOURCE_ROW_AT_AS_OF"],"setting_key":"attribute.schema","policy_epoch":1,"definition_version":"0.5-g055-fnd24-attribute-schema"},"trk":{"state":"BLOCKED","reason_keys":["HELD","TRACKING_MANDATORY_SOURCE_ABSENT"],"setting_key":"tracking.dimension","policy_epoch":1,"definition_version":"0.5-g055-ap03-tracking-selector"}}}},"G01":{"class":"H","status":"PASS","observed":{"out":"55000:HELD: ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED: DefineAttribute value_type REFERENCE; re-entry B03 S3b (item, variant, barcode, catalog, retirement)","changed":{},"receipts":0,"again":"55000:HELD: ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED: DefineAttribute value_type REFERENCE; re-entry B03 S3b (item, variant, barcode, catalog, retirement)","reuse":{"version":1,"replayed":false}}},"G02":{"class":"H","status":"PASS","observed":{"out":"55000:HELD: ATTRIBUTE_RULE_HANDLER_NOT_CERTIFIED: DefineAttribute rule_handler; re-entry B03 S3a: C/301 -> C/299 -> POL review -> C/278 (family producer conditional on B03 material decision E-2)","changed":{},"receipts":0,"again":"55000:HELD: ATTRIBUTE_RULE_HANDLER_NOT_CERTIFIED: DefineAttribute rule_handler; re-entry B03 S3a: C/301 -> C/299 -> POL review -> C/278 (family producer conditional on B03 material decision E-2)","reuse":{"version":1,"replayed":false}}},"G03":{"class":"H","status":"PASS","observed":{"out":"55000:HELD: ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED: DefineAttribute units; re-entry B03 S3a: T248 mdm.unit","changed":{},"receipts":0,"again":"55000:HELD: ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED: DefineAttribute units; re-entry B03 S3a: T248 mdm.unit","reuse":{"version":1,"replayed":false}}},"G04":{"class":"H","status":"PASS","observed":{"out":"55000:HELD: ATTRIBUTE_SUBJECT_REGISTRY_NOT_FOUND: DefineAttribute entity_kind other than mdm.party / mdm.item_variant; re-entry B03 S3b","changed":{},"receipts":0,"again":"55000:HELD: ATTRIBUTE_SUBJECT_REGISTRY_NOT_FOUND: DefineAttribute entity_kind other than mdm.party / mdm.item_variant; re-entry B03 S3b","reuse":{"version":1,"replayed":false}}},"G05":{"class":"P","status":"PASS","observed":{"all_four":"55000:HELD: ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED: DefineAttribute value_type REFERENCE; re-entry B03 S3b (item, variant, barcode, catalog, retirement)","reference_and_structural":"23514:attribute_request_invalid","rule_units_subject":"55000:HELD: ATTRIBUTE_RULE_HANDLER_NOT_CERTIFIED: DefineAttribute rule_handler; re-entry B03 S3a: C/301 -> C/299 -> POL review -> C/278 (family producer conditional on B03 material decision E-2)","units_subject":"55000:HELD: ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED: DefineAttribute units; re-entry B03 S3a: T248 mdm.unit","hold_before_coherence":"55000:HELD: ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED: DefineAttribute value_type REFERENCE; re-entry B03 S3b (item, variant, barcode, catalog, retirement)"}},"G06":{"class":"P","status":"PASS","observed":{"mode":"UNAVAILABLE","held":{"out":"55000:HELD: resource admission: DefineAttribute is MANDATORY work and the resource mode of this deployment holds it","changed":{}},"receipts":0,"normal":"NORMAL","after_normal":"v1:false"}},"G07":{"class":"H","status":"PASS","observed":{"cases":{"trk.valid":{"out":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta","changed":{},"receipts":0,"reuse":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta"},"trk.unknown":{"out":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta","changed":{},"receipts":0,"reuse":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta"},"trk.foreign":{"out":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta","changed":{},"receipts":0,"reuse":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta"},"nob.valid":{"out":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta","changed":{},"receipts":0,"reuse":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta"},"nob.unknown":{"out":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta","changed":{},"receipts":0,"reuse":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta"},"nob.foreign":{"out":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta","changed":{},"receipts":0,"reuse":"55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta"}}}},"G08":{"class":"H","status":"PASS","observed":{"cases":{"trk":{"out":"55000:HELD: TRACKING_SELECTOR_ITEM_CLASS_PARENT_NOT_ADMITTED: EnableTracking selector ITEM_CLASS; re-entry with an admitted typed CATEGORY/KNOWLEDGE parent and a reviewed typed_binding delta","changed":{},"receipts":0,"reuse":"55000:HELD: TRACKING_SELECTOR_ITEM_CLASS_PARENT_NOT_ADMITTED: EnableTracking selector ITEM_CLASS; re-entry with an admitted typed CATEGORY/KNOWLEDGE parent and a reviewed typed_binding delta"},"nob":{"out":"55000:HELD: TRACKING_SELECTOR_ITEM_CLASS_PARENT_NOT_ADMITTED: EnableTracking selector ITEM_CLASS; re-entry with an admitted typed CATEGORY/KNOWLEDGE parent and a reviewed typed_binding delta","changed":{},"receipts":0,"reuse":"55000:HELD: TRACKING_SELECTOR_ITEM_CLASS_PARENT_NOT_ADMITTED: EnableTracking selector ITEM_CLASS; re-entry with an admitted typed CATEGORY/KNOWLEDGE parent and a reviewed typed_binding delta"}}}},"G09":{"class":"P","status":"PASS","observed":{"attribute":{"valid":"OK","reference":"23514:new row for relation \"attribute_schema\" violates check constraint \"attribute_reference_held\"","units":"23514:new row for relation \"attribute_schema\" violates check constraint \"attribute_units_held\"","rule_handler":"23514:new row for relation \"attribute_schema\" violates check constraint \"attribute_rule_handler_held\"","other_entity_kind":"23514:new row for relation \"attribute_schema\" violates check constraint \"attribute_subject_kind_held\"","definition_mismatch":"23514:new row for relation \"attribute_schema\" violates check constraint \"attribute_schema_definition_matches\""},"tracking":{"scope":"OK","item":"23514:new row for relation \"tracking_version\" violates check constraint \"tracking_selector_target_held\""},"constraint_names":"attribute_reference_held,attribute_rule_handler_held,attribute_subject_kind_held,attribute_units_held,tracking_selector_target_held"}},"G10":{"class":"H","status":"PASS","observed":{"unarmed_marker":null,"without_live_marker":{"set":{"out":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain","changed":{},"receipts":0,"reuse":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain"},"fixture_source_member":{"out":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain","changed":{},"receipts":0,"reuse":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain"},"stale_review":{"out":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain","changed":{},"receipts":0,"reuse":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain"},"shape":{"outside_59":"23514:configuration_assignment_request_invalid","missing_preview":"23514:configuration_assignment_request_invalid"}},"armed_marker":true,"with_live_marker":{"set":{"out":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain","changed":{},"receipts":0,"reuse":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain"},"fixture_source_member":{"out":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain","changed":{},"receipts":0,"reuse":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain"},"stale_review":{"out":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain","changed":{},"receipts":0,"reuse":"55000:HELD: PUBLISH_SET_SOURCE_MEMBER_HELD: PublishConfigurationAssignment; re-entry after Build GO with explicit version approval (04_TYPED_SOURCE_MEMBER_REGISTRY typed_XOR; 07E29R/08 entry 18) and the read-only preview chain"},"shape":{"outside_59":"23514:configuration_assignment_request_invalid","missing_preview":"23514:configuration_assignment_request_invalid"}}}},"G11":{"class":"H","status":"PASS","observed":{"cases":{"nonexistent":{"out":"55000:HELD: PREVIEW_CHAIN_HELD: ResetConfigurationAssignment; re-entry after PublishConfigurationAssignment and the read-only preview chain","changed":{},"receipts":0,"reuse":"55000:HELD: PREVIEW_CHAIN_HELD: ResetConfigurationAssignment; re-entry after PublishConfigurationAssignment and the read-only preview chain"},"random":{"out":"55000:HELD: PREVIEW_CHAIN_HELD: ResetConfigurationAssignment; re-entry after PublishConfigurationAssignment and the read-only preview chain","changed":{},"receipts":0,"reuse":"55000:HELD: PREVIEW_CHAIN_HELD: ResetConfigurationAssignment; re-entry after PublishConfigurationAssignment and the read-only preview chain"}},"shape":"23514:configuration_reset_request_invalid"}},"H01":{"class":"P","status":"PASS","observed":{"keys":["definition_version,effective_value_ref,origin_scope_ref,policy_epoch,reason_keys,setting_key,state","definition_version,effective_value_ref,origin_scope_ref,policy_epoch,reason_keys,setting_key,state","definition_version,policy_epoch,reason_keys,setting_key,state","definition_version,policy_epoch,reason_keys,setting_key,state","definition_version,policy_epoch,reason_keys,setting_key,state"]}},"H02":{"class":"N","status":"NOT_RUN","not_run_reentry":"re-entry of PublishConfigurationAssignment (generic-family precedence)"},"H03":{"class":"N","status":"NOT_RUN","not_run_reentry":"re-entry of PublishConfigurationAssignment (T/476 non-overlap through the writer)"},"H04":{"class":"P","status":"PASS","observed":{"states":{"active":"ACTIVE","inherited":"INHERITED","none":"NO_CURRENT_EFFECT","blocked":"BLOCKED","unsupported":"UNSUPPORTED"},"default_in_source":false}},"H05":{"class":"P","status":"PASS","observed":{"rolled_back":"rollback","changed":{},"history_deletable":"23514:attribute_schema identity is immutable"}},"H06":{"class":"P","status":"PASS","observed":{"audit":1,"audit_records_equal_rows":true,"chain":{"ok":true,"length":51}}},"H07":{"class":"N","status":"NOT_RUN","not_run_reentry":"TR-04 (Q-C no-effect comparison needs a preview)"},"H08":{"class":"N","status":"NOT_RUN","not_run_reentry":"first UI surface, K-6 (b02.config.* keys in BN, ENG_BNG, EN)"},"H09":{"class":"P","status":"PASS","observed":{"define_order":[4239,4358,4479],"resolve_order":[3879,4010],"no_admission":{"enable_tracking":true,"create_impact_preview":true,"publish_configuration_assignment":true,"reset_configuration_assignment":true},"k3_foreign_refs":[]}},"K01":{"class":"P","status":"PASS","observed":{"rows":["DefineAttribute:NONMONETARY:define_attribute:055:SUPPORTED:false","EnableTracking:NONMONETARY:enable_tracking:055:SUPPORTED:false","ResolveEffectiveConfiguration:NONMONETARY:resolve_effective_configuration:055:SUPPORTED:false"],"absent":0,"check":{"DefineAttribute":"NONMONETARY","ResolveEffectiveConfiguration":"NONMONETARY","EnableTracking":"NONMONETARY"},"total":39}},"K02":{"class":"P","status":"PASS","observed":{"rows":["DefineAttribute:MANDATORY:define_attribute:055","ResolveEffectiveConfiguration:MANDATORY:resolve_effective_configuration:055"],"unregistered_admitting_writers":[],"missing_handlers":[]}}}}}
+
+configuration_engine_postgres: 77 tests: P 53 pass / 0 fail; H 11 pass / 0 fail; N 13 not run
+
+exit
+0
+owner_census equal 8a4491b5934754d68cb2ec516ab81b01
+sim inventory and direct SQL denials equal {"schema_owner": "postgres", "schema_acl": "c10_definer:USAGE", "tables": ["assumption_set:postgres:rls=true:force=true", "impact_preview:postgres:rls=true:force=true", "scenario:postgres:rls=true:force=true", "simulation_run:postgres:rls=true:force=true"], "table_acl": ["assumption_set:c10_definer:SELECT", "impact_preview:c10_definer:SELECT", "scenario:c10_definer:SELECT", "simulation_run:c10_definer:SELECT"], "policies": ["assumption_set:c10_definer_select:PERMISSIVE:{c10_definer}:SELECT", "impact_preview:c10_definer_select:PERMISSIVE:{c10_definer}:SELECT", "scenario:c10_definer_select:PERMISSIVE:{c10_definer}:SELECT", "simulation_run:c10_definer_select:PERMISSIVE:{c10_definer}:SELECT"], "functions": 0, "sequences": 0, "app_privileges": 0, "app_schema_usage": 0, "app_column_privileges": 0, "column_acls": 0, "triggers": ["assumption_set:guard_configuration_producer", "assumption_set:preserve_configuration_history", "impact_preview:guard_configuration_producer", "impact_preview:preserve_configuration_history", "scenario:guard_configuration_producer", "scenario:preserve_configuration_history", "simulation_run:guard_configuration_producer", "simulation_run:preserve_configuration_history"], "types": 0, "indexes": ["assumption_set_formula", "assumption_set_pkey", "assumption_set_tenant_id_id_key", "assumption_set_tenant_id_scenario_id_revision_key", "impact_preview_evidence", "impact_preview_pkey", "impact_preview_run", "impact_preview_tenant_id_id_key", "impact_preview_tenant_id_scope_id_run_id_target_action_key__key", "scenario_owner", "scenario_pkey", "scenario_tenant_id_id_key", "scenario_tenant_id_scope_id_scenario_key_key", "simulation_run_assumption", "simulation_run_pkey", "simulation_run_tenant_id_id_key", "simulation_run_tenant_id_scenario_id_input_hash_key"], "fks": ["ops.configuration_source_member->sim.assumption_set:configuration_source_member_tenant_id_sim_assumption_set_i_fkey:validated=true", "pol.configuration_assignment_event->sim.impact_preview:configuration_assignment_event_tenant_id_preview_id_fkey:validated=true", "pol.tracking_version->sim.impact_preview:tracking_version_tenant_id_preview_id_fkey:validated=true", "sim.assumption_set->pol.registered_definition:assumption_set_tenant_id_formula_version_ref_fkey:validated=true", "sim.assumption_set->sas.tenant:assumption_set_tenant_id_fkey:validated=true", "sim.assumption_set->sim.scenario:assumption_set_tenant_id_scenario_id_fkey:validated=true", "sim.impact_preview->iam.scope_registry:impact_preview_tenant_id_scope_id_fkey:validated=true", "sim.impact_preview->ops.evidence_artifact:impact_preview_tenant_id_preview_evidence_id_fkey:validated=true", "sim.impact_preview->sas.tenant:impact_preview_tenant_id_fkey:validated=true", "sim.impact_preview->sim.simulation_run:impact_preview_tenant_id_run_id_fkey:validated=true", "sim.scenario->iam.principal:scenario_owner_principal_id_fkey:validated=true", "sim.scenario->iam.scope_registry:scenario_tenant_id_scope_id_fkey:validated=true", "sim.scenario->sas.tenant:scenario_tenant_id_fkey:validated=true", "sim.simulation_run->sas.tenant:simulation_run_tenant_id_fkey:validated=true", "sim.simulation_run->sim.assumption_set:simulation_run_tenant_id_assumption_set_id_fkey:validated=true", "sim.simulation_run->sim.scenario:simulation_run_tenant_id_scenario_id_fkey:validated=true"], "rows": 0}
+$ node ui/tests/ui-002-postgres.mjs /tmp/gu1-jr5tto4x/s ui_002_postgres
+{
+ "ui_002_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI002-01": {
+   "status": "PASS",
+   "observed": {
+    "role": {
+     "current_user": "c10_uicfg_w_662686e1",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "current": {
+     "rows": [
+      {
+       "state": "ACTIVE",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [],
+       "effective_value_ref": "9f706222-373d-402a-9277-0fc3e49f5156",
+       "origin_scope_ref": "2711b83a-17ab-4d15-bebc-9e6a44796b84"
+      }
+     ]
+    },
+    "pair": {
+     "rows": [
+      {
+       "state": "INHERITED",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [],
+       "effective_value_ref": "9f706222-373d-402a-9277-0fc3e49f5156",
+       "origin_scope_ref": "2711b83a-17ab-4d15-bebc-9e6a44796b84"
+      }
+     ]
+    },
+    "changed": {}
+   }
+  },
+  "MC04-UI002-02": {
+   "status": "PASS",
+   "observed": {
+    "unverified": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "member": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "unrelated": {
+     "code": "refused_invalid",
+     "reason": "configuration_selector_unknown",
+     "effect_refs": []
+    },
+    "wrongKind": {
+     "code": "refused_invalid",
+     "reason": "configuration_scope_kind_not_allowed",
+     "effect_refs": []
+    },
+    "history": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "badPair": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "time": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "key": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "MC04-UI002-03": {
+   "status": "PASS",
+   "observed": {
+    "before": {
+     "rows": [
+      {
+       "state": "NO_CURRENT_EFFECT",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "NO_SOURCE_ROW_AT_AS_OF"
+       ]
+      }
+     ]
+    },
+    "tracking": {
+     "rows": [
+      {
+       "state": "BLOCKED",
+       "setting_key": "tracking.dimension",
+       "definition_version": "0.5-g055-ap03-tracking-selector",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "HELD",
+        "TRACKING_MANDATORY_SOURCE_ABSENT"
+       ]
+      }
+     ]
+    },
+    "generic": {
+     "rows": [
+      {
+       "state": "UNSUPPORTED",
+       "setting_key": "sales.price",
+       "definition_version": "0.26r-held-control",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "SETTING_FAMILY_NOT_BUILT_IN_G"
+       ]
+      }
+     ]
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+
+
+exit
+0
+owner_census equal 62a1ad50339a9826648e0e9e89847efe
+pg_dump and restore equal (function ACL, definer, RLS, validated FKs, rows)
+api|resolve_effective_configuration|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_my_requests|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_require_demo_environment|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_review_queue|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+pol.action_request|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=arw/postgres}
+ops.command_receipt|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.request_transition|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.review_decision|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.action_request|action_request_requested_by_fkey|t
+pol.action_request|action_request_tenant_id_fkey|t
+pol.action_request|action_request_tenant_id_occurrence_id_fkey|t
+pol.action_request|action_request_tenant_id_scope_id_fkey|t
+ops.command_receipt|command_receipt_actor_id_fkey|t
+ops.command_receipt|command_receipt_request_fk|t
+ops.command_receipt|command_receipt_tenant_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_occurrence_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_scope_id_fkey|t
+pol.review_decision|decision_genesis_route_fk|t
+pol.review_decision|decision_genesis_stage_fk|t
+pol.request_transition|request_transition_actor_id_fkey|t
+pol.request_transition|request_transition_tenant_id_authority_decision_id_fkey|t
+pol.request_transition|request_transition_tenant_id_fkey|t
+pol.request_transition|request_transition_tenant_id_receipt_id_fkey|t
+pol.request_transition|request_transition_tenant_id_request_id_fkey|t
+pol.request_transition|request_transition_tenant_id_scope_id_fkey|t
+pol.review_decision|review_decision_reviewer_id_fkey|t
+pol.review_decision|review_decision_tenant_id_fkey|t
+pol.review_decision|review_decision_tenant_id_policy_version_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_request_payload_diges_fkey|t
+pol.review_decision|review_decision_tenant_id_review_authority_decision_id_fkey|t
+pol.review_decision|review_decision_tenant_id_stage_assignment_id_request_id_p_fkey|t
+0
+0
+4
+$ node ui/tests/ui-b02c-postgres.mjs /tmp/gu1-jr5tto4x/s ui_b02c_postgres
+{
+ "ui_b02c_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UC-01": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "rows": [],
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UC-02": {
+   "status": "PASS",
+   "observed": {
+    "define": {
+     "status": "COMMITTED",
+     "receipt": {
+      "attribute_schema_id": "31a002e1-522b-4f41-be7b-9aa085eb4ea1",
+      "version": "1",
+      "definition_hash": "03f2db5d86e032742e6be268a65a5da28a07744e03eabe14dd6b85208ffdf12d",
+      "command_receipt_id": "69cb0ef3-f02a-4384-9665-6df6b1a64fea",
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "replayChanged": {
+     "iam.scope_decision": 1
+    },
+    "list": [
+     {
+      "id": "31a002e1-522b-4f41-be7b-9aa085eb4ea1",
+      "scope_id": "7cee3a59-d728-460e-ae83-78b52589453f",
+      "entity_kind": "mdm.party",
+      "attribute_key": "customer_grade",
+      "value_type": "ENUM",
+      "sensitivity": "internal",
+      "allowed_values": [
+       "A",
+       "B",
+       "C"
+      ],
+      "precision": null,
+      "effective_from": "2026-12-12T07:21:12.119Z",
+      "version": "1",
+      "created_at": "2026-12-12T07:21:11.645Z",
+      "effective_state": "ACTIVE",
+      "in_effect": true,
+      "valid_until": null
+     }
+    ],
+    "noVersion": {
+     "code": "refused_invalid",
+     "reason": "expected_version_required",
+     "effect_refs": []
+    },
+    "incoherent": {
+     "code": "refused_invalid",
+     "reason": "attribute_type_incoherent",
+     "effect_refs": []
+    },
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "refusedChanged": {},
+    "v2": {
+     "status": "COMMITTED",
+     "receipt": {
+      "attribute_schema_id": "bbaa2412-a57b-4d84-9ebc-b51c9d6cd06b",
+      "version": "2",
+      "definition_hash": "ad393399212b64a154ea39322850e884d6b9bfb12f7208726f148040d3a49f34",
+      "command_receipt_id": "46b302e8-6b2b-4dc6-9a74-a5e54cc009a9",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "define_attribute_reference": {
+     "code": "held",
+     "reason": "ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED",
+     "effect_refs": []
+    },
+    "define_attribute_units": {
+     "code": "held",
+     "reason": "ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "enable_tracking": {
+     "code": "held",
+     "reason": "PREVIEW_CHAIN_HELD",
+     "effect_refs": []
+    },
+    "publish_configuration_assignment": {
+     "code": "held",
+     "reason": "PUBLISH_SET_SOURCE_MEMBER_HELD",
+     "effect_refs": []
+    },
+    "reset_configuration_assignment": {
+     "code": "held",
+     "reason": "PREVIEW_CHAIN_HELD",
+     "effect_refs": []
+    }
+   }
+  },
+  "UC-03": {
+   "status": "PASS",
+   "observed": {
+    "kinds": [
+     "BUSINESS",
+     "PACK",
+     "PROFILE"
+    ],
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UC-04": {
+   "status": "PASS",
+   "observed": {
+    "fit": {
+     "status": "COMMITTED",
+     "receipt": {
+      "activation_plan_id": "fadd2fac-7a18-47e9-8ccb-640fdee88d40",
+      "result": "COMPATIBLE",
+      "reasons": []
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "misfit": {
+     "status": "COMMITTED",
+     "receipt": {
+      "activation_plan_id": "d6777280-71eb-4a95-8cbe-04bca835caf6",
+      "result": "REJECTED",
+      "reasons": [
+       "business_not_active_with_this_profile",
+       "pack_proof_not_pass:synthetic-pos-pack",
+       "pack_incompatible:synthetic-pos-pack",
+       "capability_not_registered:cap.alpha",
+       "method_version_unresolved:cap.alpha",
+       "capability_not_registered:cap.beta",
+       "method_version_unresolved:cap.beta"
+      ]
+     },
+     "effect_refs": []
+    },
+    "preview": {
+     "status": "COMMITTED",
+     "receipt": {
+      "activation_plan_id": "fadd2fac-7a18-47e9-8ccb-640fdee88d40",
+      "preview_hash": "cb0b7e887e4be4cccd3d410a7a25be019ac91d865707d13e5ec4d5a7ee32f41a",
+      "eligible_actions": [],
+      "not_eligible_actions": [],
+      "open_obligations": 0,
+      "reactivation_mode": null,
+      "active_plan_id": null,
+      "capabilities_added": [],
+      "capabilities_removed": []
+     },
+     "effect_refs": []
+    },
+    "previewMisfit": {
+     "code": "refused_invalid",
+     "reason": "activation_plan_not_previewable",
+     "effect_refs": []
+    },
+    "plans": [
+     {
+      "kind": "PLAN",
+      "id": "d6777280-71eb-4a95-8cbe-04bca835caf6",
+      "label": null,
+      "version": "1",
+      "state": "REJECTED",
+      "business_id": "33b698ad-9d59-41b2-97f2-f15a81646408",
+      "profile_version_id": "876e4b2a-2cc8-46ea-9d59-346b84b39dfa",
+      "created_at": "2026-12-12T07:21:12.756Z",
+      "effective_from": null,
+      "effective_to": null,
+      "result": "REJECTED",
+      "reasons": [
+       "business_not_active_with_this_profile",
+       "pack_proof_not_pass:synthetic-pos-pack",
+       "pack_incompatible:synthetic-pos-pack",
+       "capability_not_registered:cap.alpha",
+       "method_version_unresolved:cap.alpha",
+       "capability_not_registered:cap.beta",
+       "method_version_unresolved:cap.beta"
+      ],
+      "previewed": false
+     },
+     {
+      "kind": "PLAN",
+      "id": "fadd2fac-7a18-47e9-8ccb-640fdee88d40",
+      "label": null,
+      "version": "2",
+      "state": "PREVIEWED",
+      "business_id": "33b698ad-9d59-41b2-97f2-f15a81646408",
+      "profile_version_id": "5f3efb13-ca5a-477a-917f-bae3d441a706",
+      "created_at": "2026-12-12T07:21:12.709Z",
+      "effective_from": null,
+      "effective_to": null,
+      "result": "COMPATIBLE",
+      "reasons": [],
+      "previewed": true
+     }
+    ],
+    "activate": {
+     "code": "held",
+     "reason": "PROFILE_ACTIVATION_PROOF_HELD",
+     "effect_refs": []
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ node ui/tests/ui-b02i-postgres.mjs /tmp/gu1-jr5tto4x/s ui_b02i_postgres
+{
+ "ui_b02i_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UQ-01": {
+   "status": "PASS",
+   "observed": {
+    "noDemo": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "status": 200,
+    "row": {
+     "kind": "MINE",
+     "id": "2d0acc42-3a7d-46f6-86fc-924562b7bdb9",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:21:18.352Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-12T07:21:18.359Z"
+    },
+    "viewer": {
+     "rows": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UQ-02": {
+   "status": "PASS",
+   "observed": {
+    "noGrant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "withdraw": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "2d0acc42-3a7d-46f6-86fc-924562b7bdb9",
+      "transition": "WITHDRAW",
+      "state": "WITHDRAWN",
+      "version": "2",
+      "transition_id": "2613e9f5-08af-48f3-8130-778060aec0aa",
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "after": {
+     "kind": "MINE",
+     "id": "2d0acc42-3a7d-46f6-86fc-924562b7bdb9",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "WITHDRAWN",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:21:18.352Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-12T07:21:18.359Z"
+    },
+    "twice": {
+     "code": "refused_invalid",
+     "reason": "request_transition_not_allowed",
+     "effect_refs": []
+    },
+    "stale": {
+     "code": "retry",
+     "reason": "stale_expected_version",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UQ-03": {
+   "status": "PASS",
+   "observed": {
+    "early": {
+     "code": "refused_invalid",
+     "reason": "request_not_expired",
+     "effect_refs": []
+    },
+    "lapsed": {
+     "kind": "LAPSED",
+     "id": "5b4f0dc4-c3b4-4467-b9ba-a522bf1f0141",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-12T07:21:22.770Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-12T07:21:18.776Z"
+    },
+    "expire": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "5b4f0dc4-c3b4-4467-b9ba-a522bf1f0141",
+      "transition": "EXPIRE",
+      "state": "EXPIRED",
+      "version": "2",
+      "transition_id": "01a9c0b8-c7df-4a31-b174-cdd9b3ae0e57",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "own": {
+     "kind": "MINE",
+     "id": "5b4f0dc4-c3b4-4467-b9ba-a522bf1f0141",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "EXPIRED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-12T07:21:22.770Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-12T07:21:18.776Z"
+    }
+   }
+  },
+  "UQ-04": {
+   "status": "PASS",
+   "observed": {
+    "ack": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "3cb8397d-42bd-45a7-be9e-5df44fd98656",
+      "decision": "ACKNOWLEDGE",
+      "request_status": "SUBMITTED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "row": {
+     "kind": "MINE",
+     "id": "58814dce-0dc7-489f-825f-2963eb93f3a4",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:21:18.405Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-12T07:21:18.411Z"
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "ret": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "b531a43f-cfe1-4491-bfc0-ac779453c3dd",
+      "decision": "RETURN",
+      "request_status": "RETURNED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "back": {
+     "kind": "MINE",
+     "id": "58814dce-0dc7-489f-825f-2963eb93f3a4",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "RETURNED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:21:18.405Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": "Synthetic: add the supplier quote",
+     "reason": null,
+     "created_at": "2026-12-12T07:21:18.411Z"
+    },
+    "heldReturn": {
+     "code": "held",
+     "reason": "REVIEWER_RETURNS_REQUEST",
+     "effect_refs": []
+    },
+    "heldAdopt": {
+     "code": "held",
+     "reason": "ADOPTED_BY_ITS_OWN_STEP",
+     "effect_refs": []
+    }
+   }
+  },
+  "UQ-05": {
+   "status": "PASS",
+   "observed": {
+    "statuses": [
+     "COMMITTED",
+     "REPLAYED"
+    ]
+   }
+  }
+ }
+}
+
+
+exit
+0
+owner_census equal 62a1ad50339a9826648e0e9e89847efe
+pg_dump and restore equal (function ACL, definer, RLS, validated FKs, rows)
+api|resolve_effective_configuration|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_my_requests|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_require_demo_environment|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_review_queue|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+pol.action_request|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=arw/postgres}
+ops.command_receipt|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.request_transition|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.review_decision|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.action_request|action_request_requested_by_fkey|t
+pol.action_request|action_request_tenant_id_fkey|t
+pol.action_request|action_request_tenant_id_occurrence_id_fkey|t
+pol.action_request|action_request_tenant_id_scope_id_fkey|t
+ops.command_receipt|command_receipt_actor_id_fkey|t
+ops.command_receipt|command_receipt_request_fk|t
+ops.command_receipt|command_receipt_tenant_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_occurrence_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_scope_id_fkey|t
+pol.review_decision|decision_genesis_route_fk|t
+pol.review_decision|decision_genesis_stage_fk|t
+pol.request_transition|request_transition_actor_id_fkey|t
+pol.request_transition|request_transition_tenant_id_authority_decision_id_fkey|t
+pol.request_transition|request_transition_tenant_id_fkey|t
+pol.request_transition|request_transition_tenant_id_receipt_id_fkey|t
+pol.request_transition|request_transition_tenant_id_request_id_fkey|t
+pol.request_transition|request_transition_tenant_id_scope_id_fkey|t
+pol.review_decision|review_decision_reviewer_id_fkey|t
+pol.review_decision|review_decision_tenant_id_fkey|t
+pol.review_decision|review_decision_tenant_id_policy_version_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_request_payload_diges_fkey|t
+pol.review_decision|review_decision_tenant_id_review_authority_decision_id_fkey|t
+pol.review_decision|review_decision_tenant_id_stage_assignment_id_request_id_p_fkey|t
+3
+6
+14
+waiting for server to shut down...... done
+server stopped
+FAILED []
+exit 0

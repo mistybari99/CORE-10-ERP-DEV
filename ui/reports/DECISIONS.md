@@ -7,3 +7,11 @@ FROM_MASTER — started from ui/workspace `17161eae824c0273b01d528bd07642b549f3d
 MC04_CORRECTION — current root and server window govern visible rows. Require an affirmative authority fact, current DEMO and confirmation before offering destructive actions. UI-14 exposes the typed reason only to its requester. Keep one receipt per action and row after refresh. UI-08 excludes expired and out-of-sequence reviews. 052 remains authoritative. Additional reviewer-role narrowing is HELD for the backend owner because 052 explicitly discloses the keys without enforcing them. No fabricated rule in the client. No shared writes at integration except via the [handoff](../handoff/B02-I/README.md).
 
 CODEX_LOCAL — see [STATUS](STATUS.md) for the suite results and retest. Next released step is UI-002 only. Docker/provider integration and exact-head CI remain Lead gates.
+
+## G-UI-01 · UI-002 · 2026-12-12
+
+FROM_MASTER — [UI-002](../design/mc04/UI-002.md), lane base `17161eae824c0273b01d528bd07642b549f3d08a`, local prerequisite `f8979efb0eb083f292dad881848f8cc22b800f31`. UI-03 already lists scoped attribute versions, UI-12 returns the selected work context, UI-01 returns scoped facts, and the public resolver in migration 055 already accepts the exact read. No additional migration, grant, private helper, writer or idempotency contract is needed.
+
+MC04_CORRECTION — the route checks the exact 055 key list, selector shape and pairing and explicit calendar instant. The form uses the selected context, or the session workspace when no place is selected. It requires a server time, scoped grant and verified DEMO. UI-06 runs inside the bound read transaction. The adapter fixes CURRENT and a null occurrence and allowlists only the resolver's state, public metadata, reason keys and references. The server supplies every result. The configuration view offers no historical dispatch. BLOCKED with HELD is 055's current tracking result. UNKNOWN has words and a neutral presentation, with no invented data to force a result.
+
+[Combined handoff](../handoff/UI-002/README.md) and [test outcomes](STATUS.md). No change to B04. CODEX_LOCAL. Next is MC04 review, then a fresh release for the queued catch-up.

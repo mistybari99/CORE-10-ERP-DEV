@@ -8,12 +8,25 @@
 import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
-type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|readonly string[];
+type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|'selectors'|'as_of'|readonly string[];
 export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly fields:Readonly<Record<string,Rule>>}
 const R=(fields:Record<string,Rule>={},action?:string):OpSpec=>({kind:'read',outcome:'SUPPORTED',fields,...(action?{action}:{})});
 const C=(action:string,fields:Record<string,Rule>):OpSpec=>({kind:'command',outcome:'SUPPORTED',action,fields});
 // A HELD command is listed so the screen can show it (disabled, with the plain reason); its key is the writer's own hold key.
 const H=(action:string,reason:string):OpSpec=>({kind:'command',outcome:'HELD',action,reason,fields:{}});
+
+// 055 CURRENT resolver allowlist. MC04-UI002-05 checks the complete list against the migration.
+const CONFIGURATION_KEYS = Object.freeze([
+  'accounting.chart','accounting.consolidation','accounting.fx','accounting.tax','agreement.marketing_contribution',
+  'agreement.rebate','agreement.royalty','agriculture.method','ai.cost','approval.threshold','asset.warranty_terms','assets.maintenance',
+  'attribute.schema','audit.evidence','authority.action_grant','business.timezone','cash.custody_policy','commerce.remedy','customer.consent',
+  'customer.subscription_terms','entity.currency','entity.jurisdiction','finance.period_control','hr.competency_policy','hr.exit_clearance',
+  'hr.recruitment_policy','inventory.count_tolerance','inventory.eligibility','inventory.fefo','inventory.replenishment','inventory.valuation',
+  'item.uom_conversion','locale.display','offline.form','production.recipe','profile.capabilities','project.boq','project.retention',
+  'provider.connection','quality.inspection_method','recovery.retention','report.metric','sales.channel','sales.credit','sales.discount',
+  'sales.menu','sales.price','simulation.assumptions','supplier.qualification','support.sla','tender.methods','tracking.dimension',
+  'treasury.budget','workforce.calendar','workforce.compensation','workforce.leave','workforce.overtime','workforce.shift','workspace.presentation'
+]);
 
 // The outcome of every command follows the merged matrices: governance/B03.json#package_gate.exit.outcome_matrix (B03) and the B02 writers
 // with their iam.grantable_action registry state (B02). Changing an outcome here never admits anything: the api.* writer decides again.
@@ -37,6 +50,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   resource:R(),
   // ---- B02 configuration settings (055) and profile activation preview (043/053) (slice B02-C; reads UI-03)
   configuration:R(),
+  resolve_effective_configuration:R({setting_key:CONFIGURATION_KEYS,selectors:'selectors',as_of:'as_of'},'ResolveEffectiveConfiguration'),
   define_attribute:C('DefineAttribute',{entity_kind:['mdm.party','mdm.item_variant'],attribute_key:'key',value_type:['TEXT','DECIMAL','INTEGER','BOOLEAN','DATE','ENUM'],
     sensitivity:'key',allowed_values:'text[]?',precision:'int?',effective_from:'instant',expected_version:'int?'}),
   define_attribute_reference:H('DefineAttribute','ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED'),
@@ -272,6 +286,18 @@ const value=(v:unknown)=>{
     default:return false; // REFERENCE and unknown kinds: the writer holds REFERENCE; the console does not offer it
   }
 };
+function validSelectors(v:unknown):v is {kind:string;record_ref:string}[]{
+  if(!Array.isArray(v)||v.length>30)return false;
+  const seen=new Set<string>();
+  for(const x of v){
+    if(!plain(x)||Object.keys(x).length!==2||!Object.hasOwn(x,'kind')||!Object.hasOwn(x,'record_ref')||
+      typeof x.kind!=='string'||!KEY.test(x.kind)||!isUuid(x.record_ref))return false;
+    const pair=x.kind+' '+x.record_ref.toLowerCase();
+    if(seen.has(pair))return false;
+    seen.add(pair);
+  }
+  return true;
+}
 function check(rule:Rule,v:unknown):boolean{
   if(Array.isArray(rule))return typeof v==='string'&&rule.includes(v);
   const optional=typeof rule==='string'&&rule.endsWith('?');
@@ -283,6 +309,9 @@ function check(rule:Rule,v:unknown):boolean{
     case 'text':return text(v);
     // a calendar day that exists (2027-02-30 does not): the request writer takes any payload, so the shape is checked here
     case 'date':return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+    case 'selectors':return validSelectors(v);
+    case 'as_of':return typeof v==='string'&&INSTANT.test(v)&&check('date',v.slice(0,10))&&!v.startsWith('0000-')&&
+      Number(v.slice(11,13))<24&&Number.isFinite(Date.parse(v))&&(!/[+-]\d\d:\d\d$/.test(v)||Number(v.slice(-5,-3))<=15);
     case 'instant':return typeof v==='string'&&INSTANT.test(v)&&!Number.isNaN(Date.parse(v));
     case 'decimal':return typeof v==='string'&&DECIMAL.test(v);
     case 'int':return Number.isSafeInteger(v)&&(v as number)>=0;
@@ -297,7 +326,14 @@ function check(rule:Rule,v:unknown):boolean{
 function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
   if(!plain(input))return false;
   if(!Object.keys(input).every(k=>Object.hasOwn(spec.fields,k)))return false;
-  return Object.entries(spec.fields).every(([k,rule])=>check(rule,input[k]));
+  if(!Object.entries(spec.fields).every(([k,rule])=>check(rule,input[k])))return false;
+  if(spec===CONSOLE_OPS.resolve_effective_configuration){
+    const sel=input.selectors as {kind:string;record_ref:string}[];
+    if(input.setting_key==='tracking.dimension')return sel.length===1&&sel[0].kind==='dimension';
+    if(input.setting_key==='attribute.schema')return sel.length===1?sel[0].kind==='attribute_key':
+      sel.length===2&&sel.map(x=>x.kind).sort().join()==='attribute_key,entity_kind'&&sel[0].record_ref.toLowerCase()===sel[1].record_ref.toLowerCase();
+  }
+  return true;
 }
 // JSON-safe receipt: primitives, ISO instants and arrays of them only; `replayed` becomes the response status.
 function receiptOf(r:Record<string,unknown>):Record<string,unknown>{
@@ -340,7 +376,7 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     if(!plain(b)||!isUuid(b.tenant_id)||!isUuid(b.scope_id))return invalid;
     if(op==='catalog'){
       if(Object.keys(b).length!==2)return invalid;
-      return {status:200,body:{ops:Object.fromEntries(Object.entries(CONSOLE_OPS).map(([k,s])=>[k,{kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null}]))}};
+      return {status:200,body:{configuration_settings:CONFIGURATION_KEYS,ops:Object.fromEntries(Object.entries(CONSOLE_OPS).map(([k,s])=>[k,{kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null}]))}};
     }
     const spec=CONSOLE_OPS[op];
     const allowed=spec.kind==='command'?['tenant_id','scope_id','input','idempotency_key']:['tenant_id','scope_id','input'];

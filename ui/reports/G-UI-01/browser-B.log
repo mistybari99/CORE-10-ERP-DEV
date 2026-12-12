@@ -1,0 +1,43 @@
+$ env UI_SHOT_DIR=ui/shots/UI-002 python3 ../work/native.py ui/tests/ui_002_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_002_browser.py /tmp/gu1-z88ws3rz/s ui_002_browser
+{
+ "ui_002_browser": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI002-04": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": "ACTIVE, fits, targets >=44",
+    "BN-360": "ACTIVE, fits, targets >=44",
+    "BN-390": "ACTIVE, fits, targets >=44",
+    "BN-411": "ACTIVE, fits, targets >=44",
+    "BN-1280": "ACTIVE, fits, targets >=44",
+    "ENG_BNG-320": "ACTIVE, fits, targets >=44",
+    "ENG_BNG-360": "ACTIVE, fits, targets >=44",
+    "ENG_BNG-390": "ACTIVE, fits, targets >=44",
+    "ENG_BNG-411": "ACTIVE, fits, targets >=44",
+    "ENG_BNG-1280": "ACTIVE, fits, targets >=44",
+    "EN-320": "ACTIVE, fits, targets >=44",
+    "EN-360": "ACTIVE, fits, targets >=44",
+    "EN-390": "ACTIVE, fits, targets >=44",
+    "EN-411": "ACTIVE, fits, targets >=44",
+    "EN-1280": "ACTIVE, fits, targets >=44"
+   }
+  },
+  "MC04-UI002-03": {
+   "status": "PASS",
+   "observed": {
+    "tracking": "Blocked\nRule version\n0.5-g055-ap03-tracking-selector\nPolicy revision\n0\nWhy\nNot open yet · The required tracking record is missing.",
+    "no_grant": "disabled, no result"
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down.... done
+server stopped
+FAILED []
+exit 0

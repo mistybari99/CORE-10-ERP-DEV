@@ -2616,7 +2616,7 @@ $ node ui/tests/ui-b03b-postgres.mjs /tmp/gu1-l9el64lx/s ui_b03b_postgres
     "form": {
      "kind": "FORM",
      "id": "7007015b-0ee9-4c3e-86cc-106599e44ea9",
-     "form_key": "b87ba202-cc8c-4115-9fe0-b87f5796e7c4",
+     "form_key": "[synthetic form UUID 1 redacted]",
      "revision": 1,
      "scope_id": "a3b69d44-585f-4d8c-894b-e2dfe204f3d5",
      "form_name": "synthetic-goods-in-v1",
@@ -2660,7 +2660,7 @@ $ node ui/tests/ui-b03b-postgres.mjs /tmp/gu1-l9el64lx/s ui_b03b_postgres
     "later": {
      "kind": "FORM",
      "id": "32df8202-a5f7-4a3f-82b1-ed98151c551a",
-     "form_key": "e089be38-3b65-4538-9922-5554c37d9f10",
+     "form_key": "[synthetic form UUID 2 redacted]",
      "revision": 1,
      "scope_id": "a3b69d44-585f-4d8c-894b-e2dfe204f3d5",
      "form_name": "synthetic-count-sheet-v1",
@@ -2724,7 +2724,7 @@ $ node ui/tests/ui-b03b-postgres.mjs /tmp/gu1-l9el64lx/s ui_b03b_postgres
     "row": {
      "kind": "CAPTURE",
      "id": "3ad173eb-ed0d-41bc-9afe-83d459308c23",
-     "form_key": "b87ba202-cc8c-4115-9fe0-b87f5796e7c4",
+     "form_key": "[synthetic form UUID 1 redacted]",
      "revision": 1,
      "scope_id": "a3b69d44-585f-4d8c-894b-e2dfe204f3d5",
      "form_name": "synthetic-goods-in-v1",

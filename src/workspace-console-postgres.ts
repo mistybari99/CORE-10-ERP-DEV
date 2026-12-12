@@ -69,6 +69,21 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   lifecycle:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_tenant_lifecycle(${s},${t}::uuid,${sc}::uuid)`}),
   resource:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_resource_mode(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-03 readers: ResolveEffectiveConfiguration at the scope; ComposeProfile, PreviewActivation or ActivateProfile at the scope.
+  // UI-002: project only 055's public CURRENT fields. No nested parameters or arbitrary JSON.
+  resolve_effective_configuration:async({q,s,t,sc,i})=>{
+    const context={scope_ref:sc,selectors:i.selectors};
+    const {result}=one(await q<{result:Record<string,unknown>}[]>`SELECT api.resolve_effective_configuration(
+      ${s},${t}::uuid,${i.setting_key as string},${json(q,context)}::jsonb,${i.as_of as string}::timestamptz,'CURRENT',NULL::uuid) AS result`);
+    const {state,setting_key,definition_version,policy_epoch,reason_keys}=result;
+    if(setting_key!==i.setting_key||typeof state!=='string'||!['ACTIVE','INHERITED','NO_CURRENT_EFFECT','BLOCKED','UNKNOWN','HELD','UNSUPPORTED'].includes(state)||
+      typeof definition_version!=='string'||!Number.isSafeInteger(policy_epoch)||!Array.isArray(reason_keys)||
+      !reason_keys.every(x=>['HELD','TRACKING_MANDATORY_SOURCE_ABSENT','NO_SOURCE_ROW_AT_AS_OF','SETTING_FAMILY_NOT_BUILT_IN_G'].includes(x)))return unavailable();
+    const row:Record<string,unknown>={state,setting_key,definition_version,policy_epoch,reason_keys};
+    if(state==='ACTIVE'||state==='INHERITED'){
+      for(const key of ['effective_value_ref','origin_scope_ref','valid_until'])if(typeof result[key]==='string')row[key]=result[key];
+    }
+    return {rows:[row]};
+  },
   configuration:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_attribute_schemas(${s},${t}::uuid,${sc}::uuid)`}),
   profile:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_profile_catalog(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-04 readers: RegisterParty; RegisterItem, PublishConversion or RegisterBarcode (one read serves the item, unit and barcode screens).
@@ -215,7 +230,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
 
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):WorkspaceConsoleDeps{
   // A command first passes the DEMO gate (UI-06, MC04 DEMO-ENV-r1): without this database's live synthetic marker it is refused HELD
-  // ENVIRONMENT_NOT_DEMO in the same transaction, before the writer runs, so nothing is written. Reads are not gated (they write nothing).
+  // ENVIRONMENT_NOT_DEMO in the same transaction, before the writer runs, so nothing is written. UI-002 also requires this marker even though it is read-only.
   const run=async<T>(authorization:string,tenantId:string,scopeId:string,input:In,key:string,demoGate:boolean,work:(c:Ctx)=>Promise<T>):Promise<T>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
@@ -223,7 +238,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):Workspace
       return work({q,s,t:tenantId,sc:scopeId,i:input,k:key});}) as Promise<T>;
   };
   return {
-    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',false,f):Promise.reject(new Error('unavailable'));},
+    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',op==='resolve_effective_configuration',f):Promise.reject(new Error('unavailable'));},
     command:(op,authorization,tenantId,scopeId,input,key)=>{const f=COMMANDS[op];return f?run(authorization,tenantId,scopeId,input,key,true,f):Promise.reject(new Error('unavailable'));},
   };
 }
