@@ -111,6 +111,16 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  // 058 only records an intent. COMMITTED/REPLAYED is the transport outcome, never a financial effect.
+  open_evidence_intent:async({q,s,t,sc,i,k})=>{
+    const {intent_kind,intent_key,target_key,version_key,target_digest,expires_at}=i;
+    const request={scope_id:sc,intent_kind,intent_key,target_key,version_key,target_digest,expires_at};
+    const {intent_id,command_receipt_id,audit_seq,replayed}=one(await q<Record<string,unknown>[]>`SELECT intent_id,command_receipt_id,audit_seq,replayed
+      FROM api.open_evidence_intent(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+    if(typeof intent_id!=='string'||typeof command_receipt_id!=='string'||typeof replayed!=='boolean'||!(/^[1-9]\d*$/).test(String(audit_seq)))
+      return unavailable();
+    return {intent_id,command_receipt_id,audit_seq,replayed,state:'RECORDED'};
+  },
   // B02-F: AddMember (048) adds a membership at the workspace's root (the writer finds the root itself); RegisterRoleKey and AssignRoleKey (051)
   // at the workspace's root scope. ASSIGN carries no reason and REVOKE no end time, exactly as the writer requires.
   add_member:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.add_member(${s},${t}::uuid,${i.principal_id as string}::uuid,

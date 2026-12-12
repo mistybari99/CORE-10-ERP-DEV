@@ -51,11 +51,11 @@ const apiCall = op => {   // the op's own entry in the adapter: up to the next e
 const ops = Object.entries(CONSOLE_OPS).map(([op, spec]) => {
   const at = place(op), fields = [...new Map(at.flatMap(p => p.fields ?? []).map(f => [f.name, f])).values()];
   const lookup = op === 'resolve_effective_configuration';
-  const keys = [...(spec.kind === 'command' || lookup ? ['ws.op.' + op] : []), ...fields.map(f => 'ws.field.' + f.name), ...(spec.reason ? ['ws.hold.' + spec.reason.split(':')[0]] : [])];
+  const keys = [...(spec.kind === 'command' || lookup ? ['ws.op.' + op] : []), ...fields.map(f => 'ws.field.' + (f.label ?? f.name)), ...(spec.reason ? ['ws.hold.' + spec.reason.split(':')[0]] : [])];
   const named = tests.filter(f => testText[f].includes(`'${op}'`) || testText[f].includes(`=${op}]`) || testText[f].includes(`/${op}`));
   return {
     op, route: 'POST /api/v1/workspace/' + op, kind: spec.kind, outcome: spec.outcome, action: spec.action ?? null, held_reason: spec.reason ?? null,
-    authority: lookup ? '055 proves ResolveEffectiveConfiguration at the selected scope' : op === 'my_requests' ? 'current member at this root, own requests or lapsed rows with TransitionRequest' : spec.kind === 'command' ? 'the writer proves the caller\'s grant for the action at the workspace scope' : 'the UI-xx reader re-proves the caller\'s grant',
+    authority: op === 'open_evidence_intent' ? '058 proves OpenEvidenceIntent at the selected scope' : lookup ? '055 proves ResolveEffectiveConfiguration at the selected scope' : op === 'my_requests' ? 'current member at this root, own requests or lapsed rows with TransitionRequest' : spec.kind === 'command' ? 'the writer proves the caller\'s grant for the action at the workspace scope' : 'the UI-xx reader re-proves the caller\'s grant',
     screens: at.map(({screen, as}) => ({screen, as})),
     fields: fields.map(f => ({name: f.name, type: f.type, optional: !!f.optional, sent: f.type !== 'confirm'})),
     database_function: spec.outcome === 'HELD' ? null : apiCall(op),

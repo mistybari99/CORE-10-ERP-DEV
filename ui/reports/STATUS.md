@@ -1,5 +1,18 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## G-UI-02 · UI-003 · CODEX_LOCAL · 2026-12-12
+
+Author pre-check PASS on clean `ui/workspace` at `464408cd75b28519d9a420dd66f8802063372e0b`. Verified merged ancestor `d71277a27c63c787f3268b3d44b5c19a861d274c`, STATUS, active goal and [rootless PG17.12 preflight](G-UI-02/preflight.log). Reviewed G-UI-01, corrected UE-06, UI-F1, UI-002, UI-01/06/12, 011 and 058, the bound route, S1 and the UI harness. [Stage A spec](../design/mc04/UI-003.md) · [decisions](DECISIONS.md) · [handoff](../handoff/UI-003/README.md). One writer. No migration or new privilege. The provider, full Docker and CI checks remain with Lead.
+
+| Acceptance | Local result |
+|---|---|
+| MC04-UI003-01 | [Native 058](G-UI-02/native-058.log) S1-00 through S1-14 pass. [Restricted route and restore](G-UI-02/pg-003-restore.log) exit 0. APPROVAL, method_version_ref and an explicit capability each produced one occurrence, intent, recorded receipt and audit. Same-key concurrent requests returned the same identifiers. Native hash matched. No committed effect. |
+| MC04-UI003-02 | [Red unit](G-UI-02/red-unit-003.log) and [red PG](G-UI-02/red-pg-003.log) exit 1 before the route. Missing or copied marker, wrong tenant or scope, absent grant, invalid input, expired intent and held branches refused. Restored rows, owner census, ACLs, forced RLS and validated FKs match. |
+| MC04-UI003-03 | [Red browser](G-UI-02/red-browser-003.log) exit 1 before the screen. [Chromium](G-UI-02/browser-003-final.log) exit 0 at a selected site. Confirmation, offline, missing facts, pending, duplicate submit and original receipt on retry after a lost response. [15 receipt screenshots](../shots/UI-003/) in BN, ENG_BNG and EN across 320, 360, 390, 411 and 1280 px with 44 px targets. |
+| MC04-UI003-04 | [First unit check](G-UI-02/unit-003.log) caught two avoided Bengali terms. Corrected the text. [Checks](G-UI-02/checks-003.log) typecheck, 134/134 units, 176/176 registered operations and build exit 0. [Fresh handoff](G-UI-02/handoff-003.log) matches generated catalog. [Browser regression](G-UI-02/regression-003.log) exit 0 covers UE-06, UI-001, UI-002, workplace and UI-00. |
+
+HELD — no C299 registration, artifact handling, opening or other rule-family admission. Next released stage is UI-004. No reviewer-role narrowing, history, B04 or canonical change.
+
 ## PR #64 · MC04-UI-R01 · UE-06 · CODEX_LOCAL · 2026-12-12
 
 Author retest PASS for the [review of `2c59490`](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/64#pullrequestreview-6312135129). [Diagnosis](DECISIONS.md) and [commands, observations and exits](G-UI-01/ue-06.log). The original assertion missed the receipt when refresh removed the action. The corrected test checks the resolved row, the native receipt and a return visit. No application changes.

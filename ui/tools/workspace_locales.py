@@ -11,6 +11,7 @@ import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from workspace_locales_b04 import B04_ROWS  # review queue (B02 catch-up) and B04 screens (PROVISIONAL)
 from workspace_locales_b02e import B02E_ROWS  # business and sites (B02 catch-up, slice B02-E)
+from workspace_locales_b03 import B03_ROWS
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 L, H, S, M, E, G, A, T = 'label', 'heading', 'status', 'message', 'error', 'guidance', 'accessibility', 'template'
@@ -619,7 +620,7 @@ def build():
     }
     # B02-H: the resolver's own fact (ResolveScope reason_code) reads in the same words as the authority facts (ws.fact.*)
     facts = [('ws.value.reason_code.' + r[0][len('ws.fact.'):], L, [], {}, r[4], r[5], r[6]) for r in ROWS if r[0].startswith('ws.fact.')]
-    for key, typ, terms, params, en, bn, eb in ROWS + B04_ROWS + B02E_ROWS + facts:
+    for key, typ, terms, params, en, bn, eb in ROWS + B04_ROWS + B02E_ROWS + B03_ROWS + facts:
         if key in bundle['messages']:
             raise SystemExit('duplicate key ' + key)
         entry = {'type': typ, 'terms': terms}

@@ -226,6 +226,14 @@ export const SCREENS = Object.freeze([
       rowActions: [{ op: 'resolve_duplicate', when: r => r.state === 'OPEN' && r.can_resolve === true, fill: r => ({ dedup_case_id: r.id, decision: 'SAME_OCCURRENCE' }),
         fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
     actions: [{ op: 'resolve_duplicate_distinct' }] },
+  { id: 'evidence', group: 'B03', read: 'work_context', selected: true, authority: ['OpenEvidenceIntent'],
+    actions: [
+      { op: 'open_evidence_intent', fields: [
+        { name: 'intent_kind', type: 'choice', options: ['RULE_DEFINITION', 'CAPABILITY_BLUEPRINT'] },
+        { name: 'intent_key', type: 'text' }, { name: 'target_key', type: 'text' }, { name: 'version_key', type: 'text' },
+        { name: 'target_digest', type: 'text' }, { name: 'expires_at', type: 'instant', label: 'intent_expiry' },
+        { name: 'confirm', type: 'confirm' }] },
+      { op: 'register_evidence_artifact' }, { op: 'open_opening_intent' }, { op: 'open_other_rule_intent' }] },
   { id: 'openings', group: 'B03', read: 'openings', authority: ['StageOpening', 'ApproveOpening'],
     list: { title: r => r.kind === 'BATCH' ? r.as_of : r.legacy_namespace, fields: ['kind', 'state', 'row_count', 'subject_kind', 'created_at'] },
     actions: [{ op: 'stage_opening' }, { op: 'approve_opening' }, { op: 'register_identity_crosswalk' }] },
@@ -518,21 +526,35 @@ export function mountWorkspace(section, deps = {}) {
     }
     return card;
   }
+  // UI-12 is read at the session root. Only an actual CURRENT row selects the place for these operations.
+  let place = null;
   async function load() {
     if (!conn || !ws) return;
     const v = ++loadVersion, s = screen();
     lookup = null;
+    place = null;
+    if (s.selected) authority.clear();
     if (s.link) { render(); return; }
     data.set('loading', true); render();
     try {
       const every = [...(s.actions ?? []), ...(s.list?.rowActions ?? []), ...(s.extraLists ?? []).flatMap(x => x.rowActions ?? [])];
       const reads = [...new Set([s.read, 'status', ...every.flatMap(a => (a.fields ?? []).map(f => f.source?.read)).filter(Boolean)])].filter(Boolean);
       const [cat, ...rs] = await Promise.all([catalog ? Promise.resolve({ status: 200, body: catalog }) : post('catalog', {}), ...reads.map(op => post(op, {})),
-        s.authority?.length ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
+        s.authority?.length && !s.selected ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
       if (v !== loadVersion) return;
       if (cat.status === 200) catalog = cat.body;
       reads.forEach((op, i) => data.set(op, rs[i]));
-      const mine = rs[reads.length];
+      let mine = rs[reads.length];
+      if (s.selected) {
+        const ctx = data.get('work_context');
+        const current = ctx?.status === 200 ? ctx.body.rows.filter(r => r.kind === 'CURRENT') : [];
+        if (current.length === 1 && current[0].scope_kind && UUID.test(current[0].scope_id)) {
+          const selected = current[0];
+          mine = await post('my_authority', { scope_id: selected.scope_id, input: { actions: s.authority } });
+          if (v !== loadVersion) return;
+          place = selected;
+        }
+      }
       authority.clear();
       if (mine?.status === 200) for (const row of mine.body.rows ?? []) authority.set(row.action_key, row);
       if (s.lookup) await loadLookup(v).catch(() => {}); // a lookup failure must not discard the configuration list
@@ -540,20 +562,20 @@ export function mountWorkspace(section, deps = {}) {
     } catch { if (v !== loadVersion) return; data.set(s.read, { status: 503, body: { code: 'unavailable' } }); }
     data.set('loading', false); render();
   }
-  async function submit(op, fill, fields, formKey) {
+  async function submit(op, fill, fields, formKey, scope) {
     if (busy) return;
     const state = forms.get(formKey) ?? {}; forms.set(formKey, state);
     const { input, missing } = buildInput({ fields }, state.values ?? {});
     Object.assign(input, fill ?? {});
-    if (missing.length) { results.set(formKey, { missing: missing.map(n => { const f = fields.find(x => x.name === n); return f?.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + n); }) }); render(); return; }
+    if (missing.length) { results.set(formKey, { missing: missing.map(n => { const f = fields.find(x => x.name === n); return f?.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + (f?.label ?? n)); }) }); render(); return; }
     if (!online) { results.set(formKey, { offline: true }); render(); return; }
     const key = attemptKey(state, op, input);
     // 'Start now' is fixed once per attempt from the server's clock, so a retry of the same attempt sends the same instant and replays.
     if (state.nowKey !== key) { state.nowKey = key; state.nowAt = new Date(Date.now() + skew).toISOString(); }
-    for (const [k, v] of Object.entries(input)) if (v === NOW) input[k] = state.nowAt;
+    for (const f of fields) if (f.type === 'start' && input[f.name] === NOW) input[f.name] = state.nowAt;
     busy = true; results.set(formKey, { pending: true }); render();
     let out;
-    try { out = await post(op, { input, idempotency_key: key }); } catch { out = { status: 503, body: { code: 'unavailable' } }; }
+    try { out = await post(op, { scope_id: scope, input, idempotency_key: key }); } catch { out = { status: 503, body: { code: 'unavailable' } }; }
     busy = false;
     if (out.status === 200 && out.body?.receipt && (out.body?.status === 'COMMITTED' || out.body?.status === 'REPLAYED')) { state.done = true; state.values = {}; results.set(formKey, { receipt: out.body }); await load(); return; }
     results.set(formKey, { refusal: refusalMessage(out.status, out.body) }); render();
@@ -570,8 +592,11 @@ export function mountWorkspace(section, deps = {}) {
       r.refusal.reason ? reasonView(r.refusal) : null);
     const rc = r.receipt, held = rc.receipt?.state === 'HELD'; // a writer may record a request and hold it: never shown as done
     const hr = held && typeof rc.receipt.hold_reason === 'string' ? rc.receipt.hold_reason : null;
+    const intent = formKey.startsWith('open_evidence_intent:');
+    const success = intent ? (rc.status === 'REPLAYED' ? 'ws.intentReplay' : 'ws.intentRecorded')
+      : rc.status === 'REPLAYED' ? 'ws.replayed' : 'ws.committed';
     return el('div', { className: 'ws-result ' + (held ? 'ws-bad' : 'ws-good'), 'aria-live': 'polite' },
-      el('p', { text: t(held ? 'ws.recordedHeld' : rc.status === 'REPLAYED' ? 'ws.replayed' : 'ws.committed') }),
+      el('p', { text: t(held ? 'ws.recordedHeld' : success) }),
       hr ? el('p', { className: 'ws-hold', text: lang.has('ws.hold.' + hr) ? t('ws.hold.' + hr) : t('ws.holdUnnamed') }) : null,
       el('dl', {}, ...Object.entries(rc.receipt ?? {}).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && v.length === 0)).flatMap(([k, v]) => [el('dt', { text: lang.has('ws.field.' + k) ? t('ws.field.' + k) : k }), (k === 'reasons' && Array.isArray(v) && v.length) ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...v.map(x => el('li', { text: value(k, x) })))) : el('dd', { text: Array.isArray(v) ? v.map(x => value(k, x)).join(', ') : value(k, v) })])));
   }
@@ -588,7 +613,8 @@ export function mountWorkspace(section, deps = {}) {
     // A change answers the last warning: drop it from the screen too (no full re-render, so typing keeps its focus). A receipt stays.
     const set = v => { state.values[f.name] = v; const was = results.get(formKey); results.delete(formKey);
       if (was && !was.receipt) for (const n of host.querySelectorAll('[data-form]')) if (n.dataset.form === formKey) n.remove(); };
-    const hintKey = 'ws.hint.' + f.name, label = el('span', { text: t('ws.field.' + f.name) }, lang.has(hintKey) ? el('small', { className: 'ws-hint', text: t(hintKey) }) : null);
+    const name = f.label ?? f.name;
+    const hintKey = 'ws.hint.' + name, label = el('span', { text: t('ws.field.' + name) }, lang.has(hintKey) ? el('small', { className: 'ws-hint', text: t(hintKey) }) : null);
     if (f.type === 'start') {
       const mode = state.values[f.name + ':mode'];
       const box = el('fieldset', { className: 'ws-choice' }, el('legend', { text: t('ws.field.' + f.name) }));
@@ -667,11 +693,13 @@ export function mountWorkspace(section, deps = {}) {
     return el('label', { className: 'ws-field', for: id }, el('span', { text: name }, hint), input);
   }
   function actionView(a, opts = {}) {
-    const op = a.op, spec = outcomeOf(op), formKey = opts.formKey ?? op;
+    const op = a.op, spec = outcomeOf(op), selected = screen().selected;
+    const scope = selected ? place?.scope_id : ws.scope_id;
+    const formKey = opts.formKey ?? (selected ? op + ':' + scope : op);
     const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op });
     card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
     const fact = spec?.action ? authority.get(spec.action) : null;
-    const requiresFact = ['ReviewAction', 'TransitionRequest'].includes(spec?.action);
+    const requiresFact = selected || ['ReviewAction', 'TransitionRequest'].includes(spec?.action);
     const status = !spec ? 'unknown' : spec.outcome !== 'SUPPORTED' ? spec.outcome :
       requiresFact && !fact ? 'unknown' : fact && fact.allowed !== true ? 'NOT_ALLOWED' : 'OK';
     card.append(el('summary', {}, el('span', { text: t(opts.titleKey ?? 'ws.op.' + op) }), status !== 'OK' ? el('span', { className: 'ws-chip ws-chip-' + status.toLowerCase(), text: t('ws.outcome.' + status) }) : null));
@@ -685,11 +713,14 @@ export function mountWorkspace(section, deps = {}) {
     const form = el('form', { className: 'ws-form', noValidate: true });
     for (const f of a.fields ?? []) form.append(fieldView(f, formKey));
     if (status === 'OK' && !demoNow()) card.append(el('p', { className: 'ws-hold', text: t('ws.envUnverifiedAction') }));
-    const button = el('button', { type: 'submit', disabled: busy || data.get('loading') || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
+    const button = el('button', { type: 'submit', disabled: !scope || busy || data.get('loading') || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
+    if (selected && button.disabled) for (const input of form.querySelectorAll('input')) input.disabled = true;
     form.append(button);
-    form.addEventListener('submit', ev => { ev.preventDefault(); if (!button.disabled && form.isConnected) void submit(op, opts.fill, a.fields ?? [], formKey); });
+    form.addEventListener('submit', ev => { ev.preventDefault(); if (!button.disabled && form.isConnected) void submit(op, opts.fill, a.fields ?? [], formKey, scope); });
+    const res = resultView(formKey);
+    if (selected && res) card.append(res);
     card.append(form);
-    const res = resultView(formKey); if (res) card.append(res);
+    if (!selected && res) card.append(res);
     return card;
   }
   function listView(s, spec, resp) {
@@ -748,7 +779,8 @@ export function mountWorkspace(section, deps = {}) {
     host.append(head);
     if (!online) host.append(el('p', { className: 'ws-offline', role: 'note', 'aria-live': 'polite', text: t('ws.offline') }));
     if (row) {
-      host.append(el('p', { className: 'ws-context' }, el('strong', { text: row.tenant_name }), ' · ', el('span', { text: value('scope_kind', row.scope_kind) }), ' · ',
+      const level = s.selected ? place?.scope_kind : row.scope_kind;
+      host.append(el('p', { className: 'ws-context' }, el('strong', { text: row.tenant_name }), ' · ', el('span', { text: value('scope_kind', level) }), ' · ',
         el('span', { className: 'ws-chip', text: value('tenant_state', row.tenant_state) })));
       // The environment banner is always shown and comes only from the server's status row (never from the address, storage or a role).
       const demo = isDemoEnvironment(row);
@@ -771,7 +803,11 @@ export function mountWorkspace(section, deps = {}) {
     // One read feeds the main list and every extra list: a refused read is said once (UI-F16), not once per list.
     if (s.lookup && !data.get('loading')) host.append(lookupView(s.lookup));
     const resp = data.get(s.read);
-    host.append(listView(s, s.list, resp));
+    if (s.selected && !data.get('loading')) {
+      host.append(el('p', { className: 'ws-place' }, place ? el('strong', { text: [place.label, value('scope_kind', place.scope_kind)].filter(Boolean).join(' · ') })
+        : el('span', { className: 'ws-hold', text: t('ws.selectPlace') }), el('br'), t('ws.configGuide', { screen: t('ws.screen.workplace') })));
+    }
+    if (s.list) host.append(listView(s, s.list, resp));
     if (!resp || resp.status === 200)
       for (const x of s.extraLists ?? []) { host.append(el('h4', { className: 'ws-subhead', text: t(x.heading) })); host.append(listView(s, x, resp)); }
     if (s.actions?.length) { host.append(el('h4', { className: 'ws-subhead', text: t('ws.actions') })); for (const a of s.actions) host.append(actionView(a)); }

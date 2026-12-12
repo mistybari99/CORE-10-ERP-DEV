@@ -174,3 +174,25 @@ test('MC04-UI002-02 bounded CURRENT resolver accepts only the 055 keys, exact se
   assert.equal((await post(route,'_resolve_attribute_schema',{...base,input})).status,403);
   assert.equal(calls.length,5);
 });
+
+test('MC04-UI003-02 C301 accepts only the six typed inputs, scope belongs to the envelope',async()=>{
+  const {deps,calls}=fakes(), route=createWorkspaceConsoleRoute(deps);
+  const send=input=>post(route,'open_evidence_intent',{tenant_id:T,scope_id:S,input,idempotency_key:'ui-evidence-1'});
+  const valid={intent_kind:'RULE_DEFINITION',intent_key:'একটি নথি',target_key:'APPROVAL',version_key:'first version',
+    target_digest:'b'.repeat(64),expires_at:'2030-02-28T19:12:31+06:00'};
+  for(const input of [valid,{...valid,target_key:'method_version_ref'},
+    {...valid,intent_kind:'CAPABILITY_BLUEPRINT',target_key:'Planned capability',intent_key:'ক'.repeat(160)}]){
+    assert.equal((await send(input)).status,200);
+    assert.deepEqual(calls.at(-1),['command','open_evidence_intent',AUTH,T,S,input,'ui-evidence-1']);
+  }
+  for(const extra of [{intent_key:'x'.repeat(161)},{intent_key:''},{version_key:' '},{target_key:null},{intent_kind:'NOPE'},
+    {target_digest:'A'.repeat(64)},{target_digest:'b'.repeat(63)},{scope_id:U},{hash:'x'},{artifact_bytes:[1]},
+    ...['2030-02-29T00:00:00Z','2030-01-01T25:00:00Z','2030-01-01T00:00:00','2030-01-01T00:00Z','infinity'].map(expires_at=>({expires_at}))])
+    assert.equal((await send({...valid,...extra})).status,400,JSON.stringify(extra));
+  for(const field of Object.keys(valid)){
+    const input={...valid};delete input[field];assert.equal((await send(input)).status,400);
+  }
+  assert.equal((await send({...valid,target_key:'formula_ref'})).body.reason,'RULE_DEFINITION_FAMILY_NOT_ADMITTED');
+  assert.equal((await send({...valid,intent_kind:'OPENING_IMPORT'})).body.reason,'OPENING_INTENT_KIND_NOT_ADMITTED');
+  assert.equal(calls.length,3);
+});

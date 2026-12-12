@@ -1,0 +1,78 @@
+$ UI_SHOT_DIR=ui/shots/UI-003 python3 ui/reports/G-UI-01/native.py ui/tests/ui_003_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_003_browser.py /tmp/gu1-5qoi9dm6/s ui_003_browser
+{
+ "ui_003_browser": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI003-03": {
+   "status": "PASS",
+   "observed": {
+    "BN": {
+     "receipt": {
+      "intent_id": "1215ace9-4c24-4378-9e33-d9b16608c900",
+      "command_receipt_id": "ea5dc875-efe1-4478-a2ac-eb63b0decfd1",
+      "audit_seq": "27",
+      "state": "RECORDED"
+     },
+     "display": "প্রমাণের অনুরোধ রেকর্ড হয়েছে। কোনো ফাইল পাঠানো হয়নি।\n\nঅনুরোধ নম্বর\n1215ace9\nরসিদ\nea5dc875\nঅডিট নম্বর\n27\nঅবস্থা\nরেকর্ড হয়েছে"
+    },
+    "BN-320": "RECORDED, fits, targets >=44",
+    "BN-360": "RECORDED, fits, targets >=44",
+    "BN-390": "RECORDED, fits, targets >=44",
+    "BN-411": "RECORDED, fits, targets >=44",
+    "BN-1280": "RECORDED, fits, targets >=44",
+    "ENG_BNG": {
+     "receipt": {
+      "intent_id": "2ca06c14-b671-4604-9556-85b811f972b7",
+      "command_receipt_id": "6198c878-c11f-4a5f-9310-5b7005b28777",
+      "audit_seq": "28",
+      "state": "RECORDED"
+     },
+     "display": "Intent রেকর্ড হয়েছে। কোনো File Upload হয়নি।\n\nIntent Number\n2ca06c14\nReceipt\n6198c878\nAudit Number\n28\nStatus\nRecorded"
+    },
+    "ENG_BNG-320": "RECORDED, fits, targets >=44",
+    "ENG_BNG-360": "RECORDED, fits, targets >=44",
+    "ENG_BNG-390": "RECORDED, fits, targets >=44",
+    "ENG_BNG-411": "RECORDED, fits, targets >=44",
+    "ENG_BNG-1280": "RECORDED, fits, targets >=44",
+    "EN": {
+     "receipt": {
+      "intent_id": "df39506d-6ba8-4871-884e-7cd4882bafe7",
+      "command_receipt_id": "d610d67b-e52a-4b82-9459-3d2a2de15fe3",
+      "audit_seq": "29",
+      "state": "RECORDED"
+     },
+     "display": "Intent recorded. No file was uploaded.\n\nIntent number\ndf39506d\nReceipt\nd610d67b\nAudit number\n29\nState\nRecorded"
+    },
+    "EN-320": "RECORDED, fits, targets >=44",
+    "EN-360": "RECORDED, fits, targets >=44",
+    "EN-390": "RECORDED, fits, targets >=44",
+    "EN-411": "RECORDED, fits, targets >=44",
+    "EN-1280": "RECORDED, fits, targets >=44"
+   }
+  },
+  "MC04-UI003-04": {
+   "status": "PASS",
+   "observed": {
+    "retry": {
+     "status": "REPLAYED",
+     "receipt": {
+      "intent_id": "aece4d63-9639-466a-88f0-e6df406ed130",
+      "command_receipt_id": "d6ccc919-df44-466d-b543-e6af8559efdd",
+      "audit_seq": "30",
+      "state": "RECORDED"
+     },
+     "effect_refs": []
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down.... done
+server stopped
+FAILED []
+exit 0

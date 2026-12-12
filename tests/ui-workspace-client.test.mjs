@@ -341,3 +341,20 @@ test('MC04-UI002-03/05 native configuration keys, words and no command or privat
     }
   }
 });
+
+test('MC04-UI003-04 evidence records only a confirmed intent and keeps the other branches held',()=>{
+  const s=SCREENS.find(x=>x.id==='evidence');
+  assert.deepEqual(s.authority,['OpenEvidenceIntent']);
+  const form=s.actions.find(x=>x.op==='open_evidence_intent');
+  const input={intent_kind:'RULE_DEFINITION',intent_key:'proof',target_key:'APPROVAL',version_key:'r1',
+    target_digest:'0'.repeat(64),expires_at:'2030-03-01T14:00'};
+  const built=buildInput(form,{...input,scope_id:'wrong',artifact:'never'});
+  assert.deepEqual(built.missing,['confirm']);
+  assert.deepEqual(built.input,{...input,expires_at:localInstant(input.expires_at)});
+  for(const op of ['register_evidence_artifact','open_opening_intent','open_other_rule_intent']){
+    assert.ok(s.actions.some(a=>a.op===op));assert.equal(CONSOLE_OPS[op].outcome,'HELD');
+  }
+  for(const lang of PROFILE_IDS)for(const key of ['ws.intentRecorded','ws.intentReplay','ws.field.intent_id','ws.field.intent_expiry',
+    'ws.value.CAPABILITY_BLUEPRINT','ws.value.RULE_DEFINITION','ws.value.state.RECORDED','ws.reason.evidence_intent_expiry_not_future'])
+    assert.ok(createLanguage(bundle,lang).has(key),key);
+});
