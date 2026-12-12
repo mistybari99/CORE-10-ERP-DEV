@@ -16,6 +16,8 @@ MC04_CORRECTION — the route checks the exact 055 key list, selector shape and 
 
 [Combined handoff](../handoff/UI-002/README.md) and [test outcomes](STATUS.md). No change to B04. CODEX_LOCAL. Next is MC04 review, then a fresh release for the queued catch-up.
 
-## PR #64 · UE-06 · 2026-12-12
+## PR #64 · MC04-UI-R01 · UE-06 · 2026-12-12
 
 MC04_CORRECTION — At `2c59490`, the refreshed case already showed its native receipt after the resolve action disappeared. Waiting for that refresh reproduced the [old locator failure](G-UI-01/ue-06.log). Keep the application unchanged. Identify the row by both origins in either order, since 063 orders the pair by occurrence UUID. Check the committed receipt against the refreshed case and its visible receipt number and audit number. Return to Duplicate review in the same session and require the same receipt with one command in total.
+
+UI-05 returns the state, decision and reason. Migration 063 restricts an open case to version 1 and a resolved case to version 2. Assert version 2 in both the native response and the rendered receipt. Verify the stored version and receipt link separately in the disposable database. The API and grants stay unchanged.

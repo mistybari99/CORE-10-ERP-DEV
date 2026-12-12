@@ -1,12 +1,14 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
-## PR #64 · MC04 review of `2c59490` · UE-06 · CODEX_LOCAL · 2026-12-12
+## PR #64 · MC04-UI-R01 · UE-06 · CODEX_LOCAL · 2026-12-12
 
-Author retest PASS. [Diagnosis](DECISIONS.md) and [commands, observations and exits](G-UI-01/ue-06.log). The original assertion missed the receipt when refresh removed the action. The corrected test checks the resolved row, the native receipt and a return visit. No application changes.
+Author retest PASS for the [review of `2c59490`](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/64#pullrequestreview-6312135129). [Diagnosis](DECISIONS.md) and [commands, observations and exits](G-UI-01/ue-06.log). The original assertion missed the receipt when refresh removed the action. The corrected test checks the resolved row, the native receipt and a return visit. No application changes.
 
 UE-06 passed **5/5** on fresh rootless PostgreSQL 17.12 clusters in Chromium, including the [previously failing group](G-UI-01/regression-browser2.log). Each run sent one `resolve_duplicate`, returned `COMMITTED`, and showed the same receipt after refresh and navigation. The read confirmed `RESOLVED`, `SAME_OCCURRENCE`, the supplied reason and no further action. All ten browser suites exercised here and UE-01..03 passed. Unit tests 132/132, typecheck, build and coverage check 172/172 passed.
 
-Additional reviewer-role matching in 052 remains HELD. B04 remains NOT_RUN because migration 077 is absent. Lead's Docker, provider and exact-head CI gates remain open.
+The [earlier runs at `80a309a`](https://github.com/mistybari99/CORE-10-ERP-DEV/blob/80a309a2d7cf471eb4c4c9c54e9a4109d035ba1c/ui/reports/G-UI-01/ue-06.log) captured version 2. The five runs above also assert the case and version on screen. A read-only SQL check during one run matched case `32b6cdf4` to recorded receipt `27a7807c`, both occurrences, the decision, reason, version 2 and state.
+
+Additional reviewer-role matching in 052 and historical configuration remain HELD. B04 remains NOT_RUN because migration 077 is absent. Lead's Docker, provider and exact-head CI gates remain open.
 
 ## G-UI-01 · GOAL_CHECKPOINT_COMPLETE · CODEX_LOCAL · 2026-12-12
 

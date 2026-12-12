@@ -172,6 +172,7 @@ try:
             assert {case['first_origin'], case['second_origin']} == {'paper-0001', 'online-0007'}
             assert native['occurrence_ids'] == [case['first_occurrence_id'], case['second_occurrence_id']]
             assert native['state'] == case['state'] == 'RESOLVED'
+            assert native['version'] == '2'  # 063 permits only OPEN v1 -> RESOLVED v2
             assert native['decision'] == case['decision'] == 'SAME_OCCURRENCE'
             assert case['reason'] == reason and case['can_resolve'] is False
             o['native'] = result
@@ -184,6 +185,8 @@ try:
             expect(receipt).to_be_visible()
             expect(receipt).to_have_attribute('data-form', f'resolve_duplicate:{case_id}')
             expect(receipt).to_contain_text('Done')
+            expect(receipt.locator('dt:text-is("Duplicate case") + dd')).to_have_text(case_id[:8])
+            expect(receipt.locator('dt:text-is("Version") + dd')).to_have_text(native['version'])
             expect(receipt.locator('dt:text-is("Receipt number") + dd')).to_have_text(native['receipt_id'][:8])
             expect(receipt.locator('dt:text-is("Audit number") + dd')).to_have_text(native['audit_seq'])
             o['receipt'] = receipt.inner_text()
