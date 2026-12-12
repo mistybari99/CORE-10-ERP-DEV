@@ -358,3 +358,17 @@ test('MC04-UI003-04 evidence records only a confirmed intent and keeps the other
     'ws.value.CAPABILITY_BLUEPRINT','ws.value.RULE_DEFINITION','ws.value.state.RECORDED','ws.reason.evidence_intent_expiry_not_future'])
     assert.ok(createLanguage(bundle,lang).has(key),key);
 });
+
+test('MC04-UI004-05 scoped projection is a read with translated coverage states and no publication controls',()=>{
+  const screen=SCREENS.find(s=>s.id==='projections');
+  assert.deepEqual(screen.authority,['ReadScopedProjection']);
+  assert.equal(screen.lookup.op,'read_scoped_projection');
+  assert.equal(screen.actions,undefined);
+  assert.equal(CONSOLE_OPS[screen.lookup.op].kind,'read');
+  for(const lang of PROFILE_IDS){
+    const l=createLanguage(bundle,lang);
+    for(const key of ['ws.value.NO_METRIC_DEFINITION','ws.field.source_watermark','ws.hold.PROJECTION_NOT_INTEGRATED',
+      'ws.hold.PROJECTION_READ_NOT_BUILT','ws.field.projection_key','ws.field.page_size',
+      ...['UNKNOWN','HELD','COMPLETE','PARTIAL'].map(k=>'ws.value.coverage_state.'+k)])assert.ok(l.has(key),key);
+  }
+});

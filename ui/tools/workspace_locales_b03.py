@@ -38,3 +38,33 @@ B03_ROWS = [
      'শুধু APPROVAL ও method_version_ref চালু আছে। অন্য নিয়মের জন্য অনুমোদিত ছক এবং রেকর্ড ও ব্যবহারের পরীক্ষিত পদ্ধতি লাগবে।',
      'শুধু APPROVAL ও method_version_ref চালু আছে। অন্য Rule-এর জন্য অনুমোদিত Format এবং Record ও ব্যবহারের পরীক্ষিত পদ্ধতি লাগবে।'),
 ]
+
+# UI-004. Native coverage and reasons, without computing a value from missing data.
+B03_ROWS += [
+    ('ws.screen.projections',L,[],{},'Scoped projections','কাজের জায়গার হিসাব','Scoped Projection'),
+    ('ws.intro.projections',G,[],{},'Check how much source data is available for a measure at your selected place. A missing result does not mean zero.',
+     'বাছাই করা জায়গায় কোনো মাপের জন্য কতটা তথ্য আছে দেখুন। ফল না থাকলে শূন্য ধরে নেবেন না।',
+     'বাছাই করা Place-এ কোনো Metric-এর জন্য কতটা Data আছে দেখুন। Result না থাকলে Zero ধরে নেবেন না।'),
+    ('ws.projectionDenied',M,[],{},'You need permission to read projections here.',
+     'এখানকার হিসাব দেখতে পারমিশন লাগবে।','এখানে Projection দেখতে Permission লাগবে।'),
+    op('read_scoped_projection','Check data coverage','তথ্য কতটা আছে দেখুন','Data Coverage দেখুন'),
+    field('projection_key','Projection key','হিসাবের কোড','Projection Key'),
+    field('page_size','Page size (1 to 500)','এক পৃষ্ঠায় কয়টি (১ থেকে ৫০০)','Page Size (1 থেকে 500)'),
+    value('coverage_state.UNKNOWN','Data not available','তথ্য পাওয়া যাচ্ছে না','Data পাওয়া যাচ্ছে না'),
+    value('coverage_state.HELD','Read on hold','হিসাব দেখা এখন বন্ধ','Read আপাতত বন্ধ'),
+    value('coverage_state.PARTIAL','Partial coverage','কিছু তথ্য পাওয়া গেছে','Partial Coverage'),
+    value('coverage_state.COMPLETE','Complete coverage','সব তথ্য পাওয়া গেছে','Complete Coverage'),
+    value('NO_METRIC_DEFINITION','No metric has been defined for this key here.','এখানে এই কোডের জন্য মাপার নিয়ম ঠিক করা হয়নি।',
+          'এখানে এই Key-এর জন্য Metric ঠিক করা হয়নি।'),
+    field('eligible_count','Eligible records','গণনাযোগ্য রেকর্ড','Eligible Records'),
+    field('covered_count','Records covered','গণনায় থাকা রেকর্ড','Covered Records'),
+    field('unknown_count','Records with unknown status','অবস্থা অজানা এমন রেকর্ড','Unknown Records'),
+    field('coverage_ratio','Coverage ratio','তথ্য পাওয়ার অনুপাত','Coverage Ratio'),
+    field('source_watermark','Source watermark','উৎসের সর্বশেষ ক্রম নম্বর','Source Watermark'),
+    ('ws.hold.PROJECTION_NOT_INTEGRATED',M,[],{},'Projection reads are not integrated in this database yet.',
+     'এই ডেটাবেসে হিসাব দেখার ব্যবস্থা এখনো যুক্ত হয়নি।','এই Database-এ Projection Read এখনো যুক্ত হয়নি।'),
+    ('ws.hold.PROJECTION_READ_NOT_BUILT',M,[],{},'This projection needs a supported metric and a working data source.',
+     'এই হিসাবের জন্য চালু মাপের নিয়ম ও তথ্যের উৎস লাগবে।','এই Projection-এর জন্য চালু Metric ও Data Source লাগবে।'),
+    value('PROJECTION_READ_NOT_BUILT','The data source is not ready.','তথ্যের উৎস এখনো তৈরি হয়নি।','Data Source এখনো তৈরি হয়নি।'),
+    reason('projection_read_request_invalid','Check the projection key and page size.','হিসাবের কোড ও প্রতি পৃষ্ঠায় কয়টি দেখবেন তা মিলিয়ে নিন।','Projection Key ও Page Size মিলিয়ে নিন।'),
+]

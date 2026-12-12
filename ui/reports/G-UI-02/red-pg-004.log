@@ -1,0 +1,129 @@
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui-004-postgres.mjs
+$ node ui/tests/ui-004-postgres.mjs /tmp/gu1-5f10wtvc/s ui_004_postgres
+{
+ "ui_004_postgres": "fail",
+ "failed": [
+  "MC04-UI004-01",
+  "MC04-UI004-02"
+ ],
+ "tests": {
+  "MC04-UI004-01": {
+   "status": "FAIL",
+   "observed": {
+    "1": {
+     "status": 403,
+     "body": {
+      "code": "held",
+      "effect_refs": []
+     }
+    },
+    "500": {
+     "status": 403,
+     "body": {
+      "code": "held",
+      "effect_refs": []
+     }
+    },
+    "role": {
+     "current_user": "c10_uiproj_w_1f1aa0cf",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "default": {
+     "status": 403,
+     "body": {
+      "code": "held",
+      "effect_refs": []
+     }
+    },
+    "changed": {}
+   },
+   "failed": [
+    "exact native unknown, no invented total, cursor or success receipt",
+    "exact native unknown, no invented total, cursor or success receipt",
+    "exact native unknown, no invented total, cursor or success receipt"
+   ]
+  },
+  "MC04-UI004-02": {
+   "status": "FAIL",
+   "observed": {
+    "preMarkerChanges": {},
+    "absent": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "viewer": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "badKey": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "zero": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "large": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "cursor": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "scopeInput": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "extra": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "commandKey": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "changed": {},
+    "revoked": {
+     "status": 403,
+     "body": {
+      "code": "held",
+      "effect_refs": []
+     }
+    }
+   },
+   "failed": [
+    "absent denied",
+    "badKey denied",
+    "zero denied",
+    "large denied",
+    "cursor denied",
+    "scopeInput denied",
+    "extra denied",
+    "commandKey denied",
+    "DEMO before dispatch"
+   ]
+  }
+ }
+}
+
+
+exit
+1
+waiting for server to shut down.... done
+server stopped
+FAILED ['ui/tests/ui-004-postgres.mjs']
+exit 1

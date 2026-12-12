@@ -20,9 +20,13 @@ try{
   const body={tenant_id:uuid(),scope_id:uuid(),input:{intent_kind:'RULE_DEFINITION',intent_key:'copied',
     target_key:'APPROVAL',version_key:'v1',target_digest:'a'.repeat(64),expires_at:new Date(Date.now()+3600000).toISOString()},
     idempotency_key:'copied-marker'};
-  const response=await route({method:'POST',path:'/api/v1/workspace/open_evidence_intent',authorization:await bearer('member'),body});
-  assert.equal(response.status,409);
-  assert.equal(response.body.reason,'ENVIRONMENT_NOT_DEMO');
+  const read={tenant_id:body.tenant_id,scope_id:body.scope_id,input:{projection_key:'sales.daily',page_size:50}};
+  for(const [op,request] of [['open_evidence_intent',body],['read_scoped_projection',read]]){
+    const response=await route({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer('member'),body:request});
+    assert.equal(response.status,409);
+    assert.equal(response.body.reason,'ENVIRONMENT_NOT_DEMO');
+    console.log('Copied marker, restricted route',op,JSON.stringify(response));
+  }
   assert.deepEqual(delta(before,await census()),{});
-  console.log('Copied marker, restricted route, no persistent changes',JSON.stringify(response));
+  console.log('No persistent changes');
 }finally{await H.w.end();await H.admin.end();}

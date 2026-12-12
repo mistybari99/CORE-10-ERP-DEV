@@ -185,7 +185,8 @@ await call('owner','grant_authority',{subject_id:P.manager,action_key:'SwitchCon
 const [mainScope]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${Demo.T} AND scope_kind='SITE' AND site_id=${main}`;
 await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${crypto.randomUUID()},${Demo.T},1,now(),now(),${Demo.m.manager},'SwitchContext',${mainScope.id},NULL,NULL,now()-interval '1 minute',NULL,NULL,'ALLOW')`;
-const selectedAction = new Map([['ui_002_browser','ResolveEffectiveConfiguration'],['ui_003_browser','OpenEvidenceIntent']]).get(process.argv[4]);
+const selectedAction = new Map([['ui_002_browser','ResolveEffectiveConfiguration'],['ui_003_browser','OpenEvidenceIntent'],
+  ['ui_004_browser','ReadScopedProjection']]).get(process.argv[4]);
 if(selectedAction){
   // Same exact-scope fixture as SwitchContext above. The server selects the site via the real writer.
   await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)

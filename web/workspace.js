@@ -226,6 +226,8 @@ export const SCREENS = Object.freeze([
       rowActions: [{ op: 'resolve_duplicate', when: r => r.state === 'OPEN' && r.can_resolve === true, fill: r => ({ dedup_case_id: r.id, decision: 'SAME_OCCURRENCE' }),
         fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
     actions: [{ op: 'resolve_duplicate_distinct' }] },
+  { id: 'projections', group: 'B03', read: 'work_context', selected: true, authority: ['ReadScopedProjection'],
+    lookup: { op: 'read_scoped_projection', fields: [{ name: 'projection_key', type: 'key' }, { name: 'page_size', type: 'int', optional: true }] } },
   { id: 'evidence', group: 'B03', read: 'work_context', selected: true, authority: ['OpenEvidenceIntent'],
     actions: [
       { op: 'open_evidence_intent', fields: [
@@ -526,6 +528,67 @@ export function mountWorkspace(section, deps = {}) {
     }
     return card;
   }
+  // C190 is an explicit, one-page read. Discard the result on edit, navigation or a change of place.
+  function projectionView(spec) {
+    const x = lookup;
+    const card = el('details', { className: 'ws-action', 'data-op': spec.op, open: true },
+      el('summary', { text: t('ws.op.' + spec.op) }));
+    const allowed = place && authority.get('ReadScopedProjection')?.allowed === true;
+    const enabled = x && allowed && online && demoNow() && !x.pending;
+    if (place && !allowed) card.append(el('p', { className: 'ws-hold', text: t('ws.projectionDenied') }));
+    if (!demoNow()) card.append(el('p', { className: 'ws-hold', text: t('ws.envUnverifiedAction') }));
+    const form = el('form', { className: 'ws-form', noValidate: true });
+    for (const f of spec.fields) {
+      const size = f.name === 'page_size', id = size ? 'ws-page-size' : 'ws-projection-key';
+      const control = el('input', { id, type: 'text', inputMode: size ? 'numeric' : undefined,
+        autocomplete: 'off', value: x?.values[f.name] ?? '', disabled: !enabled });
+      control.addEventListener('input', () => {
+        x.values[f.name] = control.value;
+        x.row = x.error = null;
+        card.querySelector('#ws-projection-result, .ws-bad')?.remove();
+      });
+      form.append(el('label', { className: 'ws-field', for: id }, el('span', { text: t('ws.field.' + f.name) }), control));
+    }
+    form.append(el('button', { type: 'submit', text: t('ws.op.' + spec.op), disabled: !enabled }));
+    form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      if (!enabled || !form.isConnected || x.pending || x !== lookup) return;
+      const { input, missing } = buildInput(spec, x.values);
+      x.row = x.error = null;
+      if (missing.length) { x.error = refusalMessage(400, { code: 'invalid_request' }); render(); return; }
+      x.pending = true;
+      render();
+      try {
+        const r = await post(spec.op, { scope_id: x.scope, input });
+        if (r.status === 200 && r.body?.scope_id === x.scope && r.body.projection_key === input.projection_key) x.row = r.body;
+        else x.error = refusalMessage(r.status, r.body);
+      } catch { x.error = refusalMessage(503, null); }
+      finally { x.pending = false; if (x === lookup) render(); }
+    });
+    card.append(form);
+    if (x?.pending) card.append(el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
+    if (x?.error) card.append(el('div', { className: 'ws-bad', role: 'alert' }, el('p', { text: t(x.error.key) }),
+      x.error.reason && reasonView(x.error)));
+    if (x?.row) {
+      const { coverage_state: state, reason_key: reason, rows, projection_key: key } = x.row;
+      const result = el('article', { className: 'ws-row', id: 'ws-projection-result', 'data-state': state, 'aria-live': 'polite' },
+        el('h4', { text: value('coverage_state', state) }), el('strong', { text: key }));
+      if (reason) result.append(el('p', { text: value('reason_key', reason) }));
+      const aggregate = rows[0];
+      if (aggregate) {
+        const fields = state === 'UNKNOWN' ? [] : ['eligible_count', 'covered_count', 'unknown_count'];
+        const ratio = aggregate.coverage_ratio;
+        if (ratio) fields.push('coverage_ratio');
+        fields.push('source_watermark');
+        result.append(el('dl', {}, ...fields.flatMap(k => [
+          el('dt', { text: t('ws.field.' + k) }),
+          el('dd', { text: k === 'coverage_ratio' ? ratio.numerator + ' / ' + ratio.denominator : String(aggregate[k]) }),
+        ])));
+      }
+      card.append(result);
+    }
+    return card;
+  }
   // UI-12 is read at the session root. Only an actual CURRENT row selects the place for these operations.
   let place = null;
   async function load() {
@@ -557,7 +620,8 @@ export function mountWorkspace(section, deps = {}) {
       }
       authority.clear();
       if (mine?.status === 200) for (const row of mine.body.rows ?? []) authority.set(row.action_key, row);
-      if (s.lookup) await loadLookup(v).catch(() => {}); // a lookup failure must not discard the configuration list
+      if (s.lookup && s.selected) lookup = { scope: place?.scope_id, values: { page_size: '50' } };
+      else if (s.lookup) await loadLookup(v).catch(() => {}); // a lookup failure must not discard the configuration list
       if (v !== loadVersion) return;
     } catch { if (v !== loadVersion) return; data.set(s.read, { status: 503, body: { code: 'unavailable' } }); }
     data.set('loading', false); render();
@@ -801,11 +865,12 @@ export function mountWorkspace(section, deps = {}) {
       host.append(box);
     }
     // One read feeds the main list and every extra list: a refused read is said once (UI-F16), not once per list.
-    if (s.lookup && !data.get('loading')) host.append(lookupView(s.lookup));
+    if (s.lookup && !s.selected && !data.get('loading')) host.append(lookupView(s.lookup));
     const resp = data.get(s.read);
     if (s.selected && !data.get('loading')) {
       host.append(el('p', { className: 'ws-place' }, place ? el('strong', { text: [place.label, value('scope_kind', place.scope_kind)].filter(Boolean).join(' · ') })
         : el('span', { className: 'ws-hold', text: t('ws.selectPlace') }), el('br'), t('ws.configGuide', { screen: t('ws.screen.workplace') })));
+      if (s.lookup) host.append(projectionView(s.lookup));
     }
     if (s.list) host.append(listView(s, s.list, resp));
     if (!resp || resp.status === 200)

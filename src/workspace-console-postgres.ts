@@ -6,6 +6,7 @@
 // effects are the writer's. Reads come from the provisional UI-xx read functions (ui/migrations), which re-prove authority the same way.
 import type postgres from 'postgres';
 import {bindSubject} from './subject-assertion.ts';
+import {isUuid} from './contract.ts';
 import type {WorkspaceConsoleDeps} from './workspace-console-route.ts';
 
 type Verify=(authorization:string)=>Promise<string|null>;
@@ -60,7 +61,52 @@ const transition=(to:'WITHDRAW'|'EXPIRE')=>async({q,s,t,i,k}:Ctx)=>{
     ${i.expected_version as number}::bigint,${k})`);
   return {request_id:r.subject_ref,transition:to,state:r.state,version:r.version,transition_id:r.transition_id,audit_seq:r.audit_seq,replayed:r.replayed};};
 
+// C190 is a single response, never an arbitrary list. A shape change is unavailable until reviewed.
+function exact(value:unknown,fields:string[]):value is In{
+  return !!value&&typeof value==='object'&&Object.getPrototypeOf(value)===Object.prototype&&
+    Object.keys(value).length===fields.length&&fields.every(k=>Object.hasOwn(value,k));
+}
+const count=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+export function projectScopedResult(raw:unknown,scope:string,key:string){
+  const fields=['scope_id','projection_key','coverage_state','reason_key','rows','next_cursor'];
+  const hasSnapshot=exact(raw,[...fields,'snapshot_id']);
+  if(!hasSnapshot&&!exact(raw,fields))return unavailable();
+  const {scope_id,projection_key,coverage_state,reason_key,rows,next_cursor}=raw;
+  if(scope_id!==scope||projection_key!==key||next_cursor!==null||!Array.isArray(rows))return unavailable();
+  const base={scope_id,projection_key,coverage_state,reason_key,next_cursor};
+  if(!hasSnapshot){
+    if(rows.length!==0||!((coverage_state==='UNKNOWN'&&reason_key==='NO_METRIC_DEFINITION')||
+      (coverage_state==='HELD'&&reason_key==='PROJECTION_READ_NOT_BUILT')))return unavailable();
+    return {...base,rows:[]};
+  }
+  // 069 / HW5 boundary only. Positive producer acceptance needs the combined tree.
+  const {snapshot_id}=raw;
+  if(!isUuid(snapshot_id)||rows.length!==1||!exact(rows[0],['eligible_count','covered_count','unknown_count',
+    'coverage_state','coverage_ratio','source_watermark','manifest_digest']))return unavailable();
+  const row=rows[0];
+  const {eligible_count,covered_count,unknown_count,coverage_ratio,source_watermark,manifest_digest}=row;
+  if(row.coverage_state!==coverage_state||!count(eligible_count)||!count(covered_count)||!count(unknown_count)||
+    covered_count>eligible_count||unknown_count!==eligible_count-covered_count||!count(source_watermark)||
+    typeof manifest_digest!=='string'||!/^[0-9a-f]{64}$/.test(manifest_digest))return unavailable();
+  if(reason_key!==null&&(typeof reason_key!=='string'||!/^[A-Z][A-Z0-9_]{1,79}$/.test(reason_key)))return unavailable();
+  if(reason_key==='NO_METRIC_DEFINITION'||reason_key==='PROJECTION_READ_NOT_BUILT')return unavailable();
+  if(coverage_state==='COMPLETE'){
+    if(!eligible_count||unknown_count!==0)return unavailable();
+  }else if(coverage_state==='PARTIAL'){
+    if(!covered_count||!unknown_count)return unavailable();
+  }else if(coverage_state!=='UNKNOWN'||covered_count!==0||coverage_ratio!==null||!reason_key)return unavailable();
+  if(coverage_ratio!==null&&(!exact(coverage_ratio,['numerator','denominator'])||!eligible_count||
+    coverage_ratio.numerator!==covered_count||coverage_ratio.denominator!==eligible_count))return unavailable();
+  return {...base,snapshot_id,rows:[{eligible_count,covered_count,unknown_count,coverage_state,source_watermark,manifest_digest,
+    coverage_ratio:coverage_ratio===null?null:{numerator:coverage_ratio.numerator,denominator:coverage_ratio.denominator}}]};
+}
+
 const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
+  read_scoped_projection:async({q,s,t,sc,i})=>{
+    const request={scope_id:sc,projection_key:i.projection_key,page_size:i.page_size};
+    const {result}=one(await q<{result:unknown}[]>`SELECT api.read_scoped_projection(${s},${t}::uuid,${json(q,request)}::jsonb) AS result`);
+    return projectScopedResult(result,sc,i.projection_key as string);
+  },
   status:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_workspace_status(${s},${t}::uuid,${sc}::uuid)`}),
   my_authority:async({q,s,t,sc,i})=>({rows:await q`SELECT * FROM api.ui_my_authority(${s},${t}::uuid,${sc}::uuid,${i.actions as string[]}::text[])`}),
   staff:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_staff_authority(${s},${t}::uuid,${sc}::uuid)`}),
@@ -240,7 +286,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
 
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):WorkspaceConsoleDeps{
   // A command first passes the DEMO gate (UI-06, MC04 DEMO-ENV-r1): without this database's live synthetic marker it is refused HELD
-  // ENVIRONMENT_NOT_DEMO in the same transaction, before the writer runs, so nothing is written. UI-002 also requires this marker even though it is read-only.
+  // ENVIRONMENT_NOT_DEMO in the same transaction. The UI-002 and UI-004 reads require the same marker.
   const run=async<T>(authorization:string,tenantId:string,scopeId:string,input:In,key:string,demoGate:boolean,work:(c:Ctx)=>Promise<T>):Promise<T>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
@@ -248,7 +294,8 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):Workspace
       return work({q,s,t:tenantId,sc:scopeId,i:input,k:key});}) as Promise<T>;
   };
   return {
-    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',op==='resolve_effective_configuration',f):Promise.reject(new Error('unavailable'));},
+    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',
+      op==='resolve_effective_configuration'||op==='read_scoped_projection',f):Promise.reject(new Error('unavailable'));},
     command:(op,authorization,tenantId,scopeId,input,key)=>{const f=COMMANDS[op];return f?run(authorization,tenantId,scopeId,input,key,true,f):Promise.reject(new Error('unavailable'));},
   };
 }

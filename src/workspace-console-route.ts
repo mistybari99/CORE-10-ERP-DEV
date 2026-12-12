@@ -102,6 +102,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   register_evidence_artifact:H('RegisterEvidenceArtifact','EVIDENCE_PAIR_NOT_ADMITTED'),
   open_opening_intent:H('OpenEvidenceIntent','OPENING_INTENT_KIND_NOT_ADMITTED'),
   open_other_rule_intent:H('OpenEvidenceIntent','RULE_DEFINITION_FAMILY_NOT_ADMITTED'),
+  read_scoped_projection:R({projection_key:'key',page_size:'int?'},'ReadScopedProjection'),
   openings:R(),
   stage_opening:H('StageOpening','OPENING_EVIDENCE_PAIR_NOT_ADMITTED'),
   approve_opening:H('ApproveOpening','OPENING_POSTING_HELD'),
@@ -335,6 +336,8 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
   if(!plain(input))return false;
   if(!Object.keys(input).every(k=>Object.hasOwn(spec.fields,k)))return false;
   if(!Object.entries(spec.fields).every(([k,rule])=>check(rule,input[k])))return false;
+  if(spec===CONSOLE_OPS.read_scoped_projection&&input.page_size!==undefined)
+    return typeof input.page_size==='number'&&input.page_size>=1&&input.page_size<=500;
   if(spec===CONSOLE_OPS.resolve_effective_configuration){
     const sel=input.selectors as {kind:string;record_ref:string}[];
     if(input.setting_key==='tracking.dimension')return sel.length===1&&sel[0].kind==='dimension';
@@ -397,7 +400,10 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
       return refuse(409,'held',{reason:'OPENING_INTENT_KIND_NOT_ADMITTED'});
     if(!validInput(spec,input))return invalid;
     try{
-      if(spec.kind==='read')return {status:200,body:await deps.read(op,req.authorization,b.tenant_id,b.scope_id,input)};
+      if(spec.kind==='read'){
+        const fields=op==='read_scoped_projection'?{projection_key:input.projection_key,page_size:input.page_size??50}:input;
+        return {status:200,body:await deps.read(op,req.authorization,b.tenant_id,b.scope_id,fields)};
+      }
       if(typeof b.idempotency_key!=='string'||!KEY.test(b.idempotency_key))return invalid;
       if(op==='open_evidence_intent'){
         if(input.intent_kind==='RULE_DEFINITION'&&input.target_key!=='APPROVAL'&&input.target_key!=='method_version_ref')
@@ -405,6 +411,11 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
       }
       const r=await deps.command(op,req.authorization,b.tenant_id,b.scope_id,input,b.idempotency_key);
       return {status:200,body:{status:r.replayed===true?'REPLAYED':'COMMITTED',receipt:receiptOf(r),effect_refs:[]}};
-    }catch(e){return classifyRefusal(e);}
+    }catch(e){
+      if(op==='read_scoped_projection'&&(e as {code?:unknown})?.code==='42883'&&
+        /^function api\.read_scoped_projection\(/.test(String((e as Error).message)))
+        return refuse(409,'held',{reason:'PROJECTION_NOT_INTEGRATED'});
+      return classifyRefusal(e);
+    }
   };
 }

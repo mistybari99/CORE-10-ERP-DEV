@@ -27,10 +27,14 @@ def restore(db):
     owners=sql(census['owner_census'],db)
     assert owners and owners==sql(census['owner_census'],dest)
     print('owner_census equal',owners)
-    if db=='ui_003_postgres':
+    if db in ('ui_003_postgres','ui_004_postgres'):
         # Compare the full rows without logging payloads. Check the public functions, forced RLS, FKs and app ACLs.
-        tables=['ops.evidence_intent','ops.occurrence','ops.command_receipt','aud.audit_record']
-        functions=['open_evidence_intent','ui_require_demo_environment']
+        if db=='ui_003_postgres':
+            tables=['ops.evidence_intent','ops.occurrence','ops.command_receipt','aud.audit_record']
+            functions=['open_evidence_intent','ui_require_demo_environment']
+        else:
+            tables=['rpt.metric_definition','rpt.report_definition','rpt.projection_cursor','rpt.source_snapshot']
+            functions=['read_scoped_projection','ui_require_demo_environment']
         for fn in functions:
             query=f"""SELECT proowner::regrole,prosecdef,proconfig,proacl,
                 has_function_privilege('c10_app_writer',oid,'execute'),has_function_privilege('c10_app_reader',oid,'execute')
@@ -103,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix='gu1-') as tmp:
             p=sp.run(args,env=env,capture_output=True,text=True)
             print(p.stdout,p.stderr,'exit',p.returncode,sep='\n',flush=True)
             if p.returncode: failed.append(suite)
-            elif db in ('ui_b02i_postgres','ui_002_postgres','ui_003_postgres','b02_configuration_engine_postgres'): restore(db)
+            elif db in ('ui_b02i_postgres','ui_002_postgres','ui_003_postgres','ui_004_postgres','b02_configuration_engine_postgres'): restore(db)
     finally:
         if (data/'postmaster.pid').exists(): print(run('pg_ctl','-D',data,'-m','fast','-w','stop'))
 print('FAILED',failed)

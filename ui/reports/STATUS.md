@@ -1,5 +1,21 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## G-UI-02 · UI-004 · CODEX_LOCAL · 2026-12-12
+
+Author pre-check PASS. Started from `ui/workspace` at `464408cd75b28519d9a420dd66f8802063372e0b`. [Stage B spec](../design/mc04/UI-004.md) followed the local UI-003 checkpoint `91c907b2b9740e8b01b59f3926bd1d0d54c7ac0f`. Checked 059 C190, R-05/06, the UI-01/06/12 selected place and grant path, 055 lookup, native harness and UI-003 patches. Reused the [rootless preflight](G-UI-02/preflight.log). No 069 producer, new migration, writer or grant. [Decisions](DECISIONS.md) · [combined handoff](../handoff/UI-004/README.md) · [commands, outputs and exits](G-UI-02/).
+
+| Acceptance | Local result |
+|---|---|
+| MC04-UI004-01 | [Native 059](G-UI-02/native-059.log) R-00 through R-08 pass. [Restricted C190](G-UI-02/pg-004.log) exit 0. Default 50 and bounds 1 and 500 match the native reply for the selected scope and key. UNKNOWN, NO_METRIC_DEFINITION, empty rows, null cursor and no persistent changes. |
+| MC04-UI004-02 | [Red route](G-UI-02/red-unit-004.log) and [red PG](G-UI-02/red-pg-004.log) exit 1 before implementation. Missing or revoked grant, wrong tenant or scope, absent or copied DEMO marker, invalid key or size, cursor, extra scope and command key refused. [Combined PG and dump/restore](G-UI-02/regression-pg-004.log) exit 0 for UI-004, UI-003, UI-002, UI-001 and UI-00. Function privileges, forced RLS, table ACLs, FK validation and restored row digests match. |
+| MC04-UI004-03 | [Route and parser](G-UI-02/route-004.log) exit 0. Unit coverage for UNKNOWN, HELD, PARTIAL, COMPLETE, missing function and malformed results. Positive 069 / TR-002A integration HELD. R-NOT-RUN preserves five producer-dependent cases. |
+| MC04-UI004-04 | [Red browser](G-UI-02/red-browser-004.log) exit 1 before the screen. [Final Chromium](G-UI-02/browser-004-final.log) exit 0. One explicit read at a selected site, no invented count, receipt or success indicator. [15 screenshots](../shots/UI-004/) across BN, ENG_BNG and EN at 320, 360, 390, 411 and 1280 px with 44 px targets. |
+| MC04-UI004-05 | [First unit run](G-UI-02/unit-004.log) flagged two Bengali terms. Corrected both labels. [Checks](G-UI-02/checks-004.log) exit 0 for locale generation, coverage 177/177 (104 held, 59 API gaps), typecheck, 137/137 units and build. [UI-F1](G-UI-02/runtime-004.log), [UE-06 and UI-001–003 browser regressions](G-UI-02/regression-004.log), [clean archive with cumulative patches](G-UI-02/handoff-004.log) and [leak scan](G-UI-02/scan-004.log) exit 0. |
+
+Author post-check only. Both released stages complete locally. Temporary runtime, shared runner and generated catalog edits reversed. The only changes outside `ui/` are the workspace console adapter, route, client and their two unit suites. No canonical, deployment, workflow, shared authority, numbered migration or previous screenshot change.
+
+Next is MC04 CHECK on the single delivery PR to `ui/workspace`. Lead owns full pinned Docker, provider and exact-head CI. The native helper does not run the container-dependent provider suite. C299, file handling, opening and other rule families, historical mode, reviewer-role matching and queued screens remain HELD. B04 remains NOT_RUN on this base without 077. No package exit or merge.
+
 ## G-UI-02 · UI-003 · CODEX_LOCAL · 2026-12-12
 
 Author pre-check PASS on clean `ui/workspace` at `464408cd75b28519d9a420dd66f8802063372e0b`. Verified merged ancestor `d71277a27c63c787f3268b3d44b5c19a861d274c`, STATUS, active goal and [rootless PG17.12 preflight](G-UI-02/preflight.log). Reviewed G-UI-01, corrected UE-06, UI-F1, UI-002, UI-01/06/12, 011 and 058, the bound route, S1 and the UI harness. [Stage A spec](../design/mc04/UI-003.md) · [decisions](DECISIONS.md) · [handoff](../handoff/UI-003/README.md). One writer. No migration or new privilege. The provider, full Docker and CI checks remain with Lead.

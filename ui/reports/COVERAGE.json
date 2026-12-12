@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "62e5cef67abbbef6cff4b2d7330fb791b1c3325e99d734acccbba662d8842ee4",
- "inputs": 111,
+ "source_sha256": "c06514e5688ca29498fe95877dd40f2c774b11ab5440ed12c4254ba0226075d2",
+ "inputs": 113,
  "viewports": [
   320,
   360,
@@ -20,10 +20,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 176,
-  "covered": 176,
+  "ops": 177,
+  "covered": 177,
   "held": 104,
-  "gap_functions": 60
+  "gap_functions": 59
  },
  "ops": [
   {
@@ -53,6 +53,7 @@
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui_003_browser.py",
+    "ui/tests/ui_004_browser.py",
     "ui/tests/ui_00_browser.py",
     "ui/tests/ui_b02a_browser.py",
     "ui/tests/ui_b02b_browser.py",
@@ -73,6 +74,7 @@
    ],
    "screenshots": [
     "{lang}-intent-recorded-{width}",
+    "{lang}-projection-unknown-{width}",
     "{lang}-30-demo-banner",
     "EN-31-offline",
     "EN-33-desktop-forms",
@@ -148,12 +150,14 @@
    "tests": [
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui_003_browser.py",
+    "ui/tests/ui_004_browser.py",
     "ui/tests/ui_b02a_browser.py",
     "tests/ui-workspace-client.test.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
     "{lang}-intent-recorded-{width}",
+    "{lang}-projection-unknown-{width}",
     "{lang}-01-overview",
     "{lang}-02-staff",
     "BN-03-grant-receipt",
@@ -2942,6 +2946,63 @@
    "covered": true
   },
   {
+   "op": "read_scoped_projection",
+   "route": "POST /api/v1/workspace/read_scoped_projection",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": "ReadScopedProjection",
+   "held_reason": null,
+   "authority": "059 proves ReadScopedProjection at the selected scope",
+   "screens": [
+    {
+     "screen": "projections",
+     "as": "scoped projection lookup"
+    }
+   ],
+   "fields": [
+    {
+     "name": "projection_key",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "page_size",
+     "type": "int",
+     "optional": true,
+     "sent": true
+    }
+   ],
+   "database_function": "api.read_scoped_projection",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.read_scoped_projection",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.projection_key",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.page_size",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/lib-ui-restored.mjs",
+    "ui/tests/ui-004-postgres.mjs",
+    "ui/tests/ui_004_browser.py",
+    "tests/ui-workspace-client.test.mjs",
+    "tests/ui-workspace-route.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-projection-unknown-{width}"
+   ],
+   "covered": true
+  },
+  {
    "op": "openings",
    "route": "POST /api/v1/workspace/openings",
    "kind": "read",
@@ -4743,8 +4804,12 @@
      "as": "list"
     },
     {
+     "screen": "projections",
+     "as": "selected place"
+    },
+    {
      "screen": "evidence",
-     "as": "list"
+     "as": "selected place"
     }
    ],
    "fields": [],
@@ -8414,10 +8479,6 @@
   {
    "function": "api.register_evidence_artifact",
    "migration": "058_b03_effect_core_and_evidence_intent.sql"
-  },
-  {
-   "function": "api.read_scoped_projection",
-   "migration": "059_b03_rpt_read_core.sql"
   },
   {
    "function": "api.register_party_contact",

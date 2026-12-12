@@ -196,3 +196,50 @@ test('MC04-UI003-02 C301 accepts only the six typed inputs, scope belongs to the
   assert.equal((await send({...valid,intent_kind:'OPENING_IMPORT'})).body.reason,'OPENING_INTENT_KIND_NOT_ADMITTED');
   assert.equal(calls.length,3);
 });
+
+test('MC04-UI004-02 only a bounded projection read, no key, cursor, extra scope or refresh',async()=>{
+  const {deps,calls}=fakes(),route=createWorkspaceConsoleRoute(deps);
+  const op='read_scoped_projection', input={projection_key:'sales.daily'};
+  const read=(fields,extra={})=>post(route,op,{tenant_id:T,scope_id:S,input:fields,...extra});
+  assert.equal((await read(input)).status,200);
+  assert.deepEqual(calls[0],['read',op,AUTH,T,S,{...input,page_size:50}]);
+  for(const page_size of [1,500])assert.equal((await read({...input,page_size})).status,200);
+  for(const page_size of [0,501,-1,0.5,null,true,'50'])assert.equal((await read({...input,page_size})).status,400);
+  for(const projection_key of ['',1,'two words','x'.repeat(161),'x\n'])assert.equal((await read({projection_key})).status,400);
+  for(const extra of [{cursor:null},{scope_id:S},{sql:'unavailable'},{idempotency_key:'x'},{page:1}])
+    assert.equal((await read({...input,...extra})).status,400);
+  assert.equal((await read(input,{idempotency_key:'x'})).status,400);
+  assert.equal(calls.length,3);
+  assert.equal((await post(route,'refresh_projection',{})).status,403);
+  const missing=createWorkspaceConsoleRoute(fakes({read:()=>{throw err('42883','function api.read_scoped_projection(unknown, uuid, jsonb) does not exist');}}).deps);
+  const r=await post(missing,op,{tenant_id:T,scope_id:S,input});
+  assert.deepEqual(r,{status:409,body:{code:'held',reason:'PROJECTION_NOT_INTEGRATED',effect_refs:[]}});
+});
+
+test('MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer',async()=>{
+  const {projectScopedResult}=await import('../src/workspace-console-postgres.ts');
+  const base={scope_id:S,projection_key:'sales.daily',coverage_state:'UNKNOWN',reason_key:'NO_METRIC_DEFINITION',rows:[],next_cursor:null};
+  const parse=value=>projectScopedResult(value,S,base.projection_key);
+  assert.deepEqual(parse(base),base);
+  const held={...base,coverage_state:'HELD',reason_key:'PROJECTION_READ_NOT_BUILT'};
+  assert.deepEqual(parse(held),held);
+  const row={eligible_count:5,covered_count:4,unknown_count:1,coverage_state:'PARTIAL',
+    coverage_ratio:{numerator:4,denominator:5},source_watermark:17,manifest_digest:'b'.repeat(64)};
+  const part={...base,snapshot_id:U,coverage_state:'PARTIAL',reason_key:'PARTIAL_COVERAGE',rows:[row]};
+  assert.deepEqual(parse(part),part);
+  const full={...part,coverage_state:'COMPLETE',reason_key:null,
+    rows:[{...row,coverage_state:'COMPLETE',covered_count:5,unknown_count:0,coverage_ratio:{numerator:5,denominator:5}}]};
+  assert.deepEqual(parse(full),full);
+  const badRows=[{payload:'private'},{covered_count:5},{unknown_count:-1},{eligible_count:1.2},{eligible_count:'5'},
+    {covered_count:6},{coverage_state:'COMPLETE'},{coverage_state:'UNKNOWN'},{source_watermark:{raw:true}},
+    {source_watermark:-1},{manifest_digest:'B'.repeat(64)},{unknown_count:9},{eligible_count:2**53},
+    {coverage_ratio:{numerator:4,denominator:0}},{coverage_ratio:{numerator:3,denominator:5}},
+    {coverage_ratio:{numerator:4,denominator:5,source:'private'}},{coverage_ratio:{numerator:'4',denominator:5}}];
+  for(const value of [null,[],{}, {...base,scope_id:U},{...base,projection_key:'something_else'},{...base,rows:[row]},
+    {...base,reason_key:'raw payload'},{...base,coverage_state:'COMPLETE'},{...base,coverage_state:'PARTIAL'},
+    {...part,source_payload:'private'},{...part,rows:[]},{...part,rows:[row,row]},{...part,next_cursor:{sequence:1}},
+    {...part,snapshot_id:'invalid'},{...part,snapshot_id:undefined},{...part,coverage_state:'COMPLETE'},
+    {...full,rows:[{...row,coverage_state:'COMPLETE'}]},...badRows.map(r=>({...part,rows:[{...row,...r}]}))]){
+    assert.throws(()=>parse(value),/^Error: unavailable$/);
+  }
+});
