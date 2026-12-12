@@ -1,0 +1,61 @@
+$ python3 ../work/native.py ui/tests/ui_00_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_00_browser.py /tmp/gu1-ab9j9ob0/s ui_00_browser
+{
+ "ui_00_browser": "pass",
+ "failed": [],
+ "tests": {
+  "U0B-01": {
+   "status": "PASS",
+   "observed": {
+    "BN": "DEMO · SYNTHETIC · বাস্তব কাজে চালু নয়\n\nDEMO ওয়ার্কস্পেস: টেস্ট ইউজাররা সিস্টেম দিয়ে এই অনুশীলনের ডেটা বানিয়েছে। আসল টাকা, মানুষ, রেকর্ড বা বাইরের কোনো সিস্টেম নেই; এখানে কিছুই বাস্তব কাজের জন্য চালু নয়।",
+    "ENG_BNG": "DEMO · SYNTHETIC · Real কাজে চালু নয়\n\nDEMO Workspace: Test User-রা System দিয়ে এই Practice Data বানিয়েছে। আসল টাকা, মানুষ, Record বা বাইরের কোনো System নেই; এখানে কিছুই বাস্তব কাজের জন্য চালু নয়।",
+    "EN": "DEMO · SYNTHETIC · NOT OPERATIONAL\n\nDEMO workspace: practice data made through the system by test users. No real money, people, records or outside systems; nothing here is switched on for real use."
+   }
+  },
+  "U0B-02/03": {
+   "status": "PASS",
+   "observed": {
+    "320-BN": "no sideways scroll",
+    "320-ENG_BNG": "no sideways scroll",
+    "320-EN": "no sideways scroll",
+    "360-BN": "no sideways scroll",
+    "360-ENG_BNG": "no sideways scroll",
+    "360-EN": "no sideways scroll",
+    "390-BN": "no sideways scroll",
+    "390-ENG_BNG": "no sideways scroll",
+    "390-EN": "no sideways scroll",
+    "411-BN": "no sideways scroll",
+    "411-ENG_BNG": "no sideways scroll",
+    "411-EN": "no sideways scroll",
+    "1280-BN": "no sideways scroll",
+    "1280-ENG_BNG": "no sideways scroll",
+    "1280-EN": "no sideways scroll",
+    "small_targets": {}
+   }
+  },
+  "U0B-04": {
+   "status": "PASS",
+   "observed": {
+    "posted_while_offline": []
+   }
+  },
+  "U0B-05": {
+   "status": "PASS",
+   "observed": {
+    "posted_without_tick": [],
+    "receipt": "Done. The server recorded it. Receipt:\n\nState\nDone\nGrant\n19f8b3f9\nGrants ended\n19f8b3f9\nReference\ne06632b1",
+    "posted_with_tick": [
+     "revoke_authority"
+    ]
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down..... done
+server stopped
+FAILED []
+exit 0

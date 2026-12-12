@@ -1,0 +1,33 @@
+$ python3 ../work/native.py ui/tests/ui_002_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_002_browser.py /tmp/gu1-wvin3e96/s ui_002_browser
+{
+ "ui_002_browser": "fail",
+ "failed": [
+  "MC04-UI002-04",
+  "MC04-UI002-03"
+ ],
+ "tests": {
+  "MC04-UI002-04": {
+   "status": "FAIL",
+   "observed": {},
+   "failed": [
+    "TimeoutError: Page.select_option: Timeout 7500ms exceeded.\nCall log:\n  - waiting for locator(\"#ws-setting\")\n"
+   ]
+  },
+  "MC04-UI002-03": {
+   "status": "FAIL",
+   "observed": {},
+   "failed": [
+    "TimeoutError: Page.select_option: Timeout 7500ms exceeded.\nCall log:\n  - waiting for locator(\"#ws-setting\")\n"
+   ]
+  }
+ }
+}
+
+
+exit
+1
+waiting for server to shut down.... done
+server stopped
+FAILED ['ui/tests/ui_002_browser.py']
+exit 1

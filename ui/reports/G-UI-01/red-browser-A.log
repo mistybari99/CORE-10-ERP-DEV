@@ -1,0 +1,41 @@
+$ python3 ../work/native.py ui/tests/ui_b02i_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02i_browser.py /tmp/gu1-66zqoeyb/s ui_b02i_browser
+{
+ "ui_b02i_browser": "fail",
+ "failed": [
+  "MC04-UI001-04",
+  "MC04-UI001-03",
+  "MC04-UI001-02"
+ ],
+ "tests": {
+  "MC04-UI001-04": {
+   "status": "FAIL",
+   "observed": {},
+   "failed": [
+    "AssertionError: Locator expected to have text 'আমার অনুরোধ'\nActual value: এই লেখাটি এখন দেখানো যাচ্ছে না। \nCall log:\n  - Expect \"to_have_text\" with timeout 5000ms\n  - waiting for locator(\"#workspace h3\")\n    14 × locator resolved to <h3>এই লেখাটি এখন দেখানো যাচ্ছে না।</h3>\n       - unexpected value \"এই লেখাটি এখন দেখানো যাচ্ছে না।\"\n\nAria snapshot:\n- heading \"এই লেখাটি এখন দেখানো যাচ্ছে না।\" [level=3]"
+   ]
+  },
+  "MC04-UI001-03": {
+   "status": "FAIL",
+   "observed": {},
+   "failed": [
+    "AssertionError: Locator expected to be enabled\nActual value: disabled \nCall log:\n  - Expect \"to_be_enabled\" with timeout 5000ms\n  - waiting for locator(\"#workspace article\").filter(has_text=\"400 XTS\").locator(\"details[data-op=withdraw_request]\").locator(\"button\")\n    14 × locator resolved to <button disabled type=\"submit\">This text is unavailable right now.</button>\n       - unexpected value \"disabled\"\n\nAria snapshot:\n- button \"This text is unavailable right now.\" [disabled]"
+   ]
+  },
+  "MC04-UI001-02": {
+   "status": "FAIL",
+   "observed": {},
+   "failed": [
+    "TimeoutError: Locator.click: Timeout 7500ms exceeded.\nCall log:\n  - waiting for locator(\"#workspace article\").filter(has_text=\"fixture.note.publish\").locator(\"details[data-op=review_acknowledge]\").locator(\"summary\")\n"
+   ]
+  }
+ }
+}
+
+
+exit
+1
+waiting for server to shut down.... done
+server stopped
+FAILED ['ui/tests/ui_b02i_browser.py']
+exit 1

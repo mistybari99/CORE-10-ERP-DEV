@@ -1,0 +1,251 @@
+$ python3 ../work/native.py ui/tests/ui-b02i-postgres.mjs
+$ node ui/tests/ui-b02i-postgres.mjs /tmp/gu1-d7dgbpdl/s ui_b02i_postgres
+{
+ "ui_b02i_postgres": "fail",
+ "failed": [
+  "UQ-01",
+  "UQ-03"
+ ],
+ "tests": {
+  "UQ-01": {
+   "status": "FAIL",
+   "observed": {
+    "noDemo": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "status": 200,
+    "row": {
+     "kind": "MINE",
+     "id": "f743a957-299f-49b8-8ff3-6ac63c3b48e9",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:10:35.347Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "created_at": "2026-12-12T07:10:35.354Z"
+    },
+    "viewer": {
+     "rows": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   },
+   "failed": [
+    "no marker denies even syntactically valid commands"
+   ]
+  },
+  "UQ-02": {
+   "status": "PASS",
+   "observed": {
+    "noGrant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "withdraw": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "f743a957-299f-49b8-8ff3-6ac63c3b48e9",
+      "transition": "WITHDRAW",
+      "state": "WITHDRAWN",
+      "version": "2",
+      "transition_id": "5715df87-0559-4c2c-b29b-b13d49df9c03",
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "after": {
+     "kind": "MINE",
+     "id": "f743a957-299f-49b8-8ff3-6ac63c3b48e9",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "WITHDRAWN",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:10:35.347Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "created_at": "2026-12-12T07:10:35.354Z"
+    },
+    "twice": {
+     "code": "refused_invalid",
+     "reason": "request_transition_not_allowed",
+     "effect_refs": []
+    },
+    "stale": {
+     "code": "retry",
+     "reason": "stale_expected_version",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UQ-03": {
+   "status": "FAIL",
+   "observed": {
+    "early": {
+     "code": "refused_invalid",
+     "reason": "request_not_expired",
+     "effect_refs": []
+    },
+    "lapsed": {
+     "kind": "LAPSED",
+     "id": "36171cd5-89d1-4fb8-8d3c-d70c133bd51e",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-12T07:10:39.803Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "created_at": "2026-12-12T07:10:35.811Z"
+    },
+    "expire": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "36171cd5-89d1-4fb8-8d3c-d70c133bd51e",
+      "transition": "EXPIRE",
+      "state": "EXPIRED",
+      "version": "2",
+      "transition_id": "a5592719-cfe7-4c0a-86f2-02889693f96f",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "own": {
+     "kind": "MINE",
+     "id": "36171cd5-89d1-4fb8-8d3c-d70c133bd51e",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "EXPIRED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-12T07:10:39.803Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "created_at": "2026-12-12T07:10:35.811Z"
+    }
+   },
+   "failed": [
+    "no decision offered after the review deadline"
+   ]
+  },
+  "UQ-04": {
+   "status": "PASS",
+   "observed": {
+    "ack": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "0cf6f96e-f80f-44a7-8efa-1aedbffb5d4b",
+      "decision": "ACKNOWLEDGE",
+      "request_status": "SUBMITTED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "row": {
+     "kind": "MINE",
+     "id": "e7622da1-218e-44c3-bb33-9701d62a1a9b",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:10:35.399Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "created_at": "2026-12-12T07:10:35.405Z"
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "ret": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "2e7e4f20-2e99-4466-85c4-8408797d8551",
+      "decision": "RETURN",
+      "request_status": "RETURNED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "back": {
+     "kind": "MINE",
+     "id": "e7622da1-218e-44c3-bb33-9701d62a1a9b",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "RETURNED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:10:35.399Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": "Synthetic: add the supplier quote",
+     "created_at": "2026-12-12T07:10:35.405Z"
+    },
+    "heldReturn": {
+     "code": "held",
+     "reason": "REVIEWER_RETURNS_REQUEST",
+     "effect_refs": []
+    },
+    "heldAdopt": {
+     "code": "held",
+     "reason": "ADOPTED_BY_ITS_OWN_STEP",
+     "effect_refs": []
+    }
+   }
+  },
+  "UQ-05": {
+   "status": "PASS",
+   "observed": {
+    "statuses": [
+     "COMMITTED",
+     "REPLAYED"
+    ]
+   }
+  }
+ }
+}
+
+
+exit
+1
+waiting for server to shut down.... done
+server stopped
+FAILED ['ui/tests/ui-b02i-postgres.mjs']
+exit 1

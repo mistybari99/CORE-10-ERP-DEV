@@ -1,0 +1,186 @@
+diff --git a/web/workspace-locales.json b/web/workspace-locales.json
+index 874414b..f7cc9a2 100644
+--- a/web/workspace-locales.json
++++ b/web/workspace-locales.json
+@@ -6789,6 +6789,181 @@
+    "BN": "আপনার যা আছে তার বেশি দেওয়া যায় না: তারিখ বা অঙ্ক আপনার নিজেরটার বাইরে যাচ্ছে।",
+    "ENG_BNG": "আপনার যা আছে তার বেশি দেওয়া যায় না: Date বা Amount আপনার নিজেরটার বাইরে যাচ্ছে।"
+   },
++  "ws.screen.requests": {
++   "type": "label",
++   "terms": [],
++   "EN": "My requests",
++   "BN": "আমার অনুরোধ",
++   "ENG_BNG": "My requests · আমার অনুরোধ"
++  },
++  "ws.intro.requests": {
++   "type": "guidance",
++   "terms": [],
++   "EN": "Check how many people have approved each request and when review ends. Give a reason to withdraw a request.",
++   "BN": "কতজন অ্যাপ্রুভ করেছেন আর রিভিউয়ের সময় কখন শেষ হবে দেখুন। অনুরোধ তুলে নিতে কারণ লিখুন।",
++   "ENG_BNG": "কতজন Approve করেছেন আর Review-এর সময় কখন শেষ হবে দেখুন। Request তুলে নিতে কারণ লিখুন।"
++  },
++  "ws.lapsedRequests": {
++   "type": "heading",
++   "terms": [],
++   "EN": "Other requests past the review deadline",
++   "BN": "অন্যদের যেসব অনুরোধের রিভিউয়ের সময় শেষ",
++   "ENG_BNG": "অন্যদের যেসব Request-এর Review-এর সময় শেষ"
++  },
++  "ws.op.withdraw_request": {
++   "type": "label",
++   "terms": [],
++   "EN": "Withdraw request",
++   "BN": "অনুরোধ তুলে নিন",
++   "ENG_BNG": "Request তুলে নিন"
++  },
++  "ws.op.expire_request": {
++   "type": "label",
++   "terms": [],
++   "EN": "Mark as expired",
++   "BN": "মেয়াদ শেষ হিসেবে চিহ্নিত করুন",
++   "ENG_BNG": "Expired হিসেবে চিহ্নিত করুন"
++  },
++  "ws.op.return_request": {
++   "type": "label",
++   "terms": [],
++   "EN": "Return to requester",
++   "BN": "অনুরোধকারীকে ফেরত দিন",
++   "ENG_BNG": "Requester-কে ফেরত দিন"
++  },
++  "ws.op.adopt_request": {
++   "type": "label",
++   "terms": [],
++   "EN": "Use this approval",
++   "BN": "এই অ্যাপ্রুভাল ব্যবহার করুন",
++   "ENG_BNG": "এই Approval ব্যবহার করুন"
++  },
++  "ws.op.review_return": {
++   "type": "label",
++   "terms": [],
++   "EN": "Return for changes",
++   "BN": "সংশোধনের জন্য ফেরত দিন",
++   "ENG_BNG": "সংশোধনের জন্য Return করুন"
++  },
++  "ws.op.review_acknowledge": {
++   "type": "label",
++   "terms": [],
++   "EN": "Mark as seen without approving",
++   "BN": "অ্যাপ্রুভ না করে দেখেছি বলে জানান",
++   "ENG_BNG": "Approve না করে দেখেছি বলে জানান"
++  },
++  "ws.field.id": {
++   "type": "label",
++   "terms": [],
++   "EN": "Request number",
++   "BN": "অনুরোধের নম্বর",
++   "ENG_BNG": "Request নম্বর"
++  },
++  "ws.field.window_passed": {
++   "type": "label",
++   "terms": [],
++   "EN": "Review time over?",
++   "BN": "রিভিউয়ের সময় শেষ?",
++   "ENG_BNG": "Review-এর সময় শেষ?"
++  },
++  "ws.field.decision_reason": {
++   "type": "label",
++   "terms": [],
++   "EN": "Reason from the reviewer",
++   "BN": "রিভিউয়ারের দেওয়া কারণ",
++   "ENG_BNG": "Reviewer-এর দেওয়া কারণ"
++  },
++  "ws.field.transition_id": {
++   "type": "label",
++   "terms": [],
++   "EN": "Change record",
++   "BN": "পরিবর্তনের রেকর্ড",
++   "ENG_BNG": "Change Record"
++  },
++  "ws.value.RETURNED": {
++   "type": "label",
++   "terms": [],
++   "EN": "Returned for changes",
++   "BN": "সংশোধনের জন্য ফেরত এসেছে",
++   "ENG_BNG": "সংশোধনের জন্য Returned"
++  },
++  "ws.value.RETURN": {
++   "type": "label",
++   "terms": [],
++   "EN": "Returned",
++   "BN": "ফেরত দেওয়া হয়েছে",
++   "ENG_BNG": "Returned · ফেরত দেওয়া হয়েছে"
++  },
++  "ws.value.ACKNOWLEDGE": {
++   "type": "label",
++   "terms": [],
++   "EN": "Acknowledged without approval",
++   "BN": "দেখেছেন, অ্যাপ্রুভ করেননি",
++   "ENG_BNG": "Seen · Approve করেননি"
++  },
++  "ws.value.WITHDRAW": {
++   "type": "label",
++   "terms": [],
++   "EN": "Withdrawn",
++   "BN": "তুলে নেওয়া হয়েছে",
++   "ENG_BNG": "Withdrawn · তুলে নেওয়া হয়েছে"
++  },
++  "ws.value.EXPIRE": {
++   "type": "label",
++   "terms": [],
++   "EN": "Marked as expired",
++   "BN": "মেয়াদ শেষ বলে চিহ্নিত",
++   "ENG_BNG": "Expired হিসেবে চিহ্নিত"
++  },
++  "ws.hold.REVIEWER_RETURNS_REQUEST": {
++   "type": "message",
++   "terms": [],
++   "EN": "Only a reviewer can return a request from Reviews.",
++   "BN": "শুধু রিভিউয়ার রিভিউ পাতায় অনুরোধ ফেরত দিতে পারেন।",
++   "ENG_BNG": "শুধু Reviewer, Reviews থেকে Request ফেরত দিতে পারেন।"
++  },
++  "ws.hold.ADOPTED_BY_ITS_OWN_STEP": {
++   "type": "message",
++   "terms": [],
++   "EN": "Use this approval in the step you requested.",
++   "BN": "যে কাজের জন্য অনুরোধ করেছেন সেখানেই অ্যাপ্রুভাল ব্যবহার করুন।",
++   "ENG_BNG": "যে কাজের জন্য Request করেছেন সেখানেই Approval ব্যবহার করুন।"
++  },
++  "ws.reason.request_transition_invalid": {
++   "type": "message",
++   "terms": [],
++   "EN": "Check the request, version and reason.",
++   "BN": "অনুরোধ, ভার্সন আর কারণ মিলিয়ে নিন।",
++   "ENG_BNG": "Request, Version আর কারণ মিলিয়ে নিন।"
++  },
++  "ws.reason.request_transition_not_allowed": {
++   "type": "message",
++   "terms": [],
++   "EN": "The request can no longer be changed this way.",
++   "BN": "এখন এভাবে অনুরোধ বদলানো যাবে না।",
++   "ENG_BNG": "এখন এভাবে Request বদলানো যাবে না।"
++  },
++  "ws.reason.request_not_expired": {
++   "type": "message",
++   "terms": [],
++   "EN": "There is still time to review this request.",
++   "BN": "এই অনুরোধের রিভিউয়ের সময় এখনো আছে।",
++   "ENG_BNG": "এই Request-এর Review-এর সময় এখনো আছে।"
++  },
++  "ws.reason.request_withdrawn": {
++   "type": "message",
++   "terms": [],
++   "EN": "This request was withdrawn.",
++   "BN": "অনুরোধটি তুলে নেওয়া হয়েছে।",
++   "ENG_BNG": "Request তুলে নেওয়া হয়েছে।"
++  },
++  "ws.reason.request_expired": {
++   "type": "message",
++   "terms": [],
++   "EN": "This request has expired.",
++   "BN": "অনুরোধের মেয়াদ শেষ।",
++   "ENG_BNG": "Request-এর মেয়াদ শেষ।"
++  },
+   "ws.value.reason_code.ROOT_ALLOW_FACT": {
+    "type": "label",
+    "terms": [],

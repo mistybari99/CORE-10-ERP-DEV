@@ -1,0 +1,3 @@
+$ node ui/tools/coverage.mjs
+{"ops":172,"covered":172,"held":101,"gap_functions":61}
+exit 0

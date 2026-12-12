@@ -158,9 +158,15 @@ test('UI-C12 UI-00: DEMO environment only from every ruled server field; confirm
   for(const op of ['revoke_authority','revoke_support','resolve_duplicate'])assert.ok(row(op).fields.some(f=>f.type==='confirm'),op);
   for(const k of ['ws.demoMark','ws.demo','ws.envUnverified','ws.envUnverifiedWhy','ws.envUnverifiedAction','ws.offline','ws.offlineNotSent','ws.field.confirm','ws.hold.ENVIRONMENT_NOT_DEMO'])
     for(const p of PROFILE_IDS){const r=createLanguage(bundle,p).resolve(k,{});assert.ok(!r.missing&&!r.fallback,`${p}:${k}`);}
-  // no hidden route: every op the server route serves is reached from a screen (its read, a pick list, an action or a row action)
+  // no hidden route: every op the server route serves is reached from a screen (its read, a lookup, a pick list, an action or a row action)
   const used=new Set(['status','my_authority']);
   for(const x of SCREENS){if(x.read)used.add(x.read);
+    if(x.lookup){
+      const spec=CONSOLE_OPS[x.lookup.op];
+      assert.equal(spec?.kind,'read');
+      assert.deepEqual(x.lookup.fields.map(f=>f.name).sort(),Object.keys(spec.fields).sort());
+      used.add(x.lookup.op);
+    }
     for(const a of [...(x.actions??[]),...(x.list?.rowActions??[]),...(x.extraLists??[]).flatMap(l=>l.rowActions??[])]){used.add(a.op);for(const f of a.fields??[])if(f.source?.read)used.add(f.source.read);}}
   assert.deepEqual(Object.keys(CONSOLE_OPS).filter(k=>!used.has(k)),[],'every console op is on a screen');
   assert.deepEqual([...used].filter(k=>!CONSOLE_OPS[k]),[],'every screen op is a console op');
@@ -285,4 +291,53 @@ test('UI-C19 UI-B04-S1 books (PROVISIONAL): refusal words, dates, and approvals 
     {entity_id:'e',revision:0,account_definition_ref:'d',effective_from:'2027-01-01',review_id:'r'});
   assert.equal(pub.fields.length,0);
   assert.ok(s.actions.some(a=>a.op==='b04_register_chart_definition'),'registering a chart is shown (HELD)');
+});
+
+test('UI-C20 MC04-UI001-01 request and review words, version, held paths and confirmations',()=>{
+  const keys=['screen.requests','intro.requests','lapsedRequests'];
+  for(const [group,names] of Object.entries({
+    op:'withdraw_request expire_request return_request adopt_request review_return review_acknowledge',
+    field:'window_passed decision_reason transition transition_id request_id version state approvals required valid_until',
+    value:'RETURNED RETURN ACKNOWLEDGE WITHDRAW EXPIRE WITHDRAWN EXPIRED',
+    hold:'REVIEWER_RETURNS_REQUEST ADOPTED_BY_ITS_OWN_STEP',
+    reason:'request_transition_invalid request_transition_not_allowed request_not_expired request_withdrawn request_expired'
+  })) for(const name of names.split(' '))keys.push(group+'.'+name);
+  for(const p of PROFILE_IDS){
+    const lang=createLanguage(bundle,p);
+    const missing=keys.filter(k=>{const r=lang.resolve('ws.'+k,{});return r.missing||r.fallback;});
+    assert.deepEqual(missing,[],p+' needs direct words');
+  }
+  const s=SCREENS.find(x=>x.id==='requests'),review=SCREENS.find(x=>x.id==='reviews');
+  for(const f of ['version','state','approvals','required','valid_until','window_passed','decision_reason'])assert.ok(s.list.fields.includes(f),f);
+  for(const a of [...s.list.rowActions,...s.extraLists[0].rowActions,...review.list.rowActions]){
+    assert.ok(buildInput(a,{confirm:true,reason:' '}).missing.includes('reason'));
+    if(['withdraw_request','expire_request','review_return'].includes(a.op)){
+      assert.deepEqual(buildInput(a,{reason:'test'}).missing,['confirm']);
+      assert.deepEqual(buildInput(a,{reason:'test',confirm:true}).input,{reason:'test'});
+    }
+    if(a.op==='expire_request')assert.equal(a.when({window_passed:false,can_withdraw:true}),false);
+  }
+  for(const op of ['return_request','adopt_request'])assert.equal(CONSOLE_OPS[op].outcome,'HELD');
+});
+
+test('MC04-UI002-03/05 native configuration keys, words and no command or private helper',()=>{
+  const spec=CONSOLE_OPS.resolve_effective_configuration;
+  assert.equal(spec?.kind,'read');
+  assert.equal(spec.action,'ResolveEffectiveConfiguration');
+  const source=readFileSync(new URL('../migrations/055_configuration_engine.sql',import.meta.url),'utf8');
+  const keys=source.split('CREATE FUNCTION api.resolve_effective_configuration(')[1].split('keys text[] := ARRAY[')[1].split('];')[0];
+  assert.deepEqual(spec.fields.setting_key,[...keys.matchAll(/'([^']+)'/g)].map(m=>m[1]));
+  assert.ok(Object.keys(CONSOLE_OPS).every(op=>!op.startsWith('_')));
+  for(const p of PROFILE_IDS){
+    const lang=createLanguage(bundle,p);
+    for(const [group,words] of Object.entries({
+      op:'resolve_effective_configuration',field:'setting_key selectors as_of definition_version policy_epoch reason_keys effective_value_ref origin_scope_ref',
+      value:'ACTIVE INHERITED HELD UNKNOWN BLOCKED UNSUPPORTED NO_CURRENT_EFFECT NO_SOURCE_ROW_AT_AS_OF TRACKING_MANDATORY_SOURCE_ABSENT SETTING_FAMILY_NOT_BUILT_IN_G',
+      reason:'configuration_request_invalid configuration_selector_unknown configuration_scope_kind_not_allowed configuration_selector_unsupported',
+      hold:'RESOLVE_HISTORICAL_VIEW_HELD'
+    }))for(const word of words.split(' ')){
+      const k='ws.'+group+'.'+word,r=lang.resolve(k,{});
+      assert.ok(!r.missing&&!r.fallback,p+' '+k);
+    }
+  }
 });

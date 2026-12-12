@@ -70,6 +70,7 @@ export const SCREENS = Object.freeze([
   { id: 'resource', group: 'B02', read: 'resource',
     list: { title: r => r.resource_mode ?? 'UNKNOWN', fields: ['optional_work', 'mandatory_work', 'export_work', 'stale', 'measured_at', 'mode_version', 'environment'] }, actions: [] },
   { id: 'configuration', group: 'B02', read: 'configuration', authority: ['ResolveEffectiveConfiguration', 'DefineAttribute', 'EnableTracking'],
+    lookup: { op: 'resolve_effective_configuration', fields: [{ name: 'setting_key', type: 'select' }, { name: 'selectors', type: 'selectors' }, { name: 'as_of', type: 'instant' }] },
     list: { title: r => r.attribute_key, fields: ['entity_kind', 'value_type', 'in_effect', 'effective_state', 'effective_from', 'valid_until', 'version', 'sensitivity', 'allowed_values', 'precision'] },
     actions: [
       { op: 'define_attribute', fields: [{ name: 'entity_kind', type: 'choice', options: ['mdm.party', 'mdm.item_variant'] }, { name: 'attribute_key', type: 'key' },
@@ -100,15 +101,15 @@ export const SCREENS = Object.freeze([
   // read; the person types only the reason. Returning a request is a reviewer's step (Reviews); an approval is used inside its own step.
   { id: 'requests', group: 'B02', read: 'my_requests', authority: ['TransitionRequest'],
     list: { rows: r => r.kind === 'MINE', title: (r, step) => `${step(r.action_key)}${r.amount ? ' · ' + r.amount + ' ' + (r.currency ?? '') : ''}`,
-      fields: ['state', 'approvals', 'required', 'valid_until', 'window_passed', 'decision_reason', 'created_at'],
+      fields: ['id', 'version', 'state', 'approvals', 'required', 'valid_until', 'window_passed', 'reason', 'decision_reason', 'created_at'],
       rowActions: [
         { op: 'withdraw_request', when: r => r.can_withdraw === true, fill: r => ({ request_id: r.id, expected_version: Number(r.version) }),
           fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] },
         { op: 'expire_request', when: r => r.can_withdraw === true && r.window_passed === true, fill: r => ({ request_id: r.id, expected_version: Number(r.version) }),
-          fields: [{ name: 'reason', type: 'text' }] }] },
+          fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
     extraLists: [{ heading: 'ws.lapsedRequests', rows: r => r.kind === 'LAPSED', title_of: (r, step) => `${step(r.action_key)}${r.amount ? ' · ' + r.amount + ' ' + (r.currency ?? '') : ''}`,
-      fields: ['state', 'valid_until', 'created_at'],
-      rowActions: [{ op: 'expire_request', fill: r => ({ request_id: r.id, expected_version: Number(r.version) }), fields: [{ name: 'reason', type: 'text' }] }] }],
+      fields: ['id', 'version', 'state', 'valid_until', 'created_at'],
+      rowActions: [{ op: 'expire_request', when: r => r.window_passed === true, fill: r => ({ request_id: r.id, expected_version: Number(r.version) }), fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] }],
     actions: [{ op: 'return_request' }, { op: 'adopt_request' }] },
   // B02 catch-up, slice B02-F: reviewer roles (051 R-09; read UI-10). A role key is registered once; it is given to a current member and
   // taken back with a reason. The row fills the assignment's version exactly as read (0 for someone who never had the role).
@@ -424,9 +425,103 @@ export function mountWorkspace(section, deps = {}) {
     if (!Number.isNaN(at)) skew = at - Date.now();
     return r;
   };
+  // UI-002. The selected context is UI-12's CURRENT row. A workspace with no selection uses
+  // its session scope. The read has no command key, receipt, automatic retry or local result.
+  let lookup = null;
+  async function loadLookup(version) {
+    const ctx = await post('work_context', {});
+    if (version !== loadVersion || ctx.status !== 200) return;
+    const current = ctx.body.rows.find(r => r.kind === 'CURRENT');
+    const scope = current?.scope_id ?? ws.scope_id;
+    const serverTime = Date.parse(ctx.date);
+    if (!scope || !Number.isFinite(serverTime)) return;
+    const fact = await post('my_authority', { scope_id: scope, input: { actions: ['ResolveEffectiveConfiguration'] } });
+    if (version !== loadVersion) return;
+    lookup = {
+      scope, label: current?.label, level: current?.scope_kind ?? data.get('status')?.body?.rows?.[0]?.scope_kind,
+      allowed: fact.status === 200 && fact.body.rows?.some(r => r.action_key === 'ResolveEffectiveConfiguration' && r.allowed === true),
+      at: new Date(serverTime).toISOString(), key: 'attribute.schema', ref: '', paired: false, pending: false,
+    };
+  }
+  function lookupView(spec) {
+    const x = lookup;
+    const card = el('details', { className: 'ws-action', 'data-op': spec.op, open: true },
+      el('summary', { text: t('ws.op.' + spec.op) }));
+    if (!x) { card.append(el('p', { className: 'ws-hold', text: t('ws.err.unavailable') })); return card; }
+    card.append(el('p', { text: t('ws.configGuide', { screen: t('ws.screen.workplace') }) }), el('strong', { text: [x.label, value('scope_kind', x.level)].filter(Boolean).join(' · ') }));
+    const enabled = x.allowed && demoNow() && online && !x.pending;
+    const form = el('form', { className: 'ws-form' });
+    const field = (key, control) => {
+      control.disabled = !enabled;
+      form.append(el('label', { className: 'ws-field', for: control.id }, el('span', { text: t(key) }), control));
+      return control;
+    };
+    const clear = () => {
+      x.row = x.error = null;
+      card.querySelector('#ws-resolution, .ws-bad')?.remove();
+    };
+    const option = (key, name) => el('option', { value: key, text: name, selected: x.key === key });
+    const setting = field('ws.field.setting_key', el('select', { id: 'ws-setting' },
+      option('attribute.schema', t('ws.configAttribute')), option('tracking.dimension', t('ws.configTracking')),
+      el('optgroup', { label: t('ws.configOther') }, ...(catalog?.configuration_settings ?? [])
+        .filter(k => !['attribute.schema', 'tracking.dimension'].includes(k)).map(k => option(k, k)))));
+    setting.addEventListener('change', () => { clear(); x.key = setting.value; x.ref = ''; x.paired = false; render(); });
+    const attr = x.key === 'attribute.schema', tracking = x.key === 'tracking.dimension';
+    if (attr || tracking) {
+      // Only the selected workspace's existing, authorized list can populate this picker.
+      const rows = attr ? (data.get('configuration')?.body?.rows ?? []).filter(r => r.scope_id === x.scope) : [];
+      const pick = rows.length ? field('ws.field.selectors', el('select', { id: 'ws-attribute' },
+        el('option', { value: '', text: t('ws.choose') }), ...rows.map(r => el('option', {
+          value: r.id, selected: r.id === x.ref, text: r.attribute_key + ' · ' + t('ws.field.version') + ' ' + r.version + ' · ' + value('entity_kind', r.entity_kind),
+        })))) : null;
+      const ref = field(tracking ? 'ws.configDimension' : pick ? 'ws.configRecord' : 'ws.configFieldRef', el('input', {
+        id: 'ws-record-ref', type: 'text', required: true, maxLength: 36, autocomplete: 'off', value: x.ref,
+      }));
+      pick?.addEventListener('change', () => { clear(); x.ref = ref.value = pick.value; });
+      ref.addEventListener('input', () => { clear(); x.ref = ref.value.trim(); if (pick) pick.value = x.ref; });
+      if (attr) {
+        const pair = el('input', { type: 'checkbox', checked: x.paired, disabled: !enabled });
+        pair.addEventListener('change', () => { clear(); x.paired = pair.checked; });
+        form.append(el('label', { className: 'ws-confirm' }, pair, el('span', { text: t('ws.configPair') })));
+      }
+    }
+    const at = field('ws.configAt', el('input', { id: 'ws-as-of', type: 'text', value: x.at, required: true, autocomplete: 'off' }));
+    at.addEventListener('input', () => { clear(); x.at = at.value.trim(); });
+    form.append(el('button', { id: 'ws-resolve', type: 'submit', disabled: !enabled, text: t('ws.op.' + spec.op) }));
+    if (!x.allowed || !demoNow()) card.append(el('p', { className: 'ws-hold', text: t(!x.allowed ? 'ws.configDenied' : 'ws.envUnverifiedAction') }));
+    card.append(form, el('small', { text: t('ws.hold.RESOLVE_HISTORICAL_VIEW_HELD') }));
+    form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      if (!enabled || !form.isConnected || x.pending || lookup !== x) return;
+      clear();
+      const kinds = tracking ? ['dimension'] : !attr ? [] : x.paired ? ['attribute_key', 'entity_kind'] : ['attribute_key'];
+      const input = { setting_key: x.key, selectors: kinds.map(kind => ({ kind, record_ref: x.ref })), as_of: x.at };
+      x.pending = true; render();
+      try {
+        const r = await post(spec.op, { scope_id: x.scope, input });
+        if (r.status === 200 && r.body?.rows?.length === 1) x.row = r.body.rows[0];
+        else x.error = refusalMessage(r.status, r.body);
+      } catch { x.error = refusalMessage(503, null); }
+      finally { x.pending = false; if (lookup === x) render(); }
+    });
+    if (x.pending) card.append(el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
+    if (x.error) card.append(el('div', { className: 'ws-bad', role: 'alert' }, el('p', { text: t(x.error.key) }), x.error.reason && reasonView(x.error)));
+    if (x.row) {
+      const row = x.row;
+      const details = ['definition_version', 'policy_epoch', 'reason_keys', 'effective_value_ref', 'origin_scope_ref', 'valid_until'];
+      card.append(el('article', { id: 'ws-resolution', className: 'ws-row', 'data-state': row.state, 'aria-live': 'polite' },
+        el('h4', { text: value('state', row.state) }),
+        el('dl', {}, ...details.filter(k => row[k] != null).flatMap(k => [
+          el('dt', { text: t('ws.field.' + k) }),
+          el('dd', { text: k === 'reason_keys' ? row[k].map(v => t('ws.value.' + v)).join(' · ') || '—' : value(k, row[k]) }),
+        ]))));
+    }
+    return card;
+  }
   async function load() {
     if (!conn || !ws) return;
     const v = ++loadVersion, s = screen();
+    lookup = null;
     if (s.link) { render(); return; }
     data.set('loading', true); render();
     try {
@@ -440,6 +535,8 @@ export function mountWorkspace(section, deps = {}) {
       const mine = rs[reads.length];
       authority.clear();
       if (mine?.status === 200) for (const row of mine.body.rows ?? []) authority.set(row.action_key, row);
+      if (s.lookup) await loadLookup(v).catch(() => {}); // a lookup failure must not discard the configuration list
+      if (v !== loadVersion) return;
     } catch { if (v !== loadVersion) return; data.set(s.read, { status: 503, body: { code: 'unavailable' } }); }
     data.set('loading', false); render();
   }
@@ -458,7 +555,7 @@ export function mountWorkspace(section, deps = {}) {
     let out;
     try { out = await post(op, { input, idempotency_key: key }); } catch { out = { status: 503, body: { code: 'unavailable' } }; }
     busy = false;
-    if (out.status === 200 && (out.body?.status === 'COMMITTED' || out.body?.status === 'REPLAYED')) { state.done = true; state.values = {}; results.set(formKey, { receipt: out.body }); await load(); return; }
+    if (out.status === 200 && out.body?.receipt && (out.body?.status === 'COMMITTED' || out.body?.status === 'REPLAYED')) { state.done = true; state.values = {}; results.set(formKey, { receipt: out.body }); await load(); return; }
     results.set(formKey, { refusal: refusalMessage(out.status, out.body) }); render();
   }
   const outcomeOf = op => catalog?.ops?.[op] ?? null;
@@ -574,7 +671,9 @@ export function mountWorkspace(section, deps = {}) {
     const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op });
     card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
     const fact = spec?.action ? authority.get(spec.action) : null;
-    const status = !spec ? 'unknown' : spec.outcome !== 'SUPPORTED' ? spec.outcome : fact && !fact.allowed ? 'NOT_ALLOWED' : 'OK';
+    const requiresFact = ['ReviewAction', 'TransitionRequest'].includes(spec?.action);
+    const status = !spec ? 'unknown' : spec.outcome !== 'SUPPORTED' ? spec.outcome :
+      requiresFact && !fact ? 'unknown' : fact && fact.allowed !== true ? 'NOT_ALLOWED' : 'OK';
     card.append(el('summary', {}, el('span', { text: t(opts.titleKey ?? 'ws.op.' + op) }), status !== 'OK' ? el('span', { className: 'ws-chip ws-chip-' + status.toLowerCase(), text: t('ws.outcome.' + status) }) : null));
     if (spec && spec.outcome !== 'SUPPORTED') {
       card.append(el('p', { className: 'ws-hold', text: lang.has('ws.hold.' + spec.reason) ? t('ws.hold.' + spec.reason) : t('ws.holdUnnamed') }),
@@ -586,9 +685,9 @@ export function mountWorkspace(section, deps = {}) {
     const form = el('form', { className: 'ws-form', noValidate: true });
     for (const f of a.fields ?? []) form.append(fieldView(f, formKey));
     if (status === 'OK' && !demoNow()) card.append(el('p', { className: 'ws-hold', text: t('ws.envUnverifiedAction') }));
-    const button = el('button', { type: 'submit', disabled: busy || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
+    const button = el('button', { type: 'submit', disabled: busy || data.get('loading') || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
     form.append(button);
-    form.addEventListener('submit', ev => { ev.preventDefault(); void submit(op, opts.fill, a.fields ?? [], formKey); });
+    form.addEventListener('submit', ev => { ev.preventDefault(); if (!button.disabled && form.isConnected) void submit(op, opts.fill, a.fields ?? [], formKey); });
     card.append(form);
     const res = resultView(formKey); if (res) card.append(res);
     return card;
@@ -600,8 +699,10 @@ export function mountWorkspace(section, deps = {}) {
     const rows = (resp.body.rows ?? []).filter(spec.rows ?? (() => true));
     // A row the person just acted on may leave the list (a reviewed request leaves the reviewer's queue): its receipt stays in view (UI-F15).
     const shown = new Set(rows.map(r => r.id ?? ''));
+    // Expiry appears in two lists. Retain a departed row's receipt only in its original list.
+    const listKey = spec.heading ?? '';
     for (const ra of spec.rowActions ?? []) for (const [k, v] of results)
-      if (v?.receipt && k.startsWith(ra.op + ':') && !shown.has(k.slice(ra.op.length + 1)))
+      if (v?.receipt && forms.get(k)?.listKey === listKey && k.startsWith(ra.op + ':') && !shown.has(k.slice(ra.op.length + 1)))
         wrap.append(el('article', { className: 'ws-row ws-done' }, el('h4', { text: t('ws.op.' + ra.op) }), resultView(k)));
     if (!rows.length) { wrap.append(el('p', { className: 'ws-empty', text: t('ws.empty') })); return wrap; }
     for (const r of rows) {
@@ -617,8 +718,10 @@ export function mountWorkspace(section, deps = {}) {
         })));
       for (const ra of spec.rowActions ?? []) {
         const formKey = ra.op + ':' + (r.id ?? '');
-        if (!ra.when || ra.when(r)) card.append(actionView(ra.facts ? { ...ra, fields: [...(ra.fields ?? []), ...ra.facts(r)] } : ra, { fill: ra.fill(r), formKey, titleKey: 'ws.op.' + ra.op }));
-        else if (results.get(formKey)?.receipt) card.append(resultView(formKey));   // the step is over for this row: keep its receipt in view
+        if (!ra.when || ra.when(r)) {
+          if (!forms.has(formKey)) forms.set(formKey, { listKey });
+          card.append(actionView(ra.facts ? { ...ra, fields: [...(ra.fields ?? []), ...ra.facts(r)] } : ra, { fill: ra.fill(r), formKey, titleKey: 'ws.op.' + ra.op }));
+        } else if (results.get(formKey)?.receipt) card.append(resultView(formKey));   // the step is over for this row: keep its receipt in view
       }
       wrap.append(card);
     }
@@ -666,6 +769,7 @@ export function mountWorkspace(section, deps = {}) {
       host.append(box);
     }
     // One read feeds the main list and every extra list: a refused read is said once (UI-F16), not once per list.
+    if (s.lookup && !data.get('loading')) host.append(lookupView(s.lookup));
     const resp = data.get(s.read);
     host.append(listView(s, s.list, resp));
     if (!resp || resp.status === 200)
@@ -675,6 +779,7 @@ export function mountWorkspace(section, deps = {}) {
   return {
     async setProfile(id) { if (!isProfileId(id)) return; try { await loadBundle(); profile = id; lang = createLanguage(bundle, id); } catch { lang = null; } render(); },
     connect(next) {
+      lookup = null; ++loadVersion;
       conn = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       ws = conn ? conn.workspaces[0] : null; catalog = null; data.clear(); results.clear(); forms.clear(); authority.clear();
       if (conn) void load(); else render();

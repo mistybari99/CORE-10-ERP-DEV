@@ -149,3 +149,28 @@ test('UI-R09 B03-A: master-data commands forward only their typed fields; malfor
   }
   assert.equal(calls.length,n);
 });
+
+test('MC04-UI002-02 bounded CURRENT resolver accepts only the 055 keys, exact selectors and explicit instants',async()=>{
+  const {deps,calls}=fakes(),route=createWorkspaceConsoleRoute(deps),op='resolve_effective_configuration';
+  const base={tenant_id:T,scope_id:S};
+  const attr={kind:'attribute_key',record_ref:U}, entity={kind:'entity_kind',record_ref:U},dim={kind:'dimension',record_ref:U};
+  const input={setting_key:'attribute.schema',selectors:[attr],as_of:'2026-12-12T14:00:01.000123+06:00'};
+  const resolve=(over={},extra={})=>post(route,op,{...base,input:{...input,...over},...extra});
+  const selectors=Array.from({length:30},(_,i)=>({kind:'key.'+i,record_ref:U}));
+  for(const over of [{},{selectors:[entity,attr]},{setting_key:'tracking.dimension',selectors:[dim]},{setting_key:'sales.price',selectors:[]},
+    {setting_key:'sales.price',selectors}])assert.equal((await resolve(over)).status,200);
+  assert.deepEqual(calls[0],['read',op,AUTH,T,S,input]);
+  for(const over of [{setting_key:'unregistered'},{setting_key:'_resolve_attribute_schema'},{selectors:[entity]},
+    {selectors:[attr,{...entity,record_ref:S}]},{selectors:[attr,attr]},{selectors:[]},{selectors:[{...attr,record_ref:'bad'}]},
+    {setting_key:'tracking.dimension',selectors:[attr]},{setting_key:'tracking.dimension',selectors:[dim,attr]},
+    {setting_key:'sales.price',selectors:[...selectors,attr]},{setting_key:'sales.price',selectors:[attr,{...attr,record_ref:U.toUpperCase()}]},
+    {selectors:[{...attr,tenant:T}]},{selectors:[null]},{selectors:[{kind:'attribute_key,record_ref'}]},
+    {selectors:[{kind:' ',record_ref:U}]},{as_of:'infinity'},{as_of:'2026-12-12T12:00:00'},{as_of:'2026-02-30T12:00Z'},
+    {as_of:'2026-01-01T24:00:00Z'},{as_of:null},{view_mode:'AUTHORIZED_HISTORICAL'},{occurrence_ref:U},{scope_ref:S},{subject:AUTH}]){
+    assert.equal((await resolve(over)).status,400,JSON.stringify(over));
+  }
+  assert.equal((await resolve({},{idempotency_key:'no'})).status,400);
+  assert.equal((await post(route,op,{...base,input},null)).status,401);
+  assert.equal((await post(route,'_resolve_attribute_schema',{...base,input})).status,403);
+  assert.equal(calls.length,5);
+});

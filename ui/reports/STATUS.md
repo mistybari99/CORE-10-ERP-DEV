@@ -1,5 +1,49 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## PR #64 · MC04-UI-R01 · UE-06 · CODEX_LOCAL · 2026-12-12
+
+Author retest PASS for the [review of `2c59490`](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/64#pullrequestreview-6312135129). [Diagnosis](DECISIONS.md) and [commands, observations and exits](G-UI-01/ue-06.log). The original assertion missed the receipt when refresh removed the action. The corrected test checks the resolved row, the native receipt and a return visit. No application changes.
+
+UE-06 passed **5/5** on fresh rootless PostgreSQL 17.12 clusters in Chromium, including the [previously failing group](G-UI-01/regression-browser2.log). Each run sent one `resolve_duplicate`, returned `COMMITTED`, and showed the same receipt after refresh and navigation. The read confirmed `RESOLVED`, `SAME_OCCURRENCE`, the supplied reason and no further action. All ten browser suites exercised here and UE-01..03 passed. Unit tests 132/132, typecheck, build and coverage check 172/172 passed.
+
+The [earlier runs at `80a309a`](https://github.com/mistybari99/CORE-10-ERP-DEV/blob/80a309a2d7cf471eb4c4c9c54e9a4109d035ba1c/ui/reports/G-UI-01/ue-06.log) captured version 2. The five runs above also assert the case and version on screen. A read-only SQL check during one run matched case `32b6cdf4` to recorded receipt `27a7807c`, both occurrences, the decision, reason, version 2 and state.
+
+Additional reviewer-role matching in 052 and historical configuration remain HELD. B04 remains NOT_RUN because migration 077 is absent. Lead's Docker, provider and exact-head CI gates remain open.
+
+## G-UI-01 · GOAL_CHECKPOINT_COMPLETE · CODEX_LOCAL · 2026-12-12
+
+UI-001 and UI-002 complete locally. Single Owner PR target **ui/workspace**. [Combined patches and review notes](../handoff/UI-002/README.md) · [decisions](DECISIONS.md) · [evidence](G-UI-01/). No push or external action. Author checks only. MC04 independent review and Lead's full Docker/provider and exact-head CI gates remain open. B04 NOT_RUN, migration 077 absent. No canonical changes.
+
+### UI-002 · Effective configuration
+
+FROM_MASTER — author pre-check PASS. Base `17161eae824c0273b01d528bd07642b549f3d08a`. [Stage B spec](../design/mc04/UI-002.md) started after local UI-001 commit `f8979efb0eb083f292dad881848f8cc22b800f31`. Inspected 055, UI-01/03/06/12, B02-C and the configuration-engine acceptance suite. Existing public 055 supports this read, so no migration or new grant. Write set is UI console route, adapter, screen, locale source, tests, manifest and handoff evidence. MC04_CORRECTION — exact selectors and instant, current scope, DEMO and grant checks, fixed CURRENT with null occurrence, output limited to native public fields. Historical stays HELD.
+
+| Acceptance | CODEX_LOCAL observations |
+|---|---|
+| MC04-UI002-01/02 | [Red unit](G-UI-01/red-unit-B.log), [PG](G-UI-01/red-pg-B.log) and [browser](G-UI-01/red-browser-B.log) each exited 1 before implementation. [Restricted PG](G-UI-01/pg-B.log) exit 0. Active and inherited results, no marker, wrong scope/tenant, unknown UUID, missing grant, malformed pair/time, historical and idempotency denials. No persistent changes from reads. |
+| MC04-UI002-03 | Before the first definition, NO_CURRENT_EFFECT. Other families return UNSUPPORTED. At a granted site or business tracking returns BLOCKED with HELD and TRACKING_MANDATORY_SOURCE_ABSENT. No success receipt or guessed values. UNKNOWN is translated but 055 has no current branch returning it. |
+| MC04-UI002-04 | [Configuration](G-UI-01/shots-B.log) and [requests](G-UI-01/shots-A.log) exit 0. Chromium exercised BN, ENG_BNG, EN at 320/360/390/411/1280, no sideways scrolling, targets at least 44 px. [24 validated full-width phone PNGs](G-UI-01/shots.log) in [UI-002](../shots/UI-002/) and [B02-I](../shots/B02-I/). Captured after pending cleared. |
+| MC04-UI002-05 | [Native runs](G-UI-01/native-B.log) exit 0 including UC-01..04, UQ-01..05, UI-002, ACL, RLS, FK, restore, simulation inventory and direct SQL denials. Original 055 suite 53 positive + 11 held PASS, 13 explicitly NOT_RUN, 0 failures. Existing H08 and tracking/assignment re-entry gates remain with Lead. [Browser regression](G-UI-01/regression-B.log) B02-C, B02-H and UI-00 passed. |
+
+[Unit run](G-UI-01/unit-B.log) initially failed UI-C12 because its screen traversal missed read forms. Extended the traversal to check every lookup against its registered read and exact fields. [Final npm test](G-UI-01/unit-final.log) 132/132, [npm run typecheck](G-UI-01/typecheck-B.log), [build](G-UI-01/build-B.log), [coverage generation](G-UI-01/coverage-final.log) and [--check](G-UI-01/check-final.log) all exit 0. Coverage 172/172 registered operations, 101 held and 61 registry gaps. [Fresh staged copy](G-UI-01/handoff-check.log) verified UI-F1 and both cumulative patches, 26 suite registrations, byte-identical generated catalog, no private function in the manifest, typecheck and 132/132 tests. Shared files are clean. Use the patches for testing and build.
+
+Post-check scope is the UI lane only. [Initial combined scan](G-UI-01/scan-B.log) returned 1 for three generic-key matches in regression-pg.log. All three were synthetic form UUIDs from ui/tests/ui-b03b-postgres.mjs lines 42–43. Only their values in the evidence were redacted, preserving repeated IDs and all test assertions. The scanner and policy are unchanged. [Final scan](G-UI-01/scan-final.log) exit 0, no leaks. The temporary runtime, test registration and locale changes were reversed and checked against the lane base. No shared SQL, gate, workflow or deploy diff. Next is Owner PR and MC04 CHECK. No automatic release for 058/059, hierarchy, capability, devices, assignments or B04.
+
+## G-UI-01 · UI-001 · CODEX_LOCAL · 2026-12-12
+
+Author pre-check PASS (no independent reviewer). Single local writer, clean ui/workspace at `17161eae824c0273b01d528bd07642b549f3d08a`. [Spec and IDs](../design/mc04/UI-001.md), [decisions](DECISIONS.md). FROM_MASTER — WIP `34d89a3ba5454e1f9df72db039c57f5d76183e92` is an ancestor. Prior accepted baseline `9533e00` and the partial UQ handover below were inspected. No existing completion or separate lane DECISIONS file. Reviewed UI-F1, B02-H, coverage, UI-06/08/14, 041, 052, route/adapter and browser/PG harness. No new numbered migration. Bound subject, exact authority, current stage/window, version, replay and receipt remain native. Write set limited to UI screens, provisional reads, UI tests, evidence and handoff. [Rootless preflight](G-UI-01/preflight.log) passed once before edits. Temporary runtime and runner patches applied in that order.
+
+MC04_CORRECTION — [B02-I](../handoff/B02-I/README.md) finishes My requests, scoped expiration, withdrawal and the two review decisions. Direct return, generic adoption and backend reviewer-role narrowing remain HELD. [Logs](G-UI-01/) contain commands, actual output and exit codes. Copy native.py there to ../work/native.py relative to checkout to replay logged commands. All PG databases are fresh, isolated and synthetic. No Docker UI runner claim.
+
+| Acceptance | CODEX_LOCAL evidence |
+|---|---|
+| MC04-UI001-01 | red-C20 exit 1, then UI-C20 PASS in unit-A. Reused the existing transition field. |
+| MC04-UI001-02/03 | red-UQ and red-browser-A exit 1. Corrected the test's expected marker refusal to the existing 409. UQ-01..05 PASS including native replays, denial, concurrent same key, restore, ACL, RLS and FK checks. browser-A and recheck-A PASS for all four actions and persistent receipts. |
+| MC04-UI001-04 | [12 Chromium captures](../shots/B02-I/) of the workspace panel at 320/360/390/411, plus desktop 1280 tested. Three languages, 44 px targets and no overflow. |
+| MC04-UI001-05 | `node ui/tools/coverage.mjs` then `--check` 171/171, 62 gaps. `npm run typecheck`, `npm test` 130/130, `node tools/build.mjs ../work/build-A` and `python3 tools/scan.py` exit 0. native-A includes F1-01..04, runtime composition and 178 pinned lifecycle outcomes. regression-pg, regression-00 and regression-browser1 exit 0. regression-browser2 exit 1 on UE-06 only. The old locator in ui_b03b_browser.py:161 waits inside the action that disappears on refresh. retry-b03b passed all five unchanged in isolation. All 22 applicable previous suites passed across those runs. |
+
+B04 NOT_RUN (077 absent). Full Docker/provider suite and exact-head CI DEFERRED_TO_LEAD. No package exit. Owner creates one lane PR after both stages, MC04 checks it. Next released step UI-002.
+
 ## HANDOVER (2026-12-12, Owner handover to MC04 / Codex; the UI thread is paused)
 
 **Done and pushed (READY_FOR_INTEGRATION, tested):** UI-00, B02-A..H catch-up, B03-A/B, UI-F1 handoff, B04-S11 budgets (PROVISIONAL),

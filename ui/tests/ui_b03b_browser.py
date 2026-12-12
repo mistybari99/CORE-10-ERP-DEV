@@ -6,7 +6,7 @@ app, route, adapter and api.* writers over a throwaway PostgreSQL database (ui/t
         places is refused by the server in plain words; the corrected entry shows its receipt and joins the list; a language switch sends
         nothing.
   UE-06 duplicate review in all three languages: the open case with both entries and what they share, the decided case with its reason;
-        "two different events" shown disabled with the plain reason; marking the open case as one event shows the receipt; a capture-only
+        "two different events" shown disabled with the plain reason; one command resolves the case and its receipt survives refresh; a capture-only
         member sees the cases but is offered no decision.
   UE-07 opening import in all three languages: nothing imported, said plainly; bringing in, posting and matching old numbers shown disabled
         with the plain reason.
@@ -153,16 +153,50 @@ try:
             page.close()
             page = open_page('owner', 'EN', scale=2)
             screen(page, 'duplicates')
-            card = page.locator('#workspace .ws-row', has_text='online-0007').locator('details.ws-action[data-op=resolve_duplicate]')
+            row = page.locator('#workspace article.ws-row', has_text='online-0007').filter(has_text='paper-0001')
+            expect(row).to_have_attribute('data-state', 'OPEN')
+            card = row.locator('details.ws-action[data-op=resolve_duplicate]')
+            reason = 'Demo: the phone entry repeats paper 0001'
             card.locator('summary').click()
-            card.locator('input[id$="-reason"]').fill('Demo: the phone entry repeats paper 0001')
+            card.locator('input[id$="-reason"]').fill(reason)
             card.locator('input[id$="-confirm"]').check()   # MC04 §7: a step that cannot be undone needs the tick
-            card.locator('button[type=submit]').click()
-            expect(card.locator('.ws-result.ws-good')).to_contain_text('Done')
-            o['receipt'] = card.locator('.ws-result.ws-good').inner_text()
+            with page.expect_response('**/workspace/resolve_duplicate') as command, page.expect_response('**/workspace/duplicates') as refresh:
+                card.locator('button[type=submit]').click()
+            assert command.value.status == refresh.value.status == 200
+            result = command.value.json()
+            assert result['status'] == 'COMMITTED', result
+            native = result['receipt']
+            case_id = native['dedup_case_id']
+            assert command.value.request.post_data_json['input'] == dict(dedup_case_id=case_id, decision='SAME_OCCURRENCE', reason=reason)
+            case, = (r for r in refresh.value.json()['rows'] if r['id'] == case_id)
+            assert {case['first_origin'], case['second_origin']} == {'paper-0001', 'online-0007'}
+            assert native['occurrence_ids'] == [case['first_occurrence_id'], case['second_occurrence_id']]
+            assert native['state'] == case['state'] == 'RESOLVED'
+            assert native['version'] == '2'  # 063 permits only OPEN v1 -> RESOLVED v2
+            assert native['decision'] == case['decision'] == 'SAME_OCCURRENCE'
+            assert case['reason'] == reason and case['can_resolve'] is False
+            o['native'] = result
+
+            # The refreshed row keeps the receipt after the OPEN-only action disappears.
+            expect(row).to_have_attribute('data-state', 'RESOLVED')
+            expect(card).to_have_count(0)
+            expect(row.locator(':scope > dl dd')).to_contain_text(['Decided', 'One event', reason])
+            receipt = row.locator('.ws-result.ws-good')
+            expect(receipt).to_be_visible()
+            expect(receipt).to_have_attribute('data-form', f'resolve_duplicate:{case_id}')
+            expect(receipt).to_contain_text('Done')
+            expect(receipt.locator('dt:text-is("Duplicate case") + dd')).to_have_text(case_id[:8])
+            expect(receipt.locator('dt:text-is("Version") + dd')).to_have_text(native['version'])
+            expect(receipt.locator('dt:text-is("Receipt number") + dd')).to_have_text(native['receipt_id'][:8])
+            expect(receipt.locator('dt:text-is("Audit number") + dd')).to_have_text(native['audit_seq'])
+            o['receipt'] = receipt.inner_text()
             shot(page, 'EN-23-duplicate-resolved')
-            assert page.posts.count('resolve_duplicate') == 1, 'one command'
-            expect(page.locator('#workspace .ws-row', has_text='online-0007')).to_contain_text('the phone entry repeats paper 0001')
+            screen(page, 'overview')
+            screen(page, 'duplicates')
+            expect(row).to_have_attribute('data-state', 'RESOLVED')
+            expect(receipt).to_have_text(o['receipt'], use_inner_text=True)
+            o['commands'] = page.posts.count('resolve_duplicate')
+            assert o['commands'] == 1, 'one command including the return visit'
             page.close()
         test('UE-06', ue06)
 

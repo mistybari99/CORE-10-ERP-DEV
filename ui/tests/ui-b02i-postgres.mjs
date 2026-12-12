@@ -34,6 +34,8 @@ const ACTION='fixture.synthetic.spend';
 let ok=false;
 try{
   const {A}=await setup({A:['owner','viewer',...ROUTE_MEMBERS],B:['outsider']});
+  const noDemo=await call('owner','withdraw_request',{tenant_id:A.T,scope_id:A.R,idempotency_key:key('held'),
+    input:{request_id:A.R,expected_version:1,reason:'test'}});
   await H.normalMode();
   await H.demoMarker();
   const F=moneyFixtures(H,A);
@@ -50,6 +52,8 @@ try{
   const R1=await open('300'),R2=await open('500'),R4=await open('900');
 
   await test('UQ-01',async(o,ok)=>{
+    o.noDemo=noDemo.body;
+    ok(noDemo.status===409&&noDemo.body.reason==='ENVIRONMENT_NOT_DEMO','no marker denies even syntactically valid commands');
     const c0=await census();
     const r=await call('owner','my_requests',base);o.status=r.status;
     const row=(r.body.rows??[]).find(x=>x.id===R1);o.row=row;
@@ -97,6 +101,7 @@ try{
     ok(o.early.code==='refused_invalid'&&o.early.reason==='request_not_expired','marking it expired early: refused, rule named');
     ok(quiet(delta(c,await census())),'nothing written');
     await sleep(4500);
+    ok(!(await queue('rev1')).some(x=>x.id===R3),'no decision offered after the review deadline');
     const lapsed=(await mine('rev1')).find(x=>x.id===R3);o.lapsed=lapsed;
     ok(lapsed?.kind==='LAPSED'&&lapsed.window_passed===true&&lapsed.can_withdraw===false,'afterwards a TransitionRequest holder sees it as lapsed');
     ok(!(await mine('viewer')).some(x=>x.id===R3),'a member without the grant does not see other people\'s requests');
@@ -107,6 +112,15 @@ try{
 
   await test('UQ-04',async(o,ok)=>{
     const q1=(await queue('rev1')).find(x=>x.id===R4);
+    await A.grant('owner','ReviewAction');
+    const before=await census();
+    for(const op of ['review_acknowledge','review_return']){
+      const input={...fill(q1),reason:'test'};
+      ok((await cmd('owner',op,input)).body.code==='not_authorized','no self review');
+      ok((await cmd('viewer',op,input)).body.code==='not_authorized','no current grant');
+      ok((await cmd('rev1',op,{...input,stage_assignment_id:A.R})).body.reason==='review_stage_unavailable','unrelated stage');
+    }
+    ok(quiet(delta(before,await census())),'invalid review attempts change no requests or receipts');
     const ack=await cmd('rev1','review_acknowledge',{...fill(q1),reason:'Synthetic: seen'});o.ack=ack.body;
     ok(ack.body.status==='COMMITTED'&&ack.body.receipt?.decision==='ACKNOWLEDGE'&&ack.body.receipt?.request_status==='SUBMITTED','acknowledged: recorded, request not moved');
     const row=(await mine('owner')).find(x=>x.id===R4);o.row=row;ok(row?.approvals===0&&row.state==='SUBMITTED','an acknowledgement does not count');
@@ -123,6 +137,15 @@ try{
     ok(o.heldAdopt.status===403&&o.heldAdopt.body.code==='held'&&o.heldAdopt.body.reason==='ADOPTED_BY_ITS_OWN_STEP','AdoptRequest: HELD, reason named');
     ok(empty(delta(c,await census())),'held steps write nothing');
     o.heldReturn=o.heldReturn.body;o.heldAdopt=o.heldAdopt.body;
+  });
+  await test('UQ-05',async(o,ok)=>{
+    const row=(await mine('owner')).find(r=>r.id===R2),k=key('same');
+    const submit=()=>cmd('owner','withdraw_request',{request_id:R2,expected_version:Number(row.version),reason:'race'},k);
+    const results=await Promise.all([submit(),submit()]);
+    o.statuses=results.map(r=>r.body.status).sort();
+    ok(o.statuses.join() === 'COMMITTED,REPLAYED'&&new Set(results.map(r=>r.body.receipt.transition_id)).size===1,'one native receipt under concurrent identical requests');
+    const [t]=await admin`SELECT count(*)::int n FROM pol.request_transition WHERE request_id=${R2}`;
+    ok(t.n===1,'one transition');
   });
   ok=true;
 }catch(e){OUT.setup={status:'FAIL',observed:{error:String(e?.stack??e).slice(0,2000)}};}

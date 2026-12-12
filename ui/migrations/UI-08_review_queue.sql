@@ -30,7 +30,11 @@ BEGIN
         FROM pol.action_request r
         JOIN LATERAL (SELECT s.* FROM pol.approval_stage_assignment s WHERE s.tenant_id=p_tenant AND s.request_id=r.id AND s.state='PENDING'
                        ORDER BY s.stage_order LIMIT 1) s ON true
-       WHERE r.tenant_id=p_tenant AND r.state IN ('SUBMITTED','PENDING') AND r.requested_by IS DISTINCT FROM me
+       WHERE r.tenant_id=p_tenant AND r.scope_id=p_scope
+         AND EXISTS (SELECT FROM pol.review_intent_binding b WHERE (b.tenant_id,b.request_id)=(p_tenant,r.id) AND b.valid_until>clock_timestamp())
+         AND NOT EXISTS (SELECT FROM pol.approval_stage_assignment p WHERE (p.tenant_id,p.request_id)=(p_tenant,r.id)
+                         AND p.stage_order<s.stage_order AND p.state<>'APPROVED')
+         AND r.state IN ('SUBMITTED','PENDING') AND r.requested_by IS DISTINCT FROM me
          AND NOT EXISTS (SELECT FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.stage_assignment_id=s.id AND d.reviewer_id=me)
        ORDER BY r.created_at DESC LIMIT 200;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);

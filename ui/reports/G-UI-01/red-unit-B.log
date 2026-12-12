@@ -1,0 +1,52 @@
+$ node --test --test-name-pattern=MC04-UI002 tests/ui-workspace-route.test.mjs tests/ui-workspace-client.test.mjs
+✖ MC04-UI002-03/05 native configuration keys, words and no command or private helper (2.284898ms)
+✖ MC04-UI002-02 bounded CURRENT resolver accepts only the 055 keys, exact selectors and explicit instants (2.119002ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 230.848055
+
+✖ failing tests:
+
+test at tests/ui-workspace-client.test.mjs:317:1
+✖ MC04-UI002-03/05 native configuration keys, words and no command or private helper (2.284898ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + undefined
+  - 'read'
+
+      at TestContext.<anonymous> (file:///workspace/CORE-10-ERP-DEV/tests/ui-workspace-client.test.mjs:319:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'read',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ui-workspace-route.test.mjs:153:1
+✖ MC04-UI002-02 bounded CURRENT resolver accepts only the 055 keys, exact selectors and explicit instants (2.119002ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  403 !== 200
+
+      at TestContext.<anonymous> (file:///workspace/CORE-10-ERP-DEV/tests/ui-workspace-route.test.mjs:161:51)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 403,
+    expected: 200,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+exit 1
