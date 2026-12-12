@@ -6,6 +6,11 @@ on:
         description: Full SHA of the independently reviewed CI configuration
         required: true
         type: string
+  # Q00 (Owner approval CORE10_OWNER_APPROVAL_CI_ON_PR_2026-12-12): also run, test-only, on pull requests whose base is the canonical
+  # branch. contents: read only; no secret, environment, deploy, hosted action or repository write; fork heads are refused below; a
+  # pull-request run never satisfies the Protected DEV release gates, which accept only an exact-head workflow_dispatch success.
+  pull_request:
+    branches: [ccr-8b686ba2-vitt45]
 permissions:
   contents: read
 jobs:
@@ -15,28 +20,54 @@ jobs:
     env:
       PRODUCT_SHA: 8ab15779081a588b05016a25bb5cc4ee775e15d6
     steps:
-      - name: Check dispatch and runner identity
+      - name: Check trigger and runner identity
         env:
           REVIEWED_SHA: ${{ inputs.reviewed_sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
+          TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           test "$GITHUB_REPOSITORY_ID" = 1482333914
-          test "$GITHUB_REF" = refs/heads/ccr-927c5a28-i17fhp
-          test "$GITHUB_SHA" = "$REVIEWED_SHA"
-          test "$WORKFLOW_SHA" = "$REVIEWED_SHA"
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch)
+              test "$GITHUB_REF" = refs/heads/ccr-927c5a28-i17fhp
+              test "$GITHUB_SHA" = "$REVIEWED_SHA"
+              test "$WORKFLOW_SHA" = "$REVIEWED_SHA"
+              test "$TESTED_SHA" = "$REVIEWED_SHA"
+              ;;
+            pull_request)
+              test "$GITHUB_REF" = "refs/pull/$PR_NUMBER/merge"
+              test "$GITHUB_BASE_REF" = ccr-8b686ba2-vitt45
+              test "$PR_BASE_REF" = ccr-8b686ba2-vitt45
+              test "$PR_HEAD_REPO_ID" = 1482333914
+              [[ "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$RUNNER_ARCH" = X64
+          printf 'Event %s, tested commit %s\n' "$GITHUB_EVENT_NAME" "$TESTED_SHA"
           printf 'Runner %s, %s/%s, image %s %s, job %s, attempt %s\n' \
             "$RUNNER_NAME" "$RUNNER_OS" "$RUNNER_ARCH" "$ImageOS" "$ImageVersion" "$GITHUB_JOB" "$GITHUB_RUN_ATTEMPT"
-      - name: Check out the dispatched commit
+      - name: Check out the commit under test
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Confirm independently tested candidate tree
+        env:
+          TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+          if test "$GITHUB_EVENT_NAME" = pull_request; then
+            git merge-base --is-ancestor "$PR_BASE_SHA" HEAD
+          fi
           test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = 3ba4e63f5706a0fdf3cce977a269b577bb974f23
           git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
           # Release adapter only: beyond the accepted product tree, nothing may change except the CI workflow, the host-neutral
