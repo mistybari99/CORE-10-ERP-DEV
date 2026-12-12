@@ -1,0 +1,293 @@
+$ python3 ../work/native.py ui/tests/ui_b02e_browser.py ui/tests/ui_b02f_browser.py ui/tests/ui_b02g_browser.py ui/tests/ui_b03a_browser.py ui/tests/ui_b03b_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02e_browser.py /tmp/gu1-0p4xrdf_/s ui_b02e_browser
+{
+ "ui_b02e_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UH-05": {
+   "status": "PASS",
+   "observed": {
+    "BN": "Synthetic Main Branch · MAIN\nঅবস্থা\nচালু\nভার্সন\n0\nধরন\nSHOP\nকবে থেকে চালু\n12 ডিসে, 2026, 1:13 PM\nএই শাখায় জায়গা যোগ করুন\nআপনার জন্য খোলা নেই\nশাখা সাময়িক থামান\nশাখা পুরোপুরি বন্ধ করুন",
+    "ENG_BNG": "Synthetic Main Branch · MAIN\nStatus\nActive\nVersion\n0\nধরন\nSHOP\nEffective From\n12 ডিসে, 2026, 1:13 PM\nএই Site-এ জায়গা যোগ করুন\nআপনার জন্য খোলা নেই\nSite Pause করুন\nSite পুরোপুরি বন্ধ করুন",
+    "EN": "Synthetic Main Branch · MAIN\nState\nActive\nVersion\n0\nType\nSHOP\nIn effect from\nDec 12, 2026, 1:13 PM\nAdd a place in this site\nNot allowed for you\nPause this site\nClose this site for good",
+    "staff": "You do not have current authority for this. Nothing was changed."
+   }
+  },
+  "UH-06": {
+   "status": "PASS",
+   "observed": {
+    "receipt": "Synthetic Corner Shop\nState\nActive\nVersion\n1\nType\nsynthetic-basic-shop\nIn effect from\nDec 12, 2026, 1:13 PM\nOpen a site\nSite name\nSite code\nSite type\nCapital letters, e.g. SHOP or STORE.\nIn effect from\nNow\nPick a time\nOpen a site\n\nDone. The server recorded it. Receipt:\n\nSite\ne8cede68\nSite area\n408f4f28\nReceipt\na8e54441\nAudit number\n27\nPause, reopen or archive the business\nNot allowed for you",
+    "reopened": "Synthetic Lake Road Branch · LAKE\nState\nPaused\nVersion\n1\nType\nSHOP\nIn effect from\nDec 12, 2026, 1:13 PM\nReopen this site\nFrom\nNow\nPick a time\nRecord of the check\nChoose…\nRecord 040efb8b · application/json\nRecord abd03e1a · application/json\nRecord e06b34c3 · application/json\nRecord a0daffc1 · application/json\nRecord a2a8b324 · application/json\nRecord e14105d5 · application/json\nRecords showing everything is settled\nRecord 040efb8b · application/json\nRecord abd03e1a · application/json\nRecord e06b34c3 · application/json\nRecord a0daffc1 · application/json\nRecord a2a8b324 · application/json\nRecord e14105d5 · application/json\nReopen this site\n\nDone. The server recorded it. Receipt:\n\nSite\n8aca7590\nState\nActive\nVersion\n2\nReceipt\ncd80eeb8\nAudit number\n28\nClose this site for good"
+   }
+  },
+  "UH-07": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": 0,
+    "BN-360": 0,
+    "BN-390": 0,
+    "ENG_BNG-320": 0,
+    "ENG_BNG-360": 0,
+    "ENG_BNG-390": 0,
+    "EN-320": 0,
+    "EN-360": 0,
+    "EN-390": 0
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02f_browser.py /tmp/gu1-0p4xrdf_/s ui_b02f_browser
+{
+ "ui_b02f_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UF-05": {
+   "status": "PASS",
+   "observed": {
+    "BN": "stock_checker · 5b5e4772\nশেষ পরিবর্তন\nদেওয়া হয়েছে\nএখন আছে\nহ্যাঁ\nভার্সন\n1\nকবে থেকে\n12 ডিসে, 2026, 1:13 PM\nকবে পর্যন্ত\n—\nকারণ\n—\nএই রোল ফিরিয়ে নিন",
+    "ENG_BNG": "stock_checker · 5b5e4772\nশেষ Change\nদেওয়া হয়েছে\nএখন আছে\nYes\nVersion\n1\nFrom\n12 ডিসে, 2026, 1:13 PM\nUntil\n—\nReason\n—\nএই Role ফিরিয়ে নিন",
+    "EN": "stock_checker · 5b5e4772\nLast change\nGiven\nHas it now\nYes\nVersion\n1\nFrom\nDec 12, 2026, 1:13 PM\nUntil\n—\nReason\n—\nTake this role back",
+    "viewer": "You do not have current authority for this. Nothing was changed."
+   }
+  },
+  "UF-06": {
+   "status": "PASS",
+   "observed": {
+    "taken_back": "stock_checker · 5b5e4772\nLast change\nGiven\nHas it now\nYes\nVersion\n1\nFrom\nDec 12, 2026, 1:13 PM\nUntil\n—\nReason\n—\nTake this role back\nReason\nI understand this cannot be undone.\nTake this role back\n\nDone. The server recorded it. Receipt:\n\nRole record\nfe998a32\nVersion\n2\nLast change\nTaken back\nReceipt\nb3ffecb5\nAudit number\n28",
+    "member": "Done. The server recorded it. Receipt:\n\nState\nDone\nMembership\nea08c562\nReference\nef44c1cc"
+   }
+  },
+  "UF-07": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": 0,
+    "BN-360": 0,
+    "BN-390": 0,
+    "ENG_BNG-320": 0,
+    "ENG_BNG-360": 0,
+    "ENG_BNG-390": 0,
+    "EN-320": 0,
+    "EN-360": 0,
+    "EN-390": 0
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02g_browser.py /tmp/gu1-0p4xrdf_/s ui_b02g_browser
+{
+ "ui_b02g_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UG-05": {
+   "status": "PASS",
+   "observed": {
+    "BN": "synthetic-shop-phone · f79f7d51\nঅবস্থা\nচালু\nআপনার নিজের ডিভাইস\nহ্যাঁ\nফিঙ্গারপ্রিন্টের শুরু\n7c7c7c7c7c7c\nকবে থেকে\n12 ডিসে, 2026, 1:14 PM\nকবে পর্যন্ত\n10 জুন, 2027, 1:14 PM\nবাতিলের সময়\n—\nকারণ\n—\nনা-পাঠানো কাজ\n—\nফোন মোছা\n—\nএই ডিভাইস বন্ধ করুন",
+    "ENG_BNG": "synthetic-shop-phone · f79f7d51\nStatus\nActive\nআপনার নিজের Device\nYes\nFingerprint-এর শুরু\n7c7c7c7c7c7c\nFrom\n12 ডিসে, 2026, 1:14 PM\nUntil\n10 জুন, 2027, 1:14 PM\nRevoked At\n—\nReason\n—\nনা-পাঠানো কাজ\n—\nPhone মোছা\n—\nএই Device বন্ধ করুন",
+    "EN": "synthetic-shop-phone · f79f7d51\nState\nActive\nYour own device\nYes\nFingerprint starts with\n7c7c7c7c7c7c\nFrom\nDec 12, 2026, 1:14 PM\nUntil\nJun 10, 2027, 1:14 PM\nRevoked at\n—\nReason\n—\nUnsent work\n—\nPhone wipe\n—\nEnd this device",
+    "viewer": "You do not have current authority for this. Nothing was changed."
+   }
+  },
+  "UG-06": {
+   "status": "PASS",
+   "observed": {
+    "bad_fingerprint": "The request was not understood. Nothing was changed.",
+    "added": "Done. The server recorded it. Receipt:\n\nDevice\n6507e532\nState\nActive\nSync round\n1\nChange number\n4\nReceipt\n081b0cbe\nAudit number\n27",
+    "ended": "synthetic-shop-phone · f79f7d51\nState\nRevoked\nYour own device\nYes\nFingerprint starts with\n7c7c7c7c7c7c\nFrom\nDec 12, 2026, 1:14 PM\nUntil\nJun 10, 2027, 1:14 PM\nRevoked at\nDec 12, 2026, 1:14 PM\nReason\nPhone lost on the bus\nUnsent work\nKept for review\nPhone wipe\nNot done (nothing is wiped)\n\nDone. The server recorded it. Receipt:\n\nDevice\n6226d3b2\nState\nRevoked\nSync round\n2\nUnsent work\nKept for review\nPhone wipe\nNot done (nothing is wiped)\nChange records\n3bd46e9a\nReceipt\n271ef297\nAudit number\n28"
+   }
+  },
+  "UG-07": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": 0,
+    "BN-360": 0,
+    "BN-390": 0,
+    "ENG_BNG-320": 0,
+    "ENG_BNG-360": 0,
+    "ENG_BNG-390": 0,
+    "EN-320": 0,
+    "EN-360": 0,
+    "EN-390": 0
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b03a_browser.py /tmp/gu1-0p4xrdf_/s ui_b03a_browser
+{
+ "ui_b03a_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UD-05": {
+   "status": "PASS",
+   "observed": {
+    "EN": "Synthetic Wholesale Ltd\nParty code\nP-102fb94def3d42ce831f6e232bbe9c89\nKind\nOrganisation\nRoles now\nsupplier\nRoles starting later\n—\nRoles ended\n—\nA role ends\n—\nState\nActive\nRecorded at\nDec 12, 2026, 1:14 PM",
+    "BN": "Synthetic Wholesale Ltd\nপার্টি কোড\nP-102fb94def3d42ce831f6e232bbe9c89\nধরন\nপ্রতিষ্ঠান\nএখনকার রোল\nsupplier\nপরে শুরু হবে এমন রোল\n—\nশেষ হওয়া রোল\n—\nএকটি রোল শেষ হবে\n—\nঅবস্থা\nচালু\nরেকর্ডের সময়\n12 ডিসে, 2026, 1:14 PM",
+    "ENG_BNG": "Synthetic Wholesale Ltd\nParty Code\nP-102fb94def3d42ce831f6e232bbe9c89\nKind\nOrganisation\nCurrent Roles\nsupplier\nLater Roles\n—\nEnded Roles\n—\nRole Ends\n—\nStatus\nActive\nRecorded At\n12 ডিসে, 2026, 1:14 PM"
+   }
+  },
+  "UD-06": {
+   "status": "PASS",
+   "observed": {
+    "refused": "Some details were not accepted. Check them and try again. Nothing was changed.\n\nThe name or role is not in the right form. A role uses small letters and _ only. · party_request_invalid",
+    "receipt": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:\n\nপার্টি\nd9b54387\nরোল\n2daf086e\nরসিদ\n772dfedd\nঅডিট নম্বর\n27"
+   }
+  },
+  "UD-07": {
+   "status": "PASS",
+   "observed": {
+    "EN-item": "Synthetic Rice 5kg\nCode\nI-ec830c66f2f84a99b3a40f636733a95d\nItem kind\nGOODS\nCounted in\npc\nState\nActive\nRecorded at\nDec 12, 2026, 1:14 PM",
+    "EN-conversion": "box → pc\nMultiply by\n12\nDivide by\n1\nItem\n—\nRounding rule\nHALF_EVEN\nIn effect from\nDec 12, 2026, 1:14 PM\nIn effect now\nYes\nRecorded at\nDec 12, 2026, 1:14 PM",
+    "BN-item": "Synthetic Rice 5kg\nকোড\nI-ec830c66f2f84a99b3a40f636733a95d\nআইটেমের ধরন\nGOODS\nযে এককে গোনা হয়\npc\nঅবস্থা\nচালু\nরেকর্ডের সময়\n12 ডিসে, 2026, 1:14 PM",
+    "BN-conversion": "box → pc\nযত দিয়ে গুণ\n12\nযত দিয়ে ভাগ\n1\nআইটেম\n—\nরাউন্ডিংয়ের নিয়ম\nHALF_EVEN\nকবে থেকে চালু\n12 ডিসে, 2026, 1:14 PM\nএখন চালু\nহ্যাঁ\nরেকর্ডের সময়\n12 ডিসে, 2026, 1:14 PM",
+    "ENG_BNG-item": "Synthetic Rice 5kg\nCode\nI-ec830c66f2f84a99b3a40f636733a95d\nItem Kind\nGOODS\nBase Unit\npc\nStatus\nActive\nRecorded At\n12 ডিসে, 2026, 1:14 PM",
+    "ENG_BNG-conversion": "box → pc\nMultiply By\n12\nDivide By\n1\nItem\n—\nRounding Rule\nHALF_EVEN\nEffective From\n12 ডিসে, 2026, 1:14 PM\nIn Effect Now\nYes\nRecorded At\n12 ডিসে, 2026, 1:14 PM"
+   }
+  },
+  "UD-08": {
+   "status": "PASS",
+   "observed": {
+    "conversion": "Done. The server recorded it. Receipt:\n\nConversion\nf1dacecb\nState\nActive\nReceipt\n116c75d9\nAudit number\n28",
+    "barcode": "This clashes with an earlier request or an existing record. Nothing was changed.\n\nThis barcode already belongs to another item here. · barcode_collision"
+   }
+  },
+  "UD-09": {
+   "status": "PASS",
+   "observed": {
+    "320-BN-parties": 0,
+    "320-BN-items": 0,
+    "320-BN-units": 0,
+    "320-BN-barcodes": 0,
+    "320-ENG_BNG-parties": 0,
+    "320-ENG_BNG-items": 0,
+    "320-ENG_BNG-units": 0,
+    "320-ENG_BNG-barcodes": 0,
+    "320-EN-parties": 0,
+    "320-EN-items": 0,
+    "320-EN-units": 0,
+    "320-EN-barcodes": 0,
+    "360-BN-parties": 0,
+    "360-BN-items": 0,
+    "360-BN-units": 0,
+    "360-BN-barcodes": 0,
+    "360-ENG_BNG-parties": 0,
+    "360-ENG_BNG-items": 0,
+    "360-ENG_BNG-units": 0,
+    "360-ENG_BNG-barcodes": 0,
+    "360-EN-parties": 0,
+    "360-EN-items": 0,
+    "360-EN-units": 0,
+    "360-EN-barcodes": 0,
+    "390-BN-parties": 0,
+    "390-BN-items": 0,
+    "390-BN-units": 0,
+    "390-BN-barcodes": 0,
+    "390-ENG_BNG-parties": 0,
+    "390-ENG_BNG-items": 0,
+    "390-ENG_BNG-units": 0,
+    "390-ENG_BNG-barcodes": 0,
+    "390-EN-parties": 0,
+    "390-EN-items": 0,
+    "390-EN-units": 0,
+    "390-EN-barcodes": 0
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b03b_browser.py /tmp/gu1-0p4xrdf_/s ui_b03b_browser
+{
+ "ui_b03b_browser": "fail",
+ "failed": [
+  "UE-06"
+ ],
+ "tests": {
+  "UE-04": {
+   "status": "PASS",
+   "observed": {
+    "EN": "synthetic-goods-received-v1 · r1\nIn effect from\nDec 12, 2026, 1:15 PM\nIn use now\nYes\nYou can enter it\nYes\nFields on the form\nLot number · Code (letters, digits, - _ . : /)\nQuantity · Number\nChecked on arrival · Yes or no · optional\nNote about a person · Text · optional · Private field: it cannot be entered until a privacy rule is decided.\nRecorded at\nDec 12, 2026, 1:15 PM\nEnter this paper form",
+    "BN": "synthetic-goods-received-v1 · r1\nকবে থেকে চালু\n12 ডিসে, 2026, 1:15 PM\nএখন চালু\nহ্যাঁ\nআপনি এন্ট্রি করতে পারেন\nহ্যাঁ\nফর্মের ঘর\nলট নম্বর · কোড (ইংরেজি অক্ষর, সংখ্যা, - _ . : /)\nপরিমাণ · সংখ্যা\nআসার সময় দেখা হয়েছে · হ্যাঁ বা না · না দিলেও চলে\nব্যক্তি সম্পর্কে নোট · লেখা · না দিলেও চলে · ব্যক্তিগত ঘর: গোপনীয়তার নিয়ম ঠিক না হওয়া পর্যন্ত এটি লেখা যায় না।\nরেকর্ডের সময়\n12 ডিসে, 2026, 1:15 PM\nএই কাগজের ফর্ম এন্ট্রি করুন",
+    "ENG_BNG": "synthetic-goods-received-v1 · r1\nEffective From\n12 ডিসে, 2026, 1:15 PM\nএখন চালু\nYes\nআপনি Entry করতে পারেন\nYes\nForm-এর Field\nLot Number · Code (Letter, Digit, - _ . : /)\nQuantity · Number\nআসার সময় Check হয়েছে · Yes / No · Optional\nব্যক্তি সম্পর্কে Note · Text · Optional · Private Field: Privacy নিয়ম ঠিক না হওয়া পর্যন্ত এটি লেখা যায় না।\nRecorded At\n12 ডিসে, 2026, 1:15 PM\nএই Paper Form Entry করুন"
+   }
+  },
+  "UE-05": {
+   "status": "PASS",
+   "observed": {
+    "refused": "Some details were not accepted. Check them and try again. Nothing was changed.\n\nA field is missing, of the wrong type, or has too many decimal places. · capture_facts_invalid",
+    "receipt": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:\n\nএন্ট্রি নম্বর\n76576c5a\nরসিদ নম্বর\n40329587\nঅবস্থা\nএন্ট্রি হয়েছে\nঅডিট নম্বর\n27"
+   }
+  },
+  "UE-06": {
+   "status": "FAIL",
+   "observed": {
+    "EN": "paper-0001 / online-0007\nState\nOpen\nDecision\nNot decided\nForm\nsynthetic-goods-received-v1\nWhat they share\nLot number: LOT-A\nFirst entry\npaper-0001\nFirst: when it happened\nDec 12, 2026, 1:15 PM\nSecond entry\nonline-0007\nSecond: when it happened\nDec 12, 2026, 1:15 PM\nReason\n—\nLast change\nDec 12, 2026, 1:15 PM\nMark as one event",
+    "BN": "paper-0001 / online-0007\nঅবস্থা\nখোলা\nসিদ্ধান্ত\nসিদ্ধান্ত হয়নি\nফর্ম\nsynthetic-goods-received-v1\nদুটিতে যা মিলেছে\nলট নম্বর: LOT-A\nপ্রথম এন্ট্রি\npaper-0001\nপ্রথমটি: কখন ঘটেছে\n12 ডিসে, 2026, 1:15 PM\nদ্বিতীয় এন্ট্রি\nonline-0007\nদ্বিতীয়টি: কখন ঘটেছে\n12 ডিসে, 2026, 1:15 PM\nকারণ\n—\nশেষ পরিবর্তন\n12 ডিসে, 2026, 1:15 PM\nএকটি ঘটনা হিসেবে চিহ্নিত করুন",
+    "ENG_BNG": "paper-0001 / online-0007\nStatus\nOpen\nDecision\nসিদ্ধান্ত হয়নি\nForm\nsynthetic-goods-received-v1\nদুটিতে যা মিলেছে\nLot Number: LOT-A\nপ্রথম Entry\npaper-0001\nপ্রথমটি: কখন ঘটেছে\n12 ডিসে, 2026, 1:15 PM\nদ্বিতীয় Entry\nonline-0007\nদ্বিতীয়টি: কখন ঘটেছে\n12 ডিসে, 2026, 1:15 PM\nReason\n—\nশেষ Change\n12 ডিসে, 2026, 1:15 PM\nএকটি ঘটনা হিসেবে Mark করুন"
+   },
+   "failed": [
+    "AssertionError: Locator expected to contain text 'Done'\nActual value: None\nError: element(s) not found \nCall log:\n  - Expect \"to_contain_text\" with timeout 5000ms\n  - waiting for locator(\"#workspace .ws-row\").filter(has_text=\"online-0007\").locator(\"details.ws-action[data-op=resolve_duplicate]\").locator(\".ws-result.ws-good\")\n\nAria snapshot:\n- banner:\n  - link \"CORE 10\":\n    - /url: /\n  - text: Language\n  - combobox \"ভাষা · Language\":\n    - option \"বাংলা\"\n    - option \"Eng-Bng\"\n    - option \"English\" [selected]\n- main:\n  - heading \"Workspace\" [level=1]\n  - region \"Workspace access\":\n    - heading \"Workspace acc"
+   ]
+  },
+  "UE-07": {
+   "status": "PASS",
+   "observed": {
+    "EN-empty": "Nothing here yet.",
+    "BN-empty": "এখানে এখনো কিছু নেই।",
+    "ENG_BNG-empty": "এখানে এখনো কিছু নেই।"
+   }
+  },
+  "UE-08": {
+   "status": "PASS",
+   "observed": {
+    "320-BN-forms": 0,
+    "320-BN-duplicates": 0,
+    "320-BN-openings": 0,
+    "320-ENG_BNG-forms": 0,
+    "320-ENG_BNG-duplicates": 0,
+    "320-ENG_BNG-openings": 0,
+    "320-EN-forms": 0,
+    "320-EN-duplicates": 0,
+    "320-EN-openings": 0,
+    "360-BN-forms": 0,
+    "360-BN-duplicates": 0,
+    "360-BN-openings": 0,
+    "360-ENG_BNG-forms": 0,
+    "360-ENG_BNG-duplicates": 0,
+    "360-ENG_BNG-openings": 0,
+    "360-EN-forms": 0,
+    "360-EN-duplicates": 0,
+    "360-EN-openings": 0,
+    "390-BN-forms": 0,
+    "390-BN-duplicates": 0,
+    "390-BN-openings": 0,
+    "390-ENG_BNG-forms": 0,
+    "390-ENG_BNG-duplicates": 0,
+    "390-ENG_BNG-openings": 0,
+    "390-EN-forms": 0,
+    "390-EN-duplicates": 0,
+    "390-EN-openings": 0
+   }
+  }
+ }
+}
+
+
+exit
+1
+waiting for server to shut down...... done
+server stopped
+FAILED ['ui/tests/ui_b03b_browser.py']
+exit 1

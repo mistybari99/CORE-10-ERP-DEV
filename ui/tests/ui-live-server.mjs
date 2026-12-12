@@ -193,6 +193,17 @@ await Demo.grant('req','fixture.route.policy');
 const [waiting]=await w.begin(async q=>{await q`SELECT * FROM api.bind_subject(${await token('req')})`;
   return q`SELECT * FROM api.request_effect_approval(${S('req')},${Demo.T}::uuid,${Demo.R}::uuid,'fixture.route.policy','400','XTS',${'ab'.repeat(32)},${new Date(now+7*D)},NULL)`;});
 const review={request_id:waiting.request_id,title:'fixture.route.policy'};
+// B02-I uses the same restricted login and independent reviewers. Keep the earlier one-row review fixture intact.
+if(process.argv[4]==='ui_b02i_browser'){
+  for(const who of ['req','rev1'])await Demo.grant(who,'TransitionRequest');
+  for(const action of ['fixture.note.publish','fixture.note.lapsed']){
+    await rt.life.registerActionSubject({authorization:await bearer('owner'),tenantId:Demo.T,scopeId:Demo.R,actionKey:action,subjectKind:'NONMONETARY'});
+    await Demo.grant('req',action);
+    await H.as('req',q=>q`SELECT * FROM api.request_action(${S('req')},${Demo.T}::uuid,${Demo.R}::uuid,${action},
+      '{}'::jsonb,'Synthetic note','{}'::uuid[],NULL,clock_timestamp()+${action.endsWith('lapsed')?'1 second':'1 day'}::interval,${key('note')})`);
+  }
+  await new Promise(resolve=>setTimeout(resolve,1100));
+}
 await call('owner','grant_authority',{subject_id:P.viewer,action_key:'ReviewAction',valid_from:iso(Date.now()+1000),valid_to:iso(now+14*D),effect:'DENY',delegable:false});
 
 // The ACTUAL runtime composition (src/runtime.ts composeRuntime) over the restricted role; only the provider session lookup is a stub.

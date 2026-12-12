@@ -1,5 +1,20 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## G-UI-01 · UI-001 · CODEX_LOCAL · 2026-12-12
+
+Author pre-check PASS (no independent reviewer). Single local writer, clean ui/workspace at `17161eae824c0273b01d528bd07642b549f3d08a`. [Spec and IDs](../design/mc04/UI-001.md), [decisions](DECISIONS.md). FROM_MASTER — WIP `34d89a3ba5454e1f9df72db039c57f5d76183e92` is an ancestor. Prior accepted baseline `9533e00` and the partial UQ handover below were inspected. No existing completion or separate lane DECISIONS file. Reviewed UI-F1, B02-H, coverage, UI-06/08/14, 041, 052, route/adapter and browser/PG harness. No new numbered migration. Bound subject, exact authority, current stage/window, version, replay and receipt remain native. Write set limited to UI screens, provisional reads, UI tests, evidence and handoff. [Rootless preflight](G-UI-01/preflight.log) passed once before edits. Temporary runtime and runner patches applied in that order.
+
+MC04_CORRECTION — [B02-I](../handoff/B02-I/README.md) finishes My requests, scoped expiration, withdrawal and the two review decisions. Direct return, generic adoption and backend reviewer-role narrowing remain HELD. [Logs](G-UI-01/) contain commands, actual output and exit codes. Copy native.py there to ../work/native.py relative to checkout to replay logged commands. All PG databases are fresh, isolated and synthetic. No Docker UI runner claim.
+
+| Acceptance | CODEX_LOCAL evidence |
+|---|---|
+| MC04-UI001-01 | red-C20 exit 1, then UI-C20 PASS in unit-A. Reused the existing transition field. |
+| MC04-UI001-02/03 | red-UQ and red-browser-A exit 1. Corrected the test's expected marker refusal to the existing 409. UQ-01..05 PASS including native replays, denial, concurrent same key, restore, ACL, RLS and FK checks. browser-A and recheck-A PASS for all four actions and persistent receipts. |
+| MC04-UI001-04 | [12 Chromium captures](../shots/B02-I/) of the workspace panel at 320/360/390/411, plus desktop 1280 tested. Three languages, 44 px targets and no overflow. |
+| MC04-UI001-05 | `node ui/tools/coverage.mjs` then `--check` 171/171, 62 gaps. `npm run typecheck`, `npm test` 130/130, `node tools/build.mjs ../work/build-A` and `python3 tools/scan.py` exit 0. native-A includes F1-01..04, runtime composition and 178 pinned lifecycle outcomes. regression-pg, regression-00 and regression-browser1 exit 0. regression-browser2 exit 1 on UE-06 only. The old locator in ui_b03b_browser.py:161 waits inside the action that disappears on refresh. retry-b03b passed all five unchanged in isolation. All 22 applicable previous suites passed across those runs. |
+
+B04 NOT_RUN (077 absent). Full Docker/provider suite and exact-head CI DEFERRED_TO_LEAD. No package exit. Owner creates one lane PR after both stages, MC04 checks it. Next released step UI-002.
+
 ## HANDOVER (2026-12-12, Owner handover to MC04 / Codex; the UI thread is paused)
 
 **Done and pushed (READY_FOR_INTEGRATION, tested):** UI-00, B02-A..H catch-up, B03-A/B, UI-F1 handoff, B04-S11 budgets (PROVISIONAL),

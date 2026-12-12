@@ -1,0 +1,56 @@
+$ env UI_SHOT_DIR=ui/shots/B02-I python3 ../work/native.py ui/tests/ui_b02i_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02i_browser.py /tmp/gu1-674866_j/s ui_b02i_browser
+{
+ "ui_b02i_browser": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI001-04": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": "requests and reviews fit, targets >=44",
+    "BN-360": "requests and reviews fit, targets >=44",
+    "BN-390": "requests and reviews fit, targets >=44",
+    "BN-411": "requests and reviews fit, targets >=44",
+    "BN-1280": "requests and reviews fit, targets >=44",
+    "ENG_BNG-320": "requests and reviews fit, targets >=44",
+    "ENG_BNG-360": "requests and reviews fit, targets >=44",
+    "ENG_BNG-390": "requests and reviews fit, targets >=44",
+    "ENG_BNG-411": "requests and reviews fit, targets >=44",
+    "ENG_BNG-1280": "requests and reviews fit, targets >=44",
+    "EN-320": "requests and reviews fit, targets >=44",
+    "EN-360": "requests and reviews fit, targets >=44",
+    "EN-390": "requests and reviews fit, targets >=44",
+    "EN-411": "requests and reviews fit, targets >=44",
+    "EN-1280": "requests and reviews fit, targets >=44"
+   }
+  },
+  "MC04-UI001-03": {
+   "status": "PASS",
+   "observed": {
+    "disabled": [
+     "offline",
+     "unverified",
+     "return_request",
+     "adopt_request"
+    ]
+   }
+  },
+  "MC04-UI001-02": {
+   "status": "PASS",
+   "observed": {
+    "review_acknowledge": "Done. The server recorded it. Receipt:\n\nDecision (no.)\n2689c299\nDecision\nAcknowledged without approval\nRequest now\nWaiting for reviewers\nThis step now\nWaiting",
+    "review_return": "Done. The server recorded it. Receipt:\n\nDecision (no.)\naf3cfcf3\nDecision\nReturned\nRequest now\nReturned for changes\nThis step now\nWaiting",
+    "withdraw_request": "Done. The server recorded it. Receipt:\n\nRequest\n191b7f89\nChange\nWithdrawn\nState\nWithdrawn\nVersion\n2\nChange record\n5f13409a\nAudit number\n31",
+    "expire_request": "Done. The server recorded it. Receipt:\n\nRequest\n4f2e1588\nChange\nMarked as expired\nState\nExpired\nVersion\n2\nChange record\nabc5847e\nAudit number\n32"
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down.... done
+server stopped
+FAILED []
+exit 0

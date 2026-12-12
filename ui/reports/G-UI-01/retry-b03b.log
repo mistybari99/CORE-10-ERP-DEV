@@ -1,0 +1,80 @@
+$ python3 ../work/native.py ui/tests/ui_b03b_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b03b_browser.py /tmp/gu1-gkcr2g1a/s ui_b03b_browser
+{
+ "ui_b03b_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UE-04": {
+   "status": "PASS",
+   "observed": {
+    "EN": "synthetic-goods-received-v1 · r1\nIn effect from\nDec 12, 2026, 1:16 PM\nIn use now\nYes\nYou can enter it\nYes\nFields on the form\nLot number · Code (letters, digits, - _ . : /)\nQuantity · Number\nChecked on arrival · Yes or no · optional\nNote about a person · Text · optional · Private field: it cannot be entered until a privacy rule is decided.\nRecorded at\nDec 12, 2026, 1:16 PM\nEnter this paper form",
+    "BN": "synthetic-goods-received-v1 · r1\nকবে থেকে চালু\n12 ডিসে, 2026, 1:16 PM\nএখন চালু\nহ্যাঁ\nআপনি এন্ট্রি করতে পারেন\nহ্যাঁ\nফর্মের ঘর\nলট নম্বর · কোড (ইংরেজি অক্ষর, সংখ্যা, - _ . : /)\nপরিমাণ · সংখ্যা\nআসার সময় দেখা হয়েছে · হ্যাঁ বা না · না দিলেও চলে\nব্যক্তি সম্পর্কে নোট · লেখা · না দিলেও চলে · ব্যক্তিগত ঘর: গোপনীয়তার নিয়ম ঠিক না হওয়া পর্যন্ত এটি লেখা যায় না।\nরেকর্ডের সময়\n12 ডিসে, 2026, 1:16 PM\nএই কাগজের ফর্ম এন্ট্রি করুন",
+    "ENG_BNG": "synthetic-goods-received-v1 · r1\nEffective From\n12 ডিসে, 2026, 1:16 PM\nএখন চালু\nYes\nআপনি Entry করতে পারেন\nYes\nForm-এর Field\nLot Number · Code (Letter, Digit, - _ . : /)\nQuantity · Number\nআসার সময় Check হয়েছে · Yes / No · Optional\nব্যক্তি সম্পর্কে Note · Text · Optional · Private Field: Privacy নিয়ম ঠিক না হওয়া পর্যন্ত এটি লেখা যায় না।\nRecorded At\n12 ডিসে, 2026, 1:16 PM\nএই Paper Form Entry করুন"
+   }
+  },
+  "UE-05": {
+   "status": "PASS",
+   "observed": {
+    "refused": "Some details were not accepted. Check them and try again. Nothing was changed.\n\nA field is missing, of the wrong type, or has too many decimal places. · capture_facts_invalid",
+    "receipt": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:\n\nএন্ট্রি নম্বর\n7f363145\nরসিদ নম্বর\ne85c847d\nঅবস্থা\nএন্ট্রি হয়েছে\nঅডিট নম্বর\n27"
+   }
+  },
+  "UE-06": {
+   "status": "PASS",
+   "observed": {
+    "EN": "paper-0001 / online-0007\nState\nOpen\nDecision\nNot decided\nForm\nsynthetic-goods-received-v1\nWhat they share\nLot number: LOT-A\nFirst entry\npaper-0001\nFirst: when it happened\nDec 12, 2026, 1:16 PM\nSecond entry\nonline-0007\nSecond: when it happened\nDec 12, 2026, 1:16 PM\nReason\n—\nLast change\nDec 12, 2026, 1:16 PM\nMark as one event",
+    "BN": "paper-0001 / online-0007\nঅবস্থা\nখোলা\nসিদ্ধান্ত\nসিদ্ধান্ত হয়নি\nফর্ম\nsynthetic-goods-received-v1\nদুটিতে যা মিলেছে\nলট নম্বর: LOT-A\nপ্রথম এন্ট্রি\npaper-0001\nপ্রথমটি: কখন ঘটেছে\n12 ডিসে, 2026, 1:16 PM\nদ্বিতীয় এন্ট্রি\nonline-0007\nদ্বিতীয়টি: কখন ঘটেছে\n12 ডিসে, 2026, 1:16 PM\nকারণ\n—\nশেষ পরিবর্তন\n12 ডিসে, 2026, 1:16 PM\nএকটি ঘটনা হিসেবে চিহ্নিত করুন",
+    "ENG_BNG": "paper-0001 / online-0007\nStatus\nOpen\nDecision\nসিদ্ধান্ত হয়নি\nForm\nsynthetic-goods-received-v1\nদুটিতে যা মিলেছে\nLot Number: LOT-A\nপ্রথম Entry\npaper-0001\nপ্রথমটি: কখন ঘটেছে\n12 ডিসে, 2026, 1:16 PM\nদ্বিতীয় Entry\nonline-0007\nদ্বিতীয়টি: কখন ঘটেছে\n12 ডিসে, 2026, 1:16 PM\nReason\n—\nশেষ Change\n12 ডিসে, 2026, 1:16 PM\nএকটি ঘটনা হিসেবে Mark করুন",
+    "receipt": "Done. The server recorded it. Receipt:\n\nDuplicate case\nb93eef85\nEntries\n216963ba, ac6c3017\nState\nDecided\nDecision\nOne event\nVersion\n2\nReceipt number\ne89ab30f\nAudit number\n28"
+   }
+  },
+  "UE-07": {
+   "status": "PASS",
+   "observed": {
+    "EN-empty": "Nothing here yet.",
+    "BN-empty": "এখানে এখনো কিছু নেই।",
+    "ENG_BNG-empty": "এখানে এখনো কিছু নেই।"
+   }
+  },
+  "UE-08": {
+   "status": "PASS",
+   "observed": {
+    "320-BN-forms": 0,
+    "320-BN-duplicates": 0,
+    "320-BN-openings": 0,
+    "320-ENG_BNG-forms": 0,
+    "320-ENG_BNG-duplicates": 0,
+    "320-ENG_BNG-openings": 0,
+    "320-EN-forms": 0,
+    "320-EN-duplicates": 0,
+    "320-EN-openings": 0,
+    "360-BN-forms": 0,
+    "360-BN-duplicates": 0,
+    "360-BN-openings": 0,
+    "360-ENG_BNG-forms": 0,
+    "360-ENG_BNG-duplicates": 0,
+    "360-ENG_BNG-openings": 0,
+    "360-EN-forms": 0,
+    "360-EN-duplicates": 0,
+    "360-EN-openings": 0,
+    "390-BN-forms": 0,
+    "390-BN-duplicates": 0,
+    "390-BN-openings": 0,
+    "390-ENG_BNG-forms": 0,
+    "390-ENG_BNG-duplicates": 0,
+    "390-ENG_BNG-openings": 0,
+    "390-EN-forms": 0,
+    "390-EN-duplicates": 0,
+    "390-EN-openings": 0
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down.... done
+server stopped
+FAILED []
+exit 0

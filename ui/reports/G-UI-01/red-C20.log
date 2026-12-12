@@ -1,0 +1,59 @@
+$ node --test --test-name-pattern=UI-C20 tests/ui-workspace-client.test.mjs
+✖ UI-C20 MC04-UI001-01 request and review words, version, held paths and confirmations (32.071561ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 229.126905
+
+✖ failing tests:
+
+test at tests/ui-workspace-client.test.mjs:290:1
+✖ UI-C20 MC04-UI001-01 request and review words, version, held paths and confirmations (32.071561ms)
+  AssertionError [ERR_ASSERTION]: BN needs direct words
+  + actual - expected
+
+  + [
+  +   'screen.requests',
+  +   'intro.requests',
+  +   'lapsedRequests',
+  +   'op.withdraw_request',
+  +   'op.expire_request',
+  +   'op.return_request',
+  +   'op.adopt_request',
+  +   'op.review_return',
+  +   'op.review_acknowledge',
+  +   'field.window_passed',
+  +   'field.decision_reason',
+  +   'field.transition_id',
+  +   'value.RETURNED',
+  +   'value.RETURN',
+  +   'value.ACKNOWLEDGE',
+  +   'value.WITHDRAW',
+  +   'value.EXPIRE',
+  +   'hold.REVIEWER_RETURNS_REQUEST',
+  +   'hold.ADOPTED_BY_ITS_OWN_STEP',
+  +   'reason.request_transition_invalid',
+  +   'reason.request_transition_not_allowed',
+  +   'reason.request_not_expired',
+  +   'reason.request_withdrawn',
+  +   'reason.request_expired'
+  + ]
+  - []
+
+      at TestContext.<anonymous> (file:///workspace/CORE-10-ERP-DEV/tests/ui-workspace-client.test.mjs:302:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: [ 'screen.requests', 'intro.requests', 'lapsedRequests', 'op.withdraw_request', 'op.expire_request', 'op.return_request', 'op.adopt_request', 'op.review_return', 'op.review_acknowledge', 'field.window_passed', 'field.decision_reason', 'field.transition_id', 'value.RETURNED', 'value.RETURN', 'value.ACKNOWLEDGE', 'value.WITHDRAW', 'value.EXPIRE', 'hold.REVIEWER_RETURNS_REQUEST', 'hold.ADOPTED_BY_ITS_OWN_STEP', 'reason.request_transition_invalid', 'reason.request_transition_not_allowed', 'reason.request_not_expired', 'reason.request_withdrawn', 'reason.request_expired' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+exit 1

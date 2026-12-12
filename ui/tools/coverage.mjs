@@ -36,6 +36,12 @@ const apiCall = op => {   // the op's own entry in the adapter: up to the next e
   const start = adapter.search(new RegExp(`\\n  ${op}:`));
   if (start < 0) return null;
   const rest = adapter.slice(start + 1), end = rest.search(/\n  [a-z_]+:/), body = end < 0 ? rest : rest.slice(0, end);
+  // Factory entries call one shared writer, e.g. review('RETURN') -> api.review_action.
+  const helper = body.match(/: *(review|transition)\('/)?.[1];
+  if (helper) {
+    const call = adapter.slice(adapter.indexOf('const ' + helper + '=')).split('};')[0].match(/api\.([a-z_0-9]+)/);
+    return call ? 'api.' + call[1] : null;
+  }
   const m = body.match(/api\.([a-z_0-9]+)/) ?? body.match(/b03\('([a-z_0-9]+)'\)/);   // the B03 jsonb writers go through b03('fn')
   return m ? 'api.' + m[1] : null;
 };
@@ -46,7 +52,7 @@ const ops = Object.entries(CONSOLE_OPS).map(([op, spec]) => {
   const named = tests.filter(f => testText[f].includes(`'${op}'`) || testText[f].includes(`=${op}]`) || testText[f].includes(`/${op}`));
   return {
     op, route: 'POST /api/v1/workspace/' + op, kind: spec.kind, outcome: spec.outcome, action: spec.action ?? null, held_reason: spec.reason ?? null,
-    authority: spec.kind === 'command' ? 'the writer proves the caller\'s grant for the action at the workspace scope' : 'the UI-xx reader re-proves the caller\'s grant',
+    authority: op === 'my_requests' ? 'current member at this root, own requests or lapsed rows with TransitionRequest' : spec.kind === 'command' ? 'the writer proves the caller\'s grant for the action at the workspace scope' : 'the UI-xx reader re-proves the caller\'s grant',
     screens: at.map(({screen, as}) => ({screen, as})),
     fields: fields.map(f => ({name: f.name, type: f.type, optional: !!f.optional, sent: f.type !== 'confirm'})),
     database_function: spec.outcome === 'HELD' ? null : apiCall(op),

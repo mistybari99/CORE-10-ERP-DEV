@@ -100,15 +100,15 @@ export const SCREENS = Object.freeze([
   // read; the person types only the reason. Returning a request is a reviewer's step (Reviews); an approval is used inside its own step.
   { id: 'requests', group: 'B02', read: 'my_requests', authority: ['TransitionRequest'],
     list: { rows: r => r.kind === 'MINE', title: (r, step) => `${step(r.action_key)}${r.amount ? ' · ' + r.amount + ' ' + (r.currency ?? '') : ''}`,
-      fields: ['state', 'approvals', 'required', 'valid_until', 'window_passed', 'decision_reason', 'created_at'],
+      fields: ['id', 'version', 'state', 'approvals', 'required', 'valid_until', 'window_passed', 'reason', 'decision_reason', 'created_at'],
       rowActions: [
         { op: 'withdraw_request', when: r => r.can_withdraw === true, fill: r => ({ request_id: r.id, expected_version: Number(r.version) }),
           fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] },
         { op: 'expire_request', when: r => r.can_withdraw === true && r.window_passed === true, fill: r => ({ request_id: r.id, expected_version: Number(r.version) }),
-          fields: [{ name: 'reason', type: 'text' }] }] },
+          fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
     extraLists: [{ heading: 'ws.lapsedRequests', rows: r => r.kind === 'LAPSED', title_of: (r, step) => `${step(r.action_key)}${r.amount ? ' · ' + r.amount + ' ' + (r.currency ?? '') : ''}`,
-      fields: ['state', 'valid_until', 'created_at'],
-      rowActions: [{ op: 'expire_request', fill: r => ({ request_id: r.id, expected_version: Number(r.version) }), fields: [{ name: 'reason', type: 'text' }] }] }],
+      fields: ['id', 'version', 'state', 'valid_until', 'created_at'],
+      rowActions: [{ op: 'expire_request', when: r => r.window_passed === true, fill: r => ({ request_id: r.id, expected_version: Number(r.version) }), fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] }],
     actions: [{ op: 'return_request' }, { op: 'adopt_request' }] },
   // B02 catch-up, slice B02-F: reviewer roles (051 R-09; read UI-10). A role key is registered once; it is given to a current member and
   // taken back with a reason. The row fills the assignment's version exactly as read (0 for someone who never had the role).
@@ -458,7 +458,7 @@ export function mountWorkspace(section, deps = {}) {
     let out;
     try { out = await post(op, { input, idempotency_key: key }); } catch { out = { status: 503, body: { code: 'unavailable' } }; }
     busy = false;
-    if (out.status === 200 && (out.body?.status === 'COMMITTED' || out.body?.status === 'REPLAYED')) { state.done = true; state.values = {}; results.set(formKey, { receipt: out.body }); await load(); return; }
+    if (out.status === 200 && out.body?.receipt && (out.body?.status === 'COMMITTED' || out.body?.status === 'REPLAYED')) { state.done = true; state.values = {}; results.set(formKey, { receipt: out.body }); await load(); return; }
     results.set(formKey, { refusal: refusalMessage(out.status, out.body) }); render();
   }
   const outcomeOf = op => catalog?.ops?.[op] ?? null;
@@ -574,7 +574,9 @@ export function mountWorkspace(section, deps = {}) {
     const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op });
     card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
     const fact = spec?.action ? authority.get(spec.action) : null;
-    const status = !spec ? 'unknown' : spec.outcome !== 'SUPPORTED' ? spec.outcome : fact && !fact.allowed ? 'NOT_ALLOWED' : 'OK';
+    const requiresFact = ['ReviewAction', 'TransitionRequest'].includes(spec?.action);
+    const status = !spec ? 'unknown' : spec.outcome !== 'SUPPORTED' ? spec.outcome :
+      requiresFact && !fact ? 'unknown' : fact && fact.allowed !== true ? 'NOT_ALLOWED' : 'OK';
     card.append(el('summary', {}, el('span', { text: t(opts.titleKey ?? 'ws.op.' + op) }), status !== 'OK' ? el('span', { className: 'ws-chip ws-chip-' + status.toLowerCase(), text: t('ws.outcome.' + status) }) : null));
     if (spec && spec.outcome !== 'SUPPORTED') {
       card.append(el('p', { className: 'ws-hold', text: lang.has('ws.hold.' + spec.reason) ? t('ws.hold.' + spec.reason) : t('ws.holdUnnamed') }),
@@ -586,9 +588,9 @@ export function mountWorkspace(section, deps = {}) {
     const form = el('form', { className: 'ws-form', noValidate: true });
     for (const f of a.fields ?? []) form.append(fieldView(f, formKey));
     if (status === 'OK' && !demoNow()) card.append(el('p', { className: 'ws-hold', text: t('ws.envUnverifiedAction') }));
-    const button = el('button', { type: 'submit', disabled: busy || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
+    const button = el('button', { type: 'submit', disabled: busy || data.get('loading') || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
     form.append(button);
-    form.addEventListener('submit', ev => { ev.preventDefault(); void submit(op, opts.fill, a.fields ?? [], formKey); });
+    form.addEventListener('submit', ev => { ev.preventDefault(); if (!button.disabled && form.isConnected) void submit(op, opts.fill, a.fields ?? [], formKey); });
     card.append(form);
     const res = resultView(formKey); if (res) card.append(res);
     return card;
@@ -600,8 +602,10 @@ export function mountWorkspace(section, deps = {}) {
     const rows = (resp.body.rows ?? []).filter(spec.rows ?? (() => true));
     // A row the person just acted on may leave the list (a reviewed request leaves the reviewer's queue): its receipt stays in view (UI-F15).
     const shown = new Set(rows.map(r => r.id ?? ''));
+    // Expiry appears in two lists. Retain a departed row's receipt only in its original list.
+    const listKey = spec.heading ?? '';
     for (const ra of spec.rowActions ?? []) for (const [k, v] of results)
-      if (v?.receipt && k.startsWith(ra.op + ':') && !shown.has(k.slice(ra.op.length + 1)))
+      if (v?.receipt && forms.get(k)?.listKey === listKey && k.startsWith(ra.op + ':') && !shown.has(k.slice(ra.op.length + 1)))
         wrap.append(el('article', { className: 'ws-row ws-done' }, el('h4', { text: t('ws.op.' + ra.op) }), resultView(k)));
     if (!rows.length) { wrap.append(el('p', { className: 'ws-empty', text: t('ws.empty') })); return wrap; }
     for (const r of rows) {
@@ -617,8 +621,10 @@ export function mountWorkspace(section, deps = {}) {
         })));
       for (const ra of spec.rowActions ?? []) {
         const formKey = ra.op + ':' + (r.id ?? '');
-        if (!ra.when || ra.when(r)) card.append(actionView(ra.facts ? { ...ra, fields: [...(ra.fields ?? []), ...ra.facts(r)] } : ra, { fill: ra.fill(r), formKey, titleKey: 'ws.op.' + ra.op }));
-        else if (results.get(formKey)?.receipt) card.append(resultView(formKey));   // the step is over for this row: keep its receipt in view
+        if (!ra.when || ra.when(r)) {
+          if (!forms.has(formKey)) forms.set(formKey, { listKey });
+          card.append(actionView(ra.facts ? { ...ra, fields: [...(ra.fields ?? []), ...ra.facts(r)] } : ra, { fill: ra.fill(r), formKey, titleKey: 'ws.op.' + ra.op }));
+        } else if (results.get(formKey)?.receipt) card.append(resultView(formKey));   // the step is over for this row: keep its receipt in view
       }
       wrap.append(card);
     }

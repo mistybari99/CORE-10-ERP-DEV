@@ -1,0 +1,284 @@
+$ python3 ../work/native.py ui/tests/ui-b02i-postgres.mjs
+$ node ui/tests/ui-b02i-postgres.mjs /tmp/gu1-u5a_gisi/s ui_b02i_postgres
+{
+ "ui_b02i_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UQ-01": {
+   "status": "PASS",
+   "observed": {
+    "noDemo": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "status": 200,
+    "row": {
+     "kind": "MINE",
+     "id": "62ae047a-ed59-416f-b098-53e4f9b50fb2",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:12:39.356Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-12T07:12:39.365Z"
+    },
+    "viewer": {
+     "rows": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UQ-02": {
+   "status": "PASS",
+   "observed": {
+    "noGrant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "withdraw": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "62ae047a-ed59-416f-b098-53e4f9b50fb2",
+      "transition": "WITHDRAW",
+      "state": "WITHDRAWN",
+      "version": "2",
+      "transition_id": "920585f3-a34f-4f8f-b49c-83fc91e7d766",
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "after": {
+     "kind": "MINE",
+     "id": "62ae047a-ed59-416f-b098-53e4f9b50fb2",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "WITHDRAWN",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:12:39.356Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-12T07:12:39.365Z"
+    },
+    "twice": {
+     "code": "refused_invalid",
+     "reason": "request_transition_not_allowed",
+     "effect_refs": []
+    },
+    "stale": {
+     "code": "retry",
+     "reason": "stale_expected_version",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UQ-03": {
+   "status": "PASS",
+   "observed": {
+    "early": {
+     "code": "refused_invalid",
+     "reason": "request_not_expired",
+     "effect_refs": []
+    },
+    "lapsed": {
+     "kind": "LAPSED",
+     "id": "a2b26679-62c8-4aac-b211-d331d12a5a3c",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-12T07:12:43.786Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-12T07:12:39.792Z"
+    },
+    "expire": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "a2b26679-62c8-4aac-b211-d331d12a5a3c",
+      "transition": "EXPIRE",
+      "state": "EXPIRED",
+      "version": "2",
+      "transition_id": "8d28845a-43da-4ff2-b2ff-cd20ebb85952",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "own": {
+     "kind": "MINE",
+     "id": "a2b26679-62c8-4aac-b211-d331d12a5a3c",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "EXPIRED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-12T07:12:43.786Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-12T07:12:39.792Z"
+    }
+   }
+  },
+  "UQ-04": {
+   "status": "PASS",
+   "observed": {
+    "ack": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "994cc536-afa1-486b-8d5b-cb47a5d5277d",
+      "decision": "ACKNOWLEDGE",
+      "request_status": "SUBMITTED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "row": {
+     "kind": "MINE",
+     "id": "d58febb4-9c9a-400a-bed4-cd9a2105d812",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:12:39.408Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-12T07:12:39.414Z"
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "ret": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "ab2ea28a-06ed-40dc-8356-68f4f0757988",
+      "decision": "RETURN",
+      "request_status": "RETURNED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "back": {
+     "kind": "MINE",
+     "id": "d58febb4-9c9a-400a-bed4-cd9a2105d812",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "RETURNED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-13T07:12:39.408Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": "Synthetic: add the supplier quote",
+     "reason": null,
+     "created_at": "2026-12-12T07:12:39.414Z"
+    },
+    "heldReturn": {
+     "code": "held",
+     "reason": "REVIEWER_RETURNS_REQUEST",
+     "effect_refs": []
+    },
+    "heldAdopt": {
+     "code": "held",
+     "reason": "ADOPTED_BY_ITS_OWN_STEP",
+     "effect_refs": []
+    }
+   }
+  },
+  "UQ-05": {
+   "status": "PASS",
+   "observed": {
+    "statuses": [
+     "COMMITTED",
+     "REPLAYED"
+    ]
+   }
+  }
+ }
+}
+
+
+exit
+0
+pg_dump and restore equal (function ACL, definer, RLS, validated FKs, rows)
+api|resolve_effective_configuration|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_my_requests|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_require_demo_environment|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_review_queue|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+pol.action_request|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=arw/postgres}
+ops.command_receipt|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.request_transition|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.review_decision|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.action_request|action_request_requested_by_fkey|t
+pol.action_request|action_request_tenant_id_fkey|t
+pol.action_request|action_request_tenant_id_occurrence_id_fkey|t
+pol.action_request|action_request_tenant_id_scope_id_fkey|t
+ops.command_receipt|command_receipt_actor_id_fkey|t
+ops.command_receipt|command_receipt_request_fk|t
+ops.command_receipt|command_receipt_tenant_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_occurrence_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_scope_id_fkey|t
+pol.review_decision|decision_genesis_route_fk|t
+pol.review_decision|decision_genesis_stage_fk|t
+pol.request_transition|request_transition_actor_id_fkey|t
+pol.request_transition|request_transition_tenant_id_authority_decision_id_fkey|t
+pol.request_transition|request_transition_tenant_id_fkey|t
+pol.request_transition|request_transition_tenant_id_receipt_id_fkey|t
+pol.request_transition|request_transition_tenant_id_request_id_fkey|t
+pol.request_transition|request_transition_tenant_id_scope_id_fkey|t
+pol.review_decision|review_decision_reviewer_id_fkey|t
+pol.review_decision|review_decision_tenant_id_fkey|t
+pol.review_decision|review_decision_tenant_id_policy_version_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_request_payload_diges_fkey|t
+pol.review_decision|review_decision_tenant_id_review_authority_decision_id_fkey|t
+pol.review_decision|review_decision_tenant_id_stage_assignment_id_request_id_p_fkey|t
+3
+6
+14
+waiting for server to shut down.... done
+server stopped
+FAILED []
+exit 0

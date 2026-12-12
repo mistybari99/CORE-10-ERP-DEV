@@ -286,3 +286,30 @@ test('UI-C19 UI-B04-S1 books (PROVISIONAL): refusal words, dates, and approvals 
   assert.equal(pub.fields.length,0);
   assert.ok(s.actions.some(a=>a.op==='b04_register_chart_definition'),'registering a chart is shown (HELD)');
 });
+
+test('UI-C20 MC04-UI001-01 request and review words, version, held paths and confirmations',()=>{
+  const keys=['screen.requests','intro.requests','lapsedRequests'];
+  for(const [group,names] of Object.entries({
+    op:'withdraw_request expire_request return_request adopt_request review_return review_acknowledge',
+    field:'window_passed decision_reason transition transition_id request_id version state approvals required valid_until',
+    value:'RETURNED RETURN ACKNOWLEDGE WITHDRAW EXPIRE WITHDRAWN EXPIRED',
+    hold:'REVIEWER_RETURNS_REQUEST ADOPTED_BY_ITS_OWN_STEP',
+    reason:'request_transition_invalid request_transition_not_allowed request_not_expired request_withdrawn request_expired'
+  })) for(const name of names.split(' '))keys.push(group+'.'+name);
+  for(const p of PROFILE_IDS){
+    const lang=createLanguage(bundle,p);
+    const missing=keys.filter(k=>{const r=lang.resolve('ws.'+k,{});return r.missing||r.fallback;});
+    assert.deepEqual(missing,[],p+' needs direct words');
+  }
+  const s=SCREENS.find(x=>x.id==='requests'),review=SCREENS.find(x=>x.id==='reviews');
+  for(const f of ['version','state','approvals','required','valid_until','window_passed','decision_reason'])assert.ok(s.list.fields.includes(f),f);
+  for(const a of [...s.list.rowActions,...s.extraLists[0].rowActions,...review.list.rowActions]){
+    assert.ok(buildInput(a,{confirm:true,reason:' '}).missing.includes('reason'));
+    if(['withdraw_request','expire_request','review_return'].includes(a.op)){
+      assert.deepEqual(buildInput(a,{reason:'test'}).missing,['confirm']);
+      assert.deepEqual(buildInput(a,{reason:'test',confirm:true}).input,{reason:'test'});
+    }
+    if(a.op==='expire_request')assert.equal(a.when({window_passed:false,can_withdraw:true}),false);
+  }
+  for(const op of ['return_request','adopt_request'])assert.equal(CONSOLE_OPS[op].outcome,'HELD');
+});

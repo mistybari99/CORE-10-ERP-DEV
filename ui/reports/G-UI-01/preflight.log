@@ -1,0 +1,64 @@
+CODEX_LOCAL 2026-12-12, ui/workspace 17161eae824c0273b01d528bd07642b549f3d08a
+$ git merge-base --is-ancestor 34d89a3ba5454e1f9df72db039c57f5d76183e92 HEAD
+exit 0 ANCESTOR_OK
+$ test -f ui/reports/STATUS.md
+exit 0 STATUS_OK
+uid=1000 CORE10_PG_BIN= LD_LIBRARY_PATH=
+$ cat "$HOME/.core10/pg17-bin"
+/home/agent/.local/opt/postgresql-17/usr/lib/postgresql/17/bin
+$ bash (inline)
+set -euo pipefail
+umask 077
+bin=${CORE10_PG_BIN:-$(cat "$HOME/.core10/pg17-bin")}
+[[ "$bin" == /* && "$bin" != *$'\n'* && -d "$bin" ]]
+test "$(id -u)" -ne 0
+export PATH="$bin:$PATH"
+for exe in initdb postgres pg_ctl pg_isready psql pg_dump; do
+  test -x "$bin/$exe"
+  version=$("$bin/$exe" --version)
+  echo "$version"
+  [[ "$version" == *" (PostgreSQL) 17.12"* ]]
+done
+for name in ${!PG@}; do unset "$name"; done
+parent=$(mktemp -d /tmp/ui01.XXXXXXXX)
+data="$parent/data"
+sock="$parent/socket"
+mkdir -m 700 "$data" "$sock"
+cleanup(){
+  if test -f "$data/postmaster.pid"; then pg_ctl -D "$data" -m fast -w stop || return 1; fi
+  python3 -c 'import sys,shutil; shutil.rmtree(sys.argv[1])' "$parent"
+}
+trap cleanup EXIT
+initdb -D "$data" -U postgres --auth-local=trust --auth-host=reject -E UTF8 --locale=C >/dev/null
+pg_ctl -D "$data" -l "$parent/start.log" -o "-k $sock -c listen_addresses='' -c unix_socket_permissions=0700" -w start
+pid=$(head -1 "$data/postmaster.pid")
+ps -p "$pid" -o uid,user,comm
+test "$(stat -c %u "/proc/$pid")" = "$(id -u)"
+stat -c '%a %U %n' "$parent" "$data" "$sock" "$sock/.s.PGSQL.5432"
+pg_isready -h "$sock" -U postgres -d postgres
+result=$(psql -X -v ON_ERROR_STOP=1 -h "$sock" -U postgres -d postgres -Atc "select current_user,current_setting('server_version_num'),current_setting('listen_addresses'),3*7")
+echo "$result"
+test "$result" = 'postgres|170012||21'
+pg_ctl -D "$data" -m fast -w stop
+echo ROOTLESS_PG17_OK
+--- output ---
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+waiting for server to start.... done
+server started
+  UID USER     COMMAND
+ 1000 agent    postgres
+700 agent /tmp/ui01.3tXuRIwW
+700 agent /tmp/ui01.3tXuRIwW/data
+700 agent /tmp/ui01.3tXuRIwW/socket
+700 agent /tmp/ui01.3tXuRIwW/socket/.s.PGSQL.5432
+/tmp/ui01.3tXuRIwW/socket:5432 - accepting connections
+postgres|170012||21
+waiting for server to shut down.... done
+server stopped
+ROOTLESS_PG17_OK
+exit 0

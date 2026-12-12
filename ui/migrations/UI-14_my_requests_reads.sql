@@ -17,7 +17,7 @@
 --           a TransitionRequest holder mark it EXPIRED. The writer checks everything again at commit.
 CREATE FUNCTION api.ui_my_requests(p_subject text, p_tenant uuid, p_scope uuid)
 RETURNS TABLE (kind text, id uuid, action_key text, amount text, currency text, state text, version bigint, approvals integer, required integer,
-               valid_until timestamptz, window_passed boolean, can_withdraw boolean, decision_reason text, created_at timestamptz)
+               valid_until timestamptz, window_passed boolean, can_withdraw boolean, decision_reason text, reason text, created_at timestamptz)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); m record; at timestamptz; may_expire boolean;
@@ -40,7 +40,7 @@ BEGIN
                EXISTS (SELECT FROM pol.review_intent_consumption c WHERE (c.tenant_id,c.binding_id)=(p_tenant,b.id)) AS used
           FROM pol.action_request r
           LEFT JOIN pol.review_intent_binding b ON (b.tenant_id,b.request_id)=(p_tenant,r.id)
-         WHERE r.tenant_id=p_tenant),
+         WHERE r.tenant_id=p_tenant AND r.scope_id=p_scope),
       open AS (
         SELECT q.*, (q.binding_id IS NOT NULL AND q.state<>'ADOPTED' AND NOT q.used
                      AND (q.state IN ('SUBMITTED','PENDING') OR (q.state='APPROVED' AND coalesce(q.typed,false)))) AS movable
@@ -56,6 +56,7 @@ BEGIN
              o.until, (o.until IS NOT NULL AND at>=o.until), (o.requested_by=m.principal_id AND o.movable),
              (SELECT d.reason FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=o.id AND d.decision IN ('RETURN','REJECT')
                ORDER BY d.reviewed_at DESC LIMIT 1),
+             CASE WHEN o.requested_by=m.principal_id AND o.payload->>'family_key'='NONMONETARY_REQUEST' THEN o.payload->>'reason' END,
              o.created_at
         FROM open o
        WHERE o.requested_by=m.principal_id
