@@ -13,7 +13,12 @@ Run: python3 -m unittest deploy/release_tooling_test.py   (from the repository r
 3. protected-dev-db-apply.yml (Owner 2026-12-10: the batches are too large for one connector call, so they run from GitHub with the
    database password as the environment secret SUPABASE_DB_PASSWORD): manual dispatch only, the same environment and exact gate, the
    batch rendered from the dispatched commit and refused unless it is byte-identical to the pinned unit, applied as one simple-query
-   message (the rehearsed method) to the one project over TLS, the password only in the last step and only through the environment."""
+   message (the rehearsed method) to the one project over TLS, the password only in the last step and only through the environment.
+4. .github/workflows/b01.yml (Q00, Owner approval CORE10_OWNER_APPROVAL_CI_ON_PR_2026-12-12): the CI also runs on pull requests whose base
+   is the canonical branch ccr-8b686ba2-vitt45, test-only: contents: read, no secret, no environment, no deploy, no write, no
+   pull_request_target, no schedule, no wildcard, no fork head. A pull-request run checks out and tests the exact PR head commit and
+   refuses a head that does not contain the base it would merge into (so the tested tree is the tree GitHub merges and the workflow that
+   ran is the head's own). The manual dispatch path, its identity checks and the release workflows' dispatch-only CI gate are unchanged."""
 import re, subprocess, sys, tempfile, unittest
 from hashlib import sha256
 from pathlib import Path
@@ -379,6 +384,112 @@ class DbApplyWorkflow(DeployWorkflow):
     # inherited Worker-only checks that do not apply to this workflow
     test_one_worker_one_account = test_deploy_keeps_dashboard_settings = test_token_only_where_needed = None
     test_rollback_without_force = test_rollback_point_hashes_and_version_printed = test_previews_stay_off = None
+
+CI_WORKFLOW = root/'.github/workflows/b01.yml'
+CI_GATE = """      - name: Check trigger and runner identity
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch)
+              test "$GITHUB_REF" = refs/heads/ccr-927c5a28-i17fhp
+              test "$GITHUB_SHA" = "$REVIEWED_SHA"
+              test "$WORKFLOW_SHA" = "$REVIEWED_SHA"
+              test "$TESTED_SHA" = "$REVIEWED_SHA"
+              ;;
+            pull_request)
+              test "$GITHUB_REF" = "refs/pull/$PR_NUMBER/merge"
+              test "$GITHUB_BASE_REF" = ccr-8b686ba2-vitt45
+              test "$PR_BASE_REF" = ccr-8b686ba2-vitt45
+              test "$PR_HEAD_REPO_ID" = 1482333914
+              [[ "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_ARCH" = X64
+          printf 'Event %s, tested commit %s\\n' "$GITHUB_EVENT_NAME" "$TESTED_SHA"
+          printf 'Runner %s, %s/%s, image %s %s, job %s, attempt %s\\n' \\
+            "$RUNNER_NAME" "$RUNNER_OS" "$RUNNER_ARCH" "$ImageOS" "$ImageVersion" "$GITHUB_JOB" "$GITHUB_RUN_ATTEMPT"
+"""
+CI_CHECKOUT = """      - name: Check out the commit under test
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+"""
+CI_CONFIRM_HEAD = """      - name: Confirm independently tested candidate tree
+        env:
+          TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+          if test "$GITHUB_EVENT_NAME" = pull_request; then
+            git merge-base --is-ancestor "$PR_BASE_SHA" HEAD
+          fi
+          test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = 3ba4e63f5706a0fdf3cce977a269b577bb974f23
+          git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
+"""
+
+class CiWorkflow(unittest.TestCase):
+    """Q00 (Owner approval CORE10_OWNER_APPROVAL_CI_ON_PR_2026-12-12): CI on pull requests to the canonical branch, test-only."""
+    def setUp(self):
+        self.text = CI_WORKFLOW.read_text()
+        self.code = '\n'.join(l for l in self.text.splitlines() if not l.lstrip().startswith('#')) + '\n'
+        body = self.code.split('\njobs:\n  verify:\n', 1)[1]
+        self.steps = ['      - name: ' + b for b in body.split('    steps:\n', 1)[1].split('      - name: ')[1:]]
+
+    def test_triggers_exact(self):
+        on = re.search(r'^on:\n((?:  .*\n|\n)+?)(?=^\S)', self.code, re.M).group(1)
+        self.assertEqual(re.findall(r'^  (\w+):', on, re.M), ['workflow_dispatch', 'pull_request'])
+        self.assertIn('  pull_request:\n    branches: [ccr-8b686ba2-vitt45]\n', on)
+        self.assertTrue(on.endswith('  pull_request:\n    branches: [ccr-8b686ba2-vitt45]\n'), on)   # no types, paths or other filters
+        self.assertIn('  workflow_dispatch:\n    inputs:\n      reviewed_sha:\n', on)   # the dispatch path stays
+        for word in ('push', 'pull_request_target', 'schedule', 'workflow_run', 'workflow_call', 'repository_dispatch',
+                     'merge_group', 'issue_comment', 'branches-ignore', 'paths', 'types'):
+            self.assertNotRegex(self.code, rf'\b{word}\b\s*:', word)
+        self.assertNotRegex(self.code, r'\bcron\b')
+        self.assertNotIn('*', on)   # no wildcard
+        self.assertNotIn('pull_request_target', self.text)
+
+    def test_read_only_no_secret_no_environment(self):
+        self.assertEqual(re.findall(r'^\s*permissions:.*$', self.code, re.M), ['permissions:'])
+        self.assertIn('\npermissions:\n  contents: read\njobs:\n', self.code)
+        for word in ('secrets.', 'environment:', 'GITHUB_TOKEN', 'github.token', 'gh api', 'gh workflow', 'git push', ': write',
+                     'id-token', 'self-hosted', 'wrangler deploy --', 'SUPABASE_DB_PASSWORD', 'CLOUDFLARE'):
+            if word == 'wrangler deploy --':
+                self.assertEqual(self.code.count('wrangler deploy'), self.code.count('wrangler deploy --dry-run'), 'only dry runs')
+                continue
+            self.assertNotIn(word, self.code, word)
+        self.assertEqual(self.code.count('persist-credentials: false'), 1)
+        self.assertEqual(self.code.count('uses: '), 1)   # the one pinned checkout action
+
+    def test_identity_first_and_exact(self):
+        self.assertEqual(self.steps[0], CI_GATE)
+        self.assertEqual(self.steps[1], CI_CHECKOUT)
+        self.assertTrue(self.steps[2].startswith(CI_CONFIRM_HEAD), self.steps[2][:400])
+
+    def test_untrusted_event_fields_only_through_env(self):
+        # no expression inside a run script, and of the pull request only number, head sha, head repo id, base ref and base sha
+        for step in self.steps:
+            if 'run: |' in step:
+                self.assertNotIn('${{', step.split('run: |', 1)[1], step[:80])
+        used = set(re.findall(r'github\.event\.pull_request\.([\w.]+)', self.code))
+        self.assertEqual(used, {'number', 'head.sha', 'head.repo.id', 'base.ref', 'base.sha'})
+
+    def test_release_gates_still_dispatch_only(self):
+        # a pull-request run never counts for a Protected DEV deploy or database batch
+        for wf in (WORKFLOW, DB_WORKFLOW):
+            self.assertEqual(wf.read_text().count('.conclusion == "success" and .event == "workflow_dispatch"'), 1, wf.name)
 
 if __name__ == '__main__':
     unittest.main()
