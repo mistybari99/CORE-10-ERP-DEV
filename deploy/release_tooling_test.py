@@ -465,7 +465,10 @@ class CiWorkflow(unittest.TestCase):
         self.text = CI_WORKFLOW.read_text()
         self.code = '\n'.join(l for l in self.text.splitlines() if not l.lstrip().startswith('#')) + '\n'
         body = self.code.split('\njobs:\n  verify:\n', 1)[1]
-        self.steps = ['      - name: ' + b for b in body.split('    steps:\n', 1)[1].split('      - name: ')[1:]]
+        raw = re.split(r'(?m)^      - ', body.split('    steps:\n', 1)[1])
+        self.assertEqual(raw[0], '')
+        self.unnamed = [r for r in raw[1:] if not r.startswith('name: ')]
+        self.steps = ['      - ' + r for r in raw[1:]]
 
     def test_triggers_exact(self):
         on = re.search(r'^on:\n((?:  .*\n|\n)+?)(?=^\S)', self.code, re.M).group(1)
@@ -483,8 +486,11 @@ class CiWorkflow(unittest.TestCase):
     def test_read_only_no_secret_no_environment(self):
         self.assertEqual(re.findall(r'^\s*permissions:.*$', self.code, re.M), ['permissions:'])
         self.assertIn('\npermissions:\n  contents: read\njobs:\n', self.code)
-        self.assertNotRegex(self.code, r'\bsecrets\b')   # no secret in any syntax (secrets.X, secrets['X'], toJSON(secrets))
-        self.assertNotIn('toJSON(', self.code)   # no context dump (the github context carries the token)
+        # expression contexts and functions are case-insensitive: no secret in any syntax or case, no context dump, no token
+        self.assertNotRegex(self.code, r'(?i)\bsecrets\b')
+        self.assertNotRegex(self.code, r'(?i)\b(tojson|fromjson)\s*\(')
+        self.assertNotRegex(self.code, r'(?i)\bgithub\s*(\.\s*token\b|\[)')
+        self.assertNotRegex(self.code, r'(?i)\bgithub_token\b')
         for word in ('environment:', 'GITHUB_TOKEN', 'github.token', 'gh api', 'gh workflow', 'git push', ': write',
                      'id-token', 'self-hosted', 'wrangler deploy --', 'SUPABASE_DB_PASSWORD', 'CLOUDFLARE'):
             if word == 'wrangler deploy --':
@@ -501,7 +507,7 @@ class CiWorkflow(unittest.TestCase):
 
     def test_no_conditional_or_tolerated_step(self):
         # a skipped or failure-tolerant job or step would show a green check without verification
-        self.assertNotRegex(self.code, r'(?m)^\s*(-\s*)?(if|continue-on-error)\s*:', 'conditional or tolerated job/step')
+        self.assertNotRegex(self.code, r'''(?mi)^\s*(-\s*)?['"]?\s*(if|continue-on-error)\s*['"]?\s*:''', 'conditional or tolerated job/step')
         self.assertEqual(re.findall(r'(?m)^  (\S+):', self.code.split('\njobs:\n', 1)[1]), ['verify'])   # one job
         self.assertEqual(re.findall(r'(?m)^    (\S+):', self.code.split('\njobs:\n', 1)[1]), ['runs-on', 'timeout-minutes', 'env', 'steps'])
         # the one tolerated exit status is grep's 'no line left' in the allow-list line (an empty result is the passing case)
@@ -511,13 +517,28 @@ class CiWorkflow(unittest.TestCase):
         rest = self.code.replace(allow[0], '')
         for word in ('always()', 'failure()', 'cancelled()', '|| true', 'set +e', '|| :', 'exit 0'):
             self.assertNotIn(word, rest, word)
+        # the only other '||' are the two pinned TESTED_SHA expressions and the allow-list's own fail-closed 'test -z ... || { ...; exit 1; }'
+        ors = [l.strip() for l in rest.splitlines() if '||' in l]
+        self.assertEqual(ors, ['TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}'] * 2
+                         + ['test -z "$changed" || { printf \'Unexpected change: %s\\n\' $changed; exit 1; }'])
+        # in the verification steps no shell construct that hides a failing command from bash -e
+        for st in self.steps[3:]:
+            self.assertNotRegex(st.split('\n', 1)[1], r'(?m)&&|\|\||^\s*!\s|\bif\b|\bthen\b|\buntil\b|\bwhile\b|\btrap\b|set\s+[+-]', st[:80])
 
     def test_steps_pinned(self):
         # every verification step runs, in this order, on both triggers; nothing after the confirm step re-checks out another commit
+        self.assertEqual(self.unnamed, [])   # every step is named, so none can hide inside another's text
         self.assertEqual([st.split('\n')[0][14:] for st in self.steps], CI_STEPS)
         for st in self.steps[3:]:
-            self.assertNotIn('GITHUB_SHA', st); self.assertNotIn('git checkout', st); self.assertNotIn('github.', st)
+            self.assertNotIn('${{', st); self.assertNotRegex(st, r'(?i)github_sha|github\.')
+            self.assertNotRegex(st, r'\bgit\s+(-\S+\s+)*(checkout|switch|reset|restore|worktree|stash|pull|fetch|merge|rebase|cherry-pick|am|apply|update-ref|symbolic-ref|read-tree)\b', st[:80])
         self.assertEqual(self.code.count('git checkout'), 1)
+        # the confirm step is pinned whole: the head checks, then the allow-list, then exactly these four lines
+        tail = self.steps[2][len(CI_CONFIRM_HEAD):].splitlines()
+        self.assertTrue(tail[0].startswith('          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '), tail[0][:100])
+        self.assertEqual(tail[1:], ['          test -z "$changed" || { printf \'Unexpected change: %s\\n\' $changed; exit 1; }',
+                                    '          git diff --stat "$PRODUCT_SHA" HEAD', "          git log -1 --format='Reviewed commit %H tree %T'",
+                                    "          git log -1 --format='Candidate product %H tree %T' \"$PRODUCT_SHA\""])
 
     def test_untrusted_event_fields_only_through_env(self):
         # no expression inside a run script, and of the pull request only number, head sha, head repo id, base ref and base sha
