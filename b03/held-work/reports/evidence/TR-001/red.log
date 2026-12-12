@@ -1,0 +1,286 @@
+CODEX_LOCAL ../native.py tr001
++ postgres --version
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb -D /tmp/tr01-cxlz4xxh/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-cxlz4xxh/data -l /tmp/tr01-cxlz4xxh/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-cxlz4xxh/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-cxlz4xxh/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-cxlz4xxh/socket -U postgres -d postgres stdin sha256=c677b70b40b42bc994a0f1833e0cbdf874aa8cdcc49d7ba3b11c52cf37e55f12
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-cxlz4xxh/socket -U postgres -d b03_tr001 stdin sha256=60c31e0d4c9ea243b86773cb1c99e82dd6614855818054370f6c1f8ba87e7f21
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-cxlz4xxh/socket -U postgres -d b03_tr001 stdin sha256=0f084ed5a1a00b772a1b158c4a8a6f6587bcef75f248324c874cd362fd492589
+exit 0
+ledger 70|070_b03_hw6_tr_c_preview_commit.sql
++ node tests/b03-tr001-postgres.mjs local /tmp/tr01-cxlz4xxh/socket b03_tr001
+{
+ "b03_tr001_postgres": "fail",
+ "failed": [
+  "MC04-TR001-01",
+  "MC04-TR001-04",
+  "MC04-TR001-02-legacy",
+  "MC04-TR001-02",
+  "MC04-TR001-03",
+  "MC04-TR001-05",
+  "MC04-TR001-06"
+ ],
+ "tests": {
+  "MC04-TR001-05-absent": {
+   "status": "PASS",
+   "observed": {
+    "no_marker": {
+     "out": "55000:HELD: TRACKING_SYNTHETIC_ONLY: EnableTracking has no admitted producer outside a live synthetic isolation context (B-2); re-entry: its non-synthetic admission (CR-OWNER-SYNTHETIC-COMPLETE-20261211 REAL-ONLY R5 / R6)",
+     "changed": {}
+    }
+   }
+  },
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "508efed3-f587-4323-a90e-0e680dde0f11",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "setup_route": {
+   "status": "PASS",
+   "observed": {
+    "policyVersionId": "02ecd843-7a63-45b2-805b-de2c8387f8f8",
+    "quorum": 2
+   }
+  },
+  "setup_definition": {
+   "status": "PASS",
+   "observed": {
+    "definition_id": "18b08c8f-f177-4b89-b7d1-e49c683823f1",
+    "acceptance": "SYNTHETIC_ACCEPTANCE (NOT QUALIFIED / NOT OPERATIONAL), reviewers synthetic-rev1, synthetic-rev2",
+    "oa": "OA-R1"
+   }
+  },
+  "MC04-TR001-03-inheritance": {
+   "status": "PASS",
+   "observed": {
+    "chain": [
+     {
+      "scope_id": "034d1a07-eeb6-4d3f-b950-6451c4cb5399",
+      "scope_kind": "SITE",
+      "depth": 0
+     },
+     {
+      "scope_id": "42399271-03f6-4a63-a734-62aa3aabd650",
+      "scope_kind": "BUSINESS",
+      "depth": 1
+     },
+     {
+      "scope_id": "4478eb90-526a-4125-bd6d-926f840619e1",
+      "scope_kind": "ENTITY",
+      "depth": 2
+     },
+     {
+      "scope_id": "937d9fd3-8a93-453c-878a-3bbbcb4562c7",
+      "scope_kind": "TENANT",
+      "depth": 3
+     }
+    ],
+    "root_only": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "fact": {
+     "fact": "ANCESTOR_GRANT_NOT_INHERITED",
+     "inheritance": "OFF"
+    }
+   }
+  },
+  "MC04-TR001-01": {
+   "status": "FAIL",
+   "observed": {},
+   "failed": [
+    "exception: 42883:function pol.tracking_scope_fingerprint(unknown, unknown) does not exist"
+   ]
+  },
+  "MC04-TR001-04-parent": {
+   "status": "PASS",
+   "observed": {
+    "business": {
+     "scoped": "SCOPED_ALLOW_FACT",
+     "policy_writer": false,
+     "policies": 0,
+     "run": "d1cec17a-9262-47a9-ba7d-e339cef0bcb8"
+    },
+    "business_genesis": {
+     "out": "23514:action_not_grantable: unknown",
+     "changed": {}
+    },
+    "business_preview": {
+     "out": "23514:impact_preview_policy_not_current",
+     "changed": {}
+    },
+    "business_commit": {
+     "out": "23514:tracking_policy_not_current",
+     "changed": {}
+    },
+    "site": {
+     "scoped": "SCOPED_ALLOW_FACT",
+     "policy_writer": false,
+     "policies": 0,
+     "run": "541ad493-965a-4950-a8a2-6a5d415ae859"
+    },
+    "site_genesis": {
+     "out": "23514:action_not_grantable: unknown",
+     "changed": {}
+    },
+    "site_preview": {
+     "out": "23514:impact_preview_policy_not_current",
+     "changed": {}
+    },
+    "site_commit": {
+     "out": "23514:tracking_policy_not_current",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-TR001-04-positive": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "HELD: supply a qualified BUSINESS/SITE pol.policy_version via an approved 031/051 scoped publication path. Then test T317 current, historical, successor, future, policy bounds and conflict. No tenant-root substitution."
+    ]
+   }
+  },
+  "MC04-TR001-04": {
+   "status": "FAIL",
+   "observed": {},
+   "failed": [
+    "exception: 42883:function pol.read_tracking_requirement(unknown, unknown, unknown, unknown) does not exist"
+   ]
+  },
+  "MC04-TR001-02-legacy": {
+   "status": "FAIL",
+   "observed": {
+    "missing_digest": {
+     "out": "OK",
+     "changed": {
+      "iam.scope_decision": 1,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "pol.tracking_version": 1
+     }
+    },
+    "replay": {
+     "out": "OK",
+     "changed": {
+      "iam.scope_decision": 1
+     }
+    }
+   },
+   "failed": [
+    "missing_digest must refuse without writes"
+   ]
+  },
+  "MC04-TR001-02": {
+   "status": "FAIL",
+   "observed": {
+    "pin": {
+     "hash": "c8da1a915e2fcc148047d172c8f25b0d064401fa3383e8e5e5328fd9a330471f"
+    },
+    "changed_membership": {
+     "out": "OK",
+     "changed": {
+      "iam.scope_decision": 1,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "pol.tracking_version": 1
+     }
+    }
+   },
+   "failed": [
+    "scope/run/target/policy/epoch/fingerprint",
+    "changed_membership must refuse without writes",
+    "exception: 23514:impact_preview_run_target_mismatch"
+   ]
+  },
+  "MC04-TR001-03": {
+   "status": "FAIL",
+   "observed": {
+    "no_grant": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "wrong_tenant": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "unknown_target": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "actor": {
+     "out": "23505:idempotency_key_reused_by_another_actor",
+     "changed": {}
+    },
+    "payload": {
+     "out": "23505:idempotency_key_reused_with_different_payload",
+     "changed": {}
+    },
+    "revoked": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "legacy_revoked": {
+     "out": "42501:authority held",
+     "changed": {}
+    }
+   },
+   "failed": [
+    "authorized exact replay after epoch change",
+    "new current authority restores replay only"
+   ]
+  },
+  "MC04-TR001-05": {
+   "status": "FAIL",
+   "observed": {
+    "SERIAL_CONC": {
+     "out": "OK",
+     "changed": {
+      "iam.scope_decision": 1,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "pol.tracking_version": 1
+     }
+    },
+    "LOT": {
+     "out": "23514:tracking_mandatory_cannot_disable",
+     "changed": {}
+    }
+   },
+   "failed": [
+    "SERIAL_CONC must refuse without writes",
+    "exception: 23514:impact_preview_run_target_mismatch"
+   ]
+  },
+  "MC04-TR001-06": {
+   "status": "FAIL",
+   "observed": {},
+   "failed": [
+    "exception: 42883:function \"pol.tracking_scope_fingerprint(uuid,uuid)\" does not exist"
+   ]
+  }
+ }
+}
+exit 1
+
++ pg_ctl -D /tmp/tr01-cxlz4xxh/data -w -m fast stop
+waiting for server to shut down.... done
+server stopped
+exit 0
+failed: ['tr001']

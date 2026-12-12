@@ -1,0 +1,107 @@
+CODEX_LOCAL python3 -B ../native.py tr001 hw6 hw3 config
+Extract from the first 071 run with the prior HW3–HW6 stack. Failed tests only.
++ node tests/b03-hw6-postgres.mjs local /tmp/tr01-yqz_hfdd/socket b03_hw6
+{
+  "b03_hw6_postgres": {
+    "HW6-05": {
+      "status": "FAIL",
+      "observed": {
+        "concurrent_runs": 1,
+        "replayed": [
+          false,
+          true
+        ],
+        "delta": {
+          "iam.scope_decision": 2,
+          "ops.occurrence": 1,
+          "aud.audit_record": 1,
+          "ops.command_receipt": 1,
+          "sim.scenario": 1,
+          "sim.assumption_set": 1,
+          "sim.simulation_run": 1
+        },
+        "mismatch_dim": "23514:impact_preview_run_target_mismatch",
+        "commits": [
+          "55000:HELD: TRACKING_MANDATORY_SOURCE_ABSENT: EnableTracking mode REQUIRED for dimension SERIAL_CONC: the native legal / stock mandatory policy source is not admitted (pol.tracking_mandatory_source); re-entry: the MC04-supplied source or a SYNTHETIC-default setting (CR-OWNER-SYNTHETIC-COMPLETE-20261211)",
+          "55000:HELD: TRACKING_MANDATORY_SOURCE_ABSENT: EnableTracking mode REQUIRED for dimension SERIAL_CONC: the native legal / stock mandatory policy source is not admitted (pol.tracking_mandatory_source); re-entry: the MC04-supplied source or a SYNTHETIC-default setting (CR-OWNER-SYNTHETIC-COMPLETE-20261211)"
+        ]
+      },
+      "failed": [
+        "two parallel commits: exactly one version under the domain lock"
+      ]
+    }
+  }
+}
+exit 1
++ node tests/b03-hw3-postgres.mjs local /tmp/tr01-suzrgx5a/socket b03_hw3
+{
+  "b03_hw3_postgres": {
+    "HW3-R04": {
+      "status": "FAIL",
+      "observed": {
+        "no_preview": "23514:tracking_preview_required",
+        "expired": "23514:tracking_preview_required",
+        "mismatch": "23514:tracking_preview_policy_mismatch",
+        "unknown": "23514:tracking_preview_coverage_unknown",
+        "policy": "23514:tracking_policy_not_current",
+        "past": "23514:effective_time_not_live",
+        "no_grant": "42501:authority held",
+        "commit": {
+          "out": "40001:tracking_preview_stale",
+          "changed": {}
+        }
+      },
+      "failed": [
+        "one tracking version, its receipt and audit",
+        "the row binds the preview and the policy",
+        "exception: Cannot read properties of undefined (reading 'command_receipt_id')"
+      ]
+    }
+  }
+}
+exit 1
++ node tests/b02-configuration-engine-postgres.mjs local /tmp/tr01-syztiqgo/socket b03_config
+{
+  "configuration_engine_postgres": {
+    "H09": {
+      "class": "P",
+      "status": "FAIL",
+      "observed": {
+        "define_order": [
+          4239,
+          4358,
+          4479
+        ],
+        "resolve_order": [
+          3879,
+          4010
+        ],
+        "no_admission": {
+          "publish_configuration_assignment": true,
+          "reset_configuration_assignment": true
+        },
+        "preview_order": [
+          2555,
+          2864,
+          2982,
+          3080
+        ],
+        "enable_order": [
+          3671,
+          4425,
+          4604,
+          4959
+        ],
+        "k3_foreign_refs": [
+          "pol.read_tracking_requirement"
+        ]
+      },
+      "failed": [
+        "no earlier function refers to a G object"
+      ]
+    }
+  }
+}
+exit 1
+failed: ['hw6', 'hw3', 'config']
+exit 1

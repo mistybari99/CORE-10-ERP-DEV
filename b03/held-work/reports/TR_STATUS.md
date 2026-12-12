@@ -1,6 +1,12 @@
 # TR-01..TR-08 status (EnableTracking re-entry), B03 held work HW2..HW6
 
-## Current (MC04 final ruling MC04-FINAL-B03EXIT-B04-20261211, applied from HW4)
+## G-TR-01 · TR-001 · CODEX_LOCAL
+
+Stage A and B results at lane base `06e9542542a645bdc1424b4f6d65d95d1707e412` are in [STATUS](STATUS.md) and the [handoff](../handoff/TR-001/NOTES.md). Provisional 071 adds full-chain authority evidence for C/300 and C/8, preserves authorized historical replay and holds unknown mandatory sources. The private T317 reader checks the exact BUSINESS or SITE, event time, policy and authorization. Native regressions and fail-closed cases passed.
+
+**HELD** · [MC04-TR001-04-positive](DECISIONS.md) needs an admitted same-scope policy publication path. C/78 still accepts synthetic model input. No binding to the current native RPT manifest or coverage was proved. TR-002 is queued, TR-07 needs admitted INV T207 and the consumer proof, and TR-08 requires Lead evidence. No inventory activation or operational release.
+
+## Prior record (MC04 final ruling MC04-FINAL-B03EXIT-B04-20261211, applied from HW4)
 
 The MC04 final ruling (`CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11`) gives the values, schemas and evaluator choices. Status words follow the evidence; "SYNTHETIC_RUNTIME_VERIFIED locally" means PG17 tests and the full suite pass on this branch, before the Lead's independent review and exact-head CI (TR-08), so no item is PASS_SYNTHETIC yet.
 

@@ -1,0 +1,16 @@
+--- a/tests/b03-hw6-postgres.mjs
++++ b/tests/b03-hw6-postgres.mjs
+@@ -239,8 +239,9 @@
+   // two parallel commits of one fresh COMPLETE preview: one version
+   const v=await runS('req',A,runReq({scenario_key:'conc2-'+H.run,model_input:input('UNTRACKED','REQUIRED',[{case_id:'A',dimension:'LOT',mandatory:true,complete_evidence:true}])}),key('cr'));
+-  const tq={scope_id:A.R,dimension:'SERIAL_CONC',mode:'REQUIRED',effective_from:future(300_000),policy_version_id:PV.id};
+-  o.mismatch_dim=await refusal(()=>prev('req',A,prevReq(v.run_id,tq),key('cp')));ok(o.mismatch_dim==='23514:impact_preview_run_target_mismatch','a run of LOT does not preview SERIAL_CONC');
+-  const v2=await runS('req',A,runReq({scenario_key:'conc3-'+H.run,model_input:JSON.stringify({dimension:'SERIAL_CONC',base:{dimension:'SERIAL_CONC',mode:'UNTRACKED'},trial:{dimension:'SERIAL_CONC',mode:'REQUIRED'},
+-    cases:[{case_id:'A',dimension:'SERIAL_CONC',mandatory:true,complete_evidence:true}]})}),key('cr2'));
++  // [071] Use the 069 known SERIAL dimension for the race. TR-001-05 independently refuses SERIAL_CONC.
++  const tq={scope_id:A.R,dimension:'SERIAL',mode:'REQUIRED',effective_from:future(300_000),policy_version_id:PV.id};
++  o.mismatch_dim=await refusal(()=>prev('req',A,prevReq(v.run_id,tq),key('cp')));ok(o.mismatch_dim==='23514:impact_preview_run_target_mismatch','a run of LOT does not preview SERIAL');
++  const v2=await runS('req',A,runReq({scenario_key:'conc3-'+H.run,model_input:JSON.stringify({dimension:'SERIAL',base:{dimension:'SERIAL',mode:'UNTRACKED'},trial:{dimension:'SERIAL',mode:'REQUIRED'},
++    cases:[{case_id:'A',dimension:'SERIAL',mandatory:true,complete_evidence:true}]})}),key('cr2'));
+   await prev('req',A,prevReq(v2.run_id,tq),key('cp2'));
+   const n0=(await admin`SELECT count(*)::int n FROM pol.tracking_version WHERE tenant_id=${A.T}`)[0].n;

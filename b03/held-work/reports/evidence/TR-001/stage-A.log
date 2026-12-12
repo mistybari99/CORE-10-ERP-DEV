@@ -1,0 +1,476 @@
+CODEX_LOCAL python3 -B b03/held-work/handoff/TR-001/native.py tr001
++ postgres --version
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb --version
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_ctl --version
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_isready --version
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ psql --version
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_dump --version
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb -D /tmp/tr01-972eaa1o/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-972eaa1o/data -l /tmp/tr01-972eaa1o/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-972eaa1o/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d postgres stdin sha256=c677b70b40b42bc994a0f1833e0cbdf874aa8cdcc49d7ba3b11c52cf37e55f12
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001 stdin sha256=f9e5511eec4d2697bd157577cecde24525ca647f22e68ebc752a449c175007cb
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001 stdin sha256=0f084ed5a1a00b772a1b158c4a8a6f6587bcef75f248324c874cd362fd492589
+exit 0
+ledger 71|071_b03_tr001_scope_freshness.sql
++ node tests/b03-tr001-postgres.mjs local /tmp/tr01-972eaa1o/socket b03_tr001
+{
+ "b03_tr001_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-TR001-05-absent": {
+   "status": "PASS",
+   "observed": {
+    "no_marker": {
+     "out": "55000:HELD: TRACKING_SYNTHETIC_ONLY: EnableTracking has no admitted producer outside a live synthetic isolation context (B-2); re-entry: its non-synthetic admission (CR-OWNER-SYNTHETIC-COMPLETE-20261211 REAL-ONLY R5 / R6)",
+     "changed": {}
+    }
+   }
+  },
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "763a8f41-f6d7-4516-80b3-349a68d39fe3",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "setup_route": {
+   "status": "PASS",
+   "observed": {
+    "policyVersionId": "1256ecd6-0de9-4197-af09-19bdb351939e",
+    "quorum": 2
+   }
+  },
+  "setup_definition": {
+   "status": "PASS",
+   "observed": {
+    "definition_id": "91ec3d92-92ae-4a0f-b374-eeca02446113",
+    "acceptance": "SYNTHETIC_ACCEPTANCE (NOT QUALIFIED / NOT OPERATIONAL), reviewers synthetic-rev1, synthetic-rev2",
+    "oa": "OA-R1"
+   }
+  },
+  "MC04-TR001-03-inheritance": {
+   "status": "PASS",
+   "observed": {
+    "chain": [
+     {
+      "scope_id": "66f7dce7-fe86-47d8-b9ac-d9009107456e",
+      "scope_kind": "SITE",
+      "depth": 0
+     },
+     {
+      "scope_id": "bdb358ac-5487-4e2d-bd50-af9d0e589a07",
+      "scope_kind": "BUSINESS",
+      "depth": 1
+     },
+     {
+      "scope_id": "e8fd34dc-c2b3-4817-af40-288d0df789c2",
+      "scope_kind": "ENTITY",
+      "depth": 2
+     },
+     {
+      "scope_id": "e1c0f26b-5a57-464b-aef9-a25a2f5744c4",
+      "scope_kind": "TENANT",
+      "depth": 3
+     }
+    ],
+    "root_only": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "fact": {
+     "fact": "ANCESTOR_GRANT_NOT_INHERITED",
+     "inheritance": "OFF"
+    }
+   }
+  },
+  "MC04-TR001-01": {
+   "status": "PASS",
+   "observed": {
+    "deny": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "deny_fact": "DENY_FACT",
+    "fingerprints": {
+     "f": "1c8c5d3d493f44a9dbf763be1e81ff3bcb63b0b95786cc9611e4594a15653ec4",
+     "added": "98080d12207bb586461eed5c19fc32c042d4d3877d01714e77004d5345a7576f",
+     "revoked": "602d423a141794b12c9cf4597e447aaf0b356ee58045fbb6478eaf303f6af632",
+     "blocked": "c1cc72e6b9f18297d1c5d4bf8c33541903ba99bd1fbd27493bfad9bd82797524",
+     "lifted": "60789236e4c07366d77dccf3917d8c62024147050dec0d45ff1b14099d947655",
+     "active": "aa6683a8e391d6b0290295752a084a498f12b6490d108a6e2fd50c02cb0dac71",
+     "expired": "009a8af51e3f5e8b7f7582acaec0c14e0f6e8c32214581f53afbeff9bf214435",
+     "changed": "b8689a8d00c44edc223418cfcd95f86ee355460c38e38870877b3e2fcddc78b4"
+    }
+   }
+  },
+  "MC04-TR001-04-parent": {
+   "status": "PASS",
+   "observed": {
+    "business": {
+     "scoped": "SCOPED_ALLOW_FACT",
+     "policy_writer": false,
+     "policies": 0,
+     "run": "73d201e8-c19f-4eab-bb99-d69ec1631b10"
+    },
+    "business_genesis": {
+     "out": "23514:action_not_grantable: unknown",
+     "changed": {}
+    },
+    "business_registration": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "business_preview": {
+     "out": "23514:impact_preview_policy_not_current",
+     "changed": {}
+    },
+    "business_commit": {
+     "out": "23514:tracking_policy_not_current",
+     "changed": {}
+    },
+    "site": {
+     "scoped": "SCOPED_ALLOW_FACT",
+     "policy_writer": false,
+     "policies": 0,
+     "run": "1256401f-7e34-4cdf-a52f-81c1f0799809"
+    },
+    "site_genesis": {
+     "out": "23514:action_not_grantable: unknown",
+     "changed": {}
+    },
+    "site_registration": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "site_preview": {
+     "out": "23514:impact_preview_policy_not_current",
+     "changed": {}
+    },
+    "site_commit": {
+     "out": "23514:tracking_policy_not_current",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-TR001-04-positive": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "HELD: supply a qualified BUSINESS/SITE pol.policy_version via an approved 031/051 scoped publication path. Then test T317 current, historical, successor, future, policy bounds and conflict. No tenant-root substitution."
+    ]
+   }
+  },
+  "MC04-TR001-04": {
+   "status": "PASS",
+   "observed": {
+    "bdb358ac-5487-4e2d-bd50-af9d0e589a07": [
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID"
+    ],
+    "66f7dce7-fe86-47d8-b9ac-d9009107456e": [
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID"
+    ],
+    "e1c0f26b-5a57-464b-aef9-a25a2f5744c4": [
+     "TRACKING_SCOPE_UNSUPPORTED",
+     "TRACKING_SCOPE_UNSUPPORTED",
+     "TRACKING_SCOPE_UNSUPPORTED",
+     "TRACKING_SCOPE_UNSUPPORTED",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID"
+    ],
+    "unminted": "42501:authority held",
+    "other_tenant": "42501:authority held",
+    "other_scope": "42501:authority held",
+    "changed": {}
+   }
+  },
+  "MC04-TR001-02-legacy": {
+   "status": "PASS",
+   "observed": {
+    "missing_digest": {
+     "out": "40001:tracking_preview_stale",
+     "changed": {}
+    },
+    "replay": {
+     "out": "OK",
+     "changed": {
+      "iam.scope_decision": 1
+     }
+    }
+   }
+  },
+  "MC04-TR001-02": {
+   "status": "PASS",
+   "observed": {
+    "pin": {
+     "version": "MC04-TR-AUTH-SCOPE-r1",
+     "digest": "e46231503b5f58b0bf8fcce4c1fb7cf1469d5c6162a1ec47277acdd36d5aab14",
+     "hash": "0acbfa615a7d5a105b52977c4c82ebfe5f9b5c0a9e313712954c8000db1ffe68"
+    },
+    "changed_membership": {
+     "out": "40001:tracking_preview_stale",
+     "changed": {}
+    },
+    "membership_expired": {
+     "out": "40001:tracking_preview_stale",
+     "changed": {}
+    },
+    "reuse": {
+     "out": "23514:tracking_version_effective_from_not_later",
+     "changed": {}
+    },
+    "client_digest": {
+     "out": "23514:tracking_request_invalid",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-TR001-03": {
+   "status": "PASS",
+   "observed": {
+    "no_grant": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "wrong_tenant": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "unknown_target": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "actor": {
+     "out": "23505:idempotency_key_reused_by_another_actor",
+     "changed": {}
+    },
+    "payload": {
+     "out": "23505:idempotency_key_reused_with_different_payload",
+     "changed": {}
+    },
+    "waited": true,
+    "racing_replay": "42501:authority held",
+    "revoked": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "legacy_revoked": {
+     "out": "42501:authority held",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-TR001-05": {
+   "status": "PASS",
+   "observed": {
+    "SERIAL_CONC": {
+     "out": "55000:HELD: TRACKING_MANDATORY_SOURCE_ABSENT: EnableTracking mode REQUIRED for dimension SERIAL_CONC: the native legal / stock mandatory policy source is not admitted (pol.tracking_mandatory_source); re-entry: the MC04-supplied source or a SYNTHETIC-default setting (CR-OWNER-SYNTHETIC-COMPLETE-20261211)",
+     "changed": {}
+    },
+    "LOT": {
+     "out": "23514:tracking_mandatory_cannot_disable",
+     "changed": {}
+    },
+    "EXPIRY": {
+     "out": "23514:tracking_mandatory_cannot_disable",
+     "changed": {}
+    },
+    "ITEM": {
+     "out": "55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta",
+     "changed": {}
+    },
+    "ITEM_CLASS": {
+     "out": "55000:HELD: TRACKING_SELECTOR_ITEM_CLASS_PARENT_NOT_ADMITTED: EnableTracking selector ITEM_CLASS; re-entry with an admitted typed CATEGORY/KNOWLEDGE parent and a reviewed typed_binding delta",
+     "changed": {}
+    },
+    "spoof": {
+     "out": "23514:impact_preview_request_invalid",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-TR001-06": {
+   "status": "PASS",
+   "observed": {
+    "acl": [
+     {
+      "sig": "pol.read_tracking_requirement(uuid,uuid,text,timestamp with time zone)",
+      "prosecdef": false,
+      "proconfig": [
+       "search_path=pg_catalog"
+      ],
+      "provolatile": "v",
+      "d": true,
+      "pub": false,
+      "w": false,
+      "r": false
+     },
+     {
+      "sig": "pol.tracking_scope_fingerprint(uuid,uuid)",
+      "prosecdef": false,
+      "proconfig": [
+       "search_path=pg_catalog"
+      ],
+      "provolatile": "v",
+      "d": true,
+      "pub": false,
+      "w": false,
+      "r": false
+     }
+    ],
+    "reader": "42501:permission denied for schema pol",
+    "fingerprint": "42501:permission denied for schema pol",
+    "rollback": {
+     "out": "rollback after C/8",
+     "changed": {}
+    },
+    "race": [
+     "OK",
+     "23514:expected_version_required"
+    ],
+    "delta": {
+     "iam.scope_decision": 1,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1,
+     "pol.tracking_version": 1
+    },
+    "fks": "0/686",
+    "inactive": {
+     "n": 0,
+     "digest": null
+    }
+   }
+  }
+ }
+}
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001 stdin sha256=f9e5511eec4d2697bd157577cecde24525ca647f22e68ebc752a449c175007cb
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d postgres stdin sha256=89e504d4b26f801b6b2778b18bbd0f04372ccc73cce6c5bf6264431fd0cdae59
+exit 0
++ pg_dump -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001_restore stdin sha256=baf99d9a1e4ee9291eb086cfe0082d5af6c2889a6eb67fa5e3f976e0a1c64aa2
+exit 0
+owner_acl_policy 79007675fcccb8d6397f46593ba43796 79007675fcccb8d6397f46593ba43796
+tracking_receipts_provenance 54600cfb3878eebba3e6f6b63af980f3 54600cfb3878eebba3e6f6b63af980f3
+fk_unvalidated_over_total 0/686 0/686
+privileged 0 0
+unprotected 0 0
+effects 0/0/0/0 0/0/0/0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001_restore stdin sha256=1d7c1e796eb97d4540ff22c783fb5372aae100fde794f3033194fb509d111ac0
+exit 3
+ERROR:  permission denied for schema iam
+LINE 1: SELECT count(*) FROM iam.principal
+                             ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001_restore stdin sha256=5057b67b6f72f75b2580df5fbf225725d964d60819369a4cdf8b60a40f90d515
+exit 3
+ERROR:  permission denied for schema pol
+LINE 1: INSERT INTO pol.settings_adoption DEFAULT VALUES
+                    ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001_restore stdin sha256=da492f71730f80e2efa1939ddbdd2bd0a0d51428d4aef8dc42f12a65f3b39d86
+exit 3
+ERROR:  permission denied for schema pol
+LINE 1: SELECT * FROM pol.tracking_version
+                      ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001_restore stdin sha256=6c4f4f5372e13646265458b6d1f09f042c8e96590c48aff63c148718edcd2545
+exit 3
+ERROR:  permission denied for schema sim
+LINE 1: SELECT * FROM sim.impact_preview
+                      ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001_restore stdin sha256=23becac2404546473c1c06804cead45b3093713765ae4ababdcd5d5b176e650e
+exit 3
+ERROR:  permission denied for schema pol
+LINE 1: SELECT pol.read_tracking_requirement(null,null,null,null)
+               ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001_restore stdin sha256=21f08c775b4c45869484025ebe288d2e6383660462eb388d6197cd85352f71ab
+exit 3
+ERROR:  permission denied for schema pol
+LINE 1: SELECT pol.tracking_scope_fingerprint(null,null)
+               ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001_restore stdin sha256=687d8e5b1377525ea1d879a9843ef640343d84315e3d69d1691c1eb1787ca574
+exit 3
+ERROR:  subject is not verified in this transaction
+CONTEXT:  PL/pgSQL function api._require_verified_subject(text) line 8 at RAISE
+SQL statement "SELECT api._require_verified_subject(p_subject)"
+PL/pgSQL function api.workspaces(text) line 5 at PERFORM
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001_restore stdin sha256=8ad11162d3f9a04b1d1fa60a64c2695bc791e0a354105214d39eee710384d73d
+exit 3
+ERROR:  permission denied for function settings_append
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001 stdin sha256=dd1fca70ea07f136879616fbb9699cf3114d785011c6e27786080122f7690fba
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-972eaa1o/socket -U postgres -d b03_tr001_restore stdin sha256=dd1fca70ea07f136879616fbb9699cf3114d785011c6e27786080122f7690fba
+exit 0
+WITH owners restore, dead copied marker and restricted checks PASS
++ node tests/b03-tr001-postgres.mjs local /tmp/tr01-972eaa1o/socket b03_tr001_restore --restored
+{
+ "b03_tr001_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-TR001-05-copy": {
+   "status": "PASS",
+   "observed": {
+    "marker": {
+     "n": 1,
+     "live": null
+    },
+    "reader": {
+     "mode": null,
+     "state": "UNKNOWN",
+     "reason_key": "TRACKING_SYNTHETIC_ONLY",
+     "policy_version_id": null,
+     "tracking_version_id": null
+    },
+    "copy_commit": {
+     "out": "55000:HELD: TRACKING_SYNTHETIC_ONLY: EnableTracking has no admitted producer outside a live synthetic isolation context (B-2); re-entry: its non-synthetic admission (CR-OWNER-SYNTHETIC-COMPLETE-20261211 REAL-ONLY R5 / R6)",
+     "changed": {}
+    },
+    "copy_preview": {
+     "out": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: CreateImpactPreview previews a synthetic-only model run (MC04 final ruling TR-04); re-entry: its non-synthetic admission (OA-R5 real facts)",
+     "changed": {}
+    }
+   }
+  }
+ }
+}
+exit 0
+TR-001 gate case map matches, including NOT_RUN: ['MC04-TR001-04-positive']
++ pg_ctl -D /tmp/tr01-972eaa1o/data -w -m fast stop
+waiting for server to shut down.... done
+server stopped
+exit 0

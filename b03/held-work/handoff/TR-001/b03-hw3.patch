@@ -1,0 +1,37 @@
+--- a/tests/b03-hw3-postgres.mjs
++++ b/tests/b03-hw3-postgres.mjs
+@@ -135,4 +135,18 @@
+ // C/300), so the registered model definition's artifact stands in for the FK.
+ async function seedPreview(q,{coverage='COMPLETE',expires=3_600_000,digest=null,scope=null}={}){
++  // [071] Only a genuine COMPLETE C/300 artifact can commit. Keep the original
++  // expired, mismatched and non-COMPLETE fixtures for their specific negatives.
++  if(coverage==='COMPLETE'&&expires>0&&!digest&&!scope){
++    const dimension=q.dimension;
++    const [current]=await admin`SELECT mode FROM pol.tracking_version WHERE tenant_id=${A.T} AND scope_id=${A.R}
++      AND dimension_key=${dimension} AND selector_kind='SCOPE' ORDER BY version DESC LIMIT 1`;
++    const model_input=JSON.stringify({dimension,base:{dimension,mode:current?.mode??'UNTRACKED'},trial:{dimension,mode:q.mode},
++      cases:[{case_id:'hw3',dimension,mandatory:true,complete_evidence:true}]});
++    const run={scope_id:A.R,formula_version_id:DEF,scenario_key:key('hw3'),model_input};
++    const [r]=await as('req',tx=>tx`SELECT * FROM api.run_scenario(${S('req')},${A.T},${tx.json(run)},${key('run')})`);
++    const preview={scope_id:A.R,run_id:r.run_id,target_action_key:'EnableTracking',target_payload:q};
++    const [p]=await as('req',tx=>tx`SELECT * FROM api.create_impact_preview(${S('req')},${A.T},${tx.json(preview)},${key('preview')})`);
++    return p.preview_id;
++  }
+   const h=await th(q);
+   const sc=uuid(),as_=uuid(),run=uuid(),pv=uuid(),now=new Date();
+@@ -324,4 +338,8 @@
+     SELECT CASE WHEN p_step='EnableTracking' THEN NULL ELSE 'UNKNOWN_TRACKING_CHAIN_STEP: rehearsal' END $q$`);
+   const cnt=async()=>(await admin`SELECT count(*)::int n FROM pol.tracking_version WHERE tenant_id=${A.T}`)[0].n;
++  // [071] Exercise the real 070 producers with the approved definition once effective.
++  for(const action of ['RunScenario','CreateImpactPreview'])await A.grant('req',action);
++  const [model]=await admin`SELECT effective_from FROM pol.registered_definition WHERE id=${DEF}`;
++  await sleep(Math.max(0,model.effective_from.getTime()-Date.now()+50));
+   const q1=base();
+   o.no_preview=(await nw(()=>enable('req',A,q1,key('np')))).out;ok(o.no_preview==='23514:tracking_preview_required','pre_state PREVIEWED: no preview, refused');
+@@ -362,5 +380,5 @@
+   const q4=base({effective_from:future(900_000)});await seedPreview(q4);
+   const r4=await enable('req',A,{...q4,expected_version:1},key('c4'));const [t4]=await admin`SELECT version FROM pol.tracking_version WHERE id=${r4.tracking_version_id}`;
+-  ok(t4.version==2,'REQUIRED needs no mandatory answer; the next version is 2');
++  ok(t4.version==2,'REQUIRED with a known mandatory source; the next version is 2');
+   o.owner_update=await refusal(()=>admin`UPDATE pol.tracking_version SET mode='UNTRACKED' WHERE tenant_id=${A.T}`);ok(o.owner_update.endsWith('identity is immutable'),'append-only');
+   o.resolver_note='api._resolve_tracking_dimension (055) still reports BLOCKED TRACKING_MANDATORY_SOURCE_ABSENT: reading a committed version is not part of HW3';

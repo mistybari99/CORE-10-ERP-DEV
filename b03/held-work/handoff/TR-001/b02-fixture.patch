@@ -1,0 +1,47 @@
+--- a/tests/fixtures/b02_receipt_valid.json
++++ b/tests/fixtures/b02_receipt_valid.json
+@@ -1690,5 +1690,6 @@
+     "068_b03_hw4_tr_a_registration.sql",
+     "069_b03_hw5_tr_b_rpt.sql",
+-    "070_b03_hw6_tr_c_preview_commit.sql"
++    "070_b03_hw6_tr_c_preview_commit.sql",
++    "071_b03_tr001_scope_freshness.sql"
+   ],
+   "violations": [],
+@@ -1801,4 +1802,8 @@
+     "pol.guard_configuration_insert()",
+     "pol.tracking_chain_admission(p_step text)"
++   ],
++   "071_b03_tr001_scope_freshness.sql": [
++    "api.create_impact_preview(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
++    "api.enable_tracking(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+    ]
+   }
+@@ -9730,4 +9735,27 @@
+    "setup_route": "PASS"
+   },
++  "b03_tr001_postgres": "pass",
++  "b03_tr001_not_run": {
++   "MC04-TR001-04-positive": [
++    "HELD: supply a qualified BUSINESS/SITE pol.policy_version via an approved 031/051 scoped publication path. Then test T317 current, historical, successor, future, policy bounds and conflict. No tenant-root substitution."
++   ]
++  },
++  "b03_tr001_cases": {
++   "MC04-TR001-01": "PASS",
++   "MC04-TR001-02": "PASS",
++   "MC04-TR001-02-legacy": "PASS",
++   "MC04-TR001-03": "PASS",
++   "MC04-TR001-03-inheritance": "PASS",
++   "MC04-TR001-04": "PASS",
++   "MC04-TR001-04-parent": "PASS",
++   "MC04-TR001-04-positive": "NOT_RUN",
++   "MC04-TR001-05": "PASS",
++   "MC04-TR001-05-absent": "PASS",
++   "MC04-TR001-05-copy": "PASS",
++   "MC04-TR001-06": "PASS",
++   "setup_definition": "PASS",
++   "setup_mode": "PASS",
++   "setup_route": "PASS"
++  },
+   "b03_exit_restore": {
+    "owner_acl_policy_census_equal": true,
