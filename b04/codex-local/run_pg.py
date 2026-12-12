@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from migrate import migration_sql
 
-B04 = {f"b04-s{i}" for i in range(1, 13)}
+B04 = {f"b04-s{i}" for i in range(1, 13)} | {"b04-s7md"}
 B03 = {"b03-" + s for s in "s1 s1r s2 s3a s3b s4 s5 exit hw1 hw2".split()}
 B02 = {"b02-" + s for s in ("business-hierarchy", "scoped-authority", "request-lifecycle", "effect-basis")}
 
@@ -107,14 +107,14 @@ def patched_tree():
     # Patch copies only. Node resolves the repository's existing dependencies.
     with tempfile.TemporaryDirectory(dir="/tmp", prefix="b04tests-") as tmp:
         tree = Path(tmp)
-        for name in ("tests", "tools", "governance"):
+        for name in ("tests", "tools", "governance", "migrations", "b04/design", ".github/workflows"):
             shutil.copytree(ROOT / name, tree / name, ignore=shutil.ignore_patterns("__pycache__"))
-        for name in ("node_modules", "src", "b04", "migrations", "package.json", "web", "docs"):
+        for name in ("node_modules", "src", "package.json", "web", "docs"):
             (tree / name).symlink_to(ROOT / name)
-        folders = [f"S{i}" for i in range(1, 13)] + ["G-FIN-01"]
+        folders = [f"S{i}" for i in range(1, 13)] + ["G-FIN-01", "G-FIN-02"]
         for folder in folders:
             patches = sorted((ROOT / "b04/handoff" / folder).glob("*.patch"))
-            if not patches and folder != "G-FIN-01":
+            if not patches:
                 raise FileNotFoundError(folder)
             for path in patches:
                 subprocess.run(["patch", "--batch", "--forward", "--fuzz=0", "--quiet", "-p1"],
@@ -134,6 +134,9 @@ def restore(server, db):
     tables = ("fin.fiscal_period", "fin.account_plan", "ops.command_receipt", "ops.occurrence",
               "pol.review_intent_consumption", "ops.committed_effect_slot", "ops.effect_binding",
               "tre.spend_commitment", "tre.commitment_event", "aud.audit_record")
+    if db == "b04_s7md":
+        tables += ("pur.manual_demand", "pur.purchase_request", "pur.purchase_request_line",
+                   "mdm.item", "mdm.unit", "org.site", "org.site_lifecycle", "iam.scope_decision")
     if db == "b03_exit":
         tables += ("mdm.party", "mdm.party_role", "mdm.party_contact", "mdm.item", "mdm.item_variant",
                    "mdm.unit", "mdm.conversion", "mdm.barcode_alias", "mdm.attribute_version",
@@ -150,22 +153,22 @@ def restore(server, db):
         {rows}
         UNION ALL SELECT concat(p.oid::regprocedure, p.proowner, p.proacl, p.prosecdef, p.proconfig, p.prosrc)
           FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-          WHERE n.nspname IN ('api','pol','iam','ops','tre','fin','int','aud','sas','foundation','org','pro','sim','rpt','mdm')
+          WHERE n.nspname IN ('api','pol','iam','ops','tre','fin','int','aud','sas','foundation','org','pro','sim','rpt','mdm','pur')
             -- Match tests/postgres.py owner_census. pg_dump does not dump ACLs
             -- on internal range/multirange constructors.
             AND NOT EXISTS (SELECT FROM pg_depend d WHERE d.classid='pg_proc'::regclass
                             AND d.objid=p.oid AND d.deptype='i')
         UNION ALL SELECT concat(c.oid::regclass,c.relowner,c.relacl,c.relrowsecurity,c.relforcerowsecurity)
           FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-          WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','tre','fin','int','aud','sas','foundation','org','pro','sim','rpt','mdm')
+          WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','tre','fin','int','aud','sas','foundation','org','pro','sim','rpt','mdm','pur')
         UNION ALL SELECT row_to_json(p)::text FROM pg_policies p
         UNION ALL SELECT pg_get_triggerdef(oid, true) FROM pg_trigger WHERE NOT tgisinternal
-          AND tgrelid::regclass::text ~ '^(ops|fin|tre)[.]'
+          AND tgrelid::regclass::text ~ '^(ops|fin|tre|pur)[.]'
         ) q"""
     fk = "SELECT count(*) FILTER (WHERE NOT convalidated)||'/'||count(*) FROM pg_constraint WHERE contype='f'"
     digest = sql(census, db)
     fks = sql(fk, db)
-    if not digest or sql(census, target) != digest or fks != "0/1379" or sql(fk, target) != fks:
+    if not digest or sql(census, target) != digest or fks != "0/1394" or sql(fk, target) != fks:
         from collections import Counter
         details = census.replace("md5(string_agg(x,'|' ORDER BY x))", "left(x,180)||':'||md5(x)")
         before = Counter(sql(details,db).splitlines())
@@ -186,6 +189,7 @@ def restore(server, db):
 def check_cases(name, cases):
     required = {
         "b04-s1": {"F-11", "F-12", "F-13", "F-14", "MC04-CL-R03", "MC04-CL-R03-expiry"},
+        "b04-s7md": {f"MC04-S7MD-{n:02}" for n in range(1, 6)},
         "b04-s11": {f"W-{n:02}" for n in range(8, 16)} | {f"MC04-D33-{n:02}" for n in range(1, 6)},
     }.get(name, set())
     passed = {k for k, v in cases.items() if v.get("status") == "PASS"}
@@ -203,7 +207,7 @@ def check_cases(name, cases):
 def run_suite(server, tree, name):
     db = name.replace("-", "_")
     server.sql(f"CREATE DATABASE {db}")
-    server.sql(migration_sql(ROOT / "migrations"), db)
+    server.sql(migration_sql(tree / "migrations"), db)
     print(db, "migrations", server.sql("SELECT max(sequence) FROM foundation.migration", db), flush=True)
     if name == "b01":
         files = ("fixtures", "database", "retry", "outbox")
@@ -239,7 +243,7 @@ def run_suite(server, tree, name):
         raise RuntimeError("effect-basis receipt failed")
     if result.returncode or not report:
         raise RuntimeError(f"{name} failed")
-    if name in ("b04-s1", "b04-s11", "b03-exit"):
+    if name in ("b04-s1", "b04-s11", "b04-s7md", "b03-exit"):
         restore(server, db)
 
 
@@ -254,9 +258,16 @@ def check_ownership(server, tree):
     fixture = json.loads((tree / "tests/fixtures/b02_receipt_valid.json").read_text())
     if result["violations"] or result != fixture["function_ownership"]:
         raise RuntimeError("K-3 violations or handoff fixture mismatch")
-    # The gates read the real committed storage register and migrations via git show HEAD.
-    git_dir = subprocess.check_output(["git", "-C", ROOT, "rev-parse", "--absolute-git-dir"], text=True).strip()
-    gate_env = dict(os.environ, GIT_DIR=git_dir, GIT_WORK_TREE=str(tree), GIT_OPTIONAL_LOCKS="0")
+    # The support-table gate reads git HEAD. Give it the exact migration and
+    # handoff files tested here in a disposable local repository. Shared paths
+    # in the delivery checkout stay untouched, including its Git index.
+    gate_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    for args in (["init", "--quiet", "--template=", "-b", "local-handoff"],
+                 ["add", "--", "migrations", "governance", "tools", "tests", "b04/design"],
+                 ["-c", "user.name=CODEX_LOCAL", "-c", "user.email=synthetic@invalid.example",
+                  "commit", "--quiet", "--no-gpg-sign", "-m", "Temporary B04 handoff verification"]):
+        subprocess.run(["git", *args], cwd=tree, env=gate_env, check=True)
+    print("K-3 / support-table checks on temporary patched Git snapshot", flush=True)
     subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests",
                     "-p", "test_b02_gates.py"], cwd=tree, env=gate_env, check=True)
 

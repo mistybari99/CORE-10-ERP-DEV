@@ -1,0 +1,398 @@
+--- a/b04/design/S7.json
++++ b/b04/design/S7.json
+@@ -2247,7 +2247,12 @@
+     "demand_ref",
+     "requested_at",
+     "state",
+-    "demand_ref_kind"
++    "demand_ref_kind",
++    "manual_demand_id",
++    "needed_at",
++    "reason",
++    "occurrence_id",
++    "synthetic_marker_id"
+    ],
+    "fks": [
+     {
+@@ -2280,6 +2285,40 @@
+       "requester_id"
+      ],
+      "target": "iam.principal",
++     "target_columns": [
++      "id"
++     ]
++    },
++    {
++     "name": "purchase_request_tenant_id_manual_demand_id_fkey",
++     "columns": [
++      "tenant_id",
++      "manual_demand_id"
++     ],
++     "target": "pur.manual_demand",
++     "target_columns": [
++      "tenant_id",
++      "id"
++     ]
++    },
++    {
++     "name": "purchase_request_tenant_id_occurrence_id_fkey",
++     "columns": [
++      "tenant_id",
++      "occurrence_id"
++     ],
++     "target": "ops.occurrence",
++     "target_columns": [
++      "tenant_id",
++      "id"
++     ]
++    },
++    {
++     "name": "purchase_request_synthetic_marker_id_fkey",
++     "columns": [
++      "synthetic_marker_id"
++     ],
++     "target": "foundation.synthetic_isolation_marker",
+      "target_columns": [
+       "id"
+      ]
+@@ -2292,6 +2331,14 @@
+     [
+      "tenant_id",
+      "id"
++    ],
++    [
++     "tenant_id",
++     "manual_demand_id"
++    ],
++    [
++     "tenant_id",
++     "occurrence_id"
+     ]
+    ],
+    "not_null": [
+@@ -2303,8 +2350,15 @@
+     "entity_id",
+     "site_id",
+     "requester_id",
++    "demand_ref",
+     "requested_at",
+-    "state"
++    "state",
++    "demand_ref_kind",
++    "manual_demand_id",
++    "needed_at",
++    "reason",
++    "occurrence_id",
++    "synthetic_marker_id"
+    ],
+    "sample": {
+     "id": "$id",
+@@ -2315,10 +2369,26 @@
+     "entity_id": "gen_random_uuid()",
+     "site_id": "gen_random_uuid()",
+     "requester_id": "gen_random_uuid()",
+-    "demand_ref": "gen_random_uuid()",
++    "demand_ref": "$id",
+     "requested_at": "now()",
+-    "state": "'synthetic'",
+-    "demand_ref_kind": "'rpt.demand_proposal'"
++    "state": "'REQUESTED'",
++    "demand_ref_kind": "'pur.manual_demand'",
++    "manual_demand_id": "$id",
++    "needed_at": "now()",
++    "reason": "'synthetic'",
++    "occurrence_id": "gen_random_uuid()",
++    "synthetic_marker_id": "gen_random_uuid()"
++   },
++   "produced_by": "RecordPurchaseRequestSynthetic",
++   "extra": {
++    "checks": {
++     "manual_only": "only a manual demand"
++    },
++    "bad": {
++     "manual_only": {
++      "demand_ref_kind": "'job.project'"
++     }
++    }
+    }
+   },
+   "pur.rfq": {
+@@ -2999,6 +3069,254 @@
+     "delivery_at": "now()",
+     "evidence_id": "gen_random_uuid()"
+    }
++  },
++  "pur.manual_demand": {
++   "columns": [
++    "id",
++    "tenant_id",
++    "entity_id",
++    "site_id",
++    "requester_id",
++    "authority_decision_id",
++    "reason",
++    "needed_at",
++    "needed_at_wire",
++    "line_count",
++    "occurrence_id",
++    "command_receipt_id",
++    "digest",
++    "synthetic_marker_id",
++    "mode",
++    "created_at"
++   ],
++   "fks": [
++    {
++     "name": "manual_demand_tenant_id_entity_id_fkey",
++     "columns": [
++      "tenant_id",
++      "entity_id"
++     ],
++     "target": "org.legal_entity",
++     "target_columns": [
++      "tenant_id",
++      "id"
++     ]
++    },
++    {
++     "name": "manual_demand_tenant_id_site_id_fkey",
++     "columns": [
++      "tenant_id",
++      "site_id"
++     ],
++     "target": "org.site",
++     "target_columns": [
++      "tenant_id",
++      "id"
++     ]
++    },
++    {
++     "name": "manual_demand_requester_id_fkey",
++     "columns": [
++      "requester_id"
++     ],
++     "target": "iam.principal",
++     "target_columns": [
++      "id"
++     ]
++    },
++    {
++     "name": "manual_demand_tenant_id_authority_decision_id_fkey",
++     "columns": [
++      "tenant_id",
++      "authority_decision_id"
++     ],
++     "target": "iam.scope_decision",
++     "target_columns": [
++      "tenant_id",
++      "id"
++     ]
++    },
++    {
++     "name": "manual_demand_tenant_id_occurrence_id_fkey",
++     "columns": [
++      "tenant_id",
++      "occurrence_id"
++     ],
++     "target": "ops.occurrence",
++     "target_columns": [
++      "tenant_id",
++      "id"
++     ]
++    },
++    {
++     "name": "manual_demand_tenant_id_command_receipt_id_fkey",
++     "columns": [
++      "tenant_id",
++      "command_receipt_id"
++     ],
++     "target": "ops.command_receipt",
++     "target_columns": [
++      "tenant_id",
++      "id"
++     ]
++    },
++    {
++     "name": "manual_demand_synthetic_marker_id_fkey",
++     "columns": [
++      "synthetic_marker_id"
++     ],
++     "target": "foundation.synthetic_isolation_marker",
++     "target_columns": [
++      "id"
++     ]
++    }
++   ],
++   "closed_links": [],
++   "forward_required": [],
++   "typed_no_fk": [],
++   "uniques": [
++    [
++     "tenant_id",
++     "id"
++    ],
++    [
++     "tenant_id",
++     "occurrence_id"
++    ],
++    [
++     "tenant_id",
++     "command_receipt_id"
++    ],
++    [
++     "tenant_id",
++     "authority_decision_id"
++    ]
++   ],
++   "not_null": [
++    "id",
++    "tenant_id",
++    "entity_id",
++    "site_id",
++    "requester_id",
++    "authority_decision_id",
++    "reason",
++    "needed_at",
++    "needed_at_wire",
++    "line_count",
++    "occurrence_id",
++    "command_receipt_id",
++    "digest",
++    "synthetic_marker_id",
++    "mode",
++    "created_at"
++   ],
++   "sample": {
++    "id": "$id",
++    "tenant_id": "gen_random_uuid()",
++    "entity_id": "gen_random_uuid()",
++    "site_id": "gen_random_uuid()",
++    "requester_id": "gen_random_uuid()",
++    "authority_decision_id": "gen_random_uuid()",
++    "reason": "'synthetic'",
++    "needed_at": "now()",
++    "needed_at_wire": "'2030-01-01T00:00:00Z'",
++    "line_count": "1",
++    "occurrence_id": "gen_random_uuid()",
++    "command_receipt_id": "gen_random_uuid()",
++    "digest": "repeat('a',64)",
++    "synthetic_marker_id": "gen_random_uuid()",
++    "mode": "'SYNTHETIC_MANUAL'",
++    "created_at": "now()"
++   },
++   "produced_by": "RecordPurchaseRequestSynthetic"
++  },
++  "pur.purchase_request_line": {
++   "columns": [
++    "id",
++    "tenant_id",
++    "purchase_request_id",
++    "line_no",
++    "item_id",
++    "uom_id",
++    "qty",
++    "description",
++    "created_at"
++   ],
++   "fks": [
++    {
++     "name": "purchase_request_line_tenant_id_purchase_request_id_fkey",
++     "columns": [
++      "tenant_id",
++      "purchase_request_id"
++     ],
++     "target": "pur.purchase_request",
++     "target_columns": [
++      "tenant_id",
++      "id"
++     ]
++    },
++    {
++     "name": "purchase_request_line_tenant_id_item_id_fkey",
++     "columns": [
++      "tenant_id",
++      "item_id"
++     ],
++     "target": "mdm.item",
++     "target_columns": [
++      "tenant_id",
++      "id"
++     ]
++    },
++    {
++     "name": "purchase_request_line_tenant_id_uom_id_fkey",
++     "columns": [
++      "tenant_id",
++      "uom_id"
++     ],
++     "target": "mdm.unit",
++     "target_columns": [
++      "tenant_id",
++      "id"
++     ]
++    }
++   ],
++   "closed_links": [],
++   "forward_required": [],
++   "typed_no_fk": [],
++   "uniques": [
++    [
++     "tenant_id",
++     "id"
++    ],
++    [
++     "tenant_id",
++     "purchase_request_id",
++     "line_no"
++    ]
++   ],
++   "not_null": [
++    "id",
++    "tenant_id",
++    "purchase_request_id",
++    "line_no",
++    "item_id",
++    "uom_id",
++    "qty",
++    "description",
++    "created_at"
++   ],
++   "sample": {
++    "id": "$id",
++    "tenant_id": "gen_random_uuid()",
++    "purchase_request_id": "gen_random_uuid()",
++    "line_no": "1",
++    "item_id": "gen_random_uuid()",
++    "uom_id": "gen_random_uuid()",
++    "qty": "1",
++    "description": "'synthetic'",
++    "created_at": "now()"
++   },
++   "produced_by": "RecordPurchaseRequestSynthetic"
+   }
+  },
+  "commands": {
+@@ -3079,9 +3397,21 @@
+    "reason": "HELD: HELD_CONTRACT_NO_ROUTE: RecognizeSupplierCreditNote is a Master held contract (HELD in the Master) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row; re-entry its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
+   }
+  },
+- "built": {},
++ "built": {
++  "RecordPurchaseRequestSynthetic": {
++   "fn": "record_purchase_request_synthetic",
++   "kind": "NONMONETARY",
++   "work_class": "MANDATORY",
++   "migration": "082",
++   "produces": [
++    "pur.manual_demand",
++    "pur.purchase_request",
++    "pur.purchase_request_line"
++   ]
++  }
++ },
+  "schemas_created": [
+   "pur"
+  ],
+- "fk_count": 145
++ "fk_count": 160
+ }

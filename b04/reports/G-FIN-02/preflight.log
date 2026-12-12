@@ -1,0 +1,25 @@
+$ test -z "$(git status --porcelain)" && test "$(git branch --show-current)" = b04/workspace && git rev-parse HEAD && git merge-base --is-ancestor 03898ece17676377dca306969c91e65ef51cb6a2 HEAD && test -f b04/reports/STATUS.md && grep -Fx '## Active Goal G-FIN-02' b04/design/mc04/GOAL.md && python3 -B - <<'PY'
+import os, sys
+sys.path.insert(0,'b04/codex-local')
+from run_pg import cluster
+with cluster() as pg:
+    path=pg.socket.parent
+    print("UID",os.getuid(), "verified postgres process owner, 0700 private socket",pg.socket)
+    for tool in "initdb postgres pg_ctl pg_isready psql pg_dump".split():
+        print(pg.call(tool,'--version'))
+    print(pg.sql("select current_user,current_setting('server_version_num'),current_setting('listen_addresses'),3*7"))
+assert not path.exists()
+print("clean shutdown and removal")
+PY
+d30288c571bee39fe4e697f3767b333371462ce9
+## Active Goal G-FIN-02
+UID 1000 verified postgres process owner, 0700 private socket /tmp/b04pg-9wjxjd8_/socket
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+postgres|170012||21
+clean shutdown and removal
+exit 0

@@ -1,0 +1,18 @@
+$ python3 -B b04/codex-local/run_pg.py b03-s4 b03-s5 b03-hw2
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+b03_s4 migrations 82
+node tests/b03-s4-postgres.mjs local /tmp/b04pg-avpfxe73/socket b03_s4
+node exit 0
+{"O-01": "PASS", "O-02": "PASS", "O-03": "PASS", "O-04": "PASS", "O-05": "PASS", "O-06": "PASS", "O-07": "PASS", "O-08": "PASS", "O-09": "PASS", "O-10": "PASS", "O-11": "PASS", "O-12": "PASS", "O-13": "PASS"}
+b03-s4 clean stop and removal
+b03_s5 migrations 82
+node tests/b03-s5-postgres.mjs local /tmp/b04pg-m5vw63ft/socket b03_s5
+node exit 0
+{"O5-01": "PASS", "O5-02": "PASS", "O5-03": "PASS", "O5-04": "PASS", "O5-05": "PASS", "O5-06": "PASS", "O5-07": "PASS", "O5-08": "PASS", "O5-09": "PASS", "O5-10": "PASS", "O5-11": "PASS", "O5-12": "PASS", "O5-13": "PASS"}
+b03-s5 clean stop and removal
+b03_hw2 migrations 82
+node tests/b03-hw2-postgres.mjs local /tmp/b04pg-mapt9ia0/socket b03_hw2
+node exit 0
+{"setup_mode": "PASS", "HW2-01": "PASS", "HW2-02": "PASS", "HW2-03": "PASS", "HW2-04": "PASS", "HW2-05": "PASS", "HW2-06": "PASS", "HW2-07": "PASS"}
+b03-hw2 clean stop and removal
+exit 0

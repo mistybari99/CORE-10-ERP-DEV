@@ -1,0 +1,40 @@
+--- a/tests/fixtures/b02_receipt_valid.json
++++ b/tests/fixtures/b02_receipt_valid.json
+@@ -1700,7 +1700,8 @@
+     "078_b04_fin_consolidation_assets_tax.sql",
+     "079_b04_fiscal_period_authority.sql",
+     "080_b04_native_tre_effect.sql",
+-    "081_b04_fiscal_period_expiry.sql"
++    "081_b04_fiscal_period_expiry.sql",
++    "082_b04_manual_purchase_demand.sql"
+   ],
+   "violations": [],
+   "changed": {
+@@ -1795,7 +1796,8 @@
+    ],
+    "081_b04_fiscal_period_expiry.sql": [
+     "api.define_fiscal_period(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+-   ]
++   ],
++   "082_b04_manual_purchase_demand.sql": []
+   }
+  },
+  "genesis_coordinator_postgres": {
+@@ -5572,7 +5574,7 @@
+    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
+   },
+   "restore": {
+-   "fk_unvalidated_over_total": "0/1379",
++   "fk_unvalidated_over_total": "0/1394",
+    "history_immutable_after_restore": "refused",
+    "owner_acl_policy_census_equal": true,
+    "platform_resume_after_restore": "42501:platform_authority_not_current",
+@@ -9659,7 +9661,7 @@
+   "b03_exit_restore": {
+    "owner_acl_policy_census_equal": true,
+    "row_census_equal": true,
+-   "fk_unvalidated_over_total": "0/1379",
++   "fk_unvalidated_over_total": "0/1394",
+    "restricted_behaviour_after_restore": true,
+    "b03_row_counts": {
+     "mdm.party": 3,
