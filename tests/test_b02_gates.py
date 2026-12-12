@@ -80,6 +80,12 @@ class Gates(unittest.TestCase):
     def test_runtime_unconfigured_not_denied(self): self.rejects(lambda r: r['runtime_compose']['unconfigured'].__setitem__('settings', 200))
     def test_runtime_mandatory_from_client(self): self.rejects(lambda r: r['runtime_compose']['composed'].__setitem__('mandatory_from_registry', False))
     def test_runtime_saved_effective(self): self.rejects(lambda r: r['runtime_compose']['composed'].__setitem__('saved_not_effective', False))
+    # UI-F1 (plan Q02a): the composed runtime after a subject trust key is pinned
+    def test_runtime_bound_gate_absent(self): self.rejects(lambda r: r.pop('runtime_bound_session'))
+    def test_runtime_bound_failed(self): self.rejects(lambda r: r['runtime_bound_session'].__setitem__('ui_f1_runtime_bound_session', 'fail'))
+    def test_runtime_bound_case_failed(self): self.rejects(lambda r: r['runtime_bound_session']['cases'].__setitem__('F1-03', 'FAIL'))
+    def test_runtime_bound_case_dropped(self): self.rejects(lambda r: r['runtime_bound_session']['cases'].pop('F1-02'))
+    def test_runtime_bound_case_added(self): self.rejects(lambda r: r['runtime_bound_session']['cases'].__setitem__('F1-05', 'PASS'))
     def test_genesis_revoked_key_accepted(self): self.rejects(lambda r: r['genesis_coordinator_postgres']['atomic_revalidation'].__setitem__('revoked_between_verify_and_write', 'accepted'))
     def test_genesis_key_evidence_unbound(self): self.rejects(lambda r: r['genesis_coordinator_postgres'].__setitem__('key_evidence_bound', False))
     def test_settings_gate_absent(self): self.rejects(lambda r: r.pop('settings_authority_postgres'))

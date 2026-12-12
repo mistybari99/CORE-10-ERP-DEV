@@ -130,7 +130,8 @@ test('HTTP authenticates before parsing, keeps default shell locked and grants n
   }
   for(const r of [request(), request({action_key:'UnregisteredAction'}), request({}, {tenant_id:id(99)})])
     await rejected(r);
-  assert.deepEqual(lookups,[['existing-subject',id(3),id(2)],['existing-subject',id(3),id(2)],['existing-subject',id(99),id(2)]]);
+  // UI-F1: the caller's own bearer travels with the lookup so a binding backend can bind it (040); the subject is still the verified one.
+  assert.deepEqual(lookups,[['existing-subject',id(3),id(2),'Bearer fixture'],['existing-subject',id(3),id(2),'Bearer fixture'],['existing-subject',id(99),id(2),'Bearer fixture']]);
   current={...session,scope_id:id(99)};
   await rejected(request());
   current=null;
