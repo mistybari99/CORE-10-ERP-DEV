@@ -61,11 +61,14 @@ export function composeRuntime(config:RuntimeConfig,parts:RuntimeParts){
   const publicKeys=JSON.parse(config.authPublicKeys);
   const trust:SubjectTrust={issuer:config.authIssuer,audience:config.authAudience,algorithm:config.authAlgorithm,publicKeys};
   const auth=parts.auth??createProviderSessionClient(config.authApiUrl,config.browserPublishableKey);
-  const queries=createRestrictedRootQueries(sql);
+  // UI-F1: every session, workspace and settings call binds the caller's provider token to its own transaction (api.bind_subject, 040)
+  // wherever the database has a pinned key, so /api/v1/session and the workspace list keep working after the key is pinned.
+  const bound={bindSubject:'when_required'} as const;
+  const queries=createRestrictedRootQueries(sql,bound);
   const native=createRootScopeBackend(trust,sql,auth,queries);
-  const authority=createRestrictedSettingsAuthority(sql,native.verifySubject);
-  const settings=createApprovalSettingsService(createRestrictedSettingsStore(sql,native.verifySubject),authority);
-  const lifecycle=createRestrictedLifecycle(sql,native.verifySubject);
+  const authority=createRestrictedSettingsAuthority(sql,native.verifySubject,bound);
+  const settings=createApprovalSettingsService(createRestrictedSettingsStore(sql,native.verifySubject,bound),authority);
+  const lifecycle=createRestrictedLifecycle(sql,native.verifySubject,undefined,bound);
   const extras:AppExtras={
     workspaces:async authorization=>lifecycle.workspaces(authorization).catch(()=>null),
     approvalSettings:{service:settings,

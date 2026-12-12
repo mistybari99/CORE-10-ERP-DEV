@@ -67,7 +67,7 @@ async function resolveScope(req: IncomingMessage, res: ServerResponse, backend?:
   const {tenant_id,scope_id} = request.envelope;
   let current;
   try {
-    current = await backend.resolveRootMembership(subject,tenant_id,scope_id);
+    current = await backend.resolveRootMembership(subject,tenant_id,scope_id,authorization);
   } catch {
     return scopeFailure(res,'RETRYABLE_FAILURE');
   }

@@ -25,3 +25,23 @@ export async function bindSubject(q: postgres.TransactionSql, authorization: str
   }
   if (bound !== subject) throw new TypeError('restricted_unauthenticated');
 }
+
+// UI-F1: the composed runtime binds every session, workspace and settings call it makes for a caller, but only where the database asks for it.
+// Compatibility stage (no provider key pinned in iam.subject_trust_key): api.bind_subject refuses with DETAIL not_configured and every api.*
+// function accepts the unbound subject, so nothing is bound and the call goes on. Once a key is pinned the token MUST bind to exactly
+// `subject`, otherwise restricted_unauthenticated. A missing or malformed bearer binds nothing: the database then refuses the unbound subject
+// itself (42501) wherever a key is pinned. The attempt runs in a savepoint so a refusal never aborts the caller's transaction.
+export async function bindSubjectIfRequired(q: postgres.TransactionSql, authorization: string, subject: string): Promise<void> {
+  const token = bearerToken(authorization);
+  if (!token) return;
+  let bound: string | undefined;
+  try {
+    [{ subject: bound }] = await q.savepoint(sp => sp<{ subject: string }[]>`SELECT subject FROM api.bind_subject(${token}::text)`);
+  } catch (e) {
+    const err = e as { code?: string; detail?: string };
+    if (err?.code === '42501' && err.detail === 'not_configured') return;
+    if (err?.code === '42501') throw new TypeError('restricted_unauthenticated');
+    throw e;
+  }
+  if (bound !== subject) throw new TypeError('restricted_unauthenticated');
+}
