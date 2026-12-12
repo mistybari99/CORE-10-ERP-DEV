@@ -1,0 +1,48 @@
+$ python3 -B - <<'PY'
+from pathlib import Path
+import json, subprocess, sys
+sys.path[:0]=['b04/codex-local','tests']
+from run_pg import ROOT, patched_tree, cluster, migration_sql
+from storage_contracts import migration_through
+with patched_tree() as tree:
+    for suite,db,receipt,version in [
+        ('restricted-runtime','b02_restricted','restricted_runtime',80),
+        ('enforcement','b02_enforcement','enforcement_lifecycle',55)
+    ]:
+        with cluster() as pg:
+            pg.sql('CREATE DATABASE '+db)
+            pg.sql(migration_sql(ROOT/'migrations') if version==80 else migration_through(55),db)
+            args=['node',f'tests/{suite}-postgres.mjs',str(pg.socket),db]
+            print('through',version,*args,flush=True)
+            out=json.loads(subprocess.check_output(args,cwd=tree,env=pg.env,text=True))
+            print('node exit 0',receipt,out[receipt],out.get('privilege_audit','').strip() or 'CP07')
+            assert out[receipt]=='pass'
+            target=db+'_restore'
+            pg.sql('CREATE DATABASE '+target)
+            dump=pg.dump(db)
+            assert 'OWNER TO c10_definer' in dump and 'NOT VALID' not in dump and 'session_replication_role' not in dump
+            pg.sql(dump,target)
+            tables=['pol.effect_enforcement','pol.settings_termination','pol.settings_adoption','pol.approval_settings_version','pol.settings_publication','ops.command_receipt']
+            rows=' UNION ALL '.join(f"SELECT '{t}:'||row_to_json(r)::text x FROM {t} r" for t in tables)
+            census=f"SELECT md5(string_agg(x,'|' ORDER BY x)) FROM ({rows}) q"
+            fk="SELECT count(*) FILTER (WHERE NOT convalidated)||'/'||count(*) FROM pg_constraint WHERE contype='f'"
+            assert pg.sql(census,db)==pg.sql(census,target)!=''
+            assert pg.sql(fk,db)==pg.sql(fk,target) and pg.sql(fk,target).startswith('0/')
+            pg.sql('SET ROLE c10_app_writer; SELECT count(*) FROM iam.principal;',target,failure='permission denied')
+            pg.sql('SET ROLE c10_app_writer; INSERT INTO pol.settings_adoption DEFAULT VALUES;',target,failure='permission denied')
+            pg.sql("SET ROLE c10_app_reader; SELECT * FROM api.workspaces('no-such-subject');",target)
+            pg.sql("SET ROLE c10_app_reader; SELECT api.settings_append('x','{}'::jsonb,'{}'::jsonb);",target,failure='permission denied')
+            print('restored, rows equal',pg.sql(census,target),'FK',pg.sql(fk,target),'restricted denials verified')
+        print('clean stop and removal')
+PY
+
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01
+through 80 node tests/restricted-runtime-postgres.mjs /tmp/b04pg-e656tixi/socket b02_restricted
+node exit 0 restricted_runtime pass no table grants, no PUBLIC execute, pinned search_path, no SECURITY DEFINER outside api
+restored, rows equal 72569ea8c6ca22b0be8642ed077d9754 FK 0/1379 restricted denials verified
+clean stop and removal
+through 55 node tests/enforcement-postgres.mjs /tmp/b04pg-mz8yg0ka/socket b02_enforcement
+node exit 0 enforcement_lifecycle pass CP07
+restored, rows equal ffb17029f0794a8aa2190ba7c90e3d1d FK 0/585 restricted denials verified
+clean stop and removal
+exit 0

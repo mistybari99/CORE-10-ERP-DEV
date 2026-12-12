@@ -183,6 +183,23 @@ def restore(server, db):
           "restricted writes denied, marker inert")
 
 
+def check_cases(name, cases):
+    required = {
+        "b04-s1": {"F-11", "F-12", "F-13", "F-14", "MC04-CL-R03"},
+        "b04-s11": {f"W-{n:02}" for n in range(8, 16)} | {f"MC04-D33-{n:02}" for n in range(1, 6)},
+    }.get(name, set())
+    passed = {k for k, v in cases.items() if v.get("status") == "PASS"}
+    if not passed or required - passed:
+        raise RuntimeError(f"{name} missing required passes: {sorted(required - passed)}")
+    for key, case in cases.items():
+        if key in passed:
+            continue
+        reentry = case.get("observed", {}).get("not_run_reentry")
+        if (case.get("status") != "NOT_RUN" or not isinstance(reentry, list) or not reentry
+                or not all(isinstance(item, str) and item.strip() for item in reentry)):
+            raise RuntimeError(f"{name} {key} failed or missing re-entry")
+
+
 def run_suite(server, tree, name):
     db = name.replace("-", "_")
     server.sql(f"CREATE DATABASE {db}")
@@ -193,6 +210,13 @@ def run_suite(server, tree, name):
         server.sql("".join((tree / "tests" / (file + ".sql")).read_text() for file in files), db)
         print(*files, "exit 0")
         return
+    if name == "b02-effect-basis":
+        arm = ["node", "tests/lib-synthetic-root.mjs", str(server.socket), db]
+        print(*arm, flush=True)
+        marker = json.loads(subprocess.check_output(arm, cwd=tree, env=server.env, text=True))["marker"]
+        if len(marker) != 36 or server.sql("SELECT foundation.live_synthetic_marker()", db) != marker:
+            raise RuntimeError("missing synthetic isolation marker")
+        print("synthetic marker verified")
     args = ["node", f"tests/{name}-postgres.mjs", "local", str(server.socket), db]
     print(*args, flush=True)
     result = subprocess.run(args, cwd=tree, env=server.env, capture_output=True, text=True)
@@ -208,12 +232,11 @@ def run_suite(server, tree, name):
         for k, v in cases.items():
             if v["status"] == "FAIL" or k.startswith("MC04-"):
                 print(k, json.dumps(v))
-            if v["status"] == "NOT_RUN" and v["observed"]["not_run_reentry"]:
-                continue
-            if v["status"] != "PASS":
-                result.returncode = 1
-        if not cases or report[db + "_postgres"] != "pass":
+        check_cases(name, cases)
+        if report[db + "_postgres"] != "pass":
             raise RuntimeError(f"{db} failed {report.get('failed')}")
+    if name == "b02-effect-basis" and report.get("effect_basis_postgres") != "pass":
+        raise RuntimeError("effect-basis receipt failed")
     if result.returncode or not report:
         raise RuntimeError(f"{name} failed")
     if name in ("b04-s1", "b04-s11", "b03-exit"):
@@ -227,9 +250,10 @@ def check_ownership(server, tree):
     chain = {int(p.name[:3]): p.read_text() for p in (tree / "migrations").glob("*.sql")}
     b02_gates.check_function_ownership(b02_gates._governance(), chain)
     result = function_ownership(server.sql, tree / "migrations")
-    print(json.dumps(result))
-    if result["violations"]:
-        raise RuntimeError("K-3 violations")
+    print(json.dumps(result), flush=True)
+    fixture = json.loads((tree / "tests/fixtures/b02_receipt_valid.json").read_text())
+    if result["violations"] or result != fixture["function_ownership"]:
+        raise RuntimeError("K-3 violations or handoff fixture mismatch")
     # The gates read the real committed storage register and migrations via git show HEAD.
     git_dir = subprocess.check_output(["git", "-C", ROOT, "rev-parse", "--absolute-git-dir"], text=True).strip()
     gate_env = dict(os.environ, GIT_DIR=git_dir, GIT_WORK_TREE=str(tree), GIT_OPTIONAL_LOCKS="0")

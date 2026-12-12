@@ -1,16 +1,17 @@
 --- a/tests/fixtures/b02_receipt_valid.json
 +++ b/tests/fixtures/b02_receipt_valid.json
-@@ -1697,7 +1697,8 @@
+@@ -1697,7 +1697,9 @@
      "075_b04_pay_bank_settlement_refund.sql",
      "076_b04_fin_costing.sql",
      "077_b04_tre_budget_commitments.sql",
 -    "078_b04_fin_consolidation_assets_tax.sql"
 +    "078_b04_fin_consolidation_assets_tax.sql",
-+    "079_b04_fiscal_period_authority.sql"
++    "079_b04_fiscal_period_authority.sql",
++    "080_b04_native_tre_effect.sql"
    ],
    "violations": [],
    "changed": {
-@@ -1783,7 +1784,10 @@
+@@ -1783,7 +1785,13 @@
     "077_b04_tre_budget_commitments.sql": [
      "ops.guard_b03_effect_insert()"
     ],
@@ -18,6 +19,9 @@
 +   "078_b04_fin_consolidation_assets_tax.sql": [],
 +   "079_b04_fiscal_period_authority.sql": [
 +    "api.define_fiscal_period(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
++   ],
++   "080_b04_native_tre_effect.sql": [
++    "api.release_commitment(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
 +   ]
    }
   },

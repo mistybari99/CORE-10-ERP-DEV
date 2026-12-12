@@ -1,5 +1,47 @@
 # B04 pre-build status
 
+## G-FIN-01 · B04-D33-TRE · CODEX_LOCAL · 2026-12-12
+
+The two released stages are complete locally. Starting lane SHA
+`084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2`. Stage A checkpoint
+`822c548ecd737bd7c700fe917680e1922f0d175e`. See the
+[handoff and K-3 order](../handoff/G-FIN-01/NOTES.md), [stage B spec](../design/mc04/B04-D33-TRE.md)
+and [command transcripts](G-FIN-01/). No change to 001–078, shared sources,
+canonical, credentials, hosted services or CI.
+
+**MC04_CORRECTION 080, provisional.** Receipt, slot and binding inserts now
+check the final occurrence under forced tenant isolation. The existing receipt
+branches and immediate trigger remain intact. New RELEASE slots use event
+ordinal n. No migration of historical ordinals or hashes. Both 077 digest
+representations verified, no HELD digest check. The G-FIN-01 patches follow
+S12. Only the fiscal-period and RELEASE functions were replaced at 079 and
+080 respectively.
+
+| Acceptance | Actual evidence in G-FIN-01/ |
+| --- | --- |
+| MC04-D33-01 | `d33-red.log` exit 1 on 079, `d33.log` exit 0 on 080. W-08/W-11 and fractional 12.340001 ISSUE and RELEASE match refs, ordinals and hashes. |
+| -02 | Duplicate, foreign, extra, missing, repeated, unexpected key/kind, orphan and late refs, wrong scope and tenant denied with empty write deltas. |
+| -03 | Wrong target, occurrence, action, domain, line, ordinal, digest, amount and currency refused. Read-only checker flagged origin and result/enforcement linkage. Author reproduced six additional failures (`target-red.log` exit 1), then verified all six denied in `d33.log`. |
+| -04 | Three deferred triggers, definer-only access. W-11, W-13 and W-15 keep CONSUME, unbound, unauthorized and other effects closed. |
+| -05 | Actual late-pair COMMIT rejected. Two restricted retries returned one commit and one replay. Native receipt UPDATE/DELETE denied. `upgrade.log` exit 0 on populated 079 → 080 → replay with five ISSUE and one RELEASE hashes reproduced and unchanged history. `d33.log` and `upgrade.log` show restricted restores with FK 0/1379. |
+| -06 | W-08–15 all PASS. `legacy.log` exit 0 for original B01 SQL and B02 lifecycle, scope, hierarchy and effect basis. The initial effect-basis run missed the marker. The runner now calls tests/lib-synthetic-root.mjs and verifies the live marker before that suite. `restricted.log` exit 0 for restricted runtime through 080 and CP07 enforcement through 055, with restores. |
+
+Author post-checks used `python3 -B b04/codex-local/run_pg.py` with exact
+suite lists and exit codes at the top and bottom of each log. `b03.log`,
+`b04.log` and `d33.log` exit 0, all 10 B03 and 12 B04 suites. 209 cases PASS,
+15 pre-existing NOT_RUN with re-entry, no required case missing. The
+read-only checker flagged handling of absent/deferred mandatory cases.
+`cases-red.log` exit 1 then `runner-final.log` exit 0 for all three helper tests.
+`k3.log` exit 0 for static checks, runtime snapshot, handoff fixture and 132
+gate tests. `typecheck.log` and `npm.log` exit 0 for typecheck and 101/101
+Node tests. `postcheck.log` records chain and scope checks. The post-check
+of review fixes is by the author, pending MC04 verification of the exact PR.
+
+**HELD / next.** All original holds remain, including R1–R7, F-09 and T-06.
+No FIN_JOURNAL, PostJournal or CONSUME admission. Owner creates one PR to
+`b04/workspace` for MC04 CHECK. Lead alone runs full pinned Docker/provider
+and exact-head CI (DEFERRED_TO_LEAD). S1-W2 needs a separate release.
+
 ## G-FIN-01 · B04-000R · CODEX_LOCAL · 2026-12-12
 
 Starting HEAD `084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2` on b04/workspace.

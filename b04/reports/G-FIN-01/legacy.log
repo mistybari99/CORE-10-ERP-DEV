@@ -1,0 +1,24 @@
+$ python3 -B b04/codex-local/run_pg.py b01 b02-request-lifecycle b02-scoped-authority b02-business-hierarchy b02-effect-basis
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01
+b01 migrations 80
+fixtures database retry outbox exit 0
+b01 clean stop and removal
+b02_request_lifecycle migrations 80
+node tests/b02-request-lifecycle-postgres.mjs local /tmp/b04pg-5vqh73if/socket b02_request_lifecycle
+node exit 0 OK: 178 pinned outcomes
+b02-request-lifecycle clean stop and removal
+b02_scoped_authority migrations 80
+node tests/b02-scoped-authority-postgres.mjs local /tmp/b04pg-wt1b39zt/socket b02_scoped_authority
+node exit 0 OK: 238 pinned outcomes
+b02-scoped-authority clean stop and removal
+b02_business_hierarchy migrations 80
+node tests/b02-business-hierarchy-postgres.mjs local /tmp/b04pg-tf_9npks/socket b02_business_hierarchy
+node exit 0 OK: 212 pinned outcomes
+b02-business-hierarchy clean stop and removal
+b02_effect_basis migrations 80
+node tests/lib-synthetic-root.mjs /tmp/b04pg-lz7xeg74/socket b02_effect_basis
+synthetic marker verified
+node tests/b02-effect-basis-postgres.mjs local /tmp/b04pg-lz7xeg74/socket b02_effect_basis
+node exit 0
+b02-effect-basis clean stop and removal
+exit 0

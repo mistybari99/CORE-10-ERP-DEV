@@ -285,3 +285,19 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   See reports/STATUS.md and reports/G-FIN-01 for the complete command record.
   Native S1 red on 078, green on 079, S11 and restores, authority/adoption,
   K-3, npm run typecheck and npm test passed. S1-W2 HELD, next B04-D33-TRE.
+
+- **D-38 · G-FIN-01 / B04-D33-TRE · CODEX_LOCAL**. Lane base
+  `084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2`, stage base
+  `822c548ecd737bd7c700fe917680e1922f0d175e`. FROM_MASTER 058 reciprocal
+  binding, 077 ISSUE/RELEASE and CR-B04-NATIVE-EFFECT/v1. MC04_CORRECTION
+  provisional 080 preserves receipt branches and immediate proof, adds
+  native-only uniqueness and immutability and serializes three deferred
+  checks by tenant and occurrence. Match the receipt, occurrence, exact
+  slots, typed immutable events and approved ISSUE basis. Recompute ISSUE
+  with trim_scale and RELEASE with eight-place remaining. Use the actual
+  event ordinal on new RELEASE slots. Old data remains unchanged.
+  See handoff/G-FIN-01/NOTES.md and reports/STATUS.md for the checks and
+  reports/G-FIN-01/ for exact commands and outcomes. S11 exited 1 before
+  each fix and 0 after. Native regression, ownership, restore, npm run
+  typecheck and npm test passed. Next is MC04 lane review. S1-W2 and full
+  FIN/TRE combined acceptance remain HELD pending the next released spec.

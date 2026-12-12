@@ -3,7 +3,6 @@ import os
 import subprocess
 import sys
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import run_pg
@@ -17,6 +16,15 @@ class NativeTest(unittest.TestCase):
         with patch.dict(os.environ, {"CORE10_PG_BIN": "relative"}):
             with self.assertRaises(ValueError):
                 run_pg.runtime()
+
+    def test_required_cases_cannot_be_absent_or_deferred(self):
+        passed = {"status": "PASS"}
+        original = {f"F-{n}": passed for n in range(11, 15)}
+        for extra in ({}, {"MC04-CL-R03": {"status": "NOT_RUN", "observed": {"not_run_reentry": ["later"]}}},
+                      {"MC04-CL-R03": passed, "other": {"status": "NOT_RUN", "observed": {"not_run_reentry": "invalid"}}}):
+            with self.assertRaises(RuntimeError):
+                run_pg.check_cases("b04-s1", original | extra)
+        run_pg.check_cases("b04-s1", original | {"MC04-CL-R03": passed})
 
     def test_isolated_and_cleaned(self):
         with patch.dict(os.environ, {"PGHOST": "remote", "PGSERVICE": "dirty", "PGOPTIONS": "-c bad=1"}):
