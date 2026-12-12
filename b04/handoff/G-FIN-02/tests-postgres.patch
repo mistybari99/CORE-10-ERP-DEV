@@ -1,6 +1,6 @@
 --- a/tests/postgres.py
 +++ b/tests/postgres.py
-@@ -611,12 +611,16 @@
+@@ -611,12 +611,17 @@
          # slice suite runs on its own throwaway database migrated through the whole chain and must pass (receipt key b04_<slice>_postgres);
          # NOT_RUN items carry a named re-entry. A slice's suite is listed here in the change that adds its migration.
          b04_slices = {}
@@ -15,6 +15,7 @@
 +                for n in range(1, 6):
 +                    case = f'MC04-S7MD-{n:02}'
 +                    assert b04_out.get('tests', {}).get(case, {}).get('status') == 'PASS', (b04_slice, case)
++                assert b04_out.get('tests', {}).get('MC04-FIN02-R01', {}).get('status') == 'PASS', b04_slice
              b04_slices[f'b04_{b04_slice}_postgres'] = 'pass'
              b04_slices[f'b04_{b04_slice}_not_run'] = {k: v.get('observed', {}).get('not_run_reentry') for k, v in sorted(b04_out.get('tests', {}).items()) if v.get('status') == 'NOT_RUN'}
              assert all(isinstance(v, list) and v for v in b04_slices[f'b04_{b04_slice}_not_run'].values()), (b04_slice, 'NOT_RUN without a named re-entry')

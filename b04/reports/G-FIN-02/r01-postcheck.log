@@ -1,0 +1,78 @@
+$ python3 -B - <<'PY'
+import subprocess,sys,json
+from collections import Counter
+from pathlib import Path
+sys.path.insert(0,"b04/codex-local")
+from run_pg import patched_tree
+def git(*args):
+    return subprocess.check_output(['git',*args],text=True).strip()
+base='d30288c571bee39fe4e697f3767b333371462ce9'
+reviewed='515f2a50a912763715defb6e8f6fe488701db9f7'
+assert git('rev-parse','HEAD')==reviewed and git('rev-parse','HEAD^')==base
+assert git('branch','--show-current')=='codex/g-fin-02'
+git('diff','--cached','--check',reviewed)
+assert not git('diff','--name-only')
+changed=set(git('diff','--cached','--name-only',reviewed).splitlines())
+allowed={'tests/b04-s7md-postgres.mjs','b04/reports/STATUS.md','b04/DECISIONS.md',
+    'b04/codex-local/README.md','b04/codex-local/run_pg.py','b04/codex-local/test_run_pg.py',
+    'b04/handoff/G-FIN-02/NOTES.md','b04/handoff/G-FIN-02/tests-postgres.patch'}
+assert allowed<=changed and all(p.startswith('b04/reports/G-FIN-02/r01-') and p.endswith('.log') for p in changed-allowed)
+assert not git('diff','--cached','--diff-filter=M','--name-only',reviewed,'--','b04/reports/G-FIN-02')
+print('MC04-FIN02-R01',reviewed,'staged before this log',sorted(changed))
+migrations=sorted(Path('migrations').glob('*.sql'))
+assert len(migrations)==82
+for path in migrations:
+    assert path.read_bytes()==subprocess.check_output(['git','show',reviewed+':'+str(path)])
+print('001-082 byte identical. No old logs, shared files or GOAL.md changed.')
+subprocess.run(['node','--check','tests/b04-s7md-postgres.mjs'],check=True)
+with patched_tree() as tree:
+    shared=(tree/'tests/postgres.py').read_text()
+    compile(shared,'tests/postgres.py','exec')
+    assert "b04_out.get('tests', {}).get('MC04-FIN02-R01', {}).get('status') == 'PASS'" in shared
+    assert not list(tree.rglob('*.rej'))
+    print('Private runner patch applied and compiled with required case')
+def log(tag,exit_code=0):
+    lines=Path('b04/reports/G-FIN-02/r01-'+tag+'.log').read_text().splitlines()
+    assert lines[-1]=='exit '+str(exit_code)
+    return lines
+counts=Counter()
+for tag in ['native','s7','s11']:
+    lines=log(tag)
+    cases=json.loads(next(l for l in lines if l.startswith('{')))
+    counts.update(cases.values())
+    print(tag,Counter(cases.values()),[k for k,v in cases.items() if v!='PASS'])
+    if tag!='s7':
+        assert any('FK 0/1394 restricted writes denied, marker inert' in l for l in lines)
+assert counts=={'PASS':36,'NOT_RUN':2}
+for tag in ['native','boundary']:
+    record=json.loads(next(l for l in log(tag) if l.startswith('MC04-FIN02-R01 ')).split(' ',1)[1])
+    o=record['observed']
+    assert record['status']=='PASS' and all(o['proof'].values()) and o['openBefore']==0 and o['openAfter']==125.25
+    denied=[k for k,v in o.items() if isinstance(v,dict) and 'out' in v and v['out']!='OK']
+    assert all(o[k]['changed']=={} for k in denied)
+    print(tag,'denials without writes',denied,'proof',o['proof'])
+for tag in ['runner-red','missing-red']:
+    log(tag,1)
+for tag in ['preflight','runner','typecheck','npm','k3','marker-history']:
+    print(tag,log(tag)[-1])
+assert any('Ran 132 tests' in line for line in log('k3'))
+assert any('pass 101' in line for line in log('npm'))
+print('CODEX_LOCAL scope and evidence checks passed')
+PY
+MC04-FIN02-R01 515f2a50a912763715defb6e8f6fe488701db9f7 staged before this log ['b04/DECISIONS.md', 'b04/codex-local/README.md', 'b04/codex-local/run_pg.py', 'b04/codex-local/test_run_pg.py', 'b04/handoff/G-FIN-02/NOTES.md', 'b04/handoff/G-FIN-02/tests-postgres.patch', 'b04/reports/G-FIN-02/r01-boundary.log', 'b04/reports/G-FIN-02/r01-k3.log', 'b04/reports/G-FIN-02/r01-marker-history.log', 'b04/reports/G-FIN-02/r01-missing-red.log', 'b04/reports/G-FIN-02/r01-native.log', 'b04/reports/G-FIN-02/r01-npm.log', 'b04/reports/G-FIN-02/r01-preflight.log', 'b04/reports/G-FIN-02/r01-runner-red.log', 'b04/reports/G-FIN-02/r01-runner.log', 'b04/reports/G-FIN-02/r01-s11.log', 'b04/reports/G-FIN-02/r01-s7.log', 'b04/reports/G-FIN-02/r01-typecheck.log', 'b04/reports/STATUS.md', 'tests/b04-s7md-postgres.mjs']
+001-082 byte identical. No old logs, shared files or GOAL.md changed.
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+Private runner patch applied and compiled with required case
+native Counter({'PASS': 6}) []
+s7 Counter({'PASS': 5, 'NOT_RUN': 1}) ['T-06']
+s11 Counter({'PASS': 25, 'NOT_RUN': 1}) ['T-06']
+native denials without writes ['foreignRequest', 'otherEntity', 'demandIsNotRequest', 'noApproval', 'oneReview', 'buyerOnly', 'differentAmount', 'differentPurpose', 'wrongCurrency', 'overBudget', 'deadMarker', 'secondKey', 'changedKeyPayload', 'revokedReplay', 'rfq', 'purchaseOrder'] proof {'manual': True, 'approved': True, 'receipt': True, 'effect': True}
+boundary denials without writes ['foreignRequest', 'otherEntity', 'demandIsNotRequest', 'noApproval', 'oneReview', 'buyerOnly', 'differentAmount', 'differentPurpose', 'wrongCurrency', 'overBudget', 'deadMarker', 'secondKey', 'changedKeyPayload', 'revokedReplay', 'rfq', 'purchaseOrder'] proof {'manual': True, 'approved': True, 'receipt': True, 'effect': True}
+preflight exit 0
+runner exit 0
+typecheck exit 0
+npm exit 0
+k3 exit 0
+marker-history exit 0
+CODEX_LOCAL scope and evidence checks passed
+exit 0

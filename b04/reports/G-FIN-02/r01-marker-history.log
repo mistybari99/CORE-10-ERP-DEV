@@ -1,0 +1,54 @@
+$ python3 -B - <<'PY'
+import sys, json, subprocess
+sys.path.insert(0,'b04/codex-local')
+from run_pg import patched_tree, cluster, migration_sql, check_cases
+# Observe historical receipt replay under an inactive marker in an isolated
+# test copy. No change to the acceptance cases, production code or roles.
+with patched_tree() as tree, cluster() as pg:
+    path=tree/'tests/b04-s7md-postgres.mjs'
+    src=path.read_text()
+    point="  await revoke(treasuryGrant);"
+    assert src.count(point)==1
+    probe="""
+  await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
+  try{
+    o.inert=(await admin`SELECT foundation.live_synthetic_marker() IS NULL inert`)[0].inert;
+    o.inactivePurchase=await nw(()=>write('buyer',payload,K));
+    o.inactiveNewKey=await nw(()=>reserve(q,treasury,key('inactive')));
+    o.inactiveHistory=await nw(async()=>{
+      const x=await reserve();
+      return x.replayed && ['commitment_id','enforcement_id','effect_slot_id','command_receipt_id','audit_seq']
+        .every(f=>x[f]===r[f]) ? 'original Treasury result' : 'different result';
+    });
+    o.openInactive=await open();
+  }finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}
+"""
+    path.write_text(src.replace(point,probe+point))
+    db='b04_s7md'
+    pg.sql('CREATE DATABASE b04_s7md')
+    pg.sql(migration_sql(tree/'migrations'),db)
+    args=['node','tests/b04-s7md-postgres.mjs','local',str(pg.socket),db]
+    print(*args,flush=True)
+    result=subprocess.run(args,cwd=tree,env=pg.env,capture_output=True,text=True)
+    print('node exit',result.returncode,result.stderr.strip() or 'no stderr')
+    report=json.loads(result.stdout)
+    print({k:v['status'] for k,v in report['tests'].items()})
+    r=report['tests']['MC04-FIN02-R01']
+    print('observation only',r)
+    result.check_returncode()
+    check_cases('b04-s7md',report['tests'])
+    o=r['observed']
+    assert o['inert'] and o['openInactive']==o['openAfter']==125.25
+    assert o['inactivePurchase']['out'].startswith('55000:HELD: MANUAL_DEMAND_SYNTHETIC_ONLY')
+    assert o['inactiveNewKey']['out'].startswith('55000:HELD: PURPOSE_REF_UNRESOLVED')
+    assert not o['inactivePurchase']['changed'] and not o['inactiveNewKey']['changed']
+    assert set(o['inactiveHistory']['changed']) <= {'iam.scope_decision'}
+print('clean stop and removal')
+PY
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+node tests/b04-s7md-postgres.mjs local /tmp/b04pg-jwfoxot5/socket b04_s7md
+node exit 0 no stderr
+{'MC04-S7MD-01': 'PASS', 'MC04-S7MD-02': 'PASS', 'MC04-S7MD-03': 'PASS', 'MC04-S7MD-04': 'PASS', 'MC04-FIN02-R01': 'PASS', 'MC04-S7MD-05': 'PASS'}
+observation only {'status': 'PASS', 'observed': {'beforeReserve': {'out': 'OK', 'changed': {'iam.scope_decision': 1}}, 'foreignRequest': {'out': '55000:HELD: PURPOSE_REF_UNRESOLVED: purpose_ref is no budget envelope or purchase request of this entity; customer order, work order, project and service job purposes belong to B05/B06/B07 and are not built; re-entry the owning package with its native writer', 'changed': {}}, 'otherEntity': {'out': '55000:HELD: PURPOSE_REF_UNRESOLVED: purpose_ref is no budget envelope or purchase request of this entity; customer order, work order, project and service job purposes belong to B05/B06/B07 and are not built; re-entry the owning package with its native writer', 'changed': {}}, 'demandIsNotRequest': {'out': '55000:HELD: PURPOSE_REF_UNRESOLVED: purpose_ref is no budget envelope or purchase request of this entity; customer order, work order, project and service job purposes belong to B05/B06/B07 and are not built; re-entry the owning package with its native writer', 'changed': {}}, 'noApproval': {'out': 'C1E01:enforcement_held:APPROVAL_INVALID', 'changed': {}}, 'oneReview': {'out': 'C1E01:enforcement_held:APPROVAL_INVALID', 'changed': {}}, 'buyerOnly': {'out': '42501:authority held', 'changed': {}}, 'differentAmount': {'out': 'C1E01:enforcement_held:APPROVAL_INVALID', 'changed': {}}, 'differentPurpose': {'out': 'C1E01:enforcement_held:APPROVAL_INVALID', 'changed': {}}, 'wrongCurrency': {'out': '23514:currency_not_budget', 'changed': {}}, 'overBudget': {'out': '23514:headroom_insufficient', 'changed': {}}, 'deadMarker': {'out': '55000:HELD: PURPOSE_REF_UNRESOLVED: purpose_ref is no budget envelope or purchase request of this entity; customer order, work order, project and service job purposes belong to B05/B06/B07 and are not built; re-entry the owning package with its native writer', 'changed': {}}, 'openBefore': 0, 'issued': {'iam.scope_decision': 2, 'pol.effect_enforcement': 1, 'ops.occurrence': 1, 'aud.audit_record': 1, 'tre.spend_commitment': 1, 'tre.commitment_event': 1, 'ops.committed_effect_slot': 1, 'ops.effect_binding': 1, 'ops.command_receipt': 1}, 'proof': {'manual': True, 'approved': True, 'receipt': True, 'effect': True}, 'afterReserve': {'out': 'OK', 'changed': {'iam.scope_decision': 1}}, 'treasuryReplay': {'out': 'OK', 'changed': {'iam.scope_decision': 1}}, 'secondKey': {'out': '23505:commitment_exists_for_purpose', 'changed': {}}, 'changedKeyPayload': {'out': '23505:idempotency_key_reused_with_different_payload', 'changed': {}}, 'inert': True, 'inactivePurchase': {'out': '55000:HELD: MANUAL_DEMAND_SYNTHETIC_ONLY: live isolation required', 'changed': {}}, 'inactiveNewKey': {'out': '55000:HELD: PURPOSE_REF_UNRESOLVED: purpose_ref is no budget envelope or purchase request of this entity; customer order, work order, project and service job purposes belong to B05/B06/B07 and are not built; re-entry the owning package with its native writer', 'changed': {}}, 'inactiveHistory': {'out': 'original Treasury result', 'changed': {'iam.scope_decision': 1}}, 'openInactive': 125.25, 'revokedReplay': {'out': '42501:authority held', 'changed': {}}, 'rfq': {'out': '55000:HELD: PURCHASE_REQUEST_SOURCE_HELD: PublishRFQ requires an existing pur.purchase_request and its only producer RecordPurchaseRequest is HELD (DEMAND_SOURCE_HELD); re-entry the RecordPurchaseRequest writer, once its demand source and line storage exist', 'changed': {}}, 'purchaseOrder': {'out': '55000:HELD: MASTER_CONTRACT_GAP: AuthorizePurchase must write pur.purchase_order.entity_id and pur.purchase_line.description (both NOT NULL), and its Master request carries no entity, no purchase request and no line description; service_ref and project_spend_basis also point to later packages (B06); re-entry an MC04 / Lane C Master correction that names the source of the order entity and the line description (no value is invented, R02)', 'changed': {}}, 'openAfter': 125.25}}
+clean stop and removal
+exit 0

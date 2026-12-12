@@ -21,7 +21,7 @@ The shared files in the lane stay at the reviewed base.
 | `s7-source.patch` | Overlay the 073 S7 design after generation. Update the header, add two tables and map all three to the new writer. Keep the 073 commands and their holds. |
 | `storage-sources.patch` | Register the two new support tables, their source lines, decision, writer and checks. Recheck those lines if renumbering. |
 | `storage-suite.patch` | Check the successor at its own K-1/K-5 migration. Original entries still use the slice migration. |
-| `tests-postgres.patch` | Run `b04-s7md-postgres.mjs` on its own database and require PASS on MC04-S7MD-01 through 05. Preserve existing suites, provider and re-entry checks. |
+| `tests-postgres.patch` | Run `b04-s7md-postgres.mjs` on its own database and require PASS on MC04-S7MD-01 through 05 and MC04-FIN02-R01. Preserve existing suites, provider and re-entry checks. |
 
 ## FROM_MASTER
 
@@ -31,6 +31,34 @@ The shared files in the lane stay at the reviewed base.
 receipt. Existing 077 can resolve a visible purchase request as a purpose
 only under its own separately authorized command. This writer never calls
 that command or creates an approval, commitment, reserve or economic effect.
+
+## MC04-FIN02-R01 · Purchase request as a Treasury purpose
+
+See the [review](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/66#pullrequestreview-6316208124)
+and [combined native regression](../../reports/G-FIN-02/r01-native.log).
+The S7MD test uses the request from MC04-S7MD-01. It routes the existing
+S11 PublishBudget and ReserveHeadroom policies before pinning the test key.
+Only a separate synthetic Treasury actor receives these grants. The
+requester's SITE permission cannot authorize a reservation. The digest
+binds the entity, envelope, amount, currency, purpose and expiry.
+
+077 resolves a new reservation against a marker-visible request in the
+same tenant and entity. Its reviewed ISSUE has its own occurrence, receipt,
+enforcement and bound slot. The original request stays REQUESTED and its
+receipt stays RECORDED with no effect references. The suite checks both
+replays and the existing RFQ and purchase order holds. The restore census
+now includes the budget, approval requests, review decisions and enforcement.
+All changes are confined to tests, the lane runner, handoff and records.
+
+**For MC04/Lead review.** With the marker inactive after an ISSUE,
+[a separate probe](../../reports/G-FIN-02/r01-marker-history.log) found
+that a new Treasury key and replay of the purchase request both failed.
+The authorized Treasury actor could retrieve the existing reservation with
+the original key and payload. Only an authority decision was added.
+077 lines 958–971 return the prior receipt before purpose resolution on
+lines 980–987. Whether that historical result should also require a live
+marker is a consumer decision for MC04/Lead. No 077 change or extension
+of authority is included here.
 
 ## MC04_CORRECTION · MC04-PUR-DEMAND-r1
 

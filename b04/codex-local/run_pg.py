@@ -136,6 +136,7 @@ def restore(server, db):
               "tre.spend_commitment", "tre.commitment_event", "aud.audit_record")
     if db == "b04_s7md":
         tables += ("pur.manual_demand", "pur.purchase_request", "pur.purchase_request_line",
+                   "tre.budget_envelope", "pol.effect_enforcement", "pol.action_request", "pol.review_decision",
                    "mdm.item", "mdm.unit", "org.site", "org.site_lifecycle", "iam.scope_decision")
     if db == "b03_exit":
         tables += ("mdm.party", "mdm.party_role", "mdm.party_contact", "mdm.item", "mdm.item_variant",
@@ -189,7 +190,7 @@ def restore(server, db):
 def check_cases(name, cases):
     required = {
         "b04-s1": {"F-11", "F-12", "F-13", "F-14", "MC04-CL-R03", "MC04-CL-R03-expiry"},
-        "b04-s7md": {f"MC04-S7MD-{n:02}" for n in range(1, 6)},
+        "b04-s7md": {f"MC04-S7MD-{n:02}" for n in range(1, 6)} | {"MC04-FIN02-R01"},
         "b04-s11": {f"W-{n:02}" for n in range(8, 16)} | {f"MC04-D33-{n:02}" for n in range(1, 6)},
     }.get(name, set())
     passed = {k for k, v in cases.items() if v.get("status") == "PASS"}

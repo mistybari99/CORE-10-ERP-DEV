@@ -329,3 +329,15 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   C203, future sources, economic operations, S1-W2 and R1–R7 stay held.
   [Handoff](handoff/G-FIN-02/NOTES.md) gives re-entry and patch order.
   Next is MC04 CHECK before any workspace merge. Lead owns canonical.
+
+- **D-40 follow-up · MC04-FIN02-R01 · CODEX_LOCAL**. [PR #66 review](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/66#pullrequestreview-6316208124)
+  of `515f2a50a912763715defb6e8f6fe488701db9f7`. FROM_MASTER D-33 and 077
+  admit a visible purchase request of the budget's tenant and entity as a
+  purpose. MC04_CORRECTION adds the missing S7MD/S11 regression. The 082
+  receipt remains non-economic. Reservation requires its own Treasury
+  actor authority, exact independent approvals and typed ISSUE. See the
+  [handoff](handoff/G-FIN-02/NOTES.md) for the observed 077 historical
+  replay when the marker is inactive. Refer that consumer question to
+  MC04/Lead. No change to 001–082, D33, grants outside fixtures or holds.
+  [STATUS](reports/STATUS.md) records the checks. Next is MC04 CHECK on
+  the same PR.

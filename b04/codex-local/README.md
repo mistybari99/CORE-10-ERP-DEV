@@ -26,7 +26,9 @@ directory to temporary copies in filename order. It expects unpatched shared
 files on this lane. It uses `tools/migrate.py` and the original Node suites,
 which set up their actual roles and markers. It checks the process status,
 per-case outcomes and named re-entry for NOT_RUN. All five MC04-S7MD
-cases must pass. B04 S1, S11, S7MD and B03 exit include
+cases and the MC04-FIN02-R01 Treasury regression must pass. The latter
+uses a real 082 request in the same database as the reviewed 077 budget
+and reservation. B04 S1, S11, S7MD and B03 exit include
 owner-preserving pg_dump, row and metadata equality, validated FK counts
 and restricted-role denials on restore. The function census follows
 `tests/postgres.py` for implicit range constructors. The trigger census covers

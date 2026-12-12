@@ -1,0 +1,6 @@
+$ npm --offline --no-update-notifier run typecheck
+
+> core10-foundation@0.1.0 typecheck
+> tsc --noEmit
+
+exit 0

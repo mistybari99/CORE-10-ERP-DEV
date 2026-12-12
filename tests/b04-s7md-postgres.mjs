@@ -1,10 +1,13 @@
 // MC04-PUR-DEMAND-r1. Only disposable synthetic data, restricted LOGIN and real
 // subject binding. Use the ordinary 050/038 hierarchy and 061/062 catalog.
-import {harness,uuid,one,refusal,AUTH,UNBOUND} from './lib-b04.mjs';
+import {harness,uuid,one,refusal,AUTH,UNBOUND,DAY,ROUTE_MEMBERS} from './lib-b04.mjs';
 
-const H=await harness('s7md',['buyer','second','root','sibling','denied','revoked','short','delegator','delegate','other']);
+const members=['buyer','second','root','sibling','denied','revoked','short','delegator','delegate','treasury'];
+const H=await harness('s7md',[...members,'other','foreignBuyer']);
 const {admin,w,P,S,key,as,unbound,nw,test,setup,finish,seedEvidence}=H;
-const {A,B}=await setup({A:['owner','buyer','second','root','sibling','denied','revoked','short','delegator','delegate'],B:['other']});
+const {A,B,extra}=await setup({A:[...ROUTE_MEMBERS,...members],B:['other','foreignBuyer']},{
+  beforePin:async({A})=>({budget:await H.routePolicy(A,'PublishBudget'),reserve:await H.routePolicy(A,'ReserveHeadroom')})
+});
 const action='RecordPurchaseRequestSynthetic',tables=['pur.manual_demand','pur.purchase_request','pur.purchase_request_line'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const live=()=>new Date(Date.now()-25),future=(ms=3600000)=>new Date(Date.now()+ms).toISOString();
@@ -41,15 +44,16 @@ async function parents(X,who){
 const a=await parents(A,'owner'),b=await parents(B,'other'),sibling=await createSite(A,'owner',a.b.business_id);
 await A.grant('owner','GrantAuthority');
 await A.grant('owner','RevokeAuthority');
-const grant=async(who,sc=a.site.site_scope_id,effect='ALLOW',short=false,parent=null)=>{
-  const actor=parent?'delegator':'owner';
-  const q={subject_id:P[who],action_key:action,scope_id:sc,effect,valid_from:live().toISOString(),
+const grantFor=async(X,actor,who,sc,cmd,{effect='ALLOW',short=false,parent=null}={})=>{
+  const q={subject_id:P[who],action_key:cmd,scope_id:sc,effect,valid_from:live().toISOString(),
     valid_to:future(short?1500:parent?600000:3600000),delegable:who==='delegator',record_selector_kind:'SCOPE_ALL',
     field_mode:'REGISTERED_ACTION_DEFAULT',...(parent?{parent_grant_id:parent}:{})};
-  const g=await as(actor,tx=>tx`SELECT * FROM api.grant_authority(${S(actor)},${A.T},${tx.json(q)},${key('grant')})`.then(one));
+  const g=await as(actor,tx=>tx`SELECT * FROM api.grant_authority(${S(actor)},${X.T},${tx.json(q)},${key('grant')})`.then(one));
   if(g.state!=='COMMITTED')throw Error('missing native grant for '+who);
   return g.grant_id;
 };
+const grant=(who,sc=a.site.site_scope_id,effect='ALLOW',short=false,parent=null)=>
+  grantFor(A,parent?'delegator':'owner',who,sc,action,{effect,short,parent});
 const revoke=id=>as('owner',tx=>tx`SELECT * FROM api.revoke_authority(${S('owner')},${A.T},${id},'Synthetic revocation',${key('revoke')})`);
 const first=await grant('buyer');
 await grant('second');await grant('denied');await grant('denied',a.b.business_scope_id,'DENY');
@@ -252,6 +256,135 @@ await test('MC04-S7MD-04',async(o,ok)=>{
   const bulk={...payload,lines:Array.from({length:1000},(_,i)=>({...line,line_no:i+1,qty:'9'.repeat(26)}))};
   const big=await write('buyer',bulk);
   ok((await admin`SELECT count(*)::int n FROM pur.purchase_request_line WHERE purchase_request_id=${big.purchase_request_id}`)[0].n===1000,'1000 lines with exact maximum integer width');
+});
+
+// MC04-FIN02-R01. Exercise 077 against a real 082 purpose, under the same
+// independently adopted policies and two-reviewer path used by S11 W-01/W-08.
+await test('MC04-FIN02-R01',async(o,ok)=>{
+  const treasury='treasury',reserveAction='ReserveHeadroom';
+  await grantFor(A,'owner',treasury,A.R,'PublishBudget');
+  const treasuryGrant=await grantFor(A,'owner',treasury,A.R,reserveAction);
+  const requestReview=async(cmd,amount,digest)=>as(treasury,tx=>tx`SELECT * FROM api.request_effect_approval(
+    ${S(treasury)},${A.T},${A.R},${cmd},${amount},'XTS',${digest},${new Date(Date.now()+DAY)},NULL)`.then(one));
+  const vote=(who,id)=>as(who,tx=>tx`SELECT * FROM api.cast_review(
+    ${S(who)},${A.T},${id},'APPROVE','Synthetic independent review')`.then(one));
+  const budgetFor=async entity_id=>{
+    const [{period_id}]=await admin`SELECT api._publish_synthetic_fiscal_period(
+      ${A.T},${entity_id},'2026-12-01','2026-12-31') period_id`;
+    const budget={entity_id,period_id,purpose_key:'ops.manual',approved_amount:'500',currency:'XTS'};
+    const [{digest}]=await admin`SELECT tre.publish_budget_digest(${A.T},${admin.json(budget)},1) digest`;
+    const {request_id}=await requestReview('PublishBudget',budget.approved_amount,digest);
+    await vote('rev1',request_id);
+    const {decision_id}=await vote('rev2',request_id);
+    const env=await as(treasury,tx=>tx`SELECT * FROM api.publish_budget(${S(treasury)},${A.T},
+      ${tx.json({...budget,review_id:decision_id})},${key('budget')})`.then(one));
+    ok(env.state==='ACTIVE'&&env.policy_version_id===extra.budget.policyVersionId,'current reviewed budget');
+    return {entity_id,budget_envelope_id:env.budget_envelope_id};
+  };
+  const budget=await budgetFor(payload.entity_id);
+  const otherEntity=await as('owner',tx=>tx`SELECT * FROM api.provision_legal_entity(${S('owner')},${A.T},${A.R},
+    'Second synthetic entity','XTS','XJ-SYNTH',NULL,${key('entity')},${live()},NULL)`.then(one));
+  const otherBudget=await budgetFor(otherEntity.entity_id);
+  await B.grant('other','GrantAuthority');
+  await grantFor(B,'other','foreignBuyer',b.site.site_scope_id,action);
+  const foreign=await write('foreignBuyer',{...payload,entity_id:b.e.entity_id,site_id:b.site.site_id,
+    lines:[{...line,item_id:b.i.item_id,uom_id:b.u}]},key('foreign'),B);
+
+  // The exact request and its non-economic creation census are checked in -01.
+  const q={...budget,amount:'125.25',currency:'XTS',purpose_ref:saved.purchase_request_id,expires_at:future()};
+  const ik=key('reserve');
+  const reserve=(req=q,who=treasury,k=ik)=>as(who,tx=>tx`SELECT * FROM api.reserve_headroom(
+    ${S(who)},${A.T},${tx.json(req)},${k})`.then(one));
+  const open=()=>admin`SELECT tre.open_commitments(tenant_id,entity_id,period_id,purpose_key)::text n
+    FROM tre.budget_envelope WHERE id=${budget.budget_envelope_id}`.then(r=>Number(r[0].n));
+  const replayOnly=async(label,fn,original,fields)=>{
+    const replay=await nw(async()=>{
+      const r=await fn();
+      ok(r.replayed&&fields.every(k=>r[k]===original[k]),label+' returned the original result');
+    });
+    o[label]=replay;
+    ok(replay.out==='OK'&&Object.keys(replay.changed).every(k=>k==='iam.scope_decision'),label+' no effects');
+  };
+  const replayPurchase=label=>replayOnly(label,()=>write('buyer',payload,K),saved,
+    ['purchase_request_id','manual_demand_id','state','command_receipt_id','audit_seq']);
+  await replayPurchase('beforeReserve');
+  const unresolved='55000:HELD: PURPOSE_REF_UNRESOLVED:';
+  const invalid='C1E01:enforcement_held:APPROVAL_INVALID';
+  await deny(o,ok,'foreignRequest',()=>reserve({...q,purpose_ref:foreign.purchase_request_id}),unresolved);
+  await deny(o,ok,'otherEntity',()=>reserve({...q,...otherBudget}),unresolved);
+  await deny(o,ok,'demandIsNotRequest',()=>reserve({...q,purpose_ref:saved.manual_demand_id}),unresolved);
+  await deny(o,ok,'noApproval',()=>reserve(),invalid);
+  const [{digest}]=await admin`SELECT tre.reserve_headroom_digest(${A.T},${admin.json(q)}) digest`;
+  const {request_id}=await requestReview(reserveAction,q.amount,digest);
+  await vote('rev1',request_id);
+  await deny(o,ok,'oneReview',()=>reserve(),invalid);
+  const approval=await vote('rev2',request_id);
+  ok(approval.request_state==='APPROVED','second independent reviewer approved the exact basis');
+  await deny(o,ok,'buyerOnly',()=>reserve(q,'buyer'),AUTH);
+  await deny(o,ok,'differentAmount',()=>reserve({...q,amount:'125'}),invalid);
+  await deny(o,ok,'differentPurpose',()=>reserve({...q,purpose_ref:budget.budget_envelope_id}),invalid);
+  await deny(o,ok,'wrongCurrency',()=>reserve({...q,currency:'XTU'}),'23514:currency_not_budget');
+  await deny(o,ok,'overBudget',()=>reserve({...q,amount:'501'}),'23514:headroom_insufficient');
+  // Exact approved request and authorized actor, but 082 RLS hides the purpose.
+  await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
+  try{
+    ok((await admin`SELECT foundation.live_synthetic_marker() IS NULL inert`)[0].inert,'marker inactive');
+    await deny(o,ok,'deadMarker',()=>reserve(),unresolved);
+  }finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}
+  o.openBefore=await open();
+  ok(o.openBefore===0,'creation, replay, approval and refusals leave the budget untouched');
+
+  const before=await H.census(),r=await reserve();
+  o.issued=H.delta(before,await H.census());
+  const expected={'iam.scope_decision':2,'pol.effect_enforcement':1,'tre.spend_commitment':1,'tre.commitment_event':1,
+    'ops.committed_effect_slot':1,'ops.effect_binding':1,'ops.command_receipt':1,'ops.occurrence':1,'aud.audit_record':1};
+  ok(!r.replayed&&r.state==='RESERVED'&&Number(r.remaining)===125.25&&r.budget_envelope_id===q.budget_envelope_id
+    &&Object.keys(o.issued).length===Object.keys(expected).length&&Object.entries(expected).every(([k,n])=>o.issued[k]===n),
+    'exactly one separately enforced Treasury ISSUE and no purchasing writes');
+
+  const [proof]=await admin`SELECT
+    p.entity_id=c.entity_id AND p.synthetic_marker_id=${mode.marker} AND c.purpose_ref_kind='pur.purchase_request'
+      AND p.state='REQUESTED' AND p.requester_id=${P.buyer} AND m.action_key=${action} AND m.state='RECORDED'
+      AND m.id=${saved.command_receipt_id} AND m.effect_refs='[]' AND m.committed_at IS NULL
+      AND NOT EXISTS(SELECT FROM ops.committed_effect_slot x WHERE (x.tenant_id,x.occurrence_id)=(p.tenant_id,p.occurrence_id)) AS manual,
+    f.actor_id=${P[treasury]} AND f.scope_id=${A.R} AND f.action_key=${reserveAction} AND f.policy_version_id=${extra.reserve.policyVersionId}
+      AND f.outcome='PERMITTED_WITH_APPROVAL' AND f.mandatory_review AND f.approval_request_id=${request_id}
+      AND f.amount=${q.amount} AND f.currency=${q.currency} AND f.effect_digest=${digest}
+      AND (SELECT count(DISTINCT reviewer_id) FROM pol.review_decision WHERE tenant_id=f.tenant_id AND request_id=f.approval_request_id
+        AND decision='APPROVE' AND reviewer_id IN (${P.rev1},${P.rev2}))=2 AS approved,
+    t.actor_id=f.actor_id AND t.scope_id=f.scope_id AND t.action_key=f.action_key AND t.contract_version='CR-B04-NATIVE-EFFECT/v1'
+      AND t.state='COMMITTED' AND t.committed_at IS NOT NULL AND t.request_ref IS NULL AND t.occurrence_id<>p.occurrence_id
+      AND t.result_projection->>'enforcement_id'=f.id::text AND t.result_projection->>'commitment_id'=c.id::text
+      AND t.result_hash=api._payload_hash(t.result_projection)
+      AND t.effect_refs=jsonb_build_array(jsonb_build_object('kind','ops.committed_effect_slot','id',s.id)) AS receipt,
+    c.state='RESERVED' AND c.amount=${q.amount} AND c.currency=${q.currency} AND e.budget_envelope_id=${q.budget_envelope_id}
+      AND e.event_kind='ISSUE' AND e.before_remaining=0 AND e.after_remaining=c.amount AND e.event_ordinal=1
+      AND s.effect_kind='TRE_COMMITMENT' AND s.writer_domain='TRE' AND s.ordinal=1 AND s.effect_ref=e.id
+      AND s.commit_hash=b.target_digest AND b.target_digest=tre._commitment_event_digest(e) AS effect
+    FROM pur.purchase_request p JOIN ops.command_receipt m ON (m.tenant_id,m.occurrence_id)=(p.tenant_id,p.occurrence_id)
+    JOIN tre.spend_commitment c ON (c.tenant_id,c.purpose_ref)=(p.tenant_id,p.id)
+    JOIN tre.commitment_event e ON (e.tenant_id,e.commitment_id)=(c.tenant_id,c.id)
+    JOIN ops.command_receipt t ON (t.tenant_id,t.occurrence_id)=(e.tenant_id,e.occurrence_id)
+    JOIN ops.committed_effect_slot s ON (s.tenant_id,s.occurrence_id)=(t.tenant_id,t.occurrence_id)
+    JOIN ops.effect_binding b ON (b.tenant_id,b.id,b.slot_id,b.commitment_event_id)=(s.tenant_id,s.typed_binding_id,s.id,e.id)
+    JOIN pol.effect_enforcement f ON f.tenant_id=t.tenant_id AND f.id=${r.enforcement_id}
+    WHERE p.tenant_id=${A.T} AND p.id=${q.purpose_ref} AND c.id=${r.commitment_id}
+      AND t.id=${r.command_receipt_id} AND s.id=${r.effect_slot_id}`;
+  o.proof=proof;
+  ok(proof?.manual&&proof.approved&&proof.receipt&&proof.effect,'separate receipt, exact approval and typed ISSUE digest');
+  await replayPurchase('afterReserve');
+  await replayOnly('treasuryReplay',()=>reserve(),r,['commitment_id','enforcement_id','effect_slot_id','command_receipt_id','audit_seq']);
+  await deny(o,ok,'secondKey',()=>reserve(q,treasury,key('again')),'23505:commitment_exists_for_purpose');
+  await deny(o,ok,'changedKeyPayload',()=>reserve({...q,amount:'126'}),'23505:idempotency_key_reused_with_different_payload');
+  await revoke(treasuryGrant);
+  await deny(o,ok,'revokedReplay',()=>reserve(),AUTH);
+  const ref={purchase_request_id:q.purpose_ref};
+  await deny(o,ok,'rfq',()=>as('buyer',tx=>tx`SELECT * FROM api.publish_rfq(
+    ${S('buyer')},${A.T},${tx.json(ref)},${key('rfq')})`),'55000:HELD: PURCHASE_REQUEST_SOURCE_HELD:');
+  await deny(o,ok,'purchaseOrder',()=>as('buyer',tx=>tx`SELECT * FROM api.authorize_purchase(
+    ${S('buyer')},${A.T},${tx.json(ref)},${key('po')})`),'55000:HELD: MASTER_CONTRACT_GAP:');
+  o.openAfter=await open();
+  ok(o.openAfter===125.25,'only the single Treasury reservation affected headroom');
 });
 
 await test('MC04-S7MD-05',async(o,ok)=>{
