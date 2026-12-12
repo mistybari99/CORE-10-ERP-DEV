@@ -29,3 +29,15 @@ The organization chain and both scoped C/78 runs are real synthetic fixtures. Th
 ### Next
 
 The [handoff](../handoff/TR-001/NOTES.md) carries the exact review and regression scope. Native source and coverage binding still require a released TR-002 contract. The INV T207 consumer, E2 and TR-08 remain outside this change. R1–R7 operational holds remain in force.
+
+## G-TR-02A / TR-002A · local maintenance checkpoint
+
+Base `b03/held-work` at `b806c4f966846906dfa45f07263edcfd6077a8e9`. [Scope](../design/mc04/TR-002A.md) · [exact commands, exits, evidence and remaining checks](../handoff/TR-002A/NOTES.md).
+
+**FROM_MASTER** · 069 stores a coverage calculation at a metric version and cutoff, plus the event high-water mark, report subject, filter and snapshot digests. The receipt describes the artifact. A later report revision or cursor position cannot identify a historical result. Existing 011 evidence and 058 receipt/effect constraints, 051 authority, 069 request/result shapes and 071 tracking logic remain in force.
+
+**MC04_CORRECTION** · Provisional 072 resolves the C/74 replay from the original producer receipt and its provenance. C/190 chooses by descending cutoff and ascending ID before checking that single row. A missing definition or snapshot retains the existing UNKNOWN response. Once a snapshot exists, missing or inconsistent evidence raises `55000 RPT_SOURCE_MANIFEST_UNQUALIFIED`. There is no attempt to select a different row.
+
+The private validator checks the actual artifact bytes, typed report, provenance payload, receipt, occurrence, actor, hashes and no-effect shape together. It checks the report and metric against their reviewed formula and registered source IDs. It reconstructs the 069 document with the pinned metric, cutoff and original event sequence and compares the exact UTF-8 bytes. It never substitutes the newest definition, recomputes a watermark from the current cursor, or writes a historical row. Only the new private routine gets its initial permissions. Existing access controls remain unchanged.
+
+**Review status** · The Owner narrowed this delivery to ordinary synthetic maintenance. Eight local checks passed including setup. Four full-goal groups remain NOT_RUN. The 071 upgrade comparison covered four real snapshots and preserved the combined history checksum over 11 tables. K-3 passed after correcting the C/74 ownership entry. Pending checks and the full acceptance criteria remain recorded in the handoff. No hosted delivery or package acceptance.

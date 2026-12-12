@@ -1,5 +1,25 @@
 # B03 held work: status
 
+## G-TR-02 / TR-002A · G-TR-02A maintenance · CODEX_LOCAL partial
+
+**Author pre-check** · PASS before implementation. One worktree and one writer, no independent review. Clean lane checkpoint `b03/held-work` at `b806c4f966846906dfa45f07263edcfd6077a8e9`. Both `git merge-base --is-ancestor b806c4f966846906dfa45f07263edcfd6077a8e9 HEAD` and `git merge-base --is-ancestor 47400cdc2efbb03c326014ff2f7f437392358d7e HEAD` exited 0. STATUS exists and the active goal matches. [Fresh rootless preflight](evidence/TR-002A/preflight.log) passed with UID 1000, PG 17.12, SQL postgres, 170012, no TCP, socket 0700, answer 21 and clean removal.
+
+**FROM_MASTER** · [Pinned release](../design/mc04/TR-002A.md), STATUS, DECISIONS, HW5 and TR-001 handoffs inspected. HW3–6 then TR-001 applied in an isolated copy. All 19 TR-001 pins matched. Latest migration 071. 069 C/74 replay and C/190 decode stored bytes without qualifying the full 011/058 evidence chain. Preserve their wires, exact 051 proof, synthetic marker, 069 pinned metric/cutoff, idempotency and empty-result semantics. TR-001-04-positive stays held.
+
+**MC04_CORRECTION** · MC04-TR002A-01…05. Fail first against 071, then add provisional 072, a new native suite, lane evidence and handoff patches. No shared file edits in this checkout, prior migration rewrite, simulation or stock changes. TR-002B/C and later work are queued.
+
+**Local delivery for MC04 review** · The Owner narrowed G-TR-02A to reporting integrity and ordinary synthetic checks. Full G-TR-02 remains open. [Decisions](DECISIONS.md) and [handoff](../handoff/TR-002A/NOTES.md) include the exact commands, outcomes and review boundaries.
+
+| Work | Local evidence |
+| --- | --- |
+| C/190 latest read and C/74 original replay | [Fail-first through 071](evidence/TR-002A/red.log) exited 1 for the missing validator. [Native 072 run](evidence/TR-002A/ordinary.log) exited 0 with five reporting and three setup checks passed, four groups NOT_RUN. |
+| 071 history → 072 → reapplication | [Upgrade](evidence/TR-002A/history.log) exited 0. One COMPLETE, two PARTIAL and one UNKNOWN output matched. The combined checksum over 11 tables stayed identical. FK 0/686. |
+| Ownership and build checks | First [K-3 finding](evidence/TR-002A/k3-first.log) corrected in the handoff. [K-3 rerun](evidence/TR-002A/k3.log) exited 0, two changed routines and no violations. [Syntax, typecheck and two selected contract tests](evidence/TR-002A/checks.log) exited 0. |
+
+**Author post-check** · `git diff --cached --check` and the local scope and evidence comparison exited 0. The 17 paths contain one forward migration, one synthetic suite, the lane spec, reports, logs and handoff only. The staged SQL, test, upgrade driver and K-3 patch matched the tested copy. The C/74 writer from its cursor lock onward matched 069 byte for byte. No existing grant or policy edits. All logged private clusters removed. The base, goal blob and local canonical reference were unchanged. No independent review claimed.
+
+**Pending authorized review** · Stored-history fault cases, post-wait and current authority, copied marker, concurrent operations, restricted restore, ACL/RLS, complete dependent regressions and gate integration. Full Docker/provider and exact-head CI remain Lead-owned. No amendment to the held policy parent or queued stages. This local checkpoint has no hosted PR or merge.
+
 ## G-TR-01 / TR-001 · CODEX_LOCAL
 
 **Author pre-check before implementation** · PASS at `06e9542542a645bdc1424b4f6d65d95d1707e412`, clean checkout of `b03/held-work`. No independent checker used. One local worktree, handover WIP none. In order, `git merge-base --is-ancestor e5812c445fa23e10cdc5d0eeaa50fdd690082a5b HEAD` and `test -f b03/held-work/reports/STATUS.md` exited 0. MC04-ENV-ROOTLESS-r1 passed under UID 1000 (private PG 17.12, no TCP, socket 0700, SQL postgres / 170012 / 21, clean stop and removal). See [preflight](evidence/TR-001/preflight.log).
