@@ -1,5 +1,33 @@
 # B03 held work: status
 
+## G-TR-01 / TR-001 · CODEX_LOCAL
+
+**Author pre-check before implementation** · PASS at `06e9542542a645bdc1424b4f6d65d95d1707e412`, clean checkout of `b03/held-work`. No independent checker used. One local worktree, handover WIP none. In order, `git merge-base --is-ancestor e5812c445fa23e10cdc5d0eeaa50fdd690082a5b HEAD` and `test -f b03/held-work/reports/STATUS.md` exited 0. MC04-ENV-ROOTLESS-r1 passed under UID 1000 (private PG 17.12, no TCP, socket 0700, SQL postgres / 170012 / 21, clean stop and removal). See [preflight](evidence/TR-001/preflight.log).
+
+**FROM_MASTER** · Read [pinned task](../design/mc04/TR-001.md), STATUS, TR_STATUS, TR-07_INTERFACE and HW3–6 handoffs. Last migration 070. The ordered patch stack in a mirror matched the HW6 input hashes. Original HW6 and HW3 passed through 070 (exit 0). HW4–6 prior evidence remains historical. Migration 051 uses the shared barrier, leaf-only ALLOW and ancestor DENY. Preserve 055 selector and interval constraints, 066 formula, 069 mandatory default, 070 C/78, C/300 and C/8 signatures, payloads, receipt hashes, 15-minute TTL, COMPLETE-only, expected versions and one use. The 031 policy membership check and 051 tenant-root membership rule require a real below-root parent probe.
+
+**MC04_CORRECTION** · TR-AUTH-SCOPE-r1. Test MC04-TR001-01…06 against 070 first, then add provisional 071 and run native regressions. Write set limited to the forward migration, new Node suite, this lane's spec, reports, evidence and TR-001 handoff patches. No shared edits in this checkout. Canonical, inventory, TR-002 and later stages excluded.
+
+### Stage checkpoints · TR-001
+
+[Decisions and held dependency](DECISIONS.md) · [TR-001 handoff with all commands, exit codes and case evidence](../handoff/TR-001/NOTES.md). The older handover below records prior work.
+
+| Stage | Command on a disposable patched copy | Exit and evidence |
+| --- | --- | --- |
+| Before 071 | `python3 -B ../native.py tr001` | 1 [expected failures](evidence/TR-001/red.log). 070 allowed an unpinned commit, a membership-stale commit and unknown mandatory REQUIRED. |
+| First regression | `python3 -B ../native.py tr001 hw6 hw3 config` | 1 [HW6-05, HW3-R04 and H09](evidence/TR-001/regression-red.log). Repaired fixture assumptions through handoff patches. |
+| A · scope and authority freshness | `python3 -B b03/held-work/handoff/TR-001/native.py tr001` | 0 [14 PASS, 1 NOT_RUN](evidence/TR-001/stage-A.log), including setup and the restricted restore probe. |
+| B · new databases through 071 | `python3 -B b03/held-work/handoff/TR-001/native.py hw4 hw5 hw6 tr001` | 0 [HW4 11 PASS, HW5 10 PASS, HW6 10 PASS, TR-001 14 PASS and 1 NOT_RUN](evidence/TR-001/stage-B.log). G03_39 PARTIAL 2/1/1, share 1/2, zero effects. |
+| Dependencies | `python3 -B b03/held-work/handoff/TR-001/native.py k3 hw3 config` | 0 [K-3 violations empty, HW3 12 PASS, config 53 P and 11 H passed, 13 previous N NOT_RUN](evidence/TR-001/dependent.log). |
+
+[Typecheck, npm tests and package gate](evidence/TR-001/checks.log) all exited 0 with 101 tests and 471 gate cases passing. [B02 gate tests](evidence/TR-001/gates.log) exited 0, 132 OK. [Cross-check](evidence/TR-001/crosscheck.log) matched runtime case and re-entry maps to the patched gate and fixture and rejected five changed receipts.
+
+**HELD** · Only new NOT_RUN is `MC04-TR001-04-positive`. Native BUSINESS and SITE creation and C/78 succeeded. The 031 review contract and 051 root-membership rule leave no qualified exact-scope policy parent. The actual registration and root-policy substitution probes failed closed at both scopes. Positive T317 event reads require an approved scoped publication path. No TR-D readiness claim.
+
+**Author post-check · CODEX_LOCAL** · PASS on the scoped index against `06e9542`. `git diff --cached --check` exited 0. Exact allow-list of 28 paths verified, including the eight handoff patches. The migration, suite, helper, patches and applied targets matched all 19 SHA-256 values in the [stack transcript](evidence/TR-001/stack.log). Corrected trailing context in the gate patch and repeated zero-fuzz application, byte comparison and receipt checks. No change to the tested gate. All logged private clusters removed. Restore preserved ownership, ACLs, RLS policy census, receipt and evidence data, FK 0/686 and committed effects 0/0/0/0. Goal blob and original refs intact. No shared runtime, runner, gate, fixture, workflow, credential, deployment or canonical change in the diff. No independent review, hosted action or full provider run by this author.
+
+**Next** · Owner creates one scoped PR to `b03/held-work` and requests MC04 CHECK. Lead retains integration, independent review and exact-head Docker/provider CI (DEFERRED_TO_LEAD). The next source-binding contract TR-002, actual INV T207 consumer and E2 are queued. TR-07 remains blocked and TR-08 open. R1–R7 stay held.
+
 ## HANDOVER (Owner 2026-12-12 01:15 Dhaka: Claude stops; ChatGPT (MC04) and Codex continue)
 
 Written by the B03 held-work build thread (not the Lead). This thread does not write the Lead's Drive handoff doc: it is not the Lead, and it holds Drive read-only.

@@ -1,0 +1,15 @@
+--- a/tests/b02-configuration-engine-postgres.mjs
++++ b/tests/b02-configuration-engine-postgres.mjs
+@@ -282,4 +282,12 @@
+        AND NOT ((n.nspname='api' AND p.proname IN ('define_attribute','resolve_effective_configuration','enable_tracking','create_impact_preview','publish_configuration_assignment','reset_configuration_assignment','_resolve_attribute_schema','_resolve_tracking_dimension'))
+                 OR (n.nspname='pol' AND p.proname IN ('valid_attribute_definition','guard_configuration_insert'))
++                -- TR-001 (071). Only the exact private T317 reader, with its body pinned.
++                OR (p.oid=to_regprocedure('pol.read_tracking_requirement(uuid,uuid,text,timestamptz)')
++                    AND NOT p.prosecdef AND p.provolatile='v' AND p.proconfig=ARRAY['search_path=pg_catalog']
++                    AND has_function_privilege('c10_definer',p.oid,'EXECUTE')
++                    AND NOT has_function_privilege('public',p.oid,'EXECUTE')
++                    AND NOT has_function_privilege('c10_app_reader',p.oid,'EXECUTE')
++                    AND NOT has_function_privilege('c10_app_writer',p.oid,'EXECUTE')
++                    AND md5(p.prosrc)='4113932459d1f96fea8a4a763725b25a')
+                 -- B03 held work HW6 (070 PROVISIONAL, MC04 final ruling TR-04): C/78 RunScenario, the native producer of sim.scenario /
+                 -- sim.assumption_set / sim.simulation_run; exactly this signature, definer, owned by c10_definer (b03-hw6 HW6-06)

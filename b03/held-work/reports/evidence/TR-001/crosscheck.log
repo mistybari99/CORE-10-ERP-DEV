@@ -1,0 +1,74 @@
+$ python3 -B - <<'PY'
+import copy,json,re,sys
+from pathlib import Path
+sys.path.insert(0,'tools')
+import b02_gates as g
+e=Path('b03/held-work/reports/evidence/TR-001')
+def objects(name):
+    data=(e/(name+'.log')).read_text()
+    return [json.JSONDecoder().raw_decode(data[m.start():])[0] for m in re.finditer(r'^\{',data,re.M)]
+fixture=json.loads(Path('tests/fixtures/b02_receipt_valid.json').read_text())
+slices=fixture['b03_slices_postgres']
+k3,h3,config=objects('dependent')
+assert k3==fixture['function_ownership']
+print('K-3 runtime receipt matches the fixture, all',len(k3['checked_migrations']),'migrations, violations',k3['violations'])
+h4,h5,h6,t,restored=objects('stage-B')
+t['tests'].update(restored['tests'])
+for tag,run in zip(['hw3','hw4','hw5','hw6','tr001'],[h3,h4,h5,h6,t]):
+    base='b03_'+tag+'_'
+    assert run[base+'postgres']==slices[base+'postgres']=='pass' and not run['failed']
+    cases={k:v['status'] for k,v in run['tests'].items()}
+    assert cases==g.B03_CASES[tag]==slices[base+'cases']
+    assert {k:v['observed']['not_run_reentry'] for k,v in run['tests'].items() if v['status']=='NOT_RUN'}==slices[base+'not_run']
+    print(tag, 'measured case and re-entry maps equal',len(cases),'PASS',list(cases.values()).count('PASS'),'NOT_RUN',[k for k in cases if cases[k]=='NOT_RUN'])
+print('G03_39',json.dumps(h6['tests']['HW6-02']['observed']['result'],sort_keys=True))
+print('configuration_engine_postgres',config['configuration_engine_postgres']['counts'])
+g._b03_slices(slices,'fixture')
+for case in ['lost case','false positive','unrecorded hold','downgrade','copy failure']:
+    changed=copy.deepcopy(slices)
+    m=changed['b03_tr001_cases']
+    if case=='lost case': m.pop('MC04-TR001-03')
+    if case=='false positive': m['MC04-TR001-04-positive']='PASS'; changed['b03_tr001_not_run'].clear()
+    if case=='unrecorded hold': changed['b03_tr001_not_run'].clear()
+    if case=='downgrade': m['MC04-TR001-06']='NOT_RUN'
+    if case=='copy failure': m['MC04-TR001-05-copy']='FAIL'
+    try:g._b03_slices(changed,'mutated fixture')
+    except ValueError:print('gate refused',case)
+    else:raise AssertionError(case)
+for name in ['stage-A','stage-B','dependent']:
+    log=(e/(name+'.log')).read_text()
+    dirs=re.findall(r'^\+ initdb -D (/tmp/tr01-[^/]+)/data ',log,re.M)
+    assert dirs and len(set(dirs))==len(dirs)==log.count('server stopped')
+    assert all(not Path(path).exists() for path in dirs)
+    print(name,len(dirs),'private clusters stopped and removed')
+print('CODEX_LOCAL checks PASS')
+import hashlib
+for h,f in re.findall(r'^([a-f0-9]{64})  (.*)$',(e/'stack.log').read_text(),re.M):
+    assert hashlib.sha256(Path(f).read_bytes()).hexdigest()==h,f
+print('Rechecked all patched inputs and lane SHA256 values')
+a,acopy=objects('stage-A')
+a['tests'].update(acopy['tests'])
+assert {k:v['status'] for k,v in a['tests'].items()}==g.B03_CASES['tr001']
+assert not a['failed'] and not acopy['failed']
+print('Stage A and B match for all TR-001 outcomes')
+PY
+K-3 runtime receipt matches the fixture, all 23 migrations, violations []
+hw3 measured case and re-entry maps equal 12 PASS 12 NOT_RUN []
+hw4 measured case and re-entry maps equal 11 PASS 11 NOT_RUN []
+hw5 measured case and re-entry maps equal 10 PASS 10 NOT_RUN []
+hw6 measured case and re-entry maps equal 10 PASS 10 NOT_RUN []
+tr001 measured case and re-entry maps equal 15 PASS 14 NOT_RUN ['MC04-TR001-04-positive']
+G03_39 {"formula_version": "RuleProfileDifference.TrackingCoverageOutcome@1.0-cp0023", "native_effects": 0, "reason_code": null, "results": {"case_metadata": [{"base": "POSITIVE", "base_detail": "REQUIRED_EVIDENCE_COMPLETE", "case_id": "A", "trial": "NEGATIVE", "trial_detail": "MANDATORY_MODE_INELIGIBLE"}, {"base": "POSITIVE", "base_detail": "REQUIRED_EVIDENCE_COMPLETE", "case_id": "B", "trial": "POSITIVE", "trial_detail": "OPTIONAL_MODE_ELIGIBLE"}, {"base": "UNKNOWN", "base_detail": "UNKNOWN", "case_id": "C", "trial": "NEGATIVE", "trial_detail": "MANDATORY_MODE_INELIGIBLE"}], "changed": 1, "changed_share": {"denominator": 2, "numerator": 1}, "comparable": 2, "counts": {"NEGATIVE": {"NEGATIVE": 0, "POSITIVE": 0, "UNKNOWN": 0}, "POSITIVE": {"NEGATIVE": 1, "POSITIVE": 1, "UNKNOWN": 0}, "UNKNOWN": {"NEGATIVE": 1, "POSITIVE": 0, "UNKNOWN": 0}}, "unknown": 1}, "state": "PARTIAL"}
+configuration_engine_postgres {'total': 77, 'P': {'pass': 53, 'fail': 0}, 'H': {'pass': 11, 'fail': 0}, 'N': {'not_run': 13}}
+gate refused lost case
+gate refused false positive
+gate refused unrecorded hold
+gate refused downgrade
+gate refused copy failure
+stage-A 1 private clusters stopped and removed
+stage-B 4 private clusters stopped and removed
+dependent 3 private clusters stopped and removed
+CODEX_LOCAL checks PASS
+Rechecked all patched inputs and lane SHA256 values
+Stage A and B match for all TR-001 outcomes
+exit 0
