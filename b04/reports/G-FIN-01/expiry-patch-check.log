@@ -1,0 +1,17 @@
+$ python3 -B b04/codex-local/run_pg.py b04-s1
+1 out of 2 hunks FAILED -- saving rejects to file governance/B02.json.rej
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/codex-local/run_pg.py", line 284, in <module>
+    main()
+  File "/workspace/CORE-10-ERP-DEV/b04/codex-local/run_pg.py", line 273, in main
+    with patched_tree() as tree:
+         ^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/contextlib.py", line 137, in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+  File "/workspace/CORE-10-ERP-DEV/b04/codex-local/run_pg.py", line 120, in patched_tree
+    subprocess.run(["patch", "--batch", "--forward", "--fuzz=0", "--quiet", "-p1"],
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['patch', '--batch', '--forward', '--fuzz=0', '--quiet', '-p1']' returned non-zero exit status 1.
+exit 1

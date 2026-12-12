@@ -301,3 +301,14 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   each fix and 0 after. Native regression, ownership, restore, npm run
   typecheck and npm test passed. Next is MC04 lane review. S1-W2 and full
   FIN/TRE combined acceptance remain HELD pending the next released spec.
+
+- **D-39 · G-FIN-01 / B04-000R-R1 · CODEX_LOCAL**. MC04 review of PR #65
+  at `a9de6936d515a17f53c9e8251cbf4443299889c2`. FROM_MASTER D-36, 051
+  scoped authority and 052 reviewed adoption. MC04_CORRECTION provisional
+  081 checks wall-clock validity on the same entity chain and membership
+  and re-proves both reviewed and exact ENTITY authority. Check on replay,
+  after period locks before disclosing overlap, and after adoption just
+  before INSERT. Let 42501 unwind adoption, including its receipt, request
+  transition, consumption, occurrence and audit. See reports/STATUS.md and
+  reports/G-FIN-01/expiry*.log for fail-first and passing results. No change
+  to 001–080, D33, stored hashes or holds. Next is MC04 review of PR #65.

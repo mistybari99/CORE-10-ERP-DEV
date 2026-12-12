@@ -1,0 +1,60 @@
+$ python3 -B - <<'PY'
+from pathlib import Path
+from collections import Counter
+import json, subprocess
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).strip()
+start = "a9de6936d515a17f53c9e8251cbf4443299889c2"
+base = "084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2"
+assert git("branch", "--show-current")=="codex/g-fin-01"
+assert git("rev-parse","HEAD")==start and git("rev-parse","HEAD~2")==base
+assert not git("diff",start,"--","b04/design/mc04/GOAL.md",".github","deploy","src","governance","tools","tests/fixtures","tests/postgres.py","tests/b04-s11-postgres.mjs")
+print("PR 65 delivery branch and both commits verified, shared paths and S11 unchanged")
+migrations = sorted(Path("migrations").glob("*.sql"))
+assert len(migrations)==81
+for n,path in enumerate(migrations[:80],1):
+    assert int(path.name[:3])==n
+    assert path.read_bytes()==subprocess.check_output(["git","show",start+":"+str(path)])
+print("Migrations 001 through 080 byte-identical to",start)
+sql = migrations[80].read_text()
+assert sql.count("CREATE OR REPLACE FUNCTION")==1
+assert sql.count("PERFORM fin._prove_fiscal_period_authority(")==3
+assert sql.index("api._adopt_request(")<sql.rindex("PERFORM fin._prove_fiscal_period_authority(")<sql.index("INSERT INTO fin.fiscal_period")
+print("081 has one replacement, three checks and post-adoption proof before INSERT")
+def log(name):
+    lines=Path("b04/reports/G-FIN-01/"+name+".log").read_text().splitlines()
+    assert lines[-1]=="exit 0", name
+    return lines
+cases=[]
+for name in ("expiry","expiry-period-close","expiry-d33","expiry-authority"):
+    cases.extend(json.loads(line) for line in log(name) if line.startswith("{"))
+counts=Counter(v for suite in cases for v in suite.values())
+assert len(cases)==8 and counts=={"PASS":108,"NOT_RUN":6}
+print("B03/B04",counts, [k for suite in cases for k,v in suite.items() if v=="NOT_RUN"])
+for name in ("expiry","expiry-repeat"):
+    probe=next(json.loads(line.split(" ",1)[1]) for line in log(name) if line.startswith("MC04-CL-R03-expiry "))["observed"]
+    assert len(probe)==5
+    for key,val in probe.items():
+        assert val["blocked_live"] and val["blocked_expired"] and val["out"]=="42501:authority held"
+        assert val["state"]=="APPROVED" and val["unchanged"] and not val["changed"]
+        if key.endswith("_grant"):
+            assert val["retry"]
+    print(name,"5 denials across observed lock waits, unchanged approvals, 3 fresh grant retries and replays")
+for name in ("legacy","runner","upgrade","k3","typecheck","npm"):
+    log("expiry-"+name)
+    print(name,"exit 0")
+PY
+
+PR 65 delivery branch and both commits verified, shared paths and S11 unchanged
+Migrations 001 through 080 byte-identical to a9de6936d515a17f53c9e8251cbf4443299889c2
+081 has one replacement, three checks and post-adoption proof before INSERT
+B03/B04 Counter({'PASS': 108, 'NOT_RUN': 6}) ['F-09', 'P-06', 'T-06', 'R-NOT-RUN', 'X-01N', 'X-03N']
+expiry 5 denials across observed lock waits, unchanged approvals, 3 fresh grant retries and replays
+expiry-repeat 5 denials across observed lock waits, unchanged approvals, 3 fresh grant retries and replays
+legacy exit 0
+runner exit 0
+upgrade exit 0
+k3 exit 0
+typecheck exit 0
+npm exit 0
+exit 0

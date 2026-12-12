@@ -1,5 +1,34 @@
 # B04 pre-build status
 
+## G-FIN-01 · MC04 review of PR #65 · B04-000R-R1 · CODEX_LOCAL · 2026-12-12
+
+**Author pre-check.** Clean `codex/g-fin-01` at the reviewed head
+`a9de6936d515a17f53c9e8251cbf4443299889c2`. Draft PR #65 targets
+`b04/workspace` at `084f5b28b7df44ced1f56ea8618dd3f3acb0d8c2`.
+Ancestry and STATUS checks passed. The goal's rootless PG17.12 preflight
+remains in [preflight.log](G-FIN-01/preflight.log). The 079 leaf proof
+preceded both the period lock and 052 adoption. Scope lookups in 010/051
+use the statement start time, which stays fixed while the writer waits.
+
+**MC04-CL-R03 and R04.** Provisional 081 rechecks the current entity chain,
+membership and authority after waits, including immediately after adoption
+before INSERT. See [handoff](../handoff/G-FIN-01/NOTES.md) and D-39.
+All commands, exit codes and observed outcomes are in [G-FIN-01](G-FIN-01/).
+
+| Author check | Outcome |
+| --- | --- |
+| S1 on 080 | `expiry-red.log`, `expiry-overlap-red.log` and [expiry-locks-red.log](G-FIN-01/expiry-locks-red.log) exited 1. PostgreSQL observed the restricted writer blocked before and after expiry. Four cases committed an unauthorized period. An overlapping request disclosed the conflict. |
+| S1 on 081 | [expiry.log](G-FIN-01/expiry.log) and [expiry-repeat.log](G-FIN-01/expiry-repeat.log) exited 0 on separate clusters. All five cases returned 42501, with zero row-count deltas and the entire APPROVED request unchanged. Renewing each expired grant allowed one apply and one replay using the original approval and key. F-11–14 and the existing entity denials passed. |
+| Runner and ownership | `expiry-runner-red.log` exited 1 for an omitted case. `expiry-runner.log` exited 0 for three tests. The first private K-3 patch check failed (`expiry-patch-check.log`). Restoring full trailing context allowed exact application. `expiry-k3.log` exited 0 for static and runtime ownership, fixture equality and 132 tests. |
+| Affected native suites | `expiry-period-close.log`, `expiry-d33.log`, `expiry-authority.log` and `expiry-legacy.log` exited 0. B04 S1/S2/S11 and B03 S1/S1R/S2/HW1/exit total 108 passes, counting S1 once. B01 SQL and B02 request lifecycle, scoped authority, business hierarchy and effect basis passed. |
+| D33 and restore | W-08–15 and MC04-D33-01–05 passed. [expiry-upgrade.log](G-FIN-01/expiry-upgrade.log) exited 0. Historical receipt, slot, binding and event SHA-256 stayed identical across 079 → 080 → 081 → replay. All five ISSUE hashes and the RELEASE hash matched. S1, S11 and B03 exit restores matched, with 1,379 validated FKs and restricted writes denied. |
+| Other checks | `expiry-typecheck.log` and `expiry-npm.log` exited 0 for typecheck and 101 tests. `expiry-postcheck.log` records the scope and history checks. |
+
+**HELD / next.** Six existing deferrals in these suites retain their re-entry
+conditions (F-09, P-06, T-06, R-NOT-RUN, X-01N and X-03N). All holds remain,
+including R1–R7, S1-W2, FIN_JOURNAL, PostJournal and CONSUME. MC04 reviews
+the updated draft. Full Docker/provider and exact-head CI remain with Lead.
+
 ## G-FIN-01 · B04-D33-TRE · CODEX_LOCAL · 2026-12-12
 
 The two released stages are complete locally. Starting lane SHA

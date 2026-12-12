@@ -474,10 +474,11 @@ const entityScope=async entityId=>{
     VALUES (${id},${A.T},'ENTITY',${entityId},now()-interval '1 day')`;
   return id;
 };
-const grantPeriod=async(who,scope)=>{
+const grantPeriod=async(who,scope,expires=false)=>{
   const id=uuid();
   await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
-    valid_from,effect) VALUES (${id},${A.T},1,now(),now(),${A.m[who]},'DefineFiscalPeriod',${scope},now(),'ALLOW')`;
+    valid_from,valid_to,effect) VALUES (${id},${A.T},1,now(),now(),${A.m[who]},'DefineFiscalPeriod',${scope},now(),
+    CASE WHEN ${expires}::boolean THEN clock_timestamp()+interval '2 seconds' END,'ALLOW')`;
   return id;
 };
 const leaf=await entityScope(EA2);
@@ -534,7 +535,6 @@ await test('F-11',async(o,ok)=>{
   o.unbound=ub.out;ok(ub.out===UNBOUND&&empty(ub.changed),'unbound: 42501');
 });
 
-// the chart documents: a base chart and a second one that changes account 1100 (its currency)
 await test('MC04-CL-R03',async(o,ok)=>{
   const noWrite=async(label,req,expected=AUTH,k=key('dfp'))=>{
     const result=await nw(()=>define('accountant',req,k));
@@ -570,6 +570,58 @@ await test('MC04-CL-R03',async(o,ok)=>{
   await noWrite('expired_scope',old);
 });
 
+// Hold only the target lock. Observe the actual restricted writer on
+// both sides of expiry using the server clock, then let its statement finish.
+await test('MC04-CL-R03-expiry',async(o,ok)=>{
+  for(const kind of ['period_grant','period_overlap','table_grant','adoption_grant','adoption_scope']){
+    const entity_id=await entity(A.T),scope=await entityScope(entity_id);
+    const pl={entity_id,starts_on:'2028-03-01',ends_on:'2028-03-31'};
+    const ap=await approved('DefineFiscalPeriod',pl),req={...pl,review_id:ap.review},k=key('dfp');
+    // An expired caller must be denied before even learning of an overlap.
+    if(kind==='period_overlap')await period(A.T,entity_id,pl.starts_on,pl.ends_on);
+    const lock=kind.startsWith('period_')?`fin.fiscal_period:${A.T}:${entity_id}`:`pol.action_request:${A.T}:${ap.request}`;
+    const request=async()=>(await admin`SELECT state,row_to_json(r)::text snapshot
+      FROM pol.action_request r WHERE id=${ap.request}`)[0];
+    const before=await request(),probe=o[kind]={};
+    const grant=await grantPeriod('accountant',scope,kind!=='adoption_scope');
+    if(kind==='adoption_scope')await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp()+interval '2 seconds' WHERE id=${scope}`;
+    const result=await nw(async()=>{
+      let pending;
+      await admin.begin(async tx=>{
+        if(kind==='table_grant')await tx`LOCK TABLE fin.fiscal_period IN SHARE MODE`;
+        else await tx`SELECT pg_advisory_xact_lock(hashtextextended(${lock}::text,0))`;
+        pending=refusal(()=>define('accountant',req,k));
+        for(let i=0;i<200;i++){
+          const [sample]=await tx`SELECT EXISTS (SELECT FROM pg_locks l
+              WHERE l.locktype=${kind==='table_grant'?'relation':'advisory'} AND NOT l.granted AND pg_backend_pid()=ANY(pg_blocking_pids(l.pid))) blocked,
+              clock_timestamp()<coalesce(g.valid_to,s.valid_to) live
+            FROM iam.authority_grant g JOIN iam.scope_registry s ON (s.tenant_id,s.id)=(g.tenant_id,g.scope_id)
+            WHERE g.id=${grant}`;
+          if(sample.blocked){
+            if(!sample.live){probe.blocked_expired=true;break;}
+            probe.blocked_live=true;
+          }
+          await sleep(25);
+        }
+      });
+      return pending;
+    });
+    const after=await request();
+    Object.assign(probe,result,{state:after.state,unchanged:after.snapshot===before.snapshot});
+    ok(probe.blocked_live&&probe.blocked_expired,kind+' waited across expiry');
+    ok(result.out===AUTH&&empty(result.changed),kind+' denied with no lasting writes');
+    ok(probe.unchanged&&after.state==='APPROVED',kind+' retained the complete approved request');
+    if(result.out===AUTH&&kind.endsWith('_grant')){
+      await grantPeriod('accountant',scope);
+      const retry=await define('accountant',req,k),replay=await define('accountant',req,k);
+      probe.retry=retry.state==='OPEN'&&!retry.replayed&&replay.replayed&&retry.fiscal_period_id===replay.fiscal_period_id
+        &&retry.command_receipt_id===replay.command_receipt_id;
+      ok(probe.retry,kind+' original approval and key usable once after renewed authority');
+    }
+  }
+});
+
+// the chart documents: a base chart and a second one that changes account 1100 (its currency)
 const CHART_A={schema_version:'b04.chart_of_accounts.r1',chart_key:'demo-chart',scope_id:A.R,accounts:[
   {account_code:'1000',account_kind:'ASSET',currency:null,parent_code:null},{account_code:'1100',account_kind:'ASSET',currency:'XTS',parent_code:'1000'},
   {account_code:'2000',account_kind:'LIABILITY',currency:null,parent_code:null},{account_code:'4000',account_kind:'INCOME',currency:null,parent_code:null}]};
@@ -702,6 +754,10 @@ await test('F-14',async(o,ok)=>{
       has_function_privilege('c10_definer',p.oid,'EXECUTE') definer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
     WHERE n.nspname='fin' AND p.proname IN ('_request_chart_definition','_register_chart_definition') ORDER BY 1`);
   ok(o.helpers.length===2&&o.helpers.every(x=>!x.def&&!x.app&&x.definer),'the private chart producers: invoker, definer-only');
+  const [proof]=await admin`SELECT p.prosecdef def, has_function_privilege('c10_definer',p.oid,'EXECUTE') definer,
+      has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader
+    FROM pg_proc p WHERE p.oid=to_regprocedure('fin._prove_fiscal_period_authority(text,uuid,uuid,uuid,uuid,uuid)')`;
+  ok(proof?.definer&&!proof.def&&!proof.app&&!proof.reader,'private fiscal proof is invoker-only with no client EXECUTE');
   o.check=(await admin`SELECT has_function_privilege('c10_app_writer','fin.chart_definition_violation(jsonb)','EXECUTE') app,
     has_function_privilege('c10_definer','fin.chart_definition_violation(jsonb)','EXECUTE') def`)[0];
   ok(!o.check.app&&o.check.def,'the chart document check: definer-only');

@@ -20,11 +20,18 @@ class NativeTest(unittest.TestCase):
     def test_required_cases_cannot_be_absent_or_deferred(self):
         passed = {"status": "PASS"}
         original = {f"F-{n}": passed for n in range(11, 15)}
-        for extra in ({}, {"MC04-CL-R03": {"status": "NOT_RUN", "observed": {"not_run_reentry": ["later"]}}},
-                      {"MC04-CL-R03": passed, "other": {"status": "NOT_RUN", "observed": {"not_run_reentry": "invalid"}}}):
+        required = original | {"MC04-CL-R03": passed, "MC04-CL-R03-expiry": passed}
+        for key in required:
+            remaining = {k: v for k, v in required.items() if k != key}
             with self.assertRaises(RuntimeError):
-                run_pg.check_cases("b04-s1", original | extra)
-        run_pg.check_cases("b04-s1", original | {"MC04-CL-R03": passed})
+                run_pg.check_cases("b04-s1", remaining)
+            with self.assertRaises(RuntimeError):
+                run_pg.check_cases("b04-s1", remaining | {
+                    key: {"status": "NOT_RUN", "observed": {"not_run_reentry": ["later"]}}})
+        with self.assertRaises(RuntimeError):
+            run_pg.check_cases("b04-s1", required | {
+                "other": {"status": "NOT_RUN", "observed": {"not_run_reentry": "invalid"}}})
+        run_pg.check_cases("b04-s1", required)
 
     def test_isolated_and_cleaned(self):
         with patch.dict(os.environ, {"PGHOST": "remote", "PGSERVICE": "dirty", "PGOPTIONS": "-c bad=1"}):

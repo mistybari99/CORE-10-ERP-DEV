@@ -1,0 +1,19 @@
+$ python3 -B b04/codex-local/test_run_pg.py
+test_isolated_and_cleaned (__main__.NativeTest.test_isolated_and_cleaned) ... ok
+test_no_target_or_script_input (__main__.NativeTest.test_no_target_or_script_input) ... ok
+test_required_cases_cannot_be_absent_or_deferred (__main__.NativeTest.test_required_cases_cannot_be_absent_or_deferred) ... FAIL
+
+======================================================================
+FAIL: test_required_cases_cannot_be_absent_or_deferred (__main__.NativeTest.test_required_cases_cannot_be_absent_or_deferred)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/codex-local/test_run_pg.py", line 26, in test_required_cases_cannot_be_absent_or_deferred
+    with self.assertRaises(RuntimeError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RuntimeError not raised
+
+----------------------------------------------------------------------
+Ran 3 tests in 2.776s
+
+FAILED (failures=1)
+exit 1

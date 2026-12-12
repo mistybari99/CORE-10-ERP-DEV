@@ -185,7 +185,7 @@ def restore(server, db):
 
 def check_cases(name, cases):
     required = {
-        "b04-s1": {"F-11", "F-12", "F-13", "F-14", "MC04-CL-R03"},
+        "b04-s1": {"F-11", "F-12", "F-13", "F-14", "MC04-CL-R03", "MC04-CL-R03-expiry"},
         "b04-s11": {f"W-{n:02}" for n in range(8, 16)} | {f"MC04-D33-{n:02}" for n in range(1, 6)},
     }.get(name, set())
     passed = {k for k, v in cases.items() if v.get("status") == "PASS"}
