@@ -787,7 +787,8 @@ export function mountWorkspace(section, deps = {}) {
     }
     if (!s) { // no catalog yet, or it was refused: nothing is offered (the browser never guesses a screen)
       const c = data.get('catalog');
-      host.append(c ? el('p', { className: 'ws-bad', role: 'alert', text: t(refusalMessage(c.status, c.body).key) }) : el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
+      host.append(c ? el('p', { className: 'ws-bad', role: 'alert', text: t(refusalMessage(c.status, c.body).key) })
+        : catalog ? el('p', { className: 'ws-empty', text: t('ws.empty') }) : el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
       return;
     }
     host.append(el('h3', { text: t('ws.screen.' + s.id) }), el('p', { className: 'ws-intro', text: t('ws.intro.' + s.id) }));

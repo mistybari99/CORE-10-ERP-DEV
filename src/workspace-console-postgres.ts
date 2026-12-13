@@ -278,6 +278,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   };
   // The release probe: one transaction as the restricted application role, for a verified subject only. A HELD answer from the DEMO gate means
   // "not DEMO" (no command shown); any other fault of the gate fails the probe (nothing is shown, the route answers unavailable).
+  let facts:{at:number;rows:readonly {f:string;bound:boolean}[]}|null=null;
   const released=async(authorization:string):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
@@ -286,10 +287,13 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
       // key pinned), a function that itself requires a bound subject (048 api._require_bound_subject, read from the deployed body) would only
       // answer HELD, so its op is not shown.
       const bound=await bindSubjectIfRequired(q,authorization,s);
-      const rows=await q<{f:string;bound:boolean}[]>`SELECT p.proname AS f,
-          bool_or(pg_catalog.strpos(p.prosrc,'api._require_bound_subject(')>0) AS bound
+      // The deployed api functions change only with a release: read once per 30 s per server instance (review round 1 F7). The whole
+      // definition is searched (plpgsql and SQL-standard bodies alike, any spacing); a call through another helper is not seen (disclosed).
+      if(!facts||Date.now()-facts.at>30_000)facts={at:Date.now(),rows:await q<{f:string;bound:boolean}[]>`SELECT p.proname AS f,
+          bool_or(CASE WHEN p.prokind='f' THEN pg_catalog.pg_get_functiondef(p.oid) ~ '_require_bound_subject[[:space:]]*[(]' ELSE false END) AS bound
         FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
-        WHERE n.nspname='api' AND pg_catalog.has_function_privilege(p.oid,'EXECUTE') GROUP BY p.proname`;
+        WHERE n.nspname='api' AND pg_catalog.has_function_privilege(p.oid,'EXECUTE') GROUP BY p.proname`};
+      const rows=facts.rows;
       const have=new Set(rows.filter(r=>bound||!r.bound).map(r=>'api.'+r.f));
       let demo=false;
       if(have.has('api.ui_require_demo_environment')){

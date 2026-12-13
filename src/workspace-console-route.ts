@@ -325,6 +325,8 @@ function screensOf(ops:ReadonlySet<string>){
   for(const [id,s] of Object.entries(CONSOLE_SCREENS)){
     const shown=Object.entries(s.ops).filter(([op,sources])=>ops.has(op)&&sources.every(x=>ops.has(x))).map(([op])=>op);
     if(!s.link&&(s.read?!(ops.has(s.read)&&ops.has('status')):!shown.length))continue;
+    // B04 (PROVISIONAL) screens stay hidden until one of their writers is released, even when their read is deployed (review round 1 F1).
+    if(s.group==='B04'&&!shown.length)continue;
     out[id]={group:s.group,ops:shown,lookup:!!s.lookup&&ops.has(s.lookup),authority:(s.authority??[]).filter(k=>actions.has(k))};
   }
   return out;
@@ -445,7 +447,8 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     if(!plain(b)||!isUuid(b.tenant_id)||!isUuid(b.scope_id))return invalid;
     if(op==='catalog'&&Object.keys(b).length!==2)return invalid;
     let ops:ReadonlySet<string>;
-    try{ops=await visibleOps(deps,req.authorization);}catch(e){return classifyRefusal(e);}
+    // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
+    try{ops=await visibleOps(deps,req.authorization);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
     if(op==='catalog'){
       const all=deps.visibility===undefined||deps.visibility==='ALL';
       return {status:200,body:{visibility:all?'ALL':'RELEASED_ONLY',configuration_settings:CONFIGURATION_KEYS,
