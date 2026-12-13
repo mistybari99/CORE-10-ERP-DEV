@@ -104,14 +104,16 @@ try:
             drills['batch1_on_048_refused'] = apply_simple('rel_batches', 'batch039.sql').returncode != 0 and ledger('rel_batches') == at48
             drills['batch3_on_048_refused'] = apply_simple('rel_batches', 'batch058.sql').returncode != 0 and ledger('rel_batches') == at48
         if a == 49:
-            at57 = ledger('rel_batches')
-            drills['batch4_on_057_refused'] = apply_simple('rel_batches', 'batch079.sql').returncode != 0 and ledger('rel_batches') == at57
+            # review NIT: the refusal must be the batch's own ledger guard, not some other failure of 079 on the 057 schema
+            at57_batches = ledger('rel_batches'); r4 = apply_simple('rel_batches', 'batch079.sql')
+            drills['batch4_on_057_refused'] = r4.returncode != 0 and 'expected exactly 78 migrations' in r4.stderr and ledger('rel_batches') == at57_batches
         if a == 58:
             at78 = ledger('rel_batches')
             drills['batch3_on_078_refused'] = apply_simple('rel_batches', 'batch058.sql').returncode != 0 and ledger('rel_batches') == at78
         if a == 79:
             at83 = ledger('rel_batches')
-            drills['batch4_on_083_refused'] = apply_simple('rel_batches', 'batch079.sql').returncode != 0 and ledger('rel_batches') == at83
+            r4 = apply_simple('rel_batches', 'batch079.sql')
+            drills['batch4_on_083_refused'] = r4.returncode != 0 and 'expected exactly 78 migrations' in r4.stderr and ledger('rel_batches') == at83
     for n in (n for n in increments if n > 83): psql('rel_batches', file=f'/tmp/inc{n:03d}.sql', single=True)
     fp_batches, ledger_batches, counts_batches = psql('rel_batches', file='/tmp/fp.sql').stdout, ledger('rel_batches'), counts('rel_batches')
     # Q03: the remote batch path itself (remote-apply.mjs applyRemote, run by apply-simple.mjs --remote: verified TLS, SCRAM, ledger before, one simple-query batch, ledger
