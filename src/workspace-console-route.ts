@@ -259,10 +259,10 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
 // Screen index (M1b Owner preview rule, 2026-12-14 00:30 Asia/Dhaka): for every workspace screen, its list read, the configuration lookup it
 // offers, the action keys whose facts it shows, and each command it can start with the reads that feed that command's pick lists. It mirrors
 // web/workspace.js SCREENS exactly (tests/ui-workspace-client.test.mjs PV-C01), so the SERVER can say which screens and buttons to show.
-export interface ScreenSpec{readonly group:'B02'|'B03'|'B04';readonly read?:string;readonly link?:true;readonly lookup?:string;
+export interface ScreenSpec{readonly group:'B02'|'B03'|'B04';readonly read?:string;readonly link?:true;readonly always?:true;readonly lookup?:string;
   readonly authority?:readonly string[];readonly ops:Readonly<Record<string,readonly string[]>>}
 export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
-  overview:{group:'B02',read:'status',authority:['GrantAuthority','RevokeAuthority','AddMember','GrantSupport','RevokeSupport','SuspendTenant','ResumeTenant','ComposeProfile','PreviewActivation','ActivateProfile','RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','CaptureOccurrence','ResolveDuplicate','StageOpening','ApproveOpening','ReviewAction'],ops:{}},
+  overview:{group:'B02',read:'status',always:true,authority:['GrantAuthority','RevokeAuthority','AddMember','GrantSupport','RevokeSupport','SuspendTenant','ResumeTenant','ComposeProfile','PreviewActivation','ActivateProfile','RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','CaptureOccurrence','ResolveDuplicate','StageOpening','ApproveOpening','ReviewAction'],ops:{}},
   staff:{group:'B02',read:'staff',authority:['GrantAuthority','RevokeAuthority','AddMember'],ops:{grant_authority:['staff'],grant_authority_below_root:[],add_member:[],revoke_authority:[]}},
   support:{group:'B02',read:'support',authority:['GrantSupport','RevokeSupport'],ops:{grant_support:[],revoke_support:[]}},
   suspension:{group:'B02',read:'lifecycle',authority:['SuspendTenant','ResumeTenant'],ops:{suspend_tenant:[],resume_tenant:[]}},
@@ -307,27 +307,29 @@ export interface WorkspaceConsoleDeps{
   read(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>):Promise<unknown>;
   command(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>,idempotencyKey:string):Promise<Record<string,unknown>>;
   readonly visibility?:Visibility;
-  released?(authorization:string):Promise<ReadonlySet<string>>;
+  // place: given for the catalog only; the adapter then also runs each released read for this caller there (M1b P1 rework).
+  released?(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>;
 }
 // The ops shown: in RELEASED_ONLY only SUPPORTED ops the probe names; with no probe, or any other visibility value, nothing (fail closed).
-async function visibleOps(deps:WorkspaceConsoleDeps,authorization:string):Promise<ReadonlySet<string>>{
+async function visibleOps(deps:WorkspaceConsoleDeps,authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>{
   const all=Object.keys(CONSOLE_OPS);
   if(deps.visibility===undefined||deps.visibility==='ALL')return new Set(all);
   if(deps.visibility!=='RELEASED_ONLY'||typeof deps.released!=='function')throw new Error('unavailable');
-  const r=await deps.released(authorization);
+  const r=await (place===undefined?deps.released(authorization):deps.released(authorization,place));
   return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&r.has(op)));
 }
-// Screens shown: a screen with a list needs that read and the status read (every screen reads it); a screen without a list needs one shown
-// command; the link screen (approval settings, its own route) is always listed. A command is listed when it and every read feeding it are.
+// Screens shown (M1b P1 rework, Owner 2026-12-14 02:00): the Workspace overview and the link screen (approval settings, its own route) are
+// always listed; any other screen with a list needs that read (listed only when it answers here); a screen without a list needs one shown
+// command. A command is listed when it and every read feeding it are. Authority facts are listed only when my_authority answers too.
 function screensOf(ops:ReadonlySet<string>){
   const actions=new Set([...ops].map(op=>CONSOLE_OPS[op].kind==='command'||CONSOLE_OPS[op].action?CONSOLE_OPS[op].action:undefined).filter((x):x is string=>!!x));
   const out:Record<string,{group:string;ops:string[];lookup:boolean;authority:string[]}>={};
   for(const [id,s] of Object.entries(CONSOLE_SCREENS)){
     const shown=Object.entries(s.ops).filter(([op,sources])=>ops.has(op)&&sources.every(x=>ops.has(x))).map(([op])=>op);
-    if(!s.link&&(s.read?!(ops.has(s.read)&&ops.has('status')):!shown.length))continue;
+    if(!s.link&&!s.always&&(s.read?!ops.has(s.read):!shown.length))continue;
     // B04 (PROVISIONAL) screens stay hidden until one of their writers is released, even when their read is deployed (review round 1 F1).
     if(s.group==='B04'&&!shown.length)continue;
-    out[id]={group:s.group,ops:shown,lookup:!!s.lookup&&ops.has(s.lookup),authority:(s.authority??[]).filter(k=>actions.has(k))};
+    out[id]={group:s.group,ops:shown,lookup:!!s.lookup&&ops.has(s.lookup),authority:ops.has('my_authority')?(s.authority??[]).filter(k=>actions.has(k)):[]};
   }
   return out;
 }
@@ -448,7 +450,7 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     if(op==='catalog'&&Object.keys(b).length!==2)return invalid;
     let ops:ReadonlySet<string>;
     // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
-    try{ops=await visibleOps(deps,req.authorization);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
+    try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
     if(op==='catalog'){
       const all=deps.visibility===undefined||deps.visibility==='ALL';
       return {status:200,body:{visibility:all?'ALL':'RELEASED_ONLY',configuration_settings:CONFIGURATION_KEYS,
