@@ -9,6 +9,7 @@
 //   U0-05 M1b Owner preview rule: the composed runtime's RELEASED_ONLY console lists only what this database has deployed. Without the DEMO
 //         marker no command and no gated read is listed or callable (refused NOT_RELEASED before the writer), the B04 screens (their UI-07/13
 //         reads are not on canonical) and every HELD step are absent, the released reads answer; with the marker the commands are listed.
+//         M1b P1 rework: every listed read answers for the signed-in owner; the overview and approval settings are always listed.
 // Usage: node ui/tests/ui-00-postgres.mjs <unix-socket-dir> <database>
 import {uiHarness} from './lib-ui.mjs';
 import {createWorkspaceConsoleRoute} from '../../src/workspace-console-route.ts';
@@ -63,6 +64,13 @@ try{
     o.changed=delta(c0,await census());ok(empty(o.changed),'nothing written (no authority decision either)');
     const t=await showCall('owner','treasury',{tenant_id:A.T,scope_id:A.R});o.treasury=t.body;ok(t.status===403&&t.body?.reason==='NOT_RELEASED','B04 read refused');
     const rd=await showCall('owner','staff',{tenant_id:A.T,scope_id:A.R});o.read=rd.status;ok(rd.status===200,'a released read answers');
+    // M1b P1 rework (Owner, 2026-12-14 02:00): a read is listed only when it actually answers for this person here: every listed read answers
+    // 200 for the owner; a deployed read the owner cannot use (support: no GrantSupport/RevokeSupport) is not listed.
+    o.notAnswering=[];for(const [op,x] of ops)if(x.kind==='read'&&op!=='my_authority'){const r=await showCall('owner',op,{tenant_id:A.T,scope_id:A.R});if(r.status!==200)o.notAnswering.push(op+':'+r.status);}
+    ok(o.notAnswering.length===0,'every listed read answers for the owner');
+    const sg=await call('owner','support',{tenant_id:A.T,scope_id:A.R});o.support=sg.status;
+    ok(sg.status===200?!!c.body.ops.support:!c.body.ops.support,'support is listed exactly when it answers for the owner');
+    ok(!!c.body.screens?.overview&&!!c.body.screens?.approval,'the overview and approval settings are always listed');
     const un=await shown({method:'POST',path:'/api/v1/workspace/catalog',authorization:'Bearer not-a-token',body:{tenant_id:A.T,scope_id:A.R}});
     o.unauthenticated=un.status;ok(un.status===401,'the release probe needs a verified subject');
   });

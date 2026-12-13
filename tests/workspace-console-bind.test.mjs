@@ -119,13 +119,16 @@ test('UI-B06 every SUPPORTED console op names the api functions it calls; no HEL
     assert.deepEqual([...named].filter(f => !called.has(f)).sort(), (extras[op] ?? []).sort(), op + ': every named function is called');
   }
 });
-function probeSql({functions, demo, bind = [{subject: 'subject-1'}], needsBinding = []}) {
+function probeSql({functions, demo, bind = [{subject: 'subject-1'}], needsBinding = [], answers = {}}) {
   const calls = [];
   const q = (strings, ...values) => {
     const text = strings.join('?'); calls.push(text);
     if (text.includes('api.bind_subject')) return bind instanceof Error ? Promise.reject(bind) : Promise.resolve(bind);
     if (text.includes('pg_catalog.pg_proc')) return Promise.resolve(functions.map(f => ({f, bound: needsBinding.includes(f)})));
     if (text.includes('api.ui_require_demo_environment')) return demo ? Promise.resolve([{}]) : Promise.reject(pgError('55000', 'HELD: ENVIRONMENT_NOT_DEMO: not DEMO'));
+    // M1b P1 rework: a read the catalog probe runs answers its rows, or the refusal or fault the test names for its function
+    const f = /api\.([a-z_][a-z0-9_]*)\(/.exec(text)?.[1];
+    if (f && functions.includes(f)) { calls.push(['values', f, ...values]); return answers[f] instanceof Error ? Promise.reject(answers[f]) : Promise.resolve([]); }
     return Promise.reject(new Error('unexpected statement: ' + text));
   };
   q.savepoint = fn => fn(q);
@@ -164,6 +167,31 @@ test('UI-B07 released(): only ops whose every function is deployed; commands and
   assert.ok(gateCalls.some(x => x.includes('api.bind_subject')) && gateCalls.some(x => x.includes('api.ui_require_demo_environment')), 'bound, then the gate was asked');
   const local = createWorkspaceConsole(on.sql, async () => 'subject-1');
   assert.equal(local.visibility, undefined, 'local composition keeps every op');
+});
+// M1b P1 rework (Owner, 2026-12-14 02:00 Asia/Dhaka): "Show a read if it actually answers for the signed-in user on this deployment." For the
+// catalog (a place is given) every released read is run once for this caller at that place, inside a savepoint that is always rolled back;
+// a read the database refuses (any SQLSTATE: not authorized, HELD, ...) is not listed. A fault with no SQLSTATE is an outage: the probe fails.
+test('UI-B09 released() for the catalog: a read is listed only when it answers for this caller at this place; a refusal hides it; a fault fails', async () => {
+  const functions = ['ui_workspace_status', 'ui_my_authority', 'ui_staff_authority', 'support_grants', 'ui_parties', 'grant_authority', 'ui_require_demo_environment'];
+  const answers = {support_grants: pgError('42501', 'not authorized'), ui_parties: pgError('55000', 'HELD: SOMETHING_HELD: not here')};
+  const f = probeSql({functions, demo: false, answers});
+  const a = createWorkspaceConsole(f.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
+  assert.deepEqual([...await a.released(AUTH)].sort(), ['my_authority', 'parties', 'staff', 'status', 'support'], 'without a place: deployment only');
+  assert.equal(f.calls.filter(c => Array.isArray(c)).length, 0, 'without a place no read is run');
+  assert.deepEqual([...await a.released(AUTH, {tenantId: T, scopeId: S})].sort(), ['my_authority', 'staff', 'status'], 'refused reads are not listed');
+  const ran = f.calls.filter(c => Array.isArray(c));
+  assert.deepEqual(ran.map(c => c[1]).sort(), ['support_grants', 'ui_my_authority', 'ui_parties', 'ui_staff_authority', 'ui_workspace_status']);
+  for (const c of ran) assert.deepEqual(c.slice(2, 5), ['subject-1', T, S], c[1] + ': run for this caller at this place');
+  const fault = probeSql({functions, demo: false, answers: {ui_parties: new Error('connection reset')}});
+  await assert.rejects(createWorkspaceConsole(fault.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH, {tenantId: T, scopeId: S}),
+    /connection reset/, 'a fault is an outage, never "not listed"');
+  // every probe read is rolled back: it runs inside a savepoint whose callback never returns normally
+  let normal = 0;
+  const rb = probeSql({functions, demo: false});
+  const inner = rb.sql.begin;
+  rb.sql.begin = fn => inner(q => { const sp = q.savepoint; q.savepoint = async g => { const r = await sp(g); normal++; return r; }; return fn(q); });
+  await createWorkspaceConsole(rb.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH, {tenantId: T, scopeId: S});
+  assert.equal(normal, 0, 'no probe savepoint is released (committed)');
 });
 test('UI-B08 released(): where this database cannot bind the subject (no trust key pinned), an op whose function needs a bound subject is not listed', async () => {
   const functions = ['ui_workspace_status', 'ui_staff_authority', 'support_grants', 'grant_authority', 'ui_require_demo_environment'];
