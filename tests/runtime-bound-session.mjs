@@ -1,10 +1,14 @@
 // UI-F1 proof (from ui/workspace d71277a ui/handoff/UI-F1, plan Q02a; SYNTHETIC data, throwaway database). The ACTUAL composed runtime (src/runtime.ts composeRuntime) over an
 // ACTUAL restricted LOGIN role, AFTER a provider key is pinned in iam.subject_trust_key (040: from then on every api.* call needs a bound
 // subject). Red on the tree without the UI-F1 runtime bind (ui/handoff/UI-F1/runtime-bind.patch) (/api/v1/session answers 503, no workspace); green with it.
-//   F1-01 pinned key: the owner's session is authenticated and lists exactly its workspace; the settings catalog answers (not 503).
-//   F1-02 pinned key: a member without grants still sees the workspace (membership is not authority) and is refused settings (403).
+//   F1-01 pinned key: the owner's session is authenticated and lists exactly its workspace; the settings catalog answers (not 503) and the
+//         owner's settings history read is allowed (200): the settings authority and store bind (review round 1 F1).
+//   F1-02 pinned key: a member without grants still sees the workspace (membership is not authority) and is refused the same settings read
+//         the owner is allowed (403).
 //   F1-03 pinned key: a token signed by an UNPINNED key (same subject, same issuer) is answered as not signed in (200, not 503), no workspace.
-//   F1-04 pinned key: an outsider (no membership) is authenticated but sees no workspace.
+//   F1-04 pinned key: an outsider (a member of another tenant only) is authenticated and sees only its own workspace, not the fixture's.
+//   F1-05 pinned key: ResolveScope (POST /api/v1/commands/ResolveScope) binds its membership and denial reads: the owner, the outsider and a
+//         token of an unpinned key are each answered REJECTED (403), never RETRYABLE_FAILURE (503) (review round 1 F2, F4).
 // Usage: node tests/runtime-bound-session.mjs <unix-socket-dir> <database>
 import {randomUUID as uuid} from 'node:crypto';
 import {exportJWK,generateKeyPair,SignJWT} from 'jose';
@@ -12,6 +16,7 @@ import postgres from 'postgres';
 import {createApp} from '../src/server.ts';
 import {readRuntimeConfig,composeRuntime} from '../src/runtime.ts';
 import {SETTINGS_ACTION_KEYS} from '../src/approval-settings-postgres.ts';
+import {semanticHash} from '../src/contract.ts';
 
 const [socketDir,database]=process.argv.slice(2);
 const sql=postgres({host:socketDir,user:'postgres',database,max:6,onnotice:()=>{}});
@@ -59,11 +64,13 @@ await test('F1-01',async(o,ok)=>{
   ok(s.status===200&&s.body?.authenticated===true,'owner session authenticated (not 503)');ok(JSON.stringify(ws(s.body))===JSON.stringify([T]),'exactly the owner workspace');
   o.catalog=await post('/api/v1/approval-settings/catalog',await bearer(SUB.owner),{tenant_id:T,scope_id:R,action_key:'fixture.f1.unregistered'});
   ok(o.catalog===403,'settings answers with its own refusal (unregistered action: held), not 503');
+  o.history=await post('/api/v1/approval-settings/history',await bearer(SUB.owner),{tenant_id:T,scope_id:R,action_key:'fixture.f1.unregistered'});
+  ok(o.history===200,'the owner (all settings grants) is allowed the settings history read: authority and store are bound');
 });
 await test('F1-02',async(o,ok)=>{
   const s=await session(await bearer(SUB.member));o.session={status:s.status,authenticated:s.body?.authenticated,workspaces:ws(s.body)};
   ok(s.status===200&&s.body?.authenticated===true&&JSON.stringify(ws(s.body))===JSON.stringify([T]),'member sees its workspace');
-  o.settings=await post('/api/v1/approval-settings/history',await bearer(SUB.member),{tenant_id:T,scope_id:R,action_key:'fixture.f1.unregistered'});ok(o.settings===403,'member without grants refused');
+  o.settings=await post('/api/v1/approval-settings/history',await bearer(SUB.member),{tenant_id:T,scope_id:R,action_key:'fixture.f1.unregistered'});ok(o.settings===403,'member without grants refused the read the owner is allowed (F1-01)');
 });
 await test('F1-03',async(o,ok)=>{
   const s=await session(await bearer(SUB.owner,stray));o.session={status:s.status,authenticated:s.body?.authenticated,workspaces:ws(s.body)};
@@ -71,7 +78,16 @@ await test('F1-03',async(o,ok)=>{
 });
 await test('F1-04',async(o,ok)=>{
   const s=await session(await bearer(SUB.outsider));o.session={status:s.status,authenticated:s.body?.authenticated,workspaces:ws(s.body)};
-  ok(s.status===200&&JSON.stringify(ws(s.body))===JSON.stringify([T2]),'the outsider sees only its own workspace');
+  ok(s.status===200&&s.body?.authenticated===true&&JSON.stringify(ws(s.body))===JSON.stringify([T2]),'the outsider is authenticated and sees only its own workspace');
+});
+const resolveScope=async(auth,t,r)=>{const payload={action_key:'ResolveScope',scope_id:r};
+  const envelope={command_id:uuid(),tenant_id:t,action:'ResolveScope',contract_version:'0.3-audit-candidate',idempotency_key:'f1-'+uuid(),scope_id:r,
+    occurred_at:new Date().toISOString(),correlation_id:uuid(),payload_hash:semanticHash(payload),channel:'WEB'};
+  const res=await fetch(url('/api/v1/commands/ResolveScope'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:auth},body:JSON.stringify({envelope,payload})});
+  const b=await res.json().catch(()=>null);return {status:res.status,envelope_status:b?.envelope?.status,error_code:b?.envelope?.error_code};};
+await test('F1-05',async(o,ok)=>{
+  o.owner=await resolveScope(await bearer(SUB.owner),T,R);o.outsider=await resolveScope(await bearer(SUB.outsider),T,R);o.unpinned=await resolveScope(await bearer(SUB.owner,stray),T,R);
+  for(const k of ['owner','outsider','unpinned'])ok(o[k].status===403&&o[k].envelope_status==='REJECTED','ResolveScope '+k+': REJECTED (403), not RETRYABLE_FAILURE');
 });
 app.close();await rt.close();await sql.end();
 const failed=Object.entries(OUT).filter(([,v])=>v.status!=='PASS').map(([k])=>k);
