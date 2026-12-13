@@ -93,6 +93,11 @@ class Gates(unittest.TestCase):
     def test_ui_slices_case_failed(self): self.rejects(lambda r: r['ui_slices']['ui_00_postgres'].__setitem__('U0-02', 'FAIL'))
     def test_ui_slices_case_dropped(self): self.rejects(lambda r: r['ui_slices']['ui_002_browser'].pop('MC04-UI002-04'))
     def test_ui_slices_case_added(self): self.rejects(lambda r: r['ui_slices']['ui_b03b_postgres'].__setitem__('UB3B-99', 'PASS'))
+    def test_ui_slices_odd_status_is_a_gate_error(self):  # review round 1 H-2: a None or unhashable case status fails as ValueError, not TypeError
+        for bad in (None, {'x': 1}, ['PASS']):
+            entry = json.loads(json.dumps(b02_gates.UI_CASES))
+            entry['ui_00_postgres']['U0-02'] = bad
+            with self.assertRaises(ValueError): b02_gates._ui_slices(entry, 'ui_slices')
     def test_ui_slices_not_object(self): self.rejects(lambda r: r['ui_slices'].__setitem__('ui_b02a_browser', 'pass'))
     def test_genesis_revoked_key_accepted(self): self.rejects(lambda r: r['genesis_coordinator_postgres']['atomic_revalidation'].__setitem__('revoked_between_verify_and_write', 'accepted'))
     def test_genesis_key_evidence_unbound(self): self.rejects(lambda r: r['genesis_coordinator_postgres'].__setitem__('key_evidence_bound', False))
