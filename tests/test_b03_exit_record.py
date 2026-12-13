@@ -1722,8 +1722,9 @@ class B03TrIntegration(unittest.TestCase):
                  'tests/b03-hw2-postgres.mjs': '63f00491391f4a433b82c0d7dcb487160323b7c088b68c33849604b360b8c16a',
                  'tests/b03-hw3-postgres.mjs': 'e6f83e70e5d51f0b836f15902bfb51eb860c358deb010a332f0dddc404490570',
                  'tests/b03-hw4-postgres.mjs': 'c71dd2840b0364a668e8cd409ad8cb44d9190231a3e2b749a4c53ceef4d2229a',
-                 'tests/b03-hw5-postgres.mjs': '0d7a71e7607efd832d44112e3beb70c196aaa0710455de9c8636a5a3d9c758fb',
-                 'tests/b03-hw6-postgres.mjs': 'fcdbeecb63202a5a0c21797009d22bb99df000ebfe605478d3f9790945b22fa8',
+                 # Q04 CI fix (SA-017, SA-018): hw5 and hw6 wait until the registered effective instant instead of a fixed sleep
+                 'tests/b03-hw5-postgres.mjs': 'c813e733be469befa42668fb8a6e523e4be830954fc440cd5b236050b0b6c492',
+                 'tests/b03-hw6-postgres.mjs': '47c5df60538829741ebd9372521ddb076d8deee1e805c2963cee57d4435bcb11',
                  'tests/b03-tr001-postgres.mjs': 'c10a49842bc1fabca95fb783c4aacea4cfdc830f72f354e44bfcd96205045ccf'}
 
     def test_q04_01_migrations_byte_identical_and_renumbered(self):
@@ -1750,6 +1751,22 @@ class B03TrIntegration(unittest.TestCase):
     def test_q04_03_suite_bytes_are_the_reviewed_delivery(self):
         for path, digest in self.SUITE_SHA.items():
             self.assertEqual(rev_sha256('HEAD', path), digest, path)
+
+    def test_q04_08_tr_suites_wait_for_the_registered_instant(self):
+        """Q04 CI (run 49154507253): future(ms) rounds up to the next whole second, so a definition registered 'in 2 s' may take effect
+        only after 3 s. HW5-03 slept a fixed 2.5 s and HW6-01 a fixed 6.5 s after future(6000); on a fast runner the definition was not yet
+        effective. Each now waits until the instant it registered, and the fix is recorded in the successor register."""
+        hw5 = rev_file('HEAD', 'tests/b03-hw5-postgres.mjs').decode()
+        hw6 = rev_file('HEAD', 'tests/b03-hw6-postgres.mjs').decode()
+        self.assertNotIn('await sleep(2500);', hw5)
+        self.assertIn('Math.max(...[V1,M1,M2,M3].map(x=>Date.parse(x.from)))', hw5)
+        self.assertNotIn('await sleep(6500);', hw6)
+        self.assertIn('Date.parse(DEF_FROM)-Date.now()', hw6)
+        sa = {e['id']: e for e in register_entries('HEAD')}
+        self.assertEqual((sa['SA-017']['path'], sa['SA-017']['sha256_before'], sa['SA-017']['sha256_after']),
+                         ('tests/b03-hw5-postgres.mjs', '0d7a71e7607efd832d44112e3beb70c196aaa0710455de9c8636a5a3d9c758fb', self.SUITE_SHA['tests/b03-hw5-postgres.mjs']))
+        self.assertEqual((sa['SA-018']['path'], sa['SA-018']['sha256_before'], sa['SA-018']['sha256_after']),
+                         ('tests/b03-hw6-postgres.mjs', 'fcdbeecb63202a5a0c21797009d22bb99df000ebfe605478d3f9790945b22fa8', self.SUITE_SHA['tests/b03-hw6-postgres.mjs']))
 
     def test_q04_05_admission_lifts_exact(self):
         # Q04 review round 1 S3: the hold check as a function: ELSE pinned from 066 on, no new family admitted (NULL), a lift only by a
