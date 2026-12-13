@@ -104,8 +104,32 @@ def rev_file(rev, path):
 
 
 def rev_sha256(rev, path):
-    data = rev_file(rev, path)
-    return None if data is None else hashlib.sha256(data).hexdigest()
+    """sha256 of path at rev if it is a regular file there; None if absent; 'NOT_A_REGULAR_FILE' for a directory, link or submodule
+    (git show prints a directory's listing, and node runs a directory's index.js: Q04a review round 1 S1)."""
+    entry = git('ls-tree', rev, '--', path).strip()
+    if not entry:
+        return None
+    if not entry.startswith('100644 blob ') or entry.split('\t', 1)[-1] != path:
+        return 'NOT_A_REGULAR_FILE'
+    return hashlib.sha256(rev_file(rev, path)).hexdigest()
+
+
+def register_entries(rev):
+    reg = json.loads(rev_file(rev, 'governance/B03.json') or b'{}').get('successor_amendments')
+    return reg.get('entries') if isinstance(reg, dict) and isinstance(reg.get('entries'), list) else []
+
+
+def append_only_problems(rev):
+    """The register is append-only across canonical history: the entries of every first-parent ancestor after the accepted exit that
+    changed governance/B03.json are an unchanged prefix of rev's (Q04a review round 1 S1: an added suite and its entries are never
+    taken back). CI checks out the whole history (b01.yml fetch-depth 0)."""
+    now = register_entries(rev)
+    bad = []
+    for c in git('rev-list', '--first-parent', '%s..%s' % (EXIT_COMMIT, rev), '--', 'governance/B03.json').split():
+        before = register_entries(c)
+        if c != git('rev-parse', rev).strip() and now[:len(before)] != before:
+            bad.append('successor_amendments: the entries recorded at %s are not an unchanged prefix of the entries at the head' % c[:12])
+    return bad
 
 
 def rev_b03_suites(rev):
@@ -129,21 +153,23 @@ def amendment_view(rev):
     view = {'paths': {}, 'added': [], 'successors': []}
     doc = json.loads(rev_file(rev, 'governance/B03.json') or b'{}')
     reg = doc.get('successor_amendments')
+    exit_keys = rev_b03_suites(EXIT_COMMIT)
     if reg is None:
-        return [], view
-    bad = []
+        suites = rev_b03_suites(rev)
+        return ([] if suites is not None and list(suites) == list(exit_keys) else
+                ['tools/b02_gates.py B03_SUITES differs from the accepted exit and there is no successor_amendments register']), view
+    bad = append_only_problems(rev)
     if not isinstance(reg, dict) or sorted(reg) != REGISTER_KEYS:
         return ['successor_amendments: keys must be exactly %s' % REGISTER_KEYS], view
     if reg['ruling'] != FINAL_RULING or reg['exit_commit'] != EXIT_COMMIT:
         bad.append('successor_amendments: ruling and exit_commit must be the final ruling and the accepted exit commit')
     if not isinstance(reg['entries'], list):
         return bad + ['successor_amendments: entries must be a list'], view
-    exit_keys = rev_b03_suites(EXIT_COMMIT)
     chains = {}
     for i, e in enumerate(reg['entries']):
         where = 'successor_amendments entry %d' % (i + 1)
         change = e.get('change') if isinstance(e, dict) else None
-        if change not in ENTRY_KEYS or set(e) != ENTRY_KEYS[change]:
+        if not isinstance(change, str) or change not in ENTRY_KEYS or set(e) != ENTRY_KEYS[change]:
             bad.append('%s: unknown change or fields' % where)
             continue
         if e['id'] != 'SA-%03d' % (i + 1):
@@ -172,7 +198,7 @@ def amendment_view(rev):
         path = e['path']
         if change == 'ADD':
             if (path in chains or m.group(1) in exit_keys or m.group(1) in [k for k, _ in view['added']] or e['sha256_before'] is not None
-                    or rev_file(EXIT_COMMIT, path) is not None):
+                    or rev_sha256(EXIT_COMMIT, path) is not None):
                 bad.append('%s: ADD is the first entry of a suite absent at the accepted exit, with no sha256_before' % where)
                 continue
             view['added'].append((m.group(1), path))
@@ -193,49 +219,29 @@ def amendment_view(rev):
     return bad, view
 
 
-def successor_problems(nodes, protected, owned, added_keys):
-    """What the POSTGRES_SUCCESSOR statements reach that they may not: everything slot_problems refuses, except that they may call
-    restricted_restore from and to databases of an added suite and write b03_slices only under a key of an added suite."""
-    prefixes = tuple('b03_%s_' % k for k in added_keys)
-    dbs = tuple('b03_%s' % k for k in added_keys)
-    found = set(slot_problems(nodes, protected, owned - {'restricted_restore', 'b03_slices'}))
-    parents = {}
-    for x in nodes:
-        for n in ast.walk(x):
-            for c in ast.iter_child_nodes(n):
-                parents[c] = n
+def successor_problems(nodes, protected, owned, suite):
+    """What one POSTGRES_SUCCESSOR's statements reach that they may not: everything slot_problems refuses (b03_ names other than its own
+    suite's included), except that they may call restricted_restore with source and target databases of their own suite (b03_<suite> or
+    b03_<suite>_...) and use b03_slices only by a constant key of their own suite (b03_<suite>_...), read or written (Q04a review round 1
+    M1, S4, N1)."""
+    own_db = re.compile(r'b03_%s(?:_[a-z0-9_]*)?' % re.escape(suite))
+    found = set(slot_problems(nodes, protected, owned - {'restricted_restore', 'b03_slices'}, (suite,)))
+    parents = {c: n for x in nodes for n in ast.walk(x) for c in ast.iter_child_nodes(n)}
     for x in nodes:
         for n in ast.walk(x):
             if not isinstance(n, ast.Name) or n.id not in ('restricted_restore', 'b03_slices'):
                 continue
             up = parents.get(n)
             if n.id == 'restricted_restore':
-                ok = (isinstance(up, ast.Call) and up.func is n and len(up.args) >= 2
-                      and all(isinstance(a, ast.Constant) and isinstance(a.value, str) and a.value.startswith(dbs) for a in up.args[:2]))
-                if not ok:
-                    found.add('uses restricted_restore other than on databases of an added suite')
-                continue
-            if not (isinstance(up, ast.Subscript) and up.value is n):
-                found.add('uses b03_slices other than by subscript')
-                continue
-            key = up.slice
-            written = any(isinstance(a, ast.Subscript) and isinstance(a.ctx, (ast.Store, ast.Del)) for a in [up, *_subscript_chain(up, parents)])
-            if written:
+                if not (isinstance(up, ast.Call) and up.func is n and len(up.args) >= 2
+                        and all(isinstance(a, ast.Constant) and isinstance(a.value, str) and own_db.fullmatch(a.value) for a in up.args[:2])):
+                    found.add('uses restricted_restore other than on databases of its own suite')
+            elif not (isinstance(up, ast.Subscript) and up.value is n and isinstance(up.slice, ast.Constant)
+                      and isinstance(up.slice.value, str) and up.slice.value.startswith('b03_%s_' % suite)):
+                found.add('uses b03_slices other than by a constant key of its own suite')
+            elif {'writes b03_slices'} & found:
                 found.discard('writes b03_slices')
-                if not (isinstance(key, ast.Constant) and isinstance(key.value, str) and key.value.startswith(prefixes)):
-                    found.add('writes b03_slices outside the keys of an added suite')
-    if any(f == 'writes b03_slices' for f in found):
-        found.add('writes b03_slices outside the keys of an added suite')
     return sorted(found)
-
-
-def _subscript_chain(node, parents):
-    """The Subscript/Attribute nodes wrapping node (b03_slices[k][j] = ... is a store at the outermost)."""
-    out, up = [], parents.get(node)
-    while isinstance(up, (ast.Subscript, ast.Attribute)) and up.value is node:
-        out.append(up)
-        node, up = up, parents.get(up)
-    return out
 
 
 def statements_sha256(src, nodes):
@@ -340,12 +346,73 @@ def _census(tree):
     return [n for n in ast.walk(tree) if isinstance(n, ast.Assign) and [getattr(t, 'id', None) for t in n.targets] == ['owner_census']]
 
 
-def slot_problems(nodes, protected, owned):
+B03_NAME = re.compile(r'b03_')
+ALIAS_DISPLAYS = (ast.Tuple, ast.List, ast.Set, ast.Dict, ast.Starred, ast.IfExp, ast.BoolOp, ast.NamedExpr)
+
+
+def may_alias(e, outside):
+    """Whether the value of e can be an object reached from a name in `outside` itself (not a call's result): a name, an attribute or
+    subscript chain rooted at one, or a display / conditional / boolean / walrus holding one (Q04a review round 1 S3)."""
+    if isinstance(e, ast.Name):
+        return e.id in outside
+    if isinstance(e, (ast.Attribute, ast.Subscript)):
+        return may_alias(e.value, outside)
+    if isinstance(e, ALIAS_DISPLAYS):
+        return any(may_alias(c, outside) for c in ast.iter_child_nodes(e) if isinstance(c, ast.expr))
+    return False
+
+
+def outside_names(nodes, protected):
+    """(local, outside): the names the nodes bind that start out as their own objects, and every other name, which includes each local
+    bound (by assignment, walrus, for, comprehension or with ... as) to a value that may alias an outside object, to a fixed point."""
+    bound = {n.id for x in nodes for n in ast.walk(x) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} - protected
+    tainted = set()
+    while True:
+        outside = lambda name: name not in bound or name in tainted
+        grow = set()
+        for x in nodes:
+            for n in ast.walk(x):
+                pairs = []
+                if isinstance(n, ast.Assign):
+                    pairs = [(t, n.value) for t in n.targets]
+                elif isinstance(n, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)) and n.value is not None:
+                    pairs = [(n.target, n.value)]
+                elif isinstance(n, (ast.For, ast.comprehension)):
+                    pairs = [(n.target, n.iter)]
+                elif isinstance(n, ast.withitem) and n.optional_vars is not None:
+                    pairs = [(n.optional_vars, n.context_expr)]
+                for target, value in pairs:
+                    if may_alias(value, {m.id for m in ast.walk(value) if isinstance(m, ast.Name) and outside(m.id)}):
+                        grow.update(t.id for t in ast.walk(target) if isinstance(t, ast.Name) and t.id in bound)
+        if grow <= tainted:
+            return bound - tainted, None
+        tainted |= grow
+
+
+def b03_name_problems(nodes, allowed_keys):
+    """String text naming a B03 database or receipt key (b03_...) other than those of allowed_keys, each ending at a name boundary; a
+    b03_ in an f-string or a bare 'b03_' piece is refused (Q04a review round 1 S4: the slot and successors never touch an exit database)."""
+    found = set()
+    ok = re.compile(r'b03_(?:%s)(?![a-z0-9])' % '|'.join(map(re.escape, allowed_keys))) if allowed_keys else None
+    for x in nodes:
+        for n in ast.walk(x):
+            if isinstance(n, ast.JoinedStr) and any(isinstance(v, ast.Constant) and 'b03_' in str(v.value) for v in n.values):
+                found.add('builds a b03_ name in an f-string')
+            elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+                for m in B03_NAME.finditer(n.value):
+                    if not (ok and ok.match(n.value, m.start())):
+                        found.add('names %r' % n.value)
+    return found
+
+
+def slot_problems(nodes, protected, owned, allowed_keys=()):
     """What added code reaches that it may not: a binding of a module or run_suite name, a B03 name, a forbidden statement, reflection,
-    dynamic execution, open or a dunder name, or an outside object other than through SLOT_ATTRIBUTES (mutation through a method, a
-    subscript store or a builtin's method counts)."""
-    local = {n.id for x in nodes for n in ast.walk(x) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} - protected
+    dynamic execution, open or a dunder name, an outside object other than through SLOT_ATTRIBUTES (mutation through a method, a
+    subscript store or a builtin's method counts; so does the same through a local alias, a display or an augmented assignment, Q04a
+    review round 1 S3), or a B03 database or receipt name outside allowed_keys."""
+    local, _ = outside_names(nodes, protected)
     found = {'rebinds %s' % name for name in scope_bindings(nodes) & protected}
+    found |= b03_name_problems(nodes, allowed_keys)
     for x in nodes:
         for n in ast.walk(x):
             kind = type(n).__name__
@@ -355,6 +422,8 @@ def slot_problems(nodes, protected, owned):
                 found.update('rebinds %s in a comprehension' % t.id for t in ast.walk(n.target) if isinstance(t, ast.Name) and t.id in protected)
             elif isinstance(n, ast.arg) and n.arg in protected:
                 found.add('rebinds %s as a parameter' % n.arg)
+            elif isinstance(n, ast.AugAssign) and isinstance(n.target, ast.Name) and n.target.id not in local:
+                found.add('changes %s in place' % n.target.id)
             elif isinstance(n, ast.Name):
                 if n.id.startswith('__') or n.id in SLOT_FORBIDDEN_NAMES:
                     found.add('uses %s' % n.id)
@@ -370,7 +439,12 @@ def slot_problems(nodes, protected, owned):
                     else:
                         pure = pure and root is n
                     root = root.value
-                if not isinstance(root, ast.Name) or root.id in local:
+                if not isinstance(root, ast.Name):
+                    outside = {m.id for m in ast.walk(root) if isinstance(m, ast.Name) and m.id not in local}
+                    if may_alias(root, outside):
+                        found.add('reaches an outside object through %s' % type(root).__name__)
+                    continue
+                if root.id in local:
                     continue
                 dotted = '.'.join([root.id, *chain])
                 store = isinstance(n.ctx, (ast.Store, ast.Del))
@@ -414,11 +488,12 @@ def postgres_b03_problems(head, view=None):
         loop.iter.elts = exit_loop.iter.elts
     elif view['added'] or len(elts) != len(want):
         bad.append('tests/postgres.py: the B03 suite loop is not the exit loop followed by the added suites in entry order')
-    successors, at = [], slot
+    successors, parts, at = [], [], slot
     for e in view['successors']:
         part = stmts[at:at + e['statements']]
         if len(part) != e['statements'] or statements_sha256(src, part) != e['statements_sha256']:
             bad.append('tests/postgres.py: the statements after the B03 suite loop are not those %s pins' % e['id'])
+        parts.append((e, part))
         successors += part
         at += e['statements']
     del stmts[slot:at]
@@ -448,8 +523,9 @@ def postgres_b03_problems(head, view=None):
     # a builtin bound anywhere in run_suite becomes local to all of it, so the B03 code after the slot would call the new binding
     protected = scope_bindings(exit_tree.body) | scope_bindings(exit_rs.body) | {a.arg for a in exit_rs.args.args} | set(dir(builtins))
     owned = scope_bindings(b03) | {'restricted_restore', 'owner_census'}
-    bad += ['tests/postgres.py: the successor statements %s' % f for f in successor_problems(successors, protected, owned, [k for k, _ in view['added']])]
-    owned |= scope_bindings(successors)
+    for e, part in parts:
+        bad += ['tests/postgres.py: the successor statements of %s %s' % (e['id'], f) for f in successor_problems(part, protected, owned, e['suite'])]
+        owned |= scope_bindings(part)
     bad += ['tests/postgres.py: the forward slot %s' % f for f in slot_problems(added + [k.value for k in added_kw], protected, owned)]
     return bad
 
@@ -462,17 +538,31 @@ def manifest_input_problems(run_commit, head):
     problems, view = amendment_view(head)
     bad += problems
     # every B03 suite path, not only the listed ones: an added suite file is a change the register must record (Q04a)
-    lines = git('diff', '--no-renames', '--name-status', EXIT_COMMIT, head, '--', *RUN_INPUTS, *EXIT_SUITES, ':(glob)tests/b03-*-postgres.mjs').splitlines()
+    lines = git('diff', '--no-renames', '--name-status', EXIT_COMMIT, head, '--', *RUN_INPUTS, *EXIT_SUITES, ':(glob)tests/b03-*-postgres.mjs',
+                ':(glob)tests/b03-*-postgres.mjs/**').splitlines()
     bad += forward_input_problems(lines, view['paths'])
+    if view['paths']:
+        bad += closure_problems(head)
     if 'M\ttests/postgres.py' in lines or view['added'] or view['successors']:
         bad += postgres_b03_problems(head, view)
     return bad
 
 
+def closure_problems(rev):
+    """A changed or added B03 suite imports only frozen run inputs, another B03 suite or product sources under src/ (Q04a review round 1
+    S2: a new test-side module would be an input no entry pins)."""
+    try:
+        closure = b03_import_closure(rev)
+    except AssertionError as e:
+        return ['an import of a B03 suite is missing at the head (%s)' % e]
+    return ['a B03 suite imports %s, which is neither a frozen run input nor under src/' % f for f in closure
+            if not (f.startswith('src/') or f in RUN_INPUTS or SUITE_PATH.fullmatch(f))]
+
+
 def b03_import_closure(rev=EXIT_COMMIT):
     """Every repository file the B03 suites and tests/lib-b03.mjs import (relative imports, transitively) at rev, the seeds excluded."""
     import posixpath
-    seeds = (*(EXIT_SUITES if rev == EXIT_COMMIT else tuple('tests/b03-%s-postgres.mjs' % k for k in rev_b03_suites(rev))), 'tests/lib-b03.mjs')
+    seeds = (*(EXIT_SUITES if rev == EXIT_COMMIT else tuple('tests/b03-%s-postgres.mjs' % k for k in rev_b03_suites(rev) or ())), 'tests/lib-b03.mjs')
     seen, todo = set(), list(seeds)
 
     def text(path):
