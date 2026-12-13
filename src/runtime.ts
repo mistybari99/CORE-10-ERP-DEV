@@ -78,7 +78,9 @@ export function composeRuntime(config:RuntimeConfig,parts:RuntimeParts){
       isEffective:async(v,authorization)=>(await lifecycle.effective(authorization,v.tenantId,v.scopeId,v.actionKey))?.settingsVersionId===v.id,
       lifecycle},
     // Workspace screens (UI thread): every op is one api.* call bound to the caller's own provider token (040), re-proving authority.
-    workspaceConsole:createWorkspaceConsole(sql,native.verifySubject),
+    // M1b Owner preview rule (2026-12-14): the composed runtime (the Protected DEV preview) shows only what THIS database has deployed and,
+    // for commands, only where it passes the DEMO gate; the server decides, never the browser (src/workspace-console-route.ts visibility).
+    workspaceConsole:createWorkspaceConsole(sql,native.verifySubject,{visibility:'RELEASED_ONLY'}),
     ...(ceremonySql?{trustSetup:{service:createTrustAnchorService(createPostgresTrustStore(ceremonySql),{}),principalOf:createPrincipalResolver(ceremonySql,native.verifySubject)}}:{}),
   };
   const app=parts.createApp({trust,sql,auth,queries,...(config.browserAuthUrl?{browserAuth:{url:config.browserAuthUrl,publishableKey:config.browserPublishableKey}}:{})},extras);

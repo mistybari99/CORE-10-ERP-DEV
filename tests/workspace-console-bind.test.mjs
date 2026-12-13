@@ -126,7 +126,7 @@ test('UI-B07 released(): only ops whose every function is deployed; commands and
   assert.deepEqual([...await a.released(AUTH)].sort(), ['parties', 'staff', 'status']);
   const on = probeSql({functions: all, demo: true});
   const b = createWorkspaceConsole(on.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
-  assert.deepEqual([...await b.released(AUTH)].sort(), ['grant_authority', 'parties', 'register_party', 'resolve_effective_configuration', 'staff', 'status'],
+  assert.deepEqual([...await b.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'parties', 'register_party', 'resolve_effective_configuration', 'staff', 'status'],
     'a B04 approval request is not listed without its writer (publish_budget), even with the basis and request writers deployed');
   const noGate = probeSql({functions: [...reads, ...writers], demo: true});
   const c = createWorkspaceConsole(noGate.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
