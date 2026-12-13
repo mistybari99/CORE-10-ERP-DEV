@@ -76,6 +76,15 @@ const prop=await post(app,'/api/v1/approval-settings/propose','owner',{...ctx,pa
 // saved is never effective: status stays PROPOSED until native publication + adoption exist
 assert.equal((await post(app,'/api/v1/approval-settings/status','owner',ctx)).body.status,'PROPOSED');
 assert.equal((await post(app,'/api/v1/approval-settings/history','outsider',ctx)).status,403);
+// M1b Owner preview rule: the composed runtime (the one the Protected DEV Worker runs) lists only what this database has deployed, decided by
+// the server; with no DEMO marker no command is listed or callable, and no B04 screen exists (its reads are not on canonical).
+const wsCat=await post(app,'/api/v1/workspace/catalog','owner',{tenant_id:T,scope_id:R});
+assert.equal(wsCat.status,200);assert.equal(wsCat.body.visibility,'RELEASED_ONLY');
+assert.deepEqual(Object.values(wsCat.body.ops).filter(x=>x.kind==='command'||x.outcome!=='SUPPORTED'),[],'no command and no held step listed');
+assert.deepEqual(Object.keys(wsCat.body.screens).filter(id=>id.startsWith('b04_')),[],'no B04 screen');
+const hidden=await post(app,'/api/v1/workspace/register_party','owner',{tenant_id:T,scope_id:R,idempotency_key:'rc-hidden',input:{party_name:'DEMO Supplier A',role_key:'SUPPLIER'}});
+assert.equal(hidden.status,403);assert.equal(hidden.body.reason,'NOT_RELEASED');
+results.workspace_console={visibility:wsCat.body.visibility,ops:Object.keys(wsCat.body.ops).length,screens:Object.keys(wsCat.body.screens).length,hidden_command:hidden.body.reason};
 results.composed={workspaces:'server-resolved',mandatory_from_registry:true,saved_not_effective:true,unauthorized:403};
 
 // 4. trust-setup is mounted by the composition and refuses unrelated authenticated principals
