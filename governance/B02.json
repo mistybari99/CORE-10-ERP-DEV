@@ -4166,6 +4166,16 @@
           "api.create_impact_preview",
           "api.enable_tracking"
         ]
+      },
+      "lane_number_map": {
+        "map": {
+          "067": "079",
+          "068": "080",
+          "069": "081",
+          "070": "082",
+          "071": "083"
+        },
+        "note": "Q04 (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12; review round 1 S4/S5): the TR lane delivery (PR #63, merge 47400cd) numbered its migrations 067..071; on canonical they are 079..083 (067..078 are the UI screens). The migrations are kept byte-identical, so the lane numbers stay inside them: the K-1 / K-5 handler_migration label of their registry rows ('067' EnableTracking, '068' RegisterRuleDefinitionEvidence, '069' PublishMetricDefinition / PublishReport / RefreshProjection, '070' RunScenario / CreateImpactPreview), their RAISE texts and comments, and the suites that pin them. The handover reasons carried from the lane's K-3 patches cite the same lane numbers. Read every such number through this map; the label is text only, nothing keys on it (the migrations map above uses the canonical numbers)."
       }
     },
     "K-4": {

@@ -448,16 +448,27 @@ def b03_name_problems(nodes, allowed_keys):
     found = set()
     keys = '|'.join(map(re.escape, allowed_keys))
     ok = re.compile(r'b03_(?:%s)(?![a-z0-9])' % keys, re.I) if allowed_keys else None
-    # Q04: the suite's own file, to run it again (e.g. on its restore database), exactly tests/b03-<key>-postgres.mjs
-    ok_file = re.compile(r'(?<=tests/)b03-(?:%s)-postgres\.mjs' % keys) if allowed_keys else None
+    # Q04: the suite's own file, to run it again (e.g. on its restore database): the whole string is exactly tests/b03-<key>-postgres.mjs
+    # (review round 1 S1)
+    ok_file = re.compile(r'tests/b03-(?:%s)-postgres\.mjs' % keys) if allowed_keys else None
     for x in nodes:
+        pieces = []
         for n in ast.walk(x):
             if isinstance(n, ast.JoinedStr) and any(isinstance(v, ast.Constant) and B03_NAME.search(str(v.value)) for v in n.values):
                 found.add('builds a b03_ name in an f-string')
             elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+                pieces.append(((n.lineno, n.col_offset), n.value))
                 for m in B03_NAME.finditer(n.value):
-                    if not (ok and (ok.match(n.value, m.start()) or ok_file.match(n.value, m.start()))):
+                    if not (ok and (ok.match(n.value, m.start()) or (m.start() == 6 and ok_file.fullmatch(n.value)))):
                         found.add('names %r' % n.value)
+        # Q04 review round 1 S2: a b03 name split over string constants ('b0' + '3_exit', ''.join([...])): the constants of a statement in
+        # source order, joined, may hold a b03 only inside one constant
+        joined, ends, at = '', set(), 0
+        for _, v in sorted(pieces):
+            joined += v; at += len(v); ends.add(at)
+        for m in B03_NAME.finditer(joined):
+            if any(m.start() < e < m.end() + 1 for e in ends):
+                found.add('splits a b03 name over strings')
     return found
 
 
@@ -699,20 +710,46 @@ def reference_count(text):
     return len(re.findall(r'\bREFERENCES\s+[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*', strip_comments(text), re.I))
 
 
-def admission_definitions():
-    """Every definition of pol.typed_definition_admission in migration order: [(migration, {family: hold text, 'ELSE': text})]."""
+def admission_definitions(raw=False):
+    """Every definition of pol.typed_definition_admission in migration order: [(migration, {family: hold text, 'ELSE': text})]; with raw,
+    each branch's SQL expression as written (Q04 review round 1 S3: a lift is exactly the literal NULL)."""
     out = []
     for n in sorted(x for x in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if x.endswith('.sql')):
         sql = head_file(n)
         for m in re.finditer(r'CREATE (?:OR REPLACE )?FUNCTION pol\.typed_definition_admission\(', sql):
             body = sql[m.start():sql.index('$$;', m.start())]
             fam = {}
+            text = (lambda t: ' '.join(re.sub(r'--[^\n]*', '', t).split())) if raw else (lambda t: ''.join(re.findall(r"'((?:[^']|'')*)'", t)).replace("''", "'"))
             for w in re.finditer(r"WHEN '([A-Za-z_]+)' THEN (.*?)(?=\n\s*(?:WHEN|ELSE) )", body, re.S):
-                fam[w.group(1)] = ''.join(re.findall(r"'((?:[^']|'')*)'", w.group(2))).replace("''", "'")
+                fam[w.group(1)] = text(w.group(2))
             e = re.search(r'ELSE (.*?)END', body, re.S)
-            fam['ELSE'] = ''.join(re.findall(r"'((?:[^']|'')*)'", e.group(1))).replace("''", "'")
+            fam['ELSE'] = text(e.group(1))
             out.append((n, fam))
     return out
+
+
+def admission_problems(defs, lifts):
+    """Q04 review round 1 S3. defs: admission_definitions(raw=True). From one definition to the next every family's hold and, from 066 on,
+    the ELSE branch stay byte-equal, except that exactly the families lifts lists for a migration become the literal NULL there and stay
+    NULL; a family a replacement adds is never NULL; every listed lift happens."""
+    bad, lifted = [], set()
+    for (m0, a), (m1, b) in zip(defs, defs[1:]):
+        for fam, text in a.items():
+            if fam == 'ELSE':
+                if m0[11:14] >= '066' and b.get('ELSE') != text:
+                    bad.append('%s rewords the ELSE branch of %s' % (m1, m0))
+                continue
+            if fam not in b:
+                bad.append('%s drops the %s hold of %s' % (m1, fam, m0))
+            elif fam in lifts.get(m1, ()) or fam in lifted:
+                if b[fam] != 'NULL':
+                    bad.append('%s: %s must be admitted by exactly THEN NULL' % (m1, fam))
+                lifted.add(fam)
+            elif b[fam] != text:
+                bad.append('%s rewords the %s hold of %s' % (m1, fam, m0))
+        bad += ['%s adds %s admitted' % (m1, f) for f in b if f not in a and b[f] == 'NULL']
+    missing = set().union(set(), *lifts.values()) - lifted
+    return bad + ['lift of %s never happens' % f for f in sorted(missing)]
 
 # ---- review round 1 (APPROVE-WITH-FIXES) additions: re-derivation helpers (literals and comments blanked, newlines kept)
 C018_URL = 'https://docs.google.com/document/d/11ktKmBhq_7S9CXT1_IJceCxwYs-ikhaCaV2-iaO_xa8/view'
@@ -1120,26 +1157,14 @@ class B03ExitScopedProofs(unittest.TestCase):
     def test_23_admission_holds_kept_across_replacements(self):
         """A later definition of pol.typed_definition_admission keeps every earlier family's hold text byte-equal: a replacement may add a
         family, never drop or reword an existing hold (HW1 round-1 N2 added the C/299 precondition; 066 must keep it)."""
-        defs = admission_definitions()
+        defs = admission_definitions(raw=True)
         self.assertGreaterEqual(len(defs), 2)
         # Q04: the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11 section 3) makes HW2.formula_version_ref
         # (E3-33, TR-A) and HW1.formula_ref (E3-26, TR-A/B) BUILD-NOW once an owning writer exists; exactly these two holds are lifted,
         # each by the migration that adds its writer (080 HW4: C/299 pair and manifest r1; 081 HW5: METRIC_COVERAGE, C/192, C/75, C/74),
         # each to exactly THEN NULL, and stay lifted. Every other hold stays byte-equal.
         lifts = {'migrations/080_b03_hw4_tr_a_registration.sql': {'formula_version_ref'}, 'migrations/081_b03_hw5_tr_b_rpt.sql': {'formula_ref'}}
-        lifted = set()
-        for (m0, a), (m1, b) in zip(defs, defs[1:]):
-            for fam, text in a.items():
-                if fam == 'ELSE':
-                    continue
-                self.assertIn(fam, b, '%s drops the %s hold of %s' % (m1, fam, m0))
-                if fam in lifts.get(m1, ()) or fam in lifted:
-                    self.assertEqual(b[fam], '', '%s: %s must be admitted (THEN NULL)' % (m1, fam))
-                    self.assertRegex(head_file(m1), r"WHEN '%s' THEN NULL\n" % fam)
-                    lifted.add(fam)
-                else:
-                    self.assertEqual(b[fam], text, '%s rewords the %s hold of %s' % (m1, fam, m0))
-        self.assertEqual(lifted, set().union(*lifts.values()))
+        self.assertEqual(admission_problems(defs, lifts), [])
 
     def test_24_e2tr_record_carries_tr_items(self):
         rec = json.loads(head_file('governance/B03-PRE-B04-E2-TR.json'))
@@ -1772,15 +1797,14 @@ class B03SlicesReceiptGate(unittest.TestCase):
         exit_fk = man['b03_exit_restore']['fk_unvalidated_over_total']
         # Q04: the exit manifest stays the B03 exit census (through 066); the fixture follows the head's forward migrations, so it must equal the
         # B02 gate's restore pin (the whole head), have no unvalidated FK, and never fall below the exit census.
-        pin = re.search(r"'fk_unvalidated_over_total': '(\d+)/(\d+)'", head_file('tools/b02_gates.py'))
+        gates = head_file('tools/b02_gates.py')
+        pin = re.compile(r"'fk_unvalidated_over_total': '(\d+)/(\d+)'").search(gates, gates.index("register('tenant_suspension_postgres'"))
         self.assertIsNotNone(pin)
         self.assertEqual(got, '%s/%s' % pin.groups())
         g0, g1 = map(int, got.split('/'))
         e0, e1 = map(int, exit_fk.split('/'))
         self.assertEqual((g0, e0), (0, 0))
         self.assertGreaterEqual(g1, e1)
-        if not [n for n in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if int(n.split('/')[1][:3]) > FORWARD_FROM]:
-            self.assertEqual(got, exit_fk)
     def test_b03_restore_extra_field(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('note', 'ok'))
 
 
