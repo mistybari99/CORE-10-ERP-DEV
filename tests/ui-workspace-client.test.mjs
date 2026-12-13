@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {validateBundle,createLanguage,PROFILE_IDS} from '../web/language.js';
-import {SCREENS,buildInput,localInstant,attemptKey,refusalMessage,NOW,FIELD_TYPES,isDemoEnvironment} from '../web/workspace.js';
-import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
+import {SCREENS,buildInput,localInstant,attemptKey,refusalMessage,NOW,FIELD_TYPES,isDemoEnvironment,shownScreens} from '../web/workspace.js';
+import {CONSOLE_OPS,CONSOLE_SCREENS} from '../src/workspace-console-route.ts';
 
 const bundle=JSON.parse(readFileSync(new URL('../web/workspace-locales.json',import.meta.url),'utf8'));
 
@@ -340,4 +340,40 @@ test('MC04-UI002-03/05 native configuration keys, words and no command or privat
       assert.ok(!r.missing&&!r.fallback,p+' '+k);
     }
   }
+});
+
+// ---- M1b Owner preview rule: the browser shows only what the server's catalog lists; it decides nothing itself.
+test('PV-C01 the server screen index is exactly the screens, reads, lookups, commands and feeding reads of the browser registry',()=>{
+  for(const s of SCREENS){
+    const every=[...(s.actions??[]),...(s.list?.rowActions??[]),...(s.extraLists??[]).flatMap(x=>x.rowActions??[])];
+    const ops={};
+    for(const a of every)ops[a.op]=[...new Set([...(ops[a.op]??[]),...(a.fields??[]).map(f=>f.source?.read).filter(Boolean)])].sort();
+    const want={group:s.group,...(s.read?{read:s.read}:{}),...(s.link?{link:true}:{}),...(s.lookup?{lookup:s.lookup.op}:{}),...(s.authority?{authority:s.authority}:{}),ops};
+    const got=CONSOLE_SCREENS[s.id];
+    assert.ok(got,s.id);
+    assert.deepEqual({...got,ops:Object.fromEntries(Object.entries(got.ops).map(([k,v])=>[k,[...v].sort()]))},want,s.id);
+  }
+  assert.deepEqual(Object.keys(CONSOLE_SCREENS).sort(),SCREENS.map(s=>s.id).sort());
+});
+test('PV-C02 nothing is shown before the server catalog arrives; only the screens, commands, lookups and facts it lists are shown',()=>{
+  assert.deepEqual(shownScreens(null),[]);
+  assert.deepEqual(shownScreens({ops:{}}),[],'a catalog without a screen list shows nothing');
+  const catalog={visibility:'RELEASED_ONLY',ops:{status:{kind:'read',outcome:'SUPPORTED'},parties:{kind:'read',outcome:'SUPPORTED'},register_party:{kind:'command',outcome:'SUPPORTED'}},
+    screens:{overview:{group:'B02',ops:[],lookup:false,authority:[]},parties:{group:'B03',ops:['register_party'],lookup:false,authority:['RegisterParty']},
+      nonexistent:{group:'B04',ops:['x'],lookup:false,authority:[]}}};
+  const shown=shownScreens(catalog);
+  assert.deepEqual(shown.map(x=>x.screen.id),['overview','parties'],'registry order; an id the browser does not know is ignored');
+  const p=shown[1];
+  assert.deepEqual(p.actions.map(a=>a.op),['register_party'],'held branches of the screen are not shown');
+  assert.deepEqual(p.rowActions,[]);assert.deepEqual(p.authority,['RegisterParty']);assert.equal(p.lookup,false);
+  assert.equal(shown.some(x=>x.screen.group==='B04'),false);
+  // a screen listed with an op that is not one of its own commands does not gain that button
+  const forged=shownScreens({...catalog,screens:{parties:{group:'B03',ops:['register_party','grant_authority'],lookup:false,authority:[]}}});
+  assert.deepEqual(forged[0].actions.map(a=>a.op),['register_party']);
+  // local (ALL) catalogs list every screen with every op: the HELD ones are shown disabled, as before
+  const all={visibility:'ALL',ops:{},screens:Object.fromEntries(SCREENS.map(s=>[s.id,{group:s.group,ops:[...(s.actions??[]),...(s.list?.rowActions??[]),
+    ...(s.extraLists??[]).flatMap(x=>x.rowActions??[])].map(a=>a.op),lookup:!!s.lookup,authority:s.authority??[]}]))};
+  const everything=shownScreens(all);
+  assert.equal(everything.length,SCREENS.length);
+  for(const x of everything){assert.equal(x.actions.length,(x.screen.actions??[]).length,x.screen.id);assert.deepEqual(x.authority,x.screen.authority??[],x.screen.id);}
 });
