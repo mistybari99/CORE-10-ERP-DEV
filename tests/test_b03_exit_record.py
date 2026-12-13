@@ -446,14 +446,17 @@ def b03_name_problems(nodes, allowed_keys):
     """String text naming a B03 database or receipt key (b03_...) other than those of allowed_keys, each ending at a name boundary; a
     b03_ in an f-string or a bare 'b03_' piece is refused (Q04a review round 1 S4: the slot and successors never touch an exit database)."""
     found = set()
-    ok = re.compile(r'b03_(?:%s)(?![a-z0-9])' % '|'.join(map(re.escape, allowed_keys)), re.I) if allowed_keys else None
+    keys = '|'.join(map(re.escape, allowed_keys))
+    ok = re.compile(r'b03_(?:%s)(?![a-z0-9])' % keys, re.I) if allowed_keys else None
+    # Q04: the suite's own file, to run it again (e.g. on its restore database), exactly tests/b03-<key>-postgres.mjs
+    ok_file = re.compile(r'(?<=tests/)b03-(?:%s)-postgres\.mjs' % keys) if allowed_keys else None
     for x in nodes:
         for n in ast.walk(x):
             if isinstance(n, ast.JoinedStr) and any(isinstance(v, ast.Constant) and B03_NAME.search(str(v.value)) for v in n.values):
                 found.add('builds a b03_ name in an f-string')
             elif isinstance(n, ast.Constant) and isinstance(n.value, str):
                 for m in B03_NAME.finditer(n.value):
-                    if not (ok and ok.match(n.value, m.start())):
+                    if not (ok and (ok.match(n.value, m.start()) or ok_file.match(n.value, m.start()))):
                         found.add('names %r' % n.value)
     return found
 
@@ -606,12 +609,17 @@ DYNAMIC_LOAD = re.compile(r'\bimport\s*\(|\bimport\.meta\b|\brequire\b|\bcreateR
                           r'node:vm|[\'"]vm[\'"]|child_process|\bWorker\s*\(|\bexecArgv\b')
 
 
+# The one data read of the frozen migrations directory a suite may make (tests/b03-tr001-postgres.mjs reads the HW6 migration's text, Q04).
+MIGRATIONS_DIR_READ = re.compile(r"""new\s+URL\(\s*(['"])\.\./migrations/\1\s*,\s*import\.meta\.url\s*\)""")
+
+
 def closure_problems(rev, paths=()):
     """A changed or added B03 suite imports only frozen run inputs, another B03 suite or product sources under src/ (Q04a review round 1
     S2: a new test-side module would be an input no entry pins), and only by static import: dynamic import, require, import.meta, eval,
-    Function, vm, child_process and workers are refused in the suites the register changes or adds (Q04a review round 2 F4)."""
+    Function, vm, child_process and workers are refused in the suites the register changes or adds (Q04a review round 2 F4); the one
+    import.meta use allowed is reading the frozen migrations directory as data, new URL('../migrations/', import.meta.url) (Q04)."""
     bad = ['%s loads code other than by a static import (%s)' % (p, m.group(0)) for p in sorted(paths)
-           for m in [DYNAMIC_LOAD.search((rev_file(rev, p) or b'').decode('utf-8', 'replace'))] if m]
+           for m in [DYNAMIC_LOAD.search(MIGRATIONS_DIR_READ.sub('MIGRATIONS_DIR', (rev_file(rev, p) or b'').decode('utf-8', 'replace')))] if m]
     try:
         closure = b03_import_closure(rev)
     except AssertionError as e:

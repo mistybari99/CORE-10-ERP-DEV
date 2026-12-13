@@ -5,6 +5,8 @@
 // handler and native chain C/301 OpenEvidenceIntent -> C/299 evidence pair (K-1 HELD: synthetic fixture, as the 053 suite) -> POL independent
 // review -> C/278 RegisterRuleDefinition are built and pinned, and pol.typed_definition_admission (the single admission point) holds all five.
 // Foundation-style re-entry record: governance/B03-PRE-B04-E2-TR.json.
+// [069 HW5, MC04 final ruling TR-03] formula_ref is admitted as the labelled METRIC_COVERAGE correction (synthetic only); the assertions that
+// changed are marked [069]; the four other families stay HELD exactly as below.
 // PRODUCT STATE (065 as shipped):
 //   HW1-00  outside a live synthetic isolation context: the five families HELD at C/301 and at C/278 (55000), nothing written.
 //   HW1-01  source pins: pol.definition_family_source(family) returns the exact Master member, its sha256, the JSON pointer and the schema whose
@@ -31,6 +33,7 @@
 //   HW1-R11 no consumer, no effect: no grant, effect slot, barcode scheme binding or capability is created by the chain.
 // PRODUCT STATE again:
 //   HW1-12  registry: K-1 / K-5 rows unchanged (RegisterRuleDefinition SUPPORTED, handlers request/register_method_definition); C/299 still K-1
+//           (HW4: the RULE_DEFINITION pair is the synthetic-only r1 schema behind the successor key RegisterRuleDefinitionEvidence)
 //           HELD with its 058 text; every api function that calls resource admission is a K-5 handler.
 //   HW1-13  the shipped admission function restored: every family HELD again at every write point; the admission function is immutable,
 //           definer-only and returns a due trigger for every family.
@@ -161,7 +164,7 @@ await test('HW1-00',async(o,ok)=>{
     const q=await nw(()=>treq('req',A,{family:f,dkey:'x',version:'x/1',artifact:uuid(),hash:sha('x'),intent:uuid(),key:key('nmq')}));
     o[f+'_request']=q.out;ok(HELD_KEY(q.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&q.out.includes('TYPED_FAMILY_CONSUMER_NOT_PROVEN'),`${f}: C/278 held`);ok(empty(q.changed),`${f}: request wrote nothing`);}
   const fr=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:'nm-formula',target_key:'formula_ref',version_key:'x/1',target_digest:sha('f'),expires_at:future()},key('nm')));
-  o.formula_ref=fr.out;ok(HELD_KEY(fr.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&fr.out.includes('FORMULA_REF_SCHEMA_ABSENT'),'formula_ref held: no Master schema');ok(empty(fr.changed),'formula_ref: nothing written');
+  o.formula_ref=fr.out;ok(HELD_KEY(fr.out,'SYNTHETIC_CONTEXT_REQUIRED'),'[069] formula_ref admitted (MC04 correction) but synthetic-only: held outside the isolation context');ok(empty(fr.changed),'formula_ref: nothing written');
 });
 
 const mode=await H.normalMode();H.OUT.setup_mode={status:mode.optional==='ADMIT'?'PASS':'FAIL',observed:mode};
@@ -187,8 +190,9 @@ await test('HW1-01',async(o,ok)=>{
     ok(o[f+'_family'].v===true&&o[f+'_family'].x===false,`${f}: exactly its schema version is a valid definition family`);
   }
   const fr=await admin`SELECT pol.definition_family_source('formula_ref') AS s`.then(x=>x[0].s,e=>`${e.code}:${e.message}`);o.formula_ref=fr;
-  ok(fr&&fr.status==='HELD'&&fr.reason==='FORMULA_REF_SCHEMA_ABSENT'&&fr.member==='cp0025/master/configuration/02_CONFIGURATION_FAMILY_VERSION_CONTRACTS.json'&&fr.pointer==='/records/37',
-    'formula_ref: HELD, the Master report.metric record has parameter_schema null');
+  ok(fr&&fr.status==='MC04_CORRECTION'&&fr.correction==='MC04-METRIC-COVERAGE-SYN-20261211-r1'&&fr.label.includes('not a CP0025 source schema')
+    &&fr.member==='cp0025/master/configuration/02_CONFIGURATION_FAMILY_VERSION_CONTRACTS.json'&&fr.pointer==='/records/37',
+    '[069] formula_ref: the labelled MC04 correction (the Master report.metric record keeps parameter_schema null)');
   o.unknown=await admin`SELECT pol.definition_family_source('rate_rule_id') AS s`.then(x=>x[0].s,e=>`${e.code}:${e.message}`);ok(o.unknown===null,'an unlisted family has no source');
   o.immutable=(await admin`SELECT provolatile v FROM pg_proc WHERE oid='pol.definition_family_source(text)'::regprocedure`)[0].v;ok(o.immutable==='i','pins are immutable code, not data');
 });
@@ -237,25 +241,33 @@ await test('HW1-02',async(o,ok)=>{
     for(const [n,[doc,want]] of Object.entries(cases)){o[f][n]=await violation(f,doc);ok(o[f][n]===want,`${f}.${n}: ${want} (got ${o[f][n]})`);}
   }
   o.unknown_family=await violation('rate_rule_id',{});ok(o.unknown_family==='family_not_admitted','an unlisted family is never validated');
-  o.formula=await violation('formula_ref',{});ok(o.formula==='family_not_admitted','formula_ref is never validated');
+  o.formula=await violation('formula_ref',{});ok(o.formula!=='family_not_admitted'&&o.formula?.startsWith('required:'),'[069] formula_ref is validated by the METRIC_COVERAGE validator (b03-hw5 HW5-01 pins it)');
 });
 
 const DUE={TRADE_SCAN_SCHEME:'C81/C84/C169',TRADE_MEASUREMENT_METHOD:'C81/C84/C169',UNIT_AND_ALIASES:'C032',UNIT_ROLE_AND_PACKAGE:'C032'};
 // every write point of every family under the live marker: C/301, request, register; nothing written
 async function productHolds(o,ok,tag){
   o.marker=(await admin`SELECT sas.live_synthetic_marker() IS NOT NULL AS m`)[0].m;ok(o.marker===true,`${tag}: the live synthetic marker exists`);
-  for(const f of [...FAMILIES,'formula_ref']){
+  for(const f of FAMILIES){
     const r=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:tag+'-'+f,target_key:f,version_key:'x/1',target_digest:sha(tag+f),expires_at:future()},key(tag)));
     const q=await nw(()=>treq('req',A,{family:f,dkey:'x',version:'x/1',schema:SCHEMA[f]??'x.v1',artifact:uuid(),hash:sha('x'),intent:uuid(),key:key(tag+'q')}));
     const g=await nw(()=>treg('req',A,{family:f,approval:uuid(),from:future(),key:key(tag+'g')}));
     o[f]={open:r.out,request:q.out,register:g.out};
-    const want=f==='formula_ref'?'FORMULA_REF_SCHEMA_ABSENT':'TYPED_FAMILY_CONSUMER_NOT_PROVEN';
+    const want='TYPED_FAMILY_CONSUMER_NOT_PROVEN';
     for(const [n,x] of [['C/301',r],['request',q],['register',g]]){
       ok(HELD_KEY(x.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&x.out.includes(want)&&x.out.includes('s5.2'),`${tag} ${f}: ${n} held (${want})`);
       ok(empty(x.changed),`${tag} ${f}: ${n} wrote nothing`);}
     if(DUE[f])ok(r.out.includes(DUE[f]),`${tag} ${f}: names its due consumer ${DUE[f]}`);
   }
-  ok(o.formula_ref.open.includes('formula_version_ref'),'formula_ref is not the tracking formula_version_ref (combined ruling s5.3)');
+  // [069] formula_ref is admitted (MC04 final ruling TR-03): C/301 opens; a document outside its schema and an unknown approval are refused, nothing written
+  {const f='formula_ref';
+   const r=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:tag+'-'+f,target_key:f,version_key:'x/1',target_digest:sha(tag+f),expires_at:future()},key(tag)));
+   const q=await nw(()=>treq('req',A,{family:f,dkey:'x',version:'x/1',schema:'x.v1',artifact:uuid(),hash:sha('x'),intent:uuid(),key:key(tag+'q')}));
+   const g=await nw(()=>treg('req',A,{family:f,approval:uuid(),from:future(),key:key(tag+'g')}));
+   o[f]={open:r.out,request:q.out,register:g.out};
+   ok(r.out==='OK'&&r.changed['ops.evidence_intent']===1,`${tag} ${f}: [069] C/301 opens (RECORDED, no effect)`);
+   ok(q.out==='23514:typed_definition_schema_not_selected'&&empty(q.changed),`${tag} ${f}: [069] a request outside its schema refused, nothing written`);
+   ok(g.out.startsWith('23514:')&&empty(g.changed),`${tag} ${f}: [069] register without its reviewed request refused, nothing written`);}
   const u=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:tag+'-acct',target_key:'account_definition_ref',version_key:'x/1',target_digest:sha('a'),expires_at:future()},key(tag)));
   o.unlisted=u.out;ok(HELD_KEY(u.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&u.out.includes('known here')&&empty(u.changed),`${tag}: an unlisted family is unknown`);
   o.registered=(await admin`SELECT count(*)::int n FROM pol.registered_definition WHERE family_key=ANY(${[...FAMILIES,'formula_ref']})`)[0].n;
@@ -442,7 +454,7 @@ await test('HW1-R10',async(o,ok)=>{
   ok(o.owner_request.startsWith('23514:a typed definition RegisterRuleDefinition request requires exactly its typed payload'),'typed request without its payload refused');
   o.formula_request=await refusal(()=>admin.begin(async tx=>{await tx`INSERT INTO pol.action_request (id,tenant_id,version,created_at,updated_at,scope_id,action_key,payload_hash,payload,requested_by,occurrence_id,state)
     VALUES (${uuid()},${A.T},1,now(),now(),${A.R},'RegisterRuleDefinition',${sha('x')},${tx.json({family_key:'formula_ref',definition_hash:sha('x')})},${P.req},NULL,'SUBMITTED')`;throw new Error('rollback');}));
-  ok(o.formula_request.startsWith('23514:RegisterRuleDefinition request requires the APPROVAL family'),'formula_ref request falls to the unchanged APPROVAL rule');
+  ok(HELD_KEY(o.formula_request,'RULE_DEFINITION_FAMILY_NOT_ADMITTED'),'[069] formula_ref is a typed family: the rehearsal admission keeps it HELD at the request guard');
 });
 
 await test('HW1-R11',async(o,ok)=>{
@@ -462,7 +474,11 @@ await test('HW1-12',async(o,ok)=>{
   ok(o.k5&&JSON.stringify([...o.k5.handlers].sort())===JSON.stringify(['register_method_definition','request_method_definition']),'K-5 handlers unchanged (the overloads share them)');
   o.c299=(await admin`SELECT state FROM iam.grantable_action WHERE action_key='RegisterEvidenceArtifact'`)[0]?.state;ok(o.c299==='HELD','C/299 stays K-1 HELD');
   o.c299_refusal=await refusal(()=>as('req',tx=>tx`SELECT * FROM api.register_evidence_artifact(${S('req')},${A.T}::uuid,${tx.json({scope_id:A.R,kind:'RULE_DEFINITION_DOCUMENT',subject_kind:'RULE_DEFINITION_INTENT',subject_id:uuid(),expected_content_hash:sha('c')})}::jsonb,${key('c299')})`));
-  ok(HELD_KEY(o.c299_refusal,'EVIDENCE_PAIR_NOT_ADMITTED')&&o.c299_refusal.includes('0.24r original pair'),'C/299 refusal unchanged');
+  // HW4 (068, MC04 E-3): the RULE_DEFINITION pair has a separately versioned synthetic-only schema; an incomplete request is invalid. The
+  // original pair stays K-1 HELD; the capability pairs keep the 058 hold.
+  ok(o.c299_refusal==='23514:evidence_artifact_request_invalid','C/299 RULE_DEFINITION pair: an incomplete request is invalid (HW4 synthetic-only pair)');
+  o.c299_capability=await refusal(()=>as('req',tx=>tx`SELECT * FROM api.register_evidence_artifact(${S('req')},${A.T}::uuid,${tx.json({scope_id:A.R,kind:'CAPABILITY_SCHEMA',subject_kind:'CAPABILITY_BLUEPRINT',subject_id:uuid(),expected_content_hash:sha('c')})}::jsonb,${key('c299c')})`));
+  ok(HELD_KEY(o.c299_capability,'EVIDENCE_PAIR_NOT_ADMITTED')&&o.c299_capability.includes('0.24r original pair'),'C/299 capability pair refusal unchanged');
   // the canonical K-5 census (tests/b02-configuration-engine-postgres.mjs): every api function that calls resource admission is a handler
   const rows=await admin`SELECT handlers FROM sas.action_work_class`;
   o.unregistered=(await admin`SELECT DISTINCT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -483,7 +499,7 @@ await test('HW1-13',async(o,ok)=>{
     FROM pg_proc WHERE oid='pol.typed_definition_admission(text)'::regprocedure`)[0];
   ok(o.fn.v==='i'&&o.fn.app===false&&o.fn.def===true,'immutable, executable only by the definer');
   o.due=(await admin`SELECT f, pol.typed_definition_admission(f) AS why FROM unnest(${[...FAMILIES,'formula_ref']}::text[]) f`).map(r=>[r.f,r.why]);
-  ok(o.due.every(([f,w])=>typeof w==='string'&&w.includes('re-entry')),'every family carries its re-entry');
+  ok(o.due.every(([f,w])=>f==='formula_ref'?w===null:typeof w==='string'&&w.includes('re-entry')),'every held family carries its re-entry; [069] formula_ref admitted');
 });
 }catch(e){H.OUT.fatal={status:'FAIL',observed:{error:`${e.code}:${e.message}`,stack:String(e.stack).split('\n').slice(0,4)}};}
 await finish('b03_hw1_postgres');

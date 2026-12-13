@@ -24,6 +24,10 @@
 //         PublishReport; every K-1 / K-5 row with handler_migration 059 pinned exactly (no stray row).
 //   NOT RUN (re-entry Q-2: a formula_ref definition must exist first): contiguous events -> CURRENT; gap -> LAGGING with lag; same snapshot
 //         same drilldown; grant revoked between pages on real rows; stale cursor recovery on real rows.
+//   [069 HW5, MC04 final ruling TR-03] the producers exist now (synthetic only): R-01 the cursor updates in place (monotonic guard);
+//         R-02 owner inserts 55000 <TABLE>_NATIVE_ONLY and the _unadmitted CHECKs are retired; R-04 formula_ref is a native typed family
+//         (42501 outside C/278); R-07 the private job is a status job (UNKNOWN NO_SNAPSHOT); R-08 K-1 adds the three 069 producers,
+//         K-5 RefreshProjection MANDATORY. The NOT RUN rows below are proven on real synthetic rows by b03-hw5 (HW5-05, HW5-06).
 // Usage: node tests/b03-s1r-postgres.mjs local <unix-socket-dir> <database>
 import {createHash} from 'node:crypto';
 import {harness,uuid,one,refusal,UNBOUND,AUTH} from './lib-b03.mjs';
@@ -68,6 +72,10 @@ await test('R-01',async(o,ok)=>{
       has_table_privilege('c10_app_writer',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') OR has_table_privilege('c10_app_reader',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
         OR has_table_privilege('public',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS client
       FROM pg_class c WHERE c.oid=to_regclass(${t})`;
+    if(t==='rpt.projection_cursor'){  // [069 HW5] the cursor advances in place through the native C/74 writer only: DELETE/TRUNCATE refused, UPDATE guarded (monotonic)
+      const [c]=await admin`SELECT EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=${t}::regclass AND NOT g.tgisinternal AND (g.tgtype&40)=40) AS no_delete,
+        EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=${t}::regclass AND g.tgname='guard_projection_cursor_update' AND (g.tgtype&16)=16) AS update_guard`;
+      o[t]={...x,...c};ok(x&&x.rls&&c.no_delete&&c.update_guard&&x.guard&&!x.client,`${t}: RLS, no delete, guarded monotonic update, guard, no client privilege`);continue;}
     o[t]=x;ok(x&&x.rls&&x.append_only&&x.guard&&!x.client,`${t}: RLS, append-only, guard, no client privilege`);
   }
   const fks=await admin`SELECT conrelid::regclass::text t,pg_get_constraintdef(oid) d FROM pg_constraint WHERE contype='f' AND connamespace='rpt'::regnamespace ORDER BY 1,2`;
@@ -86,18 +94,18 @@ await test('R-02',async(o,ok)=>{
   const at=new Date();
   const ins={
     'rpt.metric_definition':[tx=>tx`INSERT INTO rpt.metric_definition (id,tenant_id,version,created_at,updated_at,metric_key,revision,formula_ref,units,basis,coverage_rule,state)
-      VALUES (${uuid()},${A.T},1,${at},${at},'sales.total',1,${uuid()},'BDT','NET',${admin.json({family:'METRIC_COVERAGE'})},'ACTIVE')`,'METRIC_DEFINITION_FAMILY_NOT_ADMITTED'],
+      VALUES (${uuid()},${A.T},1,${at},${at},'sales.total',1,${uuid()},'BDT','NET',${admin.json({family:'METRIC_COVERAGE'})},'ACTIVE')`,'METRIC_DEFINITION_NATIVE_ONLY'],
     'rpt.report_definition':[tx=>tx`INSERT INTO rpt.report_definition (id,tenant_id,version,created_at,updated_at,scope_id,report_key,revision,metric_version_ref,definition,state)
-      VALUES (${uuid()},${A.T},1,${at},${at},${A.R},'r1',1,${uuid()},${admin.json({})},'ACTIVE')`,'METRIC_DEFINITION_FAMILY_NOT_ADMITTED'],
+      VALUES (${uuid()},${A.T},1,${at},${at},${A.R},'r1',1,${uuid()},${admin.json({})},'ACTIVE')`,'REPORT_DEFINITION_NATIVE_ONLY'],
     'rpt.source_snapshot':[tx=>tx`INSERT INTO rpt.source_snapshot (id,tenant_id,scope_id,projection_key,metric_version_id,source_cutoff,filter_digest,source_manifest_ref,snapshot_hash,coverage_state)
-      VALUES (${uuid()},${A.T},${A.R},'p1',${uuid()},${at},${sha('f')},${uuid()},${sha('s')},'UNKNOWN')`,'EVIDENCE_PAIR_NOT_ADMITTED'],
+      VALUES (${uuid()},${A.T},${A.R},'p1',${uuid()},${at},${sha('f')},${uuid()},${sha('s')},'UNKNOWN')`,'SOURCE_SNAPSHOT_NATIVE_ONLY'],
     'rpt.projection_cursor':[tx=>tx`INSERT INTO rpt.projection_cursor (id,tenant_id,version,created_at,updated_at,scope_id,projection_key,last_event_id,last_sequence,updated_through,state)
-      VALUES (${uuid()},${A.T},1,${at},${at},${A.R},'p1',NULL,0,NULL,'UNKNOWN')`,'PROJECTION_DEFINITION_ABSENT']};
+      VALUES (${uuid()},${A.T},1,${at},${at},${A.R},'p1',NULL,0,NULL,'UNKNOWN')`,'PROJECTION_CURSOR_NATIVE_ONLY']};
   for(const [t,[f,k]] of Object.entries(ins)){const r=await nw(()=>admin.begin(f));o[t]=r.out;
     ok(HELD_KEY(r.out,k),`${t}: 55000 ${k}`);ok(empty(r.changed),`${t}: nothing written`);}
-  for(const [t,f] of Object.entries(VALID)){
-    const x=await refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await f(tx,A,at);throw new Error('rollback');}));
-    o['physical '+t]=x;const c=t.split('.')[1]+'_unadmitted';ok(x.startsWith('23514:')&&x.includes(`"${c}"`),`${t}: with triggers bypassed, CHECK ${c} refuses`);}
+  // [069 HW5] the E-2 physical holds (CHECK <table>_unadmitted) are retired: the native writers exist (MC04 final ruling TR-03, synthetic only)
+  const uc=await admin`SELECT conname FROM pg_constraint WHERE connamespace='rpt'::regnamespace AND conname LIKE '%\_unadmitted' ORDER BY 1`;
+  o.unadmitted_checks=uc.map(r=>r.conname);ok(uc.length===0,'[069] no _unadmitted CHECK remains; the guard admits only the native writer');
   const [z]=await admin`SELECT (SELECT count(*) FROM rpt.metric_definition)+(SELECT count(*) FROM rpt.report_definition)
     +(SELECT count(*) FROM rpt.source_snapshot)+(SELECT count(*) FROM rpt.projection_cursor) AS n`;
   o.rows=Number(z.n);ok(o.rows===0,'zero definitions');
@@ -129,7 +137,7 @@ await test('R-04',async(o,ok)=>{
   const at=new Date();
   const r=await nw(()=>admin`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from)
     VALUES (${uuid()},${A.T},'formula_ref','f1',${A.R},'formula.v1',${uuid()},${sha('d')},${uuid()},${at})`);
-  o.insert=r.out;ok(r.out==='55000:qualified native definition writer unavailable for this family','a formula_ref definition is refused 55000 (actual insert as owner)');
+  o.insert=r.out;ok(r.out==='42501:typed_definition_requires_the_native_writer','[069] a formula_ref definition outside the native C/278 writer is refused (actual insert as owner)');
   ok(empty(r.changed),'nothing written');
 });
 
@@ -186,12 +194,13 @@ await test('R-07',async(o,ok)=>{
     OR has_function_privilege('public','rpt.refresh_projection(uuid,jsonb)','EXECUTE') OR has_schema_privilege('c10_app_writer','rpt','USAGE')
     OR has_schema_privilege('c10_app_reader','rpt','USAGE') e`)[0].e;ok(o.reader_execute===false,'no reader, PUBLIC or client schema access');
   // as c10_definer with no tenant context, a report definition (forced in, hold constraint dropped, all rolled back) must still be seen
-  o.definer_hold=await refusal(()=>admin.begin(async tx=>{await tx`ALTER TABLE rpt.report_definition DROP CONSTRAINT report_definition_unadmitted`;
+  o.definer_hold=await refusal(()=>admin.begin(async tx=>{
     await tx`SET LOCAL session_replication_role=replica`;await VALID['rpt.report_definition'](tx,A,new Date());await tx`SET LOCAL session_replication_role=origin`;
     await tx`SELECT set_config('c10.aud_tenant','',true)`;await tx`SET LOCAL ROLE c10_definer`;
     const [x]=await tx`SELECT rpt.refresh_projection(${A.T}::uuid,${tx.json({scope_id:A.R,projection_key:'sales.daily'})}::jsonb) AS r`;
     throw new Error('rollback: '+JSON.stringify(x.r));}));  // always rolled back, also when the job wrongly returns
-  ok(HELD_KEY(o.definer_hold,'PROJECTION_REFRESH_NOT_BUILT'),'as c10_definer the job sees the definition and is HELD');
+  ok(o.definer_hold.includes('rollback: ')&&o.definer_hold.includes('"reason_key":"NO_SNAPSHOT"')&&o.definer_hold.includes('"state":"UNKNOWN"'),
+    '[069] as c10_definer the status job sees the definition: UNKNOWN NO_SNAPSHOT (writes nothing; the snapshot comes only from C/74)');
   const r=await nw(()=>job({scope_id:A.R,projection_key:'sales.daily'}).then(x=>{o.result=x;return 'OK';}));
   ok(o.result?.state==='UNKNOWN'&&o.result?.reason_key==='NO_METRIC_DEFINITION','UNKNOWN, no definition');ok(empty(r.changed),'no cursor, nothing written');
   o.other_tenant_scope=await refusal(()=>job({scope_id:B.R,projection_key:'sales.daily'}));ok(o.other_tenant_scope.startsWith('23503:'),'scope of another tenant refused');
@@ -201,8 +210,10 @@ await test('R-08',async(o,ok)=>{
   o.k1=await admin`SELECT action_key,state,handler,handler_migration FROM iam.grantable_action WHERE action_key IN
     ('ReadScopedProjection','RefreshProjection','PublishMetricDefinition','PublishReport')`;
   o.k5=await admin`SELECT action_key,work_class FROM sas.action_work_class WHERE action_key IN ('ReadScopedProjection','RefreshProjection')`;
-  ok(o.k1.length===1&&o.k1[0].action_key==='ReadScopedProjection'&&o.k1[0].state==='SUPPORTED'&&o.k1[0].handler_migration==='059','K-1 ReadScopedProjection only');
-  ok(o.k5.length===1&&o.k5[0].work_class==='MANDATORY','K-5 ReadScopedProjection MANDATORY');
+  const k1=Object.fromEntries(o.k1.map(r=>[r.action_key,r.state+':'+r.handler_migration])),k5=Object.fromEntries(o.k5.map(r=>[r.action_key,r.work_class]));
+  ok(o.k1.length===4&&k1.ReadScopedProjection==='SUPPORTED:059'&&['RefreshProjection','PublishMetricDefinition','PublishReport'].every(a=>k1[a]==='SUPPORTED:069'),
+    '[069] K-1 ReadScopedProjection (059); the three native producers (069)');
+  ok(o.k5.length===2&&k5.ReadScopedProjection==='MANDATORY'&&k5.RefreshProjection==='MANDATORY','K-5 ReadScopedProjection MANDATORY; [069] RefreshProjection MANDATORY');
   o.k1_059=(await admin`SELECT action_key||':'||state AS r FROM iam.grantable_action WHERE handler_migration='059' ORDER BY 1`).map(r=>r.r);
   o.k5_059=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration='059' ORDER BY 1`).map(r=>r.r);
   ok(JSON.stringify(o.k1_059)==='["ReadScopedProjection:SUPPORTED"]','K-1 rows from 059: exactly this one');

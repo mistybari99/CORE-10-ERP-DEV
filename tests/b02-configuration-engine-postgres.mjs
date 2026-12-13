@@ -60,6 +60,10 @@ const HOLD={
   UNITS:{key:'ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED',phrases:['B03 S3a','T248 mdm.unit']},
   SUBJECT:{key:'ATTRIBUTE_SUBJECT_REGISTRY_NOT_FOUND',phrases:['B03 S3b']},
   TRACKING:{key:'PREVIEW_CHAIN_HELD',phrases:['EnableTracking commit','before B04 admission','TR-01..TR-08']},
+  // B03 held work HW6 (070 PROVISIONAL, MC04 final ruling TR-04 / TR-06): C/8 and C/300 are admitted, synthetic only; outside a live synthetic
+  // isolation context (this suite) each refuses with its synthetic-only hold, before any authority read
+  TRACKING_SYNTHETIC:{key:'TRACKING_SYNTHETIC_ONLY',phrases:['EnableTracking','REAL-ONLY R5 / R6']},
+  PREVIEW_SYNTHETIC:{key:'SYNTHETIC_CONTEXT_REQUIRED',phrases:['CreateImpactPreview','TR-04','OA-R5']},
   ITEM:{key:'TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED',phrases:['T/241 mdm.item']},
   ITEM_CLASS:{key:'TRACKING_SELECTOR_ITEM_CLASS_PARENT_NOT_ADMITTED',phrases:['CATEGORY/KNOWLEDGE']},
   PREVIEW:{key:'PREVIEW_CHAIN_HELD',phrases:['CreateImpactPreview','formula_version_ref']},
@@ -221,7 +225,10 @@ await test('R03',async(o,ok)=>{
         WHERE to_regclass(t) IS NOT NULL AND has_table_privilege('c10_definer',t,k)) AS definer_table_writes,
       (SELECT count(*)::int FROM unnest(${NINE}::text[]) t WHERE to_regclass(t) IS NOT NULL AND has_table_privilege('c10_definer',t,'SELECT')) AS definer_select`;
   Object.assign(o,r);
-  ok(r.definer_table_writes==='pol.attribute_schema:INSERT','definer writes on the nine are exactly pol.attribute_schema:INSERT');ok(r.definer_select===9,'definer SELECT on the nine');
+  // B03 held work HW3 (067 PROVISIONAL, K-3 HW3): the C/8 commit path's native writer of pol.tracking_version (behind pol.tracking_chain_admission, HELD as shipped)
+  // B03 held work HW6 (070 PROVISIONAL, TR-04): the native C/78 / C/300 producers of the four sim tables
+  ok(r.definer_table_writes==='pol.attribute_schema:INSERT,pol.tracking_version:INSERT,sim.assumption_set:INSERT,sim.impact_preview:INSERT,sim.scenario:INSERT,sim.simulation_run:INSERT',
+    'definer writes on the nine are exactly INSERT on pol.attribute_schema, pol.tracking_version (HW3) and the four sim tables (HW6)');ok(r.definer_select===9,'definer SELECT on the nine');
 });
 // ================================================================= registry ==============================================================
 await test('K01',async(o,ok)=>{
@@ -229,8 +236,11 @@ await test('K01',async(o,ok)=>{
     WHERE handler_migration='055' ORDER BY action_key`).map(r=>r.r);
   ok(JSON.stringify(o.rows)===JSON.stringify(['DefineAttribute:NONMONETARY:define_attribute:055:SUPPORTED:false','EnableTracking:NONMONETARY:enable_tracking:055:SUPPORTED:false',
     'ResolveEffectiveConfiguration:NONMONETARY:resolve_effective_configuration:055:SUPPORTED:false']),'three K-1 rows');
-  o.absent=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE action_key IN ('CreateImpactPreview','PublishConfigurationAssignment','ResetConfigurationAssignment','ResolveEffectiveConfiguration.historical')`)[0].n;
+  o.absent=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE action_key IN ('PublishConfigurationAssignment','ResetConfigurationAssignment','ResolveEffectiveConfiguration.historical')`)[0].n;
   ok(o.absent===0,'no row for the stubs or a historical-view key');
+  // B03 held work HW6 (070 PROVISIONAL, TR-04): CreateImpactPreview has its native producer and its own K-1 row
+  o.preview=(await admin`SELECT action_key||':'||subject_kind||':'||handler||':'||handler_migration||':'||state AS r FROM iam.grantable_action WHERE action_key='CreateImpactPreview'`).map(r=>r.r);
+  ok(JSON.stringify(o.preview)==='["CreateImpactPreview:NONMONETARY:create_impact_preview:070:SUPPORTED"]','CreateImpactPreview K-1 row (070)');
   o.check={};for(const a of ['DefineAttribute','ResolveEffectiveConfiguration','EnableTracking'])o.check[a]=await refusal(async()=>(await admin`SELECT iam.grantable_action_check(${A.T}::uuid,${a}) c`)[0].c);
   ok(Object.values(o.check).every(v=>v==='NONMONETARY'),'grantable_action_check NONMONETARY');
   o.total=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler_migration<'058'`)[0].n;ok(o.total===39,'total 39');
@@ -257,14 +267,31 @@ await test('H09',async(o,ok)=>{
   o.resolve_order=[pos(r,'api._prove_scoped('),pos(r,"sas.resource_admission('ResolveEffectiveConfiguration')")];
   ok(o.resolve_order[0]>0&&o.resolve_order[0]<o.resolve_order[1],'resolve: authority < admission');
   o.no_admission={};
-  for(const f of ['enable_tracking','create_impact_preview','publish_configuration_assignment','reset_configuration_assignment']){
+  // B03 held work HW6 (070 PROVISIONAL): create_impact_preview is no longer a stub (TR-04); the two remaining stubs
+  for(const f of ['publish_configuration_assignment','reset_configuration_assignment']){
     const s=await src(f);o.no_admission[f]=s.length>0&&!/resource_admission"?\s*\(/i.test(s);}
-  ok(Object.values(o.no_admission).every(Boolean),'EnableTracking and the stubs contain no admission call');
+  ok(Object.values(o.no_admission).every(Boolean),'the stubs contain no admission call');
+  const c=await src('create_impact_preview');o.preview_order=[pos(c,'sas.live_synthetic_marker()'),pos(c,'api._mint_scoped('),pos(c,"sas.resource_admission('CreateImpactPreview')"),pos(c,"'sim.impact_preview.key:'")];
+  ok(o.preview_order[0]>0&&o.preview_order.every((x,i,a)=>i===0||a[i-1]<x),'create_impact_preview: synthetic context < authority < admission < key lock');
+  // B03 held work HW3 (067 PROVISIONAL): EnableTracking's commit path is behind the chain admission point (HELD as shipped), then authority < admission < key lock
+  const e=await src('enable_tracking');o.enable_order=[pos(e,"pol.tracking_chain_admission('EnableTracking')"),pos(e,'api._mint_scoped('),pos(e,"sas.resource_admission('EnableTracking')"),pos(e,"'pol.tracking_version.key:'")];
+  ok(o.enable_order[0]>0&&o.enable_order[0]<o.enable_order[1]&&o.enable_order[1]<o.enable_order[2]&&o.enable_order[2]<o.enable_order[3],'enable_tracking: chain admission < authority < admission < key lock');
   // K-3 (proxy here; the runtime backstop is tests/postgres.py function_ownership): no function outside the 055 set refers to a G table or function
   o.k3_foreign_refs=(await admin`SELECT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
      WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~ '(pol\\.attribute_schema|pol\\.tracking_version|pol\\.configuration_assignment_event|\\msim\\.|ops\\.configuration_source_member|ops\\.configuration_consumption_receipt|api\\.define_attribute|api\\.resolve_effective_configuration|api\\.enable_tracking|api\\.create_impact_preview|api\\.publish_configuration_assignment|api\\.reset_configuration_assignment)'
        AND NOT ((n.nspname='api' AND p.proname IN ('define_attribute','resolve_effective_configuration','enable_tracking','create_impact_preview','publish_configuration_assignment','reset_configuration_assignment','_resolve_attribute_schema','_resolve_tracking_dimension'))
                 OR (n.nspname='pol' AND p.proname IN ('valid_attribute_definition','guard_configuration_insert'))
+                -- TR-001 (071). Only the exact private T317 reader, with its body pinned.
+                OR (p.oid=to_regprocedure('pol.read_tracking_requirement(uuid,uuid,text,timestamptz)')
+                    AND NOT p.prosecdef AND p.provolatile='v' AND p.proconfig=ARRAY['search_path=pg_catalog']
+                    AND has_function_privilege('c10_definer',p.oid,'EXECUTE')
+                    AND NOT has_function_privilege('public',p.oid,'EXECUTE')
+                    AND NOT has_function_privilege('c10_app_reader',p.oid,'EXECUTE')
+                    AND NOT has_function_privilege('c10_app_writer',p.oid,'EXECUTE')
+                    AND md5(p.prosrc)='4113932459d1f96fea8a4a763725b25a')
+                -- B03 held work HW6 (070 PROVISIONAL, MC04 final ruling TR-04): C/78 RunScenario, the native producer of sim.scenario /
+                -- sim.assumption_set / sim.simulation_run; exactly this signature, definer, owned by c10_definer (b03-hw6 HW6-06)
+                OR (p.oid=to_regprocedure('api.run_scenario(text,uuid,jsonb,text)') AND p.prosecdef AND pg_get_userbyid(p.proowner)='c10_definer')
                 -- B03 held work HW2 (066, TR-01, MC04 tracking ruling 2026-12-08 s7.2): the EnableTracking source pins name the G table
                 -- pol.tracking_version as source data (G03_39 /exact_projection/binding) and as the T/317 source label; immutable, invoker, definer-only,
                 -- no write (b03-hw2 HW2-05). Exactly this signature and this body (md5 of prosrc pinned; review round 1 S1): an overload or a
@@ -325,7 +352,7 @@ await test('A01',async(o,ok)=>{
     const name=who+'.'+base,ik=key('a01');const r=await nw(()=>enableTracking(who,A,req,ik));
     const again=await nw(()=>enableTracking(who,A,{...req,mode:'OPTIONAL'},ik));
     o.cases[name]={out:r.out,changed:r.changed,receipts:await receipts(A,'EnableTracking',ik),reuse:again.out,reuse_changed:again.changed};
-    ok(isHold(r.out,HOLD.TRACKING),name+': PREVIEW_CHAIN_HELD with the Owner re-entry');ok(empty(r.changed),name+': NW census');
+    ok(isHold(r.out,HOLD.TRACKING_SYNTHETIC),name+': [HW6] admitted, synthetic only: TRACKING_SYNTHETIC_ONLY outside the isolation context');ok(empty(r.changed),name+': NW census');
     ok(o.cases[name].receipts===0&&again.out===r.out&&empty(again.changed),name+': key reuse');
   }
   ok(['v04_business','v05_business','v04_site','v05_site'].every(n=>o.cases['nob.'+n].out===o.cases['trk.'+n].out),'ungranted text identical to granted text');
@@ -371,11 +398,14 @@ const pubReq=(o={})=>({setting_key:'sales.price',definition_version:'synthetic.v
   source_member_id:uuid(),...o});
 const resetReq=(o={})=>({assignment_ref:uuid(),effective_at:new Date(Date.now()+HOUR).toISOString(),reason:'synthetic',expected_version:1,review_ref:uuid(),preview_ref:uuid(),...o});
 await test('E01',async(o,ok)=>{
-  const ik=key('e01');const r=await nw(()=>createPreview('adm',A,{target_action_key:'EnableTracking',scope_ref:H.B1s},ik));
-  const again=await refusal(()=>createPreview('adm',A,{target_action_key:'DefineAttribute'},ik));
+  // B03 held work HW6 (070 PROVISIONAL, TR-04): the C/300 request shape (run, target payload); outside the synthetic context HELD
+  const ik=key('e01'),tp={scope_id:H.B1s,dimension:'synthetic.lot',mode:'REQUIRED',effective_from:new Date(Date.now()+HOUR).toISOString(),policy_version_id:uuid()};
+  const r=await nw(()=>createPreview('adm',A,{scope_id:H.B1s,run_id:uuid(),target_action_key:'EnableTracking',target_payload:tp},ik));
+  const again=await refusal(()=>createPreview('adm',A,{scope_id:H.B1s,run_id:uuid(),target_action_key:'EnableTracking',target_payload:{...tp,mode:'OPTIONAL'}},ik));
+  o.legacy_shape=await refusal(()=>createPreview('adm',A,{target_action_key:'EnableTracking',scope_ref:H.B1s},key('e01')));ok(o.legacy_shape==='23514:impact_preview_request_invalid','the 055 placeholder shape is invalid');
   Object.assign(o,{out:r.out,changed:r.changed,receipts:await receipts(A,'CreateImpactPreview',ik),reuse:again,
     shape:{not_object:await refusal(()=>createPreview('adm',A,[1],key('e01'))),bad_key:await refusal(()=>createPreview('adm',A,{},'bad key')),no_tenant:await refusal(()=>createPreview('adm',null,{},key('e01')))}});
-  ok(isHold(r.out,HOLD.PREVIEW),'CreateImpactPreview HELD');ok(empty(r.changed),'NW (incl. the four SIM tables and T/456)');
+  ok(isHold(r.out,HOLD.PREVIEW_SYNTHETIC),'CreateImpactPreview HELD (synthetic only, HW6)');ok(empty(r.changed),'NW (incl. the four SIM tables and T/456)');
   ok(o.receipts===0&&again===r.out,'key reuse');ok(Object.values(o.shape).every(v=>v.startsWith('23514:')),'shape refused 23514 first');
 });
 await test('E04',async(o,ok)=>{
