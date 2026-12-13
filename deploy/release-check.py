@@ -27,8 +27,8 @@ def platform_shape(db):
                        input=PLATFORM, capture_output=True, text=True)
     if r.returncode: raise RuntimeError('platform shape: '+r.stderr.strip()[-800:])
 def sh(*a, **k): return subprocess.run(a, check=True, capture_output=True, text=True, **k).stdout
-def psql(db, sql=None, file=None, single=False, ok=True):
-    a = ['docker','exec','-i',DB,'psql','-h','127.0.0.1','-p',PORT,'-U','postgres','-d',db,'-XAtq','-v','ON_ERROR_STOP=1'] + (['-1'] if single else [])
+def psql(db, sql=None, file=None, single=False, ok=True, env=()):
+    a = ['docker','exec','-i',*[x for kv in env for x in ('-e', kv)],DB,'psql','-h','127.0.0.1','-p',PORT,'-U','postgres','-d',db,'-XAtq','-v','ON_ERROR_STOP=1'] + (['-1'] if single else [])
     a += ['-f', file] if file else []
     r = subprocess.run(a, input=sql, capture_output=True, text=True)
     if ok and r.returncode: raise RuntimeError(r.stderr.strip()[-800:])
@@ -78,12 +78,13 @@ try:
     # each under the 1 MB connector limit) onto the live 038 ledger. Rehearsed here as the connector runs them (one simple-query message,
     # deploy/supabase/apply-simple.mjs), with the stop rules (batch 2 on 038 and batch 1 on 048 are refused and change nothing), and
     # required to equal the one-migration path in catalog, ledger rows and per-table row counts.
-    batches = [(39, 48), (49, 57)]
+    # Q03 (CORE10_LEAD_INTEGRATION_PLAN): the milestone M1 batch 058-078 the same way: refused on the 048 ledger and once applied.
+    batches = [(39, 48), (49, 57), (58, 78)]
     out['batch_sha256'] = {f'{a:03d}-{b:03d}': sh(sys.executable, str(root/'deploy/supabase/render_increment.py'), f'{a}-{b}', str(tmp/f'batch{a:03d}.sql')).split()[0] for a, b in batches}
     def apply_simple(db, unit):
         return subprocess.run(['node', str(root/'deploy/supabase/apply-simple.mjs'), '127.0.0.1', db, str(tmp/unit)], capture_output=True, text=True, cwd=root,
                               env={'PATH': os.environ['PATH'], 'PGPORT': PORT, 'PGPASSFILE': os.devnull})
-    ledger = lambda db: psql(db, "SELECT count(*)||'/'||max(sequence)||'/'||md5(string_agg(sequence||':'||name||':'||sha256, ',' ORDER BY sequence)) FROM foundation.migration").stdout.strip()
+    ledger = lambda db, env=(): psql(db, "SELECT count(*)||'/'||max(sequence)||'/'||md5(string_agg(sequence||':'||name||':'||sha256, ',' ORDER BY sequence)) FROM foundation.migration", env=env).stdout.strip()
     counts = lambda db: psql(db, """SELECT string_agg(format('%s.%s=%s', n.nspname, c.relname,
         (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text), ',' ORDER BY n.nspname, c.relname)
         FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','foundation','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm') AND c.relkind IN ('r','p')""").stdout.strip()
@@ -100,8 +101,56 @@ try:
         if a == 39:
             at48 = ledger('rel_batches')
             drills['batch1_on_048_refused'] = apply_simple('rel_batches', 'batch039.sql').returncode != 0 and ledger('rel_batches') == at48
-    for n in (n for n in increments if n > 57): psql('rel_batches', file=f'/tmp/inc{n:03d}.sql', single=True)
+            drills['batch3_on_048_refused'] = apply_simple('rel_batches', 'batch058.sql').returncode != 0 and ledger('rel_batches') == at48
+        if a == 58:
+            at78 = ledger('rel_batches')
+            drills['batch3_on_078_refused'] = apply_simple('rel_batches', 'batch058.sql').returncode != 0 and ledger('rel_batches') == at78
+    for n in (n for n in increments if n > 78): psql('rel_batches', file=f'/tmp/inc{n:03d}.sql', single=True)
     fp_batches, ledger_batches, counts_batches = psql('rel_batches', file='/tmp/fp.sql').stdout, ledger('rel_batches'), counts('rel_batches')
+    # Q03: the remote batch path itself (apply-simple.mjs applyRemote: verified TLS, SCRAM, ledger before, one simple-query batch, ledger
+    # after) on a disposable database that accepts only TLS with SCRAM, under a throwaway authority made here. The command line with the
+    # pinned Supabase authority is refused before anything is sent (this server is not Supabase's); the same function with the throwaway
+    # authority commits 058-078 onto the 057 ledger and then refuses it again; a plaintext connection is refused by the server.
+    psql('postgres', 'CREATE DATABASE rel_tls'); platform_shape('rel_tls')
+    psql('rel_tls', file='/tmp/m7.sql'); psql('rel_tls', file='/tmp/rel.sql', single=True)
+    for n in range(37, 58): psql('rel_tls', file=f'/tmp/inc{n:03d}.sql', single=True)
+    at57 = ledger('rel_tls')
+    (tmp/'server.ext').write_text('subjectAltName=DNS:localhost\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=serverAuth\n')
+    for args in (['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes','-keyout','ca.key','-out','ca.pem','-days','1',
+                  '-subj','/CN=c10 release-check throwaway CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign,cRLSign'],
+                 ['req','-new','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes','-keyout','server.key','-out','server.csr','-subj','/CN=localhost'],
+                 ['x509','-req','-in','server.csr','-CA','ca.pem','-CAkey','ca.key','-CAcreateserial','-out','server.crt','-days','1','-extfile','server.ext']):
+        sh('openssl', *args, cwd=tmp)
+    sh('docker','exec','-u','root',DB,'mkdir','-p','/var/lib/postgresql/c10-tls')
+    for f in ('server.crt','server.key'): sh('docker','cp',str(tmp/f),f'{DB}:/var/lib/postgresql/c10-tls/{f}')
+    sh('docker','exec','-u','root',DB,'sh','-c','chown -R postgres:postgres /var/lib/postgresql/c10-tls && chmod 600 /var/lib/postgresql/c10-tls/server.key')
+    hba = psql('postgres', 'SHOW hba_file').stdout.strip()
+    sh('docker','exec','-u','root',DB,'sh','-c','printf "%s\\n" "hostnossl rel_tls all all reject" "hostssl rel_tls postgres all scram-sha-256" | cat - "$0" > /tmp/hba.new && cat /tmp/hba.new > "$0"',hba)
+    tls_pw = secrets.token_hex(16)
+    r = subprocess.run(['docker','exec','-i',DB,'psql','-h','127.0.0.1','-p',PORT,'-U','supabase_admin','-d','postgres','-XAtq','-v','ON_ERROR_STOP=1'],
+                       input="ALTER SYSTEM SET ssl_cert_file='/var/lib/postgresql/c10-tls/server.crt';ALTER SYSTEM SET ssl_key_file='/var/lib/postgresql/c10-tls/server.key';"
+                             f"ALTER SYSTEM SET ssl='on';ALTER ROLE postgres PASSWORD '{tls_pw}';SELECT pg_reload_conf();", capture_output=True, text=True)
+    if r.returncode: raise RuntimeError('tls setup: '+r.stderr[-800:])
+    time.sleep(2)
+    tls_env = ['PGPASSWORD='+tls_pw, 'PGSSLMODE=require']
+    remote = {'PATH': os.environ['PATH'], 'PGHOST': 'localhost', 'PGPORT': PORT, 'PGUSER': 'postgres', 'PGDATABASE': 'rel_tls', 'PGPASSWORD': tls_pw}
+    def remote_apply(ca):   # the function the command line runs, with the authority given here
+        return subprocess.run(['node','--input-type=module','-e',"import {readFileSync} from 'node:fs'; import {applyRemote} from './deploy/supabase/apply-simple.mjs';"
+                               " process.exitCode = await applyRemote(process.env, readFileSync(process.argv[1], 'utf8'), readFileSync(process.argv[2], 'utf8'));",
+                               str(tmp/ca), str(tmp/'batch058.sql')], capture_output=True, text=True, cwd=root, env=remote)
+    pinned = subprocess.run(['node', str(root/'deploy/supabase/apply-simple.mjs'), '--remote', str(tmp/'batch058.sql')], capture_output=True, text=True, cwd=root, env=remote)
+    tls = {'ssl_on': psql('postgres', 'SHOW ssl').stdout.strip() == 'on',
+           'pinned_ca_not_connected': pinned.returncode == 1 and 'apply-simple: NOT CONNECTED - ' in pinned.stderr and 'COMMITTED' not in pinned.stdout + pinned.stderr,
+           'unchanged_after_pinned': ledger('rel_tls', tls_env) == at57,
+           'plaintext_refused': psql('rel_tls', 'SELECT 1', env=['PGPASSWORD='+tls_pw, 'PGSSLMODE=disable'], ok=False).returncode != 0}
+    r = remote_apply('ca.pem')
+    tls['committed'] = r.returncode == 0 and r.stdout.splitlines() == ['ledger before apply: count 57, max sequence 57', 'apply-simple: BATCH COMMITTED (one transaction)',
+                                                                       'ledger after apply: count 78, max sequence 78']
+    tls['ledger_equals_batch_path'] = ledger('rel_tls', tls_env) == at78
+    r = remote_apply('ca.pem')
+    tls['reapply_not_committed'] = r.returncode == 1 and 'apply-simple: NOT COMMITTED - ' in r.stderr
+    drills['tls_rehearsal'] = all(tls.values())
+    out['tls_rehearsal'] = tls
     fps['postgres'] = migrate('postgres')
     out['batch_drills'] = drills
     out['batches_equal_single_units'] = {'catalog': fp_batches == fps['postgres'][1], 'ledger': ledger_batches == ledger('postgres'), 'row_counts': counts_batches == counts('postgres')}

@@ -543,3 +543,49 @@ Targets: Supabase `oveezwznpqmdehufupbf`; Worker `core10-erp-dev-owner-preview`.
 - closure evidence https://docs.google.com/document/d/1caZo9-t6UPLnmoNm20tOOCcyBTDvPeQXsvP95Tux80w/edit
 - language result https://docs.google.com/document/d/1a-hZFrc09ntmmj6p7XQha_JICAAvOojIjQxSYz-_rO0/edit
 - MC04 release closure https://docs.google.com/document/d/1QuD3reZB4nXKKObbREIyYI4G9ia4KLKDtK4WCcGg3yA/edit
+
+## 14. Release path for 058-078 and verified TLS on the batch path (Q03, CORE10_LEAD_INTEGRATION_PLAN)
+
+This section changes the release tooling only. Nothing was applied or deployed when it was written. The release itself is Phase 2 milestone M1, done under the Owner's standing preview approval with its own checkpoint.
+
+**Batch 058-078.**
+- `protected-dev-db-apply.yml` offers a third batch, `058-078`, pinned by sha256 `18a88361254d6b0fb58bdfa8b3c1e9a14231837a8533b4f19b6675ff686e4523` and size 420039 bytes, rendered from canonical `68f739b`.
+- The unit refuses to apply unless the ledger is exactly 001-057 with matching checksums.
+- `deploy/release-check.py` rehearses it through `apply-simple.mjs`, as for the first two batches:
+  - refused on the 048 ledger, with the ledger unchanged;
+  - applied onto 057;
+  - refused when applied again on 078, with the ledger unchanged;
+  - equal to the one-migration path in catalog fingerprint, ledger rows and per-table row counts.
+- Later milestone batches (079-083 and 084-101) are not on canonical yet. Each one gets its own pin and rehearsal in its own PR.
+
+**Verified TLS.**
+- `apply-simple.mjs --remote` verifies the server certificate against one pinned authority: the Supabase Root 2021 CA, `deploy/supabase/supabase-root-2021-ca.crt`.
+  - File sha256: `700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7`.
+  - Certificate fingerprint: `80:70:25:AD:…:E6:CA:FA`.
+  - This is the same CA that section 3's Hyperdrive origin already verifies this project's session pooler against with `verify-full`.
+  - The file was taken from the first-party `supabase/cli` source and checked against that fingerprint.
+- The host name is checked. There is no require-only mode, no disabled certificate check and no plaintext retry.
+- PGSSLMODE, PGSSLROOTCERT, NODE_TLS_REJECT_UNAUTHORIZED and NODE_EXTRA_CA_CERTS do not change it.
+- Before the batch, the session reads the ledger. If that read fails (TLS, authentication or network), the outcome is `NOT CONNECTED`: the batch was not sent.
+- The other outcomes are unchanged: committed, not committed (server ERROR) and outcome unknown.
+- This replaces the disclosure in section 13 ("the pooler's certificate is not verified"). That disclosure stays true for the 039-048 and 049-057 runs, which happened before this change.
+
+**Evidence that the verification works:**
+- `deploy/supabase/remote-tls-test.mjs` (10 cases, run by `deploy/release_tooling_test.py`) uses throwaway authorities and a local protocol endpoint. It shows:
+  - the right authority and host name complete the handshake;
+  - another authority, the pinned Supabase authority against a server it did not issue, a wrong host name, a server without TLS and a hostile environment are all refused before any startup message;
+  - an address instead of a host name is refused before connecting.
+- `deploy/release-check.py` runs the same `applyRemote` on a disposable PostgreSQL that accepts only TLS with SCRAM, under a throwaway authority:
+  - the command line with the pinned authority reports NOT CONNECTED, and the ledger is unchanged;
+  - the throwaway authority commits 058-078 (ledger before 57, after 78), equal to the batch path;
+  - applying it again is NOT COMMITTED;
+  - a plaintext connection is refused.
+
+**Residual (disclosed):**
+- Whether the live pooler's chain is still issued by the 2021 root is shown by Hyperdrive's verify-full at the time of section 3, not re-checked from here: this container cannot open a TCP connection to the pooler.
+- If Supabase moves the pooler to another root, such as its 2025 CA, the batch fails closed as NOT CONNECTED and applies nothing. Adding a second authority would be its own reviewed change.
+
+**Worker equivalence (PDP-2).**
+- `deploy/worker/local-acceptance.py` adds the workspace screens to the Node-vs-Worker matrix:
+  - `/workspace.js` and `/workspace-locales.json`;
+  - the console route `/api/v1/workspace/<op>`: unauthenticated, the catalog, a database read, a database-refused command, a wrong method, a held op and an unknown op.

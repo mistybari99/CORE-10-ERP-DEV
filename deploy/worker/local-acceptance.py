@@ -54,7 +54,15 @@ def signup(email):
     return json.loads(noproxy.open(req, timeout=30).read())['access_token']
 def matrix(token):
     T, R = '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'
-    return [('GET','/',None,None,True),('HEAD','/',None,None,True),('GET','/auth-client.js',None,None,True),('GET','/locales.json',None,None,True),('GET','/language.js',None,None,True),
+    TS = {'tenant_id':T,'scope_id':R}
+    # PDP-2 (Q03): the workspace screens' static files and their console route (/api/v1/workspace/<op>): unauthenticated, the catalog,
+    # a database read and a database-refused command as a caller with no workspace, a wrong method, a held op and an unknown op.
+    workspace = [('GET','/workspace.js',None,None,True),('GET','/workspace-locales.json',None,None,True),
+                 ('POST','/api/v1/workspace/catalog',None,TS,False),('POST','/api/v1/workspace/catalog',token,TS,False),
+                 ('POST','/api/v1/workspace/status',token,TS,False),('GET','/api/v1/workspace/status',token,None,False),
+                 ('POST','/api/v1/workspace/revoke_authority',token,{**TS,'input':{'grant_id':T,'reason':'local acceptance'},'idempotency_key':'local-acceptance-1'},False),
+                 ('POST','/api/v1/workspace/grant_authority_below_root',token,TS,False),('POST','/api/v1/workspace/no_such_op',token,TS,False)]
+    return workspace + [('GET','/',None,None,True),('HEAD','/',None,None,True),('GET','/auth-client.js',None,None,True),('GET','/locales.json',None,None,True),('GET','/language.js',None,None,True),
             ('GET','/styles.css',None,None,True),('POST','/',None,None,False),('GET','/missing',None,None,False),
             ('GET','/api/v1/session',None,None,False),('GET','/api/v1/session','forged.bearer.value',None,False),('GET','/api/v1/session',token,None,False),
             ('POST','/api/v1/commands',token,{},False),('GET','/central/x',token,None,False),

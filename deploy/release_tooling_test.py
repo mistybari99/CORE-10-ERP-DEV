@@ -400,8 +400,9 @@ class DbApplyWorkflow(DeployWorkflow):
             for word in ("'require'", 'rejectUnauthorized: false', 'NODE_TLS_REJECT_UNAUTHORIZED', 'sslmode', "'prefer'", "'allow'", 'checkServerIdentity: ()'):
                 self.assertNotIn(word, src, (f.name, word))
         self.assertNotIn('not verified', self.text)
-        self.assertIn('verified against the pinned Supabase Root 2021 CA (deploy/supabase/supabase-root-2021-ca.pem)', ' '.join(self.text.split()))
-        ca = root/'deploy/supabase/supabase-root-2021-ca.pem'
+        self.assertIn('verified against the pinned Supabase Root 2021 CA (deploy/supabase/supabase-root-2021-ca.crt',
+                      ' '.join(l[2:] for l in self.text.splitlines() if l.startswith('# ')))   # the header comment, as one text
+        ca = root/'deploy/supabase/supabase-root-2021-ca.crt'
         self.assertEqual(sha256(ca.read_bytes()).hexdigest(), '700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7')
 
     def test_tls_self_test(self):
