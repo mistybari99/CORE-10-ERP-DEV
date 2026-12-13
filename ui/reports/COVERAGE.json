@@ -4,7 +4,7 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "a1f2d30646e398cf2e24cdd07c5419709f513110b12a92b91cb53ead1ac357bc",
+ "source_sha256": "c4e7227a4851ddf6c77bc955e2611fba224d370987e4a570ac0e0f55dd507322",
  "inputs": 125,
  "viewports": [
   320,
@@ -144,6 +144,7 @@
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui_b02a_browser.py",
     "tests/ui-workspace-client.test.mjs",
@@ -462,6 +463,7 @@
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b02b-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b02b_browser.py",

@@ -44,7 +44,7 @@ const grantable = { read: 'staff', rows: r => r.kind === 'ACTION', value: r => r
 // Screen registry. read: the screen's list read; authority: action keys whose OWN facts are shown; actions: command ops (from CONSOLE_OPS);
 // list.rowActions: commands started from one row (the row fills the id field).
 export const SCREENS = Object.freeze([
-  { id: 'overview', group: 'B02', read: 'status', authority: ['GrantAuthority', 'RevokeAuthority', 'AddMember', 'GrantSupport', 'RevokeSupport', 'SuspendTenant', 'ResumeTenant',
+  { id: 'overview', group: 'B02', read: 'status', always: true, authority: ['GrantAuthority', 'RevokeAuthority', 'AddMember', 'GrantSupport', 'RevokeSupport', 'SuspendTenant', 'ResumeTenant',
       'ComposeProfile', 'PreviewActivation', 'ActivateProfile', 'RegisterParty', 'RegisterItem', 'PublishConversion', 'RegisterBarcode', 'CaptureOccurrence', 'ResolveDuplicate',
       'StageOpening', 'ApproveOpening', 'ReviewAction'],
     list: { fields: ['tenant_name', 'tenant_state', 'scope_kind', 'tenant_version'] }, actions: [] },
@@ -322,11 +322,24 @@ export function shownScreens(catalog) {
     const c = listed[s.id], ops = new Set(Array.isArray(c.ops) ? c.ops : []), facts = Array.isArray(c.authority) ? c.authority : [];
     const keep = a => ops.has(a.op);
     const lookup = !!s.lookup && c.lookup === true, authority = (s.authority ?? []).filter(k => facts.includes(k));
-    const view = { ...s, actions: (s.actions ?? []).filter(keep), lookup: lookup ? s.lookup : undefined, authority,
+    const view = { ...s, read: s.read && readListed(catalog, s.read) ? s.read : undefined, actions: (s.actions ?? []).filter(keep), lookup: lookup ? s.lookup : undefined, authority,
       list: s.list ? { ...s.list, rowActions: (s.list.rowActions ?? []).filter(keep) } : s.list,
       extraLists: s.extraLists?.map(x => ({ ...x, rowActions: (x.rowActions ?? []).filter(keep) })) };
     return { screen: s, view, actions: view.actions, rowActions: view.list?.rowActions ?? [], lookup, authority };
   });
+}
+// M1b P1 rework (Owner, 2026-12-14 02:00): on the preview a read is listed only when it answers for this person here. A read the catalog does
+// not list is neither requested nor drawn (the overview stays, without its status card); locally (ALL) every read is listed, as before.
+function readListed(catalog, op) {
+  if (catalog?.visibility === 'ALL') return true;
+  const ops = catalog && typeof catalog.ops === 'object' && catalog.ops !== null ? catalog.ops : {};
+  return Object.hasOwn(ops, op) && ops[op]?.kind === 'read';
+}
+// The reads one screen loads (its list, status, the reads feeding its commands) and whether its authority facts are asked, from the catalog.
+export function readsToLoad(view, catalog) {
+  const every = [...(view.actions ?? []), ...(view.list?.rowActions ?? []), ...(view.extraLists ?? []).flatMap(x => x.rowActions ?? [])];
+  const reads = [...new Set([view.read, 'status', ...every.flatMap(a => (a.fields ?? []).map(f => f.source?.read)).filter(Boolean)])].filter(op => op && readListed(catalog, op));
+  return { reads, authority: !!view.authority?.length && readListed(catalog, 'my_authority') };
 }
 export const NOW = '@now'; // 'start now': resolved once per attempt from the SERVER clock (see submit)
 
@@ -551,10 +564,9 @@ export function mountWorkspace(section, deps = {}) {
       const cur = current();
       if (!cur || cur.screen.link) { data.set('loading', false); render(); return; }
       const s = cur.view;
-      const every = [...(s.actions ?? []), ...(s.list?.rowActions ?? []), ...(s.extraLists ?? []).flatMap(x => x.rowActions ?? [])];
-      const reads = [...new Set([s.read, 'status', ...every.flatMap(a => (a.fields ?? []).map(f => f.source?.read)).filter(Boolean)])].filter(Boolean);
+      const { reads, authority: facts } = readsToLoad(s, catalog);
       const rs = await Promise.all([...reads.map(op => post(op, {})),
-        s.authority?.length ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
+        facts ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
       if (v !== loadVersion) return;
       reads.forEach((op, i) => data.set(op, rs[i]));
       const mine = rs[reads.length];
@@ -806,9 +818,9 @@ export function mountWorkspace(section, deps = {}) {
     }
     // One read feeds the main list and every extra list: a refused read is said once (UI-F16), not once per list.
     if (s.lookup && !data.get('loading')) host.append(lookupView(s.lookup));
-    const resp = data.get(s.read);
-    host.append(listView(s, s.list, resp));
-    if (!resp || resp.status === 200)
+    const resp = s.read ? data.get(s.read) : undefined;
+    if (s.read) host.append(listView(s, s.list, resp));
+    if (s.read && (!resp || resp.status === 200))
       for (const x of s.extraLists ?? []) { host.append(el('h4', { className: 'ws-subhead', text: t(x.heading) })); host.append(listView(s, x, resp)); }
     if (s.actions?.length) { host.append(el('h4', { className: 'ws-subhead', text: t('ws.actions') })); for (const a of s.actions) host.append(actionView(a)); }
   }

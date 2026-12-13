@@ -348,7 +348,7 @@ test('PV-C01 the server screen index is exactly the screens, reads, lookups, com
     const every=[...(s.actions??[]),...(s.list?.rowActions??[]),...(s.extraLists??[]).flatMap(x=>x.rowActions??[])];
     const ops={};
     for(const a of every)ops[a.op]=[...new Set([...(ops[a.op]??[]),...(a.fields??[]).map(f=>f.source?.read).filter(Boolean)])].sort();
-    const want={group:s.group,...(s.read?{read:s.read}:{}),...(s.link?{link:true}:{}),...(s.lookup?{lookup:s.lookup.op}:{}),...(s.authority?{authority:s.authority}:{}),ops};
+    const want={group:s.group,...(s.read?{read:s.read}:{}),...(s.link?{link:true}:{}),...(s.always?{always:true}:{}),...(s.lookup?{lookup:s.lookup.op}:{}),...(s.authority?{authority:s.authority}:{}),ops};
     const got=CONSOLE_SCREENS[s.id];
     assert.ok(got,s.id);
     assert.deepEqual({...got,ops:Object.fromEntries(Object.entries(got.ops).map(([k,v])=>[k,[...v].sort()]))},want,s.id);

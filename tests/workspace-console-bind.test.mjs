@@ -189,9 +189,11 @@ test('UI-B09 released() for the catalog: a read is listed only when it answers f
   let normal = 0;
   const rb = probeSql({functions, demo: false});
   const inner = rb.sql.begin;
-  rb.sql.begin = fn => inner(q => { const sp = q.savepoint; q.savepoint = async g => { const r = await sp(g); normal++; return r; }; return fn(q); });
+  rb.sql.begin = fn => inner(q => { const sp = q.savepoint;
+    q.savepoint = async g => { const before = rb.calls.length; const r = await sp(g); if (rb.calls.slice(before).some(c => Array.isArray(c))) normal++; return r; }; return fn(q); });
   await createWorkspaceConsole(rb.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH, {tenantId: T, scopeId: S});
-  assert.equal(normal, 0, 'no probe savepoint is released (committed)');
+  assert.equal(normal, 0, 'no savepoint that ran a probe read is released (committed)');
+  assert.ok(rb.calls.filter(c => Array.isArray(c)).length >= 5, 'the reads did run');
 });
 test('UI-B08 released(): where this database cannot bind the subject (no trust key pinned), an op whose function needs a bound subject is not listed', async () => {
   const functions = ['ui_workspace_status', 'ui_staff_authority', 'support_grants', 'grant_authority', 'ui_require_demo_environment'];

@@ -279,7 +279,16 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   // The release probe: one transaction as the restricted application role, for a verified subject only. A HELD answer from the DEMO gate means
   // "not DEMO" (no command shown); any other fault of the gate fails the probe (nothing is shown, the route answers unavailable).
   let facts:{at:number;rows:readonly {f:string;bound:boolean}[]}|null=null;
-  const released=async(authorization:string):Promise<ReadonlySet<string>>=>{
+  // M1b P1 rework (Owner, 2026-12-14 02:00 Asia/Dhaka): "Show a read if it actually answers for the signed-in user on this deployment." With a
+  // place (the catalog), every released read that is not DEMO-gated is run once for this caller there, inside a savepoint that is always
+  // rolled back (ROLLED_BACK below); a read the database refuses with any SQLSTATE (not authorized, HELD, ...) is not listed. A fault with no
+  // SQLSTATE is an outage: the probe fails and the route answers unavailable. Without a place (every other call) only deployment is checked:
+  // a listed read then answers for itself.
+  const ROLLED_BACK=Symbol('rolled back');
+  // The database answered this caller with a refusal. Connection, resource, operator, system, internal and retry classes are outages.
+  const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return typeof c==='string'&&c.length===5&&!/^(08|40|53|57|58|XX)/.test(c);};
+  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:[]}};
+  const released=async(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
     return sql.begin(async q=>{
@@ -300,7 +309,14 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
         try{await q.savepoint(async sp=>{await sp`SELECT api.ui_require_demo_environment()`;});demo=true;}
         catch(e){if((e as {code?:unknown})?.code!=='55000')throw e;}
       }
-      return new Set(Object.entries(OP_FUNCTIONS).filter(([op,fs])=>fs.every(f=>have.has(f))&&(demo||!(COMMANDS[op]||GATED_READS.has(op)))).map(([op])=>op));
+      const out=new Set(Object.entries(OP_FUNCTIONS).filter(([op,fs])=>fs.every(f=>have.has(f))&&(demo||!(COMMANDS[op]||GATED_READS.has(op)))).map(([op])=>op));
+      if(place)for(const op of [...out]){
+        const f=READS[op];
+        if(!f||GATED_READS.has(op))continue;
+        try{await q.savepoint(async sp=>{await f({q:sp,s,t:place.tenantId,sc:place.scopeId,i:PROBE_INPUT[op]??{},k:''});throw ROLLED_BACK;});}
+        catch(e){if(e===ROLLED_BACK)continue;if(!refusal(e))throw e;out.delete(op);}
+      }
+      return out;
     }) as Promise<ReadonlySet<string>>;
   };
   return {
