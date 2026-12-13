@@ -19741,5 +19741,15 @@
       "HW2.formula_version_ref"
     ]
   },
-  "package_exit": true
+  "package_exit": true,
+  "successor_amendments": {
+    "rule": "Q04a (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 8 item 6). The accepted B03 exit (565850d) and its evidence manifest (package_gate.exit.scoped_proofs.evidence_manifest) stay immutable: the manifest keeps the suites and bytes of the exit and is never re-pinned. After the exit a later PR may change a frozen B03 suite, add a new B03 suite (a TR or other B03 catch-up suite), append that suite to tools/b02_gates.py B03_SUITES and to the B03 suite loop of tests/postgres.py, and add statements directly after that loop, ONLY by appending entries here, in order SA-001, SA-002, ...: MODIFY (an exit suite; sha256_before is its bytes at the exit or the previous entry's sha256_after for that path, sha256_after its new bytes), ADD (a new tests/b03-<key>-postgres.mjs absent at the exit; sha256_before null) or POSTGRES_SUCCESSOR (tests/postgres.py; the exact text of the given number of statements directly after the B03 suite loop, pinned by statements_sha256, for a suite added by an earlier entry: the sha256 of the statements' exact source text as ast.get_source_segment gives it, joined by newline; they may restore only that suite's databases (b03_<key> or b03_<key>_...), use b03_slices only by a constant key of that suite, read or written, name no other b03 database or key in any letter case nor build one in an f-string or from a bare 'b03' piece, and reach nothing the forward-slot rule refuses, through an alias, a container, a method that keeps an outside object or a call's result either; the name check is lexical over tests/postgres.py). Every entry names required_by, the forward migration (above 066, present at that head) that requires it, and ruling_section, the section of MC04-FINAL-B03EXIT-B04-20261211 that authorizes it. Each path's chain must end in its bytes at HEAD. Entries are append-only across canonical history: the entries of every earlier canonical commit stay an unchanged prefix, and once a canonical commit holds this register it is never removed. A suite is a regular file, and a changed or added suite imports only frozen run inputs, another B03 suite or product sources under src/, and only by static import (no dynamic import, require, import.meta, eval, Function, vm, child_process or workers). A migration up to 066, tests/lib-b03.mjs, a test-side harness module or the rest of tests/postgres.py is never amended here, and a B03 suite is never deleted. Checked by tests/test_b03_exit_record.py (test_06, test_16, test_25..test_37) at every head; each head's CI full suite reruns every listed suite.",
+    "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
+    "ruling_sections": [
+      "section 0 (transition rule): existing receipt history stays immutable; append successor receipts",
+      "section 3 (TR-01..08 disposition): TR-A..TR-D are BUILD-NOW in the B03 catch-up; TR-08 asks for the evidence manifest of old and new source, K3 and exact-head CI"
+    ],
+    "exit_commit": "565850d628c1948a4f2056575c8f5cab0e181e8c",
+    "entries": []
+  }
 }

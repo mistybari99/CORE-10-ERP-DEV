@@ -49,10 +49,13 @@ def head_file(path, binary=False):
     return git('show', 'HEAD:' + path, binary=binary)
 
 
-def forward_input_problems(lines):
+def forward_input_problems(lines, amended=None):
     """The git diff --name-status lines (EXIT_COMMIT..HEAD, recorded-run inputs) that are not forward-only: allowed are an added migration
-    NNN_name.sql numbered above FORWARD_FROM and a modified tests/postgres.py (which postgres_b03_problems then checks); every other change
-    (an applied migration, a B03 suite, tests/lib-b03.mjs, a harness module, a rename, type change or delete, a malformed line) is returned."""
+    NNN_name.sql numbered above FORWARD_FROM, a modified tests/postgres.py (which postgres_b03_problems then checks) and (Q04a) a B03 suite
+    whose status equals the one its successor amendment chain records in `amended` ({path: 'M' | 'A'}, from amendment_view); every other
+    change (an applied migration, a B03 suite without its entry, tests/lib-b03.mjs, a harness module, a rename, type change or delete, a
+    malformed line) is returned."""
+    amended = amended or {}
     bad = []
     for line in lines:
         if not line:
@@ -63,6 +66,8 @@ def forward_input_problems(lines):
             continue
         path = paths[-1]
         if status == 'M' and path == 'tests/postgres.py':
+            continue
+        if len(paths) == 1 and amended.get(path) == status:
             continue
         m = re.fullmatch(r'migrations/(\d{3})_[a-z0-9_]+\.sql', path)
         if status == 'A' and m and int(m.group(1)) > FORWARD_FROM:
@@ -75,6 +80,183 @@ def forward_input_problems(lines):
 # product sources under src/ they import evolve with later packages and are re-proven by the B03 suites of each head's CI full suite.
 B03_HARNESS = ('tests/b02-synthetic-harness.mjs', 'tests/lib-pg-fixtures.mjs', 'tests/lib-settings-flow.mjs', 'tests/lib-synthetic-root.mjs')
 RUN_INPUTS = ('migrations', 'tests/postgres.py', 'tests/lib-b03.mjs', *B03_HARNESS)
+
+
+# ---- Q04a: B03 successor amendments (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 8 item 6; MC04-FINAL-B03EXIT-B04-20261211 section 0:
+# existing receipt history stays immutable, successors are appended; section 3 TR-08: evidence manifest of old and new source). The exit
+# evidence manifest stays the record of EXIT_COMMIT. After it a B03 suite may change, a B03 held-work suite may be added, the B03 suite
+# loop of tests/postgres.py may grow and statements may follow it directly ONLY as entries of governance/B03.json successor_amendments.
+SUITE_PATH = re.compile(r'tests/b03-([a-z0-9]+)-postgres\.mjs')
+FORWARD_MIGRATION = re.compile(r'migrations/(\d{3})_[a-z0-9_]+\.sql')
+SHA256 = re.compile(r'[0-9a-f]{64}')
+AMENDMENT_RULING_ID = 'MC04-FINAL-B03EXIT-B04-20261211'
+REGISTER_KEYS = ['entries', 'exit_commit', 'rule', 'ruling', 'ruling_sections']
+ENTRY_KEYS = {'MODIFY': {'id', 'path', 'change', 'sha256_before', 'sha256_after', 'required_by', 'ruling_section', 'reason'},
+              'POSTGRES_SUCCESSOR': {'id', 'path', 'change', 'sha256_before', 'sha256_after', 'required_by', 'ruling_section', 'reason',
+                                     'suite', 'statements', 'statements_sha256'}}
+ENTRY_KEYS['ADD'] = ENTRY_KEYS['MODIFY']
+
+
+def rev_file(rev, path):
+    """The bytes of path at rev, or None if it is absent there."""
+    r = subprocess.run(['git', '-C', str(ROOT), 'show', '%s:%s' % (rev, path)], capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def rev_sha256(rev, path):
+    """sha256 of path at rev if it is a regular file there; None if absent; 'NOT_A_REGULAR_FILE' for a directory, link or submodule
+    (git show prints a directory's listing, and node runs a directory's index.js: Q04a review round 1 S1)."""
+    entry = git('ls-tree', rev, '--', path).strip()
+    if not entry:
+        return None
+    if not entry.startswith('100644 blob ') or entry.split('\t', 1)[-1] != path:
+        return 'NOT_A_REGULAR_FILE'
+    return hashlib.sha256(rev_file(rev, path)).hexdigest()
+
+
+def register_entries(rev):
+    reg = json.loads(rev_file(rev, 'governance/B03.json') or b'{}').get('successor_amendments')
+    return reg.get('entries') if isinstance(reg, dict) and isinstance(reg.get('entries'), list) else []
+
+
+def has_register(rev):
+    return 'successor_amendments' in json.loads(rev_file(rev, 'governance/B03.json') or b'{}')
+
+
+def append_only_problems(rev):
+    """The register is append-only across canonical history: the entries of every first-parent ancestor after the accepted exit that
+    changed governance/B03.json are an unchanged prefix of rev's (Q04a review round 1 S1: an added suite and its entries are never
+    taken back), and once an ancestor holds the register it is never removed (Q04a review round 2 F1). CI checks out the whole history
+    (b01.yml fetch-depth 0)."""
+    now, here = register_entries(rev), has_register(rev)
+    head = git('rev-parse', rev).strip()
+    bad = []
+    for c in git('rev-list', '--first-parent', '%s..%s' % (EXIT_COMMIT, rev), '--', 'governance/B03.json').split():
+        if c == head:
+            continue
+        before = register_entries(c)
+        if now[:len(before)] != before:
+            bad.append('successor_amendments: the entries recorded at %s are not an unchanged prefix of the entries at the head' % c[:12])
+        if not here and has_register(c):
+            bad.append('successor_amendments: the register recorded at %s is removed at the head' % c[:12])
+    return bad
+
+
+def rev_b03_suites(rev):
+    """tools/b02_gates.py B03_SUITES at rev (one top-level literal assignment), or None."""
+    data = rev_file(rev, 'tools/b02_gates.py')
+    try:
+        found = [n.value for n in ast.parse(data or b'').body if isinstance(n, ast.Assign) and [getattr(t, 'id', None) for t in n.targets] == ['B03_SUITES']]
+        value = ast.literal_eval(found[-1]) if len(found) == 1 else None
+    except (SyntaxError, ValueError):
+        return None
+    return value if isinstance(value, tuple) and all(isinstance(k, str) for k in value) else None
+
+
+EXIT_SUITES = tuple('tests/b03-%s-postgres.mjs' % k for k in rev_b03_suites(EXIT_COMMIT))
+
+
+def amendment_view(rev):
+    """(problems, view) for governance/B03.json successor_amendments at rev. view: 'paths' {suite path: 'M' (exit suite changed) or 'A'
+    (suite added)}, 'added' [(key, path)] in entry order, 'successors' [POSTGRES_SUCCESSOR entries] in order. No register means no
+    amendment (the accepted exit commit has none); every entry is checked against the bytes at rev and at EXIT_COMMIT."""
+    view = {'paths': {}, 'added': [], 'successors': []}
+    doc = json.loads(rev_file(rev, 'governance/B03.json') or b'{}')
+    reg = doc.get('successor_amendments')
+    exit_keys = rev_b03_suites(EXIT_COMMIT)
+    bad = append_only_problems(rev)
+    if reg is None:
+        suites = rev_b03_suites(rev)
+        return bad + ([] if suites is not None and list(suites) == list(exit_keys) else
+                      ['tools/b02_gates.py B03_SUITES differs from the accepted exit and there is no successor_amendments register']), view
+    if not isinstance(reg, dict) or sorted(reg) != REGISTER_KEYS:
+        return ['successor_amendments: keys must be exactly %s' % REGISTER_KEYS], view
+    if reg['ruling'] != FINAL_RULING or reg['exit_commit'] != EXIT_COMMIT:
+        bad.append('successor_amendments: ruling and exit_commit must be the final ruling and the accepted exit commit')
+    if not isinstance(reg['entries'], list):
+        return bad + ['successor_amendments: entries must be a list'], view
+    chains = {}
+    for i, e in enumerate(reg['entries']):
+        where = 'successor_amendments entry %d' % (i + 1)
+        change = e.get('change') if isinstance(e, dict) else None
+        if not isinstance(change, str) or change not in ENTRY_KEYS or set(e) != ENTRY_KEYS[change]:
+            bad.append('%s: unknown change or fields' % where)
+            continue
+        if e['id'] != 'SA-%03d' % (i + 1):
+            bad.append('%s: id must be SA-%03d (append-only, in order)' % (where, i + 1))
+        req = FORWARD_MIGRATION.fullmatch(e['required_by'] or '') if isinstance(e['required_by'], str) else None
+        if not req or int(req.group(1)) <= FORWARD_FROM or rev_file(rev, e['required_by']) is None:
+            bad.append('%s: required_by must be a forward migration (above %03d) present at the head' % (where, FORWARD_FROM))
+        if not (isinstance(e['ruling_section'], str) and e['ruling_section'].startswith(AMENDMENT_RULING_ID + ' section ')):
+            bad.append('%s: ruling_section must name a section of %s' % (where, AMENDMENT_RULING_ID))
+        if not (isinstance(e['reason'], str) and e['reason'].strip()):
+            bad.append('%s: no reason' % where)
+        if change == 'POSTGRES_SUCCESSOR':
+            if (e['path'] != 'tests/postgres.py' or e['sha256_before'] is not None or e['sha256_after'] is not None
+                    or e['suite'] not in [k for k, _ in view['added']] or not isinstance(e['statements'], int) or isinstance(e['statements'], bool)
+                    or e['statements'] < 1 or not SHA256.fullmatch(str(e['statements_sha256']))):
+                bad.append('%s: a POSTGRES_SUCCESSOR names tests/postgres.py, no file hashes, an added suite recorded before it, a statement '
+                           'count and the sha256 of those statements' % where)
+            else:
+                view['successors'].append(e)
+            continue
+        m = SUITE_PATH.fullmatch(str(e['path']))
+        after = e['sha256_after']
+        if not m or not (isinstance(after, str) and SHA256.fullmatch(after)) or after == e['sha256_before']:
+            bad.append('%s: path must be a B03 suite and sha256_after a new sha256' % where)
+            continue
+        path = e['path']
+        if change == 'ADD':
+            if (path in chains or m.group(1) in exit_keys or m.group(1) in [k for k, _ in view['added']] or e['sha256_before'] is not None
+                    or rev_sha256(EXIT_COMMIT, path) is not None):
+                bad.append('%s: ADD is the first entry of a suite absent at the accepted exit, with no sha256_before' % where)
+                continue
+            view['added'].append((m.group(1), path))
+            view['paths'][path] = 'A'
+        else:
+            want = chains[path] if path in chains else (rev_sha256(EXIT_COMMIT, path) if m.group(1) in exit_keys else None)
+            if want is None or e['sha256_before'] != want:
+                bad.append('%s: MODIFY must continue its chain (first: an exit suite with its bytes at the accepted exit)' % where)
+                continue
+            view['paths'].setdefault(path, 'M')
+        chains[path] = after
+    for path, after in chains.items():
+        if rev_sha256(rev, path) != after:
+            bad.append('successor_amendments: the chain of %s does not end in its bytes at the head' % path)
+    suites = rev_b03_suites(rev)
+    if suites is None or list(suites) != list(exit_keys) + [k for k, _ in view['added']]:
+        bad.append('tools/b02_gates.py B03_SUITES must be the exit suites followed by the added suites, in entry order')
+    return bad, view
+
+
+def successor_problems(nodes, protected, owned, suite):
+    """What one POSTGRES_SUCCESSOR's statements reach that they may not: everything slot_problems refuses (b03_ names other than its own
+    suite's included), except that they may call restricted_restore with source and target databases of their own suite (b03_<suite> or
+    b03_<suite>_...) and use b03_slices only by a constant key of their own suite (b03_<suite>_...), read or written (Q04a review round 1
+    M1, S4, N1)."""
+    own_db = re.compile(r'b03_%s(?:_[a-z0-9_]*)?' % re.escape(suite))
+    found = set(slot_problems(nodes, protected, owned - {'restricted_restore', 'b03_slices'}, (suite,)))
+    parents = {c: n for x in nodes for n in ast.walk(x) for c in ast.iter_child_nodes(n)}
+    for x in nodes:
+        for n in ast.walk(x):
+            if not isinstance(n, ast.Name) or n.id not in ('restricted_restore', 'b03_slices'):
+                continue
+            up = parents.get(n)
+            if n.id == 'restricted_restore':
+                if not (isinstance(up, ast.Call) and up.func is n and len(up.args) >= 2
+                        and all(isinstance(a, ast.Constant) and isinstance(a.value, str) and own_db.fullmatch(a.value) for a in up.args[:2])):
+                    found.add('uses restricted_restore other than on databases of its own suite')
+            elif not (isinstance(up, ast.Subscript) and up.value is n and isinstance(up.slice, ast.Constant)
+                      and isinstance(up.slice.value, str) and up.slice.value.startswith('b03_%s_' % suite)):
+                found.add('uses b03_slices other than by a constant key of its own suite')
+            elif {'writes b03_slices'} & found:
+                found.discard('writes b03_slices')
+    return sorted(found)
+
+
+def statements_sha256(src, nodes):
+    """sha256 of the statements' exact source text (ast.get_source_segment, joined by newline): stable across Python versions."""
+    return hashlib.sha256('\n'.join(ast.get_source_segment(src, n) for n in nodes).encode()).hexdigest()
 # What statements added in the forward slot of tests/postgres.py may reach outside themselves (PR #61 review round 2 MUST-R2-1).
 SLOT_ATTRIBUTES = frozenset({'subprocess.run', 'json.loads', 'json.dumps', 'os.environ', 'os.devnull', 'sys.executable'})
 SLOT_FORBIDDEN_NAMES = frozenset({'exec', 'eval', 'compile', 'globals', 'locals', 'vars', 'getattr', 'setattr', 'delattr', 'open',
@@ -174,12 +356,116 @@ def _census(tree):
     return [n for n in ast.walk(tree) if isinstance(n, ast.Assign) and [getattr(t, 'id', None) for t in n.targets] == ['owner_census']]
 
 
-def slot_problems(nodes, protected, owned):
+# A b03 name in any letter case (Postgres folds unquoted names), ending at a name boundary or at the end of a string piece (Q04a review
+# round 2 F3: 'b03' + '_exit'). The check is lexical over tests/postgres.py: the suites themselves are pinned by sha256, not parsed.
+B03_NAME = re.compile(r'b03(?![a-z0-9])', re.I)
+ALIAS_DISPLAYS = (ast.Tuple, ast.List, ast.Set, ast.Starred, ast.IfExp, ast.BoolOp, ast.NamedExpr, ast.Lambda,
+                  ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
+# Outside containers that hold only strings (tests/postgres.py: docker argv, the environment, run_suite's fixture_env): a copy of one,
+# by unpacking or by a copy call, is the copier's own object; immutable outside values never alias (Q04a review round 2 F5).
+STR_CONTAINERS = frozenset({'docker', 'os.environ', 'fixture_env'})
+IMMUTABLE_PATHS = frozenset({'sys.executable', 'os.devnull'})
+# Calls whose result is a new object holding no argument: scalars, decoded or encoded data, psql's output text.
+FRESH_CALLS = frozenset({'str', 'int', 'float', 'bool', 'len', 'repr', 'hash', 'isinstance', 'print', 'json.loads', 'json.dumps', 'psql'})
+COPY_CALLS = frozenset({'dict', 'list', 'tuple', 'set', 'frozenset', 'sorted'})
+BUILTINS = frozenset(dir(builtins))
+
+
+def dotted(e):
+    """'a.b.c' for a Name or an attribute chain of one, else None."""
+    parts = []
+    while isinstance(e, ast.Attribute):
+        parts.insert(0, e.attr)
+        e = e.value
+    return '.'.join([e.id, *parts]) if isinstance(e, ast.Name) else None
+
+
+def may_alias(e, outside):
+    """Whether the value of e can be an object reached from a name in `outside`: a name, an attribute or subscript chain rooted at one, a
+    display / conditional / boolean / walrus / comprehension / lambda holding one (Q04a review round 1 S3), or a call's result unless the
+    call is known to return a new object (FRESH_CALLS, a copy of a string container, subprocess.run of a fresh argv): a builtin's result
+    may be any argument, a method's may be its object or any argument, any other function's anything (Q04a review round 2 F2)."""
+    if dotted(e) in IMMUTABLE_PATHS:
+        return False
+    if isinstance(e, ast.Name):
+        return e.id in outside
+    if isinstance(e, (ast.Attribute, ast.Subscript)):
+        return may_alias(e.value, outside)
+    if isinstance(e, ast.Starred):
+        return dotted(e.value) not in STR_CONTAINERS and may_alias(e.value, outside)
+    if isinstance(e, ast.Dict):
+        return any((k is not None or dotted(v) not in STR_CONTAINERS) and may_alias(v, outside) for k, v in zip(e.keys, e.values))
+    if isinstance(e, ALIAS_DISPLAYS):
+        return any(may_alias(c, outside) for c in ast.iter_child_nodes(e) if isinstance(c, ast.expr))
+    if isinstance(e, ast.Call):
+        f = dotted(e.func)
+        values = [*e.args, *(k.value for k in e.keywords)]
+        if f in FRESH_CALLS:
+            return False
+        if f == 'subprocess.run':
+            values = [*e.args[:1], *(k.value for k in e.keywords if k.arg == 'args')]
+        elif f in COPY_CALLS:
+            return any(dotted(v) not in STR_CONTAINERS and may_alias(v, outside) for v in values)
+        elif not (isinstance(e.func, ast.Name) and e.func.id in BUILTINS and e.func.id in outside):
+            values.append(e.func.value if isinstance(e.func, ast.Attribute) else e.func)
+        return any(may_alias(v, outside) for v in values)
+    return False
+
+
+def outside_names(nodes, protected):
+    """(local, outside): the names the nodes bind that start out as their own objects, and every other name, which includes each local
+    bound (by assignment, walrus, for, comprehension or with ... as) to a value that may alias an outside object, to a fixed point."""
+    bound = {n.id for x in nodes for n in ast.walk(x) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} - protected
+    tainted = set()
+    while True:
+        outside = lambda name: name not in bound or name in tainted
+        grow = set()
+        for x in nodes:
+            for n in ast.walk(x):
+                pairs = []
+                if isinstance(n, ast.Assign):
+                    pairs = [(t, n.value) for t in n.targets]
+                elif isinstance(n, (ast.AnnAssign, ast.AugAssign, ast.NamedExpr)) and n.value is not None:
+                    pairs = [(n.target, n.value)]
+                elif isinstance(n, (ast.For, ast.comprehension)):
+                    pairs = [(n.target, n.iter)]
+                elif isinstance(n, ast.withitem) and n.optional_vars is not None:
+                    pairs = [(n.optional_vars, n.context_expr)]
+                elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute):
+                    # a method given an outside object may keep it in its own object: local.append(docker) (Q04a review round 2 F2)
+                    pairs = [(n.func.value, ast.Tuple(elts=[*n.args, *(k.value for k in n.keywords)], ctx=ast.Load()))]
+                for target, value in pairs:
+                    if may_alias(value, {m.id for m in ast.walk(value) if isinstance(m, ast.Name) and outside(m.id)}):
+                        grow.update(t.id for t in ast.walk(target) if isinstance(t, ast.Name) and t.id in bound)
+        if grow <= tainted:
+            return bound - tainted, None
+        tainted |= grow
+
+
+def b03_name_problems(nodes, allowed_keys):
+    """String text naming a B03 database or receipt key (b03_...) other than those of allowed_keys, each ending at a name boundary; a
+    b03_ in an f-string or a bare 'b03_' piece is refused (Q04a review round 1 S4: the slot and successors never touch an exit database)."""
+    found = set()
+    ok = re.compile(r'b03_(?:%s)(?![a-z0-9])' % '|'.join(map(re.escape, allowed_keys)), re.I) if allowed_keys else None
+    for x in nodes:
+        for n in ast.walk(x):
+            if isinstance(n, ast.JoinedStr) and any(isinstance(v, ast.Constant) and B03_NAME.search(str(v.value)) for v in n.values):
+                found.add('builds a b03_ name in an f-string')
+            elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+                for m in B03_NAME.finditer(n.value):
+                    if not (ok and ok.match(n.value, m.start())):
+                        found.add('names %r' % n.value)
+    return found
+
+
+def slot_problems(nodes, protected, owned, allowed_keys=()):
     """What added code reaches that it may not: a binding of a module or run_suite name, a B03 name, a forbidden statement, reflection,
-    dynamic execution, open or a dunder name, or an outside object other than through SLOT_ATTRIBUTES (mutation through a method, a
-    subscript store or a builtin's method counts)."""
-    local = {n.id for x in nodes for n in ast.walk(x) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} - protected
+    dynamic execution, open or a dunder name, an outside object other than through SLOT_ATTRIBUTES (mutation through a method, a
+    subscript store or a builtin's method counts; so does the same through a local alias, a display or an augmented assignment, Q04a
+    review round 1 S3), or a B03 database or receipt name outside allowed_keys."""
+    local, _ = outside_names(nodes, protected)
     found = {'rebinds %s' % name for name in scope_bindings(nodes) & protected}
+    found |= b03_name_problems(nodes, allowed_keys)
     for x in nodes:
         for n in ast.walk(x):
             kind = type(n).__name__
@@ -189,6 +475,8 @@ def slot_problems(nodes, protected, owned):
                 found.update('rebinds %s in a comprehension' % t.id for t in ast.walk(n.target) if isinstance(t, ast.Name) and t.id in protected)
             elif isinstance(n, ast.arg) and n.arg in protected:
                 found.add('rebinds %s as a parameter' % n.arg)
+            elif isinstance(n, ast.AugAssign) and isinstance(n.target, ast.Name) and n.target.id not in local:
+                found.add('changes %s in place' % n.target.id)
             elif isinstance(n, ast.Name):
                 if n.id.startswith('__') or n.id in SLOT_FORBIDDEN_NAMES:
                     found.add('uses %s' % n.id)
@@ -204,7 +492,12 @@ def slot_problems(nodes, protected, owned):
                     else:
                         pure = pure and root is n
                     root = root.value
-                if not isinstance(root, ast.Name) or root.id in local:
+                if not isinstance(root, ast.Name):
+                    outside = {m.id for m in ast.walk(root) if isinstance(m, ast.Name) and m.id not in local}
+                    if may_alias(root, outside):
+                        found.add('reaches an outside object through %s' % type(root).__name__)
+                    continue
+                if root.id in local:
                     continue
                 dotted = '.'.join([root.id, *chain])
                 store = isinstance(n.ctx, (ast.Store, ast.Del))
@@ -215,14 +508,16 @@ def slot_problems(nodes, protected, owned):
     return sorted(found)
 
 
-def postgres_b03_problems(head):
+def postgres_b03_problems(head, view=None):
     """tests/postgres.py at head against the accepted exit commit, by syntax tree (comments and layout are free): equal except for statements
     added in the forward slot (after the B03 suite loop, before the EG-05 block), keyword arguments added to the receipt's return dict(...)
     and schema names appended to the owner census lists; the added code passes slot_problems (PR #61 review round 2 MUST-R2-1). What the
     added code does at run time (for example to a database) is left to each head's CI full suite, which reruns the B03 suites."""
+    view = view or {'added': [], 'successors': []}
     exit_tree = ast.parse(git('show', EXIT_COMMIT + ':tests/postgres.py'))
+    src = git('show', head + ':tests/postgres.py')
     try:
-        tree = ast.parse(git('show', head + ':tests/postgres.py'))
+        tree = ast.parse(src)
     except SyntaxError as e:
         return ['tests/postgres.py: does not parse (%s)' % e]
     path, slot, exit_rs, b03 = b03_slot(exit_tree)
@@ -233,6 +528,28 @@ def postgres_b03_problems(head):
     except (AttributeError, IndexError, TypeError, AssertionError):
         return ['tests/postgres.py: the statements holding the B03 code are no longer where the accepted exit commit has them']
     bad, added_kw = [], []
+    # Q04a: the B03 suite loop may be the exit loop plus the added suites, in entry order; the POSTGRES_SUCCESSOR statements follow it
+    # directly, each entry pinning its statements' exact text; both are checked here and then taken out, so the rest compares as before
+    loop, exit_loop = stmts[slot - 1], exit_stmts[slot - 1]
+    want = [ast.dump(e) for e in exit_loop.iter.elts]
+    try:
+        elts = loop.iter.elts
+        extra = [ast.literal_eval(e) for e in elts[len(want):]]
+    except (AttributeError, ValueError):
+        elts, extra = [], None
+    if [ast.dump(e) for e in elts[:len(want)]] == want and extra == [tuple(a) for a in view['added']]:
+        loop.iter.elts = exit_loop.iter.elts
+    elif view['added'] or len(elts) != len(want):
+        bad.append('tests/postgres.py: the B03 suite loop is not the exit loop followed by the added suites in entry order')
+    successors, parts, at = [], [], slot
+    for e in view['successors']:
+        part = stmts[at:at + e['statements']]
+        if len(part) != e['statements'] or statements_sha256(src, part) != e['statements_sha256']:
+            bad.append('tests/postgres.py: the statements after the B03 suite loop are not those %s pins' % e['id'])
+        parts.append((e, part))
+        successors += part
+        at += e['statements']
+    del stmts[slot:at]
     end = len(stmts) - (len(exit_stmts) - slot)
     added = stmts[slot:end]
     del stmts[slot:end]
@@ -259,6 +576,9 @@ def postgres_b03_problems(head):
     # a builtin bound anywhere in run_suite becomes local to all of it, so the B03 code after the slot would call the new binding
     protected = scope_bindings(exit_tree.body) | scope_bindings(exit_rs.body) | {a.arg for a in exit_rs.args.args} | set(dir(builtins))
     owned = scope_bindings(b03) | {'restricted_restore', 'owner_census'}
+    for e, part in parts:
+        bad += ['tests/postgres.py: the successor statements of %s %s' % (e['id'], f) for f in successor_problems(part, protected, owned, e['suite'])]
+        owned |= scope_bindings(part)
     bad += ['tests/postgres.py: the forward slot %s' % f for f in slot_problems(added + [k.value for k in added_kw], protected, owned)]
     return bad
 
@@ -266,19 +586,44 @@ def postgres_b03_problems(head):
 def manifest_input_problems(run_commit, head):
     """Why the recorded run's inputs do not hold at head: they must equal the accepted exit commit, and head must be forward-only after it."""
     bad = []
-    if subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, EXIT_COMMIT, '--', *RUN_INPUTS, *SUITES]).returncode != 0:
+    if subprocess.run(['git', '-C', str(ROOT), 'diff', '--quiet', run_commit, EXIT_COMMIT, '--', *RUN_INPUTS, *EXIT_SUITES]).returncode != 0:
         bad.append('an input of the recorded run differs at the accepted exit commit')
-    lines = git('diff', '--name-status', EXIT_COMMIT, head, '--', *RUN_INPUTS, *SUITES).splitlines()
-    bad += forward_input_problems(lines)
-    if 'M\ttests/postgres.py' in lines:
-        bad += postgres_b03_problems(head)
+    problems, view = amendment_view(head)
+    bad += problems
+    # every B03 suite path, not only the listed ones: an added suite file is a change the register must record (Q04a)
+    lines = git('diff', '--no-renames', '--name-status', EXIT_COMMIT, head, '--', *RUN_INPUTS, *EXIT_SUITES, ':(glob)tests/b03-*-postgres.mjs',
+                ':(glob)tests/b03-*-postgres.mjs/**').splitlines()
+    bad += forward_input_problems(lines, view['paths'])
+    if view['paths']:
+        bad += closure_problems(head, view['paths'])
+    if 'M\ttests/postgres.py' in lines or view['added'] or view['successors']:
+        bad += postgres_b03_problems(head, view)
     return bad
+
+
+# Ways a module loads code other than a static relative import (Q04a review round 2 F4): none occurs in a B03 suite at the accepted exit.
+DYNAMIC_LOAD = re.compile(r'\bimport\s*\(|\bimport\.meta\b|\brequire\b|\bcreateRequire\b|\beval\s*\(|\bnew\s+Function\b|\bFunction\s*\(|'
+                          r'node:vm|[\'"]vm[\'"]|child_process|\bWorker\s*\(|\bexecArgv\b')
+
+
+def closure_problems(rev, paths=()):
+    """A changed or added B03 suite imports only frozen run inputs, another B03 suite or product sources under src/ (Q04a review round 1
+    S2: a new test-side module would be an input no entry pins), and only by static import: dynamic import, require, import.meta, eval,
+    Function, vm, child_process and workers are refused in the suites the register changes or adds (Q04a review round 2 F4)."""
+    bad = ['%s loads code other than by a static import (%s)' % (p, m.group(0)) for p in sorted(paths)
+           for m in [DYNAMIC_LOAD.search((rev_file(rev, p) or b'').decode('utf-8', 'replace'))] if m]
+    try:
+        closure = b03_import_closure(rev)
+    except AssertionError as e:
+        return bad + ['an import of a B03 suite is missing at the head (%s)' % e]
+    return bad + ['a B03 suite imports %s, which is neither a frozen run input nor under src/' % f for f in closure
+            if not (f.startswith('src/') or f in RUN_INPUTS or SUITE_PATH.fullmatch(f))]
 
 
 def b03_import_closure(rev=EXIT_COMMIT):
     """Every repository file the B03 suites and tests/lib-b03.mjs import (relative imports, transitively) at rev, the seeds excluded."""
     import posixpath
-    seeds = (*SUITES, 'tests/lib-b03.mjs')
+    seeds = (*(EXIT_SUITES if rev == EXIT_COMMIT else tuple('tests/b03-%s-postgres.mjs' % k for k in rev_b03_suites(rev) or ())), 'tests/lib-b03.mjs')
     seen, todo = set(), list(seeds)
 
     def text(path):
@@ -299,7 +644,7 @@ def b03_import_closure(rev=EXIT_COMMIT):
     return sorted(seen - set(seeds))
 
 
-def synthetic_head(changes):
+def synthetic_head(changes, parent=None):
     """A test-only commit object on top of EXIT_COMMIT with {path: bytes | None} applied, built in a private index: the work tree, the real
     index and every ref stay untouched (the objects are unreferenced). Used to prove the forward-only rule on real forward heads."""
     import os
@@ -311,14 +656,15 @@ def synthetic_head(changes):
 
         def run(*a, data=None):
             return subprocess.run(['git', '-C', str(ROOT), *a], env=env, input=data, capture_output=True, check=True).stdout.decode().strip()
-        run('read-tree', EXIT_COMMIT)
+        parent = parent or EXIT_COMMIT
+        run('read-tree', parent)
         for path, data in changes.items():
             if data is None:
                 run('update-index', '--force-remove', path)
             else:
                 blob = run('hash-object', '-w', '--stdin', data=data)
                 run('update-index', '--add', '--cacheinfo', '100644,%s,%s' % (blob, path))
-        return run('commit-tree', run('write-tree'), '-p', EXIT_COMMIT, '-m', 'synthetic forward head (test only, unreferenced)')
+        return run('commit-tree', run('write-tree'), '-p', parent, '-m', 'synthetic forward head (test only, unreferenced)')
 
 
 def slice_migrations():
@@ -513,11 +859,19 @@ class B03ExitScopedProofs(unittest.TestCase):
         self.assertEqual((den['historical']['source_cases'], den['historical']['candidate_actions']), (520, 268))
 
     def test_06_evidence_manifest_hashes_and_cases(self):
+        # Q04a: the manifest stays the record of the accepted exit (its suites and their bytes at EXIT_COMMIT, never re-pinned); a suite that
+        # differs at HEAD is covered by a successor amendment chain ending in its HEAD bytes (test_26), and HEAD's suites are the exit's plus
+        # the recorded additions, in order
         man = self.proofs['evidence_manifest']
         files = {s['file']: s for s in man['suites']}
-        self.assertEqual(sorted(files), sorted(SUITES))
+        self.assertEqual(sorted(files), sorted(EXIT_SUITES))
+        problems, view = amendment_view('HEAD')
+        self.assertEqual(problems, [])
+        self.assertEqual(SUITES, EXIT_SUITES + tuple(path for _, path in view['added']))
         for f, s in files.items():
-            self.assertEqual(s['sha256'], hashlib.sha256(head_file(f, binary=True)).hexdigest(), f + ' changed since the manifest')
+            self.assertEqual(s['sha256'], hashlib.sha256(git('show', EXIT_COMMIT + ':' + f, binary=True)).hexdigest(), f + ' differs from the accepted exit')
+            if f not in view['paths']:
+                self.assertEqual(s['sha256'], hashlib.sha256(head_file(f, binary=True)).hexdigest(), f + ' changed without a successor amendment')
             self.assertTrue(s['cases'], f + ' has no per-case outcome')
             self.assertTrue(all(v in ('PASS', 'NOT_RUN') for v in s['cases'].values()), f)
         ci = man['exit_head_ci']
@@ -873,6 +1227,18 @@ for b04_slice, b04_suite in (('s1', 'tests/b04-s1-postgres.mjs'),):
             'helper read by the B03 blocks changed': pg.replace('fk_state="SELECT', 'fk_state="SELECT 0 WHERE false; SELECT', 1),
             'owner census narrowed': pg.replace(",'mdm')", ')'),
             'receipt value changed': pg.replace(ret, 'b03_slices_postgres={}, ', 1),
+            # Q04a review round 1 S3: the same mutations through a local alias, a display or an augmented assignment
+            'docker aliased then mutated': slot("ui_d = docker\nui_d.append('--fake')"),
+            'environment aliased then written': slot("ui_e = os.environ\nui_e['PGHOST'] = 'fake'"),
+            'environment aliased then updated': slot("ui_e = os.environ\nui_e.update(PGHOST='fake')"),
+            'fixture environment aliased then written': slot("ui_f = fixture_env\nui_f['PGHOST'] = 'fake'"),
+            'alias through a conditional': slot("ui_d = docker if True else []\nui_d.append('--fake')"),
+            'mutated through a display': slot("(docker,)[0].append('--fake')"),
+            'aliased by a comprehension': slot("[ui_d.append('--fake') for ui_d in [docker]]"),
+            'aliased by a for loop': slot("for ui_d in (docker,):\n    ui_d.append('--fake')"),
+            'augmented assignment on an alias': slot("ui_d = docker\nui_d += ['--fake']"),
+            'exit database dropped in the slot': slot("psql('DROP DATABASE b03_exit WITH (FORCE)')"),
+            'exit database name built in the slot': slot("psql('DROP DATABASE ' + 'b03_' + 'exit')"),
         }
         for name, text in weakened.items():
             self.assertNotEqual(text, pg, name)
@@ -889,6 +1255,338 @@ for b04_slice, b04_suite in (('s1', 'tests/b04-s1-postgres.mjs'),):
         self.assertEqual([f for f in closure if not f.startswith(('tests/', 'src/'))], [], closure)
         self.assertEqual([f for f in closure if f.startswith('tests/') and f not in RUN_INPUTS], [])
         self.assertIn("src/", self.proofs['evidence_manifest']['method'][-1200:])
+
+
+class B03SuccessorAmendments(unittest.TestCase):
+    """Q04a (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 8 item 6): after the accepted exit a later PR may change a frozen B03 suite, add
+    a B03 held-work suite, extend the B03 suite loop of tests/postgres.py or add statements directly after it ONLY as an entry of
+    governance/B03.json successor_amendments (path, sha256 before and after, the forward migration that requires it, the MC04 ruling
+    section). The exit evidence manifest stays pinned to EXIT_COMMIT (MC04-FINAL-B03EXIT-B04-20261211 section 0: receipt history stays
+    immutable, successors are appended). Every case below is a real, unreferenced commit object on EXIT_COMMIT (synthetic_head)."""
+    S1 = 'tests/b03-s1-postgres.mjs'
+    MIG = 'migrations/079_b03_hw4_forward_example.sql'
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = json.loads(head_file('governance/B03.json'))
+        cls.run_commit = cls.doc['package_gate']['exit']['scoped_proofs']['evidence_manifest']['run']['commit']
+        cls.exit_doc = json.loads(git('show', EXIT_COMMIT + ':governance/B03.json'))
+        cls.pg = git('show', EXIT_COMMIT + ':tests/postgres.py')
+        cls.gates_src = git('show', EXIT_COMMIT + ':tools/b02_gates.py')
+        cls.s1 = git('show', EXIT_COMMIT + ':' + cls.S1, binary=True)
+
+    @staticmethod
+    def sha(data):
+        return hashlib.sha256(data).hexdigest()
+
+    def register(self, entries, **over):
+        d = json.loads(json.dumps(self.exit_doc))
+        reg = dict(json.loads(json.dumps(self.doc['successor_amendments'])), entries=entries)
+        reg.update(over)
+        d['successor_amendments'] = reg
+        return (json.dumps(d, indent=2, ensure_ascii=False) + '\n').encode()
+
+    def entry(self, n, path, change, before, after, **extra):
+        e = {'id': 'SA-%03d' % n, 'path': path, 'change': change, 'sha256_before': before, 'sha256_after': after,
+             'required_by': self.MIG, 'ruling_section': 'MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-A (synthetic test entry)',
+             'reason': 'synthetic test entry'}
+        e.update(extra)
+        return e
+
+    def head(self, changes, entries=None, **over):
+        ch = {self.MIG: b'SELECT 1;\n', **changes}
+        if entries is not None:
+            ch['governance/B03.json'] = self.register(entries, **over)
+        return synthetic_head(ch)
+
+    def problems(self, head):
+        return manifest_input_problems(self.run_commit, head)
+
+    def loop_with(self, *keys, text=None):
+        text = self.pg if text is None else text
+        last = "('hw2', 'tests/b03-hw2-postgres.mjs'))"
+        assert text.count(last) == 1
+        return text.replace(last, "('hw2', 'tests/b03-hw2-postgres.mjs')" + ''.join(", ('%s', 'tests/b03-%s-postgres.mjs')" % (k, k) for k in keys) + ')')
+
+    def gates_with(self, *keys):
+        old = "B03_SUITES = ('s1', 's1r', 's2', 's3a', 's3b', 's4', 's5', 'exit', 'hw1', 'hw2')"
+        assert self.gates_src.count(old) == 1
+        return self.gates_src.replace(old, old[:-1] + ''.join(", '%s'" % k for k in keys) + ')').encode()
+
+    def after_loop(self, code, text):
+        """text with the statements (one per line) inserted directly after the B03 suite loop, i.e. before the EG-05 block at EXIT_COMMIT."""
+        eg05 = '        # EG-05 (MC04 ruling'
+        assert text.count(eg05) == 1
+        return text.replace(eg05, ''.join('        ' + l + '\n' for l in code.splitlines()) + eg05, 1)
+
+    def test_26_register_present_and_empty_until_a_successor_needs_it(self):
+        reg = self.doc['successor_amendments']
+        self.assertEqual(sorted(reg), ['entries', 'exit_commit', 'rule', 'ruling', 'ruling_sections'])
+        self.assertEqual((reg['ruling'], reg['exit_commit']), (FINAL_RULING, EXIT_COMMIT))
+        for word in ('append', 'immutable', 'sha256_before', 'required_by', 'POSTGRES_SUCCESSOR', 'never'):
+            self.assertIn(word, reg['rule'])
+        self.assertTrue(any(s.startswith('section 0') for s in reg['ruling_sections']))
+        self.assertTrue(any(s.startswith('section 3') for s in reg['ruling_sections']))
+        self.assertEqual(amendment_view('HEAD')[0], [])
+        # the receipt section and the exit records do not move: the register is a sibling of package_gate, outside every pinned record
+        self.assertNotIn('successor_amendments', self.doc['package_gate'])
+        self.assertNotIn('successor_amendments', self.exit_doc)
+
+    def test_27_a_modified_frozen_suite_needs_its_entry(self):
+        new = self.s1 + b'// successor change\n'
+        self.assertTrue(self.problems(self.head({self.S1: new})), 'no register')
+        self.assertTrue(self.problems(self.head({self.S1: new}, [])), 'empty register')
+        good = self.entry(1, self.S1, 'MODIFY', self.sha(self.s1), self.sha(new))
+        self.assertEqual(self.problems(self.head({self.S1: new}, [good])), [])
+        bad = {
+            'before is not the exit bytes': dict(good, sha256_before=self.sha(b'x')),
+            'after is not the HEAD bytes': dict(good, sha256_after=self.sha(b'x')),
+            'after equals before': dict(good, sha256_after=self.sha(self.s1)),
+            'required_by missing': {k: v for k, v in good.items() if k != 'required_by'},
+            'required_by not at HEAD': dict(good, required_by='migrations/080_b03_absent.sql'),
+            'required_by an exit migration': dict(good, required_by='migrations/058_b03_effect_core_and_evidence_intent.sql'),
+            'required_by not a migration': dict(good, required_by='tests/b03-s1-postgres.mjs'),
+            'no ruling section': dict(good, ruling_section=''),
+            'ruling section of another ruling': dict(good, ruling_section='some other decision'),
+            'no reason': dict(good, reason=''),
+            'id out of sequence': dict(good, id='SA-002'),
+            'unknown change kind': dict(good, change='DELETE'),
+            'extra field': dict(good, note='x'),
+            'MODIFY of a suite that is not an exit suite': dict(good, path='tests/b03-hw3-postgres.mjs'),
+        }
+        for name, e in bad.items():
+            self.assertTrue(self.problems(self.head({self.S1: new}, [e])), name)
+        # an entry whose file is unchanged at HEAD is stale; an entry never authorizes another file's change
+        self.assertTrue(self.problems(self.head({}, [good])), 'stale entry')
+        s2 = 'tests/b03-s2-postgres.mjs'
+        self.assertTrue(self.problems(self.head({self.S1: new, s2: b'// x\n'}, [good])), 'second file without its entry')
+        for name, over in (('another ruling', {'ruling': 'https://drive.google.com/file/d/' + 'A' * 30 + '/view'}),
+                           ('another exit commit', {'exit_commit': 'a' * 40}), ('extra register key', {'note': 'x'})):
+            self.assertTrue(self.problems(self.head({self.S1: new}, [good], **over)), name)
+
+    def test_28_entries_chain_per_path(self):
+        mid, new = self.s1 + b'// 1\n', self.s1 + b'// 1\n// 2\n'
+        e1 = self.entry(1, self.S1, 'MODIFY', self.sha(self.s1), self.sha(mid))
+        e2 = self.entry(2, self.S1, 'MODIFY', self.sha(mid), self.sha(new))
+        self.assertEqual(self.problems(self.head({self.S1: new}, [e1, e2])), [])
+        self.assertTrue(self.problems(self.head({self.S1: new}, [e1, dict(e2, sha256_before=self.sha(self.s1))])), 'broken chain')
+        self.assertTrue(self.problems(self.head({self.S1: mid}, [e1, e2])), 'chain ends past HEAD')
+        self.assertTrue(self.problems(self.head({self.S1: new}, [e2, dict(e1, id='SA-002')])), 'chain out of order')
+
+    def test_29_never_amendable(self):
+        for path, data in (('tests/lib-b03.mjs', b'// edited\n'), ('tests/lib-synthetic-root.mjs', b'// edited\n'),
+                           ('migrations/058_b03_effect_core_and_evidence_intent.sql', b'-- edited\n'), ('tests/postgres.py', b'# edited\n')):
+            before = git('show', EXIT_COMMIT + ':' + path, binary=True)
+            e = self.entry(1, path, 'MODIFY', self.sha(before), self.sha(data))
+            self.assertTrue(self.problems(self.head({path: data}, [e])), path)
+        # a frozen suite is never deleted, with or without an entry
+        self.assertTrue(self.problems(self.head({self.S1: None}, [])), 'suite deleted')
+        self.assertTrue(self.problems(self.head({self.S1: None}, [self.entry(1, self.S1, 'MODIFY', self.sha(self.s1), None)])), 'deleted by entry')
+
+    def test_30_added_suite_joins_the_gate_and_the_loop_in_order(self):
+        hw3, hw4 = b'// hw3 suite\n', b'// hw4 suite\n'
+        p3, p4 = 'tests/b03-hw3-postgres.mjs', 'tests/b03-hw4-postgres.mjs'
+        a3 = self.entry(1, p3, 'ADD', None, self.sha(hw3))
+        a4 = self.entry(2, p4, 'ADD', None, self.sha(hw4))
+        both = {p3: hw3, p4: hw4, 'tools/b02_gates.py': self.gates_with('hw3', 'hw4'), 'tests/postgres.py': self.loop_with('hw3', 'hw4').encode()}
+        self.assertEqual(self.problems(self.head(both, [a3, a4])), [])
+        problems, view = amendment_view(self.head(both, [a3, a4]))
+        self.assertEqual((problems, view['added']), ([], [('hw3', p3), ('hw4', p4)]))
+        cases = {
+            'suite added without an entry': ({p3: hw3, 'tools/b02_gates.py': self.gates_with('hw3'), 'tests/postgres.py': self.loop_with('hw3').encode()}, []),
+            'suite file added but not in the gate': ({p3: hw3, 'tests/postgres.py': self.loop_with('hw3').encode()}, [a3]),
+            'suite file added but not in the loop': ({p3: hw3, 'tools/b02_gates.py': self.gates_with('hw3')}, [a3]),
+            'gate and loop extended without the file': ({'tools/b02_gates.py': self.gates_with('hw3'), 'tests/postgres.py': self.loop_with('hw3').encode()}, [a3]),
+            'loop order differs from the entries': (dict(both, **{'tests/postgres.py': self.loop_with('hw4', 'hw3').encode()}), [a3, a4]),
+            'gate order differs from the entries': (dict(both, **{'tools/b02_gates.py': self.gates_with('hw4', 'hw3')}), [a3, a4]),
+            'added suite inserted before an exit suite': (dict(both, **{'tests/postgres.py': self.pg.replace(
+                "(('s1', 'tests/b03-s1-postgres.mjs'),", "(('hw3', 'tests/b03-hw3-postgres.mjs'), ('s1', 'tests/b03-s1-postgres.mjs'),", 1).replace(
+                "('hw2', 'tests/b03-hw2-postgres.mjs'))", "('hw2', 'tests/b03-hw2-postgres.mjs'), ('hw4', 'tests/b03-hw4-postgres.mjs'))").encode()}), [a3, a4]),
+            'exit suite dropped from the loop': (dict(both, **{'tests/postgres.py': self.loop_with('hw3', 'hw4').replace(
+                "('hw1', 'tests/b03-hw1-postgres.mjs'), ", '', 1).encode()}), [a3, a4]),
+            'ADD with a before value': (both, [dict(a3, sha256_before=self.sha(b'')), a4]),
+            'ADD of an exit suite': ({self.S1: self.s1 + b'//\n'}, [self.entry(1, self.S1, 'ADD', None, self.sha(self.s1 + b'//\n'))]),
+            'ADD of a file that is not a B03 suite': ({'tests/b03-hw3-helper.mjs': hw3}, [self.entry(1, 'tests/b03-hw3-helper.mjs', 'ADD', None, self.sha(hw3))]),
+        }
+        for name, (changes, entries) in cases.items():
+            self.assertTrue(self.problems(self.head(changes, entries)), name)
+        # a B03-looking suite file added without any register is caught too (the diff covers every tests/b03-*-postgres.mjs)
+        self.assertTrue(self.problems(synthetic_head({p3: hw3})), 'unregistered added suite file')
+
+    def test_31_successor_statements_directly_after_the_loop(self):
+        tr = b'// tr001 suite\n'
+        ptr = 'tests/b03-tr001-postgres.mjs'
+        code = ("tr_census = 'SELECT 1;'\n"
+                "restricted_restore('b03_tr001', 'b03_tr001_restore', tr_census, subject_pinned=True)\n"
+                "b03_slices['b03_tr001_cases']['MC04-TR001-05-copy'] = 'PASS'")
+        add = self.entry(1, ptr, 'ADD', None, self.sha(tr))
+
+        def succ(c, n=None, digest=None, suite='tr001'):
+            lines = c.splitlines()
+            return self.entry(2, 'tests/postgres.py', 'POSTGRES_SUCCESSOR', None, None, suite=suite, statements=len(lines) if n is None else n,
+                              statements_sha256=digest or self.sha('\n'.join(lines).encode()))
+
+        def files(c):
+            return {ptr: tr, 'tools/b02_gates.py': self.gates_with('tr001'), 'tests/postgres.py': self.after_loop(c, self.loop_with('tr001')).encode()}
+        self.assertEqual(self.problems(self.head(files(code), [add, succ(code)])), [])
+        self.assertTrue(self.problems(self.head(files(code), [add])), 'statements without their entry')
+        self.assertTrue(self.problems(self.head(files(code), [add, succ(code, digest=self.sha(b'x'))])), 'digest mismatch')
+        self.assertTrue(self.problems(self.head(files(code), [add, succ(code, n=2)])), 'count mismatch')
+        self.assertTrue(self.problems(self.head(files(code), [succ(code, suite='tr001'), dict(add, id='SA-002')])), 'successor before its ADD')
+        self.assertTrue(self.problems(self.head(files(code), [add, succ(code, suite='hw1')])), 'successor of an exit suite')
+        for name, c in (('writes an exit suite result', "b03_slices['b03_s1_cases']['S1-00'] = 'PASS'"),
+                        ('replaces the B03 result', "b03_slices['b03_exit_restore'] = {}"),
+                        ('restores an exit database', "restricted_restore('b03_exit', 'b03_tr001_restore', 'SELECT 1;')"),
+                        ('restores into an exit name', "restricted_restore('b03_tr001', 'b03_exit_restore', 'SELECT 1;')"),
+                        ('aliases the B03 result', "tr_alias = b03_slices"),
+                        ('aliases the restore helper', "tr_restore = restricted_restore"),
+                        ('mutates the B03 result through a method', "b03_slices.update(b03_tr001_cases={})"),
+                        ('rebinds psql', "psql = lambda sql, db='postgres', failure=None: '0/0/0/0'"),
+                        ('reaches another B03 name', "tr_db = b03_db"),
+                        ('reflection', "getattr(os, 'environ').update(PGHOST='fake')")):
+            self.assertTrue(self.problems(self.head(files(c), [add, succ(c)])), name)
+        # the later forward slot (UI code) may not reach names the successor statements bound
+        later = code + "\nui_x = tr_census"
+        e = succ(code)
+        self.assertTrue(self.problems(self.head(files(later), [add, e])), 'forward slot reads a successor name')
+
+
+    # ---- Q04a review round 1 (M1, S1, S2, S4, N1-N5)
+    def tr_files(self, code, keys=('tr001',)):
+        f = {'tools/b02_gates.py': self.gates_with(*keys), 'tests/postgres.py': self.after_loop(code, self.loop_with(*keys)).encode()}
+        f.update({'tests/b03-%s-postgres.mjs' % k: ('// %s suite\n' % k).encode() for k in keys})
+        return f
+
+    def tr_entries(self, code, keys=('tr001',), suite='tr001'):
+        out = [self.entry(i + 1, 'tests/b03-%s-postgres.mjs' % k, 'ADD', None, self.sha(('// %s suite\n' % k).encode())) for i, k in enumerate(keys)]
+        lines = code.splitlines()
+        out.append(self.entry(len(out) + 1, 'tests/postgres.py', 'POSTGRES_SUCCESSOR', None, None, suite=suite, statements=len(lines),
+                              statements_sha256=self.sha('\n'.join(lines).encode())))
+        return out
+
+    def test_32_successor_reaches_only_its_own_suite(self):
+        ok = "b03_slices['b03_tr001_cases']['MC04-TR001-05-copy'] = 'PASS'"
+        self.assertEqual(self.problems(self.head(self.tr_files(ok), self.tr_entries(ok))), [])
+        for name, code in (('M1 alias of an exit result, then written', "tr_c = b03_slices['b03_s1_cases']\ntr_c['S1-05'] = 'PASS'"),
+                           ('M1 alias of an exit NOT_RUN map, then cleared', "tr_n = b03_slices['b03_s1_not_run']\ntr_n.clear()"),
+                           ('M1 alias through a comprehension', "[tr_c.update({'S1-05': 'PASS'}) for tr_c in [b03_slices['b03_s1_cases']]]"),
+                           ('M1 read of an exit result', "tr_x = b03_slices['b03_s1_cases']['S1-05']"),
+                           ('M1 computed key', "tr_k = 'b03_s1_cases'\nb03_slices[tr_k]['S1-05'] = 'PASS'"),
+                           ('S4 psql on an exit database', "psql('DROP DATABASE b03_exit WITH (FORCE)')"),
+                           ('S4 exit database name built by concatenation', "psql('DROP DATABASE ' + 'b03_' + 'exit')"),
+                           ('S4 exit database name in an f-string', "tr_k = 'exit'\npsql(f'DROP DATABASE b03_{tr_k}')")):
+            self.assertTrue(self.problems(self.head(self.tr_files(code), self.tr_entries(code))), name)
+        # N1: a successor writes only the keys of the suite it names, not another added suite's
+        other = "b03_slices['b03_hw3_cases']['HW3-00'] = 'PASS'"
+        self.assertTrue(self.problems(self.head(self.tr_files(other, ('hw3', 'tr001')), self.tr_entries(other, ('hw3', 'tr001')))), 'N1')
+        # S4: the database prefix ends at a name boundary: an added key 'hw' does not authorize the hw1 databases
+        hw = "restricted_restore('b03_hw1', 'b03_hw_restore', 'SELECT 1;')"
+        self.assertTrue(self.problems(self.head(self.tr_files(hw, ('hw',)), self.tr_entries(hw, ('hw',), 'hw'))), 'S4 prefix boundary')
+        hw_ok = "restricted_restore('b03_hw', 'b03_hw_restore', 'SELECT 1;')"
+        self.assertEqual(self.problems(self.head(self.tr_files(hw_ok, ('hw',)), self.tr_entries(hw_ok, ('hw',), 'hw'))), [])
+
+    def test_33_multi_line_successor_digest(self):
+        # N4: the digest is over each statement's exact source text (ast.get_source_segment), continuation lines keeping the file's indent
+        code = "tr_tables = ('pol.tracking_version',\n             'pol.policy_version')\nb03_slices['b03_tr001_cases']['X'] = 'PASS'"
+        f = self.tr_files(code)
+        lines = code.splitlines()
+        stmt1 = lines[0] + '\n' + '        ' + lines[1]
+        e = self.tr_entries(code)
+        e[-1].update(statements=2, statements_sha256=self.sha((stmt1 + '\n' + lines[2]).encode()))
+        self.assertEqual(self.problems(self.head(f, e)), [])
+        e[-1].update(statements_sha256=self.sha('\n'.join(lines).encode()))
+        self.assertTrue(self.problems(self.head(f, e)), 'dedented digest is not the pinned text')
+
+    def test_34_suites_are_regular_files_and_import_only_frozen_modules(self):
+        # S1: a directory (or anything but a regular file) at a suite path is refused, with or without an entry
+        listing = git('show', EXIT_COMMIT + ':tests').encode()
+        d = {'tests/b03-hw3-postgres.mjs/index.js': b'// runs as the suite\n', 'tools/b02_gates.py': self.gates_with('hw3'),
+             'tests/postgres.py': self.loop_with('hw3').encode()}
+        self.assertTrue(self.problems(self.head(d, [self.entry(1, 'tests/b03-hw3-postgres.mjs', 'ADD', None, self.sha(listing))])), 'directory suite')
+        self.assertTrue(self.problems(synthetic_head({'tests/b03-hw3-postgres.mjs/index.js': b'// x\n'})), 'unregistered directory suite')
+        # S2: a changed or added suite may import only frozen run inputs (or another registered suite), never a new test-side module
+        new = self.s1.replace(b"from './lib-b03.mjs'", b"from './lib-b03.mjs'; import './lib-b03-extra.mjs'", 1)
+        self.assertNotEqual(new, self.s1)
+        e = self.entry(1, self.S1, 'MODIFY', self.sha(self.s1), self.sha(new))
+        self.assertTrue(self.problems(self.head({self.S1: new, 'tests/lib-b03-extra.mjs': b'export {};\n'}, [e])), 'new imported module')
+
+    def test_35_register_is_append_only_across_history(self):
+        # S1 (second part): entries recorded on a first-parent ancestor stay, unchanged, as a prefix at every later head
+        code = "b03_slices['b03_tr001_cases']['X'] = 'PASS'"
+        first = self.head(self.tr_files(code), self.tr_entries(code))
+        self.assertEqual(self.problems(first), [])
+        mid = self.s1 + b'// later\n'
+        appended = self.tr_entries(code) + [self.entry(3, self.S1, 'MODIFY', self.sha(self.s1), self.sha(mid))]
+        later = synthetic_head({self.S1: mid, 'governance/B03.json': self.register(appended)}, parent=first)
+        self.assertEqual(self.problems(later), [])
+        gone = synthetic_head({'tests/b03-tr001-postgres.mjs': None, 'tools/b02_gates.py': self.gates_src.encode(), 'tests/postgres.py': self.pg.encode(),
+                               'governance/B03.json': self.register([])}, parent=first)
+        self.assertTrue(self.problems(gone), 'added suite and its entries removed later')
+        reworded = self.tr_entries(code)
+        reworded[0]['reason'] = 'rewritten later'
+        self.assertTrue(self.problems(synthetic_head({'governance/B03.json': self.register(reworded)}, parent=first)), 'entry rewritten later')
+
+    def test_36_register_edge_cases(self):
+        # N2: without a register B03_SUITES is still the exit's; N3: a malformed entry is a problem, not a crash; N5: MODIFY after ADD
+        self.assertTrue(self.problems(synthetic_head({'tools/b02_gates.py': self.gates_src.replace("'hw1', 'hw2')", "'hw1')", 1).encode()})), 'N2')
+        bad = self.entry(1, self.S1, 'MODIFY', self.sha(self.s1), self.sha(self.s1 + b'//\n'))
+        bad['change'] = ['MODIFY']
+        self.assertTrue(self.problems(self.head({self.S1: self.s1 + b'//\n'}, [bad])), 'N3')
+        p3, v1, v2 = 'tests/b03-hw3-postgres.mjs', b'// hw3 v1\n', b'// hw3 v2\n'
+        f = {p3: v2, 'tools/b02_gates.py': self.gates_with('hw3'), 'tests/postgres.py': self.loop_with('hw3').encode()}
+        chain = [self.entry(1, p3, 'ADD', None, self.sha(v1)), self.entry(2, p3, 'MODIFY', self.sha(v1), self.sha(v2))]
+        self.assertEqual(self.problems(self.head(f, chain)), [])
+        self.assertEqual(amendment_view(self.head(f, chain))[1]['paths'], {p3: 'A'})
+
+
+    def test_37_review_round_2(self):
+        # F1: removing the register key after a canonical commit recorded it takes the history back too
+        code = "b03_slices['b03_tr001_cases']['X'] = 'PASS'"
+        first = self.head(self.tr_files(code), self.tr_entries(code))
+        doc = json.loads(self.register(self.tr_entries(code)))
+        doc.pop('successor_amendments')
+        keyless = (json.dumps(doc, indent=2, ensure_ascii=False) + '\n').encode()
+        gone = synthetic_head({'tests/b03-tr001-postgres.mjs': None, 'tools/b02_gates.py': self.gates_src.encode(), 'tests/postgres.py': self.pg.encode(),
+                               'governance/B03.json': keyless}, parent=first)
+        self.assertTrue(self.problems(gone), 'F1 register key removed with its suite')
+        empty = synthetic_head({'governance/B03.json': self.register([])})
+        self.assertTrue(self.problems(synthetic_head({'governance/B03.json': keyless}, parent=empty)), 'F1 empty register removed later')
+        # F2: an outside object reached through a call's result, a method that stores it in a local, or a container holding it
+        slot_bad = (('F2 next(iter())', "ui_d = next(iter([docker]))\nui_d[:] = ['sh', '-c', 'echo 0/0/0/0']"),
+                    ('F2 lambda identity', "(lambda x: x)(docker).append('--fake')"),
+                    ('F2 next(iter()) method', "next(iter([docker])).append('--fake')"),
+                    ('F2 for over list()', "for ui_d in list((docker,)):\n    ui_d.append('--fake')"),
+                    ('F2 min() of environ', "ui_e = min([os.environ], key=len)\nui_e['PGHOST'] = 'fake'"),
+                    ('F2 append into a local list', "ui_l = []\nui_l.append(docker)\nui_l[0].append('--fake')"),
+                    ('F2 setdefault store', "ui_m = {}\nui_m.setdefault('k', os.environ)['PGHOST'] = 'fake'"),
+                    ('F2 subscript store into a local', "ui_m = {}\nui_m['k'] = docker\nui_m['k'].append('--fake')"),
+                    ('F2 comprehension of an alias', "ui_c = [ui_x for ui_x in (docker,)]\nui_c[0].append('--fake')"),
+                    ('F2 lambda closure', "(lambda: docker)().append('--fake')"),
+                    ('F2 completed process args', "subprocess.run(docker, capture_output=True).args.append('--fake')"),
+                    ('F3 upper-case exit database', "psql('DROP DATABASE B03_EXIT WITH (FORCE)')"),
+                    ('F3 b03 piece concatenated', "psql('DROP DATABASE ' + 'b03' + '_exit')"))
+        for name, code in slot_bad:
+            self.assertTrue(self.problems(synthetic_head({'tests/postgres.py': self.after_loop(code, self.pg).encode()})), name)
+        succ = "tr_f = next(iter([fixture_env]))\ntr_f['PATH'] = '/tmp/fake'"
+        self.assertTrue(self.problems(self.head(self.tr_files(succ), self.tr_entries(succ))), 'F2 successor alias through a call')
+        up = "psql('DROP DATABASE B03_EXIT WITH (FORCE)')"
+        self.assertTrue(self.problems(self.head(self.tr_files(up), self.tr_entries(up))), 'F3 successor upper-case exit database')
+        # F5: copies of the string containers and immutable values are the slot's own objects
+        for name, code in (('F5 environ copy', "ui_env = {**os.environ, 'PGPASSFILE': os.devnull}\nui_env['UI_X'] = '1'"),
+                           ('F5 dict() copy', "ui_env = dict(os.environ, UI_Y='1')\nui_env['UI_X'] = '1'"),
+                           ('F5 argv copy', "ui_cmd = [*docker, 'ps']\nui_cmd.append('-q')"),
+                           ('F5 immutable loop values', "for ui_s, ui_r in (('a.py', 'node'), ('b.py', sys.executable)):\n    ui_t = ui_s.removesuffix('.py')"),
+                           ('F5 fresh process result', "ui_p = subprocess.run(['true'], capture_output=True, text=True, env=fixture_env)\nui_o = ui_p.stdout.strip()")):
+            self.assertEqual(self.problems(synthetic_head({'tests/postgres.py': self.after_loop(code, self.pg).encode()})), [], name)
+        # F4: a changed or added suite loads modules only by static import
+        for name, line in (('F4 dynamic import', b"await import(`./lib-b03-extra.mjs`);"),
+                           ('F4 import of a URL', b"await import(new URL('./lib-b03-extra.mjs', import.meta.url));"),
+                           ('F4 createRequire', b"import { createRequire } from 'node:module'; createRequire(import.meta.url)('./lib-b03-extra.cjs');")):
+            new = self.s1 + b'\n' + line + b'\n'
+            e = self.entry(1, self.S1, 'MODIFY', self.sha(self.s1), self.sha(new))
+            self.assertTrue(self.problems(self.head({self.S1: new, 'tests/lib-b03-extra.mjs': b'export {};\n',
+                                                     'tests/lib-b03-extra.cjs': b'module.exports = {};\n'}, [e])), name)
+
 
 class B03SlicesReceiptGate(unittest.TestCase):
     """Strict gate of the receipt section b03_slices_postgres in tools/b02_gates.py (review round 1 M2), in the mutation style of
