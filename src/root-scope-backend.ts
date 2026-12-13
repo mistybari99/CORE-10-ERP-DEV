@@ -72,7 +72,9 @@ export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql, 
             business_id: null, site_id: null, location_id: null,
           },
         };
-      } catch {
+      } catch (e) {
+        // UI-F1 review round 1 F4: a token the database refuses to bind is no membership (REJECTED), as on /session; any other fault stays retryable.
+        if (e instanceof TypeError && e.message === 'restricted_unauthenticated') return null;
         throw new Error('membership_lookup_unavailable');
       }
     },

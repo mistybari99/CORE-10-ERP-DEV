@@ -38,10 +38,13 @@ export async function bindSubjectIfRequired(q: postgres.TransactionSql, authoriz
   try {
     [{ subject: bound }] = await q.savepoint(sp => sp<{ subject: string }[]>`SELECT subject FROM api.bind_subject(${token}::text)`);
   } catch (e) {
-    const err = e as { code?: string; detail?: string };
-    if (err?.code === '42501' && err.detail === 'not_configured') return;
-    if (err?.code === '42501') throw new TypeError('restricted_unauthenticated');
-    throw e;
+    // Only api.bind_subject's own refusal ('subject assertion refused', 42501, reason in DETAIL) is read here (review round 1 F3): its
+    // not_configured reason goes on unbound, any other reason is unauthenticated. Every other fault, a 42501 privilege fault included, is
+    // rethrown, so a grant or configuration fault surfaces as an outage and never as "not signed in".
+    const err = e as { code?: string; message?: string; detail?: string };
+    if (err?.code !== '42501' || err.message !== 'subject assertion refused') throw e;
+    if (err.detail === 'not_configured') return;
+    throw new TypeError('restricted_unauthenticated');
   }
   if (bound !== subject) throw new TypeError('restricted_unauthenticated');
 }
