@@ -1614,7 +1614,10 @@ class B03SuccessorAmendments(unittest.TestCase):
         self.assertEqual(self.problems(self.head(self.tr_files(own), self.tr_entries(own))), [])
         for name, code in (('another suite file', own.replace('b03-tr001-postgres', 'b03-s1-postgres')),
                            ('a longer suite key', own.replace('b03-tr001-postgres', 'b03-tr0011-postgres')),
-                           ('a suite file named in upper case', own.replace('b03-tr001-postgres', 'B03-S1-postgres'))):
+                           ('a suite file named in upper case', own.replace('b03-tr001-postgres', 'B03-S1-postgres')),
+                           # Q04 review round 1 S1: the whole string is exactly the suite path
+                           ('a path ending in the suite file', own.replace("'tests/b03-tr001", "'/tmp/evil/tests/b03-tr001")),
+                           ('a longer file name', own.replace("postgres.mjs'", "postgres.mjs.bak'"))):
             self.assertTrue(self.problems(self.head(self.tr_files(code), self.tr_entries(code))), name)
         # Q04: an added or changed suite may read the frozen migrations directory as data, by exactly new URL('../migrations/', import.meta.url)
         reads = b"import {readdirSync} from 'node:fs';\nconst dir=new URL('../migrations/',import.meta.url);\nreaddirSync(dir);\n"
@@ -1628,6 +1631,15 @@ class B03SuccessorAmendments(unittest.TestCase):
             f2, e2 = dict(f, **{'tests/b03-tr001-postgres.mjs': other}), json.loads(json.dumps(e))
             e2[0]['sha256_after'] = self.sha(other)
             self.assertTrue(self.problems(self.head(f2, e2)), name)
+
+    def test_39_b03_name_split_across_strings(self):
+        # Q04 review round 1 S2: a B03 database or suite name built from pieces is refused like the whole name
+        for name, code in (('concatenation', "psql('DROP DATABASE ' + 'b0' + '3_exit')"),
+                           ('join', "psql('DROP DATABASE ' + ''.join(['b0', '3_exit']))"),
+                           ('another suite file in pieces', "subprocess.run(['node', str(root/('tests/b0' + '3-s1-postgres.mjs')), 'local', "
+                            "str(socket_dir), 'b0' + '3_exit'], capture_output=True, text=True, env=fixture_env)")):
+            code += "\nb03_slices['b03_tr001_cases']['X'] = 'PASS'"
+            self.assertTrue(self.problems(self.head(self.tr_files(code), self.tr_entries(code))), name)
 
 
 class B03TrIntegration(unittest.TestCase):
@@ -1680,6 +1692,35 @@ class B03TrIntegration(unittest.TestCase):
     def test_q04_03_suite_bytes_are_the_reviewed_delivery(self):
         for path, digest in self.SUITE_SHA.items():
             self.assertEqual(rev_sha256('HEAD', path), digest, path)
+
+    def test_q04_05_admission_lifts_exact(self):
+        # Q04 review round 1 S3: the hold check as a function: ELSE pinned from 066 on, no new family admitted (NULL), a lift only by a
+        # literal THEN NULL in the admission body of its own migration
+        h = {'a': "'x'", 'b': "'y'", 'ELSE': "'z'"}
+        defs = [('migrations/066_x.sql', dict(h)), ('migrations/080_x.sql', dict(h, a='NULL'))]
+        lifts = {'migrations/080_x.sql': {'a'}}
+        self.assertEqual(admission_problems(defs, lifts), [])
+        for name, d in (('ELSE reworded', [defs[0], ('migrations/080_x.sql', dict(h, a='NULL', ELSE="'w'"))]),
+                        ('ELSE admits', [defs[0], ('migrations/080_x.sql', dict(h, a='NULL', ELSE='NULL'))]),
+                        ('new family admitted', [defs[0], ('migrations/080_x.sql', dict(h, a='NULL', c='NULL'))]),
+                        ('lift by an expression', [defs[0], ('migrations/080_x.sql', dict(h, a="CASE WHEN true THEN NULL END"))]),
+                        ('a hold dropped', [defs[0], ('migrations/080_x.sql', {'a': 'NULL', 'ELSE': "'z'"})]),
+                        ('an unlisted lift', [defs[0], ('migrations/080_x.sql', dict(h, a='NULL', b='NULL'))]),
+                        ('a lift not kept', defs + [('migrations/081_x.sql', dict(h, a="'x'"))]),
+                        ('the lift missing', [defs[0], ('migrations/080_x.sql', dict(h))])):
+            self.assertTrue(admission_problems(d, lifts), name)
+
+    def test_q04_06_lane_numbers_mapped(self):
+        # Q04 review round 1 S4/S5: the lane numbers that stay in the byte-identical migrations, the K-1/K-5 handler_migration labels and the
+        # carried handover prose are mapped to the canonical numbers in governance, and the gate's FK comment names the canonical numbers
+        k3 = json.loads(head_file('governance/B02.json'))['thread_contracts']['K-3']
+        m = k3['lane_number_map']
+        self.assertEqual(m['map'], {'067': '079', '068': '080', '069': '081', '070': '082', '071': '083'})
+        for word in ('handler_migration', 'handover', 'byte-identical', 'label'):
+            self.assertIn(word, m['note'])
+        g = head_file('tools/b02_gates.py')
+        self.assertNotIn('+0 at 067 (HW3)', g)
+        self.assertIn('+0 at 079 (HW3)', g)
 
     def test_q04_04_tr_statuses_follow_the_delivery(self):
         items = json.loads(head_file('governance/B03-PRE-B04-E2-TR.json'))['tr']['items']
