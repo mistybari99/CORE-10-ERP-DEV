@@ -25,7 +25,7 @@ const toVersion=(r:Row):SettingsVersion=>Object.freeze({id:r.id,tenantId:r.tenan
 // 'when_required' (UI-F1, the composed runtime): bind wherever the database has a pinned key, and go on unbound where it has none.
 export interface RestrictedOptions {readonly bindSubject?:boolean|'when_required'}
 const bind=(opts:RestrictedOptions,q:postgres.TransactionSql,authorization:string,subject:string):Promise<void>=>
-  opts.bindSubject==='when_required'?bindSubjectIfRequired(q,authorization,subject):opts.bindSubject?bindSubject(q,authorization,subject):Promise.resolve();
+  opts.bindSubject==='when_required'?bindSubjectIfRequired(q,authorization,subject).then(()=>{}):opts.bindSubject?bindSubject(q,authorization,subject):Promise.resolve();
 const subjectOf=async(verify:Verify,authorization:string|undefined)=>{const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;return s??fail('restricted_unauthenticated');};
 
 export function createRestrictedSettingsStore(sql:postgres.Sql,verify:Verify,opts:RestrictedOptions={}):SettingsStore{

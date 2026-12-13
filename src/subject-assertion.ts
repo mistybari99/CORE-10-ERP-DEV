@@ -31,9 +31,10 @@ export async function bindSubject(q: postgres.TransactionSql, authorization: str
 // function accepts the unbound subject, so nothing is bound and the call goes on. Once a key is pinned the token MUST bind to exactly
 // `subject`, otherwise restricted_unauthenticated. A missing or malformed bearer binds nothing: the database then refuses the unbound subject
 // itself (42501) wherever a key is pinned. The attempt runs in a savepoint so a refusal never aborts the caller's transaction.
-export async function bindSubjectIfRequired(q: postgres.TransactionSql, authorization: string, subject: string): Promise<void> {
+// Returns whether the subject is now bound: false for no bearer token or no subject key pinned here (the M1b release probe reads it).
+export async function bindSubjectIfRequired(q: postgres.TransactionSql, authorization: string, subject: string): Promise<boolean> {
   const token = bearerToken(authorization);
-  if (!token) return;
+  if (!token) return false;
   let bound: string | undefined;
   try {
     [{ subject: bound }] = await q.savepoint(sp => sp<{ subject: string }[]>`SELECT subject FROM api.bind_subject(${token}::text)`);
@@ -43,8 +44,9 @@ export async function bindSubjectIfRequired(q: postgres.TransactionSql, authoriz
     // rethrown, so a grant or configuration fault surfaces as an outage and never as "not signed in".
     const err = e as { code?: string; message?: string; detail?: string };
     if (err?.code !== '42501' || err.message !== 'subject assertion refused') throw e;
-    if (err.detail === 'not_configured') return;
+    if (err.detail === 'not_configured') return false;
     throw new TypeError('restricted_unauthenticated');
   }
   if (bound !== subject) throw new TypeError('restricted_unauthenticated');
+  return true;
 }
