@@ -636,7 +636,9 @@ def run_suite(socket_dir):
             psql(f'CREATE DATABASE {ui_db}'); psql(migration, db=ui_db)
             ui_run = subprocess.run([ui_runner, str(root/ui_suite), str(socket_dir), ui_db], capture_output=True, text=True, env={**os.environ, 'PGPASSFILE': os.devnull}, cwd=root)
             ui_out = json.loads(ui_run.stdout) if ui_run.stdout.strip().startswith('{') else {}
-            assert ui_run.returncode == 0 and ui_out.get(f'ui_{ui_slice}') == 'pass', (ui_slice, ui_out.get('failed'), ui_run.stderr[-2000:])
+            # a failing case names its own failure message in the assertion (PR #70: CI showed only 'UW-06'), never just its id
+            assert ui_run.returncode == 0 and ui_out.get(f'ui_{ui_slice}') == 'pass', (ui_slice, ui_out.get('failed'), {
+                k: v.get('failed') for k, v in sorted(ui_out.get('tests', {}).items()) if v.get('status') != 'PASS'}, ui_run.stderr[-2000:])
             ui_slices[f'ui_{ui_slice}'] = {k: v.get('status') for k, v in sorted(ui_out.get('tests', {}).items())}
             # each UI database is dropped once its outcome is recorded: 26 more fully migrated databases in the one tmpfs data directory ran
             # the CI runner out of space (PR #70 run 49054694695: 'could not extend file ... No space left on device')
