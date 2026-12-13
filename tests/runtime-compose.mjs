@@ -87,8 +87,13 @@ assert.equal(hidden.status,403);assert.equal(hidden.body.reason,'NOT_RELEASED');
 // review round 1 F4: here no subject key is pinned (the Protected DEV condition): every workspace screen needs the status read, which needs a
 // bound subject, so exactly the approval-settings link is listed, and every listed read really answers.
 assert.deepEqual(Object.keys(wsCat.body.screens),['approval']);
-for(const [op,x] of Object.entries(wsCat.body.ops))if(x.kind==='read'){const r=await post(app,'/api/v1/workspace/'+op,'owner',{tenant_id:T,scope_id:R});assert.equal(r.status,200,op);}
-results.workspace_console={visibility:wsCat.body.visibility,ops:Object.keys(wsCat.body.ops).length,screens:Object.keys(wsCat.body.screens).length,hidden_command:hidden.body.reason};
+// Full-suite correction (after review round 2): a listed read is released, so it answers either its rows or the database's own authority
+// refusal for this caller (support_grants needs GrantSupport/RevokeSupport, which this owner does not hold) -- never held, never an outage.
+const readStatus={};
+for(const [op,x] of Object.entries(wsCat.body.ops))if(x.kind==='read'){const r=await post(app,'/api/v1/workspace/'+op,'owner',{tenant_id:T,scope_id:R});
+  assert.ok(r.status===200||(r.status===403&&r.body.code==='not_authorized'),op+' '+r.status+' '+JSON.stringify(r.body));readStatus[op]=r.status;}
+assert.ok(Object.values(readStatus).includes(200),'at least one listed read answers rows');
+results.workspace_console={visibility:wsCat.body.visibility,reads:readStatus,ops:Object.keys(wsCat.body.ops).length,screens:Object.keys(wsCat.body.screens).length,hidden_command:hidden.body.reason};
 results.composed={workspaces:'server-resolved',mandatory_from_registry:true,saved_not_effective:true,unauthorized:403};
 
 // 4. trust-setup is mounted by the composition and refuses unrelated authenticated principals
