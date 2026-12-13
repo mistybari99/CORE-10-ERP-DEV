@@ -6,7 +6,8 @@
 -- return, as the 055 writers do. Rows carry no provider subject, payload hash, idempotency key or evidence body.
 
 -- Gate: ResolveEffectiveConfiguration at exactly this scope (the 055 resolver's own action; api._prove_scoped inserts nothing). Admission:
--- the resolver's own work class (sas.resource_admission('ResolveEffectiveConfiguration'), MANDATORY). Each row is one stored attribute
+-- its own K-5 row ReadAttributeSchemas, MANDATORY as the resolver's class (sas.resource_admission('ReadAttributeSchemas'); registered
+-- below, as 059 registers ReadScopedProjection). Each row is one stored attribute
 -- version; effective_state / effective_value_ref / valid_until are api._resolve_attribute_schema at now for its (entity_kind, attribute_key)
 -- at this scope (the same function api.resolve_effective_configuration returns for attribute.schema), so the screen shows which version
 -- is in effect without deciding it.
@@ -25,7 +26,7 @@ BEGIN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, 'ResolveEffectiveConfiguration');
     PERFORM api._aud_context(p_tenant);
-    PERFORM sas.resource_admission('ResolveEffectiveConfiguration');
+    PERFORM sas.resource_admission('ReadAttributeSchemas');
     SELECT coalesce(max(v.epoch), 0) INTO ep FROM iam.authority_revision v WHERE v.tenant_id=p_tenant AND v.scope_id=p_scope;
     at := clock_timestamp();
     RETURN QUERY
@@ -96,3 +97,10 @@ END $$;
 ALTER FUNCTION api.ui_profile_catalog(text, uuid, uuid) OWNER TO c10_definer;
 REVOKE ALL ON FUNCTION api.ui_profile_catalog(text, uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.ui_profile_catalog(text, uuid, uuid) TO c10_app_writer;
+
+-- K-5 registry (054 sas.action_work_class, insert-only): every api function that calls the resource admission is a registered handler
+-- (the canonical census in tests/b02-guards-postgres.mjs, tests/b02-configuration-engine-postgres.mjs K02 and the frozen B03 suite
+-- tests/b03-hw1-postgres.mjs HW1-12). api.ui_attribute_schemas admits under its own key with the work class of the read it shows
+-- (MANDATORY, as ResolveEffectiveConfiguration 055 and ReadScopedProjection 059).
+INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
+    ('ReadAttributeSchemas','MANDATORY','{ui_attribute_schemas}','069','UI-03: attribute definitions with the version in effect (a read, as ResolveEffectiveConfiguration)');

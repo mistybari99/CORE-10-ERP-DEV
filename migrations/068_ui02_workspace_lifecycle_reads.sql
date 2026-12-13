@@ -52,3 +52,11 @@ END $$;
 ALTER FUNCTION api.ui_resource_mode(text, uuid, uuid) OWNER TO c10_definer;
 REVOKE ALL ON FUNCTION api.ui_resource_mode(text, uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.ui_resource_mode(text, uuid, uuid) TO c10_app_writer;
+
+-- K-5 registry (054 sas.action_work_class, insert-only): every api function that calls the resource admission is a registered handler
+-- (the canonical census in tests/b02-guards-postgres.mjs, tests/b02-configuration-engine-postgres.mjs K02 and the frozen B03 suite
+-- tests/b03-hw1-postgres.mjs HW1-12). api.ui_resource_mode calls only the 5-argument reader to report each class's admission and admits
+-- nothing, so its row records a class only (as the K-5 rows of slices B 050 and E 052): CONTROL, never throttled by itself, so a resource
+-- hold never hides the mode in force from the members it applies to.
+INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
+    ('ReadResourceMode','CONTROL','{ui_resource_mode}','068','UI-02: members'' read of the resource mode in force; reports each class''s admission and admits nothing (as 046 api.resource_mode_status)');
