@@ -13,7 +13,16 @@ Run: python3 -m unittest deploy/release_tooling_test.py   (from the repository r
 3. protected-dev-db-apply.yml (Owner 2026-12-10: the batches are too large for one connector call, so they run from GitHub with the
    database password as the environment secret SUPABASE_DB_PASSWORD): manual dispatch only, the same environment and exact gate, the
    batch rendered from the dispatched commit and refused unless it is byte-identical to the pinned unit, applied as one simple-query
-   message (the rehearsed method) to the one project over TLS, the password only in the last step and only through the environment."""
+   message (the rehearsed method) to the one project over TLS, the password only in the last step and only through the environment.
+4. .github/workflows/b01.yml (Q00, Owner approval CORE10_OWNER_APPROVAL_CI_ON_PR_2026-12-12): the CI also runs on pull requests whose base
+   is the canonical branch ccr-8b686ba2-vitt45, test-only: contents: read, no secret or token in any form, no environment, no deploy,
+   no write, no pull_request_target, no schedule, no wildcard, no conditional or failure-tolerant step, and every verification step pinned
+   by name and order. A pull-request run checks out GitHub's test merge commit, refuses it unless the exact PR head is one of its parents
+   and its tree equals the head's tree (so the workflow that ran and the tree that merges are the head's own) and the payload base is in
+   the head, then tests the exact PR head commit. The run is valid only for the base it printed: a later move of the canonical branch is
+   not re-tested by a re-run (same payload), so the Lead's merge rule re-checks the current canonical head against the printed base.
+   A fork head fails the unmodified workflow red; fork safety itself rests on GitHub's read-only, secret-less fork runs.
+   The manual dispatch path, its identity checks and the release workflows' dispatch-only CI gate are unchanged."""
 import re, subprocess, sys, tempfile, unittest
 from hashlib import sha256
 from pathlib import Path
@@ -379,6 +388,170 @@ class DbApplyWorkflow(DeployWorkflow):
     # inherited Worker-only checks that do not apply to this workflow
     test_one_worker_one_account = test_deploy_keeps_dashboard_settings = test_token_only_where_needed = None
     test_rollback_without_force = test_rollback_point_hashes_and_version_printed = test_previews_stay_off = None
+
+CI_WORKFLOW = root/'.github/workflows/b01.yml'
+CI_GATE = """      - name: Check trigger and runner identity
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch)
+              test "$GITHUB_REF" = refs/heads/ccr-927c5a28-i17fhp
+              test "$GITHUB_SHA" = "$REVIEWED_SHA"
+              test "$WORKFLOW_SHA" = "$REVIEWED_SHA"
+              test "$TESTED_SHA" = "$REVIEWED_SHA"
+              ;;
+            pull_request)
+              test "$GITHUB_REF" = "refs/pull/$PR_NUMBER/merge"
+              test "$GITHUB_BASE_REF" = ccr-8b686ba2-vitt45
+              test "$PR_BASE_REF" = ccr-8b686ba2-vitt45
+              test "$PR_HEAD_REPO_ID" = 1482333914
+              [[ "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_ARCH" = X64
+          printf 'Event %s, tested commit %s\\n' "$GITHUB_EVENT_NAME" "$TESTED_SHA"
+          printf 'Runner %s, %s/%s, image %s %s, job %s, attempt %s\\n' \\
+            "$RUNNER_NAME" "$RUNNER_OS" "$RUNNER_ARCH" "$ImageOS" "$ImageVersion" "$GITHUB_JOB" "$GITHUB_RUN_ATTEMPT"
+"""
+CI_CHECKOUT = """      - name: Check out the commit under test
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+"""
+CI_CONFIRM_HEAD = """      - name: Confirm independently tested candidate tree
+        env:
+          TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if test "$GITHUB_EVENT_NAME" = pull_request; then
+            parents="$(git rev-list --parents -n 1 HEAD)"
+            printf 'Merge commit and parents: %s; payload base %s\\n' "$parents" "$PR_BASE_SHA"
+            [[ " ${parents#* } " == *" $TESTED_SHA "* ]]
+            test "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$TESTED_SHA^{tree}")"
+            git merge-base --is-ancestor "$PR_BASE_SHA" "$TESTED_SHA"
+            git checkout -q --detach "$TESTED_SHA"
+          fi
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+          test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = 3ba4e63f5706a0fdf3cce977a269b577bb974f23
+          git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
+"""
+CI_STEPS = ['Check trigger and runner identity', 'Check out the commit under test', 'Confirm independently tested candidate tree',
+            'Install pinned CI toolchain', 'Preload immutable test images on this VM', 'Install pinned development tools',
+            'Package gate self-test and B02 exit / B03 admission / B03 exit report (tools/package_gate.py; a check only, admits nothing)',
+            'B03 exit record gate (Owner instruction 2026-12-11 step 1; fails while package_gate.exit of governance/B03.json is incomplete; records only, admits nothing)',
+            'B03 exit scoped proofs (MC04 ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1; records only, admits nothing)',
+            'B04 admission gate and record proofs (MC04 final ruling CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11 section 4; records only, admits nothing)',
+            'Verify B02 (tools/verify.py)', 'Build and typecheck the Worker adapter (no credentials; dry run only)',
+            'Release tooling self-test (batch renderer, Protected DEV deploy and database workflows; no credentials)',
+            'Supabase release rehearsal and Worker equivalence (deploy/release-check.py)']
+
+class CiWorkflow(unittest.TestCase):
+    """Q00 (Owner approval CORE10_OWNER_APPROVAL_CI_ON_PR_2026-12-12): CI on pull requests to the canonical branch, test-only."""
+    def setUp(self):
+        self.text = CI_WORKFLOW.read_text()
+        self.code = '\n'.join(l for l in self.text.splitlines() if not l.lstrip().startswith('#')) + '\n'
+        body = self.code.split('\njobs:\n  verify:\n', 1)[1]
+        raw = re.split(r'(?m)^      - ', body.split('    steps:\n', 1)[1])
+        self.assertEqual(raw[0], '')
+        self.unnamed = [r for r in raw[1:] if not r.startswith('name: ')]
+        self.steps = ['      - ' + r for r in raw[1:]]
+
+    def test_triggers_exact(self):
+        on = re.search(r'^on:\n((?:  .*\n|\n)+?)(?=^\S)', self.code, re.M).group(1)
+        self.assertEqual(re.findall(r'^  (\w+):', on, re.M), ['workflow_dispatch', 'pull_request'])
+        self.assertIn('  pull_request:\n    branches: [ccr-8b686ba2-vitt45]\n', on)
+        self.assertTrue(on.endswith('  pull_request:\n    branches: [ccr-8b686ba2-vitt45]\n'), on)   # no types, paths or other filters
+        self.assertIn('  workflow_dispatch:\n    inputs:\n      reviewed_sha:\n', on)   # the dispatch path stays
+        for word in ('push', 'pull_request_target', 'schedule', 'workflow_run', 'workflow_call', 'repository_dispatch',
+                     'merge_group', 'issue_comment', 'branches-ignore', 'paths', 'types'):
+            self.assertNotRegex(self.code, rf'\b{word}\b\s*:', word)
+        self.assertNotRegex(self.code, r'\bcron\b')
+        self.assertNotIn('*', on)   # no wildcard
+        self.assertNotIn('pull_request_target', self.text)
+
+    def test_read_only_no_secret_no_environment(self):
+        self.assertEqual(re.findall(r'^\s*permissions:.*$', self.code, re.M), ['permissions:'])
+        self.assertIn('\npermissions:\n  contents: read\njobs:\n', self.code)
+        # expression contexts and functions are case-insensitive: no secret in any syntax or case, no context dump, no token
+        self.assertNotRegex(self.code, r'(?i)\bsecrets\b')
+        self.assertNotRegex(self.code, r'(?i)\b(tojson|fromjson)\s*\(')
+        self.assertNotRegex(self.code, r'(?i)\bgithub\s*(\.\s*token\b|\[)')
+        self.assertNotRegex(self.code, r'(?i)\bgithub_token\b')
+        for word in ('environment:', 'GITHUB_TOKEN', 'github.token', 'gh api', 'gh workflow', 'git push', ': write',
+                     'id-token', 'self-hosted', 'wrangler deploy --', 'SUPABASE_DB_PASSWORD', 'CLOUDFLARE'):
+            if word == 'wrangler deploy --':
+                self.assertEqual(self.code.count('wrangler deploy'), self.code.count('wrangler deploy --dry-run'), 'only dry runs')
+                continue
+            self.assertNotIn(word, self.code, word)
+        self.assertEqual(self.code.count('persist-credentials: false'), 1)
+        self.assertEqual(self.code.count('uses: '), 1)   # the one pinned checkout action
+
+    def test_identity_first_and_exact(self):
+        self.assertEqual(self.steps[0], CI_GATE)
+        self.assertEqual(self.steps[1], CI_CHECKOUT)
+        self.assertTrue(self.steps[2].startswith(CI_CONFIRM_HEAD), self.steps[2][:400])
+
+    def test_no_conditional_or_tolerated_step(self):
+        # a skipped or failure-tolerant job or step would show a green check without verification
+        self.assertNotRegex(self.code, r'''(?mi)^\s*(-\s*)?['"]?\s*(if|continue-on-error)\s*['"]?\s*:''', 'conditional or tolerated job/step')
+        self.assertEqual(re.findall(r'(?m)^  (\S+):', self.code.split('\njobs:\n', 1)[1]), ['verify'])   # one job
+        self.assertEqual(re.findall(r'(?m)^    (\S+):', self.code.split('\njobs:\n', 1)[1]), ['runs-on', 'timeout-minutes', 'env', 'steps'])
+        # the one tolerated exit status is grep's 'no line left' in the allow-list line (an empty result is the passing case)
+        allow = [l for l in self.code.splitlines() if '|| true' in l]
+        self.assertEqual(len(allow), 1); self.assertTrue(allow[0].startswith('          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '), allow[0][:120])
+        self.assertTrue(allow[0].endswith("' || true)\""), allow[0][-40:])
+        rest = self.code.replace(allow[0], '')
+        for word in ('always()', 'failure()', 'cancelled()', '|| true', 'set +e', '|| :', 'exit 0'):
+            self.assertNotIn(word, rest, word)
+        # the only other '||' are the two pinned TESTED_SHA expressions and the allow-list's own fail-closed 'test -z ... || { ...; exit 1; }'
+        ors = [l.strip() for l in rest.splitlines() if '||' in l]
+        self.assertEqual(ors, ['TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}'] * 2
+                         + ['test -z "$changed" || { printf \'Unexpected change: %s\\n\' $changed; exit 1; }'])
+        # in the verification steps no shell construct that hides a failing command from bash -e
+        for st in self.steps[3:]:
+            self.assertNotRegex(st.split('\n', 1)[1], r'(?m)&&|\|\||^\s*!\s|\bif\b|\bthen\b|\buntil\b|\bwhile\b|\btrap\b|set\s+[+-]', st[:80])
+
+    def test_steps_pinned(self):
+        # every verification step runs, in this order, on both triggers; nothing after the confirm step re-checks out another commit
+        self.assertEqual(self.unnamed, [])   # every step is named, so none can hide inside another's text
+        self.assertEqual([st.split('\n')[0][14:] for st in self.steps], CI_STEPS)
+        for st in self.steps[3:]:
+            self.assertNotIn('${{', st); self.assertNotRegex(st, r'(?i)github_sha|github\.')
+            self.assertNotRegex(st, r'\bgit\s+(-\S+\s+)*(checkout|switch|reset|restore|worktree|stash|pull|fetch|merge|rebase|cherry-pick|am|apply|update-ref|symbolic-ref|read-tree)\b', st[:80])
+        self.assertEqual(self.code.count('git checkout'), 1)
+        # the confirm step is pinned whole: the head checks, then the allow-list, then exactly these four lines
+        tail = self.steps[2][len(CI_CONFIRM_HEAD):].splitlines()
+        self.assertTrue(tail[0].startswith('          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '), tail[0][:100])
+        self.assertEqual(tail[1:], ['          test -z "$changed" || { printf \'Unexpected change: %s\\n\' $changed; exit 1; }',
+                                    '          git diff --stat "$PRODUCT_SHA" HEAD', "          git log -1 --format='Reviewed commit %H tree %T'",
+                                    "          git log -1 --format='Candidate product %H tree %T' \"$PRODUCT_SHA\""])
+
+    def test_untrusted_event_fields_only_through_env(self):
+        # no expression inside a run script, and of the pull request only number, head sha, head repo id, base ref and base sha
+        for step in self.steps:
+            if 'run: |' in step:
+                self.assertNotIn('${{', step.split('run: |', 1)[1], step[:80])
+        used = set(re.findall(r'github\.event\.pull_request\.([\w.]+)', self.code))
+        self.assertEqual(used, {'number', 'head.sha', 'head.repo.id', 'base.ref', 'base.sha'})
+
+    def test_release_gates_still_dispatch_only(self):
+        # a pull-request run never counts for a Protected DEV deploy or database batch
+        for wf in (WORKFLOW, DB_WORKFLOW):
+            self.assertEqual(wf.read_text().count('.conclusion == "success" and .event == "workflow_dispatch"'), 1, wf.name)
 
 if __name__ == '__main__':
     unittest.main()
