@@ -1587,6 +1587,85 @@ class B03SuccessorAmendments(unittest.TestCase):
             self.assertTrue(self.problems(self.head({self.S1: new, 'tests/lib-b03-extra.mjs': b'export {};\n',
                                                      'tests/lib-b03-extra.cjs': b'module.exports = {};\n'}, [e])), name)
 
+    def test_38_own_suite_path_and_migration_reads(self):
+        # Q04: a successor may name its own suite file (to run it again, e.g. on its restore database), never another suite's file
+        own = ("tr_run = subprocess.run(['node', str(root/'tests/b03-tr001-postgres.mjs'), 'local', str(socket_dir), 'b03_tr001_restore'], "
+               "capture_output=True, text=True, env=fixture_env)\nb03_slices['b03_tr001_cases']['X'] = 'PASS'")
+        self.assertEqual(self.problems(self.head(self.tr_files(own), self.tr_entries(own))), [])
+        for name, code in (('another suite file', own.replace('b03-tr001-postgres', 'b03-s1-postgres')),
+                           ('a longer suite key', own.replace('b03-tr001-postgres', 'b03-tr0011-postgres')),
+                           ('a suite file named in upper case', own.replace('b03-tr001-postgres', 'B03-S1-postgres'))):
+            self.assertTrue(self.problems(self.head(self.tr_files(code), self.tr_entries(code))), name)
+        # Q04: an added or changed suite may read the frozen migrations directory as data, by exactly new URL('../migrations/', import.meta.url)
+        reads = b"import {readdirSync} from 'node:fs';\nconst dir=new URL('../migrations/',import.meta.url);\nreaddirSync(dir);\n"
+        f = {**self.tr_files("b03_slices['b03_tr001_cases']['X'] = 'PASS'"), 'tests/b03-tr001-postgres.mjs': reads}
+        e = self.tr_entries("b03_slices['b03_tr001_cases']['X'] = 'PASS'")
+        e[0]['sha256_after'] = self.sha(reads)
+        self.assertEqual(self.problems(self.head(f, e)), [])
+        for name, other in (('another directory', reads.replace(b"'../migrations/'", b"'../tests/'")),
+                            ('import.meta elsewhere', reads + b"const here=import.meta.dirname;\n"),
+                            ('a file under migrations', reads.replace(b"'../migrations/'", b"'../migrations/x.mjs'"))):
+            f2, e2 = dict(f, **{'tests/b03-tr001-postgres.mjs': other}), json.loads(json.dumps(e))
+            e2[0]['sha256_after'] = self.sha(other)
+            self.assertTrue(self.problems(self.head(f2, e2)), name)
+
+
+class B03TrIntegration(unittest.TestCase):
+    """Q04 (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 8 item 6): the reviewed b03/held-work delivery (PR #63, merge 47400cd) lands
+    on canonical: migrations 067..071 of the lane, byte-identical, as 079..083 (067..078 are taken by the UI screens); suites hw3..tr001
+    added and the frozen suites it changes recorded in governance/B03.json successor_amendments (Q04a). The digests are those of the lane
+    files at 47400cd (migrations) and of the lane's handoff patches applied in order to them (suites); CI does not need the lane commit."""
+    TR = (('079_b03_hw3_tracking_chain_prep.sql', '067_b03_hw3_tracking_chain_prep.sql', 'hw3',
+           'eb2e0da6c22a2e0b607ca8dab6206e178219a616a757bf6931c9ae26d0b834ae'),
+          ('080_b03_hw4_tr_a_registration.sql', '068_b03_hw4_tr_a_registration.sql', 'hw4',
+           '25d6c735f7d6d777fe47ca16fee0e617840468cc28a65b8737071a79e8e04af6'),
+          ('081_b03_hw5_tr_b_rpt.sql', '069_b03_hw5_tr_b_rpt.sql', 'hw5',
+           '428c24db1f72e16e653f8ec6d268059640239b5cdd35001ce02e45233e077a41'),
+          ('082_b03_hw6_tr_c_preview_commit.sql', '070_b03_hw6_tr_c_preview_commit.sql', 'hw6',
+           '4f13bf7653c809d33025e84b1765f9b32bb8b91e36f54a8d981dc39f865e2738'),
+          ('083_b03_tr001_scope_freshness.sql', '071_b03_tr001_scope_freshness.sql', 'tr001',
+           'd4c41cfa08f3dcddf40e69a1bc19bc183d9c7e50a77bf2f547b69478c00913c0'))
+    # final bytes of every suite the delivery adds or changes: the lane's handoff patches applied in order (HW3..TR-001)
+    SUITE_SHA = {'tests/b03-s1-postgres.mjs': '4b03fca0767fa7a9f368d34dcfab633255d9e9b4756a8ad70442cb8f46db7aca',
+                 'tests/b03-s1r-postgres.mjs': 'c0e93fa3f1c7106face73f65ff081f9bbd49c3e3ed1aa766723b7acbb1520c1c',
+                 'tests/b03-hw1-postgres.mjs': 'b0ab0350a115bbed35e14c4915ae38501dc75a62064b676abde84b0c5bb69dbe',
+                 'tests/b03-hw2-postgres.mjs': '63f00491391f4a433b82c0d7dcb487160323b7c088b68c33849604b360b8c16a',
+                 'tests/b03-hw3-postgres.mjs': 'e6f83e70e5d51f0b836f15902bfb51eb860c358deb010a332f0dddc404490570',
+                 'tests/b03-hw4-postgres.mjs': 'c71dd2840b0364a668e8cd409ad8cb44d9190231a3e2b749a4c53ceef4d2229a',
+                 'tests/b03-hw5-postgres.mjs': '0d7a71e7607efd832d44112e3beb70c196aaa0710455de9c8636a5a3d9c758fb',
+                 'tests/b03-hw6-postgres.mjs': 'fcdbeecb63202a5a0c21797009d22bb99df000ebfe605478d3f9790945b22fa8',
+                 'tests/b03-tr001-postgres.mjs': 'c10a49842bc1fabca95fb783c4aacea4cfdc830f72f354e44bfcd96205045ccf'}
+
+    def test_q04_01_migrations_byte_identical_and_renumbered(self):
+        for new, lane, _, digest in self.TR:
+            head = rev_file('HEAD', 'migrations/' + new)
+            self.assertIsNotNone(head, new)
+            self.assertEqual(hashlib.sha256(head).hexdigest(), digest, new)
+            self.assertIsNone(rev_file('HEAD', 'migrations/' + lane), lane)
+        self.assertEqual([n for n in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if n >= 'migrations/079'],
+                         ['migrations/' + t[0] for t in self.TR])
+
+    def test_q04_02_suites_registered_in_order(self):
+        keys = [t[2] for t in self.TR]
+        self.assertEqual(list(rev_b03_suites('HEAD')), list(rev_b03_suites(EXIT_COMMIT)) + keys)
+        problems, view = amendment_view('HEAD')
+        self.assertEqual(problems, [])
+        self.assertEqual(view['added'], [(k, 'tests/b03-%s-postgres.mjs' % k) for k in keys])
+        adds = [e for e in register_entries('HEAD') if e['change'] == 'ADD']
+        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR])
+        self.assertEqual([e['suite'] for e in view['successors']], ['tr001'])
+        run_commit = json.loads(head_file('governance/B03.json'))['package_gate']['exit']['scoped_proofs']['evidence_manifest']['run']['commit']
+        self.assertEqual(manifest_input_problems(run_commit, 'HEAD'), [])
+
+    def test_q04_03_suite_bytes_are_the_reviewed_delivery(self):
+        for path, digest in self.SUITE_SHA.items():
+            self.assertEqual(rev_sha256('HEAD', path), digest, path)
+
+    def test_q04_04_tr_statuses_follow_the_delivery(self):
+        items = json.loads(head_file('governance/B03-PRE-B04-E2-TR.json'))['tr']['items']
+        status = {k: v['status'].split(' ')[0] for k, v in items.items()}
+        self.assertEqual(status, {**{'TR-0%d' % i: 'SYNTHETIC_RUNTIME_VERIFIED' for i in range(1, 7)}, 'TR-07': 'BLOCKED', 'TR-08': 'OPEN'})
+
 
 class B03SlicesReceiptGate(unittest.TestCase):
     """Strict gate of the receipt section b03_slices_postgres in tools/b02_gates.py (review round 1 M2), in the mutation style of
