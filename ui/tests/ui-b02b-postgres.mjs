@@ -105,6 +105,10 @@ try{
     ok(!JSON.stringify(r.body.rows??[]).includes('proj-'),'no project reference shown');
     o.outsider=(await call('outsider','resource',base)).body;ok(o.outsider?.code==='not_authorized','non-member refused');
     o.changed=delta(c0,await census());ok(empty(o.changed),'nothing written');
+    // Lead integration Q02b review round 2 (SEC-R2-2): the read's K-5 row is exactly this, so a resource hold never hides the mode (CONTROL)
+    o.k5=(await H.admin`SELECT action_key||':'||work_class||':'||array_to_string(handlers,'+')||':'||handler_migration AS r FROM sas.action_work_class
+      WHERE 'ui_resource_mode'=ANY(handlers) OR handler_migration='068' ORDER BY 1`).map(x=>x.r);
+    ok(JSON.stringify(o.k5)===JSON.stringify(['ReadResourceMode:CONTROL:ui_resource_mode:068']),'K-5 row ReadResourceMode CONTROL');
   });
 }catch(e){H.OUT.setup={status:'FAIL',failed:['setup: '+(e?.code?e.code+':':'')+(e?.message??e)]};}
 finally{ok=await finish('ui_b02b_postgres');}

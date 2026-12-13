@@ -38,6 +38,12 @@ try{
     o.staff=(await call('staff','configuration',base)).body;ok(o.staff?.code==='not_authorized','member without the read authority refused');
     o.outsider=(await call('outsider','configuration',base)).body;ok(o.outsider?.code==='not_authorized','non-member refused');
     o.changed=delta(c0,await census());ok(empty(o.changed),'nothing written');
+    // Lead integration Q02b review round 2 (SEC-R2-2): the read admits under its own K-5 row, the resolver's class (MANDATORY), so a
+    // resource hold holds it exactly as it holds ResolveEffectiveConfiguration
+    o.k5=(await H.admin`SELECT action_key||':'||work_class||':'||array_to_string(handlers,'+')||':'||handler_migration AS r FROM sas.action_work_class
+      WHERE 'ui_attribute_schemas'=ANY(handlers) OR handler_migration='069' OR action_key IN ('ReadAttributeSchemas','ResolveEffectiveConfiguration') ORDER BY 1`).map(x=>x.r);
+    ok(JSON.stringify(o.k5)===JSON.stringify(['ReadAttributeSchemas:MANDATORY:ui_attribute_schemas:069',
+      'ResolveEffectiveConfiguration:MANDATORY:resolve_effective_configuration:055']),'K-5 row ReadAttributeSchemas MANDATORY, as the resolver');
   });
   await test('UC-02',async(o,ok)=>{
     const from=new Date(Date.now()+500).toISOString();
