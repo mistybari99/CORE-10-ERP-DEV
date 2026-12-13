@@ -1,9 +1,10 @@
-// PostgreSQL adapter for the workspace console route (UI thread, ui/workspace; LOCAL CANDIDATE, unreviewed).
-// Every call runs in its OWN transaction as the restricted application role, first binds the caller's provider token to that transaction
-// (api.bind_subject, migration 040: the database itself verifies the subject), then calls exactly one reviewed api.* function with the
+// PostgreSQL adapter for the workspace console route (UI thread delivery d71277a, integrated by the Lead in Q02b; reviewed twice).
+// Every call runs in its OWN transaction as the restricted application role and binds the caller's provider token to that transaction where
+// a subject trust key is pinned (bindSubjectIfRequired, api.bind_subject, migration 040: the database itself verifies the subject; with no key
+// pinned the call goes on unbound, as the rest of the composed runtime since UI-F1), then calls exactly one reviewed api.* function with the
 // verified subject. The adapter maps typed console fields to the writer's request; it adds only values the writer accepts as its sole
 // supported option (e.g. the tenant-root scope of the workspace, SCOPE_ALL). It decides nothing: authority, holds, validity, replay and
-// effects are the writer's. Reads come from the provisional UI-xx read functions (ui/migrations), which re-prove authority the same way.
+// effects are the writer's. Reads come from the UI read functions (migrations 067-078), which re-prove authority the same way.
 import type postgres from 'postgres';
 import {bindSubjectIfRequired} from './subject-assertion.ts';
 import type {WorkspaceConsoleDeps} from './workspace-console-route.ts';
@@ -234,8 +235,11 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):Workspace
   const run=async<T>(authorization:string,tenantId:string,scopeId:string,input:In,key:string,demoGate:boolean,work:(c:Ctx)=>Promise<T>):Promise<T>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
-    // Lead integration Q02b review round 1 (SEC-1): bind as the rest of the composed runtime does since UI-F1. With no subject key pinned the
-    // database refuses the unbound subject itself (the readers HELD, the writers 42501), so the screen shows held, not "sign-in ended".
+    // Lead integration Q02b review round 1 (SEC-1), corrected in round 2 (SEC-R2-1): bind as the rest of the composed runtime does since UI-F1.
+    // With no subject key pinned the call goes on UNBOUND and each api function's own guard decides: the UI readers that require a bound
+    // subject (048 api._require_bound_subject) answer HELD, so the screen shows held, not "sign-in ended"; the support read and the writers that
+    // rely on 040 api._require_verified_subject alone run unbound (a no-op until a key is pinned; authority is still re-proved by each function).
+    // tests/workspace-console-bind.test.mjs UI-B01 and UI-B05 pin both.
     return sql.begin(async q=>{await bindSubjectIfRequired(q,authorization,s);if(demoGate)await q`SELECT api.ui_require_demo_environment()`;
       return work({q,s,t:tenantId,sc:scopeId,i:input,k:key});}) as Promise<T>;
   };

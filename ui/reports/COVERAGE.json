@@ -4,7 +4,7 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "083c5a721cc92b8807c7d126426f8c993ca0d7c7aeb58bd173f339c57de6c568",
+ "source_sha256": "efc69a52e4e0f35e75eb20d89e7f25c1268ef26afdf8865db6bb7c7bd037bbac",
  "inputs": 120,
  "viewports": [
   320,
@@ -5204,7 +5204,7 @@
      "sent": true
     }
    ],
-   "database_function": "api.ui_require_demo_environment",
+   "database_function": "api._require_bound_subject",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5430,7 +5430,7 @@
      "sent": true
     }
    ],
-   "database_function": "api.ui_require_demo_environment",
+   "database_function": "api._require_bound_subject",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5486,7 +5486,7 @@
     }
    ],
    "fields": [],
-   "database_function": "api.ui_require_demo_environment",
+   "database_function": "api._require_bound_subject",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5543,7 +5543,7 @@
      "sent": true
     }
    ],
-   "database_function": "api.ui_require_demo_environment",
+   "database_function": "api._require_bound_subject",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5595,7 +5595,7 @@
     }
    ],
    "fields": [],
-   "database_function": "api.ui_require_demo_environment",
+   "database_function": "api._require_bound_subject",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [

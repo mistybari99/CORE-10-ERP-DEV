@@ -1,7 +1,8 @@
 """UI thread local runner (ui/workspace): one private PostgreSQL container on a Unix socket, the merged migrations plus the provisional
 UI-xx read migrations (ui/migrations, applied after the numbered chain, in name order; on canonical they are numbered 067-078 and the folder
 is absent), then each UI suite in its own database.
-It never touches tests/postgres.py (a shared file); at integration the Lead may add these suites there (ui/handoff/*/postgres.py.patch).
+On canonical (Lead integration Q02b) the same suites also run in the forward slot of tests/postgres.py (receipt key ui_slices); this runner
+writes nothing there.
 Usage: python3 ui/tests/run_pg.py [suite ...]     (default: every ui/tests/ui-*-postgres.mjs and ui/tests/ui_*_browser.py). Prints one JSON receipt.
 Browser suites need CHROMIUM_PATH; UI_SHOT_DIR (optional) receives phone-width screenshots."""
 from pathlib import Path
@@ -19,10 +20,13 @@ env = {k: v for k, v in os.environ.items() if not k.startswith('DOCKER_')}
 # The B04 suites (ui-b04-*, ui_b04_*) need the B04 writers and their UI reads (UI-07, UI-13). On the ui/workspace lane those writers were
 # 067-078 of b04/workspace and the reads ui/migrations/b04 (PROVISIONAL), recognised by migration 077.
 # Lead integration (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 Q02b, review round 1 IF-1/H-3): on canonical 077 is UI-12, the writers are
-# numbered 084-099 (Q06-Q07) and UI-07/UI-13 become numbered reads (Q08). So the B04 suites run only where both the FIN-S11 writer file and
-# the numbered UI-07 read exist (or the lane's ui/migrations/b04 reads); elsewhere they are reported as skipped, never as passed.
-B04 = any((root / 'migrations').glob('[0-9][0-9][0-9]_b04_tre_budget_commitments.sql')) and (
-    any((root / 'migrations').glob('[0-9][0-9][0-9]_ui07_b04_treasury_reads.sql')) or any((root / 'ui/migrations/b04').glob('UI-07*.sql')))
+# numbered 084-099 (Q06-Q07) and UI-07/UI-13 become numbered reads (Q08). So the B04 suites run only where the FIN-S11 writer file and BOTH
+# B04 reads exist, either numbered (NNN_ui07_*, NNN_ui13_*) or the lane's ui/migrations/b04 UI-07 and UI-13 files (review round 2 TEI-1);
+# elsewhere they are reported as skipped, never as passed. The file names are the integration plan's expected names: Q06-Q08 confirm them here.
+_m = root / 'migrations'
+_lane = root / 'ui/migrations/b04'
+B04 = any(_m.glob('[0-9][0-9][0-9]_b04_tre_budget_commitments.sql')) and all(
+    any(_m.glob(f'[0-9][0-9][0-9]_{u.lower().replace("-", "")}_*.sql')) or any(_lane.glob(f'{u}*.sql')) for u in ('UI-07', 'UI-13'))
 
 def ui_sql():
     files = sorted((root / 'ui/migrations').glob('UI-*.sql')) + (sorted((root / 'ui/migrations/b04').glob('UI-*.sql')) if B04 else [])
