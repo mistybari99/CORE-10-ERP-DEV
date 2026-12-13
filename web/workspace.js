@@ -668,7 +668,7 @@ export function mountWorkspace(section, deps = {}) {
   }
   function actionView(a, opts = {}) {
     const op = a.op, spec = outcomeOf(op), formKey = opts.formKey ?? op;
-    const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op });
+    const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op, 'data-card': formKey });
     card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
     const fact = spec?.action ? authority.get(spec.action) : null;
     const requiresFact = ['ReviewAction', 'TransitionRequest'].includes(spec?.action);
@@ -729,6 +729,9 @@ export function mountWorkspace(section, deps = {}) {
   }
   function render() {
     if (!lang) return;
+    // Each card's open or shut state is read from the screen now, not only from its 'toggle' event: that event is queued, so a redraw that
+    // runs first (the refresh after a write, 'online') would shut a card the person had just opened (UI test UW-08).
+    for (const d of host.querySelectorAll?.('details[data-card]') ?? []) { if (d.open) openCards.add(d.dataset.card); else openCards.delete(d.dataset.card); }
     host.replaceChildren();
     section.hidden = !conn || !ws;
     if (section.hidden) return;
@@ -762,7 +765,7 @@ export function mountWorkspace(section, deps = {}) {
     if (data.get('loading')) host.append(el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
     if (s.authority?.length) {
       const facts = s.authority.map(k => authority.get(k)).filter(Boolean);
-      const box = el('details', { className: 'ws-authority', open: openCards.has('authority:' + s.id) || s.id === 'overview' || undefined }, el('summary', { text: t('ws.yourAuthority', { n: facts.filter(f => f.allowed).length }) }));
+      const box = el('details', { className: 'ws-authority', open: openCards.has('authority:' + s.id) || s.id === 'overview' || undefined, 'data-card': 'authority:' + s.id }, el('summary', { text: t('ws.yourAuthority', { n: facts.filter(f => f.allowed).length }) }));
       box.append(el('ul', {}, ...facts.map(f => el('li', { 'data-allowed': String(f.allowed) }, el('span', { text: f.action_key }), ' — ',
         el('span', { text: f.allowed ? (f.valid_to ? t('ws.allowedUntil', { until: fmtInstant(f.valid_to) }) : t('ws.allowedOpen')) : t('ws.fact.' + f.fact) })))));
       box.addEventListener('toggle', () => { if (box.open) openCards.add('authority:' + s.id); else openCards.delete('authority:' + s.id); });
