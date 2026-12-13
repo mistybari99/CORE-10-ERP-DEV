@@ -107,7 +107,10 @@ try{
     o.changed=delta(c0,await census());ok(empty(o.changed),'nothing written');
     // Lead integration Q02b review round 2 (SEC-R2-2): the read's K-5 row is exactly this, so a resource hold never hides the mode (CONTROL)
     o.k5=(await H.admin`SELECT action_key||':'||work_class||':'||array_to_string(handlers,'+')||':'||handler_migration AS r FROM sas.action_work_class
-      WHERE 'ui_resource_mode'=ANY(handlers) OR handler_migration='068' ORDER BY 1`).map(x=>x.r);
+      WHERE 'ui_resource_mode'=ANY(handlers) OR (handler_migration='068' AND action_key<>'RegisterRuleDefinitionEvidence') ORDER BY 1`).map(x=>x.r);
+    // Q04: 080 (HW4) carries the TR lane's provisional label '068' on its K-1/K-5 RegisterRuleDefinitionEvidence rows; only that row is excluded by name
+    o.k5_tr=(await H.admin`SELECT action_key FROM sas.action_work_class WHERE handler_migration='068' AND action_key<>'ReadResourceMode' ORDER BY 1`).map(x=>x.action_key);
+    ok(JSON.stringify(o.k5_tr)===JSON.stringify(['RegisterRuleDefinitionEvidence']),'the only other 068-labelled K-5 row is the HW4 successor key');
     ok(JSON.stringify(o.k5)===JSON.stringify(['ReadResourceMode:CONTROL:ui_resource_mode:068']),'K-5 row ReadResourceMode CONTROL');
   });
 }catch(e){H.OUT.setup={status:'FAIL',failed:['setup: '+(e?.code?e.code+':':'')+(e?.message??e)]};}

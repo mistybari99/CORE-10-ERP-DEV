@@ -1122,12 +1122,24 @@ class B03ExitScopedProofs(unittest.TestCase):
         family, never drop or reword an existing hold (HW1 round-1 N2 added the C/299 precondition; 066 must keep it)."""
         defs = admission_definitions()
         self.assertGreaterEqual(len(defs), 2)
+        # Q04: the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11 section 3) makes HW2.formula_version_ref
+        # (E3-33, TR-A) and HW1.formula_ref (E3-26, TR-A/B) BUILD-NOW once an owning writer exists; exactly these two holds are lifted,
+        # each by the migration that adds its writer (080 HW4: C/299 pair and manifest r1; 081 HW5: METRIC_COVERAGE, C/192, C/75, C/74),
+        # each to exactly THEN NULL, and stay lifted. Every other hold stays byte-equal.
+        lifts = {'migrations/080_b03_hw4_tr_a_registration.sql': {'formula_version_ref'}, 'migrations/081_b03_hw5_tr_b_rpt.sql': {'formula_ref'}}
+        lifted = set()
         for (m0, a), (m1, b) in zip(defs, defs[1:]):
             for fam, text in a.items():
                 if fam == 'ELSE':
                     continue
                 self.assertIn(fam, b, '%s drops the %s hold of %s' % (m1, fam, m0))
-                self.assertEqual(b[fam], text, '%s rewords the %s hold of %s' % (m1, fam, m0))
+                if fam in lifts.get(m1, ()) or fam in lifted:
+                    self.assertEqual(b[fam], '', '%s: %s must be admitted (THEN NULL)' % (m1, fam))
+                    self.assertRegex(head_file(m1), r"WHEN '%s' THEN NULL\n" % fam)
+                    lifted.add(fam)
+                else:
+                    self.assertEqual(b[fam], text, '%s rewords the %s hold of %s' % (m1, fam, m0))
+        self.assertEqual(lifted, set().union(*lifts.values()))
 
     def test_24_e2tr_record_carries_tr_items(self):
         rec = json.loads(head_file('governance/B03-PRE-B04-E2-TR.json'))
@@ -1715,8 +1727,19 @@ class B03SlicesReceiptGate(unittest.TestCase):
     def test_b03_restore_no_receipts(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore']['b03_row_counts'].__setitem__('ops.command_receipt', 0))
     def test_b03_fixture_restore_equals_exit_manifest(self):
         man = json.loads(head_file('governance/B03.json'))['package_gate']['exit']['scoped_proofs']['evidence_manifest']
-        self.assertEqual(self.valid['b03_slices_postgres']['b03_exit_restore']['fk_unvalidated_over_total'],
-                         man['b03_exit_restore']['fk_unvalidated_over_total'])
+        got = self.valid['b03_slices_postgres']['b03_exit_restore']['fk_unvalidated_over_total']
+        exit_fk = man['b03_exit_restore']['fk_unvalidated_over_total']
+        # Q04: the exit manifest stays the B03 exit census (through 066); the fixture follows the head's forward migrations, so it must equal the
+        # B02 gate's restore pin (the whole head), have no unvalidated FK, and never fall below the exit census.
+        pin = re.search(r"'fk_unvalidated_over_total': '(\d+)/(\d+)'", head_file('tools/b02_gates.py'))
+        self.assertIsNotNone(pin)
+        self.assertEqual(got, '%s/%s' % pin.groups())
+        g0, g1 = map(int, got.split('/'))
+        e0, e1 = map(int, exit_fk.split('/'))
+        self.assertEqual((g0, e0), (0, 0))
+        self.assertGreaterEqual(g1, e1)
+        if not [n for n in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if int(n.split('/')[1][:3]) > FORWARD_FROM]:
+            self.assertEqual(got, exit_fk)
     def test_b03_restore_extra_field(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('note', 'ok'))
 
 

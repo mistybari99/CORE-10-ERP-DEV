@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "d0c48dd61f466bb8f85924ed49e325438b4a21ffb81575fe1566f441e515bb11",
- "inputs": 120,
+ "source_sha256": "c6101686869c31646f6704c790fe11d89e279ba246b47cfa1c062ad2150bcfa9",
+ "inputs": 125,
  "viewports": [
   320,
   360,
@@ -23,7 +23,7 @@
   "ops": 172,
   "covered": 172,
   "held": 101,
-  "gap_functions": 61
+  "gap_functions": 65
  },
  "ops": [
   {
@@ -8223,6 +8223,22 @@
   {
    "function": "api.register_identity_crosswalk",
    "migration": "064_b03_opening_import_crosswalk.sql"
+  },
+  {
+   "function": "api.publish_metric_definition",
+   "migration": "081_b03_hw5_tr_b_rpt.sql"
+  },
+  {
+   "function": "api.publish_report",
+   "migration": "081_b03_hw5_tr_b_rpt.sql"
+  },
+  {
+   "function": "api.refresh_scoped_projection",
+   "migration": "081_b03_hw5_tr_b_rpt.sql"
+  },
+  {
+   "function": "api.run_scenario",
+   "migration": "082_b03_hw6_tr_c_preview_commit.sql"
   }
  ]
 }
