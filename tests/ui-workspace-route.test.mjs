@@ -1,0 +1,176 @@
+// UI thread (ui/workspace): route tests for POST /api/v1/workspace/<op> (src/workspace-console-route.ts) with injected fakes.
+// Every decision stays server-side: the route validates shape only, refuses HELD / real-only commands before any database call,
+// forwards a supported request to the injected adapter, and turns database refusals into plain, non-leaking codes.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorkspaceConsoleRoute,CONSOLE_OPS,classifyRefusal} from '../src/workspace-console-route.ts';
+
+const T='12345678-1234-4012-8123-123456789001',S='12345678-1234-4012-8123-123456789002',U='12345678-1234-4012-8123-123456789003';
+const AUTH='Bearer synthetic';
+const fakes=(over={})=>{const calls=[];return {calls,deps:{
+  read:async(op,authorization,tenant,scope,input)=>{calls.push(['read',op,authorization,tenant,scope,input]);return over.read?over.read(op,input):{rows:[]};},
+  command:async(op,authorization,tenant,scope,input,key)=>{calls.push(['command',op,authorization,tenant,scope,input,key]);return over.command?over.command(op,input):{receipt_id:U,replayed:false};},
+}};};
+const post=(route,op,body,authorization=AUTH,method='POST')=>route({method,path:'/api/v1/workspace/'+op,authorization,body});
+const err=(code,message)=>Object.assign(new Error(message),{code});
+
+test('UI-R01 unknown ops and wrong methods are refused uniformly; the prefix is not probe-able',async()=>{
+  const {deps,calls}=fakes();const route=createWorkspaceConsoleRoute(deps);
+  for(const op of ['nope','status/x','../session',''])assert.deepEqual(await post(route,op,{tenant_id:T,scope_id:S}),{status:403,body:{code:'held',effect_refs:[]}});
+  assert.equal((await post(route,'status',{tenant_id:T,scope_id:S},AUTH,'GET')).status,403);
+  assert.equal(await route({method:'POST',path:'/api/v1/other',authorization:AUTH,body:{}}),null);
+  assert.equal(calls.length,0);
+});
+test('UI-R02 authentication and exact body shape are checked before any adapter call',async()=>{
+  const {deps,calls}=fakes();const route=createWorkspaceConsoleRoute(deps);
+  assert.equal((await post(route,'status',{tenant_id:T,scope_id:S},null)).status,401);
+  assert.equal((await post(route,'status',{tenant_id:T,scope_id:S},'')).status,401);
+  for(const body of [null,[],'x',{tenant_id:T},{tenant_id:'x',scope_id:S},{tenant_id:T,scope_id:S,input:{},extra:1},{tenant_id:T,scope_id:S,input:{bogus:1}},
+    {tenant_id:T,scope_id:S,input:[]}])
+    assert.deepEqual(await post(route,'status',body),{status:400,body:{code:'invalid_request',effect_refs:[]}},JSON.stringify(body));
+  assert.equal(calls.length,0);
+});
+test('UI-R03 the catalog lists every op with its server outcome; HELD and REAL_ONLY commands never reach the database',async()=>{
+  const {deps,calls}=fakes();const route=createWorkspaceConsoleRoute(deps);
+  const r=await post(route,'catalog',{tenant_id:T,scope_id:S});
+  assert.equal(r.status,200);
+  for(const [name,spec] of Object.entries(CONSOLE_OPS)){
+    assert.deepEqual(r.body.ops[name],{kind:spec.kind,outcome:spec.outcome,action:spec.action??null,reason:spec.reason??null},name);
+    assert.ok(['SUPPORTED','HELD','REAL_ONLY'].includes(spec.outcome),name);
+    if(spec.outcome!=='SUPPORTED'){assert.equal(spec.kind,'command',name);assert.match(spec.reason,/^[A-Z][A-Z0-9_]{2,80}$/,name);}
+  }
+  const held=Object.entries(CONSOLE_OPS).filter(([,s])=>s.outcome!=='SUPPORTED');
+  assert.ok(held.length>0,'at least one held command is listed (visible, disabled)');
+  for(const [name,spec] of held){
+    const out=await post(route,name,{tenant_id:T,scope_id:S,input:{},idempotency_key:'ui-x-1'});
+    assert.deepEqual(out,{status:403,body:{code:spec.outcome==='HELD'?'held':'real_only',reason:spec.reason,effect_refs:[]}},name);
+  }
+  assert.equal(calls.length,0);
+});
+test('UI-R04 a supported command forwards only validated input and the caller key; the receipt is returned as committed or replayed',async()=>{
+  let replay=false;
+  const {deps,calls}=fakes({command:()=>({grant_id:U,state:'COMMITTED',replayed:replay})});const route=createWorkspaceConsoleRoute(deps);
+  const input={subject_id:U,action_key:'ReviewAction',valid_from:'2026-12-11T00:00:00Z',valid_to:'2026-12-12T00:00:00Z',effect:'ALLOW',delegable:false};
+  const ok=await post(route,'grant_authority',{tenant_id:T,scope_id:S,input,idempotency_key:'ui-grant-1'});
+  assert.deepEqual(ok,{status:200,body:{status:'COMMITTED',receipt:{grant_id:U,state:'COMMITTED'},effect_refs:[]}});
+  assert.deepEqual(calls[0],['command','grant_authority',AUTH,T,S,input,'ui-grant-1']);
+  replay=true;
+  assert.equal((await post(route,'grant_authority',{tenant_id:T,scope_id:S,input,idempotency_key:'ui-grant-1'})).body.status,'REPLAYED');
+  // a missing or malformed key, a missing field, a bad enum / instant / uuid never reaches the adapter
+  const n=calls.length;
+  for(const bad of [{idempotency_key:undefined},{idempotency_key:'bad key'},{input:{...input,effect:'MAYBE'}},{input:{...input,valid_to:'tomorrow'}},
+    {input:{...input,subject_id:'x'}},{input:{...input,delegable:'no'}},{input:(({effect,...r})=>r)(input)}]){
+    const body={tenant_id:T,scope_id:S,input,idempotency_key:'ui-grant-2',...bad};if(body.idempotency_key===undefined)delete body.idempotency_key;
+    assert.equal((await post(route,'grant_authority',body)).status,400,JSON.stringify(bad));
+  }
+  assert.equal(calls.length,n);
+});
+test('UI-R05 reads take no idempotency key and return the adapter rows',async()=>{
+  const {deps,calls}=fakes({read:()=>({rows:[{tenant_name:'Synthetic',tenant_state:'ACTIVE'}]})});const route=createWorkspaceConsoleRoute(deps);
+  assert.deepEqual(await post(route,'status',{tenant_id:T,scope_id:S}),{status:200,body:{rows:[{tenant_name:'Synthetic',tenant_state:'ACTIVE'}]}});
+  assert.equal((await post(route,'status',{tenant_id:T,scope_id:S,idempotency_key:'ui-1'})).status,400);
+  assert.deepEqual(calls[0],['read','status',AUTH,T,S,{}]);
+  const mine=await post(route,'my_authority',{tenant_id:T,scope_id:S,input:{actions:['GrantAuthority','RevokeAuthority']}});
+  assert.equal(mine.status,200);
+  for(const bad of [[],['bad key'],Array.from({length:65},(_,i)=>'A'+i),'GrantAuthority'])
+    assert.equal((await post(route,'my_authority',{tenant_id:T,scope_id:S,input:{actions:bad}})).status,400);
+});
+test('UI-R06 database refusals become plain codes; no database text, detail or stack leaks',async()=>{
+  const cases=[
+    [err('42501','authority held'),403,{code:'not_authorized'}],
+    [err('55000','HELD: PARTY_KIND_HELD: RegisterParty party_kind PERSON (C034 ...); re-entry ...'),409,{code:'held',reason:'PARTY_KIND_HELD'}],
+    [err('55000','HELD: tenant not ACTIVE'),409,{code:'held',reason:null}],
+    [err('55000','HELD: provider-signed subject binding is not configured'),409,{code:'held',reason:null}],
+    [err('23514','party_request_invalid'),422,{code:'refused_invalid',reason:'party_request_invalid'}],
+    [err('22023','bad value'),422,{code:'refused_invalid'}],
+    [err('23514','new row for relation "support_grant" violates check constraint "x"'),422,{code:'refused_invalid'}],
+    [err('23503','parent_grant_not_in_tenant'),422,{code:'refused_invalid',reason:'parent_grant_not_in_tenant'}],
+    [err('23505','idempotency_key_reused_with_different_payload'),409,{code:'conflict',reason:'idempotency_key_reused_with_different_payload'}],
+    [err('23505','duplicate key value violates unique constraint "x"'),409,{code:'conflict'}],
+    [err('40001','could not serialize access due to concurrent update'),503,{code:'retry'}],[err('40P01','deadlock detected'),503,{code:'retry'}],
+    [err('40001','stale_expected_version'),503,{code:'retry',reason:'stale_expected_version'}],
+    [new TypeError('restricted_unauthenticated'),401,{code:'unauthenticated'}],
+    [new Error('socket hang up'),503,{code:'unavailable'}],
+  ];
+  for(const [e,status,body] of cases){
+    assert.deepEqual(classifyRefusal(e),{status,body:{...body,effect_refs:[]}},e.message);
+    const {deps}=fakes({read:()=>{throw e;},command:()=>{throw e;}});const route=createWorkspaceConsoleRoute(deps);
+    const r=await post(route,'status',{tenant_id:T,scope_id:S});
+    assert.deepEqual(r,{status,body:{...body,effect_refs:[]}});
+    if(!body.reason)assert.ok(!JSON.stringify(r).includes(e.message),e.message);   // only a writer's own lowercase refusal token passes, never free text
+  }
+});
+test('UI-R07 receipts carry only primitive, JSON-safe values (no database objects pass through)',async()=>{
+  const {deps}=fakes({command:()=>({grant_id:U,at:new Date('2026-12-11T00:00:00Z'),ids:[U],n:3n,nested:{x:1},replayed:false})});
+  const route=createWorkspaceConsoleRoute(deps);
+  const r=await post(route,'revoke_authority',{tenant_id:T,scope_id:S,input:{grant_id:U,reason:'left the team'},idempotency_key:'ui-rv-1'});
+  assert.deepEqual(r.body.receipt,{grant_id:U,at:'2026-12-11T00:00:00.000Z',ids:[U],n:'3'});
+});
+test('UI-R08 B02-C: DefineAttribute takes only offered kinds and types, allowed values as unique text; held configuration and activation never reach the database',async()=>{
+  const {deps,calls}=fakes();const route=createWorkspaceConsoleRoute(deps);
+  const input={entity_kind:'mdm.party',attribute_key:'colour',value_type:'ENUM',sensitivity:'internal',allowed_values:['red','blue'],effective_from:'2026-12-11T00:00:00Z'};
+  assert.equal((await post(route,'define_attribute',{tenant_id:T,scope_id:S,input,idempotency_key:'ui-def-1'})).status,200);
+  assert.deepEqual(calls[0][5],input);
+  const n=calls.length;
+  for(const bad of [{value_type:'REFERENCE'},{entity_kind:'mdm.location'},{allowed_values:['red','red']},{allowed_values:[]},{allowed_values:[' red']},{precision:-1},{precision:1.5},
+    {expected_version:'1'},{units:'kg'},{rule_handler:'x'},{sensitivity:'not ok!'}]){
+    assert.equal((await post(route,'define_attribute',{tenant_id:T,scope_id:S,input:{...input,...bad},idempotency_key:'ui-def-2'})).status,400,JSON.stringify(bad));
+  }
+  for(const [op,reason] of [['define_attribute_reference','ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED'],['define_attribute_units','ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED'],
+    ['enable_tracking','PREVIEW_CHAIN_HELD'],['publish_configuration_assignment','PUBLISH_SET_SOURCE_MEMBER_HELD'],['reset_configuration_assignment','PREVIEW_CHAIN_HELD'],
+    ['activate_profile','PROFILE_ACTIVATION_PROOF_HELD']]){
+    const r=await post(route,op,{tenant_id:T,scope_id:S,input:{},idempotency_key:'ui-h-1'});
+    assert.deepEqual(r,{status:403,body:{code:'held',reason,effect_refs:[]}},op);
+  }
+  assert.equal(calls.length,n);
+  assert.equal((await post(route,'preview_activation',{tenant_id:T,scope_id:S,input:{activation_plan_id:U},idempotency_key:'ui-pv-1'})).status,200);
+  assert.deepEqual(calls.at(-1).slice(0,2),['command','preview_activation']);
+});
+test('UI-R09 B03-A: master-data commands forward only their typed fields; malformed input never reaches the database; held branches never do',async()=>{
+  const {deps,calls}=fakes();const route=createWorkspaceConsoleRoute(deps);
+  const good={register_party:{party_name:'Synthetic Wholesaler',role_key:'supplier'},register_item:{item_name:'Synthetic Rice',item_kind:'GOODS',base_uom_id:U},
+    publish_conversion:{from_uom_id:U,to_uom_id:'22222222-2222-4222-8222-222222222222',numerator:'12',denominator:'1',rounding:'HALF_EVEN',effective_from:'2026-12-11T00:00:00Z'},
+    register_barcode:{item_id:U,code:'2000000000017',scheme:'EAN13'}};
+  for(const [op,input] of Object.entries(good)){
+    assert.equal((await post(route,op,{tenant_id:T,scope_id:S,input,idempotency_key:'ui-'+op}).then(r=>r.status)),200,op);
+    assert.deepEqual(calls.at(-1).slice(0,2),['command',op]);assert.deepEqual(calls.at(-1)[5],input);
+  }
+  const n=calls.length;
+  for(const [op,bad] of [['register_party',{party_kind:'PERSON'}],['register_party',{roles:[]}],['register_party',{party_name:' x'}],['register_item',{variant_attributes:{}}],
+    ['register_item',{base_uom_id:'kg'}],['publish_conversion',{numerator:1.5}],['publish_conversion',{numerator:'1e3'}],['register_barcode',{code:'has space'}],
+    ['register_barcode',{variant_id:U}],['register_barcode',{scheme_definition_id:U}]]){
+    assert.equal((await post(route,op,{tenant_id:T,scope_id:S,input:{...good[op],...bad},idempotency_key:'ui-bad'})).status,400,op+JSON.stringify(bad));
+  }
+  for(const [op,reason] of [['register_party_person','PARTY_KIND_HELD'],['register_party_alias','PARTY_ALIAS_HELD'],['register_party_contact','CONTACT_CONSENT_HELD'],
+    ['publish_master_attribute','ATTRIBUTE_PUBLICATION_HELD'],['register_item_variant','VARIANT_BRANCH_HELD'],['register_item_alias','ITEM_ALIAS_HELD'],
+    ['retire_master_identity','RETIREMENT_EVIDENCE_PAIR_NOT_ADMITTED'],['publish_unit','UNIT_REGISTRY_NOT_ADMITTED'],['register_barcode_scheme','BARCODE_SCHEME_BRANCH_HELD'],
+    ['register_barcode_pack','BARCODE_PACK_BRANCH_HELD'],['register_barcode_variant','BARCODE_VARIANT_BRANCH_HELD']]){
+    assert.deepEqual(await post(route,op,{tenant_id:T,scope_id:S,input:{},idempotency_key:'ui-h'}),{status:403,body:{code:'held',reason,effect_refs:[]}},op);
+  }
+  assert.equal(calls.length,n);
+});
+
+test('MC04-UI002-02 bounded CURRENT resolver accepts only the 055 keys, exact selectors and explicit instants',async()=>{
+  const {deps,calls}=fakes(),route=createWorkspaceConsoleRoute(deps),op='resolve_effective_configuration';
+  const base={tenant_id:T,scope_id:S};
+  const attr={kind:'attribute_key',record_ref:U}, entity={kind:'entity_kind',record_ref:U},dim={kind:'dimension',record_ref:U};
+  const input={setting_key:'attribute.schema',selectors:[attr],as_of:'2026-12-12T14:00:01.000123+06:00'};
+  const resolve=(over={},extra={})=>post(route,op,{...base,input:{...input,...over},...extra});
+  const selectors=Array.from({length:30},(_,i)=>({kind:'key.'+i,record_ref:U}));
+  for(const over of [{},{selectors:[entity,attr]},{setting_key:'tracking.dimension',selectors:[dim]},{setting_key:'sales.price',selectors:[]},
+    {setting_key:'sales.price',selectors}])assert.equal((await resolve(over)).status,200);
+  assert.deepEqual(calls[0],['read',op,AUTH,T,S,input]);
+  for(const over of [{setting_key:'unregistered'},{setting_key:'_resolve_attribute_schema'},{selectors:[entity]},
+    {selectors:[attr,{...entity,record_ref:S}]},{selectors:[attr,attr]},{selectors:[]},{selectors:[{...attr,record_ref:'bad'}]},
+    {setting_key:'tracking.dimension',selectors:[attr]},{setting_key:'tracking.dimension',selectors:[dim,attr]},
+    {setting_key:'sales.price',selectors:[...selectors,attr]},{setting_key:'sales.price',selectors:[attr,{...attr,record_ref:U.toUpperCase()}]},
+    {selectors:[{...attr,tenant:T}]},{selectors:[null]},{selectors:[{kind:'attribute_key,record_ref'}]},
+    {selectors:[{kind:' ',record_ref:U}]},{as_of:'infinity'},{as_of:'2026-12-12T12:00:00'},{as_of:'2026-02-30T12:00Z'},
+    {as_of:'2026-01-01T24:00:00Z'},{as_of:null},{view_mode:'AUTHORIZED_HISTORICAL'},{occurrence_ref:U},{scope_ref:S},{subject:AUTH}]){
+    assert.equal((await resolve(over)).status,400,JSON.stringify(over));
+  }
+  assert.equal((await resolve({},{idempotency_key:'no'})).status,400);
+  assert.equal((await post(route,op,{...base,input},null)).status,401);
+  assert.equal((await post(route,'_resolve_attribute_schema',{...base,input})).status,403);
+  assert.equal(calls.length,5);
+});

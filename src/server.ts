@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { createApprovalSettingsRoute, type ApprovalSettingsRouteDeps } from './approval-settings-route.ts';
 import type { WorkspaceResolver } from './workspace-postgres.ts';
 import { createTrustSetupRoute, type TrustSetupRouteDeps } from './trust-setup-route.ts';
+import { createWorkspaceConsoleRoute, type WorkspaceConsoleDeps } from './workspace-console-route.ts';
 import { matchesResolveScopeRoot, parseResolveScope, ScopeMismatch, type ResolveScopeBackend } from './resolve-scope.ts';
 
 const resources = new Map([
@@ -17,6 +18,8 @@ const resources = new Map([
   ['/approval-settings.js', ['approval-settings.js','text/javascript; charset=utf-8']],
   ['/language.js', ['language.js','text/javascript; charset=utf-8']],
   ['/provider-fetch.js', ['provider-fetch.js','text/javascript; charset=utf-8']],
+  ['/workspace.js', ['workspace.js','text/javascript; charset=utf-8']],
+  ['/workspace-locales.json', ['workspace-locales.json','application/json']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/styles.css',['styles.css','text/css']],
   ['/shell.js',['shell.js','text/javascript']], ['/locales.json',['locales.json','application/json']]
 ]);
@@ -122,7 +125,8 @@ function browserProvider(config: LocalRootConnection['browserAuth'], issuer: str
 // readResource: how static shell files are loaded. Default: the web/ directory and the lock-installed provider bundle on disk (Node).
 // A host without a filesystem (the Cloudflare Worker adapter) supplies the same build-time files from memory. It never changes routing.
 export type ResourceReader = (name: string) => Promise<Uint8Array | string>;
-export interface AppExtras { approvalSettings?: ApprovalSettingsRouteDeps; workspaces?: WorkspaceResolver; trustSetup?: TrustSetupRouteDeps; readResource?: ResourceReader }
+// workspaceConsole: the workspace screens' read/command route (/api/v1/workspace/<op>, src/workspace-console-route.ts). Absent => denied.
+export interface AppExtras { approvalSettings?: ApprovalSettingsRouteDeps; workspaces?: WorkspaceResolver; trustSetup?: TrustSetupRouteDeps; workspaceConsole?: WorkspaceConsoleDeps; readResource?: ResourceReader }
 const AUTH_CLIENT = 'auth-client.js';
 const readFromDisk: ResourceReader = name => readFile(name === AUTH_CLIENT
   ? new URL('../node_modules/@supabase/supabase-js/dist/umd/supabase.js', import.meta.url) : new URL('../web/'+name, import.meta.url));
@@ -140,6 +144,7 @@ export function createHandler(authority?: ResolveScopeBackend | LocalRootConnect
   const readResource = extras?.readResource ?? readFromDisk;
   const settingsRoute = extras?.approvalSettings ? createApprovalSettingsRoute(extras.approvalSettings) : undefined;
   const trustRoute = extras?.trustSetup ? createTrustSetupRoute(extras.trustSetup) : undefined;
+  const consoleRoute = extras?.workspaceConsole ? createWorkspaceConsoleRoute(extras.workspaceConsole) : undefined;
   const provider = authority && !('verifySubject' in authority) && authority.auth
     ? browserProvider(authority.browserAuth, authority.trust.issuer) : undefined;
   let backend: ResolveScopeBackend | undefined;
@@ -199,6 +204,12 @@ export function createHandler(authority?: ResolveScopeBackend | LocalRootConnect
         let body: unknown = null;
         if (req.method === 'POST') { try { body = await readSmallJson(req); } catch { return json(res,400,{code:'invalid_request',effect_refs:[]}); } }
         const result = await trustRoute({method:req.method ?? '',path,authorization:req.headers.authorization,body});
+        if (result) return json(res,result.status,result.body);
+      }
+      if (consoleRoute && path.startsWith('/api/v1/workspace/')) {
+        let body: unknown = null;
+        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch { return json(res,400,{code:'invalid_request',effect_refs:[]}); } }
+        const result = await consoleRoute({method:req.method ?? '',path,authorization:req.headers.authorization,body});
         if (result) return json(res,result.status,result.body);
       }
       if (path === '/api/v1/commands' && req.method === 'POST') return json(res,403,denied);

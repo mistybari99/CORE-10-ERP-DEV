@@ -4,6 +4,18 @@ import { mountApprovalSettings, isWorkspaceList } from './approval-settings.js';
 import { createLanguage, validateBundle, initialProfile, normalizeProfileId, isProfileId, PROFILE_IDS, SAFE_FAILURE, STORAGE_KEY } from './language.js';
 
 const approvalSettings = mountApprovalSettings(document.querySelector('#approval-settings'));
+// Workspace screens (web/workspace.js): own catalog, same profile; every list and action goes through /api/v1/workspace/<op>.
+// Loaded on its own: if the module cannot load, the access check, sign-in and approval settings work exactly as before.
+let workspaceMount = null, workspaceSession = null;
+const workspaceScreens = {
+  connect(next) { workspaceSession = next; workspaceMount?.connect(next); },
+  setProfile(id) { return workspaceMount?.setProfile(id); },
+};
+import('./workspace.js').then(m => {
+  workspaceMount = m.mountWorkspace(document.querySelector('#workspace'));
+  if (profile) void workspaceMount.setProfile(profile);
+  if (workspaceSession) workspaceMount.connect(workspaceSession);
+}).catch(() => { /* screens unavailable: the section stays hidden */ });
 
 const selector = document.querySelector('#language');
 const retry = document.querySelector('#retry');
@@ -86,6 +98,7 @@ function render() {
   retry.textContent=stage==='signedIn' ? t('recheck') : t('retry');
   document.querySelector('#approval-settings').hidden=false; // shown only once a language is resolved: no assumed-language placeholders
   approvalSettings.render(lang);
+  void workspaceScreens.setProfile(profile);
   availability.hidden = !showAvailability;
   document.querySelector('#availability-title').textContent = showAvailability ? t('activationHeld') : '';
   document.querySelector('#availability-reason').textContent = showAvailability ? t('activationReason') : '';
@@ -100,6 +113,17 @@ async function postSettings(op, body) {
   let parsed = null;
   try { parsed = await response.json(); } catch { /* held */ }
   return { status: response.status, body: parsed };
+}
+// Same bearer rule for the workspace screens: read at call time, sent only to the same-origin workspace route.
+async function postWorkspace(op, body) {
+  const current = auth ? await auth.getSession() : null;
+  const token = current?.data?.session?.access_token;
+  if (!token) return { status: 401, body: { code: 'unauthenticated' } };
+  const response = await fetch('/api/v1/workspace/' + op, { method: 'POST', cache: 'no-store', redirect: 'error',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+  let parsed = null;
+  try { parsed = await response.json(); } catch { /* unavailable */ }
+  return { status: response.status, body: parsed, date: response.headers.get('date') }; // the server clock, for 'start now'
 }
 async function checkAccess() {
   if (!lang) return; // neutral chooser: nothing is checked until a language is chosen
@@ -123,7 +147,7 @@ async function checkAccess() {
           accessCheckPending = false;
           showAvailability = false;
           providerSignedIn = false;
-          approvalSettings.connect(null);
+          approvalSettings.connect(null); workspaceScreens.connect(null);
           stage = 'closed';
           render();
         }
@@ -148,8 +172,9 @@ async function checkAccess() {
     const listed = session.authenticated && !showAvailability && isWorkspaceList(session.workspaces) && session.workspaces.length > 0;
     workspaceCount = listed && auth ? session.workspaces.length : 0;
     approvalSettings.connect(listed && auth ? { workspaces: session.workspaces, post: postSettings } : null);
+    workspaceScreens.connect(listed && auth ? { workspaces: session.workspaces, post: postWorkspace } : null);
     stage=session.authenticated ? 'signedIn' : 'closed';
-  } catch { if (version !== checkVersion) return; workspaceCount = 0; approvalSettings.connect(null); stage='error'; }
+  } catch { if (version !== checkVersion) return; workspaceCount = 0; approvalSettings.connect(null); workspaceScreens.connect(null); stage='error'; }
   finally { if (version === checkVersion) accessCheckPending = false; }
   render();
 }
@@ -191,7 +216,7 @@ signOut.addEventListener('click',async ()=>{
   try {
     const result=await auth.signOut({scope:'local'});
     if (result.error) throw new Error('signout_failed');
-    providerSignedIn = false; approvalSettings.connect(null);
+    providerSignedIn = false; approvalSettings.connect(null); workspaceScreens.connect(null);
     await checkAccess();
   } catch { stage='error'; }
   finally { authActionPending = false; if (signOutDuringAction) { signOutDuringAction = false; void checkAccess(); } else render(); }
