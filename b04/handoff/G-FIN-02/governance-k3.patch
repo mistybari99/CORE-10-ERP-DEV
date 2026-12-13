@@ -1,0 +1,12 @@
+--- a/governance/B02.json
++++ b/governance/B02.json
+@@ -3919,7 +3919,8 @@
+         "078": "B04-S12",
+         "079": "B04-000R",
+         "080": "B04-D33-TRE",
+-        "081": "B04-000R-R1"
++        "081": "B04-000R-R1",
++        "082": "B04-S7-MD1"
+       },
+       "handover": {
+         "api.define_fiscal_period": {

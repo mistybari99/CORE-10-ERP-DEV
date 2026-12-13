@@ -1,0 +1,33 @@
+$ python3 -B b04/codex-local/run_pg.py b04-s4 b04-s5 b04-s6 b04-s8 b04-s9 b04-s10
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+b04_s4 migrations 82
+node tests/b04-s4-postgres.mjs local /tmp/b04pg-p5soejrq/socket b04_s4
+node exit 0
+{"T-01": "PASS", "T-02": "PASS", "T-03": "PASS", "T-04": "PASS", "T-05": "PASS", "T-06": "NOT_RUN"}
+b04-s4 clean stop and removal
+b04_s5 migrations 82
+node tests/b04-s5-postgres.mjs local /tmp/b04pg-4jlf51gp/socket b04_s5
+node exit 0
+{"T-01": "PASS", "T-02": "PASS", "T-03": "PASS", "T-04": "PASS", "T-05": "PASS", "T-06": "NOT_RUN"}
+b04-s5 clean stop and removal
+b04_s6 migrations 82
+node tests/b04-s6-postgres.mjs local /tmp/b04pg-14ghfofq/socket b04_s6
+node exit 0
+{"T-01": "PASS", "T-02": "PASS", "T-03": "PASS", "T-04": "PASS", "T-05": "PASS", "T-06": "NOT_RUN"}
+b04-s6 clean stop and removal
+b04_s8 migrations 82
+node tests/b04-s8-postgres.mjs local /tmp/b04pg-4qt1q7_t/socket b04_s8
+node exit 0
+{"T-01": "PASS", "T-02": "PASS", "T-03": "PASS", "T-04": "PASS", "T-05": "PASS", "T-06": "NOT_RUN"}
+b04-s8 clean stop and removal
+b04_s9 migrations 82
+node tests/b04-s9-postgres.mjs local /tmp/b04pg-59ffela8/socket b04_s9
+node exit 0
+{"T-01": "PASS", "T-02": "PASS", "T-03": "PASS", "T-04": "PASS", "T-05": "PASS", "T-06": "NOT_RUN"}
+b04-s9 clean stop and removal
+b04_s10 migrations 82
+node tests/b04-s10-postgres.mjs local /tmp/b04pg-8if_0bo4/socket b04_s10
+node exit 0
+{"T-01": "PASS", "T-02": "PASS", "T-03": "PASS", "T-04": "PASS", "T-05": "PASS", "T-06": "NOT_RUN"}
+b04-s10 clean stop and removal
+exit 0

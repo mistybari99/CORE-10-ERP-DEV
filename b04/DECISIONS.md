@@ -312,3 +312,32 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   transition, consumption, occurrence and audit. See reports/STATUS.md and
   reports/G-FIN-01/expiry*.log for fail-first and passing results. No change
   to 001–080, D33, stored hashes or holds. Next is MC04 review of PR #65.
+
+- **D-40 · G-FIN-02 / B04-S7-MD1 · CODEX_LOCAL**. Base
+  `d30288c571bee39fe4e697f3767b333371462ce9`. FROM_MASTER 073 held
+  purchase request, 038/042 lifecycle, 050/051 authority, 058 lineage
+  and 061/062 unit and item. MC04_CORRECTION MC04-PUR-DEMAND-r1
+  permits only the synthetic nonmonetary successor at provisional 082.
+  Bind one manual demand to the current SITE decision and a single
+  RECORDED receipt. Enforce an immutable header and complete ordered
+  lines in the registered GOODS base unit. Re-prove authority after
+  waits and at commit. Replay uses the original need time and digest.
+  See [STATUS](reports/STATUS.md) and [evidence](reports/G-FIN-02/)
+  for exact commands and failures before fixes. Final local runs exited
+  0 with 215 B03/B04 passes, 15 prior deferrals, 1,394 validated FKs,
+  132 gate tests, four runner tests, typecheck and 101 npm tests.
+  C203, future sources, economic operations, S1-W2 and R1–R7 stay held.
+  [Handoff](handoff/G-FIN-02/NOTES.md) gives re-entry and patch order.
+  Next is MC04 CHECK before any workspace merge. Lead owns canonical.
+
+- **D-40 follow-up · MC04-FIN02-R01 · CODEX_LOCAL**. [PR #66 review](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/66#pullrequestreview-6316208124)
+  of `515f2a50a912763715defb6e8f6fe488701db9f7`. FROM_MASTER D-33 and 077
+  admit a visible purchase request of the budget's tenant and entity as a
+  purpose. MC04_CORRECTION adds the missing S7MD/S11 regression. The 082
+  receipt remains non-economic. Reservation requires its own Treasury
+  actor authority, exact independent approvals and typed ISSUE. See the
+  [handoff](handoff/G-FIN-02/NOTES.md) for the observed 077 historical
+  replay when the marker is inactive. Refer that consumer question to
+  MC04/Lead. No change to 001–082, D33, grants outside fixtures or holds.
+  [STATUS](reports/STATUS.md) records the checks. Next is MC04 CHECK on
+  the same PR.

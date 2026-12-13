@@ -1,0 +1,66 @@
+$ python3 -B - <<'PY'
+import sys, subprocess, json, shutil
+sys.path.insert(0, "b04/codex-local")
+from run_pg import patched_tree, cluster, migration_sql, check_cases, restore
+db="b04_s11"
+history="""SELECT count(*),encode(sha256(convert_to(string_agg(row_to_json(x)::text,'|' ORDER BY x.id),'UTF8')),'hex')
+  FROM (SELECT r.id, r, o, s, b, e FROM ops.command_receipt r
+        JOIN ops.occurrence o ON (o.tenant_id,o.id)=(r.tenant_id,r.occurrence_id)
+        LEFT JOIN ops.committed_effect_slot s ON (s.tenant_id,s.occurrence_id)=(r.tenant_id,r.occurrence_id)
+        LEFT JOIN ops.effect_binding b ON b.id=s.typed_binding_id
+        LEFT JOIN tre.commitment_event e ON e.id=b.commitment_event_id) x"""
+effects="""SELECT e.event_kind,count(*),bool_and(tre._commitment_event_digest(e)=b.target_digest AND b.target_digest=s.commit_hash)
+  FROM ops.committed_effect_slot s JOIN ops.effect_binding b ON b.id=s.typed_binding_id
+  JOIN tre.commitment_event e ON e.id=b.commitment_event_id GROUP BY e.event_kind ORDER BY 1"""
+with patched_tree() as tree, cluster() as pg:
+    files=sorted((tree/'migrations').glob('*.sql'))
+    assert len(files)==82
+    prior=tree/'prior'
+    prior.mkdir()
+    for f in files[:81]:
+        shutil.copy(f,prior)
+    pg.sql("CREATE DATABASE b04_s11")
+    pg.sql(migration_sql(prior),db)
+    args=['node','tests/b04-s11-postgres.mjs','local',str(pg.socket),db]
+    print(*args,flush=True)
+    p=subprocess.run(args,cwd=tree,env=pg.env,capture_output=True,text=True)
+    print("node exit",p.returncode,p.stderr.strip() or "no stderr")
+    p.check_returncode()
+    report=json.loads(p.stdout)
+    print({k:v["status"] for k,v in report["tests"].items()})
+    check_cases("b04-s11",report["tests"])
+    assert report["b04_s11_postgres"]=="pass"
+    before=pg.sql(history,db)
+    proof=pg.sql(effects,db)
+    assert len(before.split('|')[1])==64 and [r.split('|')[0] for r in proof.splitlines()]==['ISSUE','RELEASE']
+    assert all(r.endswith('|t') for r in proof.splitlines())
+    print("081 receipt/occurrence/slot/binding/event count and SHA-256",before,proof,sep='\n')
+    for phase in ('082','082 replay'):
+        pg.sql(migration_sql(tree/'migrations'),db)
+        assert pg.sql("SELECT max(sequence) FROM foundation.migration",db)=="82"
+        after=pg.sql(history,db)
+        print(phase,after,pg.sql(effects,db),sep='\n')
+        assert before==after and proof==pg.sql(effects,db)
+        assert pg.sql("SELECT count(*) FROM pur.purchase_request",db)=='0'
+    restore(pg,db)
+print("clean stop and removal")
+PY
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+node tests/b04-s11-postgres.mjs local /tmp/b04pg-fti8pio4/socket b04_s11
+node exit 0 no stderr
+{'T-01': 'PASS', 'T-02': 'PASS', 'T-03': 'PASS', 'T-04': 'PASS', 'T-05': 'PASS', 'W-01': 'PASS', 'W-02': 'PASS', 'W-03': 'PASS', 'W-04': 'PASS', 'W-05': 'PASS', 'W-06': 'PASS', 'W-07': 'PASS', 'W-08': 'PASS', 'W-09': 'PASS', 'W-10': 'PASS', 'W-11': 'PASS', 'W-12': 'PASS', 'W-13': 'PASS', 'W-14': 'PASS', 'W-15': 'PASS', 'MC04-D33-02': 'PASS', 'MC04-D33-03': 'PASS', 'MC04-D33-04': 'PASS', 'MC04-D33-05': 'PASS', 'MC04-D33-01': 'PASS', 'T-06': 'NOT_RUN'}
+081 receipt/occurrence/slot/binding/event count and SHA-256
+68|7a7025624db58753a6bb5799ddae98aaa686eea302d6ba4d8c464e5d22ef84c9
+ISSUE|6|t
+RELEASE|2|t
+082
+68|7a7025624db58753a6bb5799ddae98aaa686eea302d6ba4d8c464e5d22ef84c9
+ISSUE|6|t
+RELEASE|2|t
+082 replay
+68|7a7025624db58753a6bb5799ddae98aaa686eea302d6ba4d8c464e5d22ef84c9
+ISSUE|6|t
+RELEASE|2|t
+b04_s11_restore owners/ACL/RLS/policies/triggers/rows equal ae86e896616a3316956270719c9113f9 FK 0/1394 restricted writes denied, marker inert
+clean stop and removal
+exit 0

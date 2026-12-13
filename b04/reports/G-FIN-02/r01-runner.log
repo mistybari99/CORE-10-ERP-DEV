@@ -1,0 +1,11 @@
+$ python3 -B b04/codex-local/test_run_pg.py
+test_isolated_and_cleaned (__main__.NativeTest.test_isolated_and_cleaned) ... ok
+test_manual_demand_requires_all_five_passes_and_treasury_boundary (__main__.NativeTest.test_manual_demand_requires_all_five_passes_and_treasury_boundary) ... ok
+test_no_target_or_script_input (__main__.NativeTest.test_no_target_or_script_input) ... ok
+test_required_cases_cannot_be_absent_or_deferred (__main__.NativeTest.test_required_cases_cannot_be_absent_or_deferred) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 11.519s
+
+OK
+exit 0

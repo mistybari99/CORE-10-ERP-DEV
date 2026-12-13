@@ -33,6 +33,18 @@ class NativeTest(unittest.TestCase):
                 "other": {"status": "NOT_RUN", "observed": {"not_run_reentry": "invalid"}}})
         run_pg.check_cases("b04-s1", required)
 
+    def test_manual_demand_requires_all_five_passes_and_treasury_boundary(self):
+        required = {f"MC04-S7MD-{i:02}": {"status": "PASS"} for i in range(1, 6)}
+        required["MC04-FIN02-R01"] = {"status": "PASS"}
+        run_pg.check_cases("b04-s7md", required)
+        for key in required:
+            others = {k:v for k,v in required.items() if k != key}
+            with self.assertRaises(RuntimeError):
+                run_pg.check_cases("b04-s7md", others)
+            with self.assertRaises(RuntimeError):
+                run_pg.check_cases("b04-s7md", others | {
+                    key: {"status": "NOT_RUN", "observed": {"not_run_reentry": ["later"]}}})
+
     def test_isolated_and_cleaned(self):
         with patch.dict(os.environ, {"PGHOST": "remote", "PGSERVICE": "dirty", "PGOPTIONS": "-c bad=1"}):
             with run_pg.cluster() as first:

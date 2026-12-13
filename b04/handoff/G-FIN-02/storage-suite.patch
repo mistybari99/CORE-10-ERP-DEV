@@ -1,0 +1,14 @@
+--- a/tests/lib-b04-storage.mjs
++++ b/tests/lib-b04-storage.mjs
+@@ -109,2 +109,3 @@
+     for(const [cmd,c] of Object.entries(BUILT)){
++      const migration=c.migration??spec.migration;
+       const z=await nw(()=>unbound(tx=>tx`SELECT * FROM ${tx.unsafe('api.'+c.fn)}(${S('clerk')},${A.T}::uuid,${tx.json({})},${key(c.fn)})`));
+@@ -114,5 +115,5 @@
+       const [g]=await admin`SELECT subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action WHERE action_key=${cmd}`;
+-      ok(g&&g.subject_kind===c.kind&&g.handler===c.fn&&g.handler_migration===spec.migration&&g.state==='SUPPORTED'&&!g.first_owner_default,cmd+': K-1 '+c.kind+' SUPPORTED at '+spec.migration);
++      ok(g&&g.subject_kind===c.kind&&g.handler===c.fn&&g.handler_migration===migration&&g.state==='SUPPORTED'&&!g.first_owner_default,cmd+': K-1 '+c.kind+' SUPPORTED at '+migration);
+       const [k5]=await admin`SELECT work_class,handlers::text h,handler_migration m FROM sas.action_work_class WHERE action_key=${cmd}`;
+-      o['built:'+cmd]={k1:g,k5};ok(k5&&k5.work_class===c.work_class&&k5.h==='{'+c.fn+'}'&&k5.m===spec.migration,cmd+': K-5 '+c.work_class+' at '+spec.migration);}
++      o['built:'+cmd]={k1:g,k5};ok(k5&&k5.work_class===c.work_class&&k5.h==='{'+c.fn+'}'&&k5.m===migration,cmd+': K-5 '+c.work_class+' at '+migration);}
+   });

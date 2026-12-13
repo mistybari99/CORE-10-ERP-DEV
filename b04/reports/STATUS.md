@@ -1,5 +1,125 @@
 # B04 pre-build status
 
+## G-FIN-02 · MC04-FIN02-R01 · CODEX_LOCAL · 2026-12-13 Asia/Dhaka
+
+**Review and pre-check.** Verified [PR #66 and its single required correction](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/66#pullrequestreview-6316208124)
+on `codex/g-fin-02` at `515f2a50a912763715defb6e8f6fe488701db9f7`.
+The parent and `b04/workspace` base are `d30288c571bee39fe4e697f3767b333371462ce9`.
+[Clean checkout and fresh rootless PG17.12](G-FIN-02/r01-preflight.log)
+passed before edits. MC04 identified a coverage gap. The original S11
+positive used a budget as its purpose. The S7MD tests stopped at a
+RECORDED request. 077 lines 980–987 also admit a visible purchase request
+for the same tenant and entity. D-33, 056, 080 and 082 provide the
+approval, effect and marker checks for this path.
+
+**Correction.** The [combined regression](../../tests/b04-s7md-postgres.mjs)
+uses the original MC04-S7MD-01 request. Its creation and both replays leave
+the request without economic effects. A separate synthetic Treasury actor
+publishes an approved budget and requests an exact, independently reviewed
+reservation. Missing approval, one review, a changed amount or purpose,
+wrong currency, insufficient headroom, buyer-only authority, foreign
+tenant, another entity with its own budget, a demand ID and an inactive
+marker all refuse without writes. With the marker restored, the same
+approved call reserves 125.25 XTS once. The test joins the exact policy,
+reviewers, enforcement, distinct receipt, slot, binding and ISSUE digest.
+A retry adds no effect. A second key, changed payload and replay after
+revocation fail. PublishRFQ and AuthorizePurchase retain their 073 holds.
+
+**Consumer observation for MC04/Lead.** A [separate private-copy probe](G-FIN-02/r01-marker-history.log)
+exited 0. After ISSUE with the marker then inactive, a new reservation key
+and the purchase replay were held. 077 lines 958–971 returned the original
+Treasury result for the authorized actor with the same key and payload
+before reaching purpose resolution. Only an authority decision was added.
+Open commitments stayed 125.25 XTS. MC04/Lead own any decision to change
+historical receipt visibility. No migration or production grant changed.
+
+**Author evidence.** The logs contain the exact commands and exit codes.
+Native suite names follow `python3 -B b04/codex-local/run_pg.py`.
+
+| Check | Outcome |
+| --- | --- |
+| [Runner fail-first](G-FIN-02/r01-runner-red.log) and [missing case](G-FIN-02/r01-missing-red.log) | Both exited 1. The old runner accepted an omitted case. Once pinned, all five original cases passed and the runner rejected the missing MC04-FIN02-R01. This demonstrates the coverage gap. |
+| [Runner](G-FIN-02/r01-runner.log) | `python3 -B b04/codex-local/test_run_pg.py` exited 0. Four tests passed including omission and deferral of any required case. |
+| [b04-s7md first](G-FIN-02/r01-boundary.log) and [final](G-FIN-02/r01-native.log) | Both exited 0. Six passes on each fresh cluster. The first used S11 fixture grants. The final run issued the Treasury grants through GrantAuthority and revoked ReserveHeadroom through RevokeAuthority. The restore includes both PUR and Treasury approval data. |
+| [b04-s7](G-FIN-02/r01-s7.log) and [b04-s11](G-FIN-02/r01-s11.log) | Both exited 0 with five and 25 passes respectively, including W-08–15 and MC04-D33-01–05. Both T-06 deferrals retain their re-entry conditions. S7MD and S11 restores matched, with all 1,394 FKs validated, restricted writes refused and restored markers inert. |
+| [Typecheck](G-FIN-02/r01-typecheck.log) and [npm test](G-FIN-02/r01-npm.log) | Both exited 0 offline. All 101 tests passed. |
+| [k3](G-FIN-02/r01-k3.log) | Exited 0. Static and runtime ownership, fixture equality and 132 governance tests passed on private handoff copies. |
+| [Post-check](G-FIN-02/r01-postcheck.log) | Checked the scoped diff, migration bytes, handoff patch, previous evidence and 36 passes with two existing T-06 deferrals. |
+
+**HELD / next.** See [handoff](../handoff/G-FIN-02/NOTES.md) and D-40.
+The prior fail-first and populated history evidence below remains intact.
+No new monetary writer, purchase authorization, stock, actual spend,
+journal, S1-W2 or operational release. R1–R7 stand. Next is MC04 CHECK
+on the updated PR #66 head. Workspace merge remains blocked pending review.
+Full pinned Docker/provider and exact-head CI are DEFERRED_TO_LEAD.
+
+## G-FIN-02 · B04-S7-MD1 · CODEX_LOCAL · 2026-12-12
+
+**Pre-check.** Clean `b04/workspace` HEAD was exactly
+`d30288c571bee39fe4e697f3767b333371462ce9`, including the reviewed
+`03898ece17676377dca306969c91e65ef51cb6a2` checkpoint. STATUS and the
+active goal matched. The [rootless preflight](G-FIN-02/preflight.log)
+exited 0 before edits. UID 1000 ran a private PostgreSQL 17.12 cluster
+with no TCP listener, queried as postgres, returned 21 and removed it.
+The only released [stage A](../design/mc04/B04-S7-MD1.md) covers
+MC04-S7MD-01 through 05. G-FIN-01's reviewed 079–081 and D33 stand.
+
+**FROM_MASTER.** Checked 073's empty physical hold and C203, the
+038/042 site lifecycle, 050/051 hierarchy and grants, 058 receipt,
+061/062 unit and item registration, and S7's original T-01–06 suite.
+The next free migration was 082. The separate read-only checker reviewed
+the plan, lifecycle, lock order, receipt proofs and handoff boundaries.
+There was one writer. Runtime results below are author checks.
+
+**MC04_CORRECTION.** See D-40 and the [handoff](../handoff/G-FIN-02/NOTES.md).
+The only new public command writes a synthetic manual GOODS request
+under exact SITE authority. It produces one RECORDED receipt with empty
+effect references and no commitment. The delivery branch is `codex/g-fin-02`.
+Shared integration changes are patches only.
+
+**Fail-first and fixes.** Each linked log includes the command and exit code.
+
+- [Runner](G-FIN-02/runner-red.log) exited 1 because a missing required case
+  was accepted. The [first native run](G-FIN-02/md-red.log) exited 1 on
+  081 before the writer existed. All five cases failed. The [first 082
+  run](G-FIN-02/md-first.log) exposed a suppressed header reaching line
+  RLS. Explicitly rejecting the missing header returned 23514 and
+  [the same suite](G-FIN-02/md-second.log) exited 0.
+- [Original S7](G-FIN-02/s7-red.log) and [ownership](G-FIN-02/ownership-red.log)
+  exited 1 against the old source and K-3 register. The private handoff
+  adds the producer and table metadata, keeping all previous checks.
+- A separate read-only post-check raised duplicate receipts, a late-line
+  test that could fail on timestamp alone, and runner documentation.
+  [Fault injection](G-FIN-02/duplicate-red.log) exited 1 with two receipts.
+  An action-specific unique index now rejects the second receipt. The late
+  append uses the exact original timestamp. The runner README now describes
+  the disposable Git snapshot. [Recheck](G-FIN-02/md-recheck.log) exited 0
+  with native grants, delegation and revocation. The checker ran no suites.
+
+**Final author checks.** All commands below exited 0. The exact arguments
+and observations are in [G-FIN-02](G-FIN-02/). Native suite names are
+arguments to `python3 -B b04/codex-local/run_pg.py`.
+
+| Check | Outcome |
+| --- | --- |
+| [b04-s7md b04-s7](G-FIN-02/md-final.log) | MC04-S7MD-01–05 and T-01–05 passed. Matched ordered lines and receipt hashes. Invalid inputs, foreign or paused parents, false provenance, copied markers, missing authority and direct SQL refused. Key, site and audit waits observed before and after grant expiry returned 42501 with no writes. Commit-time expiry also rolled back. Replay after the original deadline, concurrent retry, conflicts, fault rollback and 1,000 lines passed. |
+| [FIN/TRE](G-FIN-02/fin-final.log) and [remaining storage](G-FIN-02/storage-final.log) | B04 S1–12 plus S7MD total 95 passes and 12 prior NOT_RUN. The fiscal authority expiry checks and MC04-D33-01–05 passed. |
+| [Catalog and exit](G-FIN-02/catalog-final.log) and [other B03](G-FIN-02/other-final.log) | Ten B03 suites including S3A/S3B passed 120 cases with three prior NOT_RUN. |
+| [B01/B02](G-FIN-02/legacy-final.log) | B01 fixtures, database, retry and outbox passed. Business hierarchy, scoped authority and request lifecycle passed 212, 238 and 178 pinned outcomes. Effect basis passed. |
+| [Upgrade](G-FIN-02/upgrade.log) and restore | Populated 081 → 082 → replay preserved the SHA-256 over 68 joined rows and all six ISSUE and two RELEASE digests. S7MD, S1, S11 and B03 exit restores matched rows, owners, ACLs, RLS, policies and triggers. All 1,394 FKs validated. Restored marker inert and restricted writes denied. |
+| [k3](G-FIN-02/ownership-final.log) and [test_run_pg.py](G-FIN-02/runner-final.log) | Static and runtime ownership and fixture equality passed. All 132 gate tests and four runner tests passed. |
+| [npm run typecheck](G-FIN-02/typecheck-final.log) and [npm test](G-FIN-02/npm-final.log) | Typecheck passed. All 101 tests passed offline. |
+| [Post-check](G-FIN-02/postcheck.log) | Scope, ancestry, unchanged history, patch targets, case totals and spec checked against the starting SHA. |
+
+**HELD / next.** All 15 existing deferrals retain their named re-entry
+conditions. These are F-09, P-06, O-06, T-06 in S4–12, R-NOT-RUN,
+X-01N and X-03N. C203, all four forward sources, unqualified kinds,
+variants, conversions, lots, stock and downstream purchasing remain
+held as detailed in the handoff. S1-W2 awaits FWD-0001 G2/G3 resolution.
+R1–R7 stand. Next is MC04 CHECK on the exact lane PR. Full pinned Docker,
+GoTrue/provider and exact-head CI are DEFERRED_TO_LEAD. The rootless
+runtime covers local PostgreSQL only. B04 admission stays with Lead.
+
 ## G-FIN-01 · MC04 review of PR #65 · B04-000R-R1 · CODEX_LOCAL · 2026-12-12
 
 **Author pre-check.** Clean `codex/g-fin-01` at the reviewed head

@@ -1,0 +1,20 @@
+$ python3 -B b04/codex-local/test_run_pg.py
+test_isolated_and_cleaned (__main__.NativeTest.test_isolated_and_cleaned) ... ok
+test_manual_demand_requires_all_five_passes_and_treasury_boundary (__main__.NativeTest.test_manual_demand_requires_all_five_passes_and_treasury_boundary) ... FAIL
+test_no_target_or_script_input (__main__.NativeTest.test_no_target_or_script_input) ... ok
+test_required_cases_cannot_be_absent_or_deferred (__main__.NativeTest.test_required_cases_cannot_be_absent_or_deferred) ... ok
+
+======================================================================
+FAIL: test_manual_demand_requires_all_five_passes_and_treasury_boundary (__main__.NativeTest.test_manual_demand_requires_all_five_passes_and_treasury_boundary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/codex-local/test_run_pg.py", line 42, in test_manual_demand_requires_all_five_passes_and_treasury_boundary
+    with self.assertRaises(RuntimeError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: RuntimeError not raised
+
+----------------------------------------------------------------------
+Ran 4 tests in 8.864s
+
+FAILED (failures=1)
+exit 1

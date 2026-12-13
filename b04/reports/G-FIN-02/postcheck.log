@@ -1,0 +1,101 @@
+$ python3 -B - <<'PY'
+import subprocess, json, sys
+from collections import Counter
+from pathlib import Path
+sys.path.insert(0,'b04/codex-local')
+from run_pg import patched_tree, B03, B04
+def git(*args):
+    return subprocess.check_output(['git',*args],text=True).strip()
+base='d30288c571bee39fe4e697f3767b333371462ce9'
+assert git('rev-parse','HEAD')==git('rev-parse','b04/workspace')==base
+git('merge-base','--is-ancestor','03898ece17676377dca306969c91e65ef51cb6a2','HEAD')
+assert git('branch','--show-current')=='codex/g-fin-02'
+git('diff','--cached','--check',base)
+assert not git('diff','--name-only')
+allowed={'b04/DECISIONS.md','b04/reports/STATUS.md','b04/design/mc04/B04-S7-MD1.md',
+         'b04/codex-local/README.md','b04/codex-local/run_pg.py','b04/codex-local/test_run_pg.py',
+         'migrations/082_b04_manual_purchase_demand.sql','tests/b04-s7md-postgres.mjs'}
+paths=set(git('diff','--cached','--name-only',base).splitlines())
+assert allowed<=paths
+assert all(p.startswith(('b04/handoff/G-FIN-02/','b04/reports/G-FIN-02/')) for p in paths-allowed)
+print(base,'scoped staged diff before adding this log',len(paths),'paths, no shared edits')
+chain=sorted(Path('migrations').glob('*.sql'))
+assert len(chain)==82
+for path in chain[:-1]:
+    assert path.read_bytes()==subprocess.check_output(['git','show',base+':'+str(path)])
+print('Migrations 001 through 081 byte identical to base. No edits to G-FIN-01 or GOAL.md.')
+goal=git('show',base+':b04/design/mc04/GOAL.md')
+stage=goal[goal.index('## Released stage A'):goal.index('## Queued')].strip()
+assert Path('b04/design/mc04/B04-S7-MD1.md').read_text().strip().endswith(stage)
+print('Released stage A exact match')
+targets=[line[6:] for p in Path('b04/handoff/G-FIN-02').glob('*.patch') for line in p.read_text().splitlines() if line.startswith('+++ b/')]
+assert len(targets)==8 and set(targets)=={'tests/fixtures/b02_receipt_valid.json','tools/b02_gates.py',
+    '.github/workflows/b01.yml','governance/B02.json','b04/design/S7.json','governance/storage-sources.json',
+    'tests/lib-b04-storage.mjs','tests/postgres.py'}
+print('Patch targets',sorted(targets))
+with patched_tree() as tree:
+    for p in (tree/'migrations').glob('*.sql'):
+        assert p.read_bytes()==(Path('migrations')/p.name).read_bytes()
+    spec=json.loads((tree/'b04/design/S7.json').read_text())
+    assert list(spec['built'])==['RecordPurchaseRequestSynthetic'] and spec['fk_count']==160
+    assert spec['commands']==json.loads(Path('b04/design/S7.json').read_text())['commands']
+    assert not list(tree.rglob('*.rej'))
+    compile((tree/'tests/postgres.py').read_text(),'tests/postgres.py','exec')
+    print('Patched S7 legacy command set unchanged. Exactly one new writer. Shared runner compiles.')
+logs=Path('b04/reports/G-FIN-02')
+counts={'b03':Counter(),'b04':Counter()}
+seen=set()
+for name in ('catalog','other','md','fin','storage','legacy','ownership','runner','typecheck','npm'):
+    lines=(logs/(name+'-final.log')).read_text().splitlines()
+    assert lines[-1]=='exit 0'
+    if name in ('legacy','ownership','runner','typecheck','npm'): continue
+    for line in lines:
+        if line.startswith('node tests/'):
+            suite=line.split()[1].removeprefix('tests/').removesuffix('-postgres.mjs')
+        if line.startswith('{'):
+            assert suite not in seen
+            seen.add(suite)
+            cases=json.loads(line)
+            counts[suite[:3]].update(cases.values())
+            print(suite,'PASS',list(cases.values()).count('PASS'),'NOT_RUN',[c for c,v in cases.items() if v=='NOT_RUN'])
+            if suite=='b04-s7md':
+                assert all(cases[f'MC04-S7MD-{i:02}']=='PASS' for i in range(1,6))
+assert seen==B03|B04
+assert counts=={'b03':{'PASS':120,'NOT_RUN':3},'b04':{'PASS':95,'NOT_RUN':12}}
+print(counts)
+for name in ('upgrade','md-recheck','preflight'):
+    assert (logs/(name+'.log')).read_text().splitlines()[-1]=='exit 0'
+print('CODEX_LOCAL post-check passed')
+PY
+d30288c571bee39fe4e697f3767b333371462ce9 scoped staged diff before adding this log 48 paths, no shared edits
+Migrations 001 through 081 byte identical to base. No edits to G-FIN-01 or GOAL.md.
+Released stage A exact match
+Patch targets ['.github/workflows/b01.yml', 'b04/design/S7.json', 'governance/B02.json', 'governance/storage-sources.json', 'tests/fixtures/b02_receipt_valid.json', 'tests/lib-b04-storage.mjs', 'tests/postgres.py', 'tools/b02_gates.py']
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+Patched S7 legacy command set unchanged. Exactly one new writer. Shared runner compiles.
+b03-s3a PASS 8 NOT_RUN []
+b03-s3b PASS 15 NOT_RUN []
+b03-s2 PASS 12 NOT_RUN []
+b03-s1 PASS 16 NOT_RUN []
+b03-s1r PASS 10 NOT_RUN ['R-NOT-RUN']
+b03-hw1 PASS 20 NOT_RUN []
+b03-exit PASS 5 NOT_RUN ['X-01N', 'X-03N']
+b03-s4 PASS 13 NOT_RUN []
+b03-s5 PASS 13 NOT_RUN []
+b03-hw2 PASS 8 NOT_RUN []
+b04-s7md PASS 5 NOT_RUN []
+b04-s7 PASS 5 NOT_RUN ['T-06']
+b04-s1 PASS 15 NOT_RUN ['F-09']
+b04-s11 PASS 25 NOT_RUN ['T-06']
+b04-s2 PASS 5 NOT_RUN ['P-06']
+b04-s3 PASS 5 NOT_RUN ['O-06']
+b04-s12 PASS 5 NOT_RUN ['T-06']
+b04-s4 PASS 5 NOT_RUN ['T-06']
+b04-s5 PASS 5 NOT_RUN ['T-06']
+b04-s6 PASS 5 NOT_RUN ['T-06']
+b04-s8 PASS 5 NOT_RUN ['T-06']
+b04-s9 PASS 5 NOT_RUN ['T-06']
+b04-s10 PASS 5 NOT_RUN ['T-06']
+{'b03': Counter({'PASS': 120, 'NOT_RUN': 3}), 'b04': Counter({'PASS': 95, 'NOT_RUN': 12})}
+CODEX_LOCAL post-check passed
+exit 0
