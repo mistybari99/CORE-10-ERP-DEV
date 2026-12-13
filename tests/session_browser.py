@@ -25,7 +25,7 @@ def make_relay(directory, app_post_prefix=None):
         # Never add an Authorization header; only the browser SDK supplies it.
         def forward(self):
             app_reads = {"/", "/styles.css", "/shell.js", "/availability.js", "/approval-settings.js", "/provider-fetch.js", "/language.js",
-                         "/auth-client.js", "/locales.json", "/api/v1/session"}
+                         "/auth-client.js", "/locales.json", "/api/v1/session", "/workspace.js", "/workspace-locales.json"}
             provider_posts = {"/auth/v1/token?grant_type=password", "/auth/v1/token?grant_type=refresh_token",
                               "/auth/v1/logout?scope=local"}
             app_post = app_post_prefix is not None and self.command == "POST" and self.path.startswith(app_post_prefix) and "?" not in self.path
