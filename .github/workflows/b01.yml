@@ -18,7 +18,9 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Q02b (PR #70): 30 -> 45. The 26 UI suites, each on its own fully migrated database, took the verify step from 16.4 min (run
+    # 49046465901) to 26.6 min (run 49056549981), and that run's job was cancelled at the 30-minute limit inside step 15. A time bound only.
+    timeout-minutes: 45
     env:
       PRODUCT_SHA: 8ab15779081a588b05016a25bb5cc4ee775e15d6
     steps:
