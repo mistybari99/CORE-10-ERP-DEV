@@ -359,6 +359,8 @@ def _census(tree):
 # A b03 name in any letter case (Postgres folds unquoted names), ending at a name boundary or at the end of a string piece (Q04a review
 # round 2 F3: 'b03' + '_exit'). The check is lexical over tests/postgres.py: the suites themselves are pinned by sha256, not parsed.
 B03_NAME = re.compile(r'b03(?![a-z0-9])', re.I)
+B03_HEAD = re.compile(r'(?<![a-z0-9])b0?$', re.I)
+B03_TAIL = re.compile(r'0?3(?![0-9])', re.I)
 ALIAS_DISPLAYS = (ast.Tuple, ast.List, ast.Set, ast.Starred, ast.IfExp, ast.BoolOp, ast.NamedExpr, ast.Lambda,
                   ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
 # Outside containers that hold only strings (tests/postgres.py: docker argv, the environment, run_suite's fixture_env): a copy of one,
@@ -446,15 +448,34 @@ def b03_name_problems(nodes, allowed_keys):
     """String text naming a B03 database or receipt key (b03_...) other than those of allowed_keys, each ending at a name boundary; a
     b03_ in an f-string or a bare 'b03_' piece is refused (Q04a review round 1 S4: the slot and successors never touch an exit database)."""
     found = set()
-    ok = re.compile(r'b03_(?:%s)(?![a-z0-9])' % '|'.join(map(re.escape, allowed_keys)), re.I) if allowed_keys else None
+    keys = '|'.join(map(re.escape, allowed_keys))
+    ok = re.compile(r'b03_(?:%s)(?![a-z0-9])' % keys, re.I) if allowed_keys else None
+    # Q04: the suite's own file, to run it again (e.g. on its restore database): the whole string is exactly tests/b03-<key>-postgres.mjs
+    # (review round 1 S1)
+    ok_file = re.compile(r'tests/b03-(?:%s)-postgres\.mjs' % keys) if allowed_keys else None
+    pieces = []
     for x in nodes:
         for n in ast.walk(x):
             if isinstance(n, ast.JoinedStr) and any(isinstance(v, ast.Constant) and B03_NAME.search(str(v.value)) for v in n.values):
                 found.add('builds a b03_ name in an f-string')
             elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+                pieces.append(((n.lineno, n.col_offset), n.value))
                 for m in B03_NAME.finditer(n.value):
-                    if not (ok and ok.match(n.value, m.start())):
+                    if not (ok and (ok.match(n.value, m.start()) or (m.start() == 6 and ok_file.fullmatch(n.value)))):
                         found.add('names %r' % n.value)
+    # Q04 review round 1 S2 / round 2 S2-a: a b03 name split over string constants ('b0' + '3_exit', ''.join([...]), or pieces in two
+    # statements): all constants of the block in source order, joined, may hold a b03 only inside one constant
+    joined, ends, at = '', set(), 0
+    for _, v in sorted(pieces):
+        joined += v; at += len(v); ends.add(at)
+    for m in B03_NAME.finditer(joined):
+        if any(m.start() < e < m.end() + 1 for e in ends):
+            found.add('splits a b03 name over strings')
+    # round 2 S2-a: pieces apart in the source ('b0' in one statement, '3_exit' in another): no constant ends in the start of a b03 name or
+    # begins with the rest of one
+    for _, v in pieces:
+        if B03_HEAD.search(v) or B03_TAIL.match(v):
+            found.add('holds a piece of a b03 name: %r' % v)
     return found
 
 
@@ -606,12 +627,17 @@ DYNAMIC_LOAD = re.compile(r'\bimport\s*\(|\bimport\.meta\b|\brequire\b|\bcreateR
                           r'node:vm|[\'"]vm[\'"]|child_process|\bWorker\s*\(|\bexecArgv\b')
 
 
+# The one data read of the frozen migrations directory a suite may make (tests/b03-tr001-postgres.mjs reads the HW6 migration's text, Q04).
+MIGRATIONS_DIR_READ = re.compile(r"""new\s+URL\(\s*(['"])\.\./migrations/\1\s*,\s*import\.meta\.url\s*\)""")
+
+
 def closure_problems(rev, paths=()):
     """A changed or added B03 suite imports only frozen run inputs, another B03 suite or product sources under src/ (Q04a review round 1
     S2: a new test-side module would be an input no entry pins), and only by static import: dynamic import, require, import.meta, eval,
-    Function, vm, child_process and workers are refused in the suites the register changes or adds (Q04a review round 2 F4)."""
+    Function, vm, child_process and workers are refused in the suites the register changes or adds (Q04a review round 2 F4); the one
+    import.meta use allowed is reading the frozen migrations directory as data, new URL('../migrations/', import.meta.url) (Q04)."""
     bad = ['%s loads code other than by a static import (%s)' % (p, m.group(0)) for p in sorted(paths)
-           for m in [DYNAMIC_LOAD.search((rev_file(rev, p) or b'').decode('utf-8', 'replace'))] if m]
+           for m in [DYNAMIC_LOAD.search(MIGRATIONS_DIR_READ.sub('MIGRATIONS_DIR', (rev_file(rev, p) or b'').decode('utf-8', 'replace')))] if m]
     try:
         closure = b03_import_closure(rev)
     except AssertionError as e:
@@ -691,20 +717,69 @@ def reference_count(text):
     return len(re.findall(r'\bREFERENCES\s+[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*', strip_comments(text), re.I))
 
 
-def admission_definitions():
-    """Every definition of pol.typed_definition_admission in migration order: [(migration, {family: hold text, 'ELSE': text})]."""
+ADMISSION_DEF = re.compile(r'\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+"?pol"?\s*\.\s*"?typed_definition_admission"?\s*\(', re.I)
+ADMISSION_DDL = re.compile(r'\b(CREATE|ALTER|DROP)\b[^;]*?\bFUNCTION\b[^;(]*?typed_definition_admission', re.I)
+
+
+def parse_admission(sql, raw=True):
+    """The definitions of pol.typed_definition_admission in one migration's text: [{family: hold, 'ELSE': text}] (raw: each branch's SQL
+    expression as written, comments removed). Review round 2 S3: names are matched case-insensitively, quoted or spaced; a duplicate
+    family, a WHEN the parser does not read as a bare family literal, an ALTER or DROP of the function, or a CREATE it cannot read is
+    recorded under '#problems'."""
     out = []
-    for n in sorted(x for x in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if x.endswith('.sql')):
-        sql = head_file(n)
-        for m in re.finditer(r'CREATE (?:OR REPLACE )?FUNCTION pol\.typed_definition_admission\(', sql):
-            body = sql[m.start():sql.index('$$;', m.start())]
-            fam = {}
-            for w in re.finditer(r"WHEN '([A-Za-z_]+)' THEN (.*?)(?=\n\s*(?:WHEN|ELSE) )", body, re.S):
-                fam[w.group(1)] = ''.join(re.findall(r"'((?:[^']|'')*)'", w.group(2))).replace("''", "'")
-            e = re.search(r'ELSE (.*?)END', body, re.S)
-            fam['ELSE'] = ''.join(re.findall(r"'((?:[^']|'')*)'", e.group(1))).replace("''", "'")
-            out.append((n, fam))
+    text = (lambda t: ' '.join(re.sub(r'--[^\n]*', '', t).split())) if raw else (lambda t: ''.join(re.findall(r"'((?:[^']|'')*)'", t)).replace("''", "'"))
+    for m in ADMISSION_DEF.finditer(sql):
+        end = sql.find('$$;', m.start())
+        body = sql[m.start():end if end >= 0 else len(sql)]
+        fam, bad = {}, []
+        for w in re.finditer(r"WHEN '([A-Za-z_]+)' THEN (.*?)(?=\n\s*(?:WHEN|ELSE) )", body, re.S):
+            if w.group(1) in fam:
+                bad.append('family %s has two branches' % w.group(1))
+            fam[w.group(1)] = text(w.group(2))
+        whens = len(re.findall(r'\bWHEN\b', blank(body), re.I))
+        if whens != len(re.findall(r"WHEN '([A-Za-z_]+)' THEN ", body)):
+            bad.append('%d WHEN branches, not all a bare family literal' % whens)
+        e = re.search(r'ELSE (.*?)END', body, re.S)
+        fam['ELSE'] = text(e.group(1)) if e else None
+        if bad:
+            fam['#problems'] = bad
+        out.append(fam)
+    ddl = ADMISSION_DDL.findall(blank(sql))
+    if len([d for d in ddl if d.upper() == 'CREATE']) != len(out) or any(d.upper() != 'CREATE' for d in ddl):
+        out.append({'#problems': ['typed_definition_admission is created, altered or dropped where the parser cannot read it']})
     return out
+
+
+def admission_definitions(raw=False):
+    """Every definition of pol.typed_definition_admission in migration order: [(migration, {family: hold text, 'ELSE': text})]; with raw,
+    each branch's SQL expression as written (Q04 review round 1 S3: a lift is exactly the literal NULL)."""
+    return [(n, fam) for n in sorted(x for x in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if x.endswith('.sql'))
+            for fam in parse_admission(head_file(n), raw)]
+
+def admission_problems(defs, lifts):
+    """Q04 review round 1 S3. defs: admission_definitions(raw=True). From one definition to the next every family's hold and, from 066 on,
+    the ELSE branch stay byte-equal, except that exactly the families lifts lists for a migration become the literal NULL there and stay
+    NULL; a family a replacement adds is never NULL; every listed lift happens."""
+    bad, lifted = ['%s: %s' % (m, p) for m, d in defs for p in d.get('#problems', ())], set()
+    for (m0, a), (m1, b) in zip(defs, defs[1:]):
+        for fam, text in a.items():
+            if fam == '#problems':
+                continue
+            if fam == 'ELSE':
+                if m0[11:14] >= '066' and b.get('ELSE') != text:
+                    bad.append('%s rewords the ELSE branch of %s' % (m1, m0))
+                continue
+            if fam not in b:
+                bad.append('%s drops the %s hold of %s' % (m1, fam, m0))
+            elif fam in lifts.get(m1, ()) or fam in lifted:
+                if b[fam] != 'NULL':
+                    bad.append('%s: %s must be admitted by exactly THEN NULL' % (m1, fam))
+                lifted.add(fam)
+            elif b[fam] != text:
+                bad.append('%s rewords the %s hold of %s' % (m1, fam, m0))
+        bad += ['%s adds %s admitted' % (m1, f) for f in b if f not in a and b[f] == 'NULL']
+    missing = set().union(set(), *lifts.values()) - lifted
+    return bad + ['lift of %s never happens' % f for f in sorted(missing)]
 
 # ---- review round 1 (APPROVE-WITH-FIXES) additions: re-derivation helpers (literals and comments blanked, newlines kept)
 C018_URL = 'https://docs.google.com/document/d/11ktKmBhq_7S9CXT1_IJceCxwYs-ikhaCaV2-iaO_xa8/view'
@@ -1112,14 +1187,14 @@ class B03ExitScopedProofs(unittest.TestCase):
     def test_23_admission_holds_kept_across_replacements(self):
         """A later definition of pol.typed_definition_admission keeps every earlier family's hold text byte-equal: a replacement may add a
         family, never drop or reword an existing hold (HW1 round-1 N2 added the C/299 precondition; 066 must keep it)."""
-        defs = admission_definitions()
+        defs = admission_definitions(raw=True)
         self.assertGreaterEqual(len(defs), 2)
-        for (m0, a), (m1, b) in zip(defs, defs[1:]):
-            for fam, text in a.items():
-                if fam == 'ELSE':
-                    continue
-                self.assertIn(fam, b, '%s drops the %s hold of %s' % (m1, fam, m0))
-                self.assertEqual(b[fam], text, '%s rewords the %s hold of %s' % (m1, fam, m0))
+        # Q04: the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11 section 3) makes HW2.formula_version_ref
+        # (E3-33, TR-A) and HW1.formula_ref (E3-26, TR-A/B) BUILD-NOW once an owning writer exists; exactly these two holds are lifted,
+        # each by the migration that adds its writer (080 HW4: C/299 pair and manifest r1; 081 HW5: METRIC_COVERAGE, C/192, C/75, C/74),
+        # each to exactly THEN NULL, and stay lifted. Every other hold stays byte-equal.
+        lifts = {'migrations/080_b03_hw4_tr_a_registration.sql': {'formula_version_ref'}, 'migrations/081_b03_hw5_tr_b_rpt.sql': {'formula_ref'}}
+        self.assertEqual(admission_problems(defs, lifts), [])
 
     def test_24_e2tr_record_carries_tr_items(self):
         rec = json.loads(head_file('governance/B03-PRE-B04-E2-TR.json'))
@@ -1587,6 +1662,163 @@ class B03SuccessorAmendments(unittest.TestCase):
             self.assertTrue(self.problems(self.head({self.S1: new, 'tests/lib-b03-extra.mjs': b'export {};\n',
                                                      'tests/lib-b03-extra.cjs': b'module.exports = {};\n'}, [e])), name)
 
+    def test_38_own_suite_path_and_migration_reads(self):
+        # Q04: a successor may name its own suite file (to run it again, e.g. on its restore database), never another suite's file
+        own = ("tr_run = subprocess.run(['node', str(root/'tests/b03-tr001-postgres.mjs'), 'local', str(socket_dir), 'b03_tr001_restore'], "
+               "capture_output=True, text=True, env=fixture_env)\nb03_slices['b03_tr001_cases']['X'] = 'PASS'")
+        self.assertEqual(self.problems(self.head(self.tr_files(own), self.tr_entries(own))), [])
+        for name, code in (('another suite file', own.replace('b03-tr001-postgres', 'b03-s1-postgres')),
+                           ('a longer suite key', own.replace('b03-tr001-postgres', 'b03-tr0011-postgres')),
+                           ('a suite file named in upper case', own.replace('b03-tr001-postgres', 'B03-S1-postgres')),
+                           # Q04 review round 1 S1: the whole string is exactly the suite path
+                           ('a path ending in the suite file', own.replace("'tests/b03-tr001", "'/tmp/evil/tests/b03-tr001")),
+                           ('a longer file name', own.replace("postgres.mjs'", "postgres.mjs.bak'"))):
+            self.assertTrue(self.problems(self.head(self.tr_files(code), self.tr_entries(code))), name)
+        # Q04: an added or changed suite may read the frozen migrations directory as data, by exactly new URL('../migrations/', import.meta.url)
+        reads = b"import {readdirSync} from 'node:fs';\nconst dir=new URL('../migrations/',import.meta.url);\nreaddirSync(dir);\n"
+        f = {**self.tr_files("b03_slices['b03_tr001_cases']['X'] = 'PASS'"), 'tests/b03-tr001-postgres.mjs': reads}
+        e = self.tr_entries("b03_slices['b03_tr001_cases']['X'] = 'PASS'")
+        e[0]['sha256_after'] = self.sha(reads)
+        self.assertEqual(self.problems(self.head(f, e)), [])
+        for name, other in (('another directory', reads.replace(b"'../migrations/'", b"'../tests/'")),
+                            ('import.meta elsewhere', reads + b"const here=import.meta.dirname;\n"),
+                            ('a file under migrations', reads.replace(b"'../migrations/'", b"'../migrations/x.mjs'"))):
+            f2, e2 = dict(f, **{'tests/b03-tr001-postgres.mjs': other}), json.loads(json.dumps(e))
+            e2[0]['sha256_after'] = self.sha(other)
+            self.assertTrue(self.problems(self.head(f2, e2)), name)
+
+    def test_39_b03_name_split_across_strings(self):
+        # Q04 review round 1 S2: a B03 database or suite name built from pieces is refused like the whole name
+        for name, code in (('concatenation', "psql('DROP DATABASE ' + 'b0' + '3_exit')"),
+                           ('join', "psql('DROP DATABASE ' + ''.join(['b0', '3_exit']))"),
+                           ('another suite file in pieces', "subprocess.run(['node', str(root/('tests/b0' + '3-s1-postgres.mjs')), 'local', "
+                            "str(socket_dir), 'b0' + '3_exit'], capture_output=True, text=True, env=fixture_env)")):
+            code += "\nb03_slices['b03_tr001_cases']['X'] = 'PASS'"
+            self.assertTrue(self.problems(self.head(self.tr_files(code), self.tr_entries(code))), name)
+        # review round 2 S2-a: the pieces may sit in two statements
+        code = "tr_a = 'b0'\npsql('DROP DATABASE ' + tr_a + '3_exit')\nb03_slices['b03_tr001_cases']['X'] = 'PASS'"
+        self.assertTrue(self.problems(self.head(self.tr_files(code), self.tr_entries(code))), 'across statements')
+
+
+class B03TrIntegration(unittest.TestCase):
+    """Q04 (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 8 item 6): the reviewed b03/held-work delivery (PR #63, merge 47400cd) lands
+    on canonical: migrations 067..071 of the lane, byte-identical, as 079..083 (067..078 are taken by the UI screens); suites hw3..tr001
+    added and the frozen suites it changes recorded in governance/B03.json successor_amendments (Q04a). The digests are those of the lane
+    files at 47400cd (migrations) and of the lane's handoff patches applied in order to them (suites); CI does not need the lane commit."""
+    TR = (('079_b03_hw3_tracking_chain_prep.sql', '067_b03_hw3_tracking_chain_prep.sql', 'hw3',
+           'eb2e0da6c22a2e0b607ca8dab6206e178219a616a757bf6931c9ae26d0b834ae'),
+          ('080_b03_hw4_tr_a_registration.sql', '068_b03_hw4_tr_a_registration.sql', 'hw4',
+           '25d6c735f7d6d777fe47ca16fee0e617840468cc28a65b8737071a79e8e04af6'),
+          ('081_b03_hw5_tr_b_rpt.sql', '069_b03_hw5_tr_b_rpt.sql', 'hw5',
+           '428c24db1f72e16e653f8ec6d268059640239b5cdd35001ce02e45233e077a41'),
+          ('082_b03_hw6_tr_c_preview_commit.sql', '070_b03_hw6_tr_c_preview_commit.sql', 'hw6',
+           '4f13bf7653c809d33025e84b1765f9b32bb8b91e36f54a8d981dc39f865e2738'),
+          ('083_b03_tr001_scope_freshness.sql', '071_b03_tr001_scope_freshness.sql', 'tr001',
+           'd4c41cfa08f3dcddf40e69a1bc19bc183d9c7e50a77bf2f547b69478c00913c0'))
+    # final bytes of every suite the delivery adds or changes: the lane's handoff patches applied in order (HW3..TR-001)
+    SUITE_SHA = {'tests/b03-s1-postgres.mjs': '4b03fca0767fa7a9f368d34dcfab633255d9e9b4756a8ad70442cb8f46db7aca',
+                 'tests/b03-s1r-postgres.mjs': 'c0e93fa3f1c7106face73f65ff081f9bbd49c3e3ed1aa766723b7acbb1520c1c',
+                 'tests/b03-hw1-postgres.mjs': 'b0ab0350a115bbed35e14c4915ae38501dc75a62064b676abde84b0c5bb69dbe',
+                 'tests/b03-hw2-postgres.mjs': '63f00491391f4a433b82c0d7dcb487160323b7c088b68c33849604b360b8c16a',
+                 'tests/b03-hw3-postgres.mjs': 'e6f83e70e5d51f0b836f15902bfb51eb860c358deb010a332f0dddc404490570',
+                 'tests/b03-hw4-postgres.mjs': 'c71dd2840b0364a668e8cd409ad8cb44d9190231a3e2b749a4c53ceef4d2229a',
+                 # Q04 CI fix (SA-017, SA-018): hw5 and hw6 wait until the registered effective instant instead of a fixed sleep
+                 'tests/b03-hw5-postgres.mjs': 'c813e733be469befa42668fb8a6e523e4be830954fc440cd5b236050b0b6c492',
+                 'tests/b03-hw6-postgres.mjs': '47c5df60538829741ebd9372521ddb076d8deee1e805c2963cee57d4435bcb11',
+                 'tests/b03-tr001-postgres.mjs': 'c10a49842bc1fabca95fb783c4aacea4cfdc830f72f354e44bfcd96205045ccf'}
+
+    def test_q04_01_migrations_byte_identical_and_renumbered(self):
+        for new, lane, _, digest in self.TR:
+            head = rev_file('HEAD', 'migrations/' + new)
+            self.assertIsNotNone(head, new)
+            self.assertEqual(hashlib.sha256(head).hexdigest(), digest, new)
+            self.assertIsNone(rev_file('HEAD', 'migrations/' + lane), lane)
+        self.assertEqual([n for n in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if n >= 'migrations/079'],
+                         ['migrations/' + t[0] for t in self.TR])
+
+    def test_q04_02_suites_registered_in_order(self):
+        keys = [t[2] for t in self.TR]
+        self.assertEqual(list(rev_b03_suites('HEAD')), list(rev_b03_suites(EXIT_COMMIT)) + keys)
+        problems, view = amendment_view('HEAD')
+        self.assertEqual(problems, [])
+        self.assertEqual(view['added'], [(k, 'tests/b03-%s-postgres.mjs' % k) for k in keys])
+        adds = [e for e in register_entries('HEAD') if e['change'] == 'ADD']
+        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR])
+        self.assertEqual([e['suite'] for e in view['successors']], ['tr001'])
+        run_commit = json.loads(head_file('governance/B03.json'))['package_gate']['exit']['scoped_proofs']['evidence_manifest']['run']['commit']
+        self.assertEqual(manifest_input_problems(run_commit, 'HEAD'), [])
+
+    def test_q04_03_suite_bytes_are_the_reviewed_delivery(self):
+        for path, digest in self.SUITE_SHA.items():
+            self.assertEqual(rev_sha256('HEAD', path), digest, path)
+
+    def test_q04_08_tr_suites_wait_for_the_registered_instant(self):
+        """Q04 CI (run 49154507253): future(ms) rounds up to the next whole second, so a definition registered 'in 2 s' may take effect
+        only after 3 s. HW5-03 slept a fixed 2.5 s and HW6-01 a fixed 6.5 s after future(6000); on a fast runner the definition was not yet
+        effective. Each now waits until the instant it registered, and the fix is recorded in the successor register."""
+        hw5 = rev_file('HEAD', 'tests/b03-hw5-postgres.mjs').decode()
+        hw6 = rev_file('HEAD', 'tests/b03-hw6-postgres.mjs').decode()
+        self.assertNotIn('await sleep(2500);', hw5)
+        self.assertIn('Math.max(...[V1,M1,M2,M3].map(x=>Date.parse(x.from)))', hw5)
+        self.assertNotIn('await sleep(6500);', hw6)
+        self.assertIn('Date.parse(DEF_FROM)-Date.now()', hw6)
+        sa = {e['id']: e for e in register_entries('HEAD')}
+        self.assertEqual((sa['SA-017']['path'], sa['SA-017']['sha256_before'], sa['SA-017']['sha256_after']),
+                         ('tests/b03-hw5-postgres.mjs', '0d7a71e7607efd832d44112e3beb70c196aaa0710455de9c8636a5a3d9c758fb', self.SUITE_SHA['tests/b03-hw5-postgres.mjs']))
+        self.assertEqual((sa['SA-018']['path'], sa['SA-018']['sha256_before'], sa['SA-018']['sha256_after']),
+                         ('tests/b03-hw6-postgres.mjs', 'fcdbeecb63202a5a0c21797009d22bb99df000ebfe605478d3f9790945b22fa8', self.SUITE_SHA['tests/b03-hw6-postgres.mjs']))
+
+    def test_q04_05_admission_lifts_exact(self):
+        # Q04 review round 1 S3: the hold check as a function: ELSE pinned from 066 on, no new family admitted (NULL), a lift only by a
+        # literal THEN NULL in the admission body of its own migration
+        h = {'a': "'x'", 'b': "'y'", 'ELSE': "'z'"}
+        defs = [('migrations/066_x.sql', dict(h)), ('migrations/080_x.sql', dict(h, a='NULL'))]
+        lifts = {'migrations/080_x.sql': {'a'}}
+        self.assertEqual(admission_problems(defs, lifts), [])
+        for name, d in (('ELSE reworded', [defs[0], ('migrations/080_x.sql', dict(h, a='NULL', ELSE="'w'"))]),
+                        ('ELSE admits', [defs[0], ('migrations/080_x.sql', dict(h, a='NULL', ELSE='NULL'))]),
+                        ('new family admitted', [defs[0], ('migrations/080_x.sql', dict(h, a='NULL', c='NULL'))]),
+                        ('lift by an expression', [defs[0], ('migrations/080_x.sql', dict(h, a="CASE WHEN true THEN NULL END"))]),
+                        ('a hold dropped', [defs[0], ('migrations/080_x.sql', {'a': 'NULL', 'ELSE': "'z'"})]),
+                        ('an unlisted lift', [defs[0], ('migrations/080_x.sql', dict(h, a='NULL', b='NULL'))]),
+                        ('a lift not kept', defs + [('migrations/081_x.sql', dict(h, a="'x'"))]),
+                        ('the lift missing', [defs[0], ('migrations/080_x.sql', dict(h))])):
+            self.assertTrue(admission_problems(d, lifts), name)
+
+    def test_q04_07_admission_parse_sees_every_branch(self):
+        # review round 2 S3-a/S3-b: a duplicate family, a branch whose key is not a bare literal and a redefinition spelled otherwise are seen
+        body = ("CREATE OR REPLACE FUNCTION pol.typed_definition_admission(p_family text) RETURNS text\nLANGUAGE sql AS $$\n"
+                "SELECT CASE p_family\n  WHEN 'a' THEN 'x'\n  WHEN 'b' THEN 'y'\n  ELSE 'z'\nEND\n$$;\n")
+        ok = parse_admission(body)
+        self.assertEqual(ok, [{'a': "'x'", 'b': "'y'", 'ELSE': "'z'"}])
+        for name, sql in (('duplicate family', body.replace("  WHEN 'a'", "  WHEN 'b' THEN NULL\n  WHEN 'a'")),
+                          ('key not a bare literal', body.replace("  WHEN 'a'", "  WHEN 'b' || '' THEN NULL\n  WHEN 'a'"))):
+            self.assertTrue(parse_admission(sql)[0].get('#problems'), name)
+        for name, sql in (('lower case', body.replace('CREATE OR REPLACE FUNCTION', 'create or replace function')),
+                          ('quoted names', body.replace('pol.typed_definition_admission(', '"pol"."typed_definition_admission"(')),
+                          ('space before the parenthesis', body.replace('admission(', 'admission ('))):
+            self.assertEqual(len(parse_admission(sql)), 1, name)
+        for name, sql in (('altered', "ALTER FUNCTION pol.typed_definition_admission(text) RENAME TO x;\n"),
+                          ('dropped', "DROP FUNCTION pol.typed_definition_admission(text);\n")):
+            self.assertTrue(parse_admission(sql) and parse_admission(sql)[0].get('#problems'), name)
+
+    def test_q04_06_lane_numbers_mapped(self):
+        # Q04 review round 1 S4/S5: the lane numbers that stay in the byte-identical migrations, the K-1/K-5 handler_migration labels and the
+        # carried handover prose are mapped to the canonical numbers in governance, and the gate's FK comment names the canonical numbers
+        k3 = json.loads(head_file('governance/B02.json'))['thread_contracts']['K-3']
+        m = k3['lane_number_map']
+        self.assertEqual(m['map'], {'067': '079', '068': '080', '069': '081', '070': '082', '071': '083'})
+        for word in ('handler_migration', 'handover', 'byte-identical', 'label'):
+            self.assertIn(word, m['note'])
+        g = head_file('tools/b02_gates.py')
+        self.assertNotIn('+0 at 067 (HW3)', g)
+        self.assertIn('+0 at 079 (HW3)', g)
+
+    def test_q04_04_tr_statuses_follow_the_delivery(self):
+        items = json.loads(head_file('governance/B03-PRE-B04-E2-TR.json'))['tr']['items']
+        status = {k: v['status'].split(' ')[0] for k, v in items.items()}
+        self.assertEqual(status, {**{'TR-0%d' % i: 'SYNTHETIC_RUNTIME_VERIFIED' for i in range(1, 7)}, 'TR-07': 'BLOCKED', 'TR-08': 'OPEN'})
+
 
 class B03SlicesReceiptGate(unittest.TestCase):
     """Strict gate of the receipt section b03_slices_postgres in tools/b02_gates.py (review round 1 M2), in the mutation style of
@@ -1628,8 +1860,18 @@ class B03SlicesReceiptGate(unittest.TestCase):
     def test_b03_restore_no_receipts(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore']['b03_row_counts'].__setitem__('ops.command_receipt', 0))
     def test_b03_fixture_restore_equals_exit_manifest(self):
         man = json.loads(head_file('governance/B03.json'))['package_gate']['exit']['scoped_proofs']['evidence_manifest']
-        self.assertEqual(self.valid['b03_slices_postgres']['b03_exit_restore']['fk_unvalidated_over_total'],
-                         man['b03_exit_restore']['fk_unvalidated_over_total'])
+        got = self.valid['b03_slices_postgres']['b03_exit_restore']['fk_unvalidated_over_total']
+        exit_fk = man['b03_exit_restore']['fk_unvalidated_over_total']
+        # Q04: the exit manifest stays the B03 exit census (through 066); the fixture follows the head's forward migrations, so it must equal the
+        # B02 gate's restore pin (the whole head), have no unvalidated FK, and never fall below the exit census.
+        gates = head_file('tools/b02_gates.py')
+        pin = re.compile(r"'fk_unvalidated_over_total': '(\d+)/(\d+)'").search(gates, gates.index("register('tenant_suspension_postgres'"))
+        self.assertIsNotNone(pin)
+        self.assertEqual(got, '%s/%s' % pin.groups())
+        g0, g1 = map(int, got.split('/'))
+        e0, e1 = map(int, exit_fk.split('/'))
+        self.assertEqual((g0, e0), (0, 0))
+        self.assertGreaterEqual(g1, e1)
     def test_b03_restore_extra_field(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_restore'].__setitem__('note', 'ok'))
 
 

@@ -10,13 +10,15 @@
 //   S1-05  OpenEvidenceIntent CAPABILITY_BLUEPRINT and RULE_DEFINITION / method_version_ref.
 //   S1-06  replay: same key and payload returns the same intent (replayed; only the authority decision row, as in the B02 writers);
 //          changed payload or another actor: 23505.
-//   S1-07  HELD before authority, nothing written, key reusable: OPENING_IMPORT (MC04 19:53 Q-1: design candidate, RD-082), the five Q-2
-//          families formula_ref / TRADE_SCAN_SCHEME / TRADE_MEASUREMENT_METHOD / UNIT_AND_ALIASES / UNIT_ROLE_AND_PACKAGE (ACCEPT-MODIFIED in
+//   S1-07  HELD before authority, nothing written, key reusable: OPENING_IMPORT (MC04 19:53 Q-1: design candidate, RD-082), the four Q-2
+//          families TRADE_SCAN_SCHEME / TRADE_MEASUREMENT_METHOD / UNIT_AND_ALIASES / UNIT_ROLE_AND_PACKAGE (ACCEPT-MODIFIED in
 //          design, each HELD until its certified schema, handler, proof and admission, K-3 handover); refused even without any grant.
+//          [069 HW5] formula_ref is admitted (MC04 final ruling TR-03): its intent opens with a grant and is refused without one.
 //   S1-08  invalid requests (missing, extra or non-string field, bad digest, bad time, past expiry, unknown kind): 23514, nothing written.
 //   S1-09  authority: unbound, another bound subject, no grant, other tenant: refused, nothing written.
 //   S1-10  one intent per (tenant, scope, kind, key): a second key for the same intent key is 23505.
-//   S1-11  RegisterEvidenceArtifact: K-1 HELD; B02 pair and B03 subjects (consent, opening, retirement) 55000 EVIDENCE_PAIR_NOT_ADMITTED,
+//   S1-11  RegisterEvidenceArtifact: the B02 CAPABILITY pair and B03 subjects (consent, opening, retirement) 55000 EVIDENCE_PAIR_NOT_ADMITTED,
+//          [068 HW4] the RULE_DEFINITION pair is native (synthetic only): an incomplete request is 23514, nothing written;
 //          re-entry MC04 19:53 Q-1(c) RD-082 (the candidate itself: b03/candidate, suite b03-e1c).
 //   S1-12  AP05-D1: retention_policy_id stays NULL-only; no UPDATE/DELETE/TRUNCATE privilege for the runtime roles; owner DELETE refused.
 //   S1-13  registry: K-1 OpenEvidenceIntent SUPPORTED / RegisterEvidenceArtifact HELD (058); K-5 OpenEvidenceIntent OPTIONAL.
@@ -153,7 +155,6 @@ await test('S1-06',async(o,ok)=>{
 
 await test('S1-07',async(o,ok)=>{
   const cases={opening:[{intent_kind:'OPENING_IMPORT',target_key:'opening'},'OPENING_INTENT_KIND_NOT_ADMITTED','Q-1'],
-    formula:[{target_key:'formula_ref'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
     scan:[{target_key:'TRADE_SCAN_SCHEME'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
     measure:[{target_key:'TRADE_MEASUREMENT_METHOD'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
     unit_aliases:[{target_key:'UNIT_AND_ALIASES'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
@@ -162,6 +163,10 @@ await test('S1-07',async(o,ok)=>{
   {const r=await nw(()=>open('adm',A,intent(A,{target_key:'account_definition_ref'}),key('held-other')));o.other_family=r.out;
    ok(HELD_KEY(r.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&r.out.includes('no B03 re-entry')&&!r.out.includes('Q-2'),'other family: held, no Q-2 re-entry claimed');
    ok(Object.keys(r.changed).length===0,'other family: nothing written');}
+  // [069 HW5] formula_ref is admitted (MC04 final ruling TR-03, METRIC_COVERAGE correction): its RULE_DEFINITION intent opens with a grant
+  {const r=await nw(()=>open('adm',A,intent(A,{target_key:'formula_ref'}),key('open-formula')));o.formula={out:r.out,changed:Object.keys(r.changed)};
+   ok(r.out==='OK'&&r.changed['ops.evidence_intent']===1,'formula: [069] admitted, the intent opens');
+   ok((await refusal(()=>open('nob',A,intent(A,{target_key:'formula_ref'}),key('open-formula-nob')))).startsWith('42501:'),'formula: [069] still needs the grant');}
   for(const [n,[over,k,q]] of Object.entries(cases)){
     const ik=key('held-'+n);
     const r=await nw(()=>open('adm',A,intent(A,over),ik));const nob=await refusal(()=>open('nob',A,intent(A,over),key('held-nob')));
@@ -200,7 +205,10 @@ await test('S1-10',async(o,ok)=>{
 await test('S1-11',async(o,ok)=>{
   const req=(kind,sk)=>({scope_id:A.R,kind,subject_kind:sk,subject_id:uuid(),quarantined_object_ref:'x',expected_content_hash:sha('a'),
     captured_at:new Date().toISOString(),source_description:'synthetic'});
-  const cases={b02_rule:['RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'],b02_cap:['CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'],
+  // [068 HW4, MC04 final ruling TR-A] the RULE_DEFINITION pair has its native synthetic writer now: this incomplete request is 23514
+  {const r=await nw(()=>reg('adm',A,req('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),key('reg-b02_rule')));o.b02_rule=r.out;
+   ok(r.out==='23514:evidence_artifact_request_invalid','b02_rule: [068] native pair, incomplete request 23514');ok(Object.keys(r.changed).length===0,'b02_rule: nothing written');}
+  const cases={b02_cap:['CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'],
     consent:['PARTY_CONSENT_EVIDENCE','PARTY'],opening:['OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'],retirement:['MASTER_RETIREMENT_EVIDENCE','MASTER_RETIREMENT']};
   for(const [n,[k,sk]] of Object.entries(cases)){const r=await nw(()=>reg('adm',A,req(k,sk),key('reg-'+n)));o[n]=r.out;
     ok(HELD_KEY(r.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&(n.startsWith('b02_')?r.out.includes('re-entry MC04 19:53 Q-1')&&r.out.includes('no native producer is admitted'):r.out.includes('re-entry MC04 19:53 Q-1(c)')&&r.out.includes('RD-082')),`${n}: held with re-entry`);

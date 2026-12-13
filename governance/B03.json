@@ -19750,6 +19750,190 @@
       "section 3 (TR-01..08 disposition): TR-A..TR-D are BUILD-NOW in the B03 catch-up; TR-08 asks for the evidence manifest of old and new source, K3 and exact-head CI"
     ],
     "exit_commit": "565850d628c1948a4f2056575c8f5cab0e181e8c",
-    "entries": []
+    "entries": [
+      {
+        "id": "SA-001",
+        "path": "tests/b03-hw3-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "6749e33da5a3a34e63089c0250558e43ddbae30d1fcc390361f1c89d2fc4de0a",
+        "required_by": "migrations/079_b03_hw3_tracking_chain_prep.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-A..TR-C prerequisites (HW3: TR-01/TR-02 plug points, TR-02 chain wiring, TR-06 commit path)",
+        "reason": "HW3 suite of the reviewed TR lane delivery (PR #63, merge 47400cd), lane migration 067 renumbered 079"
+      },
+      {
+        "id": "SA-002",
+        "path": "tests/b03-hw4-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "c71dd2840b0364a668e8cd409ad8cb44d9190231a3e2b749a4c53ceef4d2229a",
+        "required_by": "migrations/080_b03_hw4_tr_a_registration.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-A (HW4: TR-01 manifest supplement MC04-TR-MANIFEST-SYN-20261211-r1, TR-02)",
+        "reason": "HW4 suite (lane 068, renumbered 080)"
+      },
+      {
+        "id": "SA-003",
+        "path": "tests/b03-s1-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "781ba46e08fd771889bd32085d78abf6912e58ea662c694ce19b2d3a271ecf05",
+        "sha256_after": "1cb13dc33af2299fc195f5b7e1d54ee75aa081d56f72944fdf54b9dc86ab3a7f",
+        "required_by": "migrations/080_b03_hw4_tr_a_registration.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-A (HW4: TR-01 manifest supplement MC04-TR-MANIFEST-SYN-20261211-r1, TR-02)",
+        "reason": "HW4 handoff b03-s1.patch: S1-11 the RULE_DEFINITION pair is native; an incomplete request refuses 23514"
+      },
+      {
+        "id": "SA-004",
+        "path": "tests/b03-hw1-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "d5c50b49f763f48766748cc78a483117651fbc45bff70953797aebc6e530961b",
+        "sha256_after": "0ba34a21836dbeac162bd4ef33a82812d868d719d79e6070df859e4ed90e0ecd",
+        "required_by": "migrations/080_b03_hw4_tr_a_registration.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-A (HW4: TR-01 manifest supplement MC04-TR-MANIFEST-SYN-20261211-r1, TR-02)",
+        "reason": "HW4 handoff b03-hw1.patch: the C/299 RULE_DEFINITION refusal is 23514"
+      },
+      {
+        "id": "SA-005",
+        "path": "tests/b03-hw2-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "e070fc5614b742c69a176734a99bbf41ed9c62b1577bed28780f5b7b173e31d7",
+        "sha256_after": "36c768ded1b2a7156337108ff9e99e46ed54e7412da2ed4b801dbde1050df83b",
+        "required_by": "migrations/080_b03_hw4_tr_a_registration.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-A (HW4: TR-01 manifest supplement MC04-TR-MANIFEST-SYN-20261211-r1, TR-02)",
+        "reason": "HW4 handoff b03-hw2.patch: HW2-06 formula_version_ref is admitted"
+      },
+      {
+        "id": "SA-006",
+        "path": "tests/b03-hw5-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "0d7a71e7607efd832d44112e3beb70c196aaa0710455de9c8636a5a3d9c758fb",
+        "required_by": "migrations/081_b03_hw5_tr_b_rpt.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-B (HW5: TR-03 formula_ref metric coverage, RPT producers)",
+        "reason": "HW5 suite (lane 069, renumbered 081)"
+      },
+      {
+        "id": "SA-007",
+        "path": "tests/b03-s1-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "1cb13dc33af2299fc195f5b7e1d54ee75aa081d56f72944fdf54b9dc86ab3a7f",
+        "sha256_after": "4b03fca0767fa7a9f368d34dcfab633255d9e9b4756a8ad70442cb8f46db7aca",
+        "required_by": "migrations/081_b03_hw5_tr_b_rpt.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-B (HW5: TR-03 formula_ref metric coverage, RPT producers)",
+        "reason": "HW5 handoff b03-s1.patch: S1-07 formula_ref is admitted"
+      },
+      {
+        "id": "SA-008",
+        "path": "tests/b03-s1r-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "d5fb061fe61b55be8f8aa932d34f13d364fa05f364d75210d52dc371465238ce",
+        "sha256_after": "c0e93fa3f1c7106face73f65ff081f9bbd49c3e3ed1aa766723b7acbb1520c1c",
+        "required_by": "migrations/081_b03_hw5_tr_b_rpt.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-B (HW5: TR-03 formula_ref metric coverage, RPT producers)",
+        "reason": "HW5 handoff b03-s1r.patch: R-01/02/04/07/08 RPT producers native only, K-1/K-5 rows of lane 069"
+      },
+      {
+        "id": "SA-009",
+        "path": "tests/b03-hw1-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "0ba34a21836dbeac162bd4ef33a82812d868d719d79e6070df859e4ed90e0ecd",
+        "sha256_after": "b0ab0350a115bbed35e14c4915ae38501dc75a62064b676abde84b0c5bb69dbe",
+        "required_by": "migrations/081_b03_hw5_tr_b_rpt.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-B (HW5: TR-03 formula_ref metric coverage, RPT producers)",
+        "reason": "HW5 handoff b03-hw1.patch: formula_ref goes through C/301"
+      },
+      {
+        "id": "SA-010",
+        "path": "tests/b03-hw2-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "36c768ded1b2a7156337108ff9e99e46ed54e7412da2ed4b801dbde1050df83b",
+        "sha256_after": "e4e0fcd74103844376e642ff9e7e59538f621743e12fe5d4cdcb1e734f3ff6b6",
+        "required_by": "migrations/081_b03_hw5_tr_b_rpt.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-B (HW5: TR-03 formula_ref metric coverage, RPT producers)",
+        "reason": "HW5 handoff b03-hw2.patch: HW2-06/07 formula_ref admitted; T/366 SOURCE_SNAPSHOT_NATIVE_ONLY"
+      },
+      {
+        "id": "SA-011",
+        "path": "tests/b03-hw6-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "cd33b2edaad093e7b34188266394ac6148f6db3dda5be94e4b9a8e0cf3ccc5f5",
+        "required_by": "migrations/082_b03_hw6_tr_c_preview_commit.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-C (HW6: TR-04 C/78 and C/300, TR-05, TR-06 C/8 synthetic only)",
+        "reason": "HW6 suite (lane 070, renumbered 082)"
+      },
+      {
+        "id": "SA-012",
+        "path": "tests/b03-hw2-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "e4e0fcd74103844376e642ff9e7e59538f621743e12fe5d4cdcb1e734f3ff6b6",
+        "sha256_after": "63f00491391f4a433b82c0d7dcb487160323b7c088b68c33849604b360b8c16a",
+        "required_by": "migrations/082_b03_hw6_tr_c_preview_commit.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-C (HW6: TR-04 C/78 and C/300, TR-05, TR-06 C/8 synthetic only)",
+        "reason": "HW6 handoff b03-hw2.patch: HW2-07 C/8 without a grant refuses 42501; C/300 with the legacy shape refuses 23514"
+      },
+      {
+        "id": "SA-013",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "c10a49842bc1fabca95fb783c4aacea4cfdc830f72f354e44bfcd96205045ccf",
+        "required_by": "migrations/083_b03_tr001_scope_freshness.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-C follow-up (TR-001, G-TR-01: scope and authority freshness of C/300 and C/8)",
+        "reason": "TR-001 suite (lane 071, renumbered 083)"
+      },
+      {
+        "id": "SA-014",
+        "path": "tests/b03-hw3-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "6749e33da5a3a34e63089c0250558e43ddbae30d1fcc390361f1c89d2fc4de0a",
+        "sha256_after": "e6f83e70e5d51f0b836f15902bfb51eb860c358deb010a332f0dddc404490570",
+        "required_by": "migrations/083_b03_tr001_scope_freshness.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-C follow-up (TR-001, G-TR-01: scope and authority freshness of C/300 and C/8)",
+        "reason": "TR-001 handoff b03-hw3.patch: seedPreview uses the real C/78 and C/300 for COMPLETE cases; a grant and a wait in R04"
+      },
+      {
+        "id": "SA-015",
+        "path": "tests/b03-hw6-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "cd33b2edaad093e7b34188266394ac6148f6db3dda5be94e4b9a8e0cf3ccc5f5",
+        "sha256_after": "fcdbeecb63202a5a0c21797009d22bb99df000ebfe605478d3f9790945b22fa8",
+        "required_by": "migrations/083_b03_tr001_scope_freshness.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-C follow-up (TR-001, G-TR-01: scope and authority freshness of C/300 and C/8)",
+        "reason": "TR-001 handoff b03-hw6.patch: HW6-05 SERIAL_CONC becomes SERIAL"
+      },
+      {
+        "id": "SA-016",
+        "path": "tests/postgres.py",
+        "change": "POSTGRES_SUCCESSOR",
+        "sha256_before": null,
+        "sha256_after": null,
+        "suite": "tr001",
+        "statements": 6,
+        "statements_sha256": "9cafa15f4fa39b7f04cfcc8200550b99318253965a80c250b1d3f38fd35b17da",
+        "required_by": "migrations/083_b03_tr001_scope_freshness.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-C follow-up (TR-001, G-TR-01: scope and authority freshness of C/300 and C/8)",
+        "reason": "TR-001 handoff tests-postgres.patch hunk 2: dump the b03_tr001 database WITH owners, restore it restricted (census of the tracking, evidence, receipt, authority and audit tables), rerun the TR-001 suite on the restore and record MC04-TR001-05-copy"
+      },
+      {
+        "id": "SA-017",
+        "path": "tests/b03-hw5-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "0d7a71e7607efd832d44112e3beb70c196aaa0710455de9c8636a5a3d9c758fb",
+        "sha256_after": "c813e733be469befa42668fb8a6e523e4be830954fc440cd5b236050b0b6c492",
+        "required_by": "migrations/081_b03_hw5_tr_b_rpt.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-B (HW5: TR-03 formula_ref metric coverage, RPT producers)",
+        "reason": "Q04 CI run 49154507253: HW5-03 waits until the registered effective instant of V1 and M1..M3 (future() rounds up to the next second) instead of a fixed 2.5 s; no assertion changed"
+      },
+      {
+        "id": "SA-018",
+        "path": "tests/b03-hw6-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "fcdbeecb63202a5a0c21797009d22bb99df000ebfe605478d3f9790945b22fa8",
+        "sha256_after": "47c5df60538829741ebd9372521ddb076d8deee1e805c2963cee57d4435bcb11",
+        "required_by": "migrations/082_b03_hw6_tr_c_preview_commit.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-C (HW6: TR-04 C/78 and C/300, TR-05, TR-06 C/8 synthetic only)",
+        "reason": "Q04 CI run 49154507253 (same race, not reached there): HW6-01 waits until the registered effective instant of the model version instead of a fixed 6.5 s after future(6000); no assertion changed"
+      }
+    ]
   }
 }

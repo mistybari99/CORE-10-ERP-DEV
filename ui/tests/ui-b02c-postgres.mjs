@@ -41,7 +41,11 @@ try{
     // Lead integration Q02b review round 2 (SEC-R2-2): the read admits under its own K-5 row, the resolver's class (MANDATORY), so a
     // resource hold holds it exactly as it holds ResolveEffectiveConfiguration
     o.k5=(await H.admin`SELECT action_key||':'||work_class||':'||array_to_string(handlers,'+')||':'||handler_migration AS r FROM sas.action_work_class
-      WHERE 'ui_attribute_schemas'=ANY(handlers) OR handler_migration='069' OR action_key IN ('ReadAttributeSchemas','ResolveEffectiveConfiguration') ORDER BY 1`).map(x=>x.r);
+      WHERE 'ui_attribute_schemas'=ANY(handlers) OR (handler_migration='069' AND action_key NOT IN ('PublishMetricDefinition','PublishReport','RefreshProjection'))
+        OR action_key IN ('ReadAttributeSchemas','ResolveEffectiveConfiguration') ORDER BY 1`).map(x=>x.r);
+    // Q04: 081 (HW5) carries the TR lane's provisional label '069' on its K-1/K-5 rows for C/192, C/75 and C/74; only those three are excluded by name
+    o.k5_tr=(await H.admin`SELECT action_key FROM sas.action_work_class WHERE handler_migration='069' AND action_key<>'ReadAttributeSchemas' ORDER BY 1`).map(x=>x.action_key);
+    ok(JSON.stringify(o.k5_tr)===JSON.stringify(['PublishMetricDefinition','PublishReport','RefreshProjection']),'the only other 069-labelled K-5 rows are the HW5 RPT keys');
     ok(JSON.stringify(o.k5)===JSON.stringify(['ReadAttributeSchemas:MANDATORY:ui_attribute_schemas:069',
       'ResolveEffectiveConfiguration:MANDATORY:resolve_effective_configuration:055']),'K-5 row ReadAttributeSchemas MANDATORY, as the resolver');
   });

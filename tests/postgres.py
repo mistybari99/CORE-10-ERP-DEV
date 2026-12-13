@@ -594,7 +594,7 @@ def run_suite(socket_dir):
         # B03 slices (MC04 ruling 1yIAjyfw section 8: 058-064, one PR each, in order). Each merged slice suite runs on its own throwaway database
         # migrated through the whole chain and must pass (receipt key b03_<slice>_postgres). A slice's suite is listed here in the PR that adds its migration.
         b03_slices = {}
-        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs'), ('s3a', 'tests/b03-s3a-postgres.mjs'), ('s3b', 'tests/b03-s3b-postgres.mjs'), ('s4', 'tests/b03-s4-postgres.mjs'), ('s5', 'tests/b03-s5-postgres.mjs'), ('exit', 'tests/b03-exit-postgres.mjs'), ('hw1', 'tests/b03-hw1-postgres.mjs'), ('hw2', 'tests/b03-hw2-postgres.mjs')):
+        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs'), ('s3a', 'tests/b03-s3a-postgres.mjs'), ('s3b', 'tests/b03-s3b-postgres.mjs'), ('s4', 'tests/b03-s4-postgres.mjs'), ('s5', 'tests/b03-s5-postgres.mjs'), ('exit', 'tests/b03-exit-postgres.mjs'), ('hw1', 'tests/b03-hw1-postgres.mjs'), ('hw2', 'tests/b03-hw2-postgres.mjs'), ('hw3', 'tests/b03-hw3-postgres.mjs'), ('hw4', 'tests/b03-hw4-postgres.mjs'), ('hw5', 'tests/b03-hw5-postgres.mjs'), ('hw6', 'tests/b03-hw6-postgres.mjs'), ('tr001', 'tests/b03-tr001-postgres.mjs')):
             b03_db = 'b03_' + b03_slice
             psql(f'CREATE DATABASE {b03_db}'); psql(migration, db=b03_db)
             b03_run = subprocess.run(['node', str(root/b03_suite), 'local', str(socket_dir), b03_db], capture_output=True, text=True, env=fixture_env)
@@ -607,6 +607,18 @@ def run_suite(socket_dir):
             # Per-case outcome (MC04 combined ruling 2026-12-11 section 1: PASS / FAIL / NOT_RUN per case in the evidence manifest; review round 2 S8).
             b03_slices[f'b03_{b03_slice}_cases'] = {k: v.get('status') for k, v in sorted(b03_out.get('tests', {}).items())}
             assert b03_slices[f'b03_{b03_slice}_cases'] and all(v in ('PASS', 'NOT_RUN') for v in b03_slices[f'b03_{b03_slice}_cases'].values()), (b03_slice, b03_slices[f'b03_{b03_slice}_cases'])
+        # TR-001. Compare actual tracking evidence and receipts WITH owners, then
+        # prove the copied marker cannot authorize synthetic writes on the restore.
+        tr_tables = ('pol.tracking_version', 'pol.policy_version', 'sim.impact_preview', 'sim.simulation_run',
+                     'ops.evidence_artifact', 'ops.artifact_provenance', 'ops.artifact_typed_subject',
+                     'ops.occurrence', 'ops.command_receipt', 'iam.authority_grant', 'iam.authority_revision', 'aud.audit_record')
+        tr_census = ("SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (" + ' UNION ALL '.join(
+            f"SELECT '{t}:'||row_to_json(r)::text AS x FROM {t} r" for t in tr_tables) + ") q;")
+        restricted_restore('b03_tr001', 'b03_tr001_restore', tr_census, subject_pinned=True)
+        copied = json.loads(subprocess.run(['node', str(root/'tests/b03-tr001-postgres.mjs'), 'local', str(socket_dir),
+            'b03_tr001_restore', '--restored'], check=True, capture_output=True, text=True, env=fixture_env).stdout)
+        assert copied['b03_tr001_postgres'] == 'pass' and copied['tests']['MC04-TR001-05-copy']['status'] == 'PASS'
+        b03_slices['b03_tr001_cases']['MC04-TR001-05-copy'] = 'PASS'
         # UI-F1 (Owner instruction 2026-12-11; CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 Q02a): the actual composed runtime (src/runtime.ts) over an
         # actual restricted LOGIN role after a subject trust key is pinned (040): session, workspaces and settings must bind the caller's own token.
         psql('CREATE DATABASE b02_runtime_bound'); psql(migration, db='b02_runtime_bound')

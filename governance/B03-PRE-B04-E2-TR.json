@@ -231,67 +231,144 @@
   "family": "formula_version_ref (tracking-only successor, combined ruling s5.3), NOT formula_ref",
   "no_invention": "No manifest value, formula parameter, fallback or broad registration is invented (combined ruling s5.3).",
   "b04_admission": "BLOCKED (combined ruling s5.4: \"If TR cannot prove all prerequisites, B04 admission remains BLOCKED\"); no TR item is PASS",
-  "status_words": "IMPLEMENTED_LOCAL = code and tests pass locally on PG17 (synthetic); HELD = refused 55000 before any write, with re-entry; BLOCKED = needs a missing source value, reviewer or authority; PARTIAL_EVIDENCE = some local evidence, the native parts missing (not the evaluator state PARTIAL); INTERFACE_DRAFTED = a contract record only, no code; OPEN = evidence still to be produced; no item is PASS without its independent non-author review, the qualified stock/food-safety and accounting review where applicable, exact-head CI and the final MC04 readback",
+  "status_words": "IMPLEMENTED_LOCAL = code and tests pass locally on PG17 (synthetic); HELD = refused 55000 before any write, with re-entry; BLOCKED = needs a missing source value, reviewer or authority; PARTIAL_EVIDENCE = some local evidence, the native parts missing (not the evaluator state PARTIAL); INTERFACE_DRAFTED = a contract record only, no code; OPEN = evidence still to be produced; no item is PASS without its independent non-author review, the qualified stock/food-safety and accounting review where applicable, exact-head CI and the final MC04 readback; SYNTHETIC_RUNTIME_VERIFIED (Q04, ruling MC04-FINAL-B03EXIT-B04-20261211 section 3) = the item's synthetic PG17 suites and the full suite pass on the integrated canonical head, before the independent review and exact-head CI that TR-08 records; it is not PASS and not operational",
   "items": {
    "TR-01": {
-    "status": "IMPLEMENTED_LOCAL (source pins and pure evaluator)",
-    "blocks_pass": "four 07E40R model_manifest_fields have no value in the selected source (readiness_rules, supported_profile_pack_versions, constraint_spec, runtime_compute_limits); model_input_schema is prose only; the independent model/schema and evidence-pair review and the qualified stock/food-safety and accounting review are missing",
+    "status": "SYNTHETIC_RUNTIME_VERIFIED (Q04: PG17 synthetic suites and the full suite pass on the integrated head, before the review and CI that TR-08 records): the manifest supplement, model input / output schemas and runtime limits of the ruling, migration 080 (HW4) on the 079 (HW3) plug points",
+    "blocks_pass": "the Lead independent non-author review and exact-head CI of the Q04 PR (TR-08), the MC04 readback; OA-R1 (a qualified stock / food-safety / accounting reviewer; only SYNTHETIC_ACCEPTANCE exists) and OA-R7 (legally authoritative values; none used)",
     "evidence": [
-     "migrations/066_b03_tracking_prerequisites.sql#pol.tracking_model_source",
-     "tests/b03-hw2-postgres.mjs#HW2-01",
-     "tests/b03-hw2-postgres.mjs#HW2-05"
-    ]
+     "migrations/079_b03_hw3_tracking_chain_prep.sql",
+     "migrations/080_b03_hw4_tr_a_registration.sql",
+     "tests/b03-hw3-postgres.mjs#HW3-01",
+     "tests/b03-hw4-postgres.mjs#HW4-01",
+     "tests/b03-hw4-postgres.mjs#HW4-02",
+     "tests/b03-hw4-postgres.mjs#HW4-03",
+     "tests/b03-hw4-postgres.mjs#HW4-07"
+    ],
+    "superseded_wording_kept": {
+     "status": "IMPLEMENTED_LOCAL (source pins and pure evaluator)",
+     "blocks_pass": "four 07E40R model_manifest_fields have no value in the selected source (readiness_rules, supported_profile_pack_versions, constraint_spec, runtime_compute_limits); model_input_schema is prose only; the independent model/schema and evidence-pair review and the qualified stock/food-safety and accounting review are missing",
+     "evidence": [
+      "migrations/066_b03_tracking_prerequisites.sql#pol.tracking_model_source",
+      "tests/b03-hw2-postgres.mjs#HW2-01",
+      "tests/b03-hw2-postgres.mjs#HW2-05"
+     ]
+    }
    },
    "TR-02": {
-    "status": "HELD (formula_version_ref refused 55000 TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED at C/301 and C/278 before any write; already refused before 066 as 55000 UNKNOWN_TYPED_FAMILY by the 065 ELSE branch: 066 makes the reason specific, it never was admissible)",
-    "blocks_pass": "the TR-01 source values, the independent review and the exact RULE_DEFINITION C/299 pair recovery (s5.3); registering now would need invented manifest values (forbidden, s5.3)",
+    "status": "SYNTHETIC_RUNTIME_VERIFIED (Q04: PG17 synthetic suites and the full suite pass on the integrated head, before the review and CI that TR-08 records): formula_version_ref registered through C/301 -> C/299 (synthetic-only r1 pair) -> POL review by two synthetic role-holders (SYNTHETIC_ACCEPTANCE, not qualified, not operational) -> C/278; 080 admits the family (THEN NULL)",
+    "blocks_pass": "the Lead independent non-author review and exact-head CI of the Q04 PR (TR-08), the MC04 readback; OA-R1 (qualified reviewer)",
     "evidence": [
-     "tests/b03-hw2-postgres.mjs#HW2-06"
-    ]
+     "migrations/080_b03_hw4_tr_a_registration.sql",
+     "tests/b03-hw4-postgres.mjs#HW4-04",
+     "tests/b03-hw4-postgres.mjs#HW4-05",
+     "tests/b03-hw4-postgres.mjs#HW4-06"
+    ],
+    "superseded_wording_kept": {
+     "status": "HELD (formula_version_ref refused 55000 TRACKING_MODEL_MANIFEST_NOT_SOURCE_DEFINED at C/301 and C/278 before any write; already refused before 066 as 55000 UNKNOWN_TYPED_FAMILY by the 065 ELSE branch: 066 makes the reason specific, it never was admissible)",
+     "blocks_pass": "the TR-01 source values, the independent review and the exact RULE_DEFINITION C/299 pair recovery (s5.3); registering now would need invented manifest values (forbidden, s5.3)",
+     "evidence": [
+      "tests/b03-hw2-postgres.mjs#HW2-06"
+     ]
+    }
    },
    "TR-03": {
-    "status": "BLOCKED (nothing new; T/366 rpt.source_snapshot stays 059 EVIDENCE_PAIR_NOT_ADMITTED)",
-    "blocks_pass": "T/366 needs metric_version_id -> T/363 rpt.metric_definition, which needs a registered formula_ref (RPT metric) definition; the Master has no formula_ref / METRIC_COVERAGE parameter schema (CP0025 configuration/02 /records/37 parameter_schema null); the native RefreshProjection RPT_SOURCE_MANIFEST producer has nothing to project",
+    "status": "SYNTHETIC_RUNTIME_VERIFIED (Q04: PG17 synthetic suites and the full suite pass on the integrated head, before the review and CI that TR-08 records): formula_ref / METRIC_COVERAGE registered (two synthetic reviewers), C/192 -> T/363, C/75 -> T/365, C/74 -> T/366 + T/364 with the server-derived RPT_SOURCE_MANIFEST pair, C/190 reads it; 081 admits formula_ref (THEN NULL)",
+    "blocks_pass": "the Lead independent non-author review and exact-head CI of the Q04 PR (TR-08), the MC04 readback; OA-R7 (the mandatory source is a labelled SYNTHETIC default) and OA-R5 (synthetic tenant only, no real business data)",
     "evidence": [
-     "tests/b03-hw2-postgres.mjs#HW2-07"
-    ]
+     "migrations/081_b03_hw5_tr_b_rpt.sql",
+     "tests/b03-hw5-postgres.mjs#HW5-01",
+     "tests/b03-hw5-postgres.mjs#HW5-04",
+     "tests/b03-hw5-postgres.mjs#HW5-07"
+    ],
+    "superseded_wording_kept": {
+     "status": "BLOCKED (nothing new; T/366 rpt.source_snapshot stays 059 EVIDENCE_PAIR_NOT_ADMITTED)",
+     "blocks_pass": "T/366 needs metric_version_id -> T/363 rpt.metric_definition, which needs a registered formula_ref (RPT metric) definition; the Master has no formula_ref / METRIC_COVERAGE parameter schema (CP0025 configuration/02 /records/37 parameter_schema null); the native RefreshProjection RPT_SOURCE_MANIFEST producer has nothing to project",
+     "evidence": [
+      "tests/b03-hw2-postgres.mjs#HW2-07"
+     ]
+    }
    },
    "TR-04": {
-    "status": "BLOCKED (C/300 CreateImpactPreview stays 055 PREVIEW_CHAIN_HELD; no C/78 RunScenario)",
-    "blocks_pass": "TR-02 (the assumption set needs a registered formula_version_ref) and TR-03 (the baseline is the T/366 snapshot)",
+    "status": "SYNTHETIC_RUNTIME_VERIFIED (Q04: PG17 synthetic suites and the full suite pass on the integrated head, before the review and CI that TR-08 records): C/78 RunScenario and C/300 CreateImpactPreview with the server-derived IMPACT_PREVIEW_EVIDENCE pair and its own receipt wire (082 HW6); 083 (TR-001) adds full-chain authority evidence for C/300",
+    "blocks_pass": "the Lead independent non-author review and exact-head CI of the Q04 PR (TR-08), the MC04 readback; TR-001 residuals: C/78 still accepts caller-supplied synthetic model input, and the digest is not bound to the current native RPT manifest or coverage (TR-002)",
     "evidence": [
-     "tests/b03-hw2-postgres.mjs#HW2-07"
-    ]
+     "migrations/082_b03_hw6_tr_c_preview_commit.sql",
+     "migrations/083_b03_tr001_scope_freshness.sql",
+     "tests/b03-hw6-postgres.mjs#HW6-01",
+     "tests/b03-hw6-postgres.mjs#HW6-03",
+     "tests/b03-tr001-postgres.mjs#MC04-TR001-01"
+    ],
+    "superseded_wording_kept": {
+     "status": "BLOCKED (C/300 CreateImpactPreview stays 055 PREVIEW_CHAIN_HELD; no C/78 RunScenario)",
+     "blocks_pass": "TR-02 (the assumption set needs a registered formula_version_ref) and TR-03 (the baseline is the T/366 snapshot)",
+     "evidence": [
+      "tests/b03-hw2-postgres.mjs#HW2-07"
+     ]
+    }
    },
    "TR-05": {
-    "status": "PARTIAL_EVIDENCE only (fixture reproduction IMPLEMENTED_LOCAL: expected_by_case, expected_summary, state PARTIAL, share 1/2)",
-    "blocks_pass": "every native part (preview, revocation between preview and apply, concurrent version change, replay/restore) waits for TR-02..04; the qualified stock/food-safety and accounting reviewer",
+    "status": "SYNTHETIC_RUNTIME_VERIFIED (Q04: PG17 synthetic suites and the full suite pass on the integrated head, before the review and CI that TR-08 records): G03_39 fixtures A/B/C through C/78 give the ruling's dispositions (PARTIAL 2/1/1, share 1/2, native_effects 0)",
+    "blocks_pass": "the Lead independent non-author review and exact-head CI of the Q04 PR (TR-08), the MC04 readback; OA-R1 (qualified stock / food-safety and accounting reviewer)",
     "evidence": [
-     "tests/b03-hw2-postgres.mjs#HW2-02",
-     "tests/b03-hw2-postgres.mjs#HW2-03",
-     "tests/b03-hw2-postgres.mjs#HW2-04"
-    ]
+     "tests/b03-hw6-postgres.mjs#HW6-02"
+    ],
+    "superseded_wording_kept": {
+     "status": "PARTIAL_EVIDENCE only (fixture reproduction IMPLEMENTED_LOCAL: expected_by_case, expected_summary, state PARTIAL, share 1/2)",
+     "blocks_pass": "every native part (preview, revocation between preview and apply, concurrent version change, replay/restore) waits for TR-02..04; the qualified stock/food-safety and accounting reviewer",
+     "evidence": [
+      "tests/b03-hw2-postgres.mjs#HW2-02",
+      "tests/b03-hw2-postgres.mjs#HW2-03",
+      "tests/b03-hw2-postgres.mjs#HW2-04"
+     ]
+    }
    },
    "TR-06": {
-    "status": "BLOCKED (C/8 EnableTracking stays 055 PREVIEW_CHAIN_HELD, nothing written)",
-    "blocks_pass": "TR-01..TR-05",
+    "status": "SYNTHETIC_RUNTIME_VERIFIED (Q04: PG17 synthetic suites and the full suite pass on the integrated head, before the review and CI that TR-08 records): C/8 EnableTracking commits only from a COMPLETE preview with a current authority epoch, once per preview (stale 40001, PARTIAL 23514, consumed 23505), one version under concurrency, zero business mutations; outside a synthetic context C/8 stays refused (TRACKING_SYNTHETIC_ONLY); 083 holds unknown mandatory sources and keeps authorized historical replay",
+    "blocks_pass": "the Lead independent non-author review and exact-head CI of the Q04 PR (TR-08), the MC04 readback; the authority epoch is scope-local and C/8 runs at tenant root; MC04-TR001-04-positive is NOT_RUN (needs an admitted same-scope policy publication path); OA-R1 / OA-R5 / OA-R7",
     "evidence": [
-     "tests/b03-hw2-postgres.mjs#HW2-07"
-    ]
+     "migrations/082_b03_hw6_tr_c_preview_commit.sql",
+     "migrations/083_b03_tr001_scope_freshness.sql",
+     "tests/b03-hw6-postgres.mjs#HW6-04",
+     "tests/b03-hw6-postgres.mjs#HW6-05",
+     "tests/b03-tr001-postgres.mjs#MC04-TR001-04",
+     "tests/b03-tr001-postgres.mjs#MC04-TR001-05-copy"
+    ],
+    "superseded_wording_kept": {
+     "status": "BLOCKED (C/8 EnableTracking stays 055 PREVIEW_CHAIN_HELD, nothing written)",
+     "blocks_pass": "TR-01..TR-05",
+     "evidence": [
+      "tests/b03-hw2-postgres.mjs#HW2-07"
+     ]
+    }
    },
    "TR-07": {
-    "status": "INTERFACE_DRAFTED (contract record tr07_interface; no code: the consumer predicate belongs to INV/B04)",
-    "blocks_pass": "TR-06 (no effective tracking version can exist yet), the B04 owner and the qualified reviewer",
+    "status": "BLOCKED (ordering: the consumer predicate needs B04 INV T207 storage admitted first, ruling TR-07 / TR-D; contract record tr07_interface, no code)",
+    "blocks_pass": "B04 admission and INV T207, the consumer proof, the B04 owner and the qualified reviewer",
     "evidence": [
      "governance/B03-PRE-B04-E2-TR.json#tr.tr07_interface"
-    ]
+    ],
+    "superseded_wording_kept": {
+     "status": "INTERFACE_DRAFTED (contract record tr07_interface; no code: the consumer predicate belongs to INV/B04)",
+     "blocks_pass": "TR-06 (no effective tracking version can exist yet), the B04 owner and the qualified reviewer",
+     "evidence": [
+      "governance/B03-PRE-B04-E2-TR.json#tr.tr07_interface"
+     ]
+    }
    },
    "TR-08": {
-    "status": "OPEN (this record and the PR evidence)",
-    "blocks_pass": "exact-head CI, the independent review and the MC04 combined readback",
+    "status": "OPEN (release evidence: this record and the Q04 PR evidence)",
+    "blocks_pass": "exact-head CI of the Q04 PR, the independent non-author review and the MC04 readback",
     "evidence": [
      "governance/B03-PRE-B04-E2-TR.json#tr"
-    ]
+    ],
+    "superseded_wording_kept": {
+     "status": "OPEN (this record and the PR evidence)",
+     "blocks_pass": "exact-head CI, the independent review and the MC04 combined readback",
+     "evidence": [
+      "governance/B03-PRE-B04-E2-TR.json#tr"
+     ]
+    }
    }
   },
   "evaluator_choices_for_mc04": [
