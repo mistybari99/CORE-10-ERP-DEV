@@ -575,7 +575,7 @@ This section changes the release tooling only. Nothing was applied or deployed w
 **Evidence that the verification works:**
 - `deploy/supabase/remote-tls-test.mjs` (11 cases, run by `deploy/release_tooling_test.py` with the TAP reporter named, so Node 22 and the CI's Node 24 read the same summary) uses throwaway authorities and a local protocol endpoint. It shows:
   - the right authority and host name complete the handshake;
-  - another authority, the pinned Supabase authority against a server it did not issue, a wrong host name, a server without TLS, and an environment that names the real issuer and asks for no verification (with both the standard and the direct TLS negotiation) are all refused before any startup message;
+  - another authority, the pinned Supabase authority against a server it did not issue, a wrong host name, a server without TLS, and an environment that asks for no verification (PGSSLMODE=disable, NODE_TLS_REJECT_UNAUTHORIZED=0, PGCHANNELBINDING=disable; with both the standard and the direct TLS negotiation) are all refused before any startup message. PGSSLROOTCERT is set to the real issuer too, but postgres.js 4.2.0 reads it only from a connection URL, which the batch path never uses; the command-line case also sets NODE_EXTRA_CA_CERTS to the real issuer, and it is refused;
   - an address instead of a host name is refused before connecting.
 - `deploy/release-check.py` runs the same `applyRemote` on a disposable PostgreSQL that accepts only TLS with SCRAM, under a throwaway authority:
   - the command line with the pinned authority reports NOT CONNECTED with a certificate-verification error (checked once TLS is confirmed on), and the ledger is unchanged;

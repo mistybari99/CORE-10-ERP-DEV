@@ -128,7 +128,10 @@ test('a server without TLS is refused; the client never falls back to plaintext'
   } finally { await ep.close(); }
 });
 
-// The environment names the server's real issuer and asks for no verification; the client is given another authority and must refuse.
+// The environment asks for no verification (PGSSLMODE=disable, NODE_TLS_REJECT_UNAUTHORIZED=0, PGCHANNELBINDING=disable, and with direct
+// negotiation PGSSLNEGOTIATION=direct, all read by postgres.js 4.2.0 or Node); the client is given another authority and must refuse.
+// PGSSLROOTCERT names the real issuer only against a future library that reads it: 4.2.0 reads sslrootcert from a connection URL
+// alone, and the batch path never uses a URL (review round 2, r2-n1).
 // review tls-4/F4: also with direct TLS negotiation (PGSSLNEGOTIATION is read from the environment); process.env is restored key by key.
 for (const negotiation of ['postgres', 'direct']) test(`the environment cannot weaken it (${negotiation} negotiation)`, async () => {
   const ep = await endpoint('localhost-cert');

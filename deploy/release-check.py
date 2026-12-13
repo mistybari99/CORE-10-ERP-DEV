@@ -107,7 +107,7 @@ try:
             drills['batch3_on_078_refused'] = apply_simple('rel_batches', 'batch058.sql').returncode != 0 and ledger('rel_batches') == at78
     for n in (n for n in increments if n > 78): psql('rel_batches', file=f'/tmp/inc{n:03d}.sql', single=True)
     fp_batches, ledger_batches, counts_batches = psql('rel_batches', file='/tmp/fp.sql').stdout, ledger('rel_batches'), counts('rel_batches')
-    # Q03: the remote batch path itself (apply-simple.mjs applyRemote: verified TLS, SCRAM, ledger before, one simple-query batch, ledger
+    # Q03: the remote batch path itself (remote-apply.mjs applyRemote, run by apply-simple.mjs --remote: verified TLS, SCRAM, ledger before, one simple-query batch, ledger
     # after) on a disposable database that accepts only TLS with SCRAM, under a throwaway authority made here. The command line with the
     # pinned Supabase authority is refused before anything is sent (this server is not Supabase's); the same function with the throwaway
     # authority commits 058-078 onto the 057 ledger and then refuses it again; a plaintext connection is refused by the server.
