@@ -15,6 +15,8 @@
 # clear. The batch is never half-applied; apply-simple.mjs reports not connected (the ledger read before the batch failed: the batch was
 # not sent) / committed / not committed (server ERROR) / unknown (anything else, e.g. a connection lost after commit: read the ledger
 # before any re-dispatch, which the unit's own ledger check refuses anyway once applied).
+# Q04b (CORE10_LEAD_INTEGRATION_PLAN milestone M2): batch 079-083 (the TR migrations of Q04) is pinned and rehearsed the same way
+# (deploy/release-check.py: refused on the 057 ledger, committed on 078, refused once applied, equal to the one-migration path).
 name: Protected DEV database batch
 on:
   workflow_dispatch:
@@ -23,7 +25,7 @@ on:
         description: the release batch (one transaction)
         required: true
         type: choice
-        options: ['039-048', '049-057', '058-078']
+        options: ['039-048', '049-057', '058-078', '079-083']
       commit:
         description: full SHA of the canonical head, with exact-head b01.yml CI success
         required: true
@@ -75,6 +77,7 @@ jobs:
             039-048) range=39-48; want=19b9b89499e29c07db794126a423bb914bbd159f0609439ffe24625c52246220; size=561989 ;;
             049-057) range=49-57; want=dcaa3427638766b6c8f35eccecd10c1ec15b8ea12ecd700135a82a3d489387c3; size=700840 ;;
             058-078) range=58-78; want=18a88361254d6b0fb58bdfa8b3c1e9a14231837a8533b4f19b6675ff686e4523; size=420039 ;;
+            079-083) range=79-83; want=52abc41004b118c71c332f67d983ddd2d0705b809b1996fe743e3b46e808263a; size=303879 ;;
             *) exit 1 ;;
           esac
           npm ci --ignore-scripts --no-audit --no-fund
