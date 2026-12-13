@@ -638,6 +638,9 @@ def run_suite(socket_dir):
             ui_out = json.loads(ui_run.stdout) if ui_run.stdout.strip().startswith('{') else {}
             assert ui_run.returncode == 0 and ui_out.get(f'ui_{ui_slice}') == 'pass', (ui_slice, ui_out.get('failed'), ui_run.stderr[-2000:])
             ui_slices[f'ui_{ui_slice}'] = {k: v.get('status') for k, v in sorted(ui_out.get('tests', {}).items())}
+            # each UI database is dropped once its outcome is recorded: 26 more fully migrated databases in the one tmpfs data directory ran
+            # the CI runner out of space (PR #70 run 49054694695: 'could not extend file ... No space left on device')
+            psql(f'DROP DATABASE {ui_db} WITH (FORCE)')
         # EG-05 (MC04 ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1): the exit suite's database, after its injected-fault
         # rollbacks and clean retries, survives a dump WITH owners and a restore with the listed B03 tables (the master, receipt, occurrence,
         # dedup, form, offline and projection rows the writers touch; not every B03 table) equal, no receipt committed and no effect slot,
