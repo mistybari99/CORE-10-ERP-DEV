@@ -4,7 +4,7 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "7a5c8ec1e32fb27eae3d0dd87f9b5ccff18f578a84a3f879c4c3e3b52d789864",
+ "source_sha256": "a1f2d30646e398cf2e24cdd07c5419709f513110b12a92b91cb53ead1ac357bc",
  "inputs": 125,
  "viewports": [
   320,
@@ -5104,7 +5104,8 @@
    ],
    "tests": [
     "ui/tests/ui-00-postgres.mjs",
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-b04-postgres.mjs",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
    "covered": true
