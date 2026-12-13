@@ -1,0 +1,29 @@
+$ python3 ui/tools/workspace_locales.py && node --test --test-name-pattern='MC04-UI02-R01|MC04-UI004|UI-C01' tests/ui-workspace-route.test.mjs tests/ui-workspace-client.test.mjs && npm run typecheck
+/workspace/work/g-ui-02/web/workspace-locales.json 1030
+✔ UI-C01 the workspace catalog passes the full release check of the shared language system (51.875458ms)
+✔ MC04-UI004-05 scoped projection is a read with translated coverage states and no publication controls (19.080617ms)
+✔ MC04-UI02-R01 projection reasons are distinct and localized without fallback (1.354844ms)
+✔ MC04-UI02-R01 show the actual zero eligible count only when supplied, preserve a zero numerator (0.684405ms)
+✔ MC04-UI004-02 only a bounded projection read, no key, cursor, extra scope or refresh (7.208946ms)
+▶ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer
+  ✔ preserves NO_SNAPSHOT (0.498826ms)
+  ✔ preserves TRACKING_MANDATORY_SOURCE_ABSENT (0.408296ms)
+  ✔ preserves NO_ELIGIBLE_SET (0.454263ms)
+  ✔ preserves REQUIRED_SOURCE_NOT_COVERED (0.478879ms)
+  ✔ PARTIAL requires the exact ratio (1.263613ms)
+  ✔ COMPLETE requires the exact ratio (0.485211ms)
+  ✔ rejects contradictory reasons, counts and snapshot presence (2.837869ms)
+✔ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer (26.443781ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 386.692567
+
+> core10-foundation@0.1.0 typecheck
+> tsc --noEmit
+
+exit 0

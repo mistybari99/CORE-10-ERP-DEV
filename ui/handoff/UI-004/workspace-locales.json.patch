@@ -1,8 +1,8 @@
 diff --git a/web/workspace-locales.json b/web/workspace-locales.json
-index 874414b..79a3f37 100644
+index 874414b..a9fe102 100644
 --- a/web/workspace-locales.json
 +++ b/web/workspace-locales.json
-@@ -6789,6 +6789,716 @@
+@@ -6789,6 +6789,737 @@
     "BN": "আপনার যা আছে তার বেশি দেওয়া যায় না: তারিখ বা অঙ্ক আপনার নিজেরটার বাইরে যাচ্ছে।",
     "ENG_BNG": "আপনার যা আছে তার বেশি দেওয়া যায় না: Date বা Amount আপনার নিজেরটার বাইরে যাচ্ছে।"
    },
@@ -636,7 +636,7 @@ index 874414b..79a3f37 100644
 +   "type": "label",
 +   "terms": [],
 +   "EN": "Partial coverage",
-+   "BN": "কিছু তথ্য পাওয়া গেছে",
++   "BN": "তথ্য অসম্পূর্ণ",
 +   "ENG_BNG": "Partial Coverage"
 +  },
 +  "ws.value.coverage_state.COMPLETE": {
@@ -652,6 +652,27 @@ index 874414b..79a3f37 100644
 +   "EN": "No metric has been defined for this key here.",
 +   "BN": "এখানে এই কোডের জন্য মাপার নিয়ম ঠিক করা হয়নি।",
 +   "ENG_BNG": "এখানে এই Key-এর জন্য Metric ঠিক করা হয়নি।"
++  },
++  "ws.value.NO_SNAPSHOT": {
++   "type": "label",
++   "terms": [],
++   "EN": "No snapshot is available for this projection yet.",
++   "BN": "এই হিসাবের জন্য নির্দিষ্ট সময়ের তথ্য এখনো পাওয়া যায়নি।",
++   "ENG_BNG": "এই Projection-এর জন্য এখনো কোনো Snapshot নেই।"
++  },
++  "ws.value.NO_ELIGIBLE_SET": {
++   "type": "label",
++   "terms": [],
++   "EN": "No records met the criteria for this measure.",
++   "BN": "কোনো রেকর্ড এই মাপের শর্ত পূরণ করেনি।",
++   "ENG_BNG": "কোনো Record এই Metric-এর শর্ত পূরণ করেনি।"
++  },
++  "ws.value.REQUIRED_SOURCE_NOT_COVERED": {
++   "type": "label",
++   "terms": [],
++   "EN": "Required source data is missing for one or more eligible records.",
++   "BN": "এক বা একাধিক গণনাযোগ্য রেকর্ডের জন্য উৎসের দরকারি তথ্য নেই।",
++   "ENG_BNG": "এক বা একাধিক Eligible Record-এর জন্য দরকারি Source Data নেই।"
 +  },
 +  "ws.field.eligible_count": {
 +   "type": "label",

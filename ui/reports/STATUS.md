@@ -1,5 +1,18 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## G-UI-02 · PR #67 · MC04-UI02-R01 · CODEX_LOCAL · 2026-12-13
+
+Author pre-check matched [the open MC04 review](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/67#pullrequestreview-6316517540), base `ui/workspace` at `464408cd75b28519d9a420dd66f8802063372e0b` and delivery head `add23f3b2ca6e7d0b17f4d09a6d35a6417f998fb`. Preserved both commits. [C190 decisions](DECISIONS.md) follow the wire facts supplied in the review. No other lane fetch, new writer, grant or migration.
+
+| Check | Author evidence |
+|---|---|
+| MC04-UI004-03 | [Fail-first](G-UI-02/r01-red.log) exit 1 reproduced the three rejected shapes and the missing ratio checks. [First retest](G-UI-02/r01-parser.log) caught a Bengali term. [Final retest](G-UI-02/r01-parser-final.log) exit 0, 13/13 targeted checks including contradictory responses, BN, ENG_BNG and EN without fallback, missing counts, zero eligible and zero covered. |
+| Native and restore | [059](G-UI-02/r01-native.log) and [restricted suites](G-UI-02/r01-pg.log) exit 0. Actual C190 still returns UNKNOWN / NO_METRIC_DEFINITION without writes. UI-004, UI-003, UI-002, UI-001, UI-00 and UI-F1 pass. Restores preserve ACLs, RLS, FKs and row digests. Both routes refuse a copied marker. |
+| Browser | [Chromium](G-UI-02/r01-browser.log) exit 0 for UI-004, UI-003, B03-B including UE-06, B02-I, UI-002, B02-H and UI-00. UE-06 observed a native COMMITTED receipt with RESOLVED / SAME_OCCURRENCE. |
+| Build and handoff | [Checks](G-UI-02/r01-checks.log) exit 0 for coverage 177/177, typecheck, 146/146 units and build. [Clean archive](G-UI-02/r01-handoff.log) with [updated patches](../handoff/UI-004/README.md) reproduced 1,030 messages byte for byte and passed all units. [Leak scan](G-UI-02/r01-scan.log) exit 0. |
+
+No temporary edits to shared files remain. Native 069 / TR-002A positive acceptance is HELD and NOT_RUN until Lead supplies the combined tree. Five 059 producer scenarios remain NOT_RUN. Existing holds, full Docker/provider and exact-head CI gates are unchanged. Next is MC04 CHECK of the updated draft PR. No merge.
+
 ## G-UI-02 · UI-004 · CODEX_LOCAL · 2026-12-12
 
 Author pre-check PASS. Started from `ui/workspace` at `464408cd75b28519d9a420dd66f8802063372e0b`. [Stage B spec](../design/mc04/UI-004.md) followed the local UI-003 checkpoint `91c907b2b9740e8b01b59f3926bd1d0d54c7ac0f`. Checked 059 C190, R-05/06, the UI-01/06/12 selected place and grant path, 055 lookup, native harness and UI-003 patches. Reused the [rootless preflight](G-UI-02/preflight.log). No 069 producer, new migration, writer or grant. [Decisions](DECISIONS.md) · [combined handoff](../handoff/UI-004/README.md) · [commands, outputs and exits](G-UI-02/).

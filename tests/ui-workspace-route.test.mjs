@@ -216,7 +216,7 @@ test('MC04-UI004-02 only a bounded projection read, no key, cursor, extra scope 
   assert.deepEqual(r,{status:409,body:{code:'held',reason:'PROJECTION_NOT_INTEGRATED',effect_refs:[]}});
 });
 
-test('MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer',async()=>{
+test('MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer',async t=>{
   const {projectScopedResult}=await import('../src/workspace-console-postgres.ts');
   const base={scope_id:S,projection_key:'sales.daily',coverage_state:'UNKNOWN',reason_key:'NO_METRIC_DEFINITION',rows:[],next_cursor:null};
   const parse=value=>projectScopedResult(value,S,base.projection_key);
@@ -225,11 +225,50 @@ test('MC04-UI004-03 safe projection parser only, no claim of an integrated metri
   assert.deepEqual(parse(held),held);
   const row={eligible_count:5,covered_count:4,unknown_count:1,coverage_state:'PARTIAL',
     coverage_ratio:{numerator:4,denominator:5},source_watermark:17,manifest_digest:'b'.repeat(64)};
-  const part={...base,snapshot_id:U,coverage_state:'PARTIAL',reason_key:'PARTIAL_COVERAGE',rows:[row]};
+  const part={...base,snapshot_id:U,coverage_state:'PARTIAL',reason_key:'REQUIRED_SOURCE_NOT_COVERED',rows:[row]};
   assert.deepEqual(parse(part),part);
   const full={...part,coverage_state:'COMPLETE',reason_key:null,
     rows:[{...row,coverage_state:'COMPLETE',covered_count:5,unknown_count:0,coverage_ratio:{numerator:5,denominator:5}}]};
   assert.deepEqual(parse(full),full);
+  // MC04-UI02-R01. These cases pin the reviewed 069 wire without installing a producer.
+  const noSnapshot={...base,reason_key:'NO_SNAPSHOT'};
+  const unknown={...row,coverage_state:'UNKNOWN',coverage_ratio:null};
+  const absent={...base,snapshot_id:U,reason_key:'TRACKING_MANDATORY_SOURCE_ABSENT',
+    rows:[{...unknown,eligible_count:null,covered_count:null,unknown_count:null}]};
+  const empty={...base,snapshot_id:U,reason_key:'NO_ELIGIBLE_SET',
+    rows:[{...unknown,eligible_count:0,covered_count:0,unknown_count:0}]};
+  const uncovered={...part,rows:[{...row,covered_count:0,unknown_count:5,coverage_ratio:{numerator:0,denominator:5}}]};
+  for(const wire of [noSnapshot,absent,empty,uncovered]){
+    await t.test('preserves '+wire.reason_key,()=>assert.deepEqual(parse(wire),wire));
+  }
+  for(const wire of [part,full]){
+    await t.test(wire.coverage_state+' requires the exact ratio',()=>{
+      for(const coverage_ratio of [null,undefined,{numerator:0,denominator:5},{numerator:1,denominator:1}]){
+        assert.throws(()=>parse({...wire,rows:[{...wire.rows[0],coverage_ratio}]}),/^Error: unavailable$/);
+      }
+    });
+  }
+  await t.test('rejects contradictory reasons, counts and snapshot presence',()=>{
+    for(const wire of [noSnapshot,absent,empty,part,full]){
+      for(const reason_key of [null,'NO_SNAPSHOT','TRACKING_MANDATORY_SOURCE_ABSENT','NO_ELIGIBLE_SET',
+        'REQUIRED_SOURCE_NOT_COVERED','PARTIAL_COVERAGE','UNREVIEWED_REASON']){
+        if(reason_key!==wire.reason_key)assert.throws(()=>parse({...wire,reason_key}),/^Error: unavailable$/);
+      }
+    }
+    for(const wire of [{...noSnapshot,snapshot_id:U},{...noSnapshot,rows:empty.rows},{...absent,rows:[]},
+      {...empty,rows:[{...unknown,eligible_count:5,covered_count:0,unknown_count:5}]},
+      {...part,rows:[{...row,covered_count:5,unknown_count:0,coverage_ratio:{numerator:5,denominator:5}}]},
+      {...full,rows:[{...full.rows[0],covered_count:4,unknown_count:1,coverage_ratio:{numerator:4,denominator:5}}]},
+      {...uncovered,rows:[{...uncovered.rows[0],coverage_ratio:null}]}]){
+      assert.throws(()=>parse(wire),/^Error: unavailable$/);
+    }
+    for(const wire of [absent,empty]){
+      for(const key of ['eligible_count','covered_count','unknown_count','coverage_ratio']){
+        const wrong=key==='coverage_ratio'?{numerator:0,denominator:1}:wire===absent?0:null;
+        assert.throws(()=>parse({...wire,rows:[{...wire.rows[0],[key]:wrong}]}),/^Error: unavailable$/);
+      }
+    }
+  });
   const badRows=[{payload:'private'},{covered_count:5},{unknown_count:-1},{eligible_count:1.2},{eligible_count:'5'},
     {covered_count:6},{coverage_state:'COMPLETE'},{coverage_state:'UNKNOWN'},{source_watermark:{raw:true}},
     {source_watermark:-1},{manifest_digest:'B'.repeat(64)},{unknown_count:9},{eligible_count:2**53},

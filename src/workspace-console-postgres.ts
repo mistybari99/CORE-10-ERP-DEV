@@ -75,7 +75,7 @@ export function projectScopedResult(raw:unknown,scope:string,key:string){
   if(scope_id!==scope||projection_key!==key||next_cursor!==null||!Array.isArray(rows))return unavailable();
   const base={scope_id,projection_key,coverage_state,reason_key,next_cursor};
   if(!hasSnapshot){
-    if(rows.length!==0||!((coverage_state==='UNKNOWN'&&reason_key==='NO_METRIC_DEFINITION')||
+    if(rows.length!==0||!((coverage_state==='UNKNOWN'&&(reason_key==='NO_METRIC_DEFINITION'||reason_key==='NO_SNAPSHOT'))||
       (coverage_state==='HELD'&&reason_key==='PROJECTION_READ_NOT_BUILT')))return unavailable();
     return {...base,rows:[]};
   }
@@ -85,18 +85,23 @@ export function projectScopedResult(raw:unknown,scope:string,key:string){
     'coverage_state','coverage_ratio','source_watermark','manifest_digest']))return unavailable();
   const row=rows[0];
   const {eligible_count,covered_count,unknown_count,coverage_ratio,source_watermark,manifest_digest}=row;
-  if(row.coverage_state!==coverage_state||!count(eligible_count)||!count(covered_count)||!count(unknown_count)||
-    covered_count>eligible_count||unknown_count!==eligible_count-covered_count||!count(source_watermark)||
+  if(row.coverage_state!==coverage_state||!count(source_watermark)||
     typeof manifest_digest!=='string'||!/^[0-9a-f]{64}$/.test(manifest_digest))return unavailable();
-  if(reason_key!==null&&(typeof reason_key!=='string'||!/^[A-Z][A-Z0-9_]{1,79}$/.test(reason_key)))return unavailable();
-  if(reason_key==='NO_METRIC_DEFINITION'||reason_key==='PROJECTION_READ_NOT_BUILT')return unavailable();
-  if(coverage_state==='COMPLETE'){
-    if(!eligible_count||unknown_count!==0)return unavailable();
-  }else if(coverage_state==='PARTIAL'){
-    if(!covered_count||!unknown_count)return unavailable();
-  }else if(coverage_state!=='UNKNOWN'||covered_count!==0||coverage_ratio!==null||!reason_key)return unavailable();
-  if(coverage_ratio!==null&&(!exact(coverage_ratio,['numerator','denominator'])||!eligible_count||
-    coverage_ratio.numerator!==covered_count||coverage_ratio.denominator!==eligible_count))return unavailable();
+  if(coverage_state==='UNKNOWN'){
+    // A missing source has no counts. An evaluated empty set has three actual zero counts.
+    const absent=reason_key==='TRACKING_MANDATORY_SOURCE_ABSENT'&&
+      eligible_count===null&&covered_count===null&&unknown_count===null;
+    const empty=reason_key==='NO_ELIGIBLE_SET'&&eligible_count===0&&covered_count===0&&unknown_count===0;
+    if(coverage_ratio!==null||!(absent||empty))return unavailable();
+  }else{
+    if(!count(eligible_count)||eligible_count===0||!count(covered_count)||!count(unknown_count)||
+      covered_count>eligible_count||unknown_count!==eligible_count-covered_count)return unavailable();
+    if(unknown_count===0){
+      if(coverage_state!=='COMPLETE'||reason_key!==null)return unavailable();
+    }else if(coverage_state!=='PARTIAL'||reason_key!=='REQUIRED_SOURCE_NOT_COVERED')return unavailable();
+    if(!exact(coverage_ratio,['numerator','denominator'])||
+      coverage_ratio.numerator!==covered_count||coverage_ratio.denominator!==eligible_count)return unavailable();
+  }
   return {...base,snapshot_id,rows:[{eligible_count,covered_count,unknown_count,coverage_state,source_watermark,manifest_digest,
     coverage_ratio:coverage_ratio===null?null:{numerator:coverage_ratio.numerator,denominator:coverage_ratio.denominator}}]};
 }

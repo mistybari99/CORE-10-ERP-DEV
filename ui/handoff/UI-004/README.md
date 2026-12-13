@@ -2,13 +2,14 @@
 
 Base `ui/workspace` at `464408cd75b28519d9a420dd66f8802063372e0b`. [UI-003](../../design/mc04/UI-003.md) and [UI-004](../../design/mc04/UI-004.md) share the existing B03 console, selected place and restricted session. See [acceptance and holds](../../reports/STATUS.md), [commands and exits](../../reports/G-UI-02/), [receipt screenshots](../../shots/UI-003/) and [projection screenshots](../../shots/UI-004/).
 
-Apply the following **once** in a clean disposable copy of the delivery head with the prepared dependencies. The runner and locale patches include UI-002 and UI-003. Omit the earlier versions of these two patches. No change to UI-F1. The cumulative runner registers 30 UI suites. The generated catalog has 1,027 messages.
+Apply the following **once** in a clean disposable copy of the delivery head with the prepared dependencies. The runner and locale patches include UI-002 and UI-003. Omit the earlier versions of these two patches. No change to UI-F1. The cumulative runner registers 30 UI suites. The generated catalog has 1,030 messages after [MC04-UI02-R01](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/67#pullrequestreview-6316517540).
 
 ```sh
 git apply ui/handoff/UI-F1/runtime-bind.patch
 git apply ui/handoff/UI-004/tests-postgres.py.patch
 git apply ui/handoff/UI-004/workspace-locales.json.patch
 node ui/tools/coverage.mjs --check
+node --test --test-name-pattern='MC04-UI02-R01|MC04-UI004|UI-C01' tests/ui-workspace-route.test.mjs tests/ui-workspace-client.test.mjs
 npm run typecheck
 npm test
 node tools/build.mjs ../ui004-build

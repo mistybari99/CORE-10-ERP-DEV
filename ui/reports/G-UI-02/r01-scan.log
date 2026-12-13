@@ -1,0 +1,4 @@
+$ python3 tools/scan.py
+[90m5:30PM[0m [32mINF[0m [1mscanned ~10288728 bytes (10.29 MB) in 2.49s[0m
+[90m5:30PM[0m [32mINF[0m [1mno leaks found[0m
+exit 0

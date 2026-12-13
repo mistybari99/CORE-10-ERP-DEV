@@ -389,6 +389,16 @@ export function attemptKey(state, op, input, mint = () => crypto.randomUUID()) {
   return state.key;
 }
 
+// Only the reviewed aggregate fields are displayable. Missing source counts stay absent.
+export function projectionDetails(row) {
+  const fields = row.coverage_state === 'UNKNOWN' ? ['eligible_count'] : ['eligible_count', 'covered_count', 'unknown_count'];
+  const details = fields.filter(k => row[k] != null).map(k => [k, String(row[k])]);
+  const ratio = row.coverage_ratio;
+  if (ratio) details.push(['coverage_ratio', ratio.numerator + ' / ' + ratio.denominator]);
+  details.push(['source_watermark', String(row.source_watermark)]);
+  return details;
+}
+
 export function mountWorkspace(section, deps = {}) {
   const doc = section.ownerDocument ?? document;
   const host = section.querySelector?.('.panel') ?? section; // the page's rail/panel frame stays; only the panel content is rendered
@@ -576,13 +586,9 @@ export function mountWorkspace(section, deps = {}) {
       if (reason) result.append(el('p', { text: value('reason_key', reason) }));
       const aggregate = rows[0];
       if (aggregate) {
-        const fields = state === 'UNKNOWN' ? [] : ['eligible_count', 'covered_count', 'unknown_count'];
-        const ratio = aggregate.coverage_ratio;
-        if (ratio) fields.push('coverage_ratio');
-        fields.push('source_watermark');
-        result.append(el('dl', {}, ...fields.flatMap(k => [
+        result.append(el('dl', {}, ...projectionDetails(aggregate).flatMap(([k, text]) => [
           el('dt', { text: t('ws.field.' + k) }),
-          el('dd', { text: k === 'coverage_ratio' ? ratio.numerator + ' / ' + ratio.denominator : String(aggregate[k]) }),
+          el('dd', { text }),
         ])));
       }
       card.append(result);

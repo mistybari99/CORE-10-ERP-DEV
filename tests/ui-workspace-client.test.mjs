@@ -372,3 +372,31 @@ test('MC04-UI004-05 scoped projection is a read with translated coverage states 
       ...['UNKNOWN','HELD','COMPLETE','PARTIAL'].map(k=>'ws.value.coverage_state.'+k)])assert.ok(l.has(key),key);
   }
 });
+
+test('MC04-UI02-R01 projection reasons are distinct and localized without fallback',()=>{
+  const reasons=['NO_METRIC_DEFINITION','NO_SNAPSHOT','TRACKING_MANDATORY_SOURCE_ABSENT',
+    'NO_ELIGIBLE_SET','REQUIRED_SOURCE_NOT_COVERED','PROJECTION_READ_NOT_BUILT'];
+  for(const profile of PROFILE_IDS){
+    const l=createLanguage(bundle,profile);
+    const text=reasons.map(reason=>{
+      const r=l.resolve('ws.value.'+reason,{});
+      assert.ok(!r.missing&&!r.fallback&&r.text.trim()&&!r.text.includes(reason),profile+' '+reason);
+      if(profile!=='EN')assert.match(r.text,/\p{Script=Bengali}/u);
+      return r.text;
+    });
+    assert.equal(new Set(text).size,reasons.length);
+    assert.doesNotMatch(l.t('ws.value.coverage_state.PARTIAL'),/কিছু তথ্য পাওয়া গেছে/);
+  }
+});
+
+test('MC04-UI02-R01 show the actual zero eligible count only when supplied, preserve a zero numerator',async()=>{
+  const {projectionDetails}=await import('../web/workspace.js');
+  const missing={coverage_state:'UNKNOWN',eligible_count:null,covered_count:null,unknown_count:null,
+    coverage_ratio:null,source_watermark:17};
+  assert.deepEqual(projectionDetails(missing),[['source_watermark','17']]);
+  assert.deepEqual(projectionDetails({...missing,eligible_count:0,covered_count:0,unknown_count:0}),
+    [['eligible_count','0'],['source_watermark','17']]);
+  assert.deepEqual(projectionDetails({...missing,coverage_state:'PARTIAL',eligible_count:5,covered_count:0,
+    unknown_count:5,coverage_ratio:{numerator:0,denominator:5}}),[
+    ['eligible_count','5'],['covered_count','0'],['unknown_count','5'],['coverage_ratio','0 / 5'],['source_watermark','17']]);
+});

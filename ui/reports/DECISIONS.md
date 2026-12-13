@@ -37,3 +37,17 @@ MC04_CORRECTION — use the current UI-12 place and its ReadScopedProjection fac
 MC04_CORRECTION — permit only a single exact snapshot aggregate with matching identity and state. For this parsing boundary use nonnegative safe integers for counts and source watermark (059 uses a nonnegative cursor sequence), a UUID snapshot, lowercase hex64 digest and an exact covered / eligible ratio when supplied. Require counts to reconcile. PARTIAL has both covered and unknown records. COMPLETE has positive eligibility and none unknown. These conservative checks are unit-tested. Positive producer acceptance remains HELD until Lead supplies 069 and TR-002A together and verifies the actual wire, counts, watermark, reasons and native UI results. No simulated producer.
 
 CODEX_LOCAL — [commands and exits](G-UI-02/) · [acceptance and holds](STATUS.md) · [combined handoff](../handoff/UI-004/README.md). Typecheck, 137/137 units, coverage, build, restricted native, restore, real Chromium and leak scan passed. Next is MC04 CHECK. Full container, provider and CI gates remain with Lead.
+
+## G-UI-02 · MC04-UI02-R01 · 2026-12-13
+
+MC04_CORRECTION — [PR #67 review](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/67#pullrequestreview-6316517540) on `add23f3b2ca6e7d0b17f4d09a6d35a6417f998fb` supersedes the UI-004 assumptions above about positive coverage, ratios and unknown counts. The review pins the C190 facts from TR freeze `47400cdc2efbb03c326014ff2f7f437392358d7e`, migration 069 lines 706–717 and 844–858. No other lane was fetched. The existing 059 NO_METRIC_DEFINITION response and held read behavior stay intact.
+
+| Native state and reason | Accepted data and display |
+|---|---|
+| UNKNOWN / NO_SNAPSHOT | No snapshot and no rows. Show the reason alone. |
+| UNKNOWN / TRACKING_MANDATORY_SOURCE_ABSENT | Three null counts and a null ratio. Omit counts. Reuse the existing tracking translation. |
+| UNKNOWN / NO_ELIGIBLE_SET | Three zero counts and a null ratio. Show the actual eligible count of zero. |
+| PARTIAL / REQUIRED_SOURCE_NOT_COVERED | Positive eligible and unknown counts. Zero covered is valid. Show the exact covered / eligible fraction. |
+| COMPLETE / null | Positive eligible count, all covered, zero unknown and the exact covered / eligible fraction. |
+
+The single snapshot row must agree with the top-level state and pass the existing identity, watermark, digest and field checks. Numeric counts must reconcile. Reject all other combinations as unavailable. The browser displays the watermark for each snapshot. [Local verification](STATUS.md) exercises these 069 shapes only in unit tests. Combined 069 / TR-002A native acceptance stays HELD for Lead.
