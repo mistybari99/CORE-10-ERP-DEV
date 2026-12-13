@@ -1685,7 +1685,19 @@
     "063_b03_paper_capture_dedup_offline.sql",
     "064_b03_opening_import_crosswalk.sql",
     "065_b03_e2_family_delta.sql",
-    "066_b03_tracking_prerequisites.sql"
+    "066_b03_tracking_prerequisites.sql",
+    "067_ui01_workspace_authority_reads.sql",
+    "068_ui02_workspace_lifecycle_reads.sql",
+    "069_ui03_configuration_and_profile_reads.sql",
+    "070_ui04_master_data_reads.sql",
+    "071_ui05_capture_duplicate_opening_reads.sql",
+    "072_ui06_demo_environment_gate.sql",
+    "073_ui08_review_queue.sql",
+    "074_ui09_business_hierarchy_reads.sql",
+    "075_ui10_reviewer_roles_reads.sql",
+    "076_ui11_device_reads.sql",
+    "077_ui12_work_context_reads.sql",
+    "078_ui14_my_requests_reads.sql"
   ],
   "violations": [],
   "changed": {
@@ -1757,7 +1769,19 @@
    ],
    "066_b03_tracking_prerequisites.sql": [
     "pol.typed_definition_admission(p_family text)"
-   ]
+   ],
+   "067_ui01_workspace_authority_reads.sql": [],
+   "068_ui02_workspace_lifecycle_reads.sql": [],
+   "069_ui03_configuration_and_profile_reads.sql": [],
+   "070_ui04_master_data_reads.sql": [],
+   "071_ui05_capture_duplicate_opening_reads.sql": [],
+   "072_ui06_demo_environment_gate.sql": [],
+   "073_ui08_review_queue.sql": [],
+   "074_ui09_business_hierarchy_reads.sql": [],
+   "075_ui10_reviewer_roles_reads.sql": [],
+   "076_ui11_device_reads.sql": [],
+   "077_ui12_work_context_reads.sql": [],
+   "078_ui14_my_requests_reads.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -9655,6 +9679,160 @@
    "F1-03": "PASS",
    "F1-04": "PASS",
    "F1-05": "PASS"
+  }
+ },
+ "ui_slices": {
+  "ui_00_postgres": {
+   "U0-01": "PASS",
+   "U0-02": "PASS",
+   "U0-03": "PASS",
+   "U0-04": "PASS"
+  },
+  "ui_00_browser": {
+   "U0B-01": "PASS",
+   "U0B-02/03": "PASS",
+   "U0B-04": "PASS",
+   "U0B-05": "PASS"
+  },
+  "ui_b02a_postgres": {
+   "UA-01": "PASS",
+   "UA-02": "PASS",
+   "UA-03": "PASS",
+   "UA-04": "PASS"
+  },
+  "ui_b02a_browser": {
+   "UB-01": "PASS",
+   "UB-02": "PASS",
+   "UB-03": "PASS",
+   "UB-04": "PASS",
+   "UB-05": "PASS"
+  },
+  "ui_b02b_postgres": {
+   "UB2-01": "PASS",
+   "UB2-02": "PASS",
+   "UB2-03": "PASS",
+   "UB2-04": "PASS",
+   "UB2-05": "PASS"
+  },
+  "ui_b02b_browser": {
+   "UB2-06": "PASS",
+   "UB2-07": "PASS",
+   "UB2-08": "PASS",
+   "UB2-09": "PASS",
+   "UB2-10": "PASS"
+  },
+  "ui_b02c_postgres": {
+   "UC-01": "PASS",
+   "UC-02": "PASS",
+   "UC-03": "PASS",
+   "UC-04": "PASS"
+  },
+  "ui_b02c_browser": {
+   "UC-05": "PASS",
+   "UC-06": "PASS",
+   "UC-07": "PASS",
+   "UC-08": "PASS",
+   "UC-09": "PASS"
+  },
+  "ui_b03a_postgres": {
+   "UD-01": "PASS",
+   "UD-02": "PASS",
+   "UD-03": "PASS",
+   "UD-04": "PASS"
+  },
+  "ui_b03a_browser": {
+   "UD-05": "PASS",
+   "UD-06": "PASS",
+   "UD-07": "PASS",
+   "UD-08": "PASS",
+   "UD-09": "PASS"
+  },
+  "ui_b03b_postgres": {
+   "UE-01": "PASS",
+   "UE-02": "PASS",
+   "UE-03": "PASS"
+  },
+  "ui_b03b_browser": {
+   "UE-04": "PASS",
+   "UE-05": "PASS",
+   "UE-06": "PASS",
+   "UE-07": "PASS",
+   "UE-08": "PASS"
+  },
+  "ui_b02d_postgres": {
+   "UR-01": "PASS",
+   "UR-02": "PASS",
+   "UR-03": "PASS"
+  },
+  "ui_b02d_browser": {
+   "UR-04": "PASS",
+   "UR-05": "PASS",
+   "UR-06": "PASS"
+  },
+  "ui_b02e_postgres": {
+   "UH-01": "PASS",
+   "UH-02": "PASS",
+   "UH-03": "PASS",
+   "UH-04": "PASS"
+  },
+  "ui_b02e_browser": {
+   "UH-05": "PASS",
+   "UH-06": "PASS",
+   "UH-07": "PASS"
+  },
+  "ui_b02f_postgres": {
+   "UF-01": "PASS",
+   "UF-02": "PASS",
+   "UF-03": "PASS",
+   "UF-04": "PASS"
+  },
+  "ui_b02f_browser": {
+   "UF-05": "PASS",
+   "UF-06": "PASS",
+   "UF-07": "PASS"
+  },
+  "ui_b02g_postgres": {
+   "UG-01": "PASS",
+   "UG-02": "PASS",
+   "UG-03": "PASS",
+   "UG-04": "PASS"
+  },
+  "ui_b02g_browser": {
+   "UG-05": "PASS",
+   "UG-06": "PASS",
+   "UG-07": "PASS"
+  },
+  "ui_b02h_postgres": {
+   "UW-01": "PASS",
+   "UW-02": "PASS",
+   "UW-03": "PASS",
+   "UW-04": "PASS"
+  },
+  "ui_b02h_browser": {
+   "UW-05": "PASS",
+   "UW-06": "PASS",
+   "UW-07": "PASS"
+  },
+  "ui_b02i_postgres": {
+   "UQ-01": "PASS",
+   "UQ-02": "PASS",
+   "UQ-03": "PASS",
+   "UQ-04": "PASS",
+   "UQ-05": "PASS"
+  },
+  "ui_b02i_browser": {
+   "MC04-UI001-02": "PASS",
+   "MC04-UI001-03": "PASS",
+   "MC04-UI001-04": "PASS"
+  },
+  "ui_002_postgres": {
+   "MC04-UI002-01": "PASS",
+   "MC04-UI002-02": "PASS",
+   "MC04-UI002-03": "PASS"
+  },
+  "ui_002_browser": {
+   "MC04-UI002-03": "PASS",
+   "MC04-UI002-04": "PASS"
   }
  }
 }
