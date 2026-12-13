@@ -1665,6 +1665,9 @@ class B03SuccessorAmendments(unittest.TestCase):
                             "str(socket_dir), 'b0' + '3_exit'], capture_output=True, text=True, env=fixture_env)")):
             code += "\nb03_slices['b03_tr001_cases']['X'] = 'PASS'"
             self.assertTrue(self.problems(self.head(self.tr_files(code), self.tr_entries(code))), name)
+        # review round 2 S2-a: the pieces may sit in two statements
+        code = "tr_a = 'b0'\npsql('DROP DATABASE ' + tr_a + '3_exit')\nb03_slices['b03_tr001_cases']['X'] = 'PASS'"
+        self.assertTrue(self.problems(self.head(self.tr_files(code), self.tr_entries(code))), 'across statements')
 
 
 class B03TrIntegration(unittest.TestCase):
@@ -1734,6 +1737,23 @@ class B03TrIntegration(unittest.TestCase):
                         ('a lift not kept', defs + [('migrations/081_x.sql', dict(h, a="'x'"))]),
                         ('the lift missing', [defs[0], ('migrations/080_x.sql', dict(h))])):
             self.assertTrue(admission_problems(d, lifts), name)
+
+    def test_q04_07_admission_parse_sees_every_branch(self):
+        # review round 2 S3-a/S3-b: a duplicate family, a branch whose key is not a bare literal and a redefinition spelled otherwise are seen
+        body = ("CREATE OR REPLACE FUNCTION pol.typed_definition_admission(p_family text) RETURNS text\nLANGUAGE sql AS $$\n"
+                "SELECT CASE p_family\n  WHEN 'a' THEN 'x'\n  WHEN 'b' THEN 'y'\n  ELSE 'z'\nEND\n$$;\n")
+        ok = parse_admission(body)
+        self.assertEqual(ok, [{'a': "'x'", 'b': "'y'", 'ELSE': "'z'"}])
+        for name, sql in (('duplicate family', body.replace("  WHEN 'a'", "  WHEN 'b' THEN NULL\n  WHEN 'a'")),
+                          ('key not a bare literal', body.replace("  WHEN 'a'", "  WHEN 'b' || '' THEN NULL\n  WHEN 'a'"))):
+            self.assertTrue(parse_admission(sql)[0].get('#problems'), name)
+        for name, sql in (('lower case', body.replace('CREATE OR REPLACE FUNCTION', 'create or replace function')),
+                          ('quoted names', body.replace('pol.typed_definition_admission(', '"pol"."typed_definition_admission"(')),
+                          ('space before the parenthesis', body.replace('admission(', 'admission ('))):
+            self.assertEqual(len(parse_admission(sql)), 1, name)
+        for name, sql in (('altered', "ALTER FUNCTION pol.typed_definition_admission(text) RENAME TO x;\n"),
+                          ('dropped', "DROP FUNCTION pol.typed_definition_admission(text);\n")):
+            self.assertTrue(parse_admission(sql) and parse_admission(sql)[0].get('#problems'), name)
 
     def test_q04_06_lane_numbers_mapped(self):
         # Q04 review round 1 S4/S5: the lane numbers that stay in the byte-identical migrations, the K-1/K-5 handler_migration labels and the
