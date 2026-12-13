@@ -139,6 +139,26 @@ try:
                     assert over <= 0, f'{lang} {width}: {over}px sideways'
                     page.close()
         test('UW-07', uw07)
+
+        def uw08(o):
+            # a card opened just before the screen is drawn again stays open: the redraw (here the 'online' event, as after a write's
+            # refresh) runs before the browser's queued 'toggle' event reaches the card (PR #70 run 49056551405: UW-06 once found it shut)
+            page = open_page('manager', 'EN')
+            screen(page, 'workplace')
+            o['open_after_redraw'] = page.evaluate("""() => {
+                const pick = () => [...document.querySelectorAll('#workspace .ws-row:not(.ws-done)')]
+                  .filter(r => r.textContent.includes('Synthetic Main Branch · MAIN')).map(r => r.querySelector('details.ws-action[data-op=check_scope]')).find(Boolean);
+                pick().open = true;
+                window.dispatchEvent(new Event('online'));
+                return pick().open; }""")
+            assert o['open_after_redraw'] is True, 'the card the person opened was shut by the redraw'
+            card = row(page, 'Synthetic Main Branch · MAIN').locator('details.ws-action[data-op=check_scope]')
+            expect(card).to_have_attribute('open', '')
+            card.locator('summary').click()  # closing is kept as well
+            page.evaluate("window.dispatchEvent(new Event('online'))")
+            expect(card).not_to_have_attribute('open', '')
+            page.close()
+        test('UW-08', uw08)
         browser.close()
 finally:
     try: server.stdin.close(); server.wait(timeout=20)

@@ -9811,7 +9811,8 @@
   "ui_b02h_browser": {
    "UW-05": "PASS",
    "UW-06": "PASS",
-   "UW-07": "PASS"
+   "UW-07": "PASS",
+   "UW-08": "PASS"
   },
   "ui_b02i_postgres": {
    "UQ-01": "PASS",
