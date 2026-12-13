@@ -493,7 +493,7 @@ def b03_import_closure(rev=EXIT_COMMIT):
     return sorted(seen - set(seeds))
 
 
-def synthetic_head(changes):
+def synthetic_head(changes, parent=None):
     """A test-only commit object on top of EXIT_COMMIT with {path: bytes | None} applied, built in a private index: the work tree, the real
     index and every ref stay untouched (the objects are unreferenced). Used to prove the forward-only rule on real forward heads."""
     import os
@@ -505,14 +505,15 @@ def synthetic_head(changes):
 
         def run(*a, data=None):
             return subprocess.run(['git', '-C', str(ROOT), *a], env=env, input=data, capture_output=True, check=True).stdout.decode().strip()
-        run('read-tree', EXIT_COMMIT)
+        parent = parent or EXIT_COMMIT
+        run('read-tree', parent)
         for path, data in changes.items():
             if data is None:
                 run('update-index', '--force-remove', path)
             else:
                 blob = run('hash-object', '-w', '--stdin', data=data)
                 run('update-index', '--add', '--cacheinfo', '100644,%s,%s' % (blob, path))
-        return run('commit-tree', run('write-tree'), '-p', EXIT_COMMIT, '-m', 'synthetic forward head (test only, unreferenced)')
+        return run('commit-tree', run('write-tree'), '-p', parent, '-m', 'synthetic forward head (test only, unreferenced)')
 
 
 def slice_migrations():
@@ -1075,6 +1076,18 @@ for b04_slice, b04_suite in (('s1', 'tests/b04-s1-postgres.mjs'),):
             'helper read by the B03 blocks changed': pg.replace('fk_state="SELECT', 'fk_state="SELECT 0 WHERE false; SELECT', 1),
             'owner census narrowed': pg.replace(",'mdm')", ')'),
             'receipt value changed': pg.replace(ret, 'b03_slices_postgres={}, ', 1),
+            # Q04a review round 1 S3: the same mutations through a local alias, a display or an augmented assignment
+            'docker aliased then mutated': slot("ui_d = docker\nui_d.append('--fake')"),
+            'environment aliased then written': slot("ui_e = os.environ\nui_e['PGHOST'] = 'fake'"),
+            'environment aliased then updated': slot("ui_e = os.environ\nui_e.update(PGHOST='fake')"),
+            'fixture environment aliased then written': slot("ui_f = fixture_env\nui_f['PGHOST'] = 'fake'"),
+            'alias through a conditional': slot("ui_d = docker if True else []\nui_d.append('--fake')"),
+            'mutated through a display': slot("(docker,)[0].append('--fake')"),
+            'aliased by a comprehension': slot("[ui_d.append('--fake') for ui_d in [docker]]"),
+            'aliased by a for loop': slot("for ui_d in (docker,):\n    ui_d.append('--fake')"),
+            'augmented assignment on an alias': slot("ui_d = docker\nui_d += ['--fake']"),
+            'exit database dropped in the slot': slot("psql('DROP DATABASE b03_exit WITH (FORCE)')"),
+            'exit database name built in the slot': slot("psql('DROP DATABASE ' + 'b03_' + 'exit')"),
         }
         for name, text in weakened.items():
             self.assertNotEqual(text, pg, name)
@@ -1285,6 +1298,94 @@ class B03SuccessorAmendments(unittest.TestCase):
         later = code + "\nui_x = tr_census"
         e = succ(code)
         self.assertTrue(self.problems(self.head(files(later), [add, e])), 'forward slot reads a successor name')
+
+
+    # ---- Q04a review round 1 (M1, S1, S2, S4, N1-N5)
+    def tr_files(self, code, keys=('tr001',)):
+        f = {'tools/b02_gates.py': self.gates_with(*keys), 'tests/postgres.py': self.after_loop(code, self.loop_with(*keys)).encode()}
+        f.update({'tests/b03-%s-postgres.mjs' % k: ('// %s suite\n' % k).encode() for k in keys})
+        return f
+
+    def tr_entries(self, code, keys=('tr001',), suite='tr001'):
+        out = [self.entry(i + 1, 'tests/b03-%s-postgres.mjs' % k, 'ADD', None, self.sha(('// %s suite\n' % k).encode())) for i, k in enumerate(keys)]
+        lines = code.splitlines()
+        out.append(self.entry(len(out) + 1, 'tests/postgres.py', 'POSTGRES_SUCCESSOR', None, None, suite=suite, statements=len(lines),
+                              statements_sha256=self.sha('\n'.join(lines).encode())))
+        return out
+
+    def test_32_successor_reaches_only_its_own_suite(self):
+        ok = "b03_slices['b03_tr001_cases']['MC04-TR001-05-copy'] = 'PASS'"
+        self.assertEqual(self.problems(self.head(self.tr_files(ok), self.tr_entries(ok))), [])
+        for name, code in (('M1 alias of an exit result, then written', "tr_c = b03_slices['b03_s1_cases']\ntr_c['S1-05'] = 'PASS'"),
+                           ('M1 alias of an exit NOT_RUN map, then cleared', "tr_n = b03_slices['b03_s1_not_run']\ntr_n.clear()"),
+                           ('M1 alias through a comprehension', "[tr_c.update({'S1-05': 'PASS'}) for tr_c in [b03_slices['b03_s1_cases']]]"),
+                           ('M1 read of an exit result', "tr_x = b03_slices['b03_s1_cases']['S1-05']"),
+                           ('M1 computed key', "tr_k = 'b03_s1_cases'\nb03_slices[tr_k]['S1-05'] = 'PASS'"),
+                           ('S4 psql on an exit database', "psql('DROP DATABASE b03_exit WITH (FORCE)')"),
+                           ('S4 exit database name built by concatenation', "psql('DROP DATABASE ' + 'b03_' + 'exit')"),
+                           ('S4 exit database name in an f-string', "tr_k = 'exit'\npsql(f'DROP DATABASE b03_{tr_k}')")):
+            self.assertTrue(self.problems(self.head(self.tr_files(code), self.tr_entries(code))), name)
+        # N1: a successor writes only the keys of the suite it names, not another added suite's
+        other = "b03_slices['b03_hw3_cases']['HW3-00'] = 'PASS'"
+        self.assertTrue(self.problems(self.head(self.tr_files(other, ('hw3', 'tr001')), self.tr_entries(other, ('hw3', 'tr001')))), 'N1')
+        # S4: the database prefix ends at a name boundary: an added key 'hw' does not authorize the hw1 databases
+        hw = "restricted_restore('b03_hw1', 'b03_hw_restore', 'SELECT 1;')"
+        self.assertTrue(self.problems(self.head(self.tr_files(hw, ('hw',)), self.tr_entries(hw, ('hw',), 'hw'))), 'S4 prefix boundary')
+        hw_ok = "restricted_restore('b03_hw', 'b03_hw_restore', 'SELECT 1;')"
+        self.assertEqual(self.problems(self.head(self.tr_files(hw_ok, ('hw',)), self.tr_entries(hw_ok, ('hw',), 'hw'))), [])
+
+    def test_33_multi_line_successor_digest(self):
+        # N4: the digest is over each statement's exact source text (ast.get_source_segment), continuation lines keeping the file's indent
+        code = "tr_tables = ('pol.tracking_version',\n             'pol.policy_version')\nb03_slices['b03_tr001_cases']['X'] = 'PASS'"
+        f = self.tr_files(code)
+        lines = code.splitlines()
+        stmt1 = lines[0] + '\n' + '        ' + lines[1]
+        e = self.tr_entries(code)
+        e[-1].update(statements=2, statements_sha256=self.sha((stmt1 + '\n' + lines[2]).encode()))
+        self.assertEqual(self.problems(self.head(f, e)), [])
+        e[-1].update(statements_sha256=self.sha('\n'.join(lines).encode()))
+        self.assertTrue(self.problems(self.head(f, e)), 'dedented digest is not the pinned text')
+
+    def test_34_suites_are_regular_files_and_import_only_frozen_modules(self):
+        # S1: a directory (or anything but a regular file) at a suite path is refused, with or without an entry
+        listing = git('show', EXIT_COMMIT + ':tests').encode()
+        d = {'tests/b03-hw3-postgres.mjs/index.js': b'// runs as the suite\n', 'tools/b02_gates.py': self.gates_with('hw3'),
+             'tests/postgres.py': self.loop_with('hw3').encode()}
+        self.assertTrue(self.problems(self.head(d, [self.entry(1, 'tests/b03-hw3-postgres.mjs', 'ADD', None, self.sha(listing))])), 'directory suite')
+        self.assertTrue(self.problems(synthetic_head({'tests/b03-hw3-postgres.mjs/index.js': b'// x\n'})), 'unregistered directory suite')
+        # S2: a changed or added suite may import only frozen run inputs (or another registered suite), never a new test-side module
+        new = self.s1.replace(b"from './lib-b03.mjs'", b"from './lib-b03.mjs'; import './lib-b03-extra.mjs'", 1)
+        self.assertNotEqual(new, self.s1)
+        e = self.entry(1, self.S1, 'MODIFY', self.sha(self.s1), self.sha(new))
+        self.assertTrue(self.problems(self.head({self.S1: new, 'tests/lib-b03-extra.mjs': b'export {};\n'}, [e])), 'new imported module')
+
+    def test_35_register_is_append_only_across_history(self):
+        # S1 (second part): entries recorded on a first-parent ancestor stay, unchanged, as a prefix at every later head
+        code = "b03_slices['b03_tr001_cases']['X'] = 'PASS'"
+        first = self.head(self.tr_files(code), self.tr_entries(code))
+        self.assertEqual(self.problems(first), [])
+        mid = self.s1 + b'// later\n'
+        appended = self.tr_entries(code) + [self.entry(3, self.S1, 'MODIFY', self.sha(self.s1), self.sha(mid))]
+        later = synthetic_head({self.S1: mid, 'governance/B03.json': self.register(appended)}, parent=first)
+        self.assertEqual(self.problems(later), [])
+        gone = synthetic_head({'tests/b03-tr001-postgres.mjs': None, 'tools/b02_gates.py': self.gates_src.encode(), 'tests/postgres.py': self.pg.encode(),
+                               'governance/B03.json': self.register([])}, parent=first)
+        self.assertTrue(self.problems(gone), 'added suite and its entries removed later')
+        reworded = self.tr_entries(code)
+        reworded[0]['reason'] = 'rewritten later'
+        self.assertTrue(self.problems(synthetic_head({'governance/B03.json': self.register(reworded)}, parent=first)), 'entry rewritten later')
+
+    def test_36_register_edge_cases(self):
+        # N2: without a register B03_SUITES is still the exit's; N3: a malformed entry is a problem, not a crash; N5: MODIFY after ADD
+        self.assertTrue(self.problems(synthetic_head({'tools/b02_gates.py': self.gates_src.replace("'hw1', 'hw2')", "'hw1')", 1).encode()})), 'N2')
+        bad = self.entry(1, self.S1, 'MODIFY', self.sha(self.s1), self.sha(self.s1 + b'//\n'))
+        bad['change'] = ['MODIFY']
+        self.assertTrue(self.problems(self.head({self.S1: self.s1 + b'//\n'}, [bad])), 'N3')
+        p3, v1, v2 = 'tests/b03-hw3-postgres.mjs', b'// hw3 v1\n', b'// hw3 v2\n'
+        f = {p3: v2, 'tools/b02_gates.py': self.gates_with('hw3'), 'tests/postgres.py': self.loop_with('hw3').encode()}
+        chain = [self.entry(1, p3, 'ADD', None, self.sha(v1)), self.entry(2, p3, 'MODIFY', self.sha(v1), self.sha(v2))]
+        self.assertEqual(self.problems(self.head(f, chain)), [])
+        self.assertEqual(amendment_view(self.head(f, chain))[1]['paths'], {p3: 'A'})
 
 
 class B03SlicesReceiptGate(unittest.TestCase):
