@@ -1478,6 +1478,55 @@ class B03SuccessorAmendments(unittest.TestCase):
         self.assertEqual(amendment_view(self.head(f, chain))[1]['paths'], {p3: 'A'})
 
 
+    def test_37_review_round_2(self):
+        # F1: removing the register key after a canonical commit recorded it takes the history back too
+        code = "b03_slices['b03_tr001_cases']['X'] = 'PASS'"
+        first = self.head(self.tr_files(code), self.tr_entries(code))
+        doc = json.loads(self.register(self.tr_entries(code)))
+        doc.pop('successor_amendments')
+        keyless = (json.dumps(doc, indent=2, ensure_ascii=False) + '\n').encode()
+        gone = synthetic_head({'tests/b03-tr001-postgres.mjs': None, 'tools/b02_gates.py': self.gates_src.encode(), 'tests/postgres.py': self.pg.encode(),
+                               'governance/B03.json': keyless}, parent=first)
+        self.assertTrue(self.problems(gone), 'F1 register key removed with its suite')
+        empty = synthetic_head({'governance/B03.json': self.register([])})
+        self.assertTrue(self.problems(synthetic_head({'governance/B03.json': keyless}, parent=empty)), 'F1 empty register removed later')
+        # F2: an outside object reached through a call's result, a method that stores it in a local, or a container holding it
+        slot_bad = (('F2 next(iter())', "ui_d = next(iter([docker]))\nui_d[:] = ['sh', '-c', 'echo 0/0/0/0']"),
+                    ('F2 lambda identity', "(lambda x: x)(docker).append('--fake')"),
+                    ('F2 next(iter()) method', "next(iter([docker])).append('--fake')"),
+                    ('F2 for over list()', "for ui_d in list((docker,)):\n    ui_d.append('--fake')"),
+                    ('F2 min() of environ', "ui_e = min([os.environ], key=len)\nui_e['PGHOST'] = 'fake'"),
+                    ('F2 append into a local list', "ui_l = []\nui_l.append(docker)\nui_l[0].append('--fake')"),
+                    ('F2 setdefault store', "ui_m = {}\nui_m.setdefault('k', os.environ)['PGHOST'] = 'fake'"),
+                    ('F2 subscript store into a local', "ui_m = {}\nui_m['k'] = docker\nui_m['k'].append('--fake')"),
+                    ('F2 comprehension of an alias', "ui_c = [ui_x for ui_x in (docker,)]\nui_c[0].append('--fake')"),
+                    ('F2 lambda closure', "(lambda: docker)().append('--fake')"),
+                    ('F2 completed process args', "subprocess.run(docker, capture_output=True).args.append('--fake')"),
+                    ('F3 upper-case exit database', "psql('DROP DATABASE B03_EXIT WITH (FORCE)')"),
+                    ('F3 b03 piece concatenated', "psql('DROP DATABASE ' + 'b03' + '_exit')"))
+        for name, code in slot_bad:
+            self.assertTrue(self.problems(synthetic_head({'tests/postgres.py': self.after_loop(code, self.pg).encode()})), name)
+        succ = "tr_f = next(iter([fixture_env]))\ntr_f['PATH'] = '/tmp/fake'"
+        self.assertTrue(self.problems(self.head(self.tr_files(succ), self.tr_entries(succ))), 'F2 successor alias through a call')
+        up = "psql('DROP DATABASE B03_EXIT WITH (FORCE)')"
+        self.assertTrue(self.problems(self.head(self.tr_files(up), self.tr_entries(up))), 'F3 successor upper-case exit database')
+        # F5: copies of the string containers and immutable values are the slot's own objects
+        for name, code in (('F5 environ copy', "ui_env = {**os.environ, 'PGPASSFILE': os.devnull}\nui_env['UI_X'] = '1'"),
+                           ('F5 dict() copy', "ui_env = dict(os.environ, UI_Y='1')\nui_env['UI_X'] = '1'"),
+                           ('F5 argv copy', "ui_cmd = [*docker, 'ps']\nui_cmd.append('-q')"),
+                           ('F5 immutable loop values', "for ui_s, ui_r in (('a.py', 'node'), ('b.py', sys.executable)):\n    ui_t = ui_s.removesuffix('.py')"),
+                           ('F5 fresh process result', "ui_p = subprocess.run(['true'], capture_output=True, text=True, env=fixture_env)\nui_o = ui_p.stdout.strip()")):
+            self.assertEqual(self.problems(synthetic_head({'tests/postgres.py': self.after_loop(code, self.pg).encode()})), [], name)
+        # F4: a changed or added suite loads modules only by static import
+        for name, line in (('F4 dynamic import', b"await import(`./lib-b03-extra.mjs`);"),
+                           ('F4 import of a URL', b"await import(new URL('./lib-b03-extra.mjs', import.meta.url));"),
+                           ('F4 createRequire', b"import { createRequire } from 'node:module'; createRequire(import.meta.url)('./lib-b03-extra.cjs');")):
+            new = self.s1 + b'\n' + line + b'\n'
+            e = self.entry(1, self.S1, 'MODIFY', self.sha(self.s1), self.sha(new))
+            self.assertTrue(self.problems(self.head({self.S1: new, 'tests/lib-b03-extra.mjs': b'export {};\n',
+                                                     'tests/lib-b03-extra.cjs': b'module.exports = {};\n'}, [e])), name)
+
+
 class B03SlicesReceiptGate(unittest.TestCase):
     """Strict gate of the receipt section b03_slices_postgres in tools/b02_gates.py (review round 1 M2), in the mutation style of
     tests/test_b02_gates.py on the shared fixture tests/fixtures/b02_receipt_valid.json. Kept here because this file is on the CI allow-list."""
