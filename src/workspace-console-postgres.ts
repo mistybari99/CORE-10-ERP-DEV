@@ -5,7 +5,7 @@
 // supported option (e.g. the tenant-root scope of the workspace, SCOPE_ALL). It decides nothing: authority, holds, validity, replay and
 // effects are the writer's. Reads come from the provisional UI-xx read functions (ui/migrations), which re-prove authority the same way.
 import type postgres from 'postgres';
-import {bindSubject} from './subject-assertion.ts';
+import {bindSubjectIfRequired} from './subject-assertion.ts';
 import type {WorkspaceConsoleDeps} from './workspace-console-route.ts';
 
 type Verify=(authorization:string)=>Promise<string|null>;
@@ -234,7 +234,9 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):Workspace
   const run=async<T>(authorization:string,tenantId:string,scopeId:string,input:In,key:string,demoGate:boolean,work:(c:Ctx)=>Promise<T>):Promise<T>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
-    return sql.begin(async q=>{await bindSubject(q,authorization,s);if(demoGate)await q`SELECT api.ui_require_demo_environment()`;
+    // Lead integration Q02b review round 1 (SEC-1): bind as the rest of the composed runtime does since UI-F1. With no subject key pinned the
+    // database refuses the unbound subject itself (the readers HELD, the writers 42501), so the screen shows held, not "sign-in ended".
+    return sql.begin(async q=>{await bindSubjectIfRequired(q,authorization,s);if(demoGate)await q`SELECT api.ui_require_demo_environment()`;
       return work({q,s,t:tenantId,sc:scopeId,i:input,k:key});}) as Promise<T>;
   };
   return {

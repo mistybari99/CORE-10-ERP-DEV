@@ -271,7 +271,8 @@ def _ui_slices(entry, gate):
     for k, expected in UI_CASES.items():
         if entry[k] != expected:
             got = entry[k] if isinstance(entry[k], dict) else {}
-            raise ValueError(f'{gate}.{k} differs from the pinned case map: {sorted(set(got.items()) ^ set(expected.items()))}')
+            diff = sorted({repr(x) for x in got.items()} ^ {repr(x) for x in expected.items()})  # repr: a None or unhashable status stays a ValueError
+            raise ValueError(f'{gate}.{k} differs from the pinned case map: {diff}')
 
 
 SPEC['ui_slices'] = {'pass': [], 'other': {}, 'whole': _ui_slices}
