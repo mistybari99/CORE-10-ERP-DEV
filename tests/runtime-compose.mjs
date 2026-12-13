@@ -86,15 +86,16 @@ const hidden=await post(app,'/api/v1/workspace/register_party','owner',{tenant_i
 assert.equal(hidden.status,403);assert.equal(hidden.body.reason,'NOT_RELEASED');
 // review round 1 F4: here no subject key is pinned (the Protected DEV condition): every workspace screen needs the status read, which needs a
 // bound subject, so exactly the approval-settings link is listed, and every listed read really answers.
-assert.deepEqual(Object.keys(wsCat.body.screens),['approval']);
-// Full-suite correction (after review round 2): a listed read is released, so it answers either its rows or the database's own authority
-// refusal for this caller -- never held, never an outage.
+// M1b P1 rework (Owner, 2026-12-14 02:00 Asia/Dhaka): the Workspace overview and approval settings stay visible; a read is listed only when
+// it actually answers for the signed-in user here. With no subject key pinned, status needs a bound subject (HELD here) and support is
+// refused by the database for this owner (no GrantSupport/RevokeSupport), so no read is listed and both are refused before the database.
+assert.deepEqual(Object.keys(wsCat.body.screens),['overview','approval']);
 const readStatus={};
 for(const [op,x] of Object.entries(wsCat.body.ops))if(x.kind==='read'){const r=await post(app,'/api/v1/workspace/'+op,'owner',{tenant_id:T,scope_id:R});
-  assert.ok(r.status===200||(r.status===403&&r.body.code==='not_authorized'),op+' '+r.status+' '+JSON.stringify(r.body));readStatus[op]=r.status;}
-// With no subject key pinned, the only listed read is support (api.support_grants needs no bound subject); this owner holds neither
-// GrantSupport nor RevokeSupport, so the database itself refuses it. The listed reads must exist and each must have been answered.
-assert.deepEqual(readStatus,{support:403},'the listed reads and their answers');
+  assert.equal(r.status,200,op+' '+JSON.stringify(r.body));readStatus[op]=r.status;}
+assert.deepEqual(readStatus,{},'every listed read answers; here none does');
+for(const op of ['status','support']){const r=await post(app,'/api/v1/workspace/'+op,'owner',{tenant_id:T,scope_id:R});
+  assert.deepEqual([r.status,r.body.reason],[403,'NOT_RELEASED'],op);}
 results.workspace_console={visibility:wsCat.body.visibility,reads:readStatus,ops:Object.keys(wsCat.body.ops).length,screens:Object.keys(wsCat.body.screens).length,hidden_command:hidden.body.reason};
 results.composed={workspaces:'server-resolved',mandatory_from_registry:true,saved_not_effective:true,unauthorized:403};
 

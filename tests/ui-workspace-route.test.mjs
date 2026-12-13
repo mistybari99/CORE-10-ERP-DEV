@@ -179,7 +179,8 @@ test('MC04-UI002-02 bounded CURRENT resolver accepts only the 055 keys, exact se
 // backend is deployed; the SERVER decides from the database it is connected to (deps.released), never the browser. Hidden is not deleted:
 // the default (local) visibility keeps every op, every HELD reason and every screen.
 const released=(ops,over={})=>{const {deps,calls}=fakes(over);return {calls,route:createWorkspaceConsoleRoute({...deps,visibility:'RELEASED_ONLY',
-  released:async authorization=>{calls.push(['released',authorization]);if(over.releasedThrows)throw over.releasedThrows;return new Set(ops);}})};};
+  released:async(authorization,place)=>{calls.push(place===undefined?['released',authorization]:['released',authorization,place]);if(over.releasedThrows)throw over.releasedThrows;
+    return new Set(ops);}})};};
 const B02_READS=['status','my_authority','staff','support','lifecycle','resource','configuration','profile','reviews','my_requests','roles','devices',
   'work_context','hierarchy'],B03_READS=['parties','items','units','barcodes','forms','duplicates','openings'];
 test('PV-01 local visibility (default) keeps every op, every HELD reason and every screen, B04 included',async()=>{
@@ -197,7 +198,7 @@ test('PV-02 released visibility: only deployed ops; HELD ops, undeployed B04 scr
   const {route,calls}=released([...B02_READS,...B03_READS]);
   const r=await post(route,'catalog',{tenant_id:T,scope_id:S});
   assert.equal(r.status,200);assert.equal(r.body.visibility,'RELEASED_ONLY');
-  assert.deepEqual(calls,[['released',AUTH]]);
+  assert.deepEqual(calls,[['released',AUTH,{tenantId:T,scopeId:S}]],'the catalog asks the adapter what answers for this caller at this place');
   assert.deepEqual(Object.keys(r.body.ops).sort(),[...B02_READS,...B03_READS].sort());
   for(const spec of Object.values(r.body.ops)){assert.equal(spec.outcome,'SUPPORTED');assert.equal(spec.kind,'read');}
   const ids=Object.keys(r.body.screens);
@@ -225,9 +226,26 @@ test('PV-03 released visibility: an op is listed only when it and every read tha
   assert.equal(r.body.screens.b04_treasury,undefined);
   const withWriter=await post(released([...ops,'release_commitment']).route,'catalog',{tenant_id:T,scope_id:S});
   assert.deepEqual(withWriter.body.screens.b04_treasury,{group:'B04',ops:['release_commitment'],lookup:false,authority:['ReleaseCommitment']});
-  // without status nothing is shown (every screen reads it)
+  // M1b P1 rework: a screen needs only its own read; without status the other screens stay, and the overview stays (always listed)
   const none=await post(released(ops.filter(o=>o!=='status')).route,'catalog',{tenant_id:T,scope_id:S});
-  assert.deepEqual(Object.keys(none.body.screens).filter(id=>id!=='approval'),[]);
+  assert.ok(none.body.screens.overview&&none.body.screens.approval&&none.body.screens.parties&&none.body.screens.staff);
+  assert.equal(none.body.ops.status,undefined);
+});
+// M1b P1 rework (Owner, 2026-12-14 02:00 Asia/Dhaka): "The Workspace overview ... and the approval-settings page work on the preview now; keep
+// them visible." Both are listed whenever the catalog answers, even when nothing else answers here; the overview's own status read is listed
+// only when it answers. Only the catalog asks about a place; every other call is checked against deployment alone (the read answers itself).
+test('PV-08 released visibility: the overview and approval settings are always listed; every other screen needs its own read to answer',async()=>{
+  const empty=await post(released([]).route,'catalog',{tenant_id:T,scope_id:S});
+  assert.equal(empty.status,200);
+  assert.deepEqual(empty.body.ops,{});
+  assert.deepEqual(empty.body.screens,{overview:{group:'B02',ops:[],lookup:false,authority:[]},approval:{group:'B02',ops:[],lookup:false,authority:[]}});
+  const {route,calls}=released(['support']);
+  const one=await post(route,'catalog',{tenant_id:T,scope_id:S});
+  assert.deepEqual(Object.keys(one.body.screens),['overview','support','approval']);
+  assert.deepEqual(Object.keys(one.body.ops),['support']);
+  assert.equal((await post(route,'support',{tenant_id:T,scope_id:S})).status,200);
+  assert.deepEqual((await post(route,'status',{tenant_id:T,scope_id:S})).body,{code:'held',reason:'NOT_RELEASED',effect_refs:[]});
+  assert.deepEqual(calls.filter(c=>c[0]==='released'),[['released',AUTH,{tenantId:T,scopeId:S}],['released',AUTH],['released',AUTH]]);
 });
 test('PV-04 released visibility: a hidden op is refused before the adapter, with the same answer whether it is HELD, undeployed or unknown to the database',async()=>{
   const {route,calls}=released([...B02_READS,...B03_READS,'register_party']);

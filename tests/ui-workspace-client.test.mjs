@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {validateBundle,createLanguage,PROFILE_IDS} from '../web/language.js';
-import {SCREENS,buildInput,localInstant,attemptKey,refusalMessage,NOW,FIELD_TYPES,isDemoEnvironment,shownScreens} from '../web/workspace.js';
+import {SCREENS,buildInput,localInstant,attemptKey,refusalMessage,NOW,FIELD_TYPES,isDemoEnvironment,shownScreens,readsToLoad} from '../web/workspace.js';
 import {CONSOLE_OPS,CONSOLE_SCREENS} from '../src/workspace-console-route.ts';
 
 const bundle=JSON.parse(readFileSync(new URL('../web/workspace-locales.json',import.meta.url),'utf8'));
@@ -376,4 +376,24 @@ test('PV-C02 nothing is shown before the server catalog arrives; only the screen
   const everything=shownScreens(all);
   assert.equal(everything.length,SCREENS.length);
   for(const x of everything){assert.equal(x.actions.length,(x.screen.actions??[]).length,x.screen.id);assert.deepEqual(x.authority,x.screen.authority??[],x.screen.id);}
+});
+
+// M1b P1 rework (Owner, 2026-12-14 02:00 Asia/Dhaka): the overview stays visible, but a read the server did not list (it does not answer for
+// this person here) is neither requested nor drawn; the authority facts are asked only when my_authority is listed. Local (ALL) is unchanged.
+test('PV-C03 a released catalog that lists the overview but not its status read: no status request, no list card; ALL keeps every read',()=>{
+  const screens={overview:{group:'B02',ops:[],lookup:false,authority:[]},approval:{group:'B02',ops:[],lookup:false,authority:[]}};
+  const bare={visibility:'RELEASED_ONLY',ops:{},screens};
+  const shown=shownScreens(bare);
+  assert.deepEqual(shown.map(x=>x.screen.id),['overview','approval']);
+  assert.equal(shown[0].view.read,undefined,'the overview screen is shown without its status read');
+  assert.deepEqual(readsToLoad(shown[0].view,bare),{reads:[],authority:false});
+  const withStatus={...bare,ops:{status:{kind:'read',outcome:'SUPPORTED'},my_authority:{kind:'read',outcome:'SUPPORTED'}},
+    screens:{...screens,overview:{group:'B02',ops:[],lookup:false,authority:['GrantAuthority']}}};
+  const o=shownScreens(withStatus)[0];
+  assert.equal(o.view.read,'status');
+  assert.deepEqual(readsToLoad(o.view,withStatus),{reads:['status'],authority:true});
+  const all={visibility:'ALL',ops:{},screens:{staff:{group:'B02',ops:['grant_authority'],lookup:false,authority:['GrantAuthority']}}};
+  const st=shownScreens(all)[0];
+  assert.equal(st.view.read,'staff');
+  assert.deepEqual(readsToLoad(st.view,all),{reads:['staff','status'],authority:true},'local: every read, as before');
 });
