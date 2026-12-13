@@ -105,11 +105,12 @@ test('UI-B06 every SUPPORTED console op names the api functions it calls; no HEL
   assert.deepEqual([...named].filter(f => !called.has(f)).sort(), [], 'every named function is called by the adapter');
   assert.deepEqual([...called].filter(f => !named.has(f)).sort(), [], 'every function the adapter calls is named');
 });
-function probeSql({functions, demo}) {
+function probeSql({functions, demo, bind = [{subject: 'subject-1'}], needsBinding = []}) {
   const calls = [];
   const q = (strings, ...values) => {
     const text = strings.join('?'); calls.push(text);
-    if (text.includes('pg_catalog.pg_proc')) return Promise.resolve(functions.map(f => ({f})));
+    if (text.includes('api.bind_subject')) return bind instanceof Error ? Promise.reject(bind) : Promise.resolve(bind);
+    if (text.includes('pg_catalog.pg_proc')) return Promise.resolve(functions.map(f => ({f, bound: needsBinding.includes(f)})));
     if (text.includes('api.ui_require_demo_environment')) return demo ? Promise.resolve([{}]) : Promise.reject(pgError('55000', 'HELD: ENVIRONMENT_NOT_DEMO: not DEMO'));
     return Promise.reject(new Error('unexpected statement: ' + text));
   };
@@ -141,4 +142,19 @@ test('UI-B07 released(): only ops whose every function is deployed; commands and
     'a gate fault other than HELD is not read as "not DEMO" or as "DEMO": it fails');
   const local = createWorkspaceConsole(on.sql, async () => 'subject-1');
   assert.equal(local.visibility, undefined, 'local composition keeps every op');
+});
+test('UI-B08 released(): where this database cannot bind the subject (no trust key pinned), an op whose function needs a bound subject is not listed', async () => {
+  const functions = ['ui_workspace_status', 'ui_staff_authority', 'support_grants', 'grant_authority', 'ui_require_demo_environment'];
+  const needsBinding = ['ui_workspace_status', 'ui_staff_authority'];
+  const unbound = probeSql({functions, demo: true, needsBinding, bind: pgError('42501', 'subject assertion refused', 'not_configured')});
+  const a = createWorkspaceConsole(unbound.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
+  assert.deepEqual([...await a.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'support']);
+  const bound = probeSql({functions, demo: true, needsBinding});
+  const b = createWorkspaceConsole(bound.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
+  assert.deepEqual([...await b.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'staff', 'status', 'support']);
+  for (const why of ['bad_signature', 'expired']) {
+    const refused = probeSql({functions, demo: true, needsBinding, bind: pgError('42501', 'subject assertion refused', why)});
+    await assert.rejects(createWorkspaceConsole(refused.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH),
+      e => e instanceof TypeError && e.message === 'restricted_unauthenticated', why);
+  }
 });

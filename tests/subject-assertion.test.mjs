@@ -47,3 +47,10 @@ test('any other fault is rethrown unchanged (outage, not "not signed in")', asyn
                        pgError('57014', 'canceling statement due to statement timeout', undefined)])
     await assert.rejects(bindSubjectIfRequired(tx(fault).q, BEARER, 's'), e => e === fault);
 });
+
+// M1b Owner preview rule: the caller learns whether the subject was bound, so the release probe can hide what needs a bound subject.
+test('bindSubjectIfRequired says whether the subject was bound: true only when bind_subject bound exactly that subject', async () => {
+  assert.equal(await bindSubjectIfRequired(tx([{ subject: 's' }]).q, BEARER, 's'), true);
+  assert.equal(await bindSubjectIfRequired(tx(pgError('42501', 'subject assertion refused', 'not_configured')).q, BEARER, 's'), false);
+  for (const auth of ['', 'Basic x', 'Bearer not-a-jws']) assert.equal(await bindSubjectIfRequired(tx([{ subject: 's' }]).q, auth, 's'), false);
+});
