@@ -60,7 +60,7 @@ const prev=(who,X,req,ik)=>as(who,tx=>tx`SELECT * FROM api.create_impact_preview
 const enable=(who,X,q,ik)=>as(who,tx=>tx`SELECT * FROM api.enable_tracking(${S(who)},${X.T}::uuid,${tx.json(q)}::jsonb,${ik})`.then(one));
 const epoch=X=>admin`SELECT pol.tracking_authority_epoch(${X.T}::uuid,${X.R}::uuid) e`.then(r=>Number(r[0].e));
 
-let A,PAIR,DEF,PV,SRC,FX;
+let A,PAIR,DEF,DEF_FROM,PV,SRC,FX;
 const input=(base,trial,cases)=>JSON.stringify({dimension:'LOT',base:{dimension:'LOT',mode:base},trial:{dimension:'LOT',mode:trial},cases});
 const runReq=(o={})=>({scope_id:A.R,formula_version_id:DEF,scenario_key:'hw6-'+H.run,model_input:input('UNTRACKED','REQUIRED',[{case_id:'A',dimension:'LOT',mandatory:true,complete_evidence:true}]),...o});
 const target=(o={})=>({scope_id:A.R,dimension:'LOT',mode:'REQUIRED',effective_from:future(120_000),policy_version_id:PV.id,...o});
@@ -118,7 +118,7 @@ const RM=(await admin`SELECT pol.tracking_manifest_resolved() AS r`)[0].r;
     content_base64:Buffer.from(body).toString('base64')},key('art'));
   const q=await treq('req',A,{version,artifact:a.artifact_id,hash:h,intent:it.intent_id,key:key('q')});
   await review('rev1',A,q.request_id);const d=await review('rev2',A,q.request_id);
-  const g=await treg('req',A,{approval:d.decision_id,from:future(6000),key:key('g')});DEF=g.definition_id;
+  DEF_FROM=future(6000);const g=await treg('req',A,{approval:d.decision_id,from:DEF_FROM,key:key('g')});DEF=g.definition_id;
   H.OUT.setup_definition={status:DEF?'PASS':'FAIL',observed:{definition_id:DEF,acceptance:'SYNTHETIC_ACCEPTANCE (NOT QUALIFIED / NOT OPERATIONAL), reviewers '+[S('rev1'),S('rev2')].join(', '),oa:'OA-R1'}};
 }
 PV=(await admin`SELECT id, definition_hash FROM pol.policy_version WHERE tenant_id=${A.T} AND scope_id=${A.R} AND effective_from<=now() AND (effective_to IS NULL OR effective_to>now()) ORDER BY effective_from DESC LIMIT 1`)[0];
@@ -126,7 +126,8 @@ PV=(await admin`SELECT id, definition_hash FROM pol.policy_version WHERE tenant_
 let RUN1,RUNF;
 await test('HW6-01',async(o,ok)=>{
   const ne=await nw(()=>runS('req',A,runReq(),key('ne')));o.not_effective=ne.out;ok(ne.out==='23514:scenario_formula_version_not_effective'&&empty(ne.changed),'a registered version not yet effective: refused, nothing written');
-  await sleep(6500);
+  // Q04 CI fix: future() rounds up to the next second, so wait until the registered instant itself, not a fixed 6.5 s.
+  await sleep(Math.max(0,Date.parse(DEF_FROM)-Date.now()+100));
   const unk=await nw(()=>runS('req',A,runReq({formula_version_id:uuid()}),key('unk')));o.unknown=unk.out;ok(unk.out==='23503:scenario_formula_version_unknown'&&empty(unk.changed),'an unknown model version');
   const ng=await nw(()=>runS('nob',A,runReq(),key('ng')));o.no_grant=ng.out;ok(ng.out.startsWith('42501:')&&empty(ng.changed),'no RunScenario grant: authority held, nothing written');
   const dup='{"dimension":"LOT","dimension":"LOT","base":{"dimension":"LOT","mode":"UNTRACKED"},"trial":{"dimension":"LOT","mode":"REQUIRED"},"cases":[]}';

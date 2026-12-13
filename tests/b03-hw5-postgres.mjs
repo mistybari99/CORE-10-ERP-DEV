@@ -77,7 +77,7 @@ async function register(X,family,dkey,version,schema,doc,from,to){
   const q=await treq('req',X,{family,dkey,version,schema,...ev,key:key('q')});
   await review('rev1',X,q.request_id);const d=await review('rev2',X,q.request_id);
   const g=await treg('req',X,{family,approval:d.decision_id,from,to,key:key('g')});
-  return {id:g.definition_id,request:q.request_id,decision:d.decision_id,...ev};
+  return {id:g.definition_id,request:q.request_id,decision:d.decision_id,...ev,from};
 }
 
 let A,R,PAIR,BIZ,V1,V2;
@@ -174,7 +174,8 @@ await test('HW5-02',async(o,ok)=>{
 });
 
 await test('HW5-03',async(o,ok)=>{
-  await sleep(2500);
+  // Q04 CI fix: future() rounds up to the next second, so wait until the latest registered instant itself (V1, M1..M3), not a fixed 2.5 s.
+  await sleep(Math.max(0,Math.max(...[V1,M1,M2,M3].map(x=>Date.parse(x.from)))-Date.now()+100));
   const cnt=async()=>(await admin`SELECT count(*)::int n FROM rpt.metric_definition WHERE tenant_id=${A.T}`)[0].n;
   const q={scope_id:A.R,formula_definition_id:M1.id,expected_revision:0};
   const ng=await nw(()=>pubMetric('nob',A,q,key('ng')));o.no_grant=ng.out;ok(ng.out.startsWith('42501:')&&empty(ng.changed),'no PublishMetricDefinition grant: refused, nothing written');

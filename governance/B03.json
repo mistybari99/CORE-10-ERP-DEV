@@ -19913,6 +19913,26 @@
         "required_by": "migrations/083_b03_tr001_scope_freshness.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-C follow-up (TR-001, G-TR-01: scope and authority freshness of C/300 and C/8)",
         "reason": "TR-001 handoff tests-postgres.patch hunk 2: dump the b03_tr001 database WITH owners, restore it restricted (census of the tracking, evidence, receipt, authority and audit tables), rerun the TR-001 suite on the restore and record MC04-TR001-05-copy"
+      },
+      {
+        "id": "SA-017",
+        "path": "tests/b03-hw5-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "0d7a71e7607efd832d44112e3beb70c196aaa0710455de9c8636a5a3d9c758fb",
+        "sha256_after": "c813e733be469befa42668fb8a6e523e4be830954fc440cd5b236050b0b6c492",
+        "required_by": "migrations/081_b03_hw5_tr_b_rpt.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-B (HW5: TR-03 formula_ref metric coverage, RPT producers)",
+        "reason": "Q04 CI run 49154507253: HW5-03 waits until the registered effective instant of V1 and M1..M3 (future() rounds up to the next second) instead of a fixed 2.5 s; no assertion changed"
+      },
+      {
+        "id": "SA-018",
+        "path": "tests/b03-hw6-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "fcdbeecb63202a5a0c21797009d22bb99df000ebfe605478d3f9790945b22fa8",
+        "sha256_after": "47c5df60538829741ebd9372521ddb076d8deee1e805c2963cee57d4435bcb11",
+        "required_by": "migrations/082_b03_hw6_tr_c_preview_commit.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-C (HW6: TR-04 C/78 and C/300, TR-05, TR-06 C/8 synthetic only)",
+        "reason": "Q04 CI run 49154507253 (same race, not reached there): HW6-01 waits until the registered effective instant of the model version instead of a fixed 6.5 s after future(6000); no assertion changed"
       }
     ]
   }
