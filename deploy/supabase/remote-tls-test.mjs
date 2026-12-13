@@ -45,17 +45,21 @@ function errorResponse(message) {
 }
 // answer: 'S' (TLS offered) or 'N' (no TLS, to prove the client never falls back to plaintext)
 async function endpoint(cert, answer = 'S') {
-  const seen = { sslRequests: 0, secure: 0, startups: 0, plaintext: 0 };
+  const seen = { sslRequests: 0, direct: 0, secure: 0, startups: 0, plaintext: 0 };
+  const serve = sock => {
+    const t = new tls.TLSSocket(sock, { isServer: true, key: read(`${cert}.key`), cert: read(`${cert}.pem`), ALPNProtocols: ['postgresql'] });
+    t.on('error', () => {});
+    t.once('secure', () => { seen.secure++; t.once('data', () => { seen.startups++; t.end(errorResponse(VERIFIED)); }); });
+  };
   const srv = net.createServer(sock => {
     sock.on('error', () => {});
     sock.once('data', d => {
+      if (d[0] === 0x16) { seen.direct++; sock.pause(); sock.unshift(d); return serve(sock); }   // a TLS ClientHello first (direct negotiation)
       if (d.length !== 8 || d.readInt32BE(4) !== 80877103) { seen.plaintext++; return sock.destroy(); }
       seen.sslRequests++;
       sock.write(answer);
       if (answer !== 'S') { sock.once('data', () => { seen.plaintext++; sock.destroy(); }); return; }
-      const t = new tls.TLSSocket(sock, { isServer: true, key: read(`${cert}.key`), cert: read(`${cert}.pem`) });
-      t.on('error', () => {});
-      t.once('secure', () => { seen.secure++; t.once('data', () => { seen.startups++; t.end(errorResponse(VERIFIED)); }); });
+      serve(sock);
     });
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
@@ -98,7 +102,7 @@ test('the right authority and host name: the handshake completes and only then i
   try {
     const e = await attempt(ep.port, verifiedTls(read('rehearsal-ca.pem'), 'localhost'));
     assert.equal(e?.message, VERIFIED);
-    assert.deepEqual(ep.seen, { sslRequests: 1, secure: 1, startups: 1, plaintext: 0 });
+    assert.deepEqual(ep.seen, { sslRequests: 1, direct: 0, secure: 1, startups: 1, plaintext: 0 });
   } finally { await ep.close(); }
 });
 
@@ -120,19 +124,26 @@ test('a server without TLS is refused; the client never falls back to plaintext'
   try {
     const e = await attempt(ep.port, verifiedTls(read('rehearsal-ca.pem'), 'localhost'));
     assert.equal(e?.code, 'SSL_NOT_SUPPORTED');
-    assert.deepEqual(ep.seen, { sslRequests: 1, secure: 0, startups: 0, plaintext: 0 });
+    assert.deepEqual(ep.seen, { sslRequests: 1, direct: 0, secure: 0, startups: 0, plaintext: 0 });
   } finally { await ep.close(); }
 });
 
-test('the environment cannot weaken it (PGSSLMODE, PGSSLROOTCERT, NODE_TLS_REJECT_UNAUTHORIZED)', async () => {
+// The environment names the server's real issuer and asks for no verification; the client is given another authority and must refuse.
+// review tls-4/F4: also with direct TLS negotiation (PGSSLNEGOTIATION is read from the environment); process.env is restored key by key.
+for (const negotiation of ['postgres', 'direct']) test(`the environment cannot weaken it (${negotiation} negotiation)`, async () => {
   const ep = await endpoint('localhost-cert');
-  const saved = { ...process.env };
+  const keys = ['PGSSLMODE', 'PGSSLROOTCERT', 'PGSSLNEGOTIATION', 'PGCHANNELBINDING', 'NODE_TLS_REJECT_UNAUTHORIZED'];
+  const saved = Object.fromEntries(keys.map(k => [k, process.env[k]]));
   try {
-    Object.assign(process.env, { PGSSLMODE: 'disable', PGSSLROOTCERT: join(dir, 'other-ca.pem'), NODE_TLS_REJECT_UNAUTHORIZED: '0' });
+    Object.assign(process.env, { PGSSLMODE: 'disable', PGSSLROOTCERT: join(dir, 'rehearsal-ca.pem'), PGCHANNELBINDING: 'disable',
+                                 NODE_TLS_REJECT_UNAUTHORIZED: '0', ...(negotiation === 'direct' ? { PGSSLNEGOTIATION: 'direct' } : {}) });
     const e = await attempt(ep.port, verifiedTls(read('other-ca.pem'), 'localhost'));
-    assert.match(String(e?.code), /^(UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT_LOCALLY|SELF_SIGNED_CERT_IN_CHAIN)$/);
-    assert.equal(ep.seen.startups, 0); assert.equal(ep.seen.plaintext, 0);
-  } finally { process.env = saved; await ep.close(); }
+    assert.match(String(e?.code), /^(UNABLE_TO_VERIFY_LEAF_SIGNATURE|UNABLE_TO_GET_ISSUER_CERT_LOCALLY|SELF_SIGNED_CERT_IN_CHAIN)$/, String(e?.message));
+    assert.deepEqual(ep.seen, { sslRequests: negotiation === 'direct' ? 0 : 1, direct: negotiation === 'direct' ? 1 : 0, secure: 0, startups: 0, plaintext: 0 });
+  } finally {
+    for (const k of keys) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+    await ep.close();
+  }
 });
 
 function cli(env) {
@@ -155,7 +166,7 @@ test('apply-simple --remote against a server the Supabase authority did not issu
     assert.equal(r.code, 1, r.err);
     assert.match(r.err, /apply-simple: NOT CONNECTED - /);
     assert.doesNotMatch(r.out + r.err, /COMMITTED|OUTCOME UNKNOWN/);
-    assert.deepEqual(ep.seen, { sslRequests: 1, secure: 0, startups: 0, plaintext: 0 });
+    assert.deepEqual(ep.seen, { sslRequests: 1, direct: 0, secure: 0, startups: 0, plaintext: 0 });
   } finally { await ep.close(); }
 });
 
@@ -164,6 +175,6 @@ test('apply-simple --remote refuses an address instead of a host name, before co
   try {
     const r = await cli({ PATH: process.env.PATH, PGHOST: '127.0.0.1', PGPORT: String(ep.port), PGUSER: 'probe', PGDATABASE: 'probe', PGPASSWORD: 'x' });
     assert.equal(r.code, 1); assert.match(r.err, /verified TLS needs a DNS host name/);
-    assert.deepEqual(ep.seen, { sslRequests: 0, secure: 0, startups: 0, plaintext: 0 });
+    assert.deepEqual(ep.seen, { sslRequests: 0, direct: 0, secure: 0, startups: 0, plaintext: 0 });
   } finally { await ep.close(); }
 });

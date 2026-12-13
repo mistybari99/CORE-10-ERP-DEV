@@ -566,20 +566,22 @@ This section changes the release tooling only. Nothing was applied or deployed w
   - The file was taken from the first-party `supabase/cli` source and checked against that fingerprint.
 - The host name is checked. There is no require-only mode, no disabled certificate check and no plaintext retry.
 - PGSSLMODE, PGSSLROOTCERT, NODE_TLS_REJECT_UNAUTHORIZED and NODE_EXTRA_CA_CERTS do not change it.
-- Before the batch, the session reads the ledger. If that read fails (TLS, authentication or network), the outcome is `NOT CONNECTED`: the batch was not sent.
+- The remote path is `deploy/supabase/remote-apply.mjs` (`applyRemote`). The command line gives it the pinned authority and no other, and has no main-module guard that could skip the work.
+- Before the batch, the session reads the ledger. If the session or that read fails (TLS, authentication, network, or a refused read), the outcome is `NOT CONNECTED`: the batch was not sent.
+- Once the batch has been sent, a failure is never reported as `NOT CONNECTED`; it is OUTCOME UNKNOWN unless the server confirms or refuses it.
 - The other outcomes are unchanged: committed, not committed (server ERROR) and outcome unknown.
 - This replaces the disclosure in section 13 ("the pooler's certificate is not verified"). That disclosure stays true for the 039-048 and 049-057 runs, which happened before this change.
 
 **Evidence that the verification works:**
-- `deploy/supabase/remote-tls-test.mjs` (10 cases, run by `deploy/release_tooling_test.py`) uses throwaway authorities and a local protocol endpoint. It shows:
+- `deploy/supabase/remote-tls-test.mjs` (11 cases, run by `deploy/release_tooling_test.py` with the TAP reporter named, so Node 22 and the CI's Node 24 read the same summary) uses throwaway authorities and a local protocol endpoint. It shows:
   - the right authority and host name complete the handshake;
-  - another authority, the pinned Supabase authority against a server it did not issue, a wrong host name, a server without TLS and a hostile environment are all refused before any startup message;
+  - another authority, the pinned Supabase authority against a server it did not issue, a wrong host name, a server without TLS, and an environment that names the real issuer and asks for no verification (with both the standard and the direct TLS negotiation) are all refused before any startup message;
   - an address instead of a host name is refused before connecting.
 - `deploy/release-check.py` runs the same `applyRemote` on a disposable PostgreSQL that accepts only TLS with SCRAM, under a throwaway authority:
-  - the command line with the pinned authority reports NOT CONNECTED, and the ledger is unchanged;
+  - the command line with the pinned authority reports NOT CONNECTED with a certificate-verification error (checked once TLS is confirmed on), and the ledger is unchanged;
   - the throwaway authority commits 058-078 (ledger before 57, after 78), equal to the batch path;
   - applying it again is NOT COMMITTED;
-  - a plaintext connection is refused.
+  - a plaintext connection is refused by the pg_hba rule ("no encryption").
 
 **Residual (disclosed):**
 - Whether the live pooler's chain is still issued by the 2021 root is shown by Hyperdrive's verify-full at the time of section 3, not re-checked from here: this container cannot open a TCP connection to the pooler.
@@ -588,4 +590,4 @@ This section changes the release tooling only. Nothing was applied or deployed w
 **Worker equivalence (PDP-2).**
 - `deploy/worker/local-acceptance.py` adds the workspace screens to the Node-vs-Worker matrix:
   - `/workspace.js` and `/workspace-locales.json`;
-  - the console route `/api/v1/workspace/<op>`: unauthenticated, the catalog, a database read, a database-refused command, a wrong method, a held op and an unknown op.
+  - the console route `/api/v1/workspace/<op>`: unauthenticated, the catalog, a database read, a command refused by the DEMO environment gate (this database has no synthetic marker, so the writer is not reached), a wrong method, a held op and an unknown op.

@@ -3,7 +3,7 @@ apply 001-007, prove the catalog fingerprint is stable, apply the rendered 008-0
 exposure facts, run the restricted PostgreSQL suites and require results identical to the accepted receipt; then start real GoTrue and run
 the Worker-vs-Node equivalence acceptance (deploy/worker/local-acceptance.py) against the migrated database. Prints one JSON summary.
 Requires docker, node, and `npm ci` in the repository root and in deploy/worker. Local test values only; nothing here is a deployment secret."""
-import json, os, subprocess, sys, tempfile, time, shutil, secrets
+import json, os, re, subprocess, sys, tempfile, time, shutil, secrets
 from pathlib import Path
 root = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(root/'tools')]
 from migrate import migration_sql
@@ -131,18 +131,24 @@ try:
                        input="ALTER SYSTEM SET ssl_cert_file='/var/lib/postgresql/c10-tls/server.crt';ALTER SYSTEM SET ssl_key_file='/var/lib/postgresql/c10-tls/server.key';"
                              f"ALTER SYSTEM SET ssl='on';ALTER ROLE postgres PASSWORD '{tls_pw}';SELECT pg_reload_conf();", capture_output=True, text=True)
     if r.returncode: raise RuntimeError('tls setup: '+r.stderr[-800:])
-    time.sleep(2)
     tls_env = ['PGPASSWORD='+tls_pw, 'PGSSLMODE=require']
+    for _ in range(60):   # review F2: the reload is in effect (TLS on, the rel_tls rules active) before any drill runs
+        if psql('postgres', 'SHOW ssl').stdout.strip() == 'on' and psql('rel_tls', 'SELECT 1', env=tls_env, ok=False).returncode == 0: break
+        time.sleep(1)
+    else: raise RuntimeError('tls setup: the reload did not take effect')
     remote = {'PATH': os.environ['PATH'], 'PGHOST': 'localhost', 'PGPORT': PORT, 'PGUSER': 'postgres', 'PGDATABASE': 'rel_tls', 'PGPASSWORD': tls_pw}
     def remote_apply(ca):   # the function the command line runs, with the authority given here
-        return subprocess.run(['node','--input-type=module','-e',"import {readFileSync} from 'node:fs'; import {applyRemote} from './deploy/supabase/apply-simple.mjs';"
+        return subprocess.run(['node','--input-type=module','-e',"import {readFileSync} from 'node:fs'; import {applyRemote} from './deploy/supabase/remote-apply.mjs';"
                                " process.exitCode = await applyRemote(process.env, readFileSync(process.argv[1], 'utf8'), readFileSync(process.argv[2], 'utf8'));",
                                str(tmp/ca), str(tmp/'batch058.sql')], capture_output=True, text=True, cwd=root, env=remote)
     pinned = subprocess.run(['node', str(root/'deploy/supabase/apply-simple.mjs'), '--remote', str(tmp/'batch058.sql')], capture_output=True, text=True, cwd=root, env=remote)
     tls = {'ssl_on': psql('postgres', 'SHOW ssl').stdout.strip() == 'on',
-           'pinned_ca_not_connected': pinned.returncode == 1 and 'apply-simple: NOT CONNECTED - ' in pinned.stderr and 'COMMITTED' not in pinned.stdout + pinned.stderr,
-           'unchanged_after_pinned': ledger('rel_tls', tls_env) == at57,
-           'plaintext_refused': psql('rel_tls', 'SELECT 1', env=['PGPASSWORD='+tls_pw, 'PGSSLMODE=disable'], ok=False).returncode != 0}
+           # review F2/tls-5: refused for the right reason, the certificate (not a reload window, a password or a network error)
+           'pinned_ca_not_connected': pinned.returncode == 1 and 'apply-simple: NOT CONNECTED - ' in pinned.stderr and 'COMMITTED' not in pinned.stdout + pinned.stderr
+                                      and re.search(r'unable to verify the first certificate|unable to get local issuer certificate|self[- ]signed certificate', pinned.stderr) is not None,
+           'unchanged_after_pinned': ledger('rel_tls', tls_env) == at57}
+    plain = psql('rel_tls', 'SELECT 1', env=['PGPASSWORD='+tls_pw, 'PGSSLMODE=disable'], ok=False)
+    tls['plaintext_refused'] = plain.returncode != 0 and 'pg_hba.conf rejects connection' in plain.stderr and 'no encryption' in plain.stderr
     r = remote_apply('ca.pem')
     tls['committed'] = r.returncode == 0 and r.stdout.splitlines() == ['ledger before apply: count 57, max sequence 57', 'apply-simple: BATCH COMMITTED (one transaction)',
                                                                        'ledger after apply: count 78, max sequence 78']

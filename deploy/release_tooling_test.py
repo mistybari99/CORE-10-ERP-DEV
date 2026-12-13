@@ -31,6 +31,7 @@ RENDER = root/'deploy/supabase/render_increment.py'
 WORKFLOW = root/'.github/workflows/protected-dev-worker-deploy.yml'
 DB_WORKFLOW = root/'.github/workflows/protected-dev-db-apply.yml'
 APPLY = root/'deploy/supabase/apply-simple.mjs'
+REMOTE = root/'deploy/supabase/remote-apply.mjs'
 # the two release batches (Owner 2026-12-09 22:08), rehearsed locally and in deploy/release-check.py: range -> (sha256, bytes)
 BATCHES = {'039-048': ('39-48', '19b9b89499e29c07db794126a423bb914bbd159f0609439ffe24625c52246220', 561989),
            '049-057': ('49-57', 'dcaa3427638766b6c8f35eccecd10c1ec15b8ea12ecd700135a82a3d489387c3', 700840),
@@ -378,16 +379,19 @@ class DbApplyWorkflow(DeployWorkflow):
 
     def test_apply_remote_mode(self):
         # password only from the environment (never argv), refused before any connection when the environment is incomplete
-        src = APPLY.read_text()
-        # Q03: TLS verified against the one pinned authority with the host name checked (deploy/supabase/remote-tls.mjs), SCRAM (review S1)
-        self.assertIn("password: env.PGPASSWORD, ssl: verifiedTls(ca, env.PGHOST), require_auth: 'scram-sha-256', prepare: false", src)
-        self.assertIn("process.exitCode = await applyRemote(process.env, readFileSync(SUPABASE_CA, 'utf8'), readFileSync(process.argv[3], 'utf8'));", src)
-        self.assertEqual(src.count('SUPABASE_CA'), 2)   # imported once, used once: the command line has no other authority
+        src, remote = APPLY.read_text(), REMOTE.read_text()
+        # Q03: the command line gives the remote path (remote-apply.mjs) the pinned authority and no other; no main-module guard to fail open
+        self.assertIn("  try { ca = readFileSync(SUPABASE_CA, 'utf8'); unit = readFileSync(process.argv[3], 'utf8'); }\n", src)
+        self.assertIn("  process.exitCode = await applyRemote(process.env, ca, unit);\n", src)
+        self.assertEqual(src.count('SUPABASE_CA'), 2); self.assertEqual(src.count('applyRemote'), 2)   # each imported once, used once
+        self.assertNotIn('import.meta', src); self.assertEqual(src.count('.simple()'), 1)   # the local rehearsal apply only
+        # TLS verified against the given authority with the host name checked (deploy/supabase/remote-tls.mjs), SCRAM (review S1)
+        self.assertIn("password: env.PGPASSWORD, ssl: verifiedTls(ca, env.PGHOST), require_auth: 'scram-sha-256', prepare: false", remote)
         for outcome in ('BATCH COMMITTED (one transaction)', 'NOT CONNECTED', 'NOT COMMITTED', 'OUTCOME UNKNOWN',
                         "e instanceof postgres.PostgresError && e.severity === 'ERROR'"):   # review S2; Q03: NOT CONNECTED before the batch is sent
-            self.assertIn(outcome, src)
-        self.assertEqual(src.count('.simple()'), 4)   # local apply; remote: ledger before, the batch as ONE simple-query message, ledger after
-        self.assertIn('await sql.unsafe(unit).simple();', src)
+            self.assertIn(outcome, remote)
+        self.assertEqual(remote.count('.simple()'), 3)   # ledger before, the batch as ONE simple-query message, ledger after
+        self.assertIn('    sent = true;\n    try { await sql.unsafe(unit).simple(); }\n', remote)   # review tls-1: once sent, never NOT CONNECTED
         r = subprocess.run(['node', str(APPLY), '--remote', 'unit.sql'], capture_output=True, text=True, cwd=root,
                            env={'PATH': __import__('os').environ['PATH'], 'PGHOST': POOLER_HOST})
         self.assertEqual(r.returncode, 1); self.assertIn('apply-simple: --remote needs PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD', r.stderr)
@@ -407,9 +411,10 @@ class DbApplyWorkflow(DeployWorkflow):
 
     def test_tls_self_test(self):
         # Q03: deploy/supabase/remote-tls-test.mjs (throwaway authorities, a local protocol endpoint, the command line in a hostile environment)
-        r = subprocess.run(['node', '--test', 'deploy/supabase/remote-tls-test.mjs'], capture_output=True, text=True, cwd=root)
+        # review F1: the TAP reporter is named (Node 24 in CI defaults to the spec reporter even when piped)
+        r = subprocess.run(['node', '--test', '--test-reporter=tap', 'deploy/supabase/remote-tls-test.mjs'], capture_output=True, text=True, cwd=root)
         self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-2000:])
-        self.assertRegex(r.stdout, r'\n# pass 10\n# fail 0\n')
+        self.assertRegex(r.stdout, r'\n# pass 11\n# fail 0\n')
 
     # inherited Worker-only checks that do not apply to this workflow
     test_one_worker_one_account = test_deploy_keeps_dashboard_settings = test_token_only_where_needed = None

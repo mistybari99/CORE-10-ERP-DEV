@@ -56,7 +56,8 @@ def matrix(token):
     T, R = '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'
     TS = {'tenant_id':T,'scope_id':R}
     # PDP-2 (Q03): the workspace screens' static files and their console route (/api/v1/workspace/<op>): unauthenticated, the catalog,
-    # a database read and a database-refused command as a caller with no workspace, a wrong method, a held op and an unknown op.
+    # a database read as a caller with no workspace, a command refused by the DEMO environment gate (migration 072: this database carries no
+    # synthetic marker, so the writer is not reached; review F5), a wrong method, a held op and an unknown op.
     workspace = [('GET','/workspace.js',None,None,True),('GET','/workspace-locales.json',None,None,True),
                  ('POST','/api/v1/workspace/catalog',None,TS,False),('POST','/api/v1/workspace/catalog',token,TS,False),
                  ('POST','/api/v1/workspace/status',token,TS,False),('GET','/api/v1/workspace/status',token,None,False),
