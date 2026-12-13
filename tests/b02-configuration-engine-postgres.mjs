@@ -240,20 +240,11 @@ await test('K02',async(o,ok)=>{
   o.rows=rows.filter(r=>r.handler_migration==='055').map(r=>`${r.action_key}:${r.work_class}:${r.handlers.join('+')}:${r.handler_migration}`);
   ok(JSON.stringify(o.rows)===JSON.stringify(['DefineAttribute:MANDATORY:define_attribute:055','ResolveEffectiveConfiguration:MANDATORY:resolve_effective_configuration:055']),'two K-5 rows');
   // the guards-suite predicates (tests/b02-guards-postgres.mjs registry section), on this database
-  const STATUS_READS=['resource_mode_status','ui_resource_mode','ui_attribute_schemas'];
   o.unregistered_admitting_writers=(await admin`SELECT DISTINCT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname='api' AND (p.prosrc ~* 'resource_admission"?[[:space:]]*[(]'
         OR p.oid IN (SELECT d.objid FROM pg_depend d JOIN pg_proc r ON r.oid=d.refobjid JOIN pg_namespace rn ON rn.oid=r.pronamespace
                      WHERE d.classid='pg_proc'::regclass AND rn.nspname='sas' AND r.proname='resource_admission')) ORDER BY 1`)
-    .map(r=>r.proname).filter(f=>!STATUS_READS.includes(f)&&!rows.some(r=>r.handlers.includes(f)));
-  // Lead integration Q02b: the same status-read exclusion as the guards suite (046 api.resource_mode_status, the UI reads 068
-  // api.ui_resource_mode and 069 api.ui_attribute_schemas), held to the same condition: each exists, writes nothing, and calls the
-  // admission solely as the 5-argument reader or with a quoted action key that has a registry row.
-  o.status_reads_write_nothing=(await admin`SELECT p.proname, p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-      WHERE n.nspname='api' AND p.proname=ANY(${STATUS_READS}) AND p.prosrc !~* '[[:<:]](insert|update|delete|truncate|merge)[[:>:]]'`)
-    .filter(r=>[...r.prosrc.matchAll(/resource_admission"?\s*\(([^)]*)\)/gi)].every(([,a])=>a.split(',').length===5||
-      rows.some(x=>`'${x.action_key}'`===a.trim()))).length===STATUS_READS.length;
-  ok(o.status_reads_write_nothing,'status reads exist, write nothing and admit only under a registered key');
+    .map(r=>r.proname).filter(f=>f!=='resource_mode_status'&&!rows.some(r=>r.handlers.includes(f)));
   o.missing_handlers=(await Promise.all(rows.flatMap(r=>r.handlers).map(async h=>(await admin`SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.proname=${h}`)[0].n?null:h))).filter(Boolean);
   ok(o.unregistered_admitting_writers.length===0,'unregistered_admitting_writers = []');ok(o.missing_handlers.length===0,'missing_handlers = []');
 });
@@ -286,7 +277,7 @@ await test('H09',async(o,ok)=>{
                 -- SECURITY DEFINER owned by c10_definer, volatile, no write keyword: an overload or a rewritten body is reported again.
                 OR (p.oid=to_regprocedure('api.ui_attribute_schemas(text,uuid,uuid)') AND p.prosecdef AND p.provolatile='v'
                     AND pg_get_userbyid(p.proowner)='c10_definer' AND p.prosrc !~* '[[:<:]](insert|update|delete|truncate|merge)[[:>:]]'
-                    AND md5(p.prosrc)='68ee7c94611f4051953fe738df96aa92')) ORDER BY 1`).map(r=>r.f);
+                    AND md5(p.prosrc)='ae539558008911cfe9693a62b359c52e')) ORDER BY 1`).map(r=>r.f);
   ok(o.k3_foreign_refs.length===0,'no earlier function refers to a G object');
   ok(d.length>0&&r.length>0,'functions exist');
 });

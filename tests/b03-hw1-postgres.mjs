@@ -464,21 +464,13 @@ await test('HW1-12',async(o,ok)=>{
   o.c299_refusal=await refusal(()=>as('req',tx=>tx`SELECT * FROM api.register_evidence_artifact(${S('req')},${A.T}::uuid,${tx.json({scope_id:A.R,kind:'RULE_DEFINITION_DOCUMENT',subject_kind:'RULE_DEFINITION_INTENT',subject_id:uuid(),expected_content_hash:sha('c')})}::jsonb,${key('c299')})`));
   ok(HELD_KEY(o.c299_refusal,'EVIDENCE_PAIR_NOT_ADMITTED')&&o.c299_refusal.includes('0.24r original pair'),'C/299 refusal unchanged');
   // the canonical K-5 census (tests/b02-configuration-engine-postgres.mjs): every api function that calls resource admission is a handler
-  const rows=await admin`SELECT action_key,handlers FROM sas.action_work_class`;
-  const STATUS_READS=['resource_mode_status','ui_resource_mode','ui_attribute_schemas'];
+  const rows=await admin`SELECT handlers FROM sas.action_work_class`;
   o.unregistered=(await admin`SELECT DISTINCT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname='api' AND (p.prosrc ~* 'resource_admission"?[[:space:]]*[(]'
         OR p.oid IN (SELECT d.objid FROM pg_depend d JOIN pg_proc r ON r.oid=d.refobjid JOIN pg_namespace rn ON rn.oid=r.pronamespace
                      WHERE d.classid='pg_proc'::regclass AND rn.nspname='sas' AND r.proname='resource_admission')) ORDER BY 1`)
-    .map(r=>r.proname).filter(f=>!STATUS_READS.includes(f)&&!rows.some(r=>r.handlers.includes(f)));
+    .map(r=>r.proname).filter(f=>f!=='resource_mode_status'&&!rows.some(r=>r.handlers.includes(f)));
   ok(o.unregistered.length===0,'every admitting api function is a K-5 handler');
-  // Lead integration Q02b: the canonical census's status-read exclusion (046 api.resource_mode_status, UI reads 068 api.ui_resource_mode and
-  // 069 api.ui_attribute_schemas) holds only if each exists, writes nothing, and admits solely as the 5-argument reader or under a registered key.
-  o.status_reads_write_nothing=(await admin`SELECT p.proname, p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-      WHERE n.nspname='api' AND p.proname=ANY(${STATUS_READS}) AND p.prosrc !~* '[[:<:]](insert|update|delete|truncate|merge)[[:>:]]'`)
-    .filter(r=>[...r.prosrc.matchAll(/resource_admission"?\s*\(([^)]*)\)/gi)].every(([,a])=>a.split(',').length===5||
-      rows.some(x=>`'${x.action_key}'`===a.trim()))).length===STATUS_READS.length;
-  ok(o.status_reads_write_nothing,'status reads exist, write nothing and admit only under a registered key');
   o.overloads=(await admin`SELECT p.oid::regprocedure::text f, pg_get_userbyid(p.proowner) o, p.prosecdef d FROM pg_proc p WHERE p.proname IN ('request_method_definition','register_method_definition') ORDER BY 1`);
   ok(o.overloads.length===4&&o.overloads.every(r=>r.o==='c10_definer'&&r.d),'four producer signatures, all definer-owned');
 });

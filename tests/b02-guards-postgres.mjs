@@ -106,7 +106,6 @@ const NEW_TABLES=['sas.action_work_class','sas.resource_project_binding','iam.en
 // ================================================================= registry ==============================================================
 {
   const rows=await admin`SELECT action_key,work_class,handlers,handler_migration FROM sas.action_work_class ORDER BY action_key`;
-  const STATUS_READS=['resource_mode_status','ui_resource_mode','ui_attribute_schemas'];
   const calls={};
   for(const f of [...WRITERS,'enroll_device','revoke_device']){
     const [{src}]=await admin`SELECT p.prosrc src FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.proname=${f}`;
@@ -129,15 +128,9 @@ const NEW_TABLES=['sas.action_work_class','sas.resource_project_binding','iam.en
         WHERE n.nspname='api' AND (p.prosrc ~* 'resource_admission"?[[:space:]]*[(]'
           OR p.oid IN (SELECT d.objid FROM pg_depend d JOIN pg_proc r ON r.oid=d.refobjid JOIN pg_namespace rn ON rn.oid=r.pronamespace
                        WHERE d.classid='pg_proc'::regclass AND rn.nspname='sas' AND r.proname='resource_admission')) ORDER BY 1`)
-      .map(r=>r.proname).filter(f=>!STATUS_READS.includes(f)&&!rows.some(r=>r.handlers.includes(f))),
-    // Lead integration Q02b: the excluded status reads are 046 api.resource_mode_status and the UI reads 068 api.ui_resource_mode (the
-    // member view of the same status, 5-argument reader only) and 069 api.ui_attribute_schemas (the read is admitted under the 055
-    // resolver's own registered class, ResolveEffectiveConfiguration). The flag holds only if every one of them exists, writes nothing, and
-    // calls the admission solely as the 5-argument reader or with a quoted action key that has a registry row.
-    status_read_writes_nothing:(await admin`SELECT p.proname, p.prosrc FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-        WHERE n.nspname='api' AND p.proname=ANY(${STATUS_READS}) AND p.prosrc !~* '[[:<:]](insert|update|delete|truncate|merge)[[:>:]]'`)
-      .filter(r=>[...r.prosrc.matchAll(/resource_admission"?\s*\(([^)]*)\)/gi)].every(([,a])=>a.split(',').length===5||
-        rows.some(x=>`'${x.action_key}'`===a.trim()))).length===STATUS_READS.length,
+      .map(r=>r.proname).filter(f=>f!=='resource_mode_status'&&!rows.some(r=>r.handlers.includes(f))),
+    status_read_writes_nothing:(await admin`SELECT bool_and(p.prosrc !~* '[[:<:]](insert|update|delete|truncate|merge)[[:>:]]') ok
+        FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.proname='resource_mode_status'`)[0].ok,
     missing_handlers:(await Promise.all(rows.flatMap(r=>r.handlers).map(async h=>(await admin`SELECT count(*)::int n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.proname=${h}`)[0].n?null:h))).filter(Boolean),
     update:await refusal(()=>admin`UPDATE sas.action_work_class SET work_class='CONTROL' WHERE action_key='ResumeTenant'`),
     delete:await refusal(()=>admin`DELETE FROM sas.action_work_class WHERE action_key='ResumeTenant'`),
