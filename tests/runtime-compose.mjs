@@ -84,6 +84,10 @@ assert.deepEqual(Object.values(wsCat.body.ops).filter(x=>x.kind==='command'||x.o
 assert.deepEqual(Object.keys(wsCat.body.screens).filter(id=>id.startsWith('b04_')),[],'no B04 screen');
 const hidden=await post(app,'/api/v1/workspace/register_party','owner',{tenant_id:T,scope_id:R,idempotency_key:'rc-hidden',input:{party_name:'DEMO Supplier A',role_key:'SUPPLIER'}});
 assert.equal(hidden.status,403);assert.equal(hidden.body.reason,'NOT_RELEASED');
+// review round 1 F4: here no subject key is pinned (the Protected DEV condition): every workspace screen needs the status read, which needs a
+// bound subject, so exactly the approval-settings link is listed, and every listed read really answers.
+assert.deepEqual(Object.keys(wsCat.body.screens),['approval']);
+for(const [op,x] of Object.entries(wsCat.body.ops))if(x.kind==='read'){const r=await post(app,'/api/v1/workspace/'+op,'owner',{tenant_id:T,scope_id:R});assert.equal(r.status,200,op);}
 results.workspace_console={visibility:wsCat.body.visibility,ops:Object.keys(wsCat.body.ops).length,screens:Object.keys(wsCat.body.screens).length,hidden_command:hidden.body.reason};
 results.composed={workspaces:'server-resolved',mandatory_from_registry:true,saved_not_effective:true,unauthorized:403};
 

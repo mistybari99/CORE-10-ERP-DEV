@@ -90,20 +90,34 @@ test('UI-B05 no key pinned: the support read and a writer that rely on _require_
 // M1b Owner preview rule: the adapter's release probe. OP_FUNCTIONS names, for every op the adapter serves, the api.* functions that op calls;
 // released() lists an op only when every one of them exists in THIS database and is executable by the application role, and, for a command
 // or a gated read, only when this database passes the DEMO gate. It decides nothing else.
-import {readFileSync} from 'node:fs';
 import {OP_FUNCTIONS} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
-test('UI-B06 every SUPPORTED console op names the api functions it calls; no HELD op does; the names are exactly the adapter source calls', () => {
+test('UI-B06 every SUPPORTED console op names the api functions it calls; no HELD op does; the names are exactly what each op calls', async () => {
   for (const [op, spec] of Object.entries(CONSOLE_OPS)) {
     if (spec.outcome === 'SUPPORTED') assert.ok(Array.isArray(OP_FUNCTIONS[op]) && OP_FUNCTIONS[op].length > 0, op);
     else assert.equal(OP_FUNCTIONS[op], undefined, op);
   }
   for (const op of Object.keys(OP_FUNCTIONS)) assert.equal(CONSOLE_OPS[op]?.outcome, 'SUPPORTED', op);
-  const src = readFileSync(new URL('../src/workspace-console-postgres.ts', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-  const called = new Set([...src.matchAll(/api\.\$?\{?([a-z_][a-z0-9_]*)/g)].map(m => 'api.' + m[1]).filter(f => !['api.ui_require_demo_environment', 'api._require_bound_subject', 'api.fn'].includes(f)));
-  const named = new Set(Object.values(OP_FUNCTIONS).flat());
-  assert.deepEqual([...named].filter(f => !called.has(f)).sort(), [], 'every named function is called by the adapter');
-  assert.deepEqual([...called].filter(f => !named.has(f)).sort(), [], 'every function the adapter calls is named');
+  // review round 1 F3: run every op against a recording database and compare the api functions it actually reaches with its named list.
+  // An approval request names the writer that would use the approval (not called by the request itself): only those extras are allowed.
+  const extras = {request_budget_approval: ['api.publish_budget'], request_reserve_approval: ['api.reserve_headroom'], request_credit_approval: ['api.publish_credit_policy']};
+  for (const op of Object.keys(OP_FUNCTIONS)) {
+    const seen = [];
+    const row = {subject: 'subject-1', f: true, amount: '1', currency: 'XTS', effect_digest: 'd', request: {}, request_id: 'r', result: {}};
+    const note = (text, values) => { seen.push(text + ' ' + JSON.stringify(values ?? [])); return Promise.resolve([row]); };
+    const q = (strings, ...values) => note(strings.join('?'), values);
+    q.unsafe = (text, values) => note(text, values);
+    q.json = v => v;
+    q.savepoint = fn => fn(q);
+    const deps = createWorkspaceConsole({begin: fn => fn(q)}, async () => 'subject-1');
+    const run = CONSOLE_OPS[op].kind === 'read' ? deps.read(op, AUTH, T, S, {}) : deps.command(op, AUTH, T, S, {}, 'k');
+    await run.catch(() => {});
+    const called = new Set(seen.flatMap(x => [...x.matchAll(/api\.([a-z_][a-z0-9_]*)\(/g)].map(m => 'api.' + m[1]))
+      .filter(f => !['api.bind_subject', 'api.ui_require_demo_environment'].includes(f)));
+    const named = new Set(OP_FUNCTIONS[op]);
+    assert.deepEqual([...called].filter(f => !named.has(f)).sort(), [], op + ': every function it calls is named');
+    assert.deepEqual([...named].filter(f => !called.has(f)).sort(), (extras[op] ?? []).sort(), op + ': every named function is called');
+  }
 });
 function probeSql({functions, demo, bind = [{subject: 'subject-1'}], needsBinding = []}) {
   const calls = [];
@@ -135,11 +149,19 @@ test('UI-B07 released(): only ops whose every function is deployed; commands and
   assert.ok(!noGate.calls.some(x => x.includes('api.ui_require_demo_environment')));
   const unauth = createWorkspaceConsole(on.sql, async () => null, {visibility: 'RELEASED_ONLY'});
   await assert.rejects(unauth.released(AUTH), e => e instanceof TypeError && e.message === 'restricted_unauthenticated');
-  const other = probeSql({functions: all, demo: true});
-  other.sql.begin = fn => fn(Object.assign((s, ...v) => s.join('?').includes('api.ui_require_demo_environment') ? Promise.reject(pgError('42501', 'permission denied')) : 
-    Promise.resolve(all.map(f => ({f}))), {savepoint: fn2 => fn2((s) => Promise.reject(pgError('42501', 'permission denied')))}));
-  await assert.rejects(createWorkspaceConsole(other.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH), e => e.code === '42501',
+  // review round 1 F2: the subject binds normally; only the DEMO gate faults (not HELD): the probe fails, and the gate was really asked
+  const gateFault = probeSql({functions: all, demo: true});
+  const gateCalls = [];
+  const fq = (strings, ...v) => { const text = strings.join('?'); gateCalls.push(text);
+    if (text.includes('api.bind_subject')) return Promise.resolve([{subject: 'subject-1'}]);
+    if (text.includes('pg_catalog.pg_proc')) return Promise.resolve(all.map(f => ({f, bound: false})));
+    if (text.includes('api.ui_require_demo_environment')) return Promise.reject(pgError('42501', 'permission denied for function ui_require_demo_environment'));
+    return Promise.reject(new Error('unexpected statement: ' + text)); };
+  fq.savepoint = fn => fn(fq);
+  gateFault.sql.begin = fn => fn(fq);
+  await assert.rejects(createWorkspaceConsole(gateFault.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH), e => e.code === '42501',
     'a gate fault other than HELD is not read as "not DEMO" or as "DEMO": it fails');
+  assert.ok(gateCalls.some(x => x.includes('api.bind_subject')) && gateCalls.some(x => x.includes('api.ui_require_demo_environment')), 'bound, then the gate was asked');
   const local = createWorkspaceConsole(on.sql, async () => 'subject-1');
   assert.equal(local.visibility, undefined, 'local composition keeps every op');
 });
