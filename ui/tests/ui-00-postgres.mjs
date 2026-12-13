@@ -6,6 +6,9 @@
 //   U0-03 the marker is no permission: a member without the grant is not_authorized, an outsider too; nothing is written.
 //   U0-04 the client cannot claim the environment: an extra body field is invalid_request before the database; the gate function is
 //         executable by the application writer role only (no PUBLIC, no reader role).
+//   U0-05 M1b Owner preview rule: the composed runtime's RELEASED_ONLY console lists only what this database has deployed. Without the DEMO
+//         marker no command and no gated read is listed or callable (refused NOT_RELEASED before the writer), the B04 screens (their UI-07/13
+//         reads are not on canonical) and every HELD step are absent, the released reads answer; with the marker the commands are listed.
 // Usage: node ui/tests/ui-00-postgres.mjs <unix-socket-dir> <database>
 import {uiHarness} from './lib-ui.mjs';
 import {createWorkspaceConsoleRoute} from '../../src/workspace-console-route.ts';
@@ -38,6 +41,31 @@ try{
     const h=await call('owner','grant_authority_below_root',{tenant_id:A.T,scope_id:A.R,idempotency_key:'u0-held',input:{}});o.held=h.body;
     ok(h.body?.reason==='SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED','a HELD op keeps its own reason');
   });
+  const shown=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:'RELEASED_ONLY'}));
+  const showCall=async(who,op,body)=>shown({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer(who),body});
+  const B04=['b04_treasury','b04_ledger','b04_close','b04_open_items','b04_stock','b04_transfer','b04_quality','b04_purchase','b04_tenders','b04_bank','b04_costing','b04_group'];
+  const released=async()=>{const r=await showCall('owner','catalog',{tenant_id:A.T,scope_id:A.R});return {status:r.status,body:r.body};};
+  await test('U0-05',async(o,ok)=>{
+    const c=await released();o.status=c.status;o.visibility=c.body?.visibility;
+    ok(c.status===200&&c.body.visibility==='RELEASED_ONLY','released catalog');
+    const ops=Object.entries(c.body.ops??{});o.ops=ops.length;o.commands=ops.filter(([,x])=>x.kind==='command').map(([k])=>k);
+    ok(ops.length>0&&o.commands.length===0,'no marker: no command is listed');
+    ok(!c.body.ops.resolve_effective_configuration&&c.body.screens?.configuration?.lookup===false,'no marker: the gated configuration lookup is not listed');
+    ok(ops.every(([,x])=>x.outcome==='SUPPORTED'),'no HELD step is listed');
+    o.b04=B04.filter(id=>c.body.screens?.[id]);ok(o.b04.length===0,'the 12 PROVISIONAL B04 screens are absent');
+    ok(!c.body.ops.treasury&&!c.body.ops.b04_books,'B04 reads are not deployed here');
+    o.screens=Object.keys(c.body.screens??{}).sort();ok(['overview','staff','parties','items','reviews'].every(id=>o.screens.includes(id)),'released B02/B03 screens are listed');
+    ok(Object.values(c.body.screens).every(x=>x.ops.length===0&&x.authority.length===0),'no button and no fact for a step that is not shown');
+    const c0=await census();
+    const g=await showCall('owner','grant_authority',{tenant_id:A.T,scope_id:A.R,idempotency_key:'u0-shown',input:{subject_id:P.staff,action_key:'ReviewAction',
+      valid_from:iso(Date.now()+1000),valid_to:iso(Date.now()+86_400_000),effect:'ALLOW',delegable:false}});
+    o.command=g.body;ok(g.status===403&&g.body?.reason==='NOT_RELEASED','a command that is not listed is refused before the writer');
+    o.changed=delta(c0,await census());ok(empty(o.changed),'nothing written (no authority decision either)');
+    const t=await showCall('owner','treasury',{tenant_id:A.T,scope_id:A.R});o.treasury=t.body;ok(t.status===403&&t.body?.reason==='NOT_RELEASED','B04 read refused');
+    const rd=await showCall('owner','staff',{tenant_id:A.T,scope_id:A.R});o.read=rd.status;ok(rd.status===200,'a released read answers');
+    const un=await shown({method:'POST',path:'/api/v1/workspace/catalog',authorization:'Bearer not-a-token',body:{tenant_id:A.T,scope_id:A.R}});
+    o.unauthenticated=un.status;ok(un.status===401,'the release probe needs a verified subject');
+  });
   await demoMarker();
   await test('U0-02',async(o,ok)=>{
     const st=await call('owner','status',{tenant_id:A.T,scope_id:A.R});o.status=env(st);
@@ -45,6 +73,14 @@ try{
     const c0=await census();const r=await grant('owner','u0-marker');o.command={status:r.status,state:r.body?.status};
     ok(r.status===200&&r.body?.status==='COMMITTED','the same command commits');
     o.changed=delta(c0,await census());ok(o.changed['iam.authority_grant']===1,'one grant written');
+  });
+  await test('U0-06',async(o,ok)=>{
+    const c=await released();const cmds=Object.entries(c.body.ops??{}).filter(([,x])=>x.kind==='command').map(([k])=>k);o.commands=cmds.length;
+    ok(c.status===200&&cmds.includes('grant_authority')&&cmds.includes('register_party')&&!!c.body.ops.resolve_effective_configuration,'marker: released commands are listed');
+    ok(!cmds.some(k=>k.startsWith('b04_')||['request_budget_approval','publish_budget','reserve_headroom','release_commitment'].includes(k)),'B04 writers stay absent');
+    ok(Object.values(c.body.ops).every(x=>x.outcome==='SUPPORTED'),'still no HELD step');
+    o.staff=c.body.screens?.staff;ok(o.staff?.ops.includes('grant_authority')&&o.staff.authority.includes('GrantAuthority'),'the staff screen shows the released step and its fact');
+    o.b04=B04.filter(id=>c.body.screens?.[id]);ok(o.b04.length===0,'B04 screens still absent');
   });
   await test('U0-03',async(o,ok)=>{
     const c0=await census();
