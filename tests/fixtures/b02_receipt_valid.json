@@ -9646,5 +9646,15 @@
    },
    "committed_receipts_slots_bindings_consumption": "0/0/0/0"
   }
+ },
+ "runtime_bound_session": {
+  "ui_f1_runtime_bound_session": "pass",
+  "cases": {
+   "F1-01": "PASS",
+   "F1-02": "PASS",
+   "F1-03": "PASS",
+   "F1-04": "PASS",
+   "F1-05": "PASS"
+  }
  }
 }

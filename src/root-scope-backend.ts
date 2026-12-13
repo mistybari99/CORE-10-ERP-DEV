@@ -16,9 +16,10 @@ interface RootRow {
 // The three database reads the B01 session routes need. Default: direct SQL as the connected role. The restricted runtime injects api.* reads instead
 // (see restricted-runtime-postgres.ts) so the application role needs no table privilege at all.
 export interface RootQueries {
-  registered(subject: string): Promise<boolean>;
-  membership(subject: string, tenantId: string, scopeId: string): Promise<RootRow[]>;
-  denialBasis(subject: string, actor: string, request: ResolveScopeRequest): ReturnType<typeof readDirectScopeDenial>;
+  // authorization (UI-F1): the caller's own bearer, so a query that binds the subject (040) can bind it; direct queries ignore it.
+  registered(subject: string, authorization?: string): Promise<boolean>;
+  membership(subject: string, tenantId: string, scopeId: string, authorization?: string): Promise<RootRow[]>;
+  denialBasis(subject: string, actor: string, request: ResolveScopeRequest, authorization?: string): ReturnType<typeof readDirectScopeDenial>;
 }
 export type {RootRow};
 function directQueries(sql: postgres.ISql): RootQueries {
@@ -48,17 +49,19 @@ export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql, 
     async resolveDirectDenial(authorization:string,subject:string,actor:string,request:ResolveScopeRequest) {
       // Request parsing/body delivery may outlive its original provider session.
       if (!auth || await verifySubject(authorization)!==subject) return null;
-      return queries.denialBasis(subject,actor,request);
+      return queries.denialBasis(subject,actor,request,authorization);
     },
     async hasRegisteredSession(authorization: string): Promise<boolean> {
       if (!auth) return false;
       const subject = await verifySubject(authorization);
       if (!subject) return false;
-      return queries.registered(subject);
+      // UI-F1: a token the database refuses to bind (e.g. signed by a key it has not pinned) is simply not a session, not an outage.
+      try { return await queries.registered(subject, authorization); }
+      catch (e) { if (e instanceof TypeError && e.message === 'restricted_unauthenticated') return false; throw e; }
     },
-    async resolveRootMembership(subject: string, tenantId: string, scopeId: string): Promise<RootIdentity | null> {
+    async resolveRootMembership(subject: string, tenantId: string, scopeId: string, authorization?: string): Promise<RootIdentity | null> {
       try {
-        const rows = await queries.membership(subject, tenantId, scopeId);
+        const rows = await queries.membership(subject, tenantId, scopeId, authorization);
         if (rows.length !== 1) return null;
         const [row] = rows;
         return {
@@ -69,7 +72,9 @@ export function createRootScopeBackend(trust: SubjectTrust, sql: postgres.ISql, 
             business_id: null, site_id: null, location_id: null,
           },
         };
-      } catch {
+      } catch (e) {
+        // UI-F1 review round 1 F4: a token the database refuses to bind is no membership (REJECTED), as on /session; any other fault stays retryable.
+        if (e instanceof TypeError && e.message === 'restricted_unauthenticated') return null;
         throw new Error('membership_lookup_unavailable');
       }
     },
