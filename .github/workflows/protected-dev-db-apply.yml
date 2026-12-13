@@ -8,10 +8,13 @@
 # over TLS with SCRAM as ONE simple-query message (the method rehearsed against local PostgreSQL in deploy/release-check.py): one
 # transaction, so the batch commits whole or not at all. The unit itself refuses unless the ledger is exactly 001..N-1 with matching
 # checksums. Same queue as the Worker deploy. Self-test: deploy/release_tooling_test.py.
-# Disclosed: TLS is required but the server certificate is not verified against the Supabase CA (no CA file in the repository); SCRAM
-# keeps the password from being sent in clear. The pooler path itself (TLS, SCRAM, one ~700 KB message) is first exercised live. The batch
-# is never half-applied; apply-simple.mjs reports committed / not committed (server ERROR) / unknown (anything else, e.g. a connection
-# lost after commit: read the ledger before any re-dispatch, which the unit's own ledger check refuses anyway once applied).
+# Q03 (CORE10_LEAD_INTEGRATION_PLAN): batch 058-078 (milestone M1) is pinned and rehearsed like the first two (deploy/release-check.py:
+# refused on the 048 ledger and once applied, equal to the one-migration path). The server certificate is verified against the pinned
+# Supabase Root 2021 CA (deploy/supabase/supabase-root-2021-ca.crt, the CA the Worker's Hyperdrive origin already verifies this pooler
+# against) with the host name checked, with no fallback (deploy/supabase/remote-tls.mjs); SCRAM keeps the password from being sent in
+# clear. The batch is never half-applied; apply-simple.mjs reports not connected (the ledger read before the batch failed: the batch was
+# not sent) / committed / not committed (server ERROR) / unknown (anything else, e.g. a connection lost after commit: read the ledger
+# before any re-dispatch, which the unit's own ledger check refuses anyway once applied).
 name: Protected DEV database batch
 on:
   workflow_dispatch:
@@ -20,7 +23,7 @@ on:
         description: the release batch (one transaction)
         required: true
         type: choice
-        options: ['039-048', '049-057']
+        options: ['039-048', '049-057', '058-078']
       commit:
         description: full SHA of the canonical head, with exact-head b01.yml CI success
         required: true
@@ -71,6 +74,7 @@ jobs:
           case "$BATCH" in
             039-048) range=39-48; want=19b9b89499e29c07db794126a423bb914bbd159f0609439ffe24625c52246220; size=561989 ;;
             049-057) range=49-57; want=dcaa3427638766b6c8f35eccecd10c1ec15b8ea12ecd700135a82a3d489387c3; size=700840 ;;
+            058-078) range=58-78; want=18a88361254d6b0fb58bdfa8b3c1e9a14231837a8533b4f19b6675ff686e4523; size=420039 ;;
             *) exit 1 ;;
           esac
           npm ci --ignore-scripts --no-audit --no-fund

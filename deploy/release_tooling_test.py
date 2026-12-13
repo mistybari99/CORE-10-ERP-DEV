@@ -31,9 +31,12 @@ RENDER = root/'deploy/supabase/render_increment.py'
 WORKFLOW = root/'.github/workflows/protected-dev-worker-deploy.yml'
 DB_WORKFLOW = root/'.github/workflows/protected-dev-db-apply.yml'
 APPLY = root/'deploy/supabase/apply-simple.mjs'
+REMOTE = root/'deploy/supabase/remote-apply.mjs'
 # the two release batches (Owner 2026-12-09 22:08), rehearsed locally and in deploy/release-check.py: range -> (sha256, bytes)
 BATCHES = {'039-048': ('39-48', '19b9b89499e29c07db794126a423bb914bbd159f0609439ffe24625c52246220', 561989),
-           '049-057': ('49-57', 'dcaa3427638766b6c8f35eccecd10c1ec15b8ea12ecd700135a82a3d489387c3', 700840)}
+           '049-057': ('49-57', 'dcaa3427638766b6c8f35eccecd10c1ec15b8ea12ecd700135a82a3d489387c3', 700840),
+           # Q03 (CORE10_LEAD_INTEGRATION_PLAN): the milestone M1 batch, rendered from canonical 68f739b and rehearsed in deploy/release-check.py
+           '058-078': ('58-78', '18a88361254d6b0fb58bdfa8b3c1e9a14231837a8533b4f19b6675ff686e4523', 420039)}
 PROJECT = 'oveezwznpqmdehufupbf'
 POOLER_HOST = 'aws-0-ap-southeast-1.pooler.supabase.com'   # Supabase session pooler (IPv4; GitHub runners have no IPv6)
 MIGRATIONS = sorted((root/'migrations').glob('*.sql'))
@@ -81,12 +84,12 @@ class RenderIncrement(unittest.TestCase):
 
     def test_release_batches_2026_12_09(self):
         # Owner 2026-12-09 22:08: two atomic batches, each under the connector's ~1 MB limit
-        for first, last in ((39, 48), (49, 57)):
+        for first, last in ((39, 48), (49, 57), (58, 78)):
             self.assertLess(len(self.check_range(first, last).encode()), 1_000_000)
 
     def test_range_is_exact_reconstruction(self):
         # review 2026-12-09 S4: a range unit is the single-N header, then only the migrations with their ledger rows, then the single-M tail
-        for first, last in ((39, 48), (49, 57), (37, 57)):
+        for first, last in ((39, 48), (49, 57), (37, 57), (58, 78)):
             single_first, single_last = render(str(first)).decode(), render(str(last)).decode()
             targets = MIGRATIONS[first-1:last]
             expected = (f"-- CORE 10 Protected DEV increment: {targets[0].name} .. {targets[-1].name} onto the verified 001-{first-1:03d} ledger (render_increment.py).\n"
@@ -334,7 +337,7 @@ class DbApplyWorkflow(DeployWorkflow):
     def test_inputs(self):
         on = self.code.split('\npermissions:', 1)[0] + '\n'
         self.assertIn("      batch:\n        description: the release batch (one transaction)\n        required: true\n        type: choice\n"
-                      "        options: ['039-048', '049-057']\n", on)
+                      "        options: ['039-048', '049-057', '058-078']\n", on)
         self.assertIn('      commit:\n        description: full SHA of the canonical head, with exact-head b01.yml CI success\n        required: true\n'
                       '        type: string\n', on)
         self.assertEqual(re.findall(r'^      (\w+):', on, re.M), ['batch', 'commit'])
@@ -375,19 +378,66 @@ class DbApplyWorkflow(DeployWorkflow):
         self.assertRegex(self.code, r'permissions:\n  contents: read\n  actions: read\n')
 
     def test_apply_remote_mode(self):
-        # password only from the environment (never argv), TLS required, refused before any connection when the environment is incomplete
-        src = APPLY.read_text()
-        self.assertIn("password: process.env.PGPASSWORD, ssl: 'require', require_auth: 'scram-sha-256', prepare: false", src)   # review S1
-        for outcome in ('BATCH COMMITTED (one transaction)', 'NOT COMMITTED', 'OUTCOME UNKNOWN', "e instanceof postgres.PostgresError && e.severity === 'ERROR'"):   # review S2
-            self.assertIn(outcome, src)
-        self.assertIn("await sql.unsafe(readFileSync(file, 'utf8')).simple();", src)   # the batch is ONE simple-query message
+        # password only from the environment (never argv), refused before any connection when the environment is incomplete
+        src, remote = APPLY.read_text(), REMOTE.read_text()
+        # Q03: the command line gives the remote path (remote-apply.mjs) the pinned authority and no other; no main-module guard to fail open
+        self.assertIn("  try { ca = readFileSync(SUPABASE_CA, 'utf8'); unit = readFileSync(process.argv[3], 'utf8'); }\n", src)
+        self.assertIn("  process.exitCode = await applyRemote(process.env, ca, unit);\n", src)
+        self.assertEqual(src.count('SUPABASE_CA'), 2); self.assertEqual(src.count('applyRemote'), 2)   # each imported once, used once
+        self.assertNotIn('import.meta', src); self.assertEqual(src.count('.simple()'), 1)   # the local rehearsal apply only
+        # TLS verified against the given authority with the host name checked (deploy/supabase/remote-tls.mjs), SCRAM (review S1)
+        self.assertIn("password: env.PGPASSWORD, ssl: verifiedTls(ca, env.PGHOST), require_auth: 'scram-sha-256', prepare: false", remote)
+        for outcome in ('BATCH COMMITTED (one transaction)', 'NOT CONNECTED', 'NOT COMMITTED', 'OUTCOME UNKNOWN',
+                        "e instanceof postgres.PostgresError && e.severity === 'ERROR'"):   # review S2; Q03: NOT CONNECTED before the batch is sent
+            self.assertIn(outcome, remote)
+        self.assertEqual(remote.count('.simple()'), 3)   # ledger before, the batch as ONE simple-query message, ledger after
+        self.assertIn('    sent = true;\n    try { await sql.unsafe(unit).simple(); }\n', remote)   # review tls-1: once sent, never NOT CONNECTED
         r = subprocess.run(['node', str(APPLY), '--remote', 'unit.sql'], capture_output=True, text=True, cwd=root,
                            env={'PATH': __import__('os').environ['PATH'], 'PGHOST': POOLER_HOST})
         self.assertEqual(r.returncode, 1); self.assertIn('apply-simple: --remote needs PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD', r.stderr)
 
+    def test_tls_verified_no_bypass(self):
+        # Q03: no weaker TLS form anywhere on the batch path; the workflow no longer carries the 'not verified' disclosure
+        for f in sorted((root/'deploy/supabase').glob('*.mjs')):
+            if f.name.endswith('-test.mjs'): continue
+            src = f.read_text()
+            for word in ("'require'", 'rejectUnauthorized: false', 'NODE_TLS_REJECT_UNAUTHORIZED', 'sslmode', "'prefer'", "'allow'", 'checkServerIdentity: ()'):
+                self.assertNotIn(word, src, (f.name, word))
+        self.assertNotIn('not verified', self.text)
+        self.assertIn('verified against the pinned Supabase Root 2021 CA (deploy/supabase/supabase-root-2021-ca.crt',
+                      ' '.join(l[2:] for l in self.text.splitlines() if l.startswith('# ')))   # the header comment, as one text
+        ca = root/'deploy/supabase/supabase-root-2021-ca.crt'
+        self.assertEqual(sha256(ca.read_bytes()).hexdigest(), '700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7')
+
+    def test_tls_self_test(self):
+        # Q03: deploy/supabase/remote-tls-test.mjs (throwaway authorities, a local protocol endpoint, the command line in a hostile environment)
+        # review F1: the TAP reporter is named (Node 24 in CI defaults to the spec reporter even when piped)
+        r = subprocess.run(['node', '--test', '--test-reporter=tap', 'deploy/supabase/remote-tls-test.mjs'], capture_output=True, text=True, cwd=root)
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-2000:])
+        self.assertRegex(r.stdout, r'\n# pass 11\n# fail 0\n')
+
     # inherited Worker-only checks that do not apply to this workflow
     test_one_worker_one_account = test_deploy_keeps_dashboard_settings = test_token_only_where_needed = None
     test_rollback_without_force = test_rollback_point_hashes_and_version_printed = test_previews_stay_off = None
+
+class ReleaseRehearsal(unittest.TestCase):
+    """Q03: what deploy/release-check.py (run by b01.yml) rehearses, and the Worker request matrix (PDP-2)."""
+    def test_batches_and_drills(self):
+        src = (root/'deploy/release-check.py').read_text()
+        self.assertIn('batches = [(39, 48), (49, 57), (58, 78)]', src)
+        for drill in ("'batch2_on_038_refused'", "'unchanged_after_refusal'", "'batch1_on_048_refused'", "'batch3_on_048_refused'",
+                      "'batch3_on_078_refused'", "'tls_rehearsal'"):
+            self.assertIn(drill, src)
+
+    def test_worker_matrix_covers_workspace(self):
+        # PDP-2: the workspace screens' static files and their console route are in the Node-vs-Worker equivalence matrix
+        src = (root/'deploy/worker/local-acceptance.py').read_text()
+        for req in ("('GET','/workspace.js',None,None,True)", "('GET','/workspace-locales.json',None,None,True)",
+                    "('POST','/api/v1/workspace/catalog',None,TS,False)", "('POST','/api/v1/workspace/catalog',token,TS,False)",
+                    "('POST','/api/v1/workspace/status',token,TS,False)", "('GET','/api/v1/workspace/status',token,None,False)",
+                    "('POST','/api/v1/workspace/grant_authority_below_root',token,TS,False)", "('POST','/api/v1/workspace/no_such_op',token,TS,False)"):
+            self.assertIn(req, src)
+        self.assertIn("'/api/v1/workspace/revoke_authority',token,{**TS,'input':{'grant_id':T,'reason':'local acceptance'},'idempotency_key':", src)
 
 CI_WORKFLOW = root/'.github/workflows/b01.yml'
 CI_GATE = """      - name: Check trigger and runner identity
