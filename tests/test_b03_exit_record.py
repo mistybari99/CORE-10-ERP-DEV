@@ -119,16 +119,26 @@ def register_entries(rev):
     return reg.get('entries') if isinstance(reg, dict) and isinstance(reg.get('entries'), list) else []
 
 
+def has_register(rev):
+    return 'successor_amendments' in json.loads(rev_file(rev, 'governance/B03.json') or b'{}')
+
+
 def append_only_problems(rev):
     """The register is append-only across canonical history: the entries of every first-parent ancestor after the accepted exit that
     changed governance/B03.json are an unchanged prefix of rev's (Q04a review round 1 S1: an added suite and its entries are never
-    taken back). CI checks out the whole history (b01.yml fetch-depth 0)."""
-    now = register_entries(rev)
+    taken back), and once an ancestor holds the register it is never removed (Q04a review round 2 F1). CI checks out the whole history
+    (b01.yml fetch-depth 0)."""
+    now, here = register_entries(rev), has_register(rev)
+    head = git('rev-parse', rev).strip()
     bad = []
     for c in git('rev-list', '--first-parent', '%s..%s' % (EXIT_COMMIT, rev), '--', 'governance/B03.json').split():
+        if c == head:
+            continue
         before = register_entries(c)
-        if c != git('rev-parse', rev).strip() and now[:len(before)] != before:
+        if now[:len(before)] != before:
             bad.append('successor_amendments: the entries recorded at %s are not an unchanged prefix of the entries at the head' % c[:12])
+        if not here and has_register(c):
+            bad.append('successor_amendments: the register recorded at %s is removed at the head' % c[:12])
     return bad
 
 
@@ -154,11 +164,11 @@ def amendment_view(rev):
     doc = json.loads(rev_file(rev, 'governance/B03.json') or b'{}')
     reg = doc.get('successor_amendments')
     exit_keys = rev_b03_suites(EXIT_COMMIT)
+    bad = append_only_problems(rev)
     if reg is None:
         suites = rev_b03_suites(rev)
-        return ([] if suites is not None and list(suites) == list(exit_keys) else
-                ['tools/b02_gates.py B03_SUITES differs from the accepted exit and there is no successor_amendments register']), view
-    bad = append_only_problems(rev)
+        return bad + ([] if suites is not None and list(suites) == list(exit_keys) else
+                      ['tools/b02_gates.py B03_SUITES differs from the accepted exit and there is no successor_amendments register']), view
     if not isinstance(reg, dict) or sorted(reg) != REGISTER_KEYS:
         return ['successor_amendments: keys must be exactly %s' % REGISTER_KEYS], view
     if reg['ruling'] != FINAL_RULING or reg['exit_commit'] != EXIT_COMMIT:
@@ -346,19 +356,59 @@ def _census(tree):
     return [n for n in ast.walk(tree) if isinstance(n, ast.Assign) and [getattr(t, 'id', None) for t in n.targets] == ['owner_census']]
 
 
-B03_NAME = re.compile(r'b03_')
-ALIAS_DISPLAYS = (ast.Tuple, ast.List, ast.Set, ast.Dict, ast.Starred, ast.IfExp, ast.BoolOp, ast.NamedExpr)
+# A b03 name in any letter case (Postgres folds unquoted names), ending at a name boundary or at the end of a string piece (Q04a review
+# round 2 F3: 'b03' + '_exit'). The check is lexical over tests/postgres.py: the suites themselves are pinned by sha256, not parsed.
+B03_NAME = re.compile(r'b03(?![a-z0-9])', re.I)
+ALIAS_DISPLAYS = (ast.Tuple, ast.List, ast.Set, ast.Starred, ast.IfExp, ast.BoolOp, ast.NamedExpr, ast.Lambda,
+                  ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
+# Outside containers that hold only strings (tests/postgres.py: docker argv, the environment, run_suite's fixture_env): a copy of one,
+# by unpacking or by a copy call, is the copier's own object; immutable outside values never alias (Q04a review round 2 F5).
+STR_CONTAINERS = frozenset({'docker', 'os.environ', 'fixture_env'})
+IMMUTABLE_PATHS = frozenset({'sys.executable', 'os.devnull'})
+# Calls whose result is a new object holding no argument: scalars, decoded or encoded data, psql's output text.
+FRESH_CALLS = frozenset({'str', 'int', 'float', 'bool', 'len', 'repr', 'hash', 'isinstance', 'print', 'json.loads', 'json.dumps', 'psql'})
+COPY_CALLS = frozenset({'dict', 'list', 'tuple', 'set', 'frozenset', 'sorted'})
+BUILTINS = frozenset(dir(builtins))
+
+
+def dotted(e):
+    """'a.b.c' for a Name or an attribute chain of one, else None."""
+    parts = []
+    while isinstance(e, ast.Attribute):
+        parts.insert(0, e.attr)
+        e = e.value
+    return '.'.join([e.id, *parts]) if isinstance(e, ast.Name) else None
 
 
 def may_alias(e, outside):
-    """Whether the value of e can be an object reached from a name in `outside` itself (not a call's result): a name, an attribute or
-    subscript chain rooted at one, or a display / conditional / boolean / walrus holding one (Q04a review round 1 S3)."""
+    """Whether the value of e can be an object reached from a name in `outside`: a name, an attribute or subscript chain rooted at one, a
+    display / conditional / boolean / walrus / comprehension / lambda holding one (Q04a review round 1 S3), or a call's result unless the
+    call is known to return a new object (FRESH_CALLS, a copy of a string container, subprocess.run of a fresh argv): a builtin's result
+    may be any argument, a method's may be its object or any argument, any other function's anything (Q04a review round 2 F2)."""
+    if dotted(e) in IMMUTABLE_PATHS:
+        return False
     if isinstance(e, ast.Name):
         return e.id in outside
     if isinstance(e, (ast.Attribute, ast.Subscript)):
         return may_alias(e.value, outside)
+    if isinstance(e, ast.Starred):
+        return dotted(e.value) not in STR_CONTAINERS and may_alias(e.value, outside)
+    if isinstance(e, ast.Dict):
+        return any((k is not None or dotted(v) not in STR_CONTAINERS) and may_alias(v, outside) for k, v in zip(e.keys, e.values))
     if isinstance(e, ALIAS_DISPLAYS):
         return any(may_alias(c, outside) for c in ast.iter_child_nodes(e) if isinstance(c, ast.expr))
+    if isinstance(e, ast.Call):
+        f = dotted(e.func)
+        values = [*e.args, *(k.value for k in e.keywords)]
+        if f in FRESH_CALLS:
+            return False
+        if f == 'subprocess.run':
+            values = [*e.args[:1], *(k.value for k in e.keywords if k.arg == 'args')]
+        elif f in COPY_CALLS:
+            return any(dotted(v) not in STR_CONTAINERS and may_alias(v, outside) for v in values)
+        elif not (isinstance(e.func, ast.Name) and e.func.id in BUILTINS and e.func.id in outside):
+            values.append(e.func.value if isinstance(e.func, ast.Attribute) else e.func)
+        return any(may_alias(v, outside) for v in values)
     return False
 
 
@@ -381,6 +431,9 @@ def outside_names(nodes, protected):
                     pairs = [(n.target, n.iter)]
                 elif isinstance(n, ast.withitem) and n.optional_vars is not None:
                     pairs = [(n.optional_vars, n.context_expr)]
+                elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute):
+                    # a method given an outside object may keep it in its own object: local.append(docker) (Q04a review round 2 F2)
+                    pairs = [(n.func.value, ast.Tuple(elts=[*n.args, *(k.value for k in n.keywords)], ctx=ast.Load()))]
                 for target, value in pairs:
                     if may_alias(value, {m.id for m in ast.walk(value) if isinstance(m, ast.Name) and outside(m.id)}):
                         grow.update(t.id for t in ast.walk(target) if isinstance(t, ast.Name) and t.id in bound)
@@ -393,10 +446,10 @@ def b03_name_problems(nodes, allowed_keys):
     """String text naming a B03 database or receipt key (b03_...) other than those of allowed_keys, each ending at a name boundary; a
     b03_ in an f-string or a bare 'b03_' piece is refused (Q04a review round 1 S4: the slot and successors never touch an exit database)."""
     found = set()
-    ok = re.compile(r'b03_(?:%s)(?![a-z0-9])' % '|'.join(map(re.escape, allowed_keys))) if allowed_keys else None
+    ok = re.compile(r'b03_(?:%s)(?![a-z0-9])' % '|'.join(map(re.escape, allowed_keys)), re.I) if allowed_keys else None
     for x in nodes:
         for n in ast.walk(x):
-            if isinstance(n, ast.JoinedStr) and any(isinstance(v, ast.Constant) and 'b03_' in str(v.value) for v in n.values):
+            if isinstance(n, ast.JoinedStr) and any(isinstance(v, ast.Constant) and B03_NAME.search(str(v.value)) for v in n.values):
                 found.add('builds a b03_ name in an f-string')
             elif isinstance(n, ast.Constant) and isinstance(n.value, str):
                 for m in B03_NAME.finditer(n.value):
@@ -542,20 +595,28 @@ def manifest_input_problems(run_commit, head):
                 ':(glob)tests/b03-*-postgres.mjs/**').splitlines()
     bad += forward_input_problems(lines, view['paths'])
     if view['paths']:
-        bad += closure_problems(head)
+        bad += closure_problems(head, view['paths'])
     if 'M\ttests/postgres.py' in lines or view['added'] or view['successors']:
         bad += postgres_b03_problems(head, view)
     return bad
 
 
-def closure_problems(rev):
+# Ways a module loads code other than a static relative import (Q04a review round 2 F4): none occurs in a B03 suite at the accepted exit.
+DYNAMIC_LOAD = re.compile(r'\bimport\s*\(|\bimport\.meta\b|\brequire\b|\bcreateRequire\b|\beval\s*\(|\bnew\s+Function\b|\bFunction\s*\(|'
+                          r'node:vm|[\'"]vm[\'"]|child_process|\bWorker\s*\(|\bexecArgv\b')
+
+
+def closure_problems(rev, paths=()):
     """A changed or added B03 suite imports only frozen run inputs, another B03 suite or product sources under src/ (Q04a review round 1
-    S2: a new test-side module would be an input no entry pins)."""
+    S2: a new test-side module would be an input no entry pins), and only by static import: dynamic import, require, import.meta, eval,
+    Function, vm, child_process and workers are refused in the suites the register changes or adds (Q04a review round 2 F4)."""
+    bad = ['%s loads code other than by a static import (%s)' % (p, m.group(0)) for p in sorted(paths)
+           for m in [DYNAMIC_LOAD.search((rev_file(rev, p) or b'').decode('utf-8', 'replace'))] if m]
     try:
         closure = b03_import_closure(rev)
     except AssertionError as e:
-        return ['an import of a B03 suite is missing at the head (%s)' % e]
-    return ['a B03 suite imports %s, which is neither a frozen run input nor under src/' % f for f in closure
+        return bad + ['an import of a B03 suite is missing at the head (%s)' % e]
+    return bad + ['a B03 suite imports %s, which is neither a frozen run input nor under src/' % f for f in closure
             if not (f.startswith('src/') or f in RUN_INPUTS or SUITE_PATH.fullmatch(f))]
 
 
