@@ -221,8 +221,10 @@ test('PV-03 released visibility: an op is listed only when it and every read tha
   assert.equal(r.body.screens.configuration.lookup,true);
   assert.deepEqual(r.body.screens.openings.ops,[],'a HELD command is never listed, even when the adapter claims it');
   assert.equal(r.body.ops.stage_opening,undefined);assert.equal(r.body.ops.register_party_person,undefined);
-  // b04_treasury: its read is deployed but none of its commands, and their source reads are missing: the screen shows the read only
-  assert.deepEqual(r.body.screens.b04_treasury,{group:'B04',ops:[],lookup:false,authority:[]});
+  // b04_treasury (review round 1 F1): its read is deployed but none of its writers: a B04 screen stays hidden until a writer is released
+  assert.equal(r.body.screens.b04_treasury,undefined);
+  const withWriter=await post(released([...ops,'release_commitment']).route,'catalog',{tenant_id:T,scope_id:S});
+  assert.deepEqual(withWriter.body.screens.b04_treasury,{group:'B04',ops:['release_commitment'],lookup:false,authority:['ReleaseCommitment']});
   // without status nothing is shown (every screen reads it)
   const none=await post(released(ops.filter(o=>o!=='status')).route,'catalog',{tenant_id:T,scope_id:S});
   assert.deepEqual(Object.keys(none.body.screens).filter(id=>id!=='approval'),[]);
@@ -264,4 +266,11 @@ test('PV-06 every op a screen uses is a console op; every SUPPORTED op and every
     if(s.lookup)assert.equal(CONSOLE_OPS[s.lookup].kind,'read',id);
   }
   for(const [op,spec] of Object.entries(CONSOLE_OPS))if(spec.kind==='command')assert.ok(used.has(op),op);
+});
+test('PV-07 a probe fault that is not "not signed in" is an outage, never not_authorized (review round 1 F11)',async()=>{
+  for(const e of [Object.assign(new Error('permission denied for table pg_proc'),{code:'42501'}),Object.assign(new Error('x'),{code:'08006'})]){
+    const {route,calls}=released(B02_READS,{releasedThrows:e});
+    for(const op of ['catalog','status'])assert.deepEqual(await post(route,op,{tenant_id:T,scope_id:S}),{status:503,body:{code:'unavailable',effect_refs:[]}},op);
+    assert.equal(calls.filter(c=>c[0]!=='released').length,0);
+  }
 });
