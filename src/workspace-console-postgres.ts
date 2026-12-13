@@ -282,9 +282,15 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
     return sql.begin(async q=>{
-      const rows=await q<{f:string}[]>`SELECT DISTINCT p.proname AS f FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
-        WHERE n.nspname='api' AND pg_catalog.has_function_privilege(p.oid,'EXECUTE')`;
-      const have=new Set(rows.map(r=>'api.'+r.f));
+      // Bound as every call is (a refusal other than not_configured is unauthenticated). Where this database cannot bind the subject (no subject
+      // key pinned), a function that itself requires a bound subject (048 api._require_bound_subject, read from the deployed body) would only
+      // answer HELD, so its op is not shown.
+      const bound=await bindSubjectIfRequired(q,authorization,s);
+      const rows=await q<{f:string;bound:boolean}[]>`SELECT p.proname AS f,
+          bool_or(pg_catalog.strpos(p.prosrc,'api._require_bound_subject(')>0) AS bound
+        FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='api' AND pg_catalog.has_function_privilege(p.oid,'EXECUTE') GROUP BY p.proname`;
+      const have=new Set(rows.filter(r=>bound||!r.bound).map(r=>'api.'+r.f));
       let demo=false;
       if(have.has('api.ui_require_demo_environment')){
         try{await q.savepoint(async sp=>{await sp`SELECT api.ui_require_demo_environment()`;});demo=true;}

@@ -100,7 +100,7 @@ test('UI-B06 every SUPPORTED console op names the api functions it calls; no HEL
   }
   for (const op of Object.keys(OP_FUNCTIONS)) assert.equal(CONSOLE_OPS[op]?.outcome, 'SUPPORTED', op);
   const src = readFileSync(new URL('../src/workspace-console-postgres.ts', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
-  const called = new Set([...src.matchAll(/api\.\$?\{?([a-z_][a-z0-9_]*)/g)].map(m => 'api.' + m[1]).filter(f => f !== 'api.ui_require_demo_environment' && f !== 'api.fn'));
+  const called = new Set([...src.matchAll(/api\.\$?\{?([a-z_][a-z0-9_]*)/g)].map(m => 'api.' + m[1]).filter(f => !['api.ui_require_demo_environment', 'api._require_bound_subject', 'api.fn'].includes(f)));
   const named = new Set(Object.values(OP_FUNCTIONS).flat());
   assert.deepEqual([...named].filter(f => !called.has(f)).sort(), [], 'every named function is called by the adapter');
   assert.deepEqual([...called].filter(f => !named.has(f)).sort(), [], 'every function the adapter calls is named');
