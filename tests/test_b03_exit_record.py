@@ -359,6 +359,8 @@ def _census(tree):
 # A b03 name in any letter case (Postgres folds unquoted names), ending at a name boundary or at the end of a string piece (Q04a review
 # round 2 F3: 'b03' + '_exit'). The check is lexical over tests/postgres.py: the suites themselves are pinned by sha256, not parsed.
 B03_NAME = re.compile(r'b03(?![a-z0-9])', re.I)
+B03_HEAD = re.compile(r'(?<![a-z0-9])b0?$', re.I)
+B03_TAIL = re.compile(r'0?3(?![0-9])', re.I)
 ALIAS_DISPLAYS = (ast.Tuple, ast.List, ast.Set, ast.Starred, ast.IfExp, ast.BoolOp, ast.NamedExpr, ast.Lambda,
                   ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)
 # Outside containers that hold only strings (tests/postgres.py: docker argv, the environment, run_suite's fixture_env): a copy of one,
@@ -451,8 +453,8 @@ def b03_name_problems(nodes, allowed_keys):
     # Q04: the suite's own file, to run it again (e.g. on its restore database): the whole string is exactly tests/b03-<key>-postgres.mjs
     # (review round 1 S1)
     ok_file = re.compile(r'tests/b03-(?:%s)-postgres\.mjs' % keys) if allowed_keys else None
+    pieces = []
     for x in nodes:
-        pieces = []
         for n in ast.walk(x):
             if isinstance(n, ast.JoinedStr) and any(isinstance(v, ast.Constant) and B03_NAME.search(str(v.value)) for v in n.values):
                 found.add('builds a b03_ name in an f-string')
@@ -461,14 +463,19 @@ def b03_name_problems(nodes, allowed_keys):
                 for m in B03_NAME.finditer(n.value):
                     if not (ok and (ok.match(n.value, m.start()) or (m.start() == 6 and ok_file.fullmatch(n.value)))):
                         found.add('names %r' % n.value)
-        # Q04 review round 1 S2: a b03 name split over string constants ('b0' + '3_exit', ''.join([...])): the constants of a statement in
-        # source order, joined, may hold a b03 only inside one constant
-        joined, ends, at = '', set(), 0
-        for _, v in sorted(pieces):
-            joined += v; at += len(v); ends.add(at)
-        for m in B03_NAME.finditer(joined):
-            if any(m.start() < e < m.end() + 1 for e in ends):
-                found.add('splits a b03 name over strings')
+    # Q04 review round 1 S2 / round 2 S2-a: a b03 name split over string constants ('b0' + '3_exit', ''.join([...]), or pieces in two
+    # statements): all constants of the block in source order, joined, may hold a b03 only inside one constant
+    joined, ends, at = '', set(), 0
+    for _, v in sorted(pieces):
+        joined += v; at += len(v); ends.add(at)
+    for m in B03_NAME.finditer(joined):
+        if any(m.start() < e < m.end() + 1 for e in ends):
+            found.add('splits a b03 name over strings')
+    # round 2 S2-a: pieces apart in the source ('b0' in one statement, '3_exit' in another): no constant ends in the start of a b03 name or
+    # begins with the rest of one
+    for _, v in pieces:
+        if B03_HEAD.search(v) or B03_TAIL.match(v):
+            found.add('holds a piece of a b03 name: %r' % v)
     return found
 
 
@@ -710,31 +717,54 @@ def reference_count(text):
     return len(re.findall(r'\bREFERENCES\s+[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*', strip_comments(text), re.I))
 
 
+ADMISSION_DEF = re.compile(r'\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+"?pol"?\s*\.\s*"?typed_definition_admission"?\s*\(', re.I)
+ADMISSION_DDL = re.compile(r'\b(CREATE|ALTER|DROP)\b[^;]*?\bFUNCTION\b[^;(]*?typed_definition_admission', re.I)
+
+
+def parse_admission(sql, raw=True):
+    """The definitions of pol.typed_definition_admission in one migration's text: [{family: hold, 'ELSE': text}] (raw: each branch's SQL
+    expression as written, comments removed). Review round 2 S3: names are matched case-insensitively, quoted or spaced; a duplicate
+    family, a WHEN the parser does not read as a bare family literal, an ALTER or DROP of the function, or a CREATE it cannot read is
+    recorded under '#problems'."""
+    out = []
+    text = (lambda t: ' '.join(re.sub(r'--[^\n]*', '', t).split())) if raw else (lambda t: ''.join(re.findall(r"'((?:[^']|'')*)'", t)).replace("''", "'"))
+    for m in ADMISSION_DEF.finditer(sql):
+        end = sql.find('$$;', m.start())
+        body = sql[m.start():end if end >= 0 else len(sql)]
+        fam, bad = {}, []
+        for w in re.finditer(r"WHEN '([A-Za-z_]+)' THEN (.*?)(?=\n\s*(?:WHEN|ELSE) )", body, re.S):
+            if w.group(1) in fam:
+                bad.append('family %s has two branches' % w.group(1))
+            fam[w.group(1)] = text(w.group(2))
+        whens = len(re.findall(r'\bWHEN\b', blank(body), re.I))
+        if whens != len(re.findall(r"WHEN '([A-Za-z_]+)' THEN ", body)):
+            bad.append('%d WHEN branches, not all a bare family literal' % whens)
+        e = re.search(r'ELSE (.*?)END', body, re.S)
+        fam['ELSE'] = text(e.group(1)) if e else None
+        if bad:
+            fam['#problems'] = bad
+        out.append(fam)
+    ddl = ADMISSION_DDL.findall(blank(sql))
+    if len([d for d in ddl if d.upper() == 'CREATE']) != len(out) or any(d.upper() != 'CREATE' for d in ddl):
+        out.append({'#problems': ['typed_definition_admission is created, altered or dropped where the parser cannot read it']})
+    return out
+
+
 def admission_definitions(raw=False):
     """Every definition of pol.typed_definition_admission in migration order: [(migration, {family: hold text, 'ELSE': text})]; with raw,
     each branch's SQL expression as written (Q04 review round 1 S3: a lift is exactly the literal NULL)."""
-    out = []
-    for n in sorted(x for x in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if x.endswith('.sql')):
-        sql = head_file(n)
-        for m in re.finditer(r'CREATE (?:OR REPLACE )?FUNCTION pol\.typed_definition_admission\(', sql):
-            body = sql[m.start():sql.index('$$;', m.start())]
-            fam = {}
-            text = (lambda t: ' '.join(re.sub(r'--[^\n]*', '', t).split())) if raw else (lambda t: ''.join(re.findall(r"'((?:[^']|'')*)'", t)).replace("''", "'"))
-            for w in re.finditer(r"WHEN '([A-Za-z_]+)' THEN (.*?)(?=\n\s*(?:WHEN|ELSE) )", body, re.S):
-                fam[w.group(1)] = text(w.group(2))
-            e = re.search(r'ELSE (.*?)END', body, re.S)
-            fam['ELSE'] = text(e.group(1))
-            out.append((n, fam))
-    return out
-
+    return [(n, fam) for n in sorted(x for x in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if x.endswith('.sql'))
+            for fam in parse_admission(head_file(n), raw)]
 
 def admission_problems(defs, lifts):
     """Q04 review round 1 S3. defs: admission_definitions(raw=True). From one definition to the next every family's hold and, from 066 on,
     the ELSE branch stay byte-equal, except that exactly the families lifts lists for a migration become the literal NULL there and stay
     NULL; a family a replacement adds is never NULL; every listed lift happens."""
-    bad, lifted = [], set()
+    bad, lifted = ['%s: %s' % (m, p) for m, d in defs for p in d.get('#problems', ())], set()
     for (m0, a), (m1, b) in zip(defs, defs[1:]):
         for fam, text in a.items():
+            if fam == '#problems':
+                continue
             if fam == 'ELSE':
                 if m0[11:14] >= '066' and b.get('ELSE') != text:
                     bad.append('%s rewords the ELSE branch of %s' % (m1, m0))
