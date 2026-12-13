@@ -3,7 +3,7 @@
 // forwards a supported request to the injected adapter, and turns database refusals into plain, non-leaking codes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorkspaceConsoleRoute,CONSOLE_OPS,classifyRefusal} from '../src/workspace-console-route.ts';
+import {createWorkspaceConsoleRoute,CONSOLE_OPS,CONSOLE_SCREENS,classifyRefusal} from '../src/workspace-console-route.ts';
 
 const T='12345678-1234-4012-8123-123456789001',S='12345678-1234-4012-8123-123456789002',U='12345678-1234-4012-8123-123456789003';
 const AUTH='Bearer synthetic';
@@ -173,4 +173,95 @@ test('MC04-UI002-02 bounded CURRENT resolver accepts only the 055 keys, exact se
   assert.equal((await post(route,op,{...base,input},null)).status,401);
   assert.equal((await post(route,'_resolve_attribute_schema',{...base,input})).status,403);
   assert.equal(calls.length,5);
+});
+
+// ---- M1b Owner preview rule (2026-12-14 00:30 Asia/Dhaka, MC04-DEMO-M1B-20261213 + A1): the preview shows only screens and actions whose
+// backend is deployed; the SERVER decides from the database it is connected to (deps.released), never the browser. Hidden is not deleted:
+// the default (local) visibility keeps every op, every HELD reason and every screen.
+const released=(ops,over={})=>{const {deps,calls}=fakes(over);return {calls,route:createWorkspaceConsoleRoute({...deps,visibility:'RELEASED_ONLY',
+  released:async authorization=>{calls.push(['released',authorization]);if(over.releasedThrows)throw over.releasedThrows;return new Set(ops);}})};};
+const B02_READS=['status','my_authority','staff','support','lifecycle','resource','configuration','profile','reviews','my_requests','roles','devices',
+  'work_context','hierarchy'],B03_READS=['parties','items','units','barcodes','forms','duplicates','openings'];
+test('PV-01 local visibility (default) keeps every op, every HELD reason and every screen, B04 included',async()=>{
+  const {deps}=fakes(),r=await post(createWorkspaceConsoleRoute(deps),'catalog',{tenant_id:T,scope_id:S});
+  assert.equal(r.status,200);assert.equal(r.body.visibility,'ALL');
+  assert.deepEqual(Object.keys(r.body.ops).sort(),Object.keys(CONSOLE_OPS).sort());
+  assert.deepEqual(Object.keys(r.body.screens).sort(),Object.keys(CONSOLE_SCREENS).sort());
+  for(const [id,s] of Object.entries(CONSOLE_SCREENS)){
+    assert.deepEqual(r.body.screens[id],{group:s.group,ops:Object.keys(s.ops),lookup:!!s.lookup,authority:s.authority??[]},id);
+  }
+  for(const id of ['b04_treasury','b04_ledger','b04_close','b04_open_items','b04_stock','b04_transfer','b04_quality','b04_purchase','b04_tenders','b04_bank',
+    'b04_costing','b04_group'])assert.ok(r.body.screens[id],id);
+});
+test('PV-02 released visibility: only deployed ops; HELD ops, undeployed B04 screens and their buttons are not listed at all',async()=>{
+  const {route,calls}=released([...B02_READS,...B03_READS]);
+  const r=await post(route,'catalog',{tenant_id:T,scope_id:S});
+  assert.equal(r.status,200);assert.equal(r.body.visibility,'RELEASED_ONLY');
+  assert.deepEqual(calls,[['released',AUTH]]);
+  assert.deepEqual(Object.keys(r.body.ops).sort(),[...B02_READS,...B03_READS].sort());
+  for(const spec of Object.values(r.body.ops)){assert.equal(spec.outcome,'SUPPORTED');assert.equal(spec.kind,'read');}
+  const ids=Object.keys(r.body.screens);
+  assert.deepEqual(ids.filter(id=>id.startsWith('b04_')),[],'the 12 PROVISIONAL B04 screens are hidden');
+  assert.deepEqual(ids.sort(),['approval','business','configuration','devices','duplicates','forms','items','openings','overview','parties','profile','requests',
+    'resource','reviews','roles','staff','support','suspension','units','barcodes','workplace'].sort());
+  for(const [id,s] of Object.entries(r.body.screens)){
+    assert.deepEqual(s.ops,[],id+': no command is released, so no button');
+    assert.equal(s.lookup,false,id);assert.deepEqual(s.authority,[],id+': no fact for an action that is not shown');
+  }
+});
+test('PV-03 released visibility: an op is listed only when it and every read that feeds its fields are deployed; a screen needs its own read and status',async()=>{
+  const ops=[...B02_READS,...B03_READS,'register_party','register_item','publish_conversion','grant_authority','resolve_effective_configuration','treasury',
+    'stage_opening','register_party_person'];
+  const r=await post(released(ops.filter(o=>o!=='units')).route,'catalog',{tenant_id:T,scope_id:S});
+  assert.deepEqual(r.body.screens.parties,{group:'B03',ops:['register_party'],lookup:false,authority:['RegisterParty']});
+  assert.deepEqual(r.body.screens.items.ops,['register_item']);
+  assert.equal(r.body.screens.units,undefined,'its own read is not deployed');
+  assert.deepEqual(r.body.screens.staff.ops,['grant_authority']);
+  assert.deepEqual(r.body.screens.staff.authority,['GrantAuthority']);
+  assert.equal(r.body.screens.configuration.lookup,true);
+  assert.deepEqual(r.body.screens.openings.ops,[],'a HELD command is never listed, even when the adapter claims it');
+  assert.equal(r.body.ops.stage_opening,undefined);assert.equal(r.body.ops.register_party_person,undefined);
+  // b04_treasury: its read is deployed but none of its commands, and their source reads are missing: the screen shows the read only
+  assert.deepEqual(r.body.screens.b04_treasury,{group:'B04',ops:[],lookup:false,authority:[]});
+  // without status nothing is shown (every screen reads it)
+  const none=await post(released(ops.filter(o=>o!=='status')).route,'catalog',{tenant_id:T,scope_id:S});
+  assert.deepEqual(Object.keys(none.body.screens).filter(id=>id!=='approval'),[]);
+});
+test('PV-04 released visibility: a hidden op is refused before the adapter, with the same answer whether it is HELD, undeployed or unknown to the database',async()=>{
+  const {route,calls}=released([...B02_READS,...B03_READS,'register_party']);
+  const n=()=>calls.filter(c=>c[0]!=='released').length;
+  for(const [op,input] of [['treasury',{}],['b04_books',{}],['register_item',{item_name:'DEMO Flour',item_kind:'GOODS',base_uom_id:U}],
+    ['stage_opening',{}],['resolve_effective_configuration',{setting_key:'sales.price',selectors:[],as_of:'2026-12-12T14:00:00Z'}]]){
+    const body={tenant_id:T,scope_id:S,input,...(CONSOLE_OPS[op].kind==='command'?{idempotency_key:'pv-04'}:{})};
+    assert.deepEqual(await post(route,op,body),{status:403,body:{code:'held',reason:'NOT_RELEASED',effect_refs:[]}},op);
+  }
+  assert.equal(n(),0);
+  assert.equal((await post(route,'parties',{tenant_id:T,scope_id:S})).status,200);
+  assert.equal((await post(route,'register_party',{tenant_id:T,scope_id:S,input:{party_name:'DEMO Supplier A',role_key:'SUPPLIER'},idempotency_key:'pv-04'})).status,200);
+  assert.equal(n(),2);
+});
+test('PV-05 released visibility fails closed: no release probe, or a failing one, shows nothing and calls nothing',async()=>{
+  const {deps,calls}=fakes();
+  const noProbe=createWorkspaceConsoleRoute({...deps,visibility:'RELEASED_ONLY'});
+  assert.deepEqual(await post(noProbe,'catalog',{tenant_id:T,scope_id:S}),{status:503,body:{code:'unavailable',effect_refs:[]}});
+  assert.deepEqual(await post(noProbe,'status',{tenant_id:T,scope_id:S}),{status:503,body:{code:'unavailable',effect_refs:[]}});
+  const failing=released(B02_READS,{releasedThrows:new Error('connection refused')});
+  assert.deepEqual(await post(failing.route,'catalog',{tenant_id:T,scope_id:S}),{status:503,body:{code:'unavailable',effect_refs:[]}});
+  assert.deepEqual(await post(failing.route,'status',{tenant_id:T,scope_id:S}),{status:503,body:{code:'unavailable',effect_refs:[]}});
+  const unauth=released(B02_READS,{releasedThrows:new TypeError('restricted_unauthenticated')});
+  assert.equal((await post(unauth.route,'catalog',{tenant_id:T,scope_id:S})).status,401);
+  assert.equal(calls.length+failing.calls.filter(c=>c[0]!=='released').length+unauth.calls.filter(c=>c[0]!=='released').length,0);
+  // an unknown visibility value is not ALL: it fails closed too
+  const odd=createWorkspaceConsoleRoute({...deps,visibility:'SOMETHING'});
+  assert.equal((await post(odd,'catalog',{tenant_id:T,scope_id:S})).status,503);
+});
+test('PV-06 every op a screen uses is a console op; every SUPPORTED op and every HELD op belongs to a screen',()=>{
+  const used=new Set();
+  for(const [id,s] of Object.entries(CONSOLE_SCREENS)){
+    for(const [op,sources] of Object.entries(s.ops)){assert.ok(CONSOLE_OPS[op],id+' '+op);assert.equal(CONSOLE_OPS[op].kind,'command',id+' '+op);used.add(op);
+      for(const x of sources)assert.equal(CONSOLE_OPS[x]?.kind,'read',id+' '+op+' '+x);}
+    if(s.read)assert.equal(CONSOLE_OPS[s.read].kind,'read',id);
+    if(s.lookup)assert.equal(CONSOLE_OPS[s.lookup].kind,'read',id);
+  }
+  for(const [op,spec] of Object.entries(CONSOLE_OPS))if(spec.kind==='command')assert.ok(used.has(op),op);
 });
