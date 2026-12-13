@@ -10,6 +10,8 @@ SYNTHETIC data only.
         there (the server's answer: no, the workspace-wide authority does not carry down), then pass the authority on to staff - longer
         than one's own is refused in plain words and nothing is written; within one's own dates it is done.
   UW-07 phone layout: no sideways scrolling at 320, 360 and 390 px in all three languages, every card open.
+  UW-08 a card opened (or shut) just before the screen is drawn again keeps that state: the redraw runs before the browser's queued
+        'toggle' event reaches the card (Lead integration Q02b; the cause of a UW-06 failure in CI run 49056551405).
 Usage: python3 ui/tests/ui_b02h_browser.py <unix-socket-dir> <database>"""
 import json, os, subprocess, sys, pathlib
 from playwright.sync_api import sync_playwright, expect
@@ -154,8 +156,14 @@ try:
             assert o['open_after_redraw'] is True, 'the card the person opened was shut by the redraw'
             card = row(page, 'Synthetic Main Branch · MAIN').locator('details.ws-action[data-op=check_scope]')
             expect(card).to_have_attribute('open', '')
-            card.locator('summary').click()  # closing is kept as well
-            page.evaluate("window.dispatchEvent(new Event('online'))")
+            # closing is kept the same way: shut and redrawn in one turn, before 'toggle' arrives
+            o['shut_after_redraw'] = page.evaluate("""() => {
+                const pick = () => [...document.querySelectorAll('#workspace .ws-row:not(.ws-done)')]
+                  .filter(r => r.textContent.includes('Synthetic Main Branch · MAIN')).map(r => r.querySelector('details.ws-action[data-op=check_scope]')).find(Boolean);
+                pick().open = false;
+                window.dispatchEvent(new Event('online'));
+                return !pick().open; }""")
+            assert o['shut_after_redraw'] is True, 'the card the person shut was opened again by the redraw'
             expect(card).not_to_have_attribute('open', '')
             page.close()
         test('UW-08', uw08)
