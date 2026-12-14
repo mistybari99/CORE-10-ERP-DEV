@@ -1,0 +1,24 @@
+$ python3 -B b04/design/mc04/M001/test_intent.py
+test_amount (__main__.Intent.test_amount) ... ok
+test_closed_shape (__main__.Intent.test_closed_shape) ... ok
+test_exact_binding (__main__.Intent.test_exact_binding) ... ok
+test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) ... ok
+test_postgres_golden (__main__.Intent.test_postgres_golden) ... ok
+test_replay (__main__.Intent.test_replay) ... ok
+test_review_after_wait (__main__.Intent.test_review_after_wait) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 14.139s
+
+OK
+api._adopt_request(text,uuid,uuid,text,bigint,text,text,uuid[],jsonb,text)
+api._enforce_native_effect(text,uuid,uuid,text,text,text,text,uuid)
+api._open_request(text,uuid,uuid,text,jsonb,timestamp with time zone,integer,uuid,uuid,text)
+api._payload_hash(jsonb)
+pol.effect_approval_valid(uuid,uuid,text,uuid,text,text,text,uuid,uuid,integer,boolean,timestamp with time zone)
+api.request_effect_approval(text,uuid,uuid,text,text,text,text,timestamp with time zone,integer)
+effect_binding_unadmitted_journal_id
+journal_line_unadmitted
+journal_unadmitted
+038 api._payload_hash 35e19fa175f186f8972997ea31854a4685beed5e7aa3f5ddc2681c5167ef7553 1339 bytes
+exit 0

@@ -1,0 +1,19 @@
+$ python3 -B b04/design/mc04/M001/test_intent.py -f
+test_amount (__main__.Intent.test_amount) ... FAIL
+
+======================================================================
+FAIL: test_amount (__main__.Intent.test_amount)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 40, in test_amount
+    self.assertEqual(target(CREATE, CONTEXT)["amount"], "12.5")
+AssertionError: '12.50000000' != '12.5'
+- 12.50000000
++ 12.5
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+
+FAILED (failures=1)
+exit 1

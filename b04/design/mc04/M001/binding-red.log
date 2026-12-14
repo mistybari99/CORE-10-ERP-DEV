@@ -1,0 +1,68 @@
+$ python3 -B b04/design/mc04/M001/test_intent.py Intent.test_ordinary_reversal Intent.test_review_after_wait
+test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) ... FAIL
+test_review_after_wait (__main__.Intent.test_review_after_wait) ...
+  test_review_after_wait (__main__.Intent.test_review_after_wait) (change={'action': 'ReverseJournal'}) ... FAIL
+  test_review_after_wait (__main__.Intent.test_review_after_wait) (change={'policy': '00000000-0000-0000-0000-000000000015'}) ... FAIL
+  test_review_after_wait (__main__.Intent.test_review_after_wait) (change={'quorum': False}) ... FAIL
+  test_review_after_wait (__main__.Intent.test_review_after_wait) (change={'reviewer': None}) ... FAIL
+  test_review_after_wait (__main__.Intent.test_review_after_wait) (change={'requested_by': '00000000-0000-0000-0000-000000000013'}) ... FAIL
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.assertRaises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_review_after_wait (__main__.Intent.test_review_after_wait) (change={'action': 'ReverseJournal'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 81, in test_review_after_wait
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_review_after_wait (__main__.Intent.test_review_after_wait) (change={'policy': '00000000-0000-0000-0000-000000000015'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 81, in test_review_after_wait
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_review_after_wait (__main__.Intent.test_review_after_wait) (change={'quorum': False})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 81, in test_review_after_wait
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_review_after_wait (__main__.Intent.test_review_after_wait) (change={'reviewer': None})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 81, in test_review_after_wait
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_review_after_wait (__main__.Intent.test_review_after_wait) (change={'requested_by': '00000000-0000-0000-0000-000000000013'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 81, in test_review_after_wait
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.002s
+
+FAILED (failures=6)
+exit 1
