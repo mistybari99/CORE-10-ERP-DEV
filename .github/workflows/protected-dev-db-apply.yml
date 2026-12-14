@@ -69,11 +69,12 @@ jobs:
             # verify chain, its runners, test selection and the release tooling unchanged (only product paths change). Anything else needs its own dispatch run.
             # The PR comes from GitHub's commit association, which keeps merged PRs (a run's pull_requests[] lists only open ones, so it
             # is empty once canonical is fast-forwarded). The base is the one the run itself tested, as its verify job printed it (the
-            # payload base, which that job proved an ancestor of the head), never the PR's later base.sha. Every lookup must be complete
+            # payload base, which that job proved an ancestor of the head), and it must equal GitHub's own record of the PR's base
+            # (the PR's b01.yml writes that log, so the log alone is not trusted; a moved base.sha refuses). Every lookup must be complete
             # and name exactly one PR, run, job and base; otherwise none is reused.
-            read -r pr prref <<< "$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls?per_page=100" \
-              --jq 'if length >= 100 then "" else [.[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\(.number) \(.head.ref)"] | unique | if length == 1 then .[0] else "" end end')"
-            [[ "$pr" =~ ^[0-9]+$ && -n "$prref" ]] || exit 1
+            read -r pr prref prbase <<< "$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls?per_page=100" \
+              --jq 'if length >= 100 then "" else [.[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\(.number) \(.head.ref) \(.base.sha)"] | unique | if length == 1 then .[0] else "" end end')"
+            [[ "$pr" =~ ^[0-9]+$ && -n "$prref" && "$prbase" =~ ^[0-9a-f]{40}$ ]] || exit 1
             run="$(PRREF="$prref" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&event=pull_request&per_page=100" \
               --jq 'if .total_count >= 100 then "" else [.workflow_runs[] | select(.head_sha == env.COMMIT and .event == "pull_request" and .status == "completed" and .conclusion == "success" and .repository.id == 1482333914 and .head_repository.id == 1482333914 and .head_branch == env.PRREF) | .id] | unique | if length == 1 then .[0] else "" end end')"
             [[ "$run" =~ ^[0-9]+$ ]] || exit 1
@@ -82,7 +83,7 @@ jobs:
             [[ "$job" =~ ^[0-9]+$ ]] || exit 1
             base="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \
               | sed -nE 's/^[0-9TZ:.-]+ Merge commit and parents: [0-9a-f]{40}( [0-9a-f]{40}){1,2}; payload base ([0-9a-f]{40})\r?$/\2/p' | sort -u)"
-            [[ "$base" =~ ^[0-9a-f]{40}$ ]] || exit 1
+            [[ "$base" =~ ^[0-9a-f]{40}$ && "$base" == "$prbase" ]] || exit 1
             read -r status ahead behind files <<< "$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '"\(.status) \(.ahead_by) \(.behind_by) \(if (.files | type) == "array" then (.files | length) else -1 end)"')"
             test "$status" = ahead || exit 1
             [[ "$ahead" =~ ^[1-9][0-9]*$ ]] || exit 1
