@@ -1,5 +1,84 @@
 # CURRENT RELEASED TASK QUEUE — CORE10 Plan C (MC06)
 
+
+## BEGIN MC06 FULL ERP GROUPED BACKLOG — active Owner 09:10, 14 Dec 2026
+Full-program rolling task queue, not a new plan or admission. Current unfinished narrow tasks and verified custody take precedence. All hosted DEMO-only tasks and screens CANCELLED, including D1/D2/D3, login, seed, tenant/user/observer, attestation and readiness. Keep existing DEMO records/listings/workspaces untouched; keep all isolated synthetic fixtures, all profiles and personas. Actual product UI and test screenshot gallery remain. Any eligible free session may claim any free subcard it can actually perform, no fixed account; only newest Lead baton holder integrates. Future package preparation on actual own task branch and original admission/DAG; no early canonical/hosted work. No gate change beyond approved 08:00 pipeline and 09:10 same-PR exception: literal new paths introduced by that PR, strictly additive/stronger checks, all prior invariants/cases preserved; no removal/weakening, trigger/permission/secret changes or unrelated paths without separate explicit authorization. Q-REL-FF eligibility is separate; changed workflow/runner requires existing release dispatch. One frozen exact-head nonauthor review and full candidate CI, no push during CI; Lead coherent merge. No calendar activation.
+
+Card-group protocol (binding for every subcard): This group is a living exact source inventory and independently claimable subcards, not a blanket writer release or fixed day/account. Find latest CORE10_START_HERE_ALL_ACCOUNTS, CORE10_PLAN_C_RULINGS, repo default branch, current lane GOAL, open PRs, latest PROGRESS/DONE/STALE/BLOCKED, actual package receipt, selected R02 exact action/version/storage/consumer and current amendments. Source R02 action refs C<number> are stable Master references, not changing PR/task numbers. Reconcile each action's actual current branch and receipt; preserve already accepted native positives, only missing variants/residuals become work. Claim one eligible subcard (group + subcard label and actual session identity) before writing; if an existing active task covers that action/write-set (including current M cards), resume only with custody or take different work. One writer per lane/overlapping write set, no fixed account, only newest Lead baton holder writes canonical/CI/hosted. Other free accounts may do independent design/test/review in disjoint scope; no self-approval. READY_NOW: read selected source, short exact contract and runnable isolated fail-first tests for next unresolved actions, independent review, code on own task branch immediately where exact reviewed source and original pre-build authority permit; max half-day design. Future package preparation is detached/private isolated only where already authorized, no early native canonical admission or hosted action. Native implementation/integration requires actual original DAG and specific source/parent/approval/authority/gates. If actual dependency unmet, record exact blocker and switch to another eligible subcard; no retry third time same cause, no waiting for Owner. All applicable 32 test types/source/UX/25 DoD, positive/negative/replay/concurrency/rollback/restore, one frozen exact-head nonauthor review, batch fixes, full candidate CI under current rule (dispatch fallback when required), Lead coherent merge and existing protected release if applicable. New product screens: actual passing automated screenshot mobile/desktop, BN/ENG_BNG/EN, source head/tree/case/result; one private living CORE10_FEATURE_GALLERY. No hosted DEMO work/only-demo screen; keep existing records and every synthetic test fixture, all profiles/personas. No new permission/secret/lock/paid resource/production/real data/provider/DAG/gate change beyond Owner exact approved pipeline exception. Hand-back actual branch/commit/tests, remaining dependency, next action and cessation; nonauthor acceptance only. Review all open/blocked cards during active control work, refill when fewer than 2 truly ready subcards per active lane, no invented readiness.
+
+
+GROUP_BEGIN G13
+Card: CORE10_Q_TASK_G13 — B07 AGR/CMP agreements and rules
+Package: B07 | Logical lane: AGR/CMP agreements and rules | Discovery GOAL: b03/held-work
+Subcards (each separately claimable by live condition, never duplicate existing writer):
+SUBCARD AGREEMENTS
+Actions: 96 RegisterAgreement; 97 ApproveDistributionBasis; 98 RecordPartnerEvidence; 129 CalculateRoyalty; 304 PrepareMarketingContributionBasis; 130 RecordMarketingContribution; 131 ReconcileFranchiseSettlement; 178 RegisterGrowerContract; 180 ReconcileGrowerSettlement; 238 RecordDonation
+Dependency: Actual B04+B05+B06 exits and B07 admission, source agreement version, partner/grower/outlet/certified facts, original native accounting/settlement. Re-enter B02 franchise and B04 dependent writers.
+Acceptance: Exact royalty/marketing/settlement basis and same-entity scope, investor principal/profit distinct, donation vs revenue, no real terms/funds.
+
+
+SUBCARD RULES
+Actions: 93 PublishVerifiedRule; 94 EvaluateObligation; 95 RecordComplianceEvidence; 147 RecordCustomsStatus; 150 ClassifyTaxLine; 151 CalculateTax; 152 PrepareTaxWorkpaper; 185 RecordRegulatoryCertification
+Dependency: Actual B07 source and typed rule version/inputs, qualified trade/financial evidence, explicitly synthetic values and OA legal dependency.
+Acceptance: Missing facts incomplete, deterministic version/effective time, no automatic posting from draft, no actual statutory claim or live filing.
+GROUP_END G13
+
+GROUP_BEGIN G14
+Card: CORE10_Q_TASK_G14 — B07 RPT/SIM projection and scenario
+Package: B07 | Logical lane: RPT/SIM projection and scenario | Discovery GOAL: b03/held-work
+Subcards (each separately claimable by live condition, never duplicate existing writer):
+SUBCARD REPORT
+Actions: 74 RefreshProjection; 75 PublishReport; 76 ProposeReplenishment; 77 GenerateGuide; 183 PublishDonorReport; 190 ReadScopedProjection; 192 PublishMetricDefinition
+Dependency: Actual B07 admission and authoritative native ledgers/source snapshots/qualified versions; existing RPT/TR accepted components reused, M009/M010 current historical integrity first.
+Acceptance: Current scoped results, exact watermark/cursor, unknown/zero, reconcile ledgers, no leaked fields, historical version.
+
+
+SUBCARD SCENARIO
+Actions: 78 RunScenario; 79 PublishForecast; 80 ProposeDecision; 294 RecordScenarioReviewAndMonitor; 300 CreateImpactPreview
+Dependency: Actual selected formula/model manifest and source/definition/policy, qualified B07 forecasts and actual earlier TR version; no operational schedule.
+Acceptance: Deterministic scenario and exact ratio, no native effects, stale/partial advisory only, review and original history/restore.
+GROUP_END G14
+
+GROUP_BEGIN G15
+Card: CORE10_Q_TASK_G15 — B08 INT adapter/mock/connection
+Package: B08 | Logical lane: INT adapter/mock/connection | Discovery GOAL: b03/held-work
+Subcards (each separately claimable by live condition, never duplicate existing writer):
+SUBCARD CORE
+Actions: 193 RegisterAdapterVersion; 186 VerifyExchangeAdapter; 86 DispatchProviderIntent; 85 VerifyCallback; 195 ReconcileProviderAttempt; 194 ConfigureProviderConnection
+Dependency: B05+B06+B07 actual exits and B08 admission for native integration. Early private isolated mock core preparation against admitted source only; no live credentials or configuration/permissions.
+Acceptance: Versioned typed adapter, invalid signature/scope/timeout/duplicate/reordered callback, ambiguous response reconcile, no double post or live provider.
+
+
+SUBCARD SPECIAL
+Actions: 87 IngestDeviceReading; 88 RequestAIAnalysis; 127 DispatchCampaign; 153 SubmitFilingIntent; 175 AuthorizeDriveScope; 177 ReconcileAmbiguousUpload
+Dependency: Actual qualified adapter, B05 consent/channel/audience, B07 verified workpaper, B09 export scope as applicable; implement exact internal mock/manual/off behavior, no external calls or new permission.
+Acceptance: Calibrated device and replay; AI deterministic fallback OFF, explicit purpose/scope, signed mock filing/campaign, ambiguous upload no duplicate.
+GROUP_END G15
+
+GROUP_BEGIN G16
+Card: CORE10_Q_TASK_G16 — B09 REC/IMG recovery and neutral boundary
+Package: B09 | Logical lane: REC/IMG recovery and neutral boundary | Discovery GOAL: b03/held-work
+Subcards (each separately claimable by live condition, never duplicate existing writer):
+SUBCARD RECOVERY
+Actions: 89 RequestExport; 90 CreateBackupManifest; 91 ApproveRestore; 92 VerifyRestore; 176 ExportDocumentRevision
+Dependency: B08 actual exit and B09 admission for full native scope; early private disposable recovery preparation against actual admitted fixture tables only. No real export/keys/hosted restore.
+Acceptance: Manifest counts/hash/ledger/audit/ACL, isolated restore and stale marker denied, exact approval and original evidence, scoped document version.
+
+
+SUBCARD RETENTION
+Actions: 164 ProposeRetentionPolicy; 165 PlaceLegalHold; 166 PreviewPurge; 167 ApproveEligiblePurge; 289 ReleaseLegalHold
+Dependency: Actual B09 retention/legal hold/source policy and native artifact ownership, synthetic values only. No real purge/deletion, no statutory claim.
+Acceptance: Legal hold blocks eligible purge, preview no mutation, independent approval, version/expiry/receipt and restore.
+
+
+SUBCARD IMG-BOUNDARY
+Actions: 108 RegisterBaselineEvidence; 109 ProposeBridge; 110 RecordParityEvidence
+Dependency: Actual B09 admission and original separate IMG neutral boundary contract; only isolated synthetic substitute permitted; never authentic IMG/PaperOps access or data/branding/rules copy.
+Acceptance: Scope/consent deny, neutral interface contract and synthetic parity, no protected source disclosure, no live bridge activation.
+GROUP_END G16
+
+## END MC06 FULL ERP GROUPED BACKLOG
+
 ACTIVE Owner 08:17, 14 Dec 2026 — build-first, NO hosted DEMO track. No D1/D2/D3 proof, M1b P2/P3, attestation, seed, observer or DEMO readiness work. Existing DEMO records/listings/workspaces remain untouched. Retain every isolated synthetic fixture/test, full T1–T10/DAIRY/IMG and personas, all mandatory gates. All historical hosted-DEMO directions below superseded for scheduling. Find live default branch, latest lane STATUS, matching open PR by scope and current custody, not fixed numbers. Claim actual session identity; one writer per lane/owned write set, no silent takeover. Start runnable tests/code now within released scope on own disjoint task branch; short exact contract within half day, after independent exact review implement immediately under existing pre-build authority. Actual producer/evidence/approval/storage/admission and canonical/release gates unchanged; no fake effects or generic enablement. One consolidated exact-head nonauthor review; batch fixes and freeze candidate while CI runs. Lead alone integrates; coherent reviewed changes per PR, gate/workflow changes separate and only under existing specific approval. Shared K-3/runner/fixture changes handoff only. No new permission, lock, secrets, real data, money, production, paid resource or direct hosted write. After two identical failures record exact blocker and take next dependency-ready task. No Owner technical step. Resume existing TR-002A correction only original verified writer or safe handback and allowed scope, same open delivery. Actual mandatory NOT_RUN stays NOT_RUN; no reframing or routing restricted work. No T207 native mutation/new shared writer before actual qualification/admission. Runnable isolated source/test preparation now.
 
 CORE10_Q_TASK_M009
