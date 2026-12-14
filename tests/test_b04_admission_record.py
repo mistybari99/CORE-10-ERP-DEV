@@ -660,3 +660,41 @@ class B04AdmissionRecord(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class B04SlicesReceiptGate(unittest.TestCase):
+    """Q06: strict gate of the receipt section b04_slices_postgres in tools/b02_gates.py, in the mutation style of tests/test_b02_gates.py
+    on the shared fixture tests/fixtures/b02_receipt_valid.json (the B03SlicesReceiptGate pattern). Kept here because this file is on the CI
+    allow-list and run by CI."""
+    @classmethod
+    def setUpClass(cls):
+        import b02_gates
+        cls.gates = b02_gates
+        cls.valid = json.loads((ROOT / 'tests/fixtures/b02_receipt_valid.json').read_text())
+
+    def rejects(self, fn):
+        import copy
+        r = copy.deepcopy(self.valid); fn(r)
+        with self.assertRaises(ValueError):
+            self.gates.validate(r)
+
+    def s(self, r):
+        return r['b04_slices_postgres']
+
+    def test_b04_valid_fixture_passes(self): self.assertTrue(self.gates.validate(self.valid))
+    def test_b04_gate_registered(self): self.assertIn('b04_slices_postgres', self.gates.SPEC)
+    def test_b04_suites_are_s1_to_s3(self): self.assertEqual(self.gates.B04_SUITES, ('s1', 's2', 's3'))
+    def test_b04_gate_absent(self): self.rejects(lambda r: r.pop('b04_slices_postgres'))
+    def test_b04_failed_case(self): self.rejects(lambda r: self.s(r)['b04_s2_cases'].__setitem__('P-02', 'FAIL'))
+    def test_b04_missing_key(self): self.rejects(lambda r: self.s(r).pop('b04_s3_cases'))
+    def test_b04_extra_key(self): self.rejects(lambda r: self.s(r).__setitem__('b04_s4_postgres', 'pass'))
+    def test_b04_suite_not_pass(self): self.rejects(lambda r: self.s(r).__setitem__('b04_s1_postgres', 'fail'))
+    def test_b04_dropped_case(self): self.rejects(lambda r: self.s(r)['b04_s1_cases'].pop('F-14'))
+    def test_b04_unlisted_case(self): self.rejects(lambda r: self.s(r)['b04_s1_cases'].__setitem__('F-99', 'PASS'))
+    def test_b04_pass_downgraded(self):
+        def f(r):
+            self.s(r)['b04_s3_cases']['O-01'] = 'NOT_RUN'; self.s(r)['b04_s3_not_run']['O-01'] = ['later']
+        self.rejects(f)
+    def test_b04_not_run_without_reentry(self): self.rejects(lambda r: self.s(r)['b04_s1_not_run'].__setitem__('F-09', []))
+    def test_b04_not_run_keys_differ(self): self.rejects(lambda r: self.s(r)['b04_s2_not_run'].__setitem__('P-01', ['x']))
+    def test_b04_section_not_object(self): self.rejects(lambda r: r.__setitem__('b04_slices_postgres', ['pass']))

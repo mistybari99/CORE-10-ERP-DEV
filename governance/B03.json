@@ -19942,7 +19942,7 @@
         "sha256_after": "e2011353cadf845ce4d69c030f5ba8f570c1026b2c2e4e3e936721936160fff9",
         "required_by": "migrations/084_b04_fin_ledger_core.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 6 S1 (B04 S1-W1: DefineFiscalPeriod, PublishChartOfAccounts and the CHART_OF_ACCOUNTS definition chain, DEMO only)",
-        "reason": "FIN S1 handoff b03-hw1-test.patch (b04/DECISIONS.md D-36): 084 admits account_definition_ref (the CHART_OF_ACCOUNTS family) for DEMO, so the HW1 unlisted-family probe and the held-family case use rate_rule_id, a family that stays unadmitted; no assertion changed"
+        "reason": "FIN S1 handoff b03-hw1-test.patch (b04/DECISIONS.md D-36): 084 admits account_definition_ref (the CHART_OF_ACCOUNTS family) for DEMO, so the HW1 unlisted-family probe and its unadmitted-family case use rate_rule_id, a family that stays unadmitted; no assertion changed"
       },
       {
         "id": "SA-020",
@@ -19953,6 +19953,16 @@
         "required_by": "migrations/084_b04_fin_ledger_core.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 6 S1 (B04 S1-W1: DefineFiscalPeriod, PublishChartOfAccounts and the CHART_OF_ACCOUNTS definition chain, DEMO only)",
         "reason": "FIN S1 handoff b03-s1-test.patch (b04/DECISIONS.md D-36): S1-07 'other family' case uses rate_rule_id instead of account_definition_ref, which 084 admits for DEMO; no assertion changed"
+      },
+      {
+        "id": "SA-021",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "c10a49842bc1fabca95fb783c4aacea4cfdc830f72f354e44bfcd96205045ccf",
+        "sha256_after": "645613d2371e3b46dca1e08f1fc1af7c5607a2a14896927221d1741a5b80e8a8",
+        "required_by": "migrations/087_b04_fin_open_items.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 6 S1-S3 (B04 FIN ledger core, period close and open items as synthetic storage; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12)",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; 084 adds 24 FKs, 086 adds 9 and 087 adds 8 (FIN handoff b02-gates-fk-pin patches), so the pin moves 0/686 -> 0/727 with every FK still validated; no other assertion changed"
       }
     ]
   }
