@@ -1,0 +1,616 @@
+{
+ "slice": "S10",
+ "migration": "076",
+ "tables": {
+  "fin.actual_cost_pool": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "entity_id",
+    "period_id",
+    "pool_key",
+    "source_basis_hash",
+    "currency",
+    "total_amount",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "actual_cost_pool_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "actual_cost_pool_period_id_fkey",
+     "columns": [
+      "tenant_id",
+      "period_id"
+     ],
+     "target": "fin.fiscal_period",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "period_id",
+     "pool_key",
+     "source_basis_hash"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "entity_id",
+    "period_id",
+    "pool_key",
+    "source_basis_hash",
+    "currency",
+    "total_amount",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "period_id": "gen_random_uuid()",
+    "pool_key": "'synthetic'",
+    "source_basis_hash": "'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+    "currency": "'XTS'",
+    "total_amount": "1",
+    "state": "'synthetic'"
+   }
+  },
+  "fin.cost_layer": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "movement_id",
+    "qty",
+    "base_value",
+    "method_version_ref"
+   ],
+   "fks": [
+    {
+     "name": "cost_layer_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cost_layer_movement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "movement_id"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cost_layer_method_version_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "method_version_ref"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "movement_id",
+     "method_version_ref"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "movement_id",
+    "qty",
+    "base_value",
+    "method_version_ref"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "entity_id": "gen_random_uuid()",
+    "movement_id": "gen_random_uuid()",
+    "qty": "1",
+    "base_value": "1",
+    "method_version_ref": "gen_random_uuid()"
+   }
+  },
+  "fin.cost_allocation_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "parent_id",
+    "line_no",
+    "target_ref",
+    "amount",
+    "weight",
+    "rounding_residual",
+    "target_ref_kind"
+   ],
+   "fks": [
+    {
+     "name": "cost_allocation_line_parent_id_fkey",
+     "columns": [
+      "tenant_id",
+      "parent_id"
+     ],
+     "target": "fin.cost_layer",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "parent_id",
+     "line_no"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "parent_id",
+    "line_no",
+    "target_ref",
+    "amount",
+    "target_ref_kind"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "parent_id": "gen_random_uuid()",
+    "line_no": "0",
+    "target_ref": "gen_random_uuid()",
+    "amount": "1",
+    "weight": "1",
+    "rounding_residual": "1",
+    "target_ref_kind": "'inv.stock_lot'"
+   }
+  },
+  "fin.cost_allocation_source_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "cost_pool_id",
+    "source_effect_ref",
+    "amount",
+    "currency",
+    "basis_version_ref",
+    "occurrence_id"
+   ],
+   "fks": [
+    {
+     "name": "cost_allocation_source_line_cost_pool_id_fkey",
+     "columns": [
+      "tenant_id",
+      "cost_pool_id"
+     ],
+     "target": "fin.actual_cost_pool",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cost_allocation_source_line_source_effect_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "source_effect_ref"
+     ],
+     "target": "ops.committed_effect_slot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cost_allocation_source_line_basis_version_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "basis_version_ref"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cost_allocation_source_line_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "cost_pool_id",
+     "source_effect_ref"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "cost_pool_id",
+    "source_effect_ref",
+    "amount",
+    "currency",
+    "basis_version_ref",
+    "occurrence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "cost_pool_id": "gen_random_uuid()",
+    "source_effect_ref": "gen_random_uuid()",
+    "amount": "1",
+    "currency": "'XTS'",
+    "basis_version_ref": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()"
+   }
+  },
+  "fin.landed_cost_basis": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "shipment_id",
+    "cost_source_ids",
+    "allocation_lines",
+    "period_id"
+   ],
+   "fks": [
+    {
+     "name": "landed_cost_basis_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "landed_cost_basis_period_id_fkey",
+     "columns": [
+      "tenant_id",
+      "period_id"
+     ],
+     "target": "fin.fiscal_period",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "landed_cost_basis_shipment_id_fkey",
+     "columns": [
+      "tenant_id",
+      "shipment_id"
+     ],
+     "target": "pur.trade_shipment",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "shipment_id",
+    "cost_source_ids",
+    "allocation_lines",
+    "period_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "shipment_id": "gen_random_uuid()",
+    "cost_source_ids": "'{}'::jsonb",
+    "allocation_lines": "'{}'::jsonb",
+    "period_id": "gen_random_uuid()"
+   }
+  },
+  "fin.period_allocation_schedule": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "entity_id",
+    "source_basis_id",
+    "schedule_version",
+    "currency",
+    "approved_amount",
+    "method_version_id",
+    "basis_digest",
+    "review_id"
+   ],
+   "fks": [
+    {
+     "name": "period_allocation_schedule_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "period_allocation_schedule_method_version_id_fkey",
+     "columns": [
+      "tenant_id",
+      "method_version_id"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "period_allocation_schedule_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [
+    "source_basis_id"
+   ],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "source_basis_id",
+     "schedule_version"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "entity_id",
+    "source_basis_id",
+    "schedule_version",
+    "currency",
+    "approved_amount",
+    "method_version_id",
+    "basis_digest",
+    "review_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "source_basis_id": "gen_random_uuid()",
+    "schedule_version": "0",
+    "currency": "'XTS'",
+    "approved_amount": "1",
+    "method_version_id": "gen_random_uuid()",
+    "basis_digest": "repeat('a', 64)",
+    "review_id": "gen_random_uuid()"
+   }
+  },
+  "fin.period_allocation_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "schedule_id",
+    "period_id",
+    "due_slot",
+    "amount",
+    "journal_id",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "period_allocation_line_schedule_id_fkey",
+     "columns": [
+      "tenant_id",
+      "schedule_id"
+     ],
+     "target": "fin.period_allocation_schedule",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "period_allocation_line_period_id_fkey",
+     "columns": [
+      "tenant_id",
+      "period_id"
+     ],
+     "target": "fin.fiscal_period",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "period_allocation_line_journal_id_fkey",
+     "columns": [
+      "tenant_id",
+      "journal_id"
+     ],
+     "target": "fin.journal",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "schedule_id",
+     "due_slot"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "schedule_id",
+    "period_id",
+    "due_slot",
+    "amount",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "schedule_id": "gen_random_uuid()",
+    "period_id": "gen_random_uuid()",
+    "due_slot": "'synthetic'",
+    "amount": "1",
+    "journal_id": "gen_random_uuid()",
+    "state": "'DUE'"
+   }
+  }
+ },
+ "commands": {
+  "AllocateCost": {
+   "fn": "allocate_cost",
+   "kind": "MONETARY",
+   "message": "55000:HELD: POSTING_NOT_ADMITTED: AllocateCost produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "AllocateLandedCost": {
+   "fn": "allocate_landed_cost",
+   "kind": "MONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: AllocateLandedCost requires agr.agreement_version owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ExecutePeriodAllocationSlot": {
+   "fn": "execute_period_allocation_slot",
+   "kind": "MONETARY",
+   "message": "55000:HELD: POSTING_NOT_ADMITTED: ExecutePeriodAllocationSlot produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "PublishPeriodAllocationSchedule": {
+   "fn": "publish_period_allocation_schedule",
+   "kind": "MONETARY",
+   "message": "55000:HELD: POSTING_NOT_ADMITTED: PublishPeriodAllocationSchedule produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  }
+ },
+ "no_route": {},
+ "built": {},
+ "schemas_created": [],
+ "fk_count": 26
+}

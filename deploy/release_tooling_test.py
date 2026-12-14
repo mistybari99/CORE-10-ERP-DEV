@@ -111,7 +111,9 @@ class RenderIncrement(unittest.TestCase):
         self.assertEqual(render('45-45'), render('45'))
 
     def test_bad_ranges_refused(self):
-        for arg in ('36', '48-39', '39-99', 'x', '39-', '0-3'):
+        # past-the-end is derived from the tree (it was the literal '39-99' until Q07 added 088..100 and made 39-99 a real range)
+        past = len(list((root/'migrations').glob('[0-9][0-9][0-9]_*.sql'))) + 1
+        for arg in ('36', '48-39', f'39-{past}', f'{past}', 'x', '39-', '0-3'):
             with tempfile.TemporaryDirectory() as d:
                 r = subprocess.run([sys.executable, str(RENDER), arg, str(Path(d)/'u.sql')], capture_output=True, text=True)
                 self.assertNotEqual(r.returncode, 0, arg); self.assertFalse((Path(d)/'u.sql').exists(), arg)

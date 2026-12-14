@@ -1,0 +1,3087 @@
+{
+ "slice": "S7",
+ "migration": "073",
+ "tables": {
+  "pur.purchase_order": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "supplier_id",
+    "entity_id",
+    "order_code",
+    "currency",
+    "approved_limit",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "purchase_order_supplier_id_fkey",
+     "columns": [
+      "tenant_id",
+      "supplier_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "purchase_order_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "order_code"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "supplier_id",
+    "entity_id",
+    "order_code",
+    "currency",
+    "approved_limit",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "supplier_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "order_code": "'synthetic'",
+    "currency": "'XTS'",
+    "approved_limit": "1",
+    "state": "'synthetic'"
+   }
+  },
+  "pur.receipt_evidence": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "po_id",
+    "occurrence_id",
+    "actual_at",
+    "evidence_ref",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "receipt_evidence_po_id_fkey",
+     "columns": [
+      "tenant_id",
+      "po_id"
+     ],
+     "target": "pur.purchase_order",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "receipt_evidence_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "receipt_evidence_evidence_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_ref"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "po_id",
+    "occurrence_id",
+    "actual_at",
+    "evidence_ref",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "po_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "actual_at": "now()",
+    "evidence_ref": "gen_random_uuid()",
+    "state": "'synthetic'"
+   }
+  },
+  "pur.purchase_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "po_id",
+    "line_no",
+    "item_id",
+    "description",
+    "qty",
+    "uom_id",
+    "unit_price"
+   ],
+   "fks": [
+    {
+     "name": "purchase_line_po_id_fkey",
+     "columns": [
+      "tenant_id",
+      "po_id"
+     ],
+     "target": "pur.purchase_order",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "purchase_line_item_id_fkey",
+     "columns": [
+      "tenant_id",
+      "item_id"
+     ],
+     "target": "mdm.item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "purchase_line_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "po_id",
+     "line_no"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "po_id",
+    "line_no",
+    "description",
+    "qty",
+    "uom_id",
+    "unit_price"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "po_id": "gen_random_uuid()",
+    "line_no": "0",
+    "item_id": "gen_random_uuid()",
+    "description": "'synthetic'",
+    "qty": "1",
+    "uom_id": "gen_random_uuid()",
+    "unit_price": "1"
+   }
+  },
+  "pur.receipt_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "parent_id",
+    "line_no",
+    "po_line_id",
+    "qty_received",
+    "uom_id",
+    "lot_code",
+    "inspection_ref",
+    "location_id",
+    "condition"
+   ],
+   "fks": [
+    {
+     "name": "receipt_line_parent_id_fkey",
+     "columns": [
+      "tenant_id",
+      "parent_id"
+     ],
+     "target": "pur.receipt_evidence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "receipt_line_po_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "po_line_id"
+     ],
+     "target": "pur.purchase_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "receipt_line_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "receipt_line_location_id_fkey",
+     "columns": [
+      "tenant_id",
+      "location_id"
+     ],
+     "target": "org.location",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "receipt_line_inspection_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "inspection_ref"
+     ],
+     "target": "inv.quality_inspection",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "parent_id",
+     "line_no"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "parent_id",
+    "line_no",
+    "po_line_id",
+    "qty_received",
+    "uom_id",
+    "location_id",
+    "condition"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "parent_id": "gen_random_uuid()",
+    "line_no": "0",
+    "po_line_id": "gen_random_uuid()",
+    "qty_received": "1",
+    "uom_id": "gen_random_uuid()",
+    "lot_code": "'synthetic'",
+    "inspection_ref": "gen_random_uuid()",
+    "location_id": "gen_random_uuid()",
+    "condition": "'synthetic'"
+   }
+  },
+  "inv.lot_receipt_origin": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "lot_id",
+    "receipt_line_id",
+    "supplier_party_id",
+    "supplier_lot_code",
+    "quantity",
+    "unit_id",
+    "occurrence_id",
+    "evidence_id"
+   ],
+   "fks": [
+    {
+     "name": "lot_receipt_origin_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "lot_receipt_origin_receipt_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "receipt_line_id"
+     ],
+     "target": "pur.receipt_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "lot_receipt_origin_unit_id_fkey",
+     "columns": [
+      "tenant_id",
+      "unit_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "lot_receipt_origin_supplier_party_id_fkey",
+     "columns": [
+      "tenant_id",
+      "supplier_party_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "lot_receipt_origin_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "lot_receipt_origin_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "lot_id",
+     "receipt_line_id",
+     "occurrence_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "lot_id",
+    "receipt_line_id",
+    "supplier_party_id",
+    "quantity",
+    "unit_id",
+    "occurrence_id",
+    "evidence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "lot_id": "gen_random_uuid()",
+    "receipt_line_id": "gen_random_uuid()",
+    "supplier_party_id": "gen_random_uuid()",
+    "supplier_lot_code": "'synthetic'",
+    "quantity": "1",
+    "unit_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "evidence_id": "gen_random_uuid()"
+   }
+  },
+  "inv.serial_receipt_origin": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "serial_id",
+    "receipt_line_id",
+    "lot_id",
+    "movement_id",
+    "occurrence_id"
+   ],
+   "fks": [
+    {
+     "name": "serial_receipt_origin_serial_id_fkey",
+     "columns": [
+      "tenant_id",
+      "serial_id"
+     ],
+     "target": "inv.serial",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_receipt_origin_receipt_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "receipt_line_id"
+     ],
+     "target": "pur.receipt_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_receipt_origin_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_receipt_origin_movement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "movement_id"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_receipt_origin_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "lot_id",
+     "C029 lot NULL-only"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "serial_id",
+     "receipt_line_id"
+    ],
+    [
+     "tenant_id",
+     "serial_id",
+     "occurrence_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "serial_id",
+    "receipt_line_id",
+    "movement_id",
+    "occurrence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "serial_id": "gen_random_uuid()",
+    "receipt_line_id": "gen_random_uuid()",
+    "lot_id": "NULL",
+    "movement_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()"
+   }
+  },
+  "pur.supplier_return": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "receipt_id",
+    "return_lines",
+    "reason",
+    "evidence_id"
+   ],
+   "fks": [
+    {
+     "name": "supplier_return_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_return_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_return_receipt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "receipt_id"
+     ],
+     "target": "pur.receipt_evidence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "receipt_id",
+    "return_lines",
+    "reason",
+    "evidence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "receipt_id": "gen_random_uuid()",
+    "return_lines": "'{}'::jsonb",
+    "reason": "'synthetic'",
+    "evidence_id": "gen_random_uuid()"
+   }
+  },
+  "pur.supplier_return_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "return_id",
+    "receipt_line_id",
+    "lot_id",
+    "qty",
+    "unit_id",
+    "line_no",
+    "movement_ref",
+    "conversion_version_ref",
+    "base_qty"
+   ],
+   "fks": [
+    {
+     "name": "supplier_return_line_return_id_fkey",
+     "columns": [
+      "tenant_id",
+      "return_id"
+     ],
+     "target": "pur.supplier_return",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_return_line_receipt_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "receipt_line_id"
+     ],
+     "target": "pur.receipt_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_return_line_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_return_line_unit_id_fkey",
+     "columns": [
+      "tenant_id",
+      "unit_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_return_line_movement_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "movement_ref"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "lot_id",
+     "C029 lot NULL-only"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [
+    "conversion_version_ref"
+   ],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "return_id",
+     "line_no"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "return_id",
+    "receipt_line_id",
+    "qty",
+    "unit_id",
+    "line_no",
+    "movement_ref",
+    "conversion_version_ref",
+    "base_qty"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "return_id": "gen_random_uuid()",
+    "receipt_line_id": "gen_random_uuid()",
+    "lot_id": "NULL",
+    "qty": "1",
+    "unit_id": "gen_random_uuid()",
+    "line_no": "0",
+    "movement_ref": "gen_random_uuid()",
+    "conversion_version_ref": "gen_random_uuid()",
+    "base_qty": "1"
+   }
+  },
+  "inv.serial_supplier_return_link": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "serial_receipt_origin_id",
+    "serial_id",
+    "return_line_id",
+    "movement_id",
+    "occurrence_id"
+   ],
+   "fks": [
+    {
+     "name": "serial_supplier_return_link_serial_receipt_origin_id_fkey",
+     "columns": [
+      "tenant_id",
+      "serial_receipt_origin_id"
+     ],
+     "target": "inv.serial_receipt_origin",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_supplier_return_link_serial_id_fkey",
+     "columns": [
+      "tenant_id",
+      "serial_id"
+     ],
+     "target": "inv.serial",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_supplier_return_link_return_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "return_line_id"
+     ],
+     "target": "pur.supplier_return_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_supplier_return_link_movement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "movement_id"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "serial_supplier_return_link_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "serial_receipt_origin_id"
+    ],
+    [
+     "tenant_id",
+     "return_line_id",
+     "serial_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "serial_receipt_origin_id",
+    "serial_id",
+    "return_line_id",
+    "movement_id",
+    "occurrence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "serial_receipt_origin_id": "gen_random_uuid()",
+    "serial_id": "gen_random_uuid()",
+    "return_line_id": "gen_random_uuid()",
+    "movement_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()"
+   }
+  },
+  "pur.trade_shipment": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "agreement_version_id",
+    "shipment_key",
+    "incoterm",
+    "title_rule_ref",
+    "currency",
+    "planned_at"
+   ],
+   "fks": [
+    {
+     "name": "trade_shipment_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "trade_shipment_title_rule_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "title_rule_ref"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [
+    [
+     "agreement_version_id",
+     "agr.agreement_version"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "agreement_version_id",
+    "shipment_key",
+    "incoterm",
+    "title_rule_ref",
+    "currency",
+    "planned_at"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "agreement_version_id": "gen_random_uuid()",
+    "shipment_key": "'synthetic'",
+    "incoterm": "'synthetic'",
+    "title_rule_ref": "gen_random_uuid()",
+    "currency": "'XTS'",
+    "planned_at": "now()"
+   }
+  },
+  "pur.trade_document": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "shipment_id",
+    "document_kind",
+    "document_ref",
+    "document_hash",
+    "issued_at",
+    "document_ref_kind"
+   ],
+   "fks": [
+    {
+     "name": "trade_document_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "trade_document_shipment_id_fkey",
+     "columns": [
+      "tenant_id",
+      "shipment_id"
+     ],
+     "target": "pur.trade_shipment",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "trade_document_document_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "document_ref"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "shipment_id",
+    "document_kind",
+    "document_ref",
+    "document_hash",
+    "issued_at",
+    "document_ref_kind"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "shipment_id": "gen_random_uuid()",
+    "document_kind": "'synthetic'",
+    "document_ref": "gen_random_uuid()",
+    "document_hash": "'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+    "issued_at": "now()",
+    "document_ref_kind": "'ops.evidence_artifact'"
+   }
+  },
+  "pur.shipment_manifest_version": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "shipment_id",
+    "trade_document_id",
+    "prior_revision_id",
+    "revision",
+    "occurrence_id",
+    "manifest_hash",
+    "status"
+   ],
+   "fks": [
+    {
+     "name": "shipment_manifest_version_shipment_id_fkey",
+     "columns": [
+      "tenant_id",
+      "shipment_id"
+     ],
+     "target": "pur.trade_shipment",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_version_trade_document_id_fkey",
+     "columns": [
+      "tenant_id",
+      "trade_document_id"
+     ],
+     "target": "pur.trade_document",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_version_prior_revision_id_fkey",
+     "columns": [
+      "tenant_id",
+      "prior_revision_id"
+     ],
+     "target": "pur.shipment_manifest_version",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_version_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "shipment_id",
+     "revision"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "shipment_id",
+    "trade_document_id",
+    "revision",
+    "occurrence_id",
+    "manifest_hash",
+    "status"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "shipment_id": "gen_random_uuid()",
+    "trade_document_id": "gen_random_uuid()",
+    "prior_revision_id": "gen_random_uuid()",
+    "revision": "0",
+    "occurrence_id": "gen_random_uuid()",
+    "manifest_hash": "repeat('a', 64)",
+    "status": "'INCOMPLETE'"
+   }
+  },
+  "pur.shipment_manifest_package": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "manifest_id",
+    "package_key",
+    "package_kind",
+    "seal_provenance_id",
+    "package_status"
+   ],
+   "fks": [
+    {
+     "name": "shipment_manifest_package_manifest_id_fkey",
+     "columns": [
+      "tenant_id",
+      "manifest_id"
+     ],
+     "target": "pur.shipment_manifest_version",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_package_seal_provenance_id_fkey",
+     "columns": [
+      "tenant_id",
+      "seal_provenance_id"
+     ],
+     "target": "ops.artifact_provenance",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "manifest_id",
+     "package_key"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "manifest_id",
+    "package_key",
+    "package_kind",
+    "package_status"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "manifest_id": "gen_random_uuid()",
+    "package_key": "'synthetic'",
+    "package_kind": "'CONTAINER'",
+    "seal_provenance_id": "gen_random_uuid()",
+    "package_status": "'CLOSED'"
+   }
+  },
+  "inv.shipment_manifest_member": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "manifest_id",
+    "parent_package_id",
+    "child_package_id",
+    "member_kind",
+    "member_ordinal",
+    "serial_id",
+    "custody_event_id",
+    "movement_id",
+    "stock_account_id",
+    "stock_lot_id",
+    "base_quantity",
+    "base_uom_id"
+   ],
+   "fks": [
+    {
+     "name": "shipment_manifest_member_manifest_id_fkey",
+     "columns": [
+      "tenant_id",
+      "manifest_id"
+     ],
+     "target": "pur.shipment_manifest_version",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_member_parent_package_id_fkey",
+     "columns": [
+      "tenant_id",
+      "parent_package_id"
+     ],
+     "target": "pur.shipment_manifest_package",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_member_child_package_id_fkey",
+     "columns": [
+      "tenant_id",
+      "child_package_id"
+     ],
+     "target": "pur.shipment_manifest_package",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_member_serial_id_fkey",
+     "columns": [
+      "tenant_id",
+      "serial_id"
+     ],
+     "target": "inv.serial",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_member_custody_event_id_fkey",
+     "columns": [
+      "tenant_id",
+      "custody_event_id"
+     ],
+     "target": "inv.serial_custody_event",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_member_movement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "movement_id"
+     ],
+     "target": "inv.movement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_member_stock_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "stock_account_id"
+     ],
+     "target": "inv.stock_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_member_stock_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "stock_lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_member_base_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "base_uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "stock_lot_id",
+     "C029 lot NULL-only"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "manifest_id",
+     "parent_package_id",
+     "member_ordinal"
+    ],
+    [
+     "tenant_id",
+     "manifest_id",
+     "child_package_id"
+    ],
+    [
+     "tenant_id",
+     "manifest_id",
+     "serial_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "manifest_id",
+    "parent_package_id",
+    "member_kind",
+    "member_ordinal"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "manifest_id": "gen_random_uuid()",
+    "parent_package_id": "gen_random_uuid()",
+    "child_package_id": "gen_random_uuid()",
+    "member_kind": "'PACKAGE'",
+    "member_ordinal": "0",
+    "serial_id": "gen_random_uuid()",
+    "custody_event_id": "gen_random_uuid()",
+    "movement_id": "gen_random_uuid()",
+    "stock_account_id": "gen_random_uuid()",
+    "stock_lot_id": "NULL",
+    "base_quantity": "1",
+    "base_uom_id": "gen_random_uuid()"
+   }
+  },
+  "pur.grower_delivery": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "contract_id",
+    "lot_id",
+    "measured_qty",
+    "uom_id",
+    "grade",
+    "inspection_id",
+    "evidence_id"
+   ],
+   "fks": [
+    {
+     "name": "grower_delivery_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "grower_delivery_lot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "grower_delivery_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "grower_delivery_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "grower_delivery_inspection_id_fkey",
+     "columns": [
+      "tenant_id",
+      "inspection_id"
+     ],
+     "target": "inv.quality_inspection",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [
+    [
+     "contract_id",
+     "agr.grower_contract"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "contract_id",
+    "lot_id",
+    "measured_qty",
+    "uom_id",
+    "grade",
+    "inspection_id",
+    "evidence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "contract_id": "gen_random_uuid()",
+    "lot_id": "gen_random_uuid()",
+    "measured_qty": "1",
+    "uom_id": "gen_random_uuid()",
+    "grade": "'synthetic'",
+    "inspection_id": "gen_random_uuid()",
+    "evidence_id": "gen_random_uuid()"
+   }
+  },
+  "pur.invoice_match": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "supplier_id",
+    "entity_id",
+    "invoice_number",
+    "invoice_date",
+    "currency",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "invoice_match_supplier_id_fkey",
+     "columns": [
+      "tenant_id",
+      "supplier_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "invoice_match_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "supplier_id",
+     "entity_id",
+     "invoice_number"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "supplier_id",
+    "entity_id",
+    "invoice_number",
+    "invoice_date",
+    "currency",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "supplier_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "invoice_number": "'synthetic'",
+    "invoice_date": "current_date",
+    "currency": "'XTS'",
+    "state": "'synthetic'"
+   }
+  },
+  "pur.invoice_match_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "parent_id",
+    "line_no",
+    "po_line_id",
+    "qty",
+    "unit_price",
+    "tax_amount",
+    "receipt_line_ids"
+   ],
+   "fks": [
+    {
+     "name": "invoice_match_line_parent_id_fkey",
+     "columns": [
+      "tenant_id",
+      "parent_id"
+     ],
+     "target": "pur.invoice_match",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "invoice_match_line_po_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "po_line_id"
+     ],
+     "target": "pur.purchase_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "parent_id",
+     "line_no"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "parent_id",
+    "line_no",
+    "po_line_id",
+    "qty",
+    "unit_price",
+    "tax_amount",
+    "receipt_line_ids"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "parent_id": "gen_random_uuid()",
+    "line_no": "0",
+    "po_line_id": "gen_random_uuid()",
+    "qty": "1",
+    "unit_price": "1",
+    "tax_amount": "1",
+    "receipt_line_ids": "'{}'::jsonb"
+   }
+  },
+  "pur.invoice_receipt_allocation": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "invoice_line_id",
+    "receipt_line_id",
+    "base_qty",
+    "base_uom_id",
+    "conversion_version_ref",
+    "occurrence_id"
+   ],
+   "fks": [
+    {
+     "name": "invoice_receipt_allocation_invoice_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "invoice_line_id"
+     ],
+     "target": "pur.invoice_match_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "invoice_receipt_allocation_receipt_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "receipt_line_id"
+     ],
+     "target": "pur.receipt_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "invoice_receipt_allocation_base_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "base_uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "invoice_receipt_allocation_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [
+    "conversion_version_ref"
+   ],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "invoice_line_id",
+     "receipt_line_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "invoice_line_id",
+    "receipt_line_id",
+    "base_qty",
+    "base_uom_id",
+    "conversion_version_ref",
+    "occurrence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "invoice_line_id": "gen_random_uuid()",
+    "receipt_line_id": "gen_random_uuid()",
+    "base_qty": "1",
+    "base_uom_id": "gen_random_uuid()",
+    "conversion_version_ref": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()"
+   }
+  },
+  "pur.noninvoice_credit_basis": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "return_id",
+    "supplier_id",
+    "entity_id",
+    "document_number",
+    "document_kind",
+    "document_evidence_id",
+    "currency",
+    "review_id",
+    "occurrence_id"
+   ],
+   "fks": [
+    {
+     "name": "noninvoice_credit_basis_return_id_fkey",
+     "columns": [
+      "tenant_id",
+      "return_id"
+     ],
+     "target": "pur.supplier_return",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "noninvoice_credit_basis_supplier_id_fkey",
+     "columns": [
+      "tenant_id",
+      "supplier_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "noninvoice_credit_basis_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "noninvoice_credit_basis_document_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "document_evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "noninvoice_credit_basis_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "noninvoice_credit_basis_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "supplier_id",
+     "document_kind",
+     "document_number",
+     "return_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "return_id",
+    "supplier_id",
+    "entity_id",
+    "document_number",
+    "document_kind",
+    "document_evidence_id",
+    "currency",
+    "review_id",
+    "occurrence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "return_id": "gen_random_uuid()",
+    "supplier_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "document_number": "'synthetic'",
+    "document_kind": "'SUPPLIER_RECEIPT'",
+    "document_evidence_id": "gen_random_uuid()",
+    "currency": "'XTS'",
+    "review_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()"
+   }
+  },
+  "pur.noninvoice_credit_basis_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "basis_id",
+    "return_line_id",
+    "base_qty_cap",
+    "net_cap",
+    "tax_cap",
+    "original_open_item_id"
+   ],
+   "fks": [
+    {
+     "name": "noninvoice_credit_basis_line_basis_id_fkey",
+     "columns": [
+      "tenant_id",
+      "basis_id"
+     ],
+     "target": "pur.noninvoice_credit_basis",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "noninvoice_credit_basis_line_return_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "return_line_id"
+     ],
+     "target": "pur.supplier_return_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "noninvoice_credit_basis_line_original_open_item_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_open_item_id"
+     ],
+     "target": "fin.open_item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "basis_id",
+     "return_line_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "basis_id",
+    "return_line_id",
+    "base_qty_cap",
+    "net_cap",
+    "tax_cap"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "basis_id": "gen_random_uuid()",
+    "return_line_id": "gen_random_uuid()",
+    "base_qty_cap": "1",
+    "net_cap": "1",
+    "tax_cap": "1",
+    "original_open_item_id": "gen_random_uuid()"
+   }
+  },
+  "pur.purchase_advance_case": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "worker_id",
+    "entity_id",
+    "amount",
+    "currency",
+    "approved_limit",
+    "due_at",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "purchase_advance_case_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [
+    [
+     "worker_id",
+     "hr.worker"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "worker_id",
+    "entity_id",
+    "amount",
+    "currency",
+    "approved_limit",
+    "due_at",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "worker_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "amount": "1",
+    "currency": "'XTS'",
+    "approved_limit": "1",
+    "due_at": "now()",
+    "state": "'synthetic'"
+   }
+  },
+  "pur.purchase_close": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "po_id",
+    "close_kind",
+    "receipt_reconciliation_id",
+    "invoice_reconciliation_id",
+    "review_id",
+    "closure_hash",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "purchase_close_po_id_fkey",
+     "columns": [
+      "tenant_id",
+      "po_id"
+     ],
+     "target": "pur.purchase_order",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "purchase_close_receipt_reconciliation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "receipt_reconciliation_id"
+     ],
+     "target": "aud.evidence_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "purchase_close_invoice_reconciliation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "invoice_reconciliation_id"
+     ],
+     "target": "aud.evidence_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "purchase_close_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "po_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "po_id",
+    "close_kind",
+    "receipt_reconciliation_id",
+    "invoice_reconciliation_id",
+    "review_id",
+    "closure_hash",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "po_id": "gen_random_uuid()",
+    "close_kind": "'synthetic'",
+    "receipt_reconciliation_id": "gen_random_uuid()",
+    "invoice_reconciliation_id": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()",
+    "closure_hash": "repeat('a', 64)",
+    "state": "'synthetic'"
+   }
+  },
+  "pur.purchase_request": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "site_id",
+    "requester_id",
+    "demand_ref",
+    "requested_at",
+    "state",
+    "demand_ref_kind"
+   ],
+   "fks": [
+    {
+     "name": "purchase_request_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "purchase_request_site_id_fkey",
+     "columns": [
+      "tenant_id",
+      "site_id"
+     ],
+     "target": "org.site",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "purchase_request_requester_id_fkey",
+     "columns": [
+      "requester_id"
+     ],
+     "target": "iam.principal",
+     "target_columns": [
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "site_id",
+    "requester_id",
+    "requested_at",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "entity_id": "gen_random_uuid()",
+    "site_id": "gen_random_uuid()",
+    "requester_id": "gen_random_uuid()",
+    "demand_ref": "gen_random_uuid()",
+    "requested_at": "now()",
+    "state": "'synthetic'",
+    "demand_ref_kind": "'rpt.demand_proposal'"
+   }
+  },
+  "pur.rfq": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "purchase_request_id",
+    "supplier_ids",
+    "lines",
+    "close_at",
+    "currency"
+   ],
+   "fks": [
+    {
+     "name": "rfq_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "rfq_purchase_request_id_fkey",
+     "columns": [
+      "tenant_id",
+      "purchase_request_id"
+     ],
+     "target": "pur.purchase_request",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "purchase_request_id",
+    "supplier_ids",
+    "lines",
+    "close_at",
+    "currency"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "purchase_request_id": "gen_random_uuid()",
+    "supplier_ids": "'{}'::jsonb",
+    "lines": "'{}'::jsonb",
+    "close_at": "now()",
+    "currency": "'XTS'"
+   }
+  },
+  "pur.shipment_manifest_receipt_lineage": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "member_id",
+    "receipt_line_id",
+    "occurrence_id",
+    "disposition",
+    "base_quantity",
+    "base_uom_id",
+    "evidence_provenance_id",
+    "line_ordinal"
+   ],
+   "fks": [
+    {
+     "name": "shipment_manifest_receipt_lineage_member_id_fkey",
+     "columns": [
+      "tenant_id",
+      "member_id"
+     ],
+     "target": "inv.shipment_manifest_member",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_receipt_lineage_receipt_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "receipt_line_id"
+     ],
+     "target": "pur.receipt_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_receipt_lineage_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_receipt_lineage_base_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "base_uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "shipment_manifest_receipt_lineage_evidence_provenance_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_provenance_id"
+     ],
+     "target": "ops.artifact_provenance",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id",
+     "line_ordinal"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "member_id",
+    "occurrence_id",
+    "disposition",
+    "base_quantity",
+    "base_uom_id",
+    "evidence_provenance_id",
+    "line_ordinal"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "member_id": "gen_random_uuid()",
+    "receipt_line_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "disposition": "'RECEIVED_GOOD'",
+    "base_quantity": "1",
+    "base_uom_id": "gen_random_uuid()",
+    "evidence_provenance_id": "gen_random_uuid()",
+    "line_ordinal": "0"
+   }
+  },
+  "pur.supplier_credit_note": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "return_id",
+    "supplier_id",
+    "entity_id",
+    "original_supplier_document_ref",
+    "supplier_credit_number",
+    "currency",
+    "evidence_id",
+    "review_id",
+    "occurrence_id",
+    "journal_id",
+    "basis_kind",
+    "noninvoice_basis_id"
+   ],
+   "fks": [
+    {
+     "name": "supplier_credit_note_return_id_fkey",
+     "columns": [
+      "tenant_id",
+      "return_id"
+     ],
+     "target": "pur.supplier_return",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_note_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_note_journal_id_fkey",
+     "columns": [
+      "tenant_id",
+      "journal_id"
+     ],
+     "target": "fin.journal",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_note_supplier_id_fkey",
+     "columns": [
+      "tenant_id",
+      "supplier_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_note_original_supplier_document_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "original_supplier_document_ref"
+     ],
+     "target": "pur.invoice_match",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_note_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_note_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_note_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_note_noninvoice_basis_id_fkey",
+     "columns": [
+      "tenant_id",
+      "noninvoice_basis_id"
+     ],
+     "target": "pur.noninvoice_credit_basis",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "supplier_id",
+     "supplier_credit_number"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "return_id",
+    "supplier_id",
+    "entity_id",
+    "supplier_credit_number",
+    "currency",
+    "evidence_id",
+    "review_id",
+    "occurrence_id",
+    "basis_kind"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "return_id": "gen_random_uuid()",
+    "supplier_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "original_supplier_document_ref": "gen_random_uuid()",
+    "supplier_credit_number": "'synthetic'",
+    "currency": "'XTS'",
+    "evidence_id": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "journal_id": "gen_random_uuid()",
+    "basis_kind": "'INVOICE'",
+    "noninvoice_basis_id": "gen_random_uuid()"
+   }
+  },
+  "pur.supplier_credit_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "credit_id",
+    "return_line_id",
+    "line_no",
+    "qty",
+    "net_amount",
+    "tax_amount",
+    "original_invoice_line_id",
+    "noninvoice_basis_line_id"
+   ],
+   "fks": [
+    {
+     "name": "supplier_credit_line_credit_id_fkey",
+     "columns": [
+      "tenant_id",
+      "credit_id"
+     ],
+     "target": "pur.supplier_credit_note",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_line_return_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "return_line_id"
+     ],
+     "target": "pur.supplier_return_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_line_original_invoice_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_invoice_line_id"
+     ],
+     "target": "pur.invoice_match_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_credit_line_noninvoice_basis_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "noninvoice_basis_line_id"
+     ],
+     "target": "pur.noninvoice_credit_basis_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "credit_id",
+     "line_no"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "credit_id",
+    "return_line_id",
+    "line_no",
+    "qty",
+    "net_amount",
+    "tax_amount"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "credit_id": "gen_random_uuid()",
+    "return_line_id": "gen_random_uuid()",
+    "line_no": "0",
+    "qty": "1",
+    "net_amount": "1",
+    "tax_amount": "1",
+    "original_invoice_line_id": "gen_random_uuid()",
+    "noninvoice_basis_line_id": "gen_random_uuid()"
+   }
+  },
+  "pur.supplier_qualification": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "supplier_id",
+    "scope_id",
+    "qualification",
+    "valid_to",
+    "evidence_id",
+    "review_id"
+   ],
+   "fks": [
+    {
+     "name": "supplier_qualification_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_qualification_supplier_id_fkey",
+     "columns": [
+      "tenant_id",
+      "supplier_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_qualification_scope_id_fkey",
+     "columns": [
+      "tenant_id",
+      "scope_id"
+     ],
+     "target": "iam.scope_registry",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_qualification_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_qualification_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "supplier_id",
+    "scope_id",
+    "qualification",
+    "valid_to",
+    "evidence_id",
+    "review_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "supplier_id": "gen_random_uuid()",
+    "scope_id": "gen_random_uuid()",
+    "qualification": "'synthetic'",
+    "valid_to": "now()",
+    "evidence_id": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()"
+   }
+  },
+  "pur.supplier_quote": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "rfq_id",
+    "supplier_id",
+    "lines",
+    "currency",
+    "valid_to",
+    "delivery_at",
+    "evidence_id"
+   ],
+   "fks": [
+    {
+     "name": "supplier_quote_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_quote_supplier_id_fkey",
+     "columns": [
+      "tenant_id",
+      "supplier_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_quote_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "supplier_quote_rfq_id_fkey",
+     "columns": [
+      "tenant_id",
+      "rfq_id"
+     ],
+     "target": "pur.rfq",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "rfq_id",
+    "supplier_id",
+    "lines",
+    "currency",
+    "valid_to",
+    "delivery_at",
+    "evidence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "rfq_id": "gen_random_uuid()",
+    "supplier_id": "gen_random_uuid()",
+    "lines": "'{}'::jsonb",
+    "currency": "'XTS'",
+    "valid_to": "now()",
+    "delivery_at": "now()",
+    "evidence_id": "gen_random_uuid()"
+   }
+  }
+ },
+ "commands": {
+  "ApproveSupplierQualification": {
+   "fn": "approve_supplier_qualification",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: EVIDENCE_PRODUCER_HELD: ApproveSupplierQualification requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "AuthorizePurchase": {
+   "fn": "authorize_purchase",
+   "kind": "MONETARY",
+   "message": "55000:HELD: MASTER_CONTRACT_GAP: AuthorizePurchase must write pur.purchase_order.entity_id and pur.purchase_line.description (both NOT NULL), and its Master request carries no entity, no purchase request and no line description; service_ref and project_spend_basis also point to later packages (B06); re-entry an MC04 / Lane C Master correction that names the source of the order entity and the line description (no value is invented, R02)"
+  },
+  "CertifyGrowerDelivery": {
+   "fn": "certify_grower_delivery",
+   "kind": "MONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: CertifyGrowerDelivery requires agr.grower_contract owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ClosePurchaseOrder": {
+   "fn": "close_purchase_order",
+   "kind": "MONETARY",
+   "message": "55000:HELD: POSTING_NOT_ADMITTED: ClosePurchaseOrder produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "MatchSupplierInvoice": {
+   "fn": "match_supplier_invoice",
+   "kind": "MONETARY",
+   "message": "55000:HELD: POSTING_NOT_ADMITTED: MatchSupplierInvoice produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "PublishRFQ": {
+   "fn": "publish_rfq",
+   "kind": "MONETARY",
+   "message": "55000:HELD: PURCHASE_REQUEST_SOURCE_HELD: PublishRFQ requires an existing pur.purchase_request and its only producer RecordPurchaseRequest is HELD (DEMAND_SOURCE_HELD); re-entry the RecordPurchaseRequest writer, once its demand source and line storage exist"
+  },
+  "RecordReceiptEvidence": {
+   "fn": "record_receipt_evidence",
+   "kind": "MONETARY",
+   "message": "55000:HELD: EVIDENCE_PRODUCER_HELD: RecordReceiptEvidence requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "RecordSupplierQuote": {
+   "fn": "record_supplier_quote",
+   "kind": "MONETARY",
+   "message": "55000:HELD: EVIDENCE_PRODUCER_HELD: RecordSupplierQuote requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "RecordTradeDocument": {
+   "fn": "record_trade_document",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: RecordTradeDocument requires agr.agreement_version owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "RegisterTradeShipment": {
+   "fn": "register_trade_shipment",
+   "kind": "MONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: RegisterTradeShipment requires agr.agreement_version owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ResolveAdvance": {
+   "fn": "resolve_advance",
+   "kind": "MONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: ResolveAdvance requires hr.worker owned by B06, which is not built; re-entry the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ReturnSupplierGoods": {
+   "fn": "return_supplier_goods",
+   "kind": "MONETARY",
+   "message": "55000:HELD: STOCK_SOURCE_NOT_ADMITTED: ReturnSupplierGoods moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058; re-entry the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+  },
+  "RecordPurchaseRequest": {
+   "fn": "record_purchase_request",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: DEMAND_SOURCE_HELD: RecordPurchaseRequest requires demand_ref, and every Master demand kind belongs to a later package that is not built (rpt.demand_proposal B07, com.customer_order B05, mfg.work_order B05, job.project B06); its request lines, needed_at and reason also have no Master storage in pur.purchase_request (there is no purchase request line table); re-entry the first owning package of a demand kind with its exact same-tenant reference (MC04 combined ruling 2026-12-11 Q-4), and an MC04 / Lane C Master correction that adds purchase request line storage"
+  },
+  "RegisterNonInvoiceSupplierCreditBasis": {
+   "fn": "register_non_invoice_supplier_credit_basis",
+   "kind": "MONETARY",
+   "message": "55000:HELD: EVIDENCE_PRODUCER_HELD: RegisterNonInvoiceSupplierCreditBasis requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted evidence artifact producer (C/299) for this evidence kind"
+  }
+ },
+ "no_route": {
+  "RecognizeSupplierCreditNote": {
+   "fn": "recognize_supplier_credit_note",
+   "reason": "HELD: HELD_CONTRACT_NO_ROUTE: RecognizeSupplierCreditNote is a Master held contract (HELD in the Master) kept under 07E35R DENY_NO_BUILD: no route, grant or K-1 row; re-entry its exact held-contract admission (MC04 combined ruling 2026-12-11 A5)"
+  }
+ },
+ "built": {},
+ "schemas_created": [
+  "pur"
+ ],
+ "fk_count": 145
+}

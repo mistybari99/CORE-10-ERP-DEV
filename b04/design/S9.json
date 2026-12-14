@@ -1,0 +1,1374 @@
+{
+ "slice": "S9",
+ "migration": "075",
+ "tables": {
+  "pay.bank_statement": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "entity_id",
+    "bank_account_ref",
+    "artifact_id",
+    "source_hash",
+    "period_id"
+   ],
+   "fks": [
+    {
+     "name": "bank_statement_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_statement_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_statement_period_id_fkey",
+     "columns": [
+      "tenant_id",
+      "period_id"
+     ],
+     "target": "fin.fiscal_period",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_statement_artifact_id_fkey",
+     "columns": [
+      "tenant_id",
+      "artifact_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_statement_bank_account_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "bank_account_ref"
+     ],
+     "target": "pay.bank_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "entity_id",
+    "bank_account_ref",
+    "artifact_id",
+    "source_hash",
+    "period_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "entity_id": "gen_random_uuid()",
+    "bank_account_ref": "gen_random_uuid()",
+    "artifact_id": "gen_random_uuid()",
+    "source_hash": "'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+    "period_id": "gen_random_uuid()"
+   }
+  },
+  "pay.bank_statement_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "statement_id",
+    "source_line_key",
+    "transaction_at",
+    "value_date",
+    "amount",
+    "currency",
+    "bank_reference",
+    "source_hash"
+   ],
+   "fks": [
+    {
+     "name": "bank_statement_line_statement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "statement_id"
+     ],
+     "target": "pay.bank_statement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "statement_id",
+     "source_line_key"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "statement_id",
+    "source_line_key",
+    "transaction_at",
+    "value_date",
+    "amount",
+    "currency",
+    "bank_reference",
+    "source_hash"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "statement_id": "gen_random_uuid()",
+    "source_line_key": "'synthetic'",
+    "transaction_at": "now()",
+    "value_date": "current_date",
+    "amount": "1",
+    "currency": "'XTS'",
+    "bank_reference": "'synthetic'",
+    "source_hash": "'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'"
+   }
+  },
+  "pay.settlement": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "bank_line_ref",
+    "gross",
+    "fee",
+    "net",
+    "currency",
+    "settled_at",
+    "occurrence_id"
+   ],
+   "fks": [
+    {
+     "name": "settlement_bank_line_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "bank_line_ref"
+     ],
+     "target": "pay.bank_statement_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "settlement_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "bank_line_ref"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "bank_line_ref",
+    "gross",
+    "fee",
+    "net",
+    "currency",
+    "settled_at"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "bank_line_ref": "gen_random_uuid()",
+    "gross": "1",
+    "fee": "1",
+    "net": "1",
+    "currency": "'XTS'",
+    "settled_at": "now()",
+    "occurrence_id": "gen_random_uuid()"
+   }
+  },
+  "pay.bank_match": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "bank_account_ref",
+    "bank_line_key",
+    "settlement_id",
+    "amount",
+    "currency",
+    "booked_at",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "bank_match_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_match_settlement_id_fkey",
+     "columns": [
+      "tenant_id",
+      "settlement_id"
+     ],
+     "target": "pay.settlement",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_match_bank_account_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "bank_account_ref"
+     ],
+     "target": "pay.bank_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "bank_account_ref",
+     "bank_line_key"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "bank_account_ref",
+    "bank_line_key",
+    "amount",
+    "currency",
+    "booked_at",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "entity_id": "gen_random_uuid()",
+    "bank_account_ref": "gen_random_uuid()",
+    "bank_line_key": "'synthetic'",
+    "settlement_id": "gen_random_uuid()",
+    "amount": "1",
+    "currency": "'XTS'",
+    "booked_at": "now()",
+    "state": "'synthetic'"
+   }
+  },
+  "pay.bank_match_allocation": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "statement_line_id",
+    "tender_id",
+    "allocated_signed_amount",
+    "currency",
+    "review_id",
+    "original_allocation_id",
+    "occurrence_id",
+    "allocation_slot"
+   ],
+   "fks": [
+    {
+     "name": "bank_match_allocation_statement_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "statement_line_id"
+     ],
+     "target": "pay.bank_statement_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_match_allocation_tender_id_fkey",
+     "columns": [
+      "tenant_id",
+      "tender_id"
+     ],
+     "target": "pay.tender",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_match_allocation_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_match_allocation_original_allocation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_allocation_id"
+     ],
+     "target": "pay.bank_match_allocation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_match_allocation_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id",
+     "allocation_slot"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "statement_line_id",
+    "tender_id",
+    "allocated_signed_amount",
+    "currency",
+    "review_id",
+    "occurrence_id",
+    "allocation_slot"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "statement_line_id": "gen_random_uuid()",
+    "tender_id": "gen_random_uuid()",
+    "allocated_signed_amount": "1",
+    "currency": "'XTS'",
+    "review_id": "gen_random_uuid()",
+    "original_allocation_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "allocation_slot": "'synthetic'"
+   }
+  },
+  "pay.tender_allocation": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "order_id",
+    "tender_ids",
+    "amount",
+    "currency"
+   ],
+   "fks": [
+    {
+     "name": "tender_allocation_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [
+    [
+     "order_id",
+     "com.customer_order"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "order_id",
+    "tender_ids",
+    "amount",
+    "currency"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "order_id": "gen_random_uuid()",
+    "tender_ids": "'{}'::jsonb",
+    "amount": "1",
+    "currency": "'XTS'"
+   }
+  },
+  "pay.tender_allocation_line": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "allocation_id",
+    "tender_id",
+    "order_id",
+    "guest_check_id",
+    "line_no",
+    "amount",
+    "currency",
+    "entry_kind",
+    "original_line_id",
+    "occurrence_id",
+    "fin_allocation_id"
+   ],
+   "fks": [
+    {
+     "name": "tender_allocation_line_allocation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "allocation_id"
+     ],
+     "target": "pay.tender_allocation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_allocation_line_tender_id_fkey",
+     "columns": [
+      "tenant_id",
+      "tender_id"
+     ],
+     "target": "pay.tender",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_allocation_line_original_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_line_id"
+     ],
+     "target": "pay.tender_allocation_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_allocation_line_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_allocation_line_fin_allocation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "fin_allocation_id"
+     ],
+     "target": "fin.open_item_allocation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "guest_check_id",
+     "com.guest_check"
+    ]
+   ],
+   "forward_required": [
+    [
+     "order_id",
+     "com.customer_order"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "allocation_id",
+     "line_no"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id",
+     "line_no"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "allocation_id",
+    "tender_id",
+    "order_id",
+    "line_no",
+    "amount",
+    "currency",
+    "entry_kind",
+    "occurrence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "allocation_id": "gen_random_uuid()",
+    "tender_id": "gen_random_uuid()",
+    "order_id": "gen_random_uuid()",
+    "guest_check_id": "NULL",
+    "line_no": "0",
+    "amount": "1",
+    "currency": "'XTS'",
+    "entry_kind": "'ALLOCATE'",
+    "original_line_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "fin_allocation_id": "gen_random_uuid()"
+   }
+  },
+  "pay.check_slice_reversal": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "slice_id",
+    "reversal_line_id",
+    "occurrence_id",
+    "amount"
+   ],
+   "fks": [
+    {
+     "name": "check_slice_reversal_reversal_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "reversal_line_id"
+     ],
+     "target": "pay.tender_allocation_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "check_slice_reversal_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [
+    [
+     "slice_id",
+     "com.check_allocation_slice"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "reversal_line_id",
+     "slice_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "slice_id",
+    "reversal_line_id",
+    "occurrence_id",
+    "amount"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "slice_id": "gen_random_uuid()",
+    "reversal_line_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "amount": "1"
+   }
+  },
+  "pay.payroll_payment": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "payrun_id",
+    "worker_id",
+    "amount",
+    "currency",
+    "external_ref",
+    "actual_at",
+    "evidence_id",
+    "payout_source_key",
+    "payable_open_item_id",
+    "verified_tender_id"
+   ],
+   "fks": [
+    {
+     "name": "payroll_payment_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "payroll_payment_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "payroll_payment_payable_open_item_id_fkey",
+     "columns": [
+      "tenant_id",
+      "payable_open_item_id"
+     ],
+     "target": "fin.open_item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "payroll_payment_verified_tender_id_fkey",
+     "columns": [
+      "tenant_id",
+      "verified_tender_id"
+     ],
+     "target": "pay.tender",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [
+    [
+     "payrun_id",
+     "hr.pay_run"
+    ],
+    [
+     "worker_id",
+     "hr.worker"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id"
+    ],
+    [
+     "tenant_id",
+     "payout_source_key"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "payrun_id",
+    "worker_id",
+    "amount",
+    "currency",
+    "external_ref",
+    "actual_at",
+    "evidence_id",
+    "payout_source_key"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "payrun_id": "gen_random_uuid()",
+    "worker_id": "gen_random_uuid()",
+    "amount": "1",
+    "currency": "'XTS'",
+    "external_ref": "'synthetic'",
+    "actual_at": "now()",
+    "evidence_id": "gen_random_uuid()",
+    "payout_source_key": "'synthetic'",
+    "payable_open_item_id": "gen_random_uuid()",
+    "verified_tender_id": "gen_random_uuid()"
+   }
+  },
+  "pay.payroll_payment_reversal": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "payment_id",
+    "reason",
+    "actual_at",
+    "evidence_id",
+    "review_id",
+    "reversal_amount",
+    "currency",
+    "reversal_kind"
+   ],
+   "fks": [
+    {
+     "name": "payroll_payment_reversal_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "payroll_payment_reversal_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "payroll_payment_reversal_payment_id_fkey",
+     "columns": [
+      "tenant_id",
+      "payment_id"
+     ],
+     "target": "pay.payroll_payment",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "payroll_payment_reversal_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "payment_id",
+    "reason",
+    "actual_at",
+    "evidence_id",
+    "review_id",
+    "reversal_amount",
+    "currency",
+    "reversal_kind"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "payment_id": "gen_random_uuid()",
+    "reason": "'synthetic'",
+    "actual_at": "now()",
+    "evidence_id": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()",
+    "reversal_amount": "1",
+    "currency": "'XTS'",
+    "reversal_kind": "'ALLOCATION_CORRECTION'"
+   }
+  },
+  "pay.refund_case": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "tender_id",
+    "return_id",
+    "amount",
+    "state",
+    "basis_kind",
+    "remedy_case_id"
+   ],
+   "fks": [
+    {
+     "name": "refund_case_tender_id_fkey",
+     "columns": [
+      "tenant_id",
+      "tender_id"
+     ],
+     "target": "pay.tender",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "return_id",
+     "com.return_case"
+    ]
+   ],
+   "forward_required": [
+    [
+     "remedy_case_id",
+     "com.customer_remedy"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "tender_id",
+     "return_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "tender_id",
+    "amount",
+    "state",
+    "basis_kind",
+    "remedy_case_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "tender_id": "gen_random_uuid()",
+    "return_id": "NULL",
+    "amount": "1",
+    "state": "'synthetic'",
+    "basis_kind": "'PHYSICAL_RETURN'",
+    "remedy_case_id": "gen_random_uuid()"
+   }
+  },
+  "pay.refund_allocation_binding": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "refund_id",
+    "actual_refund_tender_id",
+    "original_allocation_line_id",
+    "reversal_line_id",
+    "occurrence_id",
+    "attributed_amount",
+    "currency",
+    "attribution_hash"
+   ],
+   "fks": [
+    {
+     "name": "refund_allocation_binding_refund_id_fkey",
+     "columns": [
+      "tenant_id",
+      "refund_id"
+     ],
+     "target": "pay.refund_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "refund_allocation_binding_actual_refund_tender_id_fkey",
+     "columns": [
+      "tenant_id",
+      "actual_refund_tender_id"
+     ],
+     "target": "pay.tender",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "refund_allocation_binding_original_allocation_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_allocation_line_id"
+     ],
+     "target": "pay.tender_allocation_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "refund_allocation_binding_reversal_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "reversal_line_id"
+     ],
+     "target": "pay.tender_allocation_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "refund_allocation_binding_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "actual_refund_tender_id",
+     "original_allocation_line_id"
+    ],
+    [
+     "tenant_id",
+     "reversal_line_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "refund_id",
+    "actual_refund_tender_id",
+    "original_allocation_line_id",
+    "reversal_line_id",
+    "occurrence_id",
+    "attributed_amount",
+    "currency",
+    "attribution_hash"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "refund_id": "gen_random_uuid()",
+    "actual_refund_tender_id": "gen_random_uuid()",
+    "original_allocation_line_id": "gen_random_uuid()",
+    "reversal_line_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "attributed_amount": "1",
+    "currency": "'XTS'",
+    "attribution_hash": "repeat('a', 64)"
+   }
+  },
+  "pay.refund_attribution_correction": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "original_binding_id",
+    "correction_occurrence_id",
+    "receipt_id",
+    "review_decision_id",
+    "correction_kind",
+    "amount",
+    "currency",
+    "replacement_binding_id",
+    "restored_allocation_line_id",
+    "replacement_reversal_line_id",
+    "basis_digest"
+   ],
+   "fks": [
+    {
+     "name": "refund_attribution_correction_original_binding_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_binding_id"
+     ],
+     "target": "pay.refund_allocation_binding",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "refund_attribution_correction_correction_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "correction_occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "refund_attribution_correction_receipt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "receipt_id"
+     ],
+     "target": "ops.command_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "refund_attribution_correction_review_decision_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_decision_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "refund_attribution_correction_replacement_binding_id_fkey",
+     "columns": [
+      "tenant_id",
+      "replacement_binding_id"
+     ],
+     "target": "pay.refund_allocation_binding",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "refund_attribution_correction_restored_allocation_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "restored_allocation_line_id"
+     ],
+     "target": "pay.tender_allocation_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "refund_attribution_correction_replacement_reversal_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "replacement_reversal_line_id"
+     ],
+     "target": "pay.tender_allocation_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "original_binding_id",
+     "correction_occurrence_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "original_binding_id",
+    "correction_occurrence_id",
+    "receipt_id",
+    "review_decision_id",
+    "correction_kind",
+    "amount",
+    "currency",
+    "restored_allocation_line_id",
+    "basis_digest"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "original_binding_id": "gen_random_uuid()",
+    "correction_occurrence_id": "gen_random_uuid()",
+    "receipt_id": "gen_random_uuid()",
+    "review_decision_id": "gen_random_uuid()",
+    "correction_kind": "'REMOVE_WRONG_ATTRIBUTION'",
+    "amount": "1",
+    "currency": "'XTS'",
+    "replacement_binding_id": "gen_random_uuid()",
+    "restored_allocation_line_id": "gen_random_uuid()",
+    "replacement_reversal_line_id": "gen_random_uuid()",
+    "basis_digest": "repeat('a', 64)"
+   }
+  }
+ },
+ "commands": {
+  "AuthorizeRefund": {
+   "fn": "authorize_refund",
+   "kind": "MONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: AuthorizeRefund requires com.return_case owned by B05, which is not built; re-entry the owning package B05 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ImportBankStatement": {
+   "fn": "import_bank_statement",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: EVIDENCE_PRODUCER_HELD: ImportBankStatement requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "MatchSettlement": {
+   "fn": "match_settlement",
+   "kind": "MONETARY",
+   "message": "55000:HELD: TENDER_NOT_ADMITTED: MatchSettlement acts on a verified pay.tender, clearing item or bank evidence and no tender writer is admitted; re-entry the B04-S8 tender writers (RecordManualBankTender / RecordCashTender) with the PAY_TENDER effect kind K-3 handover on 058 and the Q-2(i) native journal route"
+  },
+  "RecordPayrollPayment": {
+   "fn": "record_payroll_payment",
+   "kind": "MONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: RecordPayrollPayment requires hr.pay_run owned by B06, which is not built; re-entry the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "RecordVerifiedRefund": {
+   "fn": "record_verified_refund",
+   "kind": "MONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: RecordVerifiedRefund requires com.return_case owned by B05, which is not built; re-entry the owning package B05 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "ReversePayrollPayment": {
+   "fn": "reverse_payroll_payment",
+   "kind": "MONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: ReversePayrollPayment requires hr.pay_run owned by B06, which is not built; re-entry the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "SplitTender": {
+   "fn": "split_tender",
+   "kind": "MONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: SplitTender requires com.customer_order owned by B05, which is not built; re-entry the owning package B05 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "MatchBankStatement": {
+   "fn": "match_bank_statement",
+   "kind": "MONETARY",
+   "message": "55000:HELD: TENDER_NOT_ADMITTED: MatchBankStatement acts on a verified pay.tender, clearing item or bank evidence and no tender writer is admitted; re-entry the B04-S8 tender writers (RecordManualBankTender / RecordCashTender) with the PAY_TENDER effect kind K-3 handover on 058 and the Q-2(i) native journal route"
+  }
+ },
+ "no_route": {},
+ "built": {},
+ "schemas_created": [],
+ "fk_count": 58
+}

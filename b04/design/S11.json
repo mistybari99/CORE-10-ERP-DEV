@@ -1,0 +1,1879 @@
+{
+ "slice": "S11",
+ "migration": "077",
+ "tables": {
+  "tre.spend_commitment": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "purpose_ref",
+    "amount",
+    "currency",
+    "expires_at",
+    "state",
+    "purpose_ref_kind"
+   ],
+   "fks": [
+    {
+     "name": "spend_commitment_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "purpose_ref"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "purpose_ref",
+    "amount",
+    "currency",
+    "expires_at",
+    "state",
+    "purpose_ref_kind"
+   ],
+   "produced_by": "ReserveHeadroom",
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "entity_id": "gen_random_uuid()",
+    "purpose_ref": "gen_random_uuid()",
+    "amount": "1",
+    "currency": "'XTS'",
+    "expires_at": "now()",
+    "state": "'synthetic'",
+    "purpose_ref_kind": "'pur.purchase_request'"
+   }
+  },
+  "tre.budget_envelope": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "period_id",
+    "purpose_key",
+    "approved_amount",
+    "currency",
+    "policy_version_ref",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "budget_envelope_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "budget_envelope_period_id_fkey",
+     "columns": [
+      "tenant_id",
+      "period_id"
+     ],
+     "target": "fin.fiscal_period",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "budget_envelope_policy_version_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "policy_version_ref"
+     ],
+     "target": "pol.policy_version",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "period_id",
+     "purpose_key",
+     "version"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "period_id",
+    "purpose_key",
+    "approved_amount",
+    "currency",
+    "policy_version_ref",
+    "state"
+   ],
+   "produced_by": "PublishBudget",
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "entity_id": "gen_random_uuid()",
+    "period_id": "gen_random_uuid()",
+    "purpose_key": "'synthetic'",
+    "approved_amount": "1",
+    "currency": "'XTS'",
+    "policy_version_ref": "gen_random_uuid()",
+    "state": "'synthetic'"
+   }
+  },
+  "tre.commitment_event": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "source_line_key",
+    "event_ordinal",
+    "event_at",
+    "previous_event_id",
+    "commitment_id",
+    "entity_id",
+    "budget_envelope_id",
+    "event_kind",
+    "amount",
+    "currency",
+    "before_remaining",
+    "after_remaining",
+    "actual_spend_occurrence_id"
+   ],
+   "fks": [
+    {
+     "name": "commitment_event_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_event_commitment_id_fkey",
+     "columns": [
+      "tenant_id",
+      "commitment_id"
+     ],
+     "target": "tre.spend_commitment",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_event_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_event_budget_envelope_id_fkey",
+     "columns": [
+      "tenant_id",
+      "budget_envelope_id"
+     ],
+     "target": "tre.budget_envelope",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_event_actual_spend_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "actual_spend_occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_event_previous_event_id_fkey",
+     "columns": [
+      "tenant_id",
+      "previous_event_id"
+     ],
+     "target": "tre.commitment_event",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id",
+     "source_line_key",
+     "commitment_id",
+     "event_ordinal"
+    ],
+    [
+     "tenant_id",
+     "commitment_id",
+     "event_ordinal"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "source_line_key",
+    "event_ordinal",
+    "event_at",
+    "commitment_id",
+    "entity_id",
+    "budget_envelope_id",
+    "event_kind",
+    "amount",
+    "currency",
+    "before_remaining",
+    "after_remaining"
+   ],
+   "produced_by": "ReleaseCommitment / ReserveHeadroom",
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "source_line_key": "'synthetic'",
+    "event_ordinal": "0",
+    "event_at": "now()",
+    "previous_event_id": "gen_random_uuid()",
+    "commitment_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "budget_envelope_id": "gen_random_uuid()",
+    "event_kind": "'ISSUE'",
+    "amount": "1",
+    "currency": "'XTS'",
+    "before_remaining": "1",
+    "after_remaining": "1",
+    "actual_spend_occurrence_id": "gen_random_uuid()"
+   }
+  },
+  "tre.commitment_purchase_basis": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "commitment_id",
+    "issue_event_id",
+    "budget_envelope_id",
+    "project_budget_id",
+    "project_id",
+    "boq_line_id",
+    "purchase_line_id",
+    "issue_receipt_id",
+    "entity_id",
+    "policy_version_id",
+    "approved_action_request_id",
+    "base_currency",
+    "approved_line_ceiling",
+    "approval_and_source_digest",
+    "original_purchase_request_line_key"
+   ],
+   "fks": [
+    {
+     "name": "commitment_purchase_basis_commitment_id_fkey",
+     "columns": [
+      "tenant_id",
+      "commitment_id"
+     ],
+     "target": "tre.spend_commitment",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_purchase_basis_issue_event_id_fkey",
+     "columns": [
+      "tenant_id",
+      "issue_event_id"
+     ],
+     "target": "tre.commitment_event",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_purchase_basis_budget_envelope_id_fkey",
+     "columns": [
+      "tenant_id",
+      "budget_envelope_id"
+     ],
+     "target": "tre.budget_envelope",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_purchase_basis_purchase_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "purchase_line_id"
+     ],
+     "target": "pur.purchase_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_purchase_basis_issue_receipt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "issue_receipt_id"
+     ],
+     "target": "ops.command_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_purchase_basis_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_purchase_basis_policy_version_id_fkey",
+     "columns": [
+      "tenant_id",
+      "policy_version_id"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_purchase_basis_approved_action_request_id_fkey",
+     "columns": [
+      "tenant_id",
+      "approved_action_request_id"
+     ],
+     "target": "pol.action_request",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [
+    [
+     "project_budget_id",
+     "job.budget"
+    ],
+    [
+     "project_id",
+     "job.project"
+    ],
+    [
+     "boq_line_id",
+     "job.boq_line"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "purchase_line_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "commitment_id",
+    "issue_event_id",
+    "budget_envelope_id",
+    "project_budget_id",
+    "project_id",
+    "boq_line_id",
+    "purchase_line_id",
+    "issue_receipt_id",
+    "entity_id",
+    "policy_version_id",
+    "approved_action_request_id",
+    "base_currency",
+    "approved_line_ceiling",
+    "approval_and_source_digest",
+    "original_purchase_request_line_key"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "commitment_id": "gen_random_uuid()",
+    "issue_event_id": "gen_random_uuid()",
+    "budget_envelope_id": "gen_random_uuid()",
+    "project_budget_id": "gen_random_uuid()",
+    "project_id": "gen_random_uuid()",
+    "boq_line_id": "gen_random_uuid()",
+    "purchase_line_id": "gen_random_uuid()",
+    "issue_receipt_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "policy_version_id": "gen_random_uuid()",
+    "approved_action_request_id": "gen_random_uuid()",
+    "base_currency": "'XTS'",
+    "approved_line_ceiling": "1",
+    "approval_and_source_digest": "repeat('a', 64)",
+    "original_purchase_request_line_key": "'synthetic'"
+   }
+  },
+  "fin.project_cost_line_basis": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "commitment_purchase_basis_id",
+    "invoice_match_line_id",
+    "journal_line_id",
+    "posting_receipt_id",
+    "verified_match_receipt_id",
+    "recognized_policy_version_id",
+    "eligible_base_amount",
+    "base_currency",
+    "basis_digest"
+   ],
+   "fks": [
+    {
+     "name": "project_cost_line_basis_commitment_purchase_basis_id_fkey",
+     "columns": [
+      "tenant_id",
+      "commitment_purchase_basis_id"
+     ],
+     "target": "tre.commitment_purchase_basis",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "project_cost_line_basis_invoice_match_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "invoice_match_line_id"
+     ],
+     "target": "pur.invoice_match_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "project_cost_line_basis_journal_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "journal_line_id"
+     ],
+     "target": "fin.journal_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "project_cost_line_basis_posting_receipt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "posting_receipt_id"
+     ],
+     "target": "ops.command_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "project_cost_line_basis_verified_match_receipt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "verified_match_receipt_id"
+     ],
+     "target": "ops.command_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "project_cost_line_basis_recognized_policy_version_id_fkey",
+     "columns": [
+      "tenant_id",
+      "recognized_policy_version_id"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "journal_line_id"
+    ],
+    [
+     "tenant_id",
+     "invoice_match_line_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "commitment_purchase_basis_id",
+    "invoice_match_line_id",
+    "journal_line_id",
+    "posting_receipt_id",
+    "verified_match_receipt_id",
+    "recognized_policy_version_id",
+    "eligible_base_amount",
+    "base_currency",
+    "basis_digest"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "commitment_purchase_basis_id": "gen_random_uuid()",
+    "invoice_match_line_id": "gen_random_uuid()",
+    "journal_line_id": "gen_random_uuid()",
+    "posting_receipt_id": "gen_random_uuid()",
+    "verified_match_receipt_id": "gen_random_uuid()",
+    "recognized_policy_version_id": "gen_random_uuid()",
+    "eligible_base_amount": "1",
+    "base_currency": "'XTS'",
+    "basis_digest": "repeat('a', 64)"
+   }
+  },
+  "tre.actual_spend_allocation": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "commitment_event_id",
+    "project_cost_line_basis_id",
+    "allocated_base_amount"
+   ],
+   "fks": [
+    {
+     "name": "actual_spend_allocation_commitment_event_id_fkey",
+     "columns": [
+      "tenant_id",
+      "commitment_event_id"
+     ],
+     "target": "tre.commitment_event",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "actual_spend_allocation_project_cost_line_basis_id_fkey",
+     "columns": [
+      "tenant_id",
+      "project_cost_line_basis_id"
+     ],
+     "target": "fin.project_cost_line_basis",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "commitment_event_id",
+     "project_cost_line_basis_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "commitment_event_id",
+    "project_cost_line_basis_id",
+    "allocated_base_amount"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "commitment_event_id": "gen_random_uuid()",
+    "project_cost_line_basis_id": "gen_random_uuid()",
+    "allocated_base_amount": "1"
+   }
+  },
+  "tre.bank_instrument": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "entity_id",
+    "party_id",
+    "instrument_kind",
+    "reference_key",
+    "amount",
+    "currency",
+    "maturity_date",
+    "evidence_id"
+   ],
+   "fks": [
+    {
+     "name": "bank_instrument_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_instrument_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_instrument_party_id_fkey",
+     "columns": [
+      "tenant_id",
+      "party_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_instrument_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "entity_id",
+    "party_id",
+    "instrument_kind",
+    "reference_key",
+    "amount",
+    "currency",
+    "maturity_date",
+    "evidence_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "entity_id": "gen_random_uuid()",
+    "party_id": "gen_random_uuid()",
+    "instrument_kind": "'synthetic'",
+    "reference_key": "'synthetic'",
+    "amount": "1",
+    "currency": "'XTS'",
+    "maturity_date": "current_date",
+    "evidence_id": "gen_random_uuid()"
+   }
+  },
+  "tre.spend_attribution_correction": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "original_allocation_id",
+    "correction_occurrence_id",
+    "receipt_id",
+    "review_decision_id",
+    "correction_kind",
+    "amount",
+    "currency",
+    "replacement_cost_basis_id",
+    "replacement_commitment_id",
+    "recognized_reversal_journal_id",
+    "basis_digest"
+   ],
+   "fks": [
+    {
+     "name": "spend_attribution_correction_original_allocation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_allocation_id"
+     ],
+     "target": "tre.actual_spend_allocation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "spend_attribution_correction_correction_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "correction_occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "spend_attribution_correction_receipt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "receipt_id"
+     ],
+     "target": "ops.command_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "spend_attribution_correction_review_decision_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_decision_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "spend_attribution_correction_replacement_cost_basis_id_fkey",
+     "columns": [
+      "tenant_id",
+      "replacement_cost_basis_id"
+     ],
+     "target": "fin.project_cost_line_basis",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "spend_attribution_correction_replacement_commitment_id_fkey",
+     "columns": [
+      "tenant_id",
+      "replacement_commitment_id"
+     ],
+     "target": "tre.spend_commitment",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "spend_attribution_correction_recognized_reversal_journ_1cba75a0",
+     "columns": [
+      "tenant_id",
+      "recognized_reversal_journal_id"
+     ],
+     "target": "fin.journal",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "original_allocation_id",
+     "correction_occurrence_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "original_allocation_id",
+    "correction_occurrence_id",
+    "receipt_id",
+    "review_decision_id",
+    "correction_kind",
+    "amount",
+    "currency",
+    "basis_digest"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "original_allocation_id": "gen_random_uuid()",
+    "correction_occurrence_id": "gen_random_uuid()",
+    "receipt_id": "gen_random_uuid()",
+    "review_decision_id": "gen_random_uuid()",
+    "correction_kind": "'REMOVE_MISATTRIBUTION'",
+    "amount": "1",
+    "currency": "'XTS'",
+    "replacement_cost_basis_id": "gen_random_uuid()",
+    "replacement_commitment_id": "gen_random_uuid()",
+    "recognized_reversal_journal_id": "gen_random_uuid()",
+    "basis_digest": "repeat('a', 64)"
+   }
+  },
+  "tre.commitment_restoration_binding": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "correction_id",
+    "original_allocation_id",
+    "original_consume_event_id",
+    "reversal_journal_id",
+    "reversal_journal_line_id",
+    "reversal_effect_slot_id",
+    "commitment_purchase_basis_id",
+    "restored_commitment_id",
+    "restoration_event_id",
+    "restoration_effect_slot_id",
+    "reconsume_event_id",
+    "reconsume_effect_slot_id",
+    "replacement_allocation_id",
+    "review_decision_id",
+    "branch_approval_id",
+    "receipt_id",
+    "amount",
+    "reconsume_amount",
+    "currency",
+    "basis_digest"
+   ],
+   "fks": [
+    {
+     "name": "commitment_restoration_binding_correction_id_fkey",
+     "columns": [
+      "tenant_id",
+      "correction_id"
+     ],
+     "target": "tre.spend_attribution_correction",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_original_allocation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_allocation_id"
+     ],
+     "target": "tre.actual_spend_allocation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_original_consume_event_id_fkey",
+     "columns": [
+      "tenant_id",
+      "original_consume_event_id"
+     ],
+     "target": "tre.commitment_event",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_reversal_journal_id_fkey",
+     "columns": [
+      "tenant_id",
+      "reversal_journal_id"
+     ],
+     "target": "fin.journal",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_reversal_journal_line_id_fkey",
+     "columns": [
+      "tenant_id",
+      "reversal_journal_line_id"
+     ],
+     "target": "fin.journal_line",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_reversal_effect_slot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "reversal_effect_slot_id"
+     ],
+     "target": "ops.committed_effect_slot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_commitment_purchase_bas_4062f457",
+     "columns": [
+      "tenant_id",
+      "commitment_purchase_basis_id"
+     ],
+     "target": "tre.commitment_purchase_basis",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_restored_commitment_id_fkey",
+     "columns": [
+      "tenant_id",
+      "restored_commitment_id"
+     ],
+     "target": "tre.spend_commitment",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_restoration_event_id_fkey",
+     "columns": [
+      "tenant_id",
+      "restoration_event_id"
+     ],
+     "target": "tre.commitment_event",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_restoration_effect_slot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "restoration_effect_slot_id"
+     ],
+     "target": "ops.committed_effect_slot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_reconsume_event_id_fkey",
+     "columns": [
+      "tenant_id",
+      "reconsume_event_id"
+     ],
+     "target": "tre.commitment_event",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_reconsume_effect_slot_id_fkey",
+     "columns": [
+      "tenant_id",
+      "reconsume_effect_slot_id"
+     ],
+     "target": "ops.committed_effect_slot",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_replacement_allocation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "replacement_allocation_id"
+     ],
+     "target": "tre.actual_spend_allocation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_review_decision_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_decision_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_branch_approval_id_fkey",
+     "columns": [
+      "tenant_id",
+      "branch_approval_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "commitment_restoration_binding_receipt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "receipt_id"
+     ],
+     "target": "ops.command_receipt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "correction_id"
+    ],
+    [
+     "tenant_id",
+     "restoration_event_id"
+    ],
+    [
+     "tenant_id",
+     "restoration_effect_slot_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "correction_id",
+    "original_allocation_id",
+    "original_consume_event_id",
+    "reversal_journal_id",
+    "reversal_journal_line_id",
+    "reversal_effect_slot_id",
+    "commitment_purchase_basis_id",
+    "restored_commitment_id",
+    "restoration_event_id",
+    "restoration_effect_slot_id",
+    "review_decision_id",
+    "branch_approval_id",
+    "receipt_id",
+    "amount",
+    "reconsume_amount",
+    "currency",
+    "basis_digest"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "correction_id": "gen_random_uuid()",
+    "original_allocation_id": "gen_random_uuid()",
+    "original_consume_event_id": "gen_random_uuid()",
+    "reversal_journal_id": "gen_random_uuid()",
+    "reversal_journal_line_id": "gen_random_uuid()",
+    "reversal_effect_slot_id": "gen_random_uuid()",
+    "commitment_purchase_basis_id": "gen_random_uuid()",
+    "restored_commitment_id": "gen_random_uuid()",
+    "restoration_event_id": "gen_random_uuid()",
+    "restoration_effect_slot_id": "gen_random_uuid()",
+    "reconsume_event_id": "gen_random_uuid()",
+    "reconsume_effect_slot_id": "gen_random_uuid()",
+    "replacement_allocation_id": "gen_random_uuid()",
+    "review_decision_id": "gen_random_uuid()",
+    "branch_approval_id": "gen_random_uuid()",
+    "receipt_id": "gen_random_uuid()",
+    "amount": "1",
+    "reconsume_amount": "1",
+    "currency": "'XTS'",
+    "basis_digest": "repeat('a', 64)"
+   }
+  },
+  "tre.credit_policy": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "party_id",
+    "scope_id",
+    "credit_limit",
+    "currency",
+    "valid_from",
+    "valid_to",
+    "review_id"
+   ],
+   "fks": [
+    {
+     "name": "credit_policy_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "credit_policy_party_id_fkey",
+     "columns": [
+      "tenant_id",
+      "party_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "credit_policy_scope_id_fkey",
+     "columns": [
+      "tenant_id",
+      "scope_id"
+     ],
+     "target": "iam.scope_registry",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "credit_policy_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "party_id",
+    "scope_id",
+    "credit_limit",
+    "currency",
+    "valid_from",
+    "review_id"
+   ],
+   "produced_by": "PublishCreditPolicy",
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "party_id": "gen_random_uuid()",
+    "scope_id": "gen_random_uuid()",
+    "credit_limit": "1",
+    "currency": "'XTS'",
+    "valid_from": "now()",
+    "valid_to": "now()",
+    "review_id": "gen_random_uuid()"
+   }
+  },
+  "tre.restricted_fund": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "donor_party_id",
+    "agreement_version_id",
+    "entity_id",
+    "budget_envelope_id",
+    "restriction_version_id"
+   ],
+   "fks": [
+    {
+     "name": "restricted_fund_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "restricted_fund_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "restricted_fund_donor_party_id_fkey",
+     "columns": [
+      "tenant_id",
+      "donor_party_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "restricted_fund_budget_envelope_id_fkey",
+     "columns": [
+      "tenant_id",
+      "budget_envelope_id"
+     ],
+     "target": "tre.budget_envelope",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "restricted_fund_restriction_version_id_fkey",
+     "columns": [
+      "tenant_id",
+      "restriction_version_id"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [
+    [
+     "agreement_version_id",
+     "agr.agreement_version"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "donor_party_id",
+    "agreement_version_id",
+    "entity_id",
+    "budget_envelope_id",
+    "restriction_version_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "donor_party_id": "gen_random_uuid()",
+    "agreement_version_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "budget_envelope_id": "gen_random_uuid()",
+    "restriction_version_id": "gen_random_uuid()"
+   }
+  },
+  "tre.fund_close": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "occurrence_id",
+    "version",
+    "created_at",
+    "state",
+    "fund_id",
+    "period_id",
+    "reconciliation_ids",
+    "carryover_rule_ref",
+    "review_id"
+   ],
+   "fks": [
+    {
+     "name": "fund_close_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "fund_close_period_id_fkey",
+     "columns": [
+      "tenant_id",
+      "period_id"
+     ],
+     "target": "fin.fiscal_period",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "fund_close_fund_id_fkey",
+     "columns": [
+      "tenant_id",
+      "fund_id"
+     ],
+     "target": "tre.restricted_fund",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "fund_close_carryover_rule_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "carryover_rule_ref"
+     ],
+     "target": "pol.registered_definition",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "fund_close_review_id_fkey",
+     "columns": [
+      "tenant_id",
+      "review_id"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "state",
+    "fund_id",
+    "period_id",
+    "reconciliation_ids",
+    "carryover_rule_ref",
+    "review_id"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "state": "'synthetic'",
+    "fund_id": "gen_random_uuid()",
+    "period_id": "gen_random_uuid()",
+    "reconciliation_ids": "'{}'::jsonb",
+    "carryover_rule_ref": "gen_random_uuid()",
+    "review_id": "gen_random_uuid()"
+   }
+  },
+  "tre.funding_plan": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "plan_key",
+    "revision",
+    "as_of",
+    "forecast_ref",
+    "approval_ref",
+    "state",
+    "approval_ref_kind"
+   ],
+   "fks": [
+    {
+     "name": "funding_plan_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "funding_plan_approval_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "approval_ref"
+     ],
+     "target": "pol.review_decision",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "forecast_ref",
+     "sim.forecast_version"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "plan_key",
+     "revision"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "plan_key",
+    "revision",
+    "as_of",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "entity_id": "gen_random_uuid()",
+    "plan_key": "'synthetic'",
+    "revision": "0",
+    "as_of": "now()",
+    "forecast_ref": "NULL",
+    "approval_ref": "gen_random_uuid()",
+    "state": "'synthetic'",
+    "approval_ref_kind": "'pol.review_decision'"
+   }
+  },
+  "tre.liquidity_projection": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "as_of",
+    "horizon_end",
+    "baseline_hash",
+    "forecast_version_ref",
+    "coverage"
+   ],
+   "fks": [
+    {
+     "name": "liquidity_projection_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [
+    [
+     "forecast_version_ref",
+     "sim.forecast_version"
+    ]
+   ],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "as_of",
+     "horizon_end",
+     "forecast_version_ref"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "as_of",
+    "horizon_end",
+    "baseline_hash",
+    "forecast_version_ref",
+    "coverage"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "entity_id": "gen_random_uuid()",
+    "as_of": "now()",
+    "horizon_end": "now()",
+    "baseline_hash": "repeat('a', 64)",
+    "forecast_version_ref": "gen_random_uuid()",
+    "coverage": "'synthetic'"
+   }
+  },
+  "tre.reserve_policy": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "policy_key",
+    "revision",
+    "effective_from",
+    "definition",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "reserve_policy_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "policy_key",
+     "revision"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "entity_id",
+    "policy_key",
+    "revision",
+    "effective_from",
+    "definition",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "entity_id": "gen_random_uuid()",
+    "policy_key": "'synthetic'",
+    "revision": "0",
+    "effective_from": "now()",
+    "definition": "'{}'::jsonb",
+    "state": "'synthetic'"
+   }
+  }
+ },
+ "commands": {
+  "ApproveFundingPlan": {
+   "fn": "approve_funding_plan",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: ApproveFundingPlan requires forecast_version in schema sim owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "AssignRestrictedFund": {
+   "fn": "assign_restricted_fund",
+   "kind": "NONMONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: AssignRestrictedFund requires agr.agreement_version owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "CloseRestrictedFund": {
+   "fn": "close_restricted_fund",
+   "kind": "MONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: CloseRestrictedFund requires agr.agreement_version owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  },
+  "RegisterBankInstrument": {
+   "fn": "register_bank_instrument",
+   "kind": "MONETARY",
+   "message": "55000:HELD: EVIDENCE_PRODUCER_HELD: RegisterBankInstrument requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted evidence artifact producer (C/299) for this evidence kind"
+  },
+  "ValidateRestrictedSpend": {
+   "fn": "validate_restricted_spend",
+   "kind": "MONETARY",
+   "message": "55000:HELD: FORWARD_LINK_HELD: ValidateRestrictedSpend requires agr.agreement_version owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
+  }
+ },
+ "no_route": {},
+ "built": {
+  "PublishCreditPolicy": {
+   "fn": "publish_credit_policy",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "produces": [
+    "tre.credit_policy"
+   ]
+  },
+  "ReleaseCommitment": {
+   "fn": "release_commitment",
+   "kind": "NONMONETARY",
+   "work_class": "MANDATORY",
+   "produces": [
+    "tre.commitment_event"
+   ]
+  },
+  "ReserveHeadroom": {
+   "fn": "reserve_headroom",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "produces": [
+    "tre.spend_commitment",
+    "tre.commitment_event"
+   ]
+  },
+  "PublishBudget": {
+   "fn": "publish_budget",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "produces": [
+    "tre.budget_envelope"
+   ]
+  }
+ },
+ "schemas_created": [
+  "tre"
+ ],
+ "fk_count": 86
+}

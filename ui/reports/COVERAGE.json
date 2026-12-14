@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "358b6b93707a56ea592f09b4ce088330c844369b3aea74b22189dd449e2503f2",
- "inputs": 129,
+ "source_sha256": "0e44cfe4600ccfa4f70f29bc15fd452346a2104299071cbfc5dd5fb20e72afbd",
+ "inputs": 142,
  "viewports": [
   320,
   360,
@@ -23,7 +23,7 @@
   "ops": 172,
   "covered": 172,
   "held": 101,
-  "gap_functions": 73
+  "gap_functions": 135
  },
  "ops": [
   {
@@ -8311,6 +8311,254 @@
   {
    "function": "api.reverse_tender_allocation",
    "migration": "087_b04_fin_open_items.sql"
+  },
+  {
+   "function": "api.reserve_stock",
+   "migration": "088_b04_inv_stock_core.sql"
+  },
+  {
+   "function": "api.release_reservation",
+   "migration": "088_b04_inv_stock_core.sql"
+  },
+  {
+   "function": "api.reverse_stock_movement",
+   "migration": "088_b04_inv_stock_core.sql"
+  },
+  {
+   "function": "api.record_disposition",
+   "migration": "088_b04_inv_stock_core.sql"
+  },
+  {
+   "function": "api.approve_count_adjustment",
+   "migration": "089_b04_inv_transfer_count.sql"
+  },
+  {
+   "function": "api.confirm_receipt",
+   "migration": "089_b04_inv_transfer_count.sql"
+  },
+  {
+   "function": "api.dispatch_stock",
+   "migration": "089_b04_inv_transfer_count.sql"
+  },
+  {
+   "function": "api.issue_stock",
+   "migration": "089_b04_inv_transfer_count.sql"
+  },
+  {
+   "function": "api.move_stock_within_site",
+   "migration": "089_b04_inv_transfer_count.sql"
+  },
+  {
+   "function": "api.record_count",
+   "migration": "089_b04_inv_transfer_count.sql"
+  },
+  {
+   "function": "api.approve_fefo_exception",
+   "migration": "090_b04_inv_serial_quality_recall.sql"
+  },
+  {
+   "function": "api.open_recall",
+   "migration": "090_b04_inv_serial_quality_recall.sql"
+  },
+  {
+   "function": "api.pack_stock",
+   "migration": "090_b04_inv_serial_quality_recall.sql"
+  },
+  {
+   "function": "api.place_quality_hold",
+   "migration": "090_b04_inv_serial_quality_recall.sql"
+  },
+  {
+   "function": "api.record_inspection",
+   "migration": "090_b04_inv_serial_quality_recall.sql"
+  },
+  {
+   "function": "api.release_quality",
+   "migration": "090_b04_inv_serial_quality_recall.sql"
+  },
+  {
+   "function": "api.prepare_recall_trace_snapshot",
+   "migration": "090_b04_inv_serial_quality_recall.sql"
+  },
+  {
+   "function": "api.trace_lot_genealogy",
+   "migration": "090_b04_inv_serial_quality_recall.sql"
+  },
+  {
+   "function": "api.validate_material_compatibility",
+   "migration": "090_b04_inv_serial_quality_recall.sql"
+  },
+  {
+   "function": "api.approve_supplier_qualification",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.authorize_purchase",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.certify_grower_delivery",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.close_purchase_order",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.match_supplier_invoice",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.publish_rfq",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.record_receipt_evidence",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.record_supplier_quote",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.record_trade_document",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.register_trade_shipment",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.resolve_advance",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.return_supplier_goods",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.record_purchase_request",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.register_non_invoice_supplier_credit_basis",
+   "migration": "091_b04_pur_procure_to_pay.sql"
+  },
+  {
+   "function": "api.record_cash_handover",
+   "migration": "092_b04_pay_tenders.sql"
+  },
+  {
+   "function": "api.record_cash_tender",
+   "migration": "092_b04_pay_tenders.sql"
+  },
+  {
+   "function": "api.record_manual_bank_tender",
+   "migration": "092_b04_pay_tenders.sql"
+  },
+  {
+   "function": "api.record_verified_capture",
+   "migration": "092_b04_pay_tenders.sql"
+  },
+  {
+   "function": "api.resolve_diversion",
+   "migration": "092_b04_pay_tenders.sql"
+  },
+  {
+   "function": "api.manage_cash_shift",
+   "migration": "092_b04_pay_tenders.sql"
+  },
+  {
+   "function": "api.authorize_refund",
+   "migration": "093_b04_pay_bank_settlement_refund.sql"
+  },
+  {
+   "function": "api.import_bank_statement",
+   "migration": "093_b04_pay_bank_settlement_refund.sql"
+  },
+  {
+   "function": "api.match_settlement",
+   "migration": "093_b04_pay_bank_settlement_refund.sql"
+  },
+  {
+   "function": "api.record_payroll_payment",
+   "migration": "093_b04_pay_bank_settlement_refund.sql"
+  },
+  {
+   "function": "api.record_verified_refund",
+   "migration": "093_b04_pay_bank_settlement_refund.sql"
+  },
+  {
+   "function": "api.reverse_payroll_payment",
+   "migration": "093_b04_pay_bank_settlement_refund.sql"
+  },
+  {
+   "function": "api.split_tender",
+   "migration": "093_b04_pay_bank_settlement_refund.sql"
+  },
+  {
+   "function": "api.match_bank_statement",
+   "migration": "093_b04_pay_bank_settlement_refund.sql"
+  },
+  {
+   "function": "api.allocate_cost",
+   "migration": "094_b04_fin_costing.sql"
+  },
+  {
+   "function": "api.allocate_landed_cost",
+   "migration": "094_b04_fin_costing.sql"
+  },
+  {
+   "function": "api.execute_period_allocation_slot",
+   "migration": "094_b04_fin_costing.sql"
+  },
+  {
+   "function": "api.publish_period_allocation_schedule",
+   "migration": "094_b04_fin_costing.sql"
+  },
+  {
+   "function": "api.approve_funding_plan",
+   "migration": "095_b04_tre_budget_commitments.sql"
+  },
+  {
+   "function": "api.assign_restricted_fund",
+   "migration": "095_b04_tre_budget_commitments.sql"
+  },
+  {
+   "function": "api.close_restricted_fund",
+   "migration": "095_b04_tre_budget_commitments.sql"
+  },
+  {
+   "function": "api.register_bank_instrument",
+   "migration": "095_b04_tre_budget_commitments.sql"
+  },
+  {
+   "function": "api.validate_restricted_spend",
+   "migration": "095_b04_tre_budget_commitments.sql"
+  },
+  {
+   "function": "api.define_consolidation_perimeter",
+   "migration": "096_b04_fin_consolidation_assets_tax.sql"
+  },
+  {
+   "function": "api.generate_consolidated_close",
+   "migration": "096_b04_fin_consolidation_assets_tax.sql"
+  },
+  {
+   "function": "api.match_intercompany",
+   "migration": "096_b04_fin_consolidation_assets_tax.sql"
+  },
+  {
+   "function": "api.recognize_asset_effect",
+   "migration": "096_b04_fin_consolidation_assets_tax.sql"
+  },
+  {
+   "function": "api.prepare_asset_effect_basis",
+   "migration": "096_b04_fin_consolidation_assets_tax.sql"
+  },
+  {
+   "function": "api.publish_asset_book_version",
+   "migration": "096_b04_fin_consolidation_assets_tax.sql"
   }
  ]
 }
