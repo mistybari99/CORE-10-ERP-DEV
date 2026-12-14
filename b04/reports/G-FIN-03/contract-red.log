@@ -1,0 +1,461 @@
+$ python3 -B b04/design/mc04/check_fin03.py
+test_projection (__main__.Contract.test_projection) ...
+  test_projection (__main__.Contract.test_projection) (case='wrong party') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='wrong tenant') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='foreign scope') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='no role') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='restriction') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='expired') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='not yet valid') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='expired before close') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='missing parent') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='not invited') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='unqualified') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='self review') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='no review') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='not independent') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='wrong target') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='missing review basis') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='wrong issuer') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='modified version') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='duplicate') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='altered price') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='currency changed') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='late delivery') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='changed evidence') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='wrong item') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='wrong unit') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='missing RFQ mapping') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='ambiguous mapping') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='excess quantity') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='above cap') ... FAIL
+  test_projection (__main__.Contract.test_projection) (case='excess precision') ... FAIL
+test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) ...
+  test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['status']) ... FAIL
+  test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['pins', 'b04/design/S7.json', 'sha256']) ... FAIL
+  test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C134', 'proposal', 'status']) ... FAIL
+  test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C133', 'proposal', 'pair']) ... FAIL
+  test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C133', 'native', 'kind']) ... FAIL
+  test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C132', 'status']) ... FAIL
+  test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C134', 'FROM_MASTER', 'original_keys']) ... FAIL
+  test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C23']) ... FAIL
+  test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['native_acceptance', 'status']) ... FAIL
+test_source (__main__.Contract.test_source) ... ok
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='wrong party')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'subject'
+- candidate
++ subject
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='wrong tenant')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'subject'
+- candidate
++ subject
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='foreign scope')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'subject'
+- candidate
++ subject
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='no role')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'eligibility'
+- candidate
++ eligibility
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='restriction')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'eligibility'
+- candidate
++ eligibility
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='expired')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'validity'
+- candidate
++ validity
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='not yet valid')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'validity'
+- candidate
++ validity
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='expired before close')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'validity'
+- candidate
++ validity
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='missing parent')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'parent'
+- candidate
++ parent
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='not invited')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'parent'
+- candidate
++ parent
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='unqualified')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'eligibility'
+- candidate
++ eligibility
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='self review')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'review'
+- candidate
++ review
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='no review')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'review'
+- candidate
++ review
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='not independent')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'review'
+- candidate
++ review
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='wrong target')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'review'
+- candidate
++ review
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='missing review basis')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'review'
+- candidate
++ review
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='wrong issuer')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'subject'
+- candidate
++ subject
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='modified version')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'subject'
+- candidate
++ subject
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='duplicate')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'duplicate'
+- candidate
++ duplicate
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='altered price')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'content'
+- candidate
++ content
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='currency changed')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'content'
+- candidate
++ content
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='late delivery')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'validity'
+- candidate
++ validity
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='changed evidence')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'content'
+- candidate
++ content
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='wrong item')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'line'
+- candidate
++ line
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='wrong unit')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'line'
+- candidate
++ line
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='missing RFQ mapping')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'line'
+- candidate
++ line
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='ambiguous mapping')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'line'
+- candidate
++ line
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='excess quantity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'line'
+- candidate
++ line
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='above cap')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'amount'
+- candidate
++ amount
+
+
+======================================================================
+FAIL: test_projection (__main__.Contract.test_projection) (case='excess precision')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 37, in test_projection
+    self.assertEqual(project(SAMPLE | v["change"]), v["expect"])
+AssertionError: 'candidate' != 'amount'
+- candidate
++ amount
+
+
+======================================================================
+FAIL: test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['status'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 53, in test_reject_drift_and_self_release
+    with self.subTest(path=path), self.assertRaises(ValueError):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['pins', 'b04/design/S7.json', 'sha256'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 53, in test_reject_drift_and_self_release
+    with self.subTest(path=path), self.assertRaises(ValueError):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C134', 'proposal', 'status'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 53, in test_reject_drift_and_self_release
+    with self.subTest(path=path), self.assertRaises(ValueError):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C133', 'proposal', 'pair'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 53, in test_reject_drift_and_self_release
+    with self.subTest(path=path), self.assertRaises(ValueError):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C133', 'native', 'kind'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 53, in test_reject_drift_and_self_release
+    with self.subTest(path=path), self.assertRaises(ValueError):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C132', 'status'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 53, in test_reject_drift_and_self_release
+    with self.subTest(path=path), self.assertRaises(ValueError):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C134', 'FROM_MASTER', 'original_keys'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 53, in test_reject_drift_and_self_release
+    with self.subTest(path=path), self.assertRaises(ValueError):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['actions', 'C23'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 53, in test_reject_drift_and_self_release
+    with self.subTest(path=path), self.assertRaises(ValueError):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) (path=['native_acceptance', 'status'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/design/mc04/check_fin03.py", line 53, in test_reject_drift_and_self_release
+    with self.subTest(path=path), self.assertRaises(ValueError):
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.010s
+
+FAILED (failures=39)
+31 supplier projections matched
+exit 1

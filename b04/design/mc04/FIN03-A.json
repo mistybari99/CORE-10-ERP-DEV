@@ -1,0 +1,342 @@
+{
+  "task": "FIN03-A",
+  "status": "DESIGN_CHECK_ONLY",
+  "source": "804449655ef90c8b250fe6ceb6cecf401760f53c",
+  "pins": {
+    "migrations/006_storage_contracts.sql": {
+      "blob": "fc1a32f97d91ab22313df3a1f717f7cb8178df25",
+      "sha256": "8b307f0d03fda5686ab62e265688b0b70798a28cd5c7fddb5beb3088a4f4ca5a"
+    },
+    "migrations/011_evidence_facts.sql": {
+      "blob": "88c648ca6dc70fc95476ac76bd3cbee590486c40",
+      "sha256": "cd7475840d7a352ca0166acddc8fb8981742e4beef514b1683d226241e10ed1d"
+    },
+    "migrations/025_owned_provisioning_native_writer.sql": {
+      "blob": "efe4d8634995e02cb5943a85664ff14bc1a924de",
+      "sha256": "f3068a7f3523e2ce7818f5f2710503da27aee80976f6b102c3433aec6c33b612"
+    },
+    "migrations/035_policy_lifecycle_and_enforcement.sql": {
+      "blob": "34f947a3c5e7f6df0395eecea6cb2280c54c3e1d",
+      "sha256": "c17a5e6fe55be319621cd360c0122cd416a628fb1bb279847b045752d6a06f6d"
+    },
+    "migrations/041_policy_derived_quorum.sql": {
+      "blob": "e49b8c6de6024a873469036e7cda9e80cd1513bb",
+      "sha256": "d03d367d02afeba6af514a567adb044729e795d1d640b326d690aab252dcf142"
+    },
+    "migrations/049_evidence_verification_audit.sql": {
+      "blob": "38619192f6cf87e90c814656a76d0519894e88fb",
+      "sha256": "2b673fe0f16778d5f695a1b75561b7c2b5201f5de3c5090cf8df4418d9cf73f4"
+    },
+    "migrations/051_scoped_authority.sql": {
+      "blob": "14b694dcad69c51e19eb835c7302a69adc81f9c9",
+      "sha256": "d57e5c83dd0786c8a7a5143d4ed4dc8fb0ea1bb9a6f606e91c0d039604e2a749"
+    },
+    "migrations/052_request_lifecycle.sql": {
+      "blob": "d724dde512e99f1ce1559127897d07e66cd12440",
+      "sha256": "75953ce47fba197d18cf25dd94964c9ea8045daa78e2655b7728d2259d61643e"
+    },
+    "migrations/055_configuration_engine.sql": {
+      "blob": "f1b00f2137600a29477aec385e59cbb1f478fa7a",
+      "sha256": "cbec88cb3d435ebde6eaafbaf4214628a6855ae08827aa9484c1ec5d5d2aa7dc"
+    },
+    "migrations/056_effect_basis_hold.sql": {
+      "blob": "043b114a5332460d4017b8f79877747bb28c9e63",
+      "sha256": "2bb942faa27886f0c301cc719ad30507ef5515856bfb7b343a87652daceb6378"
+    },
+    "migrations/058_b03_effect_core_and_evidence_intent.sql": {
+      "blob": "363c23a50a275e5b6ccfee16b50f95c21226d555",
+      "sha256": "0c5ba34dfc980a8782f4e5953b594b3b32425e164e69836f03f2a2bccef6b1f8"
+    },
+    "migrations/060_b03_party_master_and_attribute.sql": {
+      "blob": "12f42bba841a7c52e6ae1cf00814aeb2b67b2f67",
+      "sha256": "0a1825c4641c4f9a0ecdb09251a051e74d9f55b58d70888c2087af6dcc921b1c"
+    },
+    "migrations/061_b03_private_unit_genesis.sql": {
+      "blob": "b963c2b18c39ce3568d4ffe6e1a4078ec97d5f28",
+      "sha256": "70f083d251c2fa4a720a4904e21d086c15d86480455c246979d606f5af700b8e"
+    },
+    "migrations/062_b03_item_conversion_barcode.sql": {
+      "blob": "e783c3d3fc6bac71a606862a53ebc8edffbf98d1",
+      "sha256": "4637b7b58b2460a285122a69cc8301119710e6cdd11cf7896026ad615b4f0c34"
+    },
+    "migrations/065_b03_e2_family_delta.sql": {
+      "blob": "5bfccf5b608ba5406e0da3017c44e0d3d74af4c4",
+      "sha256": "abedd0d9cf53cade77e304615703ae96b4ff2a1ed122f5053297b710058a9ca8"
+    },
+    "migrations/067_b04_fin_ledger_core.sql": {
+      "blob": "d6d7a888ecb799202d89e40bcec58550d12a423b",
+      "sha256": "b839397dc30c556995bb69bac68358d9c6006ea0887262e36939bcbe092d8ae0"
+    },
+    "migrations/073_b04_pur_procure_to_pay.sql": {
+      "blob": "b9ba8b780c272e7c32f4521fafd77bef2e2cadbe",
+      "sha256": "062a3724c7f5a54ca2365712c1d8bd01ac7fcba3953a692ab87443389b38b29e"
+    },
+    "migrations/077_b04_tre_budget_commitments.sql": {
+      "blob": "710e8bb0c698d73de612a30c8955ed03fdaee814",
+      "sha256": "a8bf68085f6f69a228f971a63ac280cb51da5c39748d00d0835010ca40e272d8"
+    },
+    "migrations/079_b04_fiscal_period_authority.sql": {
+      "blob": "7e9cde4fb3627104fb65b3fb15bfa4ea51665e43",
+      "sha256": "044396d4d360613971ff76d6e2e1bfac73fab161a3f83292c92642a546ea78c0"
+    },
+    "migrations/080_b04_native_tre_effect.sql": {
+      "blob": "048ab6897e8438639acff23c79d6a22e3a75e554",
+      "sha256": "7bbb8393a3e27571e6c49b2217d3ebb7ba7a6e5730c4740df5f36241f1ddc530"
+    },
+    "migrations/081_b04_fiscal_period_expiry.sql": {
+      "blob": "ff1e5dbb0d0e2611f7ef9322dfd25581676f949f",
+      "sha256": "9bb72356786f351052f7c29776202a42aa135d95886cd30406d2080d59278014"
+    },
+    "migrations/082_b04_manual_purchase_demand.sql": {
+      "blob": "072af0e320fda6d77d762b2a46f9a05536f99f73",
+      "sha256": "6f3104dc9631c97f0361e1be68db5ab3504f829c0021943ede7cadbf6b4c21b6"
+    },
+    "b04/design/S7.json": {
+      "blob": "847ce2376894f74a366452e45b9ab59d6b368327",
+      "sha256": "1659618c0c74ff45a5289e8394874a8f13f15484b92476d6b0a97e60ac5fd3ac"
+    },
+    "tools/package_gate.py": {
+      "blob": "2b067963fa9f5995fa586d2f2accf707ffc530e2",
+      "sha256": "e5bc503e8e383472ec3e5a1e87c9952f7b1fec5f9e21b122bddaa56d979163ec"
+    }
+  },
+  "R02": {
+    "status": "R02_REFERENCES_ONLY",
+    "handover": "a5fc3760e48daab7a69b7c4b2188243049e110455884518d989f2f5536fc7244",
+    "tables": "cae3bc348528236a83b7a6cad4d3fbacf11c4e95c7bad7c39cdeccb5970e49df",
+    "commands": "e2870d327e21eb36c239ed6eddb948ea5ccb1ff844522f4bda01b765cd4c5897",
+    "feature_06": "3b2ed933eaba2538ca01ea05d1fbbd48b653e13fc4f48ba2981d71c1ee928290",
+    "dod_12": "5341894ae74a9d9f605799a9d69a08475786c286c2ea012fbfa25a554ed8e10f",
+    "native_17": "ee0d2926d60ef66b45edda1d370d6a2b47d515093ba70e24611e56d2685bc41e",
+    "storage_18": "ab3907796ab175da3826d801ac4c0bd0ba46b6b7dcf4d3340b99da542fd85b49",
+    "consumer_19": "bcefed0dc1c361c9359222fe7bf6a0e6545a2572e94ec1378188590c3f4ff297",
+    "review_targets": "a5f693e77ef4187eb801939edc1bb1c6277ed1c130c7776fbb108e276ab84268",
+    "d09_documentary": "7123b2fc2f7de40218c4bfb7b8a0dca52c7579562395933eeb3cdcc1d57a43d4",
+    "verification": "FWD-0001/2/3/8 and pinned repo extracts. Direct 06 field, UX and 25 DoD verification NOT_RUN."
+  },
+  "actions": {
+    "C134": {
+      "status": "HELD",
+      "FROM_MASTER": {
+        "action": "ApproveSupplierQualification",
+        "version": "0.4-semantic-audit-candidate",
+        "feature": "S05C-0211",
+        "original_keys": [
+          "supplier_id",
+          "scope_id",
+          "qualification",
+          "valid_to",
+          "evidence_id",
+          "review_id"
+        ],
+        "semantics": "ACTIVE or RESTRICTED. Restriction wins. Independent procurement review /35. Intent version 0.4-semantic-audit-candidate-pol-intent-1 excludes review_id."
+      },
+      "native": {
+        "table": "pur.supplier_qualification",
+        "handler": "api.approve_supplier_qualification",
+        "kind": "NONMONETARY",
+        "route": "55000",
+        "signature": "(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+        "returns": "(result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)"
+      },
+      "HELD": "Missing exact party pair, issuer, registered qualification key, restrictions, typed independent decision and confirmed result.",
+      "proposal": {
+        "status": "MC04_REVIEW_REQUIRED",
+        "pair": "SUPPLIER_QUALIFICATION_DOCUMENT/PARTY",
+        "subject": "mdm.party",
+        "key": "party_id",
+        "signed_fields": [
+          "tenant_id",
+          "scope_id",
+          "supplier_id",
+          "issuer_principal_id",
+          "actual_at",
+          "valid_to",
+          "source_version_key",
+          "source_document_key",
+          "source_document_digest",
+          "qualification_key",
+          "valid_from",
+          "assertions"
+        ],
+        "producer": "C299",
+        "receipt": "RECORDED",
+        "effect_refs": []
+      }
+    },
+    "C133": {
+      "status": "HELD",
+      "FROM_MASTER": {
+        "action": "RecordSupplierQuote",
+        "version": "0.4-semantic-audit-candidate",
+        "feature": "S05C-0210 CFG-12-RecordSupplierQuote",
+        "original_keys": [
+          "rfq_id",
+          "supplier_id",
+          "lines",
+          "currency",
+          "valid_to",
+          "delivery_at",
+          "evidence_id"
+        ],
+        "semantics": "RECORDED, original price and currency. Line requires line_key, qty, uom_id, unit_price. Optional item/service/tax facets remain held."
+      },
+      "native": {
+        "table": "pur.supplier_quote",
+        "handler": "api.record_supplier_quote",
+        "kind": "MONETARY",
+        "route": "55000",
+        "signature": "(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+        "returns": "(result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)"
+      },
+      "HELD": "Missing actual RFQ, invited qualified supplier, signed offer pair, line mapping and approved monetary basis.",
+      "proposal": {
+        "status": "MC04_REVIEW_REQUIRED",
+        "pair": "SUPPLIER_QUOTE_DOCUMENT/RFQ",
+        "subject": "pur.rfq",
+        "key": "rfq_id",
+        "signed_fields": [
+          "tenant_id",
+          "scope_id",
+          "supplier_id",
+          "issuer_principal_id",
+          "actual_at",
+          "valid_to",
+          "source_version_key",
+          "source_document_key",
+          "source_document_digest",
+          "entity_id",
+          "rfq_id",
+          "currency",
+          "delivery_at",
+          "terms",
+          "lines"
+        ],
+        "producer": "C299",
+        "receipt": "RECORDED",
+        "effect_refs": []
+      }
+    },
+    "C132": {
+      "status": "HELD",
+      "FROM_MASTER": {
+        "action": "PublishRFQ",
+        "version": "0.4-semantic-audit-candidate",
+        "feature": "S05C-0210 CFG-12-PublishRFQ",
+        "original_keys": [
+          "purchase_request_id",
+          "supplier_ids",
+          "lines",
+          "close_at",
+          "currency"
+        ],
+        "semantics": "OPEN on original route. Existing 082 demand alone cannot satisfy supplier eligibility."
+      },
+      "native": {
+        "table": "pur.rfq",
+        "handler": "api.publish_rfq",
+        "kind": "MONETARY",
+        "route": "55000",
+        "signature": "(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+        "returns": "(result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)"
+      },
+      "HELD": "Missing approved qualifications and actual independent one-use approval.",
+      "D35": {
+        "version": "MC04-PUR-RFQ-r1",
+        "fields": [
+          "purchase_request_id",
+          "supplier_ids",
+          "lines",
+          "close_at",
+          "currency",
+          "review_id"
+        ],
+        "line": [
+          "request_line_id",
+          "qty",
+          "unit_price_cap"
+        ],
+        "outcome": "PUBLISHED, RECORDED without effects"
+      }
+    },
+    "C23": {
+      "status": "HELD",
+      "FROM_MASTER": {
+        "action": "AuthorizePurchase",
+        "version": "0.20r-project-spend-design-candidate",
+        "feature": "P03-REQ-R004/R127 S05C-0201/0211/0212/0274/0285/0377/0395 CFG-07/11/12",
+        "original_keys": null,
+        "semantics": "ORDERED on original route, po_id and optional commitment_id. Classified /branch4 0.1-cp0024-r2-design-authorizepurchase requires additional line provenance."
+      },
+      "native": {
+        "table": "pur.purchase_order",
+        "handler": "api.authorize_purchase",
+        "kind": "MONETARY",
+        "route": "55000",
+        "signature": "(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+        "returns": "(result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)"
+      },
+      "HELD": "Missing quote or authorized typed manual source, policy, line ancestry, 056 approval and sufficient purpose-bound S11 commitment. FIN-M1B-TRE-01 stays open.",
+      "D35": {
+        "version": "MC04-PUR-ORDER-r1",
+        "fields": [
+          "purchase_request_id",
+          "supplier_id",
+          "order_code",
+          "currency",
+          "lines",
+          "commitment_id",
+          "review_id"
+        ],
+        "line": [
+          "request_line_id",
+          "qty",
+          "unit_price"
+        ],
+        "outcome": "AUTHORIZED, bind once, no spend"
+      }
+    }
+  },
+  "vectors": [
+    {"name":"complete","change":{},"expect":"candidate"},
+    {"name":"wrong party","change":{"supplier":"other"},"expect":"subject"},
+    {"name":"wrong tenant","change":{"tenant":"other"},"expect":"subject"},
+    {"name":"foreign scope","change":{"scope":"other"},"expect":"subject"},
+    {"name":"no role","change":{"role_current":false},"expect":"eligibility"},
+    {"name":"restriction","change":{"restricted":true},"expect":"eligibility"},
+    {"name":"expiry equality","change":{"valid_to":20},"expect":"validity"},
+    {"name":"not yet valid","change":{"time":4},"expect":"validity"},
+    {"name":"RFQ closed","change":{"time":30},"expect":"validity"},
+    {"name":"missing parent","change":{"rfq":null},"expect":"parent"},
+    {"name":"not invited","change":{"invited":false},"expect":"parent"},
+    {"name":"unqualified","change":{"qualified":false},"expect":"eligibility"},
+    {"name":"self review","change":{"reviewer":"actor"},"expect":"review"},
+    {"name":"no review","change":{"reviewer":null},"expect":"review"},
+    {"name":"not independent","change":{"reviewer":"issuer"},"expect":"review"},
+    {"name":"wrong target","change":{"review_target":"other"},"expect":"review"},
+    {"name":"missing review basis","change":{"basis":null},"expect":"review"},
+    {"name":"wrong issuer","change":{"issuer":"other"},"expect":"subject"},
+    {"name":"modified version","change":{"revision":2},"expect":"subject"},
+    {"name":"duplicate","change":{"prior":true},"expect":"duplicate"},
+    {"name":"altered price","change":{"price":"1.26"},"expect":"content"},
+    {"name":"currency changed","change":{"currency":"other"},"expect":"content"},
+    {"name":"late delivery","change":{"delivery":61},"expect":"validity"},
+    {"name":"changed evidence","change":{"digest":"other"},"expect":"content"},
+    {"name":"wrong item","change":{"item":"other"},"expect":"line"},
+    {"name":"wrong unit","change":{"unit":"other"},"expect":"line"},
+    {"name":"missing RFQ mapping","change":{"line":null},"expect":"line"},
+    {"name":"ambiguous mapping","change":{"matches":2},"expect":"line"},
+    {"name":"excess quantity","change":{"qty":"5"},"expect":"line"},
+    {"name":"above cap","change":{"price":"1.51"},"expect":"amount"},
+    {"name":"excess precision","change":{"price":"1.0000001"},"expect":"amount"}
+  ],
+  "native_acceptance": {
+    "status": "NOT_RUN",
+    "positive": "One independent approval, correct typed evidence, current scope and exact source. One immutable business row, receipt and audit. No economic slot.",
+    "negative": "All detached negatives plus denial for missing source, unverified or revoked evidence, ACL/RLS, inactive marker and unsupported policy. No durable writes.",
+    "replay": "Same actor and exact key and payload under current scope return the original. Changed payload conflicts. Separate key cannot repeat the same origin.",
+    "concurrency": "Two keys contend on same source/version. One writer. Re-prove role, restriction, review, RFQ, time and authority after waits and before write.",
+    "rollback": "Inject failure after enforcement. Leave no enforcement, adoption, evidence link, business row, audit or receipt.",
+    "restore": "Dump/restore real rows and compare hashes, roles, marker, FK validation, ACL, RLS, provenance and no-effect replay."
+  }
+}

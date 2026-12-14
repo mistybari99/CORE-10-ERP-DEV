@@ -1,5 +1,46 @@
 # B04 pre-build status
 
+## G-FIN-03 · P / M002 and A / M003 · CODEX_LOCAL · 14 Dec 2026
+
+Started at clean `02eb24c291632ae66c70564883e0e4d9251cc92f`.
+[Fresh non-root PG 17.12](G-FIN-03/preflight.log) passed before edits.
+Only GOAL.md had changed since PR66. No change to migrations 001–082,
+the historical patches, shared files, runner or tests. [D-41](../DECISIONS.md).
+
+* [P](../handoff/G-FIN-03/NOTES.md) at `6a66e14967db1ea9be89f0a9c4ad62cd2601cc94`.
+  Run `python3 -B b04/handoff/G-FIN-03/test_manifest.py` and
+  `python3 -B b04/handoff/G-FIN-03/test_final_set.py`. Both exited 0.
+  Two exports matched, 64 patches changed 11 targets. 31 detached
+  invalid transactions rolled back. [Manifest](G-FIN-03/manifest.log)
+  and [vectors](G-FIN-03/vectors.log) retain their red runs alongside.
+* [A](../design/mc04/FIN03-A.md). Run
+  `python3 -B b04/design/mc04/check_fin03.py`. [First run](G-FIN-03/contract-red.log)
+  exited 1 with 39 failures. The last line about projections in that
+  run was unconditional. [Final](G-FIN-03/contract.log) exited 0 for
+  the 24 pins, 31 synthetic cases and rejection checks. DESIGN_CHECK_ONLY.
+* The following logs start with exact command lines. [Native](G-FIN-03/native.log)
+  covers S7 holds, S7MD, S1, S11, B03 S1/HW1/exit, B01 and B02.
+  S11 D33-01..05, W-08..15, expiry and FIN02-R01 passed. All four
+  restored databases matched, 0/1394 unvalidated, ACL checks passed.
+  B02 request lifecycle then exited 1. In withdraw_then_acknowledge
+  there was no observed wait and one decision instead of zero.
+  The existing test starts the contender after a 250 ms sleep.
+  [Unchanged isolated replay](G-FIN-03/isolated.log) passed all 178
+  outcomes. Cause unresolved. Preserve the first result for Lead.
+  [Related suites](G-FIN-03/related.log) exited 0. Fifteen named NOT_RUN
+  cases retain their own re-entry across these logs.
+* [Effect basis and K-3](G-FIN-03/gates.log) exited 0. No ownership
+  violations and all 132 gate tests passed on the patched copy.
+  [Ordinary checks](G-FIN-03/ordinary.log) passed typecheck, npm 101/101
+  and four runner tests. The additional unpatched gate run exited 1
+  on test_valid_receipt_passes. [Clean base reproduction](G-FIN-03/base-probe.log)
+  has the same missing 067 K-3 slice. The private patch union is required.
+
+Next is independent exact-head review. The selected R02 06 and UX files,
+25 DoD checks, supplier pairs, G2A dispatcher, FIN-M1B-TRE-01 and
+FIN03-B..E remain open or HELD. Docker/provider and candidate CI are
+DEFERRED_TO_LEAD. No hosted work or new business writer.
+
 ## G-FIN-02 · MC04-FIN02-R01 · CODEX_LOCAL · 2026-12-13 Asia/Dhaka
 
 **Review and pre-check.** Verified [PR #66 and its single required correction](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/66#pullrequestreview-6316208124)

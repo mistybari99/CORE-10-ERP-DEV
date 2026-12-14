@@ -1,0 +1,33 @@
+$ python3 -B - <<'PY'
+import tempfile, subprocess, sys
+base = '02eb24c291632ae66c70564883e0e4d9251cc92f'
+with tempfile.TemporaryDirectory() as tmp:
+    subprocess.run(['git','clone','--quiet','--local','--no-hardlinks','--single-branch','--branch','b04/workspace','.',tmp],check=True)
+    assert subprocess.check_output(['git','rev-parse','HEAD'],cwd=tmp).decode().strip()==base
+    assert subprocess.check_output(['git','status','--porcelain'],cwd=tmp)==b''
+    print('clean local unpatched base',base,flush=True)
+    rc=subprocess.run([sys.executable,'-B','-m','unittest','tests.test_b02_gates.Gates.test_valid_receipt_passes'],cwd=tmp).returncode
+sys.exit(rc)
+PY
+clean local unpatched base 02eb24c291632ae66c70564883e0e4d9251cc92f
+E
+======================================================================
+ERROR: test_valid_receipt_passes (tests.test_b02_gates.Gates.test_valid_receipt_passes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmpkq9tjbiw/tests/test_b02_gates.py", line 13, in test_valid_receipt_passes
+    self.assertTrue(b02_gates.validate(VALID))
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmpkq9tjbiw/tools/b02_gates.py", line 5459, in validate
+    check_function_ownership(gov, migs)
+  File "/tmp/tmpkq9tjbiw/tools/b02_gates.py", line 5119, in check_function_ownership
+    _k3_fail('migration %03d has no slice in K-3.migrations' % num)
+  File "/tmp/tmpkq9tjbiw/tools/b02_gates.py", line 4761, in _k3_fail
+    raise ValueError('thread_contracts K-3 (function owner): ' + msg)
+ValueError: thread_contracts K-3 (function owner): migration 067 has no slice in K-3.migrations
+
+----------------------------------------------------------------------
+Ran 1 test in 1.815s
+
+FAILED (errors=1)
+exit 1
