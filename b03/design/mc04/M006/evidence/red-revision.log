@@ -1,0 +1,64 @@
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+waiting for server to start.... done
+server started
+isolated preflight postgres|170012||0700|21
+✔ P03-ENG-03 | adjacent move preserves posted facts and versioned membership identity (112.441037ms)
+✔ overlap, duplicate ADD, orphan END and unreviewed partition fail closed (49.730651ms)
+✔ future schedule cannot rewrite prior membership, business or books (29.855112ms)
+✔ exact wire and mandatory external expected version (32.080137ms)
+✔ same occurrence and normalized payload replay, changed key or contents conflict (65.581905ms)
+✔ foreign or missing references, wrong entity/scope, inactive business, denied read and replay (71.634171ms)
+✔ concurrent ADD has one winner, one stale version and no extra event (52.900416ms)
+✔ concurrent END has one winner, one stale version and no extra event (31.223082ms)
+✔ ADD racing END uses the same aggregate version across partitions (30.344933ms)
+✔ concurrent identical retry returns the original result once (21.242805ms)
+✔ recheck current authority after waiting for business owner lock (8.72837ms)
+✔ rollback does not spend the occurrence or change the ledger (10.167079ms)
+✖ an unknown revision cannot silently become a current-period answer (16.534724ms)
+✔ tenant-qualified foreign keys refuse a group or scope from another tenant (17.245484ms)
+✔ another authorized actor cannot claim the original occurrence (15.261159ms)
+✔ trusted input partition can change between groups, never on an existing membership (14.719752ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 15
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 749.962904
+
+✖ failing tests:
+
+test at b03/design/mc04/M006/vectors.test.mjs:208:1
+✖ an unknown revision cannot silently become a current-period answer (16.534724ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async rejects (file:///workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/vectors.test.mjs:17:3)
+      at async TestContext.<anonymous> (file:///workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/vectors.test.mjs:212:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: { message: 'UNKNOWN_REVISION' },
+    operator: 'rejects',
+    diff: 'simple'
+  }
+waiting for server to shut down.... done
+server stopped
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/run.py", line 113, in <module>
+    exercise()
+  File "/workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/run.py", line 72, in exercise
+    run('node','--test','--test-reporter=spec',HERE/'vectors.test.mjs')
+  File "/workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/run.py", line 17, in run
+    result = subprocess.run(args, input=data, stdout=subprocess.PIPE if capture else None,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '('node', '--test', '--test-reporter=spec', PosixPath('/workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/vectors.test.mjs'))' returned non-zero exit status 1.
+COMMAND_EXIT 1

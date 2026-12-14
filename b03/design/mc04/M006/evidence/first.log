@@ -1,0 +1,80 @@
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+waiting for server to start.... done
+server started
+isolated preflight postgres|170012||0700|21
+✔ P03-ENG-03 | adjacent move preserves posted facts and versioned membership identity (169.022058ms)
+✔ overlap, duplicate ADD, orphan END and unreviewed partition fail closed (85.057008ms)
+✔ future schedule cannot rewrite prior membership, business or books (58.749984ms)
+✔ exact wire and mandatory external expected version (57.436383ms)
+✔ same occurrence and normalized payload replay, changed key or contents conflict (84.440602ms)
+✔ foreign or missing references, wrong entity/scope, inactive business, denied read and replay (119.609597ms)
+✖ concurrent ADD has one winner, one stale version and no extra event (2239.707625ms)
+✖ concurrent END has one winner, one stale version and no extra event (2154.400426ms)
+✔ ADD racing END uses the same aggregate version across partitions (38.407636ms)
+✔ concurrent identical retry returns the original result once (29.800873ms)
+✔ recheck current authority after waiting for business owner lock (21.018554ms)
+✔ rollback does not spend the occurrence or change the ledger (25.694481ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 10
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5391.983385
+
+✖ failing tests:
+
+test at b03/design/mc04/M006/vectors.test.mjs:150:3
+✖ concurrent ADD has one winner, one stale version and no extra event (2239.707625ms)
+  AssertionError [ERR_ASSERTION]: no observed lock contention
+      at file:///workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/vectors.test.mjs:144:12
+      at async scope (file:///workspace/CORE-10-ERP-DEV/node_modules/postgres/src/index.js:293:18)
+      at async transaction (file:///workspace/CORE-10-ERP-DEV/node_modules/postgres/src/index.js:253:14)
+      at async blocked (file:///workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/vectors.test.mjs:131:3)
+      at async TestContext.<anonymous> (file:///workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/vectors.test.mjs:154:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'fail',
+    diff: 'simple'
+  }
+
+test at b03/design/mc04/M006/vectors.test.mjs:150:3
+✖ concurrent END has one winner, one stale version and no extra event (2154.400426ms)
+  AssertionError [ERR_ASSERTION]: no observed lock contention
+      at file:///workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/vectors.test.mjs:144:12
+      at async scope (file:///workspace/CORE-10-ERP-DEV/node_modules/postgres/src/index.js:293:18)
+      at async transaction (file:///workspace/CORE-10-ERP-DEV/node_modules/postgres/src/index.js:253:14)
+      at async blocked (file:///workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/vectors.test.mjs:131:3)
+      at async TestContext.<anonymous> (file:///workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/vectors.test.mjs:154:19)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'fail',
+    diff: 'simple'
+  }
+waiting for server to shut down.... done
+server stopped
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/run.py", line 113, in <module>
+    exercise()
+  File "/workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/run.py", line 72, in exercise
+    run('node','--test','--test-reporter=spec',HERE/'vectors.test.mjs')
+  File "/workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/run.py", line 17, in run
+    result = subprocess.run(args, input=data, stdout=subprocess.PIPE if capture else None,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '('node', '--test', '--test-reporter=spec', PosixPath('/workspace/CORE-10-ERP-DEV/b03/design/mc04/M006/vectors.test.mjs'))' returned non-zero exit status 1.
+COMMAND_EXIT 1

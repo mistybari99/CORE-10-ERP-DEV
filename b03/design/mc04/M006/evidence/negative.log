@@ -1,0 +1,148 @@
+Detached sensitivity check only. Change effective_at <= requested instant to < in the fixture copy.
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+waiting for server to start.... done
+server started
+isolated preflight postgres|170012||0700|21
+✖ P03-ENG-03 | adjacent move preserves posted facts and versioned membership identity (199.852518ms)
+✖ overlap, duplicate ADD, orphan END and unreviewed partition fail closed (68.217426ms)
+✖ future schedule cannot rewrite prior membership, business or books (49.171912ms)
+✔ exact wire and mandatory external expected version (35.54212ms)
+✔ same occurrence and normalized payload replay, changed key or contents conflict (61.001546ms)
+✔ foreign or missing references, wrong entity/scope, inactive business, denied read and replay (62.160511ms)
+✔ concurrent ADD has one winner, one stale version and no extra event (59.666661ms)
+✔ concurrent END has one winner, one stale version and no extra event (39.855843ms)
+✔ ADD racing END uses the same aggregate version across partitions (34.676634ms)
+✔ concurrent identical retry returns the original result once (30.805831ms)
+✔ recheck current authority after waiting for business owner lock (18.976359ms)
+✔ rollback does not spend the occurrence or change the ledger (12.470935ms)
+✔ an unknown revision cannot silently become a current-period answer (21.085223ms)
+✔ tenant-qualified foreign keys refuse a group or scope from another tenant (36.908804ms)
+✖ another authorized actor cannot claim the original occurrence (29.615573ms)
+✔ trusted input partition can change between groups, never on an existing membership (24.270222ms)
+✖ repeated moves retain one membership per test partition and the original posting view (164.042215ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 12
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1224.658904
+
+✖ failing tests:
+
+test at b03/design/mc04/M006/vectors.test.mjs:21:1
+✖ P03-ENG-03 | adjacent move preserves posted facts and versioned membership identity (199.852518ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + null
+  - '60a6dc67-fc43-42f3-b378-9536b2b98d81'
+
+      at TestContext.<anonymous> (file:///workspace/work/m006/negative/b03/design/mc04/M006/vectors.test.mjs:33:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: '60a6dc67-fc43-42f3-b378-9536b2b98d81',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at b03/design/mc04/M006/vectors.test.mjs:43:1
+✖ overlap, duplicate ADD, orphan END and unreviewed partition fail closed (68.217426ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+    assert.ok(await read(w,w.other,first))
+
+      at TestContext.<anonymous> (file:///workspace/work/m006/negative/b03/design/mc04/M006/vectors.test.mjs:55:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at b03/design/mc04/M006/vectors.test.mjs:59:1
+✖ future schedule cannot rewrite prior membership, business or books (49.171912ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + null
+  - '97050622-1662-41ea-9ed0-1571f14dd88a'
+
+      at TestContext.<anonymous> (file:///workspace/work/m006/negative/b03/design/mc04/M006/vectors.test.mjs:69:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: '97050622-1662-41ea-9ed0-1571f14dd88a',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at b03/design/mc04/M006/vectors.test.mjs:224:1
+✖ another authorized actor cannot claim the original occurrence (29.615573ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + null
+  - 'b96e024a-f0f4-4dab-afd6-477aa40e2e4e'
+
+      at TestContext.<anonymous> (file:///workspace/work/m006/negative/b03/design/mc04/M006/vectors.test.mjs:229:10)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: 'b96e024a-f0f4-4dab-afd6-477aa40e2e4e',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at b03/design/mc04/M006/vectors.test.mjs:242:1
+✖ repeated moves retain one membership per test partition and the original posting view (164.042215ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + null
+  - '874297c9-06d9-4de0-b9d9-0887c9ffe94a'
+
+      at TestContext.<anonymous> (file:///workspace/work/m006/negative/b03/design/mc04/M006/vectors.test.mjs:256:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: null,
+    expected: '874297c9-06d9-4de0-b9d9-0887c9ffe94a',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+waiting for server to shut down.... done
+server stopped
+Traceback (most recent call last):
+  File "/workspace/work/m006/negative/b03/design/mc04/M006/run.py", line 113, in <module>
+    exercise()
+  File "/workspace/work/m006/negative/b03/design/mc04/M006/run.py", line 72, in exercise
+    run('node','--test','--test-reporter=spec',HERE/'vectors.test.mjs')
+  File "/workspace/work/m006/negative/b03/design/mc04/M006/run.py", line 17, in run
+    result = subprocess.run(args, input=data, stdout=subprocess.PIPE if capture else None,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '('node', '--test', '--test-reporter=spec', PosixPath('/workspace/work/m006/negative/b03/design/mc04/M006/vectors.test.mjs'))' returned non-zero exit status 1.
+COMMAND_EXIT 1

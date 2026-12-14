@@ -1,0 +1,153 @@
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+waiting for server to start.... done
+server started
+isolated preflight postgres|170012||0700|21
+migration input sha256 0b89dfae563b0bf692f8205cbad6c73c14e5bf2ccb4f210e83fa392de7eae104
+catalog '100|100\nt|t|t|t\n0\n0\nHELD\nt|false\n0'
+PASS canonical 001–100, C15 absent, S12 HELD, validated CHECK(false), zero journals
+PASS K-3 static
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+NOTICE:  schema "foundation" already exists, skipping
+NOTICE:  relation "migration" already exists, skipping
+PASS K-3 runtime and receipt 52 migrations, violations []
+✔ P03-ENG-03 | adjacent move preserves posted facts and versioned membership identity (131.261272ms)
+✔ overlap, duplicate ADD, orphan END and unreviewed partition fail closed (134.705085ms)
+✔ future schedule cannot rewrite prior membership, business or books (54.437721ms)
+✔ exact wire and mandatory external expected version (46.693143ms)
+✔ same occurrence and normalized payload replay, changed key or contents conflict (121.768517ms)
+✔ foreign or missing references, wrong entity/scope, inactive business, denied read and replay (171.524455ms)
+✔ concurrent ADD has one winner, one stale version and no extra event (75.38247ms)
+✔ concurrent END has one winner, one stale version and no extra event (59.284295ms)
+✔ ADD racing END uses the same aggregate version across partitions (37.586788ms)
+✔ concurrent identical retry returns the original result once (24.23869ms)
+✔ recheck current authority after waiting for business owner lock (20.241524ms)
+✔ rollback does not spend the occurrence or change the ledger (14.490709ms)
+✔ an unknown revision cannot silently become a current-period answer (11.946185ms)
+✔ tenant-qualified foreign keys refuse a group or scope from another tenant (13.448749ms)
+✔ another authorized actor cannot claim the original occurrence (14.521328ms)
+✔ trusted input partition can change between groups, never on an existing membership (15.016185ms)
+✔ repeated moves retain one membership per test partition and the original posting view (203.685283ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1390.834847
+m006_vectors changes 51 frozen book rows 19 invalid FKs / changed balances / journals / app schemas = 0
+m006_restored changes 51 frozen book rows 19 invalid FKs / changed balances / journals / app schemas = 0
+dump and restore seconds 0.323
+six-table SHA-256 before and after restore cb278bb27397f2233ff1fe67fbff9bd1922cb5c67636006132428c05832f8581 cb278bb27397f2233ff1fe67fbff9bd1922cb5c67636006132428c05832f8581
+PASS recovered prior and current memberships and original effect-free result
+m006_restored changes 51 frozen book rows 19 invalid FKs / changed balances / journals / app schemas = 0
+PASS restore, as-of history and exact replay without extra rows
+waiting for server to shut down......... done
+server stopped
+PASS disposable cluster removed
+COMMAND_EXIT 0
