@@ -66,8 +66,10 @@ try{
     const rd=await showCall('owner','staff',{tenant_id:A.T,scope_id:A.R});o.read=rd.status;ok(rd.status===200,'a released read answers');
     // M1b P1 rework (Owner, 2026-12-14 02:00): a read is listed only when it actually answers for this person here: every listed read answers
     // 200 for the owner; a deployed read the owner cannot use (support: no GrantSupport/RevokeSupport) is not listed.
-    o.notAnswering=[];for(const [op,x] of ops)if(x.kind==='read'&&op!=='my_authority'){const r=await showCall('owner',op,{tenant_id:A.T,scope_id:A.R});if(r.status!==200)o.notAnswering.push(op+':'+r.status);}
+    o.notAnswering=[];for(const [op,x] of ops)if(x.kind==='read'){const r=await showCall('owner',op,{tenant_id:A.T,scope_id:A.R,
+      ...(op==='my_authority'?{input:{actions:['GrantAuthority']}}:{})});if(r.status!==200)o.notAnswering.push(op+':'+r.status);}
     ok(o.notAnswering.length===0,'every listed read answers for the owner');
+    ok(!!c.body.ops.my_authority,'my_authority answers for the owner, so it is listed (review of the rework F1)');
     const sg=await call('owner','support',{tenant_id:A.T,scope_id:A.R});o.support=sg.status;
     ok(sg.status===200?!!c.body.ops.support:!c.body.ops.support,'support is listed exactly when it answers for the owner');
     ok(!!c.body.screens?.overview&&!!c.body.screens?.approval,'the overview and approval settings are always listed');
