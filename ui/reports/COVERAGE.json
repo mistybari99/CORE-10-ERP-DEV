@@ -4,7 +4,7 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "6921b246e6d9c09901c9730a2ffe50af6fe64871dc890838f65d500bf50d7a67",
+ "source_sha256": "358b6b93707a56ea592f09b4ce088330c844369b3aea74b22189dd449e2503f2",
  "inputs": 129,
  "viewports": [
   320,
@@ -5496,6 +5496,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b04s1_browser.py"
@@ -5532,6 +5533,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "tests/ui-workspace-client.test.mjs"
@@ -5605,6 +5607,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b04s1_browser.py"
@@ -5641,6 +5644,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui_b04s1_browser.py",
     "tests/ui-workspace-client.test.mjs"

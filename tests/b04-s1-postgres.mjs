@@ -236,7 +236,7 @@ await test('F-05',async(o,ok)=>{
   o.chart=e.out;ok(e.out===R.chart_unarmed&&empty(e.changed),'chart definition request: HELD unarmed (DEMO only), nothing written');
 });
 const MK=pre??await provisionIsolation(admin,process.argv[4]);
-let PJAN,PFEB,PEA2,PBX,ACASH,AREV,AEA2,ABX;
+let PJAN,PFEB,PEA2,PBX,ACASH,AREV,AEA2,ABX,SEA;
 await test('F-06',async(o,ok)=>{
   PJAN=await period(A.T,EA,'2026-01-01','2026-01-31');PFEB=await period(A.T,EA,'2026-02-01','2026-02-28');PEA2=await period(A.T,EA2,'2026-01-01','2026-01-31');
   PBX=await period(B.T,EB,'2026-01-01','2026-01-31');
@@ -456,7 +456,7 @@ const iso=d=>new Date(d).toISOString().replace(/\.\d+Z$/,'Z');
 const future=(ms=3_600_000)=>iso(Math.ceil((Date.now()+ms)/1000)*1000);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const until=()=>new Date(Date.now()+DAY);
-const reqAction=(who,action,payload)=>as(who,tx=>tx`SELECT * FROM api.request_action(${S(who)},${A.T}::uuid,${A.R}::uuid,${action}::text,${tx.json(payload)}::jsonb,
+const reqAction=(who,action,payload,scope=A.R)=>as(who,tx=>tx`SELECT * FROM api.request_action(${S(who)},${A.T}::uuid,${scope}::uuid,${action}::text,${tx.json(payload)}::jsonb,
   'synthetic request'::text,'{}'::uuid[],NULL::bigint,${until()}::timestamptz,${key('ra')}::text)`.then(one));
 const info=async id=>(await admin`SELECT r.version::int v, r.payload_hash::text h, s.id stage, s.stage_key sk, s.policy_version_id route
     FROM pol.action_request r JOIN pol.approval_stage_assignment s ON (s.tenant_id,s.request_id)=(r.tenant_id,r.id) WHERE r.id=${id} ORDER BY s.stage_order LIMIT 1`)[0];
@@ -517,6 +517,20 @@ await test('F-11',async(o,ok)=>{
     const r=await nw(()=>define('accountant',req));o['invalid_'+n]=r.out;ok(r.out==='23514:define_fiscal_period_request_invalid'&&empty(r.changed),'malformed ('+n+'): 23514');}
   const ub=await nw(()=>unbound(tx=>tx`SELECT * FROM api.define_fiscal_period(${S('accountant')},${A.T}::uuid,${tx.json({...pl,review_id:ap.review})},${key('dfp')})`));
   o.unbound=ub.out;ok(ub.out===UNBOUND&&empty(ub.changed),'unbound: 42501');
+  // Q06 review r1 SHOULD 1 (tripwire): the S1 writers mint the adopter's authority at r.scope_id and do not bind the payload entity to that
+  // scope. That is sound only because every action request is minted at the tenant root: api.request_action (052) proves through api._mint
+  // -> api._prove (040) -> iam.current_root_membership (008: scope_kind TENANT). This pins that precondition: even with leaf grants for the
+  // requester and both reviewers at entity EA's current ENTITY scope, a request there is refused and nothing is written. Re-entry: the
+  // change that admits non-root action requests must bind the payload entity to the request scope chain in api.define_fiscal_period and
+  // api.publish_chart_of_accounts (and flip this case) in the same PR.
+  SEA=uuid();await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${SEA},${A.T},'ENTITY',${EA},now()-interval '29 days')`;
+  for(const [k,act] of [['accountant','DefineFiscalPeriod'],['accountant','PublishChartOfAccounts'],['rev1','ReviewAction'],['rev2','ReviewAction']])
+    await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+      VALUES (${uuid()},${A.T},1,now(),now(),${A.m[k]},${act},${SEA},NULL,NULL,now()-interval '1 minute',NULL,NULL,'ALLOW')`;
+  for(const [act,pay] of [['DefineFiscalPeriod',{entity_id:EA2,starts_on:'2028-01-01',ends_on:'2028-01-31'}],
+      ['PublishChartOfAccounts',{entity_id:EA2,revision:0,account_definition_ref:uuid(),effective_from:'2028-01-01'}]]){
+    const x=await nw(()=>reqAction('accountant',act,pay,SEA));o['entity_scope_request_'+act]=x.out;
+    ok(x.out===AUTH&&empty(x.changed),act+': a request at an ENTITY scope is refused (requests are tenant-root only), nothing written');}
 });
 
 // the chart documents: a base chart and a second one that changes account 1100 (its currency)
