@@ -239,6 +239,25 @@ await test('MC04-TR002A-02-references',async(o,ok)=>{
   o.changed=H.delta(before,await H.census());
   ok(same(o.changed,{}),'read-only consistency checks');
 });
+// Only C/74 creates snapshots. A B01 synthetic event exercises bigint watermarks
+// without adding a report, manufacturing a manifest or modifying prior history.
+const sequence='9007199254740993';
+await test('M009-event',async(o,ok)=>{
+  const occ=uuid(),hash=sha('tr002a synthetic event');
+  await admin.begin(async tx=>{
+    await tx`INSERT INTO ops.occurrence
+      (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
+      VALUES (${occ},${A.T},1,now(),now(),'fixture',${key('event')},${hash},${P.maker},now(),now(),'CAPTURED')`;
+    await tx`INSERT INTO int.canonical_event
+      (id,tenant_id,occurrence_id,event_key,event_type,schema_version,payload_hash,committed_at,sequence)
+      VALUES (${uuid()},${A.T},${occ},'fixture-1','FixtureCaptured','fixture.v1',${hash},now(),${sequence}::bigint)`;
+  });
+  const prior=await latest(expiry.request);
+  ok(same(prior,envelope(expiry.request,expiry.saved)),'event alone does not change a snapshot');
+  o.before=prior.rows[0].source_watermark;
+  ok(o.before.endsWith('#0'),'previous cutoff retained');
+});
+
 // Hold a real refresh open across a second restricted session's read and
 // same-key refresh. Observe a database wait, not a timing assumption.
 await test('M009-visibility',async(o,ok)=>{
@@ -281,6 +300,108 @@ await test('M009-visibility',async(o,ok)=>{
       'ops.artifact_provenance','ops.artifact_typed_subject'])ok(changes[t]===1,t+' grows only once');
     o.changed=changes;
   }finally{await retry;}
+});
+
+// Send the sequence as a JSON number without ever rounding it through JS Number.
+await test('M009-cursor',async(o,ok)=>{
+  const q=expiry.request;
+  const fetchAt=(seq,fields=q)=>as('op',tx=>tx`SELECT api.read_scoped_projection(
+    ${S('op')},${A.T},${tx.json({...q,page_size:10})}::jsonb ||
+      jsonb_build_object('cursor',${tx.json(fields)}::jsonb || jsonb_build_object('sequence',${seq}::bigint))) r`
+    .then(rows=>rows[0].r));
+  const before=await H.census(),current=await latest(q);
+  o.watermark=current.rows[0].source_watermark;
+  ok(o.watermark.endsWith('#'+sequence),'exact high watermark from native C/74');
+  ok(same(await fetchAt(sequence),current),'matching cursor reads the exact snapshot');
+  for(const [name,seq] of [['previous','0'],['adjacent','9007199254740992'],['future','9007199254740994']]){
+    o[name]=await refusal(()=>fetchAt(seq));
+    ok(o[name]==='23514:projection_cursor_sequence_mismatch',name+' sequence needs a fresh read');
+  }
+  for(const [name,fields] of [['scope',{...q,scope_id:A.R}],['projection',lot.request]]){
+    o[name]=await refusal(()=>fetchAt(sequence,fields));
+    ok(o[name]==='23514:projection_cursor_scope_mismatch',name+' mismatch');
+  }
+  ok(same(await latest(q),current),'a fresh read without a cursor recovers');
+  o.changed=H.delta(before,await H.census());
+  ok(same(o.changed,{}),'reads leave no decisions, receipts or effects');
+});
+
+await test('M009-rollback',async(o,ok)=>{
+  const q=lot.request,previous=await latest(q),ik=key('rollback');
+  const cursor=()=>admin`SELECT row_to_json(c)::text AS row FROM rpt.projection_cursor c
+    WHERE (tenant_id,scope_id,projection_key)=(${A.T},${BIZ},${q.projection_key})`.then(one);
+  const original=await cursor();
+  const aborted=await H.nw(()=>as('op',async tx=>{
+    const fresh=one(await tx`SELECT * FROM api.refresh_scoped_projection(${S('op')},${A.T},${tx.json(q)},${ik})`);
+    ok(!fresh.replayed&&fresh.output.source_watermark.endsWith('#'+sequence),'fresh cursor in transaction');
+    throw new Error('rollback synthetic C74');
+  }));
+  o.aborted=aborted;
+  ok(aborted.out==='rollback synthetic C74'&&same(aborted.changed,{}),'no partial refresh');
+  ok(same(await cursor(),original)&&same(await latest(q),previous),'cursor and latest result unchanged');
+  ok(same(await refreshCase(lot),{...lot.saved,replayed:true}),'historical replay unaffected by newer events');
+});
+
+async function waitForExpiry(tx,until,count,o,ok){
+  const [{pid}]=await tx`SELECT pg_backend_pid() pid`;
+  do{
+    const [row]=await tx`SELECT count(*)::int AS n,
+      clock_timestamp() < ${until}::timestamptz AS live FROM pg_locks
+      WHERE locktype='advisory' AND NOT granted AND ${pid}::int=ANY(pg_blocking_pids(pid))`;
+    if(row.n===count||!row.live){o.blocked=row.n;o.live=row.live;break;}
+    await sleep(20);
+  }while(true);
+  ok(o.blocked===count&&o.live,'caller(s) waiting before expiry');
+  await tx`SELECT pg_sleep_until(${until}::timestamptz + interval '10 milliseconds')`;
+}
+
+// The 051 proof can also wait for a tenant transaction before a C/190 read.
+await test('M009-read-wait',async(o,ok)=>{
+  await grantAt('adopter','ReadScopedProjection',BIZ);
+  const fetch=()=>read('adopter',A,{...expiry.request,page_size:10});
+  ok(same(await fetch(),await latest(expiry.request)),'active reader sees the same snapshot');
+  const [member]=await admin`UPDATE iam.membership SET valid_to=clock_timestamp()+interval '3 seconds'
+    WHERE id=${A.m.adopter} RETURNING valid_to`;
+  const before=await H.census();
+  let pending;
+  try{
+    await admin.begin(async tx=>{
+      await tx`SELECT pol.take_authority_barrier(${A.T})`;
+      pending=refusal(fetch);
+      await waitForExpiry(tx,member.valid_to,1,o,ok);
+    });
+  }finally{ o.read=await pending; }
+  o.changed=H.delta(before,await H.census());
+  ok(o.read==='42501:authority held'&&same(o.changed,{}),'reader expired during the wait');
+});
+
+// Hold real projection locks until the caller's scheduled membership end.
+// Both calls must have reached the wait while still current. No historical
+// evidence is changed.
+await test('M009-wait',async(o,ok)=>{
+  const q=expiry.request;
+  const before=await H.census();
+  const [member]=await admin`UPDATE iam.membership SET valid_to=clock_timestamp()+interval '3 seconds'
+    WHERE id=${A.m.op} RETURNING valid_to`;
+  let pending;
+  try{
+    await admin.begin(async tx=>{
+      for(const name of ['rpt.projection.key:'+A.T+':'+lot.ik,
+                         'rpt.projection.cursor:'+A.T+':'+BIZ+':'+q.projection_key]){
+        await tx`SELECT pg_advisory_xact_lock(hashtextextended(${name},0))`;
+      }
+      pending=Promise.all([refusal(()=>refreshCase(lot)),refusal(()=>refresh('op',A,q,key('wait')))]);
+      await waitForExpiry(tx,member.valid_to,2,o,ok);
+    });
+  }finally{
+    if(pending)[o.replay,o.refresh]=await pending;
+  }
+  o.expiredRead=await refusal(()=>latest(q));
+  o.changed=H.delta(before,await H.census());
+  ok(o.replay==='42501:authority held','no historical result after membership end');
+  ok(o.refresh==='42501:authority held','no fresh result after membership end');
+  ok(o.expiredRead==='42501:authority held'&&same(o.changed,{}),'expired calls left no durable rows');
+  ok(same(await summary(lot.saved.snapshot_id),lot.facts),'original receipt and bytes retained');
 });
 
 const [counts]=await admin`SELECT
