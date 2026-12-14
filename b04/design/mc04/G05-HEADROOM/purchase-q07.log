@@ -1,0 +1,12 @@
+$ python3 -B b04/design/mc04/G05-HEADROOM/run.py ../q07 --purchase
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+B04 lane through 82 plus Q07 guard 76c447275bc9b41d6162b5a82bbb779c44c7c00b41a2998f2da8871a47d5d69c
+b04_s7md two private guards, definer ownership, restricted ACL, deferred trigger verified
+private forward SQL 026c3e94afc76b4cbd67c1a46d87993a4173fb6a333e9b26242d8ad5a476a5a3
+b04_s7md exit 0
+{"MC04-FIN02-R01": "PASS", "MC04-S7MD-01": "PASS", "MC04-S7MD-02": "PASS", "MC04-S7MD-03": "PASS", "MC04-S7MD-04": "PASS", "MC04-S7MD-05": "PASS"}
+MC04-FIN02-R01 {"deadMarker": {"out": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReserveHeadroom acts only inside a live synthetic isolation context (FIN-M1B-TRE-01)", "changed": {}, "hidden": true}, "issued": {"iam.scope_decision": 2, "pol.effect_enforcement": 1, "ops.occurrence": 1, "aud.audit_record": 1, "tre.spend_commitment": 1, "tre.commitment_event": 1, "ops.committed_effect_slot": 1, "ops.effect_binding": 1, "ops.command_receipt": 1}, "openBefore": 0, "openAfter": 125.25, "revokedReplay": {"out": "42501:authority held", "changed": {}}}
+b04_s7md_restore owners/ACL/RLS/policies/triggers/rows equal 149a9cd3822e0bf0e20952efacb4c70d FK 0/1394 restricted writes denied, marker inert
+b04_s7md_restore two private guards, definer ownership, restricted ACL, deferred trigger verified
+private cluster stopped
+exit 0

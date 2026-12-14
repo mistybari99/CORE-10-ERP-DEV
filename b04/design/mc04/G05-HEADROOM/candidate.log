@@ -1,0 +1,20 @@
+$ python3 -B b04/design/mc04/G05-HEADROOM/run.py ../q07
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+B04 lane through 82 plus Q07 guard 76c447275bc9b41d6162b5a82bbb779c44c7c00b41a2998f2da8871a47d5d69c
+private forward SQL 026c3e94afc76b4cbd67c1a46d87993a4173fb6a333e9b26242d8ad5a476a5a3
+S11 exit 0
+{"FIN-M1B-TRE-01": "PASS", "G05-commit-ReleaseCommitment": "PASS", "G05-commit-ReserveHeadroom": "PASS", "G05-release-purpose": "PASS", "G05-release-receipt": "PASS", "G05-replay-ReleaseCommitment": "PASS", "G05-replay-ReserveHeadroom": "PASS", "G05-reserve-budget": "PASS", "G05-reserve-enforcement": "PASS", "G05-reserve-purpose": "PASS", "G05-reserve-receipt": "PASS", "MC04-D33-01": "PASS", "MC04-D33-02": "PASS", "MC04-D33-03": "PASS", "MC04-D33-04": "PASS", "MC04-D33-05": "PASS", "T-01": "PASS", "T-02": "PASS", "T-03": "PASS", "T-04": "PASS", "T-05": "PASS", "T-06": "NOT_RUN", "W-01": "PASS", "W-02": "PASS", "W-03": "PASS", "W-04": "PASS", "W-05": "PASS", "W-06": "PASS", "W-07": "PASS", "W-08": "PASS", "W-09": "PASS", "W-10": "PASS", "W-11": "PASS", "W-12": "PASS", "W-13": "PASS", "W-14": "PASS", "W-15": "PASS"}
+G05-reserve-purpose {"observed": {"blockedExpired": true, "blockedLive": true, "changed": {}, "out": "23514:commitment_expiry_not_future", "retry": true, "sameHistory": true, "staleApproval": "C1E01:enforcement_held:APPROVAL_INVALID"}, "status": "PASS"}
+G05-reserve-budget {"observed": {"blockedExpired": true, "blockedLive": true, "changed": {}, "out": "23514:commitment_expiry_not_future", "retry": true, "sameHistory": true, "staleApproval": "C1E01:enforcement_held:APPROVAL_INVALID"}, "status": "PASS"}
+G05-reserve-enforcement {"observed": {"blockedExpired": true, "blockedLive": true, "changed": {}, "out": "23514:commitment_expiry_not_future", "retry": true, "sameHistory": true, "staleApproval": "C1E01:enforcement_held:APPROVAL_INVALID"}, "status": "PASS"}
+G05-reserve-receipt {"observed": {"blockedExpired": true, "blockedLive": true, "changed": {}, "out": "23514:commitment_expiry_not_future", "retry": true, "sameHistory": true, "staleApproval": "C1E01:enforcement_held:APPROVAL_INVALID"}, "status": "PASS"}
+G05-release-purpose {"observed": {"blockedExpired": true, "blockedLive": true, "changed": {}, "out": "42501:authority held", "retry": true, "sameHistory": true}, "status": "PASS"}
+G05-release-receipt {"observed": {"blockedExpired": true, "blockedLive": true, "changed": {}, "out": "42501:authority held", "retry": true, "sameHistory": true}, "status": "PASS"}
+G05-commit-ReserveHeadroom {"observed": {"changed": {}, "expiredBeforeCommit": true, "liveResult": true, "out": "23514:commitment_expiry_not_future", "sameHistory": true}, "status": "PASS"}
+G05-commit-ReleaseCommitment {"observed": {"changed": {}, "expiredBeforeCommit": true, "liveResult": true, "out": "42501:authority held", "sameHistory": true}, "status": "PASS"}
+G05-replay-ReserveHeadroom {"observed": {"blockedExpired": true, "blockedLive": true, "changed": {}, "original": true, "out": "42501:authority held", "sameHistory": true}, "status": "PASS"}
+G05-replay-ReleaseCommitment {"observed": {"blockedExpired": true, "blockedLive": true, "changed": {}, "original": true, "out": "42501:authority held", "sameHistory": true}, "status": "PASS"}
+T-06 {"observed": {"not_run_reentry": ["the admitted FIN/PAY actual-spend writer and its receipt (MC04 combined ruling 2026-12-11 Q-2)", "B07 agreement / forecast targets (MC04 combined ruling 2026-12-11 Q-4)", "C/299 evidence producer for bank instruments", "Operational Activation R6 for a live expiry schedule"], "why": "ReleaseCommitment CONSUME (actual spend), EXPIRE (no command: a live schedule) and the spend attribution correction / restoration need verified actual-spend receipts and FIN/PAY posting writers that are not admitted; the other S11 commands keep their exact held reasons (T-03)."}, "status": "NOT_RUN"}
+b04_s11_restore owners/ACL/RLS/policies/triggers/rows equal 3ee8e4d9b4c277774b79f4493021cb9c FK 0/1394 restricted writes denied, marker inert
+private cluster stopped
+exit 0

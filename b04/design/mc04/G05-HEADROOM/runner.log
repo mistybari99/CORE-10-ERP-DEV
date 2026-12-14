@@ -1,0 +1,7 @@
+$ python3 -B -m unittest discover -s b04/codex-local -p test_run_pg.py
+....
+----------------------------------------------------------------------
+Ran 4 tests in 3.997s
+
+OK
+exit 0

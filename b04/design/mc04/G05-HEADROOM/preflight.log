@@ -1,0 +1,14 @@
+$ python3 -B - <<'PY'
+import os, sys
+sys.path.insert(0,'b04/codex-local')
+from run_pg import cluster
+print('rootless uid',os.getuid())
+with cluster() as pg:
+    print(pg.sql("SELECT current_user,current_setting('server_version_num'), current_setting('listen_addresses'),current_setting('unix_socket_permissions'),inet_server_addr() IS NULL,3*7"))
+assert not pg.socket.exists()
+print('private pg_ctl stopped, socket and cluster removed')
+PY
+rootless uid 1000
+postgres|170012||0700|t|21
+private pg_ctl stopped, socket and cluster removed
+exit 0

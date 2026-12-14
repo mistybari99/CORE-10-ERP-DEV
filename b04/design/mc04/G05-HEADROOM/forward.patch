@@ -1,0 +1,54 @@
+--- q07-template.sql
++++ forward-writers.sql
+@@ -47,4 +47,6 @@
+     PERFORM pg_advisory_xact_lock(hashtextextended('tre.spend_commitment.key:'||p_tenant::text||':'||p_idempotency_key, 0));
++    PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReserveHeadroom', w.actor_id, w.membership_id, NULL);
+     SELECT * INTO prior FROM ops.command_receipt c WHERE (c.tenant_id,c.action_key,c.idempotency_key)=(p_tenant,'ReserveHeadroom',p_idempotency_key);
+     IF FOUND THEN
++        PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReserveHeadroom', w.actor_id, w.membership_id, NULL);
+         IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
+@@ -56,2 +58,3 @@
+           FROM tre.spend_commitment c WHERE c.tenant_id=p_tenant AND c.id=(prior.result_projection->>'commitment_id')::uuid;
++        PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReserveHeadroom', w.actor_id, w.membership_id, NULL);
+         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
+@@ -76,2 +79,3 @@
+     PERFORM pg_advisory_xact_lock(hashtextextended('tre.spend_commitment:'||p_tenant::text||':'||env.entity_id::text||':'||(q->>'purpose_ref'), 0));
++    PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReserveHeadroom', w.actor_id, w.membership_id, ex);
+     IF EXISTS (SELECT FROM tre.spend_commitment c WHERE (c.tenant_id,c.entity_id,c.purpose_ref)=(p_tenant,env.entity_id,(q->>'purpose_ref')::uuid)) THEN
+@@ -79,2 +83,3 @@
+     PERFORM pg_advisory_xact_lock(hashtextextended('tre.budget_envelope:'||p_tenant::text||':'||env.entity_id::text||':'||env.period_id::text||':'||env.purpose_key, 0));
++    PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReserveHeadroom', w.actor_id, w.membership_id, ex);
+     SELECT * INTO cur FROM tre.budget_envelope b
+@@ -97,3 +102,5 @@
+     IF reqid IS NULL THEN RAISE EXCEPTION 'enforcement_held:APPROVAL_INVALID' USING ERRCODE='C1E01'; END IF;
++    PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReserveHeadroom', w.actor_id, w.membership_id, ex);
+     SELECT * INTO e FROM api._enforce_native_effect(p_subject, p_tenant, root, 'ReserveHeadroom', q->>'amount', q->>'currency', dg, reqid);
++    PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReserveHeadroom', w.actor_id, w.membership_id, ex);
+     at := clock_timestamp();
+@@ -119,2 +126,3 @@
+     s := api._append_audit(p_tenant, root, w.actor_id, occ, 'ReserveHeadroom', 'tre.spend_commitment', cid, h);
++    PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReserveHeadroom', w.actor_id, w.membership_id, ex);
+     RETURN QUERY SELECT cid, 'RESERVED'::text, a, env.id, e.enforcement_id, sid, rcp, s, false;
+@@ -167,4 +175,6 @@
+     PERFORM pg_advisory_xact_lock(hashtextextended('tre.commitment_release.key:'||p_tenant::text||':'||p_idempotency_key, 0));
++    PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReleaseCommitment', w.actor_id, w.membership_id, NULL);
+     SELECT * INTO prior FROM ops.command_receipt c WHERE (c.tenant_id,c.action_key,c.idempotency_key)=(p_tenant,'ReleaseCommitment',p_idempotency_key);
+     IF FOUND THEN
++        PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReleaseCommitment', w.actor_id, w.membership_id, NULL);
+         IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
+@@ -174,2 +184,3 @@
+             (SELECT a.seq FROM aud.audit_record a WHERE a.tenant_id=p_tenant AND a.occurrence_id=prior.occurrence_id AND a.action_key='ReleaseCommitment'), true;
++        PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReleaseCommitment', w.actor_id, w.membership_id, NULL);
+         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
+@@ -179,2 +190,3 @@
+     PERFORM pg_advisory_xact_lock(hashtextextended('tre.spend_commitment:'||p_tenant::text||':'||sc.entity_id::text||':'||sc.purpose_ref::text, 0));
++    PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReleaseCommitment', w.actor_id, w.membership_id, NULL);
+     SELECT * INTO lev FROM tre.commitment_event ev WHERE ev.tenant_id=p_tenant AND ev.commitment_id=sc.id ORDER BY ev.event_ordinal DESC LIMIT 1;
+@@ -183,2 +195,3 @@
+     n := lev.event_ordinal + 1;
++    PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReleaseCommitment', w.actor_id, w.membership_id, NULL);
+     at := clock_timestamp();
+@@ -203,2 +216,3 @@
+     s := api._append_audit(p_tenant, root, w.actor_id, occ, 'ReleaseCommitment', 'tre.spend_commitment', sc.id, h);
++    PERFORM tre._require_current_headroom(p_subject, p_tenant, root, 'ReleaseCommitment', w.actor_id, w.membership_id, NULL);
+     RETURN QUERY SELECT sc.id, 'RELEASED'::text, rem, sid, rcp, s, false;
