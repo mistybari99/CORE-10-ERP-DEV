@@ -64,19 +64,25 @@ jobs:
             # Q-REL-FF (Owner 2026-12-14 08:17; MC06 review 6323957893): reuse a same-repository pull-request b01.yml success only
             # when canonical was fast-forwarded to exactly that run's head (checked above: canonical head == commit), the PR targets
             # canonical, the run's base is an ancestor of the head, and the base-to-head diff leaves the CI, its tool setup, the
-            # verify chain, its runners, test selection and the release tooling unchanged. Anything else needs its own dispatch run.
+            # verify chain, its runners, test selection and the release tooling unchanged (only product paths change). Anything else needs its own dispatch run.
             ff="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&event=pull_request&per_page=100" \
-              --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .event == "pull_request" and .status == "completed" and .conclusion == "success" and .repository.id == 1482333914 and .head_repository.id == 1482333914) | . as $r | .pull_requests[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\($r.id) \(.number) \(.base.sha)"] | first // ""')"
+              --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .event == "pull_request" and .status == "completed" and .conclusion == "success" and .repository.id == 1482333914 and .head_repository.id == 1482333914) | . as $r | .pull_requests[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\($r.id) \(.number) \(.base.sha)"] | unique | if length == 1 then .[0] else "" end')"
+            # exactly one run / PR / base association, or none is reused (an ambiguous association falls back to a dispatch run)
             read -r run pr base <<< "$ff"
-            [[ "$base" =~ ^[0-9a-f]{40}$ ]]
-            read -r status behind files <<< "$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '"\(.status) \(.behind_by) \(.files | length)"')"
-            [[ "$status" == ahead || "$status" == identical ]]
-            test "$behind" = 0
-            test "$files" -lt 300
+            [[ "$base" =~ ^[0-9a-f]{40}$ ]] || exit 1
+            read -r status behind files <<< "$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '"\(.status) \(.behind_by) \(if (.files | type) == "array" then (.files | length) else -1 end)"')"
+            [[ "$status" == ahead || "$status" == identical ]] || exit 1
+            test "$behind" = 0 || exit 1
+            test "$files" -ge 0 || exit 1
+            test "$files" -lt 300 || exit 1
+            # default deny: every changed path, old and new name, must be product code (a migration, server source or web asset). Tests,
+            # suites, harness libraries, runners, tools, gates, governance, fixtures, specs, package and compiler configuration, deploy,
+            # CI and any unknown path change what runs or how it is judged, so they need their own dispatch run (MC06 ruling C).
             paths="$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '.files[] | .filename, (.previous_filename // empty)')"
-            if grep -E '^(\.github/|deploy/|package(-lock)?\.json$|tools/(verify|scan|b02_gates)\.py$|tests/(postgres|browser|test_b02_gates)\.py$|ui/tests/run_pg\.py$)' <<< "$paths"; then
-              exit 1
-            fi
+            while IFS= read -r p; do
+              test -z "$p" && continue
+              [[ "$p" =~ ^(migrations/[0-9]{3}_[a-z0-9_]+\.sql|src/[A-Za-z0-9_/-]+\.ts|web/[A-Za-z0-9_/-]+\.(js|css|html|json|svg|png))$ ]] || exit 1
+            done <<< "$paths"
             runs="pull_request run $run (PR #$pr, base $base, fast-forwarded)"
           fi
           test -n "$runs"
