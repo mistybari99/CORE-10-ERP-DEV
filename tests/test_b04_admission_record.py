@@ -444,9 +444,10 @@ class B04AdmissionRecord(unittest.TestCase):
             mutate(d)
             problems = admission_receipt_problems(d)
             self.assertTrue(any(expect in p for p in problems), '%s: %s' % (name, problems))
-        # the recorded PASS is checked by running the gates: they pass at the receipt commit and fail where B04 is not admissible yet
+        # the recorded PASS is checked by running the gates: they pass at the receipt commit and fail before governance/B04.json existed
         self.assertTrue(gates_pass_at(commit))
-        self.assertFalse(gates_pass_at(PR59['merge']))
+        before_b04 = git_out('log', '--diff-filter=A', '--format=%H', 'HEAD', '--', 'governance/B04.json').split()[-1] + '^1'
+        self.assertFalse(gates_pass_at(git_out('rev-parse', before_b04)))
 
     def test_note_keeps_migration_numbers_provisional(self):
         # review round 1 MUST-2: 067-078 are provisional; 067 is not reserved (ruling section 4)
