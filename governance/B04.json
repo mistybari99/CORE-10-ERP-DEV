@@ -1,7 +1,7 @@
 {
   "package_id": "B04",
-  "status": "NOT_ADMITTED",
-  "note": "B04 admission record (MC04 final ruling 2026-12-11 section 4, MC04-FINAL-B03EXIT-B04-20261211; Owner instruction 2026-12-11 17:58 item 4b). Status stays NOT_ADMITTED in this record; ADMITTED_SYNTHETIC is written by the admission receipt after independent review, exact-head CI and a pure merge. A1 accepts the B03 legacy scoped technical exit and acknowledges its catch-up obligations (predecessor_transition); the B04 final exit requires their evidence. Test plans are planned suites, not PASS outcomes. B04 migration numbers 067-078 are provisional; the Lead allocates the next free forward number at integration; 067 is not reserved (ruling section 4). Earlier note: B04 admission CANDIDATE (Owner instruction 2026-12-11 step 3; MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 3-4, record MC04-COMBINED-B03EXIT-B04-20261211). B04 stays NOT_ADMITTED: this record is not merged before the one combined final MC04 verification of B03 exit, the TR/E-2 delta and this admission. A1 needs the B03 exit receipt (written only after that verification); C029 needs TR-01..TR-08 technical PASS before the admission request (ruling 5.4). Test plans are planned suites (b04/workspace slice plan, provisional numbers 065-076), not PASS outcomes. Final B04 migration numbers start at 067: 065 (HW1) and 066 (HW2) are B03 held-work migrations, so every B04 slice moves up by two (S1 067 .. S12 078), assigned by the Lead at integration. CLOSED_OPTIONAL_LINK is recorded as the gate state CLOSED with the ruling words in the evidence.",
+  "status": "ADMITTED_SYNTHETIC",
+  "note": "B04 ADMITTED_SYNTHETIC for synthetic package work only (MC04 final ruling 2026-12-11 section 4, LEAD-CLOSES; Decision ID C10-OWNER-STANDING-2026-12-08-70361b8e188f). Admission receipt below. Admission builds nothing and lifts no hold: B04 slices are integrated one PR at a time in plan order, each with failing test first, independent review, exact-head CI and a pure merge. Test plans are planned suites, not PASS outcomes. B04 migration numbers 067-078 are provisional; the Lead allocates the next free forward number at integration; 067 is not reserved (ruling section 4). Previous note: B04 admission record (MC04 final ruling 2026-12-11 section 4, MC04-FINAL-B03EXIT-B04-20261211; Owner instruction 2026-12-11 17:58 item 4b). Status stays NOT_ADMITTED in this record; ADMITTED_SYNTHETIC is written by the admission receipt after independent review, exact-head CI and a pure merge. A1 accepts the B03 legacy scoped technical exit and acknowledges its catch-up obligations (predecessor_transition); the B04 final exit requires their evidence. Test plans are planned suites, not PASS outcomes. B04 migration numbers 067-078 are provisional; the Lead allocates the next free forward number at integration; 067 is not reserved (ruling section 4). Earlier note: B04 admission CANDIDATE (Owner instruction 2026-12-11 step 3; MC04 combined pre-ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 sections 3-4, record MC04-COMBINED-B03EXIT-B04-20261211). B04 stays NOT_ADMITTED: this record is not merged before the one combined final MC04 verification of B03 exit, the TR/E-2 delta and this admission. A1 needs the B03 exit receipt (written only after that verification); C029 needs TR-01..TR-08 technical PASS before the admission request (ruling 5.4). Test plans are planned suites (b04/workspace slice plan, provisional numbers 065-076), not PASS outcomes. Final B04 migration numbers start at 067: 065 (HW1) and 066 (HW2) are B03 held-work migrations, so every B04 slice moves up by two (S1 067 .. S12 078), assigned by the Lead at integration. CLOSED_OPTIONAL_LINK is recorded as the gate state CLOSED with the ruling words in the evidence.",
   "basis": {
     "ruling": "https://drive.google.com/file/d/1SQycHZexcv0cUsH-LhPlMSm2laTR65WLMJYz2FfQtTY/view",
     "ruling_sha256_text_export": "76a0d6c56128cfc878f41ea9db1a27d190f7c3b4134d887dcfc88b60a92deb98",
@@ -11,6 +11,76 @@
     "final_ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
     "final_ruling_sha256_text_export": "6273a9a3280fe904df2fe1a33dc1338f7d1cbbbe943769c0bcdc95274fa1b7d4",
     "final_ruling_text_export_note": "sha256 of the Google Docs text/plain export (68967 bytes, UTF-8 with BOM, CRLF) of document 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI at modifiedTime 2026-12-11T14:58:26.850Z, fetched by the Lead"
+  },
+  "admission_receipt": {
+    "commit": "616d94c730c5d9f2b6719c6f1d73c8cdb8011c42",
+    "tree": "78b2604ede4c10177a406167b88a067c13a996ac",
+    "decision_id": "C10-OWNER-STANDING-2026-12-08-70361b8e188f",
+    "decision_records": [
+      "CR-OWNER-SYNTHETIC-COMPLETE-20261211",
+      "MC04-FINAL-B03EXIT-B04-20261211",
+      "CR-MC06-PLAN-C-ACTIVATE-20261214-01"
+    ],
+    "decision_basis": "Owner standing instruction 2026-12-08 item 4 (package gate PASS + exact-head CI success + MC04 verification); MC04 final ruling 2026-12-11 section 4: B04 conditional admission AUTHORIZED, LEAD-CLOSES, with the section 4(4) conditions at the final head; CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 8 item 7 (Q05); Plan C v1 L1 and the Owner activation \"Plan C চালু\" (CR-MC06-PLAN-C-ACTIVATE-20261214-01). No new MC04 verification is claimed for this bounded receipt.",
+    "ruling": "https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view",
+    "record_chain": [
+      {
+        "pr": 59,
+        "merge": "48b04451e23a84648a626d47538fcba55f2e4ad0",
+        "reviewed_head": "b9837f440725afb3b836cc6225d898083738d3f2",
+        "ci": "b01.yml run 48845153814 job 150195419665, workflow_dispatch on b9837f4, success",
+        "review": "independent non-author review, 2 rounds (limit): wf_94bb85b6-601 (all findings fixed in 843b43a); wf_97c7e3ff-81b final round (5 MUST, 9 SHOULD, 2 NIT fixed with fail-first tests c504042 and fix b9837f4)",
+        "what": "the B04 admission record A1-A7 under the MC04 final ruling section 4 (NOT_ADMITTED)"
+      },
+      {
+        "pr": 74,
+        "merge": "b1929ecb99a18dac9dc5e69782ef0f08b8d9e414",
+        "reviewed_head": "a4e3c5e23aa42a82ce5bb2871ccb13578226c3b4",
+        "ci": "exact-head CI success on a4e3c5e before the pure merge (Q04)",
+        "review": "independent non-author review, 2 rounds (limit), every finding fixed with fail-first tests (68cbe3b/9c8b47f, 23f49eb/00cae0a)",
+        "what": "Q04: C029#B04-part reason updated to the true TR statuses; no other B04 record change"
+      }
+    ],
+    "identity": "The B04 record at 616d94c730c5 is byte-for-byte the record merged by PR #59 plus the PR #74 C029 text; this receipt PR changes only status, note, this receipt and the INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI blocker text (tests/test_b04_admission_record.py checks it)",
+    "ci": {
+      "workflow": ".github/workflows/b01.yml",
+      "run": 49191008353,
+      "job": 151325909090,
+      "url": "https://github.com/mistybari99/CORE-10-ERP-DEV/actions/runs/49191008353/job/151325909090",
+      "head_sha": "616d94c730c5d9f2b6719c6f1d73c8cdb8011c42",
+      "event": "workflow_dispatch",
+      "conclusion": "success",
+      "completed_at": "2026-12-14T01:44:29Z",
+      "log_markers": [
+        "Reviewed commit 616d94c730c5d9f2b6719c6f1d73c8cdb8011c42 tree 78b2604ede4c10177a406167b88a067c13a996ac",
+        "Event workflow_dispatch, tested commit 616d94c730c5d9f2b6719c6f1d73c8cdb8011c42",
+        "502 cases, 0 failed",
+        "B02 exit at 616d94c730c5: PASS",
+        "B03 admission at 616d94c730c5: PASS",
+        "B03 exit at 616d94c730c5: PASS",
+        "B04 admission at 616d94c730c5: PASS (A1-A7 ok; earlier_tables_not_created=0, forward_fks_to_absent_tables=31, carried_due=184, exit_gate_parts=6, dod_clauses=25, commands=79)",
+        "Ran 150 tests ... OK; Ran 81 tests ... OK; Ran 35 tests ... OK; Ran 16 tests ... OK",
+        "fk_unvalidated_over_total \"0/686\" (restore: all FKs validated, content equal, immutability enforced after restore)",
+        "no leaks found (the earlier \"leaks found: 1\" line is the scanner self-test positive control)",
+        "release-check \"result\": \"pass\", worker_equivalence all_equal true"
+      ],
+      "read_by": "the Lead read the run, its head, its tree and every step conclusion before writing this receipt"
+    },
+    "gate": {
+      "admission_B04": "PASS",
+      "exit_B02": "PASS",
+      "exit_B03": "PASS",
+      "where": "in the exact-head CI run above, and again locally by the Lead at 616d94c730c5"
+    },
+    "conditions_4_4": "MC04 final ruling section 4(4), all at 616d94c730c5: package_gate admission B04 A1-A7 PASS; exit B02 and exit B03 (legacy gates) PASS; the strict PG17 receipt of the full suite validated inside the same exact-head CI job (tools/verify.py, b02_gates validate); every mandatory reviewer finding of the record PRs fixed; exact-head CI success of that commit; the reviewed record merged by pure merges (PR #59, PR #74). This receipt PR itself is reviewed, CI-tested at its exact head and merged by a pure merge.",
+    "checkpoint": "https://docs.google.com/document/d/1tNQIm40zdBI7Dph2T4Pw3XNLF2CnnCi-UeIG76XcMeQ/edit",
+    "scope": "B04 synthetic package admission only (ADMITTED_SYNTHETIC); admission builds nothing and lifts no hold. It permits only the Lead integration of the reviewed B04 lane delivery in plan order (Q06 S1-S3 plus the K-3 union, Q07 storage with HELD stubs, Q08 reads), each with failing test first, independent review, exact-head CI and a pure merge. Every HELD writer, the 70 HELD stubs, C029#B04-part, S1-W2 (PostJournal, ReverseJournal, PublishFXRate), E1C/RD-082, G-PAID and every R1-R7 real-only portion stay HELD. No hosted apply, deploy, production, real data, money, credentials, schedules, real root, IMG, provider or paid effect.",
+    "not_claimed": [
+      "B04 exit or any B04 native writer PASS",
+      "B03/B02 synthetic-complete exit (NOT YET VERIFIED per the MC04 final ruling)",
+      "TR-07 or TR-08 PASS",
+      "qualified domain review (OA-R1)"
+    ]
   },
   "counts": {
     "tables": 136,
@@ -3191,7 +3261,7 @@
     "TR-01..TR-08": "Superseded as an admission blocker by the MC04 final ruling 2026-12-11 section 3: the C029 / TR proof moves to the affected writer boundary (carried_records.C029#B04-part). No TR item is PASS; none is claimed. Superseded wording (kept): Technical PASS of TR-01..TR-08 (ruling 5.4) before the admission request: mandatory (C029#B04-part). The TR handoff is integrated as far as the rules allow (HW1 migration 065, HW2 migration 066), but no TR item is PASS (governance/B03-PRE-B04-E2-TR.json tr.items), so the B04 admission request stays BLOCKED.",
     "B03-PRE-B04-E2-TR": "The E-2 / TR predecessor bridge record (ruling 5.1) and the TR-08 change record: governance/B03-PRE-B04-E2-TR.json is present with HW1 (065) and HW2 (066) integrated after independent non-author review, exact-head CI (b01.yml run 48680500804 on 6823e39, PR 57, merge 68f0824; run 48690976456 on a5ca4b8, PR 58, merge 565850d; both success) and pure merge; the qualified domain (stock / food-safety and accounting) review has not happened (no such reviewer is available in this lane), so the record is not complete. Qualified domain review is R1 / OA; synthetic role review now, labelled NOT QUALIFIED (ruling section 3 E-4). Not an admission blocker under the MC04 final ruling section 3 (TR / E-2 completion is writer-local: C029#B04-part, TR-A..TR-D; qualified domain review is OA-R1, E-4).",
     "B03_EXIT_RECEIPT": "MET: merged by PR #60 at fc89fb402e3c29bf7a1b465326ca24bcc6611b3d (tree 4a797a4012530186cff349498a8190d13e540c1d; pure merge: parents 565850d628c1948a4f2056575c8f5cab0e181e8c and the reviewed head 82620fbdf758da47c468f2385f760f6b6fb1711c, same tree; exact-head CI b01.yml run 48837586649 job 150168438996 success on that head, read by the Lead; independent review rounds wf_a264af3e-309 and wf_dd74e170-b97): governance/B03.json#package_gate.exit_receipt (LEGACY_SCOPED_TECHNICAL_EXIT, acknowledged in package_gate.admission.predecessor_transition); this record is on that merged predecessor (ruling section 4 steps 1-2). Superseded wording (kept): A1: the B03 exit receipt, written only after the combined MC04 verification and the exit merge (governance/B03.json#package_gate.exit.open_exit_blockers).",
-    "INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI": "NOT MET in this record (it is met only by the admission receipt, after the final-head review and CI). Independent non-author review and exact-head CI success of this record at its final head (recorded in the admission receipt). Ruling section 4(4) conditions, all at the final head: package_gate admission B04 A1-A7 PASS; exit B02 and exit B03 (legacy gates) PASS; the strict PG17 receipt of the full suite validated in exact-head CI; every mandatory reviewer finding fixed; exact-head CI success of the final reviewed head; tree equality of the reviewed head and the merge; pure merge. No hidden unfulfilled condition.",
+    "INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI": "MET: admission_receipt at 616d94c730c5d9f2b6719c6f1d73c8cdb8011c42 (b01.yml workflow_dispatch run 49191008353 job 151325909090, success, exact head; package_gate admission B04, exit B02 and exit B03 PASS there; record PRs #59 and #74 reviewed and merged by pure merges). Superseded wording (kept): NOT MET in this record (it is met only by the admission receipt, after the final-head review and CI). Independent non-author review and exact-head CI success of this record at its final head (recorded in the admission receipt). Ruling section 4(4) conditions, all at the final head: package_gate admission B04 A1-A7 PASS; exit B02 and exit B03 (legacy gates) PASS; the strict PG17 receipt of the full suite validated in exact-head CI; every mandatory reviewer finding fixed; exact-head CI success of the final reviewed head; tree equality of the reviewed head and the merge; pure merge. No hidden unfulfilled condition.",
     "MC04_COMBINED_VERIFICATION": "MET: MC04 final ruling 2026-12-11 (https://drive.google.com/file/d/1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI/view), section 4: B04 conditional admission AUTHORIZED, LEAD-CLOSES; B03/B02 synthetic-complete exit NOT YET VERIFIED; TR-01..08 NOT PASS. Superseded wording (kept): The one combined MC04 final verification of the B03 exit, the TR / E-2 delta and this admission (ruling section 0).",
     "E1C_RD-082": "E1C / RD-082 is a separate hold (ruling 5.5), not a prerequisite of this admission and not opened by it.",
     "G-PAID": "Paid platform invoice / subscription branches and G-PAID remain HELD (ruling section 4 additional carry conditions)."
