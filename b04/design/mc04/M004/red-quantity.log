@@ -1,0 +1,17 @@
+$ cd b04/design/mc04/M004 && python3 -B -m unittest -v test_reconcile.ReceiptTests.test_atomic_quantity_and_value_overflow
+test_atomic_quantity_and_value_overflow (test_reconcile.ReceiptTests.test_atomic_quantity_and_value_overflow) ... FAIL
+
+======================================================================
+FAIL: test_atomic_quantity_and_value_overflow (test_reconcile.ReceiptTests.test_atomic_quantity_and_value_overflow)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m004/b04/design/mc04/M004/test_reconcile.py", line 300, in test_atomic_quantity_and_value_overflow
+    with self.assertRaisesRegex(Refused, "quantity overflow"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Refused not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.003s
+
+FAILED (failures=1)
+exit 1

@@ -1,0 +1,56 @@
+$ cd b04/design/mc04/M004 && python3 -B -m unittest -v test_reconcile
+test_duplicate_invoice_never_consumes_quantity_twice (test_reconcile.ReceiptTests.test_duplicate_invoice_never_consumes_quantity_twice) ... ok
+test_exact_scale_unknown_and_zero (test_reconcile.ReceiptTests.test_exact_scale_unknown_and_zero) ... ok
+test_foreign_and_unqualified_proof (test_reconcile.ReceiptTests.test_foreign_and_unqualified_proof) ... ok
+test_late_delivery_does_not_reallocate_disputed_invoice (test_reconcile.ReceiptTests.test_late_delivery_does_not_reallocate_disputed_invoice) ... FAIL
+test_no_implicit_tracking_fallback (test_reconcile.ReceiptTests.test_no_implicit_tracking_fallback) ... ok
+test_partial_tolerance_and_rollback (test_reconcile.ReceiptTests.test_partial_tolerance_and_rollback) ... ok
+test_quality_hold_and_damage_never_eligible_for_match (test_reconcile.ReceiptTests.test_quality_hold_and_damage_never_eligible_for_match) ... ok
+test_reversal_must_follow_original_allocations (test_reconcile.ReceiptTests.test_reversal_must_follow_original_allocations) ... ok
+test_same_key_race_and_conflicting_occurrences (test_reconcile.ReceiptTests.test_same_key_race_and_conflicting_occurrences) ... ok
+test_serial_count_and_identity (test_reconcile.ReceiptTests.test_serial_count_and_identity) ... ok
+test_source_dedup_is_independent_of_replay_key (test_reconcile.ReceiptTests.test_source_dedup_is_independent_of_replay_key) ... ok
+test_three_way_dispute_and_replay (test_reconcile.ReceiptTests.test_three_way_dispute_and_replay) ... ok
+test_unrelated_allocations_do_not_block_exact_reversal (test_reconcile.ReceiptTests.test_unrelated_allocations_do_not_block_exact_reversal) ... ERROR
+test_wire_values_must_match_evidence (test_reconcile.ReceiptTests.test_wire_values_must_match_evidence) ... ok
+
+======================================================================
+ERROR: test_unrelated_allocations_do_not_block_exact_reversal (test_reconcile.ReceiptTests.test_unrelated_allocations_do_not_block_exact_reversal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m004/b04/design/mc04/M004/test_reconcile.py", line 95, in test_unrelated_allocations_do_not_block_exact_reversal
+    result = self.book.observe("undo-other", Reverse("other"))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m004/b04/design/mc04/M004/reconcile.py", line 227, in observe
+    result = self._totals((key, fact))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m004/b04/design/mc04/M004/reconcile.py", line 254, in _totals
+    require(not invoices, "allocated delivery")
+  File "/workspace/work/m004/b04/design/mc04/M004/reconcile.py", line 19, in require
+    raise Refused(reason)
+reconcile.Refused: allocated delivery
+
+======================================================================
+FAIL: test_late_delivery_does_not_reallocate_disputed_invoice (test_reconcile.ReceiptTests.test_late_delivery_does_not_reallocate_disputed_invoice)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m004/b04/design/mc04/M004/test_reconcile.py", line 89, in test_late_delivery_does_not_reallocate_disputed_invoice
+    self.assertEqual((after.matched, after.disputed), ("80", "20"))
+AssertionError: Tuples differ: ('100', '0') != ('80', '20')
+
+First differing element 0:
+'100'
+'80'
+
+- ('100', '0')
+?   ^^
+
++ ('80', '20')
+?   ^     +
+
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.015s
+
+FAILED (failures=1, errors=1)
+exit 1

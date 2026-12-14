@@ -1,0 +1,10 @@
+$ python3 -B b04/design/mc04/M004/test_sources.py .. -v
+test_action_ux_and_evidence_join (__main__.Sources.test_action_ux_and_evidence_join) ... ok
+test_original_physical_source_and_request (__main__.Sources.test_original_physical_source_and_request) ... ok
+test_selected_successor_is_not_the_stock_only_wire (__main__.Sources.test_selected_successor_is_not_the_stock_only_wire) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.038s
+
+OK
+exit 0

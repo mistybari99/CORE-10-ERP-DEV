@@ -1,0 +1,31 @@
+$ python3 -B b04/design/mc04/M004/test_reconcile.py -v
+test_all_small_order_splits_and_disputes (__main__.ReceiptTests.test_all_small_order_splits_and_disputes) ... ok
+test_atomic_quantity_and_value_overflow (__main__.ReceiptTests.test_atomic_quantity_and_value_overflow) ... ok
+test_concurrent_invoice_claims_share_one_ceiling (__main__.ReceiptTests.test_concurrent_invoice_claims_share_one_ceiling) ... ok
+test_duplicate_invoice_never_consumes_quantity_twice (__main__.ReceiptTests.test_duplicate_invoice_never_consumes_quantity_twice) ... ok
+test_exact_scale_unknown_and_zero (__main__.ReceiptTests.test_exact_scale_unknown_and_zero) ... ok
+test_foreign_and_unqualified_proof (__main__.ReceiptTests.test_foreign_and_unqualified_proof) ... ok
+test_history_restore_rejects_drift (__main__.ReceiptTests.test_history_restore_rejects_drift) ... ok
+test_invoice_requires_original_scope_currency_and_target (__main__.ReceiptTests.test_invoice_requires_original_scope_currency_and_target) ... ok
+test_late_delivery_does_not_reallocate_disputed_invoice (__main__.ReceiptTests.test_late_delivery_does_not_reallocate_disputed_invoice) ... ok
+test_limits_exact_without_float_coercion (__main__.ReceiptTests.test_limits_exact_without_float_coercion) ... ok
+test_no_implicit_tracking_fallback (__main__.ReceiptTests.test_no_implicit_tracking_fallback) ... ok
+test_partial_tolerance_and_rollback (__main__.ReceiptTests.test_partial_tolerance_and_rollback) ... ok
+test_quality_hold_and_damage_never_eligible_for_match (__main__.ReceiptTests.test_quality_hold_and_damage_never_eligible_for_match) ... ok
+test_restore_original_allocation_instead_of_current_available (__main__.ReceiptTests.test_restore_original_allocation_instead_of_current_available) ... ok
+test_reversal_must_follow_original_allocations (__main__.ReceiptTests.test_reversal_must_follow_original_allocations) ... ok
+test_same_key_race_and_conflicting_occurrences (__main__.ReceiptTests.test_same_key_race_and_conflicting_occurrences) ... ok
+test_serial_boundary (__main__.ReceiptTests.test_serial_boundary) ... ok
+test_serial_count_and_identity (__main__.ReceiptTests.test_serial_count_and_identity) ... ok
+test_source_dedup_is_independent_of_replay_key (__main__.ReceiptTests.test_source_dedup_is_independent_of_replay_key) ... ok
+test_three_way_dispute_and_replay (__main__.ReceiptTests.test_three_way_dispute_and_replay) ... ok
+test_tracking_source_and_c032_closure (__main__.ReceiptTests.test_tracking_source_and_c032_closure) ... ok
+test_unknown_or_independent_cost_does_not_become_price (__main__.ReceiptTests.test_unknown_or_independent_cost_does_not_become_price) ... ok
+test_unrelated_allocations_do_not_block_exact_reversal (__main__.ReceiptTests.test_unrelated_allocations_do_not_block_exact_reversal) ... ok
+test_wire_values_must_match_evidence (__main__.ReceiptTests.test_wire_values_must_match_evidence) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.107s
+
+OK
+exit 0

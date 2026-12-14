@@ -1,0 +1,13 @@
+$ python3 -uB b04/design/mc04/M004/test_q07.py /workspace/CORE-10-ERP-DEV/node_modules
+Q07 synthetic only 0f30423eb0bd4c054341623d7db57eac78028a16
+b04-s7 {'T-01': 'PASS', 'T-02': 'PASS', 'T-03': 'PASS', 'T-04': 'PASS', 'T-05': 'PASS', 'T-06': 'NOT_RUN'}
+RecordReceiptEvidence 55000 EVIDENCE_PRODUCER_HELD no mutation
+b04-s5 {'T-01': 'PASS', 'T-02': 'PASS', 'T-03': 'PASS', 'T-04': 'PASS', 'T-05': 'PASS', 'T-06': 'NOT_RUN'}
+ConfirmReceipt 55000 STOCK_SOURCE_NOT_ADMITTED no mutation
+b04-s4 {'T-01': 'PASS', 'T-02': 'PASS', 'T-03': 'PASS', 'T-04': 'PASS', 'T-05': 'PASS', 'T-06': 'NOT_RUN'}
+ReverseStockMovement 55000 STOCK_SOURCE_NOT_ADMITTED no mutation
+b04-s6 {'T-01': 'PASS', 'T-02': 'PASS', 'T-03': 'PASS', 'T-04': 'PASS', 'T-05': 'PASS', 'T-06': 'NOT_RUN'}
+b04-s10 {'T-01': 'PASS', 'T-02': 'PASS', 'T-03': 'PASS', 'T-04': 'PASS', 'T-05': 'PASS', 'T-06': 'NOT_RUN'}
+b04-s11 {'T-01': 'PASS', 'T-02': 'PASS', 'T-03': 'PASS', 'T-04': 'PASS', 'T-05': 'PASS', 'W-01': 'PASS', 'W-02': 'PASS', 'W-03': 'PASS', 'W-04': 'PASS', 'W-05': 'PASS', 'W-06': 'PASS', 'W-07': 'PASS', 'W-08': 'PASS', 'W-09': 'PASS', 'W-10': 'PASS', 'W-11': 'PASS', 'W-12': 'PASS', 'W-13': 'PASS', 'W-14': 'PASS', 'W-15': 'PASS', 'MC04-D33-02': 'PASS', 'MC04-D33-03': 'PASS', 'MC04-D33-04': 'PASS', 'MC04-D33-05': 'PASS', 'MC04-D33-01': 'PASS', 'FIN-M1B-TRE-01': 'PASS', 'T-06': 'NOT_RUN'}
+restore 16 tables equal ('dcf793aa44f49f4202a91c2f3ab11fdc3d0ecf8b1e343c8a171a1e75ada04417', 'ReleaseCommitment|4\nReserveHeadroom|8', '0|1381') receipt/slot/binding/original amounts match, marker inert, direct writes denied
+exit 0

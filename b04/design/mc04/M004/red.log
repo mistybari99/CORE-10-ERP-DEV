@@ -1,0 +1,6 @@
+$ python3 -B b04/design/mc04/M004/test_reconcile.py -v
+Traceback (most recent call last):
+  File "/workspace/work/m004/b04/design/mc04/M004/test_reconcile.py", line 8, in <module>
+    from reconcile import Delivery, Invoice, Line, Reconciliation, Refused, Reverse, Scope
+ModuleNotFoundError: No module named 'reconcile'
+exit 1
