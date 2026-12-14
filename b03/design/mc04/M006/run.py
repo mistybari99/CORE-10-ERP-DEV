@@ -48,6 +48,21 @@ def canonical():
     print('PASS canonical 001–100, C15 absent, S12 HELD, validated CHECK(false), zero journals', flush=True)
 
 
+def owners():
+    # Use the existing static and runtime controls verbatim, with a fresh DB.
+    sys.path.insert(0,str(ROOT/'tests'))
+    from postgres import function_ownership
+    import b02_gates
+    files = sorted((ROOT/'migrations').glob('*.sql'))
+    gov = b02_gates._governance()
+    assert b02_gates.check_function_ownership(gov, {int(p.name[:3]):p.read_text() for p in files})
+    print('PASS K-3 static',flush=True)
+    report = function_ownership(lambda sql,db='postgres':psql(db,sql),ROOT/'migrations')
+    assert b02_gates.check_function_ownership_receipt(report,gov,[p.name for p in files])
+    print('PASS K-3 runtime and receipt',len(report['checked_migrations']),'migrations, violations',
+          report['violations'],flush=True)
+
+
 def check_db(name):
     actual = psql(name, """
       SELECT count(*) FROM pg_constraint WHERE NOT convalidated;
@@ -85,8 +100,8 @@ def exercise():
 
 
 if __name__ == '__main__':
-    if not __debug__ or os.getuid()==0 or sys.argv[1:] not in ([], ['--catalog'], ['--vectors']):
-        sys.exit('use python3 -B run.py [--catalog | --vectors] as a non-root user')
+    if not __debug__ or os.getuid()==0 or sys.argv[1:] not in ([], ['--catalog'], ['--vectors'], ['--k3']):
+        sys.exit('use python3 -B run.py [--catalog | --vectors | --k3] as a non-root user')
     os.umask(0o077)
     for program in ('postgres','initdb','pg_ctl','psql','pg_dump'):
         assert shutil.which(program)
@@ -107,9 +122,11 @@ if __name__ == '__main__':
                      current_setting('listen_addresses'),current_setting('unix_socket_permissions'),3*7""")
             print('isolated preflight',proof,flush=True)
             assert proof=='postgres|170012||0700|21'
-            if '--vectors' not in sys.argv:
+            if sys.argv[1:] in ([], ['--catalog']):
                 canonical()
-            if '--catalog' not in sys.argv:
+            if sys.argv[1:] in ([], ['--k3']):
+                owners()
+            if sys.argv[1:] in ([], ['--vectors']):
                 exercise()
         finally:
             if (data/'postmaster.pid').exists():
