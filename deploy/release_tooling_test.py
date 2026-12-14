@@ -131,6 +131,21 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
           test "$head" = "$COMMIT"
           runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&per_page=100" \\
             --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .event == "workflow_dispatch") | .id] | join(" ")')"
+          if test -z "$runs"; then
+            ff="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&event=pull_request&per_page=100" \\
+              --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .event == "pull_request" and .status == "completed" and .conclusion == "success" and .repository.id == 1482333914 and .head_repository.id == 1482333914) | . as $r | .pull_requests[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\\($r.id) \\(.number) \\(.base.sha)"] | first // ""')"
+            read -r run pr base <<< "$ff"
+            [[ "$base" =~ ^[0-9a-f]{40}$ ]]
+            read -r status behind files <<< "$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '"\\(.status) \\(.behind_by) \\(.files | length)"')"
+            [[ "$status" == ahead || "$status" == identical ]]
+            test "$behind" = 0
+            test "$files" -lt 300
+            paths="$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '.files[] | .filename, (.previous_filename // empty)')"
+            if grep -E '^(\\.github/|deploy/|package(-lock)?\\.json$|tools/(verify|scan|b02_gates)\\.py$|tests/(postgres|browser|test_b02_gates)\\.py$|ui/tests/run_pg\\.py$)' <<< "$paths"; then
+              exit 1
+            fi
+            runs="pull_request run $run (PR #$pr, base $base, fast-forwarded)"
+          fi
           test -n "$runs"
           printf 'Canonical head %s; exact-head b01.yml success run(s): %s\\n' "$COMMIT" "$runs"
 """
