@@ -268,7 +268,7 @@ async function productHolds(o,ok,tag){
    ok(r.out==='OK'&&r.changed['ops.evidence_intent']===1,`${tag} ${f}: [069] C/301 opens (RECORDED, no effect)`);
    ok(q.out==='23514:typed_definition_schema_not_selected'&&empty(q.changed),`${tag} ${f}: [069] a request outside its schema refused, nothing written`);
    ok(g.out.startsWith('23514:')&&empty(g.changed),`${tag} ${f}: [069] register without its reviewed request refused, nothing written`);}
-  const u=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:tag+'-acct',target_key:'account_definition_ref',version_key:'x/1',target_digest:sha('a'),expires_at:future()},key(tag)));
+  const u=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:tag+'-rate',target_key:'rate_rule_id',version_key:'x/1',target_digest:sha('a'),expires_at:future()},key(tag)));
   o.unlisted=u.out;ok(HELD_KEY(u.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&u.out.includes('known here')&&empty(u.changed),`${tag}: an unlisted family is unknown`);
   o.registered=(await admin`SELECT count(*)::int n FROM pol.registered_definition WHERE family_key=ANY(${[...FAMILIES,'formula_ref']})`)[0].n;
   return o;
@@ -316,7 +316,7 @@ await test('HW1-R03',async(o,ok)=>{
     o[f]={out:r.out,changed:r.changed};ok(r.out==='OK'&&r.changed['ops.evidence_intent']===1&&r.changed['ops.command_receipt']===1,`${f}: C/301 opens the intent`);}
   const [c]=await admin`SELECT count(*)::int n FROM ops.command_receipt WHERE tenant_id=${A.T} AND action_key='OpenEvidenceIntent' AND (effect_refs<>'[]' OR committed_at IS NOT NULL)`;
   ok(c.n===0,'no committed or effect-bearing receipt');
-  for(const t of ['formula_ref','account_definition_ref']){const r=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:'held-'+t,target_key:t,version_key:'x/1',target_digest:sha(t),expires_at:future()},key('held')));
+  for(const t of ['formula_ref','rate_rule_id']){const r=await nw(()=>open('req',A,{scope_id:A.R,intent_kind:'RULE_DEFINITION',intent_key:'held-'+t,target_key:t,version_key:'x/1',target_digest:sha(t),expires_at:future()},key('held')));
     o[t]=r.out;ok(HELD_KEY(r.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&empty(r.changed),`${t}: still held`);}
   ok(o.formula_ref.includes('FORMULA_REF_SCHEMA_ABSENT'),'formula_ref names its blocker');
 });
