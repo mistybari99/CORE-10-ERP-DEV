@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "216d665af5ff72eaafcc4339c995b0e8547b741a52b91b6b5fd5da204d06c19c",
- "inputs": 125,
+ "source_sha256": "6921b246e6d9c09901c9730a2ffe50af6fe64871dc890838f65d500bf50d7a67",
+ "inputs": 129,
  "viewports": [
   320,
   360,
@@ -23,7 +23,7 @@
   "ops": 172,
   "covered": 172,
   "held": 101,
-  "gap_functions": 65
+  "gap_functions": 73
  },
  "ops": [
   {
@@ -4988,6 +4988,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "ui/tests/ui-live-server.mjs"
    ],
@@ -5196,6 +5197,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "ui/tests/ui-live-server.mjs"
    ],
@@ -5258,6 +5260,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "ui/tests/ui-live-server.mjs"
    ],
@@ -8272,6 +8275,38 @@
   {
    "function": "api.run_scenario",
    "migration": "082_b03_hw6_tr_c_preview_commit.sql"
+  },
+  {
+   "function": "api.post_journal",
+   "migration": "084_b04_fin_ledger_core.sql"
+  },
+  {
+   "function": "api.reverse_journal",
+   "migration": "084_b04_fin_ledger_core.sql"
+  },
+  {
+   "function": "api.publish_fx_rate",
+   "migration": "084_b04_fin_ledger_core.sql"
+  },
+  {
+   "function": "api.close_period",
+   "migration": "086_b04_fin_period_close.sql"
+  },
+  {
+   "function": "api.reopen_period",
+   "migration": "086_b04_fin_period_close.sql"
+  },
+  {
+   "function": "api.recognize_receivable",
+   "migration": "087_b04_fin_open_items.sql"
+  },
+  {
+   "function": "api.allocate_open_item",
+   "migration": "087_b04_fin_open_items.sql"
+  },
+  {
+   "function": "api.reverse_tender_allocation",
+   "migration": "087_b04_fin_open_items.sql"
   }
  ]
 }

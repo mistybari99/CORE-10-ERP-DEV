@@ -1702,7 +1702,11 @@
     "080_b03_hw4_tr_a_registration.sql",
     "081_b03_hw5_tr_b_rpt.sql",
     "082_b03_hw6_tr_c_preview_commit.sql",
-    "083_b03_tr001_scope_freshness.sql"
+    "083_b03_tr001_scope_freshness.sql",
+    "084_b04_fin_ledger_core.sql",
+    "085_lead_k3_native_guard_union.sql",
+    "086_b04_fin_period_close.sql",
+    "087_b04_fin_open_items.sql"
   ],
   "violations": [],
   "changed": {
@@ -1829,7 +1833,20 @@
    "083_b03_tr001_scope_freshness.sql": [
     "api.create_impact_preview(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.enable_tracking(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
-   ]
+   ],
+   "084_b04_fin_ledger_core.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_family_key text, p_approval_id uuid, p_effective_from timestamp with time zone, p_effective_to timestamp with time zone, p_idempotency_key text)",
+    "api.request_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_family_key text, p_definition_key text, p_version_key text, p_schema_version text, p_definition_artifact_id uuid, p_definition_hash text, p_evidence_intent_id uuid, p_review_until timestamp with time zone, p_idempotency_key text)",
+    "pol.require_native_definition()",
+    "pol.require_native_request()"
+   ],
+   "085_lead_k3_native_guard_union.sql": [
+    "pol.require_native_definition()",
+    "pol.require_native_request()"
+   ],
+   "086_b04_fin_period_close.sql": [],
+   "087_b04_fin_open_items.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -2912,7 +2929,7 @@
      },
      "plan_row_rewrite": "55000:activation plan changes only by its state progression",
      "ledger_or_grant_side_effects": {
-       "ledger_schemas": "",
+       "ledger_schemas": "fin",
        "ledger_rows": 0,
        "platform_billing_rows": 0,
        "authority_grants_created": 0
@@ -5613,7 +5630,7 @@
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
   "restore": {
-   "fk_unvalidated_over_total": "0/686",
+   "fk_unvalidated_over_total": "0/727",
    "history_immutable_after_restore": "refused",
    "owner_acl_policy_census_equal": true,
    "platform_resume_after_restore": "42501:platform_authority_not_current",
@@ -9791,7 +9808,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/686",
+   "fk_unvalidated_over_total": "0/727",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -9815,6 +9832,63 @@
     "rpt.projection_cursor": 0
    },
    "committed_receipts_slots_bindings_consumption": "0/0/0/0"
+  }
+ },
+ "b04_slices_postgres": {
+  "b04_s1_postgres": "pass",
+  "b04_s1_not_run": {
+   "F-09": [
+    "B04 admission: the Q-2 journal routes (private api._post_native_journal for subledger writers; manual PostJournal bound to an approved pol.action_request) over a native fiscal period and chart version (Q-1(b))",
+    "first owning journal writer (SLICE_PLAN S3 RecognizeReceivable or S7 invoice posting) with its K-3 handover opening FIN_JOURNAL on 058"
+   ]
+  },
+  "b04_s1_cases": {
+   "F-01": "PASS",
+   "F-02": "PASS",
+   "F-03": "PASS",
+   "F-04": "PASS",
+   "F-05": "PASS",
+   "F-06": "PASS",
+   "F-07": "PASS",
+   "F-08": "PASS",
+   "F-09": "NOT_RUN",
+   "F-10": "PASS",
+   "F-11": "PASS",
+   "F-12": "PASS",
+   "F-13": "PASS",
+   "F-14": "PASS"
+  },
+  "b04_s2_postgres": "pass",
+  "b04_s2_not_run": {
+   "P-06": [
+    "B04 admission: the Q-2 journal routes (MC04 combined ruling 2026-12-11)",
+    "an admitted certified-reconciliation receipt producer (B04 S9 or an MC04 ruling)",
+    "the ClosePeriod writer with its K-3 handover of the 067 fiscal_period history trigger"
+   ]
+  },
+  "b04_s2_cases": {
+   "P-01": "PASS",
+   "P-02": "PASS",
+   "P-03": "PASS",
+   "P-04": "PASS",
+   "P-05": "PASS",
+   "P-06": "NOT_RUN"
+  },
+  "b04_s3_postgres": "pass",
+  "b04_s3_not_run": {
+   "O-06": [
+    "B04 admission: the Q-2(i) native journal route (journal lines)",
+    "an admitted certified recognition basis kind",
+    "B04 S8 tender writer with the FIN_OPEN_ITEM_ALLOCATION effect kind (K-3 handover on 058)"
+   ]
+  },
+  "b04_s3_cases": {
+   "O-01": "PASS",
+   "O-02": "PASS",
+   "O-03": "PASS",
+   "O-04": "PASS",
+   "O-05": "PASS",
+   "O-06": "NOT_RUN"
   }
  },
  "runtime_bound_session": {
