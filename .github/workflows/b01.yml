@@ -9,8 +9,9 @@ on:
   # Q00 (Owner approval CORE10_OWNER_APPROVAL_CI_ON_PR_2026-12-12): also run, test-only, on pull requests whose base is the canonical
   # branch. contents: read only; no secret, environment, deploy, hosted action or repository write. The unmodified workflow fails a
   # fork head red; fork safety itself rests on GitHub's read-only, secret-less fork runs. A pull-request run is valid only for the base
-  # it prints (a re-run reuses the same payload), and it never satisfies the Protected DEV release gates, which accept only an exact-head
-  # workflow_dispatch success.
+  # it prints (a re-run reuses the same payload). Q-REL-FF (Owner 2026-12-14): it proves the merge tree IS the head tree and the base is an
+  # ancestor of the head, then tests the head itself, so the Protected DEV release gates accept it exactly when canonical was fast-forwarded
+  # to that head (they also require canonical head == the commit); any other commit still needs its own exact-head dispatch.
   pull_request:
     branches: [ccr-8b686ba2-vitt45]
 permissions:
