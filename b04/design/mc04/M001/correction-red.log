@@ -1,0 +1,404 @@
+$ python3 -B b04/design/mc04/M001/test_correction.py
+test_currency_comes_from_entity (__main__.Correction.test_currency_comes_from_entity) ... ERROR
+test_evidence (__main__.Correction.test_evidence) ...
+  test_evidence (__main__.Correction.test_evidence) (count=1) ... FAIL
+  test_evidence (__main__.Correction.test_evidence) (count=1) ... FAIL
+  test_evidence (__main__.Correction.test_evidence) (count=1) ... FAIL
+  test_evidence (__main__.Correction.test_evidence) (count=1) ... ERROR
+  test_evidence (__main__.Correction.test_evidence) (count=1001) ... FAIL
+test_line_key (__main__.Correction.test_line_key) ...
+  test_line_key (__main__.Correction.test_line_key) (key='a b') ... FAIL
+  test_line_key (__main__.Correction.test_line_key) (key='é') ... FAIL
+  test_line_key (__main__.Correction.test_line_key) (key='x\n') ... FAIL
+  test_line_key (__main__.Correction.test_line_key) (key='_?') ... FAIL
+  test_line_key (__main__.Correction.test_line_key) (key='x\\x') ... FAIL
+test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) ...
+  test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (obj=None) ... ERROR
+  test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (obj=3) ... ERROR
+  test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (obj=['entity_id', 'period_id', 'evidence_ids', 'lines']) ... ERROR
+  test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (key='period') ... FAIL
+  test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (key='entity') ... FAIL
+  test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (line=None) ... ERROR
+  test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (line=1) ... ERROR
+  test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (line=['line_key', 'account_id', 'debit_base', 'credit_base', 'transaction_amount', 'fx_rate', 'currency']) ... ERROR
+  test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (account=None) ... ERROR
+  test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (account=1) ... ERROR
+  test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (account=[]) ... ERROR
+test_original_apply_and_result (__main__.Correction.test_original_apply_and_result) ... ERROR
+test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) ...
+  test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='00', scale=8) ... FAIL
+  test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='00', scale=12) ... FAIL
+  test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='01', scale=8) ... FAIL
+  test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='01', scale=12) ... FAIL
+  test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='00.1', scale=8) ... FAIL
+  test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='00.1', scale=12) ... FAIL
+  test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='01.00', scale=8) ... FAIL
+  test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='01.00', scale=12) ... FAIL
+test_reversal_rejects_malformed_matching_projection (__main__.Correction.test_reversal_rejects_malformed_matching_projection) ...
+  test_reversal_rejects_malformed_matching_projection (__main__.Correction.test_reversal_rejects_malformed_matching_projection) (change={'reason': ['x']}) ... FAIL
+  test_reversal_rejects_malformed_matching_projection (__main__.Correction.test_reversal_rejects_malformed_matching_projection) (change={'evidence_ids': ['bad']}) ... FAIL
+  test_reversal_rejects_malformed_matching_projection (__main__.Correction.test_reversal_rejects_malformed_matching_projection) (change={'correction_period_id': 3}) ... FAIL
+  test_reversal_rejects_malformed_matching_projection (__main__.Correction.test_reversal_rejects_malformed_matching_projection) (change={'evidence_ids': ['00000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000009']}) ... FAIL
+  test_reversal_rejects_malformed_matching_projection (__main__.Correction.test_reversal_rejects_malformed_matching_projection) (change={'journal_id': 'not-uuid'}) ... FAIL
+
+======================================================================
+ERROR: test_currency_comes_from_entity (__main__.Correction.test_currency_comes_from_entity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 55, in test_currency_comes_from_entity
+    self.assertEqual(intent.target(wire, ctx)["currency"], "BDT")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 47, in target
+    require(numeric(row["transaction_amount"], 12) == d + c and
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 9, in require
+    raise ValueError(message)
+ValueError: currency or FX
+
+======================================================================
+ERROR: test_evidence (__main__.Correction.test_evidence) (count=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 46, in test_evidence
+    intent.target(CREATE | {"evidence_ids": evidence}, CONTEXT | {"evidence": facts})
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 30, in target
+    require(isinstance(evidence, list) and len(evidence) == len(set(evidence))
+                                                                ^^^^^^^^^^^^^
+TypeError: unhashable type: 'list'
+
+======================================================================
+ERROR: test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (obj=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 28, in test_non_objects_and_invalid_ids_even_if_source_matches
+    intent.target(obj, CONTEXT)
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 27, in target
+    require(set(wire) == {"entity_id", "period_id", "lines", "evidence_ids"}, "create fields")
+            ^^^^^^^^^
+TypeError: 'NoneType' object is not iterable
+
+======================================================================
+ERROR: test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (obj=3)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 28, in test_non_objects_and_invalid_ids_even_if_source_matches
+    intent.target(obj, CONTEXT)
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 27, in target
+    require(set(wire) == {"entity_id", "period_id", "lines", "evidence_ids"}, "create fields")
+            ^^^^^^^^^
+TypeError: 'int' object is not iterable
+
+======================================================================
+ERROR: test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (obj=['entity_id', 'period_id', 'evidence_ids', 'lines'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 28, in test_non_objects_and_invalid_ids_even_if_source_matches
+    intent.target(obj, CONTEXT)
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 28, in target
+    require((wire["entity_id"], wire["period_id"]) == (context["entity"], context["period"]), "period")
+             ~~~~^^^^^^^^^^^^^
+TypeError: list indices must be integers or slices, not str
+
+======================================================================
+ERROR: test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (line=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 34, in test_non_objects_and_invalid_ids_even_if_source_matches
+    intent.target(CREATE | {"lines": [malformed, CREATE["lines"][1]]}, CONTEXT)
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 39, in target
+    require(set(row) == {"line_key", "account_id", "debit_base", "credit_base",
+            ^^^^^^^^
+TypeError: 'NoneType' object is not iterable
+
+======================================================================
+ERROR: test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (line=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 34, in test_non_objects_and_invalid_ids_even_if_source_matches
+    intent.target(CREATE | {"lines": [malformed, CREATE["lines"][1]]}, CONTEXT)
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 39, in target
+    require(set(row) == {"line_key", "account_id", "debit_base", "credit_base",
+            ^^^^^^^^
+TypeError: 'int' object is not iterable
+
+======================================================================
+ERROR: test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (line=['line_key', 'account_id', 'debit_base', 'credit_base', 'transaction_amount', 'fx_rate', 'currency'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 34, in test_non_objects_and_invalid_ids_even_if_source_matches
+    intent.target(CREATE | {"lines": [malformed, CREATE["lines"][1]]}, CONTEXT)
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 41, in target
+    key, account = row["line_key"], row["account_id"]
+                   ~~~^^^^^^^^^^^^
+TypeError: list indices must be integers or slices, not str
+
+======================================================================
+ERROR: test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (account=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 39, in test_non_objects_and_invalid_ids_even_if_source_matches
+    intent.target(wire, CONTEXT)
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 44, in target
+    require(str(UUID(account)) == account and account in context["eligible"], "unproved account")
+                ^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/uuid.py", line 172, in __init__
+    raise TypeError('one of the hex, bytes, bytes_le, fields, '
+TypeError: one of the hex, bytes, bytes_le, fields, or int arguments must be given
+
+======================================================================
+ERROR: test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (account=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 39, in test_non_objects_and_invalid_ids_even_if_source_matches
+    intent.target(wire, CONTEXT)
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 44, in target
+    require(str(UUID(account)) == account and account in context["eligible"], "unproved account")
+                ^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/uuid.py", line 175, in __init__
+    hex = hex.replace('urn:', '').replace('uuid:', '')
+          ^^^^^^^^^^^
+AttributeError: 'int' object has no attribute 'replace'
+
+======================================================================
+ERROR: test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (account=[])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 39, in test_non_objects_and_invalid_ids_even_if_source_matches
+    intent.target(wire, CONTEXT)
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/intent.py", line 44, in target
+    require(str(UUID(account)) == account and account in context["eligible"], "unproved account")
+                ^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/uuid.py", line 175, in __init__
+    hex = hex.replace('urn:', '').replace('uuid:', '')
+          ^^^^^^^^^^^
+AttributeError: 'list' object has no attribute 'replace'
+
+======================================================================
+ERROR: test_original_apply_and_result (__main__.Correction.test_original_apply_and_result)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 63, in test_original_apply_and_result
+    self.assertEqual(intent.apply_target(apply, CONTEXT, basis, digest, approved), approved)
+                     ^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'intent' has no attribute 'apply_target'
+
+======================================================================
+FAIL: test_evidence (__main__.Correction.test_evidence) (count=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 45, in test_evidence
+    with self.subTest(count=len(evidence)), self.assertRaises(ValueError):
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_evidence (__main__.Correction.test_evidence) (count=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 45, in test_evidence
+    with self.subTest(count=len(evidence)), self.assertRaises(ValueError):
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_evidence (__main__.Correction.test_evidence) (count=1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 45, in test_evidence
+    with self.subTest(count=len(evidence)), self.assertRaises(ValueError):
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_evidence (__main__.Correction.test_evidence) (count=1001)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 45, in test_evidence
+    with self.subTest(count=len(evidence)), self.assertRaises(ValueError):
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_line_key (__main__.Correction.test_line_key) (key='a b')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 20, in test_line_key
+    with self.subTest(key=key), self.assertRaises(ValueError):
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_line_key (__main__.Correction.test_line_key) (key='é')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 20, in test_line_key
+    with self.subTest(key=key), self.assertRaises(ValueError):
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_line_key (__main__.Correction.test_line_key) (key='x\n')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 20, in test_line_key
+    with self.subTest(key=key), self.assertRaises(ValueError):
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_line_key (__main__.Correction.test_line_key) (key='_?')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 20, in test_line_key
+    with self.subTest(key=key), self.assertRaises(ValueError):
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_line_key (__main__.Correction.test_line_key) (key='x\\x')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 20, in test_line_key
+    with self.subTest(key=key), self.assertRaises(ValueError):
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (key='period')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 30, in test_non_objects_and_invalid_ids_even_if_source_matches
+    with self.subTest(key=key), self.assertRaises(ValueError):
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_non_objects_and_invalid_ids_even_if_source_matches (__main__.Correction.test_non_objects_and_invalid_ids_even_if_source_matches) (key='entity')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 30, in test_non_objects_and_invalid_ids_even_if_source_matches
+    with self.subTest(key=key), self.assertRaises(ValueError):
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='00', scale=8)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 13, in test_original_decimal_grammar
+    with self.subTest(text=text, scale=scale), self.assertRaises(ValueError):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='00', scale=12)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 13, in test_original_decimal_grammar
+    with self.subTest(text=text, scale=scale), self.assertRaises(ValueError):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='01', scale=8)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 13, in test_original_decimal_grammar
+    with self.subTest(text=text, scale=scale), self.assertRaises(ValueError):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='01', scale=12)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 13, in test_original_decimal_grammar
+    with self.subTest(text=text, scale=scale), self.assertRaises(ValueError):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='00.1', scale=8)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 13, in test_original_decimal_grammar
+    with self.subTest(text=text, scale=scale), self.assertRaises(ValueError):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='00.1', scale=12)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 13, in test_original_decimal_grammar
+    with self.subTest(text=text, scale=scale), self.assertRaises(ValueError):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='01.00', scale=8)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 13, in test_original_decimal_grammar
+    with self.subTest(text=text, scale=scale), self.assertRaises(ValueError):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_original_decimal_grammar (__main__.Correction.test_original_decimal_grammar) (text='01.00', scale=12)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 13, in test_original_decimal_grammar
+    with self.subTest(text=text, scale=scale), self.assertRaises(ValueError):
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reversal_rejects_malformed_matching_projection (__main__.Correction.test_reversal_rejects_malformed_matching_projection) (change={'reason': ['x']})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 79, in test_reversal_rejects_malformed_matching_projection
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reversal_rejects_malformed_matching_projection (__main__.Correction.test_reversal_rejects_malformed_matching_projection) (change={'evidence_ids': ['bad']})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 79, in test_reversal_rejects_malformed_matching_projection
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reversal_rejects_malformed_matching_projection (__main__.Correction.test_reversal_rejects_malformed_matching_projection) (change={'correction_period_id': 3})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 79, in test_reversal_rejects_malformed_matching_projection
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reversal_rejects_malformed_matching_projection (__main__.Correction.test_reversal_rejects_malformed_matching_projection) (change={'evidence_ids': ['00000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000009']})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 79, in test_reversal_rejects_malformed_matching_projection
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reversal_rejects_malformed_matching_projection (__main__.Correction.test_reversal_rejects_malformed_matching_projection) (change={'journal_id': 'not-uuid'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_correction.py", line 79, in test_reversal_rejects_malformed_matching_projection
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.026s
+
+FAILED (failures=24, errors=12)
+exit 1

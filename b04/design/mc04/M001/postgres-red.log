@@ -1,0 +1,32 @@
+$ python3 -B b04/design/mc04/M001/test_postgres.py
+test_candidate (__main__.Candidate.test_candidate) ... ERROR
+
+======================================================================
+ERROR: test_candidate (__main__.Candidate.test_candidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_postgres.py", line 26, in test_candidate
+    self.assertEqual(json.loads(shape(CREATE))["amount"], "12.5")
+                                ^^^^^^^^^^^^^
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_postgres.py", line 25, in shape
+    return run(f"SELECT fin._manual_shape({literal(wire)},'{currency}')", failure)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_postgres.py", line 18, in run
+    return pg.sql(sql, "candidate", failure=failure)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m001-r1-a/b04/codex-local/run_pg.py", line 68, in sql
+    return self.call("psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1",
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m001-r1-a/b04/codex-local/run_pg.py", line 59, in call
+    raise RuntimeError(f"{args[0]} exit {r.returncode}: {r.stderr}")
+RuntimeError: psql exit 3: ERROR:  function fin._manual_shape(jsonb, unknown) does not exist
+LINE 1: SELECT fin._manual_shape(convert_from(decode('7b22656e746974...
+               ^
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+
+
+----------------------------------------------------------------------
+Ran 1 test in 10.662s
+
+FAILED (errors=1)
+exit 1

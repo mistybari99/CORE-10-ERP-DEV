@@ -1,0 +1,128 @@
+$ python3 -B b04/design/mc04/M001/test_intent.py Intent.test_ordinary_reversal
+test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) ...
+  test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'request_id': '00000000-0000-0000-0000-000000000021'}) ... FAIL
+  test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'state': 'SUBMITTED'}) ... FAIL
+  test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'action': 'PostJournal'}) ... FAIL
+  test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'digest': 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd'}) ... FAIL
+  test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'reviewer': '00000000-0000-0000-0000-00000000000c'}) ... FAIL
+  test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'current': False}) ... FAIL
+  test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'expires': 19}) ... FAIL
+  test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'used': True}) ... FAIL
+  test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'cap': '12.49'}) ... FAIL
+  test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'policy': '00000000-0000-0000-0000-00000000004d'}) ... FAIL
+  test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'scope': '00000000-0000-0000-0000-00000000004c'}) ... FAIL
+test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) ... FAIL
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'request_id': '00000000-0000-0000-0000-000000000021'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'state': 'SUBMITTED'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'action': 'PostJournal'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'digest': 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'reviewer': '00000000-0000-0000-0000-00000000000c'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'current': False})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'expires': 19})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'used': True})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'cap': '12.49'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'policy': '00000000-0000-0000-0000-00000000004d'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal) (change={'scope': '00000000-0000-0000-0000-00000000004c'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 114, in test_ordinary_reversal
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_ordinary_reversal (__main__.Intent.test_ordinary_reversal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_intent.py", line 116, in test_ordinary_reversal
+    with self.assertRaises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.005s
+
+FAILED (failures=12)
+exit 1

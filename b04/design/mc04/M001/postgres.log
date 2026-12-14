@@ -1,0 +1,11 @@
+$ python3 -B b04/design/mc04/M001/test_postgres.py
+test_candidate (__main__.Candidate.test_candidate) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 23.684s
+
+OK
+C46 native normalization and denials 25
+C47 exact inverse, missing original, private ACL and denials 13
+PG17 restore, forced RLS, denied direct writes, unchanged native holds
+exit 0

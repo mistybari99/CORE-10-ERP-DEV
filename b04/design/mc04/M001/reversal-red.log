@@ -1,0 +1,33 @@
+$ python3 -B b04/design/mc04/M001/test_postgres.py
+test_candidate (__main__.Candidate.test_candidate) ... ERROR
+
+======================================================================
+ERROR: test_candidate (__main__.Candidate.test_candidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_postgres.py", line 54, in test_candidate
+    projection = json.loads(invert(reversal))
+                            ^^^^^^^^^^^^^^^^
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_postgres.py", line 53, in invert
+    return run(f"SELECT fin._manual_inverse({literal(wire)},{literal(original)},'XTS')", failure)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_postgres.py", line 18, in run
+    return pg.sql(sql, "candidate", failure=failure)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m001-r1-a/b04/codex-local/run_pg.py", line 68, in sql
+    return self.call("psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1",
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m001-r1-a/b04/codex-local/run_pg.py", line 59, in call
+    raise RuntimeError(f"{args[0]} exit {r.returncode}: {r.stderr}")
+RuntimeError: psql exit 3: ERROR:  function fin._manual_inverse(jsonb, jsonb, unknown) does not exist
+LINE 1: SELECT fin._manual_inverse(convert_from(decode('7b226a6f7572...
+               ^
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+
+
+----------------------------------------------------------------------
+Ran 1 test in 8.806s
+
+FAILED (errors=1)
+C46 native normalization and denials 25
+exit 1

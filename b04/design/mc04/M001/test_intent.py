@@ -27,7 +27,7 @@ def line(n, debit, credit):
 CREATE = dict(entity_id=uid(7), period_id=uid(8), evidence_ids=[uid(9)],
               lines=[line(1, "12.50000000", "0"), line(2, "0", "12.5")])
 # Scenario input only. No business identity, grant, approval or eligibility inferred.
-CONTEXT = dict(tenant=uid(10), scope=uid(11), actor=uid(12), source=uid(13), revision=1,
+CONTEXT = dict(tenant=uid(10), scope=uid(11), actor=uid(12), source=uid(13), revision=1, currency="XTS",
                chart=uid(14), book=uid(15), policy=uid(16), settings=uid(17),
                assignment="a"*64, evidence={uid(9): "b"*64}, key="fixture-1",
                entity=uid(7), period=uid(8), eligible={uid(n): 1 for n in (1, 2, 3)})
@@ -101,18 +101,30 @@ class Intent(unittest.TestCase):
         wire = dict(journal_id=uid(30), reason="correction", correction_period_id=uid(35), evidence_ids=[uid(9)])
         binding = dict(wire, receipt_id=uid(31), version=1, slot_id=uid(32), request_id=uid(34),
                        branch="ordinary", open=True, lines=deepcopy(post["lines"]), schema="M001-reverse-1")
-        result = inverse(original, wire, [binding])
+        review = REVIEW | {"action": "ReverseJournal", "request_id": uid(34)}
+        binding.update(approval=review, digest="c"*64)
+        context = post | {"action":"ReverseJournal", "digest":"c"*64, "now":19}
+        result = inverse(original, wire, [binding], context)
         for a, b in zip(post["lines"], result, strict=True):
             self.assertEqual(b, a | {"debit_base": a["credit_base"], "credit_base": a["debit_base"]})
+        for change in ({"request_id": uid(33)}, {"state":"SUBMITTED"}, {"action":"PostJournal"},
+                       {"digest":"d"*64}, {"reviewer":uid(12)}, {"current":False}, {"expires":19},
+                       {"used":True}, {"cap":"12.49"}, {"policy":uid(77)}, {"scope":uid(76)}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                inverse(original,wire,[binding | {"approval": review | change}], context)
+        with self.assertRaises(ValueError):
+            inverse(original,wire,[binding | {"approval": None}], context)
+        with self.assertRaises(ValueError):
+            inverse(original,wire,[binding | {"digest":"b"*64}], context)
         for change in ({"dependent": True}, {"reversal": True}, {"reversed": True}, {"version": 2}):
             with self.assertRaises(ValueError):
-                inverse(original | change, wire, [binding])
+                inverse(original | change, wire, [binding], context)
         for candidates in ([], [binding, binding], [binding | {"open": False}], [binding | {"branch": "FC11"}],
                            [binding | {"request_id": uid(33)}], [binding | {"reason": "other"}],
                            [binding | {"lines": []}], [binding | {"receipt_id": uid(71)}],
                            [binding | {"schema": "unreviewed"}]):
             with self.assertRaises(ValueError):
-                inverse(original, wire, candidates)
+                inverse(original, wire, candidates, context)
 
     def test_postgres_golden(self):
         proposal = target(CREATE, CONTEXT)
