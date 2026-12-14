@@ -1,0 +1,581 @@
+diff --git a/web/workspace-locales.json b/web/workspace-locales.json
+index 874414b..794a50c 100644
+--- a/web/workspace-locales.json
++++ b/web/workspace-locales.json
+@@ -6789,6 +6789,576 @@
+    "BN": "আপনার যা আছে তার বেশি দেওয়া যায় না: তারিখ বা অঙ্ক আপনার নিজেরটার বাইরে যাচ্ছে।",
+    "ENG_BNG": "আপনার যা আছে তার বেশি দেওয়া যায় না: Date বা Amount আপনার নিজেরটার বাইরে যাচ্ছে।"
+   },
++  "ws.screen.requests": {
++   "type": "label",
++   "terms": [],
++   "EN": "My requests",
++   "BN": "আমার অনুরোধ",
++   "ENG_BNG": "My requests · আমার অনুরোধ"
++  },
++  "ws.intro.requests": {
++   "type": "guidance",
++   "terms": [],
++   "EN": "Check how many people have approved each request and when review ends. Give a reason to withdraw a request.",
++   "BN": "কতজন অ্যাপ্রুভ করেছেন আর রিভিউয়ের সময় কখন শেষ হবে দেখুন। অনুরোধ তুলে নিতে কারণ লিখুন।",
++   "ENG_BNG": "কতজন Approve করেছেন আর Review-এর সময় কখন শেষ হবে দেখুন। Request তুলে নিতে কারণ লিখুন।"
++  },
++  "ws.lapsedRequests": {
++   "type": "heading",
++   "terms": [],
++   "EN": "Other requests past the review deadline",
++   "BN": "অন্যদের যেসব অনুরোধের রিভিউয়ের সময় শেষ",
++   "ENG_BNG": "অন্যদের যেসব Request-এর Review-এর সময় শেষ"
++  },
++  "ws.op.withdraw_request": {
++   "type": "label",
++   "terms": [],
++   "EN": "Withdraw request",
++   "BN": "অনুরোধ তুলে নিন",
++   "ENG_BNG": "Request তুলে নিন"
++  },
++  "ws.op.expire_request": {
++   "type": "label",
++   "terms": [],
++   "EN": "Mark as expired",
++   "BN": "মেয়াদ শেষ হিসেবে চিহ্নিত করুন",
++   "ENG_BNG": "Expired হিসেবে চিহ্নিত করুন"
++  },
++  "ws.op.return_request": {
++   "type": "label",
++   "terms": [],
++   "EN": "Return to requester",
++   "BN": "অনুরোধকারীকে ফেরত দিন",
++   "ENG_BNG": "Requester-কে ফেরত দিন"
++  },
++  "ws.op.adopt_request": {
++   "type": "label",
++   "terms": [],
++   "EN": "Use this approval",
++   "BN": "এই অ্যাপ্রুভাল ব্যবহার করুন",
++   "ENG_BNG": "এই Approval ব্যবহার করুন"
++  },
++  "ws.op.review_return": {
++   "type": "label",
++   "terms": [],
++   "EN": "Return for changes",
++   "BN": "সংশোধনের জন্য ফেরত দিন",
++   "ENG_BNG": "সংশোধনের জন্য Return করুন"
++  },
++  "ws.op.review_acknowledge": {
++   "type": "label",
++   "terms": [],
++   "EN": "Mark as seen without approving",
++   "BN": "অ্যাপ্রুভ না করে দেখেছি বলে জানান",
++   "ENG_BNG": "Approve না করে দেখেছি বলে জানান"
++  },
++  "ws.field.id": {
++   "type": "label",
++   "terms": [],
++   "EN": "Request number",
++   "BN": "অনুরোধের নম্বর",
++   "ENG_BNG": "Request নম্বর"
++  },
++  "ws.field.window_passed": {
++   "type": "label",
++   "terms": [],
++   "EN": "Review time over?",
++   "BN": "রিভিউয়ের সময় শেষ?",
++   "ENG_BNG": "Review-এর সময় শেষ?"
++  },
++  "ws.field.decision_reason": {
++   "type": "label",
++   "terms": [],
++   "EN": "Reason from the reviewer",
++   "BN": "রিভিউয়ারের দেওয়া কারণ",
++   "ENG_BNG": "Reviewer-এর দেওয়া কারণ"
++  },
++  "ws.field.transition_id": {
++   "type": "label",
++   "terms": [],
++   "EN": "Change record",
++   "BN": "পরিবর্তনের রেকর্ড",
++   "ENG_BNG": "Change Record"
++  },
++  "ws.value.RETURNED": {
++   "type": "label",
++   "terms": [],
++   "EN": "Returned for changes",
++   "BN": "সংশোধনের জন্য ফেরত এসেছে",
++   "ENG_BNG": "সংশোধনের জন্য Returned"
++  },
++  "ws.value.RETURN": {
++   "type": "label",
++   "terms": [],
++   "EN": "Returned",
++   "BN": "ফেরত দেওয়া হয়েছে",
++   "ENG_BNG": "Returned · ফেরত দেওয়া হয়েছে"
++  },
++  "ws.value.ACKNOWLEDGE": {
++   "type": "label",
++   "terms": [],
++   "EN": "Acknowledged without approval",
++   "BN": "দেখেছেন, অ্যাপ্রুভ করেননি",
++   "ENG_BNG": "Seen · Approve করেননি"
++  },
++  "ws.value.WITHDRAW": {
++   "type": "label",
++   "terms": [],
++   "EN": "Withdrawn",
++   "BN": "তুলে নেওয়া হয়েছে",
++   "ENG_BNG": "Withdrawn · তুলে নেওয়া হয়েছে"
++  },
++  "ws.value.EXPIRE": {
++   "type": "label",
++   "terms": [],
++   "EN": "Marked as expired",
++   "BN": "মেয়াদ শেষ বলে চিহ্নিত",
++   "ENG_BNG": "Expired হিসেবে চিহ্নিত"
++  },
++  "ws.hold.REVIEWER_RETURNS_REQUEST": {
++   "type": "message",
++   "terms": [],
++   "EN": "Only a reviewer can return a request from Reviews.",
++   "BN": "শুধু রিভিউয়ার রিভিউ পাতায় অনুরোধ ফেরত দিতে পারেন।",
++   "ENG_BNG": "শুধু Reviewer, Reviews থেকে Request ফেরত দিতে পারেন।"
++  },
++  "ws.hold.ADOPTED_BY_ITS_OWN_STEP": {
++   "type": "message",
++   "terms": [],
++   "EN": "Use this approval in the step you requested.",
++   "BN": "যে কাজের জন্য অনুরোধ করেছেন সেখানেই অ্যাপ্রুভাল ব্যবহার করুন।",
++   "ENG_BNG": "যে কাজের জন্য Request করেছেন সেখানেই Approval ব্যবহার করুন।"
++  },
++  "ws.reason.request_transition_invalid": {
++   "type": "message",
++   "terms": [],
++   "EN": "Check the request, version and reason.",
++   "BN": "অনুরোধ, ভার্সন আর কারণ মিলিয়ে নিন।",
++   "ENG_BNG": "Request, Version আর কারণ মিলিয়ে নিন।"
++  },
++  "ws.reason.request_transition_not_allowed": {
++   "type": "message",
++   "terms": [],
++   "EN": "The request can no longer be changed this way.",
++   "BN": "এখন এভাবে অনুরোধ বদলানো যাবে না।",
++   "ENG_BNG": "এখন এভাবে Request বদলানো যাবে না।"
++  },
++  "ws.reason.request_not_expired": {
++   "type": "message",
++   "terms": [],
++   "EN": "There is still time to review this request.",
++   "BN": "এই অনুরোধের রিভিউয়ের সময় এখনো আছে।",
++   "ENG_BNG": "এই Request-এর Review-এর সময় এখনো আছে।"
++  },
++  "ws.reason.request_withdrawn": {
++   "type": "message",
++   "terms": [],
++   "EN": "This request was withdrawn.",
++   "BN": "অনুরোধটি তুলে নেওয়া হয়েছে।",
++   "ENG_BNG": "Request তুলে নেওয়া হয়েছে।"
++  },
++  "ws.reason.request_expired": {
++   "type": "message",
++   "terms": [],
++   "EN": "This request has expired.",
++   "BN": "অনুরোধের মেয়াদ শেষ।",
++   "ENG_BNG": "Request-এর মেয়াদ শেষ।"
++  },
++  "ws.op.resolve_effective_configuration": {
++   "type": "label",
++   "terms": [],
++   "EN": "Check which setting applies",
++   "BN": "কোন সেটিং চালু আছে দেখুন",
++   "ENG_BNG": "কোন Setting চালু আছে দেখুন"
++  },
++  "ws.configGuide": {
++   "type": "guidance",
++   "terms": [],
++   "params": {
++    "screen": "text"
++   },
++   "EN": "To change the place you are checking, open “{screen}”.",
++   "BN": "অন্য জায়গা বাছতে “{screen}” খুলুন।",
++   "ENG_BNG": "অন্য Place বাছতে “{screen}” খুলুন।"
++  },
++  "ws.configFieldRef": {
++   "type": "label",
++   "terms": [],
++   "EN": "Field record UUID",
++   "BN": "ঘরের রেকর্ডের ইউইউআইডি",
++   "ENG_BNG": "Field Record-এর UUID"
++  },
++  "ws.configAt": {
++   "type": "label",
++   "terms": [],
++   "EN": "Time on the server (ISO, with time zone)",
++   "BN": "সার্ভারের সময় (সময় অঞ্চলসহ আইএসও)",
++   "ENG_BNG": "Server-এর সময় (Time Zone-সহ ISO)"
++  },
++  "ws.configRecord": {
++   "type": "label",
++   "terms": [],
++   "EN": "Or enter the record UUID",
++   "BN": "অথবা রেকর্ডের ইউইউআইডি দিন",
++   "ENG_BNG": "অথবা Record-এর UUID দিন"
++  },
++  "ws.configDimension": {
++   "type": "label",
++   "terms": [],
++   "EN": "Tracking dimension UUID",
++   "BN": "ট্র্যাকিংয়ের ধরনটির ইউইউআইডি",
++   "ENG_BNG": "Tracking Dimension-এর UUID"
++  },
++  "ws.configAttribute": {
++   "type": "label",
++   "terms": [],
++   "EN": "Extra field definition",
++   "BN": "বাড়তি ঘরের নিয়ম",
++   "ENG_BNG": "Extra Field-এর নিয়ম"
++  },
++  "ws.configTracking": {
++   "type": "label",
++   "terms": [],
++   "EN": "Tracking at a business or site",
++   "BN": "ব্যবসা বা শাখার ট্র্যাকিং",
++   "ENG_BNG": "Business বা Site-এর Tracking"
++  },
++  "ws.configOther": {
++   "type": "label",
++   "terms": [],
++   "EN": "Other settings",
++   "BN": "অন্যান্য সেটিং",
++   "ENG_BNG": "অন্যান্য Setting"
++  },
++  "ws.configPair": {
++   "type": "label",
++   "terms": [],
++   "EN": "Match both the field and the record type",
++   "BN": "ঘর আর রেকর্ডের ধরন দুটোই মেলান",
++   "ENG_BNG": "Field আর Record Type দুটোই মেলান"
++  },
++  "ws.configDenied": {
++   "type": "message",
++   "terms": [],
++   "EN": "You need permission to check settings at this place.",
++   "BN": "এখানকার সেটিং দেখতে পারমিশন লাগবে।",
++   "ENG_BNG": "এখানকার Setting দেখতে Permission লাগবে।"
++  },
++  "ws.field.setting_key": {
++   "type": "label",
++   "terms": [],
++   "EN": "Setting",
++   "BN": "সেটিং",
++   "ENG_BNG": "Setting"
++  },
++  "ws.field.selectors": {
++   "type": "label",
++   "terms": [],
++   "EN": "Field and version",
++   "BN": "ঘর ও ভার্সন",
++   "ENG_BNG": "Field ও Version"
++  },
++  "ws.field.as_of": {
++   "type": "label",
++   "terms": [],
++   "EN": "Check at",
++   "BN": "যে সময়ে দেখবেন",
++   "ENG_BNG": "যে সময়ে Check করবেন"
++  },
++  "ws.field.definition_version": {
++   "type": "label",
++   "terms": [],
++   "EN": "Rule version",
++   "BN": "নিয়মের ভার্সন",
++   "ENG_BNG": "Rule Version"
++  },
++  "ws.field.policy_epoch": {
++   "type": "label",
++   "terms": [],
++   "EN": "Policy revision",
++   "BN": "নীতির পরিবর্তন নম্বর",
++   "ENG_BNG": "Policy Revision"
++  },
++  "ws.field.reason_keys": {
++   "type": "label",
++   "terms": [],
++   "EN": "Why",
++   "BN": "কারণ",
++   "ENG_BNG": "কারণ"
++  },
++  "ws.field.effective_value_ref": {
++   "type": "label",
++   "terms": [],
++   "EN": "Field version in use",
++   "BN": "চালু ঘরের ভার্সনের নম্বর",
++   "ENG_BNG": "চালু Field Version-এর নম্বর"
++  },
++  "ws.field.origin_scope_ref": {
++   "type": "label",
++   "terms": [],
++   "EN": "Source place",
++   "BN": "যেখান থেকে এসেছে",
++   "ENG_BNG": "Source Place"
++  },
++  "ws.value.BLOCKED": {
++   "type": "label",
++   "terms": [],
++   "EN": "Blocked",
++   "BN": "আটকে আছে",
++   "ENG_BNG": "Blocked · আটকে আছে"
++  },
++  "ws.value.UNSUPPORTED": {
++   "type": "label",
++   "terms": [],
++   "EN": "Unsupported setting",
++   "BN": "এই সেটিং এখনো চালু হয়নি",
++   "ENG_BNG": "এই Setting এখনো চালু হয়নি"
++  },
++  "ws.value.NO_SOURCE_ROW_AT_AS_OF": {
++   "type": "label",
++   "terms": [],
++   "EN": "No definition was in effect at that time.",
++   "BN": "ওই সময়ে কোনো নিয়ম চালু ছিল না।",
++   "ENG_BNG": "ওই সময়ে কোনো Definition চালু ছিল না।"
++  },
++  "ws.value.TRACKING_MANDATORY_SOURCE_ABSENT": {
++   "type": "label",
++   "terms": [],
++   "EN": "The required tracking record is missing.",
++   "BN": "ট্র্যাকিংয়ের জন্য দরকারি রেকর্ড নেই।",
++   "ENG_BNG": "Tracking-এর জন্য দরকারি Record নেই।"
++  },
++  "ws.value.SETTING_FAMILY_NOT_BUILT_IN_G": {
++   "type": "label",
++   "terms": [],
++   "EN": "The server cannot check this group of settings yet.",
++   "BN": "সার্ভার এখনো এই ধরনের সেটিং যাচাই করতে পারে না।",
++   "ENG_BNG": "Server এখনো এই ধরনের Setting যাচাই করতে পারে না।"
++  },
++  "ws.hold.RESOLVE_HISTORICAL_VIEW_HELD": {
++   "type": "message",
++   "terms": [],
++   "EN": "Historical view is not available.",
++   "BN": "পুরোনো রেকর্ড ধরে দেখা এখনো চালু হয়নি।",
++   "ENG_BNG": "Historical View এখনো চালু হয়নি।"
++  },
++  "ws.reason.configuration_request_invalid": {
++   "type": "message",
++   "terms": [],
++   "EN": "Check the setting, record and time.",
++   "BN": "সেটিং, রেকর্ড আর সময় মিলিয়ে নিন।",
++   "ENG_BNG": "Setting, Record আর সময় মিলিয়ে নিন।"
++  },
++  "ws.reason.configuration_selector_unknown": {
++   "type": "message",
++   "terms": [],
++   "EN": "This field could not be found here.",
++   "BN": "এখানে ওই ঘরটি পাওয়া যায়নি।",
++   "ENG_BNG": "এখানে ওই Field পাওয়া যায়নি।"
++  },
++  "ws.reason.configuration_scope_kind_not_allowed": {
++   "type": "message",
++   "terms": [],
++   "EN": "Choose a place where this setting applies.",
++   "BN": "এই সেটিং যেখানে চলে সেই জায়গা বাছুন।",
++   "ENG_BNG": "এই Setting যেখানে চলে সেই Place বাছুন।"
++  },
++  "ws.reason.configuration_selector_unsupported": {
++   "type": "message",
++   "terms": [],
++   "EN": "Choose a matching record for this setting.",
++   "BN": "এই সেটিংয়ের সঙ্গে মেলে এমন রেকর্ড বাছুন।",
++   "ENG_BNG": "এই Setting-এর সঙ্গে মেলে এমন Record বাছুন।"
++  },
++  "ws.screen.evidence": {
++   "type": "label",
++   "terms": [],
++   "EN": "Evidence intents",
++   "BN": "প্রমাণের অনুরোধ",
++   "ENG_BNG": "Evidence Intent"
++  },
++  "ws.intro.evidence": {
++   "type": "guidance",
++   "terms": [],
++   "EN": "Record what a rule or planned capability needs as proof. This step saves the request only. It does not upload a file or verify proof.",
++   "BN": "নিয়ম বা পরিকল্পিত কাজের জন্য কী প্রমাণ লাগবে তা লিখুন। এখানে শুধু অনুরোধ রাখা হয়। ফাইল পাঠানো বা প্রমাণ যাচাই করা হয় না।",
++   "ENG_BNG": "Rule বা পরিকল্পিত Capability-এর জন্য কী Evidence লাগবে তা লিখুন। শুধু Intent রাখা হয়। File Upload বা Verify করা হয় না।"
++  },
++  "ws.selectPlace": {
++   "type": "message",
++   "terms": [],
++   "EN": "Select a current place to continue.",
++   "BN": "আগে কাজের জায়গা বাছুন।",
++   "ENG_BNG": "আগে কাজের Place বাছুন।"
++  },
++  "ws.op.open_evidence_intent": {
++   "type": "label",
++   "terms": [],
++   "EN": "Record an intent",
++   "BN": "প্রমাণের অনুরোধ রাখুন",
++   "ENG_BNG": "Intent রেকর্ড করুন"
++  },
++  "ws.field.intent_kind": {
++   "type": "label",
++   "terms": [],
++   "EN": "What needs proof?",
++   "BN": "কিসের প্রমাণ লাগবে?",
++   "ENG_BNG": "কিসের Evidence লাগবে?"
++  },
++  "ws.value.RULE_DEFINITION": {
++   "type": "label",
++   "terms": [],
++   "EN": "Rule definition",
++   "BN": "নিয়মের সংজ্ঞা",
++   "ENG_BNG": "Rule Definition"
++  },
++  "ws.value.CAPABILITY_BLUEPRINT": {
++   "type": "label",
++   "terms": [],
++   "EN": "Planned capability",
++   "BN": "পরিকল্পিত কাজের ক্ষমতা",
++   "ENG_BNG": "Planned Capability"
++  },
++  "ws.field.intent_key": {
++   "type": "label",
++   "terms": [],
++   "EN": "Unique request key",
++   "BN": "অনুরোধের আলাদা কোড",
++   "ENG_BNG": "Unique Intent Key"
++  },
++  "ws.field.target_key": {
++   "type": "label",
++   "terms": [],
++   "EN": "Target key",
++   "BN": "যার জন্য প্রমাণ লাগবে তার কোড",
++   "ENG_BNG": "Target Key"
++  },
++  "ws.hint.target_key": {
++   "type": "guidance",
++   "terms": [],
++   "EN": "For a rule, enter APPROVAL or method_version_ref. For a planned capability, enter its authorized key.",
++   "BN": "নিয়মের জন্য APPROVAL বা method_version_ref লিখুন। পরিকল্পিত কাজের জন্য তার অনুমোদিত কোড লিখুন।",
++   "ENG_BNG": "Rule হলে APPROVAL বা method_version_ref লিখুন। Planned Capability হলে তার অনুমোদিত Key লিখুন।"
++  },
++  "ws.field.version_key": {
++   "type": "label",
++   "terms": [],
++   "EN": "Version key",
++   "BN": "ভার্সনের কোড",
++   "ENG_BNG": "Version Key"
++  },
++  "ws.field.target_digest": {
++   "type": "label",
++   "terms": [],
++   "EN": "Target digest",
++   "BN": "লক্ষ্যের ডিজেস্ট",
++   "ENG_BNG": "Target Digest"
++  },
++  "ws.hint.target_digest": {
++   "type": "guidance",
++   "terms": [],
++   "EN": "Enter all 64 characters using 0–9 and a–f.",
++   "BN": "০–৯ এর ইংরেজি অঙ্ক ও a–f দিয়ে ৬৪টি অক্ষর লিখুন।",
++   "ENG_BNG": "0–9 আর a–f দিয়ে 64টি Character লিখুন।"
++  },
++  "ws.field.intent_expiry": {
++   "type": "label",
++   "terms": [],
++   "EN": "Expiry (local time)",
++   "BN": "মেয়াদ শেষের স্থানীয় সময়",
++   "ENG_BNG": "Expiry (Local Time)"
++  },
++  "ws.field.intent_id": {
++   "type": "label",
++   "terms": [],
++   "EN": "Intent number",
++   "BN": "অনুরোধ নম্বর",
++   "ENG_BNG": "Intent Number"
++  },
++  "ws.value.state.RECORDED": {
++   "type": "label",
++   "terms": [],
++   "EN": "Recorded",
++   "BN": "রেকর্ড হয়েছে",
++   "ENG_BNG": "Recorded"
++  },
++  "ws.intentRecorded": {
++   "type": "message",
++   "terms": [],
++   "EN": "Intent recorded. No file was uploaded.",
++   "BN": "প্রমাণের অনুরোধ রেকর্ড হয়েছে। কোনো ফাইল পাঠানো হয়নি।",
++   "ENG_BNG": "Intent রেকর্ড হয়েছে। কোনো File Upload হয়নি।"
++  },
++  "ws.intentReplay": {
++   "type": "message",
++   "terms": [],
++   "EN": "Already recorded. This is the original receipt.",
++   "BN": "আগেই রেকর্ড হয়েছে। এটি আগের রসিদ।",
++   "ENG_BNG": "আগেই রেকর্ড হয়েছে। এটি আগের Receipt।"
++  },
++  "ws.reason.evidence_intent_key_exists": {
++   "type": "message",
++   "terms": [],
++   "EN": "This request key is already in use here.",
++   "BN": "এখানে এই অনুরোধের কোড আগে ব্যবহার হয়েছে।",
++   "ENG_BNG": "এই Intent Key আগেই ব্যবহার হয়েছে।"
++  },
++  "ws.reason.evidence_intent_expiry_not_future": {
++   "type": "message",
++   "terms": [],
++   "EN": "Choose a future expiry.",
++   "BN": "মেয়াদ শেষের জন্য ভবিষ্যতের সময় দিন।",
++   "ENG_BNG": "Expiry-এর জন্য পরের সময় দিন।"
++  },
++  "ws.reason.evidence_intent_request_invalid": {
++   "type": "message",
++   "terms": [],
++   "EN": "Check the keys, digest and expiry.",
++   "BN": "কোড, ডিজেস্ট ও মেয়াদ মিলিয়ে নিন।",
++   "ENG_BNG": "Key, Digest ও Expiry মিলিয়ে নিন।"
++  },
++  "ws.op.register_evidence_artifact": {
++   "type": "label",
++   "terms": [],
++   "EN": "Register a proof document",
++   "BN": "প্রমাণপত্র রেকর্ড করুন",
++   "ENG_BNG": "Evidence File রেকর্ড করুন"
++  },
++  "ws.hold.EVIDENCE_PAIR_NOT_ADMITTED": {
++   "type": "message",
++   "terms": [],
++   "EN": "Registration needs an approved document type and matching subject. No pair is available here yet.",
++   "BN": "প্রমাণপত্রের ধরন ও সংশ্লিষ্ট বিষয়ের জোড়া অ্যাপ্রুভাল পেলে এটি চালু হবে।",
++   "ENG_BNG": "Document Type ও Subject-এর জোড়া অ্যাপ্রুভাল পেলে এটি চালু হবে।"
++  },
++  "ws.op.open_opening_intent": {
++   "type": "label",
++   "terms": [],
++   "EN": "Request proof for opening balances",
++   "BN": "প্রারম্ভিক জেরের প্রমাণ চান",
++   "ENG_BNG": "Opening Balance-এর Evidence চান"
++  },
++  "ws.hold.OPENING_INTENT_KIND_NOT_ADMITTED": {
++   "type": "message",
++   "terms": [],
++   "EN": "Opening imports need an approved evidence contract before requests can be recorded.",
++   "BN": "প্রারম্ভিক জের আনার জন্য প্রমাণের নিয়ম অ্যাপ্রুভাল পেলে অনুরোধ রাখা যাবে।",
++   "ENG_BNG": "Opening Import-এর Evidence নিয়ম অ্যাপ্রুভাল পেলে অনুরোধ রাখা যাবে।"
++  },
++  "ws.op.open_other_rule_intent": {
++   "type": "label",
++   "terms": [],
++   "EN": "Request proof for other rules",
++   "BN": "অন্য নিয়মের প্রমাণ চান",
++   "ENG_BNG": "অন্য Rule-এর Evidence চান"
++  },
++  "ws.hold.RULE_DEFINITION_FAMILY_NOT_ADMITTED": {
++   "type": "message",
++   "terms": [],
++   "EN": "Only APPROVAL and method_version_ref are available. Each other rule needs an approved format and a tested way to record and use it.",
++   "BN": "শুধু APPROVAL ও method_version_ref চালু আছে। অন্য নিয়মের জন্য অনুমোদিত ছক এবং রেকর্ড ও ব্যবহারের পরীক্ষিত পদ্ধতি লাগবে।",
++   "ENG_BNG": "শুধু APPROVAL ও method_version_ref চালু আছে। অন্য Rule-এর জন্য অনুমোদিত Format এবং Record ও ব্যবহারের পরীক্ষিত পদ্ধতি লাগবে।"
++  },
+   "ws.value.reason_code.ROOT_ALLOW_FACT": {
+    "type": "label",
+    "terms": [],

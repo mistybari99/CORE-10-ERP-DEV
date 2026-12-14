@@ -1,0 +1,38 @@
+CODEX_LOCAL
+$ python3 -B - <<'PY'
+from pathlib import Path
+from hashlib import sha256
+import json
+def digest(record):
+    return sha256(json.dumps(record, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
+source = Path('../source-ui.json').read_bytes()
+assert sha256(source).hexdigest() == 'c04be05f3deef5781fb7887bd2382fa9f9e3649ba4dd3ec792b26530e2f9123a'
+data = json.loads(source)
+assert data['selected_root_sha256'] == '8f0e3d24c3e3dc5ad2e861f62dc806a12f127ae40e4d1033f252fe88a7f7012c'
+assert not data['unresolved_source_acceptance_or_engineering_ids']
+for index in [301, 190, 74]:
+    row, = [r for r in data['rows'] if r['assignment_index'] == index]
+    a, ux, record = row['assignment'], row['ux_routing'], row['original_command_candidate']
+    identity = a['command'], a['wire_version'], a['package']
+    assert identity == (ux['command'], ux['version'], ux['package'])
+    selected, = [r for r in data['selected_07E36R_assignment_rows']
+                 if identity == (r['command'], r['wire_version'], r['package'])]
+    assert digest(record) == selected['07e36r_selected_command_sha256']
+    for part in ['request','result']:
+        assert digest(record[part + '_schema']) == a[part + '_sha256'] == selected['07e36r_' + part + '_sha256']
+    assert set(ux['tests']) == {r['id'] for r in data['ux_tests']}
+    assert set(a['dod_clause_ids']) == {r['id'] for r in data['dod_register']}
+    assert set(a['prioritized_test_types'] + a['remaining_test_types_require_explicit_applicability_review']) == {r['test_id'] for r in data['test_architecture_all_32']}
+    assert set(a['source_acceptance_ids']) <= {r['acceptance_id'] for r in data['source_specific_acceptance_rows']}
+    assert set(a['engineering_acceptance_ids']) <= {r['test_id'] for r in data['engineering_only_acceptance_rows']}
+    if index == 301:
+        assert a['engineering_acceptance_ids'] == ['P03-ENG-17']
+        assert record['request_schema']['properties']['expires_at'] == {'type':'string','format':'date-time'}
+        assert row['ux_routing_index'] == 298
+    print(index, *identity, 'UX', row['ux_routing_index'], 'command', digest(record), 'request', a['request_sha256'],
+          'result', a['result_sha256'], 'tests/UX/DoD', len(data['test_architecture_all_32']), len(ux['tests']), len(a['dod_clause_ids']))
+PY
+301 OpenEvidenceIntent 0.11-part02-e10-design-candidate B03 UX 298 command 1d96d3aa7ab94bfe603c84fbc7d4fac795e6574608502a3d90af3472eaf9e143 request 52828559fd917332b1dd29893ab459c65746fe749880b5c64a28a8d622ca301e result a6ea59c389e2372b2359d6a29ca83976d880cebd2db5167b117e39649f5a5401 tests/UX/DoD 32 10 25
+190 ReadScopedProjection 0.9-part02-e7-integrated-design-candidate B07 UX 190 command 21033f25f619a1ea10d78e557d0cdf0871562f760c0f67a62b5160b3ff0fec48 request 6bcd323121acd6c8e08f0c2d1119f36c5917cf0b644b270159f53094f8676246 result 7b975dae0c4806cb865016504cd32404fee50d1d024fdda78921d170c8665baa tests/UX/DoD 32 10 25
+74 RefreshProjection 0.11-part02-e10-design-candidate B07 UX 74 command d39bd712c95b90e1365f98708c6baf9971eaa215a133644413ce51f6fc6e0b41 request 92e5cfa653fa6fd0afeccd33b89e88c47f3a86a91c91b09044337a2740628907 result 441ef862d54832e74ed7131ff5f90b400e084aa575bef150ad100a3171ce4c2c tests/UX/DoD 32 10 25
+exit 0

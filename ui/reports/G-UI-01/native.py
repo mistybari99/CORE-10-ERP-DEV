@@ -27,6 +27,34 @@ def restore(db):
     owners=sql(census['owner_census'],db)
     assert owners and owners==sql(census['owner_census'],dest)
     print('owner_census equal',owners)
+    if db in ('ui_003_postgres','ui_004_postgres'):
+        # Compare the full rows without logging payloads. Check the public functions, forced RLS, FKs and app ACLs.
+        if db=='ui_003_postgres':
+            tables=['ops.evidence_intent','ops.occurrence','ops.command_receipt','aud.audit_record']
+            functions=['open_evidence_intent','ui_require_demo_environment']
+        else:
+            tables=['rpt.metric_definition','rpt.report_definition','rpt.projection_cursor','rpt.source_snapshot']
+            functions=['read_scoped_projection','ui_require_demo_environment']
+        for fn in functions:
+            query=f"""SELECT proowner::regrole,prosecdef,proconfig,proacl,
+                has_function_privilege('c10_app_writer',oid,'execute'),has_function_privilege('c10_app_reader',oid,'execute')
+                FROM pg_proc WHERE pronamespace='api'::regnamespace AND proname='{fn}'"""
+            acl=sql(query,db)
+            assert acl==sql(query,dest) and acl.startswith('c10_definer|t|') and acl.endswith('|t|f') and ',=X' not in acl,acl
+            print(fn,acl)
+        for table in tables:
+            query=f"""SELECT relrowsecurity,relforcerowsecurity,relacl,
+                has_table_privilege('c10_app_writer',oid,'select,insert,update,delete'),
+                has_table_privilege('c10_app_reader',oid,'select,insert,update,delete') FROM pg_class WHERE oid='{table}'::regclass;
+                SELECT count(*),bool_and(convalidated) FROM pg_constraint WHERE conrelid='{table}'::regclass AND contype='f';
+                SELECT count(*),md5(string_agg(row_to_json(r)::text,'|' ORDER BY row_to_json(r)::text)) FROM {table} r;"""
+            rows=sql(query,db)
+            assert rows==sql(query,dest)
+            access,fks,digest=rows.splitlines()
+            assert access.startswith('t|t|') and access.endswith('|f|f') and fks.endswith('|t'),rows
+            print('restore equal, RLS forced, direct access denied',table,'FKs',fks,'rows',digest)
+        print(run('node','ui/tests/lib-ui-restored.mjs',sock,dest))
+        return
     if db=='b02_configuration_engine_postgres':
         def inventory(name):
             inv=json.loads(sql(census['sim_census'],name))
@@ -73,13 +101,13 @@ with tempfile.TemporaryDirectory(prefix='gu1-') as tmp:
             sql('CREATE DATABASE '+db)
             sql(chain+('\n'+ui if suite.startswith('ui/') else ''),db)
             args=[sys.executable if suite.endswith('.py') else 'node',suite]
-            if suite.startswith('tests/b02-'): args.append('local')
+            if suite.startswith(('tests/b02-', 'tests/b03-')): args.append('local')
             args.extend([str(sock),db])
             print('$',' '.join(args),flush=True)
             p=sp.run(args,env=env,capture_output=True,text=True)
             print(p.stdout,p.stderr,'exit',p.returncode,sep='\n',flush=True)
             if p.returncode: failed.append(suite)
-            elif db in ('ui_b02i_postgres','ui_002_postgres','b02_configuration_engine_postgres'): restore(db)
+            elif db in ('ui_b02i_postgres','ui_002_postgres','ui_003_postgres','ui_004_postgres','b02_configuration_engine_postgres'): restore(db)
     finally:
         if (data/'postmaster.pid').exists(): print(run('pg_ctl','-D',data,'-m','fast','-w','stop'))
 print('FAILED',failed)

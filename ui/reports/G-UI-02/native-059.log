@@ -1,0 +1,204 @@
+$ python3 ui/reports/G-UI-01/native.py tests/b03-s1r-postgres.mjs
+$ node tests/b03-s1r-postgres.mjs local /tmp/gu1-zy0ddkjk/s b03_s1r_postgres
+{
+ "b03_s1r_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "R-00": {
+   "status": "PASS",
+   "observed": {
+    "no_marker": true,
+    "adm": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReadScopedProjection has no qualified metric definition to read outside a live synthetic isolation context (AP-06 binding trigger: no metric definitions without E-2 or qualified coverage); re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition) and its own non-synthetic admission",
+    "nob": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReadScopedProjection has no qualified metric definition to read outside a live synthetic isolation context (AP-06 binding trigger: no metric definitions without E-2 or qualified coverage); re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition) and its own non-synthetic admission"
+   }
+  },
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": true
+   }
+  },
+  "R-01": {
+   "status": "PASS",
+   "observed": {
+    "rpt.metric_definition": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "rpt.projection_cursor": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "rpt.report_definition": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "rpt.source_snapshot": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "fks": [
+     "rpt.metric_definition: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.metric_definition: FOREIGN KEY (tenant_id, formula_ref, formula_family) REFERENCES pol.registered_definition(tenant_id, id, family_key) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id, last_event_id) REFERENCES \"int\".canonical_event(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id, metric_version_ref) REFERENCES rpt.metric_definition(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, metric_version_id) REFERENCES rpt.metric_definition(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, source_manifest_ref) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT"
+    ],
+    "formula_family": "'formula_ref'::text"
+   }
+  },
+  "R-02": {
+   "status": "PASS",
+   "observed": {
+    "rpt.metric_definition": "55000:HELD: METRIC_DEFINITION_FAMILY_NOT_ADMITTED: rpt.metric_definition: no formula_ref definition has a producer (C/278 admits APPROVAL and method_version_ref only); re-entry MC04 19:53 Q-2 (formula_ref, AP06-D2: exact pinned formula schema/version, handler and admission), then private C/192 / C/75",
+    "rpt.report_definition": "55000:HELD: METRIC_DEFINITION_FAMILY_NOT_ADMITTED: rpt.report_definition: no formula_ref definition has a producer (C/278 admits APPROVAL and method_version_ref only); re-entry MC04 19:53 Q-2 (formula_ref, AP06-D2: exact pinned formula schema/version, handler and admission), then private C/192 / C/75",
+    "rpt.source_snapshot": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: rpt.source_snapshot needs the RPT_SOURCE_MANIFEST / SERVER_DERIVED pair; re-entry MC04 19:53 Q-1/Q-2: RPT_SOURCE_MANIFEST / SERVER_DERIVED is a separate native RefreshProjection producer, not a C/299 upload pair and not opened by Q-1",
+    "rpt.projection_cursor": "55000:HELD: PROJECTION_DEFINITION_ABSENT: rpt.projection_cursor: no report definition to project; re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition; C192 / C75 stay HELD)",
+    "physical rpt.metric_definition": "23514:new row for relation \"metric_definition\" violates check constraint \"metric_definition_unadmitted\"",
+    "physical rpt.report_definition": "23514:new row for relation \"report_definition\" violates check constraint \"report_definition_unadmitted\"",
+    "physical rpt.source_snapshot": "23514:new row for relation \"source_snapshot\" violates check constraint \"source_snapshot_unadmitted\"",
+    "physical rpt.projection_cursor": "23514:new row for relation \"projection_cursor\" violates check constraint \"projection_cursor_unadmitted\"",
+    "rows": 0
+   }
+  },
+  "R-03": {
+   "status": "PASS",
+   "observed": {
+    "coverage_family": "23514:new row for relation \"metric_definition\" violates check constraint \"metric_coverage_rule_family\"",
+    "coverage_state": "23514:new row for relation \"source_snapshot\" violates check constraint \"source_snapshot_coverage_state_check\"",
+    "no_manifest": "23502:null value in column \"source_manifest_ref\" of relation \"source_snapshot\" violates not-null constraint",
+    "negative_sequence": "23514:new row for relation \"projection_cursor\" violates check constraint \"projection_cursor_last_sequence_check\"",
+    "cursor_state": "23514:new row for relation \"projection_cursor\" violates check constraint \"projection_cursor_state_check\""
+   }
+  },
+  "R-04": {
+   "status": "PASS",
+   "observed": {
+    "guard": "family_key NOT IN ('APPROVAL','method_version_ref')",
+    "insert": "55000:qualified native definition writer unavailable for this family"
+   }
+  },
+  "R-05": {
+   "status": "PASS",
+   "observed": {
+    "result": {
+     "rows": [],
+     "scope_id": "4f94d2a4-8373-4e16-893a-efa16c6670ff",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "sales.daily"
+    },
+    "changed": {},
+    "other_key": "UNKNOWN"
+   }
+  },
+  "R-06": {
+   "status": "PASS",
+   "observed": {
+    "page0": "23514:projection_read_request_invalid",
+    "page501": "23514:projection_read_request_invalid",
+    "bad_key": "23514:projection_read_request_invalid",
+    "extra": "23514:projection_read_request_invalid",
+    "cross_scope_cursor": "23514:projection_cursor_scope_mismatch",
+    "other_tenant_cursor": "23514:projection_cursor_scope_mismatch",
+    "cursor_extra": "23514:projection_read_request_invalid",
+    "cursor_negative": "23514:projection_read_request_invalid",
+    "cursor_fraction": "23514:projection_read_request_invalid",
+    "cursor_bad_key": "23514:projection_read_request_invalid",
+    "other_tenant_scope": "42501:authority held",
+    "unbound": "42501:subject is not verified in this transaction",
+    "no_grant": "42501:authority held",
+    "deny": "42501:authority held",
+    "other_tenant_actor": "42501:authority held",
+    "deny_detail": "42501:authority held|DENY_FACT",
+    "nogrant_detail": "42501:authority held|NO_CURRENT_GRANT",
+    "before_revoke": "OK",
+    "after_revoke": "42501:authority held"
+   }
+  },
+  "R-07": {
+   "status": "PASS",
+   "observed": {
+    "app_execute": false,
+    "definer_execute": true,
+    "guard_execute": false,
+    "manifest": "23514:projection_refresh_request_invalid",
+    "hash": "23514:projection_refresh_request_invalid",
+    "target_negative": "23514:projection_refresh_request_invalid",
+    "target_fraction": "23514:projection_refresh_request_invalid",
+    "reader_execute": false,
+    "definer_hold": "55000:HELD: PROJECTION_REFRESH_NOT_BUILT: RefreshProjection over a report definition; re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition; C192 / C75 stay HELD)",
+    "result": {
+     "lag": null,
+     "state": "UNKNOWN",
+     "scope_id": "4f94d2a4-8373-4e16-893a-efa16c6670ff",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "projection_key": "sales.daily"
+    },
+    "other_tenant_scope": "23503:projection_scope_unknown"
+   }
+  },
+  "R-08": {
+   "status": "PASS",
+   "observed": {
+    "k1": [
+     {
+      "action_key": "ReadScopedProjection",
+      "state": "SUPPORTED",
+      "handler": "read_scoped_projection",
+      "handler_migration": "059"
+     }
+    ],
+    "k5": [
+     {
+      "action_key": "ReadScopedProjection",
+      "work_class": "MANDATORY"
+     }
+    ],
+    "k1_059": [
+     "ReadScopedProjection:SUPPORTED"
+    ],
+    "k5_059": [
+     "ReadScopedProjection:MANDATORY"
+    ]
+   }
+  },
+  "R-NOT-RUN": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "contiguous events -> CURRENT",
+     "gap -> LAGGING with lag visible",
+     "same snapshot same drilldown",
+     "grant revoked between pages on real rows",
+     "stale cursor recovery on real rows"
+    ],
+    "re_entry": "MC04 19:53 Q-2 ACCEPT-MODIFIED: formula_ref (AP06-D2, exact pinned schema/version, handler, review, admission), then the private C/192 and C/75 producers; RPT_SOURCE_MANIFEST is a separate RefreshProjection producer"
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down.... done
+server stopped
+FAILED []
+exit 0

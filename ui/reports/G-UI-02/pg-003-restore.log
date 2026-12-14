@@ -1,0 +1,242 @@
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui-003-postgres.mjs
+$ node ui/tests/ui-003-postgres.mjs /tmp/gu1-7nee5cgd/s ui_003_postgres
+{
+ "ui_003_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI003-01": {
+   "status": "PASS",
+   "observed": {
+    "role": {
+     "current_user": "c10_uiev_w_60be33a0",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "APPROVAL": {
+     "replies": [
+      {
+       "status": 200,
+       "body": {
+        "status": "REPLAYED",
+        "receipt": {
+         "intent_id": "d9783a18-b80d-47da-bbcf-69b5c640235f",
+         "command_receipt_id": "9f30566f-8de9-4ba1-8109-ff182401c65c",
+         "audit_seq": "1",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 200,
+       "body": {
+        "status": "COMMITTED",
+        "receipt": {
+         "intent_id": "d9783a18-b80d-47da-bbcf-69b5c640235f",
+         "command_receipt_id": "9f30566f-8de9-4ba1-8109-ff182401c65c",
+         "audit_seq": "1",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {
+      "iam.scope_decision": 2,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "ops.evidence_intent": 1
+     },
+     "stored": {
+      "id": "d9783a18-b80d-47da-bbcf-69b5c640235f",
+      "source_receipt_id": "9f30566f-8de9-4ba1-8109-ff182401c65c",
+      "seq": "1",
+      "state": "RECORDED",
+      "effect_refs": [],
+      "committed_at": null,
+      "exact": true,
+      "hashed": true
+     }
+    },
+    "method_version_ref": {
+     "replies": [
+      {
+       "status": 200,
+       "body": {
+        "status": "COMMITTED",
+        "receipt": {
+         "intent_id": "6b6c8d96-07a7-4936-9659-8c16a85265cb",
+         "command_receipt_id": "8e7ba775-8fdc-4e05-b2e5-3c4dbb8f4b28",
+         "audit_seq": "2",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 200,
+       "body": {
+        "status": "REPLAYED",
+        "receipt": {
+         "intent_id": "6b6c8d96-07a7-4936-9659-8c16a85265cb",
+         "command_receipt_id": "8e7ba775-8fdc-4e05-b2e5-3c4dbb8f4b28",
+         "audit_seq": "2",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {
+      "iam.scope_decision": 2,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "ops.evidence_intent": 1
+     },
+     "stored": {
+      "id": "6b6c8d96-07a7-4936-9659-8c16a85265cb",
+      "source_receipt_id": "8e7ba775-8fdc-4e05-b2e5-3c4dbb8f4b28",
+      "seq": "2",
+      "state": "RECORDED",
+      "effect_refs": [],
+      "committed_at": null,
+      "exact": true,
+      "hashed": true
+     }
+    },
+    "planned stock count": {
+     "replies": [
+      {
+       "status": 200,
+       "body": {
+        "status": "REPLAYED",
+        "receipt": {
+         "intent_id": "ae33455f-974a-40e0-acdd-6c40c8a1d923",
+         "command_receipt_id": "98b9919a-8710-43a3-99ba-f45ddaa87eb5",
+         "audit_seq": "3",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 200,
+       "body": {
+        "status": "COMMITTED",
+        "receipt": {
+         "intent_id": "ae33455f-974a-40e0-acdd-6c40c8a1d923",
+         "command_receipt_id": "98b9919a-8710-43a3-99ba-f45ddaa87eb5",
+         "audit_seq": "3",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {
+      "iam.scope_decision": 2,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "ops.evidence_intent": 1
+     },
+     "stored": {
+      "id": "ae33455f-974a-40e0-acdd-6c40c8a1d923",
+      "source_receipt_id": "98b9919a-8710-43a3-99ba-f45ddaa87eb5",
+      "seq": "3",
+      "state": "RECORDED",
+      "effect_refs": [],
+      "committed_at": null,
+      "exact": true,
+      "hashed": true
+     }
+    }
+   }
+  },
+  "MC04-UI003-02": {
+   "status": "PASS",
+   "observed": {
+    "unmarked": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "member": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "digest": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "time": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "past": {
+     "code": "refused_invalid",
+     "reason": "evidence_intent_expiry_not_future",
+     "effect_refs": []
+    },
+    "kind": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "extra": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "bytes": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "rule": {
+     "code": "held",
+     "reason": "RULE_DEFINITION_FAMILY_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "opening": {
+     "code": "held",
+     "reason": "OPENING_INTENT_KIND_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "artifact": {
+     "code": "held",
+     "reason": "EVIDENCE_PAIR_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+
+
+exit
+0
+owner_census equal 62a1ad50339a9826648e0e9e89847efe
+open_evidence_intent c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+ui_require_demo_environment c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+restore equal, RLS forced, direct access denied ops.evidence_intent FKs 4|t rows 3|b362ed23369fc235cc6dccd1785e5e72
+restore equal, RLS forced, direct access denied ops.occurrence FKs 2|t rows 3|5eae85292f16646f9f0f007386fda9a5
+restore equal, RLS forced, direct access denied ops.command_receipt FKs 5|t rows 3|00fd8a642399fd2b9569690dc24ba110
+restore equal, RLS forced, direct access denied aud.audit_record FKs 5|t rows 3|137dba1f1f843cfb5949f69ce36724db
+Copied marker, restricted route, no persistent changes {"status":409,"body":{"code":"held","reason":"ENVIRONMENT_NOT_DEMO","effect_refs":[]}}
+waiting for server to shut down.... done
+server stopped
+FAILED []
+exit 0

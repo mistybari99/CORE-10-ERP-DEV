@@ -1,0 +1,314 @@
+$ python3 ui/reports/G-UI-01/native.py tests/b03-s1-postgres.mjs
+$ node tests/b03-s1-postgres.mjs local /tmp/gu1-uq3iaq42/s b03_s1_postgres
+{
+ "b03_s1_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "S1-00": {
+   "status": "PASS",
+   "observed": {
+    "out": "55000:HELD: resource admission: OpenEvidenceIntent is OPTIONAL work and the resource mode of this deployment holds it",
+    "no_marker": true,
+    "capability": {
+     "out": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: OpenEvidenceIntent CAPABILITY_BLUEPRINT / capability-x has no admitted consumer outside a live synthetic isolation context (B-2); re-entry: the consumer's own non-synthetic admission",
+     "ungranted": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: OpenEvidenceIntent CAPABILITY_BLUEPRINT / capability-x has no admitted consumer outside a live synthetic isolation context (B-2); re-entry: the consumer's own non-synthetic admission"
+    },
+    "method": {
+     "out": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: OpenEvidenceIntent RULE_DEFINITION / method_version_ref has no admitted consumer outside a live synthetic isolation context (B-2); re-entry: the consumer's own non-synthetic admission",
+     "ungranted": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: OpenEvidenceIntent RULE_DEFINITION / method_version_ref has no admitted consumer outside a live synthetic isolation context (B-2); re-entry: the consumer's own non-synthetic admission"
+    }
+   }
+  },
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "2d862586-97da-4ad4-bdc5-431be0bbc446",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "S1-01": {
+   "status": "PASS",
+   "observed": {
+    "ops.committed_effect_slot": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client_write": false
+    },
+    "ops.effect_binding": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client_write": false
+    },
+    "ops.configuration_consumption_effect": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client_write": false
+    },
+    "target_columns": 15,
+    "binding_fks": [
+     "FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, slot_id) REFERENCES ops.committed_effect_slot(tenant_id, id) ON DELETE RESTRICT"
+    ]
+   }
+  },
+  "S1-02": {
+   "status": "PASS",
+   "observed": {
+    "slot": "55000:HELD: EFFECT_KIND_NOT_ADMITTED: ops.committed_effect_slot: no effect kind is admitted in B03; re-entry the owning package (B04 FIN/INV/PAY, B05, B06) admits the kind with its owning writer (T/412 F-S1-1)",
+    "ops.effect_binding": "55000:HELD: EFFECT_KIND_NOT_ADMITTED: ops.effect_binding: no effect kind is admitted in B03; re-entry the owning package (B04 FIN/INV/PAY, B05, B06) admits the kind with its owning writer (T/412 F-S1-1)",
+    "ops.configuration_consumption_effect": "55000:HELD: EFFECT_KIND_NOT_ADMITTED: ops.configuration_consumption_effect: no effect kind is admitted in B03; re-entry the owning package (B04 FIN/INV/PAY, B05, B06) admits the kind with its owning writer (T/412 F-S1-1)"
+   }
+  },
+  "S1-03": {
+   "status": "PASS",
+   "observed": {
+    "two_targets": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_one_target\"",
+    "kind_mismatch": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_target_matches_kind\"",
+    "unknown_kind": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_target_kind_check\"",
+    "zero_factor_slot": "23514:new row for relation \"committed_effect_slot\" violates check constraint \"committed_effect_slot_ordinal_check\"",
+    "null_only": {
+     "journal_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_journal_id\"",
+     "movement_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_movement_id\"",
+     "tender_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_tender_id\"",
+     "tender_allocation_line_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_tender_allocation_line_id\"",
+     "open_item_allocation_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_open_item_allocation_id\"",
+     "open_item_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_open_item_id\"",
+     "clearing_item_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_clearing_item_id\"",
+     "settlement_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_settlement_id\"",
+     "reservation_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_reservation_event_id\"",
+     "commitment_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_commitment_event_id\"",
+     "payrun_snapshot_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_payrun_snapshot_event_id\"",
+     "recall_open_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_recall_open_event_id\"",
+     "recall_scope_revision_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_recall_scope_revision_id\"",
+     "recall_disposition_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_recall_disposition_event_id\"",
+     "recall_closure_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_recall_closure_event_id\""
+    }
+   }
+  },
+  "S1-04": {
+   "status": "PASS",
+   "observed": {
+    "out": "OK",
+    "changed": {
+     "iam.scope_decision": 1,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1,
+     "ops.evidence_intent": 1
+    },
+    "receipt": {
+     "state": "RECORDED",
+     "effect_refs": [],
+     "committed_at": null,
+     "contract_version": "0.11-part02-e10-design-candidate"
+    }
+   }
+  },
+  "S1-05": {
+   "status": "PASS",
+   "observed": {
+    "capability": "OK",
+    "method": "OK"
+   }
+  },
+  "S1-06": {
+   "status": "PASS",
+   "observed": {
+    "same": true,
+    "replay_changed": {
+     "iam.scope_decision": 1
+    },
+    "changed_payload": "23505:idempotency_key_reused_with_different_payload",
+    "other_actor": "23505:idempotency_key_reused_by_another_actor"
+   }
+  },
+  "S1-07": {
+   "status": "PASS",
+   "observed": {
+    "other_family": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target account_definition_ref; UNKNOWN_TYPED_FAMILY: no B03 re-entry; only APPROVAL, method_version_ref and the six typed families formula_ref, formula_version_ref, TRADE_SCAN_SCHEME, TRADE_MEASUREMENT_METHOD, UNIT_AND_ALIASES and UNIT_ROLE_AND_PACKAGE are known here; MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+    "opening": {
+     "out": "55000:HELD: OPENING_INTENT_KIND_NOT_ADMITTED: OpenEvidenceIntent intent_kind OPENING_IMPORT; re-entry MC04 19:53 Q-1 ACCEPT-MODIFIED: OPENING_IMPORT is a design candidate only (b03/candidate/e1_evidence_pairs.sql); B03 admission + RD-082 held-contract admission",
+     "changed": {},
+     "ungranted": "55000:HELD: OPENING_INTENT_KIND_NOT_ADMITTED: OpenEvidenceIntent intent_kind OPENING_IMPORT; re-entry MC04 19:53 Q-1 ACCEPT-MODIFIED: OPENING_IMPORT is a design candidate only (b03/candidate/e1_evidence_pairs.sql); B03 admission + RD-082 held-contract admission"
+    },
+    "formula": {
+     "out": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target formula_ref; FORMULA_REF_SCHEMA_ABSENT: the Master report.metric record (CP0025 configuration/02 /records/37) has parameter_schema null; formula_ref is the RPT metric family, not the tracking formula_version_ref (combined ruling s5.3); re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the exact selected AP06-D2 schema, its deterministic handler and a proven RPT metric consumer and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+     "changed": {},
+     "ungranted": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target formula_ref; FORMULA_REF_SCHEMA_ABSENT: the Master report.metric record (CP0025 configuration/02 /records/37) has parameter_schema null; formula_ref is the RPT metric family, not the tracking formula_version_ref (combined ruling s5.3); re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the exact selected AP06-D2 schema, its deterministic handler and a proven RPT metric consumer and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)"
+    },
+    "scan": {
+     "out": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target TRADE_SCAN_SCHEME; TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_scan_scheme pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 branch that actually uses it, with issuer/version/digest/collision and unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+     "changed": {},
+     "ungranted": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target TRADE_SCAN_SCHEME; TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_scan_scheme pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 branch that actually uses it, with issuer/version/digest/collision and unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)"
+    },
+    "measure": {
+     "out": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target TRADE_MEASUREMENT_METHOD; TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_measurement_method pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 measured branch that actually uses it, with dimension/precision/unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+     "changed": {},
+     "ungranted": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target TRADE_MEASUREMENT_METHOD; TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_measurement_method pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 measured branch that actually uses it, with dimension/precision/unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)"
+    },
+    "unit_aliases": {
+     "out": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target UNIT_AND_ALIASES; TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/0 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the first measured unit consumer (B04 first measured use) with its native publisher, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+     "changed": {},
+     "ungranted": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target UNIT_AND_ALIASES; TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/0 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the first measured unit consumer (B04 first measured use) with its native publisher, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)"
+    },
+    "unit_role": {
+     "out": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target UNIT_ROLE_AND_PACKAGE; TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/1 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the pack/variant measured consumer (CP0021 UNIT_PACK / CP0023 CommitVariantPreviewSet), before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+     "changed": {},
+     "ungranted": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target UNIT_ROLE_AND_PACKAGE; TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/1 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the pack/variant measured consumer (CP0021 UNIT_PACK / CP0023 CommitVariantPreviewSet), before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)"
+    }
+   }
+  },
+  "S1-08": {
+   "status": "PASS",
+   "observed": {
+    "missing": "23514:evidence_intent_request_invalid",
+    "extra": "23514:evidence_intent_request_invalid",
+    "non_string": "23514:evidence_intent_request_invalid",
+    "bad_digest": "23514:evidence_intent_request_invalid",
+    "bad_time": "23514:evidence_intent_request_invalid",
+    "past": "23514:evidence_intent_expiry_not_future",
+    "unknown_kind": "23514:evidence_intent_kind_unknown",
+    "bad_scope": "23514:evidence_intent_request_invalid"
+   }
+  },
+  "S1-09": {
+   "status": "PASS",
+   "observed": {
+    "unbound": "42501:subject is not verified in this transaction",
+    "other_subject": "42501:subject is not verified in this transaction",
+    "no_grant": "42501:authority held",
+    "other_tenant": "42501:authority held"
+   }
+  },
+  "S1-10": {
+   "status": "PASS",
+   "observed": {
+    "out": "23505:evidence_intent_key_exists"
+   }
+  },
+  "S1-11": {
+   "status": "PASS",
+   "observed": {
+    "b02_rule": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact RULE_DEFINITION_DOCUMENT / RULE_DEFINITION_INTENT is a 0.24r original pair; no native producer is admitted in B02 or B03 (only synthetic fixtures write it); re-entry MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover",
+    "b02_cap": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact CAPABILITY_SCHEMA / CAPABILITY_BLUEPRINT is a 0.24r original pair; no native producer is admitted in B02 or B03 (only synthetic fixtures write it); re-entry MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover",
+    "consent": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact PARTY_CONSENT_EVIDENCE / PARTY; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes",
+    "opening": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes",
+    "retirement": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact MASTER_RETIREMENT_EVIDENCE / MASTER_RETIREMENT; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes",
+    "invalid": "23514:evidence_artifact_request_invalid",
+    "unbound": "42501:subject is not verified in this transaction"
+   }
+  },
+  "S1-12": {
+   "status": "PASS",
+   "observed": {
+    "retention_check": "CHECK ((retention_policy_id IS NULL))",
+    "privileges": {
+     "ops.evidence_intent/c10_app_writer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.evidence_intent/c10_definer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.evidence_artifact/c10_app_writer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.evidence_artifact/c10_definer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.artifact_provenance/c10_app_writer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.artifact_provenance/c10_definer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.artifact_typed_subject/c10_app_writer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.artifact_typed_subject/c10_definer": {
+      "u": false,
+      "d": false,
+      "x": false
+     }
+    },
+    "owner_delete": "23514:evidence_intent identity is immutable"
+   }
+  },
+  "S1-13": {
+   "status": "PASS",
+   "observed": {
+    "k1": [
+     {
+      "action_key": "OpenEvidenceIntent",
+      "subject_kind": "NONMONETARY",
+      "handler": "open_evidence_intent",
+      "handler_migration": "058",
+      "state": "SUPPORTED",
+      "first_owner_default": false
+     },
+     {
+      "action_key": "RegisterEvidenceArtifact",
+      "subject_kind": "NONMONETARY",
+      "handler": "register_evidence_artifact",
+      "handler_migration": "058",
+      "state": "HELD",
+      "first_owner_default": false
+     }
+    ],
+    "k5": [
+     {
+      "action_key": "OpenEvidenceIntent",
+      "work_class": "OPTIONAL",
+      "handlers": [
+       "open_evidence_intent"
+      ],
+      "handler_migration": "058"
+     }
+    ],
+    "k1_from_058": [
+     "OpenEvidenceIntent:SUPPORTED",
+     "RegisterEvidenceArtifact:HELD"
+    ],
+    "k5_from_058": [
+     "OpenEvidenceIntent:OPTIONAL"
+    ]
+   }
+  },
+  "S1-14": {
+   "status": "PASS",
+   "observed": {
+    "receipts": 11,
+    "claiming_effect": 0,
+    "s": 0,
+    "b": 0,
+    "e": 0
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down.... done
+server stopped
+FAILED []
+exit 0

@@ -8,7 +8,7 @@
 import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
-type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|'selectors'|'as_of'|readonly string[];
+type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|'selectors'|'as_of'|'intent_text'|'expiry'|readonly string[];
 export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly fields:Readonly<Record<string,Rule>>}
 const R=(fields:Record<string,Rule>={},action?:string):OpSpec=>({kind:'read',outcome:'SUPPORTED',fields,...(action?{action}:{})});
 const C=(action:string,fields:Record<string,Rule>):OpSpec=>({kind:'command',outcome:'SUPPORTED',action,fields});
@@ -96,6 +96,13 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   duplicates:R(),
   resolve_duplicate:C('ResolveDuplicate',{dedup_case_id:'uuid',decision:['SAME_OCCURRENCE'],reason:'text'}),
   resolve_duplicate_distinct:H('ResolveDuplicate','DEDUP_DECISION_NOT_PROVEN'),
+  // UI-003 / C301. The envelope supplies the selected scope. No artifact or caller-supplied hash of the request.
+  open_evidence_intent:C('OpenEvidenceIntent',{intent_kind:['RULE_DEFINITION','CAPABILITY_BLUEPRINT'],
+    intent_key:'intent_text',target_key:'intent_text',version_key:'intent_text',target_digest:'hash',expires_at:'expiry'}),
+  register_evidence_artifact:H('RegisterEvidenceArtifact','EVIDENCE_PAIR_NOT_ADMITTED'),
+  open_opening_intent:H('OpenEvidenceIntent','OPENING_INTENT_KIND_NOT_ADMITTED'),
+  open_other_rule_intent:H('OpenEvidenceIntent','RULE_DEFINITION_FAMILY_NOT_ADMITTED'),
+  read_scoped_projection:R({projection_key:'key',page_size:'int?'},'ReadScopedProjection'),
   openings:R(),
   stage_opening:H('StageOpening','OPENING_EVIDENCE_PAIR_NOT_ADMITTED'),
   approve_opening:H('ApproveOpening','OPENING_POSTING_HELD'),
@@ -307,6 +314,8 @@ function check(rule:Rule,v:unknown):boolean{
     case 'hash':return typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
     case 'key':return typeof v==='string'&&KEY.test(v);
     case 'text':return text(v);
+    case 'intent_text':return typeof v==='string'&&v.trim().length>0&&[...v].length<=160&&!v.includes('\0');
+    case 'expiry':return typeof v==='string'&&v[16]===':'&&check('as_of',v);
     // a calendar day that exists (2027-02-30 does not): the request writer takes any payload, so the shape is checked here
     case 'date':return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
     case 'selectors':return validSelectors(v);
@@ -327,6 +336,8 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
   if(!plain(input))return false;
   if(!Object.keys(input).every(k=>Object.hasOwn(spec.fields,k)))return false;
   if(!Object.entries(spec.fields).every(([k,rule])=>check(rule,input[k])))return false;
+  if(spec===CONSOLE_OPS.read_scoped_projection&&input.page_size!==undefined)
+    return typeof input.page_size==='number'&&input.page_size>=1&&input.page_size<=500;
   if(spec===CONSOLE_OPS.resolve_effective_configuration){
     const sel=input.selectors as {kind:string;record_ref:string}[];
     if(input.setting_key==='tracking.dimension')return sel.length===1&&sel[0].kind==='dimension';
@@ -383,12 +394,28 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     if(!Object.keys(b).every(k=>allowed.includes(k)))return invalid;
     if(spec.kind==='command'&&spec.outcome!=='SUPPORTED')return refuse(403,spec.outcome==='HELD'?'held':'real_only',{reason:spec.reason});
     const input=b.input===undefined?{}:b.input;
+    // Distinguish the named opening hold without admitting it into the C301 kind list.
+    if(op==='open_evidence_intent'&&plain(input)&&input.intent_kind==='OPENING_IMPORT'&&
+      validInput(spec,{...input,intent_kind:'RULE_DEFINITION'})&&typeof b.idempotency_key==='string'&&KEY.test(b.idempotency_key))
+      return refuse(409,'held',{reason:'OPENING_INTENT_KIND_NOT_ADMITTED'});
     if(!validInput(spec,input))return invalid;
     try{
-      if(spec.kind==='read')return {status:200,body:await deps.read(op,req.authorization,b.tenant_id,b.scope_id,input)};
+      if(spec.kind==='read'){
+        const fields=op==='read_scoped_projection'?{projection_key:input.projection_key,page_size:input.page_size??50}:input;
+        return {status:200,body:await deps.read(op,req.authorization,b.tenant_id,b.scope_id,fields)};
+      }
       if(typeof b.idempotency_key!=='string'||!KEY.test(b.idempotency_key))return invalid;
+      if(op==='open_evidence_intent'){
+        if(input.intent_kind==='RULE_DEFINITION'&&input.target_key!=='APPROVAL'&&input.target_key!=='method_version_ref')
+          return refuse(409,'held',{reason:'RULE_DEFINITION_FAMILY_NOT_ADMITTED'});
+      }
       const r=await deps.command(op,req.authorization,b.tenant_id,b.scope_id,input,b.idempotency_key);
       return {status:200,body:{status:r.replayed===true?'REPLAYED':'COMMITTED',receipt:receiptOf(r),effect_refs:[]}};
-    }catch(e){return classifyRefusal(e);}
+    }catch(e){
+      if(op==='read_scoped_projection'&&(e as {code?:unknown})?.code==='42883'&&
+        /^function api\.read_scoped_projection\(/.test(String((e as Error).message)))
+        return refuse(409,'held',{reason:'PROJECTION_NOT_INTEGRATED'});
+      return classifyRefusal(e);
+    }
   };
 }

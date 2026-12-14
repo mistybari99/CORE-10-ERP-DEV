@@ -1,0 +1,315 @@
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui_b03b_browser.py ui/tests/ui_b02i_browser.py ui/tests/ui_002_browser.py ui/tests/ui_003_browser.py ui/tests/ui_00_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b03b_browser.py /tmp/gu1-lifafd0x/s ui_b03b_browser
+{
+ "ui_b03b_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UE-04": {
+   "status": "PASS",
+   "observed": {
+    "EN": "synthetic-goods-received-v1 · r1\nIn effect from\nDec 12, 2026, 7:16 PM\nIn use now\nYes\nYou can enter it\nYes\nFields on the form\nLot number · Code (letters, digits, - _ . : /)\nQuantity · Number\nChecked on arrival · Yes or no · optional\nNote about a person · Text · optional · Private field: it cannot be entered until a privacy rule is decided.\nRecorded at\nDec 12, 2026, 7:16 PM\nEnter this paper form",
+    "BN": "synthetic-goods-received-v1 · r1\nকবে থেকে চালু\n12 ডিসে, 2026, 7:16 PM\nএখন চালু\nহ্যাঁ\nআপনি এন্ট্রি করতে পারেন\nহ্যাঁ\nফর্মের ঘর\nলট নম্বর · কোড (ইংরেজি অক্ষর, সংখ্যা, - _ . : /)\nপরিমাণ · সংখ্যা\nআসার সময় দেখা হয়েছে · হ্যাঁ বা না · না দিলেও চলে\nব্যক্তি সম্পর্কে নোট · লেখা · না দিলেও চলে · ব্যক্তিগত ঘর: গোপনীয়তার নিয়ম ঠিক না হওয়া পর্যন্ত এটি লেখা যায় না।\nরেকর্ডের সময়\n12 ডিসে, 2026, 7:16 PM\nএই কাগজের ফর্ম এন্ট্রি করুন",
+    "ENG_BNG": "synthetic-goods-received-v1 · r1\nEffective From\n12 ডিসে, 2026, 7:16 PM\nএখন চালু\nYes\nআপনি Entry করতে পারেন\nYes\nForm-এর Field\nLot Number · Code (Letter, Digit, - _ . : /)\nQuantity · Number\nআসার সময় Check হয়েছে · Yes / No · Optional\nব্যক্তি সম্পর্কে Note · Text · Optional · Private Field: Privacy নিয়ম ঠিক না হওয়া পর্যন্ত এটি লেখা যায় না।\nRecorded At\n12 ডিসে, 2026, 7:16 PM\nএই Paper Form Entry করুন"
+   }
+  },
+  "UE-05": {
+   "status": "PASS",
+   "observed": {
+    "refused": "Some details were not accepted. Check them and try again. Nothing was changed.\n\nA field is missing, of the wrong type, or has too many decimal places. · capture_facts_invalid",
+    "receipt": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:\n\nএন্ট্রি নম্বর\na1051c2a\nরসিদ নম্বর\nc7b61679\nঅবস্থা\nএন্ট্রি হয়েছে\nঅডিট নম্বর\n27"
+   }
+  },
+  "UE-06": {
+   "status": "PASS",
+   "observed": {
+    "EN": "online-0007 / paper-0001\nState\nOpen\nDecision\nNot decided\nForm\nsynthetic-goods-received-v1\nWhat they share\nLot number: LOT-A\nFirst entry\nonline-0007\nFirst: when it happened\nDec 12, 2026, 7:16 PM\nSecond entry\npaper-0001\nSecond: when it happened\nDec 12, 2026, 7:16 PM\nReason\n—\nLast change\nDec 12, 2026, 7:16 PM\nMark as one event",
+    "BN": "online-0007 / paper-0001\nঅবস্থা\nখোলা\nসিদ্ধান্ত\nসিদ্ধান্ত হয়নি\nফর্ম\nsynthetic-goods-received-v1\nদুটিতে যা মিলেছে\nলট নম্বর: LOT-A\nপ্রথম এন্ট্রি\nonline-0007\nপ্রথমটি: কখন ঘটেছে\n12 ডিসে, 2026, 7:16 PM\nদ্বিতীয় এন্ট্রি\npaper-0001\nদ্বিতীয়টি: কখন ঘটেছে\n12 ডিসে, 2026, 7:16 PM\nকারণ\n—\nশেষ পরিবর্তন\n12 ডিসে, 2026, 7:16 PM\nএকটি ঘটনা হিসেবে চিহ্নিত করুন",
+    "ENG_BNG": "online-0007 / paper-0001\nStatus\nOpen\nDecision\nসিদ্ধান্ত হয়নি\nForm\nsynthetic-goods-received-v1\nদুটিতে যা মিলেছে\nLot Number: LOT-A\nপ্রথম Entry\nonline-0007\nপ্রথমটি: কখন ঘটেছে\n12 ডিসে, 2026, 7:16 PM\nদ্বিতীয় Entry\npaper-0001\nদ্বিতীয়টি: কখন ঘটেছে\n12 ডিসে, 2026, 7:16 PM\nReason\n—\nশেষ Change\n12 ডিসে, 2026, 7:16 PM\nএকটি ঘটনা হিসেবে Mark করুন",
+    "native": {
+     "status": "COMMITTED",
+     "receipt": {
+      "dedup_case_id": "f9cb70bb-c957-4404-82b8-e1c3e923ef94",
+      "occurrence_ids": [
+       "2f482509-c34b-4144-a5ec-ac76ea574db7",
+       "b07555e3-071e-40e3-88f9-25e9d0e9e320"
+      ],
+      "state": "RESOLVED",
+      "decision": "SAME_OCCURRENCE",
+      "version": "2",
+      "receipt_id": "adcc4f2f-9035-484a-a009-62d25b51693b",
+      "audit_seq": "28"
+     },
+     "effect_refs": []
+    },
+    "receipt": "Done. The server recorded it. Receipt:\n\nDuplicate case\nf9cb70bb\nEntries\n2f482509, b07555e3\nState\nDecided\nDecision\nOne event\nVersion\n2\nReceipt number\nadcc4f2f\nAudit number\n28",
+    "commands": 1
+   }
+  },
+  "UE-07": {
+   "status": "PASS",
+   "observed": {
+    "EN-empty": "Nothing here yet.",
+    "BN-empty": "এখানে এখনো কিছু নেই।",
+    "ENG_BNG-empty": "এখানে এখনো কিছু নেই।"
+   }
+  },
+  "UE-08": {
+   "status": "PASS",
+   "observed": {
+    "320-BN-forms": 0,
+    "320-BN-duplicates": 0,
+    "320-BN-openings": 0,
+    "320-ENG_BNG-forms": 0,
+    "320-ENG_BNG-duplicates": 0,
+    "320-ENG_BNG-openings": 0,
+    "320-EN-forms": 0,
+    "320-EN-duplicates": 0,
+    "320-EN-openings": 0,
+    "360-BN-forms": 0,
+    "360-BN-duplicates": 0,
+    "360-BN-openings": 0,
+    "360-ENG_BNG-forms": 0,
+    "360-ENG_BNG-duplicates": 0,
+    "360-ENG_BNG-openings": 0,
+    "360-EN-forms": 0,
+    "360-EN-duplicates": 0,
+    "360-EN-openings": 0,
+    "390-BN-forms": 0,
+    "390-BN-duplicates": 0,
+    "390-BN-openings": 0,
+    "390-ENG_BNG-forms": 0,
+    "390-ENG_BNG-duplicates": 0,
+    "390-ENG_BNG-openings": 0,
+    "390-EN-forms": 0,
+    "390-EN-duplicates": 0,
+    "390-EN-openings": 0
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02i_browser.py /tmp/gu1-lifafd0x/s ui_b02i_browser
+{
+ "ui_b02i_browser": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI001-04": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": "requests and reviews fit, targets >=44",
+    "BN-360": "requests and reviews fit, targets >=44",
+    "BN-390": "requests and reviews fit, targets >=44",
+    "BN-411": "requests and reviews fit, targets >=44",
+    "BN-1280": "requests and reviews fit, targets >=44",
+    "ENG_BNG-320": "requests and reviews fit, targets >=44",
+    "ENG_BNG-360": "requests and reviews fit, targets >=44",
+    "ENG_BNG-390": "requests and reviews fit, targets >=44",
+    "ENG_BNG-411": "requests and reviews fit, targets >=44",
+    "ENG_BNG-1280": "requests and reviews fit, targets >=44",
+    "EN-320": "requests and reviews fit, targets >=44",
+    "EN-360": "requests and reviews fit, targets >=44",
+    "EN-390": "requests and reviews fit, targets >=44",
+    "EN-411": "requests and reviews fit, targets >=44",
+    "EN-1280": "requests and reviews fit, targets >=44"
+   }
+  },
+  "MC04-UI001-03": {
+   "status": "PASS",
+   "observed": {
+    "disabled": [
+     "offline",
+     "unverified",
+     "return_request",
+     "adopt_request"
+    ]
+   }
+  },
+  "MC04-UI001-02": {
+   "status": "PASS",
+   "observed": {
+    "review_acknowledge": "Done. The server recorded it. Receipt:\n\nDecision (no.)\n6aec89cf\nDecision\nAcknowledged without approval\nRequest now\nWaiting for reviewers\nThis step now\nWaiting",
+    "review_return": "Done. The server recorded it. Receipt:\n\nDecision (no.)\n3cec0366\nDecision\nReturned\nRequest now\nReturned for changes\nThis step now\nWaiting",
+    "withdraw_request": "Done. The server recorded it. Receipt:\n\nRequest\neaa8389b\nChange\nWithdrawn\nState\nWithdrawn\nVersion\n2\nChange record\nbd17b407\nAudit number\n31",
+    "expire_request": "Done. The server recorded it. Receipt:\n\nRequest\n2e79c1c0\nChange\nMarked as expired\nState\nExpired\nVersion\n2\nChange record\n66f59b73\nAudit number\n32"
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_002_browser.py /tmp/gu1-lifafd0x/s ui_002_browser
+{
+ "ui_002_browser": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI002-04": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": "ACTIVE, fits, targets >=44",
+    "BN-360": "ACTIVE, fits, targets >=44",
+    "BN-390": "ACTIVE, fits, targets >=44",
+    "BN-411": "ACTIVE, fits, targets >=44",
+    "BN-1280": "ACTIVE, fits, targets >=44",
+    "ENG_BNG-320": "ACTIVE, fits, targets >=44",
+    "ENG_BNG-360": "ACTIVE, fits, targets >=44",
+    "ENG_BNG-390": "ACTIVE, fits, targets >=44",
+    "ENG_BNG-411": "ACTIVE, fits, targets >=44",
+    "ENG_BNG-1280": "ACTIVE, fits, targets >=44",
+    "EN-320": "ACTIVE, fits, targets >=44",
+    "EN-360": "ACTIVE, fits, targets >=44",
+    "EN-390": "ACTIVE, fits, targets >=44",
+    "EN-411": "ACTIVE, fits, targets >=44",
+    "EN-1280": "ACTIVE, fits, targets >=44"
+   }
+  },
+  "MC04-UI002-03": {
+   "status": "PASS",
+   "observed": {
+    "tracking": "Blocked\nRule version\n0.5-g055-ap03-tracking-selector\nPolicy revision\n0\nWhy\nNot open yet · The required tracking record is missing.",
+    "no_grant": "disabled, no result"
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_003_browser.py /tmp/gu1-lifafd0x/s ui_003_browser
+{
+ "ui_003_browser": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI003-03": {
+   "status": "PASS",
+   "observed": {
+    "BN": {
+     "receipt": {
+      "intent_id": "ce9cd433-6895-4bfa-9e9e-6db0805f8273",
+      "command_receipt_id": "0b9ca79f-04f2-4b84-8408-17d5b904d664",
+      "audit_seq": "27",
+      "state": "RECORDED"
+     },
+     "display": "প্রমাণের অনুরোধ রেকর্ড হয়েছে। কোনো ফাইল পাঠানো হয়নি।\n\nঅনুরোধ নম্বর\nce9cd433\nরসিদ\n0b9ca79f\nঅডিট নম্বর\n27\nঅবস্থা\nরেকর্ড হয়েছে"
+    },
+    "BN-320": "RECORDED, fits, targets >=44",
+    "BN-360": "RECORDED, fits, targets >=44",
+    "BN-390": "RECORDED, fits, targets >=44",
+    "BN-411": "RECORDED, fits, targets >=44",
+    "BN-1280": "RECORDED, fits, targets >=44",
+    "ENG_BNG": {
+     "receipt": {
+      "intent_id": "224ab719-d420-4f09-a55f-b5b0a7069d45",
+      "command_receipt_id": "0205b1b6-c021-44d1-9814-a0921cefd83a",
+      "audit_seq": "28",
+      "state": "RECORDED"
+     },
+     "display": "Intent রেকর্ড হয়েছে। কোনো File Upload হয়নি।\n\nIntent Number\n224ab719\nReceipt\n0205b1b6\nAudit Number\n28\nStatus\nRecorded"
+    },
+    "ENG_BNG-320": "RECORDED, fits, targets >=44",
+    "ENG_BNG-360": "RECORDED, fits, targets >=44",
+    "ENG_BNG-390": "RECORDED, fits, targets >=44",
+    "ENG_BNG-411": "RECORDED, fits, targets >=44",
+    "ENG_BNG-1280": "RECORDED, fits, targets >=44",
+    "EN": {
+     "receipt": {
+      "intent_id": "fcfe05e9-40ee-4bb5-894d-e7994e420052",
+      "command_receipt_id": "41cf4672-262d-450b-aa25-94f12189a022",
+      "audit_seq": "29",
+      "state": "RECORDED"
+     },
+     "display": "Intent recorded. No file was uploaded.\n\nIntent number\nfcfe05e9\nReceipt\n41cf4672\nAudit number\n29\nState\nRecorded"
+    },
+    "EN-320": "RECORDED, fits, targets >=44",
+    "EN-360": "RECORDED, fits, targets >=44",
+    "EN-390": "RECORDED, fits, targets >=44",
+    "EN-411": "RECORDED, fits, targets >=44",
+    "EN-1280": "RECORDED, fits, targets >=44"
+   }
+  },
+  "MC04-UI003-04": {
+   "status": "PASS",
+   "observed": {
+    "retry": {
+     "status": "REPLAYED",
+     "receipt": {
+      "intent_id": "bbbcdda9-b64b-4d49-a177-61fabf94a613",
+      "command_receipt_id": "f20621c5-bee7-4d96-847b-0a3cdccc0d59",
+      "audit_seq": "30",
+      "state": "RECORDED"
+     },
+     "effect_refs": []
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_00_browser.py /tmp/gu1-lifafd0x/s ui_00_browser
+{
+ "ui_00_browser": "pass",
+ "failed": [],
+ "tests": {
+  "U0B-01": {
+   "status": "PASS",
+   "observed": {
+    "BN": "DEMO · SYNTHETIC · বাস্তব কাজে চালু নয়\n\nDEMO ওয়ার্কস্পেস: টেস্ট ইউজাররা সিস্টেম দিয়ে এই অনুশীলনের ডেটা বানিয়েছে। আসল টাকা, মানুষ, রেকর্ড বা বাইরের কোনো সিস্টেম নেই; এখানে কিছুই বাস্তব কাজের জন্য চালু নয়।",
+    "ENG_BNG": "DEMO · SYNTHETIC · Real কাজে চালু নয়\n\nDEMO Workspace: Test User-রা System দিয়ে এই Practice Data বানিয়েছে। আসল টাকা, মানুষ, Record বা বাইরের কোনো System নেই; এখানে কিছুই বাস্তব কাজের জন্য চালু নয়।",
+    "EN": "DEMO · SYNTHETIC · NOT OPERATIONAL\n\nDEMO workspace: practice data made through the system by test users. No real money, people, records or outside systems; nothing here is switched on for real use."
+   }
+  },
+  "U0B-02/03": {
+   "status": "PASS",
+   "observed": {
+    "320-BN": "no sideways scroll",
+    "320-ENG_BNG": "no sideways scroll",
+    "320-EN": "no sideways scroll",
+    "360-BN": "no sideways scroll",
+    "360-ENG_BNG": "no sideways scroll",
+    "360-EN": "no sideways scroll",
+    "390-BN": "no sideways scroll",
+    "390-ENG_BNG": "no sideways scroll",
+    "390-EN": "no sideways scroll",
+    "411-BN": "no sideways scroll",
+    "411-ENG_BNG": "no sideways scroll",
+    "411-EN": "no sideways scroll",
+    "1280-BN": "no sideways scroll",
+    "1280-ENG_BNG": "no sideways scroll",
+    "1280-EN": "no sideways scroll",
+    "small_targets": {}
+   }
+  },
+  "U0B-04": {
+   "status": "PASS",
+   "observed": {
+    "posted_while_offline": []
+   }
+  },
+  "U0B-05": {
+   "status": "PASS",
+   "observed": {
+    "posted_without_tick": [],
+    "receipt": "Done. The server recorded it. Receipt:\n\nState\nDone\nGrant\nd6d1e0a8\nGrants ended\nd6d1e0a8\nReference\nd84563c4",
+    "posted_with_tick": [
+     "revoke_authority"
+    ]
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down...... done
+server stopped
+FAILED []
+exit 0

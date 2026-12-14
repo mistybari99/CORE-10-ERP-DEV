@@ -1,0 +1,16 @@
+$ node --test --test-name-pattern=MC04-UI004 tests/ui-workspace-route.test.mjs && npm run typecheck
+✔ MC04-UI004-02 only a bounded projection read, no key, cursor, extra scope or refresh (3.390513ms)
+✔ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer (9.675735ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 151.459495
+
+> core10-foundation@0.1.0 typecheck
+> tsc --noEmit
+
+exit 0

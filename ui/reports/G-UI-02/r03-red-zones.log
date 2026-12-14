@@ -1,0 +1,170 @@
+CODEX_LOCAL
+$ cp ui/tests/ui_003_browser.py ../ui-r03-red/ui/tests/
+cd ../ui-r03-red
+python3 -B ui/reports/G-UI-01/native.py ui/tests/ui_003_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_003_browser.py /tmp/gu1-pgjtv28p/s ui_003_browser
+{
+ "ui_003_browser": "fail",
+ "failed": [
+  "MC06-UI02-R03-gap",
+  "MC06-UI02-R03-overlap",
+  "MC06-UI02-R03-calendar"
+ ],
+ "tests": {
+  "MC04-UI003-03": {
+   "status": "PASS",
+   "observed": {
+    "BN": {
+     "receipt": {
+      "intent_id": "917e3a9f-d230-48fe-be21-ec279d14685d",
+      "command_receipt_id": "c8fc21db-844d-4468-8eeb-2b3b6bbb9e10",
+      "audit_seq": "27",
+      "state": "RECORDED"
+     },
+     "display": "প্রমাণের অনুরোধ রেকর্ড হয়েছে। কোনো ফাইল পাঠানো হয়নি।\n\nঅনুরোধ নম্বর\n917e3a9f\nরসিদ\nc8fc21db\nঅডিট নম্বর\n27\nঅবস্থা\nরেকর্ড হয়েছে"
+    },
+    "BN-320": "RECORDED, fits, targets >=44",
+    "BN-360": "RECORDED, fits, targets >=44",
+    "BN-390": "RECORDED, fits, targets >=44",
+    "BN-411": "RECORDED, fits, targets >=44",
+    "BN-1280": "RECORDED, fits, targets >=44",
+    "ENG_BNG": {
+     "receipt": {
+      "intent_id": "705c32d3-9d77-4529-98db-1e6f2695afba",
+      "command_receipt_id": "f806f54b-44b3-49b8-8f98-cc75c229d9ea",
+      "audit_seq": "28",
+      "state": "RECORDED"
+     },
+     "display": "Intent রেকর্ড হয়েছে। কোনো File Upload হয়নি।\n\nIntent Number\n705c32d3\nReceipt\nf806f54b\nAudit Number\n28\nStatus\nRecorded"
+    },
+    "ENG_BNG-320": "RECORDED, fits, targets >=44",
+    "ENG_BNG-360": "RECORDED, fits, targets >=44",
+    "ENG_BNG-390": "RECORDED, fits, targets >=44",
+    "ENG_BNG-411": "RECORDED, fits, targets >=44",
+    "ENG_BNG-1280": "RECORDED, fits, targets >=44",
+    "EN": {
+     "receipt": {
+      "intent_id": "5de2f634-e93a-486b-a645-eaa1da987ea1",
+      "command_receipt_id": "9df78dcc-cd2e-4bd2-aaae-79b22865b6ec",
+      "audit_seq": "29",
+      "state": "RECORDED"
+     },
+     "display": "Intent recorded. No file was uploaded.\n\nIntent number\n5de2f634\nReceipt\n9df78dcc\nAudit number\n29\nState\nRecorded"
+    },
+    "EN-320": "RECORDED, fits, targets >=44",
+    "EN-360": "RECORDED, fits, targets >=44",
+    "EN-390": "RECORDED, fits, targets >=44",
+    "EN-411": "RECORDED, fits, targets >=44",
+    "EN-1280": "RECORDED, fits, targets >=44"
+   }
+  },
+  "MC04-UI003-04": {
+   "status": "PASS",
+   "observed": {
+    "retry": {
+     "status": "REPLAYED",
+     "receipt": {
+      "intent_id": "605ad383-f733-4681-995f-41fc6adfc3a6",
+      "command_receipt_id": "6e56233c-0a03-4435-919f-0cf4b61df24f",
+      "audit_seq": "30",
+      "state": "RECORDED"
+     },
+     "effect_refs": []
+    }
+   }
+  },
+  "MC06-UI02-R03-gap": {
+   "status": "FAIL",
+   "observed": {
+    "BN 2027-03-14T02:30": {
+     "commands": 1,
+     "receipts": 1
+    }
+   },
+   "failed": [
+    "AssertionError: 2027-03-14T02:30"
+   ]
+  },
+  "MC06-UI02-R03-overlap": {
+   "status": "FAIL",
+   "observed": {
+    "BN 2027-11-07T01:30": {
+     "commands": 1,
+     "receipts": 1
+    }
+   },
+   "failed": [
+    "AssertionError: 2027-11-07T01:30"
+   ]
+  },
+  "MC06-UI02-R03-calendar": {
+   "status": "FAIL",
+   "observed": {
+    "BN 2027-02-30T10:00": {
+     "commands": 0,
+     "receipts": 0
+    }
+   },
+   "failed": [
+    "AssertionError: Locator expected to contain text 'এমন স্থানীয় তারিখ ও সময় বাছুন যা একবারই আসে।'\nActual value: এগুলো পূরণ করুন: মেয়াদ শেষের স্থানীয় সময় \nCall log:\n  - Expect \"to_contain_text\" with timeout 5000ms\n  - waiting for locator(\"details[data-op=open_evidence_intent]\").locator(\"[role=alert]\")\n    14 × locator resolved to <p role=\"alert\" class=\"ws-result ws-bad\" data-form=\"open_evidence_intent:b2a0e21b-4e78-4c35-b1f8-ec22e9069cbf\">এগুলো পূরণ করুন: মেয়াদ শেষের স্থানীয় সময়</p>\n       - unexpected value \"এগুলো পূরণ করুন: মেয়াদ শেষের স্থানীয় সময়\"\n\nAria snapshot:\n- alert: \"এগুলো পূরণ করুন: মেয়াদ শেষের স্থানীয় সময়\""
+   ]
+  },
+  "MC06-UI02-R03-valid": {
+   "status": "PASS",
+   "observed": {
+    "America/New_York 2094-03-14T01:59": {
+     "wire": "2094-03-14T01:59:00-05:00",
+     "stored_utc": "2094-03-14T06:59:00.000000Z",
+     "receipt": {
+      "intent_id": "bc2c2177-61a7-41fe-a980-8fa4e39e37ab",
+      "command_receipt_id": "4168806b-fe40-467e-83ad-835cea62cfb0",
+      "audit_seq": "33",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    },
+    "America/New_York 2094-03-14T03:00": {
+     "wire": "2094-03-14T03:00:00-04:00",
+     "stored_utc": "2094-03-14T07:00:00.000000Z",
+     "receipt": {
+      "intent_id": "bf0b5593-7fb6-4063-9bc7-94dc2220ce7f",
+      "command_receipt_id": "8839587e-a0da-431e-b9ec-a7647fff8424",
+      "audit_seq": "34",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    },
+    "Asia/Dhaka 2094-03-14T02:30": {
+     "wire": "2094-03-14T02:30:00+06:00",
+     "stored_utc": "2094-03-13T20:30:00.000000Z",
+     "receipt": {
+      "intent_id": "b07b4315-d0b5-470d-b480-1633b7e1e3f2",
+      "command_receipt_id": "b8757d0d-e7ee-47c6-b612-f7b630677f56",
+      "audit_seq": "35",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    },
+    "Asia/Dhaka 2094-11-07T01:30": {
+     "wire": "2094-11-07T01:30:00+06:00",
+     "stored_utc": "2094-11-06T19:30:00.000000Z",
+     "receipt": {
+      "intent_id": "38d2f2f9-5a3d-4625-ad6e-897f1c91addb",
+      "command_receipt_id": "a6cd1944-7851-4b62-bad4-6cd82ab181a6",
+      "audit_seq": "36",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    }
+   }
+  }
+ }
+}
+
+
+exit
+1
+waiting for server to shut down.... done
+server stopped
+FAILED ['ui/tests/ui_003_browser.py']
+exit 1

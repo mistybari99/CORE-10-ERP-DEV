@@ -1,0 +1,78 @@
+$ UI_SHOT_DIR=ui/shots/UI-004 python3 ui/reports/G-UI-01/native.py ui/tests/ui_004_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_004_browser.py /tmp/gu1-5327ryva/s ui_004_browser
+{
+ "ui_004_browser": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI004-04": {
+   "status": "PASS",
+   "observed": {
+    "BN": {
+     "native": {
+      "scope_id": "278808c2-20dd-4d0c-9ecb-0619b30a23b3",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     },
+     "display": "তথ্য পাওয়া যাচ্ছে না\nsales.daily\n\nএখানে এই কোডের জন্য মাপার নিয়ম ঠিক করা হয়নি।"
+    },
+    "BN-320": "UNKNOWN, fits, targets >=44",
+    "BN-360": "UNKNOWN, fits, targets >=44",
+    "BN-390": "UNKNOWN, fits, targets >=44",
+    "BN-411": "UNKNOWN, fits, targets >=44",
+    "BN-1280": "UNKNOWN, fits, targets >=44",
+    "ENG_BNG": {
+     "native": {
+      "scope_id": "278808c2-20dd-4d0c-9ecb-0619b30a23b3",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     },
+     "display": "Data পাওয়া যাচ্ছে না\nsales.daily\n\nএখানে এই Key-এর জন্য Metric ঠিক করা হয়নি।"
+    },
+    "ENG_BNG-320": "UNKNOWN, fits, targets >=44",
+    "ENG_BNG-360": "UNKNOWN, fits, targets >=44",
+    "ENG_BNG-390": "UNKNOWN, fits, targets >=44",
+    "ENG_BNG-411": "UNKNOWN, fits, targets >=44",
+    "ENG_BNG-1280": "UNKNOWN, fits, targets >=44",
+    "EN": {
+     "native": {
+      "scope_id": "278808c2-20dd-4d0c-9ecb-0619b30a23b3",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     },
+     "display": "Data not available\nsales.daily\n\nNo metric has been defined for this key here."
+    },
+    "EN-320": "UNKNOWN, fits, targets >=44",
+    "EN-360": "UNKNOWN, fits, targets >=44",
+    "EN-390": "UNKNOWN, fits, targets >=44",
+    "EN-411": "UNKNOWN, fits, targets >=44",
+    "EN-1280": "UNKNOWN, fits, targets >=44"
+   }
+  },
+  "MC04-UI004-02": {
+   "status": "PASS",
+   "observed": {
+    "selection": "disabled, no request",
+    "grant": "disabled, no request",
+    "demo": "disabled, no request",
+    "malformed": "refusal only"
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down.... done
+server stopped
+FAILED []
+exit 0

@@ -11,6 +11,7 @@ import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from workspace_locales_b04 import B04_ROWS  # review queue (B02 catch-up) and B04 screens (PROVISIONAL)
 from workspace_locales_b02e import B02E_ROWS  # business and sites (B02 catch-up, slice B02-E)
+from workspace_locales_b03 import B03_ROWS
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 L, H, S, M, E, G, A, T = 'label', 'heading', 'status', 'message', 'error', 'guidance', 'accessibility', 'template'
@@ -199,6 +200,10 @@ ROWS = [
   ('ws.allowedOpen', S, [], {}, 'Allowed, no end date', 'করতে পারবেন, শেষ তারিখ নেই', 'করতে পারবেন, End Date নেই'),
   ('ws.notAllowed', T, [], {'fact': 'text'}, 'You cannot do this now: {fact}', 'আপনি এখন এটি করতে পারবেন না: {fact}', 'আপনি এখন এটি করতে পারবেন না: {fact}'),
   ('ws.missing', T, [], {'fields': 'text'}, 'Fill in: {fields}', 'এগুলো পূরণ করুন: {fields}', 'এগুলো পূরণ করুন: {fields}'),
+  ('ws.invalidLocalTime', T, [], {'fields': 'text'},
+     '{fields} — Choose a valid local date and time that occurs only once.',
+     '{fields} — এমন স্থানীয় তারিখ ও সময় বাছুন যা একবারই আসে।',
+     '{fields} — এমন Local Date ও Time বাছুন যা একবারই আসে।'),
   ('ws.committed', M, [], {}, 'Done. The server recorded it. Receipt:', 'হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:', 'হয়ে গেছে। Server এটি Record করেছে। Receipt:'),
   ('ws.replayed', M, [], {}, 'This was already done earlier by the same request. Nothing new was recorded. Receipt:',
      'একই অনুরোধে এটি আগেই হয়েছিল। নতুন কিছু রেকর্ড হয়নি। রসিদ:', 'একই Request-এ এটি আগেই হয়েছিল। নতুন কিছু Record হয়নি। Receipt:'),
@@ -619,7 +624,7 @@ def build():
     }
     # B02-H: the resolver's own fact (ResolveScope reason_code) reads in the same words as the authority facts (ws.fact.*)
     facts = [('ws.value.reason_code.' + r[0][len('ws.fact.'):], L, [], {}, r[4], r[5], r[6]) for r in ROWS if r[0].startswith('ws.fact.')]
-    for key, typ, terms, params, en, bn, eb in ROWS + B04_ROWS + B02E_ROWS + facts:
+    for key, typ, terms, params, en, bn, eb in ROWS + B04_ROWS + B02E_ROWS + B03_ROWS + facts:
         if key in bundle['messages']:
             raise SystemExit('duplicate key ' + key)
         entry = {'type': typ, 'terms': terms}

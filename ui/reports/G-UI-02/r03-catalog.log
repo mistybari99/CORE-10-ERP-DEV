@@ -1,0 +1,14 @@
+CODEX_LOCAL
+$ mkdir ../ui-r03-gen
+git archive HEAD | tar -x -C ../ui-r03-gen
+cp ui/tools/workspace_locales.py ../ui-r03-gen/ui/tools/
+python3 -B ../ui-r03-gen/ui/tools/workspace_locales.py
+git --work-tree="$(realpath ../ui-r03-gen)" diff HEAD -- web/workspace-locales.json > ../ui-r03-locales.patch
+test -s ../ui-r03-locales.patch
+cp ../ui-r03-locales.patch ui/handoff/UI-004/workspace-locales.json.patch
+git diff --stat -- ui/handoff/UI-004/workspace-locales.json.patch
+git diff --exit-code HEAD -- web/workspace-locales.json tests/postgres.py src/resolve-scope.ts
+/workspace/work/ui-r03-gen/web/workspace-locales.json 1031
+ ui/handoff/UI-004/workspace-locales.json.patch | 21 +++++++++++++++++++--
+ 1 file changed, 19 insertions(+), 2 deletions(-)
+exit 0

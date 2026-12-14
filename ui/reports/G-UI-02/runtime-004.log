@@ -1,0 +1,64 @@
+$ python3 ui/reports/G-UI-01/native.py ui/handoff/UI-F1/runtime-bound-session.mjs
+$ node ui/handoff/UI-F1/runtime-bound-session.mjs /tmp/gu1-nhu6l47z/s runtime_bound_session
+{
+ "ui_f1_runtime_bound_session": "pass",
+ "failed": [],
+ "tests": {
+  "F1-01": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": true,
+     "workspaces": [
+      "68c25bdf-9e18-4112-a1de-69933eefc4b5"
+     ]
+    },
+    "catalog": 403
+   }
+  },
+  "F1-02": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": true,
+     "workspaces": [
+      "68c25bdf-9e18-4112-a1de-69933eefc4b5"
+     ]
+    },
+    "settings": 403
+   }
+  },
+  "F1-03": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": false,
+     "workspaces": []
+    }
+   }
+  },
+  "F1-04": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": true,
+     "workspaces": [
+      "e569b5cf-1fdc-4e91-9b09-d3f6395b2d27"
+     ]
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down.... done
+server stopped
+FAILED []
+exit 0

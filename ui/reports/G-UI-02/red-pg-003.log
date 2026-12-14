@@ -1,0 +1,165 @@
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui-003-postgres.mjs
+$ node ui/tests/ui-003-postgres.mjs /tmp/gu1-i5lrbujl/s ui_003_postgres
+{
+ "ui_003_postgres": "fail",
+ "failed": [
+  "MC04-UI003-01",
+  "MC04-UI003-02"
+ ],
+ "tests": {
+  "MC04-UI003-01": {
+   "status": "FAIL",
+   "observed": {
+    "role": {
+     "current_user": "c10_uiev_w_109a184f",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "APPROVAL": {
+     "replies": [
+      {
+       "status": 403,
+       "body": {
+        "code": "held",
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 403,
+       "body": {
+        "code": "held",
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {}
+    },
+    "method_version_ref": {
+     "replies": [
+      {
+       "status": 403,
+       "body": {
+        "code": "held",
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 403,
+       "body": {
+        "code": "held",
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {}
+    },
+    "planned stock count": {
+     "replies": [
+      {
+       "status": 403,
+       "body": {
+        "code": "held",
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 403,
+       "body": {
+        "code": "held",
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {}
+    }
+   },
+   "failed": [
+    "same key concurrent replay",
+    "same key concurrent replay",
+    "same key concurrent replay"
+   ]
+  },
+  "MC04-UI003-02": {
+   "status": "FAIL",
+   "observed": {
+    "unmarked": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "member": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "digest": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "time": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "past": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "kind": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "extra": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "bytes": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "rule": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "opening": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "artifact": {
+     "code": "held",
+     "effect_refs": []
+    },
+    "changed": {}
+   },
+   "failed": [
+    "unmarked",
+    "digest",
+    "time",
+    "past",
+    "kind",
+    "extra",
+    "bytes",
+    "rule",
+    "opening",
+    "artifact"
+   ]
+  }
+ }
+}
+
+
+exit
+1
+waiting for server to shut down.... done
+server stopped
+FAILED ['ui/tests/ui-003-postgres.mjs']
+exit 1
