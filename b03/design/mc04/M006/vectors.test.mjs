@@ -133,8 +133,14 @@ async function blocked(w,jobs,whileBlocked=async()=>{}) {
       WHERE tenant=${w.session.tenant} AND id=${w.business} FOR UPDATE`;
     pending=Promise.allSettled(jobs.map(f=>f()));
     for(let i=0;i<200;i++) {
-      const [{n}]=await tx`SELECT count(*)::int AS n FROM pg_stat_activity
-        WHERE datname=current_database() AND pid<>${pid} AND cardinality(pg_blocking_pids(pid))>0`;
+      // pg_stat_activity may retain a snapshot from before the pool opened a
+      // new connection. Walk the live lock graph from this specific blocker.
+      const [{n}]=await tx`WITH RECURSIVE waiters(pid) AS (
+        SELECT ${pid}::integer
+        UNION
+        SELECT l.pid FROM pg_locks l JOIN waiters w
+          ON w.pid=ANY(pg_blocking_pids(l.pid)) WHERE NOT l.granted
+      ) SELECT (count(*)-1)::int AS n FROM waiters`;
       if (n===jobs.length) {
         await whileBlocked(tx);
         return;
@@ -197,4 +203,38 @@ test('rollback does not spend the occurrence or change the ledger',async()=>{
   await apply(w,w.request(),e);
   assert.equal(await count(w),1);
   assert.deepEqual(await census(db),initial);
+});
+
+test('an unknown revision cannot silently become a current-period answer',async()=>{
+  const w=await world(db);
+  await apply(w);
+  assert.equal(await read(w,w.left,boundary,0),null);
+  await rejects(w,()=>read(w,w.left,boundary,2),'UNKNOWN_REVISION');
+});
+
+test('tenant-qualified foreign keys refuse a group or scope from another tenant',async()=>{
+  const a=await world(db), b=await world(db);
+  for (const [scope,group] of [[a.session.scope,b.left],[b.session.scope,a.left]]) {
+    await assert.rejects(db`INSERT INTO fixture.access(tenant,actor,scope_id,group_id,permitted)
+       VALUES (${a.session.tenant},${id()},${scope},${group},true)`,{code:'23503'});
+  }
+  assert.equal(await count(a),0);
+});
+
+test('another authorized actor cannot claim the original occurrence',async()=>{
+  const w=await world(db), e=w.envelope(), alternate={...w.session,actor:id()};
+  const a=await apply(w,w.request(),e);
+  await db`INSERT INTO fixture.access(tenant,actor,scope_id,group_id,permitted)
+           VALUES (${alternate.tenant},${alternate.actor},${alternate.scope},${w.left},true)`;
+  assert.equal(await read(w,w.left,first,null,alternate),a.result.group_membership_id);
+  await rejects(w,()=>apply(w,w.request(),e,alternate),'IDEMPOTENCY_CONFLICT');
+});
+
+test('trusted input partition can change between groups, never on an existing membership',async()=>{
+  const w=await world(db);
+  await apply(w);
+  await assert.rejects(db`UPDATE fixture.groups SET partition_id=${id()}
+     WHERE tenant=${w.session.tenant} AND id=${w.left}`,{code:'23503'});
+  await rejects(w,()=>read(w,w.denied,first),'AUTHORITY_HELD');
+  await rejects(w,()=>read(w,w.noRule,first),'RULE_HELD');
 });
