@@ -792,7 +792,8 @@ export function mountWorkspace(section, deps = {}) {
     if (row) {
       host.append(el('p', { className: 'ws-context' }, el('strong', { text: row.tenant_name }), ' · ', el('span', { text: value('scope_kind', row.scope_kind) }), ' · ',
         el('span', { className: 'ws-chip', text: value('tenant_state', row.tenant_state) })));
-      // The environment banner is always shown and comes only from the server's status row (never from the address, storage or a role).
+      // The environment banner comes only from the server's status row (never from the address, storage or a role); it is shown whenever that
+      // row is (where status does not answer, e.g. no bound subject, there is no row and so no banner, and no command is offered either).
       const demo = isDemoEnvironment(row);
       host.append(el('div', { className: demo ? 'ws-demo' : 'ws-demo ws-unverified', role: 'note', 'data-environment': demo ? 'DEMO' : 'UNVERIFIED' },
         el('strong', { className: 'ws-mark', text: t(demo ? 'ws.demoMark' : 'ws.envUnverified') }), el('p', { text: t(demo ? 'ws.demo' : 'ws.envUnverifiedWhy') })));

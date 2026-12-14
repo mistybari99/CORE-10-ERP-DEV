@@ -285,9 +285,12 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   // SQLSTATE is an outage: the probe fails and the route answers unavailable. Without a place (every other call) only deployment is checked:
   // a listed read then answers for itself.
   const ROLLED_BACK=Symbol('rolled back');
-  // The database answered this caller with a refusal. Connection, resource, operator, system, internal and retry classes are outages.
-  const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return typeof c==='string'&&c.length===5&&!/^(08|40|53|57|58|XX)/.test(c);};
-  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:[]}};
+  // The database refused this caller: its authority refusal (42501) or a HELD answer (55000), the only two refusals the UI readers document.
+  // Anything else (invalid probe input, a data error, an aborted transaction, a lock timeout, a socket fault) is a fault: the probe fails and
+  // the catalog answers unavailable, so a broken probe never quietly hides a working screen (review of the rework F3).
+  const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
+  // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
+  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:['GrantAuthority']}};
   const released=async(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
@@ -310,11 +313,17 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
         catch(e){if((e as {code?:unknown})?.code!=='55000')throw e;}
       }
       const out=new Set(Object.entries(OP_FUNCTIONS).filter(([op,fs])=>fs.every(f=>have.has(f))&&(demo||!(COMMANDS[op]||GATED_READS.has(op)))).map(([op])=>op));
+      // One run per distinct read function and input: items, units and barcodes all read ui_item_master (review of the rework F4).
+      const answered=new Map<string,boolean>();
       if(place)for(const op of [...out]){
         const f=READS[op];
         if(!f||GATED_READS.has(op))continue;
-        try{await q.savepoint(async sp=>{await f({q:sp,s,t:place.tenantId,sc:place.scopeId,i:PROBE_INPUT[op]??{},k:''});throw ROLLED_BACK;});}
-        catch(e){if(e===ROLLED_BACK)continue;if(!refusal(e))throw e;out.delete(op);}
+        const key=OP_FUNCTIONS[op].join(',')+'|'+JSON.stringify(PROBE_INPUT[op]??{});
+        if(!answered.has(key)){
+          try{await q.savepoint(async sp=>{await f({q:sp,s,t:place.tenantId,sc:place.scopeId,i:PROBE_INPUT[op]??{},k:''});throw ROLLED_BACK;});}
+          catch(e){if(e!==ROLLED_BACK&&!refusal(e))throw e;answered.set(key,e===ROLLED_BACK);}
+        }
+        if(!answered.get(key))out.delete(op);
       }
       return out;
     }) as Promise<ReadonlySet<string>>;
