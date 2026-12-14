@@ -269,16 +269,20 @@ await test('MC04-TR002A-02-references',async(o,ok)=>{
 // Only C/74 creates snapshots. A B01 synthetic event exercises bigint watermarks
 // without adding a report, manufacturing a manifest or modifying prior history.
 const sequence='9007199254740993';
-await test('M009-event',async(o,ok)=>{
+async function fixtureEvent(tenant,seq){
   const occ=uuid(),hash=sha('tr002a synthetic event');
   await admin.begin(async tx=>{
     await tx`INSERT INTO ops.occurrence
       (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
-      VALUES (${occ},${A.T},1,now(),now(),'fixture',${key('event')},${hash},${P.maker},now(),now(),'CAPTURED')`;
+      VALUES (${occ},${tenant.T},1,now(),now(),'fixture',${key('event')},${hash},${P.maker},now(),now(),'CAPTURED')`;
     await tx`INSERT INTO int.canonical_event
       (id,tenant_id,occurrence_id,event_key,event_type,schema_version,payload_hash,committed_at,sequence)
-      VALUES (${uuid()},${A.T},${occ},'fixture-1','FixtureCaptured','fixture.v1',${hash},now(),${sequence}::bigint)`;
+      VALUES (${uuid()},${tenant.T},${occ},'fixture-1','FixtureCaptured','fixture.v1',${hash},now(),${seq}::bigint)`;
   });
+}
+await test('M009-event',async(o,ok)=>{
+  await fixtureEvent(A,sequence);
+  await fixtureEvent(B,sequence);
   const prior=await latest(expiry.request);
   ok(same(prior,envelope(expiry.request,expiry.saved)),'event alone does not change a snapshot');
   o.before=prior.rows[0].source_watermark;
@@ -287,8 +291,9 @@ await test('M009-event',async(o,ok)=>{
 
 // Hold a real refresh open across a second restricted session's read and
 // same-key refresh. Observe a database wait, not a timing assumption.
+const visibilityKey=key('visibility');
 await test('M009-visibility',async(o,ok)=>{
-  const q=expiry.request,ik=key('visibility');
+  const q=expiry.request,ik=visibilityKey;
   const before=await H.census();
   let retry;
   try{
@@ -458,6 +463,38 @@ await test('M009-read-wait',async(o,ok)=>{
   }finally{ o.read=await pending; }
   o.changed=H.delta(before,await H.census());
   ok(o.read==='42501:authority held'&&same(o.changed,{}),'reader expired during the wait');
+});
+
+// Two distinct B01 fixture events now name the same nonzero watermark.
+// Insert only synthetic inputs. The native C/74 output, occurrence, history
+// and all guards remain intact. The previous snapshot has a different pin.
+await test('M009-ambiguous',async(o,ok)=>{
+  const q=expiry.request,previous=await latest(q);
+  const facts=await summary(previous.snapshot_id);
+  ok(previous.snapshot_id!==expiry.saved.snapshot_id,'newer snapshot present');
+  await fixtureEvent(A,sequence);
+  const before=await H.census();
+  o.latest=await refusal(()=>latest(q));
+  o.replay=await refusal(()=>refresh('op',A,q,visibilityKey));
+  o.newRefresh=await refusal(()=>refresh('op',A,q,key('ambiguous')));
+  for(const name of ['latest','replay','newRefresh']){
+    ok(o[name].startsWith('55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED:'),name+' requires unambiguous evidence');
+  }
+  o.changed=H.delta(before,await H.census());
+  ok(same(o.changed,{}),'no new receipt, snapshot or persistent decision');
+  ok(same(await summary(previous.snapshot_id),facts),'the unqualified snapshot was not rewritten');
+  ok(same(await refreshCase(expiry),{...expiry.saved,replayed:true}),'original key still replays the older, valid receipt');
+  // A later distinct event must not change which evidence the old key names.
+  await fixtureEvent(A,(BigInt(sequence)+1n).toString());
+  o.afterAdvance=await refusal(()=>refresh('op',A,q,visibilityKey));
+  ok(o.afterAdvance===o.replay,'moving high water cannot repair an ambiguous receipt');
+  const recovery=await H.nw(()=>as('op',async tx=>{
+    const row=one(await tx`SELECT * FROM api.refresh_scoped_projection(
+      ${S('op')},${A.T},${tx.json(q)},${key('recovery')})`);
+    ok(row.output.source_watermark.endsWith('#9007199254740994'),'new, distinct source sequence');
+    throw new Error('rollback synthetic recovery');
+  }));
+  ok(recovery.out==='rollback synthetic recovery'&&same(recovery.changed,{}),'new snapshot possible at the next unique sequence');
 });
 
 // Hold real projection locks until the caller's scheduled membership end.
