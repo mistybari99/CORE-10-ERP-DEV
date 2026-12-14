@@ -11,8 +11,8 @@ on:
   # fork head red; fork safety itself rests on GitHub's read-only, secret-less fork runs. A pull-request run is valid only for the base
   # it prints (a re-run reuses the same payload). Q-REL-FF (Owner 2026-12-14 08:17; MC06 review 6323957893): the Protected DEV release
   # gates accept it only when canonical was fast-forwarded to exactly its tested head, the PR targets canonical, its base is an ancestor of
-  # that head, and the base-to-head diff leaves the CI, verify chain, runners, test selection and release tooling unchanged; any other
-  # commit still needs its own exact-head workflow_dispatch success.
+  # that head, exactly one such PR run is associated, and the complete base-to-head diff (renames included) touches only product paths
+  # (migrations/NNN_*.sql, src/**/*.ts, web/** assets); any other commit still needs its own exact-head workflow_dispatch success.
   pull_request:
     branches: [ccr-8b686ba2-vitt45]
 permissions:
