@@ -128,7 +128,12 @@ function probeSql({functions, demo, bind = [{subject: 'subject-1'}], needsBindin
     if (text.includes('api.ui_require_demo_environment')) return demo ? Promise.resolve([{}]) : Promise.reject(pgError('55000', 'HELD: ENVIRONMENT_NOT_DEMO: not DEMO'));
     // M1b P1 rework: a read the catalog probe runs answers its rows, or the refusal or fault the test names for its function
     const f = /api\.([a-z_][a-z0-9_]*)\(/.exec(text)?.[1];
-    if (f && functions.includes(f)) { calls.push(['values', f, ...values]); return answers[f] instanceof Error ? Promise.reject(answers[f]) : Promise.resolve([]); }
+    if (f && functions.includes(f)) {
+      calls.push(['values', f, ...values]);
+      // as 067 does: ui_my_authority refuses a key list outside 1..64 keys as invalid input (23514), never as "not authorized"
+      if (f === 'ui_my_authority' && !(Array.isArray(values[3]) && values[3].length >= 1 && values[3].length <= 64)) return Promise.reject(pgError('23514', 'ui_read_invalid'));
+      return answers[f] instanceof Error ? Promise.reject(answers[f]) : Promise.resolve([]);
+    }
     return Promise.reject(new Error('unexpected statement: ' + text));
   };
   q.savepoint = fn => fn(q);
@@ -185,6 +190,19 @@ test('UI-B09 released() for the catalog: a read is listed only when it answers f
   const fault = probeSql({functions, demo: false, answers: {ui_parties: new Error('connection reset')}});
   await assert.rejects(createWorkspaceConsole(fault.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH, {tenantId: T, scopeId: S}),
     /connection reset/, 'a fault is an outage, never "not listed"');
+  // review of the rework F1/F3: only the database's authority refusal (42501) and HELD (55000) hide a read. Invalid input (23514), a data
+  // error (22xxx), an aborted transaction (25P02), a lock timeout (55P03) or a Node socket code is a fault: the probe fails (outage).
+  for (const e of [pgError('23514', 'ui_read_invalid'), pgError('22P02', 'bad text'), pgError('25P02', 'aborted'), pgError('55P03', 'lock'),
+    Object.assign(new Error('write EPIPE'), {code: 'EPIPE'})]) {
+    const bad = probeSql({functions, demo: false, answers: {ui_parties: e}});
+    await assert.rejects(createWorkspaceConsole(bad.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH, {tenantId: T, scopeId: S}),
+      x => x === e, e.code + ' is a fault, not "not listed"');
+  }
+  // one read function serving several ops (items, units and barcodes all read ui_item_master) is run once per probe
+  const shared = probeSql({functions: ['ui_item_master', 'ui_workspace_status']});
+  assert.deepEqual([...await createWorkspaceConsole(shared.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH, {tenantId: T, scopeId: S})].sort(),
+    ['barcodes', 'items', 'status', 'units']);
+  assert.equal(shared.calls.filter(c => Array.isArray(c) && c[1] === 'ui_item_master').length, 1);
   // every probe read is rolled back: it runs inside a savepoint whose callback never returns normally
   let normal = 0;
   const rb = probeSql({functions, demo: false});
