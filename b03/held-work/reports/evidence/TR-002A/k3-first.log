@@ -1,0 +1,33 @@
+CODEX_LOCAL python3 -B b03/held-work/handoff/TR-001/native.py tr002a k3
+Extract from initial K-3 run after the reporting tests
++ initdb -D /tmp/tr01-yfb8bq2g/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-yfb8bq2g/data -l /tmp/tr01-yfb8bq2g/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-yfb8bq2g/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-yfb8bq2g/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ pg_ctl -D /tmp/tr01-yfb8bq2g/data -w -m fast stop
+waiting for server to shut down.... done
+server stopped
+exit 0
+Traceback (most recent call last):
+  File "/workspace/work/tr02/mirror/b03/held-work/handoff/TR-001/native.py", line 107, in <module>
+    out=function_ownership(lambda sql,db='postgres':psql(sql,db,trace=False),root/'migrations')
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/tr02/mirror/tests/postgres.py", line 52, in function_ownership
+    changed, violations = b02_gates.function_ownership_changes(gov, files[i].name, before, json.loads(psql(FUNCTION_SNAPSHOT, db=db)))
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/tr02/mirror/tools/b02_gates.py", line 5229, in function_ownership_changes
+    slices, owner_of = _k3_owners(gov)
+                       ^^^^^^^^^^^^^^^
+  File "/workspace/work/tr02/mirror/tools/b02_gates.py", line 5218, in _k3_owners
+    return k3['migrations'], _k3_owner_sets(k3)
+                             ^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/tr02/mirror/tools/b02_gates.py", line 5209, in _k3_owner_sets
+    _k3_fail('handover of %s must name exactly the slices that list it, each once (%s)' % (n, ', '.join(sorted(owner_of.get(n, ())))))
+  File "/workspace/work/tr02/mirror/tools/b02_gates.py", line 4790, in _k3_fail
+    raise ValueError('thread_contracts K-3 (function owner): ' + msg)
+ValueError: thread_contracts K-3 (function owner): handover of api.refresh_scoped_projection must name exactly the slices that list it, each once (TR-002A)
+exit 1

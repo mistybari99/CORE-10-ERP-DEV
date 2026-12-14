@@ -1,0 +1,7 @@
++  env GIT_DIR=/workspace/CORE-10-ERP-DEV/.git GIT_WORK_TREE=/workspace/work/final python3 -B -m unittest tests.test_b02_gates
+....................................................................................................................................
+----------------------------------------------------------------------
+Ran 132 tests in 120.848s
+
+OK
+COMMAND_EXIT 0

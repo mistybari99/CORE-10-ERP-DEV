@@ -1,0 +1,15 @@
++ python3 -B b03/held-work/handoff/TR-002A/check_cases.py ../logs/consistency.log
+PASS runner order, native statuses, fixture and four exact re-entry lists
+PASS rejected promote MC04-TR002A-02-history
+PASS rejected drop MC04-TR002A-02-history
+PASS rejected empty MC04-TR002A-02-history
+PASS rejected promote MC04-TR002A-03
+PASS rejected drop MC04-TR002A-03
+PASS rejected empty MC04-TR002A-03
+PASS rejected promote MC04-TR002A-04-integration
+PASS rejected drop MC04-TR002A-04-integration
+PASS rejected empty MC04-TR002A-04-integration
+PASS rejected promote MC04-TR002A-05-gates
+PASS rejected drop MC04-TR002A-05-gates
+PASS rejected empty MC04-TR002A-05-gates
+exit 0

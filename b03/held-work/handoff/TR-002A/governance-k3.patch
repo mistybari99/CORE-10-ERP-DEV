@@ -1,0 +1,26 @@
+--- a/governance/B02.json
++++ b/governance/B02.json
+@@ -3910,7 +3910,13 @@
+         "069": "HW5",
+         "070": "HW6",
+-        "071": "TR-001"
++        "071": "TR-001",
++        "072": "TR-002A"
+       },
+       "handover": {
++        "api.read_scoped_projection": {
++          "from": "HW5",
++          "to": "TR-002A",
++          "reason": "G-TR-02A C/190 qualifies the selected snapshot using the exact 069 report and metric at its stored cutoff."
++        },
+         "pol.require_native_request": [
+           {
+@@ -4142,4 +4148,8 @@
+           "api.create_impact_preview",
+           "api.enable_tracking"
++        ],
++        "TR-002A": [
++          "api.refresh_scoped_projection",
++          "api.read_scoped_projection"
+         ]
+       }

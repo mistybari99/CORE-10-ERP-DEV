@@ -1,0 +1,230 @@
+CODEX_LOCAL python3 -B b03/held-work/handoff/TR-001/native.py tr002a
++ postgres --version
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb --version
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_ctl --version
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_isready --version
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ psql --version
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_dump --version
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb -D /tmp/tr01-mhktvksd/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-mhktvksd/data -l /tmp/tr01-mhktvksd/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-mhktvksd/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-mhktvksd/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-mhktvksd/socket -U postgres -d postgres stdin sha256=457ec4019a587e561a702894d418a7f842a29b7f6430bb6a7f3661135982b628
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-mhktvksd/socket -U postgres -d b03_tr002a stdin sha256=87a6bb1fa78f95d8b83c7c4fe98611477cf7cd5cf8e4ec864b8df91e9dc7e43f
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-mhktvksd/socket -U postgres -d b03_tr002a stdin sha256=0f084ed5a1a00b772a1b158c4a8a6f6587bcef75f248324c874cd362fd492589
+exit 0
+ledger 72|072_b03_tr002a_snapshot_integrity.sql
++ node tests/b03-tr002a-postgres.mjs local /tmp/tr01-mhktvksd/socket b03_tr002a
+{
+ "b03_tr002a_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "21f425d5-ea9f-48a0-b41f-fa18887ab5fb",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "setup_route": {
+   "status": "PASS",
+   "observed": {
+    "policyVersionId": "83dc9646-48dc-4553-97f3-947e7c543b73",
+    "quorum": 2
+   }
+  },
+  "setup_sources": {
+   "status": "PASS",
+   "observed": {
+    "V1": "5a98fff8-c8ff-4b8c-9a49-16d9953d6ece",
+    "V2": "f44dc1de-bd3c-40e0-8fd4-870b85560913",
+    "biz": "b6deb9ee-ecbd-44ff-8ca8-6054d49814db"
+   }
+  },
+  "MC04-TR002A-01-empty": {
+   "status": "PASS",
+   "observed": {
+    "NO_METRIC_DEFINITION": {
+     "rows": [],
+     "scope_id": "b6deb9ee-ecbd-44ff-8ca8-6054d49814db",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "no-definition"
+    },
+    "NO_SNAPSHOT": {
+     "rows": [],
+     "scope_id": "b6deb9ee-ecbd-44ff-8ca8-6054d49814db",
+     "reason_key": "NO_SNAPSHOT",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "coverage-LOT"
+    },
+    "refresh": {
+     "snapshot_id": null,
+     "coverage_state": "UNKNOWN",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "output": null,
+     "command_receipt_id": null,
+     "replayed": false
+    }
+   }
+  },
+  "MC04-TR002A-01": {
+   "status": "PASS",
+   "observed": {
+    "LOT": {
+     "id": "6e1005fa-1f46-4578-9722-ef03dbd373e3",
+     "receipt": "2f5e033e-e304-4f8e-bcea-6e9c9c8d8e5e",
+     "output": {
+      "covered_count": 1,
+      "unknown_count": 0,
+      "coverage_ratio": {
+       "numerator": 1,
+       "denominator": 1
+      },
+      "coverage_state": "COMPLETE",
+      "eligible_count": 1,
+      "manifest_digest": "fd180a557f083e110aafdc1672b0602c96ebe0cd9d5d2967ce63c350409abedc",
+      "source_watermark": "1797114657350498#0"
+     },
+     "reason": null,
+     "filter": "dded90a8bb9579170ccd7104374a227b32cb600c9291c2bf72e386d6a0f2bc3a",
+     "snapshot": "a2b2e108cdbdb06ce6bee987cb622f9811a49b90d147c7b8fa06730cbe1941f8"
+    },
+    "EXPIRY": {
+     "id": "533775ef-f13b-485b-b7ee-5b1c231cbe7d",
+     "receipt": "2248a641-a63e-4c18-ba22-f0d2c8339d89",
+     "output": {
+      "covered_count": 1,
+      "unknown_count": 1,
+      "coverage_ratio": {
+       "numerator": 1,
+       "denominator": 2
+      },
+      "coverage_state": "PARTIAL",
+      "eligible_count": 2,
+      "manifest_digest": "57bb812330aa987ef51a45154a9947224ba84b25b6b2229786160c24b7cc5679",
+      "source_watermark": "1797114657535449#0"
+     },
+     "reason": "REQUIRED_SOURCE_NOT_COVERED",
+     "filter": "27883183ee58066170d634e8d0fae6d6089011472a042ed211288b1788d707e1",
+     "snapshot": "34373b5e7cfa30aa7bc4badcfaf415aef6fe0e78cea06babb257ebc79a773ada"
+    },
+    "SYNTH_DIM": {
+     "id": "85bf8638-3092-4ee2-b4b1-28f365ab4d85",
+     "receipt": "1e2f996c-87f0-430f-9f37-93b43299bbcc",
+     "output": {
+      "covered_count": null,
+      "unknown_count": null,
+      "coverage_ratio": null,
+      "coverage_state": "UNKNOWN",
+      "eligible_count": null,
+      "manifest_digest": "2600ad47746e5823fd43d9267db63ca477ca34f1fc80a7a4ca092c38c24ae2be",
+      "source_watermark": "1797114657680149#0"
+     },
+     "reason": "TRACKING_MANDATORY_SOURCE_ABSENT",
+     "filter": "c9c78a72efa1a794111ac0afe7c5d2a3e291fe9a91375382d9117426af37e846",
+     "snapshot": "74c0d4934b785ef26b70bff8797909c5225507fe7c348a0d7954754406f13d7b"
+    }
+   }
+  },
+  "MC04-TR002A-01-history": {
+   "status": "PASS",
+   "observed": {
+    "changed": {
+     "iam.scope_decision": 1
+    },
+    "other_report": {
+     "out": "23505:idempotency_key_reused_with_different_payload",
+     "changed": {}
+    },
+    "previous": "6e1005fa-1f46-4578-9722-ef03dbd373e3",
+    "current": "8851096d-b867-416f-8c21-d9b19d20032b",
+    "replayed": true,
+    "watermarks": [
+     "1797114657350498#0",
+     "1797114657868674#0"
+    ]
+   }
+  },
+  "MC04-TR002A-02-references": {
+   "status": "PASS",
+   "observed": {
+    "missing": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "different_key": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "different_receipt": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "missing_receipt": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "changed": {}
+   }
+  },
+  "MC04-TR002A-04-effects": {
+   "status": "PASS",
+   "observed": {
+    "counts": {
+     "committed": "0",
+     "slots": "0",
+     "bindings": "0",
+     "consumption": "0"
+    }
+   }
+  },
+  "MC04-TR002A-02-history": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Authorized integrity review of inconsistent stored history, including latest-row refusal."
+    ]
+   }
+  },
+  "MC04-TR002A-03": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Authorized review of current authorization, wait boundaries and copied marker handling."
+    ]
+   }
+  },
+  "MC04-TR002A-04-integration": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Authorized concurrent read/refresh/replay, restricted restore and permission regression."
+    ]
+   }
+  },
+  "MC04-TR002A-05-gates": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Full case map, runner, H09 and integration gate evidence after remaining tests."
+    ]
+   }
+  }
+ }
+}
+exit 0
++ pg_ctl -D /tmp/tr01-mhktvksd/data -w -m fast stop
+waiting for server to shut down.... done
+server stopped
+exit 0

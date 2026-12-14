@@ -1,5 +1,9 @@
 # TR-01..TR-08 status (EnableTracking re-entry), B03 held work HW2..HW6
 
+## G-TR-02A · TR-002A · CODEX_LOCAL partial
+
+[Reporting integrity maintenance](../handoff/TR-002A/NOTES.md) checks the selected HW5 snapshot and original receipt. The [ordinary run](evidence/TR-002A/ordinary.log) and [071 history comparison](evidence/TR-002A/history.log) passed within the scoped test set. Further authorized review is pending. No change to the TR-001-04-positive hold, C/78 input contract, TR-D, INV, TR-07 or TR-08.
+
 ## G-TR-01 · TR-001 · CODEX_LOCAL
 
 Stage A and B results at lane base `06e9542542a645bdc1424b4f6d65d95d1707e412` are in [STATUS](STATUS.md) and the [handoff](../handoff/TR-001/NOTES.md). Provisional 071 adds full-chain authority evidence for C/300 and C/8, preserves authorized historical replay and holds unknown mandatory sources. The private T317 reader checks the exact BUSINESS or SITE, event time, policy and authorization. Native regressions and fail-closed cases passed.

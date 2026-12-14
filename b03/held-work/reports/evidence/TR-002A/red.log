@@ -1,0 +1,204 @@
+CODEX_LOCAL python3 -B b03/held-work/handoff/TR-001/native.py tr002a
++ postgres --version
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb --version
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_ctl --version
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_isready --version
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ psql --version
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_dump --version
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb -D /tmp/tr01-dqcqukb2/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-dqcqukb2/data -l /tmp/tr01-dqcqukb2/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-dqcqukb2/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-dqcqukb2/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-dqcqukb2/socket -U postgres -d postgres stdin sha256=457ec4019a587e561a702894d418a7f842a29b7f6430bb6a7f3661135982b628
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-dqcqukb2/socket -U postgres -d b03_tr002a stdin sha256=f9e5511eec4d2697bd157577cecde24525ca647f22e68ebc752a449c175007cb
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-dqcqukb2/socket -U postgres -d b03_tr002a stdin sha256=0f084ed5a1a00b772a1b158c4a8a6f6587bcef75f248324c874cd362fd492589
+exit 0
+ledger 71|071_b03_tr001_scope_freshness.sql
++ node tests/b03-tr002a-postgres.mjs local /tmp/tr01-dqcqukb2/socket b03_tr002a
+{
+ "b03_tr002a_postgres": "fail",
+ "failed": [
+  "MC04-TR002A-02-references"
+ ],
+ "tests": {
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "9c45bcae-96d7-42cb-a429-ef5d0964bb82",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "setup_route": {
+   "status": "PASS",
+   "observed": {
+    "policyVersionId": "b6821c32-6b81-4ceb-93de-7e5017ccc2e1",
+    "quorum": 2
+   }
+  },
+  "setup_sources": {
+   "status": "PASS",
+   "observed": {
+    "V1": "07b33162-95fa-49c8-a6d2-96b89492cc01",
+    "V2": "8d03efe3-cd3b-45a5-9e56-fbb9e8457172",
+    "biz": "a7ba3884-9e25-4a56-b3c4-8c707295756f"
+   }
+  },
+  "MC04-TR002A-01-empty": {
+   "status": "PASS",
+   "observed": {
+    "NO_METRIC_DEFINITION": {
+     "rows": [],
+     "scope_id": "a7ba3884-9e25-4a56-b3c4-8c707295756f",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "no-definition"
+    },
+    "NO_SNAPSHOT": {
+     "rows": [],
+     "scope_id": "a7ba3884-9e25-4a56-b3c4-8c707295756f",
+     "reason_key": "NO_SNAPSHOT",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "coverage-LOT"
+    },
+    "refresh": {
+     "snapshot_id": null,
+     "coverage_state": "UNKNOWN",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "output": null,
+     "command_receipt_id": null,
+     "replayed": false
+    }
+   }
+  },
+  "MC04-TR002A-01": {
+   "status": "PASS",
+   "observed": {
+    "LOT": {
+     "id": "2d107ead-63a3-44ca-8702-9080757c23c6",
+     "receipt": "00a8c816-61ae-4c79-a5cb-e38483b19160",
+     "output": {
+      "covered_count": 1,
+      "unknown_count": 0,
+      "coverage_ratio": {
+       "numerator": 1,
+       "denominator": 1
+      },
+      "coverage_state": "COMPLETE",
+      "eligible_count": 1,
+      "manifest_digest": "0bcb48e4e95e844d9ad9ce006d87ca1cbaa10ae841b60e3b5119772af0b5a9d1",
+      "source_watermark": "1797114351324260#0"
+     },
+     "reason": null,
+     "filter": "0b78f5b67ab34ec32d68b6eede3639af327976471d0bde012c4885bc05c091d9",
+     "snapshot": "40e84d06dbf5a00decb64038dc57bfc3b938aa0c2d547b6e8a22016ac803d730"
+    },
+    "EXPIRY": {
+     "id": "f0328a26-7a40-434d-b14e-6f60caaacd17",
+     "receipt": "c9a0a65e-1469-4b2f-90f2-b1f044e7da78",
+     "output": {
+      "covered_count": 1,
+      "unknown_count": 1,
+      "coverage_ratio": {
+       "numerator": 1,
+       "denominator": 2
+      },
+      "coverage_state": "PARTIAL",
+      "eligible_count": 2,
+      "manifest_digest": "5e753b57777a58f0f0d4fb6479056805c0e9e64fc0b9ace001b3b31c582b42f0",
+      "source_watermark": "1797114351404544#0"
+     },
+     "reason": "REQUIRED_SOURCE_NOT_COVERED",
+     "filter": "8d3961293c672bea897086e204d5032184cdb905a1bcdff1504006caba9ecec4",
+     "snapshot": "95e1fec0b956b66fbdcf943ba641bcbdbd2e99bbcd9ccc8771737fa26f828419"
+    },
+    "SYNTH_DIM": {
+     "id": "a9e85ed6-3df2-4a26-af23-d35eab6115aa",
+     "receipt": "1e94e112-90db-48f6-8b14-77760111fe8d",
+     "output": {
+      "covered_count": null,
+      "unknown_count": null,
+      "coverage_ratio": null,
+      "coverage_state": "UNKNOWN",
+      "eligible_count": null,
+      "manifest_digest": "d550060ac3cbbccc05d0c19e6ff505a907916a3027b24a4c0cfe177dd0327803",
+      "source_watermark": "1797114351472520#0"
+     },
+     "reason": "TRACKING_MANDATORY_SOURCE_ABSENT",
+     "filter": "3ff9173dc56737b368492c498ba92b2015c7fa243904228bb1cd706edcf65bb6",
+     "snapshot": "ac1835821255697ac6c354f4fb41a934aa824be14a25b67e2b37e87daaaad605"
+    }
+   }
+  },
+  "MC04-TR002A-01-history": {
+   "status": "PASS",
+   "observed": {
+    "changed": {
+     "iam.scope_decision": 1
+    },
+    "previous": "2d107ead-63a3-44ca-8702-9080757c23c6",
+    "current": "2ee1c151-adb1-4b00-9e39-c11875052e5a",
+    "replayed": true,
+    "watermarks": [
+     "1797114351324260#0",
+     "1797114351581531#0"
+    ]
+   }
+  },
+  "MC04-TR002A-02-references": {
+   "status": "FAIL",
+   "observed": {
+    "missing": "42883:function rpt.qualified_source_snapshot(unknown, unknown, unknown, unknown, unknown) does not exist",
+    "different_key": "42883:function rpt.qualified_source_snapshot(unknown, unknown, unknown, unknown, unknown) does not exist",
+    "different_receipt": "42883:function rpt.qualified_source_snapshot(unknown, unknown, unknown, unknown, unknown) does not exist",
+    "missing_receipt": "42883:function rpt.qualified_source_snapshot(unknown, unknown, unknown, unknown, unknown) does not exist"
+   },
+   "failed": [
+    "missing fails closed",
+    "different_key fails closed",
+    "different_receipt fails closed",
+    "missing_receipt fails closed",
+    "exception: 42883:function rpt.qualified_source_snapshot(unknown, unknown, unknown, unknown, unknown) does not exist"
+   ]
+  },
+  "MC04-TR002A-04-effects": {
+   "status": "PASS",
+   "observed": {
+    "counts": {
+     "committed": "0",
+     "slots": "0",
+     "bindings": "0",
+     "consumption": "0"
+    }
+   }
+  }
+ }
+}
+exit 1
+
++ pg_ctl -D /tmp/tr01-dqcqukb2/data -w -m fast stop
+waiting for server to shut down.... done
+server stopped
+exit 0
+failed: ['tr002a']

@@ -1,0 +1,1709 @@
++ python3 -B b03/held-work/handoff/TR-001/native.py hw5 hw6 tr001 s1r
+CODEX_LOCAL python3 -B b03/held-work/handoff/TR-001/native.py hw5 hw6 tr001 s1r
++ postgres --version
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb --version
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_ctl --version
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_isready --version
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ psql --version
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_dump --version
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb -D /tmp/tr01-mfvbak_4/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-mfvbak_4/data -l /tmp/tr01-mfvbak_4/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-mfvbak_4/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-mfvbak_4/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-mfvbak_4/socket -U postgres -d postgres stdin sha256=32567129866612b3685a5e296f531c308605bf4d8aa16e607f069d4720e46b1c
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-mfvbak_4/socket -U postgres -d b03_hw5 stdin sha256=87a6bb1fa78f95d8b83c7c4fe98611477cf7cd5cf8e4ec864b8df91e9dc7e43f
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-mfvbak_4/socket -U postgres -d b03_hw5 stdin sha256=0f084ed5a1a00b772a1b158c4a8a6f6587bcef75f248324c874cd362fd492589
+exit 0
+ledger 72|072_b03_tr002a_snapshot_integrity.sql
++ node tests/b03-hw5-postgres.mjs local /tmp/tr01-mfvbak_4/socket b03_hw5
+{
+ "b03_hw5_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "HW5-01": {
+   "status": "PASS",
+   "observed": {
+    "admission": [
+     [
+      "formula_ref",
+      "ADMITTED"
+     ],
+     [
+      "formula_version_ref",
+      "ADMITTED"
+     ],
+     [
+      "TRADE_SCAN_SCHEME",
+      "TYPED_FAMILY_CONSUMER_NOT_PROVEN"
+     ],
+     [
+      "UNIT_AND_ALIASES",
+      "TYPED_FAMILY_CONSUMER_NOT_PROVEN"
+     ],
+     [
+      "other_ref",
+      "UNKNOWN_TYPED_FAMILY"
+     ]
+    ],
+    "source": {
+     "label": "versioned MC04 technical correction (final ruling CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11 s3 E-2), not a CP0025 source schema: report.metric keeps parameter_schema null",
+     "member": "cp0025/master/configuration/02_CONFIGURATION_FAMILY_VERSION_CONTRACTS.json",
+     "status": "MC04_CORRECTION",
+     "pointer": "/records/37",
+     "validator": "pol.metric_coverage_violation",
+     "correction": "MC04-METRIC-COVERAGE-SYN-20261211-r1",
+     "schema_version": "mc04.metric-coverage.synthetic.r1"
+    },
+    "key": "METRIC_COVERAGE:LOT",
+    "valid": null,
+    "cases": {
+     "metric_key": [
+      "const:metric_key",
+      "const:metric_key"
+     ],
+     "schema": [
+      "const:schema_version",
+      "const:schema_version"
+     ],
+     "source": [
+      "const:source_key",
+      "const:source_key"
+     ],
+     "dimension": [
+      "format:dimension_key",
+      "format:dimension_key"
+     ],
+     "dimension_type": [
+      "type:dimension_key",
+      "type:dimension_key"
+     ],
+     "scope_kind": [
+      "enum:scope_kind",
+      "enum:scope_kind"
+     ],
+     "basis": [
+      "const:coverage_basis",
+      "const:coverage_basis"
+     ],
+     "unit": [
+      "const:unit",
+      "const:unit"
+     ],
+     "value": [
+      "const:value_kind",
+      "const:value_kind"
+     ],
+     "missing": [
+      "const:missing_policy",
+      "const:missing_policy"
+     ],
+     "ids_empty": [
+      "empty:required_source_version_ids",
+      "empty:required_source_version_ids"
+     ],
+     "ids_dup": [
+      "duplicate:required_source_version_ids",
+      "duplicate:required_source_version_ids"
+     ],
+     "ids_fmt": [
+      "format:required_source_version_ids",
+      "format:required_source_version_ids"
+     ],
+     "ids_upper": [
+      "format:required_source_version_ids",
+      "format:required_source_version_ids"
+     ],
+     "kinds_empty": [
+      "empty:required_evidence_kinds",
+      "empty:required_evidence_kinds"
+     ],
+     "kinds_dup": [
+      "duplicate:required_evidence_kinds",
+      "duplicate:required_evidence_kinds"
+     ],
+     "kinds_unknown": [
+      "enum:required_evidence_kinds",
+      "enum:required_evidence_kinds"
+     ],
+     "window": [
+      "const:window_basis",
+      "const:window_basis"
+     ],
+     "partial": [
+      "const:allow_partial",
+      "const:allow_partial"
+     ],
+     "partial_str": [
+      "const:allow_partial",
+      "const:allow_partial"
+     ],
+     "extra": [
+      "unknown_property:expression",
+      "unknown_property:expression"
+     ],
+     "provider": [
+      "unknown_property:provider_url",
+      "unknown_property:provider_url"
+     ]
+    }
+   }
+  },
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "6f8b55e3-f9c3-4a5d-8815-2fe2aa7cd529",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "setup_route": {
+   "status": "PASS",
+   "observed": {
+    "policyVersionId": "3b62540f-9e07-4ebf-a058-364eb76926b0",
+    "quorum": 2
+   }
+  },
+  "setup_sources": {
+   "status": "PASS",
+   "observed": {
+    "V1": "76e3f82f-741c-421d-a0a6-889aa7783dfe",
+    "V2": "e1431284-eff6-4080-a6d3-cc712a8cab21",
+    "biz": "d2cc8591-0724-4a6c-bc0d-0614e8d7354a"
+   }
+  },
+  "HW5-02": {
+   "status": "PASS",
+   "observed": {
+    "unregistered": "23503:typed_definition_parent_unknown",
+    "foreign": "23503:typed_definition_parent_unknown",
+    "row": {
+     "family_key": "formula_ref",
+     "version_key": "METRIC_COVERAGE:LOT/1",
+     "schema_version": "mc04.metric-coverage.synthetic.r1",
+     "definition_hash": "8d3138663738348eac63e4c337e3a81b51fe3fa5e66f8f1059f107861560a19b",
+     "definition_artifact_id": "31a5c44d-6886-4708-94d1-ee483b38db2e"
+    },
+    "acceptance": {
+     "kind": "SYNTHETIC_ACCEPTANCE",
+     "label": "NOT QUALIFIED / NOT OPERATIONAL",
+     "reviewers": [
+      "synthetic-rev1",
+      "synthetic-rev2"
+     ],
+     "oa": "OA-R1 real qualified reviewer pending"
+    },
+    "immutable": "23514:registered_definition identity is immutable"
+   }
+  },
+  "HW5-03": {
+   "status": "PASS",
+   "observed": {
+    "no_grant": "42501:authority held",
+    "wrong_family": "23503:metric_formula_definition_unknown",
+    "stale": "40001:stale_expected_revision",
+    "client_id": "23514:metric_publish_request_invalid",
+    "publish": {
+     "metric_version_id": "16d5bfa0-f295-45a5-aab7-34399260ee6b",
+     "revision": "1",
+     "command_receipt_id": "6ffa3b7a-3c5d-4342-bf9d-d7c73464cc5c",
+     "audit_seq": "27",
+     "replayed": false
+    },
+    "row": {
+     "metric_key": "METRIC_COVERAGE:LOT",
+     "revision": "1",
+     "formula_ref": "d43e3771-ab89-40e3-b819-e693c5274ad7",
+     "units": "CASE",
+     "basis": "EXACT_ELIGIBLE_CASE_SET",
+     "coverage_rule": {
+      "unit": "CASE",
+      "family": "METRIC_COVERAGE",
+      "metric_key": "METRIC_COVERAGE",
+      "scope_kind": "BUSINESS",
+      "source_key": "TRACKING_NATIVE_SOURCE",
+      "value_kind": "EXACT_RATIO",
+      "window_basis": "PINNED_WATERMARK",
+      "allow_partial": false,
+      "dimension_key": "LOT",
+      "coverage_basis": "EXACT_ELIGIBLE_CASE_SET",
+      "missing_policy": "UNKNOWN",
+      "schema_version": "mc04.metric-coverage.synthetic.r1",
+      "definition_hash": "8d3138663738348eac63e4c337e3a81b51fe3fa5e66f8f1059f107861560a19b",
+      "registration_scope_id": "dc331ea2-f5c9-4e9d-a1dc-cf072b498cdd",
+      "required_evidence_kinds": [
+       "RULE_DEFINITION_DOCUMENT"
+      ],
+      "required_source_version_ids": [
+       "76e3f82f-741c-421d-a0a6-889aa7783dfe"
+      ]
+     },
+     "state": "PUBLISHED"
+    },
+    "receipt": {
+     "action_key": "PublishMetricDefinition",
+     "contract_version": "mc04.rpt-metric.synthetic.r1",
+     "p": {
+      "revision": 1,
+      "metric_key": "METRIC_COVERAGE:LOT",
+      "metric_version_id": "16d5bfa0-f295-45a5-aab7-34399260ee6b"
+     }
+    },
+    "owner_insert": "55000:HELD: METRIC_DEFINITION_NATIVE_ONLY: rpt.metric_definition is produced only by its native writer (C/192 PublishMetricDefinition, C/75 PublishReport, C/74 RefreshProjection; MC04 final ruling TR-03)"
+   }
+  },
+  "HW5-04": {
+   "status": "PASS",
+   "observed": {
+    "tenant_scope": "23514:report_scope_kind_mismatch",
+    "unknown": "23503:report_metric_unknown",
+    "report": {
+     "report_definition_id": "9e7595c9-8a66-457d-aa97-3b203c09e9d1",
+     "revision": "1",
+     "command_receipt_id": "b4082e64-03ec-4444-acfa-fbae53681079",
+     "audit_seq": "30",
+     "replayed": false
+    },
+    "row": {
+     "scope_id": "d2cc8591-0724-4a6c-bc0d-0614e8d7354a",
+     "report_key": "tracking-coverage-LOT",
+     "revision": "1",
+     "metric_version_ref": "16d5bfa0-f295-45a5-aab7-34399260ee6b",
+     "definition": {
+      "kind": "METRIC_COVERAGE_PROJECTION",
+      "dimension_key": "LOT",
+      "projection_key": "tracking-coverage-LOT",
+      "schema_version": "mc04.rpt-report.synthetic.r1"
+     },
+     "state": "PUBLISHED"
+    }
+   }
+  },
+  "HW5-05": {
+   "status": "PASS",
+   "observed": {
+    "none": "OK",
+    "lot": {
+     "snapshot_id": "dff38820-cede-4f31-ab76-874e383ac7b6",
+     "coverage_state": "COMPLETE",
+     "reason_key": null,
+     "output": {
+      "covered_count": 1,
+      "unknown_count": 0,
+      "coverage_ratio": {
+       "numerator": 1,
+       "denominator": 1
+      },
+      "coverage_state": "COMPLETE",
+      "eligible_count": 1,
+      "manifest_digest": "d12118a31b4465e3d0b3328f30148c6fdb12335ac636a86bc3299ca9141f51e0",
+      "source_watermark": "1797221189913842#0"
+     },
+     "command_receipt_id": "5d27b8d7-781c-41b7-b065-a6ebf4957b2d",
+     "replayed": false
+    },
+    "changed": {
+     "iam.scope_decision": 1,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1,
+     "ops.evidence_artifact": 1,
+     "rpt.source_snapshot": 1,
+     "rpt.projection_cursor": 1,
+     "ops.artifact_provenance": 1,
+     "ops.artifact_typed_subject": 1
+    },
+    "snapshot": {
+     "state": "COMPLETE",
+     "kind": "RPT_SOURCE_MANIFEST",
+     "subject": "SERVER_DERIVED",
+     "action": "RefreshProjection",
+     "contract": "mc04.rpt-source-manifest.synthetic.r1"
+    },
+    "manifest_keys": [
+     "label",
+     "output",
+     "schema",
+     "sources",
+     "scope_id",
+     "tenant_id",
+     "reason_key",
+     "projection_key",
+     "mandatory_source",
+     "source_watermark",
+     "metric_version_id",
+     "report_definition_id"
+    ],
+    "cursor": {
+     "version": "1",
+     "last_sequence": "0",
+     "state": "CURRENT",
+     "updated_through": "2026-12-14T04:06:29.913Z"
+    },
+    "expiry": {
+     "covered_count": 1,
+     "unknown_count": 1,
+     "coverage_ratio": {
+      "numerator": 1,
+      "denominator": 2
+     },
+     "coverage_state": "PARTIAL",
+     "eligible_count": 2,
+     "manifest_digest": "e9ec3ccf3270222e6ff07544b16d90a6ca791f89e8cc7270cfad723003af5bba",
+     "source_watermark": "1797221190142764#0"
+    },
+    "unknown": {
+     "covered_count": null,
+     "unknown_count": null,
+     "coverage_ratio": null,
+     "coverage_state": "UNKNOWN",
+     "eligible_count": null,
+     "manifest_digest": "eab578cf35ad71c14f6384dfbe911d1b28833d49ab80451a45928a966633fd59",
+     "source_watermark": "1797221190172719#0"
+    },
+    "upload": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact RPT_SOURCE_MANIFEST / SERVER_DERIVED; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes",
+    "cursor_owner": "55000:HELD: PROJECTION_CURSOR_NATIVE_ONLY: rpt.projection_cursor moves only through C/74 RefreshProjection"
+   }
+  },
+  "HW5-06": {
+   "status": "PASS",
+   "observed": {
+    "read": {
+     "rows": [
+      {
+       "covered_count": 1,
+       "unknown_count": 0,
+       "coverage_ratio": {
+        "numerator": 1,
+        "denominator": 1
+       },
+       "coverage_state": "COMPLETE",
+       "eligible_count": 1,
+       "manifest_digest": "babbc99a9769c320de0085e6b3f52d79a88c75cf4f32ab1fa7a85f78115e4342",
+       "source_watermark": "1797221190113717#0"
+      }
+     ],
+     "scope_id": "d2cc8591-0724-4a6c-bc0d-0614e8d7354a",
+     "reason_key": null,
+     "next_cursor": null,
+     "snapshot_id": "06b6ad75-56d0-4ace-9f95-969e47a3ad3a",
+     "coverage_state": "COMPLETE",
+     "projection_key": "tracking-coverage-LOT"
+    },
+    "status": {
+     "lag": 0,
+     "state": "CURRENT",
+     "scope_id": "d2cc8591-0724-4a6c-bc0d-0614e8d7354a",
+     "reason_key": null,
+     "projection_key": "tracking-coverage-LOT"
+    }
+   }
+  },
+  "HW5-07": {
+   "status": "PASS",
+   "observed": {
+    "fn": [
+     {
+      "s": "api.publish_metric_definition(text,uuid,jsonb,text)",
+      "d": true,
+      "a": true,
+      "x": true,
+      "g": false
+     },
+     {
+      "s": "api.publish_report(text,uuid,jsonb,text)",
+      "d": true,
+      "a": true,
+      "x": true,
+      "g": false
+     },
+     {
+      "s": "api.refresh_scoped_projection(text,uuid,jsonb,text)",
+      "d": true,
+      "a": true,
+      "x": true,
+      "g": false
+     },
+     {
+      "s": "pol.metric_coverage_violation(jsonb)",
+      "d": false,
+      "a": false,
+      "x": true,
+      "g": false
+     },
+     {
+      "s": "pol.tracking_mandatory_default()",
+      "d": false,
+      "a": false,
+      "x": true,
+      "g": false
+     },
+     {
+      "s": "rpt.metric_coverage_output(uuid,uuid,uuid,timestamp with time zone)",
+      "d": false,
+      "a": false,
+      "x": true,
+      "g": false
+     }
+    ],
+    "api.refresh_scoped_projection(text,uuid,jsonb,text)": [
+     1803,
+     2023,
+     2139,
+     2232,
+     5880
+    ],
+    "api.publish_metric_definition(text,uuid,jsonb,text)": [
+     1816,
+     2112,
+     2234,
+     2482,
+     4724
+    ],
+    "default": {
+     "rule": "conservative: the lot / expiry dimensions B04 stands on can never be disabled; any dimension not listed is UNKNOWN (never assumed optional)",
+     "label": "SYNTHETIC DEFAULT under CR-OWNER-SYNTHETIC-COMPLETE-20261211, NOT legal or stock values: the actual mandatory policy values are REAL-ONLY (OA-R7)",
+     "dimensions": {
+      "LOT": "MANDATORY",
+      "BATCH": "NOT_MANDATORY",
+      "EXPIRY": "MANDATORY",
+      "SERIAL": "NOT_MANDATORY"
+     },
+     "provenance": "SYNTHETIC_DEFAULT",
+     "setting_id": "mc04.tracking-mandatory.synthetic-default.r1"
+    },
+    "ms": [
+     [
+      "LOT",
+      "MANDATORY"
+     ],
+     [
+      "EXPIRY",
+      "MANDATORY"
+     ],
+     [
+      "SERIAL",
+      "NOT_MANDATORY"
+     ],
+     [
+      "SYNTH_DIM",
+      "UNKNOWN"
+     ]
+    ],
+    "k1": [
+     "PublishMetricDefinition:069:SUPPORTED",
+     "PublishReport:069:SUPPORTED",
+     "RefreshProjection:069:SUPPORTED"
+    ],
+    "k5": 3
+   }
+  }
+ }
+}
+exit 0
++ pg_ctl -D /tmp/tr01-mfvbak_4/data -w -m fast stop
+waiting for server to shut down.... done
+server stopped
+exit 0
++ initdb -D /tmp/tr01-o6b2c8yy/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-o6b2c8yy/data -l /tmp/tr01-o6b2c8yy/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-o6b2c8yy/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-o6b2c8yy/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-o6b2c8yy/socket -U postgres -d postgres stdin sha256=3ce1fc0073c3b949762b3b41fce4baf7b6efebf2fffc254b82bd62bff135a1fe
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-o6b2c8yy/socket -U postgres -d b03_hw6 stdin sha256=87a6bb1fa78f95d8b83c7c4fe98611477cf7cd5cf8e4ec864b8df91e9dc7e43f
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-o6b2c8yy/socket -U postgres -d b03_hw6 stdin sha256=0f084ed5a1a00b772a1b158c4a8a6f6587bcef75f248324c874cd362fd492589
+exit 0
+ledger 72|072_b03_tr002a_snapshot_integrity.sql
++ node tests/b03-hw6-postgres.mjs local /tmp/tr01-o6b2c8yy/socket b03_hw6
+{
+ "b03_hw6_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "HW6-00": {
+   "status": "PASS",
+   "observed": {
+    "invalid": "23514:scenario_run_request_invalid",
+    "run": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: RunScenario evaluates a synthetic-only registered model version (MC04 final ruling TR-04); re-entry: its non-synthetic admission (OA-R5 real facts)",
+    "pinvalid": "23514:impact_preview_request_invalid",
+    "preview": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: CreateImpactPreview previews a synthetic-only model run (MC04 final ruling TR-04); re-entry: its non-synthetic admission (OA-R5 real facts)",
+    "admission": null,
+    "enable": "55000:HELD: TRACKING_SYNTHETIC_ONLY: EnableTracking has no admitted producer outside a live synthetic isolation context (B-2); re-entry: its non-synthetic admission (CR-OWNER-SYNTHETIC-COMPLETE-20261211 REAL-ONLY R5 / R6)"
+   }
+  },
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "cfea6bdd-ed14-4bae-890f-41955e3d81d7",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "setup_route": {
+   "status": "PASS",
+   "observed": {
+    "policyVersionId": "0270dca7-b2db-45b1-8df3-a8694bbe040d",
+    "quorum": 2
+   }
+  },
+  "setup_definition": {
+   "status": "PASS",
+   "observed": {
+    "definition_id": "5a0877c3-1126-4fc3-ba6a-a0db3f8498bb",
+    "acceptance": "SYNTHETIC_ACCEPTANCE (NOT QUALIFIED / NOT OPERATIONAL), reviewers synthetic-rev1, synthetic-rev2",
+    "oa": "OA-R1"
+   }
+  },
+  "HW6-01": {
+   "status": "PASS",
+   "observed": {
+    "not_effective": "23514:scenario_formula_version_not_effective",
+    "unknown": "23503:scenario_formula_version_unknown",
+    "no_grant": "42501:authority held",
+    "refused": "23514:scenario_input_refused: INVALID_INPUT",
+    "limit": "23514:scenario_input_refused: LIMIT_EXCEEDED",
+    "write": {
+     "changed": {
+      "iam.scope_decision": 1,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "sim.scenario": 1,
+      "sim.assumption_set": 1,
+      "sim.simulation_run": 1
+     },
+     "value": {
+      "run_id": "6d46971e-1f3b-4456-8696-a755cfc171f4",
+      "scenario_id": "e19b0461-8cb1-43b2-b5e4-bcef615c97f3",
+      "assumption_set_id": "29d538af-d4fc-4aa7-ba03-ddc532bf84d3",
+      "outcome": {
+       "result": {
+        "state": "AVAILABLE",
+        "results": {
+         "counts": {
+          "UNKNOWN": {
+           "UNKNOWN": 0,
+           "NEGATIVE": 0,
+           "POSITIVE": 0
+          },
+          "NEGATIVE": {
+           "UNKNOWN": 0,
+           "NEGATIVE": 0,
+           "POSITIVE": 1
+          },
+          "POSITIVE": {
+           "UNKNOWN": 0,
+           "NEGATIVE": 0,
+           "POSITIVE": 0
+          }
+         },
+         "changed": 1,
+         "unknown": 0,
+         "comparable": 1,
+         "case_metadata": [
+          {
+           "base": "NEGATIVE",
+           "trial": "POSITIVE",
+           "case_id": "A",
+           "base_detail": "MANDATORY_MODE_INELIGIBLE",
+           "trial_detail": "REQUIRED_EVIDENCE_COMPLETE"
+          }
+         ],
+         "changed_share": {
+          "numerator": 1,
+          "denominator": 1
+         }
+        },
+        "reason_code": null,
+        "native_effects": 0,
+        "formula_version": "RuleProfileDifference.TrackingCoverageOutcome@1.0-cp0023"
+       },
+       "outcome": "EVALUATED",
+       "wrapper": "mc04.tracking.native-wrapper.synthetic.r1",
+       "reason_code": null,
+       "native_effects": 0
+      },
+      "command_receipt_id": "5324965f-4e99-47ed-b099-938cf88f1bfe",
+      "replayed": false
+     }
+    },
+    "row": {
+     "state": "EVALUATED",
+     "input_hash": "6796bb4a659fa28f7b87984d80b9f9a64541ce8111d9dc83932c77ba82145b20",
+     "result_hash": "4693472e96d0872a8a2d83c1bab6c42cd19954f72e0b831db8e1fb998f428b6c",
+     "coverage": "AVAILABLE",
+     "f": "5a0877c3-1126-4fc3-ba6a-a0db3f8498bb",
+     "revision": "1",
+     "scenario_key": "hw6-ff9c86c5",
+     "ss": "OPEN",
+     "cv": "mc04.run-scenario.synthetic.r1"
+    },
+    "replay": {
+     "changed": {
+      "iam.scope_decision": 1
+     },
+     "replayed": true
+    },
+    "changed_payload": "23505:idempotency_key_reused_with_different_payload",
+    "same_input": {
+     "changed": {
+      "iam.scope_decision": 1
+     },
+     "run": true,
+     "replayed": true
+    },
+    "direct": "55000:HELD: a simulation row is produced only by api.run_scenario / api.create_impact_preview"
+   }
+  },
+  "HW6-02": {
+   "status": "PASS",
+   "observed": {
+    "result": {
+     "state": "PARTIAL",
+     "results": {
+      "counts": {
+       "UNKNOWN": {
+        "UNKNOWN": 0,
+        "NEGATIVE": 1,
+        "POSITIVE": 0
+       },
+       "NEGATIVE": {
+        "UNKNOWN": 0,
+        "NEGATIVE": 0,
+        "POSITIVE": 0
+       },
+       "POSITIVE": {
+        "UNKNOWN": 0,
+        "NEGATIVE": 1,
+        "POSITIVE": 1
+       }
+      },
+      "changed": 1,
+      "unknown": 1,
+      "comparable": 2,
+      "case_metadata": [
+       {
+        "base": "POSITIVE",
+        "trial": "NEGATIVE",
+        "case_id": "A",
+        "base_detail": "REQUIRED_EVIDENCE_COMPLETE",
+        "trial_detail": "MANDATORY_MODE_INELIGIBLE"
+       },
+       {
+        "base": "POSITIVE",
+        "trial": "POSITIVE",
+        "case_id": "B",
+        "base_detail": "REQUIRED_EVIDENCE_COMPLETE",
+        "trial_detail": "OPTIONAL_MODE_ELIGIBLE"
+       },
+       {
+        "base": "UNKNOWN",
+        "trial": "NEGATIVE",
+        "case_id": "C",
+        "base_detail": "UNKNOWN",
+        "trial_detail": "MANDATORY_MODE_INELIGIBLE"
+       }
+      ],
+      "changed_share": {
+       "numerator": 1,
+       "denominator": 2
+      }
+     },
+     "reason_code": null,
+     "native_effects": 0,
+     "formula_version": "RuleProfileDifference.TrackingCoverageOutcome@1.0-cp0023"
+    },
+    "dispositions": {
+     "optional": [
+      "AVAILABLE",
+      "OPTIONAL_MODE_ELIGIBLE",
+      "REQUIRED_EVIDENCE_MISSING"
+     ],
+     "missing": [
+      "PARTIAL",
+      1
+     ],
+     "dimension": [
+      "UNSUPPORTED",
+      "DIMENSION_OUTSIDE_SELECTED"
+     ]
+    }
+   }
+  },
+  "HW6-03": {
+   "status": "PASS",
+   "observed": {
+    "unknown_run": "23503:impact_preview_run_unknown",
+    "mismatch": "23514:impact_preview_run_target_mismatch",
+    "base_mismatch": "23514:impact_preview_run_target_mismatch",
+    "policy": "23514:impact_preview_policy_not_current",
+    "scope_payload": "23514:impact_preview_request_invalid",
+    "outside_scope": "42501:authority held",
+    "no_grant": "42501:authority held",
+    "write": {
+     "iam.scope_decision": 1,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1,
+     "ops.evidence_artifact": 1,
+     "ops.artifact_provenance": 1,
+     "ops.artifact_typed_subject": 1,
+     "sim.impact_preview": 1
+    },
+    "row": {
+     "coverage_state": "COMPLETE",
+     "authority_epoch": "17",
+     "policy_digest": "c07e5ef94248248ba9c6db325c40183f74b15271aae7c3f047f802a608364886",
+     "run_id": "6d46971e-1f3b-4456-8696-a755cfc171f4",
+     "th": "4437a8a565af2f93ece57964a7a50974d91c9621d8bd40358f481d2265eaf3a6",
+     "ttl": "00:15:00",
+     "kind": "IMPACT_PREVIEW_EVIDENCE",
+     "subject_kind": "SERVER_DERIVED",
+     "subject_ref": "6d46971e-1f3b-4456-8696-a755cfc171f4",
+     "simulation_run_id": "6d46971e-1f3b-4456-8696-a755cfc171f4",
+     "action_key": "CreateImpactPreview",
+     "contract_version": "mc04.impact-preview.synthetic.r1",
+     "ner": true
+    },
+    "evidence": {
+     "label": "SERVER-DERIVED by C/300 CreateImpactPreview from a native C/78 run (MC04 final ruling TR-04); synthetic; PARTIAL / UNKNOWN are advisory, no effect",
+     "run_id": "6d46971e-1f3b-4456-8696-a755cfc171f4",
+     "schema": "mc04.impact-preview.synthetic.r1",
+     "outcome": {
+      "result": {
+       "state": "AVAILABLE",
+       "results": {
+        "counts": {
+         "UNKNOWN": {
+          "UNKNOWN": 0,
+          "NEGATIVE": 0,
+          "POSITIVE": 0
+         },
+         "NEGATIVE": {
+          "UNKNOWN": 0,
+          "NEGATIVE": 0,
+          "POSITIVE": 1
+         },
+         "POSITIVE": {
+          "UNKNOWN": 0,
+          "NEGATIVE": 0,
+          "POSITIVE": 0
+         }
+        },
+        "changed": 1,
+        "unknown": 0,
+        "comparable": 1,
+        "case_metadata": [
+         {
+          "base": "NEGATIVE",
+          "trial": "POSITIVE",
+          "case_id": "A",
+          "base_detail": "MANDATORY_MODE_INELIGIBLE",
+          "trial_detail": "REQUIRED_EVIDENCE_COMPLETE"
+         }
+        ],
+        "changed_share": {
+         "numerator": 1,
+         "denominator": 1
+        }
+       },
+       "reason_code": null,
+       "native_effects": 0,
+       "formula_version": "RuleProfileDifference.TrackingCoverageOutcome@1.0-cp0023"
+      },
+      "outcome": "EVALUATED",
+      "wrapper": "mc04.tracking.native-wrapper.synthetic.r1",
+      "reason_code": null,
+      "native_effects": 0
+     },
+     "scope_id": "621a53c0-7e8c-44d0-9687-c5b7d364a77d",
+     "base_mode": "UNTRACKED",
+     "tenant_id": "bbc6718a-0168-4241-b984-a56a48dbde0b",
+     "expires_at": "1797222107100207",
+     "result_hash": "4693472e96d0872a8a2d83c1bab6c42cd19954f72e0b831db8e1fb998f428b6c",
+     "scenario_id": "e19b0461-8cb1-43b2-b5e4-bcef615c97f3",
+     "policy_digest": "c07e5ef94248248ba9c6db325c40183f74b15271aae7c3f047f802a608364886",
+     "coverage_state": "COMPLETE",
+     "native_effects": 0,
+     "authority_epoch": 17,
+     "preview_eligible": true,
+     "assumption_set_id": "29d538af-d4fc-4aa7-ba03-ddc532bf84d3",
+     "policy_version_id": "0270dca7-b2db-45b1-8df3-a8694bbe040d",
+     "target_action_key": "EnableTracking",
+     "formula_version_id": "5a0877c3-1126-4fc3-ba6a-a0db3f8498bb",
+     "fingerprint_version": "MC04-TR-AUTH-SCOPE-r1",
+     "input_snapshot_hash": "6796bb4a659fa28f7b87984d80b9f9a64541ce8111d9dc83932c77ba82145b20",
+     "target_payload_hash": "4437a8a565af2f93ece57964a7a50974d91c9621d8bd40358f481d2265eaf3a6",
+     "authority_scope_digest": "218c48b0b9cb4fb48bc7e5be8bdd90da99545bad8570daebf93c4a0f3a345f56"
+    },
+    "changed_payload": "23505:idempotency_key_reused_with_different_payload",
+    "duplicate": "23505:impact_preview_exists"
+   }
+  },
+  "HW6-04": {
+   "status": "PASS",
+   "observed": {
+    "epochs": [
+     17,
+     18
+    ],
+    "stale": "40001:tracking_preview_stale",
+    "commit": {
+     "iam.scope_decision": 1,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1,
+     "pol.tracking_version": 1
+    },
+    "row": {
+     "version": "1",
+     "mode": "REQUIRED",
+     "preview": true,
+     "policy": true,
+     "coverage": "COMPLETE"
+    },
+    "replay": {
+     "iam.scope_decision": 1
+    },
+    "again": "23514:tracking_version_effective_from_not_later",
+    "once_index": "CREATE UNIQUE INDEX tracking_version_preview_once ON pol.tracking_version USING btree (tenant_id, preview_id)",
+    "fixture_preview": "4dad04fd-ba26-42b4-a59e-6e26318b051b",
+    "partial_commit": "23514:tracking_preview_not_complete",
+    "count": 1
+   }
+  },
+  "HW6-05": {
+   "status": "PASS",
+   "observed": {
+    "concurrent_runs": 1,
+    "replayed": [
+     false,
+     true
+    ],
+    "delta": {
+     "iam.scope_decision": 2,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1,
+     "sim.scenario": 1,
+     "sim.assumption_set": 1,
+     "sim.simulation_run": 1
+    },
+    "mismatch_dim": "23514:impact_preview_run_target_mismatch",
+    "commits": [
+     "OK",
+     "23514:expected_version_required"
+    ]
+   }
+  },
+  "HW6-06": {
+   "status": "PASS",
+   "observed": {
+    "props": [
+     {
+      "s": "api.create_impact_preview(text,uuid,jsonb,text)",
+      "o": "c10_definer",
+      "d": true,
+      "pub": false,
+      "a": true
+     },
+     {
+      "s": "api.enable_tracking(text,uuid,jsonb,text)",
+      "o": "c10_definer",
+      "d": true,
+      "pub": false,
+      "a": true
+     },
+     {
+      "s": "api.run_scenario(text,uuid,jsonb,text)",
+      "o": "c10_definer",
+      "d": true,
+      "pub": false,
+      "a": true
+     }
+    ],
+    "run": [
+     1687,
+     2004,
+     2114,
+     2200,
+     5931
+    ],
+    "preview": [
+     2559,
+     2868,
+     2986,
+     3080,
+     8625
+    ],
+    "enable": [
+     8168,
+     8412,
+     8688,
+     11547,
+     13216
+    ],
+    "k1": [
+     "CreateImpactPreview:SUPPORTED:070",
+     "EnableTracking:SUPPORTED:055",
+     "RunScenario:SUPPORTED:070"
+    ],
+    "k5": [
+     "CreateImpactPreview:MANDATORY",
+     "EnableTracking:MANDATORY",
+     "RunScenario:MANDATORY"
+    ],
+    "privs": [
+     {
+      "t": "sim.scenario",
+      "i": true,
+      "a": false
+     },
+     {
+      "t": "sim.assumption_set",
+      "i": true,
+      "a": false
+     },
+     {
+      "t": "sim.simulation_run",
+      "i": true,
+      "a": false
+     },
+     {
+      "t": "sim.impact_preview",
+      "i": true,
+      "a": false
+     }
+    ],
+    "sim_users": [
+     "api.create_impact_preview(text,uuid,jsonb,text)",
+     "api.enable_tracking(text,uuid,jsonb,text)",
+     "api.run_scenario(text,uuid,jsonb,text)"
+    ]
+   }
+  }
+ }
+}
+exit 0
++ pg_ctl -D /tmp/tr01-o6b2c8yy/data -w -m fast stop
+waiting for server to shut down.... done
+server stopped
+exit 0
++ initdb -D /tmp/tr01-z2pmw8ia/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-z2pmw8ia/data -l /tmp/tr01-z2pmw8ia/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-z2pmw8ia/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d postgres stdin sha256=c677b70b40b42bc994a0f1833e0cbdf874aa8cdcc49d7ba3b11c52cf37e55f12
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001 stdin sha256=87a6bb1fa78f95d8b83c7c4fe98611477cf7cd5cf8e4ec864b8df91e9dc7e43f
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001 stdin sha256=0f084ed5a1a00b772a1b158c4a8a6f6587bcef75f248324c874cd362fd492589
+exit 0
+ledger 72|072_b03_tr002a_snapshot_integrity.sql
++ node tests/b03-tr001-postgres.mjs local /tmp/tr01-z2pmw8ia/socket b03_tr001
+{
+ "b03_tr001_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-TR001-05-absent": {
+   "status": "PASS",
+   "observed": {
+    "no_marker": {
+     "out": "55000:HELD: TRACKING_SYNTHETIC_ONLY: EnableTracking has no admitted producer outside a live synthetic isolation context (B-2); re-entry: its non-synthetic admission (CR-OWNER-SYNTHETIC-COMPLETE-20261211 REAL-ONLY R5 / R6)",
+     "changed": {}
+    }
+   }
+  },
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "4bffae36-014c-46b4-9595-fed35b08b7e1",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "setup_route": {
+   "status": "PASS",
+   "observed": {
+    "policyVersionId": "5356eb34-482a-4a8e-9360-bb71e3b7b3d0",
+    "quorum": 2
+   }
+  },
+  "setup_definition": {
+   "status": "PASS",
+   "observed": {
+    "definition_id": "61749b58-ed6a-4409-866a-6d6cc2de6bff",
+    "acceptance": "SYNTHETIC_ACCEPTANCE (NOT QUALIFIED / NOT OPERATIONAL), reviewers synthetic-rev1, synthetic-rev2",
+    "oa": "OA-R1"
+   }
+  },
+  "MC04-TR001-03-inheritance": {
+   "status": "PASS",
+   "observed": {
+    "chain": [
+     {
+      "scope_id": "a9b04460-b8ac-486e-84a2-58a737c22075",
+      "scope_kind": "SITE",
+      "depth": 0
+     },
+     {
+      "scope_id": "2716309e-0347-4f81-9545-0fac017b4a4b",
+      "scope_kind": "BUSINESS",
+      "depth": 1
+     },
+     {
+      "scope_id": "3931d187-5d0b-4d91-b63d-6720a8b142a4",
+      "scope_kind": "ENTITY",
+      "depth": 2
+     },
+     {
+      "scope_id": "b160306e-589b-4523-ba5a-7b4709ab8723",
+      "scope_kind": "TENANT",
+      "depth": 3
+     }
+    ],
+    "root_only": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "fact": {
+     "fact": "ANCESTOR_GRANT_NOT_INHERITED",
+     "inheritance": "OFF"
+    }
+   }
+  },
+  "MC04-TR001-01": {
+   "status": "PASS",
+   "observed": {
+    "deny": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "deny_fact": "DENY_FACT",
+    "fingerprints": {
+     "f": "2f0bf81ff9fa06c01e8b990126f1c94913297ea1d9e35cc326dc2ee32587b90e",
+     "added": "381d8248d7b9f7037f5c41a392a8d5b149eb1325c073b4916beaaa892b96b41c",
+     "revoked": "8a0522101352e8ac1cccb4e25113903f88321500f5d6266dd5e6b15c524297c7",
+     "blocked": "6b8c8e988316bc29f24cb3a3c50afe6f8bd908d0262d8b0d1c9275f50b0b3756",
+     "lifted": "fbd9c13a783836f18eb13b97606de2149af95823813abdcdc305470addaa7e80",
+     "active": "b7de6632ae93aa4d7cbe1b43073f344756fb7c65c5c0872007f629c37a61141e",
+     "expired": "b31c52df5714c0c0d46c66a7045539dadb105243b365730e649c06619ee58eab",
+     "changed": "ead7e0dab257780dd148cc2133b6ce783ed302a610488ad19e855c08edb88e7a"
+    }
+   }
+  },
+  "MC04-TR001-04-parent": {
+   "status": "PASS",
+   "observed": {
+    "business": {
+     "scoped": "SCOPED_ALLOW_FACT",
+     "policy_writer": false,
+     "policies": 0,
+     "run": "f48aeb46-23ae-4546-b61a-8f649a72b32c"
+    },
+    "business_genesis": {
+     "out": "23514:action_not_grantable: unknown",
+     "changed": {}
+    },
+    "business_registration": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "business_preview": {
+     "out": "23514:impact_preview_policy_not_current",
+     "changed": {}
+    },
+    "business_commit": {
+     "out": "23514:tracking_policy_not_current",
+     "changed": {}
+    },
+    "site": {
+     "scoped": "SCOPED_ALLOW_FACT",
+     "policy_writer": false,
+     "policies": 0,
+     "run": "0e30723a-113e-4860-9831-4428d84b5181"
+    },
+    "site_genesis": {
+     "out": "23514:action_not_grantable: unknown",
+     "changed": {}
+    },
+    "site_registration": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "site_preview": {
+     "out": "23514:impact_preview_policy_not_current",
+     "changed": {}
+    },
+    "site_commit": {
+     "out": "23514:tracking_policy_not_current",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-TR001-04-positive": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "HELD: supply a qualified BUSINESS/SITE pol.policy_version via an approved 031/051 scoped publication path. Then test T317 current, historical, successor, future, policy bounds and conflict. No tenant-root substitution."
+    ]
+   }
+  },
+  "MC04-TR001-04": {
+   "status": "PASS",
+   "observed": {
+    "2716309e-0347-4f81-9545-0fac017b4a4b": [
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID"
+    ],
+    "a9b04460-b8ac-486e-84a2-58a737c22075": [
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_VERSION_ABSENT",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID"
+    ],
+    "b160306e-589b-4523-ba5a-7b4709ab8723": [
+     "TRACKING_SCOPE_UNSUPPORTED",
+     "TRACKING_SCOPE_UNSUPPORTED",
+     "TRACKING_SCOPE_UNSUPPORTED",
+     "TRACKING_SCOPE_UNSUPPORTED",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID",
+     "TRACKING_INPUT_INVALID"
+    ],
+    "unminted": "42501:authority held",
+    "other_tenant": "42501:authority held",
+    "other_scope": "42501:authority held",
+    "changed": {}
+   }
+  },
+  "MC04-TR001-02-legacy": {
+   "status": "PASS",
+   "observed": {
+    "missing_digest": {
+     "out": "40001:tracking_preview_stale",
+     "changed": {}
+    },
+    "replay": {
+     "out": "OK",
+     "changed": {
+      "iam.scope_decision": 1
+     }
+    }
+   }
+  },
+  "MC04-TR001-02": {
+   "status": "PASS",
+   "observed": {
+    "pin": {
+     "version": "MC04-TR-AUTH-SCOPE-r1",
+     "digest": "221203f564b2afe0f60d27aa19ecc1a34830e485953bf3551be3896cfce4bd3b",
+     "hash": "8eac4f43a59fcbb7562adcda08f428be2c835bf04c95395d4859ead8ede16dfc"
+    },
+    "changed_membership": {
+     "out": "40001:tracking_preview_stale",
+     "changed": {}
+    },
+    "membership_expired": {
+     "out": "40001:tracking_preview_stale",
+     "changed": {}
+    },
+    "reuse": {
+     "out": "23514:tracking_version_effective_from_not_later",
+     "changed": {}
+    },
+    "client_digest": {
+     "out": "23514:tracking_request_invalid",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-TR001-03": {
+   "status": "PASS",
+   "observed": {
+    "no_grant": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "wrong_tenant": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "unknown_target": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "actor": {
+     "out": "23505:idempotency_key_reused_by_another_actor",
+     "changed": {}
+    },
+    "payload": {
+     "out": "23505:idempotency_key_reused_with_different_payload",
+     "changed": {}
+    },
+    "waited": true,
+    "racing_replay": "42501:authority held",
+    "revoked": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "legacy_revoked": {
+     "out": "42501:authority held",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-TR001-05": {
+   "status": "PASS",
+   "observed": {
+    "SERIAL_CONC": {
+     "out": "55000:HELD: TRACKING_MANDATORY_SOURCE_ABSENT: EnableTracking mode REQUIRED for dimension SERIAL_CONC: the native legal / stock mandatory policy source is not admitted (pol.tracking_mandatory_source); re-entry: the MC04-supplied source or a SYNTHETIC-default setting (CR-OWNER-SYNTHETIC-COMPLETE-20261211)",
+     "changed": {}
+    },
+    "LOT": {
+     "out": "23514:tracking_mandatory_cannot_disable",
+     "changed": {}
+    },
+    "EXPIRY": {
+     "out": "23514:tracking_mandatory_cannot_disable",
+     "changed": {}
+    },
+    "ITEM": {
+     "out": "55000:HELD: TRACKING_SELECTOR_ITEM_PARENT_NOT_ADMITTED: EnableTracking selector ITEM; re-entry with the B03 item writer (T/241 mdm.item) and a reviewed typed_binding delta",
+     "changed": {}
+    },
+    "ITEM_CLASS": {
+     "out": "55000:HELD: TRACKING_SELECTOR_ITEM_CLASS_PARENT_NOT_ADMITTED: EnableTracking selector ITEM_CLASS; re-entry with an admitted typed CATEGORY/KNOWLEDGE parent and a reviewed typed_binding delta",
+     "changed": {}
+    },
+    "spoof": {
+     "out": "23514:impact_preview_request_invalid",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-TR001-06": {
+   "status": "PASS",
+   "observed": {
+    "acl": [
+     {
+      "sig": "pol.read_tracking_requirement(uuid,uuid,text,timestamp with time zone)",
+      "prosecdef": false,
+      "proconfig": [
+       "search_path=pg_catalog"
+      ],
+      "provolatile": "v",
+      "d": true,
+      "pub": false,
+      "w": false,
+      "r": false
+     },
+     {
+      "sig": "pol.tracking_scope_fingerprint(uuid,uuid)",
+      "prosecdef": false,
+      "proconfig": [
+       "search_path=pg_catalog"
+      ],
+      "provolatile": "v",
+      "d": true,
+      "pub": false,
+      "w": false,
+      "r": false
+     }
+    ],
+    "reader": "42501:permission denied for schema pol",
+    "fingerprint": "42501:permission denied for schema pol",
+    "rollback": {
+     "out": "rollback after C/8",
+     "changed": {}
+    },
+    "race": [
+     "OK",
+     "23514:expected_version_required"
+    ],
+    "delta": {
+     "iam.scope_decision": 1,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1,
+     "pol.tracking_version": 1
+    },
+    "fks": "0/686",
+    "inactive": {
+     "n": 0,
+     "digest": null
+    }
+   }
+  }
+ }
+}
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001 stdin sha256=87a6bb1fa78f95d8b83c7c4fe98611477cf7cd5cf8e4ec864b8df91e9dc7e43f
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d postgres stdin sha256=89e504d4b26f801b6b2778b18bbd0f04372ccc73cce6c5bf6264431fd0cdae59
+exit 0
++ pg_dump -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001_restore stdin sha256=87ade6cee4dfeef5bd81c0fcede4d185628802f089bfa4b9a14e1f2d47e8a634
+exit 0
+owner_acl_policy b96b702cdc19848f350a3ff4d04db9a8 b96b702cdc19848f350a3ff4d04db9a8
+tracking_receipts_provenance d98a4c1547c323370e47cbf147cd4738 d98a4c1547c323370e47cbf147cd4738
+fk_unvalidated_over_total 0/686 0/686
+privileged 0 0
+unprotected 0 0
+effects 0/0/0/0 0/0/0/0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001_restore stdin sha256=1d7c1e796eb97d4540ff22c783fb5372aae100fde794f3033194fb509d111ac0
+exit 3
+ERROR:  permission denied for schema iam
+LINE 1: SELECT count(*) FROM iam.principal
+                             ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001_restore stdin sha256=5057b67b6f72f75b2580df5fbf225725d964d60819369a4cdf8b60a40f90d515
+exit 3
+ERROR:  permission denied for schema pol
+LINE 1: INSERT INTO pol.settings_adoption DEFAULT VALUES
+                    ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001_restore stdin sha256=da492f71730f80e2efa1939ddbdd2bd0a0d51428d4aef8dc42f12a65f3b39d86
+exit 3
+ERROR:  permission denied for schema pol
+LINE 1: SELECT * FROM pol.tracking_version
+                      ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001_restore stdin sha256=6c4f4f5372e13646265458b6d1f09f042c8e96590c48aff63c148718edcd2545
+exit 3
+ERROR:  permission denied for schema sim
+LINE 1: SELECT * FROM sim.impact_preview
+                      ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001_restore stdin sha256=23becac2404546473c1c06804cead45b3093713765ae4ababdcd5d5b176e650e
+exit 3
+ERROR:  permission denied for schema pol
+LINE 1: SELECT pol.read_tracking_requirement(null,null,null,null)
+               ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001_restore stdin sha256=21f08c775b4c45869484025ebe288d2e6383660462eb388d6197cd85352f71ab
+exit 3
+ERROR:  permission denied for schema pol
+LINE 1: SELECT pol.tracking_scope_fingerprint(null,null)
+               ^
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001_restore stdin sha256=687d8e5b1377525ea1d879a9843ef640343d84315e3d69d1691c1eb1787ca574
+exit 3
+ERROR:  subject is not verified in this transaction
+CONTEXT:  PL/pgSQL function api._require_verified_subject(text) line 8 at RAISE
+SQL statement "SELECT api._require_verified_subject(p_subject)"
+PL/pgSQL function api.workspaces(text) line 5 at PERFORM
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001_restore stdin sha256=8ad11162d3f9a04b1d1fa60a64c2695bc791e0a354105214d39eee710384d73d
+exit 3
+ERROR:  permission denied for function settings_append
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001 stdin sha256=dd1fca70ea07f136879616fbb9699cf3114d785011c6e27786080122f7690fba
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-z2pmw8ia/socket -U postgres -d b03_tr001_restore stdin sha256=dd1fca70ea07f136879616fbb9699cf3114d785011c6e27786080122f7690fba
+exit 0
+WITH owners restore, dead copied marker and restricted checks PASS
++ node tests/b03-tr001-postgres.mjs local /tmp/tr01-z2pmw8ia/socket b03_tr001_restore --restored
+{
+ "b03_tr001_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-TR001-05-copy": {
+   "status": "PASS",
+   "observed": {
+    "marker": {
+     "n": 1,
+     "live": null
+    },
+    "reader": {
+     "mode": null,
+     "state": "UNKNOWN",
+     "reason_key": "TRACKING_SYNTHETIC_ONLY",
+     "policy_version_id": null,
+     "tracking_version_id": null
+    },
+    "copy_commit": {
+     "out": "55000:HELD: TRACKING_SYNTHETIC_ONLY: EnableTracking has no admitted producer outside a live synthetic isolation context (B-2); re-entry: its non-synthetic admission (CR-OWNER-SYNTHETIC-COMPLETE-20261211 REAL-ONLY R5 / R6)",
+     "changed": {}
+    },
+    "copy_preview": {
+     "out": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: CreateImpactPreview previews a synthetic-only model run (MC04 final ruling TR-04); re-entry: its non-synthetic admission (OA-R5 real facts)",
+     "changed": {}
+    }
+   }
+  }
+ }
+}
+exit 0
+TR-001 gate case map matches, including NOT_RUN: ['MC04-TR001-04-positive']
++ pg_ctl -D /tmp/tr01-z2pmw8ia/data -w -m fast stop
+waiting for server to shut down..... done
+server stopped
+exit 0
++ initdb -D /tmp/tr01-tx0wdgrj/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-tx0wdgrj/data -l /tmp/tr01-tx0wdgrj/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-tx0wdgrj/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-tx0wdgrj/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-tx0wdgrj/socket -U postgres -d postgres stdin sha256=ccca8604f243fde9e0420bcf99b3deb8b312e03e9dbee65452c1b67028232bd3
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-tx0wdgrj/socket -U postgres -d b03_s1r stdin sha256=87a6bb1fa78f95d8b83c7c4fe98611477cf7cd5cf8e4ec864b8df91e9dc7e43f
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-tx0wdgrj/socket -U postgres -d b03_s1r stdin sha256=0f084ed5a1a00b772a1b158c4a8a6f6587bcef75f248324c874cd362fd492589
+exit 0
+ledger 72|072_b03_tr002a_snapshot_integrity.sql
++ node tests/b03-s1r-postgres.mjs local /tmp/tr01-tx0wdgrj/socket b03_s1r
+{
+ "b03_s1r_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "R-00": {
+   "status": "PASS",
+   "observed": {
+    "no_marker": true,
+    "adm": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReadScopedProjection has no qualified metric definition to read outside a live synthetic isolation context (AP-06 binding trigger: no metric definitions without E-2 or qualified coverage); re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition) and its own non-synthetic admission",
+    "nob": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReadScopedProjection has no qualified metric definition to read outside a live synthetic isolation context (AP-06 binding trigger: no metric definitions without E-2 or qualified coverage); re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition) and its own non-synthetic admission"
+   }
+  },
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": true
+   }
+  },
+  "R-01": {
+   "status": "PASS",
+   "observed": {
+    "rpt.metric_definition": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "rpt.projection_cursor": {
+     "rls": true,
+     "append_only": false,
+     "guard": true,
+     "client": false,
+     "no_delete": true,
+     "update_guard": true
+    },
+    "rpt.report_definition": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "rpt.source_snapshot": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "fks": [
+     "rpt.metric_definition: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.metric_definition: FOREIGN KEY (tenant_id, formula_ref, formula_family) REFERENCES pol.registered_definition(tenant_id, id, family_key) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id, last_event_id) REFERENCES \"int\".canonical_event(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id, metric_version_ref) REFERENCES rpt.metric_definition(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, metric_version_id) REFERENCES rpt.metric_definition(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, source_manifest_ref) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT"
+    ],
+    "formula_family": "'formula_ref'::text"
+   }
+  },
+  "R-02": {
+   "status": "PASS",
+   "observed": {
+    "rpt.metric_definition": "55000:HELD: METRIC_DEFINITION_NATIVE_ONLY: rpt.metric_definition is produced only by its native writer (C/192 PublishMetricDefinition, C/75 PublishReport, C/74 RefreshProjection; MC04 final ruling TR-03)",
+    "rpt.report_definition": "55000:HELD: REPORT_DEFINITION_NATIVE_ONLY: rpt.report_definition is produced only by its native writer (C/192 PublishMetricDefinition, C/75 PublishReport, C/74 RefreshProjection; MC04 final ruling TR-03)",
+    "rpt.source_snapshot": "55000:HELD: SOURCE_SNAPSHOT_NATIVE_ONLY: rpt.source_snapshot is produced only by its native writer (C/192 PublishMetricDefinition, C/75 PublishReport, C/74 RefreshProjection; MC04 final ruling TR-03)",
+    "rpt.projection_cursor": "55000:HELD: PROJECTION_CURSOR_NATIVE_ONLY: rpt.projection_cursor is produced only by its native writer (C/192 PublishMetricDefinition, C/75 PublishReport, C/74 RefreshProjection; MC04 final ruling TR-03)",
+    "unadmitted_checks": [],
+    "rows": 0
+   }
+  },
+  "R-03": {
+   "status": "PASS",
+   "observed": {
+    "coverage_family": "23514:new row for relation \"metric_definition\" violates check constraint \"metric_coverage_rule_family\"",
+    "coverage_state": "23514:new row for relation \"source_snapshot\" violates check constraint \"source_snapshot_coverage_state_check\"",
+    "no_manifest": "23502:null value in column \"source_manifest_ref\" of relation \"source_snapshot\" violates not-null constraint",
+    "negative_sequence": "23514:new row for relation \"projection_cursor\" violates check constraint \"projection_cursor_last_sequence_check\"",
+    "cursor_state": "23514:new row for relation \"projection_cursor\" violates check constraint \"projection_cursor_state_check\""
+   }
+  },
+  "R-04": {
+   "status": "PASS",
+   "observed": {
+    "guard": "family_key NOT IN ('APPROVAL','method_version_ref')",
+    "insert": "42501:typed_definition_requires_the_native_writer"
+   }
+  },
+  "R-05": {
+   "status": "PASS",
+   "observed": {
+    "result": {
+     "rows": [],
+     "scope_id": "8b16ec41-ce70-4bbc-b7ac-48e4680bccf6",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "sales.daily"
+    },
+    "changed": {},
+    "other_key": "UNKNOWN"
+   }
+  },
+  "R-06": {
+   "status": "PASS",
+   "observed": {
+    "page0": "23514:projection_read_request_invalid",
+    "page501": "23514:projection_read_request_invalid",
+    "bad_key": "23514:projection_read_request_invalid",
+    "extra": "23514:projection_read_request_invalid",
+    "cross_scope_cursor": "23514:projection_cursor_scope_mismatch",
+    "other_tenant_cursor": "23514:projection_cursor_scope_mismatch",
+    "cursor_extra": "23514:projection_read_request_invalid",
+    "cursor_negative": "23514:projection_read_request_invalid",
+    "cursor_fraction": "23514:projection_read_request_invalid",
+    "cursor_bad_key": "23514:projection_read_request_invalid",
+    "other_tenant_scope": "42501:authority held",
+    "unbound": "42501:subject is not verified in this transaction",
+    "no_grant": "42501:authority held",
+    "deny": "42501:authority held",
+    "other_tenant_actor": "42501:authority held",
+    "deny_detail": "42501:authority held|DENY_FACT",
+    "nogrant_detail": "42501:authority held|NO_CURRENT_GRANT",
+    "before_revoke": "OK",
+    "after_revoke": "42501:authority held"
+   }
+  },
+  "R-07": {
+   "status": "PASS",
+   "observed": {
+    "app_execute": false,
+    "definer_execute": true,
+    "guard_execute": false,
+    "manifest": "23514:projection_refresh_request_invalid",
+    "hash": "23514:projection_refresh_request_invalid",
+    "target_negative": "23514:projection_refresh_request_invalid",
+    "target_fraction": "23514:projection_refresh_request_invalid",
+    "reader_execute": false,
+    "definer_hold": "rollback: {\"lag\":null,\"state\":\"UNKNOWN\",\"scope_id\":\"8b16ec41-ce70-4bbc-b7ac-48e4680bccf6\",\"reason_key\":\"NO_SNAPSHOT\",\"projection_key\":\"sales.daily\"}",
+    "result": {
+     "lag": null,
+     "state": "UNKNOWN",
+     "scope_id": "8b16ec41-ce70-4bbc-b7ac-48e4680bccf6",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "projection_key": "sales.daily"
+    },
+    "other_tenant_scope": "23503:projection_scope_unknown"
+   }
+  },
+  "R-08": {
+   "status": "PASS",
+   "observed": {
+    "k1": [
+     {
+      "action_key": "ReadScopedProjection",
+      "state": "SUPPORTED",
+      "handler": "read_scoped_projection",
+      "handler_migration": "059"
+     },
+     {
+      "action_key": "PublishMetricDefinition",
+      "state": "SUPPORTED",
+      "handler": "publish_metric_definition",
+      "handler_migration": "069"
+     },
+     {
+      "action_key": "PublishReport",
+      "state": "SUPPORTED",
+      "handler": "publish_report",
+      "handler_migration": "069"
+     },
+     {
+      "action_key": "RefreshProjection",
+      "state": "SUPPORTED",
+      "handler": "refresh_scoped_projection",
+      "handler_migration": "069"
+     }
+    ],
+    "k5": [
+     {
+      "action_key": "ReadScopedProjection",
+      "work_class": "MANDATORY"
+     },
+     {
+      "action_key": "RefreshProjection",
+      "work_class": "MANDATORY"
+     }
+    ],
+    "k1_059": [
+     "ReadScopedProjection:SUPPORTED"
+    ],
+    "k5_059": [
+     "ReadScopedProjection:MANDATORY"
+    ]
+   }
+  },
+  "R-NOT-RUN": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "contiguous events -> CURRENT",
+     "gap -> LAGGING with lag visible",
+     "same snapshot same drilldown",
+     "grant revoked between pages on real rows",
+     "stale cursor recovery on real rows"
+    ],
+    "re_entry": "MC04 19:53 Q-2 ACCEPT-MODIFIED: formula_ref (AP06-D2, exact pinned schema/version, handler, review, admission), then the private C/192 and C/75 producers; RPT_SOURCE_MANIFEST is a separate RefreshProjection producer"
+   }
+  }
+ }
+}
+exit 0
++ pg_ctl -D /tmp/tr01-tx0wdgrj/data -w -m fast stop
+waiting for server to shut down.... done
+server stopped
+exit 0
+exit 0

@@ -1,0 +1,2 @@
++  node --check tests/b03-tr002a-postgres.mjs
+COMMAND_EXIT 0

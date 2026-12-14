@@ -1,0 +1,193 @@
++ initdb --version
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_ctl --version
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ postgres --version
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_isready --version
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ psql --version
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_dump --version
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb -D /tmp/tr01-6dku77q7/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-6dku77q7/data -l /tmp/tr01-6dku77q7/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-6dku77q7/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-6dku77q7/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-6dku77q7/socket -U postgres -d postgres stdin sha256=635a1f935e8bbad87ac280cec77cdc6f1c2a18230ae4f0b9287de79c088c7384
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-6dku77q7/socket -U postgres -d b03_tr002a_history stdin sha256=f9e5511eec4d2697bd157577cecde24525ca647f22e68ebc752a449c175007cb
+exit 0
++ node tests/b03-tr002a-postgres.mjs local /tmp/tr01-6dku77q7/socket b03_tr002a_history --prepare-history
+{
+ "tr002a_history_setup": "pass",
+ "failed": [],
+ "tests": {
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "83ce83a9-4382-4d4b-b135-4974e584a570",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "setup_route": {
+   "status": "PASS",
+   "observed": {
+    "policyVersionId": "cbf711c6-68e8-4e7d-842e-bc27ce2b1b39",
+    "quorum": 2
+   }
+  },
+  "setup_sources": {
+   "status": "PASS",
+   "observed": {
+    "V1": "d20d6722-8d74-4032-891a-2ede654870f1",
+    "V2": "a29682e3-e781-44ff-a353-b69d15f38eef",
+    "biz": "98bdf26d-c526-4097-ba2d-e5da9c9cee04"
+   }
+  },
+  "MC04-TR002A-01-empty": {
+   "status": "PASS",
+   "observed": {
+    "NO_METRIC_DEFINITION": {
+     "rows": [],
+     "scope_id": "98bdf26d-c526-4097-ba2d-e5da9c9cee04",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "no-definition"
+    },
+    "NO_SNAPSHOT": {
+     "rows": [],
+     "scope_id": "98bdf26d-c526-4097-ba2d-e5da9c9cee04",
+     "reason_key": "NO_SNAPSHOT",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "coverage-LOT"
+    },
+    "refresh": {
+     "snapshot_id": null,
+     "coverage_state": "UNKNOWN",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "output": null,
+     "command_receipt_id": null,
+     "replayed": false
+    }
+   }
+  },
+  "MC04-TR002A-01": {
+   "status": "PASS",
+   "observed": {
+    "LOT": {
+     "id": "3a33d079-8d89-4f9a-a325-40fb2bc9bd3e",
+     "receipt": "dcda1a82-7e08-4c68-8638-3527a9252cb3",
+     "output": {
+      "covered_count": 1,
+      "unknown_count": 0,
+      "coverage_ratio": {
+       "numerator": 1,
+       "denominator": 1
+      },
+      "coverage_state": "COMPLETE",
+      "eligible_count": 1,
+      "manifest_digest": "4fe78dcbc01b98ce5215b67d42f59642b9b9bbc9f5d32e9a076b12d70f82c427",
+      "source_watermark": "1797114669336191#0"
+     },
+     "reason": null,
+     "filter": "576bf99833f3cbfcebcc56b769dcd0c8469f0495d419737dd58a87e029e2d971",
+     "snapshot": "4350022ffe7fc6b6c1283761ff0de8aad61f123fe71d6670bfa30bb7bb997aec"
+    },
+    "EXPIRY": {
+     "id": "e3f1ff4d-6763-48c1-a174-e88733854922",
+     "receipt": "f8dd7b22-3a49-4b4b-8934-43e1586f2e6e",
+     "output": {
+      "covered_count": 1,
+      "unknown_count": 1,
+      "coverage_ratio": {
+       "numerator": 1,
+       "denominator": 2
+      },
+      "coverage_state": "PARTIAL",
+      "eligible_count": 2,
+      "manifest_digest": "def068b0b6b554b2274071c0029112b5835834947a81746443aeb03af883de60",
+      "source_watermark": "1797114669415074#0"
+     },
+     "reason": "REQUIRED_SOURCE_NOT_COVERED",
+     "filter": "b9d7652d715adc917b0f398f49d997e1d5de8893306a94624b20ead81a8f4b69",
+     "snapshot": "6f617fb3d1a79186e32f93775abbb3e7319eefa8d148f7028c0ce00351b37127"
+    },
+    "SYNTH_DIM": {
+     "id": "98bac1f9-4227-4931-8492-f09f78faf3f3",
+     "receipt": "ea8b9d63-1fe1-4bc6-b088-f223d821a36e",
+     "output": {
+      "covered_count": null,
+      "unknown_count": null,
+      "coverage_ratio": null,
+      "coverage_state": "UNKNOWN",
+      "eligible_count": null,
+      "manifest_digest": "aa1fd912b48f0d0fa97f58672699f89cf7663e036d9584fc7aba611e8816138a",
+      "source_watermark": "1797114669484445#0"
+     },
+     "reason": "TRACKING_MANDATORY_SOURCE_ABSENT",
+     "filter": "96138668c730dff5f8b350487e2b17b699cf1d6c00437bbd24269c310bea940a",
+     "snapshot": "d9891597c1303d5c46120a56ca9eb1af62f52a1335e3a640c81b44b4b6effe89"
+    }
+   }
+  },
+  "MC04-TR002A-01-history": {
+   "status": "PASS",
+   "observed": {
+    "changed": {
+     "iam.scope_decision": 1
+    },
+    "other_report": {
+     "out": "23505:idempotency_key_reused_with_different_payload",
+     "changed": {}
+    },
+    "previous": "3a33d079-8d89-4f9a-a325-40fb2bc9bd3e",
+    "current": "396fb613-0cd1-4b34-9814-b36d8ca993f9",
+    "replayed": true,
+    "watermarks": [
+     "1797114669336191#0",
+     "1797114669596612#0"
+    ]
+   }
+  }
+ }
+}
+exit 0
+071 history sha256 a889a331c5893d4cdae3112600fc24001fbaa146d1fcd77814be8a737f2f0c09
+072 migration sha256 5587817f3a7aef4b1eef523b9690ab031613b939846f5ac8203827292d11e888
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-6dku77q7/socket -U postgres -d b03_tr002a_history stdin sha256=87a6bb1fa78f95d8b83c7c4fe98611477cf7cd5cf8e4ec864b8df91e9dc7e43f
+exit 0
+upgrade history sha256 a889a331c5893d4cdae3112600fc24001fbaa146d1fcd77814be8a737f2f0c09
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-6dku77q7/socket -U postgres -d b03_tr002a_history stdin sha256=87a6bb1fa78f95d8b83c7c4fe98611477cf7cd5cf8e4ec864b8df91e9dc7e43f
+exit 0
+reapplication history sha256 a889a331c5893d4cdae3112600fc24001fbaa146d1fcd77814be8a737f2f0c09
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-6dku77q7/socket -U postgres -d b03_tr002a_history stdin sha256=311f34128eaab9d02ce63b093bb08217f5a39f12bf5e9f0c8124ce62f0197483
+exit 0
+coverage | 071 rows | exact match after 072
+COMPLETE|1|t
+PARTIAL|2|t
+UNKNOWN|1|t
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-6dku77q7/socket -U postgres -d b03_tr002a_history stdin sha256=f21be332bfa56b5b5b378da713534c6de0d478a98619d5db051708b700830d61
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-6dku77q7/socket -U postgres -d b03_tr002a_history stdin sha256=ae60b662834ce4a1e85b1534444ce90da2c1491b63e30fcabcafcb092d9e9990
+exit 0
+unvalidated | total FKs 0|686
++ pg_ctl -D /tmp/tr01-6dku77q7/data -w -m fast stop
+waiting for server to shut down.... done
+server stopped
+exit 0
+CODEX_LOCAL history consistency PASS, cluster removed

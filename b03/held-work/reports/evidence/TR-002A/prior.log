@@ -1,0 +1,123 @@
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW3/governance-k3.patch
+patching file governance/B02.json
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW3/tests-postgres.patch
+patching file tests/postgres.py
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW3/b02-gates.patch
+patching file tools/b02_gates.py
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW3/b02-configuration-engine.patch
+patching file tests/b02-configuration-engine-postgres.mjs
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW3/ci-allowlist.patch
+patching file .github/workflows/b01.yml
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW3/b02-fixture.patch
+patching file tests/fixtures/b02_receipt_valid.json
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW4/governance-k3.patch
+patching file governance/B02.json
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW4/tests-postgres.patch
+patching file tests/postgres.py
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW4/b02-gates.patch
+patching file tools/b02_gates.py
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW4/ci-allowlist.patch
+patching file .github/workflows/b01.yml
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW4/b02-fixture.patch
+patching file tests/fixtures/b02_receipt_valid.json
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW4/b03-s1.patch
+patching file tests/b03-s1-postgres.mjs
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW4/b03-hw1.patch
+patching file tests/b03-hw1-postgres.mjs
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW4/b03-hw2.patch
+patching file tests/b03-hw2-postgres.mjs
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW5/governance-k3.patch
+patching file governance/B02.json
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW5/tests-postgres.patch
+patching file tests/postgres.py
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW5/b02-gates.patch
+patching file tools/b02_gates.py
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW5/ci-allowlist.patch
+patching file .github/workflows/b01.yml
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW5/b02-fixture.patch
+patching file tests/fixtures/b02_receipt_valid.json
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW5/b03-s1.patch
+patching file tests/b03-s1-postgres.mjs
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW5/b03-s1r.patch
+patching file tests/b03-s1r-postgres.mjs
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW5/b03-hw1.patch
+patching file tests/b03-hw1-postgres.mjs
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW5/b03-hw2.patch
+patching file tests/b03-hw2-postgres.mjs
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW6/governance-k3.patch
+patching file governance/B02.json
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW6/tests-postgres.patch
+patching file tests/postgres.py
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW6/b02-gates.patch
+patching file tools/b02_gates.py
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW6/ci-allowlist.patch
+patching file .github/workflows/b01.yml
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW6/b02-fixture.patch
+patching file tests/fixtures/b02_receipt_valid.json
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW6/b02-configuration-engine.patch
+patching file tests/b02-configuration-engine-postgres.mjs
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/HW6/b03-hw2.patch
+patching file tests/b03-hw2-postgres.mjs
+exit 0
+migrations/070_b03_hw6_tr_c_preview_commit.sql 4f13bf7653c809d33025e84b1765f9b32bb8b91e36f54a8d981dc39f865e2738 True
+tests/b03-hw6-postgres.mjs cd33b2edaad093e7b34188266394ac6148f6db3dda5be94e4b9a8e0cf3ccc5f5 True
+tests/b03-hw3-postgres.mjs 6749e33da5a3a34e63089c0250558e43ddbae30d1fcc390361f1c89d2fc4de0a True
+migrations/069_b03_hw5_tr_b_rpt.sql 428c24db1f72e16e653f8ec6d268059640239b5cdd35001ce02e45233e077a41 True
+governance/B02.json ff8bd23ef35e4384fd88ef7a1b7271527a571172ce93c90ea07889b82e9b1816 True
+tests/postgres.py 9f7852ebc93c115b1c0f4fa1de33af2d1f4358550063dd5d180e690790145eb5 True
+.github/workflows/b01.yml 351a55b869a294807577d0b495109236301416cfb2170ea5ec51e883298d5dcc True
+tests/b02-configuration-engine-postgres.mjs 060cf9eee08cc588afb0342221d5bc5ad6a357e275c3f7f5ab7ff30c64c5dd81 True
+tests/b03-hw2-postgres.mjs 63f00491391f4a433b82c0d7dcb487160323b7c088b68c33849604b360b8c16a True
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/TR-001/governance-k3.patch
+patching file governance/B02.json
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/TR-001/tests-postgres.patch
+patching file tests/postgres.py
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/TR-001/b02-gates.patch
+patching file tools/b02_gates.py
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/TR-001/ci-allowlist.patch
+patching file .github/workflows/b01.yml
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/TR-001/b02-fixture.patch
+patching file tests/fixtures/b02_receipt_valid.json
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/TR-001/b02-configuration-engine.patch
+patching file tests/b02-configuration-engine-postgres.mjs
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/TR-001/b03-hw3.patch
+patching file tests/b03-hw3-postgres.mjs
+exit 0
++ patch --batch --fuzz=0 -p1 < b03/held-work/handoff/TR-001/b03-hw6.patch
+patching file tests/b03-hw6-postgres.mjs
+exit 0
