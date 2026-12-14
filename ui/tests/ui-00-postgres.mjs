@@ -51,11 +51,14 @@ try{
     ok(c.status===200&&c.body.visibility==='RELEASED_ONLY','released catalog');
     const ops=Object.entries(c.body.ops??{});o.ops=ops.length;o.commands=ops.filter(([,x])=>x.kind==='command').map(([k])=>k);
     ok(ops.length>0&&o.commands.length===0,'no marker: no command is listed');
-    ok(!c.body.ops.resolve_effective_configuration&&c.body.screens?.configuration?.lookup===false,'no marker: the gated configuration lookup is not listed');
+    ok(!c.body.ops.resolve_effective_configuration&&(c.body.screens?.configuration?.lookup??false)===false,'no marker: the gated configuration lookup is not listed');
     ok(ops.every(([,x])=>x.outcome==='SUPPORTED'),'no HELD step is listed');
     o.b04=B04.filter(id=>c.body.screens?.[id]);ok(o.b04.length===0,'the 12 PROVISIONAL B04 screens are absent');
     ok(!c.body.ops.treasury&&!c.body.ops.b04_books,'B04 reads are not deployed here');
-    o.screens=Object.keys(c.body.screens??{}).sort();ok(['overview','staff','parties','items','reviews'].every(id=>o.screens.includes(id)),'released B02/B03 screens are listed');
+    // M1b P1 rework: a screen is listed when its read answers for this owner here. Before U0-02/06 the owner holds no RegisterParty, RegisterItem
+    // or ReviewAction grant, so the database refuses those reads (42501) and their screens are not listed; staff answers, so it is.
+    o.screens=Object.keys(c.body.screens??{}).sort();ok(['overview','approval','staff'].every(id=>o.screens.includes(id)),'the overview, approval settings and the answering staff screen are listed');
+    ok(!o.screens.includes('parties')&&!c.body.ops.parties,'a read the owner cannot use yet (parties: no RegisterParty) is not listed');
     ok(Object.values(c.body.screens).every(x=>x.ops.length===0&&x.authority.length===0),'no button and no fact for a step that is not shown');
     const c0=await census();
     const g=await showCall('owner','grant_authority',{tenant_id:A.T,scope_id:A.R,idempotency_key:'u0-shown',input:{subject_id:P.staff,action_key:'ReviewAction',

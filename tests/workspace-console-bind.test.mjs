@@ -175,7 +175,7 @@ test('UI-B07 released(): only ops whose every function is deployed; commands and
 });
 // M1b P1 rework (Owner, 2026-12-14 02:00 Asia/Dhaka): "Show a read if it actually answers for the signed-in user on this deployment." For the
 // catalog (a place is given) every released read is run once for this caller at that place, inside a savepoint that is always rolled back;
-// a read the database refuses (any SQLSTATE: not authorized, HELD, ...) is not listed. A fault with no SQLSTATE is an outage: the probe fails.
+// a read the database refuses with 42501 (not authorized) or 55000 (HELD) is not listed; any other error is a fault: the probe fails.
 test('UI-B09 released() for the catalog: a read is listed only when it answers for this caller at this place; a refusal hides it; a fault fails', async () => {
   const functions = ['ui_workspace_status', 'ui_my_authority', 'ui_staff_authority', 'support_grants', 'ui_parties', 'grant_authority', 'ui_require_demo_environment'];
   const answers = {support_grants: pgError('42501', 'not authorized'), ui_parties: pgError('55000', 'HELD: SOMETHING_HELD: not here')};
