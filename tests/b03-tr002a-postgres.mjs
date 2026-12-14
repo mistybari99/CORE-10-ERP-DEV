@@ -105,8 +105,8 @@ await A.grant('req','RegisterRuleDefinitionEvidence');
 
 // ---------------------------------------------------------------- the synthetic isolation context, review route, pack binding, a BUSINESS scope
 const mode=await H.normalMode();H.OUT.setup_mode={status:mode.optional==='ADMIT'?'PASS':'FAIL',observed:mode};
-const grantAt=async(k,action,scope)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
-  parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect) VALUES (${uuid()},${A.T},1,${A.vf},${A.vf},${A.m[k]},${action},${scope},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;
+const grantAt=async(k,action,scope,until=null)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
+  parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect) VALUES (${uuid()},${A.T},1,${A.vf},${A.vf},${A.m[k]},${action},${scope},NULL,NULL,${A.vf},${until},NULL,'ALLOW')`;
 {const rt={store:createRestrictedSettingsStore(w,verify,{bindSubject:true}),authority:createRestrictedSettingsAuthority(w,verify,{bindSubject:true}),
     life:createRestrictedLifecycle(w,verify,undefined,{bindSubject:true})};
   const fx=makeFixtures(admin,P.maker);
@@ -445,6 +445,20 @@ async function waitForExpiry(tx,until,count,o,ok){
   await tx`SELECT pg_sleep_until(${until}::timestamptz + interval '10 milliseconds')`;
 }
 
+async function checkWaitingRead(fetch,until,o,ok){
+  const before=await H.census();
+  let pending;
+  try{
+    await admin.begin(async tx=>{
+      await tx`SELECT pol.take_authority_barrier(${A.T})`;
+      pending=refusal(fetch);
+      await waitForExpiry(tx,until,1,o,ok);
+    });
+  }finally{ o.read=await pending; }
+  o.changed=H.delta(before,await H.census());
+  ok(o.read==='42501:authority held'&&same(o.changed,{}),'no data outside the current membership and scope intervals');
+}
+
 // The 051 proof can also wait for a tenant transaction before a C/190 read.
 await test('M009-read-wait',async(o,ok)=>{
   await grantAt('adopter','ReadScopedProjection',BIZ);
@@ -452,17 +466,7 @@ await test('M009-read-wait',async(o,ok)=>{
   ok(same(await fetch(),await latest(expiry.request)),'active reader sees the same snapshot');
   const [member]=await admin`UPDATE iam.membership SET valid_to=clock_timestamp()+interval '3 seconds'
     WHERE id=${A.m.adopter} RETURNING valid_to`;
-  const before=await H.census();
-  let pending;
-  try{
-    await admin.begin(async tx=>{
-      await tx`SELECT pol.take_authority_barrier(${A.T})`;
-      pending=refusal(fetch);
-      await waitForExpiry(tx,member.valid_to,1,o,ok);
-    });
-  }finally{ o.read=await pending; }
-  o.changed=H.delta(before,await H.census());
-  ok(o.read==='42501:authority held'&&same(o.changed,{}),'reader expired during the wait');
+  await checkWaitingRead(fetch,member.valid_to,o,ok);
 });
 
 // Two distinct B01 fixture events now name the same nonzero watermark.
@@ -498,13 +502,15 @@ await test('M009-ambiguous',async(o,ok)=>{
 });
 
 // Hold real projection locks until the caller's scheduled membership end.
-// Both calls must have reached the wait while still current. No historical
+// All three calls must have reached the wait while still current. No historical
 // evidence is changed.
+const latestBeforeExpiry=await latest(lot.request);
 await test('M009-wait',async(o,ok)=>{
   const q=expiry.request;
-  const before=await H.census();
   const [member]=await admin`UPDATE iam.membership SET valid_to=clock_timestamp()+interval '3 seconds'
     WHERE id=${A.m.op} RETURNING valid_to`;
+  await grantAt('adm','RefreshProjection',BIZ,member.valid_to);
+  const before=await H.census();
   let pending;
   try{
     await admin.begin(async tx=>{
@@ -512,18 +518,30 @@ await test('M009-wait',async(o,ok)=>{
                          'rpt.projection.cursor:'+A.T+':'+BIZ+':'+q.projection_key]){
         await tx`SELECT pg_advisory_xact_lock(hashtextextended(${name},0))`;
       }
-      pending=Promise.all([refusal(()=>refreshCase(lot)),refusal(()=>refresh('op',A,q,key('wait')))]);
-      await waitForExpiry(tx,member.valid_to,2,o,ok);
+      pending=Promise.all([refusal(()=>refreshCase(lot)),refusal(()=>refresh('op',A,q,key('wait'))),
+        refusal(()=>refresh('adm',A,q,key('grant-end')))]);
+      await waitForExpiry(tx,member.valid_to,3,o,ok);
     });
   }finally{
-    if(pending)[o.replay,o.refresh]=await pending;
+    if(pending)[o.replay,o.refresh,o.grant]=await pending;
   }
   o.expiredRead=await refusal(()=>latest(q));
   o.changed=H.delta(before,await H.census());
+  ok(o.grant==='42501:authority held','no fresh result after grant end');
   ok(o.replay==='42501:authority held','no historical result after membership end');
   ok(o.refresh==='42501:authority held','no fresh result after membership end');
   ok(o.expiredRead==='42501:authority held'&&same(o.changed,{}),'expired calls left no durable rows');
   ok(same(await summary(lot.saved.snapshot_id),lot.facts),'original receipt and bytes retained');
+});
+
+// The business grant and membership stay current as the tenant ancestor ends.
+await test('M009-chain',async(o,ok)=>{
+  await grantAt('publisher','ReadScopedProjection',BIZ);
+  const fetch=()=>read('publisher',A,{...lot.request,page_size:10});
+  ok(same(await fetch(),latestBeforeExpiry),'business snapshot visible to the current publisher');
+  const [{valid_to}]=await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp()+interval '3 seconds'
+    WHERE tenant_id=${A.T} AND id=${A.R} RETURNING valid_to`;
+  await checkWaitingRead(fetch,valid_to,o,ok);
 });
 
 const [counts]=await admin`SELECT
@@ -534,7 +552,7 @@ await test('MC04-TR002A-04-effects',async(o,ok)=>{
   o.counts=counts;
   ok(Object.values(counts).every(n=>Number(n)===0),'zero committed effects');
 });
-// These full-goal requirements have no result in this scoped maintenance run.
+// Keep the original group-level review holds separate from the measured cases.
 for(const [suffix,reason] of [
   ['02-history','Authorized integrity review of inconsistent stored history, including latest-row refusal.'],
   ['03','Authorized review of current authorization, wait boundaries and copied marker handling.'],

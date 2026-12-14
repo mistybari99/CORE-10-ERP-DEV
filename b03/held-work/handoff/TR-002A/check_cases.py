@@ -14,6 +14,11 @@ def check(path):
     runtime = json.JSONDecoder().raw_decode(raw[raw.index('\n{\n') + 1:])[0]
     assert runtime['b03_tr002a_postgres'] == 'pass' and runtime['failed'] == []
     cases = {k: v['status'] for k, v in runtime['tests'].items()}
+    restore = json.JSONDecoder().raw_decode(raw[raw.index('\n{\n "tr002a_restore"') + 1:])[0]
+    assert restore['tr002a_restore'] == 'pass' and restore['failed'] == []
+    assert 'M009-restored' not in cases
+    cases['M009-restored'] = restore['tests']['M009-restored']['status']
+    assert cases['M009-restored'] == 'PASS'
     pending = {k: v['observed']['not_run_reentry'] for k, v in runtime['tests'].items()
                if v['status'] == 'NOT_RUN'}
     fixture = json.loads(Path('tests/fixtures/b02_receipt_valid.json').read_text())['b03_slices_postgres']
@@ -27,6 +32,16 @@ def check(path):
     assert suites[0][-1] == ('tr002a', 'tests/b03-tr002a-postgres.mjs')
     b02_gates._b03_slices(fixture, 'M009')
     print('PASS runner order, native statuses, fixture and four exact re-entry lists')
+    for case in (k for k in cases if k.startswith('M009-')):
+        probe = copy.deepcopy(fixture)
+        del probe['b03_tr002a_cases'][case]
+        try:
+            b02_gates._b03_slices(probe, 'M009')
+        except ValueError as error:
+            assert 'b03_tr002a_' in str(error), error
+            print('PASS rejected omission', case)
+        else:
+            raise AssertionError(case)
     for case in pending:
         for mutation in ('promote', 'drop', 'empty'):
             probe = copy.deepcopy(fixture)

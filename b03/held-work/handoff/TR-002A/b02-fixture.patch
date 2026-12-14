@@ -17,7 +17,7 @@
 +    "api.refresh_scoped_projection(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
     ]
    }
-@@ -9758,4 +9763,34 @@
+@@ -9758,4 +9763,44 @@
     "setup_route": "PASS"
    },
 +  "b03_tr002a_postgres": "pass",
@@ -36,7 +36,17 @@
 +   ]
 +  },
 +  "b03_tr002a_cases": {
++   "M009-ambiguous": "PASS",
++   "M009-authority": "PASS",
++   "M009-chain": "PASS",
++   "M009-cursor": "PASS",
++   "M009-event": "PASS",
++   "M009-history": "PASS",
++   "M009-read-wait": "PASS",
++   "M009-restored": "PASS",
++   "M009-rollback": "PASS",
 +   "M009-visibility": "PASS",
++   "M009-wait": "PASS",
 +   "MC04-TR002A-01": "PASS",
 +   "MC04-TR002A-01-empty": "PASS",
 +   "MC04-TR002A-01-history": "PASS",
