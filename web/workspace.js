@@ -44,7 +44,7 @@ const grantable = { read: 'staff', rows: r => r.kind === 'ACTION', value: r => r
 // Screen registry. read: the screen's list read; authority: action keys whose OWN facts are shown; actions: command ops (from CONSOLE_OPS);
 // list.rowActions: commands started from one row (the row fills the id field).
 export const SCREENS = Object.freeze([
-  { id: 'overview', group: 'B02', read: 'status', authority: ['GrantAuthority', 'RevokeAuthority', 'AddMember', 'GrantSupport', 'RevokeSupport', 'SuspendTenant', 'ResumeTenant',
+  { id: 'overview', group: 'B02', read: 'status', always: true, authority: ['GrantAuthority', 'RevokeAuthority', 'AddMember', 'GrantSupport', 'RevokeSupport', 'SuspendTenant', 'ResumeTenant',
       'ComposeProfile', 'PreviewActivation', 'ActivateProfile', 'RegisterParty', 'RegisterItem', 'PublishConversion', 'RegisterBarcode', 'CaptureOccurrence', 'ResolveDuplicate',
       'StageOpening', 'ApproveOpening', 'ReviewAction'],
     list: { fields: ['tenant_name', 'tenant_state', 'scope_kind', 'tenant_version'] }, actions: [] },
@@ -311,6 +311,36 @@ export const FIELD_TYPES = Object.freeze(['text', 'select', 'choice', 'instant',
 export function isDemoEnvironment(row) {
   return !!row && row.environment_kind === 'DEMO' && row.synthetic_scope === true && row.production_allowed === false && row.outbound_allowed === false && row.operational_activation === false;
 }
+// M1b Owner preview rule (2026-12-14): the browser shows exactly the screens, commands, configuration lookup and authority facts the SERVER's
+// catalog lists, and nothing before that catalog arrives; it never decides what is shown. On the preview the server lists only what is
+// deployed; locally it lists everything (held steps shown disabled with their reason, as before). An op the catalog lists that is not one of
+// the screen's own commands is ignored. Returns the shown screens in registry order, each with a view that keeps only the listed parts.
+export function shownScreens(catalog) {
+  const listed = catalog && typeof catalog.screens === 'object' && catalog.screens !== null && !Array.isArray(catalog.screens) ? catalog.screens : null;
+  if (!listed) return [];
+  return SCREENS.filter(s => Object.hasOwn(listed, s.id) && listed[s.id] && typeof listed[s.id] === 'object').map(s => {
+    const c = listed[s.id], ops = new Set(Array.isArray(c.ops) ? c.ops : []), facts = Array.isArray(c.authority) ? c.authority : [];
+    const keep = a => ops.has(a.op);
+    const lookup = !!s.lookup && c.lookup === true, authority = (s.authority ?? []).filter(k => facts.includes(k));
+    const view = { ...s, read: s.read && readListed(catalog, s.read) ? s.read : undefined, actions: (s.actions ?? []).filter(keep), lookup: lookup ? s.lookup : undefined, authority,
+      list: s.list ? { ...s.list, rowActions: (s.list.rowActions ?? []).filter(keep) } : s.list,
+      extraLists: s.extraLists?.map(x => ({ ...x, rowActions: (x.rowActions ?? []).filter(keep) })) };
+    return { screen: s, view, actions: view.actions, rowActions: view.list?.rowActions ?? [], lookup, authority };
+  });
+}
+// M1b P1 rework (Owner, 2026-12-14 02:00): on the preview a read is listed only when it answers for this person here. A read the catalog does
+// not list is neither requested nor drawn (the overview stays, without its status card); locally (ALL) every read is listed, as before.
+function readListed(catalog, op) {
+  if (catalog?.visibility === 'ALL') return true;
+  const ops = catalog && typeof catalog.ops === 'object' && catalog.ops !== null ? catalog.ops : {};
+  return Object.hasOwn(ops, op) && ops[op]?.kind === 'read';
+}
+// The reads one screen loads (its list, status, the reads feeding its commands) and whether its authority facts are asked, from the catalog.
+export function readsToLoad(view, catalog) {
+  const every = [...(view.actions ?? []), ...(view.list?.rowActions ?? []), ...(view.extraLists ?? []).flatMap(x => x.rowActions ?? [])];
+  const reads = [...new Set([view.read, 'status', ...every.flatMap(a => (a.fields ?? []).map(f => f.source?.read)).filter(Boolean)])].filter(op => op && readListed(catalog, op));
+  return { reads, authority: !!view.authority?.length && readListed(catalog, 'my_authority') };
+}
 export const NOW = '@now'; // 'start now': resolved once per attempt from the SERVER clock (see submit)
 
 // Refusal body -> message key (plain words), plus the writer's hold key when the server gave one.
@@ -418,7 +448,8 @@ export function mountWorkspace(section, deps = {}) {
     if (validateBundle(b, { structuralOnly: true }).length) throw new Error('locale_unavailable');
     return (bundle = b);
   }
-  const screen = () => SCREENS.find(s => s.id === screenId) ?? SCREENS[0];
+  // The screen shown: the chosen one if the server's catalog lists it, else the first one it lists; none before the catalog arrives.
+  const current = () => { const shown = shownScreens(catalog); return shown.find(x => x.screen.id === screenId) ?? shown[0] ?? null; };
   const post = async (op, extra) => {
     const r = await conn.post(op, { tenant_id: ws.tenant_id, scope_id: ws.scope_id, ...extra });
     const at = r?.date ? Date.parse(r.date) : NaN;
@@ -520,24 +551,30 @@ export function mountWorkspace(section, deps = {}) {
   }
   async function load() {
     if (!conn || !ws) return;
-    const v = ++loadVersion, s = screen();
+    const v = ++loadVersion;
     lookup = null;
-    if (s.link) { render(); return; }
     data.set('loading', true); render();
     try {
-      const every = [...(s.actions ?? []), ...(s.list?.rowActions ?? []), ...(s.extraLists ?? []).flatMap(x => x.rowActions ?? [])];
-      const reads = [...new Set([s.read, 'status', ...every.flatMap(a => (a.fields ?? []).map(f => f.source?.read)).filter(Boolean)])].filter(Boolean);
-      const [cat, ...rs] = await Promise.all([catalog ? Promise.resolve({ status: 200, body: catalog }) : post('catalog', {}), ...reads.map(op => post(op, {})),
-        s.authority?.length ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
+      // The server's catalog first: it says which screens and steps exist here (M1b preview rule); nothing is read for a screen it does not list.
+      if (!catalog) {
+        const cat = await post('catalog', {});
+        if (v !== loadVersion) return;
+        if (cat.status === 200) catalog = cat.body; else data.set('catalog', cat);
+      }
+      const cur = current();
+      if (!cur || cur.screen.link) { data.set('loading', false); render(); return; }
+      const s = cur.view;
+      const { reads, authority: facts } = readsToLoad(s, catalog);
+      const rs = await Promise.all([...reads.map(op => post(op, {})),
+        facts ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
       if (v !== loadVersion) return;
-      if (cat.status === 200) catalog = cat.body;
       reads.forEach((op, i) => data.set(op, rs[i]));
       const mine = rs[reads.length];
       authority.clear();
       if (mine?.status === 200) for (const row of mine.body.rows ?? []) authority.set(row.action_key, row);
       if (s.lookup) await loadLookup(v).catch(() => {}); // a lookup failure must not discard the configuration list
       if (v !== loadVersion) return;
-    } catch { if (v !== loadVersion) return; data.set(s.read, { status: 503, body: { code: 'unavailable' } }); }
+    } catch { if (v !== loadVersion) return; const cur = current(); data.set(cur?.view.read ?? 'catalog', { status: 503, body: { code: 'unavailable' } }); }
     data.set('loading', false); render();
   }
   async function submit(op, fill, fields, formKey) {
@@ -735,16 +772,18 @@ export function mountWorkspace(section, deps = {}) {
     host.replaceChildren();
     section.hidden = !conn || !ws;
     if (section.hidden) return;
-    const s = screen(), st = data.get('status'), row = st?.status === 200 ? st.body.rows?.[0] : null;
+    const shown = shownScreens(catalog), cur = current(), st = data.get('status'), row = st?.status === 200 ? st.body.rows?.[0] : null;
     const head = el('div', { className: 'ws-head' }, el('h2', { id: 'ws-title', text: t('ws.title') }));
     if (conn.workspaces.length > 1) {
       const pick = el('select', { id: 'ws-workspace', 'aria-label': t('ws.workspace') }, ...conn.workspaces.map((w, i) => el('option', { value: String(i), text: w.name ?? short(w.tenant_id), selected: w === ws })));
       pick.addEventListener('change', () => { ws = conn.workspaces[Number(pick.value)]; catalog = null; data.clear(); results.clear(); void load(); });
       head.append(el('label', { className: 'ws-field', for: 'ws-workspace' }, el('span', { text: t('ws.workspace') }), pick));
     }
+    // The screen list is the server's (shownScreens): a screen it does not list is not offered at all.
+    const s = cur?.view;
     const nav = el('select', { id: 'ws-screen', 'aria-label': t('ws.screen') }, ...['B02', 'B03', 'B04'].map(g => {
-      const items = SCREENS.filter(x => x.group === g);
-      return items.length ? el('optgroup', { label: t('ws.group.' + g) }, ...items.map(x => el('option', { value: x.id, text: t('ws.screen.' + x.id), selected: x.id === s.id }))) : null;
+      const items = shown.map(x => x.screen).filter(x => x.group === g);
+      return items.length ? el('optgroup', { label: t('ws.group.' + g) }, ...items.map(x => el('option', { value: x.id, text: t('ws.screen.' + x.id), selected: x.id === s?.id }))) : null;
     }).filter(Boolean));
     nav.addEventListener('change', () => { screenId = nav.value; void load(); });
     head.append(el('label', { className: 'ws-field', for: 'ws-screen' }, el('span', { text: t('ws.screen') }), nav));
@@ -753,10 +792,17 @@ export function mountWorkspace(section, deps = {}) {
     if (row) {
       host.append(el('p', { className: 'ws-context' }, el('strong', { text: row.tenant_name }), ' · ', el('span', { text: value('scope_kind', row.scope_kind) }), ' · ',
         el('span', { className: 'ws-chip', text: value('tenant_state', row.tenant_state) })));
-      // The environment banner is always shown and comes only from the server's status row (never from the address, storage or a role).
+      // The environment banner comes only from the server's status row (never from the address, storage or a role); it is shown whenever that
+      // row is (where status does not answer, e.g. no bound subject, there is no row and so no banner, and no command is offered either).
       const demo = isDemoEnvironment(row);
       host.append(el('div', { className: demo ? 'ws-demo' : 'ws-demo ws-unverified', role: 'note', 'data-environment': demo ? 'DEMO' : 'UNVERIFIED' },
         el('strong', { className: 'ws-mark', text: t(demo ? 'ws.demoMark' : 'ws.envUnverified') }), el('p', { text: t(demo ? 'ws.demo' : 'ws.envUnverifiedWhy') })));
+    }
+    if (!s) { // no catalog yet, or it was refused: nothing is offered (the browser never guesses a screen)
+      const c = data.get('catalog');
+      host.append(c ? el('p', { className: 'ws-bad', role: 'alert', text: t(refusalMessage(c.status, c.body).key) })
+        : catalog ? el('p', { className: 'ws-empty', text: t('ws.empty') }) : el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
+      return;
     }
     host.append(el('h3', { text: t('ws.screen.' + s.id) }), el('p', { className: 'ws-intro', text: t('ws.intro.' + s.id) }));
     // PROVISIONAL: built on writers that are not on canonical yet (B04); said on the screen, never hidden.
@@ -773,9 +819,9 @@ export function mountWorkspace(section, deps = {}) {
     }
     // One read feeds the main list and every extra list: a refused read is said once (UI-F16), not once per list.
     if (s.lookup && !data.get('loading')) host.append(lookupView(s.lookup));
-    const resp = data.get(s.read);
-    host.append(listView(s, s.list, resp));
-    if (!resp || resp.status === 200)
+    const resp = s.read ? data.get(s.read) : undefined;
+    if (s.read) host.append(listView(s, s.list, resp));
+    if (s.read && (!resp || resp.status === 200))
       for (const x of s.extraLists ?? []) { host.append(el('h4', { className: 'ws-subhead', text: t(x.heading) })); host.append(listView(s, x, resp)); }
     if (s.actions?.length) { host.append(el('h4', { className: 'ws-subhead', text: t('ws.actions') })); for (const a of s.actions) host.append(actionView(a)); }
   }
@@ -787,6 +833,6 @@ export function mountWorkspace(section, deps = {}) {
       ws = conn ? conn.workspaces[0] : null; catalog = null; data.clear(); results.clear(); forms.clear(); authority.clear();
       if (conn) void load(); else render();
     },
-    render, get screen() { return screenId; }, show(id) { if (SCREENS.some(s => s.id === id)) { screenId = id; void load(); } },
+    render, get screen() { return screenId; }, show(id) { if (shownScreens(catalog).some(x => x.screen.id === id)) { screenId = id; void load(); } },
   };
 }

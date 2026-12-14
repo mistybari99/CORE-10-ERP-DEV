@@ -256,9 +256,82 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   b04_publish_asset_book_version:H('PublishAssetBookVersion','FORWARD_LINK_HELD'),
 });
 
+// Screen index (M1b Owner preview rule, 2026-12-14 00:30 Asia/Dhaka): for every workspace screen, its list read, the configuration lookup it
+// offers, the action keys whose facts it shows, and each command it can start with the reads that feed that command's pick lists. It mirrors
+// web/workspace.js SCREENS exactly (tests/ui-workspace-client.test.mjs PV-C01), so the SERVER can say which screens and buttons to show.
+export interface ScreenSpec{readonly group:'B02'|'B03'|'B04';readonly read?:string;readonly link?:true;readonly always?:true;readonly lookup?:string;
+  readonly authority?:readonly string[];readonly ops:Readonly<Record<string,readonly string[]>>}
+export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
+  overview:{group:'B02',read:'status',always:true,authority:['GrantAuthority','RevokeAuthority','AddMember','GrantSupport','RevokeSupport','SuspendTenant','ResumeTenant','ComposeProfile','PreviewActivation','ActivateProfile','RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','CaptureOccurrence','ResolveDuplicate','StageOpening','ApproveOpening','ReviewAction'],ops:{}},
+  staff:{group:'B02',read:'staff',authority:['GrantAuthority','RevokeAuthority','AddMember'],ops:{grant_authority:['staff'],grant_authority_below_root:[],add_member:[],revoke_authority:[]}},
+  support:{group:'B02',read:'support',authority:['GrantSupport','RevokeSupport'],ops:{grant_support:[],revoke_support:[]}},
+  suspension:{group:'B02',read:'lifecycle',authority:['SuspendTenant','ResumeTenant'],ops:{suspend_tenant:[],resume_tenant:[]}},
+  resource:{group:'B02',read:'resource',ops:{}},
+  configuration:{group:'B02',read:'configuration',lookup:'resolve_effective_configuration',authority:['ResolveEffectiveConfiguration','DefineAttribute','EnableTracking'],ops:{define_attribute:[],define_attribute_reference:[],define_attribute_units:[],enable_tracking:[],publish_configuration_assignment:[],reset_configuration_assignment:[]}},
+  profile:{group:'B02',read:'profile',authority:['ComposeProfile','PreviewActivation','ActivateProfile'],ops:{compose_profile:['profile'],activate_profile:[],preview_activation:[]}},
+  approval:{group:'B02',link:true,ops:{}},
+  reviews:{group:'B02',read:'reviews',authority:['ReviewAction'],ops:{review_approve:[],review_reject:[],review_return:[],review_acknowledge:[]}},
+  requests:{group:'B02',read:'my_requests',authority:['TransitionRequest'],ops:{return_request:[],adopt_request:[],withdraw_request:[],expire_request:[]}},
+  roles:{group:'B02',read:'roles',authority:['RegisterRoleKey','AssignRoleKey'],ops:{register_role_key:[],revoke_role:[],assign_role:['roles']}},
+  devices:{group:'B02',read:'devices',authority:['EnrollDevice','RevokeDevice'],ops:{revoke_device:[],enroll_device:[]}},
+  workplace:{group:'B02',read:'work_context',authority:['SwitchContext'],ops:{switch_context:[],check_scope:['work_context'],delegate_authority:['work_context']}},
+  business:{group:'B02',read:'hierarchy',authority:['ProvisionLegalEntity','ProvisionBusiness','TransitionBusinessLifecycle','CreateSite','ConfigureLocation','PauseSite','ResumeSite','CloseSite'],ops:{provision_legal_entity:['hierarchy'],provision_business:['hierarchy'],configure_location:['hierarchy'],pause_site:['hierarchy'],resume_site:['hierarchy'],close_site:['hierarchy'],create_site:[],transition_business_lifecycle:['hierarchy']}},
+  parties:{group:'B03',read:'parties',authority:['RegisterParty','RegisterPartyContact','PublishMasterAttribute'],ops:{register_party:[],register_party_person:[],register_party_alias:[],register_party_contact:[],publish_master_attribute:[]}},
+  items:{group:'B03',read:'items',authority:['RegisterItem','RetireMasterIdentity'],ops:{register_item:['items'],register_item_variant:[],register_item_alias:[],retire_master_identity:[]}},
+  units:{group:'B03',read:'units',authority:['PublishConversion'],ops:{publish_conversion:['units'],publish_unit:[]}},
+  barcodes:{group:'B03',read:'barcodes',authority:['RegisterBarcode'],ops:{register_barcode:['barcodes'],register_barcode_scheme:[],register_barcode_pack:[],register_barcode_variant:[]}},
+  forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
+  duplicates:{group:'B03',read:'duplicates',authority:['ResolveDuplicate','CaptureOccurrence'],ops:{resolve_duplicate_distinct:[],resolve_duplicate:[]}},
+  openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],approve_opening:[],register_identity_crosswalk:[]}},
+  b04_treasury:{group:'B04',read:'treasury',authority:['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','ReviewAction'],ops:{request_budget_approval:['treasury'],request_reserve_approval:['treasury'],request_credit_approval:['parties'],b04_consume_commitment:[],b04_approve_funding_plan:[],b04_assign_restricted_fund:[],b04_close_restricted_fund:[],b04_register_bank_instrument:[],b04_validate_restricted_spend:[],publish_budget:['treasury'],reserve_headroom:['treasury'],publish_credit_policy:['parties'],release_commitment:[]}},
+  b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
+  b04_close:{group:'B04',authority:['ClosePeriod','ReopenPeriod'],ops:{b04_close_period:[],b04_reopen_period:[]}},
+  b04_open_items:{group:'B04',authority:['RecognizeReceivable','AllocateOpenItem','ReverseTenderAllocation'],ops:{b04_recognize_receivable:[],b04_allocate_open_item:[],b04_reverse_tender_allocation:[]}},
+  b04_stock:{group:'B04',authority:['ReserveStock','ReleaseReservation','ReverseStockMovement','RecordDisposition'],ops:{b04_reserve_stock:[],b04_release_reservation:[],b04_reverse_stock_movement:[],b04_record_disposition:[]}},
+  b04_transfer:{group:'B04',authority:['DispatchStock','ConfirmReceipt','IssueStock','MoveStockWithinSite','RecordCount','ApproveCountAdjustment'],ops:{b04_dispatch_stock:[],b04_confirm_receipt:[],b04_issue_stock:[],b04_move_stock_within_site:[],b04_record_count:[],b04_approve_count_adjustment:[]}},
+  b04_quality:{group:'B04',authority:['PlaceQualityHold','RecordInspection','ReleaseQuality','OpenRecall','PrepareRecallTraceSnapshot','TraceLotGenealogy','PackStock','ApproveFEFOException','ValidateMaterialCompatibility'],ops:{b04_place_quality_hold:[],b04_record_inspection:[],b04_release_quality:[],b04_open_recall:[],b04_prepare_recall_trace_snapshot:[],b04_trace_lot_genealogy:[],b04_pack_stock:[],b04_approve_fefo_exception:[],b04_validate_material_compatibility:[]}},
+  b04_purchase:{group:'B04',authority:['RecordPurchaseRequest','PublishRFQ','RecordSupplierQuote','ApproveSupplierQualification','AuthorizePurchase','RecordReceiptEvidence','MatchSupplierInvoice','ClosePurchaseOrder','ReturnSupplierGoods','RegisterNonInvoiceSupplierCreditBasis','ResolveAdvance','CertifyGrowerDelivery','RecordTradeDocument','RegisterTradeShipment'],ops:{b04_record_purchase_request:[],b04_publish_rfq:[],b04_record_supplier_quote:[],b04_approve_supplier_qualification:[],b04_authorize_purchase:[],b04_record_receipt_evidence:[],b04_match_supplier_invoice:[],b04_close_purchase_order:[],b04_return_supplier_goods:[],b04_register_non_invoice_supplier_credit_basis:[],b04_resolve_advance:[],b04_certify_grower_delivery:[],b04_record_trade_document:[],b04_register_trade_shipment:[]}},
+  b04_tenders:{group:'B04',authority:['RecordCashTender','RecordManualBankTender','RecordVerifiedCapture','ManageCashShift','RecordCashHandover','ResolveDiversion'],ops:{b04_record_cash_tender:[],b04_record_manual_bank_tender:[],b04_record_verified_capture:[],b04_manage_cash_shift:[],b04_record_cash_handover:[],b04_resolve_diversion:[]}},
+  b04_bank:{group:'B04',authority:['ImportBankStatement','MatchBankStatement','MatchSettlement','SplitTender','AuthorizeRefund','RecordVerifiedRefund','RecordPayrollPayment','ReversePayrollPayment'],ops:{b04_import_bank_statement:[],b04_match_bank_statement:[],b04_match_settlement:[],b04_split_tender:[],b04_authorize_refund:[],b04_record_verified_refund:[],b04_record_payroll_payment:[],b04_reverse_payroll_payment:[]}},
+  b04_costing:{group:'B04',authority:['AllocateCost','AllocateLandedCost','PublishPeriodAllocationSchedule','ExecutePeriodAllocationSlot'],ops:{b04_allocate_cost:[],b04_allocate_landed_cost:[],b04_publish_period_allocation_schedule:[],b04_execute_period_allocation_slot:[]}},
+  b04_group:{group:'B04',authority:['DefineConsolidationPerimeter','MatchIntercompany','GenerateConsolidatedClose','PublishAssetBookVersion','PrepareAssetEffectBasis','RecognizeAssetEffect'],ops:{b04_define_consolidation_perimeter:[],b04_match_intercompany:[],b04_generate_consolidated_close:[],b04_publish_asset_book_version:[],b04_prepare_asset_effect_basis:[],b04_recognize_asset_effect:[]}},
+});
+
+// Visibility. ALL (the default: local servers and suites) lists every op, every HELD reason and every screen, as before. RELEASED_ONLY (the
+// composed runtime: the Protected DEV preview) lists only what is deployed in the database the server is connected to: deps.released()
+// answers which ops' api.* functions exist there and, for commands and gated reads, whether that database passes the DEMO gate. HELD ops are
+// never listed there (a step that is still held does not appear), and an op that is not listed is refused before the adapter. Hiding is not
+// deleting: the code, the HELD reasons and the local tests stay.
+export type Visibility='ALL'|'RELEASED_ONLY';
 export interface WorkspaceConsoleDeps{
   read(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>):Promise<unknown>;
   command(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>,idempotencyKey:string):Promise<Record<string,unknown>>;
+  readonly visibility?:Visibility;
+  // place: given for the catalog only; the adapter then also runs each released read for this caller there (M1b P1 rework).
+  released?(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>;
+}
+// The ops shown: in RELEASED_ONLY only SUPPORTED ops the probe names; with no probe, or any other visibility value, nothing (fail closed).
+async function visibleOps(deps:WorkspaceConsoleDeps,authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>{
+  const all=Object.keys(CONSOLE_OPS);
+  if(deps.visibility===undefined||deps.visibility==='ALL')return new Set(all);
+  if(deps.visibility!=='RELEASED_ONLY'||typeof deps.released!=='function')throw new Error('unavailable');
+  const r=await (place===undefined?deps.released(authorization):deps.released(authorization,place));
+  return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&r.has(op)));
+}
+// Screens shown (M1b P1 rework, Owner 2026-12-14 02:00): the Workspace overview and the link screen (approval settings, its own route) are
+// always listed; any other screen with a list needs that read (listed only when it answers here); a screen without a list needs one shown
+// command. A command is listed when it and every read feeding it are. Authority facts are listed only when my_authority answers too.
+function screensOf(ops:ReadonlySet<string>){
+  const actions=new Set([...ops].map(op=>CONSOLE_OPS[op].kind==='command'||CONSOLE_OPS[op].action?CONSOLE_OPS[op].action:undefined).filter((x):x is string=>!!x));
+  const out:Record<string,{group:string;ops:string[];lookup:boolean;authority:string[]}>={};
+  for(const [id,s] of Object.entries(CONSOLE_SCREENS)){
+    const shown=Object.entries(s.ops).filter(([op,sources])=>ops.has(op)&&sources.every(x=>ops.has(x))).map(([op])=>op);
+    if(!s.link&&!s.always&&(s.read?!ops.has(s.read):!shown.length))continue;
+    // B04 (PROVISIONAL) screens stay hidden until one of their writers is released, even when their read is deployed (review round 1 F1).
+    if(s.group==='B04'&&!shown.length)continue;
+    out[id]={group:s.group,ops:shown,lookup:!!s.lookup&&ops.has(s.lookup),authority:ops.has('my_authority')?(s.authority??[]).filter(k=>actions.has(k)):[]};
+  }
+  return out;
 }
 export interface RouteRequest{readonly method:string;readonly path:string;readonly authorization:string|undefined;readonly body:unknown}
 export interface RouteResponse{readonly status:number;readonly body:unknown}
@@ -374,10 +447,17 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     if(typeof req.authorization!=='string'||!req.authorization.length)return refuse(401,'unauthenticated');
     const b=req.body;
     if(!plain(b)||!isUuid(b.tenant_id)||!isUuid(b.scope_id))return invalid;
+    if(op==='catalog'&&Object.keys(b).length!==2)return invalid;
+    let ops:ReadonlySet<string>;
+    // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
+    try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
     if(op==='catalog'){
-      if(Object.keys(b).length!==2)return invalid;
-      return {status:200,body:{configuration_settings:CONFIGURATION_KEYS,ops:Object.fromEntries(Object.entries(CONSOLE_OPS).map(([k,s])=>[k,{kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null}]))}};
+      const all=deps.visibility===undefined||deps.visibility==='ALL';
+      return {status:200,body:{visibility:all?'ALL':'RELEASED_ONLY',configuration_settings:CONFIGURATION_KEYS,
+        ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>ops.has(k)).map(([k,s])=>[k,{kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null}])),
+        screens:screensOf(ops)}};
     }
+    if(!ops.has(op))return refuse(403,'held',{reason:'NOT_RELEASED'});
     const spec=CONSOLE_OPS[op];
     const allowed=spec.kind==='command'?['tenant_id','scope_id','input','idempotency_key']:['tenant_id','scope_id','input'];
     if(!Object.keys(b).every(k=>allowed.includes(k)))return invalid;
