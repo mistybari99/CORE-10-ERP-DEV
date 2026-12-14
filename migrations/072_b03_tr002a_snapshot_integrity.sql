@@ -99,8 +99,10 @@ BEGIN
     event_seq := split_part(watermark,'#',2);
     IF watermark IS DISTINCT FROM api._instant(sn.source_cutoff)||'#'||event_seq
        OR event_seq IS NULL OR event_seq COLLATE "C" !~ '^(0|[1-9][0-9]{0,18})$'
-       OR (event_seq<>'0' AND NOT EXISTS (SELECT FROM int.canonical_event e
-                                         WHERE e.tenant_id=p_tenant AND e.sequence=event_seq::bigint)) THEN
+       -- Zero is the historical empty-stream sentinel. A nonzero pin must
+       -- resolve to one event within this tenant, even after the head advances.
+       OR (event_seq<>'0' AND (SELECT count(*) FROM int.canonical_event e
+                                WHERE e.tenant_id=p_tenant AND e.sequence=event_seq::bigint)<>1) THEN
         RAISE no_data_found;
     END IF;
 
@@ -206,8 +208,17 @@ BEGIN
     END IF;
     -- the pinned watermark: the cutoff instant and the tenant's canonical event high-water mark
     at := clock_timestamp();
-    SELECT e.id, e.sequence INTO ev, seq FROM int.canonical_event e WHERE e.tenant_id=p_tenant ORDER BY e.sequence DESC LIMIT 1;
-    seq := coalesce(seq, 0);
+    -- The cursor records an event ID but the manifest records only its
+    -- sequence. Select and check the maximum in a single statement snapshot.
+    BEGIN
+        SELECT e.id, e.sequence INTO STRICT ev, seq FROM int.canonical_event e
+         WHERE e.tenant_id=p_tenant ORDER BY e.sequence DESC FETCH FIRST 1 ROW WITH TIES;
+    EXCEPTION WHEN no_data_found THEN
+        ev := NULL;
+        seq := 0;
+    WHEN too_many_rows THEN
+        RAISE EXCEPTION 'HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: ambiguous source watermark' USING ERRCODE='55000';
+    END;
     wm := api._instant(at)||'#'||seq::text;
     calc := rpt.metric_coverage_output(p_tenant, sc, rd.metric_version_ref, at);
     core := jsonb_build_object('eligible_count',calc->'eligible_count','covered_count',calc->'covered_count','unknown_count',calc->'unknown_count',
