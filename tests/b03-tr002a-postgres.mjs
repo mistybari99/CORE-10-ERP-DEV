@@ -1,6 +1,6 @@
 // G-TR-02A / TR-002A. Ordinary reporting integrity cases on a fresh, local synthetic DB.
 // Reuse the HW5 positive fixture path, including its native publication and restricted API calls.
-// No mutation of existing evidence or bypass of database guards. Access and fault probes are pending.
+// No mutation of existing evidence or bypass of database guards. Inconsistent stored history remains a separate review item.
 import {isDeepStrictEqual as same} from 'node:util';
 import {createHash,generateKeyPairSync} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -64,14 +64,41 @@ async function register(X,family,dkey,version,schema,doc,from,to){
   return {id:g.definition_id,request:q.request_id,decision:d.decision_id,...ev};
 }
 
-let A,R,PAIR,BIZ,V1,V2;
+let A,B,R,PAIR,BIZ,V1,V2;
 const mdoc=(o={})=>({scope_id:A.R,metric_key:'METRIC_COVERAGE',schema_version:MC_SCHEMA,source_key:'TRACKING_NATIVE_SOURCE',dimension_key:'LOT',scope_kind:'BUSINESS',
   coverage_basis:'EXACT_ELIGIBLE_CASE_SET',unit:'CASE',value_kind:'EXACT_RATIO',missing_policy:'UNKNOWN',required_source_version_ids:[V1.id],
   required_evidence_kinds:['RULE_DEFINITION_DOCUMENT'],window_basis:'PINNED_WATERMARK',allow_partial:false,...o});
 try{
-({A}=await setup({A:['owner','req','sign','publisher','adopter','rev1','rev2','op','adm']}));
 await admin`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y)
   VALUES (${ISS},'authenticated',${KID},'ES256',${Buffer.from(jpub.x,'base64url')},${Buffer.from(jpub.y,'base64url')})`;
+// As in TR-001, use a fresh synthetic test issuer for the restricted login on
+// the copy. Never initialize a new isolation marker or run normalMode there.
+if(process.argv[5]==='--restored'){
+  await test('M009-restored',async(o,ok)=>{
+    const [saved]=await admin`SELECT r.tenant_id,r.scope_id,r.idempotency_key,
+        p.source_payload->>'projection_key' AS projection_key
+      FROM ops.command_receipt r JOIN ops.artifact_provenance p
+        ON (p.tenant_id,p.producer_receipt_id)=(r.tenant_id,r.id)
+      WHERE r.action_key='RefreshProjection' ORDER BY r.created_at DESC,r.id LIMIT 1`;
+    const q={scope_id:saved.scope_id,projection_key:saved.projection_key};
+    o.marker=one(await admin`SELECT count(*)::int n,sas.live_synthetic_marker() live
+      FROM foundation.synthetic_isolation_marker`);
+    ok(o.marker.n===1&&o.marker.live===null,'copied isolation marker stays inactive');
+    const before=await H.census();
+    for(const [name,ik] of [['read',null],['replay',saved.idempotency_key],['refresh',key('copy')]]){
+      o[name]=await refusal(()=>w.begin(async tx=>{
+        await tx`SELECT * FROM api.bind_subject(${await mint('op')})`;
+        if(ik===null)return tx`SELECT api.read_scoped_projection(${S('op')},${saved.tenant_id},${tx.json({...q,page_size:10})})`;
+        return tx`SELECT * FROM api.refresh_scoped_projection(${S('op')},${saved.tenant_id},${tx.json(q)},${ik})`;
+      }));
+      ok(o[name].startsWith('55000:HELD: SYNTHETIC_CONTEXT_REQUIRED:'),name+' refused on copied database');
+    }
+    o.changed=H.delta(before,await H.census());
+    ok(same(o.changed,{}),'no durable reporting changes on copy');
+  });
+  await finish('tr002a_restore');
+}
+({A,B}=await setup({A:['owner','req','sign','publisher','adopter','rev1','rev2','op','adm'],B:['owner']}));
 for(const k of ['owner','req','sign','publisher','adopter','rev1','rev2'])TOK[k]='Bearer '+await mint(k);
 await A.grant('req','OpenEvidenceIntent');
 await A.grant('req','RegisterRuleDefinitionEvidence');
@@ -340,6 +367,64 @@ await test('M009-rollback',async(o,ok)=>{
   ok(aborted.out==='rollback synthetic C74'&&same(aborted.changed,{}),'no partial refresh');
   ok(same(await cursor(),original)&&same(await latest(q),previous),'cursor and latest result unchanged');
   ok(same(await refreshCase(lot),{...lot.saved,replayed:true}),'historical replay unaffected by newer events');
+});
+
+// Exercise the actual append-only guards with no-op updates inside transactions
+// that must roll back. No guard is disabled, even for negative tests.
+await test('M009-history',async(o,ok)=>{
+  const current=await latest(expiry.request);
+  const [facts]=await admin`SELECT s.id,s.source_manifest_ref artifact,p.id provenance,t.id typed,
+      p.producer_receipt_id receipt,t.report_definition_id report,s.metric_version_id metric
+    FROM rpt.source_snapshot s JOIN ops.artifact_provenance p ON (p.tenant_id,p.artifact_id)=(s.tenant_id,s.source_manifest_ref)
+    JOIN ops.artifact_typed_subject t ON (t.tenant_id,t.provenance_id)=(p.tenant_id,p.id)
+    WHERE s.id=${current.snapshot_id}`;
+  ok(current.snapshot_id!==expiry.saved.snapshot_id,'two versions of the same report exist');
+  const prior=await summary(current.snapshot_id);
+  for(const [table,id] of [
+    ['rpt.source_snapshot',facts.id],['rpt.metric_definition',facts.metric],['rpt.report_definition',facts.report],
+    ['ops.evidence_artifact',facts.artifact],['ops.artifact_provenance',facts.provenance],
+    ['ops.artifact_typed_subject',facts.typed],['ops.command_receipt',facts.receipt]
+  ]){
+    o[table]=await refusal(()=>admin.begin(async tx=>{
+      await tx`UPDATE ${tx(table)} SET id=id WHERE tenant_id=${A.T} AND id=${id}`;
+      throw new Error('expected an immutable history guard');
+    }));
+    ok(o[table]==='23514:'+table.split('.')[1]+' identity is immutable',table+' remains immutable');
+  }
+  ok(same(await summary(current.snapshot_id),prior)&&same(await latest(expiry.request),current),
+    'same newest bytes, hashes and receipt after all refusals');
+  ok(same(await refreshCase(expiry),{...expiry.saved,replayed:true}),'old replay remains pinned');
+});
+
+await test('M009-authority',async(o,ok)=>{
+  const q={...lot.request,page_size:10};
+  await grantAt('sign','ReadScopedProjection',BIZ);
+  await grantAt('sign','RefreshProjection',BIZ);
+  await A.grant('owner','RevokeAuthority');
+  ok(same(await read('sign',A,q),await latest(lot.request)),'second authorized reader');
+  const before=await H.census();
+  o.actor=await refusal(()=>refresh('sign',A,lot.request,lot.ik));
+  ok(o.actor==='23505:idempotency_key_reused_by_another_actor','a key belongs to its actor');
+  o.otherTenant=await refusal(()=>read('op',B,q));
+  o.otherReplay=await refusal(()=>refresh('op',B,lot.request,lot.ik));
+  o.scope=await refusal(()=>read('op',A,{...q,scope_id:A.R}));
+  ok([o.otherTenant,o.otherReplay,o.scope].every(x=>x==='42501:authority held'),'exact scope and tenant');
+  ok(same(H.delta(before,await H.census()),{}),'no decision or receipt on refusal');
+  const grants=await admin`SELECT id FROM iam.authority_grant WHERE tenant_id=${A.T}
+    AND membership_id=${A.m.sign} AND scope_id=${BIZ} AND action_key IN ('ReadScopedProjection','RefreshProjection')`;
+  ok(grants.length===2,'both reporting grants present');
+  for(const {id} of grants){
+    const revoked=await as('owner',tx=>tx`SELECT * FROM api.revoke_authority(
+      ${S('owner')},${A.T},${id},'synthetic end of reporting access',${key('revoke')})`.then(one));
+    ok(revoked.state==='COMMITTED'&&revoked.grant_id===id,'native revocation');
+  }
+  const after=await H.census();
+  o.revokedRead=await refusal(()=>read('sign',A,q));
+  o.revokedRefresh=await refusal(()=>refresh('sign',A,lot.request,key('revoked')));
+  ok([o.revokedRead,o.revokedRefresh].every(x=>x==='42501:authority held'),'revoked grants refuse');
+  o.changed=H.delta(after,await H.census());
+  ok(same(o.changed,{}),'no durable changes after revocation');
+  ok(same(await refreshCase(lot),{...lot.saved,replayed:true}),'original actor still has access');
 });
 
 async function waitForExpiry(tx,until,count,o,ok){

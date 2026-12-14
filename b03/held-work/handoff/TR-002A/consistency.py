@@ -40,6 +40,10 @@ def check():
             before, after = [native.psql(query, db, trace=False) for db in (source, target)]
             print(name, before, after)
             assert before and before == after and (expected is None or before == expected), name
+        # The test marker is bound to the original DB. Reuse the standard
+        # restricted login harness and assert the exact refusal on the copy.
+        copy = json.loads(native.run('node', 'tests/b03-tr002a-postgres.mjs', 'local', sock, target, '--restored'))
+        assert copy['tr002a_restore'] == 'pass' and copy['tests']['M009-restored']['status'] == 'PASS'
         original, restored = map(digest_history, (source, target))
         print('11-table history SHA-256', original, restored)
         assert original and original == restored

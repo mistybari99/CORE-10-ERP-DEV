@@ -138,6 +138,7 @@ RETURNS TABLE (snapshot_id uuid, coverage_state text, reason_key text, output js
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_request; ok boolean; sc uuid; pk text; w record; prior ops.command_receipt;
+    who record; checked_at timestamptz;
     rd rpt.report_definition; at timestamptz; seq bigint; ev uuid; wm text; calc jsonb; core jsonb; man jsonb; b bytea; dg text; outp jsonb;
     srcp jsonb; h text; res jsonb; s bigint; cur rpt.projection_cursor; sn rpt.source_snapshot;
     sid uuid := gen_random_uuid(); aid uuid := gen_random_uuid(); prov uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid();
@@ -159,9 +160,32 @@ BEGIN
     PERFORM sas.resource_admission('RefreshProjection');
     PERFORM pg_advisory_xact_lock(hashtextextended('rpt.projection.key:'||p_tenant::text||':'||p_idempotency_key, 0));
     -- Reuse the 051 proof after the idempotency wait, before reading any receipt.
-    PERFORM api._prove_scoped(p_subject,p_tenant,sc,'RefreshProjection');
+    SELECT * INTO who FROM api._prove_scoped(p_subject,p_tenant,sc,'RefreshProjection');
     SELECT * INTO prior FROM ops.command_receipt c WHERE (c.tenant_id,c.action_key,c.idempotency_key)=(p_tenant,'RefreshProjection',p_idempotency_key);
-    IF FOUND THEN
+    IF NOT FOUND THEN
+        -- Only a new refresh waits for the cursor. Check the grant again
+        -- after that second wait, before selecting the report or writing.
+        PERFORM pg_advisory_xact_lock(hashtextextended('rpt.projection.cursor:'||p_tenant::text||':'||sc::text||':'||pk, 0));
+        SELECT * INTO who FROM api._prove_scoped(p_subject,p_tenant,sc,'RefreshProjection');
+    END IF;
+    IF (who.principal_id,who.membership_id) IS DISTINCT FROM (w.actor_id,w.membership_id) THEN
+        RAISE EXCEPTION 'authority held' USING ERRCODE='42501';
+    END IF;
+    -- 008 and 051 resolve root membership and the scope chain at statement
+    -- start. A lock wait can cross an interval boundary without a row change.
+    -- Check the same membership (including ambiguity) and every ancestor at
+    -- one live instant, under the shared barrier already held by _prove_scoped.
+    checked_at := clock_timestamp();
+    IF NOT (SELECT count(*)=1 AND bool_and(m.id=who.membership_id AND m.state='ACTIVE')
+              FROM iam.membership m JOIN iam.scope_registry r ON (r.tenant_id,r.id)=(m.tenant_id,m.scope_id)
+             WHERE (m.tenant_id,m.principal_id,r.scope_kind)=(p_tenant,who.principal_id,'TENANT')
+               AND m.valid_from<=checked_at AND (m.valid_to IS NULL OR checked_at<m.valid_to))
+       OR (SELECT bool_and(r.valid_from<=checked_at AND (r.valid_to IS NULL OR checked_at<r.valid_to))
+             FROM iam.scope_chain(p_tenant,sc) chain
+             JOIN iam.scope_registry r ON (r.tenant_id,r.id)=(p_tenant,chain.scope_id)) IS NOT TRUE THEN
+        RAISE EXCEPTION 'authority held' USING ERRCODE='42501';
+    END IF;
+    IF prior.id IS NOT NULL THEN
         IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
         -- Resolve only the original producer's snapshot. Do not cast unverified result JSON or look up a successor.
         SELECT x.* INTO sn FROM ops.artifact_provenance g
@@ -175,7 +199,6 @@ BEGIN
         RETURN QUERY SELECT sn.id, sn.coverage_state, man->>'reason_key', man->'output', prior.id, true;
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
-    PERFORM pg_advisory_xact_lock(hashtextextended('rpt.projection.cursor:'||p_tenant::text||':'||sc::text||':'||pk, 0));
     SELECT * INTO rd FROM rpt.report_definition r WHERE (r.tenant_id,r.scope_id,r.report_key)=(p_tenant,sc,pk) ORDER BY r.revision DESC LIMIT 1;
     IF NOT FOUND THEN
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
@@ -229,7 +252,7 @@ END $$;
 CREATE OR REPLACE FUNCTION api.read_scoped_projection(p_subject text, p_tenant uuid, p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_request; ok boolean; sc uuid; ps integer; c jsonb; pk text;
-    sn rpt.source_snapshot; qualified jsonb; why text;
+    sn rpt.source_snapshot; qualified jsonb; why text; who record; checked_at timestamptz;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM api._require_bound_subject(p_subject);
@@ -256,7 +279,21 @@ BEGIN
         RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: ReadScopedProjection has no qualified metric definition to read outside a live synthetic isolation context (AP-06 binding trigger: no metric definitions without E-2 or qualified coverage); re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition) and its own non-synthetic admission'
             USING ERRCODE='55000'; END IF;
     -- live authority at the scope (inserts nothing), context, admission
-    PERFORM api._prove_scoped(p_subject, p_tenant, sc, 'ReadScopedProjection');
+    SELECT * INTO who FROM api._prove_scoped(p_subject, p_tenant, sc, 'ReadScopedProjection');
+    -- 008 and 051 resolve root membership and the scope chain at statement
+    -- start. A lock wait can cross an interval boundary without a row change.
+    -- Check the same membership (including ambiguity) and every ancestor at
+    -- one live instant, under the shared barrier already held by _prove_scoped.
+    checked_at := clock_timestamp();
+    IF NOT (SELECT count(*)=1 AND bool_and(m.id=who.membership_id AND m.state='ACTIVE')
+              FROM iam.membership m JOIN iam.scope_registry r ON (r.tenant_id,r.id)=(m.tenant_id,m.scope_id)
+             WHERE (m.tenant_id,m.principal_id,r.scope_kind)=(p_tenant,who.principal_id,'TENANT')
+               AND m.valid_from<=checked_at AND (m.valid_to IS NULL OR checked_at<m.valid_to))
+       OR (SELECT bool_and(r.valid_from<=checked_at AND (r.valid_to IS NULL OR checked_at<r.valid_to))
+             FROM iam.scope_chain(p_tenant,sc) chain
+             JOIN iam.scope_registry r ON (r.tenant_id,r.id)=(p_tenant,chain.scope_id)) IS NOT TRUE THEN
+        RAISE EXCEPTION 'authority held' USING ERRCODE='42501';
+    END IF;
     PERFORM api._aud_context(p_tenant);
     PERFORM sas.resource_admission('ReadScopedProjection');
     IF c IS NOT NULL AND jsonb_typeof(c) <> 'null' AND ((c->>'scope_id')::uuid <> sc OR c->>'projection_key' <> pk) THEN
@@ -276,6 +313,13 @@ BEGIN
                                   'rows','[]'::jsonb,'next_cursor',NULL);
     END IF;
     qualified := rpt.qualified_source_snapshot(p_tenant,sc,pk,sn.id,NULL);
+    -- Bind the optional sequence to this qualified snapshot, never to a
+    -- separately sampled live cursor. Compare canonical digits losslessly.
+    IF c IS NOT NULL AND jsonb_typeof(c)<>'null'
+       AND (c->>'sequence') IS DISTINCT FROM split_part(qualified#>>'{output,source_watermark}', '#', 2) THEN
+        RAISE EXCEPTION 'projection_cursor_sequence_mismatch' USING ERRCODE='23514',
+            HINT='Request a fresh projection without a cursor.';
+    END IF;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN jsonb_build_object('scope_id', sc, 'projection_key', pk, 'coverage_state', sn.coverage_state, 'reason_key', qualified->>'reason_key',
         'snapshot_id', sn.id, 'rows', jsonb_build_array(qualified->'output'), 'next_cursor', NULL);
