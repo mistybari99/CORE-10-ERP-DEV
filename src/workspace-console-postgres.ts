@@ -281,8 +281,8 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   let facts:{at:number;rows:readonly {f:string;bound:boolean}[]}|null=null;
   // M1b P1 rework (Owner, 2026-12-14 02:00 Asia/Dhaka): "Show a read if it actually answers for the signed-in user on this deployment." With a
   // place (the catalog), every released read that is not DEMO-gated is run once for this caller there, inside a savepoint that is always
-  // rolled back (ROLLED_BACK below); a read the database refuses with any SQLSTATE (not authorized, HELD, ...) is not listed. A fault with no
-  // SQLSTATE is an outage: the probe fails and the route answers unavailable. Without a place (every other call) only deployment is checked:
+  // rolled back (ROLLED_BACK below); a read the database refuses with 42501 (not authorized) or 55000 (HELD) is not listed; any other error
+  // fails the probe and the route answers unavailable. Without a place (every other call) only deployment is checked:
   // a listed read then answers for itself.
   const ROLLED_BACK=Symbol('rolled back');
   // The database refused this caller: its authority refusal (42501) or a HELD answer (55000), the only two refusals the UI readers document.
