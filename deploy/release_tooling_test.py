@@ -132,9 +132,9 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
           runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&per_page=100" \\
             --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .event == "workflow_dispatch") | .id] | join(" ")')"
           if test -z "$runs"; then
-            read -r pr prref <<< "$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls?per_page=100" \\
-              --jq 'if length >= 100 then "" else [.[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\\(.number) \\(.head.ref)"] | unique | if length == 1 then .[0] else "" end end')"
-            [[ "$pr" =~ ^[0-9]+$ && -n "$prref" ]] || exit 1
+            read -r pr prref prbase <<< "$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls?per_page=100" \\
+              --jq 'if length >= 100 then "" else [.[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\\(.number) \\(.head.ref) \\(.base.sha)"] | unique | if length == 1 then .[0] else "" end end')"
+            [[ "$pr" =~ ^[0-9]+$ && -n "$prref" && "$prbase" =~ ^[0-9a-f]{40}$ ]] || exit 1
             run="$(PRREF="$prref" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&event=pull_request&per_page=100" \\
               --jq 'if .total_count >= 100 then "" else [.workflow_runs[] | select(.head_sha == env.COMMIT and .event == "pull_request" and .status == "completed" and .conclusion == "success" and .repository.id == 1482333914 and .head_repository.id == 1482333914 and .head_branch == env.PRREF) | .id] | unique | if length == 1 then .[0] else "" end end')"
             [[ "$run" =~ ^[0-9]+$ ]] || exit 1
@@ -143,7 +143,7 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
             [[ "$job" =~ ^[0-9]+$ ]] || exit 1
             base="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \\
               | sed -nE 's/^[0-9TZ:.-]+ Merge commit and parents: [0-9a-f]{40}( [0-9a-f]{40}){1,2}; payload base ([0-9a-f]{40})\\r?$/\\2/p' | sort -u)"
-            [[ "$base" =~ ^[0-9a-f]{40}$ ]] || exit 1
+            [[ "$base" =~ ^[0-9a-f]{40}$ && "$base" == "$prbase" ]] || exit 1
             read -r status ahead behind files <<< "$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '"\\(.status) \\(.ahead_by) \\(.behind_by) \\(if (.files | type) == "array" then (.files | length) else -1 end)"')"
             test "$status" = ahead || exit 1
             [[ "$ahead" =~ ^[1-9][0-9]*$ ]] || exit 1
@@ -665,7 +665,7 @@ class ReleaseGateBehaviour(unittest.TestCase):
 
     def world(self, dispatch=False, **over):
         pr = {'number': 7, 'head': {'sha': self.C, 'ref': self.REF, 'repo': {'id': self.RID}},
-              'base': {'ref': self.CANON, 'sha': self.C, 'repo': {'id': self.RID}}}   # base.sha moved to the head: never used as the base
+              'base': {'ref': self.CANON, 'sha': self.B, 'repo': {'id': self.RID}}}   # the pre-merge base, as merged PR #81 keeps it
         run = {'id': 99, 'head_sha': self.C, 'head_branch': self.REF, 'event': 'pull_request', 'status': 'completed', 'conclusion': 'success',
                'repository': {'id': self.RID}, 'head_repository': {'id': self.RID}, 'pull_requests': []}
         job = {'id': 77, 'name': 'verify', 'status': 'completed', 'conclusion': 'success'}
@@ -722,7 +722,6 @@ class ReleaseGateBehaviour(unittest.TestCase):
 
     def test_fast_forward_positive(self):
         self.check(True)                                          # after the merge: the run lists no PR, the PR's base.sha is the head
-        self.check(True, pr_base={'sha': 'f' * 40})              # whatever base.sha says, the tested base is used
         self.check(True, log=self.log(self.B, self.B))           # a re-printed identical base is one base
         self.check(True, log=self.log(self.B, crlf=True))
         self.check(True, cmp={'files': [{'filename': f'migrations/{i:03d}_x.sql'} for i in range(299)]})
@@ -755,6 +754,10 @@ class ReleaseGateBehaviour(unittest.TestCase):
             'PR head from a fork': {'pr_head': {'repo': {'id': 1}}}, 'PR without a head branch': {'pr_head': {'ref': ''}},
             'two PRs for the commit': {'extra_pr': {'head': {'sha': self.C, 'ref': 'claude/y', 'repo': {'id': self.RID}}}},
             'PR list incomplete (100 or more)': {'pulls_pad': 99},
+            'PR base.sha moved (to the head)': {'pr_base': {'sha': self.C}}, 'PR base.sha moved (elsewhere)': {'pr_base': {'sha': 'f' * 40}},
+            'PR base.sha not a SHA': {'pr_base': {'sha': 'xyz'}},
+            'forged log base (a commit after the real base)': {'log': self.log('e' * 40), 'tested': 'e' * 40},
+            'compare file list is an object of entries': {'cmp': {'files': {'a': {'filename': 'src/x.ts'}}}},
             'PR number not an integer': {'pr_number': '7x'}, 'run id not an integer': {'id': '99x'},
             'job id not an integer': {'job_id': '77x'}, 'job id with a path': {'job_id': '77/../78'},
             'no verify job': {'job_name': 'other'}, 'verify job failed': {'job_conclusion': 'failure'},
@@ -793,7 +796,7 @@ class ReleaseGateBehaviour(unittest.TestCase):
                 self.check(False, **over)
 
     def test_b01_prints_the_base_the_gate_reads(self):
-        """The gate reads the tested base from the line b01's verify job prints after proving the base an ancestor of the head; pin
+        """The gate reads the tested base from the line b01's verify job prints (its success then proves that base an ancestor of the head); pin
         that producer, so a change to it (a dispatch-only change) cannot silently leave the gate reading nothing or something else."""
         b01 = (WORKFLOW.parents[2] / '.github/workflows/b01.yml').read_text()
         self.assertIn('\njobs:\n  verify:\n', b01)
