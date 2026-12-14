@@ -135,6 +135,13 @@ class Gates(unittest.TestCase):
     def test_enforcement_reviewer_is_actor(self): self.rejects(lambda r: r['enforcement_postgres']['approval_negatives'].__setitem__('reviewer_is_actor', 'PERMITTED_WITH_APPROVAL'))
     def test_enforcement_history_mutable(self): self.rejects(lambda r: r['enforcement_postgres'].__setitem__('immutability', 'history rows can be updated'))
     def test_enforcement_history_lost(self): self.rejects(lambda r: r['enforcement_postgres']['lifecycle_history'].__setitem__('events', ['REVOKE']))
+    # M1b P1 (Owner preview rule 2026-12-14): with no subject key pinned the composed console lists exactly the overview and approval
+    # settings, no read and no command, and refuses an unlisted command NOT_RELEASED; U0-05/U0-06 are pinned with the other UI-00 cases.
+    def test_runtime_console_lists_more_screens(self): self.rejects(lambda r: r['runtime_compose']['workspace_console'].__setitem__('screens', 3))
+    def test_runtime_console_lists_a_read(self): self.rejects(lambda r: r['runtime_compose']['workspace_console'].__setitem__('reads', {'support': 403}))
+    def test_runtime_console_lists_a_command(self): self.rejects(lambda r: r['runtime_compose']['workspace_console'].__setitem__('ops', 1))
+    def test_runtime_console_absent(self): self.rejects(lambda r: r['runtime_compose'].pop('workspace_console'))
+    def test_ui00_preview_case_dropped(self): self.rejects(lambda r: r['ui_slices']['ui_00_postgres'].pop('U0-05'))
     def test_runtime_application_role_privileged(self): self.rejects(lambda r: r['runtime_compose'].__setitem__('app_role', 'READ_ALLOWED'))
     def test_runtime_lifecycle_route_open(self): self.rejects(lambda r: r['runtime_compose']['lifecycle_routes'].__setitem__('denied_without_authority', False))
     def test_e2e_not_real_provider(self): self.rejects(lambda r: r['settings_e2e'].__setitem__('real_provider_sessions', False))

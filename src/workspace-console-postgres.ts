@@ -229,7 +229,40 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     effective_from:i.effective_from,review_id:i.review_id})),
 };
 
-export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):WorkspaceConsoleDeps{
+// M1b Owner preview rule (2026-12-14 00:30 Asia/Dhaka): for every op this adapter serves, the api.* functions it calls (a B04 approval request
+// also names the writer that would use the approval: asking for an approval nothing can use is not offered). released() lists an op only when
+// every one of them exists in THIS database and the application role may execute it, and a command or the gated read only when this database
+// passes the DEMO gate (072). It decides nothing else: each writer still re-proves authority, holds and the gate. tests/workspace-console-bind
+// UI-B06 checks that these names are exactly the calls in this file.
+export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.freeze({
+  status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],support:['api.support_grants'],
+  lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
+  configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
+  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
+  roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
+  hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
+  register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],
+  revoke_device:['api.revoke_device'],switch_context:['api.switch_context'],check_scope:['api.resolve_scope'],delegate_authority:['api.grant_authority'],
+  provision_legal_entity:['api.provision_legal_entity'],provision_business:['api.provision_business'],transition_business_lifecycle:['api.transition_business_lifecycle'],
+  create_site:['api.command_create_site'],configure_location:['api.configure_location'],pause_site:['api.command_pause_site'],resume_site:['api.command_resume_site'],
+  close_site:['api.command_close_site'],grant_authority:['api.grant_authority'],grant_support:['api.grant_support'],revoke_support:['api.revoke_support'],
+  define_attribute:['api.define_attribute'],compose_profile:['api.compose_profile'],preview_activation:['api.preview_activation'],register_party:['api.register_party'],
+  register_item:['api.register_item'],publish_conversion:['api.publish_conversion'],register_barcode:['api.register_barcode'],
+  capture_occurrence:['api.capture_occurrence'],resolve_duplicate:['api.resolve_duplicate'],revoke_authority:['api.revoke_authority'],
+  review_approve:['api.review_action'],review_reject:['api.review_action'],review_return:['api.review_action'],review_acknowledge:['api.review_action'],
+  withdraw_request:['api.transition_request'],expire_request:['api.transition_request'],
+  request_budget_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.publish_budget'],publish_budget:['api.ui_b04_effect_basis','api.publish_budget'],
+  request_reserve_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.reserve_headroom'],
+  reserve_headroom:['api.ui_b04_effect_basis','api.reserve_headroom'],release_commitment:['api.release_commitment'],
+  request_credit_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.publish_credit_policy'],
+  publish_credit_policy:['api.ui_b04_effect_basis','api.publish_credit_policy'],b04_request_period_approval:['api.request_action','api.define_fiscal_period'],
+  b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
+  b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
+});
+const GATED_READS=new Set(['resolve_effective_configuration']);
+
+export interface ConsoleOptions{readonly visibility?:'RELEASED_ONLY'}
+export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:ConsoleOptions={}):WorkspaceConsoleDeps{
   // A command first passes the DEMO gate (UI-06, MC04 DEMO-ENV-r1): without this database's live synthetic marker it is refused HELD
   // ENVIRONMENT_NOT_DEMO in the same transaction, before the writer runs, so nothing is written. UI-002 also requires this marker even though it is read-only.
   const run=async<T>(authorization:string,tenantId:string,scopeId:string,input:In,key:string,demoGate:boolean,work:(c:Ctx)=>Promise<T>):Promise<T>=>{
@@ -243,8 +276,61 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):Workspace
     return sql.begin(async q=>{await bindSubjectIfRequired(q,authorization,s);if(demoGate)await q`SELECT api.ui_require_demo_environment()`;
       return work({q,s,t:tenantId,sc:scopeId,i:input,k:key});}) as Promise<T>;
   };
+  // The release probe: one transaction as the restricted application role, for a verified subject only. A HELD answer from the DEMO gate means
+  // "not DEMO" (no command shown); any other fault of the gate fails the probe (nothing is shown, the route answers unavailable).
+  let facts:{at:number;rows:readonly {f:string;bound:boolean}[]}|null=null;
+  // M1b P1 rework (Owner, 2026-12-14 02:00 Asia/Dhaka): "Show a read if it actually answers for the signed-in user on this deployment." With a
+  // place (the catalog), every released read that is not DEMO-gated is run once for this caller there, inside a savepoint that is always
+  // rolled back (ROLLED_BACK below); a read the database refuses with 42501 (not authorized) or 55000 (HELD) is not listed; any other error
+  // fails the probe and the route answers unavailable. Without a place (every other call) only deployment is checked:
+  // a listed read then answers for itself.
+  const ROLLED_BACK=Symbol('rolled back');
+  // The database refused this caller: its authority refusal (42501) or a HELD answer (55000), the only two refusals the UI readers document.
+  // Anything else (invalid probe input, a data error, an aborted transaction, a lock timeout, a socket fault) is a fault: the probe fails and
+  // the catalog answers unavailable, so a broken probe never quietly hides a working screen (review of the rework F3).
+  const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
+  // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
+  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:['GrantAuthority']}};
+  const released=async(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>=>{
+    const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
+    if(!s)throw new TypeError('restricted_unauthenticated');
+    return sql.begin(async q=>{
+      // Bound as every call is (a refusal other than not_configured is unauthenticated). Where this database cannot bind the subject (no subject
+      // key pinned), a function that itself requires a bound subject (048 api._require_bound_subject, read from the deployed body) would only
+      // answer HELD, so its op is not shown.
+      const bound=await bindSubjectIfRequired(q,authorization,s);
+      // The deployed api functions change only with a release: read once per 30 s per server instance (review round 1 F7). The whole
+      // definition is searched (plpgsql and SQL-standard bodies alike, any spacing); a call through another helper is not seen (disclosed).
+      if(!facts||Date.now()-facts.at>30_000)facts={at:Date.now(),rows:await q<{f:string;bound:boolean}[]>`SELECT p.proname AS f,
+          bool_or(CASE WHEN p.prokind='f' THEN pg_catalog.pg_get_functiondef(p.oid) ~ '_require_bound_subject[[:space:]]*[(]' ELSE false END) AS bound
+        FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='api' AND pg_catalog.has_function_privilege(p.oid,'EXECUTE') GROUP BY p.proname`};
+      const rows=facts.rows;
+      const have=new Set(rows.filter(r=>bound||!r.bound).map(r=>'api.'+r.f));
+      let demo=false;
+      if(have.has('api.ui_require_demo_environment')){
+        try{await q.savepoint(async sp=>{await sp`SELECT api.ui_require_demo_environment()`;});demo=true;}
+        catch(e){if((e as {code?:unknown})?.code!=='55000')throw e;}
+      }
+      const out=new Set(Object.entries(OP_FUNCTIONS).filter(([op,fs])=>fs.every(f=>have.has(f))&&(demo||!(COMMANDS[op]||GATED_READS.has(op)))).map(([op])=>op));
+      // One run per distinct read function and input: items, units and barcodes all read ui_item_master (review of the rework F4).
+      const answered=new Map<string,boolean>();
+      if(place)for(const op of [...out]){
+        const f=READS[op];
+        if(!f||GATED_READS.has(op))continue;
+        const key=OP_FUNCTIONS[op].join(',')+'|'+JSON.stringify(PROBE_INPUT[op]??{});
+        if(!answered.has(key)){
+          try{await q.savepoint(async sp=>{await f({q:sp,s,t:place.tenantId,sc:place.scopeId,i:PROBE_INPUT[op]??{},k:''});throw ROLLED_BACK;});}
+          catch(e){if(e!==ROLLED_BACK&&!refusal(e))throw e;answered.set(key,e===ROLLED_BACK);}
+        }
+        if(!answered.get(key))out.delete(op);
+      }
+      return out;
+    }) as Promise<ReadonlySet<string>>;
+  };
   return {
-    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',op==='resolve_effective_configuration',f):Promise.reject(new Error('unavailable'));},
+    ...(options.visibility==='RELEASED_ONLY'?{visibility:'RELEASED_ONLY' as const,released}:{}),
+    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',GATED_READS.has(op),f):Promise.reject(new Error('unavailable'));},
     command:(op,authorization,tenantId,scopeId,input,key)=>{const f=COMMANDS[op];return f?run(authorization,tenantId,scopeId,input,key,true,f):Promise.reject(new Error('unavailable'));},
   };
 }

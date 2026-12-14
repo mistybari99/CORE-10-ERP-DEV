@@ -86,3 +86,145 @@ test('UI-B05 no key pinned: the support read and a writer that rely on _require_
   assert.deepEqual(f.calls.filter(c => c.includes('api.bind_subject')).length, 2);
   assert.ok(f.calls.some(c => c.includes('api.support_grants')) && f.calls.some(c => c.includes('api.revoke_support')));
 });
+
+// M1b Owner preview rule: the adapter's release probe. OP_FUNCTIONS names, for every op the adapter serves, the api.* functions that op calls;
+// released() lists an op only when every one of them exists in THIS database and is executable by the application role, and, for a command
+// or a gated read, only when this database passes the DEMO gate. It decides nothing else.
+import {OP_FUNCTIONS} from '../src/workspace-console-postgres.ts';
+import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
+test('UI-B06 every SUPPORTED console op names the api functions it calls; no HELD op does; the names are exactly what each op calls', async () => {
+  for (const [op, spec] of Object.entries(CONSOLE_OPS)) {
+    if (spec.outcome === 'SUPPORTED') assert.ok(Array.isArray(OP_FUNCTIONS[op]) && OP_FUNCTIONS[op].length > 0, op);
+    else assert.equal(OP_FUNCTIONS[op], undefined, op);
+  }
+  for (const op of Object.keys(OP_FUNCTIONS)) assert.equal(CONSOLE_OPS[op]?.outcome, 'SUPPORTED', op);
+  // review round 1 F3: run every op against a recording database and compare the api functions it actually reaches with its named list.
+  // An approval request names the writer that would use the approval (not called by the request itself): only those extras are allowed.
+  const extras = {request_budget_approval: ['api.publish_budget'], request_reserve_approval: ['api.reserve_headroom'], request_credit_approval: ['api.publish_credit_policy']};
+  for (const op of Object.keys(OP_FUNCTIONS)) {
+    const seen = [];
+    const row = {subject: 'subject-1', f: true, amount: '1', currency: 'XTS', effect_digest: 'd', request: {}, request_id: 'r', result: {}};
+    const note = (text, values) => { seen.push(text + ' ' + JSON.stringify(values ?? [])); return Promise.resolve([row]); };
+    const q = (strings, ...values) => note(strings.join('?'), values);
+    q.unsafe = (text, values) => note(text, values);
+    q.json = v => v;
+    q.savepoint = fn => fn(q);
+    const deps = createWorkspaceConsole({begin: fn => fn(q)}, async () => 'subject-1');
+    const run = CONSOLE_OPS[op].kind === 'read' ? deps.read(op, AUTH, T, S, {}) : deps.command(op, AUTH, T, S, {}, 'k');
+    await run.catch(() => {});
+    const called = new Set(seen.flatMap(x => [...x.matchAll(/api\.([a-z_][a-z0-9_]*)\(/g)].map(m => 'api.' + m[1]))
+      .filter(f => !['api.bind_subject', 'api.ui_require_demo_environment'].includes(f)));
+    const named = new Set(OP_FUNCTIONS[op]);
+    assert.deepEqual([...called].filter(f => !named.has(f)).sort(), [], op + ': every function it calls is named');
+    assert.deepEqual([...named].filter(f => !called.has(f)).sort(), (extras[op] ?? []).sort(), op + ': every named function is called');
+  }
+});
+function probeSql({functions, demo, bind = [{subject: 'subject-1'}], needsBinding = [], answers = {}}) {
+  const calls = [];
+  const q = (strings, ...values) => {
+    const text = strings.join('?'); calls.push(text);
+    if (text.includes('api.bind_subject')) return bind instanceof Error ? Promise.reject(bind) : Promise.resolve(bind);
+    if (text.includes('pg_catalog.pg_proc')) return Promise.resolve(functions.map(f => ({f, bound: needsBinding.includes(f)})));
+    if (text.includes('api.ui_require_demo_environment')) return demo ? Promise.resolve([{}]) : Promise.reject(pgError('55000', 'HELD: ENVIRONMENT_NOT_DEMO: not DEMO'));
+    // M1b P1 rework: a read the catalog probe runs answers its rows, or the refusal or fault the test names for its function
+    const f = /api\.([a-z_][a-z0-9_]*)\(/.exec(text)?.[1];
+    if (f && functions.includes(f)) {
+      calls.push(['values', f, ...values]);
+      // as 067 does: ui_my_authority refuses a key list outside 1..64 keys as invalid input (23514), never as "not authorized"
+      if (f === 'ui_my_authority' && !(Array.isArray(values[3]) && values[3].length >= 1 && values[3].length <= 64)) return Promise.reject(pgError('23514', 'ui_read_invalid'));
+      return answers[f] instanceof Error ? Promise.reject(answers[f]) : Promise.resolve([]);
+    }
+    return Promise.reject(new Error('unexpected statement: ' + text));
+  };
+  q.savepoint = fn => fn(q);
+  return {calls, sql: {begin: fn => fn(q)}};
+}
+test('UI-B07 released(): only ops whose every function is deployed; commands and the gated read only when the DEMO gate passes', async () => {
+  const reads = ['ui_workspace_status', 'ui_staff_authority', 'ui_parties', 'resolve_effective_configuration'];
+  const writers = ['grant_authority', 'register_party', 'ui_b04_effect_basis', 'request_effect_approval'];
+  const all = [...reads, ...writers, 'ui_require_demo_environment'];
+  const off = probeSql({functions: all, demo: false});
+  const a = createWorkspaceConsole(off.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
+  assert.equal(a.visibility, 'RELEASED_ONLY');
+  assert.deepEqual([...await a.released(AUTH)].sort(), ['parties', 'staff', 'status']);
+  const on = probeSql({functions: all, demo: true});
+  const b = createWorkspaceConsole(on.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
+  assert.deepEqual([...await b.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'parties', 'register_party', 'resolve_effective_configuration', 'staff', 'status'],
+    'a B04 approval request is not listed without its writer (publish_budget), even with the basis and request writers deployed');
+  const noGate = probeSql({functions: [...reads, ...writers], demo: true});
+  const c = createWorkspaceConsole(noGate.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
+  assert.deepEqual([...await c.released(AUTH)].sort(), ['parties', 'staff', 'status'], 'no gate function: no command');
+  assert.ok(!noGate.calls.some(x => x.includes('api.ui_require_demo_environment')));
+  const unauth = createWorkspaceConsole(on.sql, async () => null, {visibility: 'RELEASED_ONLY'});
+  await assert.rejects(unauth.released(AUTH), e => e instanceof TypeError && e.message === 'restricted_unauthenticated');
+  // review round 1 F2: the subject binds normally; only the DEMO gate faults (not HELD): the probe fails, and the gate was really asked
+  const gateFault = probeSql({functions: all, demo: true});
+  const gateCalls = [];
+  const fq = (strings, ...v) => { const text = strings.join('?'); gateCalls.push(text);
+    if (text.includes('api.bind_subject')) return Promise.resolve([{subject: 'subject-1'}]);
+    if (text.includes('pg_catalog.pg_proc')) return Promise.resolve(all.map(f => ({f, bound: false})));
+    if (text.includes('api.ui_require_demo_environment')) return Promise.reject(pgError('42501', 'permission denied for function ui_require_demo_environment'));
+    return Promise.reject(new Error('unexpected statement: ' + text)); };
+  fq.savepoint = fn => fn(fq);
+  gateFault.sql.begin = fn => fn(fq);
+  await assert.rejects(createWorkspaceConsole(gateFault.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH), e => e.code === '42501',
+    'a gate fault other than HELD is not read as "not DEMO" or as "DEMO": it fails');
+  assert.ok(gateCalls.some(x => x.includes('api.bind_subject')) && gateCalls.some(x => x.includes('api.ui_require_demo_environment')), 'bound, then the gate was asked');
+  const local = createWorkspaceConsole(on.sql, async () => 'subject-1');
+  assert.equal(local.visibility, undefined, 'local composition keeps every op');
+});
+// M1b P1 rework (Owner, 2026-12-14 02:00 Asia/Dhaka): "Show a read if it actually answers for the signed-in user on this deployment." For the
+// catalog (a place is given) every released read is run once for this caller at that place, inside a savepoint that is always rolled back;
+// a read the database refuses with 42501 (not authorized) or 55000 (HELD) is not listed; any other error is a fault: the probe fails.
+test('UI-B09 released() for the catalog: a read is listed only when it answers for this caller at this place; a refusal hides it; a fault fails', async () => {
+  const functions = ['ui_workspace_status', 'ui_my_authority', 'ui_staff_authority', 'support_grants', 'ui_parties', 'grant_authority', 'ui_require_demo_environment'];
+  const answers = {support_grants: pgError('42501', 'not authorized'), ui_parties: pgError('55000', 'HELD: SOMETHING_HELD: not here')};
+  const f = probeSql({functions, demo: false, answers});
+  const a = createWorkspaceConsole(f.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
+  assert.deepEqual([...await a.released(AUTH)].sort(), ['my_authority', 'parties', 'staff', 'status', 'support'], 'without a place: deployment only');
+  assert.equal(f.calls.filter(c => Array.isArray(c)).length, 0, 'without a place no read is run');
+  assert.deepEqual([...await a.released(AUTH, {tenantId: T, scopeId: S})].sort(), ['my_authority', 'staff', 'status'], 'refused reads are not listed');
+  const ran = f.calls.filter(c => Array.isArray(c));
+  assert.deepEqual(ran.map(c => c[1]).sort(), ['support_grants', 'ui_my_authority', 'ui_parties', 'ui_staff_authority', 'ui_workspace_status']);
+  for (const c of ran) assert.deepEqual(c.slice(2, 5), ['subject-1', T, S], c[1] + ': run for this caller at this place');
+  const fault = probeSql({functions, demo: false, answers: {ui_parties: new Error('connection reset')}});
+  await assert.rejects(createWorkspaceConsole(fault.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH, {tenantId: T, scopeId: S}),
+    /connection reset/, 'a fault is an outage, never "not listed"');
+  // review of the rework F1/F3: only the database's authority refusal (42501) and HELD (55000) hide a read. Invalid input (23514), a data
+  // error (22xxx), an aborted transaction (25P02), a lock timeout (55P03) or a Node socket code is a fault: the probe fails (outage).
+  for (const e of [pgError('23514', 'ui_read_invalid'), pgError('22P02', 'bad text'), pgError('25P02', 'aborted'), pgError('55P03', 'lock'),
+    Object.assign(new Error('write EPIPE'), {code: 'EPIPE'})]) {
+    const bad = probeSql({functions, demo: false, answers: {ui_parties: e}});
+    await assert.rejects(createWorkspaceConsole(bad.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH, {tenantId: T, scopeId: S}),
+      x => x === e, e.code + ' is a fault, not "not listed"');
+  }
+  // one read function serving several ops (items, units and barcodes all read ui_item_master) is run once per probe
+  const shared = probeSql({functions: ['ui_item_master', 'ui_workspace_status']});
+  assert.deepEqual([...await createWorkspaceConsole(shared.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH, {tenantId: T, scopeId: S})].sort(),
+    ['barcodes', 'items', 'status', 'units']);
+  assert.equal(shared.calls.filter(c => Array.isArray(c) && c[1] === 'ui_item_master').length, 1);
+  // every probe read is rolled back: it runs inside a savepoint whose callback never returns normally
+  let normal = 0;
+  const rb = probeSql({functions, demo: false});
+  const inner = rb.sql.begin;
+  rb.sql.begin = fn => inner(q => { const sp = q.savepoint;
+    q.savepoint = async g => { const before = rb.calls.length; const r = await sp(g); if (rb.calls.slice(before).some(c => Array.isArray(c))) normal++; return r; }; return fn(q); });
+  await createWorkspaceConsole(rb.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH, {tenantId: T, scopeId: S});
+  assert.equal(normal, 0, 'no savepoint that ran a probe read is released (committed)');
+  assert.ok(rb.calls.filter(c => Array.isArray(c)).length >= 5, 'the reads did run');
+});
+test('UI-B08 released(): where this database cannot bind the subject (no trust key pinned), an op whose function needs a bound subject is not listed', async () => {
+  const functions = ['ui_workspace_status', 'ui_staff_authority', 'support_grants', 'grant_authority', 'ui_require_demo_environment'];
+  const needsBinding = ['ui_workspace_status', 'ui_staff_authority'];
+  const unbound = probeSql({functions, demo: true, needsBinding, bind: pgError('42501', 'subject assertion refused', 'not_configured')});
+  const a = createWorkspaceConsole(unbound.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
+  assert.deepEqual([...await a.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'support']);
+  const bound = probeSql({functions, demo: true, needsBinding});
+  const b = createWorkspaceConsole(bound.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
+  assert.deepEqual([...await b.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'staff', 'status', 'support']);
+  for (const why of ['bad_signature', 'expired']) {
+    const refused = probeSql({functions, demo: true, needsBinding, bind: pgError('42501', 'subject assertion refused', why)});
+    await assert.rejects(createWorkspaceConsole(refused.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH),
+      e => e instanceof TypeError && e.message === 'restricted_unauthenticated', why);
+  }
+});

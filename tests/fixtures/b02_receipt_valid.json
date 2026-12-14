@@ -4058,6 +4058,13 @@
    "session": 200,
    "settings": 403,
    "trust": 403
+  },
+  "workspace_console": {
+   "hidden_command": "NOT_RELEASED",
+   "ops": 0,
+   "reads": {},
+   "screens": 2,
+   "visibility": "RELEASED_ONLY"
   }
  },
  "settings_authority_postgres": {
@@ -9825,7 +9832,9 @@
    "U0-01": "PASS",
    "U0-02": "PASS",
    "U0-03": "PASS",
-   "U0-04": "PASS"
+   "U0-04": "PASS",
+   "U0-05": "PASS",
+   "U0-06": "PASS"
   },
   "ui_00_browser": {
    "U0B-01": "PASS",
