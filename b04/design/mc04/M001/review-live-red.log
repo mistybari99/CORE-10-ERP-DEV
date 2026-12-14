@@ -1,0 +1,74 @@
+$ python3 -B b04/design/mc04/M001/test_postgres.py
+test_candidate (__main__.Candidate.test_candidate) ... {
+ "reviewers": "fail",
+ "failed": [
+  "M001-quorum",
+  "M001-review-window"
+ ],
+ "tests": {
+  "M001-quorum": {
+   "status": "FAIL",
+   "observed": {
+    "partial": {
+     "out": "OK",
+     "changed": {}
+    },
+    "independent": {
+     "out": "OK",
+     "changed": {}
+    },
+    "differentRequester": {
+     "out": "OK",
+     "changed": {}
+    },
+    "nullActor": {
+     "out": "OK",
+     "changed": {}
+    },
+    "self": {
+     "out": "42501:manual_reviewer_held",
+     "changed": {}
+    },
+    "revoked": {
+     "out": "42501:manual_reviewer_held",
+     "changed": {}
+    }
+   },
+   "failed": [
+    "partial",
+    "differentRequester",
+    "nullActor"
+   ]
+  },
+  "M001-review-window": {
+   "status": "FAIL",
+   "observed": {
+    "out": "OK",
+    "changed": {}
+   },
+   "failed": [
+    "intent must still be live after the locked request becomes available"
+   ]
+  }
+ }
+}
+ERROR
+
+======================================================================
+ERROR: test_candidate (__main__.Candidate.test_candidate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m001-r1-a/b04/design/mc04/M001/test_postgres.py", line 117, in test_candidate
+    subprocess.run(["node", HERE / "reviewers.mjs", "local", pg.socket, "candidate"],
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['node', PosixPath('/workspace/work/m001-r1-a/b04/design/mc04/M001/reviewers.mjs'), 'local', PosixPath('/tmp/b04pg-41udf6da/socket'), 'candidate']' returned non-zero exit status 1.
+
+----------------------------------------------------------------------
+Ran 1 test in 30.530s
+
+FAILED (errors=1)
+C46 native normalization and denials 25
+C47 exact inverse, missing original, private ACL and denials 13
+PG17 restore, forced RLS, denied direct writes, unchanged native holds
+exit 1

@@ -158,6 +158,9 @@ BEGIN
         RAISE EXCEPTION 'manual_source_held' USING ERRCODE='55000';
     END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('fin.fiscal_period:'||t::text||':'||o.entity_id::text,0));
+    -- The existing plan row cannot lock out a newer revision. Serialize
+    -- against the publisher's entity key before selecting the active chart.
+    PERFORM pg_advisory_xact_lock(hashtextextended('fin.account_plan:'||t::text||':'||o.entity_id::text,0));
     SELECT e.base_currency INTO cur FROM org.legal_entity e
       JOIN fin.fiscal_period p ON (p.tenant_id,p.entity_id)=(e.tenant_id,e.id)
       JOIN fin.account_plan h ON (h.tenant_id,h.entity_id)=(e.tenant_id,e.id)
@@ -189,6 +192,8 @@ BEGIN
             JOIN ops.command_receipt r ON r.tenant_id=v.tenant_id AND r.id=v.producer_receipt_id
             WHERE a.tenant_id=t AND a.id=o.evidence_id AND a.content_hash=o.content_hash
               AND v.scope_id=o.scope_id AND r.id=o.source_receipt_id AND r.occurrence_id=v.occurrence_id
+              AND r.action_key='RegisterEvidenceArtifact' AND v.occurrence_id=o.occurrence_id
+              AND v.content_hash=o.content_hash AND encode(sha256(a.object_bytes),'hex')=o.content_hash
               AND EXISTS (SELECT FROM aud.evidence_subject_kind k
                  WHERE k.kind='ops.evidence_artifact' AND k.state='ADMITTED' AND k.verdict_admitted)
               AND a.state<>'QUARANTINED' AND v.verification_state<>'QUARANTINED') THEN
@@ -265,19 +270,49 @@ REVOKE ALL ON FUNCTION fin._manual_request(text,uuid,uuid,jsonb,text) FROM PUBLI
 -- shared authority barrier. 051 refuses unresolved roots and amount caps.
 CREATE FUNCTION fin._manual_reviewers(t uuid,req uuid,review_scope uuid,actor uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE request_row pol.action_request; rule record; role_name text;
+        ctx text := current_setting('c10.aud_tenant',true);
 BEGIN
-    IF NOT EXISTS (SELECT FROM pol.review_decision d WHERE d.tenant_id=t
-                     AND d.request_id=req AND d.decision='APPROVE')
+    PERFORM pol.authority_barrier_shared(t);
+    SELECT * INTO request_row FROM pol.action_request
+        WHERE tenant_id=t AND id=req AND scope_id=review_scope AND requested_by=actor FOR UPDATE;
+    IF NOT FOUND OR request_row.state<>'APPROVED' THEN
+        RAISE EXCEPTION 'manual_reviewer_held' USING ERRCODE='42501'; END IF;
+    SELECT * INTO rule FROM pol.effective_approval_settings(t,review_scope,request_row.action_key,clock_timestamp());
+    -- Only a single explicit reviewer role has unambiguous semantics here.
+    -- Never infer a role from an uncapped ReviewAction grant.
+    role_name := rule.parameters #>> '{reviewer_role_keys,0}';
+    IF role_name IS NULL OR rule.parameters->'reviewer_role_keys' IS DISTINCT FROM jsonb_build_array(role_name)
+       OR NOT pol.request_fully_approved(t,req)
+       OR EXISTS (SELECT FROM pol.approval_stage_assignment s
+          WHERE s.tenant_id=t AND s.request_id=req AND (
+            s.policy_version_id IS DISTINCT FROM rule.policy_version_id
+            OR s.required_reviewer_count IS DISTINCT FROM pol.quorum_of(rule.parameters)
+            OR s.required_reviewer_count<>(SELECT count(DISTINCT d.reviewer_id) FROM pol.review_decision d
+                WHERE d.tenant_id=t AND d.request_id=req AND d.stage_assignment_id=s.id AND d.decision='APPROVE'))) THEN
+        RAISE EXCEPTION 'manual_reviewer_held' USING ERRCODE='42501'; END IF;
+    PERFORM api._aud_context(t);
+    IF NOT EXISTS (SELECT FROM iam.scope_registry sc WHERE sc.tenant_id=t AND sc.id=review_scope
+        AND sc.scope_kind='TENANT' AND sc.valid_from<=clock_timestamp()
+        AND (sc.valid_to IS NULL OR sc.valid_to>clock_timestamp()))
        OR EXISTS (SELECT FROM pol.review_decision d
         LEFT JOIN iam.principal p ON p.id=d.reviewer_id
         LEFT JOIN iam.scope_decision sd ON sd.tenant_id=t AND sd.id=d.review_authority_decision_id
         LEFT JOIN LATERAL iam.resolve_scope_fact(p.auth_subject,t,review_scope,'ReviewAction') f ON true
+        LEFT JOIN LATERAL iam.role_key_eligibility(t,d.reviewer_id,review_scope,role_name) el ON true
+        LEFT JOIN iam.role_assignment a ON a.tenant_id=t AND a.id=el.assignment_id
         WHERE d.tenant_id=t AND d.request_id=req AND d.decision='APPROVE'
           AND (p.state IS DISTINCT FROM 'ACTIVE' OR d.reviewer_id=actor OR f.principal_id IS DISTINCT FROM d.reviewer_id
             OR sd.principal_id IS DISTINCT FROM d.reviewer_id OR sd.membership_id IS DISTINCT FROM f.membership_id
             OR sd.scope_id IS DISTINCT FROM review_scope OR sd.action_key IS DISTINCT FROM 'ReviewAction'
-            OR sd.allowed IS NOT TRUE OR f.fact IS DISTINCT FROM 'ROOT_ALLOW_FACT')) THEN
+            OR sd.allowed IS NOT TRUE OR f.fact IS DISTINCT FROM 'ROOT_ALLOW_FACT'
+            OR el.reason IS DISTINCT FROM 'ELIGIBLE' OR a.membership_id IS DISTINCT FROM sd.membership_id
+            OR a.valid_from>d.reviewed_at OR a.recorded_at>d.reviewed_at))
+       OR NOT EXISTS (SELECT FROM pol.review_intent_binding b WHERE b.tenant_id=t AND b.request_id=req
+            AND b.intent_version='CR-B02-POLICY-LIFECYCLE/v1' AND b.mode='REVIEW_ONLY'
+            AND b.valid_until>clock_timestamp()) THEN
         RAISE EXCEPTION 'manual_reviewer_held' USING ERRCODE='42501'; END IF;
+    PERFORM set_config('c10.aud_tenant',coalesce(ctx,''),true);
 END $$;
 REVOKE ALL ON FUNCTION fin._manual_reviewers(uuid,uuid,uuid,uuid) FROM PUBLIC;
 

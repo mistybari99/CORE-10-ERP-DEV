@@ -1,6 +1,7 @@
 """Exercise the M001 candidate in a clean 001–082 database, never a shared database."""
 from copy import deepcopy
 import json
+import subprocess
 import unittest
 
 from test_intent import CREATE, HERE, ROOT, cluster, line, migration_sql, uid
@@ -111,6 +112,12 @@ class Candidate(unittest.TestCase):
             self.assertEqual(pg.sql(f"SELECT fin._manual_shape({literal(CREATE)},'XTS')", "restored"),
                              shape(CREATE))
             print("PG17 restore, forced RLS, denied direct writes, unchanged native holds")
+            # Exercise the reviewer predicate on an admitted 041 route. Never
+            # seed an approval or allow PostJournal to acquire a grant.
+            subprocess.run(["node", HERE / "reviewers.mjs", "local", pg.socket, "candidate"],
+                           cwd=ROOT, env=pg.env, timeout=90, check=True)
+            self.assertEqual(run("SELECT count(*) FROM fin.journal"), "0")
+            self.assertEqual(run("SELECT count(*) FROM pol.effect_enforcement"), "0")
 
 
 if __name__ == "__main__":
