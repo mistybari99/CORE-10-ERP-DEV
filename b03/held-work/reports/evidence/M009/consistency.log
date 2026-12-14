@@ -1,0 +1,241 @@
++ python3 -B b03/held-work/handoff/TR-002A/consistency.py
++ initdb -D /tmp/tr01-d6f18mal/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-d6f18mal/data -l /tmp/tr01-d6f18mal/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-d6f18mal/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-d6f18mal/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-d6f18mal/socket -U postgres -d postgres stdin sha256=457ec4019a587e561a702894d418a7f842a29b7f6430bb6a7f3661135982b628
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-d6f18mal/socket -U postgres -d b03_tr002a stdin sha256=87a6bb1fa78f95d8b83c7c4fe98611477cf7cd5cf8e4ec864b8df91e9dc7e43f
+exit 0
++ node tests/b03-tr002a-postgres.mjs local /tmp/tr01-d6f18mal/socket b03_tr002a
+{
+ "b03_tr002a_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "26a522f9-1994-49a7-a4d9-9474d71144fc",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "setup_route": {
+   "status": "PASS",
+   "observed": {
+    "policyVersionId": "64383cf8-0a7d-47ff-85ed-1c0a5b4f2be5",
+    "quorum": 2
+   }
+  },
+  "setup_sources": {
+   "status": "PASS",
+   "observed": {
+    "V1": "ad8b9114-a03b-4ee2-a667-1e50daa05825",
+    "V2": "6ef0ea80-5cd6-4f8f-a805-aac266199859",
+    "biz": "b61983b0-6867-4e11-adef-d13cba714941"
+   }
+  },
+  "MC04-TR002A-01-empty": {
+   "status": "PASS",
+   "observed": {
+    "NO_METRIC_DEFINITION": {
+     "rows": [],
+     "scope_id": "b61983b0-6867-4e11-adef-d13cba714941",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "no-definition"
+    },
+    "NO_SNAPSHOT": {
+     "rows": [],
+     "scope_id": "b61983b0-6867-4e11-adef-d13cba714941",
+     "reason_key": "NO_SNAPSHOT",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "coverage-LOT"
+    },
+    "refresh": {
+     "snapshot_id": null,
+     "coverage_state": "UNKNOWN",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "output": null,
+     "command_receipt_id": null,
+     "replayed": false
+    }
+   }
+  },
+  "MC04-TR002A-01": {
+   "status": "PASS",
+   "observed": {
+    "LOT": {
+     "id": "b3d06276-b662-46bd-9946-8611785f07df",
+     "receipt": "ed0fea77-cd90-43bf-91d1-f222e1d6e785",
+     "output": {
+      "covered_count": 1,
+      "unknown_count": 0,
+      "coverage_ratio": {
+       "numerator": 1,
+       "denominator": 1
+      },
+      "coverage_state": "COMPLETE",
+      "eligible_count": 1,
+      "manifest_digest": "677fe22b94d10cc07b1595aac9382097e53537f2814b3c6182a2f7a8aeb45c1d",
+      "source_watermark": "1797221372386131#0"
+     },
+     "reason": null,
+     "filter": "b322f0216b42f5b2fc3af7045f7e56a9f35efc2822fc7221eb3ac16407c84914",
+     "snapshot": "192d030415e6944e167518dbdbd82fc71c06346ce4796e4f3192a94d22bda186"
+    },
+    "EXPIRY": {
+     "id": "3e3ed424-4d0f-4efd-8714-64db790e7c2d",
+     "receipt": "95e1e84a-997d-49dd-a085-fcf2ec04f470",
+     "output": {
+      "covered_count": 1,
+      "unknown_count": 1,
+      "coverage_ratio": {
+       "numerator": 1,
+       "denominator": 2
+      },
+      "coverage_state": "PARTIAL",
+      "eligible_count": 2,
+      "manifest_digest": "c545c087667cdd9afe0e3c64c316ef25e0ff64c19d794130536bf7453f6dd72d",
+      "source_watermark": "1797221372646372#0"
+     },
+     "reason": "REQUIRED_SOURCE_NOT_COVERED",
+     "filter": "4c23179160ca54b987ffc2785fb482f6a7d0f349afc92cc5b42bb29522438693",
+     "snapshot": "702776bc352fa54c4e0baae475ecac8283996e757b0ac4a6ac2038687145b62f"
+    },
+    "SYNTH_DIM": {
+     "id": "c3cc5a4a-77f0-4f32-aa02-582acdd91854",
+     "receipt": "2cc09f51-ddf1-4564-ad2a-d973fbc39a0b",
+     "output": {
+      "covered_count": null,
+      "unknown_count": null,
+      "coverage_ratio": null,
+      "coverage_state": "UNKNOWN",
+      "eligible_count": null,
+      "manifest_digest": "ca3cc7d70ed3eda2c0907d4e31f5a0f83d0ac534ab309ccc0b9c5aed31d14428",
+      "source_watermark": "1797221372812168#0"
+     },
+     "reason": "TRACKING_MANDATORY_SOURCE_ABSENT",
+     "filter": "f034c259dab5f23075b68c05fc91ceedf61c8b61fab0561b185262d2c4187d8d",
+     "snapshot": "69ebf569bbefbd1df2ed1421313f4ac2ade8c0e09109ccf5cbe73ad1d3563b69"
+    }
+   }
+  },
+  "MC04-TR002A-01-history": {
+   "status": "PASS",
+   "observed": {
+    "changed": {
+     "iam.scope_decision": 1
+    },
+    "other_report": {
+     "out": "23505:idempotency_key_reused_with_different_payload",
+     "changed": {}
+    },
+    "previous": "b3d06276-b662-46bd-9946-8611785f07df",
+    "current": "ba8301e4-af21-46d1-a3b2-5d0cc5639786",
+    "replayed": true,
+    "watermarks": [
+     "1797221372386131#0",
+     "1797221373029858#0"
+    ]
+   }
+  },
+  "MC04-TR002A-02-references": {
+   "status": "PASS",
+   "observed": {
+    "missing": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "different_key": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "different_receipt": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "missing_receipt": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "changed": {}
+   }
+  },
+  "M009-visibility": {
+   "status": "PASS",
+   "observed": {
+    "waiting": true,
+    "before": "3e3ed424-4d0f-4efd-8714-64db790e7c2d",
+    "after": "0e9c20cc-1cb7-48a4-a5c2-c30a3586cf56",
+    "receipt": "97ddb302-4014-499f-bbc1-0273ebd69b02",
+    "changed": {
+     "iam.scope_decision": 3,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1,
+     "ops.evidence_artifact": 1,
+     "rpt.source_snapshot": 1,
+     "ops.artifact_provenance": 1,
+     "ops.artifact_typed_subject": 1
+    }
+   }
+  },
+  "MC04-TR002A-04-effects": {
+   "status": "PASS",
+   "observed": {
+    "counts": {
+     "committed": "0",
+     "slots": "0",
+     "bindings": "0",
+     "consumption": "0"
+    }
+   }
+  },
+  "MC04-TR002A-02-history": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Authorized integrity review of inconsistent stored history, including latest-row refusal."
+    ]
+   }
+  },
+  "MC04-TR002A-03": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Authorized review of current authorization, wait boundaries and copied marker handling."
+    ]
+   }
+  },
+  "MC04-TR002A-04-integration": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Read/refresh/retry visibility is separate. Restricted restore, invalid history and permission acceptance remain pending."
+    ]
+   }
+  },
+  "MC04-TR002A-05-gates": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Full case map, runner, H09 and integration gate evidence after remaining tests."
+    ]
+   }
+  }
+ }
+}
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-d6f18mal/socket -U postgres -d postgres stdin sha256=fae0751721e27ae51cc148852cc2d9a1417903f430e171d8c6d77230fb7f627a
+exit 0
++ pg_dump -h /tmp/tr01-d6f18mal/socket -U postgres -d b03_tr002a
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-d6f18mal/socket -U postgres -d b03_tr002a_copy stdin sha256=a59d1b622c34a972293cbedc11576ec01f1353779b8b5d6fc0972e7499a3bcee
+exit 0
+owners_acl_rls b96b702cdc19848f350a3ff4d04db9a8 b96b702cdc19848f350a3ff4d04db9a8
+snapshot_count 5 5
+fk_invalid_total 0|686 0|686
+effects 0|0|0|0 0|0|0|0
+11-table history SHA-256 e9ddf843b3d35a7376acd75b59a8e25d1e499a74f5bd2291ce495ff6d63d1656 e9ddf843b3d35a7376acd75b59a8e25d1e499a74f5bd2291ce495ff6d63d1656
++ pg_ctl -D /tmp/tr01-d6f18mal/data -w -m fast stop
+waiting for server to shut down..... done
+server stopped
+exit 0
+CODEX_LOCAL M009 visibility and restore consistency PASS
+exit 0

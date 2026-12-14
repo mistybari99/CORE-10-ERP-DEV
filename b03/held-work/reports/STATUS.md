@@ -1,5 +1,9 @@
 # B03 held work: status
 
+## MC06 M009 · CODEX_LOCAL · 2026-12-14
+
+M009 original-writer follow-up on draft #72. Nine reporting-suite passes, four mandatory NOT_RUN groups, prior scoped policy positive HELD. [Crosswalk and reproduction](../handoff/TR-002A/NOTES.md#mc06-m009--codex_local--14-december-2026) · [logs](evidence/M009). Partial local evidence only. Next independent task is M010.
+
 ## G-TR-02 / TR-002A · G-TR-02A maintenance · CODEX_LOCAL partial
 
 **Author pre-check** · PASS before implementation. One worktree and one writer, no independent review. Clean lane checkpoint `b03/held-work` at `b806c4f966846906dfa45f07263edcfd6077a8e9`. Both `git merge-base --is-ancestor b806c4f966846906dfa45f07263edcfd6077a8e9 HEAD` and `git merge-base --is-ancestor 47400cdc2efbb03c326014ff2f7f437392358d7e HEAD` exited 0. STATUS exists and the active goal matches. [Fresh rootless preflight](evidence/TR-002A/preflight.log) passed with UID 1000, PG 17.12, SQL postgres, 170012, no TCP, socket 0700, answer 21 and clean removal.

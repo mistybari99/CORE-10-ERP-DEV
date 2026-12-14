@@ -239,6 +239,50 @@ await test('MC04-TR002A-02-references',async(o,ok)=>{
   o.changed=H.delta(before,await H.census());
   ok(same(o.changed,{}),'read-only consistency checks');
 });
+// Hold a real refresh open across a second restricted session's read and
+// same-key refresh. Observe a database wait, not a timing assumption.
+await test('M009-visibility',async(o,ok)=>{
+  const q=expiry.request,ik=key('visibility');
+  const before=await H.census();
+  let retry;
+  try{
+    const written=await as('op',async tx=>{
+      const [{pid}]=await tx`SELECT pg_backend_pid() pid`;
+      const fresh=one(await tx`SELECT * FROM api.refresh_scoped_projection(
+        ${S('op')},${A.T}::uuid,${tx.json(q)}::jsonb,${ik})`);
+      retry=Promise.allSettled([refresh('op',A,q,ik)]);
+      const deadline=Date.now()+5000;
+      do{
+        const [row]=await admin`SELECT EXISTS(
+          SELECT FROM pg_stat_activity WHERE datname=current_database()
+          AND ${pid}::int=ANY(pg_blocking_pids(pid))) waiting`;
+        o.waiting=row.waiting;
+        if(o.waiting)break;
+        await sleep(20);
+      }while(Date.now()<deadline);
+      ok(o.waiting,'same-key transaction waits for the writer');
+      const prior=await latest(q);
+      ok(same(prior,envelope(q,expiry.saved)),'uncommitted snapshot is invisible');
+      o.before=prior.snapshot_id;
+      return fresh;
+    });
+    const [replay]=await retry;
+    if(replay.status==='rejected')throw replay.reason;
+    ok(!written.replayed&&written.snapshot_id!==expiry.saved.snapshot_id,'one new refresh');
+    ok(same(replay.value,{...written,replayed:true}),'retry reuses the exact committed receipt');
+    const current=await latest(q);
+    ok(same(current,envelope(q,written)),'committed snapshot becomes the latest');
+    ok(same(await refreshCase(expiry),{...expiry.saved,replayed:true}),'older key still resolves its own snapshot');
+    ok(same(await summary(expiry.saved.snapshot_id),expiry.facts),'prior receipt and bytes unchanged');
+    o.after=current.snapshot_id;
+    o.receipt=replay.value.command_receipt_id;
+    const changes=H.delta(before,await H.census());
+    for(const t of ['rpt.source_snapshot','ops.command_receipt','ops.occurrence','ops.evidence_artifact',
+      'ops.artifact_provenance','ops.artifact_typed_subject'])ok(changes[t]===1,t+' grows only once');
+    o.changed=changes;
+  }finally{await retry;}
+});
+
 const [counts]=await admin`SELECT
   (SELECT count(*) FROM ops.command_receipt WHERE committed_at IS NOT NULL) committed,
   (SELECT count(*) FROM ops.committed_effect_slot) slots,(SELECT count(*) FROM ops.effect_binding) bindings,
@@ -251,7 +295,7 @@ await test('MC04-TR002A-04-effects',async(o,ok)=>{
 for(const [suffix,reason] of [
   ['02-history','Authorized integrity review of inconsistent stored history, including latest-row refusal.'],
   ['03','Authorized review of current authorization, wait boundaries and copied marker handling.'],
-  ['04-integration','Authorized concurrent read/refresh/replay, restricted restore and permission regression.'],
+  ['04-integration','Read/refresh/retry visibility is separate. Restricted restore, invalid history and permission acceptance remain pending.'],
   ['05-gates','Full case map, runner, H09 and integration gate evidence after remaining tests.']
 ])H.OUT['MC04-TR002A-'+suffix]={status:'NOT_RUN',observed:{not_run_reentry:[reason]}};
 }catch(e){H.OUT.fatal={status:'FAIL',observed:{error:String(e.message),code:e.code,stack:String(e.stack).split('\n').slice(0,4)}};}

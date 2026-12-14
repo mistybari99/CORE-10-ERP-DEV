@@ -1,0 +1,21 @@
+...............................................................................................................E....................
+======================================================================
+ERROR: test_valid_receipt_passes (tests.test_b02_gates.Gates.test_valid_receipt_passes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/mc06/mirror/tests/test_b02_gates.py", line 13, in test_valid_receipt_passes
+    self.assertTrue(b02_gates.validate(VALID))
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/mc06/mirror/tools/b02_gates.py", line 5492, in validate
+    check_function_ownership_receipt(receipt.get('function_ownership'), gov, names)
+  File "/workspace/work/mc06/mirror/tools/b02_gates.py", line 5248, in check_function_ownership_receipt
+    fail('checked %r, expected the migrations from 049 on %r' % (entry['checked_migrations'], expected))
+  File "/workspace/work/mc06/mirror/tools/b02_gates.py", line 5243, in fail
+    raise ValueError('function_ownership (K-3 runtime backstop): ' + msg)
+ValueError: function_ownership (K-3 runtime backstop): checked ['049_evidence_verification_audit.sql', '050_business_hierarchy.sql', '051_scoped_authority.sql', '052_request_lifecycle.sql', '053_capability_and_method_definitions.sql', '054_guards.sql', '055_configuration_engine.sql', '056_effect_basis_hold.sql', '057_single_site_writer.sql', '058_b03_effect_core_and_evidence_intent.sql', '059_b03_rpt_read_core.sql', '060_b03_party_master_and_attribute.sql', '061_b03_private_unit_genesis.sql', '062_b03_item_conversion_barcode.sql', '063_b03_paper_capture_dedup_offline.sql', '064_b03_opening_import_crosswalk.sql', '065_b03_e2_family_delta.sql', '066_b03_tracking_prerequisites.sql', '067_b03_hw3_tracking_chain_prep.sql', '068_b03_hw4_tr_a_registration.sql', '069_b03_hw5_tr_b_rpt.sql', '070_b03_hw6_tr_c_preview_commit.sql', '071_b03_tr001_scope_freshness.sql'], expected the migrations from 049 on ['049_evidence_verification_audit.sql', '050_business_hierarchy.sql', '051_scoped_authority.sql', '052_request_lifecycle.sql', '053_capability_and_method_definitions.sql', '054_guards.sql', '055_configuration_engine.sql', '056_effect_basis_hold.sql', '057_single_site_writer.sql', '058_b03_effect_core_and_evidence_intent.sql', '059_b03_rpt_read_core.sql', '060_b03_party_master_and_attribute.sql', '061_b03_private_unit_genesis.sql', '062_b03_item_conversion_barcode.sql', '063_b03_paper_capture_dedup_offline.sql', '064_b03_opening_import_crosswalk.sql', '065_b03_e2_family_delta.sql', '066_b03_tracking_prerequisites.sql', '067_b03_hw3_tracking_chain_prep.sql', '068_b03_hw4_tr_a_registration.sql', '069_b03_hw5_tr_b_rpt.sql', '070_b03_hw6_tr_c_preview_commit.sql', '071_b03_tr001_scope_freshness.sql', '072_b03_tr002a_snapshot_integrity.sql']
+
+----------------------------------------------------------------------
+Ran 132 tests in 12.875s
+
+FAILED (errors=1)
+exit 1

@@ -1,5 +1,9 @@
 # B03 held work decisions
 
+## MC06 M009 · CODEX_LOCAL · 2026-12-14
+
+Preserve the exact 072 validator and all pending groups. Exercise ordinary transactional visibility and restored data equality. Carry the measured 072 K-3 fixture correction, case map and runner as handoffs only. No change to production SQL or shared gates. [Scope, results and outstanding review](../handoff/TR-002A/NOTES.md).
+
 ## G-TR-01 / TR-001 · CODEX_LOCAL · 2026-12-12
 
 Starting lane `b03/held-work` at `06e9542542a645bdc1424b4f6d65d95d1707e412`. [Pinned release](../design/mc04/TR-001.md) · [stage results](STATUS.md) · [commands, exits and evidence](../handoff/TR-001/NOTES.md). This is the first lane DECISIONS file in this checkout.

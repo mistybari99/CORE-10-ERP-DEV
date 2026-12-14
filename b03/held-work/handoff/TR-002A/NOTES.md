@@ -38,3 +38,35 @@ Both commands exited 0 on the reconstructed dependency stack and the result matc
 - **-05** · Local K-3 passed. Final runner and receipt gate integration, case map, H09 regression and the full test set remain pending. Do not use this partial result to relax an acceptance gate.
 
 No hosted action, CI or provider verification. The full npm and PostgreSQL suites were outside this test scope. Lead retains the Docker/provider and exact-head CI gates. The prior scoped policy dependency and queued TR-002B/C, INV, TR-07 and TR-08 remain unchanged.
+
+## MC06 M009 · CODEX_LOCAL · 14 December 2026
+
+Original writer `CODEX-label-unknown-0009-g-tr-02`. [M009](https://github.com/mistybari99/CORE-10-ERP-DEV/blob/8f7464c9c57fc169092ad48fae9a4b143248f468/b03/held-work/design/mc04/GOAL.md) is in the live lane at `8f7464c9c57fc169092ad48fae9a4b143248f468`, GOAL blob `04ffd676aad727827200cb6f0fe752d90d5b4133`. This branch preserves the reviewed base `b806c4f966846906dfa45f07263edcfd6077a8e9`, head `1744d7c6a098c2c15f0a56567e1f685e793f25dd` and [review 6321155530](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/72#pullrequestreview-6321155530). Only GOAL changed on the lane. The same local checkout and remote writer matched, no conflicting task or review was found. Lead baton 4 and control baton 1 checked. This update adds test evidence and handoff patches only.
+
+### Remaining acceptance
+
+| Requirement | Evidence and boundary |
+| --- | --- |
+| MC04-TR002A-01 | PASS for the original examples. All eight original checks passed again. The earlier four-output upgrade and reapplication readback stays pinned above. |
+| -02-history | NOT_RUN. The reference checks cover missing IDs, mismatched key and receipt. They do not establish rejection of inconsistent stored artifacts, tenant/scope, source, typed subject, receipt, digests, payload, filter, report, metric or watermark, or refusal of an invalid newest row with an older valid row. Those additional fault cases remain reserved for authorized review. |
+| -03 | NOT_RUN. Same-actor replay passed. Outstanding are revoked/expired or different authority, tenant, cursor mismatch, grant/member/chain freshness after waits and copied-marker refusal on these APIs. No new permission or marker probes in this maintenance scope. The existing TR-001 copy test exercises a different path. |
+| -04-integration | NOT_RUN as a group. M009-visibility observed an actual wait, the prior C190 result before commit, one new C74 receipt, exact replay, an unchanged previous receipt and the new C190 result after commit. Five snapshots, 11-table SHA-256, owners/ACL/RLS census, 0/686 unvalidated FKs and zero effects matched a fresh restore. Restricted reporting behavior after restore and unqualified-history rejection still need authorized evidence. |
+| -05-gates | NOT_RUN as a group. The 072 K-3 result, H09, runner order and exact case and re-entry maps are measured locally. Remaining are completed mandatory cases, Lead integration of handoffs and the actual full Docker/provider run, independent exact-head review and CI. No broad H09 exception or acceptance waiver. |
+| MC04-TR001-04-positive | HELD / NOT_RUN. A qualified BUSINESS/SITE policy version through a reviewed 031/040/041 and 051 publication path is needed before exercising the T317 current, historical, future, successor, bounds and conflict cases. No synthetic grant substitution. |
+
+Canonical readback `1d9cd58bf6930016e1ebe02d8f5afa099c9a3992`, `governance/B04.json` C029#B04-part, confirms synthetic admission and the writer-local TR07/08 hold. The accepted producer is canonical 081, provisional 069, C74 `mc04.rpt-source-manifest.synthetic.r1` and C190 read of T366 with T363–365. The validator remains provisional 072 SHA-256 `5587817f3a7aef4b1eef523b9690ab031613b939846f5ac8203827292d11e888`. The R02 archive metadata matches `a5fc3760e48daab7a69b7c4b2188243049e110455884518d989f2f5536fc7244` and the repository pins selection `8f0e3d24c3e3dc5ad2e861f62dc806a12f127ae40e4d1033f252fe88a7f7012c`. Direct selected 06 feature/test, UX, engineering and 25 DoD reconciliation remains open. The 58,141,930-byte archive exceeds the 32 MiB transfer limit and the download returned HTTP 403 twice. No new product contract, UI or release is inferred.
+
+### Reproduction
+
+[Evidence directory](../../reports/evidence/M009). In a disposable copy with prepared dependencies run `python3 -B b03/held-work/reports/evidence/M009/preflight.py` (0) and reconstruct the stack above (38 ordered patches, 19 hashes and the prior TR-002A governance patch). Apply the three additional TR-002A patches `b02-fixture`, `b02-gates` and `tests-postgres` with the same zero-fuzz procedure. Only Lead integrates shared changes.
+
+| Command or comparison | Log and exit |
+| --- | --- |
+| `python3 -B b03/held-work/handoff/TR-002A/consistency.py` | `missing.log` 1 on the original suite because it lacked the new visibility case. `consistency.log` 0 after adding that case. The first failure demonstrates a test gap. |
+| `python3 -B b03/held-work/handoff/TR-001/native.py hw5 hw6 tr001 s1r` | `s1r.log` 0. Respectively 10, 10, 13 plus 1 restore, and 10 passes. TR001 positive and S1R R-NOT-RUN stay pending. Expected denial messages are from unchanged existing suites. |
+| `python3 -B b03/held-work/handoff/TR-001/native.py config` | `config.log` 0, including H09. 64 passed, 13 NOT_RUN. |
+| `npm run typecheck` and `npm test` offline | `typecheck.log` and `test.log` 0, 101 Node tests passed. |
+| `GIT_DIR=<source>/.git GIT_WORK_TREE="$PWD" python3 -B -m unittest tests.test_b02_gates` | `gates.log` 1 before the three patches. The valid fixture omitted 072. `gates-fixed.log` 0 after, 132 passed. |
+| `python3 -B b03/held-work/handoff/TR-002A/check_cases.py b03/held-work/reports/evidence/M009/consistency.log` | `map.log` 0. Checked runner, exact outcomes and 12 rejected fixture changes across all four pending groups. |
+
+Acceptance remains held. Preserve the prior ordinary and upgrade logs. The handoff fixture is unit-test input only. The next independent preparation is M010. No TR-002B/C, T207 writer, hosted operation, canonical edit or merge.

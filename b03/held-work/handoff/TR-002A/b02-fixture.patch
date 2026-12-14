@@ -1,0 +1,54 @@
+--- a/tests/fixtures/b02_receipt_valid.json
++++ b/tests/fixtures/b02_receipt_valid.json
+@@ -1691,5 +1691,6 @@
+     "069_b03_hw5_tr_b_rpt.sql",
+     "070_b03_hw6_tr_c_preview_commit.sql",
+-    "071_b03_tr001_scope_freshness.sql"
++    "071_b03_tr001_scope_freshness.sql",
++    "072_b03_tr002a_snapshot_integrity.sql"
+   ],
+   "violations": [],
+@@ -1806,4 +1807,8 @@
+     "api.create_impact_preview(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+     "api.enable_tracking(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
++   ],
++   "072_b03_tr002a_snapshot_integrity.sql": [
++    "api.read_scoped_projection(p_subject text, p_tenant uuid, p_request jsonb)",
++    "api.refresh_scoped_projection(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+    ]
+   }
+@@ -9758,4 +9763,34 @@
+    "setup_route": "PASS"
+   },
++  "b03_tr002a_postgres": "pass",
++  "b03_tr002a_not_run": {
++   "MC04-TR002A-02-history": [
++    "Authorized integrity review of inconsistent stored history, including latest-row refusal."
++   ],
++   "MC04-TR002A-03": [
++    "Authorized review of current authorization, wait boundaries and copied marker handling."
++   ],
++   "MC04-TR002A-04-integration": [
++    "Read/refresh/retry visibility is separate. Restricted restore, invalid history and permission acceptance remain pending."
++   ],
++   "MC04-TR002A-05-gates": [
++    "Full case map, runner, H09 and integration gate evidence after remaining tests."
++   ]
++  },
++  "b03_tr002a_cases": {
++   "M009-visibility": "PASS",
++   "MC04-TR002A-01": "PASS",
++   "MC04-TR002A-01-empty": "PASS",
++   "MC04-TR002A-01-history": "PASS",
++   "MC04-TR002A-02-history": "NOT_RUN",
++   "MC04-TR002A-02-references": "PASS",
++   "MC04-TR002A-03": "NOT_RUN",
++   "MC04-TR002A-04-effects": "PASS",
++   "MC04-TR002A-04-integration": "NOT_RUN",
++   "MC04-TR002A-05-gates": "NOT_RUN",
++   "setup_mode": "PASS",
++   "setup_route": "PASS",
++   "setup_sources": "PASS"
++  },
+   "b03_exit_restore": {
+    "owner_acl_policy_census_equal": true,
