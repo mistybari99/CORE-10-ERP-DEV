@@ -56,7 +56,7 @@ jobs:
           head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)"
           test "$head" = "$COMMIT"
           runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&per_page=100" \
-            --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .head_repository.id == 1482333914 and (.event == "workflow_dispatch" or .event == "pull_request")) | .id] | join(" ")')"
+            --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .head_repository.id == 1482333914 and (.event == "workflow_dispatch" or .event == "pull_request")) | "\(.id):\(.event)"] | join(" ")')"
           test -n "$runs"
           printf 'Canonical head %s; exact-head b01.yml success run(s): %s\n' "$COMMIT" "$runs"
       - name: Check out the canonical head

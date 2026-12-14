@@ -22,7 +22,10 @@ Run: python3 -m unittest deploy/release_tooling_test.py   (from the repository r
    the head, then tests the exact PR head commit. The run is valid only for the base it printed: a later move of the canonical branch is
    not re-tested by a re-run (same payload), so the Lead's merge rule re-checks the current canonical head against the printed base.
    A fork head fails the unmodified workflow red; fork safety itself rests on GitHub's read-only, secret-less fork runs.
-   The manual dispatch path, its identity checks and the release workflows' dispatch-only CI gate are unchanged."""
+   The manual dispatch path and its identity checks are unchanged.
+5. Q-REL-FF (Owner 2026-12-14): the release gates (Worker deploy, DB apply) count one successful b01.yml run on exactly the canonical head
+   from this repository: an exact-head dispatch, or the exact-head pull-request run of a branch fast-forwarded onto canonical (item 4 is
+   why that run is exact for the head). They print each run id with its event. A merge commit still needs its own exact-head dispatch."""
 import re, subprocess, sys, tempfile, unittest
 from hashlib import sha256
 from pathlib import Path
@@ -130,7 +133,7 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
           head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)"
           test "$head" = "$COMMIT"
           runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&per_page=100" \\
-            --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .head_repository.id == 1482333914 and (.event == "workflow_dispatch" or .event == "pull_request")) | .id] | join(" ")')"
+            --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .head_repository.id == 1482333914 and (.event == "workflow_dispatch" or .event == "pull_request")) | "\\(.id):\\(.event)"] | join(" ")')"
           test -n "$runs"
           printf 'Canonical head %s; exact-head b01.yml success run(s): %s\\n' "$COMMIT" "$runs"
 """
