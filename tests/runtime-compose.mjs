@@ -94,8 +94,12 @@ const readStatus={};
 for(const [op,x] of Object.entries(wsCat.body.ops))if(x.kind==='read'){const r=await post(app,'/api/v1/workspace/'+op,'owner',{tenant_id:T,scope_id:R});
   assert.equal(r.status,200,op+' '+JSON.stringify(r.body));readStatus[op]=r.status;}
 assert.deepEqual(readStatus,{},'every listed read answers; here none does');
-for(const op of ['status','support']){const r=await post(app,'/api/v1/workspace/'+op,'owner',{tenant_id:T,scope_id:R});
-  assert.deepEqual([r.status,r.body.reason],[403,'NOT_RELEASED'],op);}
+// status needs a bound subject: not deployed for this caller, refused before the database. support is deployed; called directly (it is not
+// in the catalog) it answers for itself: the database's own refusal for this owner, never held and never an outage.
+const st=await post(app,'/api/v1/workspace/status','owner',{tenant_id:T,scope_id:R});
+assert.deepEqual([st.status,st.body.reason],[403,'NOT_RELEASED'],'status');
+const sp=await post(app,'/api/v1/workspace/support','owner',{tenant_id:T,scope_id:R});
+assert.deepEqual([sp.status,sp.body.code],[403,'not_authorized'],'support');
 results.workspace_console={visibility:wsCat.body.visibility,reads:readStatus,ops:Object.keys(wsCat.body.ops).length,screens:Object.keys(wsCat.body.screens).length,hidden_command:hidden.body.reason};
 results.composed={workspaces:'server-resolved',mandatory_from_registry:true,saved_not_effective:true,unauthorized:403};
 
