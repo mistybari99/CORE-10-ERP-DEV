@@ -556,7 +556,7 @@ This section changes the release tooling only. Nothing was applied or deployed w
   - applied onto 057;
   - refused when applied again on 078, with the ledger unchanged;
   - equal to the one-migration path in catalog fingerprint, ledger rows and per-table row counts.
-- Later milestone batches (079-083 and 084-102) are not on canonical yet. Each one gets its own pin and rehearsal in its own PR.
+- Later milestone batches (079-083 and 084-101) are not on canonical yet. Each one gets its own pin and rehearsal in its own PR. (As written for Q03; superseded: 079-083 shipped in Q04b, and the B04 batch is 084-102, section 15.)
 
 **Verified TLS.**
 - `apply-simple.mjs --remote` verifies the server certificate against one pinned authority: the Supabase Root 2021 CA, `deploy/supabase/supabase-root-2021-ca.crt`.
@@ -602,7 +602,7 @@ This section changes the release tooling only. Nothing was applied or deployed w
   - Q06: 084-087;
   - Q07: 088-100;
   - Q08: 101-102 (the UI-07 and UI-13 B04 read functions).
-- `protected-dev-db-apply.yml` offers a fifth batch, `084-102`. It is pinned by sha256 `b0addce86d8d59996b316120e07cba1d8a80905a7600cbc9100291ba27ab11d8` and size 796327 bytes, which is under the connector's 1 MB limit.
+- `protected-dev-db-apply.yml` offers a fifth batch, `084-102`. It is pinned by sha256 `b0addce86d8d59996b316120e07cba1d8a80905a7600cbc9100291ba27ab11d8` and size 796327 bytes, which is under the connector's 1 MB limit. It was rendered from canonical `7791da3` (the Q08 merge); the 084-102 bytes are unchanged on this branch.
 - The unit refuses to apply unless the ledger is exactly 001-083 with matching checksums.
 - `deploy/release-check.py` rehearses it through `apply-simple.mjs`, like the other batches:
   - refused on the 078 ledger by its own ledger guard ("expected exactly 83 migrations"), with the ledger unchanged;

@@ -94,7 +94,7 @@ class RenderIncrement(unittest.TestCase):
 
     def test_range_is_exact_reconstruction(self):
         # review 2026-12-09 S4: a range unit is the single-N header, then only the migrations with their ledger rows, then the single-M tail
-        for first, last in ((39, 48), (49, 57), (37, 57), (58, 78), (79, 83)):
+        for first, last in ((39, 48), (49, 57), (37, 57), (58, 78), (79, 83), (84, 102)):
             single_first, single_last = render(str(first)).decode(), render(str(last)).decode()
             targets = MIGRATIONS[first-1:last]
             expected = (f"-- CORE 10 Protected DEV increment: {targets[0].name} .. {targets[-1].name} onto the verified 001-{first-1:03d} ledger (render_increment.py).\n"
