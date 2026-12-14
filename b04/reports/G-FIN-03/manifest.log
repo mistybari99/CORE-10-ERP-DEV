@@ -1,0 +1,17 @@
+$ python3 -B b04/handoff/G-FIN-03/manifest.py && python3 -B b04/handoff/G-FIN-03/test_manifest.py
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+64 patches, zero fuzz, 11 targets, candidate af6a6b0d3b48e89014df04efc95379c78a5836712c8f5f9047b8e2382cba12e9
+test_bad_manifest (__main__.ManifestTest.test_bad_manifest) ... Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+ok
+test_exact_reconstruction (__main__.ManifestTest.test_exact_reconstruction) ... Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+ok
+test_stale_source_and_patch (__main__.ManifestTest.test_stale_source_and_patch) ... ok
+test_unexpected_change (__main__.ManifestTest.test_unexpected_change) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 3.884s
+
+OK
+two private reconstructions af6a6b0d3b48e89014df04efc95379c78a5836712c8f5f9047b8e2382cba12e9 af6a6b0d3b48e89014df04efc95379c78a5836712c8f5f9047b8e2382cba12e9
+exit 0

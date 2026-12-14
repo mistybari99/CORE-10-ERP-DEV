@@ -1,0 +1,9 @@
+$ python3 -B b04/handoff/G-FIN-03/test_final_set.py
+test_commit_and_restore (__main__.FinalSet.test_commit_and_restore) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 8.601s
+
+OK
+31 deferred denials, zero residual rows, late inserts refused, exact readback on restore
+exit 0

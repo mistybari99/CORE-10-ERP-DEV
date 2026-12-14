@@ -1,0 +1,26 @@
+$ python3 -B b04/handoff/G-FIN-03/test_final_set.py -f
+test_commit_and_restore (__main__.FinalSet.test_commit_and_restore) ...
+  test_commit_and_restore (__main__.FinalSet.test_commit_and_restore) (case='missing slot') ... ERROR
+
+======================================================================
+ERROR: test_commit_and_restore (__main__.FinalSet.test_commit_and_restore) (case='missing slot')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/handoff/G-FIN-03/test_final_set.py", line 75, in test_commit_and_restore
+    output = sql(START + mutation + " SELECT 'before commit'; COMMIT;",
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/CORE-10-ERP-DEV/b04/handoff/G-FIN-03/test_final_set.py", line 69, in sql
+    return server.sql(statement, "vectors", **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/CORE-10-ERP-DEV/b04/codex-local/run_pg.py", line 68, in sql
+    return self.call("psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1",
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/CORE-10-ERP-DEV/b04/codex-local/run_pg.py", line 57, in call
+    raise RuntimeError(f"expected {failure!r}, got {r.returncode} {r.stderr}")
+RuntimeError: expected 'vector_final_set', got 0
+
+----------------------------------------------------------------------
+Ran 1 test in 2.844s
+
+FAILED (errors=1)
+exit 1
