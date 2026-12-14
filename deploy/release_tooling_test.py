@@ -143,17 +143,19 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
             --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .event == "workflow_dispatch") | .id] | join(" ")')"
           if test -z "$runs"; then
             ff="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&event=pull_request&per_page=100" \\
-              --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .event == "pull_request" and .status == "completed" and .conclusion == "success" and .repository.id == 1482333914 and .head_repository.id == 1482333914) | . as $r | .pull_requests[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\\($r.id) \\(.number) \\(.base.sha)"] | first // ""')"
+              --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .event == "pull_request" and .status == "completed" and .conclusion == "success" and .repository.id == 1482333914 and .head_repository.id == 1482333914) | . as $r | .pull_requests[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\\($r.id) \\(.number) \\(.base.sha)"] | unique | if length == 1 then .[0] else "" end')"
             read -r run pr base <<< "$ff"
-            [[ "$base" =~ ^[0-9a-f]{40}$ ]]
-            read -r status behind files <<< "$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '"\\(.status) \\(.behind_by) \\(.files | length)"')"
-            [[ "$status" == ahead || "$status" == identical ]]
-            test "$behind" = 0
-            test "$files" -lt 300
+            [[ "$base" =~ ^[0-9a-f]{40}$ ]] || exit 1
+            read -r status behind files <<< "$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '"\\(.status) \\(.behind_by) \\(if (.files | type) == "array" then (.files | length) else -1 end)"')"
+            [[ "$status" == ahead || "$status" == identical ]] || exit 1
+            test "$behind" = 0 || exit 1
+            test "$files" -ge 0 || exit 1
+            test "$files" -lt 300 || exit 1
             paths="$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '.files[] | .filename, (.previous_filename // empty)')"
-            if grep -E '^(\\.github/|deploy/|package(-lock)?\\.json$|tools/(verify|scan|b02_gates)\\.py$|tests/(postgres|browser|test_b02_gates)\\.py$|ui/tests/run_pg\\.py$)' <<< "$paths"; then
-              exit 1
-            fi
+            while IFS= read -r p; do
+              test -z "$p" && continue
+              [[ "$p" =~ ^(migrations/[0-9]{3}_[a-z0-9_]+\\.sql|src/[A-Za-z0-9_/-]+\\.ts|web/[A-Za-z0-9_/-]+\\.(js|css|html|json|svg|png))$ ]] || exit 1
+            done <<< "$paths"
             runs="pull_request run $run (PR #$pr, base $base, fast-forwarded)"
           fi
           test -n "$runs"
@@ -659,10 +661,11 @@ class ReleaseGateBehaviour(unittest.TestCase):
         pr = {'number': 7, 'head': {'sha': self.C, 'repo': {'id': self.RID}}, 'base': {'ref': self.CANON, 'sha': self.B, 'repo': {'id': self.RID}}}
         run = {'id': 99, 'head_sha': self.C, 'event': 'pull_request', 'status': 'completed', 'conclusion': 'success',
                'repository': {'id': self.RID}, 'head_repository': {'id': self.RID}, 'pull_requests': [pr]}
-        cmp = {'status': 'ahead', 'behind_by': 0, 'files': [{'filename': 'migrations/999_x.sql'}, {'filename': 'tests/x-postgres.mjs'}]}
-        head = self.C
+        cmp = {'status': 'ahead', 'behind_by': 0, 'files': [{'filename': 'migrations/999_x.sql'}, {'filename': 'src/x-route.ts'}, {'filename': 'web/x.js'}]}
+        head, runs = self.C, [run]
         for k, v in over.items():
             if k == 'head': head = v
+            elif k == 'extra_run': runs = [run, dict(run, id=100, **v)]
             elif k == 'cmp': cmp.update(v)
             elif k == 'pr': pr.update(v)
             elif k.startswith('pr_'): pr[k[3:]].update(v)
@@ -671,7 +674,7 @@ class ReleaseGateBehaviour(unittest.TestCase):
         disp = {'id': 5, 'head_sha': self.C, 'event': 'workflow_dispatch', 'conclusion': 'success'}
         return {f'repos/{self.REPO}/git/ref/heads/{self.CANON}': {'object': {'sha': head}},
                 base + '&per_page=100': {'workflow_runs': [run] + ([disp] if dispatch else [])},
-                base + '&event=pull_request&per_page=100': {'workflow_runs': [run]},
+                base + '&event=pull_request&per_page=100': {'workflow_runs': runs},
                 f'repos/{self.REPO}/compare/{pr["base"]["sha"]}...{self.C}': cmp}
 
     def run_gate(self, wf, data):
@@ -713,9 +716,56 @@ class ReleaseGateBehaviour(unittest.TestCase):
                      'tests/test_b02_gates.py', 'ui/tests/run_pg.py', 'package.json', 'package-lock.json', 'deploy/supabase/render_increment.py'):
             cases['changes ' + path] = {'cmp': {'files': [{'filename': 'migrations/999_x.sql'}, {'filename': path}]}}
         cases['renames away from tools/verify.py'] = {'cmp': {'files': [{'filename': 'tools/v2.py', 'previous_filename': 'tools/verify.py'}]}}
+        # MC06 ruling C (2026-12-14): the complete runner and selection dependency closure, every harness class and unknown paths
+        for path in MC06_NAMED + ('tests/x-postgres.mjs', 'tests/lib-b04.mjs', 'tests/b02-synthetic-harness.mjs', 'ui/tests/lib-ui.mjs',
+                     'ui/tests/ui-00-postgres.mjs', 'tests/fixtures/b02_receipt_valid.json', 'tests/membership.sql', 'governance/B03.json',
+                     'b04/design/S4.json', 'ui/tools/coverage.mjs', 'ui/reports/COVERAGE.json', 'tsconfig.json', 'README.md', '.gitignore',
+                     'migrations/README.md', 'src/x.js', 'web/x', 'deploy/release-check.py'):
+            cases['changes ' + path] = {'cmp': {'files': [{'filename': 'migrations/999_x.sql'}, {'filename': path}]}}
+        cases['renames a harness file into src/'] = {'cmp': {'files': [{'filename': 'src/x.ts', 'previous_filename': 'tests/lib-b04.mjs'}]}}
+        cases['renames a product file into tests/'] = {'cmp': {'files': [{'filename': 'tests/x.mjs', 'previous_filename': 'src/x.ts'}]}}
+        cases['compare without a file list'] = {'cmp': {'files': None}}
+        cases['compare file list not an array'] = {'cmp': {'files': {'filename': 'src/x.ts'}}}
+        cases['ambiguous association (two runs, other base)'] = {'extra_run': {'pull_requests': [{'number': 8, 'head': {'sha': self.C, 'repo': {'id': self.RID}}, 'base': {'ref': self.CANON, 'sha': 'e' * 40, 'repo': {'id': self.RID}}}]}}
+        cases['PR base missing'] = {'pr_base': {'sha': ''}}
         for name, over in cases.items():
             with self.subTest(name):
                 self.check(False, **over)
+
+    def test_runner_closure_is_denied(self):
+        """The fast-forward path only accepts product paths; derive the real runner / selection closure from the repository and check
+        that the gate denies every member (so no runner dependency can be added without a dispatch run)."""
+        import ast as _ast
+        root = WORKFLOW.parents[2]
+        allow = re.search(r'\[\[ "\$p" =~ (\^.*\$) \]\]', self.gate(DB_WORKFLOW)).group(1)
+        b01 = (root / '.github/workflows/b01.yml').read_text()
+        todo = sorted(set(re.findall(r'(?:tools|tests|deploy|ui/tests|ui/tools)/[A-Za-z0-9_./-]+\.(?:py|mjs|sh|json)', b01)) | {'tools/verify.py'})
+        seen, dirs = set(), ('tools', 'tests', 'ui/tests', 'ui/tools', 'deploy', 'deploy/supabase')
+        while todo:
+            f = todo.pop()
+            if f in seen or not (root / f).is_file():
+                continue
+            seen.add(f)
+            text = (root / f).read_text(errors='replace')
+            if f.endswith('.py'):
+                names = set()
+                for n in _ast.walk(_ast.parse(text)):
+                    if isinstance(n, _ast.Import): names |= {a.name.split('.')[0] for a in n.names}
+                    elif isinstance(n, _ast.ImportFrom) and n.module: names.add(n.module.split('.')[0])
+                todo += [f'{d}/{m}.py' for m in names for d in dirs if (root / d / f'{m}.py').is_file()]
+                todo += [x for x in re.findall(r"(?:tools|tests|ui/tests|ui/tools|deploy)/[A-Za-z0-9_./-]+\.(?:py|mjs)", text)]
+            elif f.endswith('.mjs'):
+                found = [str((root / f).parent.joinpath(m).resolve().relative_to(root)) for m in re.findall(r"from '(\.{1,2}/[^']+)'", text)]
+                todo += [x for x in found if x.startswith(dirs)]   # product code the tests import (src/, web/) is under test, not harness
+        for m in MC06_NAMED:
+            self.assertIn(m, seen | {'package.json', 'package-lock.json'}, 'closure derivation misses ' + m)
+        self.assertGreater(len(seen), 30)
+        for f in sorted(seen | {'package.json', 'package-lock.json', 'tsconfig.json'}):
+            self.assertIsNone(re.fullmatch(allow, f), f + ' is a runner dependency but the fast-forward path accepts it')
+
+
+MC06_NAMED = ('tools/package_gate.py', 'tools/migrate.py', 'tests/authority_chain.py', 'tests/grant_facts.py', 'tests/provider_session.py',
+              'tests/storage_contracts.py', 'tests/test_b03_exit_record.py', 'tests/test_b04_admission_record.py', 'ui/tests/ui_goal_browser.py')
 
 if __name__ == '__main__':
     unittest.main()
