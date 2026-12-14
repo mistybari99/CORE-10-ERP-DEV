@@ -392,11 +392,11 @@ test('MC04-UI02-R01 projection reasons are distinct and localized without fallba
 test('MC04-UI02-R01 show the actual zero eligible count only when supplied, preserve a zero numerator',async()=>{
   const {projectionDetails}=await import('../web/workspace.js');
   const missing={coverage_state:'UNKNOWN',eligible_count:null,covered_count:null,unknown_count:null,
-    coverage_ratio:null,source_watermark:17};
-  assert.deepEqual(projectionDetails(missing),[['source_watermark','17']]);
+    coverage_ratio:null,source_watermark:'1797114657680149#0'};
+  assert.deepEqual(projectionDetails(missing),[['source_watermark','1797114657680149#0']]);
   assert.deepEqual(projectionDetails({...missing,eligible_count:0,covered_count:0,unknown_count:0}),
-    [['eligible_count','0'],['source_watermark','17']]);
+    [['eligible_count','0'],['source_watermark','1797114657680149#0']]);
   assert.deepEqual(projectionDetails({...missing,coverage_state:'PARTIAL',eligible_count:5,covered_count:0,
     unknown_count:5,coverage_ratio:{numerator:0,denominator:5}}),[
-    ['eligible_count','5'],['covered_count','0'],['unknown_count','5'],['coverage_ratio','0 / 5'],['source_watermark','17']]);
+    ['eligible_count','5'],['covered_count','0'],['unknown_count','5'],['coverage_ratio','0 / 5'],['source_watermark','1797114657680149#0']]);
 });

@@ -1,0 +1,110 @@
+$ node --test --test-name-pattern='MC04-UI02-R0[12]|MC04-UI004|UI-C01' tests/ui-workspace-route.test.mjs tests/ui-workspace-client.test.mjs
+✔ UI-C01 the workspace catalog passes the full release check of the shared language system (54.201941ms)
+✔ MC04-UI004-05 scoped projection is a read with translated coverage states and no publication controls (15.534933ms)
+✔ MC04-UI02-R01 projection reasons are distinct and localized without fallback (1.675583ms)
+✔ MC04-UI02-R01 show the actual zero eligible count only when supplied, preserve a zero numerator (0.742483ms)
+✔ MC04-UI004-02 only a bounded projection read, no key, cursor, extra scope or refresh (4.037565ms)
+✖ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer (9.315465ms)
+▶ MC04-UI02-R02 preserve C190 watermarks from ordinary native outputs through display
+  ✖ LOT COMPLETE (0.370215ms)
+  ✖ EXPIRY PARTIAL (0.197941ms)
+  ✖ SYNTH_DIM UNKNOWN (0.1918ms)
+  ✖ canonical microseconds and nonnegative bigint sequence stay exact (0.266741ms)
+  ✖ non-native types, noncanonical decimals and out-of-range components are unavailable (1.171017ms)
+✖ MC04-UI02-R02 preserve C190 watermarks from ordinary native outputs through display (13.332161ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 5
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 309.938513
+
+✖ failing tests:
+
+test at tests/ui-workspace-route.test.mjs:219:1
+✖ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer (9.315465ms)
+  Error: unavailable
+      at unavailable (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:16:36)
+      at projectScopedResult (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:89:87)
+      at parse (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:222:22)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:229:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui-workspace-route.test.mjs:307:13
+✖ LOT COMPLETE (0.370215ms)
+  Error: unavailable
+      at unavailable (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:16:36)
+      at projectScopedResult (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:89:87)
+      at parse (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:304:37)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:308:19)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:307:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+
+test at tests/ui-workspace-route.test.mjs:307:13
+✖ EXPIRY PARTIAL (0.197941ms)
+  Error: unavailable
+      at unavailable (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:16:36)
+      at projectScopedResult (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:89:87)
+      at parse (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:304:37)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:308:19)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:307:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+
+test at tests/ui-workspace-route.test.mjs:307:13
+✖ SYNTH_DIM UNKNOWN (0.1918ms)
+  Error: unavailable
+      at unavailable (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:16:36)
+      at projectScopedResult (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:89:87)
+      at parse (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:304:37)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:308:19)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:307:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+
+test at tests/ui-workspace-route.test.mjs:314:11
+✖ canonical microseconds and nonnegative bigint sequence stay exact (0.266741ms)
+  Error: unavailable
+      at unavailable (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:16:36)
+      at projectScopedResult (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:89:87)
+      at parse (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:304:37)
+      at withMark (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:313:36)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:317:19)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:314:11)
+
+test at tests/ui-workspace-route.test.mjs:322:11
+✖ non-native types, noncanonical decimals and out-of-range components are unavailable (1.171017ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:326:14)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:322:11)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /^Error: unavailable$/,
+    operator: 'throws',
+    diff: 'simple'
+  }
+exit 1

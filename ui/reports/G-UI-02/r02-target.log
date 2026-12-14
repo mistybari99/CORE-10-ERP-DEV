@@ -1,0 +1,35 @@
+$ node --test --test-name-pattern='MC04-UI02-R0[12]|MC04-UI004|UI-C01' tests/ui-workspace-route.test.mjs tests/ui-workspace-client.test.mjs && npm run typecheck
+✔ UI-C01 the workspace catalog passes the full release check of the shared language system (54.365659ms)
+✔ MC04-UI004-05 scoped projection is a read with translated coverage states and no publication controls (21.15942ms)
+✔ MC04-UI02-R01 projection reasons are distinct and localized without fallback (1.23005ms)
+✔ MC04-UI02-R01 show the actual zero eligible count only when supplied, preserve a zero numerator (0.797634ms)
+✔ MC04-UI004-02 only a bounded projection read, no key, cursor, extra scope or refresh (4.392067ms)
+▶ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer
+  ✔ preserves NO_SNAPSHOT (0.477476ms)
+  ✔ preserves TRACKING_MANDATORY_SOURCE_ABSENT (0.356049ms)
+  ✔ preserves NO_ELIGIBLE_SET (0.36751ms)
+  ✔ preserves REQUIRED_SOURCE_NOT_COVERED (0.266249ms)
+  ✔ PARTIAL requires the exact ratio (0.977776ms)
+  ✔ COMPLETE requires the exact ratio (0.6395ms)
+  ✔ rejects contradictory reasons, counts and snapshot presence (2.259182ms)
+✔ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer (20.934257ms)
+▶ MC04-UI02-R02 preserve C190 watermarks from ordinary native outputs through display
+  ✔ LOT COMPLETE (0.824768ms)
+  ✔ EXPIRY PARTIAL (0.238889ms)
+  ✔ SYNTH_DIM UNKNOWN (0.284564ms)
+  ✔ canonical microseconds and nonnegative bigint sequence stay exact (0.5274ms)
+  ✔ non-native types, noncanonical decimals and out-of-range components are unavailable (0.992373ms)
+✔ MC04-UI02-R02 preserve C190 watermarks from ordinary native outputs through display (10.961932ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 250.34611
+
+> core10-foundation@0.1.0 typecheck
+> tsc --noEmit
+
+exit 0

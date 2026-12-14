@@ -17,6 +17,18 @@ try{
     path:'/api/v1/workspace/'+op,authorization:await bearer(who),body:{tenant_id,scope_id,input:{...input,...extra},...fields}});
   const pre=await census(), absent=await read(), beforeMarker=delta(pre,await census());
   await H.normalMode();
+  await test('MC04-UI02-R02',async(o,ok)=>{
+    // Probe only the existing 038 formatter and PG types. No 069 producer or snapshot.
+    const [limits]=await admin`SELECT
+      api._instant(timestamptz '4714-11-24 00:00:00+00 BC') AS earliest,
+      api._instant(timestamptz '1969-12-31 23:59:59.999999+00') AS before_epoch,
+      api._instant(timestamptz 'epoch') AS epoch,
+      api._instant(timestamptz '294276-12-31 23:59:59.999999+00') AS latest,
+      9223372036854775807::bigint::text AS max_sequence`;
+    o.limits=limits;
+    ok(limits.earliest==='-210866803200000000'&&limits.before_epoch==='-1'&&limits.epoch==='0'&&
+      limits.latest==='9224318016000000000'&&limits.max_sequence==='9223372036854775807','canonical decimal bounds');
+  });
   await test('MC04-UI004-01',async(o,ok)=>{
     const before=await census();
     const [role]=await w`SELECT current_user,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user`;

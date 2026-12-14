@@ -1,5 +1,17 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## M007 · MC04-UI02-R02 · CODEX_LOCAL · 2026-12-14
+
+Original G-UI-02 worktree and [open correction](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/67#pullrequestreview-6321688469) matched `249188329aa36a3f1a8fff7925ce8c647c820861` on `codex/g-ui-02`. Reviewed base `464408cd75b28519d9a420dd66f8802063372e0b`. [Live UI goal](https://github.com/mistybari99/CORE-10-ERP-DEV/blob/c672a49dc64fe66de5bb036e5cf905353394df0e/ui/design/mc04/GOAL.md) keeps this correction on the same PR. [Source, boundaries and limits](DECISIONS.md). Prior commits and evidence preserved.
+
+| Check | Result |
+|---|---|
+| Wire and display | [Fail-first](G-UI-02/r02-red.log) exit 1 for LOT, EXPIRY, SYNTH_DIM and malformed input. [Retest](G-UI-02/r02-target.log) exit 0, 19/19 including R01, exact native outputs through display and a nonzero sequence above JS safe integer precision. |
+| Database | [Initial probe](G-UI-02/r02-instant.log) exit 1 identified the rounding at the maximum timestamp. [Rootless PG17.12](G-UI-02/r02-pg.log) exit 0 with measured limits, 059, UI-004 through UI-001, UI-00, UI-F1, ACL/RLS/FK and restore checks. Native 059 still answers UNKNOWN with no rows or writes. |
+| UI and build | [Chromium](G-UI-02/r02-browser.log) exit 0 for UI-004, UI-003, B03-B including UE-06, B02-I, UI-002, B02-H and UI-00. [Checks](G-UI-02/r02-checks.log) and [clean handoff](G-UI-02/r02-handoff.log) exit 0 with 177/177 registered operations, typecheck, 152/152 tests and build. [Scan](G-UI-02/r02-scan.log) exit 0. |
+
+Next is independent re-CHECK. Native combined 069 / TR-002A acceptance and five 059 producer cases remain NOT_RUN. No authority, migration, shared file, CI, release or prior screen change. Lead retains full provider, Docker and exact-head CI. No merge.
+
 ## G-UI-02 · PR #67 · MC04-UI02-R01 · CODEX_LOCAL · 2026-12-13
 
 Author pre-check matched [the open MC04 review](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/67#pullrequestreview-6316517540), base `ui/workspace` at `464408cd75b28519d9a420dd66f8802063372e0b` and delivery head `add23f3b2ca6e7d0b17f4d09a6d35a6417f998fb`. Preserved both commits. [C190 decisions](DECISIONS.md) follow the wire facts supplied in the review. No other lane fetch, new writer, grant or migration.

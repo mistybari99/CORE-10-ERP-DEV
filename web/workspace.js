@@ -395,7 +395,7 @@ export function projectionDetails(row) {
   const details = fields.filter(k => row[k] != null).map(k => [k, String(row[k])]);
   const ratio = row.coverage_ratio;
   if (ratio) details.push(['coverage_ratio', ratio.numerator + ' / ' + ratio.denominator]);
-  details.push(['source_watermark', String(row.source_watermark)]);
+  details.push(['source_watermark', row.source_watermark]);
   return details;
 }
 

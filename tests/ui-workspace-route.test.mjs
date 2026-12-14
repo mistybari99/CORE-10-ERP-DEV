@@ -224,7 +224,7 @@ test('MC04-UI004-03 safe projection parser only, no claim of an integrated metri
   const held={...base,coverage_state:'HELD',reason_key:'PROJECTION_READ_NOT_BUILT'};
   assert.deepEqual(parse(held),held);
   const row={eligible_count:5,covered_count:4,unknown_count:1,coverage_state:'PARTIAL',
-    coverage_ratio:{numerator:4,denominator:5},source_watermark:17,manifest_digest:'b'.repeat(64)};
+    coverage_ratio:{numerator:4,denominator:5},source_watermark:'1797114657535449#0',manifest_digest:'b'.repeat(64)};
   const part={...base,snapshot_id:U,coverage_state:'PARTIAL',reason_key:'REQUIRED_SOURCE_NOT_COVERED',rows:[row]};
   assert.deepEqual(parse(part),part);
   const full={...part,coverage_state:'COMPLETE',reason_key:null,
@@ -281,4 +281,49 @@ test('MC04-UI004-03 safe projection parser only, no claim of an integrated metri
     {...full,rows:[{...row,coverage_state:'COMPLETE'}]},...badRows.map(r=>({...part,rows:[{...row,...r}]}))]){
     assert.throws(()=>parse(value),/^Error: unavailable$/);
   }
+});
+
+test('MC04-UI02-R02 preserve C190 watermarks from ordinary native outputs through display',async t=>{
+  const {projectScopedResult}=await import('../src/workspace-console-postgres.ts');
+  const {projectionDetails}=await import('../web/workspace.js');
+  // MC04-TR002A-01 ordinary.log at 1744d7c6. Only the local scope/key envelope is supplied here.
+  const cases=[
+    {name:'LOT',id:'6e1005fa-1f46-4578-9722-ef03dbd373e3',reason:null,
+      output:{eligible_count:1,covered_count:1,unknown_count:0,coverage_state:'COMPLETE',
+        coverage_ratio:{numerator:1,denominator:1},source_watermark:'1797114657350498#0',
+        manifest_digest:'fd180a557f083e110aafdc1672b0602c96ebe0cd9d5d2967ce63c350409abedc'}},
+    {name:'EXPIRY',id:'533775ef-f13b-485b-b7ee-5b1c231cbe7d',reason:'REQUIRED_SOURCE_NOT_COVERED',
+      output:{eligible_count:2,covered_count:1,unknown_count:1,coverage_state:'PARTIAL',
+        coverage_ratio:{numerator:1,denominator:2},source_watermark:'1797114657535449#0',
+        manifest_digest:'57bb812330aa987ef51a45154a9947224ba84b25b6b2229786160c24b7cc5679'}},
+    {name:'SYNTH_DIM',id:'85bf8638-3092-4ee2-b4b1-28f365ab4d85',reason:'TRACKING_MANDATORY_SOURCE_ABSENT',
+      output:{eligible_count:null,covered_count:null,unknown_count:null,coverage_state:'UNKNOWN',
+        coverage_ratio:null,source_watermark:'1797114657680149#0',
+        manifest_digest:'2600ad47746e5823fd43d9267db63ca477ca34f1fc80a7a4ca092c38c24ae2be'}},
+  ];
+  const parse=({id,reason,output})=>projectScopedResult({scope_id:S,projection_key:'sales.daily',snapshot_id:id,
+    coverage_state:output.coverage_state,reason_key:reason,rows:[output],next_cursor:null},S,'sales.daily');
+  for(const sample of cases){
+    await t.test(sample.name+' '+sample.output.coverage_state,()=>{
+      const [row]=parse(sample).rows;
+      assert.deepEqual(row,sample.output);
+      assert.deepEqual(projectionDetails(row).at(-1),['source_watermark',sample.output.source_watermark]);
+    });
+  }
+  const withMark=source_watermark=>parse({...cases[0],output:{...cases[0].output,source_watermark}});
+  await t.test('canonical microseconds and nonnegative bigint sequence stay exact',()=>{
+    for(const mark of ['1797114657350498#7','9007199254740993#9007199254740993','0#0','-1#1',
+      '-210866803200000000#0','9224318016000000000#9223372036854775807']){
+      const [row]=withMark(mark).rows;
+      assert.equal(row.source_watermark,mark);
+      assert.deepEqual(projectionDetails(row).at(-1),['source_watermark',mark]);
+    }
+  });
+  await t.test('non-native types, noncanonical decimals and out-of-range components are unavailable',()=>{
+    for(const mark of [17,0,1797114657350498,null,undefined,false,[],{},'','17','17#','#0','1#0#0','-0#0',
+      '01#0','+1#0','1#+1','1#01','1#-1','1.0#1','1#1.0','1e6#0',' 1#0','1#0 ','1#0\n','1#০',
+      '-210866803200000001#0','9224318016000000001#0','0#9223372036854775808','9'.repeat(200)+'#0']){
+      assert.throws(()=>withMark(mark),/^Error: unavailable$/);
+    }
+  });
 });

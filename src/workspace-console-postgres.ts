@@ -67,6 +67,18 @@ function exact(value:unknown,fields:string[]):value is In{
     Object.keys(value).length===fields.length&&fields.every(k=>Object.hasOwn(value,k));
 }
 const count=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+// C74 joins api._instant(finite cutoff) and a nonnegative bigint. Compare the
+// canonical decimal strings by length and digits to retain every microsecond.
+function validWatermark(value:unknown):value is string{
+  if(typeof value!=='string'||value.length>39)return false;
+  const parts=/^(-?)(0|[1-9][0-9]{0,18})#(0|[1-9][0-9]{0,18})$/.exec(value);
+  if(!parts)return false;
+  const [,sign,micros,sequence]=parts;
+  const within=(digits:string,max:string)=>digits.length<max.length||(digits.length===max.length&&digits<=max);
+  // At the latest PG17 timestamp extract(epoch) rounds up before truncation.
+  return (sign ? micros!=='0'&&within(micros,'210866803200000000') : within(micros,'9224318016000000000'))&&
+    within(sequence,'9223372036854775807');
+}
 export function projectScopedResult(raw:unknown,scope:string,key:string){
   const fields=['scope_id','projection_key','coverage_state','reason_key','rows','next_cursor'];
   const hasSnapshot=exact(raw,[...fields,'snapshot_id']);
@@ -85,7 +97,7 @@ export function projectScopedResult(raw:unknown,scope:string,key:string){
     'coverage_state','coverage_ratio','source_watermark','manifest_digest']))return unavailable();
   const row=rows[0];
   const {eligible_count,covered_count,unknown_count,coverage_ratio,source_watermark,manifest_digest}=row;
-  if(row.coverage_state!==coverage_state||!count(source_watermark)||
+  if(row.coverage_state!==coverage_state||!validWatermark(source_watermark)||
     typeof manifest_digest!=='string'||!/^[0-9a-f]{64}$/.test(manifest_digest))return unavailable();
   if(coverage_state==='UNKNOWN'){
     // A missing source has no counts. An evaluated empty set has three actual zero counts.
