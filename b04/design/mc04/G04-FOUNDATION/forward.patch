@@ -1,0 +1,44 @@
+--- writer.sql
++++ forward.sql
+@@ -1,2 +1,2 @@
+-CREATE FUNCTION api.publish_chart_of_accounts(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
++CREATE OR REPLACE FUNCTION api.publish_chart_of_accounts(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
+ RETURNS TABLE (account_plan_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
+@@ -41,4 +41,8 @@
+     PERFORM pg_advisory_xact_lock(hashtextextended('fin.account_plan.key:'||p_tenant::text||':'||p_idempotency_key, 0));
++    PERFORM fin._require_chart_authority(p_subject,p_tenant,r.scope_id,w.actor_id,w.membership_id,mk,
++        NULL,NULL,NULL);
+     SELECT * INTO prior FROM ops.command_receipt c WHERE (c.tenant_id,c.action_key,c.idempotency_key)=(p_tenant,'PublishChartOfAccounts',p_idempotency_key);
+     IF FOUND THEN
++        PERFORM fin._require_chart_authority(p_subject,p_tenant,r.scope_id,w.actor_id,w.membership_id,mk,
++            NULL,NULL,NULL);
+         IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
+@@ -48,2 +52,4 @@
+             (SELECT x.seq FROM aud.audit_record x WHERE (x.tenant_id,x.subject_table,x.subject_id,x.action_key)=(p_tenant,'fin.account_plan',(prior.result_projection->>'account_plan_id')::uuid,'PublishChartOfAccounts')), true;
++        PERFORM fin._require_chart_authority(p_subject,p_tenant,r.scope_id,w.actor_id,w.membership_id,mk,
++            NULL,NULL,NULL);
+         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
+@@ -72,2 +78,4 @@
+     PERFORM pg_advisory_xact_lock(hashtextextended('fin.account_plan:'||p_tenant::text||':'||(q->>'entity_id'), 0));
++    PERFORM fin._require_chart_authority(p_subject,p_tenant,r.scope_id,w.actor_id,w.membership_id,mk,
++        (q->>'entity_id')::uuid,rd.id,r.id);
+     IF rev <> (SELECT count(*) FROM fin.account_plan x WHERE x.tenant_id=p_tenant AND x.entity_id=(q->>'entity_id')::uuid) THEN
+@@ -84,4 +92,8 @@
+     SELECT array_agg(x) INTO refs FROM (SELECT plan AS x UNION ALL SELECT (y->>'id')::uuid FROM jsonb_array_elements(news) y) z;
++    PERFORM fin._require_chart_authority(p_subject,p_tenant,r.scope_id,w.actor_id,w.membership_id,mk,
++        (q->>'entity_id')::uuid,rd.id,r.id);
+     SELECT * INTO a FROM api._adopt_request(p_subject, p_tenant, r.id, 'PublishChartOfAccounts', r.version, r.payload_hash::text, dg, refs,
+         jsonb_build_object('account_plan_id',plan,'request_hash',h,'effect_digest',dg,'accounts_created',jsonb_array_length(news)), p_idempotency_key);
++    PERFORM fin._require_chart_authority(p_subject,p_tenant,r.scope_id,w.actor_id,w.membership_id,mk,
++        (q->>'entity_id')::uuid,rd.id,r.id);
+     at := clock_timestamp();
+@@ -89,2 +101,4 @@
+       VALUES (plan,p_tenant,NULL,1,at,'PUBLISHED',(q->>'entity_id')::uuid,rev,rd.id,ef,d.id);
++    PERFORM fin._require_chart_authority(p_subject,p_tenant,r.scope_id,w.actor_id,w.membership_id,mk,
++        (q->>'entity_id')::uuid,rd.id,r.id);
+     FOR acc IN SELECT y FROM jsonb_array_elements(news) y LOOP
+@@ -94,2 +108,4 @@
+     s := api._append_audit(p_tenant, r.scope_id, w.actor_id, NULL, 'PublishChartOfAccounts', 'fin.account_plan', plan, h);
++    PERFORM fin._require_chart_authority(p_subject,p_tenant,r.scope_id,w.actor_id,w.membership_id,mk,
++        (q->>'entity_id')::uuid,rd.id,r.id);
+     RETURN QUERY SELECT plan, a.target_receipt_id, s, false;

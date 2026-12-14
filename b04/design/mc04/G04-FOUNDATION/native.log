@@ -1,0 +1,15 @@
+$ python3 -B b04/design/mc04/G04-FOUNDATION/run.py ../q08 candidate
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+forward SHA256 ac4837812f764a50a8eb1843a108285b286ea27cc311a5d36a3ba0a121d42e62
+node tests/b04-s1-postgres.mjs local /tmp/b04pg-nzzug0z3/socket b04_s1 exit 0
+{"F-01": "PASS", "F-02": "PASS", "F-03": "PASS", "F-04": "PASS", "F-05": "PASS", "F-06": "PASS", "F-07": "PASS", "F-08": "PASS", "F-10": "PASS", "F-11": "PASS", "MC04-CL-R03": "PASS", "MC04-CL-R03-expiry": "PASS", "F-12": "PASS", "F-13": "PASS", "F-14": "PASS", "F-09": "NOT_RUN", "G04-revision": "PASS", "G04-adoption": "PASS", "G04-plan": "PASS", "G04-account": "PASS", "G04-replay": "PASS", "G04-window": "PASS"}
+F-09 {"observed": {"not_run_reentry": ["B04 admission: the Q-2 journal routes (private api._post_native_journal for subledger writers; manual PostJournal bound to an approved pol.action_request) over a native fiscal period and chart version (Q-1(b))", "first owning journal writer (SLICE_PLAN S3 RecognizeReceivable or S7 invoice posting) with its K-3 handover opening FIN_JOURNAL on 058"], "why": "PostJournal and ReverseJournal are HELD (Q-2 routes ruled 2026-12-11, not admitted): no journal producer exists, so no posted fact can be committed. A committed balanced posting, G4 injected failure inside a writer, same-key replay, changed-payload conflict, wrong tenant, no grant at the writer, the C024 negatives (understated / overstated amount, wrong currency, forged / foreign / reused approval) and pg_dump restore equivalence of posted journals (C006) are proven with the first journal producer."}, "status": "NOT_RUN"}
+G04-revision {"observed": {"changed": {}, "expired": true, "live": true, "out": "42501:authority held", "state": "APPROVED", "unchanged": true, "uses": 0}, "status": "PASS"}
+G04-adoption {"observed": {"changed": {}, "expired": true, "live": true, "once": true, "out": "42501:authority held", "state": "APPROVED", "unchanged": true, "uses": 0}, "status": "PASS"}
+G04-plan {"observed": {"changed": {}, "expired": true, "live": true, "once": true, "out": "42501:authority held", "state": "APPROVED", "unchanged": true, "uses": 0}, "status": "PASS"}
+G04-account {"observed": {"changed": {}, "expired": true, "live": true, "once": true, "out": "42501:authority held", "state": "APPROVED", "unchanged": true, "uses": 0}, "status": "PASS"}
+G04-replay {"observed": {"changed": {}, "expired": true, "live": true, "once": true, "out": "42501:authority held", "state": "ADOPTED", "unchanged": true, "uses": 1}, "status": "PASS"}
+G04-window {"observed": {"changed": {}, "expired": true, "live": true, "out": "23514:review_window_closed", "state": "APPROVED", "unchanged": true, "uses": 0}, "status": "PASS"}
+b04_s1_restore equal ACL/RLS, definitions and history, FK 0|1381 2f975c09fa23619b991e2d728c243f68
+private cluster stopped
+exit 0

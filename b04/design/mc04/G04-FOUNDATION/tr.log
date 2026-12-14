@@ -1,0 +1,19 @@
+$ python3 -B b04/design/mc04/G04-FOUNDATION/run.py ../q08 tr
+Applied private handoff copies S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11 S12 G-FIN-01 G-FIN-02
+forward SHA256 ac4837812f764a50a8eb1843a108285b286ea27cc311a5d36a3ba0a121d42e62
+node tests/b03-hw3-postgres.mjs local /tmp/b04pg-_o52ka3r/socket b03_hw3 exit 0
+{"HW3-01": "PASS", "HW3-02": "PASS", "HW3-03": "PASS", "HW3-04": "PASS", "HW3-05": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "HW3-R01": "PASS", "HW3-R02": "PASS", "HW3-R03": "PASS", "HW3-R04": "PASS", "HW3-R05": "PASS"}
+node tests/b03-hw4-postgres.mjs local /tmp/b04pg-_o52ka3r/socket b03_hw4 exit 0
+{"HW4-01": "PASS", "HW4-02": "PASS", "HW4-03": "PASS", "HW4-04": "PASS", "HW4-00": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "HW4-05": "PASS", "tr02_definition": "PASS", "HW4-06": "PASS", "HW4-07": "PASS"}
+node tests/b03-hw5-postgres.mjs local /tmp/b04pg-_o52ka3r/socket b03_hw5 exit 0
+{"HW5-01": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "setup_sources": "PASS", "HW5-02": "PASS", "HW5-03": "PASS", "HW5-04": "PASS", "HW5-05": "PASS", "HW5-06": "PASS", "HW5-07": "PASS"}
+node tests/b03-hw6-postgres.mjs local /tmp/b04pg-_o52ka3r/socket b03_hw6 exit 0
+{"HW6-00": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "setup_definition": "PASS", "HW6-01": "PASS", "HW6-02": "PASS", "HW6-03": "PASS", "HW6-04": "PASS", "HW6-05": "PASS", "HW6-06": "PASS"}
+node tests/b03-tr001-postgres.mjs local /tmp/b04pg-_o52ka3r/socket b03_tr001 exit 0
+{"MC04-TR001-05-absent": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "setup_definition": "PASS", "MC04-TR001-03-inheritance": "PASS", "MC04-TR001-01": "PASS", "MC04-TR001-04-parent": "PASS", "MC04-TR001-04-positive": "NOT_RUN", "MC04-TR001-04": "PASS", "MC04-TR001-02-legacy": "PASS", "MC04-TR001-02": "PASS", "MC04-TR001-03": "PASS", "MC04-TR001-05": "PASS", "MC04-TR001-06": "PASS"}
+MC04-TR001-04-positive {"observed": {"not_run_reentry": ["HELD: supply a qualified BUSINESS/SITE pol.policy_version via an approved 031/051 scoped publication path. Then test T317 current, historical, successor, future, policy bounds and conflict. No tenant-root substitution."]}, "status": "NOT_RUN"}
+b03_tr001_restore equal ACL/RLS, definitions and history, FK 0|1381 607cbc623ada18c76b17aa8cdc2e0c09
+node tests/b03-tr001-postgres.mjs local /tmp/b04pg-_o52ka3r/socket b03_tr001_restore --restored exit 0
+{"MC04-TR001-05-copy": "PASS"}
+private cluster stopped
+exit 0
