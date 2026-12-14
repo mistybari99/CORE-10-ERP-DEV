@@ -160,7 +160,7 @@ await test('S1-07',async(o,ok)=>{
     unit_aliases:[{target_key:'UNIT_AND_ALIASES'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
     unit_role:[{target_key:'UNIT_ROLE_AND_PACKAGE'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2']};
   // a family outside Q-2 is refused too, and its refusal does not point at the Q-2 re-entry
-  {const r=await nw(()=>open('adm',A,intent(A,{target_key:'account_definition_ref'}),key('held-other')));o.other_family=r.out;
+  {const r=await nw(()=>open('adm',A,intent(A,{target_key:'rate_rule_id'}),key('held-other')));o.other_family=r.out;
    ok(HELD_KEY(r.out,'RULE_DEFINITION_FAMILY_NOT_ADMITTED')&&r.out.includes('no B03 re-entry')&&!r.out.includes('Q-2'),'other family: held, no Q-2 re-entry claimed');
    ok(Object.keys(r.changed).length===0,'other family: nothing written');}
   // [069 HW5] formula_ref is admitted (MC04 final ruling TR-03, METRIC_COVERAGE correction): its RULE_DEFINITION intent opens with a grant
