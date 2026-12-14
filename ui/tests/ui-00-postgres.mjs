@@ -12,8 +12,8 @@
 //         M1b P1 rework: every listed read answers for the signed-in owner; the overview and approval settings are always listed.
 // Usage: node ui/tests/ui-00-postgres.mjs <unix-socket-dir> <database>
 import {uiHarness} from './lib-ui.mjs';
-import {createWorkspaceConsoleRoute} from '../../src/workspace-console-route.ts';
-import {createWorkspaceConsole} from '../../src/workspace-console-postgres.ts';
+import {createWorkspaceConsoleRoute,CONSOLE_OPS} from '../../src/workspace-console-route.ts';
+import {createWorkspaceConsole,OP_FUNCTIONS} from '../../src/workspace-console-postgres.ts';
 
 const [socketDir,database]=process.argv.slice(2);
 const H=await uiHarness('ui0',['owner','staff','outsider'],{socketDir,database});
@@ -90,7 +90,23 @@ try{
   await test('U0-06',async(o,ok)=>{
     const c=await released();const cmds=Object.entries(c.body.ops??{}).filter(([,x])=>x.kind==='command').map(([k])=>k);o.commands=cmds.length;
     ok(c.status===200&&cmds.includes('grant_authority')&&cmds.includes('register_party')&&!!c.body.ops.resolve_effective_configuration,'marker: released commands are listed');
-    ok(!cmds.some(k=>k.startsWith('b04_')||['request_budget_approval','publish_budget','reserve_headroom','release_commitment'].includes(k)),'B04 writers stay absent');
+    // Q06 (Lead, CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): the B04 writers follow the M1b Owner preview rule like every other op: a B04
+    // command is listed exactly when every api function it calls (OP_FUNCTIONS) is deployed here and the application role may execute it.
+    // FIN S1 (084) deploys api.define_fiscal_period, api.publish_chart_of_accounts and api.request_action, so from Q06 on the four S1 period
+    // and chart commands are listed; the budget, reserve, release and credit writers stay absent until their functions are deployed. HELD
+    // B04 steps stay absent (next check) and so do the B04 screens (their UI-07/13 reads arrive in Q08).
+    const money=['request_budget_approval','publish_budget','request_reserve_approval','reserve_headroom','release_commitment','request_credit_approval','publish_credit_policy'];
+    const b04w=Object.keys(CONSOLE_OPS).filter(k=>CONSOLE_OPS[k].kind==='command'&&(k.startsWith('b04_')||money.includes(k)));
+    ok(money.every(k=>b04w.includes(k)),'every B04 money writer is a console command');
+    const fns=[...new Set(b04w.flatMap(k=>OP_FUNCTIONS[k]??[]))];
+    const [{u:appRole}]=await w`SELECT current_user AS u`;
+    const dep=new Set((await admin`SELECT DISTINCT n.nspname||'.'||p.proname AS f FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname||'.'||p.proname = ANY(${fns}) AND pg_catalog.has_function_privilege(${appRole},p.oid,'EXECUTE')`).map(r=>r.f));
+    o.b04_expected=b04w.filter(k=>CONSOLE_OPS[k].outcome==='SUPPORTED'&&(OP_FUNCTIONS[k]??[]).length>0&&OP_FUNCTIONS[k].every(f=>dep.has(f))).sort();
+    o.b04_listed=cmds.filter(k=>b04w.includes(k)).sort();
+    ok(JSON.stringify(o.b04_listed)===JSON.stringify(o.b04_expected),'a B04 writer is listed exactly when every function it calls is deployed here');
+    ok(JSON.stringify(o.b04_expected)===JSON.stringify(['b04_define_fiscal_period','b04_publish_chart_of_accounts','b04_request_chart_approval','b04_request_period_approval']),'exactly the four FIN S1 period and chart commands are deployed writers');
+    ok(!cmds.some(k=>money.includes(k)),'B04 money writers still absent');
     ok(Object.values(c.body.ops).every(x=>x.outcome==='SUPPORTED'),'still no HELD step');
     o.staff=c.body.screens?.staff;ok(o.staff?.ops.includes('grant_authority')&&o.staff.authority.includes('GrantAuthority'),'the staff screen shows the released step and its fact');
     o.b04=B04.filter(id=>c.body.screens?.[id]);ok(o.b04.length===0,'B04 screens still absent');

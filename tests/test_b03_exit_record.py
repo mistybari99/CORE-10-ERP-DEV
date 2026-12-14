@@ -1733,7 +1733,8 @@ class B03TrIntegration(unittest.TestCase):
             self.assertIsNotNone(head, new)
             self.assertEqual(hashlib.sha256(head).hexdigest(), digest, new)
             self.assertIsNone(rev_file('HEAD', 'migrations/' + lane), lane)
-        self.assertEqual([n for n in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if n >= 'migrations/079'],
+        # forward-only (Q06): later packages add migrations from 084 on; 079..083 stay exactly the TR delivery
+        self.assertEqual([n for n in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if 'migrations/079' <= n < 'migrations/084'],
                          ['migrations/' + t[0] for t in self.TR])
 
     def test_q04_02_suites_registered_in_order(self):
@@ -1749,8 +1750,16 @@ class B03TrIntegration(unittest.TestCase):
         self.assertEqual(manifest_input_problems(run_commit, 'HEAD'), [])
 
     def test_q04_03_suite_bytes_are_the_reviewed_delivery(self):
+        # forward-only (Q06): the delivery's bytes are a link of each suite's successor chain; a later change of the suite is only a later
+        # successor amendment, and the chain must end in the bytes at HEAD (amendment_view)
+        problems, _ = amendment_view('HEAD')
+        self.assertEqual(problems, [])
+        entries = register_entries('HEAD')
         for path, digest in self.SUITE_SHA.items():
-            self.assertEqual(rev_sha256('HEAD', path), digest, path)
+            chain = [e['sha256_after'] for e in entries if e.get('path') == path and e['change'] in ('MODIFY', 'ADD')]
+            self.assertIn(digest, chain, path)
+            if digest != chain[-1]:
+                self.assertEqual(rev_sha256('HEAD', path), chain[-1], path)
 
     def test_q04_08_tr_suites_wait_for_the_registered_instant(self):
         """Q04 CI (run 49154507253): future(ms) rounds up to the next whole second, so a definition registered 'in 2 s' may take effect

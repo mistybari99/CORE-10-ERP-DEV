@@ -3921,7 +3921,11 @@
         "080": "HW4",
         "081": "HW5",
         "082": "HW6",
-        "083": "TR-001"
+        "083": "TR-001",
+        "084": "B04-S1",
+        "085": "LEAD-K3-UNION",
+        "086": "B04-S2",
+        "087": "B04-S3"
       },
       "handover": {
         "pol.require_native_request": [
@@ -3944,6 +3948,16 @@
             "from": "HW3",
             "to": "HW5",
             "reason": "B03 HW5, TR-B of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-2 MC04-METRIC-COVERAGE-SYN-20261211-r1, TR-03; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): HW3 (067) merged first; migration 069 (slice HW5, provisional number) adds formula_ref to the typed family list of the same native request guard. Synthetic only; the K-3 order is the migration number order."
+          },
+          {
+            "from": "HW5",
+            "to": "B04-S1",
+            "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW5 (081) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
+          },
+          {
+            "from": "B04-S1",
+            "to": "LEAD-K3-UNION",
+            "reason": "Q06 Lead K-3 union (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 6): B04-S1 (084) merged first; migration 085 (slice LEAD-K3-UNION, Lead-authored) replaces the function with the three-way merge of the 065 base, the HW5 (081) body and the B04-S1 (084) body, so both the TR families (formula_version_ref, formula_ref) and the CHART_OF_ACCOUNTS arm hold; nothing else changes. 084-087 ship in one batch and one PR"
           }
         ],
         "pol.require_native_definition": [
@@ -3961,6 +3975,16 @@
             "from": "HW3",
             "to": "HW5",
             "reason": "B03 HW5, TR-B of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, s3 E-2 MC04-METRIC-COVERAGE-SYN-20261211-r1, TR-03; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): HW3 (067) merged first; migration 069 (slice HW5, provisional number) adds formula_ref to the typed family list of the same native definition guard. Synthetic only; the K-3 order is the migration number order."
+          },
+          {
+            "from": "HW5",
+            "to": "B04-S1",
+            "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW5 (081) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
+          },
+          {
+            "from": "B04-S1",
+            "to": "LEAD-K3-UNION",
+            "reason": "Q06 Lead K-3 union (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 6): B04-S1 (084) merged first; migration 085 (slice LEAD-K3-UNION, Lead-authored) replaces the function with the three-way merge of the 065 base, the HW5 (081) body and the B04-S1 (084) body, so both the TR families (formula_version_ref, formula_ref) and the CHART_OF_ACCOUNTS arm hold; nothing else changes. 084-087 ship in one batch and one PR"
           }
         ],
         "api.enforce_effect": {
@@ -4036,6 +4060,21 @@
           "from": "HW5",
           "to": "HW6",
           "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the CreateImpactPreview mc04.impact-preview.synthetic.r1 wire"
+        },
+        "api.open_evidence_intent": {
+          "from": "HW1",
+          "to": "B04-S1",
+          "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
+        },
+        "api.request_method_definition": {
+          "from": "HW1",
+          "to": "B04-S1",
+          "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
+        },
+        "api.register_method_definition": {
+          "from": "HW1",
+          "to": "B04-S1",
+          "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
         }
       },
       "may_replace": {
@@ -4165,7 +4204,20 @@
         "TR-001": [
           "api.create_impact_preview",
           "api.enable_tracking"
-        ]
+        ],
+        "B04-S1": [
+          "api.open_evidence_intent",
+          "pol.require_native_request",
+          "pol.require_native_definition",
+          "api.request_method_definition",
+          "api.register_method_definition"
+        ],
+        "LEAD-K3-UNION": [
+          "pol.require_native_request",
+          "pol.require_native_definition"
+        ],
+        "B04-S2": [],
+        "B04-S3": []
       },
       "lane_number_map": {
         "map": {
@@ -4176,6 +4228,14 @@
           "071": "083"
         },
         "note": "Q04 (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12; review round 1 S4/S5): the TR lane delivery (PR #63, merge 47400cd) numbered its migrations 067..071; on canonical they are 079..083 (067..078 are the UI screens). The migrations are kept byte-identical, so the lane numbers stay inside them: the K-1 / K-5 handler_migration label of their registry rows ('067' EnableTracking, '068' RegisterRuleDefinitionEvidence, '069' PublishMetricDefinition / PublishReport / RefreshProjection, '070' RunScenario / CreateImpactPreview), their RAISE texts and comments, and the suites that pin them. The handover reasons carried from the lane's K-3 patches cite the same lane numbers. Read every such number through this map; the label is text only, nothing keys on it (the migrations map above uses the canonical numbers)."
+      },
+      "lane_number_map_fin": {
+        "map": {
+          "067": "084",
+          "068": "086",
+          "069": "087"
+        },
+        "note": "Q06 (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 5): the FIN lane delivery (b04/workspace at 03898ec) numbered S1-S3 067..069; on canonical they are 084, 086 and 087 (085 is the Lead K-3 union). The migrations are kept byte-identical, so the lane numbers stay inside them: the K-1 / K-5 handler_migration label of their registry rows ('067' PostJournal, ReverseJournal, PublishChartOfAccounts, DefineFiscalPeriod, PublishFXRate; '068' ClosePeriod, ReopenPeriod; '069' the S3 open-item commands), their RAISE texts and comments, and the suites that pin them. Read every such number through this map; the label is text only, nothing keys on it (the migrations map above uses the canonical numbers). Kept apart from lane_number_map because the TR lane used the same numbers."
       }
     },
     "K-4": {

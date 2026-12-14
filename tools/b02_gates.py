@@ -879,7 +879,7 @@ register('profile_activation_postgres', [], {
                    'compose': ['pack_incompatible:pack1']},
  'underscore_action_key': {'result': 'REJECTED', 'reasons': ['method_version_unresolved:cap_x', 'method_version_not_applicable']},
  'plan_row_rewrite': '55000:activation plan changes only by its state progression',
- 'ledger_or_grant_side_effects': {'ledger_schemas': '', 'ledger_rows': 0, 'platform_billing_rows': 0, 'authority_grants_created': 0},
+ 'ledger_or_grant_side_effects': {'ledger_schemas': 'fin', 'ledger_rows': 0, 'platform_billing_rows': 0, 'authority_grants_created': 0},
  'security_definer_outside_api': 3}),
     'app_writer_executable': _eq('activate_profile,compose_profile,preview_activation,retire_pack,set_business_reactivation,transition_capability_assignment'),
     'api_owned_by_definer': _eq(8),
@@ -1374,7 +1374,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/686',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); UI screens: +0 at 067..078; TR (Q04, lane numbers 067..071): +0 at 079 (HW3), +0 at 080 (HW4), +1 at 081 (HW5), +1 at 082 (HW6), +0 at 083 (TR-001)
+ 'fk_unvalidated_over_total': '0/727',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); UI screens: +0 at 067..078; TR (Q04, lane numbers 067..071): +0 at 079 (HW3), +0 at 080 (HW4), +1 at 081 (HW5), +1 at 082 (HW6), +0 at 083 (TR-001); B04 (Q06, FIN lane numbers 067..069): +24 at 084 (B04-S1), +0 at 085 (LEAD-K3-UNION), +9 at 086 (B04-S2), +8 at 087 (B04-S3)
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -4486,6 +4486,39 @@ def _b03_slices(entry, gate):
 
 
 SPEC['b03_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b03_slices}
+
+
+# B04 slices (Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12; reviewed FIN lane delivery, canonical numbers 084/086/087 with the Lead K-3 union
+# 085): receipt key b04_slices_postgres of tests/postgres.py, fail-closed, the same contract as b03_slices_postgres. Exact key set
+# b04_<slice>_{postgres,not_run,cases} for the integrated B04 suites; every suite 'pass'; the case map of each suite pinned exactly from the
+# measured run (a dropped, unlisted, failed or downgraded case fails); the NOT_RUN cases are exactly the keys of b04_<slice>_not_run and each
+# names a non-empty re-entry list. A slice's suite and its case map are added in the change that adds its migration.
+B04_SUITES = ('s1', 's2', 's3')
+B04_CASES = {"s1": {"F-01": "PASS", "F-02": "PASS", "F-03": "PASS", "F-04": "PASS", "F-05": "PASS", "F-06": "PASS", "F-07": "PASS", "F-08": "PASS", "F-09": "NOT_RUN", "F-10": "PASS", "F-11": "PASS", "F-12": "PASS", "F-13": "PASS", "F-14": "PASS"}, "s2": {"P-01": "PASS", "P-02": "PASS", "P-03": "PASS", "P-04": "PASS", "P-05": "PASS", "P-06": "NOT_RUN"}, "s3": {"O-01": "PASS", "O-02": "PASS", "O-03": "PASS", "O-04": "PASS", "O-05": "PASS", "O-06": "NOT_RUN"}}
+
+
+def _b04_slices(entry, gate):
+    if not isinstance(entry, dict):
+        raise ValueError(gate + ': section must be an object')
+    expected = {'b04_%s_%s' % (k, part) for k in B04_SUITES for part in ('postgres', 'not_run', 'cases')}
+    if set(entry) != expected:
+        raise ValueError(f'{gate}: key set differs; missing {sorted(expected - set(entry))} unexpected {sorted(set(entry) - expected)}')
+    for k in B04_SUITES:
+        if entry['b04_%s_postgres' % k] != PASS:
+            raise ValueError(f'{gate}.b04_{k}_postgres is not pass: {entry["b04_%s_postgres" % k]!r}')
+        cases, not_run = entry['b04_%s_cases' % k], entry['b04_%s_not_run' % k]
+        if not isinstance(cases, dict) or any(v not in ('PASS', 'NOT_RUN') for v in cases.values()):
+            raise ValueError(f'{gate}.b04_{k}_cases: every case must be PASS or NOT_RUN, got {cases!r}')
+        if cases != B04_CASES[k]:
+            raise ValueError(f'{gate}.b04_{k}_cases differs from the pinned case map: {sorted(set(cases.items()) ^ set(B04_CASES[k].items()))}')
+        if not isinstance(not_run, dict) or set(not_run) != {c for c, v in cases.items() if v == 'NOT_RUN'}:
+            raise ValueError(f'{gate}.b04_{k}_not_run must list exactly the NOT_RUN cases, got {sorted(not_run) if isinstance(not_run, dict) else not_run!r}')
+        for c, r in not_run.items():
+            if not (isinstance(r, list) and r and all(isinstance(x, str) and x.strip() for x in r)):
+                raise ValueError(f'{gate}.b04_{k}_not_run.{c}: a NOT_RUN case needs a non-empty re-entry list')
+
+
+SPEC['b04_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b04_slices}
 
 
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
