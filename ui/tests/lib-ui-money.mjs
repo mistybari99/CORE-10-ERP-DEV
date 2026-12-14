@@ -7,6 +7,9 @@
 //     publication (rev1 + rev2), publish, adopt. Returns {action: policyVersionId}.
 //   * entity / period: a legal entity has no workspace writer before B04 setup is admitted (FIXTURE insert, as tests/b04-s11-postgres.mjs);
 //     a fiscal period (B04 only) through the 067 synthetic publisher under the live synthetic marker (api._publish_synthetic_fiscal_period).
+//   * periodLeaf: FIXTURE setup following 097/099 (FIN-079 MC04 correction), as tests/b04-s1-postgres.mjs entityScope + grantPeriod:
+//     DefineFiscalPeriod re-proves authority at the entity's current ENTITY scope and a root grant is not inherited (051, R-08 OFF), so the
+//     entity gets its ENTITY scope row and each named member an ALLOW DefineFiscalPeriod grant at that leaf (their root grant stays).
 // SYNTHETIC data only (currency XTS), a throwaway database.
 import {randomUUID as uuid} from 'node:crypto';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -56,5 +59,10 @@ export function moneyFixtures(H,A,{SH:given}={}){
     await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
       VALUES (${E},${A.T},1,now(),now(),${name},NULL,${cur},'ACTIVE',${'le-'+E.slice(0,8)},'XX',now()-interval '30 days')`;return E;};
   const period=(E,s,e)=>admin`SELECT api._publish_synthetic_fiscal_period(${A.T}::uuid,${E}::uuid,${s}::date,${e}::date) AS id`.then(r=>r[0].id);
-  return {SH,routeMoney,entity,period,fresh};
+  const periodLeaf=async(E,members)=>{const leaf=uuid();
+    await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${leaf},${A.T},'ENTITY',${E},now()-interval '1 day')`;
+    for(const who of members)await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
+      valid_from,valid_to,effect) VALUES (${uuid()},${A.T},1,now(),now(),${A.m[who]},'DefineFiscalPeriod',${leaf},now(),NULL,'ALLOW')`;
+    return leaf;};
+  return {SH,routeMoney,entity,period,periodLeaf,fresh};
 }

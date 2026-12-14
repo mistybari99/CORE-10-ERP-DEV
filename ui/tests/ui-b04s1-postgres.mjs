@@ -43,6 +43,8 @@ try{
   const CH=chartFixtures(H,A,{who:'accountant'});
   await CH.registerActions();
   const E=await F.entity('Synthetic Books Ltd');
+  // FIXTURE setup following 097 (FIN-079 MC04 correction): DefineFiscalPeriod at the entity's ENTITY leaf for both holders (lib-ui-money.mjs periodLeaf).
+  await F.periodLeaf(E,['accountant','clerk']);
   const DEF=await CH.register(chartDocument(A.R,'synthetic-shop-chart',SMALL_SHOP_ACCOUNTS));
   const base={tenant_id:A.T,scope_id:A.R};
   const cmd=(who,op,input,k=key(op))=>call(who,op,{...base,input,idempotency_key:k});

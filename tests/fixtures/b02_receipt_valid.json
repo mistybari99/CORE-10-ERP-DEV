@@ -1719,7 +1719,9 @@
    "097_b04_fiscal_period_authority.sql",
    "098_b04_native_tre_effect.sql",
    "099_b04_fiscal_period_expiry.sql",
-   "100_b04_tre_marker_guard.sql"
+   "100_b04_tre_marker_guard.sql",
+   "101_ui07_b04_treasury_reads.sql",
+   "102_ui13_b04_books_reads.sql"
   ],
   "violations": [],
   "changed": {
@@ -1883,7 +1885,9 @@
    "100_b04_tre_marker_guard.sql": [
     "api.release_commitment(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.reserve_headroom(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
-   ]
+   ],
+   "101_ui07_b04_treasury_reads.sql": [],
+   "102_ui13_b04_books_reads.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -10261,6 +10265,34 @@
   "ui_002_browser": {
    "MC04-UI002-03": "PASS",
    "MC04-UI002-04": "PASS"
+  },
+  "ui_b04_postgres": {
+   "U4-01": "PASS",
+   "U4-02": "PASS",
+   "U4-03": "PASS",
+   "U4-04": "PASS",
+   "U4-05": "PASS",
+   "U4-06": "PASS",
+   "U4-07": "PASS"
+  },
+  "ui_b04_browser": {
+   "UB4-01": "PASS",
+   "UB4-02": "PASS",
+   "UB4-03": "PASS",
+   "UB4-04": "PASS",
+   "UB4-05": "PASS"
+  },
+  "ui_b04s1_postgres": {
+   "UB1-01": "PASS",
+   "UB1-02": "PASS",
+   "UB1-03": "PASS",
+   "UB1-04": "PASS",
+   "UB1-05": "PASS"
+  },
+  "ui_b04s1_browser": {
+   "UB1-06": "PASS",
+   "UB1-07": "PASS",
+   "UB1-08": "PASS"
   }
  }
 }
