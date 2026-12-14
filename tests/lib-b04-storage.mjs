@@ -107,14 +107,15 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,w
         (SELECT count(*)::int FROM iam.grantable_action WHERE action_key=${cmd}) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE action_key=${cmd}) k5`;
       o['no_route:'+cmd]=x;ok(x.fns===0&&x.k1===0&&x.k5===0,cmd+': held contract, no route, no K-1, no K-5 (A5)');}
     for(const [cmd,c] of Object.entries(BUILT)){
+      const migration=c.migration??spec.migration;
       const z=await nw(()=>unbound(tx=>tx`SELECT * FROM ${tx.unsafe('api.'+c.fn)}(${S('clerk')},${A.T}::uuid,${tx.json({})},${key(c.fn)})`));
       ok(z.out===UNBOUND&&empty(z.changed),cmd+': unbound 42501');
       const bad=await nw(()=>as('clerk',tx=>tx`SELECT * FROM ${tx.unsafe('api.'+c.fn)}(${S('clerk')},${A.T}::uuid,${tx.json('x')},${key(c.fn)})`));
       ok(bad.out===`23514:${c.fn}_request_invalid`&&empty(bad.changed),cmd+': malformed 23514');
       const [g]=await admin`SELECT subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action WHERE action_key=${cmd}`;
-      ok(g&&g.subject_kind===c.kind&&g.handler===c.fn&&g.handler_migration===spec.migration&&g.state==='SUPPORTED'&&!g.first_owner_default,cmd+': K-1 '+c.kind+' SUPPORTED at '+spec.migration);
+      ok(g&&g.subject_kind===c.kind&&g.handler===c.fn&&g.handler_migration===migration&&g.state==='SUPPORTED'&&!g.first_owner_default,cmd+': K-1 '+c.kind+' SUPPORTED at '+migration);
       const [k5]=await admin`SELECT work_class,handlers::text h,handler_migration m FROM sas.action_work_class WHERE action_key=${cmd}`;
-      o['built:'+cmd]={k1:g,k5};ok(k5&&k5.work_class===c.work_class&&k5.h==='{'+c.fn+'}'&&k5.m===spec.migration,cmd+': K-5 '+c.work_class+' at '+spec.migration);}
+      o['built:'+cmd]={k1:g,k5};ok(k5&&k5.work_class===c.work_class&&k5.h==='{'+c.fn+'}'&&k5.m===migration,cmd+': K-5 '+c.work_class+' at '+migration);}
   });
 
   const row=(t,over={})=>{const id=uuid(),s={...spec.tables[t].sample,...(spec.tables[t].extra?.valid??{}),...over};

@@ -19983,6 +19983,16 @@
         "required_by": "migrations/096_b04_fin_consolidation_assets_tax.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 6 S4-S12 (B04 synthetic storage with no stock, lot or expiry writer admitted; Q07 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12)",
         "reason": "MC04-TR001-06 pins the database-wide FK total; 088-096 add 653 FKs (FIN handoff b02-gates-fk-pin patches: +32, +31, +148, +145, +15, +58, +26, +86, +112), so the pin moves 0/727 -> 0/1381, the total measured on 001..099 (one more than the handoff patch sum; 097..100 add no REFERENCES clause), with every FK still validated."
+      },
+      {
+        "id": "SA-024",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "1d39325a1db50252beda9badecb2a060aee639b9f33f70458784bb7b38ae4586",
+        "sha256_after": "df12893c0857c5a83ff16b794a2681ebe6dc5b49f3108813e97734ab8ad185d6",
+        "required_by": "migrations/103_b04_manual_purchase_demand.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 6 S7 successor MC04-PUR-DEMAND-r1 (G-FIN-02 / B04-S7-MD1, synthetic nonmonetary manual purchase demand with no stock, lot or expiry writer admitted; FIN lane 082 as canonical 103, its own forward batch after Q08 (101/102) and the M3 release batch 084-102 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12)",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; 103 adds 15 FKs (G-FIN-02 handoff b02-gates-fk-pin patch: +15 at 082), so the pin moves 0/1381 -> 0/1396, the total measured on 001..103 (101 and 102 add no REFERENCES clause), with every FK still validated."
       }
     ]
   }

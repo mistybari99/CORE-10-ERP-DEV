@@ -683,13 +683,15 @@ class B04SlicesReceiptGate(unittest.TestCase):
 
     def test_b04_valid_fixture_passes(self): self.assertTrue(self.gates.validate(self.valid))
     def test_b04_gate_registered(self): self.assertIn('b04_slices_postgres', self.gates.SPEC)
-    def test_b04_suites_are_s1_to_s12(self): self.assertEqual(self.gates.B04_SUITES, tuple('s%d' % n for n in range(1, 13)))  # Q07: S4-S12
+    def test_b04_suites_are_s1_to_s12_and_s7md(self): self.assertEqual(self.gates.B04_SUITES, tuple('s%d' % n for n in range(1, 13)) + ('s7md',))  # Q07: S4-S12; G-FIN-02: S7MD
     def test_b04_gate_absent(self): self.rejects(lambda r: r.pop('b04_slices_postgres'))
     def test_b04_failed_case(self): self.rejects(lambda r: self.s(r)['b04_s2_cases'].__setitem__('P-02', 'FAIL'))
     def test_b04_missing_key(self): self.rejects(lambda r: self.s(r).pop('b04_s3_cases'))
     def test_b04_extra_key(self): self.rejects(lambda r: self.s(r).__setitem__('b04_s13_postgres', 'pass'))
     def test_b04_tre01_case_kept(self): self.rejects(lambda r: self.s(r)['b04_s11_cases'].pop('FIN-M1B-TRE-01'))
     def test_b04_s12_missing(self): self.rejects(lambda r: self.s(r).pop('b04_s12_cases'))
+    def test_b04_s7md_missing(self): self.rejects(lambda r: self.s(r).pop('b04_s7md_postgres'))
+    def test_b04_fin02_r01_case_kept(self): self.rejects(lambda r: self.s(r)['b04_s7md_cases'].pop('MC04-FIN02-R01'))
     def test_b04_suite_not_pass(self): self.rejects(lambda r: self.s(r).__setitem__('b04_s1_postgres', 'fail'))
     def test_b04_dropped_case(self): self.rejects(lambda r: self.s(r)['b04_s1_cases'].pop('F-14'))
     def test_b04_unlisted_case(self): self.rejects(lambda r: self.s(r)['b04_s1_cases'].__setitem__('F-99', 'PASS'))

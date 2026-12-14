@@ -663,13 +663,18 @@ def run_suite(socket_dir):
         # (receipt key b04_<slice>_postgres); NOT_RUN items carry a named re-entry; the per-case outcome is recorded and pinned by
         # tools/b02_gates.py. A slice's suite is listed here in the change that adds its migration. Each database is dropped once recorded.
         b04_slices = {}
-        for b04_slice, b04_suite in tuple((f's{n}', f'tests/b04-s{n}-postgres.mjs') for n in range(1, 13)):
+        for b04_slice, b04_suite in tuple((f's{n}', f'tests/b04-s{n}-postgres.mjs') for n in range(1, 13)) + (('s7md', 'tests/b04-s7md-postgres.mjs'),):
             b04_db = 'b04_' + b04_slice
             psql(f'CREATE DATABASE {b04_db}'); psql(migration, db=b04_db)
             b04_run = subprocess.run(['node', str(root/b04_suite), 'local', str(socket_dir), b04_db], capture_output=True, text=True, env=fixture_env)
             b04_out = json.loads(b04_run.stdout) if b04_run.stdout.strip().startswith('{') else {}
             assert b04_run.returncode == 0 and b04_out.pop(f'b04_{b04_slice}_postgres', None) == 'pass', (b04_slice, b04_out.get('failed'), {
                 k: v.get('failed') for k, v in sorted(b04_out.get('tests', {}).items()) if v.get('status') not in ('PASS', 'NOT_RUN')}, b04_run.stderr[-2000:])
+            if b04_slice == 's7md':   # G-FIN-02 (migration 103, B04-S7-MD1): MC04-S7MD-01..05 and MC04-FIN02-R01 must each PASS
+                for n in range(1, 6):
+                    case = f'MC04-S7MD-{n:02}'
+                    assert b04_out.get('tests', {}).get(case, {}).get('status') == 'PASS', (b04_slice, case)
+                assert b04_out.get('tests', {}).get('MC04-FIN02-R01', {}).get('status') == 'PASS', b04_slice
             b04_slices[f'b04_{b04_slice}_postgres'] = 'pass'
             b04_slices[f'b04_{b04_slice}_not_run'] = {k: v.get('observed', {}).get('not_run_reentry') for k, v in sorted(b04_out.get('tests', {}).items()) if v.get('status') == 'NOT_RUN'}
             assert all(isinstance(v, list) and v for v in b04_slices[f'b04_{b04_slice}_not_run'].values()), (b04_slice, 'NOT_RUN without a named re-entry')
