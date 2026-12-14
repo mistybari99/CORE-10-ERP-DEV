@@ -1,0 +1,66 @@
+CODEX_LOCAL
+$ python3 -B - <<'PY'
+from pathlib import Path
+import collections, json, re
+totals = collections.Counter()
+seen = set()
+for name in ['pg','shared-pg','browser','shared-browser']:
+    raw = Path('ui/reports/G-UI-02/r03-' + name + '.log').read_text()
+    assert raw.endswith("FAILED []\nexit 0\n")
+    for m in re.finditer(r'^\{', raw, re.M):
+        data, _ = json.JSONDecoder().raw_decode(raw[m.start():])
+        if 'tests' not in data:
+            continue
+        suite = next(iter(data))
+        assert suite not in seen and data[suite] == 'pass'
+        seen.add(suite)
+        counts = collections.Counter(t['status'] for t in data['tests'].values())
+        assert set(counts) <= {'PASS','NOT_RUN'}
+        if counts['NOT_RUN']:
+            assert suite == 'b03_s1r_postgres'
+            holds = data['tests']['R-NOT-RUN']['observed']['not_run_reentry']
+            assert len(holds) == 5
+            print('Preserved', holds)
+        print(suite, counts)
+        totals['browser' if 'browser' in name else 'pg'] += counts['PASS']
+        totals['held_groups'] += counts['NOT_RUN']
+assert len(seen) == 33 and totals['held_groups'] == 1
+assert len([s for s in seen if s.endswith('_browser')]) == 15
+print('Final, excluding the separate capture rerun', len(seen), totals)
+PY
+b03_s1_postgres Counter({'PASS': 16})
+Preserved ['contiguous events -> CURRENT', 'gap -> LAGGING with lag visible', 'same snapshot same drilldown', 'grant revoked between pages on real rows', 'stale cursor recovery on real rows']
+b03_s1r_postgres Counter({'PASS': 10, 'NOT_RUN': 1})
+ui_f1_runtime_bound_session Counter({'PASS': 4})
+ui_004_postgres Counter({'PASS': 3})
+ui_003_postgres Counter({'PASS': 2})
+ui_002_postgres Counter({'PASS': 3})
+ui_b02i_postgres Counter({'PASS': 5})
+ui_00_postgres Counter({'PASS': 4})
+ui_b02a_postgres Counter({'PASS': 4})
+ui_b02b_postgres Counter({'PASS': 5})
+ui_b02c_postgres Counter({'PASS': 4})
+ui_b02d_postgres Counter({'PASS': 3})
+ui_b02e_postgres Counter({'PASS': 4})
+ui_b02f_postgres Counter({'PASS': 4})
+ui_b02g_postgres Counter({'PASS': 4})
+ui_b02h_postgres Counter({'PASS': 4})
+ui_b03a_postgres Counter({'PASS': 4})
+ui_b03b_postgres Counter({'PASS': 3})
+ui_003_browser Counter({'PASS': 6})
+ui_004_browser Counter({'PASS': 2})
+ui_b03b_browser Counter({'PASS': 5})
+ui_b02i_browser Counter({'PASS': 3})
+ui_002_browser Counter({'PASS': 2})
+ui_b02h_browser Counter({'PASS': 3})
+ui_00_browser Counter({'PASS': 4})
+ui_b02a_browser Counter({'PASS': 5})
+ui_b02b_browser Counter({'PASS': 5})
+ui_b02c_browser Counter({'PASS': 5})
+ui_b02d_browser Counter({'PASS': 3})
+ui_b02e_browser Counter({'PASS': 3})
+ui_b02f_browser Counter({'PASS': 3})
+ui_b02g_browser Counter({'PASS': 3})
+ui_b03a_browser Counter({'PASS': 5})
+Final, excluding the separate capture rerun 33 Counter({'pg': 86, 'browser': 57, 'held_groups': 1})
+exit 0

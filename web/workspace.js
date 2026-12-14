@@ -374,12 +374,22 @@ export function buildInput(action, values) {
   return { input, missing };
 }
 export function localInstant(v) {
+  if (typeof v !== 'string') return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v);
-  if (!m) return null;
-  const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
-  if (Number.isNaN(d.getTime())) return null;
+  if (!m || m[1] === '0000') return null;
+  // An offset-free ISO date-time is local. Reject calendar rollover and clocks that skipped this minute.
+  const d = new Date(v);
+  const matches = date => date.getFullYear() === +m[1] && date.getMonth() === +m[2] - 1 &&
+    date.getDate() === +m[3] && date.getHours() === +m[4] && date.getMinutes() === +m[5];
+  if (!matches(d)) return null;
+  // Date picks the earlier occurrence of a repeated minute. Try the offset after the
+  // transition as well, using the actual shift (some zones move by only half an hour).
+  const tomorrow = new Date(d.getTime() + 24 * 60 * 60000);
+  const shift = tomorrow.getTimezoneOffset() - d.getTimezoneOffset();
+  if (shift > 0 && matches(new Date(d.getTime() + shift * 60000))) return null;
   const off = -d.getTimezoneOffset(), sign = off >= 0 ? '+' : '-', a = Math.abs(off);
-  return `${v}:00${sign}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+  const wire = `${v}:00${sign}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+  return Date.parse(wire) === d.getTime() ? wire : null;
 }
 // One idempotency key per attempted request: the same key while the input is unchanged (a retry, a language switch or a second tap can
 // only replay), a new key once the input changes or after a committed receipt.
@@ -637,7 +647,14 @@ export function mountWorkspace(section, deps = {}) {
     const state = forms.get(formKey) ?? {}; forms.set(formKey, state);
     const { input, missing } = buildInput({ fields }, state.values ?? {});
     Object.assign(input, fill ?? {});
-    if (missing.length) { results.set(formKey, { missing: missing.map(n => { const f = fields.find(x => x.name === n); return f?.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + (f?.label ?? n)); }) }); render(); return; }
+    if (missing.length) {
+      const invalid = fields.filter(f => missing.includes(f.name)).map(f => ({
+        field: f, localTime: f.type === 'instant' || f.fact?.kind === 'DATETIME' ||
+          (f.type === 'start' && state.values?.[f.name + ':mode'] === 'later')
+      }));
+      results.set(formKey, { missing: invalid });
+      render(); return;
+    }
     if (!online) { results.set(formKey, { offline: true }); render(); return; }
     const key = attemptKey(state, op, input);
     // 'Start now' is fixed once per attempt from the server's clock, so a retry of the same attempt sends the same instant and replays.
@@ -657,7 +674,17 @@ export function mountWorkspace(section, deps = {}) {
     if (!r) return null;
     if (r.pending) return el('p', { className: 'ws-result', 'aria-live': 'polite', text: t('ws.sending') });
     if (r.offline) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.offlineNotSent') });
-    if (r.missing) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.missing', { fields: r.missing.join(', ') }) });
+    if (r.missing) {
+      const times = [], other = [];
+      for (const { field: f, localTime } of r.missing) {
+        const label = f.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + (f.label ?? f.name));
+        (localTime ? times : other).push(label);
+      }
+      const messages = [];
+      if (times.length) messages.push(t('ws.invalidLocalTime', { fields: times.join(', ') }));
+      if (other.length) messages.push(t('ws.missing', { fields: other.join(', ') }));
+      return el('p', { className: 'ws-result ws-bad', role: 'alert', text: messages.join(' ') });
+    }
     if (r.refusal) return el('div', { className: 'ws-result ws-bad', role: 'alert' }, el('p', { text: t(r.refusal.key) }),
       r.refusal.reason ? reasonView(r.refusal) : null);
     const rc = r.receipt, held = rc.receipt?.state === 'HELD'; // a writer may record a request and hold it: never shown as done

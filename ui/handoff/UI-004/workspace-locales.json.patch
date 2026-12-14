@@ -1,8 +1,25 @@
 diff --git a/web/workspace-locales.json b/web/workspace-locales.json
-index 874414b..a9fe102 100644
+index 874414b..386e31a 100644
 --- a/web/workspace-locales.json
 +++ b/web/workspace-locales.json
-@@ -6789,6 +6789,737 @@
+@@ -1317,6 +1317,16 @@
+    "BN": "এগুলো পূরণ করুন: {fields}",
+    "ENG_BNG": "এগুলো পূরণ করুন: {fields}"
+   },
++  "ws.invalidLocalTime": {
++   "type": "template",
++   "terms": [],
++   "params": {
++    "fields": "text"
++   },
++   "EN": "{fields} — Choose a valid local date and time that occurs only once.",
++   "BN": "{fields} — এমন স্থানীয় তারিখ ও সময় বাছুন যা একবারই আসে।",
++   "ENG_BNG": "{fields} — এমন Local Date ও Time বাছুন যা একবারই আসে।"
++  },
+   "ws.committed": {
+    "type": "message",
+    "terms": [],
+@@ -6789,6 +6799,737 @@
     "BN": "আপনার যা আছে তার বেশি দেওয়া যায় না: তারিখ বা অঙ্ক আপনার নিজেরটার বাইরে যাচ্ছে।",
     "ENG_BNG": "আপনার যা আছে তার বেশি দেওয়া যায় না: Date বা Amount আপনার নিজেরটার বাইরে যাচ্ছে।"
    },

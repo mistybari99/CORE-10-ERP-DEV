@@ -1,5 +1,18 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## G-UI-02 · MC06-UI02-R03-20261215-01 · CODEX_LOCAL · 2026-12-15 Asia/Dhaka
+
+Author pre-check matched [the R03 decision](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/67#issuecomment-7712284391) on `codex/g-ui-02` at `c17a55ab3e4ccfea93198515ff0bf156779fe60c`. A002 completed and released review custody. Existing W4 writer resumed this correction alone. [Live lane](https://github.com/mistybari99/CORE-10-ERP-DEV/blob/240a588cf4b9e3258be822daf6a3756a7ec92feb/ui/design/mc04/GOAL.md) differs from the original `464408cd75b28519d9a420dd66f8802063372e0b` base only in GOAL.md. No rebase. [Rootless preflight](G-UI-02/r03-preflight.log), [source pins](G-UI-02/r03-source.log) and [decision](DECISIONS.md) cover C301 and the preserved R01/R02 scope.
+
+| Check | Author result |
+| --- | --- |
+| Fail first | [Five unit failures](G-UI-02/r03-red-unit.log), [first Chromium failure](G-UI-02/r03-red-browser.log), [separate cases](G-UI-02/r03-red-zones.log), all exit 1 before the correction. New York 2027-03-14 02:30 and 2027-11-07 01:30 each sent a command and displayed a receipt. February 30 produced only the generic missing-field warning. |
+| Client | [Focused](G-UI-02/r03-target.log) 27/27 including R01/R02, scheduled start, optional typed DATETIME, skipped date and half-hour shifts. [Typecheck, 156/156 tests and build](G-UI-02/r03-checks.log) passed. [Cumulative catalog](G-UI-02/r03-catalog.log) and [clean handoff](G-UI-02/r03-handoff.log) passed with 1,031 messages and 177/177 operations. |
+| Browser | [Main](G-UI-02/r03-browser.log) and [shared callers](G-UI-02/r03-shared-browser.log) passed, 57 cases across 15 Chromium suites including B02-H and UE-06. Gap, overlap and invalid calendar × BN/ENG_BNG/EN had zero commands and receipts, with unchanged audit counts. Each of four valid controls stored the exact wire and UTC expiry once and replayed the original receipt without a second audit or effect. [Fresh captures](G-UI-02/r03-screens.log) checked 30 PNGs at five widths in scratch. Earlier screenshots and logs retained. |
+| PostgreSQL | [Core and restore](G-UI-02/r03-pg.log) and [shared suites](G-UI-02/r03-shared-pg.log) passed 86 cases across 18 suites, including 058/059, UI-F1, negative, concurrency, restricted roles, RLS, ACL, FK and dump/restore checks. [Case counts](G-UI-02/r03-counts.log) exclude the capture rerun. The first index scan flagged three synthetic form UUIDs in the shared PG log. Consistent labels replace those values. [Rescan](G-UI-02/r03-scan.log) uses the unchanged scanner. |
+
+Next is independent exact-head review on #67. The 059 group retains five NOT_RUN cases (CURRENT, LAGGING, drilldown, grant revocation and stale cursor). Combined producer, broader C190, C299, opening, reviewer-role and history holds remain. No B04 admission or hosted work. Lead retains Docker/provider, CI, integration and release. No workspace or canonical push.
+
 ## M007 · MC04-UI02-R02 · CODEX_LOCAL · 2026-12-14
 
 Original G-UI-02 worktree and [open correction](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/67#pullrequestreview-6321688469) matched `249188329aa36a3f1a8fff7925ce8c647c820861` on `codex/g-ui-02`. Reviewed base `464408cd75b28519d9a420dd66f8802063372e0b`. [Live UI goal](https://github.com/mistybari99/CORE-10-ERP-DEV/blob/c672a49dc64fe66de5bb036e5cf905353394df0e/ui/design/mc04/GOAL.md) keeps this correction on the same PR. [Source, boundaries and limits](DECISIONS.md). Prior commits and evidence preserved.

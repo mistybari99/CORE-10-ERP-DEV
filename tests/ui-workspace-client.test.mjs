@@ -35,8 +35,80 @@ test('UI-C03 input: only listed fields, nothing defaulted, empty optional left o
   assert.ok(!('note' in r.input)&&!('extra' in r.input));
   assert.match(r.input.valid_to,/^2026-12-20T10:30:00[+-]\d{2}:\d{2}$/);
   assert.equal(buildInput(a,{reason:'x',delegable:true,'valid_from:mode':'later',valid_from:'',valid_to:'bad'}).missing.join(),'valid_from,valid_to');
-  assert.equal(localInstant('2026-02-30T10:00')!==null,true,'calendar normalisation is the server\'s job; shape only here');
+  assert.equal(localInstant('2026-02-30T10:00'),null,'never send a normalized calendar date');
   assert.equal(localInstant('10:00'),null);
+});
+
+// The device's zone is part of the input. Restore the test worker's zone even on a failed assertion.
+function inZone(zone, check) {
+  const before = process.env.TZ;
+  try {
+    process.env.TZ = zone;
+    check();
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+}
+
+test('MC06-UI02-R03 reject skipped and repeated minutes, including half-hour changes', () => {
+  inZone('America/New_York', () => {
+    for (const minute of ['2027-03-14T02:00','2027-03-14T02:30','2027-03-14T02:59',
+      '2027-11-07T01:00','2027-11-07T01:30','2027-11-07T01:59']) {
+      assert.equal(localInstant(minute), null, minute);
+    }
+  });
+  inZone('Australia/Lord_Howe', () => {
+    assert.equal(localInstant('2027-04-04T01:45'), null);
+    assert.equal(localInstant('2027-10-03T02:15'), null);
+    assert.equal(localInstant('2027-04-04T02:00'), '2027-04-04T02:00:00+10:30');
+  });
+  inZone('Pacific/Apia', () => assert.equal(localInstant('2011-12-30T12:00'), null));
+});
+
+test('MC06-UI02-R03 reject normalized dates and preserve real local offsets at the boundaries', () => {
+  inZone('America/New_York', () => {
+    for (const [local, offset] of [['2027-03-14T01:59','-05:00'],['2027-03-14T03:00','-04:00'],
+      ['2027-11-07T00:59','-04:00'],['2027-11-07T02:00','-05:00']]) {
+      assert.equal(localInstant(local), local + ':00' + offset);
+    }
+  });
+  inZone('Asia/Dhaka', () => {
+    for (const local of ['2027-03-14T02:30','2027-11-07T01:30','2028-02-29T00:00']) {
+      assert.equal(localInstant(local), local + ':00+06:00');
+    }
+    for (const bad of ['2027-02-30T12:00','2027-02-29T00:00','2027-00-01T00:00','2027-13-01T12:00',
+      '2027-02-01T24:00','2027-03-01T09:60','2027-03-01T09:00Z','0000-01-01T00:00']) {
+      assert.equal(localInstant(bad), null, bad);
+    }
+  });
+});
+
+test('MC06-UI02-R03 ambiguous expiry, later start and optional DATETIME facts block submission', () => {
+  inZone('America/New_York', () => {
+    const action = {fields: [{name:'expires_at',type:'instant'}, {name:'valid_from',type:'start'},
+      {name:'fact:seen',type:'fact',fact:{key:'seen',kind:'DATETIME',required:false}}]};
+    const entry = local => ({expires_at:local, 'valid_from:mode':'later', valid_from:local, 'fact:seen':local});
+    for (const bad of ['2027-11-07T01:30','2027-03-14T02:30','2027-02-30T09:00']) {
+      const result = buildInput(action, entry(bad));
+      assert.deepEqual(result.missing, ['expires_at','valid_from','fact:seen']);
+      assert.deepEqual(result.input, {});
+    }
+    const iso = '2027-03-14T03:00:00-04:00';
+    assert.deepEqual(buildInput(action, entry('2027-03-14T03:00')).input,
+      {expires_at:iso, valid_from:iso, values:[{key:'seen',kind:'DATETIME',value:iso}]});
+    const now = buildInput(action, {...entry('2027-03-14T03:00'), 'valid_from:mode':'now',
+      valid_from:'2027-11-07T01:30', 'fact:seen':''});
+    assert.deepEqual(now.missing, []);
+    assert.deepEqual(now.input, {expires_at:iso, valid_from:NOW});
+  });
+});
+
+test('MC06-UI02-R03 invalid local time guidance is available without fallback', () => {
+  for (const lang of PROFILE_IDS) {
+    const msg = createLanguage(bundle, lang).resolve('ws.invalidLocalTime', {fields:'expiration'});
+    assert.ok(!msg.missing && !msg.fallback && msg.text.includes('expiration'), lang);
+  }
 });
 
 test('UI-C04 one idempotency key per attempt: same input keeps it, a change or a committed receipt renews it', ()=>{

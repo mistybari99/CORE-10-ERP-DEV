@@ -1,0 +1,1497 @@
+CODEX_LOCAL
+$ cd ../ui-r03-trial
+python3 -B ui/reports/G-UI-01/native.py tests/b03-s1-postgres.mjs tests/b03-s1r-postgres.mjs ui/handoff/UI-F1/runtime-bound-session.mjs ui/tests/ui-004-postgres.mjs ui/tests/ui-003-postgres.mjs ui/tests/ui-002-postgres.mjs ui/tests/ui-b02i-postgres.mjs ui/tests/ui-00-postgres.mjs
+$ node tests/b03-s1-postgres.mjs local /tmp/gu1-h5htbx9x/s b03_s1_postgres
+{
+ "b03_s1_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "S1-00": {
+   "status": "PASS",
+   "observed": {
+    "out": "55000:HELD: resource admission: OpenEvidenceIntent is OPTIONAL work and the resource mode of this deployment holds it",
+    "no_marker": true,
+    "capability": {
+     "out": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: OpenEvidenceIntent CAPABILITY_BLUEPRINT / capability-x has no admitted consumer outside a live synthetic isolation context (B-2); re-entry: the consumer's own non-synthetic admission",
+     "ungranted": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: OpenEvidenceIntent CAPABILITY_BLUEPRINT / capability-x has no admitted consumer outside a live synthetic isolation context (B-2); re-entry: the consumer's own non-synthetic admission"
+    },
+    "method": {
+     "out": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: OpenEvidenceIntent RULE_DEFINITION / method_version_ref has no admitted consumer outside a live synthetic isolation context (B-2); re-entry: the consumer's own non-synthetic admission",
+     "ungranted": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: OpenEvidenceIntent RULE_DEFINITION / method_version_ref has no admitted consumer outside a live synthetic isolation context (B-2); re-entry: the consumer's own non-synthetic admission"
+    }
+   }
+  },
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "7d296ca3-6422-4509-a35c-e1dbc045cf3f",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "S1-01": {
+   "status": "PASS",
+   "observed": {
+    "ops.committed_effect_slot": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client_write": false
+    },
+    "ops.effect_binding": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client_write": false
+    },
+    "ops.configuration_consumption_effect": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client_write": false
+    },
+    "target_columns": 15,
+    "binding_fks": [
+     "FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, slot_id) REFERENCES ops.committed_effect_slot(tenant_id, id) ON DELETE RESTRICT"
+    ]
+   }
+  },
+  "S1-02": {
+   "status": "PASS",
+   "observed": {
+    "slot": "55000:HELD: EFFECT_KIND_NOT_ADMITTED: ops.committed_effect_slot: no effect kind is admitted in B03; re-entry the owning package (B04 FIN/INV/PAY, B05, B06) admits the kind with its owning writer (T/412 F-S1-1)",
+    "ops.effect_binding": "55000:HELD: EFFECT_KIND_NOT_ADMITTED: ops.effect_binding: no effect kind is admitted in B03; re-entry the owning package (B04 FIN/INV/PAY, B05, B06) admits the kind with its owning writer (T/412 F-S1-1)",
+    "ops.configuration_consumption_effect": "55000:HELD: EFFECT_KIND_NOT_ADMITTED: ops.configuration_consumption_effect: no effect kind is admitted in B03; re-entry the owning package (B04 FIN/INV/PAY, B05, B06) admits the kind with its owning writer (T/412 F-S1-1)"
+   }
+  },
+  "S1-03": {
+   "status": "PASS",
+   "observed": {
+    "two_targets": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_one_target\"",
+    "kind_mismatch": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_target_matches_kind\"",
+    "unknown_kind": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_target_kind_check\"",
+    "zero_factor_slot": "23514:new row for relation \"committed_effect_slot\" violates check constraint \"committed_effect_slot_ordinal_check\"",
+    "null_only": {
+     "journal_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_journal_id\"",
+     "movement_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_movement_id\"",
+     "tender_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_tender_id\"",
+     "tender_allocation_line_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_tender_allocation_line_id\"",
+     "open_item_allocation_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_open_item_allocation_id\"",
+     "open_item_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_open_item_id\"",
+     "clearing_item_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_clearing_item_id\"",
+     "settlement_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_settlement_id\"",
+     "reservation_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_reservation_event_id\"",
+     "commitment_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_commitment_event_id\"",
+     "payrun_snapshot_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_payrun_snapshot_event_id\"",
+     "recall_open_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_recall_open_event_id\"",
+     "recall_scope_revision_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_recall_scope_revision_id\"",
+     "recall_disposition_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_recall_disposition_event_id\"",
+     "recall_closure_event_id": "23514:new row for relation \"effect_binding\" violates check constraint \"effect_binding_unadmitted_recall_closure_event_id\""
+    }
+   }
+  },
+  "S1-04": {
+   "status": "PASS",
+   "observed": {
+    "out": "OK",
+    "changed": {
+     "iam.scope_decision": 1,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1,
+     "ops.evidence_intent": 1
+    },
+    "receipt": {
+     "state": "RECORDED",
+     "effect_refs": [],
+     "committed_at": null,
+     "contract_version": "0.11-part02-e10-design-candidate"
+    }
+   }
+  },
+  "S1-05": {
+   "status": "PASS",
+   "observed": {
+    "capability": "OK",
+    "method": "OK"
+   }
+  },
+  "S1-06": {
+   "status": "PASS",
+   "observed": {
+    "same": true,
+    "replay_changed": {
+     "iam.scope_decision": 1
+    },
+    "changed_payload": "23505:idempotency_key_reused_with_different_payload",
+    "other_actor": "23505:idempotency_key_reused_by_another_actor"
+   }
+  },
+  "S1-07": {
+   "status": "PASS",
+   "observed": {
+    "other_family": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target account_definition_ref; UNKNOWN_TYPED_FAMILY: no B03 re-entry; only APPROVAL, method_version_ref and the six typed families formula_ref, formula_version_ref, TRADE_SCAN_SCHEME, TRADE_MEASUREMENT_METHOD, UNIT_AND_ALIASES and UNIT_ROLE_AND_PACKAGE are known here; MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+    "opening": {
+     "out": "55000:HELD: OPENING_INTENT_KIND_NOT_ADMITTED: OpenEvidenceIntent intent_kind OPENING_IMPORT; re-entry MC04 19:53 Q-1 ACCEPT-MODIFIED: OPENING_IMPORT is a design candidate only (b03/candidate/e1_evidence_pairs.sql); B03 admission + RD-082 held-contract admission",
+     "changed": {},
+     "ungranted": "55000:HELD: OPENING_INTENT_KIND_NOT_ADMITTED: OpenEvidenceIntent intent_kind OPENING_IMPORT; re-entry MC04 19:53 Q-1 ACCEPT-MODIFIED: OPENING_IMPORT is a design candidate only (b03/candidate/e1_evidence_pairs.sql); B03 admission + RD-082 held-contract admission"
+    },
+    "formula": {
+     "out": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target formula_ref; FORMULA_REF_SCHEMA_ABSENT: the Master report.metric record (CP0025 configuration/02 /records/37) has parameter_schema null; formula_ref is the RPT metric family, not the tracking formula_version_ref (combined ruling s5.3); re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the exact selected AP06-D2 schema, its deterministic handler and a proven RPT metric consumer and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+     "changed": {},
+     "ungranted": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target formula_ref; FORMULA_REF_SCHEMA_ABSENT: the Master report.metric record (CP0025 configuration/02 /records/37) has parameter_schema null; formula_ref is the RPT metric family, not the tracking formula_version_ref (combined ruling s5.3); re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the exact selected AP06-D2 schema, its deterministic handler and a proven RPT metric consumer and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)"
+    },
+    "scan": {
+     "out": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target TRADE_SCAN_SCHEME; TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_scan_scheme pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 branch that actually uses it, with issuer/version/digest/collision and unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+     "changed": {},
+     "ungranted": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target TRADE_SCAN_SCHEME; TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_scan_scheme pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 branch that actually uses it, with issuer/version/digest/collision and unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)"
+    },
+    "measure": {
+     "out": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target TRADE_MEASUREMENT_METHOD; TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_measurement_method pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 measured branch that actually uses it, with dimension/precision/unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+     "changed": {},
+     "ungranted": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target TRADE_MEASUREMENT_METHOD; TYPED_FAMILY_CONSUMER_NOT_PROVEN: schema 0.1-cp0024-r2-design-trade_measurement_method pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: the first selected C81/C84/C169 measured branch that actually uses it, with dimension/precision/unknown denial proof, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)"
+    },
+    "unit_aliases": {
+     "out": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target UNIT_AND_ALIASES; TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/0 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the first measured unit consumer (B04 first measured use) with its native publisher, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+     "changed": {},
+     "ungranted": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target UNIT_AND_ALIASES; TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/0 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the first measured unit consumer (B04 first measured use) with its native publisher, before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)"
+    },
+    "unit_role": {
+     "out": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target UNIT_ROLE_AND_PACKAGE; TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/1 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the pack/variant measured consumer (CP0021 UNIT_PACK / CP0023 CommitVariantPreviewSet), before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)",
+     "changed": {},
+     "ungranted": "55000:HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: OpenEvidenceIntent RULE_DEFINITION target UNIT_ROLE_AND_PACKAGE; TYPED_FAMILY_CONSUMER_NOT_PROVEN: CP0021 UNIT_PUBLISH oneOf/1 pinned and validated; re-entry MC04 19:53 Q-2 ACCEPT-MODIFIED, bounded by the combined ruling s5.2: C032, the pack/variant measured consumer (CP0021 UNIT_PACK / CP0023 CommitVariantPreviewSet), before that consumer, and the C/299 RULE_DEFINITION evidence pair successor (MC04 Q-E1 / combined ruling s5.3; C/299 stays K-1 HELD until then), then one forward migration admits this family alone (K-3 HW1 handover of pol.typed_definition_admission); MC04 combined ruling 2026-12-11 s5.2 (B03-PRE-B04-E2-TR)"
+    }
+   }
+  },
+  "S1-08": {
+   "status": "PASS",
+   "observed": {
+    "missing": "23514:evidence_intent_request_invalid",
+    "extra": "23514:evidence_intent_request_invalid",
+    "non_string": "23514:evidence_intent_request_invalid",
+    "bad_digest": "23514:evidence_intent_request_invalid",
+    "bad_time": "23514:evidence_intent_request_invalid",
+    "past": "23514:evidence_intent_expiry_not_future",
+    "unknown_kind": "23514:evidence_intent_kind_unknown",
+    "bad_scope": "23514:evidence_intent_request_invalid"
+   }
+  },
+  "S1-09": {
+   "status": "PASS",
+   "observed": {
+    "unbound": "42501:subject is not verified in this transaction",
+    "other_subject": "42501:subject is not verified in this transaction",
+    "no_grant": "42501:authority held",
+    "other_tenant": "42501:authority held"
+   }
+  },
+  "S1-10": {
+   "status": "PASS",
+   "observed": {
+    "out": "23505:evidence_intent_key_exists"
+   }
+  },
+  "S1-11": {
+   "status": "PASS",
+   "observed": {
+    "b02_rule": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact RULE_DEFINITION_DOCUMENT / RULE_DEFINITION_INTENT is a 0.24r original pair; no native producer is admitted in B02 or B03 (only synthetic fixtures write it); re-entry MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover",
+    "b02_cap": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact CAPABILITY_SCHEMA / CAPABILITY_BLUEPRINT is a 0.24r original pair; no native producer is admitted in B02 or B03 (only synthetic fixtures write it); re-entry MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover",
+    "consent": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact PARTY_CONSENT_EVIDENCE / PARTY; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes",
+    "opening": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes",
+    "retirement": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact MASTER_RETIREMENT_EVIDENCE / MASTER_RETIREMENT; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes",
+    "invalid": "23514:evidence_artifact_request_invalid",
+    "unbound": "42501:subject is not verified in this transaction"
+   }
+  },
+  "S1-12": {
+   "status": "PASS",
+   "observed": {
+    "retention_check": "CHECK ((retention_policy_id IS NULL))",
+    "privileges": {
+     "ops.evidence_intent/c10_app_writer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.evidence_intent/c10_definer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.evidence_artifact/c10_app_writer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.evidence_artifact/c10_definer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.artifact_provenance/c10_app_writer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.artifact_provenance/c10_definer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.artifact_typed_subject/c10_app_writer": {
+      "u": false,
+      "d": false,
+      "x": false
+     },
+     "ops.artifact_typed_subject/c10_definer": {
+      "u": false,
+      "d": false,
+      "x": false
+     }
+    },
+    "owner_delete": "23514:evidence_intent identity is immutable"
+   }
+  },
+  "S1-13": {
+   "status": "PASS",
+   "observed": {
+    "k1": [
+     {
+      "action_key": "OpenEvidenceIntent",
+      "subject_kind": "NONMONETARY",
+      "handler": "open_evidence_intent",
+      "handler_migration": "058",
+      "state": "SUPPORTED",
+      "first_owner_default": false
+     },
+     {
+      "action_key": "RegisterEvidenceArtifact",
+      "subject_kind": "NONMONETARY",
+      "handler": "register_evidence_artifact",
+      "handler_migration": "058",
+      "state": "HELD",
+      "first_owner_default": false
+     }
+    ],
+    "k5": [
+     {
+      "action_key": "OpenEvidenceIntent",
+      "work_class": "OPTIONAL",
+      "handlers": [
+       "open_evidence_intent"
+      ],
+      "handler_migration": "058"
+     }
+    ],
+    "k1_from_058": [
+     "OpenEvidenceIntent:SUPPORTED",
+     "RegisterEvidenceArtifact:HELD"
+    ],
+    "k5_from_058": [
+     "OpenEvidenceIntent:OPTIONAL"
+    ]
+   }
+  },
+  "S1-14": {
+   "status": "PASS",
+   "observed": {
+    "receipts": 11,
+    "claiming_effect": 0,
+    "s": 0,
+    "b": 0,
+    "e": 0
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ node tests/b03-s1r-postgres.mjs local /tmp/gu1-h5htbx9x/s b03_s1r_postgres
+{
+ "b03_s1r_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "R-00": {
+   "status": "PASS",
+   "observed": {
+    "no_marker": true,
+    "adm": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReadScopedProjection has no qualified metric definition to read outside a live synthetic isolation context (AP-06 binding trigger: no metric definitions without E-2 or qualified coverage); re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition) and its own non-synthetic admission",
+    "nob": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReadScopedProjection has no qualified metric definition to read outside a live synthetic isolation context (AP-06 binding trigger: no metric definitions without E-2 or qualified coverage); re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition) and its own non-synthetic admission"
+   }
+  },
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": true
+   }
+  },
+  "R-01": {
+   "status": "PASS",
+   "observed": {
+    "rpt.metric_definition": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "rpt.projection_cursor": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "rpt.report_definition": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "rpt.source_snapshot": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "fks": [
+     "rpt.metric_definition: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.metric_definition: FOREIGN KEY (tenant_id, formula_ref, formula_family) REFERENCES pol.registered_definition(tenant_id, id, family_key) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id, last_event_id) REFERENCES \"int\".canonical_event(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id, metric_version_ref) REFERENCES rpt.metric_definition(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, metric_version_id) REFERENCES rpt.metric_definition(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, source_manifest_ref) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT"
+    ],
+    "formula_family": "'formula_ref'::text"
+   }
+  },
+  "R-02": {
+   "status": "PASS",
+   "observed": {
+    "rpt.metric_definition": "55000:HELD: METRIC_DEFINITION_FAMILY_NOT_ADMITTED: rpt.metric_definition: no formula_ref definition has a producer (C/278 admits APPROVAL and method_version_ref only); re-entry MC04 19:53 Q-2 (formula_ref, AP06-D2: exact pinned formula schema/version, handler and admission), then private C/192 / C/75",
+    "rpt.report_definition": "55000:HELD: METRIC_DEFINITION_FAMILY_NOT_ADMITTED: rpt.report_definition: no formula_ref definition has a producer (C/278 admits APPROVAL and method_version_ref only); re-entry MC04 19:53 Q-2 (formula_ref, AP06-D2: exact pinned formula schema/version, handler and admission), then private C/192 / C/75",
+    "rpt.source_snapshot": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: rpt.source_snapshot needs the RPT_SOURCE_MANIFEST / SERVER_DERIVED pair; re-entry MC04 19:53 Q-1/Q-2: RPT_SOURCE_MANIFEST / SERVER_DERIVED is a separate native RefreshProjection producer, not a C/299 upload pair and not opened by Q-1",
+    "rpt.projection_cursor": "55000:HELD: PROJECTION_DEFINITION_ABSENT: rpt.projection_cursor: no report definition to project; re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition; C192 / C75 stay HELD)",
+    "physical rpt.metric_definition": "23514:new row for relation \"metric_definition\" violates check constraint \"metric_definition_unadmitted\"",
+    "physical rpt.report_definition": "23514:new row for relation \"report_definition\" violates check constraint \"report_definition_unadmitted\"",
+    "physical rpt.source_snapshot": "23514:new row for relation \"source_snapshot\" violates check constraint \"source_snapshot_unadmitted\"",
+    "physical rpt.projection_cursor": "23514:new row for relation \"projection_cursor\" violates check constraint \"projection_cursor_unadmitted\"",
+    "rows": 0
+   }
+  },
+  "R-03": {
+   "status": "PASS",
+   "observed": {
+    "coverage_family": "23514:new row for relation \"metric_definition\" violates check constraint \"metric_coverage_rule_family\"",
+    "coverage_state": "23514:new row for relation \"source_snapshot\" violates check constraint \"source_snapshot_coverage_state_check\"",
+    "no_manifest": "23502:null value in column \"source_manifest_ref\" of relation \"source_snapshot\" violates not-null constraint",
+    "negative_sequence": "23514:new row for relation \"projection_cursor\" violates check constraint \"projection_cursor_last_sequence_check\"",
+    "cursor_state": "23514:new row for relation \"projection_cursor\" violates check constraint \"projection_cursor_state_check\""
+   }
+  },
+  "R-04": {
+   "status": "PASS",
+   "observed": {
+    "guard": "family_key NOT IN ('APPROVAL','method_version_ref')",
+    "insert": "55000:qualified native definition writer unavailable for this family"
+   }
+  },
+  "R-05": {
+   "status": "PASS",
+   "observed": {
+    "result": {
+     "rows": [],
+     "scope_id": "2fe5589f-e02a-4532-b5e7-53208e82a3aa",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "sales.daily"
+    },
+    "changed": {},
+    "other_key": "UNKNOWN"
+   }
+  },
+  "R-06": {
+   "status": "PASS",
+   "observed": {
+    "page0": "23514:projection_read_request_invalid",
+    "page501": "23514:projection_read_request_invalid",
+    "bad_key": "23514:projection_read_request_invalid",
+    "extra": "23514:projection_read_request_invalid",
+    "cross_scope_cursor": "23514:projection_cursor_scope_mismatch",
+    "other_tenant_cursor": "23514:projection_cursor_scope_mismatch",
+    "cursor_extra": "23514:projection_read_request_invalid",
+    "cursor_negative": "23514:projection_read_request_invalid",
+    "cursor_fraction": "23514:projection_read_request_invalid",
+    "cursor_bad_key": "23514:projection_read_request_invalid",
+    "other_tenant_scope": "42501:authority held",
+    "unbound": "42501:subject is not verified in this transaction",
+    "no_grant": "42501:authority held",
+    "deny": "42501:authority held",
+    "other_tenant_actor": "42501:authority held",
+    "deny_detail": "42501:authority held|DENY_FACT",
+    "nogrant_detail": "42501:authority held|NO_CURRENT_GRANT",
+    "before_revoke": "OK",
+    "after_revoke": "42501:authority held"
+   }
+  },
+  "R-07": {
+   "status": "PASS",
+   "observed": {
+    "app_execute": false,
+    "definer_execute": true,
+    "guard_execute": false,
+    "manifest": "23514:projection_refresh_request_invalid",
+    "hash": "23514:projection_refresh_request_invalid",
+    "target_negative": "23514:projection_refresh_request_invalid",
+    "target_fraction": "23514:projection_refresh_request_invalid",
+    "reader_execute": false,
+    "definer_hold": "55000:HELD: PROJECTION_REFRESH_NOT_BUILT: RefreshProjection over a report definition; re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition; C192 / C75 stay HELD)",
+    "result": {
+     "lag": null,
+     "state": "UNKNOWN",
+     "scope_id": "2fe5589f-e02a-4532-b5e7-53208e82a3aa",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "projection_key": "sales.daily"
+    },
+    "other_tenant_scope": "23503:projection_scope_unknown"
+   }
+  },
+  "R-08": {
+   "status": "PASS",
+   "observed": {
+    "k1": [
+     {
+      "action_key": "ReadScopedProjection",
+      "state": "SUPPORTED",
+      "handler": "read_scoped_projection",
+      "handler_migration": "059"
+     }
+    ],
+    "k5": [
+     {
+      "action_key": "ReadScopedProjection",
+      "work_class": "MANDATORY"
+     }
+    ],
+    "k1_059": [
+     "ReadScopedProjection:SUPPORTED"
+    ],
+    "k5_059": [
+     "ReadScopedProjection:MANDATORY"
+    ]
+   }
+  },
+  "R-NOT-RUN": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "contiguous events -> CURRENT",
+     "gap -> LAGGING with lag visible",
+     "same snapshot same drilldown",
+     "grant revoked between pages on real rows",
+     "stale cursor recovery on real rows"
+    ],
+    "re_entry": "MC04 19:53 Q-2 ACCEPT-MODIFIED: formula_ref (AP06-D2, exact pinned schema/version, handler, review, admission), then the private C/192 and C/75 producers; RPT_SOURCE_MANIFEST is a separate RefreshProjection producer"
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ node ui/handoff/UI-F1/runtime-bound-session.mjs /tmp/gu1-h5htbx9x/s runtime_bound_session
+{
+ "ui_f1_runtime_bound_session": "pass",
+ "failed": [],
+ "tests": {
+  "F1-01": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": true,
+     "workspaces": [
+      "bbb927fa-ecfc-43a9-a6d5-1ddd1b92890a"
+     ]
+    },
+    "catalog": 403
+   }
+  },
+  "F1-02": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": true,
+     "workspaces": [
+      "bbb927fa-ecfc-43a9-a6d5-1ddd1b92890a"
+     ]
+    },
+    "settings": 403
+   }
+  },
+  "F1-03": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": false,
+     "workspaces": []
+    }
+   }
+  },
+  "F1-04": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": true,
+     "workspaces": [
+      "c768e7a7-4498-49de-8529-4fbdf3a94e5c"
+     ]
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ node ui/tests/ui-004-postgres.mjs /tmp/gu1-h5htbx9x/s ui_004_postgres
+{
+ "ui_004_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI02-R02": {
+   "status": "PASS",
+   "observed": {
+    "limits": {
+     "earliest": "-210866803200000000",
+     "before_epoch": "-1",
+     "epoch": "0",
+     "latest": "9224318016000000000",
+     "max_sequence": "9223372036854775807"
+    }
+   }
+  },
+  "MC04-UI004-01": {
+   "status": "PASS",
+   "observed": {
+    "1": {
+     "status": 200,
+     "body": {
+      "scope_id": "ff89cee4-5c28-439b-86d6-7c856cb346e7",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     }
+    },
+    "500": {
+     "status": 200,
+     "body": {
+      "scope_id": "ff89cee4-5c28-439b-86d6-7c856cb346e7",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     }
+    },
+    "role": {
+     "current_user": "c10_uiproj_w_c6416529",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "default": {
+     "status": 200,
+     "body": {
+      "scope_id": "ff89cee4-5c28-439b-86d6-7c856cb346e7",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     }
+    },
+    "changed": {}
+   }
+  },
+  "MC04-UI004-02": {
+   "status": "PASS",
+   "observed": {
+    "preMarkerChanges": {},
+    "absent": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "viewer": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "badKey": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "zero": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "large": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "cursor": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "scopeInput": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "extra": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "commandKey": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {},
+    "revoked": {
+     "status": 403,
+     "body": {
+      "code": "not_authorized",
+      "effect_refs": []
+     }
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+owner_census equal 62a1ad50339a9826648e0e9e89847efe
+read_scoped_projection c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+ui_require_demo_environment c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+restore equal, RLS forced, direct access denied rpt.metric_definition FKs 2|t rows 0|
+restore equal, RLS forced, direct access denied rpt.report_definition FKs 3|t rows 0|
+restore equal, RLS forced, direct access denied rpt.projection_cursor FKs 3|t rows 0|
+restore equal, RLS forced, direct access denied rpt.source_snapshot FKs 4|t rows 0|
+Copied marker, restricted route open_evidence_intent {"status":409,"body":{"code":"held","reason":"ENVIRONMENT_NOT_DEMO","effect_refs":[]}}
+Copied marker, restricted route read_scoped_projection {"status":409,"body":{"code":"held","reason":"ENVIRONMENT_NOT_DEMO","effect_refs":[]}}
+No persistent changes
+$ node ui/tests/ui-003-postgres.mjs /tmp/gu1-h5htbx9x/s ui_003_postgres
+{
+ "ui_003_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI003-01": {
+   "status": "PASS",
+   "observed": {
+    "role": {
+     "current_user": "c10_uiev_w_72576413",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "APPROVAL": {
+     "replies": [
+      {
+       "status": 200,
+       "body": {
+        "status": "COMMITTED",
+        "receipt": {
+         "intent_id": "e1fcd3ab-1717-4547-8103-b8a389d8d615",
+         "command_receipt_id": "8607b0fb-d236-4d11-a643-afa6ba681b7b",
+         "audit_seq": "1",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 200,
+       "body": {
+        "status": "REPLAYED",
+        "receipt": {
+         "intent_id": "e1fcd3ab-1717-4547-8103-b8a389d8d615",
+         "command_receipt_id": "8607b0fb-d236-4d11-a643-afa6ba681b7b",
+         "audit_seq": "1",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {
+      "iam.scope_decision": 2,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "ops.evidence_intent": 1
+     },
+     "stored": {
+      "id": "e1fcd3ab-1717-4547-8103-b8a389d8d615",
+      "source_receipt_id": "8607b0fb-d236-4d11-a643-afa6ba681b7b",
+      "seq": "1",
+      "state": "RECORDED",
+      "effect_refs": [],
+      "committed_at": null,
+      "exact": true,
+      "hashed": true
+     }
+    },
+    "method_version_ref": {
+     "replies": [
+      {
+       "status": 200,
+       "body": {
+        "status": "REPLAYED",
+        "receipt": {
+         "intent_id": "89e1c138-7038-421c-be08-58610ebe47d5",
+         "command_receipt_id": "0558c90d-7f54-4145-9f5e-a4b3e5860683",
+         "audit_seq": "2",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 200,
+       "body": {
+        "status": "COMMITTED",
+        "receipt": {
+         "intent_id": "89e1c138-7038-421c-be08-58610ebe47d5",
+         "command_receipt_id": "0558c90d-7f54-4145-9f5e-a4b3e5860683",
+         "audit_seq": "2",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {
+      "iam.scope_decision": 2,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "ops.evidence_intent": 1
+     },
+     "stored": {
+      "id": "89e1c138-7038-421c-be08-58610ebe47d5",
+      "source_receipt_id": "0558c90d-7f54-4145-9f5e-a4b3e5860683",
+      "seq": "2",
+      "state": "RECORDED",
+      "effect_refs": [],
+      "committed_at": null,
+      "exact": true,
+      "hashed": true
+     }
+    },
+    "planned stock count": {
+     "replies": [
+      {
+       "status": 200,
+       "body": {
+        "status": "REPLAYED",
+        "receipt": {
+         "intent_id": "24279853-7231-4daa-81e6-ef3c1a020095",
+         "command_receipt_id": "64e4346a-6f91-42b8-9229-fe34e5de1682",
+         "audit_seq": "3",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 200,
+       "body": {
+        "status": "COMMITTED",
+        "receipt": {
+         "intent_id": "24279853-7231-4daa-81e6-ef3c1a020095",
+         "command_receipt_id": "64e4346a-6f91-42b8-9229-fe34e5de1682",
+         "audit_seq": "3",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {
+      "iam.scope_decision": 2,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "ops.evidence_intent": 1
+     },
+     "stored": {
+      "id": "24279853-7231-4daa-81e6-ef3c1a020095",
+      "source_receipt_id": "64e4346a-6f91-42b8-9229-fe34e5de1682",
+      "seq": "3",
+      "state": "RECORDED",
+      "effect_refs": [],
+      "committed_at": null,
+      "exact": true,
+      "hashed": true
+     }
+    }
+   }
+  },
+  "MC04-UI003-02": {
+   "status": "PASS",
+   "observed": {
+    "unmarked": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "member": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "digest": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "time": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "past": {
+     "code": "refused_invalid",
+     "reason": "evidence_intent_expiry_not_future",
+     "effect_refs": []
+    },
+    "kind": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "extra": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "bytes": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "rule": {
+     "code": "held",
+     "reason": "RULE_DEFINITION_FAMILY_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "opening": {
+     "code": "held",
+     "reason": "OPENING_INTENT_KIND_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "artifact": {
+     "code": "held",
+     "reason": "EVIDENCE_PAIR_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+
+
+exit
+0
+owner_census equal 62a1ad50339a9826648e0e9e89847efe
+open_evidence_intent c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+ui_require_demo_environment c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+restore equal, RLS forced, direct access denied ops.evidence_intent FKs 4|t rows 3|770c4a63df598441985bc91f0f451ac8
+restore equal, RLS forced, direct access denied ops.occurrence FKs 2|t rows 3|05b660736e947e15ea64b90afbf115d5
+restore equal, RLS forced, direct access denied ops.command_receipt FKs 5|t rows 3|46ddae09d7f8d21aaf736221b93f013b
+restore equal, RLS forced, direct access denied aud.audit_record FKs 5|t rows 3|e6820e94c54697568a887d53dfe12339
+Copied marker, restricted route open_evidence_intent {"status":409,"body":{"code":"held","reason":"ENVIRONMENT_NOT_DEMO","effect_refs":[]}}
+Copied marker, restricted route read_scoped_projection {"status":409,"body":{"code":"held","reason":"ENVIRONMENT_NOT_DEMO","effect_refs":[]}}
+No persistent changes
+$ node ui/tests/ui-002-postgres.mjs /tmp/gu1-h5htbx9x/s ui_002_postgres
+{
+ "ui_002_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI002-01": {
+   "status": "PASS",
+   "observed": {
+    "role": {
+     "current_user": "c10_uicfg_w_72534919",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "current": {
+     "rows": [
+      {
+       "state": "ACTIVE",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [],
+       "effective_value_ref": "460d1e22-f3e2-4fd6-a281-93cd664eac64",
+       "origin_scope_ref": "eb68ae49-33f2-4c54-ab3b-b3f375fb60cc"
+      }
+     ]
+    },
+    "pair": {
+     "rows": [
+      {
+       "state": "INHERITED",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [],
+       "effective_value_ref": "460d1e22-f3e2-4fd6-a281-93cd664eac64",
+       "origin_scope_ref": "eb68ae49-33f2-4c54-ab3b-b3f375fb60cc"
+      }
+     ]
+    },
+    "changed": {}
+   }
+  },
+  "MC04-UI002-02": {
+   "status": "PASS",
+   "observed": {
+    "unverified": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "member": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "unrelated": {
+     "code": "refused_invalid",
+     "reason": "configuration_selector_unknown",
+     "effect_refs": []
+    },
+    "wrongKind": {
+     "code": "refused_invalid",
+     "reason": "configuration_scope_kind_not_allowed",
+     "effect_refs": []
+    },
+    "history": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "badPair": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "time": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "key": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "MC04-UI002-03": {
+   "status": "PASS",
+   "observed": {
+    "before": {
+     "rows": [
+      {
+       "state": "NO_CURRENT_EFFECT",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "NO_SOURCE_ROW_AT_AS_OF"
+       ]
+      }
+     ]
+    },
+    "tracking": {
+     "rows": [
+      {
+       "state": "BLOCKED",
+       "setting_key": "tracking.dimension",
+       "definition_version": "0.5-g055-ap03-tracking-selector",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "HELD",
+        "TRACKING_MANDATORY_SOURCE_ABSENT"
+       ]
+      }
+     ]
+    },
+    "generic": {
+     "rows": [
+      {
+       "state": "UNSUPPORTED",
+       "setting_key": "sales.price",
+       "definition_version": "0.26r-held-control",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "SETTING_FAMILY_NOT_BUILT_IN_G"
+       ]
+      }
+     ]
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+
+
+exit
+0
+owner_census equal 62a1ad50339a9826648e0e9e89847efe
+pg_dump and restore equal (function ACL, definer, RLS, validated FKs, rows)
+api|resolve_effective_configuration|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_my_requests|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_require_demo_environment|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_review_queue|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+pol.action_request|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=arw/postgres}
+ops.command_receipt|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.request_transition|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.review_decision|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.action_request|action_request_requested_by_fkey|t
+pol.action_request|action_request_tenant_id_fkey|t
+pol.action_request|action_request_tenant_id_occurrence_id_fkey|t
+pol.action_request|action_request_tenant_id_scope_id_fkey|t
+ops.command_receipt|command_receipt_actor_id_fkey|t
+ops.command_receipt|command_receipt_request_fk|t
+ops.command_receipt|command_receipt_tenant_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_occurrence_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_scope_id_fkey|t
+pol.review_decision|decision_genesis_route_fk|t
+pol.review_decision|decision_genesis_stage_fk|t
+pol.request_transition|request_transition_actor_id_fkey|t
+pol.request_transition|request_transition_tenant_id_authority_decision_id_fkey|t
+pol.request_transition|request_transition_tenant_id_fkey|t
+pol.request_transition|request_transition_tenant_id_receipt_id_fkey|t
+pol.request_transition|request_transition_tenant_id_request_id_fkey|t
+pol.request_transition|request_transition_tenant_id_scope_id_fkey|t
+pol.review_decision|review_decision_reviewer_id_fkey|t
+pol.review_decision|review_decision_tenant_id_fkey|t
+pol.review_decision|review_decision_tenant_id_policy_version_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_request_payload_diges_fkey|t
+pol.review_decision|review_decision_tenant_id_review_authority_decision_id_fkey|t
+pol.review_decision|review_decision_tenant_id_stage_assignment_id_request_id_p_fkey|t
+0
+0
+4
+$ node ui/tests/ui-b02i-postgres.mjs /tmp/gu1-h5htbx9x/s ui_b02i_postgres
+{
+ "ui_b02i_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UQ-01": {
+   "status": "PASS",
+   "observed": {
+    "noDemo": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "status": 200,
+    "row": {
+     "kind": "MINE",
+     "id": "75f462df-bf88-4b99-9a06-f1bfe19ab9bb",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-15T20:34:48.394Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-14T20:34:48.408Z"
+    },
+    "viewer": {
+     "rows": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UQ-02": {
+   "status": "PASS",
+   "observed": {
+    "noGrant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "withdraw": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "75f462df-bf88-4b99-9a06-f1bfe19ab9bb",
+      "transition": "WITHDRAW",
+      "state": "WITHDRAWN",
+      "version": "2",
+      "transition_id": "9286b9b0-0cea-4c6a-ad9d-8fa1a949a461",
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "after": {
+     "kind": "MINE",
+     "id": "75f462df-bf88-4b99-9a06-f1bfe19ab9bb",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "WITHDRAWN",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-15T20:34:48.394Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-14T20:34:48.408Z"
+    },
+    "twice": {
+     "code": "refused_invalid",
+     "reason": "request_transition_not_allowed",
+     "effect_refs": []
+    },
+    "stale": {
+     "code": "retry",
+     "reason": "stale_expected_version",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UQ-03": {
+   "status": "PASS",
+   "observed": {
+    "early": {
+     "code": "refused_invalid",
+     "reason": "request_not_expired",
+     "effect_refs": []
+    },
+    "lapsed": {
+     "kind": "LAPSED",
+     "id": "ff049c18-2390-4c40-aa91-f550bbaa4e9c",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-14T20:34:53.424Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-14T20:34:49.433Z"
+    },
+    "expire": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "ff049c18-2390-4c40-aa91-f550bbaa4e9c",
+      "transition": "EXPIRE",
+      "state": "EXPIRED",
+      "version": "2",
+      "transition_id": "4d260680-71f8-4591-9263-7a9667c32fb4",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "own": {
+     "kind": "MINE",
+     "id": "ff049c18-2390-4c40-aa91-f550bbaa4e9c",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "EXPIRED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-14T20:34:53.424Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-14T20:34:49.433Z"
+    }
+   }
+  },
+  "UQ-04": {
+   "status": "PASS",
+   "observed": {
+    "ack": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "52a253f4-f4f1-4567-ae2a-7316aa01f794",
+      "decision": "ACKNOWLEDGE",
+      "request_status": "SUBMITTED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "row": {
+     "kind": "MINE",
+     "id": "97941443-3849-4902-966b-af47cc5f1352",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-15T20:34:48.482Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-14T20:34:48.490Z"
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "ret": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "b68b2bcc-162a-4636-b6f9-6e7612ec5f62",
+      "decision": "RETURN",
+      "request_status": "RETURNED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "back": {
+     "kind": "MINE",
+     "id": "97941443-3849-4902-966b-af47cc5f1352",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "RETURNED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-15T20:34:48.482Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": "Synthetic: add the supplier quote",
+     "reason": null,
+     "created_at": "2026-12-14T20:34:48.490Z"
+    },
+    "heldReturn": {
+     "code": "held",
+     "reason": "REVIEWER_RETURNS_REQUEST",
+     "effect_refs": []
+    },
+    "heldAdopt": {
+     "code": "held",
+     "reason": "ADOPTED_BY_ITS_OWN_STEP",
+     "effect_refs": []
+    }
+   }
+  },
+  "UQ-05": {
+   "status": "PASS",
+   "observed": {
+    "statuses": [
+     "COMMITTED",
+     "REPLAYED"
+    ]
+   }
+  }
+ }
+}
+
+
+exit
+0
+owner_census equal 62a1ad50339a9826648e0e9e89847efe
+pg_dump and restore equal (function ACL, definer, RLS, validated FKs, rows)
+api|resolve_effective_configuration|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_my_requests|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_require_demo_environment|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_review_queue|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+pol.action_request|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=arw/postgres}
+ops.command_receipt|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.request_transition|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.review_decision|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.action_request|action_request_requested_by_fkey|t
+pol.action_request|action_request_tenant_id_fkey|t
+pol.action_request|action_request_tenant_id_occurrence_id_fkey|t
+pol.action_request|action_request_tenant_id_scope_id_fkey|t
+ops.command_receipt|command_receipt_actor_id_fkey|t
+ops.command_receipt|command_receipt_request_fk|t
+ops.command_receipt|command_receipt_tenant_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_occurrence_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_scope_id_fkey|t
+pol.review_decision|decision_genesis_route_fk|t
+pol.review_decision|decision_genesis_stage_fk|t
+pol.request_transition|request_transition_actor_id_fkey|t
+pol.request_transition|request_transition_tenant_id_authority_decision_id_fkey|t
+pol.request_transition|request_transition_tenant_id_fkey|t
+pol.request_transition|request_transition_tenant_id_receipt_id_fkey|t
+pol.request_transition|request_transition_tenant_id_request_id_fkey|t
+pol.request_transition|request_transition_tenant_id_scope_id_fkey|t
+pol.review_decision|review_decision_reviewer_id_fkey|t
+pol.review_decision|review_decision_tenant_id_fkey|t
+pol.review_decision|review_decision_tenant_id_policy_version_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_request_payload_diges_fkey|t
+pol.review_decision|review_decision_tenant_id_review_authority_decision_id_fkey|t
+pol.review_decision|review_decision_tenant_id_stage_assignment_id_request_id_p_fkey|t
+3
+6
+14
+$ node ui/tests/ui-00-postgres.mjs /tmp/gu1-h5htbx9x/s ui_00_postgres
+{
+ "ui_00_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "U0-01": {
+   "status": "PASS",
+   "observed": {
+    "marker_before": null,
+    "status": {
+     "environment_kind": "UNVERIFIED",
+     "synthetic_scope": false,
+     "production_allowed": false,
+     "outbound_allowed": false,
+     "operational_activation": false
+    },
+    "command": {
+     "status": 409,
+     "body": {
+      "code": "held",
+      "reason": "ENVIRONMENT_NOT_DEMO",
+      "effect_refs": []
+     }
+    },
+    "changed": {},
+    "read": 200,
+    "held": {
+     "code": "held",
+     "reason": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+     "effect_refs": []
+    }
+   }
+  },
+  "U0-02": {
+   "status": "PASS",
+   "observed": {
+    "status": {
+     "environment_kind": "DEMO",
+     "synthetic_scope": true,
+     "production_allowed": false,
+     "outbound_allowed": false,
+     "operational_activation": false
+    },
+    "command": {
+     "status": 200,
+     "state": "COMMITTED"
+    },
+    "changed": {
+     "ops.occurrence": 1,
+     "iam.authority_command": 1,
+     "iam.grant_terms": 1,
+     "iam.authority_grant": 1,
+     "iam.authority_revision": 1
+    }
+   }
+  },
+  "U0-03": {
+   "status": "PASS",
+   "observed": {
+    "staff": "not_authorized",
+    "outsider": "not_authorized",
+    "changed": {}
+   }
+  },
+  "U0-04": {
+   "status": "PASS",
+   "observed": {
+    "spoof": "invalid_request",
+    "acl": {
+     "acl": "{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}",
+     "owner": "c10_definer"
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down................... done
+server stopped
+FAILED []
+exit 0

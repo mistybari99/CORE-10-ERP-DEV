@@ -1,0 +1,301 @@
+CODEX_LOCAL
+$ cd ../ui-r03-handoff
+mkdir ../ui-r03-captures
+export UI_SHOT_DIR="$(realpath ../ui-r03-captures)"
+python3 -B ui/reports/G-UI-01/native.py ui/tests/ui_003_browser.py ui/tests/ui_004_browser.py
+python3 -B - <<'PY'
+from pathlib import Path
+from os import environ
+from hashlib import sha256
+from struct import unpack
+folder = Path(environ['UI_SHOT_DIR'])
+assert len(list(folder.glob('*.png'))) == 30
+for screen in ('intent-recorded', 'projection-unknown'):
+    for lang in ('BN', 'ENG_BNG', 'EN'):
+        for width in (320, 360, 390, 411, 1280):
+            path = folder / f'{lang}-{screen}-{width}.png'
+            data = path.read_bytes()
+            w, h = unpack('>II', data[16:24])
+            assert data[:8] == bytes.fromhex('89504e470d0a1a0a') and w == width and h > 0
+            print(path.name, w, h, sha256(data).hexdigest())
+PY
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_003_browser.py /tmp/gu1-7v3pd_60/s ui_003_browser
+{
+ "ui_003_browser": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI003-03": {
+   "status": "PASS",
+   "observed": {
+    "BN": {
+     "receipt": {
+      "intent_id": "44862f63-4b20-47fa-ae3d-7f324591a5f3",
+      "command_receipt_id": "1bf50c15-9769-4e87-9be7-23975cf9f559",
+      "audit_seq": "27",
+      "state": "RECORDED"
+     },
+     "display": "প্রমাণের অনুরোধ রেকর্ড হয়েছে। কোনো ফাইল পাঠানো হয়নি।\n\nঅনুরোধ নম্বর\n44862f63\nরসিদ\n1bf50c15\nঅডিট নম্বর\n27\nঅবস্থা\nরেকর্ড হয়েছে"
+    },
+    "BN-320": "RECORDED, fits, targets >=44",
+    "BN-360": "RECORDED, fits, targets >=44",
+    "BN-390": "RECORDED, fits, targets >=44",
+    "BN-411": "RECORDED, fits, targets >=44",
+    "BN-1280": "RECORDED, fits, targets >=44",
+    "ENG_BNG": {
+     "receipt": {
+      "intent_id": "886ed7a3-c5eb-4a50-a127-a443d86bd410",
+      "command_receipt_id": "ce40a0c8-e1c8-4892-9978-be811a99b4f0",
+      "audit_seq": "28",
+      "state": "RECORDED"
+     },
+     "display": "Intent রেকর্ড হয়েছে। কোনো File Upload হয়নি।\n\nIntent Number\n886ed7a3\nReceipt\nce40a0c8\nAudit Number\n28\nStatus\nRecorded"
+    },
+    "ENG_BNG-320": "RECORDED, fits, targets >=44",
+    "ENG_BNG-360": "RECORDED, fits, targets >=44",
+    "ENG_BNG-390": "RECORDED, fits, targets >=44",
+    "ENG_BNG-411": "RECORDED, fits, targets >=44",
+    "ENG_BNG-1280": "RECORDED, fits, targets >=44",
+    "EN": {
+     "receipt": {
+      "intent_id": "15d0d949-b9d8-46fd-ab8a-7952433d5076",
+      "command_receipt_id": "c5b9a2c0-0ab4-46b8-823e-47295fd17dc7",
+      "audit_seq": "29",
+      "state": "RECORDED"
+     },
+     "display": "Intent recorded. No file was uploaded.\n\nIntent number\n15d0d949\nReceipt\nc5b9a2c0\nAudit number\n29\nState\nRecorded"
+    },
+    "EN-320": "RECORDED, fits, targets >=44",
+    "EN-360": "RECORDED, fits, targets >=44",
+    "EN-390": "RECORDED, fits, targets >=44",
+    "EN-411": "RECORDED, fits, targets >=44",
+    "EN-1280": "RECORDED, fits, targets >=44"
+   }
+  },
+  "MC04-UI003-04": {
+   "status": "PASS",
+   "observed": {
+    "retry": {
+     "status": "REPLAYED",
+     "receipt": {
+      "intent_id": "02ed5ff6-e847-47be-9221-3178ba1bb93d",
+      "command_receipt_id": "0687c12f-a1f9-41df-b8ad-e2b88d4c9928",
+      "audit_seq": "30",
+      "state": "RECORDED"
+     },
+     "effect_refs": []
+    }
+   }
+  },
+  "MC06-UI02-R03-gap": {
+   "status": "PASS",
+   "observed": {
+    "BN 2027-03-14T02:30": {
+     "commands": 0,
+     "receipts": 0
+    },
+    "ENG_BNG 2027-03-14T02:30": {
+     "commands": 0,
+     "receipts": 0
+    },
+    "EN 2027-03-14T02:30": {
+     "commands": 0,
+     "receipts": 0
+    }
+   }
+  },
+  "MC06-UI02-R03-overlap": {
+   "status": "PASS",
+   "observed": {
+    "BN 2027-11-07T01:30": {
+     "commands": 0,
+     "receipts": 0
+    },
+    "ENG_BNG 2027-11-07T01:30": {
+     "commands": 0,
+     "receipts": 0
+    },
+    "EN 2027-11-07T01:30": {
+     "commands": 0,
+     "receipts": 0
+    }
+   }
+  },
+  "MC06-UI02-R03-calendar": {
+   "status": "PASS",
+   "observed": {
+    "BN 2027-02-30T10:00": {
+     "commands": 0,
+     "receipts": 0
+    },
+    "ENG_BNG 2027-02-30T10:00": {
+     "commands": 0,
+     "receipts": 0
+    },
+    "EN 2027-02-30T10:00": {
+     "commands": 0,
+     "receipts": 0
+    }
+   }
+  },
+  "MC06-UI02-R03-valid": {
+   "status": "PASS",
+   "observed": {
+    "America/New_York 2094-03-14T01:59": {
+     "wire": "2094-03-14T01:59:00-05:00",
+     "stored_utc": "2094-03-14T06:59:00.000000Z",
+     "receipt": {
+      "intent_id": "a6ba8849-87db-4660-870e-3fe98a2a3757",
+      "command_receipt_id": "0a7563b1-9b88-4d22-93e9-38f85d6e3ed0",
+      "audit_seq": "31",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    },
+    "America/New_York 2094-03-14T03:00": {
+     "wire": "2094-03-14T03:00:00-04:00",
+     "stored_utc": "2094-03-14T07:00:00.000000Z",
+     "receipt": {
+      "intent_id": "4a79c8e5-d692-4622-9f3f-1eb697d39d19",
+      "command_receipt_id": "8e5d0480-61ab-4844-8be4-66130d04e9d6",
+      "audit_seq": "32",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    },
+    "Asia/Dhaka 2094-03-14T02:30": {
+     "wire": "2094-03-14T02:30:00+06:00",
+     "stored_utc": "2094-03-13T20:30:00.000000Z",
+     "receipt": {
+      "intent_id": "5dc6a6b9-3db9-45d2-85da-f1572a7eb940",
+      "command_receipt_id": "6352e83d-378a-4573-a9d4-05773d10494e",
+      "audit_seq": "33",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    },
+    "Asia/Dhaka 2094-11-07T01:30": {
+     "wire": "2094-11-07T01:30:00+06:00",
+     "stored_utc": "2094-11-06T19:30:00.000000Z",
+     "receipt": {
+      "intent_id": "9f27c22e-5c51-494a-84ed-2d41447145d3",
+      "command_receipt_id": "72c91347-0e0a-497c-b255-40dcc7f8778a",
+      "audit_seq": "34",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_004_browser.py /tmp/gu1-7v3pd_60/s ui_004_browser
+{
+ "ui_004_browser": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI004-04": {
+   "status": "PASS",
+   "observed": {
+    "BN": {
+     "native": {
+      "scope_id": "f987d926-4e22-4cfb-b2b9-1cf101ec7e3c",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     },
+     "display": "তথ্য পাওয়া যাচ্ছে না\nsales.daily\n\nএখানে এই কোডের জন্য মাপার নিয়ম ঠিক করা হয়নি।"
+    },
+    "BN-320": "UNKNOWN, fits, targets >=44",
+    "BN-360": "UNKNOWN, fits, targets >=44",
+    "BN-390": "UNKNOWN, fits, targets >=44",
+    "BN-411": "UNKNOWN, fits, targets >=44",
+    "BN-1280": "UNKNOWN, fits, targets >=44",
+    "ENG_BNG": {
+     "native": {
+      "scope_id": "f987d926-4e22-4cfb-b2b9-1cf101ec7e3c",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     },
+     "display": "Data পাওয়া যাচ্ছে না\nsales.daily\n\nএখানে এই Key-এর জন্য Metric ঠিক করা হয়নি।"
+    },
+    "ENG_BNG-320": "UNKNOWN, fits, targets >=44",
+    "ENG_BNG-360": "UNKNOWN, fits, targets >=44",
+    "ENG_BNG-390": "UNKNOWN, fits, targets >=44",
+    "ENG_BNG-411": "UNKNOWN, fits, targets >=44",
+    "ENG_BNG-1280": "UNKNOWN, fits, targets >=44",
+    "EN": {
+     "native": {
+      "scope_id": "f987d926-4e22-4cfb-b2b9-1cf101ec7e3c",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     },
+     "display": "Data not available\nsales.daily\n\nNo metric has been defined for this key here."
+    },
+    "EN-320": "UNKNOWN, fits, targets >=44",
+    "EN-360": "UNKNOWN, fits, targets >=44",
+    "EN-390": "UNKNOWN, fits, targets >=44",
+    "EN-411": "UNKNOWN, fits, targets >=44",
+    "EN-1280": "UNKNOWN, fits, targets >=44"
+   }
+  },
+  "MC04-UI004-02": {
+   "status": "PASS",
+   "observed": {
+    "selection": "disabled, no request",
+    "grant": "disabled, no request",
+    "demo": "disabled, no request",
+    "malformed": "refusal only"
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down....... done
+server stopped
+FAILED []
+BN-intent-recorded-320.png 320 2173 10f6a7e8fa5645972c513f10f94fbaf69c17cb2cc9dc7d91ff24713b1eca7590
+BN-intent-recorded-360.png 360 2061 71d9fbf29affabd5daafbdb2c11902c4f9d3f0fbecea8e69945631f6fe4d894c
+BN-intent-recorded-390.png 390 1983 133ceb3fdb92facc05301e2d5644dc33c1f04f6ff7484f7a56e5a251b88abd12
+BN-intent-recorded-411.png 411 1967 597cc882bcfb0867787f2e220035ea58f276a3eacb129c03f8254adf2948cf6e
+BN-intent-recorded-1280.png 1280 1748 d99eba553e1675d279c0bddc6b1ece140d45ebcd914ec4b33dad246d01191747
+ENG_BNG-intent-recorded-320.png 320 2192 31ced1361e7b5392db5edd43bcd3fc649a5d31f48a6ca251e8e36ca5ae991794
+ENG_BNG-intent-recorded-360.png 360 2133 107f76cc347dd4c3af87d4762b76e40c99c4fc332a157480c845c1c993a999b0
+ENG_BNG-intent-recorded-390.png 390 2012 5aa34a04ef798b3073ddf27468a65407943e26efefb7b385fad66e17f06e132c
+ENG_BNG-intent-recorded-411.png 411 2012 a97476046817a4a99123d6c5637a062aca7fb7853c49fb1d166cb8a8904c35aa
+ENG_BNG-intent-recorded-1280.png 1280 1794 88f337f4ef1d6029681a211c20b3c8c09a816e93dea0489b390141a3deda8f98
+EN-intent-recorded-320.png 320 2269 36f61afc9cb24ca433985bd02d4dd2757b70475cc495afd6bf39497013198e94
+EN-intent-recorded-360.png 360 2143 3c70895de398948b66438e772cb096450ea1a19fcd3172701693dbc3e9c6582a
+EN-intent-recorded-390.png 390 2091 9ac47655079cdd313ae3e21dcfc06b6e0e5783445acc5570b6c79b7f4f81953b
+EN-intent-recorded-411.png 411 2045 9669ad66e83187d7dfdca8db31fafb505ca9310b76e0f986fbc255bcf3a9ca16
+EN-intent-recorded-1280.png 1280 1821 cd2d8bb560b6ebc91762d416be75af520eccdc12b6fdb17dfa9da09540ea3206
+BN-projection-unknown-320.png 320 1217 e421ebfc570823b1336ab79aae228c3a8f32efa5b46ab95143eafe93dab4c84d
+BN-projection-unknown-360.png 360 1134 3e8c7da2f7c47d4b78ef4a6bd830a3352d497cd917e4352f7ec3d308d637d44f
+BN-projection-unknown-390.png 390 1108 fdc126308c0dd24de3e0e43c6bb5ef5d038a991ca73ebbb7c043d8b115b82752
+BN-projection-unknown-411.png 411 1081 c46c3b1d17344b68a8ae0a4d14dae2f8e547c99a98d3dbd0756b425507c97d32
+BN-projection-unknown-1280.png 1280 985 673c30099acc1edcf5ff1057b0bd4b0133c4153958e3f1396e00504d5cfc1121
+ENG_BNG-projection-unknown-320.png 320 1257 18077262fce85ccc061a1a737a6d3f6e7eb5f6113390074d5e1079d47f47473e
+ENG_BNG-projection-unknown-360.png 360 1174 a447f04e3e8a3f75a62b51239379fbf55e2ba554ba63e8aab63a1e4af6ffef93
+ENG_BNG-projection-unknown-390.png 390 1119 93808c4c77aa08615c67421e79125a13935a7c7ae8a7358010a8f2cb22b1d01c
+ENG_BNG-projection-unknown-411.png 411 1119 267514c7704924d73ec4e6f0a4bf18c3525702340875e514d8c20914acf81915
+ENG_BNG-projection-unknown-1280.png 1280 1020 8c28389219e2ed389bf52ff4a2a1c0bec9c533a08653377f84ffe82a73db4bae
+EN-projection-unknown-320.png 320 1259 9893675aee9f82485df8970bebf36b7ba4b710e2761740a6f107b34777d18796
+EN-projection-unknown-360.png 360 1202 7d4ed8812cca2dbfdfc72ea849d467e142351a3c0ae6409ab784253bffd748c7
+EN-projection-unknown-390.png 390 1149 8717a7248ce9aa402c46f5ab18ddaa86ab84432e137183d5b72e148c9901c87f
+EN-projection-unknown-411.png 411 1119 5248d1bc4fc231eceadb3e3cb41826f845572f7510f47551cf2ecc2454bd3c02
+EN-projection-unknown-1280.png 1280 1073 35240fd71ec0d751c45ce9cd138d26f447e34e6d2949036c97d3fd4dc1e82da2
+exit 0
