@@ -132,21 +132,30 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
           runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&per_page=100" \\
             --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .event == "workflow_dispatch") | .id] | join(" ")')"
           if test -z "$runs"; then
-            ff="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&event=pull_request&per_page=100" \\
-              --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .event == "pull_request" and .status == "completed" and .conclusion == "success" and .repository.id == 1482333914 and .head_repository.id == 1482333914) | . as $r | .pull_requests[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\\($r.id) \\(.number) \\(.base.sha)"] | unique | if length == 1 then .[0] else "" end')"
-            read -r run pr base <<< "$ff"
+            read -r pr prref <<< "$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls?per_page=100" \\
+              --jq 'if length >= 100 then "" else [.[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\\(.number) \\(.head.ref)"] | unique | if length == 1 then .[0] else "" end end')"
+            [[ "$pr" =~ ^[0-9]+$ && -n "$prref" ]] || exit 1
+            run="$(PRREF="$prref" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&event=pull_request&per_page=100" \\
+              --jq 'if .total_count >= 100 then "" else [.workflow_runs[] | select(.head_sha == env.COMMIT and .event == "pull_request" and .status == "completed" and .conclusion == "success" and .repository.id == 1482333914 and .head_repository.id == 1482333914 and .head_branch == env.PRREF) | .id] | unique | if length == 1 then .[0] else "" end end')"
+            [[ "$run" =~ ^[0-9]+$ ]] || exit 1
+            job="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \\
+              --jq 'if .total_count >= 100 then "" else [.jobs[] | select(.name == "verify" and .status == "completed" and .conclusion == "success") | .id] | if length == 1 then .[0] else "" end end')"
+            [[ "$job" =~ ^[0-9]+$ ]] || exit 1
+            base="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \\
+              | sed -nE 's/^[0-9TZ:.-]+ Merge commit and parents: [0-9a-f]{40}( [0-9a-f]{40}){1,2}; payload base ([0-9a-f]{40})\\r?$/\\2/p' | sort -u)"
             [[ "$base" =~ ^[0-9a-f]{40}$ ]] || exit 1
-            read -r status behind files <<< "$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '"\\(.status) \\(.behind_by) \\(if (.files | type) == "array" then (.files | length) else -1 end)"')"
-            [[ "$status" == ahead || "$status" == identical ]] || exit 1
+            read -r status ahead behind files <<< "$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '"\\(.status) \\(.ahead_by) \\(.behind_by) \\(if (.files | type) == "array" then (.files | length) else -1 end)"')"
+            test "$status" = ahead || exit 1
+            [[ "$ahead" =~ ^[1-9][0-9]*$ ]] || exit 1
             test "$behind" = 0 || exit 1
-            test "$files" -ge 0 || exit 1
+            [[ "$files" =~ ^[0-9]+$ ]] || exit 1
             test "$files" -lt 300 || exit 1
             paths="$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '.files[] | .filename, (.previous_filename // empty)')"
             while IFS= read -r p; do
               test -z "$p" && continue
               [[ "$p" =~ ^(migrations/[0-9]{3}_[a-z0-9_]+\\.sql|src/[A-Za-z0-9_/-]+\\.ts|web/[A-Za-z0-9_/-]+\\.(js|css|html|json|svg|png))$ ]] || exit 1
             done <<< "$paths"
-            runs="pull_request run $run (PR #$pr, base $base, fast-forwarded)"
+            runs="pull_request run $run (PR #$pr, tested base $base, fast-forwarded)"
           fi
           test -n "$runs"
           printf 'Canonical head %s; exact-head b01.yml success run(s): %s\\n' "$COMMIT" "$runs"
@@ -636,34 +645,61 @@ sys.stdout.write(subprocess.run(['jq', '-r', jq], input=json.dumps(data[args[1]]
 
 class ReleaseGateBehaviour(unittest.TestCase):
     """Q-REL-FF (Owner 2026-12-14 08:17; MC06 review 6323957893): each workflow's real gate step runs against a fake GitHub API.
-    The exact-head dispatch path and the fast-forward pull-request path pass; every acceptance condition, broken alone, fails."""
+    The exact-head dispatch path and the fast-forward pull-request path pass; every acceptance condition, broken alone, fails.
+    r4: the world is the one after a fast-forward merge, as GitHub reports it: the run's own pull_requests[] is empty (it lists open PRs
+    only; live run 49219281142 of merged PR #81 shows []), the PR is found through commits/{sha}/pulls, and the base is the one the run's
+    verify job printed (the tested payload base), not the PR's base.sha, which GitHub may move."""
     REPO, RID, CANON = 'mistybari99/CORE-10-ERP-DEV', 1482333914, 'ccr-8b686ba2-vitt45'
-    C, B = 'c' * 40, 'b' * 40
+    C, B, M, REF = 'c' * 40, 'b' * 40, 'a' * 40, 'claude/x'
 
     def gate(self, wf):
         text = wf.read_text()
         block = text.split('      - name: Check dispatch, canonical head and exact-head CI\n', 1)[1].split('\n      - name: ', 1)[0]
         return '\n'.join(l[10:] for l in block.split('        run: |\n', 1)[1].splitlines()) + '\n'
 
+    def log(self, *bases, crlf=False):
+        echo = "2026-12-14T09:12:41.2528187Z \x1b[36;1m  printf 'Merge commit and parents: %s; payload base %s\\n' \"$parents\" \"$PR_BASE_SHA\"\x1b[0m"
+        lines = ['2026-12-14T09:12:40.0000000Z ##[group]Run test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', echo]
+        lines += [f'2026-12-14T09:12:41.2806469Z Merge commit and parents: {self.M} {b} {self.C}; payload base {b}' for b in bases]
+        return ('\r\n' if crlf else '\n').join(lines + ['2026-12-14T09:40:00.0000000Z ##[endgroup]']) + '\n'
+
     def world(self, dispatch=False, **over):
-        pr = {'number': 7, 'head': {'sha': self.C, 'repo': {'id': self.RID}}, 'base': {'ref': self.CANON, 'sha': self.B, 'repo': {'id': self.RID}}}
-        run = {'id': 99, 'head_sha': self.C, 'event': 'pull_request', 'status': 'completed', 'conclusion': 'success',
-               'repository': {'id': self.RID}, 'head_repository': {'id': self.RID}, 'pull_requests': [pr]}
-        cmp = {'status': 'ahead', 'behind_by': 0, 'files': [{'filename': 'migrations/999_x.sql'}, {'filename': 'src/x-route.ts'}, {'filename': 'web/x.js'}]}
-        head, runs = self.C, [run]
+        pr = {'number': 7, 'head': {'sha': self.C, 'ref': self.REF, 'repo': {'id': self.RID}},
+              'base': {'ref': self.CANON, 'sha': self.C, 'repo': {'id': self.RID}}}   # base.sha moved to the head: never used as the base
+        run = {'id': 99, 'head_sha': self.C, 'head_branch': self.REF, 'event': 'pull_request', 'status': 'completed', 'conclusion': 'success',
+               'repository': {'id': self.RID}, 'head_repository': {'id': self.RID}, 'pull_requests': []}
+        job = {'id': 77, 'name': 'verify', 'status': 'completed', 'conclusion': 'success'}
+        cmp = {'status': 'ahead', 'ahead_by': 3, 'behind_by': 0,
+               'files': [{'filename': 'migrations/999_x.sql'}, {'filename': 'src/x-route.ts'}, {'filename': 'web/x.js'}]}
+        head, runs, pulls, jobs, log, tested = self.C, [run], [pr], [job], self.log(self.B), self.B
+        runs_total = pulls_pad = jobs_total = None
         for k, v in over.items():
             if k == 'head': head = v
             elif k == 'extra_run': runs = [run, dict(run, id=100, **v)]
+            elif k == 'extra_pr': pulls = [pr, {**pr, 'number': 8, **v}]
+            elif k == 'pulls': pulls = v
+            elif k == 'pulls_pad': pulls_pad = v
+            elif k == 'runs_total': runs_total = v
+            elif k == 'jobs': jobs = v
+            elif k == 'jobs_total': jobs_total = v
+            elif k.startswith('job_'): job[k[4:]] = v
+            elif k == 'log': log = v
+            elif k == 'tested': tested = v
             elif k == 'cmp': cmp.update(v)
-            elif k == 'pr': pr.update(v)
+            elif k == 'pr_number': pr['number'] = v
             elif k.startswith('pr_'): pr[k[3:]].update(v)
             else: run[k] = v
+        if pulls_pad: pulls = pulls + [dict(pr, number=1000 + i, head=dict(pr['head'], sha='e' * 40)) for i in range(pulls_pad)]
+        rid, jid = run['id'], job['id']
         base = f'repos/{self.REPO}/actions/workflows/b01.yml/runs?head_sha={self.C}&status=success'
         disp = {'id': 5, 'head_sha': self.C, 'event': 'workflow_dispatch', 'conclusion': 'success'}
         return {f'repos/{self.REPO}/git/ref/heads/{self.CANON}': {'object': {'sha': head}},
-                base + '&per_page=100': {'workflow_runs': [run] + ([disp] if dispatch else [])},
-                base + '&event=pull_request&per_page=100': {'workflow_runs': runs},
-                f'repos/{self.REPO}/compare/{pr["base"]["sha"]}...{self.C}': cmp}
+                base + '&per_page=100': {'total_count': len(runs) + dispatch, 'workflow_runs': runs + ([disp] if dispatch else [])},
+                base + '&event=pull_request&per_page=100': {'total_count': runs_total or len(runs), 'workflow_runs': runs},
+                f'repos/{self.REPO}/commits/{self.C}/pulls?per_page=100': pulls,
+                f'repos/{self.REPO}/actions/runs/{rid}/jobs?per_page=100': {'total_count': jobs_total or len(jobs), 'jobs': jobs},
+                f'repos/{self.REPO}/actions/jobs/{jid}/logs': log,
+                f'repos/{self.REPO}/compare/{tested}...{self.C}': cmp}
 
     def run_gate(self, wf, data):
         with tempfile.TemporaryDirectory() as d:
@@ -678,26 +714,64 @@ class ReleaseGateBehaviour(unittest.TestCase):
         for wf in (WORKFLOW, DB_WORKFLOW):
             r = self.run_gate(wf, self.world(**over))
             self.assertEqual(r.returncode == 0, ok, f'{wf.name} {over}: rc={r.returncode} {r.stdout}{r.stderr}')
+            if ok and 'dispatch' not in over:
+                self.assertIn(f'pull_request run 99 (PR #7, tested base {self.B}, fast-forwarded)', r.stdout, wf.name)
 
     def test_dispatch_positive(self):
         self.check(True, dispatch=True, conclusion='failure')   # a dispatch run alone suffices; the PR run is not consulted
 
     def test_fast_forward_positive(self):
-        self.check(True)
-        self.check(True, cmp={'status': 'identical', 'files': []})
+        self.check(True)                                          # after the merge: the run lists no PR, the PR's base.sha is the head
+        self.check(True, pr_base={'sha': 'f' * 40})              # whatever base.sha says, the tested base is used
+        self.check(True, log=self.log(self.B, self.B))           # a re-printed identical base is one base
+        self.check(True, log=self.log(self.B, crlf=True))
+        self.check(True, cmp={'files': [{'filename': f'migrations/{i:03d}_x.sql'} for i in range(299)]})
+
+    def test_merged_pr_is_found_without_the_runs_pull_requests(self):
+        """MUST (r3 review): r3 read the PR from the run's pull_requests[], which is empty once canonical is fast-forwarded, so the
+        path never accepted. Fail-first: r3 denies this world; r4 accepts it."""
+        self.check(True, pull_requests=[])
+
+    def test_base_is_the_runs_tested_base(self):
+        """SHOULD (r3 review): r3 took the PR's current base.sha. If GitHub moves it to the head, compare is 'identical' with no files and
+        r3 accepted without any path check. Fail-first: the run's tested base B sees tools/verify.py changed and r4 denies."""
+        pr = {'number': 7, 'head': {'sha': self.C, 'repo': {'id': self.RID}}, 'base': {'ref': self.CANON, 'sha': self.C, 'repo': {'id': self.RID}}}
+        for wf in (WORKFLOW, DB_WORKFLOW):
+            data = self.world(pull_requests=[pr], cmp={'files': [{'filename': 'tools/verify.py'}]})
+            data[f'repos/{self.REPO}/compare/{self.C}...{self.C}'] = {'status': 'identical', 'ahead_by': 0, 'behind_by': 0, 'files': []}
+            r = self.run_gate(wf, data)
+            self.assertNotEqual(r.returncode, 0, f'{wf.name}: {r.stdout}{r.stderr}')
 
     def test_each_condition_negative(self):
+        other = 'd' * 40
         cases = {
             'run failed': {'conclusion': 'failure'}, 'run not completed': {'status': 'in_progress'},
-            'run head differs': {'head_sha': 'd' * 40}, 'not a pull_request run': {'event': 'push'},
+            'run head differs': {'head_sha': other}, 'not a pull_request run': {'event': 'push'},
             'fork head': {'head_repository': {'id': 1}}, 'other repository': {'repository': {'id': 1}},
-            'no PR on the run': {'pull_requests': []}, 'PR head differs': {'pr_head': {'sha': 'd' * 40}},
+            'run from another branch than the PR': {'head_branch': 'claude/y'},
+            'two runs for the PR': {'extra_run': {}}, 'run list incomplete (100 or more)': {'runs_total': 100},
+            'no PR associated with the commit': {'pulls': []}, 'PR head differs': {'pr_head': {'sha': other}},
             'PR targets another branch': {'pr_base': {'ref': 'main'}}, 'PR base in another repo': {'pr_base': {'repo': {'id': 1}}},
-            'PR head from a fork': {'pr_head': {'repo': {'id': 1}}}, 'PR base not a SHA': {'pr_base': {'sha': 'xyz'}},
-            'canonical not fast-forwarded to the head': {'head': 'd' * 40},
+            'PR head from a fork': {'pr_head': {'repo': {'id': 1}}}, 'PR without a head branch': {'pr_head': {'ref': ''}},
+            'two PRs for the commit': {'extra_pr': {'head': {'sha': self.C, 'ref': 'claude/y', 'repo': {'id': self.RID}}}},
+            'PR list incomplete (100 or more)': {'pulls_pad': 99},
+            'PR number not an integer': {'pr_number': '7x'}, 'run id not an integer': {'id': '99x'},
+            'job id not an integer': {'job_id': '77x'}, 'job id with a path': {'job_id': '77/../78'},
+            'no verify job': {'job_name': 'other'}, 'verify job failed': {'job_conclusion': 'failure'},
+            'verify job not completed': {'job_status': 'in_progress'},
+            'two verify jobs': {'jobs': [{'id': 77, 'name': 'verify', 'status': 'completed', 'conclusion': 'success'},
+                                         {'id': 78, 'name': 'verify', 'status': 'completed', 'conclusion': 'success'}]},
+            'job list incomplete (100 or more)': {'jobs_total': 100},
+            'log prints no base': {'log': self.log()}, 'log prints two bases': {'log': self.log(self.B, other)},
+            'log base not a SHA': {'log': self.log('b' * 39)}, 'log empty': {'log': ''},
+            'log line not at a step-output position': {'log': f'x Merge commit and parents: {self.M} {self.B} {self.C}; payload base {self.B}\n'},
+            'canonical not fast-forwarded to the head': {'head': other},
             'base not an ancestor (diverged)': {'cmp': {'status': 'diverged', 'behind_by': 1}},
-            'behind the base': {'cmp': {'status': 'behind', 'behind_by': 2}},
-            'diff truncated at 300 files': {'cmp': {'files': [{'filename': f'migrations/{i}.sql'} for i in range(300)]}},
+            'status ahead but behind the base': {'cmp': {'behind_by': 1}},
+            'status behind, behind_by 0': {'cmp': {'status': 'behind'}},
+            'identical (nothing tested against the base)': {'cmp': {'status': 'identical', 'ahead_by': 0, 'files': []}},
+            'ahead by 0': {'cmp': {'ahead_by': 0}},
+            'diff truncated at 300 files': {'cmp': {'files': [{'filename': f'migrations/{i:03d}_x.sql'} for i in range(300)]}},
         }
         for path in ('.github/workflows/b01.yml', '.github/ci/b01-tools.sh', '.github/workflows/protected-dev-db-apply.yml',
                      'tools/verify.py', 'tools/scan.py', 'tools/b02_gates.py', 'tests/postgres.py', 'tests/browser.py',
@@ -714,11 +788,20 @@ class ReleaseGateBehaviour(unittest.TestCase):
         cases['renames a product file into tests/'] = {'cmp': {'files': [{'filename': 'tests/x.mjs', 'previous_filename': 'src/x.ts'}]}}
         cases['compare without a file list'] = {'cmp': {'files': None}}
         cases['compare file list not an array'] = {'cmp': {'files': {'filename': 'src/x.ts'}}}
-        cases['ambiguous association (two runs, other base)'] = {'extra_run': {'pull_requests': [{'number': 8, 'head': {'sha': self.C, 'repo': {'id': self.RID}}, 'base': {'ref': self.CANON, 'sha': 'e' * 40, 'repo': {'id': self.RID}}}]}}
-        cases['PR base missing'] = {'pr_base': {'sha': ''}}
         for name, over in cases.items():
             with self.subTest(name):
                 self.check(False, **over)
+
+    def test_b01_prints_the_base_the_gate_reads(self):
+        """The gate reads the tested base from the line b01's verify job prints after proving the base an ancestor of the head; pin
+        that producer, so a change to it (a dispatch-only change) cannot silently leave the gate reading nothing or something else."""
+        b01 = (WORKFLOW.parents[2] / '.github/workflows/b01.yml').read_text()
+        self.assertIn('\njobs:\n  verify:\n', b01)
+        for line in ('PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}', 'parents="$(git rev-list --parents -n 1 HEAD)"',
+                     """printf 'Merge commit and parents: %s; payload base %s\\n' "$parents" "$PR_BASE_SHA\"""",
+                     'git merge-base --is-ancestor "$PR_BASE_SHA" "$TESTED_SHA"'):
+            self.assertEqual(b01.count(line), 1, line)
+        self.assertLess(b01.index('printf \'Merge commit and parents'), b01.index('git merge-base --is-ancestor "$PR_BASE_SHA"'))
 
     def test_runner_closure_is_denied(self):
         """The fast-forward path only accepts product paths; derive the real runner / selection closure from the repository and check
