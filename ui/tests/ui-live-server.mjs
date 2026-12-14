@@ -133,6 +133,8 @@ if(hasB04){
   // one). Through the console route: a February period asked for, approved by both reviewers and opened; a chart approval approved and not
   // used yet (the screen's "use" step); a March period waiting for the reviewers.
   for(const a of ['DefineFiscalPeriod','PublishChartOfAccounts','OpenEvidenceIntent','RegisterRuleDefinition'])await Demo.grant('accountant',a);
+  // FIXTURE setup following 097 (FIN-079 MC04 correction): DefineFiscalPeriod at the entity's ENTITY leaf too (lib-ui-money.mjs periodLeaf).
+  await F.periodLeaf(E,['accountant']);
   const CH=chartFixtures(H,Demo,{who:'accountant'});await CH.registerActions();
   const chart=await CH.register(chartDocument(Demo.R,'synthetic-shop-chart',SMALL_SHOP_ACCOUNTS));
   const booksOf=async()=>(await route({method:'POST',path:'/api/v1/workspace/b04_books',authorization:await bearer('accountant'),body:{tenant_id:Demo.T,scope_id:Demo.R}})).body.rows;

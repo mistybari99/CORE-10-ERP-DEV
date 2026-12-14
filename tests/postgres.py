@@ -643,7 +643,10 @@ def run_suite(socket_dir):
                                               ('b02g_postgres', 'node', 'ui/tests/ui-b02g-postgres.mjs'), ('b02g_browser', sys.executable, 'ui/tests/ui_b02g_browser.py'),
                                               ('b02h_postgres', 'node', 'ui/tests/ui-b02h-postgres.mjs'), ('b02h_browser', sys.executable, 'ui/tests/ui_b02h_browser.py'),
                                               ('b02i_postgres', 'node', 'ui/tests/ui-b02i-postgres.mjs'), ('b02i_browser', sys.executable, 'ui/tests/ui_b02i_browser.py'),
-                                              ('002_postgres', 'node', 'ui/tests/ui-002-postgres.mjs'), ('002_browser', sys.executable, 'ui/tests/ui_002_browser.py')):
+                                              ('002_postgres', 'node', 'ui/tests/ui-002-postgres.mjs'), ('002_browser', sys.executable, 'ui/tests/ui_002_browser.py'),
+                                              # Q08: the B04 screens over 101 (UI-07 treasury reads) and 102 (UI-13 books reads), handoff UI-B04
+                                              ('b04_postgres', 'node', 'ui/tests/ui-b04-postgres.mjs'), ('b04_browser', sys.executable, 'ui/tests/ui_b04_browser.py'),
+                                              ('b04s1_postgres', 'node', 'ui/tests/ui-b04s1-postgres.mjs'), ('b04s1_browser', sys.executable, 'ui/tests/ui_b04s1_browser.py')):
             ui_db = 'ui_' + ui_slice
             psql(f'CREATE DATABASE {ui_db}'); psql(migration, db=ui_db)
             ui_run = subprocess.run([ui_runner, str(root/ui_suite), str(socket_dir), ui_db], capture_output=True, text=True, env={**os.environ, 'PGPASSFILE': os.devnull}, cwd=root)

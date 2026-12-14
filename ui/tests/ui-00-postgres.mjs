@@ -65,7 +65,7 @@ try{
       valid_from:iso(Date.now()+1000),valid_to:iso(Date.now()+86_400_000),effect:'ALLOW',delegable:false}});
     o.command=g.body;ok(g.status===403&&g.body?.reason==='NOT_RELEASED','a command that is not listed is refused before the writer');
     o.changed=delta(c0,await census());ok(empty(o.changed),'nothing written (no authority decision either)');
-    const t=await showCall('owner','treasury',{tenant_id:A.T,scope_id:A.R});o.treasury=t.body;ok(t.status===403&&t.body?.reason==='NOT_RELEASED','B04 read refused');
+    const t=await showCall('owner','treasury',{tenant_id:A.T,scope_id:A.R});o.treasury=t.body;ok(t.status===403&&t.body?.code==='not_authorized','B04 read refused');   // Q08: the read is deployed (101); this owner holds no Treasury read
     const rd=await showCall('owner','staff',{tenant_id:A.T,scope_id:A.R});o.read=rd.status;ok(rd.status===200,'a released read answers');
     // M1b P1 rework (Owner, 2026-12-14 02:00): a read is listed only when it actually answers for this person here: every listed read answers
     // 200 for the owner; a deployed read the owner cannot use (support: no GrantSupport/RevokeSupport) is not listed.
@@ -105,10 +105,10 @@ try{
     o.b04_expected=b04w.filter(k=>CONSOLE_OPS[k].outcome==='SUPPORTED'&&(OP_FUNCTIONS[k]??[]).length>0&&OP_FUNCTIONS[k].every(f=>dep.has(f))).sort();
     o.b04_listed=cmds.filter(k=>b04w.includes(k)).sort();
     ok(JSON.stringify(o.b04_listed)===JSON.stringify(o.b04_expected),'a B04 writer is listed exactly when every function it calls is deployed here');
-    // Q07: FIN S11 (095, replaced in 098 and 100) deploys api.release_commitment, the only function ReleaseCommitment calls, so it is listed
-    // from Q07 on; every other money writer also calls api.ui_b04_effect_basis (UI read migration, Q08) and stays absent.
-    ok(JSON.stringify(o.b04_expected)===JSON.stringify(['b04_define_fiscal_period','b04_publish_chart_of_accounts','b04_request_chart_approval','b04_request_period_approval','release_commitment']),'exactly the four FIN S1 period and chart commands and ReleaseCommitment are deployed writers');
-    ok(JSON.stringify(cmds.filter(k=>money.includes(k)))==='["release_commitment"]','of the B04 money writers only ReleaseCommitment is listed');
+    // Q07: FIN S11 (095, replaced in 098 and 100) deploys api.release_commitment, the only function ReleaseCommitment calls, so it was listed
+    // from Q07 on. Q08: 101 deploys api.ui_b04_effect_basis, the read every other money writer also calls, so every B04 money writer is listed.
+    ok(JSON.stringify(o.b04_expected)===JSON.stringify(['b04_define_fiscal_period','b04_publish_chart_of_accounts','b04_request_chart_approval','b04_request_period_approval','publish_budget','publish_credit_policy','release_commitment','request_budget_approval','request_credit_approval','request_reserve_approval','reserve_headroom']),'exactly the four FIN S1 period and chart commands and the seven B04 money writers are deployed writers');
+    ok(money.every(k=>cmds.includes(k)),'every B04 money writer is listed');
     ok(Object.values(c.body.ops).every(x=>x.outcome==='SUPPORTED'),'still no HELD step');
     o.staff=c.body.screens?.staff;ok(o.staff?.ops.includes('grant_authority')&&o.staff.authority.includes('GrantAuthority'),'the staff screen shows the released step and its fact');
     o.b04=B04.filter(id=>c.body.screens?.[id]);ok(o.b04.length===0,'B04 screens still absent');

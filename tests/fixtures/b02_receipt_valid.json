@@ -10261,6 +10261,34 @@
   "ui_002_browser": {
    "MC04-UI002-03": "PASS",
    "MC04-UI002-04": "PASS"
+  },
+  "ui_b04_postgres": {
+   "U4-01": "PASS",
+   "U4-02": "PASS",
+   "U4-03": "PASS",
+   "U4-04": "PASS",
+   "U4-05": "PASS",
+   "U4-06": "PASS",
+   "U4-07": "PASS"
+  },
+  "ui_b04_browser": {
+   "UB4-01": "PASS",
+   "UB4-02": "PASS",
+   "UB4-03": "PASS",
+   "UB4-04": "PASS",
+   "UB4-05": "PASS"
+  },
+  "ui_b04s1_postgres": {
+   "UB1-01": "PASS",
+   "UB1-02": "PASS",
+   "UB1-03": "PASS",
+   "UB1-04": "PASS",
+   "UB1-05": "PASS"
+  },
+  "ui_b04s1_browser": {
+   "UB1-06": "PASS",
+   "UB1-07": "PASS",
+   "UB1-08": "PASS"
   }
  }
 }

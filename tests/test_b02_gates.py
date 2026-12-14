@@ -89,7 +89,7 @@ class Gates(unittest.TestCase):
     # Q02b UI screens: exactly the 26 non-B04 suites, each case map pinned
     def test_ui_slices_gate_absent(self): self.rejects(lambda r: r.pop('ui_slices'))
     def test_ui_slices_suite_dropped(self): self.rejects(lambda r: r['ui_slices'].pop('ui_b02e_browser'))
-    def test_ui_slices_suite_added(self): self.rejects(lambda r: r['ui_slices'].__setitem__('ui_b04_postgres', {'U4-01': 'PASS'}))
+    def test_ui_slices_suite_added(self): self.rejects(lambda r: r['ui_slices'].__setitem__('ui_b05_postgres', {'U5-01': 'PASS'}))
     def test_ui_slices_case_failed(self): self.rejects(lambda r: r['ui_slices']['ui_00_postgres'].__setitem__('U0-02', 'FAIL'))
     def test_ui_slices_case_dropped(self): self.rejects(lambda r: r['ui_slices']['ui_002_browser'].pop('MC04-UI002-04'))
     def test_ui_slices_case_added(self): self.rejects(lambda r: r['ui_slices']['ui_b03b_postgres'].__setitem__('UB3B-99', 'PASS'))
