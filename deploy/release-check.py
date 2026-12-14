@@ -80,7 +80,8 @@ try:
     # required to equal the one-migration path in catalog, ledger rows and per-table row counts.
     # Q03 (CORE10_LEAD_INTEGRATION_PLAN): the milestone M1 batch 058-078 the same way: refused on the 048 ledger and once applied.
     # Q04b (milestone M2): the TR batch 079-083 the same way: refused on the 057 ledger, committed on 078, refused once applied.
-    batches = [(39, 48), (49, 57), (58, 78), (79, 83)]
+    # M3 (MC06 PLAN_C_RULINGS): the B04 batch 084-102 (Q06-Q08) the same way: refused on the 078 ledger, committed on 083, refused once applied.
+    batches = [(39, 48), (49, 57), (58, 78), (79, 83), (84, 102)]
     out['batch_sha256'] = {f'{a:03d}-{b:03d}': sh(sys.executable, str(root/'deploy/supabase/render_increment.py'), f'{a}-{b}', str(tmp/f'batch{a:03d}.sql')).split()[0] for a, b in batches}
     def apply_simple(db, unit):
         return subprocess.run(['node', str(root/'deploy/supabase/apply-simple.mjs'), '127.0.0.1', db, str(tmp/unit)], capture_output=True, text=True, cwd=root,
@@ -110,11 +111,17 @@ try:
         if a == 58:
             at78 = ledger('rel_batches')
             drills['batch3_on_078_refused'] = apply_simple('rel_batches', 'batch058.sql').returncode != 0 and ledger('rel_batches') == at78
+            r5 = apply_simple('rel_batches', 'batch084.sql')   # its own ledger guard, as for batch 4 on 057
+            drills['batch5_on_078_refused'] = r5.returncode != 0 and 'expected exactly 83 migrations' in r5.stderr and ledger('rel_batches') == at78
         if a == 79:
             at83 = ledger('rel_batches')
             r4 = apply_simple('rel_batches', 'batch079.sql')
             drills['batch4_on_083_refused'] = r4.returncode != 0 and 'expected exactly 78 migrations' in r4.stderr and ledger('rel_batches') == at83
-    for n in (n for n in increments if n > 83): psql('rel_batches', file=f'/tmp/inc{n:03d}.sql', single=True)
+        if a == 84:
+            at102 = ledger('rel_batches')
+            r5 = apply_simple('rel_batches', 'batch084.sql')
+            drills['batch5_on_102_refused'] = r5.returncode != 0 and 'expected exactly 83 migrations' in r5.stderr and ledger('rel_batches') == at102
+    for n in (n for n in increments if n > 102): psql('rel_batches', file=f'/tmp/inc{n:03d}.sql', single=True)
     fp_batches, ledger_batches, counts_batches = psql('rel_batches', file='/tmp/fp.sql').stdout, ledger('rel_batches'), counts('rel_batches')
     # Q03: the remote batch path itself (remote-apply.mjs applyRemote, run by apply-simple.mjs --remote: verified TLS, SCRAM, ledger before, one simple-query batch, ledger
     # after) on a disposable database that accepts only TLS with SCRAM, under a throwaway authority made here. The command line with the
