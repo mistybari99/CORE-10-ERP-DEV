@@ -1,5 +1,9 @@
 # B03 held work decisions
 
+## M009 projection integrity · 14 December 2026
+
+C74 and C190 now check live membership and the entire scope chain after waiting. A new C74 refresh also repeats 051 proof after the cursor wait. C190 compares the cursor with the qualified snapshot's own sequence as exact digits. Preserve the existing no-event `#0` representation. A nonzero pin must identify exactly one event in that tenant. A tied maximum prevents new issuance because the manifest carries only a sequence. No change to wires, stored history, shared gates or privileges. [Tests and scope](../handoff/TR-002A/NOTES.md#m009-projection-integrity--14-december-2026).
+
 ## MC06 M009 · CODEX_LOCAL · 2026-12-14
 
 Preserve the exact 072 validator and all pending groups. Exercise ordinary transactional visibility and restored data equality. Carry the measured 072 K-3 fixture correction, case map and runner as handoffs only. No change to production SQL or shared gates. [Scope, results and outstanding review](../handoff/TR-002A/NOTES.md).

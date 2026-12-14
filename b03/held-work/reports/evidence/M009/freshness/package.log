@@ -1,0 +1,474 @@
++  python3 -B tools/package_gate.py self-test
+ok   admission: complete request passes
+ok   A1 predecessor package_exit false
+ok   A1 predecessor receipt commit not an ancestor
+ok   A1 predecessor receipt missing
+ok   A1 predecessor governance missing (its carried list and FE register go too)
+ok   A2 earlier table not created, no decision
+ok   A2 deferred without a reason
+ok   A2 created by a migration needs no decision
+ok   A3 forward FK without any disposition
+ok   A3 FE disposition removed from the register
+ok   A3 target already created needs no disposition
+ok   A3 unrouted target needs a disposition
+ok   A4 carried record missing
+ok   A4 carried state without evidence
+ok   A4 carried record deferred with a reason passes
+ok   A4 later records are not due yet
+ok   A5 exit gate part without tests
+ok   A5 DoD N/A without a reason
+ok   A5 command without a test list
+ok   A6 no Owner decision id
+ok   A6 malformed decision id
+ok   A6 standing decision: exact ID, verified record, MC04 binding
+ok   A6 standing decision: unregistered ID of the standing form
+ok   A6 standing decision: registered ID, other date
+ok   A6 standing decision: record altered
+ok   A6 standing decision: written application altered (owner text unchanged)
+ok   A6 standing decision: placeholder ruling link
+ok   A6 standing decision: record absent
+ok   A6 standing decision: no MC04 verification
+ok   A6 standing decision: verification for another ID
+ok   A6 standing decision: verification not by MC04
+ok   A6 standing decision: verification without a ruling link
+ok   A6 standing decision: scope altered
+ok   A6 standing decision: scope of another package
+ok   A6 legacy ID still passes with a standing verification present
+ok   A7 a schedule authorized by a standing ID is still refused
+ok   E3 a record decision_id that is a standing ID is still refused
+ok   A6 registry: C10-OWNER-STANDING-2026-12-08-70361b8e188f is a standing ID ending with its record digest prefix
+ok   A7 mandatory rule OFF
+ok   A7 mandatory rule missing
+ok   A7 unauthorized schedule
+ok   A7 schedule authorized by an Owner decision
+ok   no admission request at all
+ok   exit: complete record passes
+ok   E1 exit gate part without evidence
+ok   E1 evidence file not in the current commit
+ok   E1 evidence commit not an ancestor
+ok   E2 cross-package workflow without a record
+ok   E3 governance HELD item without re-entry
+ok   E3 held contract without re-entry
+ok   E3 register HELD row with empty re-entry
+ok   R1 A3 a PROPOSED register disposition is not a decision
+ok   R1 A3 a HELD register disposition without its re-entry is not a decision
+ok   R1 A3 a decided register disposition passes
+ok   R1 A3 a register snapshot that is not the pinned register is not read
+ok   R2 A4 the successor list cannot drop the predecessor records
+ok   R2 A4 an AWAIT_DECISION state is not a decision
+ok   R3 A7 flow-style workflow schedule
+ok   R3 A7 quoted schedule key
+ok   R3 A7 worker cron trigger
+ok   R3 A7 database cron job
+ok   R4 A2 a commented-out CREATE TABLE creates nothing
+ok   R4 A2 a dropped table is not created
+ok   R6 E3 a HELD foundation action without re-entry
+ok   R6 E3 an ACTIVATION_HELD class without re-entry
+ok   R6 E3 held_ids without re-entry
+ok   R6 E3 a register row whose state contains HELD later in the word
+ok   R7 A1 the predecessor exit gate must pass at the current commit
+ok   R7 A1 receipt evidence must exist at the current commit
+ok   S1 A4 a successor copy cannot postpone a predecessor record
+ok   S4 A4 state NEEDS_OWNER_FLAG is not a decision
+ok   S4 A4 state TODO is not a decision
+ok   S4 A4 state Bengali proposed is not a decision
+ok   S4 A4 state IN_REVIEW is not a decision
+ok   S3 E3 a placeholder re-entry is no condition
+ok   S3 E3 AWAIT_DECISION re-entry is no condition
+ok   S3 E3 HELD in any field
+ok   S3 E3 a held_actions list
+ok   S3 E3 Bengali held
+ok   S3 E3 HELD inside free text of a record
+ok   S3 E3 duplicate ids do not hide a missing re-entry
+ok   S5 A2 line comment hiding a block opener
+ok   S5 A2 rename
+ok   S5 A2 set schema
+ok   S5 A2 drop schema cascade
+ok   S5 A2 create inside a function body
+ok   S5 A2 create inside a string
+ok   S5 A2 drop in a file the name filter skipped
+ok   S7 A5 placeholder test list
+ok   S7 A5 empty test name
+ok   S8 A7 Deno.cron
+ok   S8 A7 npm CronJob
+ok   S8 A7 cron.job insert
+ok   S8 A7 pg_cron extension
+ok   S8 A7 netlify schedule
+ok   S8 A7 not a schedule: a SQL comment naming pg_cron
+ok   S8 A7 not a schedule: a roster YAML schedule key
+ok   S8 A7 not a schedule: an empty cron list
+ok   T1 A2 placeholder reason 'n/a'
+ok   T1 A2 placeholder reason 'na'
+ok   T1 A2 placeholder reason '--'
+ok   T1 A2 placeholder reason '—'
+ok   T1 A2 placeholder reason '??'
+ok   T1 A2 placeholder reason 'none'
+ok   T1 A2 placeholder reason 'pending'
+ok   T1 A2 placeholder reason 'later'
+ok   T1 A2 placeholder reason 'xxx'
+ok   T1 A2 placeholder reason 'placeholder'
+ok   T1 A2 placeholder reason 'WIP'
+ok   T1 A2 placeholder reason 'null'
+ok   T1 A5 placeholder test name 'n/a'
+ok   T1 A5 placeholder test name '???'
+ok   T1 A5 placeholder test name 'xxx'
+ok   T1 A5 placeholder test name '---'
+ok   T1 A5 placeholder test name 'tbc'
+ok   T1 A4 placeholder evidence
+ok   T3 E3 top-level HELD text
+ok   T3 E3 a string under a held key
+ok   T3 E3 a dict under a held key
+ok   T3 E3 a dict of strings under a held key
+ok   T3 E3 a Bengali held key
+ok   T3 E3 HELD as a key
+ok   T3 E3 a nested register_snapshot key
+ok   T3 E3 a nested reentry key
+ok   T3 E3 HELD notes inside package_gate
+ok   T3 E3 a withheld key is not a held key
+ok   T4 E3 an unpinned register row (HELD turned DONE)
+ok   T4 E3 a deleted register row
+ok   T4 E3 B02 without its register snapshot
+ok   T5 A4 B04 admission reads the carried list of B02 (an ancestor, not a direct predecessor)
+ok   T6 A2 a dynamic DROP in a DO body
+ok   T6 A2 ALTER SCHEMA RENAME
+ok   T6 A2 an unqualified DROP under search_path
+ok   T6 A2 an unqualified RENAME under search_path
+ok   T6 A2 DROP OWNED
+ok   T6 A2 a CREATE inside a quoted identifier
+ok   T6 A2 WITH .. INSERT INTO is not SELECT INTO
+ok   T8 A7 a binary file is no crash and no schedule
+ok   T9 A7 vercel crons objects
+ok   T9 A7 quoted cron.schedule
+ok   T9 A7 node-schedule
+ok   T9 A7 agenda
+ok   T9 A7 APScheduler cron
+ok   T9 A7 NestJS @Cron
+ok   T9 A7 Worker scheduled(_event
+ok   T9 A7 a crontab file
+ok   T9 A7 a systemd timer
+ok   T10 A5 real a test name containing unknown
+ok   T10 A5 real a test name containing awaited
+ok   T10 A5 real a test name containing todo
+ok   T10 A2 a real reason containing the word unknown
+ok   T11 A4 records under an unknown sub-key is not ignored
+ok   T11 A4 an unknown group is not ignored
+ok   T11 A4 a due point without a package is not ignored
+ok   T11 A4 a lowercase due package is not ignored
+ok   T12 malformed package_gate as a list is a tool error
+ok   T12 malformed downstream_admission_preconditions as a list is a tool error
+ok   T12 malformed governance nested 5000 deep is a tool error
+ok   T13 A3 a DEFERRED register disposition without a reason is not a decision
+ok   U1 A2 a quoted ALTER SCHEMA rename
+ok   U3 A2 placeholder reason 'x'
+ok   U3 A2 placeholder reason 'a'
+ok   U3 A2 placeholder reason '1'
+ok   U3 A2 placeholder reason 'x.'
+ok   U3 A2 placeholder reason 'to be decided'
+ok   U3 A2 placeholder reason 'pending decision'
+ok   U3 A2 placeholder reason 'not yet'
+ok   U3 A2 placeholder reason 'পরে'
+ok   U3 A2 placeholder reason 'বাকি'
+ok   U3 A2 placeholder reason 'নেই'
+ok   U3 E3 a one-letter re-entry
+ok   U5 A2 format DROP %s
+ok   U5 A2 DROP built by ||
+ok   U5 A2 a function body that drops a table created later
+ok   U5 A2 a dynamic DROP TRIGGER is not a table removal
+ok   U6 E3 camelCase held key heldItems
+ok   U6 E3 camelCase held key HeldContracts
+ok   V1 A4 a duplicate id cannot postpone its earlier due point
+ok   V5 A7 scheduled: async
+ok   V5 A7 addEventListener scheduled
+ok   V5 A7 async scheduled(ev
+ok   U2 A7 a workflow with a non-ASCII file name at a real HEAD is seen (a binary file is skipped)
+ok   W2 A2 psql \gexec of a format()ed DROP
+ok   W2 A2 psql \gexec of a DROP string
+ok   W2 A2 an EXECUTE helper called with a DROP
+ok   W2 A2 a procedure called with a RENAME
+ok   W4 A2 harmless SQL: a RAISE message saying drop
+ok   W4 A2 harmless SQL: ALTER TABLE .. ALTER without COLUMN
+ok   W4 A2 harmless SQL: ALTER TABLE .. DROP IDENTITY and DROP without COLUMN
+ok   W4 A2 harmless SQL: a seed text that mentions drop
+ok   W5 A2 a reason in words is not read: 'পরে হবে'
+ok   W5 A2 a reason in words is not read: 'বাকি আছে'
+ok   W5 A2 a reason in words is not read: 'সিদ্ধান্ত: পরে'
+ok   W5 A2 real short reason 'UI নেই'
+ok   W5 A2 real short reason 'B05'
+ok   W5 A2 real short reason 'যৌথ মালিকানা পরে B05-এ'
+ok   W3 A4 a copy in another file cannot postpone a carried record (earliest due point wins)
+ok   W3 A4 an fe_links copy cannot postpone a record of the same id
+ok   W1 a migration that is not UTF-8 is a tool error, not a crash
+ok   X1 A2 harmless SQL: an enum label DROP
+ok   X1 A2 harmless SQL: a CHECK list with ALTER
+ok   X1 A2 harmless SQL: a CHECK list of DDL tags
+ok   X1 A2 harmless SQL: an E-string COMMENT
+ok   X1 A2 harmless SQL: a COMMENT after a long line comment
+ok   X4 A2 a single-quoted DO body
+ok   X4 A2 an E-quoted DO body with EXECUTE
+ok   X4 A2 a helper string with a second statement
+ok   X4 A2 a helper string starting with a comment
+ok   X4 A2 a helper E-string with a tab escape
+ok   X4 A2 psql \set variable
+ok   Y1 A2 DO LANGUAGE plpgsql with a quoted body
+ok   Y1 A2 DO LANGUAGE plpgsql with an E-quoted body
+ok   Y2 A2 harmless SQL: a DROP label in a plpgsql body
+ok   Y2 A2 harmless SQL: an ALTER label in a CASE
+ok   Y2 A2 harmless SQL: a label in a single-quoted body
+ok   Z1 A2 a RENAME built with || in a body
+ok   Z1 A2 a SET SCHEMA built with || in a body
+ok   Z1 A2 a RENAME built with concat() in a body
+ok   Z1 A2 a RENAME built with || at the top level
+ok   Z1 A2 DO LANGUAGE with a quoted language name
+ok   Z1 A2 DO LANGUAGE with a double-quoted language name
+ok   Z2 A2 harmless SQL: dollar-quoted RAISE text with an apostrophe
+ok   Z2 A2 harmless SQL: an E'' string with an escaped quote
+ok   Z2 A2 harmless SQL: a RAISE message starting with DROP
+ok   Z2 A2 harmless SQL: a RAISE USING MESSAGE
+ok   Z4 deeply nested bodies are no crash
+ok   AA2 A2 harmless SQL: a seed label "Rename to ..."
+ok   AA2 A2 harmless SQL: a seed label "Set schema defaults"
+ok   AA2 A2 harmless SQL: a body message "rename to"
+ok   AA2 A2 harmless SQL: an ASSERT message
+ok   AA2 A2 harmless SQL: a dollar-quoted RAISE text that reads as SQL
+ok   AA2 A2 a variable named message hides no removal
+ok   AA3 A7 a pg_cron schedule string in a body
+ok   AA3 A7 CREATE EXTENSION pg_cron in an EXECUTE string
+ok   AA3 A7 a top-level helper string scheduling a job
+ok   AB1 A2 a SET SCHEMA piece with a trailing semicolon
+ok   AB1 A2 a RENAME TO piece with a trailing semicolon
+ok   AB1 A2 an E-string RENAME TO piece with a newline
+ok   AB1 A2 a RENAME TO piece opening a quoted name
+ok   AB1 A2 lower-case set schema pieces
+ok   AB1 A2 lower-case rename to pieces
+ok   AB1 A2 a top-level helper with SET SCHEMA pieces
+ok   AB4 A7 harmless SQL: a RAISE message naming cron.schedule
+ok   AB4 A7 harmless SQL: a seed text naming cron.schedule
+ok   AC1 A2 harmless SQL: an event-trigger guard on ALTER TABLE renames
+ok   AC1 A2 harmless SQL: a DDL policy seed row
+ok   AC1 A2 harmless SQL: UI text seed rows
+ok   AC1 A2 harmless SQL: a change-log call
+ok   AC1 A2 concat() pieces of a rename
+ok   AC4 A2 rename pieces carried in a variable
+ok   AC4 A2 an ALTER piece in a declared variable
+ok   AC4 A2 a RENAME piece in a declared variable
+ok   AD1 A2 harmless SQL: an event-trigger guard that EXECUTEs an audit insert
+ok   AD1 A2 harmless SQL: an event-trigger guard that EXECUTEs SET LOCAL
+ok   AD1 A2 harmless SQL: a DO block seeding UI text and EXECUTing a GRANT
+ok   AD2 A2 format() arguments joined into a schema move
+ok   AD2 A2 format() arguments in a body
+ok   AE3 A2 harmless SQL: a body EXECUTing ADD COLUMN and seeding Title-case labels
+ok   FS1 A2 free text is no record
+ok   FS1 A2 a bare state word is no record
+ok   FS1 A2 a list is no record
+ok   FS1 A2 a number is no record
+ok   FS1 A2 the old word DONE is no record
+ok   FS1 A2 the old word DEFERRED is no record
+ok   FS1 A2 the old word NOT_APPLICABLE is no record
+ok   FS1 A2 a lower-case state is no record
+ok   FS1 A2 a state with its decision id is no record
+ok   FS1 A2 a state with a space is no record
+ok   FS1 A2 a state with a note is no record
+ok   FS1 A2 a state that is a list is no record
+ok   FS1 A2 no state is no record
+ok   FS1 A2 a null state is no record
+ok   FS1 A2 DEFERRED_WITH_REASON without re_entry is no record
+ok   FS1 A2 DEFERRED_WITH_REASON without reason is no record
+ok   FS1 A2 HELD without re_entry is no record
+ok   FS1 A2 HELD with an empty re_entry is no record
+ok   FS1 A2 HELD with a TBD re_entry is no record
+ok   FS1 A2 DEFERRED_WITH_REASON with an n/a reason is no record
+ok   FS1 A2 a re_entry that is not text is no record
+ok   FS1 A2 CLOSED without evidence is no record
+ok   FS1 A2 CLOSED with an empty evidence list is no record
+ok   FS1 A2 CLOSED with an empty evidence entry is no record
+ok   FS1 A2 APPROVED with evidence n/a is no record
+ok   FS1 A2 a field outside the form is no record
+ok   FS1 A2 a reason on a CLOSED record is no record
+ok   FS1 A2 a malformed decision_id is no record
+ok   FS1 A2 a DEFERRED_WITH_REASON record with empty evidence is no record
+ok   FS1 A2 a DEFERRED_WITH_REASON record with null evidence is no record
+ok   FS2 A2 APPROVED with evidence and decision passes
+ok   FS2 A2 CLOSED with an evidence list passes
+ok   FS2 A2 HELD with reason and re-entry passes
+ok   FS2 A2 DEFERRED_WITH_REASON with evidence passes
+ok   FS1 A3 free text is no record
+ok   FS1 A3 a bare state word is no record
+ok   FS1 A3 a list is no record
+ok   FS1 A3 a number is no record
+ok   FS1 A3 the old word DONE is no record
+ok   FS1 A3 the old word DEFERRED is no record
+ok   FS1 A3 the old word NOT_APPLICABLE is no record
+ok   FS1 A3 a lower-case state is no record
+ok   FS1 A3 a state with its decision id is no record
+ok   FS1 A3 a state with a space is no record
+ok   FS1 A3 a state with a note is no record
+ok   FS1 A3 a state that is a list is no record
+ok   FS1 A3 no state is no record
+ok   FS1 A3 a null state is no record
+ok   FS1 A3 DEFERRED_WITH_REASON without re_entry is no record
+ok   FS1 A3 DEFERRED_WITH_REASON without reason is no record
+ok   FS1 A3 HELD without re_entry is no record
+ok   FS1 A3 HELD with an empty re_entry is no record
+ok   FS1 A3 HELD with a TBD re_entry is no record
+ok   FS1 A3 DEFERRED_WITH_REASON with an n/a reason is no record
+ok   FS1 A3 a re_entry that is not text is no record
+ok   FS1 A3 CLOSED without evidence is no record
+ok   FS1 A3 CLOSED with an empty evidence list is no record
+ok   FS1 A3 CLOSED with an empty evidence entry is no record
+ok   FS1 A3 APPROVED with evidence n/a is no record
+ok   FS1 A3 a field outside the form is no record
+ok   FS1 A3 a reason on a CLOSED record is no record
+ok   FS1 A3 a malformed decision_id is no record
+ok   FS1 A3 a DEFERRED_WITH_REASON record with empty evidence is no record
+ok   FS1 A3 a DEFERRED_WITH_REASON record with null evidence is no record
+ok   FS2 A3 APPROVED with evidence and decision passes
+ok   FS2 A3 CLOSED with an evidence list passes
+ok   FS2 A3 HELD with reason and re-entry passes
+ok   FS2 A3 DEFERRED_WITH_REASON with evidence passes
+ok   FS1 A4 free text is no record
+ok   FS1 A4 a bare state word is no record
+ok   FS1 A4 a list is no record
+ok   FS1 A4 a number is no record
+ok   FS1 A4 the old word DONE is no record
+ok   FS1 A4 the old word DEFERRED is no record
+ok   FS1 A4 the old word NOT_APPLICABLE is no record
+ok   FS1 A4 a lower-case state is no record
+ok   FS1 A4 a state with its decision id is no record
+ok   FS1 A4 a state with a space is no record
+ok   FS1 A4 a state with a note is no record
+ok   FS1 A4 a state that is a list is no record
+ok   FS1 A4 no state is no record
+ok   FS1 A4 a null state is no record
+ok   FS1 A4 DEFERRED_WITH_REASON without re_entry is no record
+ok   FS1 A4 DEFERRED_WITH_REASON without reason is no record
+ok   FS1 A4 HELD without re_entry is no record
+ok   FS1 A4 HELD with an empty re_entry is no record
+ok   FS1 A4 HELD with a TBD re_entry is no record
+ok   FS1 A4 DEFERRED_WITH_REASON with an n/a reason is no record
+ok   FS1 A4 a re_entry that is not text is no record
+ok   FS1 A4 CLOSED without evidence is no record
+ok   FS1 A4 CLOSED with an empty evidence list is no record
+ok   FS1 A4 CLOSED with an empty evidence entry is no record
+ok   FS1 A4 APPROVED with evidence n/a is no record
+ok   FS1 A4 a field outside the form is no record
+ok   FS1 A4 a reason on a CLOSED record is no record
+ok   FS1 A4 a malformed decision_id is no record
+ok   FS1 A4 a DEFERRED_WITH_REASON record with empty evidence is no record
+ok   FS1 A4 a DEFERRED_WITH_REASON record with null evidence is no record
+ok   FS2 A4 APPROVED with evidence and decision passes
+ok   FS2 A4 CLOSED with an evidence list passes
+ok   FS2 A4 HELD with reason and re-entry passes
+ok   FS2 A4 DEFERRED_WITH_REASON with evidence passes
+ok   FS1 A5 free text is no record
+ok   FS1 A5 a bare state word is no record
+ok   FS1 A5 a list is no record
+ok   FS1 A5 a number is no record
+ok   FS1 A5 the old word DONE is no record
+ok   FS1 A5 the old word DEFERRED is no record
+ok   FS1 A5 the old word NOT_APPLICABLE is no record
+ok   FS1 A5 a lower-case state is no record
+ok   FS1 A5 a state with its decision id is no record
+ok   FS1 A5 a state with a space is no record
+ok   FS1 A5 a state with a note is no record
+ok   FS1 A5 a state that is a list is no record
+ok   FS1 A5 no state is no record
+ok   FS1 A5 a null state is no record
+ok   FS1 A5 DEFERRED_WITH_REASON without re_entry is no record
+ok   FS1 A5 DEFERRED_WITH_REASON without reason is no record
+ok   FS1 A5 HELD without re_entry is no record
+ok   FS1 A5 HELD with an empty re_entry is no record
+ok   FS1 A5 HELD with a TBD re_entry is no record
+ok   FS1 A5 DEFERRED_WITH_REASON with an n/a reason is no record
+ok   FS1 A5 a re_entry that is not text is no record
+ok   FS1 A5 CLOSED without evidence is no record
+ok   FS1 A5 CLOSED with an empty evidence list is no record
+ok   FS1 A5 CLOSED with an empty evidence entry is no record
+ok   FS1 A5 APPROVED with evidence n/a is no record
+ok   FS1 A5 a field outside the form is no record
+ok   FS1 A5 a reason on a CLOSED record is no record
+ok   FS1 A5 a malformed decision_id is no record
+ok   FS1 A5 a DEFERRED_WITH_REASON record with empty evidence is no record
+ok   FS1 A5 a DEFERRED_WITH_REASON record with null evidence is no record
+ok   FS2 A5 APPROVED with evidence and decision passes
+ok   FS2 A5 CLOSED with an evidence list passes
+ok   FS2 A5 HELD with reason and re-entry passes
+ok   FS2 A5 DEFERRED_WITH_REASON with evidence passes
+ok   FS1 E2 free text is no record
+ok   FS1 E2 a bare state word is no record
+ok   FS1 E2 a list is no record
+ok   FS1 E2 a number is no record
+ok   FS1 E2 the old word DONE is no record
+ok   FS1 E2 the old word DEFERRED is no record
+ok   FS1 E2 the old word NOT_APPLICABLE is no record
+ok   FS1 E2 a lower-case state is no record
+ok   FS1 E2 a state with its decision id is no record
+ok   FS1 E2 a state with a space is no record
+ok   FS1 E2 a state with a note is no record
+ok   FS1 E2 a state that is a list is no record
+ok   FS1 E2 no state is no record
+ok   FS1 E2 a null state is no record
+ok   FS1 E2 DEFERRED_WITH_REASON without re_entry is no record
+ok   FS1 E2 DEFERRED_WITH_REASON without reason is no record
+ok   FS1 E2 HELD without re_entry is no record
+ok   FS1 E2 HELD with an empty re_entry is no record
+ok   FS1 E2 HELD with a TBD re_entry is no record
+ok   FS1 E2 DEFERRED_WITH_REASON with an n/a reason is no record
+ok   FS1 E2 a re_entry that is not text is no record
+ok   FS1 E2 CLOSED without evidence is no record
+ok   FS1 E2 CLOSED with an empty evidence list is no record
+ok   FS1 E2 CLOSED with an empty evidence entry is no record
+ok   FS1 E2 APPROVED with evidence n/a is no record
+ok   FS1 E2 a field outside the form is no record
+ok   FS1 E2 a reason on a CLOSED record is no record
+ok   FS1 E2 a malformed decision_id is no record
+ok   FS1 E2 a DEFERRED_WITH_REASON record with empty evidence is no record
+ok   FS1 E2 a DEFERRED_WITH_REASON record with null evidence is no record
+ok   FS2 E2 APPROVED with evidence and decision passes
+ok   FS2 E2 CLOSED with an evidence list passes
+ok   FS2 E2 HELD with reason and re-entry passes
+ok   FS2 E2 DEFERRED_WITH_REASON with evidence passes
+ok   FS1 E3 free text is no record
+ok   FS1 E3 a bare state word is no record
+ok   FS1 E3 a list is no record
+ok   FS1 E3 a number is no record
+ok   FS1 E3 the old word DONE is no record
+ok   FS1 E3 the old word DEFERRED is no record
+ok   FS1 E3 the old word NOT_APPLICABLE is no record
+ok   FS1 E3 a lower-case state is no record
+ok   FS1 E3 a state with its decision id is no record
+ok   FS1 E3 a state with a space is no record
+ok   FS1 E3 a state with a note is no record
+ok   FS1 E3 a state that is a list is no record
+ok   FS1 E3 no state is no record
+ok   FS1 E3 a null state is no record
+ok   FS1 E3 DEFERRED_WITH_REASON without re_entry is no record
+ok   FS1 E3 DEFERRED_WITH_REASON without reason is no record
+ok   FS1 E3 HELD without re_entry is no record
+ok   FS1 E3 HELD with an empty re_entry is no record
+ok   FS1 E3 HELD with a TBD re_entry is no record
+ok   FS1 E3 DEFERRED_WITH_REASON with an n/a reason is no record
+ok   FS1 E3 a re_entry that is not text is no record
+ok   FS1 E3 CLOSED without evidence is no record
+ok   FS1 E3 CLOSED with an empty evidence list is no record
+ok   FS1 E3 CLOSED with an empty evidence entry is no record
+ok   FS1 E3 APPROVED with evidence n/a is no record
+ok   FS1 E3 a field outside the form is no record
+ok   FS1 E3 a reason on a CLOSED record is no record
+ok   FS1 E3 a malformed decision_id is no record
+ok   FS1 E3 a DEFERRED_WITH_REASON record with empty evidence is no record
+ok   FS1 E3 a DEFERRED_WITH_REASON record with null evidence is no record
+ok   FS2 E3 APPROVED with evidence and decision passes
+ok   FS2 E3 CLOSED with an evidence list passes
+ok   FS2 E3 HELD with reason and re-entry passes
+ok   FS2 E3 DEFERRED_WITH_REASON with evidence passes
+ok   FS3 E3 a HELD register row needs its own record (its free-text re_entry is not read)
+ok   FS3 E2 a missing workflow record
+ok   malformed held_reentry is a tool error
+ok   malformed mandatory_controls is a tool error
+ok   a governance file that is a list is a tool error
+ok   malformed admission section is a tool error
+ok   carried record without an id is a tool error
+ok   tampered extract refused
+ok   real extract shape (B02 gate parts, B03 tables/actions, workflows, DoD, FE rows)
+471 cases, 0 failed
+COMMAND_EXIT 0

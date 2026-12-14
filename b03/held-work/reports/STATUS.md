@@ -1,5 +1,9 @@
 # B03 held work: status
 
+## M009 projection integrity · 14 December 2026
+
+Draft #72, code at `778fd04`. PostgreSQL 17.12 recorded 19 passes including setup and restore, with four mandatory groups still NOT_RUN. The 071 upgrade and reapplication preserved all four outputs. [Failing cases](evidence/M009/freshness/red-final.log) · [ambiguous sequence](evidence/M009/freshness/red-tie.log) · [passing rerun](evidence/M009/freshness/consistency.log) · [remaining review](../handoff/TR-002A/NOTES.md#m009-projection-integrity--14-december-2026). Local synthetic evidence only.
+
 ## MC06 M009 · CODEX_LOCAL · 2026-12-14
 
 M009 original-writer follow-up on draft #72. Nine reporting-suite passes, four mandatory NOT_RUN groups, prior scoped policy positive HELD. [Crosswalk and reproduction](../handoff/TR-002A/NOTES.md#mc06-m009--codex_local--14-december-2026) · [logs](evidence/M009). Partial local evidence only. Next independent task is M010.

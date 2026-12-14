@@ -1,0 +1,351 @@
++ python3 -B b03/held-work/handoff/TR-001/native.py tr002a
+CODEX_LOCAL python3 -B b03/held-work/handoff/TR-001/native.py tr002a
++ postgres --version
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb --version
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_ctl --version
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_isready --version
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ psql --version
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ pg_dump --version
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+exit 0
++ initdb -D /tmp/tr01-4judnjag/data -U postgres --auth-local=trust --auth-host=reject --no-locale -E UTF8
+exit 0
++ pg_ctl -D /tmp/tr01-4judnjag/data -l /tmp/tr01-4judnjag/log -o '-c listen_addresses='"'"''"'"' -c unix_socket_directories=/tmp/tr01-4judnjag/socket -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-4judnjag/socket -U postgres -d postgres stdin sha256=cb90f6f9cd94965d82e51ab2b5487d69f3d63b26d06faf02486b975f11460dd8
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-4judnjag/socket -U postgres -d postgres stdin sha256=457ec4019a587e561a702894d418a7f842a29b7f6430bb6a7f3661135982b628
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-4judnjag/socket -U postgres -d b03_tr002a stdin sha256=b9c39a326a951fa07c1ac4f29ec319f1d12c2933ff504c57f50dc0d544180098
+exit 0
++ psql -X -qAt -v ON_ERROR_STOP=1 -h /tmp/tr01-4judnjag/socket -U postgres -d b03_tr002a stdin sha256=0f084ed5a1a00b772a1b158c4a8a6f6587bcef75f248324c874cd362fd492589
+exit 0
+ledger 72|072_b03_tr002a_snapshot_integrity.sql
++ node tests/b03-tr002a-postgres.mjs local /tmp/tr01-4judnjag/socket b03_tr002a
+{
+ "b03_tr002a_postgres": "fail",
+ "failed": [
+  "M009-ambiguous"
+ ],
+ "tests": {
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": "07da1e7f-33c0-4394-8d4f-40dc55553896",
+    "evaluated": "NORMAL",
+    "mode": "NORMAL",
+    "optional": "ADMIT"
+   }
+  },
+  "setup_route": {
+   "status": "PASS",
+   "observed": {
+    "policyVersionId": "bcf31949-345f-4aa9-8197-3c97f2e9ad47",
+    "quorum": 2
+   }
+  },
+  "setup_sources": {
+   "status": "PASS",
+   "observed": {
+    "V1": "f7ec2105-a08e-4ff8-8495-573ba0149970",
+    "V2": "891e34be-e813-43f6-8d6d-c9706bb38148",
+    "biz": "673075fb-441c-4a09-85d9-477795e4ac37"
+   }
+  },
+  "MC04-TR002A-01-empty": {
+   "status": "PASS",
+   "observed": {
+    "NO_METRIC_DEFINITION": {
+     "rows": [],
+     "scope_id": "673075fb-441c-4a09-85d9-477795e4ac37",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "no-definition"
+    },
+    "NO_SNAPSHOT": {
+     "rows": [],
+     "scope_id": "673075fb-441c-4a09-85d9-477795e4ac37",
+     "reason_key": "NO_SNAPSHOT",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "coverage-LOT"
+    },
+    "refresh": {
+     "snapshot_id": null,
+     "coverage_state": "UNKNOWN",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "output": null,
+     "command_receipt_id": null,
+     "replayed": false
+    }
+   }
+  },
+  "MC04-TR002A-01": {
+   "status": "PASS",
+   "observed": {
+    "LOT": {
+     "id": "15e8ea7b-1836-4a39-8781-d2a19cca7b6c",
+     "receipt": "337c0014-ce66-4b37-8c4d-14c834dcc7d2",
+     "output": {
+      "covered_count": 1,
+      "unknown_count": 0,
+      "coverage_ratio": {
+       "numerator": 1,
+       "denominator": 1
+      },
+      "coverage_state": "COMPLETE",
+      "eligible_count": 1,
+      "manifest_digest": "1c066bc88c534603e80493d12c421d6d45c1381b83c0bc29310c30a5d93d74a8",
+      "source_watermark": "1797235548539130#0"
+     },
+     "reason": null,
+     "filter": "c1645936cbb73bba25427436d22003ecbdb4c55118cc4847484bfc0cf2580bd4",
+     "snapshot": "9ba906d4e480bf9ecea9216707bd760f9cbb03c70f90f8e6f63ad3dae20fcb65"
+    },
+    "EXPIRY": {
+     "id": "4a25b10c-3f64-498c-b1ec-6f16146ad875",
+     "receipt": "f65e8208-0bbb-405c-94e5-4c4e07d1aafb",
+     "output": {
+      "covered_count": 1,
+      "unknown_count": 1,
+      "coverage_ratio": {
+       "numerator": 1,
+       "denominator": 2
+      },
+      "coverage_state": "PARTIAL",
+      "eligible_count": 2,
+      "manifest_digest": "2e1c39bf8e990b6c6b2a0a9b56279c522f2056821d8ec7ce12d2ab3973ed11f2",
+      "source_watermark": "1797235548951652#0"
+     },
+     "reason": "REQUIRED_SOURCE_NOT_COVERED",
+     "filter": "8cb69ebb2abd0f6fb3ef27ceeb42ec6a45fc190b7353ac0983607f6e4d869c67",
+     "snapshot": "54ee736c5bf3e570a404ba043663b646ab1c68ce452f9c029b2724f019d373d3"
+    },
+    "SYNTH_DIM": {
+     "id": "ba24d453-c59d-48cb-b172-ba0c3d3924d8",
+     "receipt": "be4a161a-1721-4878-8676-97cd9f217fb5",
+     "output": {
+      "covered_count": null,
+      "unknown_count": null,
+      "coverage_ratio": null,
+      "coverage_state": "UNKNOWN",
+      "eligible_count": null,
+      "manifest_digest": "ef28070d4d24554e3fdc7287df5066d1e0ad9aefb35d6be80db41967baf665aa",
+      "source_watermark": "1797235549208862#0"
+     },
+     "reason": "TRACKING_MANDATORY_SOURCE_ABSENT",
+     "filter": "5a0d1d686a2bd2d5b73e2620f0d8b4b8d05bbd9bdfccaec5cd951a573e6c0004",
+     "snapshot": "fd48c0e3c2f3c03f1e99e78fd056ae9801a33f41e12fd1a439e6ace09296b1f6"
+    }
+   }
+  },
+  "MC04-TR002A-01-history": {
+   "status": "PASS",
+   "observed": {
+    "changed": {
+     "iam.scope_decision": 1
+    },
+    "other_report": {
+     "out": "23505:idempotency_key_reused_with_different_payload",
+     "changed": {}
+    },
+    "previous": "15e8ea7b-1836-4a39-8781-d2a19cca7b6c",
+    "current": "e3444bfc-a8fc-4acb-a545-ec81cab829c9",
+    "replayed": true,
+    "watermarks": [
+     "1797235548539130#0",
+     "1797235549579295#0"
+    ]
+   }
+  },
+  "MC04-TR002A-02-references": {
+   "status": "PASS",
+   "observed": {
+    "missing": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "different_key": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "different_receipt": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "missing_receipt": "55000:HELD: RPT_SOURCE_MANIFEST_UNQUALIFIED: snapshot evidence does not match its producer",
+    "changed": {}
+   }
+  },
+  "M009-event": {
+   "status": "PASS",
+   "observed": {
+    "before": "1797235548951652#0"
+   }
+  },
+  "M009-visibility": {
+   "status": "PASS",
+   "observed": {
+    "waiting": true,
+    "before": "4a25b10c-3f64-498c-b1ec-6f16146ad875",
+    "after": "b6c5c683-f285-4c51-86a0-c7d7de5f7eaa",
+    "receipt": "8d7744dc-38ad-4db2-ba2a-306b351897ec",
+    "changed": {
+     "iam.scope_decision": 3,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1,
+     "ops.evidence_artifact": 1,
+     "rpt.source_snapshot": 1,
+     "ops.artifact_provenance": 1,
+     "ops.artifact_typed_subject": 1
+    }
+   }
+  },
+  "M009-cursor": {
+   "status": "PASS",
+   "observed": {
+    "watermark": "1797235550328016#9007199254740993",
+    "previous": "23514:projection_cursor_sequence_mismatch",
+    "adjacent": "23514:projection_cursor_sequence_mismatch",
+    "future": "23514:projection_cursor_sequence_mismatch",
+    "scope": "23514:projection_cursor_scope_mismatch",
+    "projection": "23514:projection_cursor_scope_mismatch",
+    "changed": {}
+   }
+  },
+  "M009-rollback": {
+   "status": "PASS",
+   "observed": {
+    "aborted": {
+     "out": "rollback synthetic C74",
+     "changed": {}
+    }
+   }
+  },
+  "M009-history": {
+   "status": "PASS",
+   "observed": {
+    "rpt.source_snapshot": "23514:source_snapshot identity is immutable",
+    "rpt.metric_definition": "23514:metric_definition identity is immutable",
+    "rpt.report_definition": "23514:report_definition identity is immutable",
+    "ops.evidence_artifact": "23514:evidence_artifact identity is immutable",
+    "ops.artifact_provenance": "23514:artifact_provenance identity is immutable",
+    "ops.artifact_typed_subject": "23514:artifact_typed_subject identity is immutable",
+    "ops.command_receipt": "23514:command_receipt identity is immutable"
+   }
+  },
+  "M009-authority": {
+   "status": "PASS",
+   "observed": {
+    "actor": "23505:idempotency_key_reused_by_another_actor",
+    "otherTenant": "42501:authority held",
+    "otherReplay": "42501:authority held",
+    "scope": "42501:authority held",
+    "revokedRead": "42501:authority held",
+    "revokedRefresh": "42501:authority held",
+    "changed": {}
+   }
+  },
+  "M009-read-wait": {
+   "status": "PASS",
+   "observed": {
+    "blocked": 1,
+    "live": true,
+    "read": "42501:authority held",
+    "changed": {}
+   }
+  },
+  "M009-ambiguous": {
+   "status": "FAIL",
+   "observed": {
+    "latest": "OK",
+    "replay": "OK",
+    "newRefresh": "OK",
+    "changed": {
+     "iam.scope_decision": 2,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1,
+     "ops.evidence_artifact": 1,
+     "rpt.source_snapshot": 1,
+     "ops.artifact_provenance": 1,
+     "ops.artifact_typed_subject": 1
+    },
+    "afterAdvance": "OK"
+   },
+   "failed": [
+    "latest requires unambiguous evidence",
+    "replay requires unambiguous evidence",
+    "newRefresh requires unambiguous evidence",
+    "no new receipt, snapshot or persistent decision"
+   ]
+  },
+  "M009-wait": {
+   "status": "PASS",
+   "observed": {
+    "blocked": 2,
+    "live": true,
+    "replay": "42501:authority held",
+    "refresh": "42501:authority held",
+    "expiredRead": "42501:authority held",
+    "changed": {}
+   }
+  },
+  "MC04-TR002A-04-effects": {
+   "status": "PASS",
+   "observed": {
+    "counts": {
+     "committed": "0",
+     "slots": "0",
+     "bindings": "0",
+     "consumption": "0"
+    }
+   }
+  },
+  "MC04-TR002A-02-history": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Authorized integrity review of inconsistent stored history, including latest-row refusal."
+    ]
+   }
+  },
+  "MC04-TR002A-03": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Authorized review of current authorization, wait boundaries and copied marker handling."
+    ]
+   }
+  },
+  "MC04-TR002A-04-integration": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Read/refresh/retry visibility is separate. Restricted restore, invalid history and permission acceptance remain pending."
+    ]
+   }
+  },
+  "MC04-TR002A-05-gates": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "Full case map, runner, H09 and integration gate evidence after remaining tests."
+    ]
+   }
+  }
+ }
+}
+exit 1
+
++ pg_ctl -D /tmp/tr01-4judnjag/data -w -m fast stop
+waiting for server to shut down...... done
+server stopped
+exit 0
+failed: ['tr002a']
+COMMAND_EXIT 1
