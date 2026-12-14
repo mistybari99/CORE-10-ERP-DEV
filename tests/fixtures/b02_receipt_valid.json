@@ -1668,45 +1668,58 @@
  },
  "function_ownership": {
   "checked_migrations": [
-    "049_evidence_verification_audit.sql",
-    "050_business_hierarchy.sql",
-    "051_scoped_authority.sql",
-    "052_request_lifecycle.sql",
-    "053_capability_and_method_definitions.sql",
-    "054_guards.sql",
-    "055_configuration_engine.sql",
-    "056_effect_basis_hold.sql",
-    "057_single_site_writer.sql",
-    "058_b03_effect_core_and_evidence_intent.sql",
-    "059_b03_rpt_read_core.sql",
-    "060_b03_party_master_and_attribute.sql",
-    "061_b03_private_unit_genesis.sql",
-    "062_b03_item_conversion_barcode.sql",
-    "063_b03_paper_capture_dedup_offline.sql",
-    "064_b03_opening_import_crosswalk.sql",
-    "065_b03_e2_family_delta.sql",
-    "066_b03_tracking_prerequisites.sql",
-    "067_ui01_workspace_authority_reads.sql",
-    "068_ui02_workspace_lifecycle_reads.sql",
-    "069_ui03_configuration_and_profile_reads.sql",
-    "070_ui04_master_data_reads.sql",
-    "071_ui05_capture_duplicate_opening_reads.sql",
-    "072_ui06_demo_environment_gate.sql",
-    "073_ui08_review_queue.sql",
-    "074_ui09_business_hierarchy_reads.sql",
-    "075_ui10_reviewer_roles_reads.sql",
-    "076_ui11_device_reads.sql",
-    "077_ui12_work_context_reads.sql",
-    "078_ui14_my_requests_reads.sql",
-    "079_b03_hw3_tracking_chain_prep.sql",
-    "080_b03_hw4_tr_a_registration.sql",
-    "081_b03_hw5_tr_b_rpt.sql",
-    "082_b03_hw6_tr_c_preview_commit.sql",
-    "083_b03_tr001_scope_freshness.sql",
-    "084_b04_fin_ledger_core.sql",
-    "085_lead_k3_native_guard_union.sql",
-    "086_b04_fin_period_close.sql",
-    "087_b04_fin_open_items.sql"
+   "049_evidence_verification_audit.sql",
+   "050_business_hierarchy.sql",
+   "051_scoped_authority.sql",
+   "052_request_lifecycle.sql",
+   "053_capability_and_method_definitions.sql",
+   "054_guards.sql",
+   "055_configuration_engine.sql",
+   "056_effect_basis_hold.sql",
+   "057_single_site_writer.sql",
+   "058_b03_effect_core_and_evidence_intent.sql",
+   "059_b03_rpt_read_core.sql",
+   "060_b03_party_master_and_attribute.sql",
+   "061_b03_private_unit_genesis.sql",
+   "062_b03_item_conversion_barcode.sql",
+   "063_b03_paper_capture_dedup_offline.sql",
+   "064_b03_opening_import_crosswalk.sql",
+   "065_b03_e2_family_delta.sql",
+   "066_b03_tracking_prerequisites.sql",
+   "067_ui01_workspace_authority_reads.sql",
+   "068_ui02_workspace_lifecycle_reads.sql",
+   "069_ui03_configuration_and_profile_reads.sql",
+   "070_ui04_master_data_reads.sql",
+   "071_ui05_capture_duplicate_opening_reads.sql",
+   "072_ui06_demo_environment_gate.sql",
+   "073_ui08_review_queue.sql",
+   "074_ui09_business_hierarchy_reads.sql",
+   "075_ui10_reviewer_roles_reads.sql",
+   "076_ui11_device_reads.sql",
+   "077_ui12_work_context_reads.sql",
+   "078_ui14_my_requests_reads.sql",
+   "079_b03_hw3_tracking_chain_prep.sql",
+   "080_b03_hw4_tr_a_registration.sql",
+   "081_b03_hw5_tr_b_rpt.sql",
+   "082_b03_hw6_tr_c_preview_commit.sql",
+   "083_b03_tr001_scope_freshness.sql",
+   "084_b04_fin_ledger_core.sql",
+   "085_lead_k3_native_guard_union.sql",
+   "086_b04_fin_period_close.sql",
+   "087_b04_fin_open_items.sql",
+   "088_b04_inv_stock_core.sql",
+   "089_b04_inv_transfer_count.sql",
+   "090_b04_inv_serial_quality_recall.sql",
+   "091_b04_pur_procure_to_pay.sql",
+   "092_b04_pay_tenders.sql",
+   "093_b04_pay_bank_settlement_refund.sql",
+   "094_b04_fin_costing.sql",
+   "095_b04_tre_budget_commitments.sql",
+   "096_b04_fin_consolidation_assets_tax.sql",
+   "097_b04_fiscal_period_authority.sql",
+   "098_b04_native_tre_effect.sql",
+   "099_b04_fiscal_period_expiry.sql",
+   "100_b04_tre_marker_guard.sql"
   ],
   "violations": [],
   "changed": {
@@ -1760,8 +1773,8 @@
     "api.transition_platform_subscription(p_subject text, p_tenant uuid, p_scope uuid, p_subscription uuid, p_transition text, p_plan uuid, p_term_start timestamp with time zone, p_term_end timestamp with time zone, p_review uuid, p_policy_version_id uuid, p_expected_version bigint, p_commercial_review uuid, p_change_effective_at timestamp with time zone, p_idempotency_key text)"
    ],
    "057_single_site_writer.sql": [
-     "api.create_site(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site_name text, p_site_kind text, p_effective_from timestamp with time zone, p_site_code text, p_idempotency_key text)",
-     "api.provision_business_hierarchy(p_subject text, p_tenant uuid, p_scope uuid, p_request jsonb)"
+    "api.create_site(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site_name text, p_site_kind text, p_effective_from timestamp with time zone, p_site_code text, p_idempotency_key text)",
+    "api.provision_business_hierarchy(p_subject text, p_tenant uuid, p_scope uuid, p_request jsonb)"
    ],
    "058_b03_effect_core_and_evidence_intent.sql": [],
    "059_b03_rpt_read_core.sql": [],
@@ -1846,7 +1859,31 @@
     "pol.require_native_request()"
    ],
    "086_b04_fin_period_close.sql": [],
-   "087_b04_fin_open_items.sql": []
+   "087_b04_fin_open_items.sql": [],
+   "088_b04_inv_stock_core.sql": [],
+   "089_b04_inv_transfer_count.sql": [],
+   "090_b04_inv_serial_quality_recall.sql": [],
+   "091_b04_pur_procure_to_pay.sql": [],
+   "092_b04_pay_tenders.sql": [],
+   "093_b04_pay_bank_settlement_refund.sql": [],
+   "094_b04_fin_costing.sql": [],
+   "095_b04_tre_budget_commitments.sql": [
+    "ops.guard_b03_effect_insert()"
+   ],
+   "096_b04_fin_consolidation_assets_tax.sql": [],
+   "097_b04_fiscal_period_authority.sql": [
+    "api.define_fiscal_period(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "098_b04_native_tre_effect.sql": [
+    "api.release_commitment(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "099_b04_fiscal_period_expiry.sql": [
+    "api.define_fiscal_period(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "100_b04_tre_marker_guard.sql": [
+    "api.release_commitment(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.reserve_headroom(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -2691,254 +2728,254 @@
   }
  },
  "profile_activation_postgres": {
-   "faithful": {
-     "compose_invalid": "23514:compose_request_invalid",
-     "compose_no_grant": "42501:authority held",
-     "compose_unknown_business": "23503:compose_subject_not_found",
-     "compose_alpha": {
-       "result": "REJECTED",
-       "reasons": [
-         "capability_not_registered:cap.alpha",
-         "method_version_unresolved:cap.alpha"
-       ],
-       "replayed": false
-     },
-     "compose_duplicate_pack": "23514:compose_duplicate_pack_version",
-     "compose_replay": true,
-     "compose_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
-     "compose_key_reused_other_actor": "23505:idempotency_key_reused_by_another_actor",
-     "preview_rejected_plan": "23514:activation_plan_not_previewable",
-     "preview_unknown_plan": "23503:activation_plan_not_found",
-     "compose_empty": {
-       "result": "COMPATIBLE",
-       "reasons": []
-     },
-     "preview_empty": {
-       "eligibility": [],
-       "open_obligations": [],
-       "reactivation_mode": null
-     },
-     "activate_invalid": "23514:activation_request_invalid",
-     "activate_wrong_preview": "40001:preview_mismatch",
-     "activate_not_live": "23514:effective_time_not_live",
-     "activate_without_pass_proof": "55000:HELD: activation proof is not a PASS evidence receipt",
-     "activate_no_grant": "42501:authority held",
-     "activate_other_release_pass": "55000:HELD: activation proof is not a PASS of the activation release",
-     "activate_mixed_release_pass": "55000:HELD: activation proof is not a PASS of the activation release",
-     "activate_fail_verdict": "55000:HELD: activation proof is not a PASS evidence receipt",
-     "activate_exact_release_pass": {
-       "state": "ACTIVE",
-       "assignments": 0,
-       "replayed": false
-     },
-     "activation_release_bound": true,
-     "mode_initially": null,
-     "mode_invalid": "23514:reactivation_setting_invalid",
-     "mode_no_grant": "42501:authority held",
-     "mode_unknown_business": "23503:business_not_found",
-     "mode_stale": "40001:stale_expected_version",
-     "mode_set": {
-       "seq": "1",
-       "mode": "REFUSE",
-       "replayed": false
-     },
-     "mode_replay": true,
-     "mode_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
-     "mode_key_reused_other_actor": "23505:idempotency_key_reused_by_another_actor",
-     "mode_unchanged": "23514:reactivation_mode_unchanged",
-     "mode_switch": "SUPERSEDE",
-     "mode_history": "1=REFUSE,2=SUPERSEDE",
-     "mode_row_update": "23514:business_reactivation_setting identity is immutable",
-     "mode_row_delete": "23514:business_reactivation_setting identity is immutable",
-     "mode_out_of_order_insert": "23514:reactivation settings are contiguous",
-     "mode_app_role_insert": "42501:permission denied for schema pro",
-     "transition_activate": "23514:activate_is_recorded_by_activate_profile_only",
-     "transition_invalid": "23514:capability_transition_invalid",
-     "transition_without_review": "23514:capability_transition_invalid",
-     "transition_no_grant": "42501:authority held",
-     "transition_unknown_assignment": "23503:assignment_not_found",
-     "retire_unknown_assignment": "23503:assignment_not_found",
-     "retire_no_grant": "42501:authority held",
-     "retire_invalid": "23514:retire_request_invalid",
-     "retire_nothing_written": {
-       "retire_transitions": 0,
-       "assignment_events": 0,
-       "transition_occurrences": 0
-     },
-     "holds": {
-       "capability_check": 1,
-       "receipt_result_check": "CHECK (((result = ANY (ARRAY['OPEN'::text, 'NOT_RUN'::text])) OR ((result = ANY (ARRAY['PASS'::text, 'FAIL'::text])) AND (authority_decision_id IS NOT NULL) AND (release_identity_id IS NOT NULL))))",
-       "capability_rows": 0,
-       "pass_receipts": 2
-     },
-     "superuser_capability_insert": "23514:new row for relation \"capability\" violates check constraint \"capability_platform_attestation_dependency\"",
-     "superuser_pass_receipt": "23514:evidence_receipt identity is immutable",
-     "superuser_assignment_insert": "23503:insert or update on table \"capability_assignment\" violates foreign key constraint \"capability_assignment_capability_id_fkey\"",
-     "plans": "f-1=REJECTED,f-2=ACTIVE",
-     "assignments": 0,
-     "security_definer_outside_api": 3
+  "faithful": {
+   "compose_invalid": "23514:compose_request_invalid",
+   "compose_no_grant": "42501:authority held",
+   "compose_unknown_business": "23503:compose_subject_not_found",
+   "compose_alpha": {
+    "result": "REJECTED",
+    "reasons": [
+     "capability_not_registered:cap.alpha",
+     "method_version_unresolved:cap.alpha"
+    ],
+    "replayed": false
    },
-   "hold_lifted_preview": {
-     "acceptance": false,
-     "lifted_holds": [
-       "B-2 pol.capability CHECK(false)",
-       "B-15 aud.evidence_receipt result CHECK"
+   "compose_duplicate_pack": "23514:compose_duplicate_pack_version",
+   "compose_replay": true,
+   "compose_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "compose_key_reused_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "preview_rejected_plan": "23514:activation_plan_not_previewable",
+   "preview_unknown_plan": "23503:activation_plan_not_found",
+   "compose_empty": {
+    "result": "COMPATIBLE",
+    "reasons": []
+   },
+   "preview_empty": {
+    "eligibility": [],
+    "open_obligations": [],
+    "reactivation_mode": null
+   },
+   "activate_invalid": "23514:activation_request_invalid",
+   "activate_wrong_preview": "40001:preview_mismatch",
+   "activate_not_live": "23514:effective_time_not_live",
+   "activate_without_pass_proof": "55000:HELD: activation proof is not a PASS evidence receipt",
+   "activate_no_grant": "42501:authority held",
+   "activate_other_release_pass": "55000:HELD: activation proof is not a PASS of the activation release",
+   "activate_mixed_release_pass": "55000:HELD: activation proof is not a PASS of the activation release",
+   "activate_fail_verdict": "55000:HELD: activation proof is not a PASS evidence receipt",
+   "activate_exact_release_pass": {
+    "state": "ACTIVE",
+    "assignments": 0,
+    "replayed": false
+   },
+   "activation_release_bound": true,
+   "mode_initially": null,
+   "mode_invalid": "23514:reactivation_setting_invalid",
+   "mode_no_grant": "42501:authority held",
+   "mode_unknown_business": "23503:business_not_found",
+   "mode_stale": "40001:stale_expected_version",
+   "mode_set": {
+    "seq": "1",
+    "mode": "REFUSE",
+    "replayed": false
+   },
+   "mode_replay": true,
+   "mode_key_reused_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "mode_key_reused_other_actor": "23505:idempotency_key_reused_by_another_actor",
+   "mode_unchanged": "23514:reactivation_mode_unchanged",
+   "mode_switch": "SUPERSEDE",
+   "mode_history": "1=REFUSE,2=SUPERSEDE",
+   "mode_row_update": "23514:business_reactivation_setting identity is immutable",
+   "mode_row_delete": "23514:business_reactivation_setting identity is immutable",
+   "mode_out_of_order_insert": "23514:reactivation settings are contiguous",
+   "mode_app_role_insert": "42501:permission denied for schema pro",
+   "transition_activate": "23514:activate_is_recorded_by_activate_profile_only",
+   "transition_invalid": "23514:capability_transition_invalid",
+   "transition_without_review": "23514:capability_transition_invalid",
+   "transition_no_grant": "42501:authority held",
+   "transition_unknown_assignment": "23503:assignment_not_found",
+   "retire_unknown_assignment": "23503:assignment_not_found",
+   "retire_no_grant": "42501:authority held",
+   "retire_invalid": "23514:retire_request_invalid",
+   "retire_nothing_written": {
+    "retire_transitions": 0,
+    "assignment_events": 0,
+    "transition_occurrences": 0
+   },
+   "holds": {
+    "capability_check": 1,
+    "receipt_result_check": "CHECK (((result = ANY (ARRAY['OPEN'::text, 'NOT_RUN'::text])) OR ((result = ANY (ARRAY['PASS'::text, 'FAIL'::text])) AND (authority_decision_id IS NOT NULL) AND (release_identity_id IS NOT NULL))))",
+    "capability_rows": 0,
+    "pass_receipts": 2
+   },
+   "superuser_capability_insert": "23514:new row for relation \"capability\" violates check constraint \"capability_platform_attestation_dependency\"",
+   "superuser_pass_receipt": "23514:evidence_receipt identity is immutable",
+   "superuser_assignment_insert": "23503:insert or update on table \"capability_assignment\" violates foreign key constraint \"capability_assignment_capability_id_fkey\"",
+   "plans": "f-1=REJECTED,f-2=ACTIVE",
+   "assignments": 0,
+   "security_definer_outside_api": 3
+  },
+  "hold_lifted_preview": {
+   "acceptance": false,
+   "lifted_holds": [
+    "B-2 pol.capability CHECK(false)",
+    "B-15 aud.evidence_receipt result CHECK"
+   ],
+   "holds_after_lift": {
+    "capability_check": 0,
+    "receipt_result_check": null,
+    "capability_rows": 4,
+    "pass_receipts": 3
+   },
+   "compose": {
+    "result": "COMPATIBLE",
+    "members": "cap.alpha:REQUIRED:ELIGIBLE,cap.beta:PACK:ELIGIBLE"
+   },
+   "preview": {
+    "eligibility": [
+     {
+      "eligible": true,
+      "action_key": "cap.alpha"
+     },
+     {
+      "eligible": true,
+      "action_key": "cap.beta"
+     }
+    ],
+    "open_obligations": 0,
+    "reactivation": {
+     "mode": null,
+     "active_plan_id": null
+    }
+   },
+   "activate_not_pass_proof": "55000:HELD: activation proof is not a PASS evidence receipt",
+   "activate_other_release_pass": "55000:HELD: activation proof is not a PASS of the activation release",
+   "activate_mixed_release_pass": "55000:HELD: activation proof is not a PASS of the activation release",
+   "pack_proof_other_release": {
+    "compose": "COMPATIBLE",
+    "activate": "55000:HELD: pack proof is not a PASS of the activation release"
+   },
+   "activate": {
+    "state": "ACTIVE",
+    "assignments": 2,
+    "superseded": false,
+    "withdrawn": 0,
+    "replayed": false
+   },
+   "activate_replay": {
+    "state": "ACTIVE",
+    "assignments": 2,
+    "superseded": false,
+    "withdrawn": 0,
+    "replayed": true
+   },
+   "activate_again": "23514:activation_requires_PREVIEWED_plan",
+   "d06": {
+    "not_configured": "23514:business_reactivation_not_configured",
+    "preview_after_mode_switch": "40001:preview_stale: eligibility, obligations or reactivation setting changed",
+    "refuse": "23514:business_has_an_active_plan",
+    "open_obligations_before": 2,
+    "supersede_without_review": "23514:supersede_requires_review_policy_and_disposition",
+    "supersede_unknown_disposition": "23503:evidence_reference_not_in_tenant",
+    "supersede_wrong_policy": "55000:HELD: effect_basis_not_native",
+    "supersede_review_of_other_digest": "55000:HELD: effect_basis_not_native",
+    "supersede_self_approved": "55000:HELD: effect_basis_not_native",
+    "supersede_waits_for_every_assignment_lock": true,
+    "supersede": "55000:HELD: effect_basis_not_native",
+    "after_supersede": {
+     "plans": "l-1=ACTIVE,l-2=PREVIEWED",
+     "old_assignments": [
+      "ACTIVE",
+      "ACTIVE"
      ],
-     "holds_after_lift": {
-       "capability_check": 0,
-       "receipt_result_check": null,
-       "capability_rows": 4,
-       "pass_receipts": 3
-     },
-     "compose": {
-       "result": "COMPATIBLE",
-       "members": "cap.alpha:REQUIRED:ELIGIBLE,cap.beta:PACK:ELIGIBLE"
-     },
-     "preview": {
-       "eligibility": [
-         {
-           "eligible": true,
-           "action_key": "cap.alpha"
-         },
-         {
-           "eligible": true,
-           "action_key": "cap.beta"
-         }
-       ],
-       "open_obligations": 0,
-       "reactivation": {
-         "mode": null,
-         "active_plan_id": null
-       }
-     },
-     "activate_not_pass_proof": "55000:HELD: activation proof is not a PASS evidence receipt",
-     "activate_other_release_pass": "55000:HELD: activation proof is not a PASS of the activation release",
-     "activate_mixed_release_pass": "55000:HELD: activation proof is not a PASS of the activation release",
-     "pack_proof_other_release": {
-       "compose": "COMPATIBLE",
-       "activate": "55000:HELD: pack proof is not a PASS of the activation release"
-     },
-     "activate": {
-       "state": "ACTIVE",
-       "assignments": 2,
-       "superseded": false,
-       "withdrawn": 0,
-       "replayed": false
-     },
-     "activate_replay": {
-       "state": "ACTIVE",
-       "assignments": 2,
-       "superseded": false,
-       "withdrawn": 0,
-       "replayed": true
-     },
-     "activate_again": "23514:activation_requires_PREVIEWED_plan",
-     "d06": {
-       "not_configured": "23514:business_reactivation_not_configured",
-       "preview_after_mode_switch": "40001:preview_stale: eligibility, obligations or reactivation setting changed",
-       "refuse": "23514:business_has_an_active_plan",
-       "open_obligations_before": 2,
-       "supersede_without_review": "23514:supersede_requires_review_policy_and_disposition",
-       "supersede_unknown_disposition": "23503:evidence_reference_not_in_tenant",
-       "supersede_wrong_policy": "55000:HELD: effect_basis_not_native",
-       "supersede_review_of_other_digest": "55000:HELD: effect_basis_not_native",
-       "supersede_self_approved": "55000:HELD: effect_basis_not_native",
-       "supersede_waits_for_every_assignment_lock": true,
-       "supersede": "55000:HELD: effect_basis_not_native",
-       "after_supersede": {
-         "plans": "l-1=ACTIVE,l-2=PREVIEWED",
-         "old_assignments": [
-           "ACTIVE",
-           "ACTIVE"
-         ],
-         "withdraw_events": null,
-         "transition_batch": null,
-         "repeat_supersede_same_plan": "55000:HELD: effect_basis_not_native",
-         "approval_reused_directly": "55000:HELD: effect_basis_not_native",
-         "open_assignments": 2,
-         "history_rows": 2
-       },
-       "switch_back_to_refuse": "23514:business_has_an_active_plan",
-       "switch_back_keeps_active_plan": "ACTIVE",
-       "mode_history": "1=REFUSE,2=SUPERSEDE,3=REFUSE"
-     },
-     "c293": {
-       "unapproved": "55000:HELD: effect_basis_not_native",
-       "policy_mismatch": "55000:HELD: effect_basis_not_native",
-       "unknown_disposition": "23503:evidence_reference_not_in_tenant",
-       "not_live": "23514:effective_time_not_live",
-       "self_approved": "55000:HELD: effect_basis_not_native",
-       "pause": "55000:HELD: effect_basis_not_native",
-       "replay": "55000:HELD: effect_basis_not_native",
-       "key_reused_other_payload": "55000:HELD: effect_basis_not_native",
-       "stale_version": "55000:HELD: effect_basis_not_native",
-       "pause_from_paused": "40001:stale_expected_version",
-       "eligibility_unchanged": true,
-       "resume": "40001:stale_expected_version",
-       "withdraw": "40001:stale_expected_version",
-       "resume_from_withdrawn": "40001:stale_expected_version",
-       "events": null,
-       "superuser_event_out_of_order": "23514:capability assignment events are contiguous",
-       "superuser_event_illegal_kind": "55000:capability assignment event RESUME not allowed from WITHDRAWN",
-       "superuser_event_update": "23514:capability_assignment_event identity is immutable",
-       "superuser_assignment_reopen": "55000:capability assignment history is immutable except closing an open assignment",
-       "superuser_transition_delete": "23514:capability_transition identity is immutable",
-       "app_role_event_insert": "42501:permission denied for schema pro",
-       "probe_events": 1
-     },
-     "retire_pack": {
-       "required_member": "23514:assignment_is_not_from_a_pack",
-       "unknown_disposition": "23503:evidence_reference_not_in_tenant",
-       "positive": 1,
-       "replay": true,
-       "already_closed": "23514:assignment_already_closed",
-       "state": "WITHDRAWN",
-       "audit": [
-         {
-           "transition": "RETIRE_PACK",
-           "actor_is_operator": true,
-           "decision_recorded": true,
-           "disposition_plan": true,
-           "effective_at": true,
-           "recorded_after": true,
-           "no_review_by_design": true,
-           "events": "WITHDRAW#1:true",
-           "occurrence": true
-         }
-       ],
-       "superuser_event_without_review": "23514:capability assignment event must carry its batch review (none only for RETIRE_PACK)"
-     },
-     "d09": {
-       "compose": "COMPATIBLE",
-       "members": "cap.alpha:REQUIRED:ELIGIBLE,cap.beta:PACK:ELIGIBLE,cap.cond:CONDITIONAL:HELD",
-       "activate": "55000:HELD: conditional method activation is held (D-09)"
-     },
-     "catalog_drift": {
-       "activate": "40001:preview_stale: catalog changed",
-       "preview": "40001:catalog_changed_since_compose",
-       "compose": [
-         "pack_incompatible:pack1"
-       ]
-     },
-     "underscore_action_key": {
-       "result": "REJECTED",
-       "reasons": [
-         "method_version_unresolved:cap_x",
-         "method_version_not_applicable"
-       ]
-     },
-     "plan_row_rewrite": "55000:activation plan changes only by its state progression",
-     "ledger_or_grant_side_effects": {
-       "ledger_schemas": "fin",
-       "ledger_rows": 0,
-       "platform_billing_rows": 0,
-       "authority_grants_created": 0
-     },
-     "security_definer_outside_api": 3
+     "withdraw_events": null,
+     "transition_batch": null,
+     "repeat_supersede_same_plan": "55000:HELD: effect_basis_not_native",
+     "approval_reused_directly": "55000:HELD: effect_basis_not_native",
+     "open_assignments": 2,
+     "history_rows": 2
+    },
+    "switch_back_to_refuse": "23514:business_has_an_active_plan",
+    "switch_back_keeps_active_plan": "ACTIVE",
+    "mode_history": "1=REFUSE,2=SUPERSEDE,3=REFUSE"
    },
-   "app_writer_executable": "activate_profile,compose_profile,preview_activation,retire_pack,set_business_reactivation,transition_capability_assignment",
-   "api_owned_by_definer": 8,
-   "forced_rls": 9
+   "c293": {
+    "unapproved": "55000:HELD: effect_basis_not_native",
+    "policy_mismatch": "55000:HELD: effect_basis_not_native",
+    "unknown_disposition": "23503:evidence_reference_not_in_tenant",
+    "not_live": "23514:effective_time_not_live",
+    "self_approved": "55000:HELD: effect_basis_not_native",
+    "pause": "55000:HELD: effect_basis_not_native",
+    "replay": "55000:HELD: effect_basis_not_native",
+    "key_reused_other_payload": "55000:HELD: effect_basis_not_native",
+    "stale_version": "55000:HELD: effect_basis_not_native",
+    "pause_from_paused": "40001:stale_expected_version",
+    "eligibility_unchanged": true,
+    "resume": "40001:stale_expected_version",
+    "withdraw": "40001:stale_expected_version",
+    "resume_from_withdrawn": "40001:stale_expected_version",
+    "events": null,
+    "superuser_event_out_of_order": "23514:capability assignment events are contiguous",
+    "superuser_event_illegal_kind": "55000:capability assignment event RESUME not allowed from WITHDRAWN",
+    "superuser_event_update": "23514:capability_assignment_event identity is immutable",
+    "superuser_assignment_reopen": "55000:capability assignment history is immutable except closing an open assignment",
+    "superuser_transition_delete": "23514:capability_transition identity is immutable",
+    "app_role_event_insert": "42501:permission denied for schema pro",
+    "probe_events": 1
+   },
+   "retire_pack": {
+    "required_member": "23514:assignment_is_not_from_a_pack",
+    "unknown_disposition": "23503:evidence_reference_not_in_tenant",
+    "positive": 1,
+    "replay": true,
+    "already_closed": "23514:assignment_already_closed",
+    "state": "WITHDRAWN",
+    "audit": [
+     {
+      "transition": "RETIRE_PACK",
+      "actor_is_operator": true,
+      "decision_recorded": true,
+      "disposition_plan": true,
+      "effective_at": true,
+      "recorded_after": true,
+      "no_review_by_design": true,
+      "events": "WITHDRAW#1:true",
+      "occurrence": true
+     }
+    ],
+    "superuser_event_without_review": "23514:capability assignment event must carry its batch review (none only for RETIRE_PACK)"
+   },
+   "d09": {
+    "compose": "COMPATIBLE",
+    "members": "cap.alpha:REQUIRED:ELIGIBLE,cap.beta:PACK:ELIGIBLE,cap.cond:CONDITIONAL:HELD",
+    "activate": "55000:HELD: conditional method activation is held (D-09)"
+   },
+   "catalog_drift": {
+    "activate": "40001:preview_stale: catalog changed",
+    "preview": "40001:catalog_changed_since_compose",
+    "compose": [
+     "pack_incompatible:pack1"
+    ]
+   },
+   "underscore_action_key": {
+    "result": "REJECTED",
+    "reasons": [
+     "method_version_unresolved:cap_x",
+     "method_version_not_applicable"
+    ]
+   },
+   "plan_row_rewrite": "55000:activation plan changes only by its state progression",
+   "ledger_or_grant_side_effects": {
+    "ledger_schemas": "fin,inv,pay",
+    "ledger_rows": 0,
+    "platform_billing_rows": 0,
+    "authority_grants_created": 0
+   },
+   "security_definer_outside_api": 3
+  },
+  "app_writer_executable": "activate_profile,compose_profile,preview_activation,retire_pack,set_business_reactivation,transition_capability_assignment",
+  "api_owned_by_definer": 8,
+  "forced_rls": 9
  },
  "quorum_policy_postgres": {
   "artifact_binding": {
@@ -5438,6 +5475,27 @@
   }
  },
  "tenant_suspension_postgres": {
+  "fixture": {
+   "A_class": "INDEPENDENT",
+   "B_class": "OWNED_EMPIRE",
+   "X_class": null,
+   "A_subscription": "ACTIVE",
+   "marker_live": true
+  },
+  "roles": {
+   "new_security_definer_outside_api": 0,
+   "api_definer_owned_pinned": 7,
+   "app_writer_executable": "platform_suspend_tenant,resume_tenant,suspend_tenant",
+   "app_reader_executable": 0,
+   "public_execute": 0,
+   "forced_rls": true,
+   "app_table_privileges": 0,
+   "app_update_tenant": false,
+   "writer_reads_history": "42501:permission denied for schema sas",
+   "writer_calls_transition": "42501:permission denied for function _tenant_transition",
+   "writer_calls_revoke": "42501:permission denied for function _revoke_support",
+   "writer_calls_actor": "42501:permission denied for function _platform_tenant_actor"
+  },
   "baseline": {
    "A_s1_terminal": "ACTIVE_GRANT",
    "A_s2_reversible": "ACTIVE_GRANT",
@@ -5445,385 +5503,364 @@
    "B_s4_legacy": "ACTIVE_GRANT",
    "X_s5_terminal": "ACTIVE_GRANT"
   },
-  "concurrency": {
-   "reader_first_after": "TENANT_NOT_ACTIVE",
-   "reader_first_reader_saw": [
-    "ACTIVE_GRANT",
-    "ACTIVE_GRANT"
-   ],
-   "reader_first_writer": "SUSPENDED",
-   "reader_first_writer_waited": true,
-   "writer_first_reader_saw": "ACTIVE_GRANT",
-   "writer_first_reader_waited": true,
-   "writer_first_writer": "ACTIVE"
-  },
-  "fixture": {
-   "A_class": "INDEPENDENT",
-   "A_subscription": "ACTIVE",
-   "B_class": "OWNED_EMPIRE",
-   "X_class": null,
-   "marker_live": true
-  },
-  "integrity": {
-   "consent_withdrawn_without_decision": "23514:new row for relation \"support_revocation\" violates check constraint \"support_revocation_authority\"",
-   "definer_flip": "23514:tenant_suspension_changes_only_through_its_lifecycle",
-   "definer_other_state": "42501:new row violates row-level security policy for table \"tenant\"",
-   "forged_commercial_of_owned_class": "23514:new row for relation \"tenant_lifecycle\" violates check constraint \"tenant_lifecycle_branch\"",
-   "forged_platform_event_wrong_capability": "23514:tenant lifecycle event requires a current live synthetic platform grant for the exact capability and scope",
-   "forged_resume_self_reviewed": "23514:tenant_resume_review_not_independent",
-   "forged_tenant_event_without_own_decision": "23514:tenant lifecycle event requires the actor's own SuspendTenant decision at the tenant root",
-   "forged_tenant_suspended_revocation": "23514:support_revocation_cause_mismatch",
-   "histories": {
-    "A": "SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME",
-    "B": "SUSPEND,RESUME,SUSPEND",
-    "X": null
-   },
-   "history_delete": "23514:tenant_lifecycle identity is immutable",
-   "history_truncate": "23514:tenant_lifecycle identity is immutable",
-   "history_update": "23514:tenant_lifecycle identity is immutable",
-   "memberships_untouched": true,
-   "other_tenant_untouched": "ACTIVE:ACTIVE_GRANT",
-   "plan_entitlements_only_from_044": true,
-   "revocations": {
-    "A": 2,
-    "B": 1,
-    "X": 0
-   },
-   "superuser_flip_into_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle",
-   "superuser_flip_out_of_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle",
-   "superuser_flip_same_version": "23514:tenant_suspension_changes_only_through_its_lifecycle",
-   "superuser_suspended_to_closed": "23514:tenant_suspension_changes_only_through_its_lifecycle",
-   "tenant_cause_through_site_helper": "23514:support_revocation_cause_invalid",
-   "tenant_suspended_without_setting": "23514:support_revocation_cause_mismatch"
-  },
-  "lapsed_term": {
-   "A_final": "ACTIVE:SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME",
-   "A_state": "ACTIVE",
-   "cancel": "CANCELLED",
-   "cancelled_state_now": "CANCELLED",
-   "own_administrators_cannot_renew": "42501:authority held",
-   "platform_renewal": {
-    "effects": 2,
-    "renewal_kind": "LAPSED",
-    "replayed": false,
-    "state": "ACTIVE"
-   },
-   "platform_renewal_of_cancelled": "23514:platform_renewal_refused_for_a_cancelled_or_suspended_subscription",
-   "resume_after_lapse": "23514:tenant_entitlement_not_current",
-   "resume_after_platform_renewal": {
-    "effects": 0,
-    "evidence": 2,
-    "replayed": false,
-    "state": "ACTIVE",
-    "version": 7
-   },
-   "resume_basis_is_renewed_term": true,
-   "short_term": "ACTIVE",
-   "suspend": {
-    "effects": 0,
-    "evidence": 0,
-    "replayed": false,
-    "state": "SUSPENDED",
-    "version": 6
-   },
-   "tenant_still_suspended": "SUSPENDED",
-   "term_state_now": "EXPIRED"
-  },
-  "marker_death": {
-   "A_after": "ACTIVE",
-   "live_again": true,
-   "live_marker": "dead",
-   "platform_suspend_independent": "42501:platform_authority_not_current",
-   "resume_owned": "42501:platform_authority_not_current",
-   "tenant_branch_unaffected": "SUSPENDED_THEN_ROLLED_BACK"
-  },
-  "no_history_suspension": {
-   "forged_resume_event": "23514:tenant_lifecycle_basis_not_resumable",
-   "resume_writer": "55000:HELD: this suspension has no admitted resolution path",
-   "state": "SUSPENDED",
-   "superuser_flip": "23514:tenant_suspension_changes_only_through_its_lifecycle"
-  },
-  "plain": {
-   "lifecycle_rows": 0,
-   "no_live_marker": true,
-   "no_root": "42501:platform_authority_not_current",
-   "operational_grants_classified": "OPERATIONAL,OPERATIONAL",
-   "operational_root_no_grant": "42501:platform_authority_not_current",
-   "operational_root_platform_suspend": "42501:platform_authority_not_current",
-   "operational_tenant_grant_resume": "42501:platform_authority_not_current",
-   "root_classification": "OPERATIONAL"
-  },
   "platform_refusals": {
-   "absent_policy": "23503:tenant_suspension_policy_not_in_force",
-   "backdated": "23514:effective_time_not_live",
-   "foreign_policy": "23503:tenant_suspension_policy_not_in_force",
-   "future_dated": "23514:effective_time_not_live",
-   "invalid_key": "23514:idempotency_key_invalid",
-   "missing_reason": "23514:tenant_suspension_reason_required",
-   "nonexistent_tenant": "23503:tenant_not_found",
-   "nothing_written": true,
-   "null_tenant": "42501:platform_authority_not_current",
-   "owned_tenant_held": "55000:HELD: an owned tenant has no commercial suspension; its separate explicit security/operational hold has no contract",
-   "resume_only_grant": "42501:platform_authority_not_current",
-   "root_principal_holding_grant": "42501:platform_authority_not_current",
-   "stale_version": "23514:tenant_version_conflict",
    "tenant_member_without_platform_grant": "42501:platform_authority_not_current",
    "tenant_owner_without_platform_grant": "42501:platform_authority_not_current",
+   "root_principal_holding_grant": "42501:platform_authority_not_current",
+   "resume_only_grant": "42501:platform_authority_not_current",
    "unknown_subject": "42501:platform_authority_not_current",
-   "unresolved_class_held": "55000:HELD: tenant class is not resolved; commercial suspension needs a current INDEPENDENT class"
+   "null_tenant": "42501:platform_authority_not_current",
+   "nonexistent_tenant": "23503:tenant_not_found",
+   "owned_tenant_held": "55000:HELD: an owned tenant has no commercial suspension; its separate explicit security/operational hold has no contract",
+   "unresolved_class_held": "55000:HELD: tenant class is not resolved; commercial suspension needs a current INDEPENDENT class",
+   "missing_reason": "23514:tenant_suspension_reason_required",
+   "foreign_policy": "23503:tenant_suspension_policy_not_in_force",
+   "absent_policy": "23503:tenant_suspension_policy_not_in_force",
+   "stale_version": "23514:tenant_version_conflict",
+   "backdated": "23514:effective_time_not_live",
+   "future_dated": "23514:effective_time_not_live",
+   "invalid_key": "23514:idempotency_key_invalid",
+   "nothing_written": true
   },
   "platform_suspend": {
+   "suspend": {
+    "state": "SUSPENDED",
+    "version": 2,
+    "evidence": 0,
+    "effects": 1,
+    "replayed": false
+   },
+   "projection": "SUSPENDED v1",
+   "event": {
+    "seq": 1,
+    "kind": "SUSPEND",
+    "basis": "COMMERCIAL",
+    "tenant_class": "INDEPENDENT",
+    "branch": "PLATFORM",
+    "actor_is_psusp": true,
+    "grant_and_root_recorded": true,
+    "decision": null,
+    "policy_recorded": true,
+    "effective_at_is_stated": true,
+    "version_next": true,
+    "reason": " arrears  "
+   },
+   "terminal_revoked": true,
+   "untouched": true,
+   "grant_rows_unchanged": true,
    "access": {
     "A_s1_terminal": "REVOKED",
     "A_s2_reversible": "TENANT_NOT_ACTIVE",
     "X_s5_terminal": "ACTIVE_GRANT"
    },
-   "event": {
-    "actor_is_psusp": true,
-    "basis": "COMMERCIAL",
-    "branch": "PLATFORM",
-    "decision": null,
-    "effective_at_is_stated": true,
-    "grant_and_root_recorded": true,
-    "kind": "SUSPEND",
-    "policy_recorded": true,
-    "reason": " arrears  ",
-    "seq": 1,
-    "tenant_class": "INDEPENDENT",
-    "version_next": true
+   "replay": {
+    "state": "SUSPENDED",
+    "version": 2,
+    "evidence": 0,
+    "effects": 1,
+    "replayed": true
    },
-   "grant_rows_unchanged": true,
-   "one_event_one_revocation": "SUSPEND/1",
    "other_actor_same_key": "23505:idempotency_key_reused_by_another_actor",
+   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "suspend_suspended": "23514:tenant_state_does_not_allow_suspend",
+   "one_event_one_revocation": "SUSPEND/1",
    "owner_cannot_act": "42501:authority held",
+   "term_keeps_running": "ACTIVE",
    "plan_entitlements_unchanged": {
     "a": 1,
     "n": 1
-   },
-   "projection": "SUSPENDED v1",
-   "replay": {
-    "effects": 1,
-    "evidence": 0,
-    "replayed": true,
-    "state": "SUSPENDED",
-    "version": 2
-   },
-   "same_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
-   "suspend": {
-    "effects": 1,
-    "evidence": 0,
-    "replayed": false,
-    "state": "SUSPENDED",
-    "version": 2
-   },
-   "suspend_suspended": "23514:tenant_state_does_not_allow_suspend",
-   "term_keeps_running": "ACTIVE",
-   "terminal_revoked": true,
-   "untouched": true
+   }
   },
-  "precondition": {
-   "nothing_applied": "t",
-   "without_044": "refused: 045 requires 044"
+  "tenant_suspend": {
+   "member_without_grant": "42501:authority held",
+   "outsider": "42501:authority held",
+   "other_tenant_scope": "42501:authority held",
+   "empty_reason": "23514:tenant_suspension_reason_required",
+   "foreign_policy": "23503:tenant_suspension_policy_not_in_force",
+   "stale_version": "23514:tenant_version_conflict",
+   "backdated": "23514:effective_time_not_live",
+   "suspend_without_expected_version": {
+    "state": "SUSPENDED",
+    "version": 2,
+    "evidence": 0,
+    "effects": 0,
+    "replayed": false
+   },
+   "event": {
+    "kind": "SUSPEND",
+    "basis": "TENANT_ADMINISTRATOR",
+    "tenant_class": "OWNED_EMPIRE",
+    "branch": "TENANT",
+    "actor_is_owner": true,
+    "decision": "SuspendTenant:true",
+    "platform_grant": null
+   },
+   "revocations": 0,
+   "access": {
+    "B_s3_reversible": "TENANT_NOT_ACTIVE",
+    "B_s4_legacy": "TENANT_NOT_ACTIVE"
+   },
+   "own_key_replay_after_suspension": {
+    "state": "SUSPENDED",
+    "version": 2,
+    "evidence": 0,
+    "effects": 0,
+    "replayed": true
+   },
+   "own_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
+   "other_subject_same_key": "42501:authority held",
+   "new_suspension_of_suspended": "42501:authority held"
+  },
+  "resume": {
+   "platform_scoped_grant": "42501:platform_authority_not_current",
+   "grant_for_other_tenant_x": "42501:platform_authority_not_current",
+   "grant_for_other_tenant_b": "42501:platform_authority_not_current",
+   "suspend_grant_holder": "42501:platform_authority_not_current",
+   "tenant_owner": "42501:platform_authority_not_current",
+   "expected_version_missing": "23514:tenant_expected_version_required",
+   "stale_version": "23514:tenant_version_conflict",
+   "foreign_review": "23503:evidence_reference_not_in_tenant",
+   "no_review": "23503:evidence_reference_not_in_tenant",
+   "empty_reconciliation": "23514:tenant_reconciliation_required",
+   "duplicate_reconciliation": "23514:tenant_reconciliation_required",
+   "null_reconciliation": "23514:tenant_reconciliation_required",
+   "foreign_reconciliation": "23503:evidence_reference_not_in_tenant",
+   "reconciliations_1001": "23514:tenant_reconciliation_required",
+   "backdated": "23514:effective_time_not_live",
+   "review_registered_by_resumer": "42501:tenant_resume_review_not_independent",
+   "review_registered_by_suspender": "42501:tenant_resume_review_not_independent",
+   "still_suspended": "SUSPENDED:true",
+   "resume_independent": {
+    "state": "ACTIVE",
+    "version": 3,
+    "evidence": 3,
+    "effects": 0,
+    "replayed": false
+   },
+   "event": {
+    "kind": "RESUME",
+    "basis": null,
+    "resume_basis_kind": "SUBSCRIPTION_TERM",
+    "resume_basis_is_current_term": true,
+    "review_recorded": true,
+    "reconciliations": 2,
+    "actor_is_presA": true,
+    "version_next": true
+   },
+   "projection": "ACTIVE",
+   "history_state": "ACTIVE,SUSPENDED,SUSPENDED,ACTIVE",
+   "access": {
+    "A_s1_terminal": "REVOKED",
+    "A_s2_reversible": "ACTIVE_GRANT"
+   },
+   "revocation_row_kept": 1,
+   "replay": {
+    "state": "ACTIVE",
+    "version": 3,
+    "evidence": 3,
+    "effects": 0,
+    "replayed": true
+   },
+   "same_key_other_reconciliations": "23505:idempotency_key_reused_with_different_payload",
+   "resume_active": "23514:tenant_state_does_not_allow_resume",
+   "owner_acts_again": "OK",
+   "owned_grant_for_other_tenant": "42501:platform_authority_not_current",
+   "resume_owned": {
+    "state": "ACTIVE",
+    "version": 3,
+    "evidence": 2,
+    "effects": 0,
+    "replayed": false
+   },
+   "owned_basis": "OWNED_MEMBERSHIP:true",
+   "owned_access": {
+    "B_s3_reversible": "ACTIVE_GRANT",
+    "B_s4_legacy": "ACTIVE_GRANT"
+   },
+   "owned_suspended_again": {
+    "state": "SUSPENDED",
+    "version": 4,
+    "evidence": 0,
+    "effects": 1,
+    "replayed": false
+   },
+   "owned_terminal_revoked_with_decision": 1,
+   "owned_membership_ended": "23514:owned_membership_not_current"
+  },
+  "concurrency": {
+   "reader_first_writer_waited": true,
+   "reader_first_reader_saw": [
+    "ACTIVE_GRANT",
+    "ACTIVE_GRANT"
+   ],
+   "reader_first_writer": "SUSPENDED",
+   "reader_first_after": "TENANT_NOT_ACTIVE",
+   "writer_first_reader_waited": true,
+   "writer_first_writer": "ACTIVE",
+   "writer_first_reader_saw": "ACTIVE_GRANT"
+  },
+  "verified_subject": {
+   "tenant_suspend": "42501:subject is not verified in this transaction",
+   "platform_suspend": "42501:subject is not verified in this transaction",
+   "resume": "42501:subject is not verified in this transaction",
+   "keys_left": 0
   },
   "read_committed": {
    "platform_suspend_repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
    "tenant_suspend_serializable": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority"
   },
-  "restore": {
-   "fk_unvalidated_over_total": "0/727",
-   "history_immutable_after_restore": "refused",
-   "owner_acl_policy_census_equal": true,
-   "platform_resume_after_restore": "42501:platform_authority_not_current",
-   "projection_guard_after_restore": "refused",
-   "restricted_behaviour_after_restore": true,
-   "row_census_equal": true,
-   "synthetic": {
-    "definer_visible": {
-     "platform_authority_grant": 0,
-     "platform_root_trust_record": 0,
-     "platform_trust_key": 0,
-     "platform_trust_key_event": 0
-    },
-    "lineage_into_operational": "refused",
-    "live_marker": "none",
-    "rearm": "refused:23505",
-    "synthetic_rows_restored": true
-   },
-   "version_rewind_after_restore": "refused"
-  },
-  "resume": {
-   "access": {
-    "A_s1_terminal": "REVOKED",
-    "A_s2_reversible": "ACTIVE_GRANT"
-   },
-   "backdated": "23514:effective_time_not_live",
-   "duplicate_reconciliation": "23514:tenant_reconciliation_required",
-   "empty_reconciliation": "23514:tenant_reconciliation_required",
-   "event": {
-    "actor_is_presA": true,
-    "basis": null,
-    "kind": "RESUME",
-    "reconciliations": 2,
-    "resume_basis_is_current_term": true,
-    "resume_basis_kind": "SUBSCRIPTION_TERM",
-    "review_recorded": true,
-    "version_next": true
-   },
-   "expected_version_missing": "23514:tenant_expected_version_required",
-   "foreign_reconciliation": "23503:evidence_reference_not_in_tenant",
-   "foreign_review": "23503:evidence_reference_not_in_tenant",
-   "grant_for_other_tenant_b": "42501:platform_authority_not_current",
-   "grant_for_other_tenant_x": "42501:platform_authority_not_current",
-   "history_state": "ACTIVE,SUSPENDED,SUSPENDED,ACTIVE",
-   "no_review": "23503:evidence_reference_not_in_tenant",
-   "null_reconciliation": "23514:tenant_reconciliation_required",
-   "owned_access": {
-    "B_s3_reversible": "ACTIVE_GRANT",
-    "B_s4_legacy": "ACTIVE_GRANT"
-   },
-   "owned_basis": "OWNED_MEMBERSHIP:true",
-   "owned_grant_for_other_tenant": "42501:platform_authority_not_current",
-   "owned_membership_ended": "23514:owned_membership_not_current",
-   "owned_suspended_again": {
-    "effects": 1,
-    "evidence": 0,
-    "replayed": false,
-    "state": "SUSPENDED",
-    "version": 4
-   },
-   "owned_terminal_revoked_with_decision": 1,
-   "owner_acts_again": "OK",
-   "platform_scoped_grant": "42501:platform_authority_not_current",
-   "projection": "ACTIVE",
-   "reconciliations_1001": "23514:tenant_reconciliation_required",
-   "replay": {
-    "effects": 0,
-    "evidence": 3,
-    "replayed": true,
-    "state": "ACTIVE",
-    "version": 3
-   },
-   "resume_active": "23514:tenant_state_does_not_allow_resume",
-   "resume_independent": {
-    "effects": 0,
-    "evidence": 3,
-    "replayed": false,
-    "state": "ACTIVE",
-    "version": 3
-   },
-   "resume_owned": {
-    "effects": 0,
-    "evidence": 2,
-    "replayed": false,
-    "state": "ACTIVE",
-    "version": 3
-   },
-   "review_registered_by_resumer": "42501:tenant_resume_review_not_independent",
-   "review_registered_by_suspender": "42501:tenant_resume_review_not_independent",
-   "revocation_row_kept": 1,
-   "same_key_other_reconciliations": "23505:idempotency_key_reused_with_different_payload",
-   "stale_version": "23514:tenant_version_conflict",
-   "still_suspended": "SUSPENDED:true",
-   "suspend_grant_holder": "42501:platform_authority_not_current",
-   "tenant_owner": "42501:platform_authority_not_current"
-  },
-  "review_fixes": {
-   "c1_tenant_created_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle",
-   "c2_decision_reused_by_forged_event": "23505:duplicate key value violates unique constraint \"tenant_lifecycle_decision_once\"",
-   "c3_replay_reordered_reconciliations": {
-    "effects": 0,
-    "evidence": 3,
-    "replayed": true,
-    "state": "ACTIVE",
-    "version": 3
-   },
-   "c3_stored_set_sorted": true,
-   "m1_B_unchanged": "SUSPENDED:v4",
-   "m1_definer_version_rewind": "23514:tenant_version_must_advance_by_one",
-   "m1_definer_version_rewind_relift": "23514:tenant_version_must_advance_by_one",
-   "m1_owner_version_jump": "23514:tenant_version_must_advance_by_one",
-   "m1_owner_version_rewind_relift": "23514:tenant_version_must_advance_by_one",
-   "s1_review_already_used": "23505:tenant_resume_review_already_used",
-   "s1_review_is_a_reconciliation": "23514:tenant_resume_review_is_a_reconciliation",
-   "s1_review_older_than_suspension": "23514:tenant_resume_review_not_fresh",
-   "s2": {
-    "A_final": "ACTIVE:SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME",
-    "renewal_first_completion_order": "renewal,resume",
-    "renewal_first_renewal": "CONTINUE:ACTIVE",
-    "renewal_first_resume": "ACTIVE",
-    "renewal_first_resume_wait": "advisory",
-    "renewals_recorded": "ts-renew-s2a",
-    "resume_first_renewal": "55000:HELD: the platform renewal branch serves only a SUSPENDED tenant; an ACTIVE tenant renews through TransitionPlatformSubscription",
-    "resume_first_renewal_wait": "advisory",
-    "resume_first_resume": "ACTIVE",
-    "suspend_1": "SUSPENDED",
-    "suspend_2": "SUSPENDED"
-   },
-   "s3_tenant_admin_suspend_of_unclassified": "55000:HELD: tenant class is not resolved; a suspension needs a current class to be resumable"
-  },
-  "roles": {
-   "api_definer_owned_pinned": 7,
-   "app_reader_executable": 0,
-   "app_table_privileges": 0,
-   "app_update_tenant": false,
-   "app_writer_executable": "platform_suspend_tenant,resume_tenant,suspend_tenant",
-   "forced_rls": true,
-   "new_security_definer_outside_api": 0,
-   "public_execute": 0,
-   "writer_calls_actor": "42501:permission denied for function _platform_tenant_actor",
-   "writer_calls_revoke": "42501:permission denied for function _revoke_support",
-   "writer_calls_transition": "42501:permission denied for function _tenant_transition",
-   "writer_reads_history": "42501:permission denied for schema sas"
-  },
-  "tenant_suspend": {
-   "access": {
-    "B_s3_reversible": "TENANT_NOT_ACTIVE",
-    "B_s4_legacy": "TENANT_NOT_ACTIVE"
-   },
-   "backdated": "23514:effective_time_not_live",
-   "empty_reason": "23514:tenant_suspension_reason_required",
-   "event": {
-    "actor_is_owner": true,
-    "basis": "TENANT_ADMINISTRATOR",
-    "branch": "TENANT",
-    "decision": "SuspendTenant:true",
-    "kind": "SUSPEND",
-    "platform_grant": null,
-    "tenant_class": "OWNED_EMPIRE"
-   },
-   "foreign_policy": "23503:tenant_suspension_policy_not_in_force",
-   "member_without_grant": "42501:authority held",
-   "new_suspension_of_suspended": "42501:authority held",
-   "other_subject_same_key": "42501:authority held",
-   "other_tenant_scope": "42501:authority held",
-   "outsider": "42501:authority held",
-   "own_key_other_payload": "23505:idempotency_key_reused_with_different_payload",
-   "own_key_replay_after_suspension": {
-    "effects": 0,
-    "evidence": 0,
-    "replayed": true,
-    "state": "SUSPENDED",
-    "version": 2
-   },
-   "revocations": 0,
-   "stale_version": "23514:tenant_version_conflict",
-   "suspend_without_expected_version": {
-    "effects": 0,
-    "evidence": 0,
-    "replayed": false,
-    "state": "SUSPENDED",
-    "version": 2
-   }
+  "marker_death": {
+   "live_marker": "dead",
+   "resume_owned": "42501:platform_authority_not_current",
+   "platform_suspend_independent": "42501:platform_authority_not_current",
+   "tenant_branch_unaffected": "SUSPENDED_THEN_ROLLED_BACK",
+   "live_again": true,
+   "A_after": "ACTIVE"
   },
   "unresolved_class": {
-   "nothing_written": "ACTIVE:null:0",
-   "tenant_admin_suspend": "55000:HELD: tenant class is not resolved; a suspension needs a current class to be resumable"
+   "tenant_admin_suspend": "55000:HELD: tenant class is not resolved; a suspension needs a current class to be resumable",
+   "nothing_written": "ACTIVE:null:0"
   },
-  "verified_subject": {
-   "keys_left": 0,
-   "platform_suspend": "42501:subject is not verified in this transaction",
-   "resume": "42501:subject is not verified in this transaction",
-   "tenant_suspend": "42501:subject is not verified in this transaction"
+  "no_history_suspension": {
+   "resume_writer": "55000:HELD: this suspension has no admitted resolution path",
+   "forged_resume_event": "23514:tenant_lifecycle_basis_not_resumable",
+   "superuser_flip": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "state": "SUSPENDED"
+  },
+  "lapsed_term": {
+   "A_state": "ACTIVE",
+   "cancel": "CANCELLED",
+   "short_term": "ACTIVE",
+   "suspend": {
+    "state": "SUSPENDED",
+    "version": 6,
+    "evidence": 0,
+    "effects": 0,
+    "replayed": false
+   },
+   "own_administrators_cannot_renew": "42501:authority held",
+   "term_state_now": "EXPIRED",
+   "resume_after_lapse": "23514:tenant_entitlement_not_current",
+   "cancelled_state_now": "CANCELLED",
+   "platform_renewal_of_cancelled": "23514:platform_renewal_refused_for_a_cancelled_or_suspended_subscription",
+   "platform_renewal": {
+    "state": "ACTIVE",
+    "renewal_kind": "LAPSED",
+    "effects": 2,
+    "replayed": false
+   },
+   "tenant_still_suspended": "SUSPENDED",
+   "resume_after_platform_renewal": {
+    "state": "ACTIVE",
+    "version": 7,
+    "evidence": 2,
+    "effects": 0,
+    "replayed": false
+   },
+   "resume_basis_is_renewed_term": true,
+   "A_final": "ACTIVE:SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME"
+  },
+  "integrity": {
+   "superuser_flip_into_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "superuser_flip_out_of_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "superuser_flip_same_version": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "superuser_suspended_to_closed": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "definer_flip": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "definer_other_state": "42501:new row violates row-level security policy for table \"tenant\"",
+   "history_update": "23514:tenant_lifecycle identity is immutable",
+   "history_delete": "23514:tenant_lifecycle identity is immutable",
+   "history_truncate": "23514:tenant_lifecycle identity is immutable",
+   "forged_tenant_event_without_own_decision": "23514:tenant lifecycle event requires the actor's own SuspendTenant decision at the tenant root",
+   "forged_platform_event_wrong_capability": "23514:tenant lifecycle event requires a current live synthetic platform grant for the exact capability and scope",
+   "forged_commercial_of_owned_class": "23514:new row for relation \"tenant_lifecycle\" violates check constraint \"tenant_lifecycle_branch\"",
+   "forged_resume_self_reviewed": "23514:tenant_resume_review_not_independent",
+   "forged_tenant_suspended_revocation": "23514:support_revocation_cause_mismatch",
+   "tenant_suspended_without_setting": "23514:support_revocation_cause_mismatch",
+   "consent_withdrawn_without_decision": "23514:new row for relation \"support_revocation\" violates check constraint \"support_revocation_authority\"",
+   "tenant_cause_through_site_helper": "23514:support_revocation_cause_invalid",
+   "histories": {
+    "A": "SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME",
+    "B": "SUSPEND,RESUME,SUSPEND",
+    "X": null
+   },
+   "revocations": {
+    "A": 2,
+    "B": 1,
+    "X": 0
+   },
+   "memberships_untouched": true,
+   "plan_entitlements_only_from_044": true,
+   "other_tenant_untouched": "ACTIVE:ACTIVE_GRANT"
+  },
+  "review_fixes": {
+   "s1_review_older_than_suspension": "23514:tenant_resume_review_not_fresh",
+   "s1_review_is_a_reconciliation": "23514:tenant_resume_review_is_a_reconciliation",
+   "c3_replay_reordered_reconciliations": {
+    "state": "ACTIVE",
+    "version": 3,
+    "evidence": 3,
+    "effects": 0,
+    "replayed": true
+   },
+   "c3_stored_set_sorted": true,
+   "c2_decision_reused_by_forged_event": "23505:duplicate key value violates unique constraint \"tenant_lifecycle_decision_once\"",
+   "s1_review_already_used": "23505:tenant_resume_review_already_used",
+   "s3_tenant_admin_suspend_of_unclassified": "55000:HELD: tenant class is not resolved; a suspension needs a current class to be resumable",
+   "c1_tenant_created_suspended": "23514:tenant_suspension_changes_only_through_its_lifecycle",
+   "s2": {
+    "suspend_1": "SUSPENDED",
+    "renewal_first_resume_wait": "advisory",
+    "renewal_first_renewal": "CONTINUE:ACTIVE",
+    "renewal_first_resume": "ACTIVE",
+    "renewal_first_completion_order": "renewal,resume",
+    "suspend_2": "SUSPENDED",
+    "resume_first_renewal_wait": "advisory",
+    "resume_first_resume": "ACTIVE",
+    "resume_first_renewal": "55000:HELD: the platform renewal branch serves only a SUSPENDED tenant; an ACTIVE tenant renews through TransitionPlatformSubscription",
+    "renewals_recorded": "ts-renew-s2a",
+    "A_final": "ACTIVE:SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME,SUSPEND,RESUME"
+   },
+   "m1_owner_version_rewind_relift": "23514:tenant_version_must_advance_by_one",
+   "m1_definer_version_rewind_relift": "23514:tenant_version_must_advance_by_one",
+   "m1_owner_version_jump": "23514:tenant_version_must_advance_by_one",
+   "m1_definer_version_rewind": "23514:tenant_version_must_advance_by_one",
+   "m1_B_unchanged": "SUSPENDED:v4"
+  },
+  "plain": {
+   "no_live_marker": true,
+   "no_root": "42501:platform_authority_not_current",
+   "root_classification": "OPERATIONAL",
+   "operational_grants_classified": "OPERATIONAL,OPERATIONAL",
+   "operational_root_platform_suspend": "42501:platform_authority_not_current",
+   "operational_root_no_grant": "42501:platform_authority_not_current",
+   "operational_tenant_grant_resume": "42501:platform_authority_not_current",
+   "lifecycle_rows": 0
+  },
+  "precondition": {
+   "without_044": "refused: 045 requires 044",
+   "nothing_applied": "t"
+  },
+  "restore": {
+   "owner_acl_policy_census_equal": true,
+   "row_census_equal": true,
+   "fk_unvalidated_over_total": "0/1381",
+   "restricted_behaviour_after_restore": true,
+   "projection_guard_after_restore": "refused",
+   "version_rewind_after_restore": "refused",
+   "history_immutable_after_restore": "refused",
+   "platform_resume_after_restore": "42501:platform_authority_not_current",
+   "synthetic": {
+    "live_marker": "none",
+    "synthetic_rows_restored": true,
+    "definer_visible": {
+     "platform_root_trust_record": 0,
+     "platform_trust_key": 0,
+     "platform_authority_grant": 0,
+     "platform_trust_key_event": 0
+    },
+    "rearm": "refused:23505",
+    "lineage_into_operational": "refused"
+   }
   }
  },
  "trust_anchor_postgres": {
@@ -9808,7 +9845,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/727",
+   "fk_unvalidated_over_total": "0/1381",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -9856,7 +9893,9 @@
    "F-11": "PASS",
    "F-12": "PASS",
    "F-13": "PASS",
-   "F-14": "PASS"
+   "F-14": "PASS",
+   "MC04-CL-R03": "PASS",
+   "MC04-CL-R03-expiry": "PASS"
   },
   "b04_s2_postgres": "pass",
   "b04_s2_not_run": {
@@ -9889,6 +9928,172 @@
    "O-04": "PASS",
    "O-05": "PASS",
    "O-06": "NOT_RUN"
+  },
+  "b04_s4_postgres": "pass",
+  "b04_s4_not_run": {
+   "T-06": [
+    "the first admitted stock movement producer with the INV_MOVEMENT / INV_RESERVATION effect kinds (K-3 handover on 058)",
+    "TR-01..TR-08 technical PASS and B04 admission for lots (C029)",
+    "the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
+   ]
+  },
+  "b04_s4_cases": {
+   "T-01": "PASS",
+   "T-02": "PASS",
+   "T-03": "PASS",
+   "T-04": "PASS",
+   "T-05": "PASS",
+   "T-06": "NOT_RUN"
+  },
+  "b04_s5_postgres": "pass",
+  "b04_s5_not_run": {
+   "T-06": [
+    "the first admitted stock movement producer (INV_MOVEMENT K-3 handover on 058)",
+    "an admitted count evidence kind (C/299)"
+   ]
+  },
+  "b04_s5_cases": {
+   "T-01": "PASS",
+   "T-02": "PASS",
+   "T-03": "PASS",
+   "T-04": "PASS",
+   "T-05": "PASS",
+   "T-06": "NOT_RUN"
+  },
+  "b04_s6_postgres": "pass",
+  "b04_s6_not_run": {
+   "T-06": [
+    "TR-01..TR-08 technical PASS and B04 admission for lots (MC04 combined ruling 2026-12-11 §5, C029)",
+    "the exact admission of the recall held contracts (CloseRecall, ExtendRecallScope, RecordRecallDisposition get no route until then, A5; C043)",
+    "the first admitted stock movement producer"
+   ]
+  },
+  "b04_s6_cases": {
+   "T-01": "PASS",
+   "T-02": "PASS",
+   "T-03": "PASS",
+   "T-04": "PASS",
+   "T-05": "PASS",
+   "T-06": "NOT_RUN"
+  },
+  "b04_s7_postgres": "pass",
+  "b04_s7_not_run": {
+   "T-06": [
+    "RecordPurchaseRequest: a demand source from its owning package (B05/B06/B07, Q-4) and an MC04 / Lane C Master correction adding purchase request line storage (DEMAND_SOURCE_HELD, D-34); PublishRFQ follows it (PURCHASE_REQUEST_SOURCE_HELD)",
+    "AuthorizePurchase: an MC04 / Lane C Master correction naming the source of the order entity and the line description (MASTER_CONTRACT_GAP, D-34)",
+    "the Q-2(i) native journal route for invoice posting (MC04 combined ruling 2026-12-11); RecognizeSupplierCreditNote stays a held contract with no route (A5)",
+    "C/299 evidence producer for receipt evidence",
+    "B07 agreement / grower contract for trade shipments (Q-4)"
+   ]
+  },
+  "b04_s7_cases": {
+   "T-01": "PASS",
+   "T-02": "PASS",
+   "T-03": "PASS",
+   "T-04": "PASS",
+   "T-05": "PASS",
+   "T-06": "NOT_RUN"
+  },
+  "b04_s8_postgres": "pass",
+  "b04_s8_not_run": {
+   "T-06": [
+    "the Q-2(i) native journal route with the PAY_TENDER effect kind K-3 handover on 058",
+    "B08 provider connection for verified capture"
+   ]
+  },
+  "b04_s8_cases": {
+   "T-01": "PASS",
+   "T-02": "PASS",
+   "T-03": "PASS",
+   "T-04": "PASS",
+   "T-05": "PASS",
+   "T-06": "NOT_RUN"
+  },
+  "b04_s9_postgres": "pass",
+  "b04_s9_not_run": {
+   "T-06": [
+    "an admitted bank statement evidence kind (C/299)",
+    "B04-S8 tender writers",
+    "B05 return / order and B06 pay run targets (MC04 combined ruling 2026-12-11 Q-4)"
+   ]
+  },
+  "b04_s9_cases": {
+   "T-01": "PASS",
+   "T-02": "PASS",
+   "T-03": "PASS",
+   "T-04": "PASS",
+   "T-05": "PASS",
+   "T-06": "NOT_RUN"
+  },
+  "b04_s10_postgres": "pass",
+  "b04_s10_not_run": {
+   "T-06": [
+    "B04 admission: the Q-2(i) native journal route (MC04 combined ruling 2026-12-11)",
+    "C039 costing method deltas",
+    "B07 trade shipment for landed cost (Q-4)"
+   ]
+  },
+  "b04_s10_cases": {
+   "T-01": "PASS",
+   "T-02": "PASS",
+   "T-03": "PASS",
+   "T-04": "PASS",
+   "T-05": "PASS",
+   "T-06": "NOT_RUN"
+  },
+  "b04_s11_postgres": "pass",
+  "b04_s11_not_run": {
+   "T-06": [
+    "the admitted FIN/PAY actual-spend writer and its receipt (MC04 combined ruling 2026-12-11 Q-2)",
+    "B07 agreement / forecast targets (MC04 combined ruling 2026-12-11 Q-4)",
+    "C/299 evidence producer for bank instruments",
+    "Operational Activation R6 for a live expiry schedule"
+   ]
+  },
+  "b04_s11_cases": {
+   "FIN-M1B-TRE-01": "PASS",
+   "MC04-D33-01": "PASS",
+   "MC04-D33-02": "PASS",
+   "MC04-D33-03": "PASS",
+   "MC04-D33-04": "PASS",
+   "MC04-D33-05": "PASS",
+   "T-01": "PASS",
+   "T-02": "PASS",
+   "T-03": "PASS",
+   "T-04": "PASS",
+   "T-05": "PASS",
+   "T-06": "NOT_RUN",
+   "W-01": "PASS",
+   "W-02": "PASS",
+   "W-03": "PASS",
+   "W-04": "PASS",
+   "W-05": "PASS",
+   "W-06": "PASS",
+   "W-07": "PASS",
+   "W-08": "PASS",
+   "W-09": "PASS",
+   "W-10": "PASS",
+   "W-11": "PASS",
+   "W-12": "PASS",
+   "W-13": "PASS",
+   "W-14": "PASS",
+   "W-15": "PASS"
+  },
+  "b04_s12_postgres": "pass",
+  "b04_s12_not_run": {
+   "T-06": [
+    "MC04 WF-GROUP / DEF-B02-01 ruling",
+    "B06 assets and B07 tax rule version (MC04 combined ruling 2026-12-11 Q-4)",
+    "B04 admission: the Q-2(i) native journal route (MC04 combined ruling 2026-12-11)"
+   ]
+  },
+  "b04_s12_cases": {
+   "T-01": "PASS",
+   "T-02": "PASS",
+   "T-03": "PASS",
+   "T-04": "PASS",
+   "T-05": "PASS",
+   "T-06": "NOT_RUN"
   }
  },
  "runtime_bound_session": {

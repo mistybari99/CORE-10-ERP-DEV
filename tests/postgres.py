@@ -311,11 +311,11 @@ def run_suite(socket_dir):
         # sim_inventory below (ownership, ACL, RLS, policies, FKs, direct SQL negatives) on the 055 suite's database and its restored copy.
         owner_census = """SELECT md5(string_agg(x,'|' ORDER BY x)) FROM (
           SELECT 'fn:'||p.oid::regprocedure::text||':'||pg_get_userbyid(p.proowner)||':'||p.prosecdef||':'||coalesce(array_to_string(p.proconfig,','),'')||':'||coalesce(p.proacl::text,'') AS x
-            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','rpt','mdm','fin')
+            FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','rpt','mdm','fin','inv','pur','pay','tre')
             AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='i') -- implicit range/multirange members: pg_dump never carries their ACLs; schema USAGE (not granted to PUBLIC) is what bounds them
           UNION ALL SELECT 'policy:'||schemaname||'.'||tablename||':'||policyname||':'||roles::text||':'||cmd||':'||coalesce(qual,'')||':'||coalesce(with_check,'') FROM pg_policies
           UNION ALL SELECT 'tbl:'||c.oid::regclass::text||':'||pg_get_userbyid(c.relowner)||':'||c.relrowsecurity||':'||c.relforcerowsecurity||':'||coalesce(c.relacl::text,'')
-            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','rpt','mdm','fin')) q;"""
+            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname IN ('api','pol','iam','ops','int','aud','sas','foundation','org','pro','sim','rpt','mdm','fin','inv','pur','pay','tre')) q;"""
         def restricted_restore(source, target, census, subject_pinned=False):
             psql(f'CREATE DATABASE {target}')
             dump = invoke([*docker,'exec',cid,'pg_dump','-U','postgres',source]).stdout  # WITH owners
@@ -656,11 +656,11 @@ def run_suite(socket_dir):
             # the CI runner out of space (PR #70 run 49054694695: 'could not extend file ... No space left on device')
             psql(f'DROP DATABASE {ui_db} WITH (FORCE)')
         # B04 slices (Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12: the reviewed FIN lane delivery as 084, 086 and 087 with the Lead K-3 union
-        # 085). Same contract as the B03 loop: each slice suite runs on its own throwaway database migrated through the whole chain and must pass
+        # 085; Q07: S4-S12 as 088-099, the storage slices checked against b04/design/<slice>.json). Same contract as the B03 loop: each slice suite runs on its own throwaway database migrated through the whole chain and must pass
         # (receipt key b04_<slice>_postgres); NOT_RUN items carry a named re-entry; the per-case outcome is recorded and pinned by
         # tools/b02_gates.py. A slice's suite is listed here in the change that adds its migration. Each database is dropped once recorded.
         b04_slices = {}
-        for b04_slice, b04_suite in (('s1', 'tests/b04-s1-postgres.mjs'), ('s2', 'tests/b04-s2-postgres.mjs'), ('s3', 'tests/b04-s3-postgres.mjs')):
+        for b04_slice, b04_suite in tuple((f's{n}', f'tests/b04-s{n}-postgres.mjs') for n in range(1, 13)):
             b04_db = 'b04_' + b04_slice
             psql(f'CREATE DATABASE {b04_db}'); psql(migration, db=b04_db)
             b04_run = subprocess.run(['node', str(root/b04_suite), 'local', str(socket_dir), b04_db], capture_output=True, text=True, env=fixture_env)

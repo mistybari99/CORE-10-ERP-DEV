@@ -1,0 +1,489 @@
+{
+ "slice": "S8",
+ "migration": "074",
+ "tables": {
+  "pay.bank_account": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "entity_id",
+    "account_alias",
+    "currency",
+    "masked_reference",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "bank_account_entity_id_fkey",
+     "columns": [
+      "tenant_id",
+      "entity_id"
+     ],
+     "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "entity_id",
+     "account_alias"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "entity_id",
+    "account_alias",
+    "currency",
+    "masked_reference",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "entity_id": "gen_random_uuid()",
+    "account_alias": "'synthetic'",
+    "currency": "'XTS'",
+    "masked_reference": "'synthetic'",
+    "state": "'synthetic'"
+   }
+  },
+  "pay.cash_custody": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "occurrence_id",
+    "from_custodian_ref",
+    "to_custodian_ref",
+    "amount",
+    "currency",
+    "actual_at",
+    "evidence_ref",
+    "state",
+    "from_custodian_ref_kind",
+    "to_custodian_ref_kind"
+   ],
+   "fks": [
+    {
+     "name": "cash_custody_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cash_custody_evidence_ref_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_ref"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "occurrence_id",
+    "from_custodian_ref",
+    "to_custodian_ref",
+    "amount",
+    "currency",
+    "actual_at",
+    "evidence_ref",
+    "state",
+    "from_custodian_ref_kind",
+    "to_custodian_ref_kind"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "occurrence_id": "gen_random_uuid()",
+    "from_custodian_ref": "gen_random_uuid()",
+    "to_custodian_ref": "gen_random_uuid()",
+    "amount": "1",
+    "currency": "'XTS'",
+    "actual_at": "now()",
+    "evidence_ref": "gen_random_uuid()",
+    "state": "'synthetic'",
+    "from_custodian_ref_kind": "'iam.principal'",
+    "to_custodian_ref_kind": "'iam.principal'"
+   }
+  },
+  "pay.cash_shift": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "site_id",
+    "custodian_id",
+    "opened_at",
+    "closed_at",
+    "opening_amount",
+    "currency",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "cash_shift_site_id_fkey",
+     "columns": [
+      "tenant_id",
+      "site_id"
+     ],
+     "target": "org.site",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cash_shift_custodian_id_fkey",
+     "columns": [
+      "custodian_id"
+     ],
+     "target": "iam.principal",
+     "target_columns": [
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "site_id",
+     "custodian_id",
+     "opened_at"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "site_id",
+    "custodian_id",
+    "opened_at",
+    "opening_amount",
+    "currency",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "site_id": "gen_random_uuid()",
+    "custodian_id": "gen_random_uuid()",
+    "opened_at": "now()",
+    "closed_at": "now()",
+    "opening_amount": "1",
+    "currency": "'XTS'",
+    "state": "'synthetic'"
+   }
+  },
+  "pay.payment_attempt": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "connection_ref",
+    "provider_ref",
+    "occurrence_id",
+    "amount",
+    "currency",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "payment_attempt_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [
+    [
+     "connection_ref",
+     "int.provider_connection"
+    ]
+   ],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "connection_ref",
+     "provider_ref"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "occurrence_id",
+    "amount",
+    "currency",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "connection_ref": "NULL",
+    "provider_ref": "'synthetic'",
+    "occurrence_id": "gen_random_uuid()",
+    "amount": "1",
+    "currency": "'XTS'",
+    "state": "'synthetic'"
+   }
+  },
+  "pay.tender": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "attempt_id",
+    "occurrence_id",
+    "tender_slot",
+    "amount",
+    "currency",
+    "kind"
+   ],
+   "fks": [
+    {
+     "name": "tender_attempt_id_fkey",
+     "columns": [
+      "tenant_id",
+      "attempt_id"
+     ],
+     "target": "pay.payment_attempt",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id",
+     "tender_slot"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "occurrence_id",
+    "tender_slot",
+    "amount",
+    "currency",
+    "kind"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "attempt_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "tender_slot": "'synthetic'",
+    "amount": "1",
+    "currency": "'XTS'",
+    "kind": "'synthetic'"
+   }
+  },
+  "pay.clearing_item": {
+   "columns": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "tender_id",
+    "gross",
+    "currency",
+    "state"
+   ],
+   "fks": [
+    {
+     "name": "clearing_item_tender_id_fkey",
+     "columns": [
+      "tenant_id",
+      "tender_id"
+     ],
+     "target": "pay.tender",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    }
+   ],
+   "closed_links": [],
+   "forward_required": [],
+   "typed_no_fk": [],
+   "uniques": [
+    [
+     "tenant_id",
+     "id"
+    ],
+    [
+     "tenant_id",
+     "tender_id"
+    ]
+   ],
+   "not_null": [
+    "id",
+    "tenant_id",
+    "version",
+    "created_at",
+    "updated_at",
+    "tender_id",
+    "gross",
+    "currency",
+    "state"
+   ],
+   "sample": {
+    "id": "$id",
+    "tenant_id": "gen_random_uuid()",
+    "version": "1",
+    "created_at": "now()",
+    "updated_at": "now()",
+    "tender_id": "gen_random_uuid()",
+    "gross": "1",
+    "currency": "'XTS'",
+    "state": "'synthetic'"
+   }
+  }
+ },
+ "commands": {
+  "RecordCashHandover": {
+   "fn": "record_cash_handover",
+   "kind": "MONETARY",
+   "message": "55000:HELD: CASH_CUSTODY_NOT_ADMITTED: RecordCashHandover records cash custody, count or handover and needs a verified cash tender and custodian evidence (C/299 HELD) with FIN cash effects (Q-2(i) native journal route, not admitted); re-entry B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind"
+  },
+  "RecordCashTender": {
+   "fn": "record_cash_tender",
+   "kind": "MONETARY",
+   "message": "55000:HELD: POSTING_NOT_ADMITTED: RecordCashTender produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "RecordManualBankTender": {
+   "fn": "record_manual_bank_tender",
+   "kind": "MONETARY",
+   "message": "55000:HELD: POSTING_NOT_ADMITTED: RecordManualBankTender produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
+  },
+  "RecordVerifiedCapture": {
+   "fn": "record_verified_capture",
+   "kind": "MONETARY",
+   "message": "55000:HELD: PROVIDER_BRANCH_HELD: RecordVerifiedCapture needs a verified provider message or connection (int.provider_connection, B08); re-entry B08 provider connection admission"
+  },
+  "ResolveDiversion": {
+   "fn": "resolve_diversion",
+   "kind": "MONETARY",
+   "message": "55000:HELD: CASH_CUSTODY_NOT_ADMITTED: ResolveDiversion records cash custody, count or handover and needs a verified cash tender and custodian evidence (C/299 HELD) with FIN cash effects (Q-2(i) native journal route, not admitted); re-entry B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind"
+  },
+  "ManageCashShift": {
+   "fn": "manage_cash_shift",
+   "kind": "MONETARY",
+   "message": "55000:HELD: CASH_CUSTODY_NOT_ADMITTED: ManageCashShift records cash custody, count or handover and needs a verified cash tender and custodian evidence (C/299 HELD) with FIN cash effects (Q-2(i) native journal route, not admitted); re-entry B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind"
+  }
+ },
+ "no_route": {},
+ "built": {},
+ "schemas_created": [
+  "pay"
+ ],
+ "fk_count": 15
+}

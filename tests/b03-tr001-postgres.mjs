@@ -418,7 +418,7 @@ await test('MC04-TR001-06',async(o,ok)=>{
   const [facts]=await admin`SELECT count(*)::int n,min(mode) mode FROM pol.tracking_version WHERE preview_id=${p.preview_id}`;
   ok(facts.n===1&&facts.mode==='OPTIONAL','one preview, one version');
   const [fk]=await admin`SELECT count(*) FILTER (WHERE NOT convalidated)||'/'||count(*) f FROM pg_constraint WHERE contype='f'`;
-  o.fks=fk.f;ok(fk.f==='0/727','FK pin');
+  o.fks=fk.f;ok(fk.f==='0/1381','FK pin');
   // Test loss of a real ancestor inside a rolled-back native 050 transition.
   await A.grant('owner','TransitionBusinessLifecycle');
   const fx=makeFixtures(admin,P.maker),proof=async label=>(await fx.seedEvidence(A.T,A.R,A.vf,

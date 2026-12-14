@@ -19963,6 +19963,26 @@
         "required_by": "migrations/087_b04_fin_open_items.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 6 S1-S3 (B04 FIN ledger core, period close and open items as synthetic storage; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12)",
         "reason": "MC04-TR001-06 pins the database-wide FK total; 084 adds 24 FKs, 086 adds 9 and 087 adds 8 (FIN handoff b02-gates-fk-pin patches), so the pin moves 0/686 -> 0/727 with every FK still validated; no other assertion changed"
+      },
+      {
+        "id": "SA-022",
+        "path": "tests/b03-s1-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "5a833b960ff7747a6d2ac37af9ca5e2629a6eae399f0f63e2d0512b3118ebb5f",
+        "sha256_after": "26f3a6ee766dbcab9c13c9db0c337b0e346111c33f0ce28fbcf2d67e99db8e61",
+        "required_by": "migrations/095_b04_tre_budget_commitments.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 6 S4-S12 (B04 synthetic storage with no stock, lot or expiry writer admitted; Q07 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12)",
+        "reason": "FIN S11 handoff b03-s1-test.patch (b04/DECISIONS.md D-33): 095 admits the TRE_COMMITMENT effect target with its exact native FK (tenant_id, commitment_event_id) -> tre.commitment_event and drops only its own NULL-only CHECK, so S1-01/S1-02 check the 14 targets not admitted as NULL-only and pin the admitted one to its exact FK; no other assertion changes."
+      },
+      {
+        "id": "SA-023",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "645613d2371e3b46dca1e08f1fc1af7c5607a2a14896927221d1741a5b80e8a8",
+        "sha256_after": "1d39325a1db50252beda9badecb2a060aee639b9f33f70458784bb7b38ae4586",
+        "required_by": "migrations/096_b04_fin_consolidation_assets_tax.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 6 S4-S12 (B04 synthetic storage with no stock, lot or expiry writer admitted; Q07 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12)",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; 088-096 add 653 FKs (FIN handoff b02-gates-fk-pin patches: +32, +31, +148, +145, +15, +58, +26, +86, +112), so the pin moves 0/727 -> 0/1381, the total measured on 001..099 (one more than the handoff patch sum; 097..100 add no REFERENCES clause), with every FK still validated."
       }
     ]
   }

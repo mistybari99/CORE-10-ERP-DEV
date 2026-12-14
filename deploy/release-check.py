@@ -88,7 +88,7 @@ try:
     ledger = lambda db, env=(): psql(db, "SELECT count(*)||'/'||max(sequence)||'/'||md5(string_agg(sequence||':'||name||':'||sha256, ',' ORDER BY sequence)) FROM foundation.migration", env=env).stdout.strip()
     counts = lambda db: psql(db, """SELECT string_agg(format('%s.%s=%s', n.nspname, c.relname,
         (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]::text), ',' ORDER BY n.nspname, c.relname)
-        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','foundation','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin') AND c.relkind IN ('r','p')""").stdout.strip()
+        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','foundation','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin','inv','pur','pay','tre') AND c.relkind IN ('r','p')""").stdout.strip()
     psql('postgres', 'CREATE DATABASE rel_batches'); platform_shape('rel_batches')
     psql('rel_batches', file='/tmp/m7.sql'); psql('rel_batches', file='/tmp/rel.sql', single=True)
     for n in (37, 38): psql('rel_batches', file=f'/tmp/inc{n:03d}.sql', single=True)
@@ -201,12 +201,12 @@ try:
       'c10_roles', (SELECT json_agg(json_build_object('role',rolname,'super',rolsuper,'bypassrls',rolbypassrls,'login',rolcanlogin) ORDER BY rolname) FROM pg_roles WHERE rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
       'owner_memberships', (SELECT json_agg(json_build_object('role',r.rolname,'admin',a.admin_option,'inherit',a.inherit_option,'set',a.set_option) ORDER BY r.rolname)
           FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE a.member='postgres'::regrole AND r.rolname IN ('c10_definer','c10_app_writer','c10_app_reader')),
-      'tables_without_forced_rls', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin') AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)),
-      'data_api_schema_usage', (SELECT count(*) FROM pg_namespace n, unnest(ARRAY['anon','authenticated','service_role']) g WHERE n.nspname IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin') AND has_schema_privilege(g,n.oid,'USAGE')),
-      'c10_grants_outside_core', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee LIKE 'c10\\_%' AND table_schema NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin'))
-          + (SELECT count(*) FROM pg_namespace n, aclexplode(n.nspacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE r.rolname LIKE 'c10\\_%' AND n.nspname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin'))
-          + (SELECT count(*) FROM pg_policies WHERE schemaname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin') AND roles::text LIKE '%c10\\_%'),
-      'data_api_table_grants', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin')))""").stdout
+      'tables_without_forced_rls', (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin','inv','pur','pay','tre') AND c.relkind='r' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)),
+      'data_api_schema_usage', (SELECT count(*) FROM pg_namespace n, unnest(ARRAY['anon','authenticated','service_role']) g WHERE n.nspname IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin','inv','pur','pay','tre') AND has_schema_privilege(g,n.oid,'USAGE')),
+      'c10_grants_outside_core', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee LIKE 'c10\\_%' AND table_schema NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin','inv','pur','pay','tre'))
+          + (SELECT count(*) FROM pg_namespace n, aclexplode(n.nspacl) a JOIN pg_roles r ON r.oid=a.grantee WHERE r.rolname LIKE 'c10\\_%' AND n.nspname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin','inv','pur','pay','tre'))
+          + (SELECT count(*) FROM pg_policies WHERE schemaname NOT IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin','inv','pur','pay','tre') AND roles::text LIKE '%c10\\_%'),
+      'data_api_table_grants', (SELECT count(*) FROM information_schema.role_table_grants WHERE grantee IN ('anon','authenticated','service_role') AND table_schema IN ('foundation','api','aud','iam','int','ops','org','pol','pro','sas','sim','rpt','mdm','fin','inv','pur','pay','tre')))""").stdout
     out['facts'] = facts = json.loads(facts)
     assert all(not (r['super'] or r['bypassrls'] or r['login']) for r in facts['c10_roles']) and len(facts['c10_roles']) == 3
     assert all(m['admin'] and not m['inherit'] and not m['set'] for m in facts['owner_memberships'])
