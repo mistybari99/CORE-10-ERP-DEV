@@ -19933,6 +19933,26 @@
         "required_by": "migrations/082_b03_hw6_tr_c_preview_commit.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 3 TR-C (HW6: TR-04 C/78 and C/300, TR-05, TR-06 C/8 synthetic only)",
         "reason": "Q04 CI run 49154507253 (same race, not reached there): HW6-01 waits until the registered effective instant of the model version instead of a fixed 6.5 s after future(6000); no assertion changed"
+      },
+      {
+        "id": "SA-019",
+        "path": "tests/b03-hw1-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "b0ab0350a115bbed35e14c4915ae38501dc75a62064b676abde84b0c5bb69dbe",
+        "sha256_after": "e2011353cadf845ce4d69c030f5ba8f570c1026b2c2e4e3e936721936160fff9",
+        "required_by": "migrations/084_b04_fin_ledger_core.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 6 S1 (B04 S1-W1: DefineFiscalPeriod, PublishChartOfAccounts and the CHART_OF_ACCOUNTS definition chain, DEMO only)",
+        "reason": "FIN S1 handoff b03-hw1-test.patch (b04/DECISIONS.md D-36): 084 admits account_definition_ref (the CHART_OF_ACCOUNTS family) for DEMO, so the HW1 unlisted-family probe and the held-family case use rate_rule_id, a family that stays unadmitted; no assertion changed"
+      },
+      {
+        "id": "SA-020",
+        "path": "tests/b03-s1-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "4b03fca0767fa7a9f368d34dcfab633255d9e9b4756a8ad70442cb8f46db7aca",
+        "sha256_after": "5a833b960ff7747a6d2ac37af9ca5e2629a6eae399f0f63e2d0512b3118ebb5f",
+        "required_by": "migrations/084_b04_fin_ledger_core.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 6 S1 (B04 S1-W1: DefineFiscalPeriod, PublishChartOfAccounts and the CHART_OF_ACCOUNTS definition chain, DEMO only)",
+        "reason": "FIN S1 handoff b03-s1-test.patch (b04/DECISIONS.md D-36): S1-07 'other family' case uses rate_rule_id instead of account_definition_ref, which 084 admits for DEMO; no assertion changed"
       }
     ]
   }
