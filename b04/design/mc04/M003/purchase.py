@@ -27,6 +27,9 @@ class Supplier:
     rule: str
     actor: str
     issuer: str
+    role_key: str
+    role_version: int
+    role_receipt: str
 
 
 @dataclass(frozen=True)
@@ -168,6 +171,9 @@ def total(prices):
 
 def current(party, now):
     ids(party.tenant, party.entity, party.scope, party.supplier, party.actor, party.issuer, party.role)
+    ids(party.role_receipt)
+    require(party.role_key == "supplier" and type(party.role_version) is int
+            and party.role_version > 0, "wrong party role")
     require(party.role_start <= now < party.role_end, "supplier role")
     require(party.actor != party.issuer, "issuer independence")
 
@@ -207,6 +213,12 @@ def decisions(party, facts, now):
             (party.tenant,party.scope,party.supplier,party.rule) and q.valid_from <= now]
 
 
+def role_pin(party):
+    return digest([party.tenant, party.supplier, party.scope, party.role, party.role_key,
+                   party.role_version, party.role_receipt, party.role_start.isoformat(),
+                   party.role_end.isoformat()])
+
+
 def qualify(wire, party, document, review, now, history):
     fields(wire, "supplier_id scope_id qualification valid_to evidence_id review_id")
     current(party, now)
@@ -222,6 +234,7 @@ def qualify(wire, party, document, review, now, history):
     require(now < instant(wire["valid_to"]) <= min(document.valid_to,party.role_end), "expiry")
     independent(review, party, "ApproveSupplierQualification", intent, now)
     require(review.evidence_pin == document_pin(document), "qualification evidence changed")
+    require(review.source_pin == role_pin(party), "supplier role changed")
     require(review.decision == wire["review_id"], "wrong decision")
     return intent
 

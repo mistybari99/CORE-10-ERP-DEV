@@ -1,0 +1,20 @@
+$ python3 -B b04/design/mc04/M003/test_purchase.py
+test_current_restriction_wins (__main__.Purchase.test_current_restriction_wins) ... ok
+test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) ... ok
+test_equal_cost_substitution (__main__.Purchase.test_equal_cost_substitution) ... ok
+test_exact_35 (__main__.Purchase.test_exact_35) ... ok
+test_independent_review (__main__.Purchase.test_independent_review) ... ok
+test_invitation_changed_after_quote_review (__main__.Purchase.test_invitation_changed_after_quote_review) ... ok
+test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) ... ok
+test_offer (__main__.Purchase.test_offer) ... ok
+test_offer_cannot_move_to_another_request (__main__.Purchase.test_offer_cannot_move_to_another_request) ... ok
+test_qualification_cannot_override_live_decision (__main__.Purchase.test_qualification_cannot_override_live_decision) ... ok
+test_reviewed_rfq (__main__.Purchase.test_reviewed_rfq) ... ok
+test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) ... ok
+test_selected_purchase (__main__.Purchase.test_selected_purchase) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.014s
+
+OK
+exit 0

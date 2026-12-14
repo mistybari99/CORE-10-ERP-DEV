@@ -1,0 +1,115 @@
+$ python3 -B b04/design/mc04/M003/test_purchase.py
+test_current_restriction_wins (__main__.Purchase.test_current_restriction_wins) ... ok
+test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) ... ok
+test_equal_cost_substitution (__main__.Purchase.test_equal_cost_substitution) ... ok
+test_exact_35 (__main__.Purchase.test_exact_35) ... ok
+test_independent_review (__main__.Purchase.test_independent_review) ... ok
+test_invitation_changed_after_quote_review (__main__.Purchase.test_invitation_changed_after_quote_review) ... ok
+test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) ... ok
+test_offer (__main__.Purchase.test_offer) ... ok
+test_offer_cannot_move_to_another_request (__main__.Purchase.test_offer_cannot_move_to_another_request) ... ok
+test_qualification_cannot_override_live_decision (__main__.Purchase.test_qualification_cannot_override_live_decision) ... ok
+test_reviewed_rfq (__main__.Purchase.test_reviewed_rfq) ... ok
+test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) ...
+  test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role_key': 'customer'}) ... ERROR
+  test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role_version': 0}) ... ERROR
+  test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role_version': True}) ... ERROR
+  test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role': '00000000-0000-0000-0000-00000000005c'}) ... FAIL
+  test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role_version': 2}) ... ERROR
+  test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role_receipt': '00000000-0000-0000-0000-00000000005d'}) ... ERROR
+  test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'source_pin': None}) ... FAIL
+  test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'source_pin': 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'}) ... FAIL
+test_selected_purchase (__main__.Purchase.test_selected_purchase) ... ok
+
+======================================================================
+ERROR: test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role_key': 'customer'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 77, in test_role_and_review_provenance
+    self.qualify(party=replace(self.party, **change))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/dataclasses.py", line 1588, in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Supplier.__init__() got an unexpected keyword argument 'role_key'
+
+======================================================================
+ERROR: test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role_version': 0})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 77, in test_role_and_review_provenance
+    self.qualify(party=replace(self.party, **change))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/dataclasses.py", line 1588, in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Supplier.__init__() got an unexpected keyword argument 'role_version'
+
+======================================================================
+ERROR: test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role_version': True})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 77, in test_role_and_review_provenance
+    self.qualify(party=replace(self.party, **change))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/dataclasses.py", line 1588, in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Supplier.__init__() got an unexpected keyword argument 'role_version'
+
+======================================================================
+ERROR: test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role_version': 2})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 77, in test_role_and_review_provenance
+    self.qualify(party=replace(self.party, **change))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/dataclasses.py", line 1588, in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Supplier.__init__() got an unexpected keyword argument 'role_version'
+
+======================================================================
+ERROR: test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role_receipt': '00000000-0000-0000-0000-00000000005d'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 77, in test_role_and_review_provenance
+    self.qualify(party=replace(self.party, **change))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/dataclasses.py", line 1588, in replace
+    return obj.__class__(**changes)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Supplier.__init__() got an unexpected keyword argument 'role_receipt'
+
+======================================================================
+FAIL: test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'role': '00000000-0000-0000-0000-00000000005c'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 76, in test_role_and_review_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'source_pin': None})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 79, in test_role_and_review_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_role_and_review_provenance (__main__.Purchase.test_role_and_review_provenance) (change={'source_pin': 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 79, in test_role_and_review_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.014s
+
+FAILED (failures=3, errors=5)
+exit 1

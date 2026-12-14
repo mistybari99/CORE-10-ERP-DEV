@@ -1,5 +1,6 @@
 """Verify /35 and C134 against the actual held lane storage on PG17."""
 import json
+import subprocess
 from pathlib import Path
 import sys
 import unittest
@@ -59,8 +60,10 @@ class NativeBoundary(unittest.TestCase):
             acl = """SELECT relrowsecurity AND relforcerowsecurity
               AND NOT has_table_privilege('c10_app_writer',oid,'INSERT,UPDATE,DELETE')
               AND NOT EXISTS (SELECT FROM pg_proc p WHERE p.pronamespace='pur'::regnamespace
-                              AND p.proname IN ('_qualification_intent','_qualification_source')
-                              AND (p.prosecdef OR has_function_privilege('c10_app_writer',p.oid,'EXECUTE')))
+                              AND p.proname IN ('_qualification_intent','_qualification_source','_qualification_party')
+                              AND (p.prosecdef OR has_function_privilege('c10_app_writer',p.oid,'EXECUTE')
+                                 OR has_function_privilege('c10_app_reader',p.oid,'EXECUTE')
+                                 OR has_function_privilege('public',p.oid,'EXECUTE')))
               FROM pg_class WHERE oid='pur.qualification_source'::regclass"""
             self.assertEqual(run(acl),"t")
             attempt = "DELETE FROM pur.qualification_source WHERE false"
@@ -72,6 +75,12 @@ class NativeBoundary(unittest.TestCase):
             self.assertEqual(server.sql(acl,"restored"),"t")
             server.sql(attempt,"restored",failure="qualification_source identity is immutable")
             print("C134 /35 exact intent/apply, 14 wire denials, missing source and ACL denial, restore, five holds")
+            subprocess.run(["node", HERE / "supplier.mjs", "local", server.socket, "supply"],
+                           cwd=ROOT, env=server.env, timeout=90, check=True)
+            self.assertEqual(run(holds),server.sql(holds,"restored"))
+            self.assertEqual(run("""SELECT (SELECT count(*) FROM pur.qualification_source),
+                (SELECT count(*) FROM pur.supplier_qualification),(SELECT count(*) FROM pur.supplier_quote),
+                (SELECT count(*) FROM pol.effect_enforcement)"""),"0|0|0|0")
 
 
 if __name__ == "__main__":

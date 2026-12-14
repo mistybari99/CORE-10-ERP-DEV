@@ -1,0 +1,46 @@
+$ python3 -B b04/design/mc04/M003/test_supplier_pg.py
+test_c134 (__main__.NativeBoundary.test_c134) ... {
+ "party_source": "fail",
+ "failed": [
+  "M003-registered-source",
+  "M003-after-lock"
+ ],
+ "tests": {
+  "M003-registered-source": {
+   "status": "FAIL",
+   "observed": {},
+   "failed": [
+    "exception: 42883:function pur._qualification_party(unknown, unknown, unknown, unknown, unknown, unknown) does not exist"
+   ]
+  },
+  "M003-after-lock": {
+   "status": "FAIL",
+   "observed": {
+    "out": "42883:function pur._qualification_party(unknown, unknown, unknown, unknown, unknown, unknown) does not exist",
+    "changed": {}
+   },
+   "failed": [
+    "expiry during supplier wait",
+    "exception: 42883:function pur._qualification_party(unknown, unknown, unknown, unknown, unknown, unknown) does not exist"
+   ]
+  }
+ }
+}
+ERROR
+
+======================================================================
+ERROR: test_c134 (__main__.NativeBoundary.test_c134)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_supplier_pg.py", line 76, in test_c134
+    subprocess.run(["node", HERE / "supplier.mjs", "local", server.socket, "supply"],
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['node', PosixPath('/workspace/work/m003-supplier/b04/design/mc04/M003/supplier.mjs'), 'local', PosixPath('/tmp/b04pg-mfn7secr/socket'), 'supply']' returned non-zero exit status 1.
+
+----------------------------------------------------------------------
+Ran 1 test in 26.283s
+
+FAILED (errors=1)
+C134 /35 exact intent/apply, 14 wire denials, missing source and ACL denial, restore, five holds
+exit 1

@@ -1,0 +1,66 @@
+$ python3 -B b04/design/mc04/M003/test_supplier_pg.py
+test_c134 (__main__.NativeBoundary.test_c134) ... {
+ "party_source": "pass",
+ "failed": [],
+ "tests": {
+  "M003-registered-source": {
+   "status": "PASS",
+   "observed": {
+    "bound": true,
+    "customer": {
+     "out": "55000:supplier_scope_held",
+     "changed": {}
+    },
+    "other": {
+     "out": "55000:supplier_scope_held",
+     "changed": {}
+    },
+    "future": {
+     "out": "55000:supplier_scope_held",
+     "changed": {}
+    },
+    "tenant": {
+     "out": "55000:supplier_scope_held",
+     "changed": {}
+    },
+    "scope": {
+     "out": "55000:supplier_scope_held",
+     "changed": {}
+    },
+    "version": {
+     "out": "55000:supplier_scope_held",
+     "changed": {}
+    },
+    "missing": {
+     "out": "55000:supplier_scope_held",
+     "changed": {}
+    },
+    "expired": {
+     "out": "55000:supplier_scope_held",
+     "changed": {}
+    },
+    "nullUntil": {
+     "out": "55000:supplier_scope_held",
+     "changed": {}
+    }
+   }
+  },
+  "M003-after-lock": {
+   "status": "PASS",
+   "observed": {
+    "live": true,
+    "expired": true,
+    "out": "55000:supplier_scope_held",
+    "changed": {}
+   }
+  }
+ }
+}
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 26.958s
+
+OK
+C134 /35 exact intent/apply, 14 wire denials, missing source and ACL denial, restore, five holds
+exit 0

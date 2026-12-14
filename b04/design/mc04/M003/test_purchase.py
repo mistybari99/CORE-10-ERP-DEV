@@ -30,7 +30,8 @@ CAP = dict(purchase_request_id=REQ, supplier_ids=[S], currency="BDT", review_id=
 
 class Purchase(unittest.TestCase):
     def setUp(self):
-        self.party = p.Supplier(T, ENTITY, SITE, S, ROLE, NOW, EXPIRES, RULE, ACTOR, ISSUER)
+        self.party = p.Supplier(T, ENTITY, SITE, S, ROLE, NOW, EXPIRES, RULE, ACTOR, ISSUER,
+                                "supplier", 1, uid(94))
         self.review = p.Review(T, SITE, DEC, REVIEWER, "ApproveSupplierQualification",
                                p.digest(Q), NOW, EXPIRES, True, False)
         self.document = p.Document(T, SITE, S, ART, ISSUER, uid(17), uid(18), 1, NOW,
@@ -42,7 +43,8 @@ class Purchase(unittest.TestCase):
         self.offer = replace(self.document, artifact=uid(32), subject=RFQ, pair=p.OFFER,
                              payload_hash=p.digest(QUOTE), content=b"quote fixture",
                              sha256=sha256(b"quote fixture").hexdigest())
-        self.review = replace(self.review, evidence_pin=p.document_pin(self.document))
+        self.review = replace(self.review, evidence_pin=p.document_pin(self.document),
+                              source_pin=p.role_pin(self.party))
         self.money = replace(self.review, action="RecordSupplierQuote", payload_hash=p.digest(QUOTE),
                              source_pin=p.invitation_pin(self.invite),
                              amount="50", currency="BDT", evidence_pin=p.document_pin(self.offer))
@@ -67,6 +69,15 @@ class Purchase(unittest.TestCase):
         for change in (dict(reviewer=ACTOR), dict(reviewer=ISSUER), dict(action="PublishRFQ"),
                        dict(payload_hash=p.digest(Q | {"review_id": DEC})), dict(valid_to=NOW),
                        dict(current=False), dict(used=True), dict(tenant=uid(55)), dict(amount="1")):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.qualify(review=replace(self.review, **change))
+
+    def test_role_and_review_provenance(self):
+        for change in [dict(role_key="customer"), dict(role_version=0), dict(role_version=True),
+                       dict(role=uid(92)), dict(role_version=2), dict(role_receipt=uid(93))]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.qualify(party=replace(self.party, **change))
+        for change in [dict(source_pin=None), dict(source_pin="f"*64)]:
             with self.subTest(change=change), self.assertRaises(ValueError):
                 self.qualify(review=replace(self.review, **change))
 
