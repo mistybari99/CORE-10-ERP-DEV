@@ -3940,7 +3940,8 @@
         "099": "B04-000R-R1",
         "100": "B04-TRE01",
         "101": "UI-07",
-        "102": "UI-13"
+        "102": "UI-13",
+        "103": "B04-S7-MD1"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4286,9 +4287,10 @@
           "078": "096",
           "079": "097",
           "080": "098",
-          "081": "099"
+          "081": "099",
+          "082": "103"
         },
-        "note": "Q06 (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 5): the FIN lane delivery (b04/workspace at 03898ec) numbered S1-S3 067..069; on canonical they are 084, 086 and 087 (085 is the Lead K-3 union). The migrations are kept byte-identical, so the lane numbers stay inside them: the K-1 / K-5 handler_migration label of their registry rows ('067' PostJournal, ReverseJournal, PublishChartOfAccounts, DefineFiscalPeriod, PublishFXRate; '068' ClosePeriod, ReopenPeriod; '069' the S3 open-item commands), their RAISE texts and comments, and the suites that pin them. Read every such number through this map; the label is text only, nothing keys on it (the migrations map above uses the canonical numbers). Kept apart from lane_number_map because the TR lane used the same numbers. Q07: S4-S12 (070..078) and G-FIN-01 (079 B04-000R, 080 B04-D33-TRE, 081 B04-000R-R1) are 088..099 on canonical, also byte-identical; their K-1 / K-5 labels, RAISE texts and comments keep the lane numbers."
+        "note": "Q06 (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 5): the FIN lane delivery (b04/workspace at 03898ec) numbered S1-S3 067..069; on canonical they are 084, 086 and 087 (085 is the Lead K-3 union). The migrations are kept byte-identical, so the lane numbers stay inside them: the K-1 / K-5 handler_migration label of their registry rows ('067' PostJournal, ReverseJournal, PublishChartOfAccounts, DefineFiscalPeriod, PublishFXRate; '068' ClosePeriod, ReopenPeriod; '069' the S3 open-item commands), their RAISE texts and comments, and the suites that pin them. Read every such number through this map; the label is text only, nothing keys on it (the migrations map above uses the canonical numbers). Kept apart from lane_number_map because the TR lane used the same numbers. Q07: S4-S12 (070..078) and G-FIN-01 (079 B04-000R, 080 B04-D33-TRE, 081 B04-000R-R1) are 088..099 on canonical, also byte-identical; their K-1 / K-5 labels, RAISE texts and comments keep the lane numbers. G-FIN-02 (lane 082, B04-S7-MD1, RecordPurchaseRequestSynthetic) is 103 on canonical (101 and 102 are the Q08 UI-07 and UI-13 reads), byte-identical; its K-1 / K-5 handler_migration label stays '082'."
       }
     },
     "K-4": {

@@ -1721,7 +1721,8 @@
    "099_b04_fiscal_period_expiry.sql",
    "100_b04_tre_marker_guard.sql",
    "101_ui07_b04_treasury_reads.sql",
-   "102_ui13_b04_books_reads.sql"
+   "102_ui13_b04_books_reads.sql",
+   "103_b04_manual_purchase_demand.sql"
   ],
   "violations": [],
   "changed": {
@@ -1887,7 +1888,8 @@
     "api.reserve_headroom(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ],
    "101_ui07_b04_treasury_reads.sql": [],
-   "102_ui13_b04_books_reads.sql": []
+   "102_ui13_b04_books_reads.sql": [],
+   "103_b04_manual_purchase_demand.sql": []
   }
  },
  "genesis_coordinator_postgres": {
