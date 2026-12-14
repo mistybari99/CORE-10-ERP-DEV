@@ -1,10 +1,13 @@
 """B04 admission record under the MC04 final ruling 2026-12-11 (MC04-FINAL-B03EXIT-B04-20261211) section 4.
 
-Reads governance/B04.json, governance/B03.json and governance/B03-PRE-B04-E2-TR.json at HEAD (stdlib only, no database). Checks that the
+Reads governance/B04.json, governance/B03.json and governance/B03-PRE-B04-E2-TR.json at HEAD (stdlib only, no database); the Q05 admission
+receipt check also reads governance/B04.json at the receipt commit and runs that commit's own tools/package_gate.py in a temporary
+detached git worktree (removed afterwards). Checks that the
 admission acknowledges the B03 legacy scoped technical exit (merged, not a candidate) and every catch-up obligation, that the global TR
 admission block became the writer-local C029 record with the true TR statuses, that the per-command synthetic-positive / UI / OA / due plan
 matches ruling section 6 for every one of the 79 commands and the 13 held contracts without claiming a PASS, and that the A6 / A7 records
-carry this ruling, both standing decisions, the verified source, the DEMO marker properties and the scoped preview rule. It admits nothing."""
+carry this ruling, both standing decisions, the verified source, the DEMO marker properties and the scoped preview rule. Since Q05 it also
+checks the admission receipt (ADMITTED_SYNTHETIC); the test itself admits nothing."""
 import json
 import re
 import subprocess
@@ -191,17 +194,32 @@ def b03_receipt_problems(text):
 
 PR59 = {'merge': '48b04451e23a84648a626d47538fcba55f2e4ad0', 'head': 'b9837f440725afb3b836cc6225d898083738d3f2', 'run': '48845153814',
         'job': '150195419665'}
-PR74 = {'merge': 'b1929ecb99a18dac9dc5e69782ef0f08b8d9e414', 'head': 'a4e3c5e23aa42a82ce5bb2871ccb13578226c3b4'}
-# Keys the receipt PR itself writes; everything else in the record must equal the record at the receipt commit.
+PR74 = {'merge': 'b1929ecb99a18dac9dc5e69782ef0f08b8d9e414', 'head': 'a4e3c5e23aa42a82ce5bb2871ccb13578226c3b4', 'run': '49156603492',
+        'job': '151215531050'}
+# Keys the receipt commit itself writes; everything else in the record that introduced the receipt must equal the record at the receipt commit.
 RECEIPT_WRITES = ('status', 'note', 'admission_receipt')
 RECEIPT_SCOPE = 'B04 synthetic package admission only (ADMITTED_SYNTHETIC)'
+DISPATCH_REF = 'refs/heads/ccr-927c5a28-i17fhp'
+GATES = (('admission_B04', 'admission', 'B04'), ('exit_B02', 'exit', 'B02'), ('exit_B03', 'exit', 'B03'))
+
+
+def receipt_commit_and_record():
+    """The commit that introduced admission_receipt into governance/B04.json (oldest on HEAD's history) and that record. Later B04 PRs may
+    amend other parts of the record; the receipt and the status they may not change (test_receipt_is_immutable)."""
+    shas = git_out('log', '--reverse', '--format=%H', '-S"admission_receipt"', 'HEAD', '--', 'governance/B04.json').split()
+    if not shas:
+        return None, None
+    return shas[0], json.loads(git_out('show', shas[0] + ':governance/B04.json'))
 
 
 def admission_receipt_problems(doc):
-    """Q05: the admission receipt cites a commit that is HEAD or an ancestor of it, with its exact tree; the B04 record at that commit is the
-    NOT_ADMITTED record admitted here (only status, note, the receipt and the review / CI blocker text differ); package_gate admission B04
-    passes at that commit; the CI is an exact-head b01 workflow_dispatch success on that commit carrying the gate markers; the record chain
-    names the reviewed record PRs; ruling, decision and scope are the MC04 final ruling's."""
+    """Q05 (MC04 final ruling section 4(4)): doc is the record that introduced the receipt. The receipt commit must exist, be an ancestor of
+    HEAD and be a pure merge (two parents, its tree equal to the merged head's tree, the cited tree); the B04 record there is the NOT_ADMITTED
+    record, equal to doc apart from status, note, the receipt and the review / CI blocker; every first-parent change of governance/B04.json
+    after the PR #59 merge up to the receipt commit is a cited record-chain merge; package_gate admission B04, exit B02 and exit B03 pass at
+    that commit and are recorded PASS; the CI is an exact-head b01 workflow_dispatch success on that commit from the dispatch ref, with
+    every gate marker; the record chain names PR #59 and PR #74 with their merges, reviewed heads and CI runs; ruling, decision and scope
+    are the MC04 final ruling's; the receipt PR's own review / CI / merge is a condition, not a stated fact."""
     r = doc.get('admission_receipt')
     if not isinstance(r, dict):
         return ['no admission_receipt']
@@ -211,6 +229,11 @@ def admission_receipt_problems(doc):
         return ['unknown commit']
     if not git_ok('merge-base', '--is-ancestor', commit, 'HEAD'):
         bad.append('receipt commit is not HEAD or an ancestor of it')
+    parents = git_out('rev-list', '--parents', '-n1', commit).split()[1:]
+    if len(parents) != 2:
+        bad.append('receipt commit is not a two-parent merge')
+    elif not (r.get('tree') == git_out('rev-parse', commit + '^{tree}') == git_out('rev-parse', commit + '^2^{tree}')):
+        bad.append('not a pure merge with the cited tree (merge tree, merged head tree and cited tree differ)')
     if r.get('tree') != git_out('rev-parse', commit + '^{tree}'):
         bad.append('cited tree is not the tree of the receipt commit')
     then = json.loads(git_out('show', commit + ':governance/B04.json'))
@@ -220,13 +243,19 @@ def admission_receipt_problems(doc):
     for d in (then, now):
         for k in RECEIPT_WRITES:
             d.pop(k, None)
-        d['admission_blockers_not_detected_by_the_gate'].pop('INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI', None)
+        d.get('admission_blockers_not_detected_by_the_gate', {}).pop('INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI', None)
     if then != now:
         bad.append('the B04 record differs from the record at the receipt commit')
+    chain = r.get('record_chain') or []
+    merges = {c.get('merge') for c in chain}
+    if git_ok('merge-base', '--is-ancestor', PR59['merge'], commit):
+        touched = git_out('log', '--first-parent', '--format=%H', PR59['merge'] + '..' + commit, '--', 'governance/B04.json').split()
+        if not set(touched) <= merges:
+            bad.append('governance/B04.json changed after PR #59 by a merge outside the record chain: %s' % sorted(set(touched) - merges))
     ci = r.get('ci') or {}
-    if (ci.get('workflow'), ci.get('event'), ci.get('conclusion'), ci.get('head_sha')) != ('.github/workflows/b01.yml', 'workflow_dispatch',
-                                                                                         'success', commit):
-        bad.append('CI is not an exact-head b01 workflow_dispatch success on the receipt commit')
+    if (ci.get('workflow'), ci.get('event'), ci.get('conclusion'), ci.get('head_sha'), ci.get('ref')) != (
+            '.github/workflows/b01.yml', 'workflow_dispatch', 'success', commit, DISPATCH_REF):
+        bad.append('CI is not an exact-head b01 workflow_dispatch success on the receipt commit from the dispatch ref')
     if not (isinstance(ci.get('run'), int) and isinstance(ci.get('job'), int)):
         bad.append('CI run / job missing')
     markers = ci.get('log_markers') or []
@@ -240,37 +269,41 @@ def admission_receipt_problems(doc):
         bad.append('not the standing decision')
     if r.get('scope', '').split(';')[0] != RECEIPT_SCOPE:
         bad.append('scope is not synthetic-only')
-    chain = r.get('record_chain') or []
-    got = {(c.get('pr'), c.get('merge'), c.get('reviewed_head')) for c in chain}
-    if not {(59, PR59['merge'], PR59['head']), (74, PR74['merge'], PR74['head'])} <= got:
-        bad.append('record chain does not name PR #59 and PR #74 with their merges and reviewed heads')
+    if 'is merged only after' not in r.get('conditions_4_4', ''):
+        bad.append('the receipt PR\'s own review / CI / merge is stated as done, not as a condition')
+    pinned = {59: PR59, 74: PR74}
+    got = {c.get('pr'): c for c in chain}
+    for pr, pin in pinned.items():
+        c = got.get(pr) or {}
+        if (c.get('merge'), c.get('reviewed_head')) != (pin['merge'], pin['head']) or 'run %s' % pin['run'] not in c.get('ci', ''):
+            bad.append('record chain does not name PR #%d with its merge, reviewed head and CI run' % pr)
     for c in chain:
         if not git_ok('merge-base', '--is-ancestor', str(c.get('merge')), commit):
             bad.append('record PR %s merge is not an ancestor of the receipt commit' % c.get('pr'))
-    if (r.get('gate') or {}).get('admission_B04') != 'PASS':
-        bad.append('the gate result is not recorded')
-    elif not gate_passes_at(commit):
-        bad.append('package_gate admission B04 does not pass at the receipt commit')
+    gate = r.get('gate') or {}
+    if any(gate.get(k) != 'PASS' for k, _, _ in GATES):
+        bad.append('the gate results are not all recorded PASS')
+    elif not gates_pass_at(commit):
+        bad.append('package_gate admission B04 / exit B02 / exit B03 does not pass at the receipt commit')
     return bad
 
 
-_GATE_AT = {}
+_GATES_AT = {}
 
 
-def gate_passes_at(commit):
-    """Run that commit's own tools/package_gate.py admission B04 in a detached temporary worktree (read-only use of the repository)."""
-    if commit not in _GATE_AT:
+def gates_pass_at(commit):
+    """Run that commit's own tools/package_gate.py (admission B04, exit B02, exit B03) in a detached temporary worktree (read-only use)."""
+    if commit not in _GATES_AT:
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             wt = str(Path(tmp) / 'wt')
             subprocess.run(['git', 'worktree', 'add', '--detach', '-q', wt, commit], cwd=ROOT, check=True, capture_output=True)
             try:
-                rc = subprocess.run([sys.executable, 'tools/package_gate.py', 'admission', 'B04'], cwd=wt, capture_output=True).returncode
+                _GATES_AT[commit] = all(subprocess.run([sys.executable, 'tools/package_gate.py', g, pkg], cwd=wt, capture_output=True).returncode == 0
+                                        for _, g, pkg in GATES)
             finally:
                 subprocess.run(['git', 'worktree', 'remove', '--force', wt], cwd=ROOT, capture_output=True)
-        _GATE_AT[commit] = rc == 0
-    return _GATE_AT[commit]
-
+    return _GATES_AT[commit]
 
 def find_key(o, key):
     if isinstance(o, dict):
@@ -326,31 +359,94 @@ class B04AdmissionRecord(unittest.TestCase):
         self.assertIn('Superseded wording (kept): NOT MET in this record', text)
 
     def test_admitted_synthetic_by_the_receipt(self):
-        # Q05 (CORE10_LEAD_INTEGRATION_PLAN section 8 item 7; MC04 final ruling section 4(4)): ADMITTED_SYNTHETIC only with a receipt whose
-        # commit is on this line, whose tree is cited exactly, whose B04 record is the admitted one, and whose CI is exact-head dispatch success
+        # Q05 (CORE10_LEAD_INTEGRATION_PLAN section 8 item 7; MC04 final ruling section 4(4)): ADMITTED_SYNTHETIC only with an exact receipt,
+        # checked against the record that introduced it (review round 1 SHOULD-4: later B04 PRs may amend other parts of the record)
         self.assertEqual(self.doc['status'], 'ADMITTED_SYNTHETIC')
-        self.assertEqual(admission_receipt_problems(self.doc), [])
+        sha, rec = receipt_commit_and_record()
+        self.assertIsNotNone(sha, 'no commit introduced admission_receipt')
+        self.assertEqual(admission_receipt_problems(rec), [])
+
+    def test_receipt_is_immutable(self):
+        # once written, the receipt and the admitted status are not edited; a change is a new, separately reviewed record
+        sha, rec = receipt_commit_and_record()
+        self.assertIsNotNone(sha)
+        self.assertEqual(self.doc['admission_receipt'], rec['admission_receipt'])
+        self.assertEqual((self.doc['status'], rec['status']), ('ADMITTED_SYNTHETIC', 'ADMITTED_SYNTHETIC'))
 
     def test_admission_receipt_negative_cases(self):
-        good = json.loads(json.dumps(self.doc))
-        cases = {
-            'unknown commit': lambda d: d['admission_receipt'].__setitem__('commit', 'f' * 40),
-            'wrong tree': lambda d: d['admission_receipt'].__setitem__('tree', '0' * 40),
-            'CI on another head': lambda d: d['admission_receipt']['ci'].__setitem__('head_sha', PR59['head']),
-            'CI not a dispatch': lambda d: d['admission_receipt']['ci'].__setitem__('event', 'pull_request'),
-            'CI not success': lambda d: d['admission_receipt']['ci'].__setitem__('conclusion', 'failure'),
-            'no B04 admission marker': lambda d: d['admission_receipt']['ci'].__setitem__('log_markers', []),
-            'other ruling': lambda d: d['admission_receipt'].__setitem__('ruling', 'https://example.invalid/'),
-            'other decision': lambda d: d['admission_receipt'].__setitem__('decision_id', 'C10-DEC-0001'),
-            'record chain dropped': lambda d: d['admission_receipt'].__setitem__('record_chain', []),
-            'scope widened': lambda d: d['admission_receipt'].__setitem__('scope', 'B04 package admission'),
-            'gate not recorded': lambda d: d['admission_receipt'].__setitem__('gate', {}),
-            'record differs from the receipt commit': lambda d: d['counts'].__setitem__('tables', 137),
-        }
-        for name, mutate in cases.items():
+        # each case breaks one thing and must be refused for that reason (review round 1 NIT-8: specific, not just any problem)
+        sha, good = receipt_commit_and_record()
+        self.assertIsNotNone(sha)
+        self.assertEqual(admission_receipt_problems(good), [])
+        commit, tree = good['admission_receipt']['commit'], good['admission_receipt']['tree']
+        # an unmerged branch commit: the Q05 fail-first commit (single parent)
+        branch_commit = git_out('log', '--reverse', '--format=%H', '-Sdef admission_receipt_problems', 'HEAD', '--',
+                                'tests/test_b04_admission_record.py').split()[0]
+        # a merge that is not pure: the first merge on HEAD's history whose tree differs from its merged head's tree
+        impure = next(c for c in git_out('rev-list', '--merges', 'HEAD').split()
+                      if git_out('rev-parse', c + '^{tree}') != git_out('rev-parse', c + '^2^{tree}'))
+
+        def forge(d, other):
+            # review round 1 MUST-1: cite another commit consistently (tree, CI head, markers); it must still be refused
+            r = d['admission_receipt']
+            r['commit'], r['tree'] = other, git_out('rev-parse', other + '^{tree}')
+            r['ci']['head_sha'] = other
+            r['ci']['log_markers'] = [m.replace(commit, other).replace(commit[:12], other[:12]).replace(tree, r['tree'])
+                                      for m in r['ci']['log_markers']]
+
+        def drop_marker(d, prefix):
+            d['admission_receipt']['ci']['log_markers'] = [m for m in d['admission_receipt']['ci']['log_markers'] if not m.startswith(prefix)]
+
+        def chain(d, pr, **kw):
+            for c in d['admission_receipt']['record_chain']:
+                if c['pr'] == pr:
+                    c.update(kw)
+
+        def put(path, value):
+            def mutate(d):
+                o = d
+                for k in path[:-1]:
+                    o = o[k]
+                o[path[-1]] = value
+            return mutate
+
+        R, CI = ('admission_receipt',), ('admission_receipt', 'ci')
+        cases = [
+            ('unknown commit', put(R + ('commit',), 'f' * 40), 'unknown commit'),
+            ('unmerged branch commit, cited consistently', lambda d: forge(d, branch_commit), 'not a two-parent merge'),
+            ('merge that is not pure, cited consistently', lambda d: forge(d, impure), 'not a pure merge'),
+            ('wrong tree', put(R + ('tree',), '0' * 40), 'cited tree is not the tree'),
+            ('CI on another head', put(CI + ('head_sha',), PR59['head']), 'CI is not an exact-head'),
+            ('CI not a dispatch', put(CI + ('event',), 'pull_request'), 'CI is not an exact-head'),
+            ('CI from another ref', put(CI + ('ref',), 'refs/heads/ccr-8b686ba2-vitt45'), 'CI is not an exact-head'),
+            ('CI not success', put(CI + ('conclusion',), 'failure'), 'CI is not an exact-head'),
+            ('CI run missing', put(CI + ('run',), None), 'CI run / job missing'),
+            ('only the B04 admission marker dropped', lambda d: drop_marker(d, 'B04 admission at'), 'missing log marker B04 admission'),
+            ('only the B02 exit marker dropped', lambda d: drop_marker(d, 'B02 exit at'), 'missing log marker B02 exit'),
+            ('only the B03 exit marker dropped', lambda d: drop_marker(d, 'B03 exit at'), 'missing log marker B03 exit'),
+            ('other ruling', put(R + ('ruling',), 'https://example.invalid/'), 'not the MC04 final ruling'),
+            ('other decision', put(R + ('decision_id',), 'C10-DEC-0001'), 'not the standing decision'),
+            ('record chain dropped', put(R + ('record_chain',), []), 'record chain does not name PR #59'),
+            ('PR #74 CI run not cited', lambda d: chain(d, 74, ci='exact-head CI success'), 'record chain does not name PR #74'),
+            ('chain merge not an ancestor of the receipt commit',
+             lambda d: d['admission_receipt']['record_chain'].append({'pr': 0, 'merge': sha, 'reviewed_head': sha, 'ci': ''}),
+             'record PR 0 merge is not an ancestor'),
+            ('B04 record changed by a merge outside the chain', lambda d: chain(d, 74, merge=PR59['merge']), 'outside the record chain'),
+            ('scope widened', put(R + ('scope',), 'B04 package admission'), 'scope is not synthetic-only'),
+            ('own merge stated as done', put(R + ('conditions_4_4',), 'merged by a pure merge'), 'stated as done'),
+            ('gate not recorded', put(R + ('gate',), {}), 'not all recorded PASS'),
+            ('exit B02 recorded FAIL', put(R + ('gate', 'exit_B02'), 'FAIL'), 'not all recorded PASS'),
+            ('exit B03 recorded FAIL', put(R + ('gate', 'exit_B03'), 'FAIL'), 'not all recorded PASS'),
+            ('record differs from the receipt commit', put(('counts', 'tables'), 137), 'differs from the record at the receipt commit'),
+        ]
+        for name, mutate, expect in cases:
             d = json.loads(json.dumps(good))
             mutate(d)
-            self.assertTrue(admission_receipt_problems(d), name)
+            problems = admission_receipt_problems(d)
+            self.assertTrue(any(expect in p for p in problems), '%s: %s' % (name, problems))
+        # the recorded PASS is checked by running the gates: they pass at the receipt commit and fail where B04 is not admissible yet
+        self.assertTrue(gates_pass_at(commit))
+        self.assertFalse(gates_pass_at(PR59['merge']))
 
     def test_note_keeps_migration_numbers_provisional(self):
         # review round 1 MUST-2: 067-078 are provisional; 067 is not reserved (ruling section 4)
