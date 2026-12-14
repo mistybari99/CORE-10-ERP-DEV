@@ -1,0 +1,219 @@
+$ python3 -B b04/design/mc04/M003/test_purchase.py Purchase.test_independent_review Purchase.test_issuer_and_provenance
+test_independent_review (__main__.Purchase.test_independent_review) ...
+  test_independent_review (__main__.Purchase.test_independent_review) (change={'reviewer': '00000000-0000-0000-0000-000000000007'}) ... FAIL
+  test_independent_review (__main__.Purchase.test_independent_review) (change={'reviewer': '00000000-0000-0000-0000-000000000006'}) ... FAIL
+  test_independent_review (__main__.Purchase.test_independent_review) (change={'action': 'PublishRFQ'}) ... FAIL
+  test_independent_review (__main__.Purchase.test_independent_review) (change={'payload_hash': 'f357e4b049daa48ea70098ec64ba6019f6bbd49287c2efb83685de27d99c6af1'}) ... FAIL
+  test_independent_review (__main__.Purchase.test_independent_review) (change={'valid_to': datetime.datetime(2027, 1, 2, 0, 0, tzinfo=datetime.timezone.utc)}) ... FAIL
+  test_independent_review (__main__.Purchase.test_independent_review) (change={'current': False}) ... FAIL
+  test_independent_review (__main__.Purchase.test_independent_review) (change={'used': True}) ... FAIL
+  test_independent_review (__main__.Purchase.test_independent_review) (change={'tenant': '00000000-0000-0000-0000-000000000037'}) ... FAIL
+  test_independent_review (__main__.Purchase.test_independent_review) (change={'amount': '1'}) ... FAIL
+test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) ...
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'version': 0}) ... FAIL
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'issuer': '00000000-0000-0000-0000-000000000032'}) ... FAIL
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'artifact': '00000000-0000-0000-0000-000000000034'}) ... FAIL
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'subject': '00000000-0000-0000-0000-00000000000b'}) ... FAIL
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'actual_at': datetime.datetime(2027, 1, 12, 0, 0, tzinfo=datetime.timezone.utc)}) ... FAIL
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'scope': '00000000-0000-0000-0000-000000000019'}) ... FAIL
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'receipt': None}) ... FAIL
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'verified': False}) ... FAIL
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'pair': ('SUPPLIER_QUOTE_DOCUMENT', 'RFQ')}) ... FAIL
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'content': b'edited'}) ... FAIL
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'payload_hash': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'}) ... FAIL
+  test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'valid_to': datetime.datetime(2027, 1, 2, 0, 0, tzinfo=datetime.timezone.utc)}) ... FAIL
+
+======================================================================
+FAIL: test_independent_review (__main__.Purchase.test_independent_review) (change={'reviewer': '00000000-0000-0000-0000-000000000007'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 68, in test_independent_review
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_independent_review (__main__.Purchase.test_independent_review) (change={'reviewer': '00000000-0000-0000-0000-000000000006'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 68, in test_independent_review
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_independent_review (__main__.Purchase.test_independent_review) (change={'action': 'PublishRFQ'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 68, in test_independent_review
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_independent_review (__main__.Purchase.test_independent_review) (change={'payload_hash': 'f357e4b049daa48ea70098ec64ba6019f6bbd49287c2efb83685de27d99c6af1'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 68, in test_independent_review
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_independent_review (__main__.Purchase.test_independent_review) (change={'valid_to': datetime.datetime(2027, 1, 2, 0, 0, tzinfo=datetime.timezone.utc)})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 68, in test_independent_review
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_independent_review (__main__.Purchase.test_independent_review) (change={'current': False})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 68, in test_independent_review
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_independent_review (__main__.Purchase.test_independent_review) (change={'used': True})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 68, in test_independent_review
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_independent_review (__main__.Purchase.test_independent_review) (change={'tenant': '00000000-0000-0000-0000-000000000037'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 68, in test_independent_review
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_independent_review (__main__.Purchase.test_independent_review) (change={'amount': '1'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 68, in test_independent_review
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'version': 0})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'issuer': '00000000-0000-0000-0000-000000000032'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'artifact': '00000000-0000-0000-0000-000000000034'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'subject': '00000000-0000-0000-0000-00000000000b'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'actual_at': datetime.datetime(2027, 1, 12, 0, 0, tzinfo=datetime.timezone.utc)})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'scope': '00000000-0000-0000-0000-000000000019'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'receipt': None})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'verified': False})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'pair': ('SUPPLIER_QUOTE_DOCUMENT', 'RFQ')})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'content': b'edited'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'payload_hash': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) (change={'valid_to': datetime.datetime(2027, 1, 2, 0, 0, tzinfo=datetime.timezone.utc)})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 75, in test_issuer_and_provenance
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.005s
+
+FAILED (failures=21)
+exit 1

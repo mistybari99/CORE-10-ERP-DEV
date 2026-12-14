@@ -1,0 +1,6 @@
+$ python3 -B b04/design/mc04/M003/test_purchase.py
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 9, in <module>
+    import purchase as p
+ModuleNotFoundError: No module named 'purchase'
+exit 1

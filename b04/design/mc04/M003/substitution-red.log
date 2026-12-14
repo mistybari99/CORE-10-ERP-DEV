@@ -1,0 +1,96 @@
+$ python3 -B b04/design/mc04/M003/test_purchase.py
+test_current_restriction_wins (__main__.Purchase.test_current_restriction_wins) ... FAIL
+test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) ... ok
+test_equal_cost_substitution (__main__.Purchase.test_equal_cost_substitution) ...
+  test_equal_cost_substitution (__main__.Purchase.test_equal_cost_substitution) (keys=['budget']) ... FAIL
+  test_equal_cost_substitution (__main__.Purchase.test_equal_cost_substitution) (keys=['offer']) ... FAIL
+  test_equal_cost_substitution (__main__.Purchase.test_equal_cost_substitution) (keys=['invite']) ... FAIL
+test_exact_35 (__main__.Purchase.test_exact_35) ... ok
+test_independent_review (__main__.Purchase.test_independent_review) ... ok
+test_invitation_changed_after_quote_review (__main__.Purchase.test_invitation_changed_after_quote_review) ...
+  test_invitation_changed_after_quote_review (__main__.Purchase.test_invitation_changed_after_quote_review) (invite='00000000-0000-0000-0000-00000000000b') ... FAIL
+  test_invitation_changed_after_quote_review (__main__.Purchase.test_invitation_changed_after_quote_review) (invite='00000000-0000-0000-0000-00000000000b') ... FAIL
+  test_invitation_changed_after_quote_review (__main__.Purchase.test_invitation_changed_after_quote_review) (invite='00000000-0000-0000-0000-00000000000b') ... FAIL
+test_issuer_and_provenance (__main__.Purchase.test_issuer_and_provenance) ... ok
+test_offer (__main__.Purchase.test_offer) ... ok
+test_offer_cannot_move_to_another_request (__main__.Purchase.test_offer_cannot_move_to_another_request) ... ok
+test_reviewed_rfq (__main__.Purchase.test_reviewed_rfq) ... FAIL
+test_selected_purchase (__main__.Purchase.test_selected_purchase) ... ok
+
+======================================================================
+FAIL: test_current_restriction_wins (__main__.Purchase.test_current_restriction_wins)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 84, in test_current_restriction_wins
+    with self.assertRaises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_equal_cost_substitution (__main__.Purchase.test_equal_cost_substitution) (keys=['budget'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 95, in test_equal_cost_substitution
+    with self.subTest(keys=list(change)), self.assertRaises(ValueError):
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_equal_cost_substitution (__main__.Purchase.test_equal_cost_substitution) (keys=['offer'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 95, in test_equal_cost_substitution
+    with self.subTest(keys=list(change)), self.assertRaises(ValueError):
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_equal_cost_substitution (__main__.Purchase.test_equal_cost_substitution) (keys=['invite'])
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 95, in test_equal_cost_substitution
+    with self.subTest(keys=list(change)), self.assertRaises(ValueError):
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_invitation_changed_after_quote_review (__main__.Purchase.test_invitation_changed_after_quote_review) (invite='00000000-0000-0000-0000-00000000000b')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 104, in test_invitation_changed_after_quote_review
+    with self.subTest(invite=invite.id), self.assertRaises(ValueError):
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_invitation_changed_after_quote_review (__main__.Purchase.test_invitation_changed_after_quote_review) (invite='00000000-0000-0000-0000-00000000000b')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 104, in test_invitation_changed_after_quote_review
+    with self.subTest(invite=invite.id), self.assertRaises(ValueError):
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_invitation_changed_after_quote_review (__main__.Purchase.test_invitation_changed_after_quote_review) (invite='00000000-0000-0000-0000-00000000000b')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 104, in test_invitation_changed_after_quote_review
+    with self.subTest(invite=invite.id), self.assertRaises(ValueError):
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reviewed_rfq (__main__.Purchase.test_reviewed_rfq)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 126, in test_reviewed_rfq
+    with self.assertRaises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.014s
+
+FAILED (failures=8)
+exit 1

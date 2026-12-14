@@ -1,0 +1,32 @@
+$ python3 -B b04/design/mc04/M003/test_supplier_pg.py
+test_c134 (__main__.NativeBoundary.test_c134) ... ERROR
+
+======================================================================
+ERROR: test_c134 (__main__.NativeBoundary.test_c134)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_supplier_pg.py", line 32, in test_c134
+    self.assertEqual(json.loads(check(Q,"false")), Q)
+                                ^^^^^^^^^^^^^^^^
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_supplier_pg.py", line 31, in check
+    return run(f"SELECT pur._qualification_intent({literal(wire)},{mode})",reason)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_supplier_pg.py", line 24, in run
+    return server.sql(sql, "supply", failure=failure)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m003-supplier/b04/codex-local/run_pg.py", line 68, in sql
+    return self.call("psql", "-X", "-w", "-qAt", "-v", "ON_ERROR_STOP=1",
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/work/m003-supplier/b04/codex-local/run_pg.py", line 59, in call
+    raise RuntimeError(f"{args[0]} exit {r.returncode}: {r.stderr}")
+RuntimeError: psql exit 3: ERROR:  function pur._qualification_intent(jsonb, boolean) does not exist
+LINE 1: SELECT pur._qualification_intent(convert_from(decode('7b2273...
+               ^
+HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+
+
+----------------------------------------------------------------------
+Ran 1 test in 10.327s
+
+FAILED (errors=1)
+exit 1

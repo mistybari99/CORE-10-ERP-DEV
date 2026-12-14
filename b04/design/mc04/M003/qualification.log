@@ -1,0 +1,9 @@
+$ python3 -B b04/design/mc04/M003/test_supplier_pg.py
+test_c134 (__main__.NativeBoundary.test_c134) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 26.644s
+
+OK
+C134 /35 exact intent/apply, 14 wire denials, missing source and ACL denial, restore, five holds
+exit 0

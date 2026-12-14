@@ -1,0 +1,98 @@
+$ python3 -B b04/design/mc04/M003/test_purchase.py Purchase.test_drift_between_review_and_use Purchase.test_offer_cannot_move_to_another_request
+test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) ...
+  test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (change={'version': 2}) ... FAIL
+  test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (offer={'version': 2}) ... FAIL
+  test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (change={'receipt': '00000000-0000-0000-0000-00000000005b'}) ... FAIL
+  test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (offer={'receipt': '00000000-0000-0000-0000-00000000005b'}) ... FAIL
+  test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (change={'origin': '00000000-0000-0000-0000-00000000005c'}) ... FAIL
+  test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (offer={'origin': '00000000-0000-0000-0000-00000000005c'}) ... FAIL
+  test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (change={'content': b'other', 'sha256': 'd9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa'}) ... FAIL
+  test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (offer={'content': b'other', 'sha256': 'd9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa'}) ... FAIL
+test_offer_cannot_move_to_another_request (__main__.Purchase.test_offer_cannot_move_to_another_request) ... FAIL
+
+======================================================================
+FAIL: test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (change={'version': 2})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 88, in test_drift_between_review_and_use
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (offer={'version': 2})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 90, in test_drift_between_review_and_use
+    with self.subTest(offer=change), self.assertRaises(ValueError):
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (change={'receipt': '00000000-0000-0000-0000-00000000005b'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 88, in test_drift_between_review_and_use
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (offer={'receipt': '00000000-0000-0000-0000-00000000005b'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 90, in test_drift_between_review_and_use
+    with self.subTest(offer=change), self.assertRaises(ValueError):
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (change={'origin': '00000000-0000-0000-0000-00000000005c'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 88, in test_drift_between_review_and_use
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (offer={'origin': '00000000-0000-0000-0000-00000000005c'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 90, in test_drift_between_review_and_use
+    with self.subTest(offer=change), self.assertRaises(ValueError):
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (change={'content': b'other', 'sha256': 'd9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 88, in test_drift_between_review_and_use
+    with self.subTest(change=change), self.assertRaises(ValueError):
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_drift_between_review_and_use (__main__.Purchase.test_drift_between_review_and_use) (offer={'content': b'other', 'sha256': 'd9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa'})
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 90, in test_drift_between_review_and_use
+    with self.subTest(offer=change), self.assertRaises(ValueError):
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_offer_cannot_move_to_another_request (__main__.Purchase.test_offer_cannot_move_to_another_request)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/work/m003-supplier/b04/design/mc04/M003/test_purchase.py", line 97, in test_offer_cannot_move_to_another_request
+    with self.assertRaises(ValueError):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.023s
+
+FAILED (failures=9)
+exit 1
