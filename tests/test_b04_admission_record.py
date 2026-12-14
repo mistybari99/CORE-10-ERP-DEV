@@ -189,6 +189,89 @@ def b03_receipt_problems(text):
     return bad
 
 
+PR59 = {'merge': '48b04451e23a84648a626d47538fcba55f2e4ad0', 'head': 'b9837f440725afb3b836cc6225d898083738d3f2', 'run': '48845153814',
+        'job': '150195419665'}
+PR74 = {'merge': 'b1929ecb99a18dac9dc5e69782ef0f08b8d9e414', 'head': 'a4e3c5e23aa42a82ce5bb2871ccb13578226c3b4'}
+# Keys the receipt PR itself writes; everything else in the record must equal the record at the receipt commit.
+RECEIPT_WRITES = ('status', 'note', 'admission_receipt')
+RECEIPT_SCOPE = 'B04 synthetic package admission only (ADMITTED_SYNTHETIC)'
+
+
+def admission_receipt_problems(doc):
+    """Q05: the admission receipt cites a commit that is HEAD or an ancestor of it, with its exact tree; the B04 record at that commit is the
+    NOT_ADMITTED record admitted here (only status, note, the receipt and the review / CI blocker text differ); package_gate admission B04
+    passes at that commit; the CI is an exact-head b01 workflow_dispatch success on that commit carrying the gate markers; the record chain
+    names the reviewed record PRs; ruling, decision and scope are the MC04 final ruling's."""
+    r = doc.get('admission_receipt')
+    if not isinstance(r, dict):
+        return ['no admission_receipt']
+    bad = []
+    commit = r.get('commit', '')
+    if not re.fullmatch(r'[0-9a-f]{40}', commit) or not git_ok('cat-file', '-e', commit + '^{commit}'):
+        return ['unknown commit']
+    if not git_ok('merge-base', '--is-ancestor', commit, 'HEAD'):
+        bad.append('receipt commit is not HEAD or an ancestor of it')
+    if r.get('tree') != git_out('rev-parse', commit + '^{tree}'):
+        bad.append('cited tree is not the tree of the receipt commit')
+    then = json.loads(git_out('show', commit + ':governance/B04.json'))
+    if then.get('status') != 'NOT_ADMITTED' or 'admission_receipt' in then:
+        bad.append('the record at the receipt commit is not the NOT_ADMITTED record')
+    now = json.loads(json.dumps(doc))
+    for d in (then, now):
+        for k in RECEIPT_WRITES:
+            d.pop(k, None)
+        d['admission_blockers_not_detected_by_the_gate'].pop('INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI', None)
+    if then != now:
+        bad.append('the B04 record differs from the record at the receipt commit')
+    ci = r.get('ci') or {}
+    if (ci.get('workflow'), ci.get('event'), ci.get('conclusion'), ci.get('head_sha')) != ('.github/workflows/b01.yml', 'workflow_dispatch',
+                                                                                         'success', commit):
+        bad.append('CI is not an exact-head b01 workflow_dispatch success on the receipt commit')
+    if not (isinstance(ci.get('run'), int) and isinstance(ci.get('job'), int)):
+        bad.append('CI run / job missing')
+    markers = ci.get('log_markers') or []
+    for want in ('B04 admission at %s: PASS' % commit[:12], 'B02 exit at %s: PASS' % commit[:12], 'B03 exit at %s: PASS' % commit[:12],
+                 'Reviewed commit %s tree %s' % (commit, r.get('tree'))):
+        if not any(m.startswith(want) for m in markers):
+            bad.append('missing log marker ' + want)
+    if r.get('ruling') != FINAL_RULING:
+        bad.append('not the MC04 final ruling')
+    if r.get('decision_id') != 'C10-OWNER-STANDING-2026-12-08-70361b8e188f':
+        bad.append('not the standing decision')
+    if r.get('scope', '').split(';')[0] != RECEIPT_SCOPE:
+        bad.append('scope is not synthetic-only')
+    chain = r.get('record_chain') or []
+    got = {(c.get('pr'), c.get('merge'), c.get('reviewed_head')) for c in chain}
+    if not {(59, PR59['merge'], PR59['head']), (74, PR74['merge'], PR74['head'])} <= got:
+        bad.append('record chain does not name PR #59 and PR #74 with their merges and reviewed heads')
+    for c in chain:
+        if not git_ok('merge-base', '--is-ancestor', str(c.get('merge')), commit):
+            bad.append('record PR %s merge is not an ancestor of the receipt commit' % c.get('pr'))
+    if (r.get('gate') or {}).get('admission_B04') != 'PASS':
+        bad.append('the gate result is not recorded')
+    elif not gate_passes_at(commit):
+        bad.append('package_gate admission B04 does not pass at the receipt commit')
+    return bad
+
+
+_GATE_AT = {}
+
+
+def gate_passes_at(commit):
+    """Run that commit's own tools/package_gate.py admission B04 in a detached temporary worktree (read-only use of the repository)."""
+    if commit not in _GATE_AT:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            wt = str(Path(tmp) / 'wt')
+            subprocess.run(['git', 'worktree', 'add', '--detach', '-q', wt, commit], cwd=ROOT, check=True, capture_output=True)
+            try:
+                rc = subprocess.run([sys.executable, 'tools/package_gate.py', 'admission', 'B04'], cwd=wt, capture_output=True).returncode
+            finally:
+                subprocess.run(['git', 'worktree', 'remove', '--force', wt], cwd=ROOT, capture_output=True)
+        _GATE_AT[commit] = rc == 0
+    return _GATE_AT[commit]
+
+
 def find_key(o, key):
     if isinstance(o, dict):
         for k, v in o.items():
@@ -234,15 +317,40 @@ class B04AdmissionRecord(unittest.TestCase):
         self.assertTrue(b03_receipt_problems(cand), cand)
         self.assertTrue(b03_receipt_problems(text.replace(PR60['tree'], '0' * 40, 1)))
 
-    def test_review_and_ci_blocker_is_not_claimed_met(self):
-        # review round 2 MUST-2 (record): no admission receipt, final review or final-head CI exists in this record
+    def test_review_and_ci_blocker_is_met_by_the_receipt(self):
+        # Q05: the blocker is MET only by the admission receipt; the earlier NOT MET wording is kept as history
         text = self.blockers['INDEPENDENT_REVIEW_AND_EXACT_HEAD_CI']
-        self.assertTrue(text.startswith('NOT MET in this record'), text)
-        self.assertNotRegex(text, r'\bMET:')
+        receipt = self.doc['admission_receipt']
+        self.assertTrue(text.startswith('MET: admission_receipt at %s ' % receipt['commit']), text)
+        self.assertIn('run %s' % receipt['ci']['run'], text)
+        self.assertIn('Superseded wording (kept): NOT MET in this record', text)
 
-    def test_not_admitted_by_this_record(self):
-        self.assertEqual(self.doc['status'], 'NOT_ADMITTED')
-        self.assertNotIn('admission_receipt', self.doc)
+    def test_admitted_synthetic_by_the_receipt(self):
+        # Q05 (CORE10_LEAD_INTEGRATION_PLAN section 8 item 7; MC04 final ruling section 4(4)): ADMITTED_SYNTHETIC only with a receipt whose
+        # commit is on this line, whose tree is cited exactly, whose B04 record is the admitted one, and whose CI is exact-head dispatch success
+        self.assertEqual(self.doc['status'], 'ADMITTED_SYNTHETIC')
+        self.assertEqual(admission_receipt_problems(self.doc), [])
+
+    def test_admission_receipt_negative_cases(self):
+        good = json.loads(json.dumps(self.doc))
+        cases = {
+            'unknown commit': lambda d: d['admission_receipt'].__setitem__('commit', 'f' * 40),
+            'wrong tree': lambda d: d['admission_receipt'].__setitem__('tree', '0' * 40),
+            'CI on another head': lambda d: d['admission_receipt']['ci'].__setitem__('head_sha', PR59['head']),
+            'CI not a dispatch': lambda d: d['admission_receipt']['ci'].__setitem__('event', 'pull_request'),
+            'CI not success': lambda d: d['admission_receipt']['ci'].__setitem__('conclusion', 'failure'),
+            'no B04 admission marker': lambda d: d['admission_receipt']['ci'].__setitem__('log_markers', []),
+            'other ruling': lambda d: d['admission_receipt'].__setitem__('ruling', 'https://example.invalid/'),
+            'other decision': lambda d: d['admission_receipt'].__setitem__('decision_id', 'C10-DEC-0001'),
+            'record chain dropped': lambda d: d['admission_receipt'].__setitem__('record_chain', []),
+            'scope widened': lambda d: d['admission_receipt'].__setitem__('scope', 'B04 package admission'),
+            'gate not recorded': lambda d: d['admission_receipt'].__setitem__('gate', {}),
+            'record differs from the receipt commit': lambda d: d['counts'].__setitem__('tables', 137),
+        }
+        for name, mutate in cases.items():
+            d = json.loads(json.dumps(good))
+            mutate(d)
+            self.assertTrue(admission_receipt_problems(d), name)
 
     def test_note_keeps_migration_numbers_provisional(self):
         # review round 1 MUST-2: 067-078 are provisional; 067 is not reserved (ruling section 4)
