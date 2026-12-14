@@ -556,7 +556,7 @@ This section changes the release tooling only. Nothing was applied or deployed w
   - applied onto 057;
   - refused when applied again on 078, with the ledger unchanged;
   - equal to the one-migration path in catalog fingerprint, ledger rows and per-table row counts.
-- Later milestone batches (079-083 and 084-101) are not on canonical yet. Each one gets its own pin and rehearsal in its own PR.
+- Later milestone batches (079-083 and 084-102) are not on canonical yet. Each one gets its own pin and rehearsal in its own PR.
 
 **Verified TLS.**
 - `apply-simple.mjs --remote` verifies the server certificate against one pinned authority: the Supabase Root 2021 CA, `deploy/supabase/supabase-root-2021-ca.crt`.
@@ -591,3 +591,22 @@ This section changes the release tooling only. Nothing was applied or deployed w
 - `deploy/worker/local-acceptance.py` adds the workspace screens to the Node-vs-Worker matrix:
   - `/workspace.js` and `/workspace-locales.json`;
   - the console route `/api/v1/workspace/<op>`: unauthenticated, the catalog, a database read, a command refused by the DEMO environment gate (this database has no synthetic marker, so the writer is not reached), a wrong method, a held op and an unknown op.
+
+## 15. Release path for 084-102, the B04 batch (M3, MC06 PLAN_C_RULINGS)
+
+This section changes the release tooling only. Nothing was applied or deployed when it was written.
+
+**Batch 084-102.**
+- MC06 (CRITICAL DEPENDENCY CLOSURE) orders Q07, then Q08, then one contiguous M3 batch after Q06-Q08. G-FIN-02 takes the next number outside 084-102 (103) and ships in its own forward batch, so this batch stays bounded.
+- Contents:
+  - Q06: 084-087;
+  - Q07: 088-100;
+  - Q08: 101-102 (the UI-07 and UI-13 B04 read functions).
+- `protected-dev-db-apply.yml` offers a fifth batch, `084-102`. It is pinned by sha256 `b0addce86d8d59996b316120e07cba1d8a80905a7600cbc9100291ba27ab11d8` and size 796327 bytes, which is under the connector's 1 MB limit.
+- The unit refuses to apply unless the ledger is exactly 001-083 with matching checksums.
+- `deploy/release-check.py` rehearses it through `apply-simple.mjs`, like the other batches:
+  - refused on the 078 ledger by its own ledger guard ("expected exactly 83 migrations"), with the ledger unchanged;
+  - applied onto 083;
+  - refused when applied again on 102, with the ledger unchanged;
+  - equal to the one-migration path in catalog fingerprint, ledger rows and per-table row counts.
+- There is no new workflow, secret, environment, route or permission. The dispatch gate is unchanged.
