@@ -1,0 +1,9 @@
+$ node ui/design/mc04/M008/readiness.mjs
+Q05 ADMITTED_SYNTHETIC 616d94c730c5d9f2b6719c6f1d73c8cdb8011c42
+BLOCKED C46 S1 PostJournal b04_ledger no result read (b04_books), POSTING_NOT_ADMITTED
+BLOCKED C27 S4 ReserveStock b04_stock no result read (none), STOCK_SOURCE_NOT_ADMITTED
+BLOCKED C29 S5 ConfirmReceipt b04_transfer no result read (none), STOCK_SOURCE_NOT_ADMITTED
+BLOCKED C23 S7 AuthorizePurchase b04_purchase no result read (none), MASTER_CONTRACT_GAP
+BLOCKED C24 S7 RecordReceiptEvidence b04_purchase no result read (none), EVIDENCE_PRODUCER_HELD
+Native positive, receipt and screen acceptance NOT_RUN
+exit 1

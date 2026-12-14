@@ -1,0 +1,28 @@
+$ cd ../m008-check && python3 ui/reports/G-UI-01/native.py ui/design/mc04/M008/reads.mjs ui/design/mc04/M008/browser.py
+$ node ui/design/mc04/M008/reads.mjs /tmp/gu1-epg_0y2v/s reads
+Q08-01 PASS member status fields, overview and approval link, no B04 reads
+Q08-02 PASS two tenants, mixed root, role switch and re-probe
+Q08-03 PASS unauthenticated, extra fields and missing release probe
+Q08-06 PASS approval overview permission, authorized empty and cross-tenant denial
+Q08-C46 PASS unlisted, direct denial and isolated ALL reason POSTING_NOT_ADMITTED
+Q08-C27 PASS unlisted, direct denial and isolated ALL reason STOCK_SOURCE_NOT_ADMITTED
+Q08-C29 PASS unlisted, direct denial and isolated ALL reason STOCK_SOURCE_NOT_ADMITTED
+Q08-C23 PASS unlisted, direct denial and isolated ALL reason MASTER_CONTRACT_GAP
+Q08-C24 PASS unlisted, direct denial and isolated ALL reason EVIDENCE_PRODUCER_HELD
+Q08-04 PASS missing books source, unchanged business and receipt row counts
+
+
+exit
+0
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/design/mc04/M008/browser.py /tmp/gu1-epg_0y2v/s browser
+Q08-05 PASS BN 320 360 390 411 1280 overview, approval link, reload, no B04 fetch
+Q08-05 PASS ENG_BNG 320 360 390 411 1280 overview, approval link, reload, no B04 fetch
+Q08-05 PASS EN 320 360 390 411 1280 overview, approval link, reload, no B04 fetch
+
+
+exit
+0
+waiting for server to shut down..... done
+server stopped
+FAILED []
+exit 0

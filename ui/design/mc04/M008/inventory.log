@@ -1,0 +1,4 @@
+$ node ui/design/mc04/M008/inventory.mjs
+Q08-00 PASS 79 exact names and plan entries, 25 DoD IDs, lane inventory only { LANE_HELD: 70, LANE_REAL: 5, NOT_STARTED: 4 }
+Q08-00 PASS five held paths mapped to existing screens and upstream test plans
+exit 0
