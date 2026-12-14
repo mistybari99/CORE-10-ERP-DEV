@@ -130,7 +130,7 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
           head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)"
           test "$head" = "$COMMIT"
           runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&per_page=100" \\
-            --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .event == "workflow_dispatch") | .id] | join(" ")')"
+            --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .head_repository.id == 1482333914 and (.event == "workflow_dispatch" or .event == "pull_request")) | .id] | join(" ")')"
           test -n "$runs"
           printf 'Canonical head %s; exact-head b01.yml success run(s): %s\\n' "$COMMIT" "$runs"
 """
@@ -600,10 +600,30 @@ class CiWorkflow(unittest.TestCase):
         used = set(re.findall(r'github\.event\.pull_request\.([\w.]+)', self.code))
         self.assertEqual(used, {'number', 'head.sha', 'head.repo.id', 'base.ref', 'base.sha'})
 
-    def test_release_gates_still_dispatch_only(self):
-        # a pull-request run never counts for a Protected DEV deploy or database batch
+    def test_release_gates_accept_exact_head_ci_only(self):
+        # Q-REL-FF (Owner 2026-12-14: "if the work is exact, do it"): a release needs the canonical head to BE the commit and one successful
+        # b01.yml run on exactly that commit from this repository: an exact-head dispatch, or the exact-head pull-request run of a branch that
+        # was fast-forwarded onto canonical. Nothing else counts (no other workflow, no fork, no other commit, no failed or running run).
+        sel = ('select(.head_sha == env.COMMIT and .conclusion == "success" and .head_repository.id == 1482333914 and '
+               '(.event == "workflow_dispatch" or .event == "pull_request"))')
         for wf in (WORKFLOW, DB_WORKFLOW):
-            self.assertEqual(wf.read_text().count('.conclusion == "success" and .event == "workflow_dispatch"'), 1, wf.name)
+            text = wf.read_text()
+            self.assertEqual(text.count(sel), 1, wf.name)
+            self.assertEqual(text.count('actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success'), 1, wf.name)
+            self.assertIn('test "$head" = "$COMMIT"', text)
+            self.assertNotIn('.event == "push"', text)
+
+    def test_pull_request_run_tests_exactly_the_head_tree(self):
+        # Why an exact-head pull-request run is as strong as a dispatch on that commit: the run proves the merge ref's tree IS the head's tree
+        # (so the workflow file and every test came from the head itself), that the base it saw is an ancestor of the head (fast-forward), and
+        # then checks out and tests the head commit itself. These three lines must stay in the PR path of b01.yml.
+        step = next(x for x in self.steps if x.startswith('      - name: Confirm independently tested candidate tree'))
+        for line in ('test "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$TESTED_SHA^{tree}")"',
+                     'git merge-base --is-ancestor "$PR_BASE_SHA" "$TESTED_SHA"',
+                     'git checkout -q --detach "$TESTED_SHA"',
+                     'test "$(git rev-parse HEAD)" = "$TESTED_SHA"'):
+            self.assertIn(line, step)
+        self.assertNotIn('never satisfies the Protected DEV release gates', self.text)
 
 if __name__ == '__main__':
     unittest.main()
