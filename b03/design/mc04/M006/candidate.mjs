@@ -114,11 +114,17 @@ export async function at(tx,s,business,group,when,known=null) {
         AND business_id=${business} AND group_id=${group}
         AND (${known}::bigint IS NULL OR revision<=${known}::bigint)
         AND effective_at<=${t}::text::timestamptz)
-    SELECT allowed.partition_id, ARRAY(
+    SELECT allowed.partition_id,
+      (${known}::bigint IS NULL OR ${known}::bigint=0 OR EXISTS (
+        SELECT FROM fixture.changes WHERE tenant=${s.tenant} AND business_id=${business}
+          AND revision=${known}::bigint
+      )) AS known_revision,
+      ARRAY(
       SELECT a.membership_id FROM visible a WHERE a.op='ADD'
         AND NOT EXISTS (SELECT FROM visible z WHERE z.op='END' AND z.membership_id=a.membership_id)
     ) AS ids FROM allowed`;
   authorized(row);
+  requireThat(row.known_revision,'UNKNOWN_REVISION');
   requireThat(row.ids.length<=1,'AMBIGUOUS_HISTORY');
   return row.ids[0]??null;
 }

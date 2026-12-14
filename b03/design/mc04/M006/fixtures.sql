@@ -2,7 +2,7 @@
 CREATE SCHEMA fixture;
 CREATE TABLE fixture.business (
     tenant uuid, id uuid, legal_entity uuid NOT NULL, scope_id uuid NOT NULL,
-    active boolean NOT NULL, PRIMARY KEY (tenant,id), UNIQUE (tenant,scope_id)
+    active boolean NOT NULL, PRIMARY KEY (tenant,id), UNIQUE (tenant,scope_id), UNIQUE (tenant,id,scope_id)
 );
 -- The partition is a synthetic test parameter. Unknown membership rules must never default.
 CREATE TABLE fixture.groups (
@@ -24,7 +24,7 @@ CREATE TABLE fixture.changes (
     request_key text NOT NULL, digest text NOT NULL CHECK (length(digest)=64),
     PRIMARY KEY (tenant,business_id,revision),
     UNIQUE (tenant,request_key), UNIQUE (tenant,occurrence), UNIQUE (tenant,membership_id,op),
-    FOREIGN KEY (tenant,business_id) REFERENCES fixture.business(tenant,id),
+    FOREIGN KEY (tenant,business_id,scope_id) REFERENCES fixture.business(tenant,id,scope_id),
     FOREIGN KEY (tenant,group_id,partition_id) REFERENCES fixture.groups(tenant,id,partition_id),
     FOREIGN KEY (tenant,actor,scope_id,group_id) REFERENCES fixture.access(tenant,actor,scope_id,group_id)
 );

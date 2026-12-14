@@ -238,3 +238,26 @@ test('trusted input partition can change between groups, never on an existing me
   await rejects(w,()=>read(w,w.denied,first),'AUTHORITY_HELD');
   await rejects(w,()=>read(w,w.noRule,first),'RULE_HELD');
 });
+
+test('repeated moves retain one membership per test partition and the original posting view',async()=>{
+  const w=await world(db), initial=await census(db);
+  let rev=0, group=w.left;
+  const iso=i=>new Date(Date.UTC(2091,0,i+1)).toISOString();
+  const old=[];
+  for(let i=0;i<16;i++) {
+    if(i>0) {
+      await apply(w,w.request(group,'END',iso(i)),w.envelope(rev++));
+      group=group===w.left?w.right:w.left;
+    }
+    const r=await apply(w,w.request(group,'ADD',iso(i)),w.envelope(rev++));
+    old.push({group,rev,id:r.result.group_membership_id});
+  }
+  for(const [i,r] of old.entries()) {
+    assert.equal(await read(w,r.group,iso(i)),r.id);
+    assert.equal(await read(w,r.group===w.left?w.right:w.left,iso(i)),null);
+    assert.equal(await read(w,r.group,iso(16),r.rev),r.id);
+  }
+  assert.equal(new Set(old.map(x=>x.id)).size,16);
+  assert.equal(await count(w),31);
+  assert.deepEqual(await census(db),initial);
+});
