@@ -3937,7 +3937,8 @@
         "096": "B04-S12",
         "097": "B04-000R",
         "098": "B04-D33-TRE",
-        "099": "B04-000R-R1"
+        "099": "B04-000R-R1",
+        "100": "B04-TRE01"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4092,6 +4093,11 @@
           "from": "B04-000R",
           "to": "B04-000R-R1",
           "reason": "G-FIN-01 (FIN lane b04/handoff/G-FIN-01, B04-000R-R1; Q07 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): MC04 review of PR 65 requires live entity authority after fiscal-period and adoption waits. 097 (slice B04-000R) merged first; 099 (slice B04-000R-R1) replaces the same function in number order. api.define_fiscal_period was created in 084 (slice B04-S1)."
+        },
+        "api.release_commitment": {
+          "from": "B04-D33-TRE",
+          "to": "B04-TRE01",
+          "reason": "FIN-M1B-TRE-01 (Lead correction, Plan C rulings 2026-12-14 B; Q07): 100 (slice B04-TRE01) replaces api.release_commitment after 098 (slice B04-D33-TRE) in number order, adding only the live synthetic isolation guard before the idempotent replay. api.release_commitment was created in 095 (slice B04-S11)."
         }
       },
       "may_replace": {
@@ -4246,6 +4252,10 @@
         ],
         "B04-000R-R1": [
           "api.define_fiscal_period"
+        ],
+        "B04-TRE01": [
+          "api.release_commitment",
+          "api.reserve_headroom"
         ]
       },
       "lane_number_map": {
