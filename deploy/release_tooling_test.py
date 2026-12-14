@@ -617,5 +617,90 @@ class CiWorkflow(unittest.TestCase):
         for wf in (WORKFLOW, DB_WORKFLOW):
             self.assertEqual(wf.read_text().count('.conclusion == "success" and .event == "workflow_dispatch"'), 1, wf.name)
 
+
+FAKE_GH = r'''#!/usr/bin/env python3
+import json, os, subprocess, sys
+args = sys.argv[1:]
+if args[:1] != ['api']: sys.exit(2)
+data = json.load(open(os.environ['FAKE_GH_DATA']))
+if args[1] not in data: sys.exit(1)
+jq = args[args.index('--jq') + 1] if '--jq' in args else '.'
+sys.stdout.write(subprocess.run(['jq', '-r', jq], input=json.dumps(data[args[1]]), capture_output=True, text=True, check=True).stdout)
+'''
+
+
+class ReleaseGateBehaviour(unittest.TestCase):
+    """Q-REL-FF (Owner 2026-12-14 08:17; MC06 review 6323957893): each workflow's real gate step runs against a fake GitHub API.
+    The exact-head dispatch path and the fast-forward pull-request path pass; every acceptance condition, broken alone, fails."""
+    REPO, RID, CANON = 'mistybari99/CORE-10-ERP-DEV', 1482333914, 'ccr-8b686ba2-vitt45'
+    C, B = 'c' * 40, 'b' * 40
+
+    def gate(self, wf):
+        text = wf.read_text()
+        block = text.split('      - name: Check dispatch, canonical head and exact-head CI\n', 1)[1].split('\n      - name: ', 1)[0]
+        return '\n'.join(l[10:] for l in block.split('        run: |\n', 1)[1].splitlines()) + '\n'
+
+    def world(self, dispatch=False, **over):
+        pr = {'number': 7, 'head': {'sha': self.C, 'repo': {'id': self.RID}}, 'base': {'ref': self.CANON, 'sha': self.B, 'repo': {'id': self.RID}}}
+        run = {'id': 99, 'head_sha': self.C, 'event': 'pull_request', 'status': 'completed', 'conclusion': 'success',
+               'repository': {'id': self.RID}, 'head_repository': {'id': self.RID}, 'pull_requests': [pr]}
+        cmp = {'status': 'ahead', 'behind_by': 0, 'files': [{'filename': 'migrations/999_x.sql'}, {'filename': 'tests/x-postgres.mjs'}]}
+        head = self.C
+        for k, v in over.items():
+            if k == 'head': head = v
+            elif k == 'cmp': cmp.update(v)
+            elif k == 'pr': pr.update(v)
+            elif k.startswith('pr_'): pr[k[3:]].update(v)
+            else: run[k] = v
+        base = f'repos/{self.REPO}/actions/workflows/b01.yml/runs?head_sha={self.C}&status=success'
+        disp = {'id': 5, 'head_sha': self.C, 'event': 'workflow_dispatch', 'conclusion': 'success'}
+        return {f'repos/{self.REPO}/git/ref/heads/{self.CANON}': {'object': {'sha': head}},
+                base + '&per_page=100': {'workflow_runs': [run] + ([disp] if dispatch else [])},
+                base + '&event=pull_request&per_page=100': {'workflow_runs': [run]},
+                f'repos/{self.REPO}/compare/{pr["base"]["sha"]}...{self.C}': cmp}
+
+    def run_gate(self, wf, data):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'gh').write_text(FAKE_GH); Path(d, 'gh').chmod(0o755)
+            Path(d, 'data.json').write_text(__import__('json').dumps(data))
+            env = {'PATH': d + ':/usr/bin:/bin', 'FAKE_GH_DATA': str(Path(d, 'data.json')), 'COMMIT': self.C, 'GITHUB_SHA': self.C,
+                   'GITHUB_REPOSITORY': self.REPO, 'GITHUB_REPOSITORY_ID': str(self.RID), 'GITHUB_REF': 'refs/heads/' + self.CANON,
+                   'RUNNER_ENVIRONMENT': 'github-hosted', 'GH_TOKEN': 'unused'}
+            return subprocess.run(['bash', '-c', self.gate(wf)], env=env, capture_output=True, text=True)
+
+    def check(self, ok, **over):
+        for wf in (WORKFLOW, DB_WORKFLOW):
+            r = self.run_gate(wf, self.world(**over))
+            self.assertEqual(r.returncode == 0, ok, f'{wf.name} {over}: rc={r.returncode} {r.stdout}{r.stderr}')
+
+    def test_dispatch_positive(self):
+        self.check(True, dispatch=True, conclusion='failure')   # a dispatch run alone suffices; the PR run is not consulted
+
+    def test_fast_forward_positive(self):
+        self.check(True)
+        self.check(True, cmp={'status': 'identical', 'files': []})
+
+    def test_each_condition_negative(self):
+        cases = {
+            'run failed': {'conclusion': 'failure'}, 'run not completed': {'status': 'in_progress'},
+            'run head differs': {'head_sha': 'd' * 40}, 'not a pull_request run': {'event': 'push'},
+            'fork head': {'head_repository': {'id': 1}}, 'other repository': {'repository': {'id': 1}},
+            'no PR on the run': {'pull_requests': []}, 'PR head differs': {'pr_head': {'sha': 'd' * 40}},
+            'PR targets another branch': {'pr_base': {'ref': 'main'}}, 'PR base in another repo': {'pr_base': {'repo': {'id': 1}}},
+            'PR head from a fork': {'pr_head': {'repo': {'id': 1}}}, 'PR base not a SHA': {'pr_base': {'sha': 'xyz'}},
+            'canonical not fast-forwarded to the head': {'head': 'd' * 40},
+            'base not an ancestor (diverged)': {'cmp': {'status': 'diverged', 'behind_by': 1}},
+            'behind the base': {'cmp': {'status': 'behind', 'behind_by': 2}},
+            'diff truncated at 300 files': {'cmp': {'files': [{'filename': f'migrations/{i}.sql'} for i in range(300)]}},
+        }
+        for path in ('.github/workflows/b01.yml', '.github/ci/b01-tools.sh', '.github/workflows/protected-dev-db-apply.yml',
+                     'tools/verify.py', 'tools/scan.py', 'tools/b02_gates.py', 'tests/postgres.py', 'tests/browser.py',
+                     'tests/test_b02_gates.py', 'ui/tests/run_pg.py', 'package.json', 'package-lock.json', 'deploy/supabase/render_increment.py'):
+            cases['changes ' + path] = {'cmp': {'files': [{'filename': 'migrations/999_x.sql'}, {'filename': path}]}}
+        cases['renames away from tools/verify.py'] = {'cmp': {'files': [{'filename': 'tools/v2.py', 'previous_filename': 'tools/verify.py'}]}}
+        for name, over in cases.items():
+            with self.subTest(name):
+                self.check(False, **over)
+
 if __name__ == '__main__':
     unittest.main()
