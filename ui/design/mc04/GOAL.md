@@ -1,3 +1,49 @@
+# CURRENT RELEASED TASK QUEUE — CORE10 Plan C (MC06)
+
+Read your own unfinished task, current lane GOAL/STATUS, default branch and matching live open PR/receipt. Fixed historical PR/commit/CI/migration values are evidence only, not task selectors. Check live current custody, claim by actual session identity; never start a duplicate or silent takeover. No Owner technical step or copied prompt. If dependency unmet, do next eligible ready preparation/review; record exact blocker after two same-cause failures. Non-author exact-head review; one PR per scoped delivery. Reviewed bounded task-branch work within existing pre-build authority only; actual package admission, canonical integration and hosted effects remain gated and Lead-only. No new locks, permissions, secrets, spending, workflow/gate/DAG changes, direct provider writes, fake test results, waived mandatory cases or shared-owner edits. This is spec-only publication, not a claim. Current G-UI-02 correction resumes in the original verified writer session and same open delivery. A002 remains independently available only to nonauthors with actual live review target; no duplicate review or self-review. No product/backend edits from the detached screen-matrix card.
+
+CORE10_Q_TASK_M007
+current G-UI-02 delivery C190 source_watermark exact native wire correction
+Issuer: MC06 | CR-MC06-PLAN-C-ACTIVATE-20261214-01 | 14 Dec 2026 Asia/Dhaka
+Lane: W4 UI correction-only
+Kind: existing CORRECTION / scoped review
+Status: released bounded scope; derive current claim, completion, blockers and native gate state from latest live records.
+Authority and queue: CORE10_START_HERE_ALL_ACCOUNTS, living CORE10_PLAN_C_RULINGS and base CORE10_PLAN_C_EXECUTABLE; original selected R02 and approved amendments.
+Starting evidence: discover current repository default branch and appropriate lane base/GOAL; read current open review and accepted receipt. Pin exact live source/head in execution evidence, not this instruction.
+Dependency / eligibility: READY_NOW only when current open G-UI-02 delivery targeting UI workspace has an unresolved C190 watermark correction in latest exact-head review. Discover by lane/title/GOAL, never PR number. Edit only existing task with verified writer or safe handback; otherwise read-only review or other ready work. If correction already accepted/merged, mark STALE or DONE with receipt. Integrated positive needs actual admitted producer evidence. Any eligible free session follows START HERE, checks newest task progress/receipt and current lane custody, claims by actual identity, never by silence. Current Lead comes from latest baton. Missing dependency: record precise reason, take another ready task. Historical numbers are evidence, never selectors.
+Execute now:
+Read exact review and native frozen 069 source facts from review, ordinary current G-TR-02A delivery evidence. projectScopedResult still expects numeric source_watermark; actual api._instant(at)||'#'||seq::text e.g. 1797114657350498#0. Derive exact canonical string bounds/shape from pinned producer, preserve full string no JS numeric coercion. Test snapshot-bearing COMPLETE/PARTIAL/UNKNOWN, nonzero sequence, malformed or non-native values. Preserve R01 count/null/state/reason/exact ratio, scope/key/closed schema, zero vs unknown, language BN/ENG_BNG/EN and prior UI-003/004 work. No new backend authority/producer. Use native evidence fixtures, not fake integrated success. Same PR only, preserve commits, run impacted targeted parser/client/local native/browser regression and record actual results. Integrated native positives held until Lead combined producer.
+Permitted write set:
+Existing current G-UI-02 delivery delivery branch only per latest correction; exact impacted adapter/tests/UI files and handoff evidence; no cross-lane fetch/merge, no new PR, no shared runtime/gates/canonical/provider, no broader screen design.
+Mandatory forbidden: secrets in chat/doc/repo/log, credentials, production/real data/money/providers, paid resource/new permissions, DAG/gate change, new GitHub lock, direct hosted write, force push, canonical merge, shared owner edits, fake receipts or waived tests. Only supported existing tools, synthetic isolated evidence. Do not bypass restrictions. No technical Owner step.
+Acceptance / deliverable:
+MC04-UI02-R02 actual fail-first + corrected exact wire and passing targeted/local regression, R01 preserved, exact new head, actual NOT_RUN for held integration, independent re-CHECK before workspace merge. C190/C74 source acceptance R02 06 applies, including P03-REQ-R051/070/127/128. For all affected actions read actual selected R02 06 feature/test and UX assignment, source/engineering acceptance and every applicable DoD; pin exact version/digest and actual tests. Return actual evidence under CORE10_Q_PROGRESS_M007_<n> and CORE10_Q_DONE_M007_<session> or BLOCKED, with exact source/base/head (if any), artifact, test commands/exit/results, unresolved dependencies and next action; preserve actual NOT_RUN. Existing correction uses original PR review, not a competing goal. No author self-acceptance.
+Next: record actual outcome and hand-back; take highest eligible dependency-ready work or nonauthor review; no self-release.
+END M007
+
+---
+
+CORE10_Q_TASK_M008
+Q08 B04 truthful reads and screen gate evidence matrix
+Issuer: MC06 | CR-MC06-PLAN-C-ACTIVATE-20261214-01 | 14 Dec 2026 Asia/Dhaka
+Lane: W4 UI preparation
+Kind: READ_REVIEW / detached acceptance design
+Status: released bounded scope; derive current claim, completion, blockers and native gate state from latest live records.
+Authority and queue: CORE10_START_HERE_ALL_ACCOUNTS, living CORE10_PLAN_C_RULINGS and base CORE10_PLAN_C_EXECUTABLE; original selected R02 and approved amendments.
+Starting evidence: discover current repository default branch and appropriate lane base/GOAL; read current open review and accepted receipt. Pin exact live source/head in execution evidence, not this instruction.
+Dependency / eligibility: READY_NOW when current UI workspace and accepted canonical read contracts can be inspected; detached read acceptance preparation only. Exclude current G-UI-02 correction/review. Native UI implementation requires reviewed exact result wire, actual source and disjoint custody; canonical integration requires live applicable storage/producer admission and Lead-reviewed evidence. Any eligible free session follows START HERE, checks newest task progress/receipt and current lane custody, claims by actual identity, never by silence. Current Lead comes from latest baton. Missing dependency: record precise reason, take another ready task. Historical numbers are evidence, never selectors.
+Execute now:
+Using R02 UX acceptance/routing, B04 A5 79 action refs, existing UI coverage/status, current M1b P1 released-only rule, map first B04 FIN/INV/PUR read screens to exact source/action version and accepted producer receipt: workspace overview + approval settings retained, journal and stock/receipt visible only actual admitted read; pending/unknown/HELD distinctly, zero only measured. For first root operations identify role/action/scope, source schema and empty/refused/unavailable state, no guessed effect/receipt or mock green, precise next dependency. Include 320/360/390/411 and desktop, BN/ENG_BNG/EN, server-side permission/field masking, denied cross-tenant, no sensitive raw payload. Provide exact read-only contract test matrix for Q08; no editing currently active UI or Lead P1 files.
+Permitted write set:
+Private concise source/acceptance matrix, test vectors only; no code, screenshots presented as actual screen, hosted call, runtime/gate or existing PR edits. Do not repeat A002 exact current G-UI-02 delivery review.
+Mandatory forbidden: secrets in chat/doc/repo/log, credentials, production/real data/money/providers, paid resource/new permissions, DAG/gate change, new GitHub lock, direct hosted write, force push, canonical merge, shared owner edits, fake receipts or waived tests. Only supported existing tools, synthetic isolated evidence. Do not bypass restrictions. No technical Owner step.
+Acceptance / deliverable:
+Concrete matrix for first B04 FIN/stock/purchase read paths with source ID, actual producer dependency, exact UI route and expected denial/unknown/current scope, test IDs/applicability; distinguish existing actual screen from design. Feed Q08 and W1/W2 actual release; no claim all 79 actions/screens built. For all affected actions read actual selected R02 06 feature/test and UX assignment, source/engineering acceptance and every applicable DoD; pin exact version/digest and actual tests. Return actual evidence under CORE10_Q_PROGRESS_M008_<n> and CORE10_Q_DONE_M008_<session> or BLOCKED, with exact source/base/head (if any), artifact, test commands/exit/results, unresolved dependencies and next action; preserve actual NOT_RUN. Existing correction uses original PR review, not a competing goal. No author self-acceptance.
+Next: record actual outcome and hand-back; take highest eligible dependency-ready work or nonauthor review; no self-release.
+END M008
+
+## Preserved original scoped GOAL and evidence (historical selectors subordinate to live rules above)
+
 # CORE10 lane Goal — MC04 controlled execution
 Authority: Owner 2026-12-12 11:44 Asia/Dhaka requests continuous end-to-end bounded goals, pre/post check, maximum implementation, minimal relays. MC04 documentation-only publication; Lead remains sole canonical/CI/hosted integrator. Preserve R02 Master, B00–B12 DAG, CR-FAST-BUILD-PIPELINE-20261204-01, C10-OWNER-STANDING-2026-12-08, CR-OWNER-SYNTHETIC-COMPLETE-20261211 and MC04 open-items rulings. Earlier unstarted prompts superseded only as launch mechanics. No real data, money, external actions, schedules, credentials, paid resources, workflow, canonical, settings changes. R1–R7 operational holds remain.
 
