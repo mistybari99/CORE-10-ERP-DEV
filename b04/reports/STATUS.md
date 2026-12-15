@@ -1,5 +1,46 @@
 # B04 pre-build status
 
+## G-FIN-03 · PR80 R1 · CODEX_LOCAL · 15 Dec 2026
+
+The independent review of `107a2a62ff0c188abd17cc13928286cbc8ccba8c`
+found three defects. [Correction](https://github.com/mistybari99/CORE-10-ERP-DEV/commit/ce880e4c43b99cdc0b701cd276779e51ae5c9817)
+on `codex/g-fin-03` addresses all three. The lane tip
+`6e17799c21d8f666de0a49dcbb9551e436e1e3ae` differs from the PR base only
+in GOAL.md. [D-42](../DECISIONS.md) preserves the original holds.
+
+* [Rootless preflight](G-FIN-03/r1-preflight.log) passed before editing.
+  [Before](G-FIN-03/r1-red.log), the review scripts reproduced ten misses
+  in 19 cases. Further probes found that an oversized balanced set could
+  commit, as could orphan items, item changes and a later receipt reorder.
+  The probe printing unexpected commits reports observations, not passes.
+* [After](G-FIN-03/r1-checks.log), the same 19 cases passed. Reproduction
+  uses the unchanged scripts from the private PR80 review archive
+  (SHA-256 `9b17712e09b6cc6e5beee4a280c0b0fc7d633f9d6ddb6ec469203db34100322d`)
+  beside the checkout as shown in the logs. The two in-tree Python suites
+  also run without that archive.
+* [A](../design/mc04/FIN03-A.md) checked 24 pins, 36 projections and
+  loss of each signed field. Both shortened and extended unexpired
+  offers now fail against the signed version. [P](../handoff/G-FIN-03/NOTES.md)
+  committed 2, 4 and 1,000 lines, rejected 41 bad transactions at COMMIT
+  with all seven tables empty, and rejected later changes before and
+  after restore. The 64 accepted patches and reconstruction are unchanged.
+* [Ordinary checks](G-FIN-03/r1-node.log) passed typecheck, all 101 Node
+  tests and four runner checks.
+* [Native regressions](G-FIN-03/r1-native.log) passed 63 cases across
+  S7, S7MD, S1, S11 and B03 S2, including FIN02-R01 and D33. S7 T-06,
+  S1 F-09 and S11 T-06 remain NOT_RUN. Three restores matched with
+  1,394 validated FKs each and restricted writes denied. B02 scoped
+  authority passed 238 outcomes. Effect basis, 132 patched K-3 tests
+  and 178 isolated request lifecycle outcomes passed.
+
+Preserve all 15 named NOT_RUN results in the original record below.
+The historical combined B02 race remains unresolved. The unpatched 067
+K-3 failure remains recorded. Neither supplier pair has native admission.
+R1, G2A, R2/R3, TR-D and all applicable storage and valuation gates remain.
+Writer `CODEX-label-unknown-0008-g-fin-03` hands this correction back
+for independent review of the frozen PR head. Shared queue write
+ACCESS_HELD. Full Docker, provider, CI and integration remain with Lead.
+
 ## G-FIN-03 · P / M002 and A / M003 · CODEX_LOCAL · 14 Dec 2026
 
 Started at clean `02eb24c291632ae66c70564883e0e4d9251cc92f`.

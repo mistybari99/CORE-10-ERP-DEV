@@ -352,3 +352,12 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   independent approval mapping are missing. Require the selected source
   and nonauthor review before re-entry. See [STATUS](reports/STATUS.md)
   for actual checks, the B02 race observation and unpatched baseline.
+
+- **D-42 · G-FIN-03 · PR80 R1 · MC04_CORRECTION**. From
+  `107a2a62ff0c188abd17cc13928286cbc8ccba8c`, keep the signed expiry
+  independent of the submitted quote and pin both proposed field lists.
+  Replace those pins only with an independently accepted contract.
+  The detached C46 fixture checks the full ordered set at deferred commit.
+  SQL aggregates can otherwise ignore unknown membership or amounts.
+  Keep the original 1,000-line ceiling and R1-A two-line minimum. No shared
+  trigger, migration or grant changed. [Tests and holds](reports/STATUS.md).

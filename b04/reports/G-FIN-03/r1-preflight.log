@@ -1,0 +1,24 @@
+$ python3 -B - <<'PY'
+from pathlib import Path
+import sys,os
+sys.path.insert(0,'b04/codex-local')
+from run_pg import cluster,runtime
+print("CODEX_LOCAL rootless pg uid",os.getuid(),runtime()['PATH'].split(':')[0])
+with cluster() as pg:
+    parent=pg.socket.parent
+    for t in ('initdb','postgres','pg_ctl','pg_isready','psql','pg_dump'):
+        print(pg.call(t,'--version'))
+    print(pg.sql("SELECT current_user,current_setting('server_version_num'),current_setting('listen_addresses'),current_setting('unix_socket_permissions'),inet_server_addr() is null,3*7;"))
+assert not parent.exists()
+print("PASS postgres owner and private socket, clean stop and removal")
+PY
+CODEX_LOCAL rootless pg uid 1000 /home/agent/.local/opt/postgresql-17/usr/lib/postgresql/17/bin
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+postgres|170012||0700|t|21
+PASS postgres owner and private socket, clean stop and removal
+exit 0

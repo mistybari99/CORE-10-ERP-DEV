@@ -27,7 +27,12 @@ patches, unexpected files and reordered or damaged manifests. The initial
 red was the absent checker. Keep all named cases, ACL/restore, K-3 and
 NOT_RUN re-entry in [the earlier handoff](../G-FIN-02/NOTES.md).
 
-## Lead integration boundary
+## Lead integration boundary at original handoff
+
+Update for PR80 R1. At `92184ad294076a41c8a053e1d802e46a0ed7cd37`,
+Q06–Q08 already include 084–102, the 085 union and FIN-M1B-TRE-01.
+The comparison below describes the earlier baseline. Preserve that
+history and leave forward numbering and integration with Lead.
 
 [Canonical comparison](https://github.com/mistybari99/CORE-10-ERP-DEV/compare/804449655ef90c8b250fe6ceb6cecf401760f53c...1d9cd58bf6930016e1ebe02d8f5afa099c9a3992)
 shares 001–066 at 565850d. Canonical 067–078 are UI and 079–083 are
@@ -77,5 +82,11 @@ real integration.
 Source trace follows [FWD-0008 §§4–5](https://docs.google.com/document/d/1NSvHEAItrzZ_QSpUc_6k0fem2bl9HoEZEj0imNhfYP4/edit)
 and [D33](../../design/mc04/B04-D33-TRE.md). C46/C47 are
 `0.15-e14-design`, review targets /73 and /81. The latter is FC11,
-not ordinary reversal authority. The original R02 06/UX bytes and DoD
-rows were unavailable here. Source verification remains open.
+not ordinary reversal authority. The [subsequent R02 source checks](https://github.com/mistybari99/CORE-10-ERP-DEV/blob/2c3a887404005ec76041c4b89792ca83bfc7b5e8/b04/design/mc04/M001/source.log)
+identify the original C46/C47 inputs and open applicability decisions.
+
+**PR80 R1 · MC04_CORRECTION.** The single journal must own all 2–1,000
+distinct lines. Each amount must be present and nonzero. The ordered
+ID array must match the full set. The detached check also runs when
+later transactions change the journal, lines or receipt. See the
+[commit and restore cases](../../reports/G-FIN-03/r1-checks.log).

@@ -95,10 +95,16 @@ budget lock. No double reservation or consumption. The classified branch
 also needs acquisition_class, acceptance_method_ref, approved_line_revision
 and approval_receipt_id absent from 073. Preserve FIN-M1B-TRE-01.
 
-**Re-entry.** Recover and verify the actual selected 06 rows, UX bindings
-and all applicable engineering and DoD assignments. The pack records
-reference pins and S05C-0210/0211 from FWD-0002/3. No direct archive,
-field-by-field UX check or supplier native positive is claimed. Require
+**PR80 R1 · MC04_CORRECTION.** The checker compares the 12 qualification
+and 15 quote fields with fixed lists, including order and multiplicity.
+This pins the proposal only. The signing codec is still open. The offer
+must still be live, and its end tick must equal the signed end tick
+even when a changed time would still qualify.
+
+**Re-entry.** The pack retains the original reference pins. The subsequent
+[R02 source checks](https://github.com/mistybari99/CORE-10-ERP-DEV/blob/615457866e7e8bcfb8fc1f89dc98567bfda040a4/b04/design/mc04/M003/source.log)
+identify the selected 06 and UX rows, S05C-0210/0211 and remaining
+applicability decisions. UX and runtime acceptance remain open. Require
 independent review of the two pair/subject versions, issuer and monetary
 approval contracts, real C299 and qualified parents, R2/R3, L3 and
 applicable lot/valuation gates. Run the separate native matrix in the
