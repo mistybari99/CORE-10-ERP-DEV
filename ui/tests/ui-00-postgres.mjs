@@ -7,8 +7,9 @@
 //   U0-04 the client cannot claim the environment: an extra body field is invalid_request before the database; the gate function is
 //         executable by the application writer role only (no PUBLIC, no reader role).
 //   U0-05 M1b Owner preview rule: the composed runtime's RELEASED_ONLY console lists only what this database has deployed. Without the DEMO
-//         marker no command and no gated read is listed or callable (refused NOT_RELEASED before the writer), the B04 screens (their UI-07/13
-//         reads are not on canonical) and every HELD step are absent, the released reads answer; with the marker the commands are listed.
+//         marker no command and no gated read is listed or callable (refused NOT_RELEASED before the writer), the B04 screens and every HELD
+//         step are absent (since Q08 their UI-07/13 reads are deployed as 101/102, but this owner holds no B04 read, so the Treasury read is
+//         refused not_authorized with no rows), the released reads answer; with the marker the commands are listed.
 //         M1b P1 rework: every listed read answers for the signed-in owner; the overview and approval settings are always listed.
 // Usage: node ui/tests/ui-00-postgres.mjs <unix-socket-dir> <database>
 import {uiHarness} from './lib-ui.mjs';
@@ -54,7 +55,7 @@ try{
     ok(!c.body.ops.resolve_effective_configuration&&(c.body.screens?.configuration?.lookup??false)===false,'no marker: the gated configuration lookup is not listed');
     ok(ops.every(([,x])=>x.outcome==='SUPPORTED'),'no HELD step is listed');
     o.b04=B04.filter(id=>c.body.screens?.[id]);ok(o.b04.length===0,'the 12 PROVISIONAL B04 screens are absent');
-    ok(!c.body.ops.treasury&&!c.body.ops.b04_books,'B04 reads are not deployed here');
+    ok(!c.body.ops.treasury&&!c.body.ops.b04_books,'B04 reads are not listed (deployed since Q08; they do not answer for this owner)');
     // M1b P1 rework: a screen is listed when its read answers for this owner here. Before U0-02/06 the owner holds no RegisterParty, RegisterItem
     // or ReviewAction grant, so the database refuses those reads (42501) and their screens are not listed; staff answers, so it is.
     o.screens=Object.keys(c.body.screens??{}).sort();ok(['overview','approval','staff'].every(id=>o.screens.includes(id)),'the overview, approval settings and the answering staff screen are listed');
@@ -65,7 +66,7 @@ try{
       valid_from:iso(Date.now()+1000),valid_to:iso(Date.now()+86_400_000),effect:'ALLOW',delegable:false}});
     o.command=g.body;ok(g.status===403&&g.body?.reason==='NOT_RELEASED','a command that is not listed is refused before the writer');
     o.changed=delta(c0,await census());ok(empty(o.changed),'nothing written (no authority decision either)');
-    const t=await showCall('owner','treasury',{tenant_id:A.T,scope_id:A.R});o.treasury=t.body;ok(t.status===403&&t.body?.code==='not_authorized','B04 read refused');   // Q08: the read is deployed (101); this owner holds no Treasury read
+    const t=await showCall('owner','treasury',{tenant_id:A.T,scope_id:A.R});o.treasury=t.body;ok(t.status===403&&t.body?.code==='not_authorized'&&!('rows' in t.body),'B04 read refused, with no rows');   // Q08: the read is deployed (101); this owner holds no Treasury read
     const rd=await showCall('owner','staff',{tenant_id:A.T,scope_id:A.R});o.read=rd.status;ok(rd.status===200,'a released read answers');
     // M1b P1 rework (Owner, 2026-12-14 02:00): a read is listed only when it actually answers for this person here: every listed read answers
     // 200 for the owner; a deployed read the owner cannot use (support: no GrantSupport/RevokeSupport) is not listed.
@@ -93,8 +94,10 @@ try{
     // Q06 (Lead, CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): the B04 writers follow the M1b Owner preview rule like every other op: a B04
     // command is listed exactly when every api function it calls (OP_FUNCTIONS) is deployed here and the application role may execute it.
     // FIN S1 (084) deploys api.define_fiscal_period, api.publish_chart_of_accounts and api.request_action, so from Q06 on the four S1 period
-    // and chart commands are listed; the budget, reserve, release and credit writers stay absent until their functions are deployed. HELD
-    // B04 steps stay absent (next check) and so do the B04 screens (their UI-07/13 reads arrive in Q08).
+    // and chart commands are listed; the budget, reserve, release and credit writers are listed once their functions are deployed (Q07,
+    // Q08: the checks below). HELD B04 steps stay absent (next check) and so do the B04 screens: since Q08 their UI-07/13 reads are
+    // deployed (101/102), but a screen with a list is shown only when its read answers, and this owner holds no B04 read (both reads
+    // refuse it not_authorized).
     const money=['request_budget_approval','publish_budget','request_reserve_approval','reserve_headroom','release_commitment','request_credit_approval','publish_credit_policy'];
     const b04w=Object.keys(CONSOLE_OPS).filter(k=>CONSOLE_OPS[k].kind==='command'&&(k.startsWith('b04_')||money.includes(k)));
     ok(money.every(k=>b04w.includes(k)),'every B04 money writer is a console command');

@@ -134,7 +134,8 @@ try{
     await reviewBoth(ask.body.receipt.request_id);const ap=await approval(ask.body.receipt.request_id);
     const c1=await census();
     o.clerk=(await cmd('clerk','b04_define_fiscal_period',{entity_id:E,starts_on:ap.starts_on,ends_on:ap.ends_on,review_id:ap.review_id})).body;
-    ok(o.clerk.code!==undefined&&o.clerk.status===undefined,'another member may not use the accountant\'s approval');
+    // measured at 2787428: the writer's 052 adoption check refuses the adopter (adopter_not_requester, 42501), shown as not_authorized
+    ok(o.clerk.code==='not_authorized'&&o.clerk.status===undefined,'another member may not use the accountant\'s approval');
     o.changed=delta(c1,await census());ok(empty(o.changed),'nothing written');
     o.before=delta(c0,c1);
   });
