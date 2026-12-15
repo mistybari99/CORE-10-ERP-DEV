@@ -1721,7 +1721,8 @@
    "099_b04_fiscal_period_expiry.sql",
    "100_b04_tre_marker_guard.sql",
    "101_ui07_b04_treasury_reads.sql",
-   "102_ui13_b04_books_reads.sql"
+   "102_ui13_b04_books_reads.sql",
+   "103_b04_manual_purchase_demand.sql"
   ],
   "violations": [],
   "changed": {
@@ -1887,7 +1888,8 @@
     "api.reserve_headroom(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ],
    "101_ui07_b04_treasury_reads.sql": [],
-   "102_ui13_b04_books_reads.sql": []
+   "102_ui13_b04_books_reads.sql": [],
+   "103_b04_manual_purchase_demand.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -5847,7 +5849,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1381",
+   "fk_unvalidated_over_total": "0/1396",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -9849,7 +9851,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1381",
+   "fk_unvalidated_over_total": "0/1396",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10098,6 +10100,16 @@
    "T-04": "PASS",
    "T-05": "PASS",
    "T-06": "NOT_RUN"
+  },
+  "b04_s7md_postgres": "pass",
+  "b04_s7md_not_run": {},
+  "b04_s7md_cases": {
+   "MC04-FIN02-R01": "PASS",
+   "MC04-S7MD-01": "PASS",
+   "MC04-S7MD-02": "PASS",
+   "MC04-S7MD-03": "PASS",
+   "MC04-S7MD-04": "PASS",
+   "MC04-S7MD-05": "PASS"
   }
  },
  "runtime_bound_session": {

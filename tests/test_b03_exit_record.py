@@ -867,6 +867,109 @@ def table_owner():
     return own
 
 
+# MC06-FIN02-103-C014-20261215-01 (Option B approved-modified; Option A, re-pinning the accepted label to HEAD, rejected): the storage
+# evidence of C014 / C017 / C022 (the source hash of governance/storage-sources.json, its support-table count 62, the B03 support-table
+# membership and the proof scope) is the record of the accepted exit, validated against the files at EXIT_COMMIT and never against HEAD.
+# The register at HEAD is validated on its own: tools/b02_gates.py check_support_tables, every table listed at the exit keeps its identity,
+# and the only tables added after the exit are those the pinned forward migrations below create, each listed with that migration and the
+# package that owns the migration's K-3 slice (governance/B02.json thread_contracts.K-3.migrations).
+STORAGE = 'governance/storage-sources.json'
+SCOPED = ('C014', 'C017', 'C022')
+SUPPORT_IDENTITY = ('migration', 'line', 'package')
+M103 = 'migrations/103_b04_manual_purchase_demand.sql'
+SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line'))}
+
+
+def historical_storage_problems(proofs, exit_proofs, exit_storage):
+    """The problems of the C014 / C017 / C022 storage evidence in `proofs` (scoped_proofs of governance/B03.json at HEAD), measured against
+    the accepted exit: `exit_proofs` (scoped_proofs at EXIT_COMMIT) and `exit_storage` (the bytes of governance/storage-sources.json at
+    EXIT_COMMIT). Each proof keeps the scope and sources recorded at the exit and states its scope (058-064, where 065 and 066 stand);
+    C014 cites the register exactly once; every cited register source has the sha256 of the exit file, the support-table count listed
+    there, and names exactly the B03 support tables listed there, each either a C014 row (created by 058-064) or stated as created by
+    its migration outside this proof."""
+    bad = []
+    digest = hashlib.sha256(exit_storage).hexdigest()
+    register = json.loads(exit_storage)['support_tables']
+    support = register['tables']
+    b03 = {t: v for t, v in support.items() if v.get('package') == 'B03'}
+    c014_rows = {r.get('table') for r in (proofs.get('C014') or {}).get('rows', [])}
+    for k in SCOPED:
+        p, then = proofs.get(k) or {}, exit_proofs.get(k) or {}
+        if (p.get('scope'), p.get('sources')) != (then.get('scope'), then.get('sources')):
+            bad.append('%s scope or sources differ from the record at the accepted exit %s' % (k, EXIT_COMMIT))
+        for word in ('058-064', '065', '066'):
+            if word not in (p.get('scope') or ''):
+                bad.append('%s scope does not say where %s stands' % (k, word))
+        cited = [s for s in p.get('sources', []) if s.get('file') == STORAGE]
+        if k == 'C014' and len(cited) != 1:
+            bad.append('C014 cites %s %d times, not once' % (STORAGE, len(cited)))
+        for src in cited:
+            field = src.get('field') or ''
+            if src.get('sha256') != digest:
+                bad.append('%s source hash %s is not %s at the accepted exit (%s)' % (k, src.get('sha256'), STORAGE, digest))
+            n = re.search(r'\((\d+)', field)
+            if not n or int(n.group(1)) != len(support) or int(n.group(1)) != register.get('count'):
+                bad.append('%s support-table count differs from the %d listed at the accepted exit: %s' % (k, len(support), field))
+            if b03 and 'none for B03' in field:
+                bad.append('%s claims no B03 support table: %s' % (k, ', '.join(sorted(b03))))
+            named = set(re.findall(r'\b[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*\b', field)) - {'support_tables.tables'}
+            if named != set(b03):
+                bad.append('%s names the B03 support tables %s, the accepted exit lists %s' % (k, sorted(named), sorted(b03)))
+            for t, v in sorted(b03.items()):
+                num = str(v.get('migration', '')).split('/')[-1][:3]
+                if num in SLICES:
+                    if t not in c014_rows:
+                        bad.append('%s is created inside 058-064 (%s) without a C014 row' % (t, num))
+                elif '%s, created by migration %s, outside this proof (scope)' % (t, num) not in field:
+                    bad.append('%s does not state that %s is created by migration %s, outside 058-064' % (k, t, num))
+    return bad
+
+
+def current_support_problems(exit_storage, head_storage, texts, master_tables, exists, b02, successors=SUPPORT_SUCCESSORS):
+    """The problems of the support-table register at HEAD (`head_storage`, the migrations `texts`, the Master table set and the file test
+    of tools/b02_gates.py _repo_support_inputs), independent of the historical record: check_support_tables refuses it; a table listed
+    at the accepted exit (`exit_storage`, bytes) is gone or has another migration, line or package; the tables added after the exit are
+    not exactly those the pinned successor migrations create (no more, no fewer); a successor is not a forward migration of a K-3 slice
+    of its package (`b02`, governance/B02.json at HEAD); or one of its tables is listed with another migration or package."""
+    bad = []
+    try:
+        _gates.check_support_tables(head_storage, texts, master_tables, exists)
+    except ValueError as e:
+        bad.append('check_support_tables: %s' % e)
+    then = json.loads(exit_storage)['support_tables']['tables']
+    sec = head_storage.get('support_tables') if isinstance(head_storage, dict) else None
+    now = sec.get('tables') if isinstance(sec, dict) and isinstance(sec.get('tables'), dict) else {}
+    for t, v in sorted(then.items()):
+        if t not in now:
+            bad.append('%s (listed at the accepted exit) is not listed at HEAD' % t)
+            continue
+        for f in SUPPORT_IDENTITY:
+            if now[t].get(f) != v.get(f):
+                bad.append('%s %s changed after the accepted exit: %r -> %r' % (t, f, v.get(f), now[t].get(f)))
+    want = {t: (m, pkg) for m, (pkg, ts) in successors.items() for t in ts}
+    added = set(now) - set(then)
+    if added != set(want):
+        bad.append('support tables added after the accepted exit %s, expected exactly %s' % (sorted(added), sorted(want)))
+    k3 = b02.get('thread_contracts', {}).get('K-3', {}).get('migrations', {})
+    for m, (pkg, ts) in sorted(successors.items()):
+        num = m.split('/')[-1][:3]
+        if not (num.isdigit() and int(num) > FORWARD_FROM):
+            bad.append('%s is not a forward migration (> %03d)' % (m, FORWARD_FROM))
+        if not str(k3.get(num, '')).startswith(pkg + '-'):
+            bad.append('%s is K-3 slice %r, not a %s slice' % (m, k3.get(num), pkg))
+        made = created_tables(texts.get(m) or '') - set(master_tables)
+        if made != set(ts):
+            bad.append('%s creates the support tables %s, expected exactly %s' % (m, sorted(made), sorted(ts)))
+        for t in ts:
+            e = now.get(t) or {}
+            if (e.get('migration'), e.get('package')) != (m, pkg):
+                bad.append('%s is listed with %s / %s, not %s / %s' % (t, e.get('migration'), e.get('package'), m, pkg))
+    if (sec or {}).get('count') != len(then) + len(want):
+        bad.append('support_tables.count %r is not the %d listed at the accepted exit plus the %d successor tables'
+                   % ((sec or {}).get('count'), len(then), len(want)))
+    return bad
+
+
 class B03ExitScopedProofs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -874,6 +977,11 @@ class B03ExitScopedProofs(unittest.TestCase):
         cls.exit = cls.doc['package_gate']['exit']
         cls.proofs = cls.exit.get('scoped_proofs')
         cls.migrations = {n: head_file(n) for n in slice_migrations()}
+        # MC06-FIN02-103-C014-20261215-01: the historical evidence at the accepted exit, the register inputs at HEAD
+        cls.exit_proofs = json.loads(rev_file(EXIT_COMMIT, 'governance/B03.json'))['package_gate']['exit']['scoped_proofs']
+        cls.exit_storage = rev_file(EXIT_COMMIT, STORAGE)
+        cls.support = _gates._repo_support_inputs()
+        cls.b02 = json.loads(head_file('governance/B02.json'))
 
     def test_00_exit_only_as_the_labelled_legacy_scoped_technical_exit(self):
         # MC04 final ruling 2026-12-11 section 0: package_exit here means the earlier technical gate, so the receipt must say so
@@ -1150,23 +1258,125 @@ class B03ExitScopedProofs(unittest.TestCase):
             self.assertIn(text, rec['reason'] + ' ' + rec['re_entry'], keys[0] + ' does not carry the 065 refusal text')
 
     def test_21_scoped_proofs_name_their_scope_and_support_tables(self):
-        """C014/C017/C022 are scoped to 058-064: each says so and names 065 as outside it; no source label claims a support-table count or
-        package split that differs from governance/storage-sources.json at HEAD."""
-        support = json.loads(head_file('governance/storage-sources.json'))['support_tables']['tables']
-        b03 = sorted(t for t, v in support.items() if v.get('package') == 'B03')
-        for k in ('C014', 'C017', 'C022'):
-            p = self.proofs[k]
-            self.assertIn('058-064', p.get('scope', ''), k + ' has no scope statement')
-            self.assertIn('065', p['scope'], k + ' does not say where 065 stands')
-            self.assertIn('066', p['scope'], k + ' does not say where 066 stands')
-            for src in p.get('sources', []):
-                if src['file'] != 'governance/storage-sources.json':
-                    continue
-                self.assertNotIn('none for B03', src['field'] if b03 else '', k + ' claims no B03 support table: ' + ', '.join(b03))
-                n = re.search(r'\((\d+)', src['field'])
-                self.assertTrue(n and int(n.group(1)) == len(support), k + ' support-table count differs: ' + src['field'])
-                for t in b03:
-                    self.assertIn(t, src['field'], k + ' does not name the B03 support table ' + t)
+        """C014/C017/C022 are scoped to 058-064: each says so and names 065 and 066 as outside it. Their storage evidence is the record
+        of the accepted exit (MC06-FIN02-103-C014-20261215-01, Option B): no source label claims a support-table count, source hash or
+        B03 membership that differs from governance/storage-sources.json at EXIT_COMMIT, and none is re-pinned to HEAD. The register
+        at HEAD is validated on its own: check_support_tables, the exit tables unchanged, and only the pinned successor tables added."""
+        self.assertEqual(historical_storage_problems(self.proofs, self.exit_proofs, self.exit_storage), [])
+        self.assertEqual(current_support_problems(self.exit_storage, *self.support, self.b02), [])
+
+    # MC06-FIN02-103-C014-20261215-01 item 4: the historical 62 and the current 64 coexist, while tampered historical evidence or an
+    # invalid current register fails. Each case mutates a copy: the record at HEAD (and, where the check itself is the point, the record
+    # at the exit too), or the register and migrations at HEAD.
+    def historical_rejects(self, fn, want, at_exit_too=False):
+        import copy
+        proofs, then = copy.deepcopy(self.proofs), copy.deepcopy(self.exit_proofs)
+        fn(proofs)
+        if at_exit_too:
+            fn(then)
+        bad = historical_storage_problems(proofs, then, self.exit_storage)
+        self.assertTrue(any(want in b for b in bad), 'not refused for %r: %s' % (want, bad))
+        return bad
+
+    def current_rejects(self, fn, want, successors=SUPPORT_SUCCESSORS):
+        import copy
+        storage, texts, master, exists = copy.deepcopy(self.support[:3]) + (self.support[3],)
+        fn(storage['support_tables'], texts)
+        bad = current_support_problems(self.exit_storage, storage, texts, master, exists, self.b02, successors)
+        self.assertTrue(any(want in b for b in bad), 'not refused for %r: %s' % (want, bad))
+        return bad
+
+    @staticmethod
+    def storage_source(proofs):
+        return next(s for s in proofs['C014']['sources'] if s['file'] == STORAGE)
+
+    def test_21a_historical_62_and_current_64_coexist(self):
+        then = json.loads(self.exit_storage)['support_tables']
+        now = self.support[0]['support_tables']
+        self.assertEqual((then['count'], len(then['tables'])), (62, 62))
+        self.assertEqual(self.storage_source(self.proofs)['field'],
+                         'support_tables.tables (62; B03: pol.typed_definition_command, created by migration 065, outside this proof (scope))')
+        self.assertEqual(self.storage_source(self.proofs)['sha256'], hashlib.sha256(self.exit_storage).hexdigest())
+        self.assertNotEqual(hashlib.sha256(head_file(STORAGE, binary=True)).hexdigest(), self.storage_source(self.proofs)['sha256'])
+        self.assertEqual(SUPPORT_SUCCESSORS[M103], ('B04', ('pur.manual_demand', 'pur.purchase_request_line')))
+        self.assertEqual((now['count'], len(now['tables'])), (62 + sum(len(ts) for _, ts in SUPPORT_SUCCESSORS.values()),) * 2)
+        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['pur.manual_demand', 'pur.purchase_request_line'])
+        self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M103), ['pur.manual_demand', 'pur.purchase_request_line'])
+        self.assertTrue(_gates.check_support_tables(*self.support))
+        self.assertEqual(historical_storage_problems(self.proofs, self.exit_proofs, self.exit_storage), [])
+        self.assertEqual(current_support_problems(self.exit_storage, *self.support, self.b02), [])
+
+    def test_21b_historical_count_tampered_fails(self):
+        # 63: a tampered count; 64: Option A (the accepted label re-pinned to the HEAD count), rejected by the ruling
+        for n in (63, 64):
+            fn = lambda p, n=n: self.storage_source(p).__setitem__('field', self.storage_source(p)['field'].replace('(62;', '(%d;' % n))
+            self.historical_rejects(fn, 'differ from the record at the accepted exit')
+            self.historical_rejects(fn, 'support-table count differs from the 62 listed at the accepted exit', at_exit_too=True)
+
+    def test_21c_historical_source_hash_tampered_fails(self):
+        head_digest = hashlib.sha256(head_file(STORAGE, binary=True)).hexdigest()
+        for digest in (head_digest, '0' * 64):
+            fn = lambda p, d=digest: self.storage_source(p).__setitem__('sha256', d)
+            self.historical_rejects(fn, 'differ from the record at the accepted exit')
+            self.historical_rejects(fn, 'source hash %s is not %s at the accepted exit' % (digest, STORAGE), at_exit_too=True)
+
+    def test_21d_historical_membership_and_scope_tampered_fails(self):
+        field = lambda p, old, new: self.storage_source(p).__setitem__('field', self.storage_source(p)['field'].replace(old, new))
+        cases = (
+            (lambda p: field(p, 'pol.typed_definition_command', 'pol.typed_definition'), 'names the B03 support tables'),
+            (lambda p: field(p, 'B03: ', 'B03: pur.manual_demand, '), 'names the B03 support tables'),
+            (lambda p: field(p, 'B03: pol.typed_definition_command', 'none for B03'), 'claims no B03 support table'),
+            (lambda p: field(p, 'migration 065', 'migration 064'), 'created by migration 065, outside 058-064'),
+            (lambda p: p['C017'].__setitem__('scope', p['C017']['scope'].replace('065', '06x')), 'C017 scope does not say where 065'),
+            (lambda p: p['C022'].__setitem__('scope', p['C022']['scope'].replace('066', '06x')), 'C022 scope does not say where 066'),
+            (lambda p: p['C014']['sources'].append(dict(self.storage_source(p))), 'C014 cites %s 2 times' % STORAGE),
+            (lambda p: p['C014']['sources'].remove(self.storage_source(p)), 'C014 cites %s 0 times' % STORAGE),
+        )
+        for fn, want in cases:
+            self.historical_rejects(fn, 'differ from the record at the accepted exit')
+            self.historical_rejects(fn, want, at_exit_too=True)
+
+    def test_21e_historical_identity_altered_at_head_fails(self):
+        b02_table = sorted(t for t, v in json.loads(self.exit_storage)['support_tables']['tables'].items() if v['package'] == 'B02')[0]
+        renamed = lambda s, tx: s['tables'].__setitem__('pol.typed_definition_command_v2', s['tables'].pop('pol.typed_definition_command'))
+        bad = self.current_rejects(renamed, 'pol.typed_definition_command (listed at the accepted exit) is not listed at HEAD')
+        self.assertTrue(any(b.startswith('check_support_tables:') for b in bad), bad)
+        moved = lambda s, tx: s['tables'][b02_table].__setitem__('line', s['tables'][b02_table]['line'] + 1)
+        self.current_rejects(moved, '%s line changed after the accepted exit' % b02_table)
+        # an owner change of a historical table passes check_support_tables (any B00-B12 package); the identity check refuses it
+        owner = lambda s, tx: s['tables'][b02_table].__setitem__('package', 'B04')
+        bad = self.current_rejects(owner, "%s package changed after the accepted exit: 'B02' -> 'B04'" % b02_table)
+        self.assertFalse(any(b.startswith('check_support_tables:') for b in bad), bad)
+
+    def test_21f_invalid_current_storage_fails(self):
+        third = 'CREATE TABLE pur.manual_demand_extra (\n  id uuid PRIMARY KEY\n);\n'
+        line = lambda tx: tx[M103].count('\n') + 1
+        # a third table created by 103 and not listed: check_support_tables refuses it, and 103 creates more than the two pinned
+        unlisted = lambda s, tx: tx.__setitem__(M103, tx[M103] + third)
+        bad = self.current_rejects(unlisted, 'check_support_tables: support_tables: 1 table(s) created by migrations are neither Master tables nor listed')
+        self.assertTrue(any('creates the support tables' in b for b in bad), bad)
+
+        def listed(s, tx):  # a third table created by 103 and validly listed: only the pinned successor set refuses it
+            entry = dict(s['tables']['pur.manual_demand'], line=line(tx))
+            tx[M103] = tx[M103] + third
+            s['tables']['pur.manual_demand_extra'] = entry
+            s['count'] += 1
+        bad = self.current_rejects(listed, 'support tables added after the accepted exit')
+        self.assertFalse(any(b.startswith('check_support_tables:') for b in bad), bad)
+        # one of the two with the wrong owner (check_support_tables accepts any B00-B12 package) or the wrong migration
+        owner = lambda s, tx: s['tables']['pur.manual_demand'].__setitem__('package', 'B03')
+        bad = self.current_rejects(owner, 'pur.manual_demand is listed with %s / B03, not %s / B04' % (M103, M103))
+        self.assertFalse(any(b.startswith('check_support_tables:') for b in bad), bad)
+        mig = lambda s, tx: s['tables']['pur.purchase_request_line'].__setitem__('migration', 'migrations/091_b04_pur_procure_to_pay.sql')
+        bad = self.current_rejects(mig, 'pur.purchase_request_line is listed with migrations/091_b04_pur_procure_to_pay.sql / B04')
+        self.assertTrue(any(b.startswith('check_support_tables:') for b in bad), bad)
+        # one of the two not listed at all, or the count not moved with the register
+        dropped = lambda s, tx: (s['tables'].pop('pur.purchase_request_line'), s.__setitem__('count', s['count'] - 1))
+        self.current_rejects(dropped, 'support tables added after the accepted exit')
+        self.current_rejects(lambda s, tx: s.__setitem__('count', 62), 'support_tables.count 62 is not the 62 listed at the accepted exit plus the 2')
+        # a successor pinned to a package that does not own its K-3 slice (103 is B04-S7-MD1)
+        self.current_rejects(lambda s, tx: None, "%s is K-3 slice 'B04-S7-MD1', not a B03 slice" % M103,
+                             successors={M103: ('B03', SUPPORT_SUCCESSORS[M103][1])})
 
     def test_22_e2tr_record_follows_065_and_the_gate(self):
         import b02_gates
