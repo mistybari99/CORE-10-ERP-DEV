@@ -629,7 +629,8 @@ def run_suite(socket_dir):
         # UI screens (ui/workspace handoffs UI-00, B02-A..B03-B, B02-D..B02-I, UI-002; Lead integration Q02b): the workspace console reads
         # 067-078 (UI-01..UI-12 and UI-14) and the phone-width browser suites over the restricted role. Each suite runs on its own throwaway
         # database migrated through the whole chain (receipt key ui_<slice>). Browser suites need CHROMIUM_PATH (and LD_LIBRARY_PATH where
-        # set), so they get the full environment like settings_live. The B04 suites (ui-b04*, ui_b04*) join this loop with the B04 chain.
+        # set), so they get the full environment like settings_live. Since Q08 the 4 B04 suites (ui-b04*, ui_b04*) run in this loop too, over the
+        # B04 chain and their UI-07/UI-13 reads 101/102 (30 suites in all).
         ui_slices = {}
         for ui_slice, ui_runner, ui_suite in (('00_postgres', 'node', 'ui/tests/ui-00-postgres.mjs'), ('00_browser', sys.executable, 'ui/tests/ui_00_browser.py'),
                                               ('b02a_postgres', 'node', 'ui/tests/ui-b02a-postgres.mjs'), ('b02a_browser', sys.executable, 'ui/tests/ui_b02a_browser.py'),
@@ -655,8 +656,8 @@ def run_suite(socket_dir):
             assert ui_run.returncode == 0 and ui_out.get(f'ui_{ui_slice}') == 'pass', (ui_slice, ui_out.get('failed'), {
                 k: v.get('failed') for k, v in sorted(ui_out.get('tests', {}).items()) if v.get('status') != 'PASS'}, ui_run.stderr[-2000:])
             ui_slices[f'ui_{ui_slice}'] = {k: v.get('status') for k, v in sorted(ui_out.get('tests', {}).items())}
-            # each UI database is dropped once its outcome is recorded: 26 more fully migrated databases in the one tmpfs data directory ran
-            # the CI runner out of space (PR #70 run 49054694695: 'could not extend file ... No space left on device')
+            # each UI database is dropped once its outcome is recorded (30 suites since Q08): 26 more fully migrated databases in the one tmpfs
+            # data directory ran the CI runner out of space (PR #70 run 49054694695: 'could not extend file ... No space left on device')
             psql(f'DROP DATABASE {ui_db} WITH (FORCE)')
         # B04 slices (Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12: the reviewed FIN lane delivery as 084, 086 and 087 with the Lead K-3 union
         # 085; Q07: S4-S12 as 088-099, the storage slices checked against b04/design/<slice>.json). Same contract as the B03 loop: each slice suite runs on its own throwaway database migrated through the whole chain and must pass

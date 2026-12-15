@@ -618,7 +618,7 @@ This section changes the release tooling only. Nothing was applied or deployed w
 **Batch 103-103.**
 - MC06 ruling MC06-FIN02-103-C014-20261215-01 item 7: migration 103 ships as its own forward batch after the released 084-102 batch (section 15), not inside it.
 - Contents:
-  - G-FIN-02: 103 (`103_b04_manual_purchase_demand.sql`, B04-S7-MD1, the synthetic nonmonetary manual purchase demand of FIN lane 082).
+  - G-FIN-02: 103 (`103_b04_manual_purchase_demand.sql`, B04-S7-MD1), the synthetic nonmonetary manual purchase demand (provisionally numbered 082 in the FIN lane).
 - `protected-dev-db-apply.yml` offers a sixth batch, `103-103`. It is pinned by sha256 `5a9b5169df609db1c4d710e76247e0109bdb853732dbced86a74980f06746d8c` and size 56943 bytes, which is under the connector's 1 MB limit. It was rendered from canonical `8cf13e8` (the G-FIN-02 merge). A one-migration range renders byte-identically to the single increment 103.
 - The unit refuses to apply unless the ledger is exactly 001-102 with matching checksums.
 - `deploy/release-check.py` rehearses it through `apply-simple.mjs`, like the other batches:
