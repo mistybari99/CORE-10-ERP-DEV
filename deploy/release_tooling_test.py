@@ -158,17 +158,27 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
             base="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \\
               | sed -nE 's/^[0-9TZ:.-]+ Merge commit and parents: [0-9a-f]{40}( [0-9a-f]{40}){1,2}; payload base ([0-9a-f]{40})\\r?$/\\2/p' | sort -u)"
             [[ "$base" =~ ^[0-9a-f]{40}$ && "$base" == "$prbase" ]] || exit 1
-            read -r status ahead behind files <<< "$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '"\\(.status) \\(.ahead_by) \\(.behind_by) \\(if (.files | type) == "array" then (.files | length) else -1 end)"')"
+            listing="$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '
+              def path: type == "string" and length > 0 and all(explode[]; . > 32 and . < 127);
+              def moved: .status == "renamed" or .status == "copied";
+              def entry: type == "object" and (.filename | path) and (.status | type) == "string" and if moved
+                then (.previous_filename | path) and .previous_filename != .filename
+                else (.status | IN("added", "removed", "modified", "changed", "unchanged")) and (has("previous_filename") | not) end;
+              if type == "object" and .status == "ahead" and (.ahead_by | type) == "number" and (.behind_by | type) == "number"
+                and (.files | type) == "array" and all(.files[]; entry) and (.files | map(.filename) | unique | length) == (.files | length)
+              then [.files[] | .filename, (select(moved) | .previous_filename)] as $paths
+                | "\\(.status) \\(.ahead_by) \\(.behind_by) \\(.files | length) \\($paths | length)", $paths[]
+              else "" end')"
+            { read -r status ahead behind files count; mapfile -t paths; } <<< "$listing"
             test "$status" = ahead || exit 1
             [[ "$ahead" =~ ^[1-9][0-9]*$ ]] || exit 1
             test "$behind" = 0 || exit 1
-            [[ "$files" =~ ^[0-9]+$ ]] || exit 1
+            [[ "$files" =~ ^[1-9][0-9]*$ ]] || exit 1
             test "$files" -lt 300 || exit 1
-            paths="$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '.files[] | .filename, (.previous_filename // empty)')"
-            while IFS= read -r p; do
-              test -z "$p" && continue
+            [[ "$count" =~ ^[1-9][0-9]*$ ]] && (( count >= files && count <= 2 * files && ${#paths[@]} == count )) || exit 1
+            for p in "${paths[@]}"; do
               [[ "$p" =~ ^(migrations/[0-9]{3}_[a-z0-9_]+\\.sql|src/[A-Za-z0-9_/-]+\\.ts|web/[A-Za-z0-9_/-]+\\.(js|css|html|json|svg|png))$ ]] || exit 1
-            done <<< "$paths"
+            done
             runs="pull_request run $run (PR #$pr, tested base $base, fast-forwarded)"
           fi
           test -n "$runs"
