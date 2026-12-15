@@ -921,25 +921,31 @@ export function mountWorkspace(section, deps = {}) {
     const wrap = el('div', { className: 'ws-list' });
     if (!resp) return wrap;
     if (resp.status !== 200) {
-      const m = refusalMessage(resp.status, resp.body); wrap.append(el('p', { className: 'ws-bad', role: 'alert', text: t(m.key) }));
       // The failed read hides all lists, including Books approvals. Keep confirmed outcomes
       // for this screen once, separate from the read failure. Never replay the command here.
       const actions = [spec, ...(s.extraLists ?? [])].flatMap(list => list.rowActions ?? []);
-      let retained = false;
+      let retained = false, confirmed = false;
       for (const [key, result] of results) {
         if (!result.receipt && !result.staleDuplicate) continue;
         const action = actions.find(a => key.startsWith(a.op + ':'));
         if (!action) continue;
         retained = true;
+        if (result.receipt) confirmed = true;
         const caseId = result.receipt?.receipt?.dedup_case_id;
         wrap.append(el('article', { className: result.receipt ? 'ws-row ws-done' : 'ws-row' },
           el('h4', { text: t('ws.op.' + action.op) }),
           caseId ? el('p', { className: 'ws-hint', text: t('ws.field.dedup_case_id') + ': ' + caseId }) : null, resultView(key)));
       }
+      // Generic transport copy invites retrying the original request. After confirmation
+      // only the list failed. Keep specific denials and the original refusal copy intact.
+      const readOnlyError = confirmed && resp.status >= 500;
+      const message = readOnlyError ? 'ws.staleList' : refusalMessage(resp.status, resp.body).key;
+      wrap.append(el('p', { className: 'ws-bad', role: 'alert', text: t(message) }));
       if (retained) {
         const retry = el('button', { type: 'button', className: 'ws-retry-read', text: t('ws.retryRead'), disabled: data.get('loading') || !online });
         retry.addEventListener('click', () => { if (!data.get('loading') && online) void load(); });
-        wrap.append(el('p', { className: 'ws-hint', text: t('ws.staleList') }), retry);
+        if (!readOnlyError) wrap.append(el('p', { className: 'ws-hint', text: t('ws.staleList') }));
+        wrap.append(retry);
       }
       return wrap;
     }

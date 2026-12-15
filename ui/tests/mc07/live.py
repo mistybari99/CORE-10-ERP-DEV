@@ -224,7 +224,7 @@ def recovery(open_page, info, obs):
             if op == 'resolve_duplicate':
                 expect(result).to_have_attribute('data-form', op+':'+identity)
                 expect(result.locator('xpath=ancestor::article')).to_contain_text(identity)
-            expect(p.locator('#workspace [role=alert]')).to_have_count(1)
+            expect(p.locator('#workspace [role=alert]')).to_have_text(CAT['ws.staleList'][lang])
             assert p.posts.count(op) == 1
             shot(p, f'{lang}-MC07-{op}-390')
         assert p.posts.count(read) == 2
