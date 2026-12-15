@@ -10,7 +10,7 @@ CREATE TABLE receipt (tenant int, occ int, action text, version text, branch tex
                       journal_id int, line_ids int[], refs jsonb);
 
 -- A test oracle for a single closed fixture. No new production kind, lock,
--- digest formula or grant. Check the final set even on a subsequent insert.
+-- digest formula or grant. Check the final set even after subsequent DML.
 CREATE FUNCTION check_vector() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF (SELECT count(*) FROM basis) <> 1 OR (SELECT count(*) FROM enforcement) <> 1
@@ -42,11 +42,15 @@ END
 $$;
 CREATE CONSTRAINT TRIGGER final_receipt AFTER INSERT OR UPDATE OR DELETE ON receipt
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();
-CREATE CONSTRAINT TRIGGER final_slot AFTER INSERT ON slot
+CREATE CONSTRAINT TRIGGER final_slot AFTER INSERT OR UPDATE OR DELETE ON slot
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();
-CREATE CONSTRAINT TRIGGER final_binding AFTER INSERT ON binding
+CREATE CONSTRAINT TRIGGER final_binding AFTER INSERT OR UPDATE OR DELETE ON binding
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();
 CREATE CONSTRAINT TRIGGER final_item AFTER INSERT OR UPDATE OR DELETE ON item
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();
 CREATE CONSTRAINT TRIGGER final_journal AFTER INSERT OR UPDATE OR DELETE ON journal
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();
+CREATE CONSTRAINT TRIGGER final_basis AFTER INSERT OR UPDATE OR DELETE ON basis
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();
+CREATE CONSTRAINT TRIGGER final_enforcement AFTER INSERT OR UPDATE OR DELETE ON enforcement
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();

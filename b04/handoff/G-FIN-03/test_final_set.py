@@ -28,6 +28,18 @@ EXTRA = """INSERT INTO slot VALUES (1,10,41,51,'FIN','FIN_JOURNAL',20,'lines-1',
  INSERT INTO binding VALUES (1,51,41,'FIN_JOURNAL',20,'lines-1');"""
 
 
+TABLES = ("basis", "enforcement", "journal", "item", "slot", "binding", "receipt")
+SNAPSHOT = "SELECT jsonb_build_array(" + ",".join(
+    f"(SELECT jsonb_agg(to_jsonb(x) ORDER BY to_jsonb(x)) FROM {table} x)"
+    for table in TABLES) + ")"
+# Exercise each trigger in isolation, after the original transaction is over.
+LATE = [f"INSERT INTO {t} SELECT * FROM {t};" for t in TABLES]
+LATE += [f"DELETE FROM {t};" for t in TABLES]
+LATE += [f"UPDATE {t} SET {change};" for t, change in zip(TABLES, (
+    "summary='wrong'", "source='wrong'", "id=21", "amount=NULL",
+    "binding_id=51", "slot_id=41", "line_ids=ARRAY[32,31]"), strict=True)]
+
+
 def balanced_lines(total):
     # Keep the original pair and balance the additional rows, even for 1,001.
     return f"""INSERT INTO item
@@ -113,20 +125,20 @@ class FinalSet(unittest.TestCase):
                     self.assertEqual(output, "before commit")
                     self.assertEqual(sql(COUNT), "0|0|0|0|0|0|0")
             sql(START + "COMMIT;")
+            snapshot = sql(SNAPSHOT)
             saved = sql(READ)
             self.assertTrue(saved)
             for db in ("vectors", "restored"):
                 if db == "restored":
                     server.sql("CREATE DATABASE restored")
                     server.sql(server.dump("vectors"), db)
-                for mutation in (EXTRA, "INSERT INTO binding SELECT * FROM binding;",
-                                 BAD["orphan lines"], "UPDATE item SET amount=NULL;",
-                                 "DELETE FROM item;", BAD["reordered receipt"],
-                                 "UPDATE journal SET id=21;"):
+                self.assertEqual(server.sql(SNAPSHOT, db), snapshot)
+                for mutation in [*LATE, EXTRA, BAD["orphan lines"]]:
                     with self.subTest(database=db, mutation=mutation):
                         output = server.sql("BEGIN;" + mutation + " SELECT 'before commit'; COMMIT;",
                                             db, failure="vector_final_set")
                         self.assertEqual(output, "before commit")
+                        self.assertEqual(server.sql(SNAPSHOT, db), snapshot)
                         self.assertEqual(server.sql(COUNT, db), "1|1|1|2|1|1|1")
                         self.assertEqual(server.sql(READ, db), saved)
                         self.assertEqual(server.sql("SELECT sum(amount), count(amount) FROM item", db),
@@ -138,7 +150,9 @@ class FinalSet(unittest.TestCase):
                 self.assertEqual(server.sql(READ.replace("summary-1", "other"), db), "")
                 self.assertEqual(server.sql(READ.replace("manual-1", "other"), db), "")
                 self.assertEqual(server.sql(COUNT, db), "1|1|1|2|1|1|1")
-            print(len(BAD), "deferred denials, zero residual rows, late inserts refused, exact readback on restore")
+                self.assertEqual(server.sql(SNAPSHOT, db), snapshot)
+            print(len(BAD), "deferred denials, zero residual rows,", len(LATE) + 2,
+                  "late mutations refused on source and restore, exact seven-table readback")
 
 
 if __name__ == "__main__":
