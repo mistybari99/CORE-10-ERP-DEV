@@ -1,0 +1,440 @@
+CODEX_LOCAL
+$ cd ../q08-native
+python3 -B ../q08-books/ui/reports/Q08-Books/native.py ui/tests/ui_00_browser.py ui/tests/ui_b04_browser.py ui/tests/ui_b02c_browser.py ui/tests/ui_b02e_browser.py ui/tests/ui_b03a_browser.py ui/tests/ui_b03b_browser.py
+The files belonging to this database system will be owned by user "agent".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/q08-3nh3avsf/pg ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Dhaka
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/q08-3nh3avsf/pg -l logfile start
+
+waiting for server to start.... done
+server started
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_00_browser.py /tmp/q08-3nh3avsf/s ui_00_browser
+{
+ "ui_00_browser": "pass",
+ "failed": [],
+ "tests": {
+  "U0B-01": {
+   "status": "PASS",
+   "observed": {
+    "BN": "DEMO · SYNTHETIC · বাস্তব কাজে চালু নয়\n\nDEMO ওয়ার্কস্পেস: টেস্ট ইউজাররা সিস্টেম দিয়ে এই অনুশীলনের ডেটা বানিয়েছে। আসল টাকা, মানুষ, রেকর্ড বা বাইরের কোনো সিস্টেম নেই; এখানে কিছুই বাস্তব কাজের জন্য চালু নয়।",
+    "ENG_BNG": "DEMO · SYNTHETIC · Real কাজে চালু নয়\n\nDEMO Workspace: Test User-রা System দিয়ে এই Practice Data বানিয়েছে। আসল টাকা, মানুষ, Record বা বাইরের কোনো System নেই; এখানে কিছুই বাস্তব কাজের জন্য চালু নয়।",
+    "EN": "DEMO · SYNTHETIC · NOT OPERATIONAL\n\nDEMO workspace: practice data made through the system by test users. No real money, people, records or outside systems; nothing here is switched on for real use."
+   }
+  },
+  "U0B-02/03": {
+   "status": "PASS",
+   "observed": {
+    "320-BN": "no sideways scroll",
+    "320-ENG_BNG": "no sideways scroll",
+    "320-EN": "no sideways scroll",
+    "360-BN": "no sideways scroll",
+    "360-ENG_BNG": "no sideways scroll",
+    "360-EN": "no sideways scroll",
+    "390-BN": "no sideways scroll",
+    "390-ENG_BNG": "no sideways scroll",
+    "390-EN": "no sideways scroll",
+    "411-BN": "no sideways scroll",
+    "411-ENG_BNG": "no sideways scroll",
+    "411-EN": "no sideways scroll",
+    "1280-BN": "no sideways scroll",
+    "1280-ENG_BNG": "no sideways scroll",
+    "1280-EN": "no sideways scroll",
+    "small_targets": {}
+   }
+  },
+  "U0B-04": {
+   "status": "PASS",
+   "observed": {
+    "posted_while_offline": []
+   }
+  },
+  "U0B-05": {
+   "status": "PASS",
+   "observed": {
+    "posted_without_tick": [],
+    "receipt": "Done. The server recorded it. Receipt:\n\nState\nDone\nGrant\n046ed774\nGrants ended\n046ed774\nReference\n8125896c",
+    "posted_with_tick": [
+     "revoke_authority"
+    ]
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b04_browser.py /tmp/q08-3nh3avsf/s ui_b04_browser
+{
+ "ui_b04_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UB4-01": {
+   "status": "PASS",
+   "observed": {
+    "BN": "Synthetic Trading Ltd · 2026-12-01 – 2026-12-31 · ops.purchasing\nভার্সন\n1\nঅবস্থা\nচালু\nসর্বশেষ ভার্সন\nহ্যাঁ\nপরিমাণ\n800\nমুদ্রা\nXTS\nএখন আলাদা রাখা\n250\nএখনো খালি\n550\nরেকর্ডের সময়\n15 ডিসে, 2026, 6:19 AM",
+    "ENG_BNG": "Synthetic Trading Ltd · 2026-12-01 – 2026-12-31 · ops.purchasing\nVersion\n1\nStatus\nActive\nLatest Version · সর্বশেষ\nYes\nAmount · পরিমাণ\n800\nCurrency\nXTS\nএখন আলাদা রাখা\n250\nএখনো খালি (Headroom)\n550\nRecorded At\n15 ডিসে, 2026, 6:19 AM",
+    "EN": "Synthetic Trading Ltd · 2026-12-01 – 2026-12-31 · ops.purchasing\nVersion\n1\nState\nActive\nLatest version\nYes\nAmount\n800\nCurrency\nXTS\nSet aside now\n250\nStill free\n550\nRecorded at\nDec 15, 2026, 6:19 AM"
+   }
+  },
+  "UB4-02": {
+   "status": "PASS",
+   "observed": {
+    "BN": "বাজেট · 400 XTS\nঅবস্থা\nরিভিউয়ের অপেক্ষায়\nএ পর্যন্ত অ্যাপ্রুভাল\n0\nযত অ্যাপ্রুভাল লাগবে\n2\nধাপ\nreview.1\nকবে পর্যন্ত\n22 ডিসে, 2026, 6:19 AM\nরেকর্ডের সময়\n15 ডিসে, 2026, 6:19 AM\nঅ্যাপ্রুভ করুন\nফিরিয়ে দিন\nসংশোধনের জন্য ফেরত দিন\nঅ্যাপ্রুভ না করে দেখেছি বলে জানান",
+    "ENG_BNG": "Budget · বাজেট · 400 XTS\nStatus\nReview-এর অপেক্ষায়\nএ পর্যন্ত Approval\n0\nযত Approval লাগবে\n2\nStep · ধাপ\nreview.1\nUntil\n22 ডিসে, 2026, 6:19 AM\nRecorded At\n15 ডিসে, 2026, 6:19 AM\nApprove করুন\nReject করুন\nসংশোধনের জন্য Return করুন\nApprove না করে দেখেছি বলে জানান",
+    "EN": "Budget · 400 XTS\nState\nWaiting for reviewers\nApprovals so far\n0\nApprovals needed\n2\nStep\nreview.1\nUntil\nDec 22, 2026, 6:19 AM\nRecorded at\nDec 15, 2026, 6:19 AM\nApprove\nTurn down\nReturn for changes\nMark as seen without approving",
+    "receipt": "Approve\n\nDone. The server recorded it. Receipt:\n\nDecision (no.)\n25d037e6\nDecision\nApprove\nRequest now\nWaiting for reviewers\nThis step now\nWaiting"
+   }
+  },
+  "UB4-03": {
+   "status": "PASS",
+   "observed": {
+    "refused": "The approval check did not let this money step through. Nothing was changed.\n\nThe approval does not match exactly these values, is not fully approved by two other people, or was used already. · APPROVAL_INVALID",
+    "done": "Done. The server recorded it. Receipt:\n\nBudget\nee53621c\nVersion\n1\nState\nActive\nApproval rules used\n7fb68bcb\nApproval check\n0fada730\nReceipt\ndc6e8a86\nAudit number\n54"
+   }
+  },
+  "UB4-04": {
+   "status": "PASS",
+   "observed": {
+    "BN": "অস্থায়ী এখনো যাচাই চলছে এমন অংশের ওপর বানানো, যা মূল সিস্টেমে এখনো যোগ হয়নি। শুধু চেষ্টা করে দেখার জন্য ব্যবহার করুন।",
+    "ENG_BNG": "PROVISIONAL · অস্থায়ী এখনো যাচাই চলছে এমন Writer-এর ওপর বানানো, যা Main System-এ এখনো যোগ হয়নি। শুধু Try করে দেখার জন্য ব্যবহার করুন।",
+    "EN": "PROVISIONAL Built on writers that are still being checked and are not part of the main system yet. Use it only to try things out."
+   }
+  },
+  "UB4-05": {
+   "status": "PASS",
+   "observed": {
+    "BN-320-b04_treasury": 0,
+    "BN-320-reviews": 0,
+    "BN-320-b04_ledger": 0,
+    "BN-360-b04_treasury": 0,
+    "BN-360-reviews": 0,
+    "BN-360-b04_ledger": 0,
+    "BN-390-b04_treasury": 0,
+    "BN-390-reviews": 0,
+    "BN-390-b04_ledger": 0,
+    "ENG_BNG-320-b04_treasury": 0,
+    "ENG_BNG-320-reviews": 0,
+    "ENG_BNG-320-b04_ledger": 0,
+    "ENG_BNG-360-b04_treasury": 0,
+    "ENG_BNG-360-reviews": 0,
+    "ENG_BNG-360-b04_ledger": 0,
+    "ENG_BNG-390-b04_treasury": 0,
+    "ENG_BNG-390-reviews": 0,
+    "ENG_BNG-390-b04_ledger": 0,
+    "EN-320-b04_treasury": 0,
+    "EN-320-reviews": 0,
+    "EN-320-b04_ledger": 0,
+    "EN-360-b04_treasury": 0,
+    "EN-360-reviews": 0,
+    "EN-360-b04_ledger": 0,
+    "EN-390-b04_treasury": 0,
+    "EN-390-reviews": 0,
+    "EN-390-b04_ledger": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02c_browser.py /tmp/q08-3nh3avsf/s ui_b02c_browser
+{
+ "ui_b02c_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UC-05": {
+   "status": "PASS",
+   "observed": {
+    "EN": "customer_grade\nKept for\nParties\nKind of value\nPick from a list\nIn effect now\nYes\nThis field now\nActive\nIn effect from\nDec 15, 2026, 6:20 AM\nUntil\n—\nVersion\n1\nSensitivity label (e.g. internal)\ninternal\nAllowed values (list kind only)\nA, B, C\nDecimal places (decimal only)\n—",
+    "BN": "customer_grade\nকার জন্য\nপার্টি\nমানের ধরন\nতালিকা থেকে বাছাই\nএখন চালু\nহ্যাঁ\nএই ঘর এখন\nচালু\nকবে থেকে চালু\n15 ডিসে, 2026, 6:20 AM\nকবে পর্যন্ত\n—\nভার্সন\n1\nগোপনীয়তার লেবেল (যেমন internal)\ninternal\nঅনুমোদিত মান (শুধু তালিকা ধরনের জন্য)\nA, B, C\nদশমিকের ঘর (শুধু দশমিকের জন্য)\n—",
+    "ENG_BNG": "customer_grade\nKept For\nParties\nValue Type\nPick from List\nIn Effect Now\nYes\nField Now\nActive\nEffective From\n15 ডিসে, 2026, 6:20 AM\nUntil\n—\nVersion\n1\nSensitivity Label (e.g. internal)\ninternal\nAllowed Values (list only)\nA, B, C\nDecimal Places\n—"
+   }
+  },
+  "UC-06": {
+   "status": "PASS",
+   "observed": {
+    "refused": "Some details were not accepted. Check them and try again. Nothing was changed.\n\nAllowed values are only for the list kind, and decimal places only for decimal numbers. · attribute_type_incoherent",
+    "receipt": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:\n\nঘরের ভার্সন\nfd1c6ab5\nভার্সন\n1\nসংজ্ঞার ছাপ\nfe1ace8d62b5e85a469f056be6d01f7f514011f7b3d4d025b6b0d14156bff28f\nরসিদ\n901d6ed7\nঅডিট নম্বর\n53"
+   }
+  },
+  "UC-07": {
+   "status": "PASS",
+   "observed": {
+    "EN": "ee585ca1\nState\nDoes not fit\nCheck result\nDoes not fit\nWhy\nThis business is not set up with this profile.\nPack synthetic-pos-pack has no passed proof yet.\nPack synthetic-pos-pack does not fit this profile.\nFeature cap.alpha is not registered yet.\nNo working method is set for cap.alpha.\nFeature cap.beta is not registered yet.\nNo working method is set for cap.beta.\nBusiness\n8f238cad\nProfile\ne3728e92\nChecked\nNo\nRecorded at\nDec 15, 2026, 6:20 AM",
+    "BN": "ee585ca1\nঅবস্থা\nমেলে না\nযাচাইয়ের ফল\nমেলে না\nকেন\nএই ব্যবসা এই প্রোফাইল দিয়ে সেট করা নেই।\nপ্যাক synthetic-pos-pack-এর এখনো পাস করা প্রমাণ নেই।\nপ্যাক synthetic-pos-pack এই প্রোফাইলের সাথে মেলে না।\nফিচার cap.alpha এখনো রেজিস্টার হয়নি।\ncap.alpha-এর জন্য কোনো কাজের পদ্ধতি ঠিক করা নেই।\nফিচার cap.beta এখনো রেজিস্টার হয়নি।\ncap.beta-এর জন্য কোনো কাজের পদ্ধতি ঠিক করা নেই।\nব্যবসা\n8f238cad\nপ্রোফাইল\ne3728e92\nযাচাই হয়েছে\nনা\nরেকর্ডের সময়\n15 ডিসে, 2026, 6:20 AM",
+    "ENG_BNG": "ee585ca1\nStatus\nRejected\nCheck Result\nRejected\nWhy\nএই Business এই Profile দিয়ে Set করা নেই।\nPack synthetic-pos-pack-এর এখনো Pass করা Proof নেই।\nPack synthetic-pos-pack এই Profile-এর সাথে মেলে না।\nFeature cap.alpha এখনো Register হয়নি।\ncap.alpha-এর জন্য কোনো Method ঠিক করা নেই।\nFeature cap.beta এখনো Register হয়নি।\ncap.beta-এর জন্য কোনো Method ঠিক করা নেই।\nBusiness\n8f238cad\nProfile\ne3728e92\nChecked\nNo\nRecorded At\n15 ডিসে, 2026, 6:20 AM"
+   }
+  },
+  "UC-08": {
+   "status": "PASS",
+   "observed": {
+    "compose": "Done. The server recorded it. Receipt:\n\nPlan\n729278cb\nCheck result\nFits together",
+    "preview": "Done. The server recorded it. Receipt:\n\nPlan\n729278cb\nPreview fingerprint\n82d6d970b0ae6facaf33ff7151c8c00b2191e0115afe120c0a346052812417fb\nOpen work items\n0"
+   }
+  },
+  "UC-09": {
+   "status": "PASS",
+   "observed": {
+    "320-BN-configuration": 0,
+    "320-BN-profile": 0,
+    "320-ENG_BNG-configuration": 0,
+    "320-ENG_BNG-profile": 0,
+    "320-EN-configuration": 0,
+    "320-EN-profile": 0,
+    "360-BN-configuration": 0,
+    "360-BN-profile": 0,
+    "360-ENG_BNG-configuration": 0,
+    "360-ENG_BNG-profile": 0,
+    "360-EN-configuration": 0,
+    "360-EN-profile": 0,
+    "390-BN-configuration": 0,
+    "390-BN-profile": 0,
+    "390-ENG_BNG-configuration": 0,
+    "390-ENG_BNG-profile": 0,
+    "390-EN-configuration": 0,
+    "390-EN-profile": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02e_browser.py /tmp/q08-3nh3avsf/s ui_b02e_browser
+{
+ "ui_b02e_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UH-05": {
+   "status": "PASS",
+   "observed": {
+    "BN": "Synthetic Main Branch · MAIN\nঅবস্থা\nচালু\nভার্সন\n0\nধরন\nSHOP\nকবে থেকে চালু\n15 ডিসে, 2026, 6:21 AM\nএই শাখায় জায়গা যোগ করুন\nআপনার জন্য খোলা নেই\nশাখা সাময়িক থামান\nশাখা পুরোপুরি বন্ধ করুন",
+    "ENG_BNG": "Synthetic Main Branch · MAIN\nStatus\nActive\nVersion\n0\nধরন\nSHOP\nEffective From\n15 ডিসে, 2026, 6:21 AM\nএই Site-এ জায়গা যোগ করুন\nআপনার জন্য খোলা নেই\nSite Pause করুন\nSite পুরোপুরি বন্ধ করুন",
+    "EN": "Synthetic Main Branch · MAIN\nState\nActive\nVersion\n0\nType\nSHOP\nIn effect from\nDec 15, 2026, 6:21 AM\nAdd a place in this site\nNot allowed for you\nPause this site\nClose this site for good",
+    "staff": "You do not have current authority for this. Nothing was changed."
+   }
+  },
+  "UH-06": {
+   "status": "PASS",
+   "observed": {
+    "receipt": "Synthetic Corner Shop\nState\nActive\nVersion\n1\nType\nsynthetic-basic-shop\nIn effect from\nDec 15, 2026, 6:21 AM\nOpen a site\nSite name\nSite code\nSite type\nCapital letters, e.g. SHOP or STORE.\nIn effect from\nNow\nPick a time\nOpen a site\n\nDone. The server recorded it. Receipt:\n\nSite\n83df70d2\nSite area\n08b649cc\nReceipt\naa2f1cf0\nAudit number\n53\nPause, reopen or archive the business\nNot allowed for you",
+    "reopened": "Synthetic Lake Road Branch · LAKE\nState\nPaused\nVersion\n1\nType\nSHOP\nIn effect from\nDec 15, 2026, 6:21 AM\nReopen this site\nFrom\nNow\nPick a time\nRecord of the check\nChoose…\nRecord c411e773 · application/json\nRecord 4b7a6d78 · application/json\nRecord d9f3bd02 · application/json\nRecord dd6ce7e1 · application/json\nRecord fca15773 · application/json\nRecord 060a0216 · application/json\nRecord 07efcf06 · application/json\nRecord 14708144 · application/json\nRecord 4aed3b47 · application/json\nRecord 6d13b0f4 · application/json\nRecords showing everything is settled\nRecord c411e773 · application/json\nRecord 4b7a6d78 · application/json\nRecord d9f3bd02 · application/json\nRecord dd6ce7e1 · application/json\nRecord fca15773 · application/json\nRecord 060a0216 · application/json\nRecord 07efcf06 · application/json\nRecord 14708144 · application/json\nRecord 4aed3b47 · application/json\nRecord 6d13b0f4 · application/json\nReopen this site\n\nDone. The server recorded it. Receipt:\n\nSite\n4f402796\nState\nActive\nVersion\n2\nReceipt\n102349bf\nAudit number\n54\nClose this site for good"
+   }
+  },
+  "UH-07": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": 0,
+    "BN-360": 0,
+    "BN-390": 0,
+    "ENG_BNG-320": 0,
+    "ENG_BNG-360": 0,
+    "ENG_BNG-390": 0,
+    "EN-320": 0,
+    "EN-360": 0,
+    "EN-390": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b03a_browser.py /tmp/q08-3nh3avsf/s ui_b03a_browser
+{
+ "ui_b03a_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UD-05": {
+   "status": "PASS",
+   "observed": {
+    "EN": "Synthetic Wholesale Ltd\nParty code\nP-b360258f478e45468d96baae82d82bab\nKind\nOrganisation\nRoles now\nsupplier\nRoles starting later\n—\nRoles ended\n—\nA role ends\n—\nState\nActive\nRecorded at\nDec 15, 2026, 6:21 AM",
+    "BN": "Synthetic Wholesale Ltd\nপার্টি কোড\nP-b360258f478e45468d96baae82d82bab\nধরন\nপ্রতিষ্ঠান\nএখনকার রোল\nsupplier\nপরে শুরু হবে এমন রোল\n—\nশেষ হওয়া রোল\n—\nএকটি রোল শেষ হবে\n—\nঅবস্থা\nচালু\nরেকর্ডের সময়\n15 ডিসে, 2026, 6:21 AM",
+    "ENG_BNG": "Synthetic Wholesale Ltd\nParty Code\nP-b360258f478e45468d96baae82d82bab\nKind\nOrganisation\nCurrent Roles\nsupplier\nLater Roles\n—\nEnded Roles\n—\nRole Ends\n—\nStatus\nActive\nRecorded At\n15 ডিসে, 2026, 6:21 AM"
+   }
+  },
+  "UD-06": {
+   "status": "PASS",
+   "observed": {
+    "refused": "Some details were not accepted. Check them and try again. Nothing was changed.\n\nThe name or role is not in the right form. A role uses small letters and _ only. · party_request_invalid",
+    "receipt": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:\n\nপার্টি\n18c72ee9\nরোল\n89504741\nরসিদ\n685b6862\nঅডিট নম্বর\n53"
+   }
+  },
+  "UD-07": {
+   "status": "PASS",
+   "observed": {
+    "EN-item": "Synthetic Rice 5kg\nCode\nI-2f8f5f4108994d5a903763ca2e872a22\nItem kind\nGOODS\nCounted in\npc\nState\nActive\nRecorded at\nDec 15, 2026, 6:21 AM",
+    "EN-conversion": "box → pc\nMultiply by\n12\nDivide by\n1\nItem\n—\nRounding rule\nHALF_EVEN\nIn effect from\nDec 15, 2026, 6:21 AM\nIn effect now\nYes\nRecorded at\nDec 15, 2026, 6:21 AM",
+    "BN-item": "Synthetic Rice 5kg\nকোড\nI-2f8f5f4108994d5a903763ca2e872a22\nআইটেমের ধরন\nGOODS\nযে এককে গোনা হয়\npc\nঅবস্থা\nচালু\nরেকর্ডের সময়\n15 ডিসে, 2026, 6:21 AM",
+    "BN-conversion": "box → pc\nযত দিয়ে গুণ\n12\nযত দিয়ে ভাগ\n1\nআইটেম\n—\nরাউন্ডিংয়ের নিয়ম\nHALF_EVEN\nকবে থেকে চালু\n15 ডিসে, 2026, 6:21 AM\nএখন চালু\nহ্যাঁ\nরেকর্ডের সময়\n15 ডিসে, 2026, 6:21 AM",
+    "ENG_BNG-item": "Synthetic Rice 5kg\nCode\nI-2f8f5f4108994d5a903763ca2e872a22\nItem Kind\nGOODS\nBase Unit\npc\nStatus\nActive\nRecorded At\n15 ডিসে, 2026, 6:21 AM",
+    "ENG_BNG-conversion": "box → pc\nMultiply By\n12\nDivide By\n1\nItem\n—\nRounding Rule\nHALF_EVEN\nEffective From\n15 ডিসে, 2026, 6:21 AM\nIn Effect Now\nYes\nRecorded At\n15 ডিসে, 2026, 6:21 AM"
+   }
+  },
+  "UD-08": {
+   "status": "PASS",
+   "observed": {
+    "conversion": "Done. The server recorded it. Receipt:\n\nConversion\n532d5909\nState\nActive\nReceipt\n973a6d1b\nAudit number\n54",
+    "barcode": "This clashes with an earlier request or an existing record. Nothing was changed.\n\nThis barcode already belongs to another item here. · barcode_collision"
+   }
+  },
+  "UD-09": {
+   "status": "PASS",
+   "observed": {
+    "320-BN-parties": 0,
+    "320-BN-items": 0,
+    "320-BN-units": 0,
+    "320-BN-barcodes": 0,
+    "320-ENG_BNG-parties": 0,
+    "320-ENG_BNG-items": 0,
+    "320-ENG_BNG-units": 0,
+    "320-ENG_BNG-barcodes": 0,
+    "320-EN-parties": 0,
+    "320-EN-items": 0,
+    "320-EN-units": 0,
+    "320-EN-barcodes": 0,
+    "360-BN-parties": 0,
+    "360-BN-items": 0,
+    "360-BN-units": 0,
+    "360-BN-barcodes": 0,
+    "360-ENG_BNG-parties": 0,
+    "360-ENG_BNG-items": 0,
+    "360-ENG_BNG-units": 0,
+    "360-ENG_BNG-barcodes": 0,
+    "360-EN-parties": 0,
+    "360-EN-items": 0,
+    "360-EN-units": 0,
+    "360-EN-barcodes": 0,
+    "390-BN-parties": 0,
+    "390-BN-items": 0,
+    "390-BN-units": 0,
+    "390-BN-barcodes": 0,
+    "390-ENG_BNG-parties": 0,
+    "390-ENG_BNG-items": 0,
+    "390-ENG_BNG-units": 0,
+    "390-ENG_BNG-barcodes": 0,
+    "390-EN-parties": 0,
+    "390-EN-items": 0,
+    "390-EN-units": 0,
+    "390-EN-barcodes": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b03b_browser.py /tmp/q08-3nh3avsf/s ui_b03b_browser
+{
+ "ui_b03b_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UE-04": {
+   "status": "PASS",
+   "observed": {
+    "EN": "synthetic-goods-received-v1 · r1\nIn effect from\nDec 15, 2026, 6:22 AM\nIn use now\nYes\nYou can enter it\nYes\nFields on the form\nLot number · Code (letters, digits, - _ . : /)\nQuantity · Number\nChecked on arrival · Yes or no · optional\nNote about a person · Text · optional · Private field: it cannot be entered until a privacy rule is decided.\nRecorded at\nDec 15, 2026, 6:22 AM\nEnter this paper form",
+    "BN": "synthetic-goods-received-v1 · r1\nকবে থেকে চালু\n15 ডিসে, 2026, 6:22 AM\nএখন চালু\nহ্যাঁ\nআপনি এন্ট্রি করতে পারেন\nহ্যাঁ\nফর্মের ঘর\nলট নম্বর · কোড (ইংরেজি অক্ষর, সংখ্যা, - _ . : /)\nপরিমাণ · সংখ্যা\nআসার সময় দেখা হয়েছে · হ্যাঁ বা না · না দিলেও চলে\nব্যক্তি সম্পর্কে নোট · লেখা · না দিলেও চলে · ব্যক্তিগত ঘর: গোপনীয়তার নিয়ম ঠিক না হওয়া পর্যন্ত এটি লেখা যায় না।\nরেকর্ডের সময়\n15 ডিসে, 2026, 6:22 AM\nএই কাগজের ফর্ম এন্ট্রি করুন",
+    "ENG_BNG": "synthetic-goods-received-v1 · r1\nEffective From\n15 ডিসে, 2026, 6:22 AM\nএখন চালু\nYes\nআপনি Entry করতে পারেন\nYes\nForm-এর Field\nLot Number · Code (Letter, Digit, - _ . : /)\nQuantity · Number\nআসার সময় Check হয়েছে · Yes / No · Optional\nব্যক্তি সম্পর্কে Note · Text · Optional · Private Field: Privacy নিয়ম ঠিক না হওয়া পর্যন্ত এটি লেখা যায় না।\nRecorded At\n15 ডিসে, 2026, 6:22 AM\nএই Paper Form Entry করুন"
+   }
+  },
+  "UE-05": {
+   "status": "PASS",
+   "observed": {
+    "refused": "Some details were not accepted. Check them and try again. Nothing was changed.\n\nA field is missing, of the wrong type, or has too many decimal places. · capture_facts_invalid",
+    "receipt": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:\n\nএন্ট্রি নম্বর\n06a75baa\nরসিদ নম্বর\n68bcf371\nঅবস্থা\nএন্ট্রি হয়েছে\nঅডিট নম্বর\n53"
+   }
+  },
+  "UE-06": {
+   "status": "PASS",
+   "observed": {
+    "EN": "paper-0001 / online-0007\nState\nOpen\nDecision\nNot decided\nForm\nsynthetic-goods-received-v1\nWhat they share\nLot number: LOT-A\nFirst entry\npaper-0001\nFirst: when it happened\nDec 15, 2026, 6:22 AM\nSecond entry\nonline-0007\nSecond: when it happened\nDec 15, 2026, 6:22 AM\nReason\n—\nLast change\nDec 15, 2026, 6:22 AM\nMark as one event",
+    "BN": "paper-0001 / online-0007\nঅবস্থা\nখোলা\nসিদ্ধান্ত\nসিদ্ধান্ত হয়নি\nফর্ম\nsynthetic-goods-received-v1\nদুটিতে যা মিলেছে\nলট নম্বর: LOT-A\nপ্রথম এন্ট্রি\npaper-0001\nপ্রথমটি: কখন ঘটেছে\n15 ডিসে, 2026, 6:22 AM\nদ্বিতীয় এন্ট্রি\nonline-0007\nদ্বিতীয়টি: কখন ঘটেছে\n15 ডিসে, 2026, 6:22 AM\nকারণ\n—\nশেষ পরিবর্তন\n15 ডিসে, 2026, 6:22 AM\nএকটি ঘটনা হিসেবে চিহ্নিত করুন",
+    "ENG_BNG": "paper-0001 / online-0007\nStatus\nOpen\nDecision\nসিদ্ধান্ত হয়নি\nForm\nsynthetic-goods-received-v1\nদুটিতে যা মিলেছে\nLot Number: LOT-A\nপ্রথম Entry\npaper-0001\nপ্রথমটি: কখন ঘটেছে\n15 ডিসে, 2026, 6:22 AM\nদ্বিতীয় Entry\nonline-0007\nদ্বিতীয়টি: কখন ঘটেছে\n15 ডিসে, 2026, 6:22 AM\nReason\n—\nশেষ Change\n15 ডিসে, 2026, 6:22 AM\nএকটি ঘটনা হিসেবে Mark করুন",
+    "native": {
+     "status": "COMMITTED",
+     "receipt": {
+      "dedup_case_id": "f1eabc0c-41b2-4eed-a9f9-1e60e0e0a895",
+      "occurrence_ids": [
+       "669b324c-4e9e-4a4f-a37b-1cee610a73c0",
+       "d01ab378-0ebd-4f99-a999-2c6380a9249e"
+      ],
+      "state": "RESOLVED",
+      "decision": "SAME_OCCURRENCE",
+      "version": "2",
+      "receipt_id": "a49652d9-1dae-46a2-add9-810ad0f468e7",
+      "audit_seq": "54"
+     },
+     "effect_refs": []
+    },
+    "receipt": "Done. The server recorded it. Receipt:\n\nDuplicate case\nf1eabc0c\nEntries\n669b324c, d01ab378\nState\nDecided\nDecision\nOne event\nVersion\n2\nReceipt number\na49652d9\nAudit number\n54",
+    "commands": 1
+   }
+  },
+  "UE-07": {
+   "status": "PASS",
+   "observed": {
+    "EN-empty": "Nothing here yet.",
+    "BN-empty": "এখানে এখনো কিছু নেই।",
+    "ENG_BNG-empty": "এখানে এখনো কিছু নেই।"
+   }
+  },
+  "UE-08": {
+   "status": "PASS",
+   "observed": {
+    "320-BN-forms": 0,
+    "320-BN-duplicates": 0,
+    "320-BN-openings": 0,
+    "320-ENG_BNG-forms": 0,
+    "320-ENG_BNG-duplicates": 0,
+    "320-ENG_BNG-openings": 0,
+    "320-EN-forms": 0,
+    "320-EN-duplicates": 0,
+    "320-EN-openings": 0,
+    "360-BN-forms": 0,
+    "360-BN-duplicates": 0,
+    "360-BN-openings": 0,
+    "360-ENG_BNG-forms": 0,
+    "360-ENG_BNG-duplicates": 0,
+    "360-ENG_BNG-openings": 0,
+    "360-EN-forms": 0,
+    "360-EN-duplicates": 0,
+    "360-EN-openings": 0,
+    "390-BN-forms": 0,
+    "390-BN-duplicates": 0,
+    "390-BN-openings": 0,
+    "390-ENG_BNG-forms": 0,
+    "390-ENG_BNG-duplicates": 0,
+    "390-ENG_BNG-openings": 0,
+    "390-EN-forms": 0,
+    "390-EN-duplicates": 0,
+    "390-EN-openings": 0
+   }
+  }
+ }
+}
+waiting for server to shut down.......... done
+server stopped
+private cluster removed
+exit 0

@@ -1,0 +1,36 @@
+CODEX_LOCAL
+$ python3 -B - <<'PY'
+from pathlib import Path
+from hashlib import sha256
+import json
+def digest(record):
+    return sha256(json.dumps(record, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
+source = Path('../source-finp.json').read_bytes()
+assert sha256(source).hexdigest() == '97c018939dcfee8fa406bb3d8bd40d07bf2d2d9c891684439fccf2b54af9dd87'
+data = json.loads(source)
+assert data['selected_root_sha256'] == '8f0e3d24c3e3dc5ad2e861f62dc806a12f127ae40e4d1033f252fe88a7f7012c'
+assert not data['unresolved_source_acceptance_or_engineering_ids']
+for index in [231]:
+    row, = [r for r in data['rows'] if r['assignment_index'] == index]
+    a, ux, record = row['assignment'], row['ux_routing'], row['original_command_candidate']
+    identity = a['command'], a['wire_version'], a['package']
+    assert identity == (ux['command'], ux['version'], ux['package'])
+    selected, = [r for r in data['selected_07E36R_assignment_rows']
+                 if identity == (r['command'], r['wire_version'], r['package'])]
+    assert digest(record) == selected['07e36r_selected_command_sha256']
+    for part in ['request','result']:
+        assert digest(record[part + '_schema']) == a[part + '_sha256'] == selected['07e36r_' + part + '_sha256']
+    assert set(ux['tests']) == {r['id'] for r in data['ux_tests']}
+    assert set(a['dod_clause_ids']) == {r['id'] for r in data['dod_register']}
+    assert set(a['prioritized_test_types'] + a['remaining_test_types_require_explicit_applicability_review']) == {r['test_id'] for r in data['test_architecture_all_32']}
+    assert set(a['source_acceptance_ids']) <= {r['acceptance_id'] for r in data['source_specific_acceptance_rows']}
+    assert set(a['engineering_acceptance_ids']) <= {r['test_id'] for r in data['engineering_only_acceptance_rows']}
+    print(index, *identity, 'UX', row['ux_routing_index'], 'command', digest(record), 'request', a['request_sha256'],
+          'result', a['result_sha256'], 'tests/UX/DoD', len(data['test_architecture_all_32']), len(ux['tests']), len(a['dod_clause_ids']))
+    assert record['request_schema']['properties']['effective_from'] == {'type':'string','format':'date'}
+    assert a['source_acceptance_ids'] == ['S05C-0321'] and not a['engineering_acceptance_ids']
+    print('R02',sha256(source).hexdigest(), 'S05C-0321', ux['screen'], 'effective_from', record['request_schema']['properties']['effective_from'])
+PY
+231 PublishChartOfAccounts 0.4-semantic-audit-candidate B04 UX 231 command f4a7278e0e19dd6f02dd00d01f524820a3308266b41540c96daff4b1ebbe62af request 3a20b43e4b1d1531f041219776d2717e444cb7df00212e450aa62c2e989b5626 result 237b07ae8ecaf4e14c459fb4d8f13318e598fd1b384f92e8ec152d4f005ba090 tests/UX/DoD 32 10 25
+R02 97c018939dcfee8fa406bb3d8bd40d07bf2d2d9c891684439fccf2b54af9dd87 S05C-0321 UI-PublishChartOfAccounts effective_from {'type': 'string', 'format': 'date'}
+exit 0
