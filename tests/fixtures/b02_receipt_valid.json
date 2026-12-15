@@ -9848,6 +9848,26 @@
    "setup_mode": "PASS",
    "setup_route": "PASS"
   },
+  "b03_s4w_postgres": "pass",
+  "b03_s4w_not_run": {},
+  "b03_s4w_cases": {
+   "S4W-DENY-ALLOWED": "PASS",
+   "S4W-DENY-REFUSED": "PASS",
+   "S4W-ENTITY-DENY-ALLOWED": "PASS",
+   "S4W-ENTITY-DENY-REFUSED": "PASS",
+   "S4W-ENTITY-MEMBERSHIP-ALLOWED": "PASS",
+   "S4W-ENTITY-MEMBERSHIP-REFUSED": "PASS",
+   "S4W-ENTITY-OVERLAP-ALLOWED": "PASS",
+   "S4W-ENTITY-OVERLAP-REFUSED": "PASS",
+   "S4W-ENTITY-SCOPE-ALLOWED": "PASS",
+   "S4W-ENTITY-SCOPE-REFUSED": "PASS",
+   "S4W-MEMBERSHIP-ALLOWED": "PASS",
+   "S4W-MEMBERSHIP-REFUSED": "PASS",
+   "S4W-OVERLAP-ALLOWED": "PASS",
+   "S4W-OVERLAP-REFUSED": "PASS",
+   "S4W-SCOPE-ALLOWED": "PASS",
+   "S4W-SCOPE-REFUSED": "PASS"
+  },
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
