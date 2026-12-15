@@ -22,7 +22,11 @@ Run: python3 -m unittest deploy/release_tooling_test.py   (from the repository r
    the head, then tests the exact PR head commit. The run is valid only for the base it printed: a later move of the canonical branch is
    not re-tested by a re-run (same payload), so the Lead's merge rule re-checks the current canonical head against the printed base.
    A fork head fails the unmodified workflow red; fork safety itself rests on GitHub's read-only, secret-less fork runs.
-   The manual dispatch path, its identity checks and the release workflows' dispatch-only CI gate are unchanged."""
+   The manual dispatch path and its identity checks are unchanged.
+5. Q-REL-FF (Owner 2026-12-14 08:17; MC06 reviews 6323957893, 6342026201): the two release gates still accept an exact-head
+   workflow_dispatch success first; without one, they accept a same-repository pull-request run only when canonical was
+   fast-forwarded to exactly its head and one compare response from its tested base, judged whole, lists only product paths
+   (ReleaseGateBehaviour runs each workflow's real gate step against a fake GitHub API)."""
 import re, subprocess, sys, tempfile, unittest
 from hashlib import sha256
 from pathlib import Path
@@ -141,6 +145,42 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
           test "$head" = "$COMMIT"
           runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&per_page=100" \\
             --jq '[.workflow_runs[] | select(.head_sha == env.COMMIT and .conclusion == "success" and .event == "workflow_dispatch") | .id] | join(" ")')"
+          if test -z "$runs"; then
+            read -r pr prref prbase <<< "$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls?per_page=100" \\
+              --jq 'if length >= 100 then "" else [.[] | select(.head.sha == env.COMMIT and .base.ref == "ccr-8b686ba2-vitt45" and .base.repo.id == 1482333914 and .head.repo.id == 1482333914) | "\\(.number) \\(.head.ref) \\(.base.sha)"] | unique | if length == 1 then .[0] else "" end end')"
+            [[ "$pr" =~ ^[0-9]+$ && -n "$prref" && "$prbase" =~ ^[0-9a-f]{40}$ ]] || exit 1
+            run="$(PRREF="$prref" gh api "repos/$GITHUB_REPOSITORY/actions/workflows/b01.yml/runs?head_sha=$COMMIT&status=success&event=pull_request&per_page=100" \\
+              --jq 'if .total_count >= 100 then "" else [.workflow_runs[] | select(.head_sha == env.COMMIT and .event == "pull_request" and .status == "completed" and .conclusion == "success" and .repository.id == 1482333914 and .head_repository.id == 1482333914 and .head_branch == env.PRREF) | .id] | unique | if length == 1 then .[0] else "" end end')"
+            [[ "$run" =~ ^[0-9]+$ ]] || exit 1
+            job="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \\
+              --jq 'if .total_count >= 100 then "" else [.jobs[] | select(.name == "verify" and .status == "completed" and .conclusion == "success") | .id] | if length == 1 then .[0] else "" end end')"
+            [[ "$job" =~ ^[0-9]+$ ]] || exit 1
+            base="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \\
+              | sed -nE 's/^[0-9TZ:.-]+ Merge commit and parents: [0-9a-f]{40}( [0-9a-f]{40}){1,2}; payload base ([0-9a-f]{40})\\r?$/\\2/p' | sort -u)"
+            [[ "$base" =~ ^[0-9a-f]{40}$ && "$base" == "$prbase" ]] || exit 1
+            listing="$(gh api "repos/$GITHUB_REPOSITORY/compare/$base...$COMMIT" --jq '
+              def path: type == "string" and length > 0 and all(explode[]; . > 32 and . < 127);
+              def moved: .status == "renamed" or .status == "copied";
+              def entry: type == "object" and (.filename | path) and (.status | type) == "string" and if moved
+                then (.previous_filename | path) and .previous_filename != .filename
+                else (.status | IN("added", "removed", "modified", "changed", "unchanged")) and (has("previous_filename") | not) end;
+              if type == "object" and .status == "ahead" and (.ahead_by | type) == "number" and (.behind_by | type) == "number"
+                and (.files | type) == "array" and all(.files[]; entry) and (.files | map(.filename) | unique | length) == (.files | length)
+              then [.files[] | .filename, (select(moved) | .previous_filename)] as $paths
+                | "\\(.status) \\(.ahead_by) \\(.behind_by) \\(.files | length) \\($paths | length)", $paths[]
+              else "" end')"
+            { read -r status ahead behind files count; mapfile -t paths; } <<< "$listing"
+            test "$status" = ahead || exit 1
+            [[ "$ahead" =~ ^[1-9][0-9]*$ ]] || exit 1
+            test "$behind" = 0 || exit 1
+            [[ "$files" =~ ^[1-9][0-9]*$ ]] || exit 1
+            test "$files" -lt 300 || exit 1
+            [[ "$count" =~ ^[1-9][0-9]*$ ]] && (( count >= files && count <= 2 * files && ${#paths[@]} == count )) || exit 1
+            for p in "${paths[@]}"; do
+              [[ "$p" =~ ^(migrations/[0-9]{3}_[a-z0-9_]+\\.sql|src/[A-Za-z0-9_/-]+\\.ts|web/[A-Za-z0-9_/-]+\\.(js|css|html|json|svg|png))$ ]] || exit 1
+            done
+            runs="pull_request run $run (PR #$pr, tested base $base, fast-forwarded)"
+          fi
           test -n "$runs"
           printf 'Canonical head %s; exact-head b01.yml success run(s): %s\\n' "$COMMIT" "$runs"
 """
@@ -613,9 +653,339 @@ class CiWorkflow(unittest.TestCase):
         self.assertEqual(used, {'number', 'head.sha', 'head.repo.id', 'base.ref', 'base.sha'})
 
     def test_release_gates_still_dispatch_only(self):
-        # a pull-request run never counts for a Protected DEV deploy or database batch
+        # the dispatch query counts only workflow_dispatch runs; a pull-request run counts for a Protected DEV deploy or database batch
+        # only through the Q-REL-FF fast-forward path (ReleaseGateBehaviour)
         for wf in (WORKFLOW, DB_WORKFLOW):
             self.assertEqual(wf.read_text().count('.conclusion == "success" and .event == "workflow_dispatch"'), 1, wf.name)
+
+
+FAKE_GH = r'''#!/usr/bin/env python3
+import json, os, subprocess, sys
+args = sys.argv[1:]
+if args[:1] != ['api']: sys.exit(2)
+calls = os.environ['FAKE_GH_DATA'] + '.calls'   # every request is logged, so a test can count how often an endpoint was read
+with open(calls, 'a') as log: log.write(json.dumps(args[1]) + '\n')
+data = json.load(open(os.environ['FAKE_GH_DATA']))
+if args[1] not in data: sys.exit(1)
+reply = data[args[1]]
+if isinstance(reply, dict) and '__responses__' in reply:   # successive requests of one endpoint get successive responses
+    n = sum(json.loads(l) == args[1] for l in open(calls)) - 1
+    reply = reply['__responses__'][min(n, len(reply['__responses__']) - 1)]
+jq = args[args.index('--jq') + 1] if '--jq' in args else '.'
+sys.stdout.buffer.write(subprocess.run(['jq', '-r', jq], input=json.dumps(reply).encode(), capture_output=True, check=True).stdout)   # bytes as jq wrote them
+'''
+
+
+def changed(path, status='modified', **more):
+    """One compare file entry as GitHub's REST API returns it: filename and status, plus previous_filename for a rename or copy."""
+    return {'filename': path, 'status': status, **more}
+
+
+# The fast-forward path's default deny (MC06 ruling C): CI, its tool setup, the verify chain, runners, test selection, harness classes,
+# release tooling and unknown paths. Every one is refused as a changed path and as the exact old path of a declared rename or copy.
+DENIED_PATHS = ('.github/workflows/b01.yml', '.github/ci/b01-tools.sh', '.github/workflows/protected-dev-db-apply.yml',
+                'tools/verify.py', 'tools/scan.py', 'tools/b02_gates.py', 'tests/postgres.py', 'tests/browser.py',
+                'tests/test_b02_gates.py', 'ui/tests/run_pg.py', 'package.json', 'package-lock.json', 'deploy/supabase/render_increment.py')
+# the product paths it accepts: a migration, server source, and each web asset type
+PRODUCT_PATHS = ('migrations/999_x.sql', 'migrations/104_b04_s8_y.sql', 'src/x.ts', 'src/a/b-c_d.ts', 'web/x.js', 'web/a/x.css',
+                 'web/x.html', 'web/x.json', 'web/x.svg', 'web/x.png')
+
+
+class ReleaseGateBehaviour(unittest.TestCase):
+    """Q-REL-FF (Owner 2026-12-14 08:17; MC06 review 6323957893): each workflow's real gate step runs against a fake GitHub API.
+    The exact-head dispatch path and the fast-forward pull-request path pass; every acceptance condition, broken alone, fails.
+    r4: the world is the one after a fast-forward merge, as GitHub reports it: the run's own pull_requests[] is empty (it lists open PRs
+    only; live run 49219281142 of merged PR #81 shows []), the PR is found through commits/{sha}/pulls, and the base is the one the run's
+    verify job printed (the tested payload base); r4 round 2: it must also equal GitHub's record of the PR's base.sha (the merged PR keeps
+    its pre-merge base), so a moved base.sha refuses.
+    r5 (MC06 review 6342026201): the compare is one response, read once and judged whole; every file entry is one complete string path
+    with a known status, a declared rename or copy carries its exact old path, and no malformed or ambiguous entry is skipped."""
+    REPO, RID, CANON = 'mistybari99/CORE-10-ERP-DEV', 1482333914, 'ccr-8b686ba2-vitt45'
+    C, B, M, REF = 'c' * 40, 'b' * 40, 'a' * 40, 'claude/x'
+
+    def gate(self, wf):
+        text = wf.read_text()
+        block = text.split('      - name: Check dispatch, canonical head and exact-head CI\n', 1)[1].split('\n      - name: ', 1)[0]
+        return '\n'.join(l[10:] for l in block.split('        run: |\n', 1)[1].splitlines()) + '\n'
+
+    def log(self, *bases, crlf=False):
+        echo = "2026-12-14T09:12:41.2528187Z \x1b[36;1m  printf 'Merge commit and parents: %s; payload base %s\\n' \"$parents\" \"$PR_BASE_SHA\"\x1b[0m"
+        lines = ['2026-12-14T09:12:40.0000000Z ##[group]Run test "$(git rev-parse HEAD)" = "$GITHUB_SHA"', echo]
+        lines += [f'2026-12-14T09:12:41.2806469Z Merge commit and parents: {self.M} {b} {self.C}; payload base {b}' for b in bases]
+        return ('\r\n' if crlf else '\n').join(lines + ['2026-12-14T09:40:00.0000000Z ##[endgroup]']) + '\n'
+
+    def world(self, dispatch=False, **over):
+        pr = {'number': 7, 'head': {'sha': self.C, 'ref': self.REF, 'repo': {'id': self.RID}},
+              'base': {'ref': self.CANON, 'sha': self.B, 'repo': {'id': self.RID}}}   # the pre-merge base, as merged PR #81 keeps it
+        run = {'id': 99, 'head_sha': self.C, 'head_branch': self.REF, 'event': 'pull_request', 'status': 'completed', 'conclusion': 'success',
+               'repository': {'id': self.RID}, 'head_repository': {'id': self.RID}, 'pull_requests': []}
+        job = {'id': 77, 'name': 'verify', 'status': 'completed', 'conclusion': 'success'}
+        cmp = {'status': 'ahead', 'ahead_by': 3, 'behind_by': 0,
+               'files': [changed('migrations/999_x.sql', 'added'), changed('src/x-route.ts'), changed('web/x.js')]}
+        head, runs, pulls, jobs, log, tested = self.C, [run], [pr], [job], self.log(self.B), self.B
+        runs_total = pulls_pad = jobs_total = cmp_responses = None
+        for k, v in over.items():
+            if k == 'head': head = v
+            elif k == 'extra_run': runs = [run, dict(run, id=100, **v)]
+            elif k == 'extra_pr': pulls = [pr, {**pr, 'number': 8, **v}]
+            elif k == 'pulls': pulls = v
+            elif k == 'pulls_pad': pulls_pad = v
+            elif k == 'runs_total': runs_total = v
+            elif k == 'jobs': jobs = v
+            elif k == 'jobs_total': jobs_total = v
+            elif k.startswith('job_'): job[k[4:]] = v
+            elif k == 'log': log = v
+            elif k == 'tested': tested = v
+            elif k == 'cmp': cmp.update(v)
+            elif k == 'cmp_responses': cmp_responses = v
+            elif k == 'pr_number': pr['number'] = v
+            elif k.startswith('pr_'): pr[k[3:]].update(v)
+            else: run[k] = v
+        if pulls_pad: pulls = pulls + [dict(pr, number=1000 + i, head=dict(pr['head'], sha='e' * 40)) for i in range(pulls_pad)]
+        rid, jid = run['id'], job['id']
+        base = f'repos/{self.REPO}/actions/workflows/b01.yml/runs?head_sha={self.C}&status=success'
+        disp = {'id': 5, 'head_sha': self.C, 'event': 'workflow_dispatch', 'conclusion': 'success'}
+        return {f'repos/{self.REPO}/git/ref/heads/{self.CANON}': {'object': {'sha': head}},
+                base + '&per_page=100': {'total_count': len(runs) + dispatch, 'workflow_runs': runs + ([disp] if dispatch else [])},
+                base + '&event=pull_request&per_page=100': {'total_count': runs_total or len(runs), 'workflow_runs': runs},
+                f'repos/{self.REPO}/commits/{self.C}/pulls?per_page=100': pulls,
+                f'repos/{self.REPO}/actions/runs/{rid}/jobs?per_page=100': {'total_count': jobs_total or len(jobs), 'jobs': jobs},
+                f'repos/{self.REPO}/actions/jobs/{jid}/logs': log,
+                f'repos/{self.REPO}/compare/{tested}...{self.C}': {'__responses__': cmp_responses} if cmp_responses else cmp}
+
+    def run_gate(self, wf, data):
+        json = __import__('json')
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'gh').write_text(FAKE_GH); Path(d, 'gh').chmod(0o755)
+            Path(d, 'data.json').write_text(json.dumps(data))
+            env = {'PATH': d + ':/usr/bin:/bin', 'FAKE_GH_DATA': str(Path(d, 'data.json')), 'COMMIT': self.C, 'GITHUB_SHA': self.C,
+                   'GITHUB_REPOSITORY': self.REPO, 'GITHUB_REPOSITORY_ID': str(self.RID), 'GITHUB_REF': 'refs/heads/' + self.CANON,
+                   'RUNNER_ENVIRONMENT': 'github-hosted', 'GH_TOKEN': 'unused'}
+            r = subprocess.run(['bash', '-c', self.gate(wf)], env=env, capture_output=True, text=True)
+            calls = Path(d, 'data.json.calls')
+            r.calls = [json.loads(l) for l in calls.read_text().splitlines()] if calls.exists() else []
+            return r
+
+    def check(self, ok, **over):
+        for wf in (WORKFLOW, DB_WORKFLOW):
+            r = self.run_gate(wf, self.world(**over))
+            self.assertEqual(r.returncode == 0, ok, f'{wf.name} {over}: rc={r.returncode} {r.stdout}{r.stderr}')
+            if ok and 'dispatch' not in over:
+                self.assertIn(f'pull_request run 99 (PR #7, tested base {self.B}, fast-forwarded)', r.stdout, wf.name)
+
+    def test_dispatch_positive(self):
+        self.check(True, dispatch=True, conclusion='failure')   # a dispatch run alone suffices; the PR run is not consulted
+
+    def test_fast_forward_positive(self):
+        self.check(True)                                          # after the merge: the run lists no PR; the PR keeps its pre-merge base.sha,
+                                                                  # which the run's printed (tested) base equals
+        self.check(True, log=self.log(self.B, self.B))           # a re-printed identical base is one base
+        self.check(True, log=self.log(self.B, crlf=True))
+        self.check(True, cmp={'files': [changed(f'migrations/{i:03d}_x.sql', 'added') for i in range(299)]})
+
+    def test_merged_pr_is_found_without_the_runs_pull_requests(self):
+        """MUST (r3 review): r3 read the PR from the run's pull_requests[], which is empty once canonical is fast-forwarded, so the
+        path never accepted. Fail-first: r3 denies this world; r4 accepts it."""
+        self.check(True, pull_requests=[])
+
+    def test_base_is_the_runs_tested_base(self):
+        """SHOULD (r3 review): r3 took the PR's current base.sha. If GitHub moves it to the head, compare is 'identical' with no files and
+        r3 accepted without any path check. Fail-first: the run's tested base B sees tools/verify.py changed and r4 denies."""
+        pr = {'number': 7, 'head': {'sha': self.C, 'repo': {'id': self.RID}}, 'base': {'ref': self.CANON, 'sha': self.C, 'repo': {'id': self.RID}}}
+        for wf in (WORKFLOW, DB_WORKFLOW):
+            data = self.world(pull_requests=[pr], cmp={'files': [changed('tools/verify.py')]})
+            data[f'repos/{self.REPO}/compare/{self.C}...{self.C}'] = {'status': 'identical', 'ahead_by': 0, 'behind_by': 0, 'files': []}
+            r = self.run_gate(wf, data)
+            self.assertNotEqual(r.returncode, 0, f'{wf.name}: {r.stdout}{r.stderr}')
+
+    def test_each_condition_negative(self):
+        other = 'd' * 40
+        cases = {
+            'run failed': {'conclusion': 'failure'}, 'run not completed': {'status': 'in_progress'},
+            'run head differs': {'head_sha': other}, 'not a pull_request run': {'event': 'push'},
+            'fork head': {'head_repository': {'id': 1}}, 'other repository': {'repository': {'id': 1}},
+            'run from another branch than the PR': {'head_branch': 'claude/y'},
+            'two runs for the PR': {'extra_run': {}}, 'run list incomplete (100 or more)': {'runs_total': 100},
+            'no PR associated with the commit': {'pulls': []}, 'PR head differs': {'pr_head': {'sha': other}},
+            'PR targets another branch': {'pr_base': {'ref': 'main'}}, 'PR base in another repo': {'pr_base': {'repo': {'id': 1}}},
+            'PR head from a fork': {'pr_head': {'repo': {'id': 1}}}, 'PR without a head branch': {'pr_head': {'ref': ''}},
+            'two PRs for the commit': {'extra_pr': {'head': {'sha': self.C, 'ref': 'claude/y', 'repo': {'id': self.RID}}}},
+            'PR list incomplete (100 or more)': {'pulls_pad': 99},
+            'PR base.sha moved (to the head)': {'pr_base': {'sha': self.C}}, 'PR base.sha moved (elsewhere)': {'pr_base': {'sha': 'f' * 40}},
+            'PR base.sha not a SHA': {'pr_base': {'sha': 'xyz'}},
+            'forged log base (a commit after the real base)': {'log': self.log('e' * 40), 'tested': 'e' * 40},
+            'compare file list is an object of entries': {'cmp': {'files': {'a': {'filename': 'src/x.ts'}}}},
+            'PR number not an integer': {'pr_number': '7x'}, 'run id not an integer': {'id': '99x'},
+            'job id not an integer': {'job_id': '77x'}, 'job id with a path': {'job_id': '77/../78'},
+            'no verify job': {'job_name': 'other'}, 'verify job failed': {'job_conclusion': 'failure'},
+            'verify job not completed': {'job_status': 'in_progress'},
+            'two verify jobs': {'jobs': [{'id': 77, 'name': 'verify', 'status': 'completed', 'conclusion': 'success'},
+                                         {'id': 78, 'name': 'verify', 'status': 'completed', 'conclusion': 'success'}]},
+            'job list incomplete (100 or more)': {'jobs_total': 100},
+            'log prints no base': {'log': self.log()}, 'log prints two bases': {'log': self.log(self.B, other)},
+            'log base not a SHA': {'log': self.log('b' * 39)}, 'log empty': {'log': ''},
+            'log line not at a step-output position': {'log': f'x Merge commit and parents: {self.M} {self.B} {self.C}; payload base {self.B}\n'},
+            'canonical not fast-forwarded to the head': {'head': other},
+            'base not an ancestor (diverged)': {'cmp': {'status': 'diverged', 'behind_by': 1}},
+            'status ahead but behind the base': {'cmp': {'behind_by': 1}},
+            'status behind, behind_by 0': {'cmp': {'status': 'behind'}},
+            'identical (nothing tested against the base)': {'cmp': {'status': 'identical', 'ahead_by': 0, 'files': []}},
+            'ahead by 0': {'cmp': {'ahead_by': 0}},
+            'diff truncated at 300 files': {'cmp': {'files': [changed(f'migrations/{i:03d}_x.sql', 'added') for i in range(300)]}},
+        }
+        for path in DENIED_PATHS:
+            cases['changes ' + path] = {'cmp': {'files': [changed('migrations/999_x.sql', 'added'), changed(path)]}}
+        cases['renames away from tools/verify.py'] = {'cmp': {'files': [changed('tools/v2.py', 'renamed', previous_filename='tools/verify.py')]}}
+        # MC06 ruling C (2026-12-14): the complete runner and selection dependency closure, every harness class and unknown paths
+        for path in MC06_NAMED + MC06_HARNESS:
+            cases['changes ' + path] = {'cmp': {'files': [changed('migrations/999_x.sql', 'added'), changed(path)]}}
+        cases['renames a harness file into src/'] = {'cmp': {'files': [changed('src/x.ts', 'renamed', previous_filename='tests/lib-b04.mjs')]}}
+        cases['renames a product file into tests/'] = {'cmp': {'files': [changed('tests/x.mjs', 'renamed', previous_filename='src/x.ts')]}}
+        cases['compare without a file list'] = {'cmp': {'files': None}}
+        cases['compare file list not an array'] = {'cmp': {'files': {'filename': 'src/x.ts'}}}
+        for name, over in cases.items():
+            with self.subTest(name):
+                self.check(False, **over)
+
+    def test_one_compare_response(self):
+        """MC06 review 6342026201: r4 requested the comparison twice, its status and counts from one response and its paths from a second,
+        so the list it counted need not be the list it judged. The gate requests it once and reads status, counts and every path from that
+        one response; the response must be well formed as a whole (numeric counts, at least one and fewer than 300 entries)."""
+        for wf in (WORKFLOW, DB_WORKFLOW):
+            with self.subTest('one compare request', wf=wf.name):
+                r = self.run_gate(wf, self.world())
+                self.assertEqual(r.returncode, 0, f'{wf.name}: {r.stdout}{r.stderr}')
+                self.assertEqual([c for c in r.calls if '/compare/' in c], [f'repos/{self.REPO}/compare/{self.B}...{self.C}'], wf.name)
+        first = {'status': 'ahead', 'ahead_by': 2, 'behind_by': 0, 'files': [changed('migrations/999_x.sql', 'added'), changed('tools/verify.py')]}
+        cases = {
+            'the counted response changes tools/verify.py, a second one only product code':
+                {'cmp_responses': [first, dict(first, files=[changed('migrations/999_x.sql', 'added'), changed('src/x.ts')])]},
+            'ahead with no file entries': {'cmp': {'files': []}},
+            'ahead_by a string': {'cmp': {'ahead_by': '3'}}, 'behind_by a string': {'cmp': {'behind_by': '0'}},
+            'ahead_by not an integer': {'cmp': {'ahead_by': 2.5}}, 'status carrying counts': {'cmp': {'status': 'ahead 3 0 1'}},
+            '300 entries, each a product rename': {'cmp': {'files': [changed(f'src/r{i}.ts', 'renamed', previous_filename=f'src/o{i}.ts')
+                                                                     for i in range(300)]}},
+        }
+        for name, over in cases.items():
+            with self.subTest(name):
+                self.check(False, **over)
+
+    def test_product_paths_positive(self):
+        """The full allow set passes on both gates in every entry form GitHub reports, a declared rename or copy with its exact old path
+        (which is judged too) included; 299 renames are 598 paths, every one judged."""
+        for status in ('added', 'modified', 'removed', 'changed', 'unchanged'):
+            with self.subTest(status):
+                self.check(True, cmp={'files': [changed(p, status) for p in PRODUCT_PATHS]})
+        for status in ('renamed', 'copied'):
+            with self.subTest(status):
+                self.check(True, cmp={'files': [changed(p, status, previous_filename=PRODUCT_PATHS[i - 1]) for i, p in enumerate(PRODUCT_PATHS)]})
+        self.check(True, cmp={'files': [changed(f'src/r{i}.ts', 'renamed', previous_filename=f'src/o{i}.ts') for i in range(299)]})
+
+    def test_denied_paths_as_the_exact_old_path(self):
+        """The full deny set, as the exact old path of a declared rename into a product path, is refused on both gates (and as the
+        source of a declared copy, which is read the same way)."""
+        for path in DENIED_PATHS + MC06_NAMED + MC06_HARNESS:
+            for status in ('renamed', 'copied') if path in DENIED_PATHS else ('renamed',):
+                with self.subTest(path=path, status=status):
+                    self.check(False, cmp={'files': [changed('migrations/999_x.sql', 'added'), changed('src/x.ts', status, previous_filename=path)]})
+
+    def test_malformed_path_negative(self):
+        """MC06 review 6342026201: every filename must be one complete, nonempty JSON string. r4 printed the filename fields as
+        newline-separated text and skipped empty lines, so an empty path, or one path spanning lines that are each a product path, passed.
+        A control character, a non-string, a non-object entry, a missing or unknown status, or a repeated filename is refused; no entry is
+        dropped."""
+        p = 'src/x.ts'
+        bad = {
+            'empty filename beside a product file': [changed(p), changed('')], 'only an empty filename': [changed('')],
+            'filename with a trailing newline': [changed(p + '\n')], 'one filename spanning two product paths': [changed(p + '\nweb/y.js')],
+            'filename spanning lines with CR LF': [changed(p + '\r\nweb/y.js')], 'filename with a NUL byte': [changed('src/x\u0000.ts')],
+            'filename with a tab': [changed('src/x\t.ts')], 'filename with an escape sequence': [changed('src/x\u001b[0m.ts')],
+            'filename with DEL': [changed('src/x\u007f.ts')], 'filename with a leading space': [changed(' ' + p)],
+            'filename with NEL (U+0085)': [changed(p + '\u0085')], 'filename with LINE SEPARATOR (U+2028)': [changed(p + ' web/y.js')],
+            'filename null': [changed(None)], 'filename missing': [{'status': 'modified'}], 'filename a number': [changed(7)],
+            'filename true': [changed(True)], 'filename a list of a product path': [changed([p])], 'filename an object': [changed({'path': p})],
+            'entry a bare string': [p], 'entry null beside a product file': [changed(p), None], 'entry a list': [[p]],
+            'status missing': [{'filename': p}], 'status unknown': [changed(p, 'moved')], 'status not a string': [changed(p, ['modified'])],
+            'same filename listed twice': [changed(p), changed(p)], 'same filename, two statuses': [changed(p, 'added'), changed(p, 'removed')],
+        }
+        for name, files in bad.items():
+            with self.subTest(name):
+                self.check(False, cmp={'files': files})
+
+    def test_incomplete_rename_metadata_negative(self):
+        """MC06 review 6342026201: a declared rename or copy must carry its exact old path as one complete, nonempty string (r4 dropped a
+        null or false previous_filename and skipped an empty one), and an entry that is not a rename or copy must carry none."""
+        new, old = 'src/y.ts', 'src/x.ts'
+        bad = {
+            'rename without previous_filename': [changed(new, 'renamed')],
+            'rename with previous_filename null': [changed(new, 'renamed', previous_filename=None)],
+            'rename with previous_filename empty': [changed(new, 'renamed', previous_filename='')],
+            'rename with previous_filename false': [changed(new, 'renamed', previous_filename=False)],
+            'rename with previous_filename a number': [changed(new, 'renamed', previous_filename=0)],
+            'rename with previous_filename a list': [changed(new, 'renamed', previous_filename=[old])],
+            'rename whose old path spans two product paths': [changed(new, 'renamed', previous_filename=old + '\nweb/y.js')],
+            'rename whose old path has a trailing newline': [changed(new, 'renamed', previous_filename=old + '\n')],
+            'rename whose old path has a NUL byte': [changed(new, 'renamed', previous_filename='src/x\u0000.ts')],
+            'rename onto its own path': [changed(new, 'renamed', previous_filename=new)],
+            'copy without previous_filename': [changed(new, 'copied')],
+            'copy with previous_filename empty': [changed(new, 'copied', previous_filename='')],
+            'previous_filename on a modified entry': [changed(new, previous_filename=old)],
+            'previous_filename on an added entry': [changed(new, 'added', previous_filename=old)],
+            'previous_filename null on a modified entry': [changed(new, previous_filename=None)],
+        }
+        for name, files in bad.items():
+            with self.subTest(name):
+                self.check(False, cmp={'files': files})
+
+    def test_b01_prints_the_base_the_gate_reads(self):
+        """The gate reads the tested base from the line b01's verify job prints (its success then proves that base an ancestor of the head); pin
+        that producer, so a change to it (a dispatch-only change) cannot silently leave the gate reading nothing or something else."""
+        b01 = (WORKFLOW.parents[2] / '.github/workflows/b01.yml').read_text()
+        self.assertIn('\njobs:\n  verify:\n', b01)
+        for line in ('PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}', 'parents="$(git rev-list --parents -n 1 HEAD)"',
+                     """printf 'Merge commit and parents: %s; payload base %s\\n' "$parents" "$PR_BASE_SHA\"""",
+                     'git merge-base --is-ancestor "$PR_BASE_SHA" "$TESTED_SHA"'):
+            self.assertEqual(b01.count(line), 1, line)
+        self.assertLess(b01.index('printf \'Merge commit and parents'), b01.index('git merge-base --is-ancestor "$PR_BASE_SHA"'))
+
+    def test_runner_closure_is_denied(self):
+        """The fast-forward path only accepts product paths; derive the real runner / selection closure from the repository and check
+        that the gate denies every member (so no runner dependency can be added without a dispatch run)."""
+        import ast as _ast
+        root = WORKFLOW.parents[2]
+        allow = re.search(r'\[\[ "\$p" =~ (\^.*\$) \]\]', self.gate(DB_WORKFLOW)).group(1)
+        b01 = (root / '.github/workflows/b01.yml').read_text()
+        todo = sorted(set(re.findall(r'(?:tools|tests|deploy|ui/tests|ui/tools)/[A-Za-z0-9_./-]+\.(?:py|mjs|sh|json)', b01)) | {'tools/verify.py'})
+        seen, dirs = set(), ('tools', 'tests', 'ui/tests', 'ui/tools', 'deploy', 'deploy/supabase')
+        while todo:
+            f = todo.pop()
+            if f in seen or not (root / f).is_file():
+                continue
+            seen.add(f)
+            text = (root / f).read_text(errors='replace')
+            if f.endswith('.py'):
+                names = set()
+                for n in _ast.walk(_ast.parse(text)):
+                    if isinstance(n, _ast.Import): names |= {a.name.split('.')[0] for a in n.names}
+                    elif isinstance(n, _ast.ImportFrom) and n.module: names.add(n.module.split('.')[0])
+                todo += [f'{d}/{m}.py' for m in names for d in dirs if (root / d / f'{m}.py').is_file()]
+                todo += [x for x in re.findall(r"(?:tools|tests|ui/tests|ui/tools|deploy)/[A-Za-z0-9_./-]+\.(?:py|mjs)", text)]
+            elif f.endswith('.mjs'):
+                found = [str((root / f).parent.joinpath(m).resolve().relative_to(root)) for m in re.findall(r"from '(\.{1,2}/[^']+)'", text)]
+                todo += [x for x in found if x.startswith(dirs)]   # product code the tests import (src/, web/) is under test, not harness
+        for m in MC06_NAMED:
+            self.assertIn(m, seen | {'package.json', 'package-lock.json'}, 'closure derivation misses ' + m)
+        self.assertGreater(len(seen), 30)
+        for f in sorted(seen | {'package.json', 'package-lock.json', 'tsconfig.json'}):
+            self.assertIsNone(re.fullmatch(allow, f), f + ' is a runner dependency but the fast-forward path accepts it')
+
+
+MC06_NAMED = ('tools/package_gate.py', 'tools/migrate.py', 'tests/authority_chain.py', 'tests/grant_facts.py', 'tests/provider_session.py',
+              'tests/storage_contracts.py', 'tests/test_b03_exit_record.py', 'tests/test_b04_admission_record.py', 'ui/tests/ui_goal_browser.py')
+MC06_HARNESS = ('tests/x-postgres.mjs', 'tests/lib-b04.mjs', 'tests/b02-synthetic-harness.mjs', 'ui/tests/lib-ui.mjs',
+                'ui/tests/ui-00-postgres.mjs', 'tests/fixtures/b02_receipt_valid.json', 'tests/membership.sql', 'governance/B03.json',
+                'b04/design/S4.json', 'ui/tools/coverage.mjs', 'ui/reports/COVERAGE.json', 'tsconfig.json', 'README.md', '.gitignore',
+                'migrations/README.md', 'src/x.js', 'web/x', 'deploy/release-check.py')
 
 if __name__ == '__main__':
     unittest.main()
