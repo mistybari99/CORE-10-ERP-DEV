@@ -875,6 +875,9 @@ def table_owner():
 # package that owns the migration's K-3 slice (governance/B02.json thread_contracts.K-3.migrations).
 STORAGE = 'governance/storage-sources.json'
 SCOPED = ('C014', 'C017', 'C022')
+# A support table's identity (what "keeps its identity" above means, in the wording of MC06-FIN02-103-C014-20261215-01) is exactly its
+# migration, line and package. Its purpose, master_basis, writers, sole_writer, writer_note, synthetic_or_test_only, tests and review notes
+# describe the table; they are not identity, so a later register refresh may change them without touching the accepted exit.
 SUPPORT_IDENTITY = ('migration', 'line', 'package')
 M103 = 'migrations/103_b04_manual_purchase_demand.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line'))}
@@ -943,7 +946,7 @@ def current_support_problems(exit_storage, head_storage, texts, master_tables, e
         if t not in now:
             bad.append('%s (listed at the accepted exit) is not listed at HEAD' % t)
             continue
-        for f in SUPPORT_IDENTITY:
+        for f in SUPPORT_IDENTITY:   # identity only (migration, line, package); purpose, writers, tests etc. are not compared
             if now[t].get(f) != v.get(f):
                 bad.append('%s %s changed after the accepted exit: %r -> %r' % (t, f, v.get(f), now[t].get(f)))
     want = {t: (m, pkg) for m, (pkg, ts) in successors.items() for t in ts}

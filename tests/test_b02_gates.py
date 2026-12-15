@@ -86,7 +86,7 @@ class Gates(unittest.TestCase):
     def test_runtime_bound_case_failed(self): self.rejects(lambda r: r['runtime_bound_session']['cases'].__setitem__('F1-03', 'FAIL'))
     def test_runtime_bound_case_dropped(self): self.rejects(lambda r: r['runtime_bound_session']['cases'].pop('F1-02'))
     def test_runtime_bound_case_added(self): self.rejects(lambda r: r['runtime_bound_session']['cases'].__setitem__('F1-06', 'PASS'))
-    # Q02b UI screens: exactly the 26 non-B04 suites, each case map pinned
+    # UI screens: exactly 30 suites (the 26 non-B04 suites of Q02b and, since Q08's reads 101/102, the 4 B04 suites), each case map pinned
     def test_ui_slices_gate_absent(self): self.rejects(lambda r: r.pop('ui_slices'))
     def test_ui_slices_suite_dropped(self): self.rejects(lambda r: r['ui_slices'].pop('ui_b02e_browser'))
     def test_ui_slices_suite_added(self): self.rejects(lambda r: r['ui_slices'].__setitem__('ui_b05_postgres', {'U5-01': 'PASS'}))
