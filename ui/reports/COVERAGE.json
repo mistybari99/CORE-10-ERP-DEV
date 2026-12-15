@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "fdee181256b04deffa771942d01158b729f8be204124aec45b6019a6e135d85b",
- "inputs": 108,
+ "source_sha256": "4a076fcc21ee42ffcb661ffda4fbbdb882dddea7627b813737ce4b8724cd0aec",
+ "inputs": 109,
  "viewports": [
   320,
   360,
@@ -120,7 +120,8 @@
     "{lang}-45-ledger-held",
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -2920,7 +2921,8 @@
     "{lang}-45-ledger-held",
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -5300,6 +5302,7 @@
     }
    ],
    "tests": [
+    "ui/tests/q08-books.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "ui/tests/ui_b04_browser.py",
     "ui/tests/ui_b04s1_browser.py"
@@ -5310,7 +5313,8 @@
     "{lang}-45-ledger-held",
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -5377,11 +5381,18 @@
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
    "tests": [
+    "ui/tests/q08-books.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b04s1_browser.py",
     "tests/ui-workspace-client.test.mjs"
    ],
-   "screenshots": [],
+   "screenshots": [
+    "{lang}-62-books",
+    "EN-63-chart-set",
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
+   ],
    "covered": true
   },
   {
@@ -5467,7 +5478,8 @@
    "screenshots": [
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -5569,6 +5581,7 @@
     }
    ],
    "tests": [
+    "ui/tests/q08-books.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b04s1_browser.py"
@@ -5576,7 +5589,8 @@
    "screenshots": [
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -5605,6 +5619,7 @@
     }
    ],
    "tests": [
+    "ui/tests/q08-books.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui_b04s1_browser.py",
     "tests/ui-workspace-client.test.mjs"
@@ -5612,7 +5627,8 @@
    "screenshots": [
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -5645,6 +5661,7 @@
     }
    ],
    "tests": [
+    "ui/tests/q08-books.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui_b04_browser.py",
@@ -5657,7 +5674,8 @@
     "{lang}-45-ledger-held",
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },

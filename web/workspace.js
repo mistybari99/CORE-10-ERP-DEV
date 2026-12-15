@@ -26,7 +26,8 @@ const partyPick = { read: 'parties', rows: r => r.state === 'ACTIVE', value: r =
 // UI-B04-S1: only the requester may use an approval (the writer adopts for the requester only), once.
 const usableApproval = (action, r) => r.action_key === action && r.state === 'APPROVED' && r.used === false && r.mine === true && !!r.review_id;
 const bookEntity = { read: 'b04_books', rows: r => r.kind === 'ENTITY', value: r => r.id, label: r => r.label };
-const bookChart = { read: 'b04_books', rows: r => r.kind === 'CHART', value: r => r.id, label: r => `${r.label} · ${r.accounts}`, disabled: r => r.state !== 'CURRENT' };
+const bookCount = (count, t) => count ?? t('ws.value.UNKNOWN');
+const bookChart = { read: 'b04_books', rows: r => r.kind === 'CHART', value: r => r.id, label: (r, t) => `${r.label} · ${bookCount(r.accounts, t)}`, disabled: r => r.state !== 'CURRENT' };
 const approvalOf = (action, r) => r.action_key === action && r.state === 'APPROVED' && r.used === false && !!r.review_id;
 // B04 slices whose every command is HELD by its writer: the screen lists them, disabled, with the writer's own reason.
 const heldScreen = (id, ops) => ({ id, group: 'B04', provisional: true, authority: [...new Set(ops.map(o => o[1]))], actions: ops.map(o => ({ op: 'b04_' + o[0] })) });
@@ -396,8 +397,11 @@ export function mountWorkspace(section, deps = {}) {
   t.has = k => !!lang?.has(k);
   const fmtInstant = v => { const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : new Intl.DateTimeFormat(lang?.formatter ?? 'en', { dateStyle: 'medium', timeStyle: 'short', numberingSystem: bundle?.profiles?.find(p => p.id === profile)?.numbering ?? 'latn' }).format(d); };
   const value = (field, v) => {
+    if (field === 'accounts') return String(bookCount(v, t));
     if (v === null || v === undefined || v === '') return '—';
     if (typeof v === 'boolean') return t(v ? 'ws.yes' : 'ws.no');
+    // A Books plan takes effect on the approved calendar day. Other reads also use this key for instants.
+    if (field === 'effective_from' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
     if (/(_at|_from|_to|_until|^at)$/.test(field) && typeof v === 'string' && !Number.isNaN(Date.parse(v))) return fmtInstant(v);
     if (field === 'reasons' && typeof v === 'string') { // a writer's reason token, optionally naming a pack or action: plain words when known
       const m = /^([a-z][a-z_]{2,60})(?::(.{1,160}))?$/.exec(v);

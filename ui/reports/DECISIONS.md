@@ -1,4 +1,11 @@
 # UI lane decisions
+## Q08_BOOKS_C231 · 2026-12-15
+
+FROM_MASTER — [C231 and the read contract](../design/mc04/Q08-Books.md) apply at the tenant root. The integrated 084 writer preserves the approved day and 102 returns it unchanged. The chart count is nullable on read. A valid new registration requires an array of 1–500 accounts.
+
+MC04_CORRECTION — on UI base `240a588cf4b9e3258be822daf6a3756a7ec92feb`, display an ISO calendar day exactly as approved. Only date-only effective_from bypasses timezone conversion. Translate unknown counts with the existing catalog in the row and picker. Valid measured counts retain their value. Never inject invalid charts into native storage to simulate a positive read.
+
+CODEX_LOCAL — [evidence and holds](STATUS.md) cover independent fresh reads, refusal paths, the actual receipt and restored database. Keep the integrated manifest separate from the lane manifest. Submit the frozen candidate for nonauthor review and retain all producer and release conditions.
 
 ## G-UI-01 · UI-001 · 2026-12-12
 

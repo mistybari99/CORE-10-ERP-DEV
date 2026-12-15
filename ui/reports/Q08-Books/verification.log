@@ -1,0 +1,72 @@
+CODEX_LOCAL
+$ git show -s --format='%H %T %s' 6f9e26e6fec8a71e88b59166764ffe3962a45542 92184ad294076a41c8a053e1d802e46a0ed7cd37
+git diff --binary 240a588cf4b9e3258be822daf6a3756a7ec92feb 6f9e26e6fec8a71e88b59166764ffe3962a45542 -- web/workspace.js tests/ui-books-calendar.test.mjs ui/tests/ui_b04s1_browser.py ui/tests/q08-books.mjs |sha256sum
+git diff --exit-code 6f9e26e6fec8a71e88b59166764ffe3962a45542 -- web/workspace.js tests/ui-books-calendar.test.mjs ui/tests/ui_b04s1_browser.py ui/tests/q08-books.mjs ui/reports/COVERAGE.json ui/reports/Q08-Books/native.py
+for f in web/workspace.js tests/ui-books-calendar.test.mjs ui/tests/ui_b04s1_browser.py ui/tests/q08-books.mjs; do cmp "$f" "../q08-lane-final/$f"; done
+cmp ui/reports/COVERAGE.json ../q08-lane-final/ui/reports/COVERAGE.json
+cmp ../q08-native/web/workspace.js ../q08-build-final/web/workspace.js
+python3 -B - <<'PY'
+from pathlib import Path
+from collections import Counter
+from hashlib import sha256
+import json, re, struct
+total, held, seen = Counter(), [], set()
+for name in ['native','regression-browser','books','repeat']:
+    raw = Path('ui/reports/Q08-Books/' + name + '.log').read_text()
+    assert raw.endswith("private cluster removed\nexit 0\n")
+    cases = {}
+    for m in re.finditer(r'^\{',raw,re.M):
+        doc, _ = json.JSONDecoder().raw_decode(raw[m.start():])
+        assert doc['failed'] == []
+        for key,item in doc['tests'].items():
+            assert key not in cases
+            cases[key] = item
+            if name == 'repeat':
+                assert key in seen
+                continue
+            assert key not in seen
+            seen.add(key)
+            total[item['status']] += 1
+            if item['status'] == 'NOT_RUN': held.append(key)
+    print(name,Counter(x['status'] for x in cases.values()))
+    if 'UB1-07' in cases:
+        receipt = cases['UB1-07']['observed']['receipt']
+        plan = receipt['account_plan_id']
+        assert plan == cases['UB1-07']['observed']['plan_id']
+        line = '|'.join([plan, '2027-01-01','PUBLISHED',receipt['command_receipt_id'],'COMMITTED',str(receipt['audit_seq']),''])
+        assert raw.count(line) == 1 and 'Books restore equal' in raw
+        obs = cases['UB1-08']['observed']
+        assert len(obs)==36
+        for profile in ['BN','ENG_BNG','EN']:
+            for width,zone in [(390,'America/New_York'),(1280,'Asia/Dhaka'),(320,'UTC'),(360,'Pacific/Honolulu'),(411,'Pacific/Kiritimati'),(768,'Asia/Kathmandu')]:
+                assert obs[f'{profile}-{zone}']['day'] == '2027-01-01' and obs[f'{profile}-{width}'] == 0
+        print('Matched publication, receipt, audit and restore. 18 calendar-day and layout checks.')
+print('Distinct native and browser receipt cases',total,'retained',held)
+assert held == ['F-09','T-06'] and not total['FAIL']
+print('UB1-08 PASS, synthetic candidate only. Viewport width in filename. Workspace region in PNG.')
+for profile in ['BN','ENG_BNG','EN']:
+    for width in [390,1280]:
+        p = Path(f'ui/shots/Q08-Books/{profile}-Q08-books-{width}.png')
+        data = p.read_bytes()
+        assert data == (Path('../q08-final-captures') / p.name).read_bytes()
+        assert data[:8] == b'\x89PNG\r\n\x1a\n'
+        print(p, struct.unpack('>II',data[16:24]), sha256(data).hexdigest())
+PY
+6f9e26e6fec8a71e88b59166764ffe3962a45542 9fa7840c2b26daef3263ad62c67185e11ae0eb79 Q08_BOOKS_C231 keep the approved calendar day and distinguish unknown chart counts
+92184ad294076a41c8a053e1d802e46a0ed7cd37 48e7806543e2bc71eb0f5d49f2f31dcb38ee5d3b Merge pull request #85: M3 B04 batch 084-102 pinned and rehearsed
+5a796f31cc0801e6e465efe99f2aa0bf989a13ac25040d45991379cbf2432096  -
+native Counter({'PASS': 59, 'NOT_RUN': 2})
+regression-browser Counter({'PASS': 27})
+books Counter({'PASS': 7})
+Matched publication, receipt, audit and restore. 18 calendar-day and layout checks.
+repeat Counter({'PASS': 3})
+Matched publication, receipt, audit and restore. 18 calendar-day and layout checks.
+Distinct native and browser receipt cases Counter({'PASS': 93, 'NOT_RUN': 2}) retained ['F-09', 'T-06']
+UB1-08 PASS, synthetic candidate only. Viewport width in filename. Workspace region in PNG.
+ui/shots/Q08-Books/BN-Q08-books-390.png (352, 5007) 8bcbacc146edc7646739894174a6862e15a944fb18943af15bf07e6f0d3ee064
+ui/shots/Q08-Books/BN-Q08-books-1280.png (720, 3503) e5f6a36b0f28523fbf4985a50abcc8a0787a9784b5b3d5e06ebe3538fe5530ff
+ui/shots/Q08-Books/ENG_BNG-Q08-books-390.png (352, 5293) f39e6399fb1a1c2abbef5063c87a8cca0844d5ce542934acdb348d1b192f90dd
+ui/shots/Q08-Books/ENG_BNG-Q08-books-1280.png (720, 3617) 73b0a82ba75f1109ccfc8839de771d8b0a96b03cfd4b39c5804aa6b541c4a4be
+ui/shots/Q08-Books/EN-Q08-books-390.png (352, 5269) 7c984f3d2e3abb31b5ad2c51f5883f34e6729afcee83a9ec54d7d61de3ed6c57
+ui/shots/Q08-Books/EN-Q08-books-1280.png (720, 3617) 0136af47dd550f5efda60eead20b1b475a5f0280fc6a92098140a7ad6c1e8218
+exit 0

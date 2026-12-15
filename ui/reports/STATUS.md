@@ -1,4 +1,23 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
+## Q08_BOOKS_C231 · W4 author hand-back · CODEX_LOCAL · 2026-12-15
+
+[Books contract and reproduction](../design/mc04/Q08-Books.md) · [preflight](Q08-Books/preflight.log) · [R02 C231](Q08-Books/source.log) · [test and image verification](Q08-Books/verification.log)
+
+Author pre-check on clean `ui/workspace` base `240a588cf4b9e3258be822daf6a3756a7ec92feb` and verified rootless PG 17.12. The separate `codex/q08-books-c231` implementation is `6f9e26e6fec8a71e88b59166764ffe3962a45542` (tree `9fa7840c2b26daef3263ad62c67185e11ae0eb79`). Integrated testing used the four-file delta on a disposable archive of `92184ad294076a41c8a053e1d802e46a0ed7cd37`. The shared runner, release policy, registration, approval and publication rules are unchanged.
+
+Before the fix [UB1-08](Q08-Books/red-browser.log) rendered 31 December at 7 PM in New York after publishing the approved 1 January plan. The [picker](Q08-Books/red-unit.log) printed a literal null in each language. Both errors are corrected. The [initial fixture run](Q08-Books/fixture-first.log) exposed the PostgreSQL driver's empty Result type and the registrar's missing-array refusal. We check the actual empty array length and assert both invalid registration refusals. The [first unit run](Q08-Books/coverage-first.log) caught a stale coverage manifest. Each candidate now generates and checks its own manifest. Failure logs retain the failed outputs with trailing blank-line spaces removed.
+
+| Check and exact commands | Result |
+| --- | --- |
+| [Lane](Q08-Books/lane.log) and [Q08](Q08-Books/build.log) with npm run typecheck, npm test, coverage and build | Exit 0. 135/135 and 161/161 respectively. Shipped JS matches the source. |
+| [Compatibility](Q08-Books/compatibility.log) on archived PR #67 head `dce902695a5ba999527391c0967e6af59873e21b` | Exit 0. Delta applies, 30 selected tests and all 159 passed including R01–R03. No write to that branch. |
+| [Native](Q08-Books/native.log) UI-00, B04, B04-S1, S1 and S11 | Exit 0. 59 PASS. Retained F-09 and T-06 NOT_RUN for the held journal, actual spend and related producer paths. |
+| [Browser regression](Q08-Books/regression-browser.log) UI-00, B04, B02-C/E and B03-A/B | Exit 0. 27 PASS including UE-06, time-bearing forms, layout and target sizes. |
+| [Books](Q08-Books/books.log) and [clean repeat](Q08-Books/repeat.log) | Exit 0. UB1-06–08 twice on fresh clusters. One publication per run, exact plan, receipt, audit and four accounts. 18 day and layout checks per run. Restore equal including ACL, forced RLS and 1,381 validated foreign keys. Four supplemental Q08 checks passed using the actual RELEASED_ONLY route. |
+
+**93 distinct cases passed and two stayed NOT_RUN** across the native and browser logs. The repeat is excluded. [Six workspace captures](../shots/Q08-Books) are synthetic UB1-08 candidate evidence for Control, with the viewport width in each filename. Existing gallery and earlier evidence are untouched.
+
+Next is independent exact-head review. Lead retains the full Docker/provider suite, CI, integration and release gates. No hosted work, native producer admission, new journal posting, stock, transfer, purchase or receipt path, broader reviewer-role change or package exit. No remaining author edits planned.
 
 ## PR #64 · MC04-UI-R01 · UE-06 · CODEX_LOCAL · 2026-12-12
 

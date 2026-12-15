@@ -1,0 +1,90 @@
+CODEX_LOCAL
+$ cd ../q08-native
+python3 -B ../q08-books/ui/reports/Q08-Books/native.py ui/tests/q08-books.mjs
+The files belonging to this database system will be owned by user "agent".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/q08-ker5nywu/pg ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Dhaka
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/q08-ker5nywu/pg -l logfile start
+
+waiting for server to start.... done
+server started
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 node ui/tests/q08-books.mjs /tmp/q08-ker5nywu/s q08_books
+{
+ "q08_books": "fail",
+ "failed": [
+  "Q08-Books-01"
+ ],
+ "tests": {
+  "Q08-Books-01": {
+   "status": "FAIL",
+   "observed": {
+    "actions": [
+     "b04_request_period_approval",
+     "b04_define_fiscal_period",
+     "b04_publish_chart_of_accounts",
+     "b04_request_chart_approval"
+    ]
+   },
+   "failed": [
+    "exception: ERR_ASSERTION:Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ Result(0) []\n- []\n"
+   ]
+  }
+ }
+}
+node:internal/process/task_queues:104
+    runMicrotasks();
+    ^
+
+PostgresError: chart_definition_invalid: keys
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async scope (file:///workspace/CORE-10-ERP-DEV/node_modules/postgres/src/index.js:293:18)
+    at async transaction (file:///workspace/CORE-10-ERP-DEV/node_modules/postgres/src/index.js:253:14)
+    at async Object.register (file:///workspace/work/q08-native/ui/tests/lib-ui-chart.mjs:49:14)
+    at async file:///workspace/work/q08-native/ui/tests/q08-books.mjs:50:19 {
+  severity_local: 'ERROR',
+  severity: 'ERROR',
+  code: '23514',
+  where: 'PL/pgSQL function fin._request_chart_definition(text,uuid,uuid,text,text,text,text,uuid,text,uuid,timestamp with time zone,text) line 56 at RAISE\n' +
+    'SQL statement "SELECT * FROM fin._request_chart_definition(p_subject, p_tenant, p_scope, p_family_key, p_definition_key, p_version_key,\n' +
+    '            p_schema_version, p_definition_artifact_id, p_definition_hash, p_evidence_intent_id, p_review_until, p_idempotency_key)"\n' +
+    'PL/pgSQL function api.request_method_definition(text,uuid,uuid,text,text,text,text,uuid,text,uuid,timestamp with time zone,text) line 11 at RETURN QUERY',
+  file: 'pl_exec.c',
+  line: '3913',
+  routine: 'exec_stmt_raise'
+}
+
+Node.js v24.22.3
+waiting for server to shut down..... done
+server stopped
+Traceback (most recent call last):
+  File "/workspace/work/q08-native/../q08-books/ui/reports/Q08-Books/native.py", line 80, in <module>
+    run(*command, sock, db)
+  File "/workspace/work/q08-native/../q08-books/ui/reports/Q08-Books/native.py", line 22, in run
+    return sp.run(cmd, check=True, env=env, text=True, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '('node', 'ui/tests/q08-books.mjs', PosixPath('/tmp/q08-ker5nywu/s'), 'q08_books')' returned non-zero exit status 1.
+exit 1

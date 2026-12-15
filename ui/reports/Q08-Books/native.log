@@ -1,0 +1,2512 @@
+CODEX_LOCAL
+$ cd ../q08-native
+python3 -B ../q08-books/ui/reports/Q08-Books/native.py ui/tests/ui-b04s1-postgres.mjs ui/tests/ui-b04-postgres.mjs ui/tests/ui-00-postgres.mjs tests/b04-s1-postgres.mjs tests/b04-s11-postgres.mjs
+The files belonging to this database system will be owned by user "agent".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/q08-uzt19oyl/pg ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Dhaka
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/q08-uzt19oyl/pg -l logfile start
+
+waiting for server to start.... done
+server started
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 node ui/tests/ui-b04s1-postgres.mjs /tmp/q08-uzt19oyl/s ui_b04s1_postgres
+{
+ "ui_b04s1_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UB1-01": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "entity": {
+     "kind": "ENTITY",
+     "id": "d6125054-ab08-4cdd-b4bf-16854ccc99c4",
+     "entity_id": "d6125054-ab08-4cdd-b4bf-16854ccc99c4",
+     "definition_id": null,
+     "label": "Synthetic Books Ltd",
+     "action_key": null,
+     "state": "ACTIVE",
+     "currency": "XTS",
+     "account_kind": null,
+     "revision": "0",
+     "accounts": null,
+     "starts_on": null,
+     "ends_on": null,
+     "effective_from": null,
+     "review_id": null,
+     "used": null,
+     "mine": null,
+     "version": "1",
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": "2026-12-15T00:15:37.392Z"
+    },
+    "chart": {
+     "kind": "CHART",
+     "id": "b5f62cda-029b-48e3-ba62-4ea129c4e67e",
+     "entity_id": null,
+     "definition_id": "b5f62cda-029b-48e3-ba62-4ea129c4e67e",
+     "label": "synthetic-shop-chart/1",
+     "action_key": null,
+     "state": "CURRENT",
+     "currency": null,
+     "account_kind": null,
+     "revision": null,
+     "accounts": 4,
+     "starts_on": null,
+     "ends_on": null,
+     "effective_from": null,
+     "review_id": null,
+     "used": null,
+     "mine": null,
+     "version": null,
+     "valid_from": "2026-12-15T00:15:38.165Z",
+     "valid_to": null,
+     "created_at": null
+    },
+    "viewer": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UB1-02": {
+   "status": "PASS",
+   "observed": {
+    "ask": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "754eebbe-cedf-4a4a-a20c-12f563ba8d0f",
+      "action_key": "DefineFiscalPeriod",
+      "state": "SUBMITTED",
+      "required_reviewers": 2,
+      "audit_seq": "4"
+     },
+     "effect_refs": []
+    },
+    "reviews": [
+     {
+      "status": "COMMITTED",
+      "receipt": {
+       "review_id": "b8c4c130-cf55-46d1-9cab-06534a8edb1f",
+       "decision": "APPROVE",
+       "request_status": "SUBMITTED",
+       "stage_state": "PENDING"
+      },
+      "effect_refs": []
+     },
+     {
+      "status": "COMMITTED",
+      "receipt": {
+       "review_id": "f186e541-1052-4d78-aece-6e6d4d976c3e",
+       "decision": "APPROVE",
+       "request_status": "APPROVED",
+       "stage_state": "APPROVED"
+      },
+      "effect_refs": []
+     }
+    ],
+    "approval": {
+     "kind": "APPROVAL",
+     "id": "754eebbe-cedf-4a4a-a20c-12f563ba8d0f",
+     "entity_id": "d6125054-ab08-4cdd-b4bf-16854ccc99c4",
+     "definition_id": null,
+     "label": null,
+     "action_key": "DefineFiscalPeriod",
+     "state": "APPROVED",
+     "currency": null,
+     "account_kind": null,
+     "revision": null,
+     "accounts": null,
+     "starts_on": "2027-01-01",
+     "ends_on": "2027-01-31",
+     "effective_from": null,
+     "review_id": "f186e541-1052-4d78-aece-6e6d4d976c3e",
+     "used": false,
+     "mine": true,
+     "version": "2",
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": "2026-12-15T00:15:38.521Z"
+    },
+    "define": {
+     "status": "COMMITTED",
+     "receipt": {
+      "fiscal_period_id": "f804eea8-6e48-40f3-9525-079c83882d85",
+      "state": "OPEN",
+      "request_id": "754eebbe-cedf-4a4a-a20c-12f563ba8d0f",
+      "command_receipt_id": "84e6953f-8e94-4369-9a2e-31329277aedd",
+      "audit_seq": "8"
+     },
+     "effect_refs": []
+    },
+    "period": {
+     "kind": "PERIOD",
+     "id": "f804eea8-6e48-40f3-9525-079c83882d85",
+     "entity_id": "d6125054-ab08-4cdd-b4bf-16854ccc99c4",
+     "definition_id": null,
+     "label": "Synthetic Books Ltd · 2027-01-01 – 2027-01-31",
+     "action_key": null,
+     "state": "OPEN",
+     "currency": null,
+     "account_kind": null,
+     "revision": null,
+     "accounts": null,
+     "starts_on": "2027-01-01",
+     "ends_on": "2027-01-31",
+     "effective_from": null,
+     "review_id": null,
+     "used": null,
+     "mine": null,
+     "version": "1",
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": "2026-12-15T00:15:38.745Z"
+    },
+    "again": {
+     "code": "conflict",
+     "reason": "request_already_adopted",
+     "effect_refs": []
+    },
+    "bad_date": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {},
+    "overlap": {
+     "code": "refused_invalid",
+     "reason": "fiscal_period_overlap",
+     "effect_refs": []
+    },
+    "overlap_changed": {}
+   }
+  },
+  "UB1-03": {
+   "status": "PASS",
+   "observed": {
+    "ask": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "b797d9f0-80c2-4526-924c-0708e8dc282f",
+      "action_key": "PublishChartOfAccounts",
+      "state": "SUBMITTED",
+      "required_reviewers": 2,
+      "audit_seq": "12"
+     },
+     "effect_refs": []
+    },
+    "approval": {
+     "kind": "APPROVAL",
+     "id": "b797d9f0-80c2-4526-924c-0708e8dc282f",
+     "entity_id": "d6125054-ab08-4cdd-b4bf-16854ccc99c4",
+     "definition_id": "b5f62cda-029b-48e3-ba62-4ea129c4e67e",
+     "label": null,
+     "action_key": "PublishChartOfAccounts",
+     "state": "APPROVED",
+     "currency": null,
+     "account_kind": null,
+     "revision": "0",
+     "accounts": null,
+     "starts_on": null,
+     "ends_on": null,
+     "effective_from": "2027-01-01",
+     "review_id": "8258f1d9-2839-418b-a8b7-3cb2dfe74ce0",
+     "used": false,
+     "mine": true,
+     "version": "2",
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": "2026-12-15T00:15:39.246Z"
+    },
+    "publish": {
+     "status": "COMMITTED",
+     "receipt": {
+      "account_plan_id": "2a78d4c6-9065-4359-a287-580358409c72",
+      "command_receipt_id": "bdb6c161-9668-4f4f-9b3d-dfe9dc38b1e1",
+      "audit_seq": "19"
+     },
+     "effect_refs": []
+    },
+    "accounts": [
+     "Synthetic Books Ltd · 1000:ASSET:",
+     "Synthetic Books Ltd · 1100:ASSET:XTS",
+     "Synthetic Books Ltd · 2000:LIABILITY:",
+     "Synthetic Books Ltd · 4000:INCOME:"
+    ],
+    "plan": {
+     "kind": "PLAN",
+     "id": "2a78d4c6-9065-4359-a287-580358409c72",
+     "entity_id": "d6125054-ab08-4cdd-b4bf-16854ccc99c4",
+     "definition_id": "b5f62cda-029b-48e3-ba62-4ea129c4e67e",
+     "label": "synthetic-shop-chart/1",
+     "action_key": null,
+     "state": "PUBLISHED",
+     "currency": null,
+     "account_kind": null,
+     "revision": "0",
+     "accounts": null,
+     "starts_on": null,
+     "ends_on": null,
+     "effective_from": "2027-01-01",
+     "review_id": "8258f1d9-2839-418b-a8b7-3cb2dfe74ce0",
+     "used": null,
+     "mine": null,
+     "version": "1",
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": "2026-12-15T00:15:39.595Z"
+    },
+    "stale": {
+     "code": "refused_invalid",
+     "reason": "chart_revision_not_next",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UB1-04": {
+   "status": "PASS",
+   "observed": {
+    "held": {
+     "code": "held",
+     "reason": "EVIDENCE_PRODUCER_HELD",
+     "effect_refs": []
+    },
+    "viewer": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "clerk": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {},
+    "before": {
+     "iam.scope_decision": 3,
+     "ops.occurrence": 1,
+     "pol.review_intent_binding": 1,
+     "pol.review_decision": 2,
+     "pol.action_request": 1,
+     "pol.approval_stage_assignment": 1,
+     "aud.audit_record": 3,
+     "ops.command_receipt": 3
+    }
+   }
+  },
+  "UB1-05": {
+   "status": "PASS",
+   "observed": {
+    "read": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    },
+    "b04_request_period_approval": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    },
+    "b04_define_fiscal_period": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    },
+    "b04_request_chart_approval": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    },
+    "b04_publish_chart_of_accounts": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 node ui/tests/ui-b04-postgres.mjs /tmp/q08-uzt19oyl/s ui_b04_postgres
+{
+ "ui_b04_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "U4-01": {
+   "status": "PASS",
+   "observed": {
+    "policies": {
+     "PublishBudget": "f65be74b-e9c0-48f1-9db3-d702990c09e6",
+     "ReserveHeadroom": "8a221b54-06e2-48e8-ab25-ea5070ceca8f",
+     "PublishCreditPolicy": "48807010-f024-44fb-8af1-761ae38dd171"
+    },
+    "status": 200,
+    "entity": {
+     "kind": "ENTITY",
+     "id": "cf1c5aec-33f1-46d6-8bb2-ce446f1fbf06",
+     "entity_id": "cf1c5aec-33f1-46d6-8bb2-ce446f1fbf06",
+     "period_id": null,
+     "budget_envelope_id": null,
+     "party_id": null,
+     "label": "Synthetic Trading Ltd",
+     "purpose_key": null,
+     "amount": null,
+     "remaining": null,
+     "currency": "XTS",
+     "version": null,
+     "state": "ACTIVE",
+     "is_current": null,
+     "open_amount": null,
+     "headroom": null,
+     "action_key": null,
+     "review_id": null,
+     "used": null,
+     "mine": null,
+     "valid_from": null,
+     "valid_to": null,
+     "expires_at": null,
+     "created_at": "2026-12-15T00:15:57.368Z"
+    },
+    "viewer": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "queue_viewer": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "queue_rev1": 200
+   }
+  },
+  "U4-02": {
+   "status": "PASS",
+   "observed": {
+    "ask": {
+     "status": "COMMITTED",
+     "receipt": {
+      "approval_request_id": "35d6efa3-18ae-4958-9b97-8c61e1ccf8fd",
+      "action_key": "PublishBudget",
+      "amount": "500",
+      "currency": "XTS",
+      "state": "SUBMITTED"
+     },
+     "effect_refs": []
+    },
+    "queue": {
+     "kind": "REQUEST",
+     "id": "35d6efa3-18ae-4958-9b97-8c61e1ccf8fd",
+     "action_key": "PublishBudget",
+     "amount": "500",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "stage_key": "review.1",
+     "stage_assignment_id": "c61e77c9-e527-49dd-9275-018110efa864",
+     "route_version_id": "f65be74b-e9c0-48f1-9db3-d702990c09e6",
+     "request_version": "1",
+     "request_payload_hash": "0d422a65de8dc7aa61a4c3f2cc47107f9221d0dcde3cdac6720845a01014c878",
+     "required": 2,
+     "approvals": 0,
+     "valid_until": "2026-12-16T00:15:57.826Z",
+     "created_at": "2026-12-15T00:15:57.861Z"
+    },
+    "self": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "r1": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "23453556-171e-43f5-9c27-df02be8bd47d",
+      "decision": "APPROVE",
+      "request_status": "SUBMITTED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "r2": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "f94cbff1-b53d-4782-9a5f-e8d2f67f4e40",
+      "decision": "APPROVE",
+      "request_status": "APPROVED",
+      "stage_state": "APPROVED"
+     },
+     "effect_refs": []
+    },
+    "approval": {
+     "kind": "APPROVAL",
+     "id": "35d6efa3-18ae-4958-9b97-8c61e1ccf8fd",
+     "entity_id": null,
+     "period_id": null,
+     "budget_envelope_id": null,
+     "party_id": null,
+     "label": null,
+     "purpose_key": null,
+     "amount": "500",
+     "remaining": null,
+     "currency": "XTS",
+     "version": "2",
+     "state": "APPROVED",
+     "is_current": null,
+     "open_amount": null,
+     "headroom": null,
+     "action_key": "PublishBudget",
+     "review_id": "f94cbff1-b53d-4782-9a5f-e8d2f67f4e40",
+     "used": false,
+     "mine": true,
+     "valid_from": null,
+     "valid_to": null,
+     "expires_at": null,
+     "created_at": "2026-12-15T00:15:57.861Z"
+    },
+    "publish": {
+     "status": "COMMITTED",
+     "receipt": {
+      "budget_envelope_id": "2740a80c-a809-4ce0-937b-3468c690f47b",
+      "version": "1",
+      "state": "ACTIVE",
+      "policy_version_id": "f65be74b-e9c0-48f1-9db3-d702990c09e6",
+      "enforcement_id": "f19c90e3-9216-4475-945b-10bd39d50e0d",
+      "command_receipt_id": "c487916f-656e-43bf-acfa-1e44922d50d4",
+      "audit_seq": "3"
+     },
+     "effect_refs": []
+    },
+    "budget": {
+     "kind": "BUDGET",
+     "id": "2740a80c-a809-4ce0-937b-3468c690f47b",
+     "entity_id": "cf1c5aec-33f1-46d6-8bb2-ce446f1fbf06",
+     "period_id": "e41bd85b-bb90-4ee8-838a-d0b53f2a3242",
+     "budget_envelope_id": "2740a80c-a809-4ce0-937b-3468c690f47b",
+     "party_id": null,
+     "label": "Synthetic Trading Ltd · 2026-01-01 – 2026-01-31 · ops.synthetic",
+     "purpose_key": "ops.synthetic",
+     "amount": "500",
+     "remaining": null,
+     "currency": "XTS",
+     "version": "1",
+     "state": "ACTIVE",
+     "is_current": true,
+     "open_amount": "0",
+     "headroom": "500",
+     "action_key": null,
+     "review_id": null,
+     "used": null,
+     "mine": null,
+     "valid_from": null,
+     "valid_to": null,
+     "expires_at": null,
+     "created_at": "2026-12-15T00:15:58.174Z"
+    },
+    "again": {
+     "code": "not_approved",
+     "reason": "APPROVAL_INVALID",
+     "effect_refs": []
+    },
+    "wrong_amount": {
+     "code": "not_approved",
+     "reason": "APPROVAL_INVALID",
+     "effect_refs": []
+    }
+   }
+  },
+  "U4-03": {
+   "status": "PASS",
+   "observed": {
+    "ask": {
+     "status": "COMMITTED",
+     "receipt": {
+      "approval_request_id": "7b8acad9-412e-443e-b819-288c45b05920",
+      "action_key": "ReserveHeadroom",
+      "amount": "300",
+      "currency": "XTS",
+      "state": "SUBMITTED"
+     },
+     "effect_refs": []
+    },
+    "reviews": [
+     {
+      "status": "COMMITTED",
+      "receipt": {
+       "review_id": "2f2118a8-6b51-4002-8f4c-f739a83501bc",
+       "decision": "APPROVE",
+       "request_status": "SUBMITTED",
+       "stage_state": "PENDING"
+      },
+      "effect_refs": []
+     },
+     {
+      "status": "COMMITTED",
+      "receipt": {
+       "review_id": "12700a35-91cc-406d-a25f-88033709047a",
+       "decision": "APPROVE",
+       "request_status": "APPROVED",
+       "stage_state": "APPROVED"
+      },
+      "effect_refs": []
+     }
+    ],
+    "reserve": {
+     "status": "COMMITTED",
+     "receipt": {
+      "commitment_id": "02d54f90-df3a-496a-8f34-b1d4a1ac0c59",
+      "state": "RESERVED",
+      "remaining": "300",
+      "budget_envelope_id": "2740a80c-a809-4ce0-937b-3468c690f47b",
+      "enforcement_id": "1f102190-91d4-46c6-aa1a-aef76bb0625c",
+      "effect_slot_id": "a5b285dd-6fd9-4766-a240-634332468ea8",
+      "command_receipt_id": "4a324d95-119b-4518-9ea2-f556786ccfb1",
+      "audit_seq": "8"
+     },
+     "effect_refs": []
+    },
+    "budget": {
+     "kind": "BUDGET",
+     "id": "2740a80c-a809-4ce0-937b-3468c690f47b",
+     "entity_id": "cf1c5aec-33f1-46d6-8bb2-ce446f1fbf06",
+     "period_id": "e41bd85b-bb90-4ee8-838a-d0b53f2a3242",
+     "budget_envelope_id": "2740a80c-a809-4ce0-937b-3468c690f47b",
+     "party_id": null,
+     "label": "Synthetic Trading Ltd · 2026-01-01 – 2026-01-31 · ops.synthetic",
+     "purpose_key": "ops.synthetic",
+     "amount": "500",
+     "remaining": null,
+     "currency": "XTS",
+     "version": "1",
+     "state": "ACTIVE",
+     "is_current": true,
+     "open_amount": "300",
+     "headroom": "200",
+     "action_key": null,
+     "review_id": null,
+     "used": null,
+     "mine": null,
+     "valid_from": null,
+     "valid_to": null,
+     "expires_at": null,
+     "created_at": "2026-12-15T00:15:58.174Z"
+    },
+    "commitment": {
+     "kind": "COMMITMENT",
+     "id": "02d54f90-df3a-496a-8f34-b1d4a1ac0c59",
+     "entity_id": "cf1c5aec-33f1-46d6-8bb2-ce446f1fbf06",
+     "period_id": null,
+     "budget_envelope_id": "2740a80c-a809-4ce0-937b-3468c690f47b",
+     "party_id": null,
+     "label": "ops.synthetic · v1",
+     "purpose_key": null,
+     "amount": "300",
+     "remaining": "300",
+     "currency": "XTS",
+     "version": "1",
+     "state": "RESERVED",
+     "is_current": null,
+     "open_amount": null,
+     "headroom": null,
+     "action_key": null,
+     "review_id": null,
+     "used": null,
+     "mine": null,
+     "valid_from": null,
+     "valid_to": null,
+     "expires_at": "2026-12-17T00:15:58.843Z",
+     "created_at": "2026-12-15T00:15:59.085Z"
+    },
+    "release": {
+     "status": "COMMITTED",
+     "receipt": {
+      "commitment_id": "02d54f90-df3a-496a-8f34-b1d4a1ac0c59",
+      "state": "RELEASED",
+      "released_amount": "300.00000000",
+      "effect_slot_id": "b705bd0f-e95b-4970-8e3f-def07a2024a6",
+      "command_receipt_id": "00584ca7-3980-4600-a28b-0f1180a05966",
+      "audit_seq": "9"
+     },
+     "effect_refs": []
+    },
+    "again": {
+     "code": "refused_invalid",
+     "reason": "commitment_not_reserved",
+     "effect_refs": []
+    },
+    "b04_consume_commitment": {
+     "code": "held",
+     "reason": "ACTUAL_SPEND_NOT_ADMITTED",
+     "effect_refs": []
+    }
+   }
+  },
+  "U4-04": {
+   "status": "PASS",
+   "observed": {
+    "party": {
+     "status": "COMMITTED",
+     "receipt": {
+      "party_id": "70be0c7e-76ea-4338-ac3c-3e8a4a3c2358",
+      "role_ids": [
+       "6c0e0a7d-b883-4c9b-bb1e-12ef1abb8ee7"
+      ],
+      "command_receipt_id": "640c1896-a9db-471d-ba7a-0b921e190711",
+      "audit_seq": "10"
+     },
+     "effect_refs": []
+    },
+    "ask": {
+     "status": "COMMITTED",
+     "receipt": {
+      "approval_request_id": "7c8a358f-0db4-43a6-9ca3-10b3383c1cea",
+      "action_key": "PublishCreditPolicy",
+      "amount": "2000",
+      "currency": "XTS",
+      "state": "SUBMITTED"
+     },
+     "effect_refs": []
+    },
+    "publish": {
+     "status": "COMMITTED",
+     "receipt": {
+      "credit_policy_id": "7213b9ad-68ea-496b-8786-8d6edad3703e",
+      "version": "1",
+      "state": "ACTIVE",
+      "enforcement_id": "f38f1b65-1e83-4be8-9202-3d9bcb22740e",
+      "command_receipt_id": "054ecec9-2818-4d24-81e6-33c912312c02",
+      "audit_seq": "13"
+     },
+     "effect_refs": []
+    },
+    "listed": {
+     "kind": "CREDIT",
+     "id": "7213b9ad-68ea-496b-8786-8d6edad3703e",
+     "entity_id": null,
+     "period_id": null,
+     "budget_envelope_id": null,
+     "party_id": "70be0c7e-76ea-4338-ac3c-3e8a4a3c2358",
+     "label": "Synthetic Buyer Ltd",
+     "purpose_key": null,
+     "amount": "2000",
+     "remaining": null,
+     "currency": "XTS",
+     "version": "1",
+     "state": "ACTIVE",
+     "is_current": null,
+     "open_amount": null,
+     "headroom": null,
+     "action_key": null,
+     "review_id": "9435ae27-37ee-4be3-b003-fac26b78021c",
+     "used": null,
+     "mine": null,
+     "valid_from": "2026-12-15T00:25:59.505Z",
+     "valid_to": null,
+     "expires_at": null,
+     "created_at": "2026-12-15T00:15:59.818Z"
+    }
+   }
+  },
+  "U4-05": {
+   "status": "PASS",
+   "observed": {
+    "count": 72,
+    "bad": [],
+    "viewer": {
+     "code": "not_authorized",
+     "effect_refs": []
+    }
+   }
+  },
+  "U4-07": {
+   "status": "PASS",
+   "observed": {
+    "reject": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "b2459b68-99eb-433d-b73f-07ca5d540315",
+      "decision": "REJECT",
+      "request_status": "REJECTED",
+      "stage_state": "REJECTED"
+     },
+     "effect_refs": []
+    },
+    "written": {
+     "iam.scope_decision": 1,
+     "pol.review_decision": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1
+    },
+    "approval": {
+     "kind": "APPROVAL",
+     "id": "83bac336-dc75-48a9-8584-1f2bc125464f",
+     "entity_id": null,
+     "period_id": null,
+     "budget_envelope_id": null,
+     "party_id": null,
+     "label": null,
+     "purpose_key": null,
+     "amount": "900",
+     "remaining": null,
+     "currency": "XTS",
+     "version": "2",
+     "state": "REJECTED",
+     "is_current": null,
+     "open_amount": null,
+     "headroom": null,
+     "action_key": "PublishBudget",
+     "review_id": null,
+     "used": false,
+     "mine": true,
+     "valid_from": null,
+     "valid_to": null,
+     "expires_at": null,
+     "created_at": "2026-12-15T00:16:06.011Z"
+    }
+   }
+  },
+  "U4-06": {
+   "status": "PASS",
+   "observed": {
+    "read": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    },
+    "ask": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    }
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 node ui/tests/ui-00-postgres.mjs /tmp/q08-uzt19oyl/s ui_00_postgres
+{
+ "ui_00_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "U0-01": {
+   "status": "PASS",
+   "observed": {
+    "marker_before": null,
+    "status": {
+     "environment_kind": "UNVERIFIED",
+     "synthetic_scope": false,
+     "production_allowed": false,
+     "outbound_allowed": false,
+     "operational_activation": false
+    },
+    "command": {
+     "status": 409,
+     "body": {
+      "code": "held",
+      "reason": "ENVIRONMENT_NOT_DEMO",
+      "effect_refs": []
+     }
+    },
+    "changed": {},
+    "read": 200,
+    "held": {
+     "code": "held",
+     "reason": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+     "effect_refs": []
+    }
+   }
+  },
+  "U0-05": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "visibility": "RELEASED_ONLY",
+    "ops": 8,
+    "commands": [],
+    "b04": [],
+    "screens": [
+     "approval",
+     "openings",
+     "overview",
+     "requests",
+     "resource",
+     "staff",
+     "suspension",
+     "workplace"
+    ],
+    "command": {
+     "code": "held",
+     "reason": "NOT_RELEASED",
+     "effect_refs": []
+    },
+    "changed": {},
+    "treasury": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "read": 200,
+    "notAnswering": [],
+    "support": 403,
+    "unauthenticated": 401
+   }
+  },
+  "U0-02": {
+   "status": "PASS",
+   "observed": {
+    "status": {
+     "environment_kind": "DEMO",
+     "synthetic_scope": true,
+     "production_allowed": false,
+     "outbound_allowed": false,
+     "operational_activation": false
+    },
+    "command": {
+     "status": 200,
+     "state": "COMMITTED"
+    },
+    "changed": {
+     "ops.occurrence": 1,
+     "iam.authority_command": 1,
+     "iam.grant_terms": 1,
+     "iam.authority_grant": 1,
+     "iam.authority_revision": 1
+    }
+   }
+  },
+  "U0-06": {
+   "status": "PASS",
+   "observed": {
+    "commands": 47,
+    "b04_expected": [
+     "b04_define_fiscal_period",
+     "b04_publish_chart_of_accounts",
+     "b04_request_chart_approval",
+     "b04_request_period_approval",
+     "publish_budget",
+     "publish_credit_policy",
+     "release_commitment",
+     "request_budget_approval",
+     "request_credit_approval",
+     "request_reserve_approval",
+     "reserve_headroom"
+    ],
+    "b04_listed": [
+     "b04_define_fiscal_period",
+     "b04_publish_chart_of_accounts",
+     "b04_request_chart_approval",
+     "b04_request_period_approval",
+     "publish_budget",
+     "publish_credit_policy",
+     "release_commitment",
+     "request_budget_approval",
+     "request_credit_approval",
+     "request_reserve_approval",
+     "reserve_headroom"
+    ],
+    "staff": {
+     "group": "B02",
+     "ops": [
+      "grant_authority",
+      "add_member",
+      "revoke_authority"
+     ],
+     "lookup": false,
+     "authority": [
+      "GrantAuthority",
+      "RevokeAuthority",
+      "AddMember"
+     ]
+    },
+    "b04": []
+   }
+  },
+  "U0-03": {
+   "status": "PASS",
+   "observed": {
+    "staff": "not_authorized",
+    "outsider": "not_authorized",
+    "changed": {}
+   }
+  },
+  "U0-04": {
+   "status": "PASS",
+   "observed": {
+    "spoof": "invalid_request",
+    "acl": {
+     "acl": "{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}",
+     "owner": "c10_definer"
+    }
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 node tests/b04-s1-postgres.mjs local /tmp/q08-uzt19oyl/s b04_s1_postgres
+{
+ "b04_s1_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "F-01": {
+   "status": "PASS",
+   "observed": {
+    "schema": {
+     "s": true,
+     "app": false
+    },
+    "tables": {
+     "fin.fiscal_period": {
+      "rls": true,
+      "append_only": true,
+      "client": false,
+      "public_acl": false
+     },
+     "fin.account_plan": {
+      "rls": true,
+      "append_only": true,
+      "client": false,
+      "public_acl": false
+     },
+     "fin.account": {
+      "rls": true,
+      "append_only": true,
+      "client": false,
+      "public_acl": false
+     },
+     "fin.fx_rate_version": {
+      "rls": true,
+      "append_only": true,
+      "client": false,
+      "public_acl": false
+     },
+     "fin.journal": {
+      "rls": true,
+      "append_only": true,
+      "client": false,
+      "public_acl": false
+     },
+     "fin.journal_line": {
+      "rls": true,
+      "append_only": true,
+      "client": false,
+      "public_acl": false
+     }
+    },
+    "journal_line": [
+     "CHECK (((currency COLLATE \"C\") ~ '^[A-Z]{3}$'::text))",
+     "CHECK (((debit_base > (0)::numeric) <> (credit_base > (0)::numeric)))",
+     "CHECK ((credit_base >= (0)::numeric))",
+     "CHECK ((debit_base >= (0)::numeric))",
+     "CHECK ((dimension_ref IS NULL))",
+     "CHECK ((fx_rate > (0)::numeric))",
+     "CHECK ((isfinite(updated_at) AND (updated_at >= created_at)))",
+     "CHECK ((line_no >= 0))",
+     "CHECK ((transaction_amount > (0)::numeric))",
+     "CHECK ((version >= 0))",
+     "CHECK (false)",
+     "CHECK (isfinite(created_at))",
+     "FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, account_id) REFERENCES fin.account(tenant_id, id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, journal_id) REFERENCES fin.journal(tenant_id, id) ON DELETE RESTRICT",
+     "PRIMARY KEY (id)",
+     "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+     "UNIQUE (tenant_id, id)",
+     "UNIQUE (tenant_id, journal_id, line_no)"
+    ],
+    "journal": [
+     "CHECK (((effect_kind COLLATE \"C\") ~ '^[A-Za-z0-9_.:/-]{1,160}$'::text))",
+     "CHECK (((effect_slot COLLATE \"C\") ~ '^[A-Za-z0-9_.:/-]{1,160}$'::text))",
+     "CHECK (((posting_basis_digest COLLATE \"C\") ~ '^[0-9a-f]{64}$'::text))",
+     "CHECK (((posting_route = 'MANUAL'::text) = (posting_basis_request_id IS NOT NULL)))",
+     "CHECK ((isfinite(updated_at) AND (updated_at >= created_at)))",
+     "CHECK ((original_journal_id <> id))",
+     "CHECK ((posting_basis_digest IS NOT NULL))",
+     "CHECK ((posting_route = ANY (ARRAY['SUBLEDGER'::text, 'MANUAL'::text])))",
+     "CHECK ((review_id IS NULL))",
+     "CHECK ((version >= 0))",
+     "CHECK (false)",
+     "CHECK (isfinite(created_at))",
+     "CHECK (isfinite(posted_at))",
+     "FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, entity_id) REFERENCES org.legal_entity(tenant_id, id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, original_journal_id) REFERENCES fin.journal(tenant_id, id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, period_id) REFERENCES fin.fiscal_period(tenant_id, id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, policy_version_id) REFERENCES pol.policy_version(tenant_id, id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, posting_basis_request_id) REFERENCES pol.action_request(tenant_id, id) ON DELETE RESTRICT",
+     "PRIMARY KEY (id)",
+     "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+     "UNIQUE (tenant_id, entity_id, occurrence_id, effect_kind, effect_slot)",
+     "UNIQUE (tenant_id, id)",
+     "UNIQUE (tenant_id, original_journal_id)"
+    ],
+    "fiscal_period": [
+     "CHECK ((isfinite(updated_at) AND (updated_at >= created_at)))",
+     "CHECK ((starts_on <= ends_on))",
+     "CHECK ((state = ANY (ARRAY['OPEN'::text, 'CLOSED'::text])))",
+     "CHECK ((version >= 0))",
+     "CHECK (isfinite(created_at))",
+     "CHECK (isfinite(ends_on))",
+     "CHECK (isfinite(starts_on))",
+     "EXCLUDE USING gist (iam.tenant_identity_range(tenant_id, tenant_id, '[]'::text) WITH &&, iam.tenant_identity_range(entity_id, entity_id, '[]'::text) WITH &&, daterange(starts_on, ends_on, '[]'::text) WITH &&)",
+     "FOREIGN KEY (synthetic_marker_id) REFERENCES foundation.synthetic_isolation_marker(id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, entity_id) REFERENCES org.legal_entity(tenant_id, id) ON DELETE RESTRICT",
+     "PRIMARY KEY (id)",
+     "UNIQUE (tenant_id, entity_id, starts_on)",
+     "UNIQUE (tenant_id, id)"
+    ],
+    "fx": [
+     "CHECK (((base_currency COLLATE \"C\") ~ '^[A-Z]{3}$'::text))",
+     "CHECK (((quote_currency COLLATE \"C\") ~ '^[A-Z]{3}$'::text))",
+     "CHECK (((rate_kind COLLATE \"C\") ~ '^[A-Za-z0-9_.:/-]{1,160}$'::text))",
+     "CHECK (((state COLLATE \"C\") ~ '^[A-Za-z0-9_.:/-]{1,160}$'::text))",
+     "CHECK ((base_currency <> quote_currency))",
+     "CHECK ((rate > (0)::numeric))",
+     "CHECK ((version >= 0))",
+     "CHECK (false)",
+     "CHECK (isfinite(created_at))",
+     "CHECK (isfinite(effective_at))",
+     "FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, source_evidence_id) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT",
+     "PRIMARY KEY (id)",
+     "UNIQUE (tenant_id, id)"
+    ],
+    "account_plan": [
+     "CHECK (((state COLLATE \"C\") ~ '^[A-Za-z0-9_.:/-]{1,160}$'::text))",
+     "CHECK ((revision >= 0))",
+     "CHECK ((version >= 0))",
+     "CHECK (isfinite(created_at))",
+     "CHECK (isfinite(effective_from))",
+     "FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, account_definition_ref) REFERENCES pol.registered_definition(tenant_id, id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, entity_id) REFERENCES org.legal_entity(tenant_id, id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, review_id) REFERENCES pol.review_decision(tenant_id, id) ON DELETE RESTRICT",
+     "PRIMARY KEY (id)",
+     "UNIQUE (tenant_id, id)"
+    ],
+    "account": [
+     "CHECK (((account_code COLLATE \"C\") ~ '^[A-Za-z0-9_.:/-]{1,160}$'::text))",
+     "CHECK (((account_kind COLLATE \"C\") ~ '^[A-Za-z0-9_.:/-]{1,160}$'::text))",
+     "CHECK (((currency COLLATE \"C\") ~ '^[A-Z]{3}$'::text))",
+     "CHECK (((state COLLATE \"C\") ~ '^[A-Za-z0-9_.:/-]{1,160}$'::text))",
+     "CHECK ((isfinite(updated_at) AND (updated_at >= created_at)))",
+     "CHECK ((version >= 0))",
+     "CHECK (isfinite(created_at))",
+     "FOREIGN KEY (synthetic_marker_id) REFERENCES foundation.synthetic_isolation_marker(id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "FOREIGN KEY (tenant_id, entity_id) REFERENCES org.legal_entity(tenant_id, id) ON DELETE RESTRICT",
+     "PRIMARY KEY (id)",
+     "UNIQUE (tenant_id, entity_id, account_code)",
+     "UNIQUE (tenant_id, id)"
+    ],
+    "dimension": [
+     {
+      "t": "fin.journal_line",
+      "ty": "uuid",
+      "nn": false
+     }
+    ],
+    "dimension_fk": 0,
+    "q2": {
+     "route": "CHECK ((posting_route = ANY (ARRAY['SUBLEDGER'::text, 'MANUAL'::text])))",
+     "manual": "CHECK (((posting_route = 'MANUAL'::text) = (posting_basis_request_id IS NOT NULL)))",
+     "digest": "CHECK ((posting_basis_digest IS NOT NULL))"
+    },
+    "unindexed_fks": [],
+    "fk_validated": {
+     "v": true,
+     "n": 177
+    }
+   }
+  },
+  "F-02": {
+   "status": "PASS",
+   "observed": {
+    "fiscal_period_policies": [
+     "c10_definer_insert:INSERT:{c10_definer}::((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker()))",
+     "c10_definer_select:SELECT:{c10_definer}:((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker())):"
+    ],
+    "fiscal_period_triggers": [
+     "guard_b04_fiscal_period_producer:7:fin.guard_b04_fiscal_period_insert"
+    ],
+    "account_policies": [
+     "c10_definer_insert:INSERT:{c10_definer}::((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker()))",
+     "c10_definer_select:SELECT:{c10_definer}:((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker())):"
+    ],
+    "account_triggers": [
+     "guard_b04_account_producer:7:fin.guard_b04_account_insert"
+    ],
+    "account_plan_policies": [
+     "c10_definer_insert:INSERT:{c10_definer}::(tenant_id = aud.rls_tenant())",
+     "c10_definer_select:SELECT:{c10_definer}:(tenant_id = aud.rls_tenant()):"
+    ],
+    "account_plan_triggers": [
+     "guard_b04_account_plan_producer:7:fin.guard_b04_account_plan_insert"
+    ],
+    "account_plan_unadmitted": 0,
+    "fin.fx_rate_version": {
+     "write_policies": 0,
+     "definer_insert": false
+    },
+    "fin.journal": {
+     "write_policies": 0,
+     "definer_insert": false
+    },
+    "fin.journal_line": {
+     "write_policies": 0,
+     "definer_insert": false
+    }
+   }
+  },
+  "F-03": {
+   "status": "PASS",
+   "observed": {
+    "writers": [
+     "api._publish_synthetic_account",
+     "api._publish_synthetic_fiscal_period",
+     "api.define_fiscal_period",
+     "api.publish_chart_of_accounts"
+    ],
+    "acl": [
+     {
+      "proname": "_publish_synthetic_account",
+      "app": false,
+      "reader": false,
+      "pub": false,
+      "def": true,
+      "owner": "c10_definer",
+      "cfg": "{\"search_path=pg_catalog, pg_temp\"}"
+     },
+     {
+      "proname": "_publish_synthetic_fiscal_period",
+      "app": false,
+      "reader": false,
+      "pub": false,
+      "def": true,
+      "owner": "c10_definer",
+      "cfg": "{\"search_path=pg_catalog, pg_temp\"}"
+     }
+    ],
+    "registry": 0,
+    "definer_outside_api": 0,
+    "k5": [
+     "DefineFiscalPeriod",
+     "PublishChartOfAccounts"
+    ]
+   }
+  },
+  "F-04": {
+   "status": "PASS",
+   "observed": {
+    "PostJournal": "55000:HELD: POSTING_NOT_ADMITTED: PostJournal is the manual route only (MC04 combined ruling 2026-12-11 Q-2(ii)): posting_basis_id must be an approved pol.action_request whose effect digest binds the server-recomputed canonical lines, checked by api._enforce_native_effect, over an admitted fiscal period and chart version with independent accountant review; none is admitted; re-entry B04 admission with C024, C025 and C037 dimension applicability",
+    "PostJournal_unbound": "42501:subject is not verified in this transaction",
+    "PostJournal_k1": {
+     "subject_kind": "MONETARY",
+     "handler": "post_journal",
+     "handler_migration": "067",
+     "state": "HELD",
+     "first_owner_default": false
+    },
+    "ReverseJournal": "55000:HELD: POSTING_NOT_ADMITTED: ReverseJournal reverses only an original posted journal, exactly once, with its original dimensions, amounts and rate provenance under current approval (MC04 combined ruling 2026-12-11 Q-2), and no journal producer is admitted; re-entry B04 admission with PostJournal",
+    "ReverseJournal_unbound": "42501:subject is not verified in this transaction",
+    "ReverseJournal_k1": {
+     "subject_kind": "MONETARY",
+     "handler": "reverse_journal",
+     "handler_migration": "067",
+     "state": "HELD",
+     "first_owner_default": false
+    },
+    "PublishFXRate": "55000:HELD: FX_SOURCE_EVIDENCE_NOT_ADMITTED: PublishFXRate needs an exact qualified FX evidence pair, source and version and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); no rate is fabricated (MC04 combined ruling 2026-12-11 Q-1); re-entry an admitted FX evidence pair",
+    "PublishFXRate_unbound": "42501:subject is not verified in this transaction",
+    "PublishFXRate_k1": {
+     "subject_kind": "NONMONETARY",
+     "handler": "publish_fx_rate",
+     "handler_migration": "067",
+     "state": "HELD",
+     "first_owner_default": false
+    },
+    "malformed": "23514:post_journal_request_invalid"
+   }
+  },
+  "F-05": {
+   "status": "PASS",
+   "observed": {
+    "armed_before": false,
+    "period": "55000:HELD: FISCAL_PERIOD_GENESIS_NOT_ADMITTED: fin.fiscal_period genesis outside a live synthetic isolation context; its native producer DefineFiscalPeriod is DEMO-only too (MC04 final verification 2026-12-11 s6 S1, s8); a real fiscal calendar is Operational Activation (R1, R7)",
+    "account": "55000:HELD: ACCOUNT_GENESIS_NOT_ADMITTED: fin.account genesis outside a live synthetic isolation context; its native producer PublishChartOfAccounts is DEMO-only too (MC04 final verification 2026-12-11 s6 S1, s8); real accounts are Operational Activation (R1, R5)",
+    "define": "55000:HELD: FISCAL_PERIOD_SYNTHETIC_ONLY: DefineFiscalPeriod writes fin.fiscal_period only under a live synthetic isolation context (DEMO, MC04 final verification 2026-12-11 s6 S1, s8 DEMO-ENV-r1); a real fiscal calendar is Operational Activation (R1, R7)",
+    "publish": "55000:HELD: CHART_OF_ACCOUNTS_SYNTHETIC_ONLY: PublishChartOfAccounts writes fin.account only under a live synthetic isolation context (DEMO, MC04 final verification 2026-12-11 s6 S1, s8 DEMO-ENV-r1); real accounts and a qualified accountant are Operational Activation (R1, R5)",
+    "chart": "55000:HELD: CHART_DEFINITION_SYNTHETIC_ONLY: the CHART_OF_ACCOUNTS family has no admitted producer outside a live synthetic isolation context (DEMO, MC04 final verification 2026-12-11 s6 S1, s8)"
+   }
+  },
+  "F-06": {
+   "status": "PASS",
+   "observed": {
+    "period": {
+     "state": "OPEN",
+     "marked": true,
+     "version": "1"
+    },
+    "account": {
+     "state": "ACTIVE",
+     "marked": true,
+     "currency": "XTS"
+    },
+    "overlap": "23P01:fiscal_period_overlap",
+    "touching_end": "23P01:fiscal_period_overlap",
+    "inverted": "23514:fiscal_period_request_invalid",
+    "period_tenant_unknown": "23503:fiscal_period_tenant_unknown",
+    "period_entity_unknown": "23503:fiscal_period_entity_unknown",
+    "period_foreign_entity": "23503:fiscal_period_entity_unknown",
+    "period_entity_inactive": "55000:HELD: legal entity not ACTIVE",
+    "duplicate_code": "23505:account_code_exists",
+    "bad_code": "23514:account_request_invalid",
+    "bad_kind": "23514:account_request_invalid",
+    "bad_currency": "23514:account_request_invalid",
+    "account_tenant_unknown": "23503:account_tenant_unknown",
+    "account_foreign_entity": "23503:account_entity_unknown",
+    "account_entity_inactive": "55000:HELD: legal entity not ACTIVE",
+    "repeatable_read": "C1E03:live authority checks require READ COMMITTED isolation; a transaction snapshot taken earlier cannot prove current authority",
+    "period_tenant_reserved": "55000:HELD: tenant not ACTIVE",
+    "account_tenant_reserved": "55000:HELD: tenant not ACTIVE",
+    "context": "caller-context",
+    "isolation": 0
+   }
+  },
+  "F-07": {
+   "status": "PASS",
+   "observed": {
+    "period_owner_insert": "55000:HELD: FISCAL_PERIOD_PRODUCER_ONLY: fin.fiscal_period is produced only by the native DefineFiscalPeriod writer (api.define_fiscal_period) and the private synthetic fixture api._publish_synthetic_fiscal_period, both under the live synthetic marker (MC04 final verification 2026-12-11 s6 S1)",
+    "account_owner_insert": "55000:HELD: ACCOUNT_PRODUCER_ONLY: fin.account is produced only by the native PublishChartOfAccounts writer (api.publish_chart_of_accounts) and the private synthetic fixture api._publish_synthetic_account, both under the live synthetic marker (MC04 final verification 2026-12-11 s6 S1)",
+    "fin.fiscal_period": {
+     "u": "23514:fiscal_period identity is immutable",
+     "d": "23514:fiscal_period identity is immutable"
+    },
+    "fin.account": {
+     "u": "23514:account identity is immutable",
+     "d": "23514:account identity is immutable"
+    },
+    "truncate_fin.fiscal_period": "0A000:cannot truncate a table referenced in a foreign key constraint",
+    "truncate_fin.account_plan": "23514:account_plan identity is immutable",
+    "truncate_fin.account": "0A000:cannot truncate a table referenced in a foreign key constraint",
+    "truncate_fin.fx_rate_version": "0A000:cannot truncate a table referenced in a foreign key constraint",
+    "truncate_fin.journal": "0A000:cannot truncate a table referenced in a foreign key constraint",
+    "truncate_fin.journal_line": "0A000:cannot truncate a table referenced in a foreign key constraint",
+    "plan_owner_insert": "55000:HELD: ACCOUNT_PLAN_PRODUCER_ONLY: fin.account_plan is produced only by the native PublishChartOfAccounts writer (api.publish_chart_of_accounts; MC04 final verification 2026-12-11 s6 S1)",
+    "journal_owner": "23514:new row for relation \"journal\" violates check constraint \"journal_unadmitted\"",
+    "fx_owner": "23514:new row for relation \"fx_rate_version\" violates check constraint \"fx_rate_version_unadmitted\"",
+    "app_fin.fiscal_period": "42501:permission denied for schema fin",
+    "app_fin.account_plan": "42501:permission denied for schema fin",
+    "app_fin.account": "42501:permission denied for schema fin",
+    "app_fin.fx_rate_version": "42501:permission denied for schema fin",
+    "app_fin.journal": "42501:permission denied for schema fin",
+    "app_fin.journal_line": "42501:permission denied for schema fin"
+   }
+  },
+  "F-08": {
+   "status": "PASS",
+   "observed": {
+    "acceptance": false,
+    "policy_version": "33263134-cb13-4cc9-b585-bf0c19fcd04f",
+    "request_fixtures": {
+     "a": true,
+     "b": true
+    },
+    "r": {
+     "balanced": "OK",
+     "unbalanced": "23514:journal_unbalanced",
+     "one_line": "23514:journal_needs_two_lines",
+     "no_line": "23514:journal_needs_two_lines",
+     "both_sides": "23514:new row for relation \"journal_line\" violates check constraint \"journal_line_one_side\"",
+     "zero_sides": "23514:new row for relation \"journal_line\" violates check constraint \"journal_line_one_side\"",
+     "fx_zero": "23514:new row for relation \"journal_line\" violates check constraint \"journal_line_fx_rate_check\"",
+     "fx_negative": "23514:new row for relation \"journal_line\" violates check constraint \"journal_line_fx_rate_check\"",
+     "amount_negative": "23514:new row for relation \"journal_line\" violates check constraint \"journal_line_transaction_amount_check\"",
+     "other_entity_account": "23514:journal_line_account_not_in_journal_entity",
+     "cross_tenant_account": "23503:insert or update on table \"journal_line\" violates foreign key constraint \"journal_line_tenant_id_account_id_fkey\"",
+     "other_entity_period": "23514:journal_period_not_in_entity",
+     "outside_period": "23514:journal_posted_at_outside_period",
+     "period_last_instant": "OK",
+     "closed_period": "23514:journal_period_not_open",
+     "inactive_account": "23514:journal_line_account_not_active",
+     "slot_first": "OK",
+     "slot_duplicate": "23505:duplicate key value violates unique constraint \"journal_effect_slot_unique\"",
+     "posted": "OK",
+     "append_after_posting": "23514:journal_line_outside_posting_transaction",
+     "reversal": "OK",
+     "second_reversal": "23505:duplicate key value violates unique constraint \"journal_one_reversal\"",
+     "self_reversal": "23514:new row for relation \"journal\" violates check constraint \"journal_no_self_reversal\"",
+     "reversal_other_entity": "23514:journal_reversal_entity_mismatch",
+     "update": "23514:journal identity is immutable",
+     "delete_line": "23514:journal_line identity is immutable",
+     "review_id": "23514:new row for relation \"journal\" violates check constraint \"journal_review_unadmitted\"",
+     "manual_with_request": "OK",
+     "manual_without_request": "23514:new row for relation \"journal\" violates check constraint \"journal_manual_names_request\"",
+     "subledger_with_request": "23514:new row for relation \"journal\" violates check constraint \"journal_manual_names_request\"",
+     "unknown_route": "23514:new row for relation \"journal\" violates check constraint \"journal_posting_route_known\"",
+     "no_digest": "23514:new row for relation \"journal\" violates check constraint \"journal_basis_digest_present\"",
+     "manual_foreign_request": "23503:insert or update on table \"journal\" violates foreign key constraint \"journal_tenant_id_posting_basis_request_id_fkey\"",
+     "manual_unknown_request": "23503:insert or update on table \"journal\" violates foreign key constraint \"journal_tenant_id_posting_basis_request_id_fkey\"",
+     "dimension_ref": "23514:new row for relation \"journal_line\" violates check constraint \"journal_line_dimension_ref_closed\""
+    },
+    "changed": {}
+   }
+  },
+  "F-10": {
+   "status": "PASS",
+   "observed": {
+    "live": {
+     "p": 4,
+     "a": 3
+    },
+    "publish_changed": {
+     "fin.fiscal_period": 1
+    },
+    "registry": {
+     "k1": 0,
+     "client": 0
+    },
+    "dead": true,
+    "dead_period": "55000:HELD: FISCAL_PERIOD_GENESIS_NOT_ADMITTED: fin.fiscal_period genesis outside a live synthetic isolation context; its native producer DefineFiscalPeriod is DEMO-only too (MC04 final verification 2026-12-11 s6 S1, s8); a real fiscal calendar is Operational Activation (R1, R7)",
+    "dead_account": "55000:HELD: ACCOUNT_GENESIS_NOT_ADMITTED: fin.account genesis outside a live synthetic isolation context; its native producer PublishChartOfAccounts is DEMO-only too (MC04 final verification 2026-12-11 s6 S1, s8); real accounts are Operational Activation (R1, R5)",
+    "dead_seen": {
+     "p": 0,
+     "a": 0
+    },
+    "again": {
+     "p": 5,
+     "a": 4
+    },
+    "copied_live": null,
+    "copied_publish": "55000:HELD: FISCAL_PERIOD_GENESIS_NOT_ADMITTED: fin.fiscal_period genesis outside a live synthetic isolation context; its native producer DefineFiscalPeriod is DEMO-only too (MC04 final verification 2026-12-11 s6 S1, s8); a real fiscal calendar is Operational Activation (R1, R7)",
+    "copied_seen": {
+     "p": 0,
+     "a": 0
+    },
+    "after": true
+   }
+  },
+  "F-11": {
+   "status": "PASS",
+   "observed": {
+    "registered": {
+     "DefineFiscalPeriod": "OK",
+     "PublishChartOfAccounts": "OK"
+    },
+    "first": {
+     "fiscal_period_id": "33efb0d0-1a85-4d87-844c-4911acfb4696",
+     "state": "OPEN",
+     "request_id": "887a99d5-37f3-42bc-8478-7653decba02b",
+     "command_receipt_id": "e30ec7b4-36b9-4aee-b077-e34851471169",
+     "audit_seq": "5",
+     "replayed": false
+    },
+    "changed": {
+     "iam.scope_decision": 2,
+     "ops.occurrence": 1,
+     "aud.audit_record": 2,
+     "pol.review_intent_consumption": 1,
+     "fin.fiscal_period": 1,
+     "ops.command_receipt": 1
+    },
+    "period": {
+     "entity_id": "3905ba68-a48f-4c97-95b7-2ef7e384167d",
+     "s": "2027-03-01",
+     "e": "2027-03-31",
+     "state": "OPEN",
+     "m": "9274d0ad-927e-42ca-89ba-e4029522fbce"
+    },
+    "receipt": {
+     "action_key": "DefineFiscalPeriod",
+     "state": "COMMITTED",
+     "request_ref": "887a99d5-37f3-42bc-8478-7653decba02b",
+     "effect_refs": [
+      "33efb0d0-1a85-4d87-844c-4911acfb4696"
+     ]
+    },
+    "request_state": "ADOPTED",
+    "replay": {
+     "fiscal_period_id": "33efb0d0-1a85-4d87-844c-4911acfb4696",
+     "state": "OPEN",
+     "request_id": "887a99d5-37f3-42bc-8478-7653decba02b",
+     "command_receipt_id": "e30ec7b4-36b9-4aee-b077-e34851471169",
+     "audit_seq": "5",
+     "replayed": true
+    },
+    "replay_changed": {
+     "iam.scope_decision": 1
+    },
+    "changed_payload": "23505:idempotency_key_reused_with_different_payload",
+    "reused_approval": "23505:request_already_adopted",
+    "digest_mismatch": "23514:adopt_effect_digest_mismatch",
+    "other_adopter": "42501:adopter_not_requester",
+    "no_grant": "42501:authority held",
+    "not_approved": "23514:request_not_approved",
+    "action_mismatch": "42501:adopt_action_mismatch",
+    "overlap": "23P01:fiscal_period_overlap",
+    "entity_unknown": "23503:fiscal_period_entity_unknown",
+    "unknown_review": "42501:authority held",
+    "invalid_inverted": "23514:define_fiscal_period_request_invalid",
+    "invalid_extra_key": "23514:define_fiscal_period_request_invalid",
+    "invalid_bad_date": "23514:define_fiscal_period_request_invalid",
+    "invalid_missing": "23514:define_fiscal_period_request_invalid",
+    "unbound": "42501:subject is not verified in this transaction",
+    "entity_scope_request_DefineFiscalPeriod": "42501:authority held",
+    "entity_scope_request_PublishChartOfAccounts": "42501:authority held"
+   }
+  },
+  "MC04-CL-R03": {
+   "status": "PASS",
+   "observed": {
+    "sibling": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "foreign": {
+     "out": "23503:fiscal_period_entity_unknown",
+     "changed": {}
+    },
+    "no_scope": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "inclusive_overlap": {
+     "out": "23P01:fiscal_period_overlap",
+     "changed": {}
+    },
+    "revoked_replay": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "revoked_before_apply": {
+     "out": "42501:authority held",
+     "changed": {}
+    },
+    "expired_scope": {
+     "out": "42501:authority held",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-CL-R03-expiry": {
+   "status": "PASS",
+   "observed": {
+    "period_grant": {
+     "blocked_live": true,
+     "blocked_expired": true,
+     "out": "42501:authority held",
+     "changed": {},
+     "state": "APPROVED",
+     "unchanged": true,
+     "retry": true
+    },
+    "period_overlap": {
+     "blocked_live": true,
+     "blocked_expired": true,
+     "out": "42501:authority held",
+     "changed": {},
+     "state": "APPROVED",
+     "unchanged": true
+    },
+    "table_grant": {
+     "blocked_live": true,
+     "blocked_expired": true,
+     "out": "42501:authority held",
+     "changed": {},
+     "state": "APPROVED",
+     "unchanged": true,
+     "retry": true
+    },
+    "adoption_grant": {
+     "blocked_live": true,
+     "blocked_expired": true,
+     "out": "42501:authority held",
+     "changed": {},
+     "state": "APPROVED",
+     "unchanged": true,
+     "retry": true
+    },
+    "adoption_scope": {
+     "blocked_live": true,
+     "blocked_expired": true,
+     "out": "42501:authority held",
+     "changed": {},
+     "state": "APPROVED",
+     "unchanged": true
+    }
+   }
+  },
+  "F-12": {
+   "status": "PASS",
+   "observed": {
+    "intent": true,
+    "request": {
+     "request_id": "af402684-bd5f-4e21-b663-9de19a86374e",
+     "stage_id": "2b358dc0-09b1-4ed9-b5cf-54cd101c1f7a",
+     "required_reviewers": 2,
+     "audit_seq": "65",
+     "replayed": false
+    },
+    "payload": {
+     "family_key": "account_definition_ref",
+     "version_key": "demo-chart/1",
+     "definition_key": "demo-chart",
+     "schema_version": "b04.chart_of_accounts.r1",
+     "definition_hash": "409abf3b9479f4c6b2a89e0ab1e82c4f5ddec63cbcc14e755a5d3429eca2912a",
+     "evidence_intent_id": "4cd57209-9c71-4b6e-8098-34c98450f954",
+     "definition_artifact_id": "c038f287-c1d8-46ea-83bd-673339e393c8"
+    },
+    "self_review": "42501:authority held",
+    "unapproved": "23514:review_request_unknown",
+    "reviewer_registers": "42501:authority held",
+    "register": {
+     "definition_id": "642f66f1-d766-48b0-a347-91662b88acd9",
+     "state": "REGISTERED",
+     "audit_seq": "66",
+     "replayed": false
+    },
+    "definition": {
+     "family_key": "account_definition_ref",
+     "schema_version": "b04.chart_of_accounts.r1",
+     "version_key": "demo-chart/1",
+     "approval_id": "7f413b98-b73f-4100-b1e1-39bebab7685d",
+     "definition_hash": "409abf3b9479f4c6b2a89e0ab1e82c4f5ddec63cbcc14e755a5d3429eca2912a"
+    },
+    "consumed": "23505:approval_already_consumed",
+    "duplicate": "23514:chart_definition_invalid: duplicate_code:1000",
+    "cycle": "23514:chart_definition_invalid: parent_unknown:1000",
+    "key_mismatch": "23514:chart_definition_evidence_mismatch",
+    "owner_insert": "42501:chart_definition_requires_the_native_writer"
+   }
+  },
+  "F-13": {
+   "status": "PASS",
+   "observed": {
+    "first": {
+     "account_plan_id": "73a50608-4edf-4952-94d1-56304ecd8cde",
+     "command_receipt_id": "e8700a3b-796e-4de9-afb0-6ae806995f28",
+     "audit_seq": "79",
+     "replayed": false
+    },
+    "changed": {
+     "iam.scope_decision": 2,
+     "ops.occurrence": 1,
+     "aud.audit_record": 2,
+     "pol.review_intent_consumption": 1,
+     "fin.account_plan": 1,
+     "fin.account": 4,
+     "ops.command_receipt": 1
+    },
+    "plan": {
+     "state": "PUBLISHED",
+     "entity_id": "2b28e16e-ee03-4d41-9567-49aefb0b9fa5",
+     "rv": 0,
+     "d": "642f66f1-d766-48b0-a347-91662b88acd9",
+     "ef": "2027-01-01",
+     "review_id": "b060e567-6e5f-4d80-ab48-c54b7a3122a9"
+    },
+    "accounts": [
+     "1000:ASSET:-:ACTIVE:true",
+     "1100:ASSET:XTS:ACTIVE:true",
+     "2000:LIABILITY:-:ACTIVE:true",
+     "4000:INCOME:-:ACTIVE:true"
+    ],
+    "receipt": {
+     "action_key": "PublishChartOfAccounts",
+     "state": "COMMITTED",
+     "request_ref": "7d608a70-c304-497c-a793-ec5ccfbaf228",
+     "n": 5
+    },
+    "revision1": {
+     "iam.scope_decision": 2,
+     "ops.occurrence": 1,
+     "aud.audit_record": 2,
+     "pol.review_intent_consumption": 1,
+     "fin.account_plan": 1,
+     "fin.account": 1,
+     "ops.command_receipt": 1
+    },
+    "changes_account": "23514:chart_revision_changes_account: 1100",
+    "stale": "23514:chart_revision_not_next",
+    "digest_mismatch": "23514:adopt_effect_digest_mismatch",
+    "not_a_chart": "23514:account_definition_not_a_chart",
+    "unknown_definition": "23503:account_definition_unknown",
+    "other_adopter": "23503:account_definition_unknown",
+    "invalid_string_revision": "23514:publish_chart_of_accounts_request_invalid",
+    "invalid_extra_key": "23514:publish_chart_of_accounts_request_invalid",
+    "invalid_bad_date": "23514:publish_chart_of_accounts_request_invalid",
+    "unbound": "42501:subject is not verified in this transaction"
+   }
+  },
+  "F-14": {
+   "status": "PASS",
+   "observed": {
+    "k1": [
+     "DefineFiscalPeriod:NONMONETARY:define_fiscal_period:067:SUPPORTED",
+     "PublishChartOfAccounts:NONMONETARY:publish_chart_of_accounts:067:SUPPORTED"
+    ],
+    "k5": [
+     "DefineFiscalPeriod:MANDATORY:{define_fiscal_period}",
+     "PublishChartOfAccounts:MANDATORY:{publish_chart_of_accounts}"
+    ],
+    "acl": [
+     {
+      "f": "api.define_fiscal_period(text,uuid,jsonb,text)",
+      "app": true,
+      "def": true,
+      "owner": "c10_definer",
+      "pub": false
+     },
+     {
+      "f": "api.publish_chart_of_accounts(text,uuid,jsonb,text)",
+      "app": true,
+      "def": true,
+      "owner": "c10_definer",
+      "pub": false
+     },
+     {
+      "f": "api.register_method_definition(text,uuid,uuid,text,uuid,timestamp with time zone,timestamp with time zone,text)",
+      "app": true,
+      "def": true,
+      "owner": "c10_definer",
+      "pub": false
+     },
+     {
+      "f": "api.request_method_definition(text,uuid,uuid,text,text,text,text,uuid,text,uuid,timestamp with time zone,text)",
+      "app": true,
+      "def": true,
+      "owner": "c10_definer",
+      "pub": false
+     }
+    ],
+    "handlers": [
+     "register_method_definition:2",
+     "request_method_definition:2"
+    ],
+    "helpers": [
+     {
+      "f": "fin._register_chart_definition(text,uuid,uuid,text,uuid,timestamp with time zone,timestamp with time zone,text)",
+      "def": false,
+      "app": false,
+      "definer": true
+     },
+     {
+      "f": "fin._request_chart_definition(text,uuid,uuid,text,text,text,text,uuid,text,uuid,timestamp with time zone,text)",
+      "def": false,
+      "app": false,
+      "definer": true
+     }
+    ],
+    "check": {
+     "app": false,
+     "def": true
+    },
+    "marker_text": 0
+   }
+  },
+  "F-09": {
+   "status": "NOT_RUN",
+   "observed": {
+    "why": "PostJournal and ReverseJournal are HELD (Q-2 routes ruled 2026-12-11, not admitted): no journal producer exists, so no posted fact can be committed. A committed balanced posting, G4 injected failure inside a writer, same-key replay, changed-payload conflict, wrong tenant, no grant at the writer, the C024 negatives (understated / overstated amount, wrong currency, forged / foreign / reused approval) and pg_dump restore equivalence of posted journals (C006) are proven with the first journal producer.",
+    "not_run_reentry": [
+     "B04 admission: the Q-2 journal routes (private api._post_native_journal for subledger writers; manual PostJournal bound to an approved pol.action_request) over a native fiscal period and chart version (Q-1(b))",
+     "first owning journal writer (SLICE_PLAN S3 RecognizeReceivable or S7 invoice posting) with its K-3 handover opening FIN_JOURNAL on 058"
+    ]
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-102 node tests/b04-s11-postgres.mjs local /tmp/q08-uzt19oyl/s b04_s11_postgres
+{
+ "b04_s11_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "T-01": {
+   "status": "PASS",
+   "observed": {
+    "tre.spend_commitment": {
+     "produced_by": "ReserveHeadroom",
+     "fks": 2
+    },
+    "tre.budget_envelope": {
+     "produced_by": "PublishBudget",
+     "fks": 4
+    },
+    "tre.commitment_event": {
+     "produced_by": "ReleaseCommitment / ReserveHeadroom",
+     "fks": 7
+    },
+    "tre.commitment_purchase_basis": {
+     "fks": 9
+    },
+    "fin.project_cost_line_basis": {
+     "fks": 7
+    },
+    "tre.actual_spend_allocation": {
+     "fks": 3
+    },
+    "tre.bank_instrument": {
+     "fks": 5
+    },
+    "tre.spend_attribution_correction": {
+     "fks": 8
+    },
+    "tre.commitment_restoration_binding": {
+     "fks": 17
+    },
+    "tre.credit_policy": {
+     "produced_by": "PublishCreditPolicy",
+     "fks": 5
+    },
+    "tre.restricted_fund": {
+     "fks": 6
+    },
+    "tre.fund_close": {
+     "fks": 6
+    },
+    "tre.funding_plan": {
+     "fks": 3
+    },
+    "tre.liquidity_projection": {
+     "fks": 2
+    },
+    "tre.reserve_policy": {
+     "fks": 2
+    },
+    "unindexed_fks": []
+   }
+  },
+  "T-02": {
+   "status": "PASS",
+   "observed": {
+    "writers": [
+     "api.publish_budget",
+     "api.publish_credit_policy",
+     "api.release_commitment",
+     "api.reserve_headroom"
+    ],
+    "allowed": [
+     "api.publish_budget",
+     "api.publish_credit_policy",
+     "api.release_commitment",
+     "api.reserve_headroom"
+    ],
+    "k3_g_refs": []
+   }
+  },
+  "T-03": {
+   "status": "PASS",
+   "observed": {
+    "ApproveFundingPlan": "55000:HELD: FORWARD_LINK_HELD: ApproveFundingPlan requires forecast_version in schema sim owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)",
+    "AssignRestrictedFund": "55000:HELD: FORWARD_LINK_HELD: AssignRestrictedFund requires agr.agreement_version owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)",
+    "CloseRestrictedFund": "55000:HELD: FORWARD_LINK_HELD: CloseRestrictedFund requires agr.agreement_version owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)",
+    "RegisterBankInstrument": "55000:HELD: EVIDENCE_PRODUCER_HELD: RegisterBankInstrument requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted evidence artifact producer (C/299) for this evidence kind",
+    "ValidateRestrictedSpend": "55000:HELD: FORWARD_LINK_HELD: ValidateRestrictedSpend requires agr.agreement_version owned by B07, which is not built; re-entry the owning package B07 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)",
+    "built:PublishCreditPolicy": {
+     "k1": {
+      "subject_kind": "MONETARY",
+      "handler": "publish_credit_policy",
+      "handler_migration": "077",
+      "state": "SUPPORTED",
+      "first_owner_default": false
+     },
+     "k5": {
+      "work_class": "MANDATORY",
+      "h": "{publish_credit_policy}",
+      "m": "077"
+     }
+    },
+    "built:ReleaseCommitment": {
+     "k1": {
+      "subject_kind": "NONMONETARY",
+      "handler": "release_commitment",
+      "handler_migration": "077",
+      "state": "SUPPORTED",
+      "first_owner_default": false
+     },
+     "k5": {
+      "work_class": "MANDATORY",
+      "h": "{release_commitment}",
+      "m": "077"
+     }
+    },
+    "built:ReserveHeadroom": {
+     "k1": {
+      "subject_kind": "MONETARY",
+      "handler": "reserve_headroom",
+      "handler_migration": "077",
+      "state": "SUPPORTED",
+      "first_owner_default": false
+     },
+     "k5": {
+      "work_class": "MANDATORY",
+      "h": "{reserve_headroom}",
+      "m": "077"
+     }
+    },
+    "built:PublishBudget": {
+     "k1": {
+      "subject_kind": "MONETARY",
+      "handler": "publish_budget",
+      "handler_migration": "077",
+      "state": "SUPPORTED",
+      "first_owner_default": false
+     },
+     "k5": {
+      "work_class": "MANDATORY",
+      "h": "{publish_budget}",
+      "m": "077"
+     }
+    }
+   }
+  },
+  "T-04": {
+   "status": "PASS",
+   "observed": {
+    "tre.spend_commitment": "55000:HELD: tre.spend_commitment is produced only by its B04 S11 writer (D-30)",
+    "tre.budget_envelope": "55000:HELD: tre.budget_envelope is produced only by its B04 S11 writer (D-30)",
+    "tre.commitment_event": "55000:HELD: tre.commitment_event is produced only by its B04 S11 writer (D-30)",
+    "tre.commitment_purchase_basis": "23514:new row for relation \"commitment_purchase_basis\" violates check constraint \"commitment_purchase_basis_unadmitted\"",
+    "fin.project_cost_line_basis": "23514:new row for relation \"project_cost_line_basis\" violates check constraint \"project_cost_line_basis_unadmitted\"",
+    "tre.actual_spend_allocation": "23514:new row for relation \"actual_spend_allocation\" violates check constraint \"actual_spend_allocation_unadmitted\"",
+    "tre.bank_instrument": "23514:new row for relation \"bank_instrument\" violates check constraint \"bank_instrument_unadmitted\"",
+    "tre.spend_attribution_correction": "23514:new row for relation \"spend_attribution_correction\" violates check constraint \"spend_attribution_correction_unadmitted\"",
+    "tre.commitment_restoration_binding": "23514:new row for relation \"commitment_restoration_binding\" violates check constraint \"commitment_restoration_binding_unadmitted\"",
+    "tre.credit_policy": "55000:HELD: tre.credit_policy is produced only by its B04 S11 writer (D-30)",
+    "tre.restricted_fund": "23514:new row for relation \"restricted_fund\" violates check constraint \"restricted_fund_unadmitted\"",
+    "tre.fund_close": "23514:new row for relation \"fund_close\" violates check constraint \"fund_close_unadmitted\"",
+    "tre.funding_plan": "23514:new row for relation \"funding_plan\" violates check constraint \"funding_plan_unadmitted\"",
+    "tre.liquidity_projection": "23514:new row for relation \"liquidity_projection\" violates check constraint \"liquidity_projection_unadmitted\"",
+    "tre.reserve_policy": "23514:new row for relation \"reserve_policy\" violates check constraint \"reserve_policy_unadmitted\""
+   }
+  },
+  "T-05": {
+   "status": "PASS",
+   "observed": {
+    "acceptance": false,
+    "r": {
+     "tre.spend_commitment:sample": "OK",
+     "tre.budget_envelope:sample": "OK",
+     "tre.commitment_event:sample": "OK",
+     "tre.commitment_purchase_basis:sample": "OK",
+     "fin.project_cost_line_basis:sample": "OK",
+     "tre.actual_spend_allocation:sample": "OK",
+     "tre.bank_instrument:sample": "OK",
+     "tre.spend_attribution_correction:sample": "OK",
+     "tre.commitment_restoration_binding:sample": "OK",
+     "tre.credit_policy:sample": "OK",
+     "tre.restricted_fund:sample": "OK",
+     "tre.fund_close:sample": "OK",
+     "tre.funding_plan:sample": "OK",
+     "tre.liquidity_projection:sample": "OK",
+     "tre.reserve_policy:sample": "OK"
+    },
+    "changed": {}
+   }
+  },
+  "W-01": {
+   "status": "PASS",
+   "observed": {
+    "out": "OK",
+    "changed": {
+     "iam.scope_decision": 2,
+     "pol.effect_enforcement": 1,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "tre.budget_envelope": 1,
+     "ops.command_receipt": 1
+    },
+    "row": {
+     "a": "500.00000000",
+     "currency": "XTS",
+     "p": "1f3a1b87-eceb-4361-bb8a-c203b2628c1e",
+     "state": "ACTIVE",
+     "version": "1"
+    },
+    "receipt": {
+     "state": "RECORDED",
+     "effect_refs": [],
+     "committed_at": null,
+     "p": {
+      "state": "ACTIVE",
+      "version": 1,
+      "enforcement_id": "0277c408-2dc9-4a0c-8982-00fc60fd44a7",
+      "policy_version_id": "1f3a1b87-eceb-4361-bb8a-c203b2628c1e",
+      "budget_envelope_id": "9ea79770-74c8-438a-b384-1d0a6b66c97a"
+     }
+    },
+    "enforcement": {
+     "outcome": "PERMITTED_WITH_APPROVAL",
+     "amount": "500",
+     "currency": "XTS",
+     "mandatory_review": true,
+     "p": "1f3a1b87-eceb-4361-bb8a-c203b2628c1e"
+    }
+   }
+  },
+  "W-02": {
+   "status": "PASS",
+   "observed": {
+    "same": true,
+    "changed": {
+     "iam.scope_decision": 1
+    },
+    "changed_payload": "23505:idempotency_key_reused_with_different_payload",
+    "other_actor": "23505:idempotency_key_reused_by_another_actor"
+   }
+  },
+  "W-03": {
+   "status": "PASS",
+   "observed": {
+    "v1_approval_for_v2": "C1E01:enforcement_held:APPROVAL_INVALID",
+    "understated": "C1E01:enforcement_held:APPROVAL_INVALID",
+    "wrong_currency": "C1E01:enforcement_held:APPROVAL_INVALID",
+    "half_reviewed": "C1E01:enforcement_held:APPROVAL_INVALID",
+    "self_review": {
+     "request": "APPROVED",
+     "out": "C1E01:enforcement_held:APPROVAL_INVALID"
+    },
+    "requester_review": "23514:the requester cannot review their own request",
+    "v2": {
+     "version": "2",
+     "state": "ACTIVE"
+    },
+    "history": {
+     "n": 2,
+     "v": 2
+    }
+   }
+  },
+  "W-04": {
+   "status": "PASS",
+   "observed": {
+    "extra": "23514:publish_budget_request_invalid",
+    "noncanonical": "23514:publish_budget_request_invalid",
+    "negative": "23514:publish_budget_request_invalid",
+    "lower": "23514:publish_budget_request_invalid",
+    "missing": "23514:publish_budget_request_invalid",
+    "entity": "23503:entity_unknown",
+    "other_tenant_entity": "23503:entity_unknown",
+    "period_other_entity": "23503:period_unknown",
+    "not_base": "23514:currency_not_entity_base",
+    "unknown_review": "23514:budget_review_invalid",
+    "unbound": "42501:subject is not verified in this transaction",
+    "no_grant": "42501:authority held",
+    "cross_tenant": "23503:entity_unknown",
+    "other_action_review": "23514:budget_review_invalid",
+    "after_refusals": "OK"
+   }
+  },
+  "W-05": {
+   "status": "PASS",
+   "observed": {
+    "out": [
+     "OK",
+     "C1E01:enforcement_held:APPROVAL_INVALID"
+    ],
+    "rows": 1
+   }
+  },
+  "W-06": {
+   "status": "PASS",
+   "observed": {
+    "changed": {},
+    "after": "OK"
+   }
+  },
+  "W-07": {
+   "status": "PASS",
+   "observed": {
+    "v1": {
+     "credit_policy_id": "1a18b9f1-d4ee-43cf-a34a-e4d341fa7a9f",
+     "version": "1",
+     "state": "ACTIVE",
+     "enforcement_id": "b1ade1f7-62ee-4bda-ab5d-e9ec37c0d72f",
+     "command_receipt_id": "046a5805-7b1c-4618-9bce-3771dbf4ef48",
+     "audit_seq": "2",
+     "replayed": false
+    },
+    "changed": {
+     "iam.scope_decision": 2,
+     "pol.effect_enforcement": 1,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "tre.credit_policy": 1,
+     "ops.command_receipt": 1
+    },
+    "row": {
+     "l": "1000.00000000",
+     "review_id": "a1175c5a-dcc0-4397-b7f7-503a2ca630d7",
+     "occ": true,
+     "valid_to": null
+    },
+    "replay": true,
+    "v2": "2",
+    "not_after": "23514:credit_policy_not_after_current",
+    "back_dated": "23514:effective_time_not_live",
+    "valid_to": "23514:publish_credit_policy_request_invalid",
+    "party": "23503:party_unknown",
+    "other_action": "23514:credit_policy_review_invalid",
+    "policy": "dcc1bbdc-b1b3-4a3b-920e-ca890f412b2f"
+   }
+  },
+  "W-08": {
+   "status": "PASS",
+   "observed": {
+    "out": "OK",
+    "changed": {
+     "iam.scope_decision": 2,
+     "pol.effect_enforcement": 1,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "tre.spend_commitment": 1,
+     "tre.commitment_event": 1,
+     "ops.committed_effect_slot": 1,
+     "ops.effect_binding": 1,
+     "ops.command_receipt": 1
+    },
+    "receipt": {
+     "state": "COMMITTED",
+     "cv": "CR-B04-NATIVE-EFFECT/v1",
+     "effect_refs": [
+      {
+       "id": "85e7534c-766d-4928-bd51-99688a69c83d",
+       "kind": "ops.committed_effect_slot"
+      }
+     ],
+     "at": true,
+     "request_ref": null,
+     "occ": "998b6732-68ac-4d96-8349-96478d43a7b8"
+    },
+    "slot": {
+     "k": "TRE_COMMITMENT",
+     "d": "TRE",
+     "occ": "998b6732-68ac-4d96-8349-96478d43a7b8",
+     "ordinal": "1",
+     "ev": "ISSUE",
+     "n": "1",
+     "b": "0.00000000",
+     "a": "300.00000000",
+     "prev": null,
+     "bound": true,
+     "ref": true,
+     "dg": true,
+     "line": true
+    },
+    "commitment": {
+     "a": "300.00000000",
+     "state": "RESERVED",
+     "k": "tre.budget_envelope",
+     "version": "1"
+    },
+    "open": "300.00000000"
+   }
+  },
+  "W-09": {
+   "status": "PASS",
+   "observed": {
+    "same": true,
+    "changed_payload": "23505:idempotency_key_reused_with_different_payload",
+    "other_actor": "23505:idempotency_key_reused_by_another_actor",
+    "offset": true
+   }
+  },
+  "W-10": {
+   "status": "PASS",
+   "observed": {
+    "over_headroom": "23514:headroom_insufficient",
+    "full": "RESERVED",
+    "open": "1000.00000000",
+    "revision_below": "23514:budget_below_open_commitments",
+    "revision": "2",
+    "old_version": "23514:budget_not_current",
+    "on_v2": "200",
+    "exhausted": "23514:headroom_insufficient"
+   }
+  },
+  "W-11": {
+   "status": "PASS",
+   "observed": {
+    "out": "OK",
+    "changed": {
+     "iam.scope_decision": 1,
+     "ops.occurrence": 1,
+     "aud.audit_record": 1,
+     "tre.commitment_event": 1,
+     "ops.committed_effect_slot": 1,
+     "ops.effect_binding": 1,
+     "ops.command_receipt": 1
+    },
+    "result": {
+     "commitment_id": "f9b7788e-f517-4763-9eb9-fc1f97a5d9f0",
+     "state": "RELEASED",
+     "released_amount": "300.00000000",
+     "effect_slot_id": "49552919-dc9e-4d5e-a2a2-ebe790583ad2",
+     "command_receipt_id": "81b67705-813f-4e19-9bf0-006c1cf18bd8",
+     "audit_seq": "11",
+     "replayed": false
+    },
+    "event": {
+     "k": "RELEASE",
+     "n": "2",
+     "b": "300.00000000",
+     "a": "0.00000000",
+     "pk": "ISSUE",
+     "rs": "COMMITTED",
+     "cv": "CR-B04-NATIVE-EFFECT/v1",
+     "why": "synthetic: the purchase was cancelled",
+     "refs": true
+    },
+    "open": "900.00000000",
+    "replay": true,
+    "again": "23514:commitment_not_reserved",
+    "unknown": "23503:commitment_unknown",
+    "empty_reason": "23514:release_commitment_request_invalid",
+    "extra": "23514:release_commitment_request_invalid",
+    "alloc_without_receipt": "23514:release_commitment_request_invalid",
+    "consume": "55000:HELD: ACTUAL_SPEND_NOT_ADMITTED: ReleaseCommitment CONSUME needs a verified actual spend receipt and fin.project_cost_line_basis, whose FIN/PAY actual-spend writers are not admitted (MC04 combined ruling 2026-12-11 Q-2: public posting HELD); re-entry the admitted actual-spend writer and its receipt; RELEASE without actual spend is built",
+    "unbound": "42501:subject is not verified in this transaction",
+    "no_grant": "42501:authority held"
+   }
+  },
+  "W-12": {
+   "status": "PASS",
+   "observed": {
+    "no_approval": "C1E01:enforcement_held:APPROVAL_INVALID",
+    "other_digest": "C1E01:enforcement_held:APPROVAL_INVALID",
+    "half_reviewed": "C1E01:enforcement_held:APPROVAL_INVALID",
+    "self_review": "C1E01:enforcement_held:APPROVAL_INVALID"
+   }
+  },
+  "W-13": {
+   "status": "PASS",
+   "observed": {
+    "extra": "23514:reserve_headroom_request_invalid",
+    "zero": "23514:reserve_headroom_request_invalid",
+    "noncanonical": "23514:reserve_headroom_request_invalid",
+    "seven": "23514:reserve_headroom_request_invalid",
+    "lower": "23514:reserve_headroom_request_invalid",
+    "no_offset": "23514:reserve_headroom_request_invalid",
+    "missing": "23514:reserve_headroom_request_invalid",
+    "past": "23514:commitment_expiry_not_future",
+    "entity": "23503:entity_unknown",
+    "other_tenant_entity": "23503:entity_unknown",
+    "envelope": "23503:budget_envelope_unknown",
+    "other_entity": "23514:budget_envelope_other_entity",
+    "currency": "23514:currency_not_budget",
+    "purpose_unresolved": "55000:HELD: PURPOSE_REF_UNRESOLVED: purpose_ref is no budget envelope or purchase request of this entity; customer order, work order, project and service job purposes belong to B05/B06/B07 and are not built; re-entry the owning package with its native writer",
+    "purpose_taken": "23505:commitment_exists_for_purpose",
+    "unbound": "42501:subject is not verified in this transaction",
+    "no_grant": "42501:authority held"
+   }
+  },
+  "W-14": {
+   "status": "PASS",
+   "observed": {
+    "race": [
+     "OK",
+     "23514:headroom_insufficient"
+    ],
+    "open": "600.00000000",
+    "rolled": {},
+    "after": "OK"
+   }
+  },
+  "W-15": {
+   "status": "PASS",
+   "observed": {
+    "owner_tre": "55000:HELD: EFFECT_KIND_NOT_ADMITTED: ops.committed_effect_slot: no effect kind is admitted in B03; re-entry the owning package (B04 FIN/INV/PAY, B05, B06) admits the kind with its owning writer (T/412 F-S1-1)",
+    "definer_other_kind": "55000:HELD: EFFECT_KIND_NOT_ADMITTED: ops.committed_effect_slot: no effect kind is admitted in B03; re-entry the owning package (B04 FIN/INV/PAY, B05, B06) admits the kind with its owning writer (T/412 F-S1-1)",
+    "definer_consumption": "42501:permission denied for table configuration_consumption_effect",
+    "forged_receipt": "23514:a native effect receipt names exactly the committed effect slots of its occurrence",
+    "untyped_committed": "23514:new row for relation \"command_receipt\" violates check constraint \"b01_receipt_evidence\"",
+    "unadmitted": 14,
+    "fk": "FOREIGN KEY (tenant_id, commitment_event_id) REFERENCES tre.commitment_event(tenant_id, id) ON DELETE RESTRICT"
+   }
+  },
+  "MC04-D33-02": {
+   "status": "PASS",
+   "observed": {
+    "foreign": {
+     "out": "23514:a native effect receipt names exactly the committed effect slots of its occurrence",
+     "changed": {}
+    },
+    "extra": {
+     "out": "23514:a native effect receipt names exactly the committed effect slots of its occurrence",
+     "changed": {}
+    },
+    "repeated": {
+     "out": "23514:a native effect receipt names exactly the committed effect slots of its occurrence",
+     "changed": {}
+    },
+    "extra_key": {
+     "out": "23514:a native effect receipt names exactly the committed effect slots of its occurrence",
+     "changed": {}
+    },
+    "kind": {
+     "out": "23514:a native effect receipt names exactly the committed effect slots of its occurrence",
+     "changed": {}
+    },
+    "missing": {
+     "out": "23514:new row for relation \"command_receipt\" violates check constraint \"b01_receipt_evidence\"",
+     "changed": {}
+    },
+    "orphan": {
+     "out": "23514:native_effect_refs_mismatch",
+     "changed": {}
+    },
+    "late": {
+     "out": "23514:native_effect_refs_mismatch",
+     "changed": {}
+    },
+    "duplicate": {
+     "out": "23505:duplicate key value violates unique constraint \"native_effect_receipt_once\"",
+     "changed": {}
+    },
+    "scope": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "tenant": {
+     "out": "42501:new row violates row-level security policy for table \"committed_effect_slot\"",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-D33-03": {
+   "status": "PASS",
+   "observed": {
+    "wrong_action": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "ref": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "line": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "ordinal": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "event_occurrence": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "binding_hash": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "both_hashes": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "amount": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "currency": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "consume": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "origin": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "commitment_event_id": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "commitment_id": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "enforcement_id": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "budget_envelope_id": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "result_hash": {
+     "out": "23514:native_tre_effect_mismatch",
+     "changed": {}
+    },
+    "typed": {
+     "out": "23503:insert or update on table \"committed_effect_slot\" violates foreign key constraint \"committed_effect_slot_binding\"",
+     "changed": {}
+    },
+    "domain": {
+     "out": "55000:HELD: EFFECT_KIND_NOT_ADMITTED: ops.committed_effect_slot: no effect kind is admitted in B03; re-entry the owning package (B04 FIN/INV/PAY, B05, B06) admits the kind with its owning writer (T/412 F-S1-1)",
+     "changed": {}
+    }
+   }
+  },
+  "MC04-D33-04": {
+   "status": "PASS",
+   "observed": {
+    "other_kind": {
+     "out": "55000:HELD: EFFECT_KIND_NOT_ADMITTED: ops.committed_effect_slot: no effect kind is admitted in B03; re-entry the owning package (B04 FIN/INV/PAY, B05, B06) admits the kind with its owning writer (T/412 F-S1-1)",
+     "changed": {}
+    },
+    "acl": [
+     {
+      "prosecdef": true,
+      "owner": "c10_definer",
+      "app": false,
+      "reader": false,
+      "pub": false,
+      "n": 3
+     }
+    ]
+   }
+  },
+  "MC04-D33-05": {
+   "status": "PASS",
+   "observed": {
+    "rollback": {
+     "out": "23514:native_effect_refs_mismatch",
+     "changed": {}
+    },
+    "replay": [
+     false,
+     true
+    ],
+    "update": "23514:command_receipt identity is immutable",
+    "delete": "23514:command_receipt identity is immutable"
+   }
+  },
+  "MC04-D33-01": {
+   "status": "PASS",
+   "observed": {
+    "original": [
+     {
+      "event_kind": "ISSUE",
+      "event_ordinal": "1",
+      "ordinal": "1"
+     },
+     {
+      "event_kind": "RELEASE",
+      "event_ordinal": "2",
+      "ordinal": "2"
+     }
+    ],
+    "rows": [
+     {
+      "event_kind": "ISSUE",
+      "amount": "12.34000100",
+      "ordinal": true,
+      "refs": true,
+      "digest": true
+     },
+     {
+      "event_kind": "RELEASE",
+      "amount": "12.34000100",
+      "ordinal": true,
+      "refs": true,
+      "digest": true
+     }
+    ]
+   }
+  },
+  "FIN-M1B-TRE-01": {
+   "status": "PASS",
+   "observed": {
+    "live": {
+     "p": 4,
+     "b": 10,
+     "c": 8,
+     "e": 11
+    },
+    "dead": true,
+    "dead_out": {
+     "replay_reserve": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReserveHeadroom acts only inside a live synthetic isolation context (FIN-M1B-TRE-01)",
+     "replay_release": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReleaseCommitment acts only inside a live synthetic isolation context (FIN-M1B-TRE-01)",
+     "new_reserve": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReserveHeadroom acts only inside a live synthetic isolation context (FIN-M1B-TRE-01)",
+     "new_release": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReleaseCommitment acts only inside a live synthetic isolation context (FIN-M1B-TRE-01)",
+     "new_budget": "23503:period_unknown"
+    },
+    "dead_seen": {
+     "p": 0,
+     "b": 10,
+     "c": 8,
+     "e": 11
+    },
+    "copied_live": null,
+    "copied_seen": {
+     "p": 0
+    },
+    "after": true,
+    "again": {
+     "p": 4,
+     "b": 10,
+     "c": 8,
+     "e": 11
+    },
+    "replay_reserve": true,
+    "replay_release": true,
+    "release_after": "RELEASED"
+   }
+  },
+  "T-06": {
+   "status": "NOT_RUN",
+   "observed": {
+    "why": "ReleaseCommitment CONSUME (actual spend), EXPIRE (no command: a live schedule) and the spend attribution correction / restoration need verified actual-spend receipts and FIN/PAY posting writers that are not admitted; the other S11 commands keep their exact held reasons (T-03).",
+    "not_run_reentry": [
+     "the admitted FIN/PAY actual-spend writer and its receipt (MC04 combined ruling 2026-12-11 Q-2)",
+     "B07 agreement / forecast targets (MC04 combined ruling 2026-12-11 Q-4)",
+     "C/299 evidence producer for bank instruments",
+     "Operational Activation R6 for a live expiry schedule"
+    ]
+   }
+  }
+ }
+}
+waiting for server to shut down......... done
+server stopped
+private cluster removed
+exit 0
