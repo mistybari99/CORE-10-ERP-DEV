@@ -26,6 +26,16 @@ READ = """SELECT row_to_json(r)::text FROM receipt r JOIN basis b USING (tenant,
  WHERE b.source='manual-1' AND b.summary='summary-1' AND r.tenant=1 AND r.occ=10"""
 EXTRA = """INSERT INTO slot VALUES (1,10,41,51,'FIN','FIN_JOURNAL',20,'lines-1','manual-1',2);
  INSERT INTO binding VALUES (1,51,41,'FIN_JOURNAL',20,'lines-1');"""
+
+
+def balanced_lines(total):
+    # Keep the original pair and balance the additional rows, even for 1,001.
+    return f"""INSERT INTO item
+      SELECT 20, 32+n, CASE WHEN n={total-2} THEN -{total-3} ELSE 1 END
+      FROM generate_series(1,{total-2}) g(n);
+      UPDATE receipt SET line_ids=(SELECT array_agg(id ORDER BY id) FROM item);"""
+
+
 BAD = {
     "missing slot": "DELETE FROM slot;",
     "late extra slot": EXTRA,
@@ -54,6 +64,20 @@ BAD = {
     "approval mismatch": "UPDATE basis SET summary='wrong';",
     "missing line": "DELETE FROM item WHERE id=32;",
     "unbalanced": "UPDATE item SET amount=11 WHERE id=31;",
+    "null amount": """INSERT INTO item VALUES (20,33,NULL);
+        UPDATE receipt SET line_ids=ARRAY[31,32,33];""",
+    "zero amount": """INSERT INTO item VALUES (20,33,0);
+        UPDATE receipt SET line_ids=ARRAY[31,32,33];""",
+    "orphan lines": "INSERT INTO item VALUES (NULL,33,1),(NULL,34,-1);",
+    "foreign lines": "INSERT INTO item VALUES (21,33,1),(21,34,-1);",
+    "duplicate line": """INSERT INTO item VALUES (20,32,1),(20,34,-1);
+        UPDATE receipt SET line_ids=ARRAY[31,32,32,34];""",
+    "null line id": """UPDATE item SET id=NULL WHERE id=32;
+        UPDATE receipt SET line_ids=ARRAY[31,NULL];""",
+    "reordered receipt": "UPDATE receipt SET line_ids=ARRAY[32,31];",
+    "omitted balanced pair": "INSERT INTO item VALUES (20,33,1),(20,34,-1);",
+    "one over limit": balanced_lines(1001),
+    "two over limit": balanced_lines(1002),
     "wrong result": "UPDATE receipt SET line_ids=ARRAY[31,31];",
     "wrong action": "UPDATE receipt SET action='ReserveHeadroom';",
     "wrong version": "UPDATE receipt SET version='future';",
@@ -62,6 +86,18 @@ BAD = {
 
 
 class FinalSet(unittest.TestCase):
+    def test_balanced_line_counts(self):
+        with cluster() as server:
+            for total in (4, 1000):
+                with self.subTest(lines=total):
+                    db = f"lines{total}"
+                    server.sql("CREATE DATABASE " + db)
+                    server.sql((HERE / "vector.sql").read_text(), db)
+                    server.sql(START + balanced_lines(total) + "COMMIT;", db)
+                    self.assertEqual(server.sql(COUNT, db), f"1|1|1|{total}|1|1|1")
+                    self.assertEqual(server.sql(f"""SELECT line_ids=ARRAY(
+                        SELECT generate_series(31,{30+total})) FROM receipt""", db), "t")
+
     def test_commit_and_restore(self):
         with cluster() as server:
             server.sql("CREATE DATABASE vectors")
@@ -83,8 +119,18 @@ class FinalSet(unittest.TestCase):
                 if db == "restored":
                     server.sql("CREATE DATABASE restored")
                     server.sql(server.dump("vectors"), db)
-                for mutation in (EXTRA, "INSERT INTO binding SELECT * FROM binding;"):
-                    server.sql("BEGIN;" + mutation + "COMMIT;", db, failure="vector_final_set")
+                for mutation in (EXTRA, "INSERT INTO binding SELECT * FROM binding;",
+                                 BAD["orphan lines"], "UPDATE item SET amount=NULL;",
+                                 "DELETE FROM item;", BAD["reordered receipt"],
+                                 "UPDATE journal SET id=21;"):
+                    with self.subTest(database=db, mutation=mutation):
+                        output = server.sql("BEGIN;" + mutation + " SELECT 'before commit'; COMMIT;",
+                                            db, failure="vector_final_set")
+                        self.assertEqual(output, "before commit")
+                        self.assertEqual(server.sql(COUNT, db), "1|1|1|2|1|1|1")
+                        self.assertEqual(server.sql(READ, db), saved)
+                        self.assertEqual(server.sql("SELECT sum(amount), count(amount) FROM item", db),
+                                         "0.00|2")
                 # Retry only the exact fixture origin/summary. Identical retries
                 # are read-only and a second attempted write cannot commit.
                 server.sql(START + "COMMIT;", db, failure="vector_final_set")

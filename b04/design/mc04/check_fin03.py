@@ -11,10 +11,17 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 PACK = json.loads(Path(__file__).with_name("FIN03-A.json").read_text())
 BASE = "804449655ef90c8b250fe6ceb6cecf401760f53c"
+# Freeze the proposed inventories independently of the editable pack.
+COMMON_FIELDS = ("tenant_id scope_id supplier_id issuer_principal_id actual_at valid_to "
+                 "source_version_key source_document_key source_document_digest").split()
+SIGNED_FIELDS = {
+    "C134": COMMON_FIELDS + ["qualification_key", "valid_from", "assertions"],
+    "C133": COMMON_FIELDS + ["entity_id", "rfq_id", "currency", "delivery_at", "terms", "lines"],
+}
 SIGNED = dict(tenant="t", supplier="s", scope="site", issuer="issuer", revision=1,
               rfq="rfq", item="item", line="L", unit="u", price="1.25", qty="4",
-              currency="base", digest="signed", delivery=55)
-SAMPLE = dict(SIGNED, time=20, valid_to=40, close_at=30, role_current=True, qualified=True, restricted=False,
+              currency="base", digest="signed", delivery=55, valid_to=40)
+SAMPLE = dict(SIGNED, time=20, close_at=30, role_current=True, qualified=True, restricted=False,
               invited=True, reviewer="peer", review_target="exact", basis="independent",
               matches=1, prior=False)
 
@@ -81,6 +88,7 @@ def validate(pack):
             p = action["proposal"]
             require(p["status"] == "MC04_REVIEW_REQUIRED" and p["producer"] == "C299"
                     and (p["pair"], p["subject"], p["key"]) == pairs[key]
+                    and p.get("signed_fields") == SIGNED_FIELDS[key]
                     and p["receipt"] == "RECORDED" and p["effect_refs"] == [], key)
             require("CONSTRAINT " + native["table"].split(".")[1] + "_unadmitted CHECK (false)" in sql, key)
         else:
@@ -110,7 +118,7 @@ def validate(pack):
 class Contract(unittest.TestCase):
     def test_projection(self):
         vectors = PACK["vectors"]
-        self.assertGreaterEqual(len({v["name"] for v in vectors}), 31)
+        self.assertGreaterEqual(len({v["name"] for v in vectors}), 36)
         for v in vectors:
             with self.subTest(case=v["name"]):
                 self.assertLessEqual(set(v["change"]), SAMPLE.keys())
@@ -119,6 +127,23 @@ class Contract(unittest.TestCase):
 
     def test_source(self):
         validate(PACK)
+
+    def test_signed_field_inventory(self):
+        for key in ("C134", "C133"):
+            fields = PACK["actions"][key]["proposal"]["signed_fields"]
+            changes = {f"omit {field}": fields[:i] + fields[i+1:]
+                       for i, field in enumerate(fields)}
+            changes.update(duplicate=fields + [fields[0]], extra=fields + ["review_id"],
+                           substitute=fields[:-1] + ["review_id"], missing=None)
+            for case, replacement in changes.items():
+                with self.subTest(action=key, case=case), self.assertRaises(ValueError):
+                    altered = copy.deepcopy(PACK)
+                    proposal = altered["actions"][key]["proposal"]
+                    if replacement is None:
+                        del proposal["signed_fields"]
+                    else:
+                        proposal["signed_fields"] = replacement
+                    validate(altered)
 
     def test_reject_drift_and_self_release(self):
         for path, value in [

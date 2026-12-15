@@ -27,19 +27,26 @@ BEGIN
        WHERE (r.action,r.version,r.branch)=('PostJournal','0.15-e14-design','MANUAL')
          AND (s.kind,s.domain,s.ordinal)=('FIN_JOURNAL','FIN',1)
          AND r.refs=jsonb_build_array(jsonb_build_object('kind','ops.committed_effect_slot','id',s.id))
-         AND r.line_ids=(SELECT array_agg(i.id ORDER BY i.id) FROM item i WHERE i.journal_id=j.id)
-         AND (SELECT count(DISTINCT id)>=2 AND count(DISTINCT id)=count(*)
-                     AND sum(amount)=0 AND bool_and(amount<>0 AND journal_id=j.id)
-                FROM item)
+         -- One journal owns the entire fixture. Never filter or skip a NULL line.
+         AND (SELECT count(*) BETWEEN 2 AND 1000
+                     AND count(DISTINCT i.id)=count(*)
+                     AND bool_and((i.journal_id=j.id AND i.amount<>0) IS TRUE)
+                     AND sum(i.amount)=0
+                     AND array_agg(i.id ORDER BY i.id)=r.line_ids
+                FROM item i)
      ) THEN
     RAISE EXCEPTION 'vector_final_set' USING ERRCODE='23514';
   END IF;
   RETURN NULL;
 END
 $$;
-CREATE CONSTRAINT TRIGGER final_receipt AFTER INSERT ON receipt
+CREATE CONSTRAINT TRIGGER final_receipt AFTER INSERT OR UPDATE OR DELETE ON receipt
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();
 CREATE CONSTRAINT TRIGGER final_slot AFTER INSERT ON slot
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();
 CREATE CONSTRAINT TRIGGER final_binding AFTER INSERT ON binding
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();
+CREATE CONSTRAINT TRIGGER final_item AFTER INSERT OR UPDATE OR DELETE ON item
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();
+CREATE CONSTRAINT TRIGGER final_journal AFTER INSERT OR UPDATE OR DELETE ON journal
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_vector();
