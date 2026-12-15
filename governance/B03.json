@@ -19993,6 +19993,16 @@
         "required_by": "migrations/103_b04_manual_purchase_demand.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 6 S7 successor MC04-PUR-DEMAND-r1 (G-FIN-02 / B04-S7-MD1, synthetic nonmonetary manual purchase demand with no stock, lot or expiry writer admitted; FIN lane 082 as canonical 103, its own forward batch after Q08 (101/102) and the M3 release batch 084-102 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12)",
         "reason": "MC04-TR001-06 pins the database-wide FK total; 103 adds 15 FKs (G-FIN-02 handoff b02-gates-fk-pin patch: +15 at 082), so the pin moves 0/1381 -> 0/1396, the total measured on 001..103 (101 and 102 add no REFERENCES clause), with every FK still validated."
+      },
+      {
+        "id": "SA-025",
+        "path": "tests/b03-s4w-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "6441032afa124109dc8646b93b46e74a9138dafd751fe7cc34f6c9d3b45d899c",
+        "required_by": "migrations/104_b03_s4_online_wait_replay.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; B03 S4 successor B03-S4-R1 for the C/81 CaptureOccurrence and C/83 ResolveDuplicate online replay after a wait under the selected current-actor contract, forward migration 104 after the G-FIN-02 batch 103); MC06-INTAKE-0013-20261215 (Lead integration of the MC06-S4-0013 correction)",
+        "reason": "104 replaces the two 063 bodies so that a C/81 or C/83 call answered from a stored receipt or origin (by key, or by origin under another key) first re-proves the bound subject, principal, membership, exact action and scope with the scoped proof and checks the scope chain and the single tenant-root membership at the live clock; a call that waited on the key or form lock while its authority lapsed is refused 42501 and its own decision rolls back. This new suite (absent at the accepted exit) is the frozen delivery's wait.mjs (MC06-S4-0013, tree 4019cf32) ported into the B03 harness with every original assertion kept, four modes (membership expiry, DENY, scope expiry, overlapping membership) at the tenant root and at an ENTITY leaf, each permitted before and refused after the cutoff; the B03 loop of tests/postgres.py runs it after tr001 and tools/b02_gates.py pins its 16 cases. No exit suite, harness module or migration up to 103 changes."
       }
     ]
   }
