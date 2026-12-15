@@ -2,7 +2,11 @@
 
 **CODEX_LOCAL, 16 December 2026 Asia/Dhaka.** [MC07 ruling](https://docs.google.com/document/d/1iGYXCOF0vpUVEEZgSmyLAVmb4-O35uCuKnyRlpvsDGA/edit) · [source order and rebuild](../../handoff/MC07/README.md) · [screenshots](../../shots/MC07) · [checksums](evidence.sha256)
 
-The lane base is `240a588cf4b9e3258be822daf6a3756a7ec92feb`. The combined implementation is `4ca872846115bb8766ee5855bdd151ca6af4aa70`. The final correction is `874b9e3c919c2e486cfb9ddef61e30745891bc40`, tree `155ff9920089f9f6e8b03cfcfacf5d2439f18528`. The last change replaces the generic retry prompt following a confirmed command and a failed list read. The evidence commit changes documentation and evidence only. Both original draft heads remain frozen. Lead 4 owns the integration wave.
+The lane base is `240a588cf4b9e3258be822daf6a3756a7ec92feb`. The combined implementation is `4ca872846115bb8766ee5855bdd151ca6af4aa70`. The final correction is `874b9e3c919c2e486cfb9ddef61e30745891bc40`, tree `155ff9920089f9f6e8b03cfcfacf5d2439f18528`. The last change replaces the generic retry prompt following a confirmed command and a failed list read. The evidence commit `3ad4d9a3f817395b3d3326ee5f76fe496000de8a` changes documentation and evidence only. The subsequent handoff refresh changes the numbered input pin, documentation and logs. Both original draft heads remain frozen. Lead 4 owns the integration wave.
+
+## Final base check
+
+Before publication, #89 advanced the numbered base to `97605209c9f26e0f0050752efe3cd8c2e656f308`. [Comparison and reconstruction](r89.log) show that only three workflows and the release tooling test changed upstream. The 27 UI output hashes and all runtime, browser, database and migration inputs are identical. The UI lane base is unchanged. [Typecheck, 192 unit tests, build and 72 Chromium groups](r89-checks.log) and [four live browser groups plus three database page checks](r89-live.log) passed again on the new snapshot. The reruns are excluded from the totals below. The 18 captures identify the original verified run.
 
 ## Six findings
 

@@ -1,0 +1,153 @@
+CODEX_LOCAL
+$ cd ../m7-r89
+UI_SHOT_DIR="$PWD/../m7-r89-shots" python3 -B ../mc07-ui/ui/handoff/MC07/native.py ui/tests/mc07/live.py ui/tests/mc07/unit-page.mjs
+The files belonging to this database system will be owned by user "agent".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/m7-tshnnank/pg ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Dhaka
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/m7-tshnnank/pg -l logfile start
+
+waiting for server to start.... done
+server started
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/mc07/live.py /tmp/m7-tshnnank/s live
+{
+ "ui_mc07_browser": "pass",
+ "failed": [],
+ "tests": {
+  "Keyboard08": {
+   "status": "PASS",
+   "observed": {
+    "BN-register_item": "linked, retained, relabeled, advanced, no command",
+    "BN-publish_conversion": "linked, retained, relabeled, advanced, no command",
+    "BN-register_barcode": "linked, retained, relabeled, advanced, no command",
+    "BN-register_party": "linked, retained, relabeled, advanced, no command",
+    "BN-valid": "empty list blocked, offline blocked, one committed party",
+    "ENG_BNG-register_item": "linked, retained, relabeled, advanced, no command",
+    "ENG_BNG-publish_conversion": "linked, retained, relabeled, advanced, no command",
+    "ENG_BNG-register_barcode": "linked, retained, relabeled, advanced, no command",
+    "ENG_BNG-register_party": "linked, retained, relabeled, advanced, no command",
+    "ENG_BNG-valid": "empty list blocked, offline blocked, one committed party",
+    "EN-register_item": "linked, retained, relabeled, advanced, no command",
+    "EN-publish_conversion": "linked, retained, relabeled, advanced, no command",
+    "EN-register_barcode": "linked, retained, relabeled, advanced, no command",
+    "EN-register_party": "linked, retained, relabeled, advanced, no command",
+    "EN-valid": "empty list blocked, offline blocked, one committed party"
+   }
+  },
+  "MC07-mobile": {
+   "status": "PASS",
+   "observed": {
+    "BN": "touch, item code/kind/name, missing unit blocked, explicit replacement committed once",
+    "ENG_BNG": "touch, item code/kind/name, missing unit blocked, explicit replacement committed once",
+    "EN": "touch, item code/kind/name, missing unit blocked, explicit replacement committed once"
+   }
+  },
+  "MC07-recovery": {
+   "status": "PASS",
+   "observed": {
+    "resolve_duplicate": {
+     "receipt": {
+      "dedup_case_id": "cfd87e21-9169-4e6a-90b4-34dad88a88fb",
+      "occurrence_ids": [
+       "d3cb8ea8-fd1a-4232-9735-d84fdf72a534",
+       "f18526fa-a5f2-4143-b60b-78982e0ce2bd"
+      ],
+      "state": "RESOLVED",
+      "decision": "SAME_OCCURRENCE",
+      "version": "2",
+      "receipt_id": "794c6103-280f-4cdc-b598-adf8b1d1a891",
+      "audit_seq": "59"
+     },
+     "state": "RESOLVED",
+     "reads": 3,
+     "commands": 1
+    },
+    "earlier_tab": "dedup_case_not_open, same case, one refused command, one refresh",
+    "b04_publish_chart_of_accounts": {
+     "receipt": {
+      "account_plan_id": "4d2e9ad3-3813-4160-88cf-a97e918adc1d",
+      "command_receipt_id": "332deb29-0124-4a73-a448-38b073e0a51b",
+      "audit_seq": "61"
+     },
+     "state": "PUBLISHED",
+     "reads": 3,
+     "commands": 1
+    }
+   }
+  },
+  "MC07-pending": {
+   "status": "PASS",
+   "observed": {
+    "request": {
+     "request_id": "b1f2bb82-850d-40b3-9c70-d934eb630d42",
+     "action_key": "PublishChartOfAccounts",
+     "state": "SUBMITTED",
+     "required_reviewers": 2,
+     "audit_seq": "62"
+    }
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 node ui/tests/mc07/unit-page.mjs /tmp/m7-tshnnank/s unit_page
+{
+ "mc07_unit_page": "pass",
+ "failed": [],
+ "tests": {
+  "IR-UI-01-page-1999": {
+   "status": "PASS",
+   "observed": {
+    "total": 1999,
+    "returned": 1999,
+    "originalListed": true,
+    "originalStored": true
+   }
+  },
+  "IR-UI-01-page-2000": {
+   "status": "PASS",
+   "observed": {
+    "total": 2000,
+    "returned": 2000,
+    "originalListed": true,
+    "originalStored": true
+   }
+  },
+  "IR-UI-01-page-2001": {
+   "status": "PASS",
+   "observed": {
+    "total": 2001,
+    "returned": 2000,
+    "originalListed": false,
+    "originalStored": true
+   }
+  }
+ }
+}
+waiting for server to shut down...... done
+server stopped
+private cluster removed
+exit 0

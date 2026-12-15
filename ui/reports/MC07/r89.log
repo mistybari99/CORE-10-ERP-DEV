@@ -1,0 +1,50 @@
+CODEX_LOCAL
+$ git show --no-patch --format='%H %T %P %s' 97605209c9f26e0f0050752efe3cd8c2e656f308
+git diff --name-status 1b537f47cbf46216a9ff4afc537182d8703d0032 97605209c9f26e0f0050752efe3cd8c2e656f308
+git diff --exit-code 1b537f47cbf46216a9ff4afc537182d8703d0032 97605209c9f26e0f0050752efe3cd8c2e656f308 -- . ':!.github/workflows/' ':!deploy/release_tooling_test.py'
+python3 -B ui/handoff/MC07/prepare.py ../m7-r89
+diff -qr --exclude=node_modules --exclude=__pycache__ --exclude=.github --exclude=release_tooling_test.py ../m7-frozen ../m7-r89
+(cd ../m7-r89 && sha256sum --check ../mc07-ui/ui/handoff/MC07/numbered.sha256)
+ln -s /workspace/CORE-10-ERP-DEV/node_modules ../m7-r89/node_modules
+97605209c9f26e0f0050752efe3cd8c2e656f308 d32666afc733910d285065381af3dd7c73ed90ea 1b537f47cbf46216a9ff4afc537182d8703d0032 74eabcd6f5fa73931df788763922205649b5565a Merge pull request #89: Q-REL-FF r5 (exact-head PR fast-forward release gate)
+M	.github/workflows/b01.yml
+M	.github/workflows/protected-dev-db-apply.yml
+M	.github/workflows/protected-dev-worker-deploy.yml
+M	deploy/release_tooling_test.py
+patching file src/workspace-console-postgres.ts
+patching file src/workspace-console-route.ts
+patching file tests/ui-workspace-client.test.mjs
+patching file tests/ui-workspace-route.test.mjs
+patching file web/workspace.js
+/workspace/work/m7-r89/web/workspace-locales.json 1036
+{"ops":177,"covered":177,"held":104,"gap_functions":134}
+{"ops":177,"covered":177,"held":104,"gap_functions":134}
+3ad4d9a3f817395b3d3326ee5f76fe496000de8a on 97605209c9f26e0f0050752efe3cd8c2e656f308 27 files verified
+src/workspace-console-postgres.ts: OK
+src/workspace-console-route.ts: OK
+tests/ui-books-calendar.test.mjs: OK
+tests/ui-workspace-client.test.mjs: OK
+tests/ui-workspace-route.test.mjs: OK
+ui/reports/COVERAGE.json: OK
+ui/tests/lib-ui-restored.mjs: OK
+ui/tests/mc07/browser.py: OK
+ui/tests/mc07/faults.js: OK
+ui/tests/mc07/live.py: OK
+ui/tests/mc07/unit-page.mjs: OK
+ui/tests/q08-books.mjs: OK
+ui/tests/ui-003-observe.mjs: OK
+ui/tests/ui-003-postgres.mjs: OK
+ui/tests/ui-004-postgres.mjs: OK
+ui/tests/ui-live-server.mjs: OK
+ui/tests/ui_003_browser.py: OK
+ui/tests/ui_004_browser.py: OK
+ui/tests/ui_b04s1_browser.py: OK
+ui/tests/ui_goal_browser.py: OK
+ui/tools/coverage.mjs: OK
+ui/tools/workspace_locales.py: OK
+ui/tools/workspace_locales_b03.py: OK
+ui/tools/workspace_locales_b04.py: OK
+web/styles.css: OK
+web/workspace-locales.json: OK
+web/workspace.js: OK
+exit 0
