@@ -1,0 +1,88 @@
+CODEX_LOCAL
+$ git show -s --format='%H %T %s' 240a588cf4b9e3258be822daf6a3756a7ec92feb dce902695a5ba999527391c0967e6af59873e21b 532d0577f84b9da1cd6cca62c70a1d8b2b2c9ec9 1b537f47cbf46216a9ff4afc537182d8703d0032 4ca872846115bb8766ee5855bdd151ca6af4aa70 874b9e3c919c2e486cfb9ddef61e30745891bc40
+node --version
+chromium --version
+python3 --version
+git diff --exit-code 240a588cf4b9e3258be822daf6a3756a7ec92feb HEAD -- ui/design/mc04/GOAL.md
+git merge-base --is-ancestor 464408cd75b28519d9a420dd66f8802063372e0b HEAD
+sha256sum ../m7-ir.zip ../m7-repair/ui/pr67_companion/ui_pr67_companion.patch ../m7-keyboard/keyboard.patch ../m7-c18/patches/*.patch ../m7-CORE10_M001*/books/Books.patch
+mkdir ../m7-recheck
+git archive 240a588cf4b9e3258be822daf6a3756a7ec92feb |tar -xC ../m7-recheck
+git diff --binary 464408cd75b28519d9a420dd66f8802063372e0b dce902695a5ba999527391c0967e6af59873e21b |(cd ../m7-recheck && git apply --whitespace=nowarn)
+(cd ../m7-recheck
+git apply --exclude=web/workspace-locales.json ../m7-repair/ui/pr67_companion/ui_pr67_companion.patch
+git apply ../m7-keyboard/keyboard.patch
+python3 -B ui/tools/workspace_locales.py
+sed -n 's,  baseline/,  ,p' ../m7-c18/evidence/SOURCE-PINS.sha256 |sha256sum -c -
+git apply ../m7-c18/patches/C18-selector.patch
+git apply ../m7-c18/patches/C83-duplicate.patch
+sed -n 's,  candidate/,  ,p' ../m7-c18/evidence/SOURCE-PINS.sha256 |sha256sum -c -)
+git diff --binary 240a588cf4b9e3258be822daf6a3756a7ec92feb 532d0577f84b9da1cd6cca62c70a1d8b2b2c9ec9 -- . ':!ui/reports/COVERAGE.json' ':!ui/reports/STATUS.md' ':!ui/reports/DECISIONS.md' |(cd ../m7-recheck && git apply --whitespace=nowarn)
+(cd ../m7-recheck
+git apply ../m7-CORE10_M001*/books/Books.patch
+python3 -B ui/tools/workspace_locales.py
+cmp web/workspace.js ../m7-parent/web/workspace.js
+cmp web/styles.css ../m7-parent/web/styles.css
+cmp web/workspace-locales.json ../m7-parent/web/workspace-locales.json
+sha256sum web/workspace.js web/styles.css web/workspace-locales.json)
+git diff 46fe5a679c92de13044a1b4b077e41e4548e2503 874b9e3c919c2e486cfb9ddef61e30745891bc40 -- web/workspace.js web/styles.css ui/tools/ |(cd ../m7-recheck && git apply)
+(cd ../m7-recheck
+python3 -B ui/tools/workspace_locales.py
+cmp web/workspace.js ../m7-lane/web/workspace.js
+cmp web/styles.css ../m7-lane/web/styles.css
+cmp web/workspace-locales.json ../m7-verified/web/workspace-locales.json)
+python3 - <<'PY'
+from pathlib import Path
+import json,subprocess
+def read(name):
+    return json.loads(Path('../m7-'+name+'/web/workspace-locales.json').read_text())['messages']
+orig=read('keyboard/candidate')
+final=read('verified')
+assert final==read('lane')
+assert len(orig)==1032 and len(final)==1036
+assert [k for k in orig if orig[k]!=final[k]]==['ws.provisional']
+assert set(final)-set(orig)=={'ws.reselect','ws.staleList','ws.retryRead','ws.checkApproval'}
+print('1032 preserved keys, one revised provisional notice, 4 new keys, identical lane and numbered output')
+paths=Path('../m7-paths').read_text().splitlines()
+for path in paths:
+    assert Path('../m7-lane',path).read_bytes()==subprocess.check_output(['git','show','HEAD:'+path]),path
+assert Path('../m7-lane/ui/reports/COVERAGE.json').read_bytes()==Path('ui/reports/COVERAGE.json').read_bytes()
+print(len(paths),'lane implementation and test files match commit, coverage matches')
+PY
+diff -qr --exclude=node_modules --exclude=__pycache__ ../m7-final/src ../m7-verified/src
+diff -qr ../m7-final/migrations ../m7-verified/migrations
+diff -qr --exclude=live.py --exclude=__pycache__ ../m7-final/ui/tests ../m7-verified/ui/tests
+240a588cf4b9e3258be822daf6a3756a7ec92feb 41de86ad10e898d969256458b946e9e5e95c8703 MC06: exact R02 source access and critical dependency execution
+dce902695a5ba999527391c0967e6af59873e21b b7bd6ca5c5bdaea2a4785304106c39574923e155 MC06-UI02-R03 reject skipped, repeated and normalized local times before submission
+532d0577f84b9da1cd6cca62c70a1d8b2b2c9ec9 9d119f00c5e1790c735846384397c0f1e6b0f88e Q08_BOOKS_C231 record rootless regression results and Books captures for review
+1b537f47cbf46216a9ff4afc537182d8703d0032 97d46cb21ac79a8cdc12a45b9ea68f295a5ef5e2 Merge pull request #90: Lead review follow-ups for Q08, G-FIN-02 and M4
+4ca872846115bb8766ee5855bdd151ca6af4aa70 f3b992d56250242adfbba3f69d713d70b5deb673 MC07 combine UI #67 and #86 and correct six selection, receipt and pending-edit regressions
+874b9e3c919c2e486cfb9ddef61e30745891bc40 155ff9920089f9f6e8b03cfcfacf5d2439f18528 MC07 identify only the failed list read after confirmed commands
+v24.22.3
+Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)
+Python 3.12.14
+350d844c06bd9ed858d1291c0b0ad58b9f1ad7f5798d8937145ee7ed33605f63  ../m7-ir.zip
+aa755d8e8c9229caaab12dd198b07ec61e634bfeb81def005988c9a75825ea90  ../m7-repair/ui/pr67_companion/ui_pr67_companion.patch
+f637accfe63abd1c82757fa1dc7d20a1d88913129509dcd4cab3e96d3563e4fe  ../m7-keyboard/keyboard.patch
+2b39690bfdfb83a1481ac2c202e14b7de88357ff489dc1f6e95170e664d1b34a  ../m7-c18/patches/C18-selector.patch
+aeea1fa19b0b3251d47707114f12cbe9023cc1237a1645ca4787b70acade1a9e  ../m7-c18/patches/C83-duplicate.patch
+83123f55d7369b4b8c133e46982d6c81ec159fc064a376265589610b609fe1ea  ../m7-CORE10_M001_FIN03_Books_20261215/books/Books.patch
+/workspace/work/m7-recheck/web/workspace-locales.json 1032
+web/language.js: OK
+web/locales.json: OK
+web/workspace-locales.json: OK
+web/workspace.js: OK
+web/styles.css: OK
+web/language.js: OK
+web/locales.json: OK
+web/workspace-locales.json: OK
+web/workspace.js: OK
+web/styles.css: OK
+/workspace/work/m7-recheck/web/workspace-locales.json 1032
+14776d63084168e42593da82185b869a05d28b8b022afe239c716b4cb2c00ca4  web/workspace.js
+d3a84a061ee1ffc84ff9f4a549e118e94d4bc6a149f538940a39bd565a3ca14b  web/styles.css
+9a447e5c6cd878b24ae56a8d4b759ecbd1a6820b8d447f87421acb219e731f88  web/workspace-locales.json
+/workspace/work/m7-recheck/web/workspace-locales.json 1036
+1032 preserved keys, one revised provisional notice, 4 new keys, identical lane and numbered output
+25 lane implementation and test files match commit, coverage matches
+exit 0

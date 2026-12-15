@@ -1,5 +1,11 @@
 # UI lane decisions
 
+## MC07 · 0010 / W4 · 16 December 2026 Dhaka
+
+[MC07-REVIEW-INTAKE-20261216-02](https://docs.google.com/document/d/1iGYXCOF0vpUVEEZgSmyLAVmb4-O35uCuKnyRlpvsDGA/edit) assigned six UI findings within the existing combined work. The [source ledger](../handoff/MC07/README.md) preserves #67, #86, the integer companion, Keyboard08, C18, C83 and Books once. Unknown membership on the limited unit page is distinct from retirement. Require an explicit available choice. Match each approval against exactly one company and, for publication, one current chart from the same response. Preserve the authorized payload.
+
+A confirmed command and a failed list read have separate outcomes. Retry the read only. Freeze the submitted form while its response is pending. Retain other drafts. The [evidence](MC07/README.md) distinguishes author reruns of independently written tests from pending nonauthor sign-off. Existing gates and Lead 4 custody continue.
+
 ## Q08_BOOKS_C231 · 2026-12-15
 
 FROM_MASTER — [C231 and the read contract](../design/mc04/Q08-Books.md) apply at the tenant root. The integrated 084 writer preserves the approved day and 102 returns it unchanged. The chart count is nullable on read. A valid new registration requires an array of 1–500 accounts.

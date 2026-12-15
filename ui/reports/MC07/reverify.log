@@ -1,0 +1,44 @@
+CODEX_LOCAL
+$ git show -s --format='%H %T %P'
+git diff --check 240a588cf4b9e3258be822daf6a3756a7ec92feb HEAD
+python3 -B ui/handoff/MC07/prepare.py ../m7-delivery
+diff -qr --exclude=node_modules --exclude=__pycache__ ../m7-delivery ../m7-verified
+(cd ../m7-delivery && sha256sum -c ../mc07-ui/ui/handoff/MC07/numbered.sha256)
+874b9e3c919c2e486cfb9ddef61e30745891bc40 155ff9920089f9f6e8b03cfcfacf5d2439f18528 4ca872846115bb8766ee5855bdd151ca6af4aa70
+patching file src/workspace-console-postgres.ts
+patching file src/workspace-console-route.ts
+patching file tests/ui-workspace-client.test.mjs
+patching file tests/ui-workspace-route.test.mjs
+patching file web/workspace.js
+/workspace/work/m7-delivery/web/workspace-locales.json 1036
+{"ops":177,"covered":177,"held":104,"gap_functions":134}
+{"ops":177,"covered":177,"held":104,"gap_functions":134}
+874b9e3c919c2e486cfb9ddef61e30745891bc40 on 1b537f47cbf46216a9ff4afc537182d8703d0032 27 files verified
+src/workspace-console-postgres.ts: OK
+src/workspace-console-route.ts: OK
+tests/ui-books-calendar.test.mjs: OK
+tests/ui-workspace-client.test.mjs: OK
+tests/ui-workspace-route.test.mjs: OK
+ui/reports/COVERAGE.json: OK
+ui/tests/lib-ui-restored.mjs: OK
+ui/tests/mc07/browser.py: OK
+ui/tests/mc07/faults.js: OK
+ui/tests/mc07/live.py: OK
+ui/tests/mc07/unit-page.mjs: OK
+ui/tests/q08-books.mjs: OK
+ui/tests/ui-003-observe.mjs: OK
+ui/tests/ui-003-postgres.mjs: OK
+ui/tests/ui-004-postgres.mjs: OK
+ui/tests/ui-live-server.mjs: OK
+ui/tests/ui_003_browser.py: OK
+ui/tests/ui_004_browser.py: OK
+ui/tests/ui_b04s1_browser.py: OK
+ui/tests/ui_goal_browser.py: OK
+ui/tools/coverage.mjs: OK
+ui/tools/workspace_locales.py: OK
+ui/tools/workspace_locales_b03.py: OK
+ui/tools/workspace_locales_b04.py: OK
+web/styles.css: OK
+web/workspace-locales.json: OK
+web/workspace.js: OK
+exit 0

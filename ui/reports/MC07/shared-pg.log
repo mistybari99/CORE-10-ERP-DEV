@@ -1,0 +1,2906 @@
+CODEX_LOCAL
+$ cd ../m7-combined
+python3 -B ../m7-native.py ui/tests/ui-002-postgres.mjs ui/tests/ui-b02a-postgres.mjs ui/tests/ui-b02b-postgres.mjs ui/tests/ui-b02c-postgres.mjs ui/tests/ui-b02d-postgres.mjs ui/tests/ui-b02e-postgres.mjs ui/tests/ui-b02f-postgres.mjs ui/tests/ui-b02g-postgres.mjs ui/tests/ui-b02h-postgres.mjs ui/tests/ui-b02i-postgres.mjs
+The files belonging to this database system will be owned by user "agent".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/m7-dcew2ago/pg ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Dhaka
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/m7-dcew2ago/pg -l logfile start
+
+waiting for server to start.... done
+server started
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 node ui/tests/ui-002-postgres.mjs /tmp/m7-dcew2ago/s ui_002_postgres
+{
+ "ui_002_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI002-01": {
+   "status": "PASS",
+   "observed": {
+    "role": {
+     "current_user": "c10_uicfg_w_7e789e66",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "current": {
+     "rows": [
+      {
+       "state": "ACTIVE",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [],
+       "effective_value_ref": "3fc52399-c703-4710-823a-ce1df5dddd63",
+       "origin_scope_ref": "bc7a06f3-bd6b-4f59-899e-707acf550350"
+      }
+     ]
+    },
+    "pair": {
+     "rows": [
+      {
+       "state": "INHERITED",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [],
+       "effective_value_ref": "3fc52399-c703-4710-823a-ce1df5dddd63",
+       "origin_scope_ref": "bc7a06f3-bd6b-4f59-899e-707acf550350"
+      }
+     ]
+    },
+    "changed": {}
+   }
+  },
+  "MC04-UI002-02": {
+   "status": "PASS",
+   "observed": {
+    "unverified": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "member": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "unrelated": {
+     "code": "refused_invalid",
+     "reason": "configuration_selector_unknown",
+     "effect_refs": []
+    },
+    "wrongKind": {
+     "code": "refused_invalid",
+     "reason": "configuration_scope_kind_not_allowed",
+     "effect_refs": []
+    },
+    "history": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "badPair": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "time": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "key": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "MC04-UI002-03": {
+   "status": "PASS",
+   "observed": {
+    "before": {
+     "rows": [
+      {
+       "state": "NO_CURRENT_EFFECT",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "NO_SOURCE_ROW_AT_AS_OF"
+       ]
+      }
+     ]
+    },
+    "tracking": {
+     "rows": [
+      {
+       "state": "BLOCKED",
+       "setting_key": "tracking.dimension",
+       "definition_version": "0.5-g055-ap03-tracking-selector",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "HELD",
+        "TRACKING_MANDATORY_SOURCE_ABSENT"
+       ]
+      }
+     ]
+    },
+    "generic": {
+     "rows": [
+      {
+       "state": "UNSUPPORTED",
+       "setting_key": "sales.price",
+       "definition_version": "0.26r-held-control",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "SETTING_FAMILY_NOT_BUILT_IN_G"
+       ]
+      }
+     ]
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 node ui/tests/ui-b02a-postgres.mjs /tmp/m7-dcew2ago/s ui_b02a_postgres
+{
+ "ui_b02a_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UA-01": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "row": {
+     "tenant_id": "ff978439-45f3-4f15-99b9-b85d6c9bcf14",
+     "scope_id": "7bc1158f-452a-4beb-a3ef-8ce3c12ae0ba",
+     "tenant_name": "Synthetic uia-A",
+     "tenant_state": "ACTIVE",
+     "tenant_version": "1",
+     "scope_kind": "TENANT",
+     "synthetic": true,
+     "environment_kind": "DEMO",
+     "synthetic_scope": true,
+     "production_allowed": false,
+     "outbound_allowed": false,
+     "operational_activation": false
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "crossScope": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "unbound": "42501:subject is not verified in this transaction",
+    "changed": {}
+   }
+  },
+  "UA-02": {
+   "status": "PASS",
+   "observed": {
+    "facts": {
+     "GrantAuthority": "ROOT_ALLOW_FACT",
+     "ReviewAction": "NO_CURRENT_GRANT",
+     "RevokeAuthority": "ROOT_ALLOW_FACT"
+    },
+    "deny": "DENY_FACT",
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "invalid": "23514:ui_read_invalid",
+    "changed": {}
+   }
+  },
+  "UA-03": {
+   "status": "PASS",
+   "observed": {
+    "kinds": [
+     "ACTION",
+     "GRANT",
+     "MEMBER"
+    ],
+    "revokeOnly": 200,
+    "neither": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UA-04": {
+   "status": "PASS",
+   "observed": {
+    "grant": {
+     "status": "COMMITTED",
+     "receipt": {
+      "state": "COMMITTED",
+      "grant_id": "14dc3afb-2ab9-4b5b-96c1-29bc59b1642f",
+      "command_id": "71d7e313-b8f1-4114-8b03-c2c9081861aa",
+      "revision_epoch": "1",
+      "hold_reason": null
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "replayChanged": {},
+    "after": {
+     "action_key": "ReviewAction",
+     "fact": "ROOT_ALLOW_FACT",
+     "allowed": true,
+     "valid_to": "2026-12-22T20:29:51.616Z"
+    },
+    "denied": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "deniedChanged": {},
+    "revoke": {
+     "status": "COMMITTED",
+     "receipt": {
+      "state": "COMMITTED",
+      "grant_id": "14dc3afb-2ab9-4b5b-96c1-29bc59b1642f",
+      "revoked_grant_ids": [
+       "14dc3afb-2ab9-4b5b-96c1-29bc59b1642f"
+      ],
+      "command_id": "2db37bb3-f9f5-4f4d-a88c-62d0a1961f4f"
+     },
+     "effect_refs": []
+    },
+    "afterRevoke": "NO_CURRENT_GRANT",
+    "held": {
+     "code": "held",
+     "reason": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+     "effect_refs": []
+    },
+    "heldChanged": {}
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 node ui/tests/ui-b02b-postgres.mjs /tmp/m7-dcew2ago/s ui_b02b_postgres
+{
+ "ui_b02b_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UB2-01": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "rows": [],
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UB2-02": {
+   "status": "PASS",
+   "observed": {
+    "notConfigured": {
+     "code": "refused_invalid",
+     "reason": "support_lifecycle_not_configured",
+     "effect_refs": []
+    },
+    "notConfiguredChanged": {},
+    "mode": "applied",
+    "grant": {
+     "status": "COMMITTED",
+     "receipt": {
+      "support_grant_id": "b252671e-f7cd-4d9d-8e6d-79e39f98743a"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "replayChanged": {
+     "iam.scope_decision": 1
+    },
+    "list": [
+     {
+      "kind": "GRANT",
+      "id": "b252671e-f7cd-4d9d-8e6d-79e39f98743a",
+      "branch": "TENANT",
+      "support_principal_id": "ce59bd86-72f9-4bdc-b222-850e675cc017",
+      "scope_id": "29741f77-c84d-45c0-9f74-83eb96f04e6f",
+      "actor_id": "0b2cf7da-9393-4eee-8263-929d1610257b",
+      "created_at": "2026-12-15T20:30:01.485Z",
+      "expires_at": "2026-12-15T22:29:56.909Z",
+      "suspension_mode": "REVERSIBLE",
+      "consent_id": null,
+      "state": "ACTIVE",
+      "ended_at": null,
+      "end_cause": null
+     }
+    ],
+    "tooLong": {
+     "code": "refused_invalid",
+     "reason": "support_expiry_outside_policy",
+     "effect_refs": []
+    },
+    "foreign": {
+     "code": "refused_invalid",
+     "reason": "evidence_reference_not_in_tenant",
+     "effect_refs": []
+    },
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "badInput": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "refusedChanged": {}
+   }
+  },
+  "UB2-03": {
+   "status": "PASS",
+   "observed": {
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "revoke": {
+     "status": "COMMITTED",
+     "receipt": {
+      "support_grant_id": "b252671e-f7cd-4d9d-8e6d-79e39f98743a",
+      "revocation_id": "bc26677e-2cf6-4648-8227-4c066203b483",
+      "revoked_at": "2026-12-15T20:30:01.816Z"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "replayChanged": {
+     "iam.scope_decision": 1
+    },
+    "row": {
+     "kind": "GRANT",
+     "id": "b252671e-f7cd-4d9d-8e6d-79e39f98743a",
+     "branch": "TENANT",
+     "support_principal_id": "ce59bd86-72f9-4bdc-b222-850e675cc017",
+     "scope_id": "29741f77-c84d-45c0-9f74-83eb96f04e6f",
+     "actor_id": "0b2cf7da-9393-4eee-8263-929d1610257b",
+     "created_at": "2026-12-15T20:30:01.485Z",
+     "expires_at": "2026-12-15T22:29:56.909Z",
+     "suspension_mode": "REVERSIBLE",
+     "consent_id": null,
+     "state": "REVOKED",
+     "ended_at": "2026-12-15T20:30:01.816Z",
+     "end_cause": "CONSENT_WITHDRAWN"
+    }
+   }
+  },
+  "UB2-04": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "rows": [],
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "direct": "42501:subject is not verified in this transaction",
+    "suspend_tenant": {
+     "code": "held",
+     "reason": "TENANT_SUSPEND_ACTION_HELD",
+     "effect_refs": []
+    },
+    "resume_tenant": {
+     "code": "held",
+     "reason": "RESUME_IS_PLATFORM_ACTION",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UB2-05": {
+   "status": "PASS",
+   "observed": {
+    "rows": [
+     {
+      "environment": "synthetic-dev",
+      "resource_mode": "NORMAL",
+      "mode_version": 1,
+      "measured_at": "2026-12-15T20:29:55.393Z",
+      "stale": false,
+      "optional_work": "ADMIT",
+      "mandatory_work": "ADMIT",
+      "export_work": "ADMIT"
+     }
+    ],
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {},
+    "k5": [
+     "ReadResourceMode:CONTROL:ui_resource_mode:068"
+    ],
+    "k5_tr": [
+     "RegisterRuleDefinitionEvidence"
+    ]
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 node ui/tests/ui-b02c-postgres.mjs /tmp/m7-dcew2ago/s ui_b02c_postgres
+{
+ "ui_b02c_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UC-01": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "rows": [],
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {},
+    "k5": [
+     "ReadAttributeSchemas:MANDATORY:ui_attribute_schemas:069",
+     "ResolveEffectiveConfiguration:MANDATORY:resolve_effective_configuration:055"
+    ],
+    "k5_tr": [
+     "PublishMetricDefinition",
+     "PublishReport",
+     "RefreshProjection"
+    ]
+   }
+  },
+  "UC-02": {
+   "status": "PASS",
+   "observed": {
+    "define": {
+     "status": "COMMITTED",
+     "receipt": {
+      "attribute_schema_id": "21252055-b978-4298-b787-29cfcf8b088d",
+      "version": "1",
+      "definition_hash": "fe36c421c102bb4fc5fffe59366a4fbf58dae25bc616960254f1e5851e57ea8a",
+      "command_receipt_id": "07c7fda9-36cb-4932-80ad-ae4d64529bff",
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "replayChanged": {
+     "iam.scope_decision": 1
+    },
+    "list": [
+     {
+      "id": "21252055-b978-4298-b787-29cfcf8b088d",
+      "scope_id": "f62a7d26-ce4c-414b-a878-eb9e2f4b5f0d",
+      "entity_kind": "mdm.party",
+      "attribute_key": "customer_grade",
+      "value_type": "ENUM",
+      "sensitivity": "internal",
+      "allowed_values": [
+       "A",
+       "B",
+       "C"
+      ],
+      "precision": null,
+      "effective_from": "2026-12-15T20:30:06.777Z",
+      "version": "1",
+      "created_at": "2026-12-15T20:30:06.312Z",
+      "effective_state": "ACTIVE",
+      "in_effect": true,
+      "valid_until": null
+     }
+    ],
+    "noVersion": {
+     "code": "refused_invalid",
+     "reason": "expected_version_required",
+     "effect_refs": []
+    },
+    "incoherent": {
+     "code": "refused_invalid",
+     "reason": "attribute_type_incoherent",
+     "effect_refs": []
+    },
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "refusedChanged": {},
+    "v2": {
+     "status": "COMMITTED",
+     "receipt": {
+      "attribute_schema_id": "a89e12a2-8f66-4c32-aeaf-8e126408dbdd",
+      "version": "2",
+      "definition_hash": "66b68a265eec8e20572ab2aec0a06c97deaaa4187aa40a4dc2b706458aa43700",
+      "command_receipt_id": "25fecc43-e61b-42f8-ac33-8f7e246be9e2",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "define_attribute_reference": {
+     "code": "held",
+     "reason": "ATTRIBUTE_REFERENCE_TARGET_NOT_APPROVED",
+     "effect_refs": []
+    },
+    "define_attribute_units": {
+     "code": "held",
+     "reason": "ATTRIBUTE_UNIT_REGISTRY_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "enable_tracking": {
+     "code": "held",
+     "reason": "PREVIEW_CHAIN_HELD",
+     "effect_refs": []
+    },
+    "publish_configuration_assignment": {
+     "code": "held",
+     "reason": "PUBLISH_SET_SOURCE_MEMBER_HELD",
+     "effect_refs": []
+    },
+    "reset_configuration_assignment": {
+     "code": "held",
+     "reason": "PREVIEW_CHAIN_HELD",
+     "effect_refs": []
+    }
+   }
+  },
+  "UC-03": {
+   "status": "PASS",
+   "observed": {
+    "kinds": [
+     "BUSINESS",
+     "PACK",
+     "PROFILE"
+    ],
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UC-04": {
+   "status": "PASS",
+   "observed": {
+    "fit": {
+     "status": "COMMITTED",
+     "receipt": {
+      "activation_plan_id": "16220ed8-648c-473a-9eb9-af20f0030b93",
+      "result": "COMPATIBLE",
+      "reasons": []
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "misfit": {
+     "status": "COMMITTED",
+     "receipt": {
+      "activation_plan_id": "97e09ca9-e408-4783-b800-4c9abd4edd62",
+      "result": "REJECTED",
+      "reasons": [
+       "business_not_active_with_this_profile",
+       "pack_proof_not_pass:synthetic-pos-pack",
+       "pack_incompatible:synthetic-pos-pack",
+       "capability_not_registered:cap.alpha",
+       "method_version_unresolved:cap.alpha",
+       "capability_not_registered:cap.beta",
+       "method_version_unresolved:cap.beta"
+      ]
+     },
+     "effect_refs": []
+    },
+    "preview": {
+     "status": "COMMITTED",
+     "receipt": {
+      "activation_plan_id": "16220ed8-648c-473a-9eb9-af20f0030b93",
+      "preview_hash": "5f27f66db2470d410de02117fbae5578293c001470d0395cfc901d60834e0f2f",
+      "eligible_actions": [],
+      "not_eligible_actions": [],
+      "open_obligations": 0,
+      "reactivation_mode": null,
+      "active_plan_id": null,
+      "capabilities_added": [],
+      "capabilities_removed": []
+     },
+     "effect_refs": []
+    },
+    "previewMisfit": {
+     "code": "refused_invalid",
+     "reason": "activation_plan_not_previewable",
+     "effect_refs": []
+    },
+    "plans": [
+     {
+      "kind": "PLAN",
+      "id": "97e09ca9-e408-4783-b800-4c9abd4edd62",
+      "label": null,
+      "version": "1",
+      "state": "REJECTED",
+      "business_id": "e4649940-ce11-4070-a300-fbd04ffe1fd3",
+      "profile_version_id": "b9550bb9-2083-4844-be3f-1f42b9ff5f59",
+      "created_at": "2026-12-15T20:30:07.724Z",
+      "effective_from": null,
+      "effective_to": null,
+      "result": "REJECTED",
+      "reasons": [
+       "business_not_active_with_this_profile",
+       "pack_proof_not_pass:synthetic-pos-pack",
+       "pack_incompatible:synthetic-pos-pack",
+       "capability_not_registered:cap.alpha",
+       "method_version_unresolved:cap.alpha",
+       "capability_not_registered:cap.beta",
+       "method_version_unresolved:cap.beta"
+      ],
+      "previewed": false
+     },
+     {
+      "kind": "PLAN",
+      "id": "16220ed8-648c-473a-9eb9-af20f0030b93",
+      "label": null,
+      "version": "2",
+      "state": "PREVIEWED",
+      "business_id": "e4649940-ce11-4070-a300-fbd04ffe1fd3",
+      "profile_version_id": "617798f8-6c27-4037-94e6-e359f485e45a",
+      "created_at": "2026-12-15T20:30:07.663Z",
+      "effective_from": null,
+      "effective_to": null,
+      "result": "COMPATIBLE",
+      "reasons": [],
+      "previewed": true
+     }
+    ],
+    "activate": {
+     "code": "held",
+     "reason": "PROFILE_ACTIVATION_PROOF_HELD",
+     "effect_refs": []
+    }
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 node ui/tests/ui-b02d-postgres.mjs /tmp/m7-dcew2ago/s ui_b02d_postgres
+{
+ "ui_b02d_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UR-01": {
+   "status": "PASS",
+   "observed": {
+    "policy": {
+     "fixture.synthetic.spend": "260e5092-8f80-4067-b1c5-6502e9f1f352"
+    },
+    "status": 200,
+    "viewer": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    }
+   }
+  },
+  "UR-02": {
+   "status": "PASS",
+   "observed": {
+    "row": {
+     "kind": "REQUEST",
+     "id": "81d16fb8-cda6-4556-ad86-3a8c87c53fe2",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "400",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "stage_key": "review.1",
+     "stage_assignment_id": "c2e4be85-424b-4179-b2da-ea3fcdb18e72",
+     "route_version_id": "260e5092-8f80-4067-b1c5-6502e9f1f352",
+     "request_version": "1",
+     "request_payload_hash": "503621232b360ddeebfdd18ecae1c2ad5d77945de574ebe915d131ac032f5ad4",
+     "required": 2,
+     "approvals": 0,
+     "valid_until": "2026-12-16T20:30:16.389Z",
+     "created_at": "2026-12-15T20:30:16.412Z"
+    },
+    "self": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "approve": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "6cd707ad-f956-45ba-a0cc-531e8eab87ee",
+      "decision": "APPROVE",
+      "request_status": "SUBMITTED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "twice": {
+     "code": "conflict",
+     "reason": "reviewer_already_decided",
+     "effect_refs": []
+    },
+    "stale": {
+     "code": "retry",
+     "reason": "stale_expected_version",
+     "effect_refs": []
+    },
+    "payload": {
+     "code": "refused_invalid",
+     "reason": "request_payload_mismatch",
+     "effect_refs": []
+    },
+    "route": {
+     "code": "refused_invalid",
+     "reason": "route_version_mismatch",
+     "effect_refs": []
+    },
+    "second": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "10cb01aa-e3d6-41ee-81c5-283bd734aca3",
+      "decision": "APPROVE",
+      "request_status": "APPROVED",
+      "stage_state": "APPROVED"
+     },
+     "effect_refs": []
+    }
+   }
+  },
+  "UR-03": {
+   "status": "PASS",
+   "observed": {
+    "no_reason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "reject": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "295fb48a-dcfe-4710-9613-00996ccc4a03",
+      "decision": "REJECT",
+      "request_status": "REJECTED",
+      "stage_state": "REJECTED"
+     },
+     "effect_refs": []
+    },
+    "written": {
+     "iam.scope_decision": 1,
+     "pol.review_decision": 1,
+     "aud.audit_record": 1,
+     "ops.command_receipt": 1
+    }
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 node ui/tests/ui-b02e-postgres.mjs /tmp/m7-dcew2ago/s ui_b02e_postgres
+{
+ "ui_b02e_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UH-01": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "kinds": [
+     "BUSINESS",
+     "ENTITY",
+     "EVIDENCE",
+     "PROFILE"
+    ],
+    "profile": {
+     "kind": "PROFILE",
+     "id": "9ff1b06c-aed3-44ec-ae8e-79e2d2517d39",
+     "parent_id": null,
+     "label": "synthetic-basic-shop",
+     "code": null,
+     "subkind": null,
+     "state": "READY",
+     "version": "1",
+     "currency": null,
+     "parent_location_id": null,
+     "effective_from": null,
+     "created_at": "2026-12-15T20:30:22.801Z"
+    },
+    "evidence": {
+     "kind": "EVIDENCE",
+     "id": "48502a84-e398-4b23-b439-2ae61ebc68e1",
+     "parent_id": null,
+     "label": "application/json",
+     "code": null,
+     "subkind": null,
+     "state": null,
+     "version": null,
+     "currency": null,
+     "parent_location_id": null,
+     "effective_from": "2026-12-15T19:30:23.000Z",
+     "created_at": "2026-12-15T19:30:23.000Z"
+    },
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UH-02": {
+   "status": "PASS",
+   "observed": {
+    "entity": {
+     "status": "COMMITTED",
+     "receipt": {
+      "entity_id": "ff1bcc58-561b-4c7d-9865-330714b79fd1",
+      "entity_scope_id": "63354a43-65f7-4d10-bfff-e9e9be2ae47a",
+      "command_receipt_id": "ede04039-4211-4280-8283-046378972f02",
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "row": {
+     "kind": "ENTITY",
+     "id": "ff1bcc58-561b-4c7d-9865-330714b79fd1",
+     "parent_id": null,
+     "label": "Synthetic Traders Ltd",
+     "code": "BD",
+     "subkind": null,
+     "state": "ACTIVE",
+     "version": "1",
+     "currency": "BDT",
+     "parent_location_id": null,
+     "effective_from": "2026-12-15T20:30:22.372Z",
+     "created_at": "2026-12-15T20:30:23.433Z"
+    },
+    "business": {
+     "status": "COMMITTED",
+     "receipt": {
+      "business_id": "9e89b975-51de-4dd0-a099-73ab1e033d4a",
+      "association_id": "b83bfe21-be0e-46cc-ab14-583a8579b3fa",
+      "business_scope_id": "16c5c3af-8fbe-45eb-bd8a-e47f8d3f4cbc",
+      "locale_policy_id": "9cf9822c-6d90-426c-9c14-95e1ed4ebe5f",
+      "command_receipt_id": "69edd61a-97e5-435a-bfec-1e867cb0ae6d",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "brow": {
+     "kind": "BUSINESS",
+     "id": "9e89b975-51de-4dd0-a099-73ab1e033d4a",
+     "parent_id": "ff1bcc58-561b-4c7d-9865-330714b79fd1",
+     "label": "Synthetic Corner Shop",
+     "code": null,
+     "subkind": "synthetic-basic-shop",
+     "state": "ACTIVE",
+     "version": "1",
+     "currency": null,
+     "parent_location_id": null,
+     "effective_from": "2026-12-15T20:30:23.714Z",
+     "created_at": "2026-12-15T20:30:23.846Z"
+    },
+    "currency": {
+     "code": "refused_invalid",
+     "reason": "business_currency_not_entity_currency",
+     "effect_refs": []
+    },
+    "tz": {
+     "code": "refused_invalid",
+     "reason": "timezone_unknown",
+     "effect_refs": []
+    }
+   }
+  },
+  "UH-03": {
+   "status": "PASS",
+   "observed": {
+    "create": {
+     "status": "COMMITTED",
+     "receipt": {
+      "site_id": "c863c024-b791-4648-93eb-ede0d57eadf2",
+      "site_scope_id": "f1101e92-21f1-4984-ad4a-5c9147794c62",
+      "command_receipt_id": "fbeb701a-ff84-4d10-9ac2-1a1a7912a2a3",
+      "audit_seq": "3"
+     },
+     "effect_refs": []
+    },
+    "site0": {
+     "kind": "SITE",
+     "id": "c863c024-b791-4648-93eb-ede0d57eadf2",
+     "parent_id": "9e89b975-51de-4dd0-a099-73ab1e033d4a",
+     "label": "Synthetic Main Branch",
+     "code": "MAIN",
+     "subkind": "SHOP",
+     "state": "ACTIVE",
+     "version": "0",
+     "currency": null,
+     "parent_location_id": null,
+     "effective_from": "2026-12-15T20:30:24.241Z",
+     "created_at": "2026-12-15T20:30:24.358Z"
+    },
+    "location": {
+     "status": "COMMITTED",
+     "receipt": {
+      "location_id": "abc7fe1f-3e0a-454f-90c9-75de23231ac7",
+      "location_scope_id": "afe2d705-82e8-4e2f-83c4-6702d2ee47e7",
+      "custodian_link_id": null,
+      "command_receipt_id": "8723fe72-a85f-4d97-aa6d-8a23e5c81cb2",
+      "audit_seq": "4"
+     },
+     "effect_refs": []
+    },
+    "lrow": {
+     "kind": "LOCATION",
+     "id": "abc7fe1f-3e0a-454f-90c9-75de23231ac7",
+     "parent_id": "c863c024-b791-4648-93eb-ede0d57eadf2",
+     "label": "SHELF-A",
+     "code": null,
+     "subkind": "SHELF",
+     "state": "ACTIVE",
+     "version": "1",
+     "currency": null,
+     "parent_location_id": null,
+     "effective_from": "2026-12-15T20:30:24.667Z",
+     "created_at": "2026-12-15T20:30:24.762Z"
+    },
+    "pause": {
+     "status": "COMMITTED",
+     "receipt": {
+      "site_id": "c863c024-b791-4648-93eb-ede0d57eadf2",
+      "state": "PAUSED",
+      "version": 1,
+      "command_receipt_id": "9c252522-94de-42b0-aa5d-ed9f66306e47",
+      "audit_seq": "5"
+     },
+     "effect_refs": []
+    },
+    "pause2": {
+     "code": "refused_invalid",
+     "reason": "site_state_does_not_allow_pause",
+     "effect_refs": []
+    },
+    "stale": {
+     "code": "refused_invalid",
+     "reason": "site_version_conflict",
+     "effect_refs": []
+    },
+    "resume": {
+     "status": "COMMITTED",
+     "receipt": {
+      "site_id": "c863c024-b791-4648-93eb-ede0d57eadf2",
+      "state": "ACTIVE",
+      "version": 2,
+      "command_receipt_id": "268ca31f-e12d-4c3b-a917-eae1cca4edfb",
+      "audit_seq": "6"
+     },
+     "effect_refs": []
+    },
+    "close": {
+     "status": "COMMITTED",
+     "receipt": {
+      "site_id": "c863c024-b791-4648-93eb-ede0d57eadf2",
+      "state": "CLOSED",
+      "version": 3,
+      "command_receipt_id": "b86f02e8-fcba-4cb5-8335-b9e0e1921b5c",
+      "audit_seq": "7"
+     },
+     "effect_refs": []
+    },
+    "site3": {
+     "kind": "SITE",
+     "id": "c863c024-b791-4648-93eb-ede0d57eadf2",
+     "parent_id": "9e89b975-51de-4dd0-a099-73ab1e033d4a",
+     "label": "Synthetic Main Branch",
+     "code": "MAIN",
+     "subkind": "SHOP",
+     "state": "CLOSED",
+     "version": "3",
+     "currency": null,
+     "parent_location_id": null,
+     "effective_from": "2026-12-15T20:30:24.241Z",
+     "created_at": "2026-12-15T20:30:24.358Z"
+    },
+    "orphan": {
+     "code": "refused_invalid",
+     "reason": "site_business_not_active_in_tenant",
+     "effect_refs": []
+    }
+   }
+  },
+  "UH-04": {
+   "status": "PASS",
+   "observed": {
+    "before": {
+     "kind": "BUSINESS",
+     "id": "9e89b975-51de-4dd0-a099-73ab1e033d4a",
+     "parent_id": "ff1bcc58-561b-4c7d-9865-330714b79fd1",
+     "label": "Synthetic Corner Shop",
+     "code": null,
+     "subkind": "synthetic-basic-shop",
+     "state": "ACTIVE",
+     "version": "1",
+     "currency": null,
+     "parent_location_id": null,
+     "effective_from": "2026-12-15T20:30:23.714Z",
+     "created_at": "2026-12-15T20:30:23.846Z"
+    },
+    "stale": {
+     "code": "refused_invalid",
+     "reason": "business_version_conflict",
+     "effect_refs": []
+    },
+    "pause": {
+     "status": "COMMITTED",
+     "receipt": {
+      "business_id": "9e89b975-51de-4dd0-a099-73ab1e033d4a",
+      "state": "PAUSED",
+      "version": "2",
+      "lifecycle_id": "346fc27e-8dae-4cdc-8f7f-8a1f79d148bd",
+      "command_receipt_id": "0ff8e00d-bc59-4e18-afd0-c95307e6ffe0",
+      "audit_seq": "8"
+     },
+     "effect_refs": []
+    },
+    "after": {
+     "kind": "BUSINESS",
+     "id": "9e89b975-51de-4dd0-a099-73ab1e033d4a",
+     "parent_id": "ff1bcc58-561b-4c7d-9865-330714b79fd1",
+     "label": "Synthetic Corner Shop",
+     "code": null,
+     "subkind": "synthetic-basic-shop",
+     "state": "PAUSED",
+     "version": "2",
+     "currency": null,
+     "parent_location_id": null,
+     "effective_from": "2026-12-15T20:30:23.714Z",
+     "created_at": "2026-12-15T20:30:23.846Z"
+    },
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "missing": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 node ui/tests/ui-b02f-postgres.mjs /tmp/m7-dcew2ago/s ui_b02f_postgres
+{
+ "ui_b02f_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UF-01": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "rows": [
+     {
+      "kind": "MEMBER",
+      "id": "27d27f7b-c2d1-4074-b162-7cf00427c85e",
+      "reviewer_role": null,
+      "role_kind": null,
+      "principal_id": "36a9f167-8e30-4b7c-a9f0-5ee653e7c2da",
+      "operation": null,
+      "version": null,
+      "valid_from": "2026-12-12T20:30:28.978Z",
+      "valid_to": null,
+      "holds_role": true,
+      "reason": null,
+      "created_at": "2026-12-12T20:30:28.978Z"
+     },
+     {
+      "kind": "MEMBER",
+      "id": "c896e9a6-605e-4b59-8688-e19cf3fdf265",
+      "reviewer_role": null,
+      "role_kind": null,
+      "principal_id": "f733a97a-53c5-427f-a5bd-9746d726e34a",
+      "operation": null,
+      "version": null,
+      "valid_from": "2026-12-12T20:30:28.978Z",
+      "valid_to": null,
+      "holds_role": true,
+      "reason": null,
+      "created_at": "2026-12-12T20:30:28.978Z"
+     }
+    ],
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UF-02": {
+   "status": "PASS",
+   "observed": {
+    "register": {
+     "status": "COMMITTED",
+     "receipt": {
+      "role_key_id": "59207bca-303d-4d03-a0b8-0da4a5fe54fa",
+      "command_receipt_id": "620f5532-f640-4cde-b1f9-4e7c8fbfc109",
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "row": {
+     "kind": "ROLE",
+     "id": "59207bca-303d-4d03-a0b8-0da4a5fe54fa",
+     "reviewer_role": "stock_checker",
+     "role_kind": "REVIEWER",
+     "principal_id": null,
+     "operation": null,
+     "version": null,
+     "valid_from": null,
+     "valid_to": null,
+     "holds_role": null,
+     "reason": null,
+     "created_at": "2026-12-15T20:30:29.859Z"
+    },
+    "dup": {
+     "code": "conflict",
+     "reason": "role_key_already_registered",
+     "effect_refs": []
+    },
+    "kind": {
+     "code": "invalid_request",
+     "effect_refs": []
+    }
+   }
+  },
+  "UF-03": {
+   "status": "PASS",
+   "observed": {
+    "assign": {
+     "status": "COMMITTED",
+     "receipt": {
+      "assignment_id": "838cbb1b-f257-4e2a-9eb3-e38227daab6e",
+      "version": 1,
+      "operation": "ASSIGN",
+      "command_receipt_id": "641d7846-1aa0-4d0a-b300-e10ce8c5d42e",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "row1": {
+     "kind": "ASSIGNMENT",
+     "id": "838cbb1b-f257-4e2a-9eb3-e38227daab6e",
+     "reviewer_role": "stock_checker",
+     "role_kind": "REVIEWER",
+     "principal_id": "f733a97a-53c5-427f-a5bd-9746d726e34a",
+     "operation": "ASSIGN",
+     "version": 1,
+     "valid_from": "2026-12-15T20:30:29.997Z",
+     "valid_to": null,
+     "holds_role": true,
+     "reason": null,
+     "created_at": "2026-12-15T20:30:29.997Z"
+    },
+    "stale": {
+     "code": "refused_invalid",
+     "reason": "role_assignment_version_conflict",
+     "effect_refs": []
+    },
+    "self": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "revoke": {
+     "status": "COMMITTED",
+     "receipt": {
+      "assignment_id": "00b508e3-2a33-41e4-9add-c961b256cb88",
+      "version": 2,
+      "operation": "REVOKE",
+      "command_receipt_id": "138c4906-3930-40ce-8c23-874e438c28b5",
+      "audit_seq": "3"
+     },
+     "effect_refs": []
+    },
+    "row2": {
+     "kind": "ASSIGNMENT",
+     "id": "00b508e3-2a33-41e4-9add-c961b256cb88",
+     "reviewer_role": "stock_checker",
+     "role_kind": "REVIEWER",
+     "principal_id": "f733a97a-53c5-427f-a5bd-9746d726e34a",
+     "operation": "REVOKE",
+     "version": 2,
+     "valid_from": "2026-12-15T20:30:30.130Z",
+     "valid_to": null,
+     "holds_role": false,
+     "reason": "Moved to another shop",
+     "created_at": "2026-12-15T20:30:30.130Z"
+    },
+    "unknown": {
+     "code": "refused_invalid",
+     "reason": "role_key_not_registered",
+     "effect_refs": []
+    }
+   }
+  },
+  "UF-04": {
+   "status": "PASS",
+   "observed": {
+    "add": {
+     "status": "COMMITTED",
+     "receipt": {
+      "state": "COMMITTED",
+      "membership_id": "cb654e3b-b786-4926-b700-d28313b457fc",
+      "command_id": "9de699b1-d15e-4c9f-8e98-b0182583a207"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "twice": {
+     "code": "conflict",
+     "reason": "member_already_current",
+     "effect_refs": []
+    },
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 node ui/tests/ui-b02g-postgres.mjs /tmp/m7-dcew2ago/s ui_b02g_postgres
+{
+ "ui_b02g_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UG-01": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "rows": [
+     {
+      "kind": "SELF",
+      "id": null,
+      "principal_id": "0689f1a7-5103-4652-acf8-2501e788cd07",
+      "device_key": null,
+      "fingerprint_prefix": null,
+      "state": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "revoked_at": null,
+      "own_device": true,
+      "reason": null,
+      "queue_disposition": null,
+      "remote_wipe": null,
+      "created_at": null
+     }
+    ],
+    "clerk": 200,
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UG-02": {
+   "status": "PASS",
+   "observed": {
+    "enroll": {
+     "status": "COMMITTED",
+     "receipt": {
+      "device_id": "b179bf08-53d3-4a0d-87ed-263c35ea3312",
+      "state": "ACTIVE",
+      "replay_epoch": "0",
+      "revision_seq": "1",
+      "command_receipt_id": "0876996f-c9e4-4609-b85a-a46a7ae62ef0",
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "row": {
+     "kind": "DEVICE",
+     "id": "b179bf08-53d3-4a0d-87ed-263c35ea3312",
+     "principal_id": "0689f1a7-5103-4652-acf8-2501e788cd07",
+     "device_key": "synthetic-phone-1",
+     "fingerprint_prefix": "a1a1a1a1a1a1",
+     "state": "ACTIVE",
+     "version": "1",
+     "valid_from": "2026-12-15T20:30:33.073Z",
+     "valid_to": "2027-03-15T20:30:34.072Z",
+     "revoked_at": null,
+     "own_device": true,
+     "reason": null,
+     "queue_disposition": null,
+     "remote_wipe": null,
+     "created_at": "2026-12-15T20:30:34.889Z"
+    },
+    "dupKey": {
+     "code": "conflict",
+     "reason": "device_key_already_enrolled",
+     "effect_refs": []
+    },
+    "dupFp": {
+     "code": "conflict",
+     "reason": "device_fingerprint_already_enrolled",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "bad": {
+     "code": "invalid_request",
+     "effect_refs": []
+    }
+   }
+  },
+  "UG-03": {
+   "status": "PASS",
+   "observed": {
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "revoke": {
+     "status": "COMMITTED",
+     "receipt": {
+      "subject_ref": "b179bf08-53d3-4a0d-87ed-263c35ea3312",
+      "state": "REVOKED",
+      "replay_epoch": "1",
+      "queue_disposition": "PRESERVED_FOR_REVIEW",
+      "remote_wipe": "NOT_CLAIMED",
+      "evidence_ids": [],
+      "effect_refs": [
+       "6b4b45c1-189f-4df1-93a2-b257e5e89b10"
+      ],
+      "command_receipt_id": "c6e61389-52fb-4387-b6f4-b06382702f18",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "row": {
+     "kind": "DEVICE",
+     "id": "b179bf08-53d3-4a0d-87ed-263c35ea3312",
+     "principal_id": "0689f1a7-5103-4652-acf8-2501e788cd07",
+     "device_key": "synthetic-phone-1",
+     "fingerprint_prefix": "a1a1a1a1a1a1",
+     "state": "REVOKED",
+     "version": "2",
+     "valid_from": "2026-12-15T20:30:33.073Z",
+     "valid_to": "2027-03-15T20:30:34.072Z",
+     "revoked_at": "2026-12-15T20:30:34.166Z",
+     "own_device": true,
+     "reason": "Phone lost on the bus",
+     "queue_disposition": "PRESERVED_FOR_REVIEW",
+     "remote_wipe": "NOT_CLAIMED",
+     "created_at": "2026-12-15T20:30:34.889Z"
+    },
+    "again": {
+     "code": "refused_invalid",
+     "reason": "device_already_revoked",
+     "effect_refs": []
+    },
+    "unknown": {
+     "code": "refused_invalid",
+     "reason": "device_not_in_tenant",
+     "effect_refs": []
+    }
+   }
+  },
+  "UG-04": {
+   "status": "PASS",
+   "observed": {
+    "enroll": "COMMITTED",
+    "clerk": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 node ui/tests/ui-b02h-postgres.mjs /tmp/m7-dcew2ago/s ui_b02h_postgres
+{
+ "ui_b02h_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UW-01": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "rows": [
+     {
+      "kind": "MEMBER",
+      "id": "e3727a5e-406a-4c8b-b99c-3df86cf77e0e",
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": null,
+      "principal_id": "0544c9cb-7df7-4c59-829b-e7bbd1751801",
+      "version": null,
+      "valid_from": "2026-12-12T20:30:39.291Z",
+      "valid_to": null,
+      "created_at": "2026-12-12T20:30:39.291Z"
+     },
+     {
+      "kind": "MEMBER",
+      "id": "8dfb10e0-65f3-466c-a5a3-63db64fd0b55",
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": null,
+      "principal_id": "16cd716e-686d-4fb6-8306-838309466328",
+      "version": null,
+      "valid_from": "2026-12-12T20:30:39.291Z",
+      "valid_to": null,
+      "created_at": "2026-12-12T20:30:39.291Z"
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "GrantAuthority",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RevokeAuthority",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "AddMember",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "approval_settings.read",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "approval_settings.propose",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "approval_settings.withdraw",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "approval_settings.publish",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "approval_settings.adopt",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "approval_settings.register_action",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "approval_settings.revoke",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "approval_settings.resume",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "PublishPolicy",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RegisterRuleDefinition",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "ReviewAction",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "CreateSite",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "PauseSite",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "ResumeSite",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "GrantSupport",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "CloseSite",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RevokeSupport",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "ConfigureSupportLifecycle",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "ComposeProfile",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "PreviewActivation",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "ActivateProfile",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RetirePack",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "ConfigureBusinessReactivation",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "TransitionCapabilityAssignment",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "SwitchContext",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RegisterRoleKey",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "AssignRoleKey",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "TransitionRequest",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "EnrollDevice",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RevokeDevice",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "DefineAttribute",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "ResolveEffectiveConfiguration",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "EnableTracking",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "OpenEvidenceIntent",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "ReadScopedProjection",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RegisterParty",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RegisterItem",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "PublishConversion",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RegisterBarcode",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "CaptureOccurrence",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "ResolveDuplicate",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RegisterRuleDefinitionEvidence",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "PublishMetricDefinition",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "PublishReport",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RefreshProjection",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RunScenario",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "CreateImpactPreview",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "PublishChartOfAccounts",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "DefineFiscalPeriod",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "PublishCreditPolicy",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "ReleaseCommitment",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "ReserveHeadroom",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "PublishBudget",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     },
+     {
+      "kind": "ACTION",
+      "id": null,
+      "scope_id": null,
+      "scope_kind": null,
+      "label": null,
+      "entity_id": null,
+      "business_id": null,
+      "site_id": null,
+      "location_id": null,
+      "action_key": "RecordPurchaseRequestSynthetic",
+      "principal_id": null,
+      "version": null,
+      "valid_from": null,
+      "valid_to": null,
+      "created_at": null
+     }
+    ],
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UW-02": {
+   "status": "PASS",
+   "observed": {
+    "before": [
+     "TENANT"
+    ],
+    "place": {
+     "kind": "PLACE",
+     "id": "8a86ce89-c888-4fd6-b2aa-f138194f1252",
+     "scope_id": "8a86ce89-c888-4fd6-b2aa-f138194f1252",
+     "scope_kind": "SITE",
+     "label": "Synthetic Main Branch · MAIN",
+     "entity_id": "f4cd8609-8260-415c-bc7a-6c33eefc3e41",
+     "business_id": "ed4fe40d-d411-420a-8f4e-978963ddeeac",
+     "site_id": "d36259f5-f7b4-4999-825e-16117147b1ff",
+     "location_id": null,
+     "action_key": null,
+     "principal_id": null,
+     "version": null,
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": null
+    },
+    "switch": {
+     "status": "COMMITTED",
+     "receipt": {
+      "scope_id": "8a86ce89-c888-4fd6-b2aa-f138194f1252",
+      "scope_version": 1,
+      "selection_id": "b91fd9a3-50fa-487d-a662-562370c210ee",
+      "command_receipt_id": "46bd9cae-3088-49c4-b7ad-0ab4d07e1afa",
+      "audit_seq": "4"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "current": {
+     "kind": "CURRENT",
+     "id": "b91fd9a3-50fa-487d-a662-562370c210ee",
+     "scope_id": "8a86ce89-c888-4fd6-b2aa-f138194f1252",
+     "scope_kind": "SITE",
+     "label": "Synthetic Main Branch · MAIN",
+     "entity_id": null,
+     "business_id": null,
+     "site_id": null,
+     "location_id": null,
+     "action_key": null,
+     "principal_id": "0544c9cb-7df7-4c59-829b-e7bbd1751801",
+     "version": 1,
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": "2026-12-15T20:30:41.060Z"
+    },
+    "business": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "mismatch": {
+     "code": "refused_invalid",
+     "reason": "context_hierarchy_mismatch",
+     "effect_refs": []
+    },
+    "bizScope": "6a240fa6-86f7-4b80-a50e-18cc5fffa0fc"
+   }
+  },
+  "UW-03": {
+   "status": "PASS",
+   "observed": {
+    "root": {
+     "status": "COMMITTED",
+     "receipt": {
+      "decision_id": "0a62def6-7b70-46c5-88a1-ff1b16939709",
+      "allowed": true,
+      "reason_code": "ROOT_ALLOW_FACT"
+     },
+     "effect_refs": []
+    },
+    "site": {
+     "status": "COMMITTED",
+     "receipt": {
+      "decision_id": "bf5cb8cf-411a-4cfb-b8f2-cc063499534d",
+      "allowed": false,
+      "reason_code": "ANCESTOR_GRANT_NOT_INHERITED"
+     },
+     "effect_refs": []
+    },
+    "unknown": {
+     "code": "refused_invalid",
+     "reason": "resolve_scope_scope_not_in_tenant",
+     "effect_refs": []
+    },
+    "amount": {
+     "code": "invalid_request",
+     "effect_refs": []
+    }
+   }
+  },
+  "UW-04": {
+   "status": "PASS",
+   "observed": {
+    "grant": {
+     "status": "COMMITTED",
+     "receipt": {
+      "state": "COMMITTED",
+      "grant_id": "77fb6dd9-37af-460b-a20e-c2c04e8f8ccf",
+      "command_id": "803784d1-d7b2-4841-b5c7-01202bec13e4",
+      "revision_epoch": "1",
+      "hold_reason": null
+     },
+     "effect_refs": []
+    },
+    "mine": {
+     "kind": "MYGRANT",
+     "id": "77fb6dd9-37af-460b-a20e-c2c04e8f8ccf",
+     "scope_id": "51ecebf2-48e5-423c-8071-b18e91460890",
+     "scope_kind": "TENANT",
+     "label": "Synthetic uiw-A",
+     "entity_id": null,
+     "business_id": null,
+     "site_id": null,
+     "location_id": null,
+     "action_key": "SwitchContext",
+     "principal_id": null,
+     "version": null,
+     "valid_from": "2026-12-15T20:30:40.280Z",
+     "valid_to": "2027-01-14T20:30:41.280Z",
+     "created_at": "2026-12-15T20:30:41.310Z"
+    },
+    "longer": {
+     "code": "refused_invalid",
+     "reason": "delegation_exceeds_parent",
+     "effect_refs": []
+    },
+    "notHolder": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {},
+    "delegate": {
+     "status": "COMMITTED",
+     "receipt": {
+      "state": "COMMITTED",
+      "grant_id": "181eb985-6e33-4161-8284-ba70cb1f3637",
+      "command_id": "1162f7dc-b62f-4092-ba38-5fb58854dfe7",
+      "revision_epoch": "2",
+      "hold_reason": null
+     },
+     "effect_refs": []
+    },
+    "clerk": [
+     "TENANT"
+    ]
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 node ui/tests/ui-b02i-postgres.mjs /tmp/m7-dcew2ago/s ui_b02i_postgres
+{
+ "ui_b02i_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UQ-01": {
+   "status": "PASS",
+   "observed": {
+    "noDemo": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "status": 200,
+    "row": {
+     "kind": "MINE",
+     "id": "c1be183b-288d-457c-84eb-1c698e6e9499",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-16T20:30:49.434Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-15T20:30:49.448Z"
+    },
+    "viewer": {
+     "rows": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UQ-02": {
+   "status": "PASS",
+   "observed": {
+    "noGrant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "withdraw": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "c1be183b-288d-457c-84eb-1c698e6e9499",
+      "transition": "WITHDRAW",
+      "state": "WITHDRAWN",
+      "version": "2",
+      "transition_id": "d6c27c5d-fc7d-41a0-b1a5-1a3b652dd8dd",
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "after": {
+     "kind": "MINE",
+     "id": "c1be183b-288d-457c-84eb-1c698e6e9499",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "WITHDRAWN",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-16T20:30:49.434Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-15T20:30:49.448Z"
+    },
+    "twice": {
+     "code": "refused_invalid",
+     "reason": "request_transition_not_allowed",
+     "effect_refs": []
+    },
+    "stale": {
+     "code": "retry",
+     "reason": "stale_expected_version",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UQ-03": {
+   "status": "PASS",
+   "observed": {
+    "early": {
+     "code": "refused_invalid",
+     "reason": "request_not_expired",
+     "effect_refs": []
+    },
+    "lapsed": {
+     "kind": "LAPSED",
+     "id": "add097bc-7a73-4a75-b8e2-2bf0a53c8370",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-15T20:30:54.239Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-15T20:30:50.249Z"
+    },
+    "expire": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "add097bc-7a73-4a75-b8e2-2bf0a53c8370",
+      "transition": "EXPIRE",
+      "state": "EXPIRED",
+      "version": "2",
+      "transition_id": "62fc14b0-5bc0-4802-a0d4-a91b6ace0daa",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "own": {
+     "kind": "MINE",
+     "id": "add097bc-7a73-4a75-b8e2-2bf0a53c8370",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "EXPIRED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-15T20:30:54.239Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-15T20:30:50.249Z"
+    }
+   }
+  },
+  "UQ-04": {
+   "status": "PASS",
+   "observed": {
+    "ack": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "3135a72e-4553-4ec4-b769-e3259a07a120",
+      "decision": "ACKNOWLEDGE",
+      "request_status": "SUBMITTED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "row": {
+     "kind": "MINE",
+     "id": "124eecb3-35ff-4890-b024-6e98931f51eb",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-16T20:30:49.509Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-15T20:30:49.517Z"
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "ret": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "c804f99e-cba0-4e52-a18b-16068c246bb6",
+      "decision": "RETURN",
+      "request_status": "RETURNED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "back": {
+     "kind": "MINE",
+     "id": "124eecb3-35ff-4890-b024-6e98931f51eb",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "RETURNED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-16T20:30:49.509Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": "Synthetic: add the supplier quote",
+     "reason": null,
+     "created_at": "2026-12-15T20:30:49.517Z"
+    },
+    "heldReturn": {
+     "code": "held",
+     "reason": "REVIEWER_RETURNS_REQUEST",
+     "effect_refs": []
+    },
+    "heldAdopt": {
+     "code": "held",
+     "reason": "ADOPTED_BY_ITS_OWN_STEP",
+     "effect_refs": []
+    }
+   }
+  },
+  "UQ-05": {
+   "status": "PASS",
+   "observed": {
+    "statuses": [
+     "COMMITTED",
+     "REPLAYED"
+    ]
+   }
+  }
+ }
+}
+waiting for server to shut down........................ done
+server stopped
+private cluster removed
+exit 0

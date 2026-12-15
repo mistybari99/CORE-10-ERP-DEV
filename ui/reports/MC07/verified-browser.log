@@ -1,0 +1,347 @@
+CODEX_LOCAL
+$ cd ../m7-verified
+UI_SHOT_DIR="$PWD/../m7-verified-shots" python3 -B ../mc07-ui/ui/handoff/MC07/native.py ui/tests/mc07/live.py ui/tests/ui_b03b_browser.py ui/tests/ui_b04s1_browser.py
+The files belonging to this database system will be owned by user "agent".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/m7-3g7q4q52/pg ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Dhaka
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/m7-3g7q4q52/pg -l logfile start
+
+waiting for server to start.... done
+server started
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/mc07/live.py /tmp/m7-3g7q4q52/s live
+{
+ "ui_mc07_browser": "pass",
+ "failed": [],
+ "tests": {
+  "Keyboard08": {
+   "status": "PASS",
+   "observed": {
+    "BN-register_item": "linked, retained, relabeled, advanced, no command",
+    "BN-publish_conversion": "linked, retained, relabeled, advanced, no command",
+    "BN-register_barcode": "linked, retained, relabeled, advanced, no command",
+    "BN-register_party": "linked, retained, relabeled, advanced, no command",
+    "BN-valid": "empty list blocked, offline blocked, one committed party",
+    "ENG_BNG-register_item": "linked, retained, relabeled, advanced, no command",
+    "ENG_BNG-publish_conversion": "linked, retained, relabeled, advanced, no command",
+    "ENG_BNG-register_barcode": "linked, retained, relabeled, advanced, no command",
+    "ENG_BNG-register_party": "linked, retained, relabeled, advanced, no command",
+    "ENG_BNG-valid": "empty list blocked, offline blocked, one committed party",
+    "EN-register_item": "linked, retained, relabeled, advanced, no command",
+    "EN-publish_conversion": "linked, retained, relabeled, advanced, no command",
+    "EN-register_barcode": "linked, retained, relabeled, advanced, no command",
+    "EN-register_party": "linked, retained, relabeled, advanced, no command",
+    "EN-valid": "empty list blocked, offline blocked, one committed party"
+   }
+  },
+  "MC07-mobile": {
+   "status": "PASS",
+   "observed": {
+    "BN": "touch, item code/kind/name, missing unit blocked, explicit replacement committed once",
+    "ENG_BNG": "touch, item code/kind/name, missing unit blocked, explicit replacement committed once",
+    "EN": "touch, item code/kind/name, missing unit blocked, explicit replacement committed once"
+   }
+  },
+  "MC07-recovery": {
+   "status": "PASS",
+   "observed": {
+    "resolve_duplicate": {
+     "receipt": {
+      "dedup_case_id": "13d2adb3-bfb1-42ce-9e74-cf612fc43be5",
+      "occurrence_ids": [
+       "5ce4db73-49de-43f0-a4dd-f809e38f4294",
+       "aa7a273f-71d4-43ce-8b4e-4e5942bdd80f"
+      ],
+      "state": "RESOLVED",
+      "decision": "SAME_OCCURRENCE",
+      "version": "2",
+      "receipt_id": "bc88b741-acd3-44df-9dc0-cec869e43395",
+      "audit_seq": "59"
+     },
+     "state": "RESOLVED",
+     "reads": 3,
+     "commands": 1
+    },
+    "earlier_tab": "dedup_case_not_open, same case, one refused command, one refresh",
+    "b04_publish_chart_of_accounts": {
+     "receipt": {
+      "account_plan_id": "6507fa52-0680-4e99-86c7-b7131756f37e",
+      "command_receipt_id": "56b26ce1-e1bc-4bad-acfe-bf0fedea3eb1",
+      "audit_seq": "61"
+     },
+     "state": "PUBLISHED",
+     "reads": 3,
+     "commands": 1
+    }
+   }
+  },
+  "MC07-pending": {
+   "status": "PASS",
+   "observed": {
+    "request": {
+     "request_id": "4a8c7acd-09a6-43e4-a78c-83dd35063d0f",
+     "action_key": "PublishChartOfAccounts",
+     "state": "SUBMITTED",
+     "required_reviewers": 2,
+     "audit_seq": "62"
+    }
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b03b_browser.py /tmp/m7-3g7q4q52/s ui_b03b_browser
+{
+ "ui_b03b_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UE-04": {
+   "status": "PASS",
+   "observed": {
+    "EN": "synthetic-goods-received-v1 · r1\nIn effect from\nDec 16, 2026, 2:43 AM\nIn use now\nYes\nYou can enter it\nYes\nFields on the form\nLot number · Code (letters, digits, - _ . : /)\nQuantity · Number\nChecked on arrival · Yes or no · optional\nNote about a person · Text · optional · Private field: it cannot be entered until a privacy rule is decided.\nRecorded at\nDec 16, 2026, 2:43 AM\nEnter this paper form",
+    "BN": "synthetic-goods-received-v1 · r1\nকবে থেকে চালু\n16 ডিসে, 2026, 2:43 AM\nএখন চালু\nহ্যাঁ\nআপনি এন্ট্রি করতে পারেন\nহ্যাঁ\nফর্মের ঘর\nলট নম্বর · কোড (ইংরেজি অক্ষর, সংখ্যা, - _ . : /)\nপরিমাণ · সংখ্যা\nআসার সময় দেখা হয়েছে · হ্যাঁ বা না · না দিলেও চলে\nব্যক্তি সম্পর্কে নোট · লেখা · না দিলেও চলে · ব্যক্তিগত ঘর: গোপনীয়তার নিয়ম ঠিক না হওয়া পর্যন্ত এটি লেখা যায় না।\nরেকর্ডের সময়\n16 ডিসে, 2026, 2:43 AM\nএই কাগজের ফর্ম এন্ট্রি করুন",
+    "ENG_BNG": "synthetic-goods-received-v1 · r1\nEffective From\n16 ডিসে, 2026, 2:43 AM\nএখন চালু\nYes\nআপনি Entry করতে পারেন\nYes\nForm-এর Field\nLot Number · Code (Letter, Digit, - _ . : /)\nQuantity · Number\nআসার সময় Check হয়েছে · Yes / No · Optional\nব্যক্তি সম্পর্কে Note · Text · Optional · Private Field: Privacy নিয়ম ঠিক না হওয়া পর্যন্ত এটি লেখা যায় না।\nRecorded At\n16 ডিসে, 2026, 2:43 AM\nএই Paper Form Entry করুন"
+   }
+  },
+  "UE-05": {
+   "status": "PASS",
+   "observed": {
+    "refused": "Some details were not accepted. Check them and try again. Nothing was changed.\n\nA field is missing, of the wrong type, or has too many decimal places. · capture_facts_invalid",
+    "receipt": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:\n\nএন্ট্রি নম্বর\n0b168f39\nরসিদ নম্বর\n53b58075\nঅবস্থা\nএন্ট্রি হয়েছে\nঅডিট নম্বর\n53"
+   }
+  },
+  "UE-06": {
+   "status": "PASS",
+   "observed": {
+    "EN": "paper-0001 / online-0007\nState\nOpen\nDecision\nNot decided\nForm\nsynthetic-goods-received-v1\nWhat they share\nLot number: LOT-A\nFirst entry\npaper-0001\nFirst: when it happened\nDec 16, 2026, 2:43 AM\nSecond entry\nonline-0007\nSecond: when it happened\nDec 16, 2026, 2:43 AM\nReason\n—\nLast change\nDec 16, 2026, 2:43 AM\nMark as one event",
+    "BN": "paper-0001 / online-0007\nঅবস্থা\nখোলা\nসিদ্ধান্ত\nসিদ্ধান্ত হয়নি\nফর্ম\nsynthetic-goods-received-v1\nদুটিতে যা মিলেছে\nলট নম্বর: LOT-A\nপ্রথম এন্ট্রি\npaper-0001\nপ্রথমটি: কখন ঘটেছে\n16 ডিসে, 2026, 2:43 AM\nদ্বিতীয় এন্ট্রি\nonline-0007\nদ্বিতীয়টি: কখন ঘটেছে\n16 ডিসে, 2026, 2:43 AM\nকারণ\n—\nশেষ পরিবর্তন\n16 ডিসে, 2026, 2:43 AM\nএকটি ঘটনা হিসেবে চিহ্নিত করুন",
+    "ENG_BNG": "paper-0001 / online-0007\nStatus\nOpen\nDecision\nসিদ্ধান্ত হয়নি\nForm\nsynthetic-goods-received-v1\nদুটিতে যা মিলেছে\nLot Number: LOT-A\nপ্রথম Entry\npaper-0001\nপ্রথমটি: কখন ঘটেছে\n16 ডিসে, 2026, 2:43 AM\nদ্বিতীয় Entry\nonline-0007\nদ্বিতীয়টি: কখন ঘটেছে\n16 ডিসে, 2026, 2:43 AM\nReason\n—\nশেষ Change\n16 ডিসে, 2026, 2:43 AM\nএকটি ঘটনা হিসেবে Mark করুন",
+    "native": {
+     "status": "COMMITTED",
+     "receipt": {
+      "dedup_case_id": "c948b8a3-f776-49bb-b150-09adc98a2ba2",
+      "occurrence_ids": [
+       "60696ef3-217b-4cdd-9d03-02d9324ff9d4",
+       "87afa03e-d874-444d-8ffb-ab4fcb1c4ed5"
+      ],
+      "state": "RESOLVED",
+      "decision": "SAME_OCCURRENCE",
+      "version": "2",
+      "receipt_id": "9a8b3a95-4991-4061-be9a-3b8c359ed260",
+      "audit_seq": "54"
+     },
+     "effect_refs": []
+    },
+    "receipt": "Done. The server recorded it. Receipt:\n\nDuplicate case\nc948b8a3\nEntries\n60696ef3, 87afa03e\nState\nDecided\nDecision\nOne event\nVersion\n2\nReceipt number\n9a8b3a95\nAudit number\n54",
+    "commands": 1
+   }
+  },
+  "UE-07": {
+   "status": "PASS",
+   "observed": {
+    "EN-empty": "Nothing here yet.",
+    "BN-empty": "এখানে এখনো কিছু নেই।",
+    "ENG_BNG-empty": "এখানে এখনো কিছু নেই।"
+   }
+  },
+  "UE-08": {
+   "status": "PASS",
+   "observed": {
+    "320-BN-forms": 0,
+    "320-BN-duplicates": 0,
+    "320-BN-openings": 0,
+    "320-ENG_BNG-forms": 0,
+    "320-ENG_BNG-duplicates": 0,
+    "320-ENG_BNG-openings": 0,
+    "320-EN-forms": 0,
+    "320-EN-duplicates": 0,
+    "320-EN-openings": 0,
+    "360-BN-forms": 0,
+    "360-BN-duplicates": 0,
+    "360-BN-openings": 0,
+    "360-ENG_BNG-forms": 0,
+    "360-ENG_BNG-duplicates": 0,
+    "360-ENG_BNG-openings": 0,
+    "360-EN-forms": 0,
+    "360-EN-duplicates": 0,
+    "360-EN-openings": 0,
+    "390-BN-forms": 0,
+    "390-BN-duplicates": 0,
+    "390-BN-openings": 0,
+    "390-ENG_BNG-forms": 0,
+    "390-ENG_BNG-duplicates": 0,
+    "390-ENG_BNG-openings": 0,
+    "390-EN-forms": 0,
+    "390-EN-duplicates": 0,
+    "390-EN-openings": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b04s1_browser.py /tmp/m7-3g7q4q52/s ui_b04s1_browser
+{
+ "ui_b04s1_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UB1-06": {
+   "status": "PASS",
+   "observed": {
+    "BN": "এই ওয়ার্কস্পেসে কাজ\nস্ক্রিন\nওয়ার্কস্পেসের সারসংক্ষেপ\nস্টাফ ও অথরিটি\nসাপোর্ট অ্যাক্সেস\nওয়ার্কস্পেস সাসপেন্ড\nরিসোর্স মোড\nকনফিগারেশন সেটিং\nপ্রোফাইল চালুর প্রিভিউ\nঅ্যাপ্রুভাল সেটিংস\nরিভিউ\nআমার অনুরোধ\nরিভিউয়ার রোল\nডিভাইস\nআমি কোথায় কাজ করছি\nব্যবসা ও শাখা\nপার্টি ও রোল\nআইটেম ও ভ্যারিয়েন্ট\nএকক ও রূপান্তর\nবারকোড\nকাগজের ফর্ম ও এন্ট্রি\nডুপ্লিকেট যাচাই\nকাজের জায়গার হিসাব\nপ্রমাণের অনুরোধ\nশুরুর হিসাব আমদানি\nবাজেট ও ক্রেডিট\nহিসাবের খাতা\nসময়কাল বন্ধ\nপাওনা ও দেনা\nস্টক\nস্থানান্তর ও গণনা\nমান ও রিকল\nকেনাকাটা",
+    "ENG_BNG": "Workspace Work\nScreen\nWorkspace Overview\nStaff & Authority\nSupport Access\nWorkspace Suspension\nResource Mode\nConfiguration Settings\nProfile Activation Preview\nApproval Settings\nReviews · রিভিউ\nMy requests · আমার অনুরোধ\nReviewer Roles\nDevices\nআমি কোথায় কাজ করছি\nBusiness ও Sites\nParties & Roles\nItems & Variants\nUnits & Conversions\nBarcodes\nPaper Form ও Capture\nDuplicate Review\nScoped Projection\nEvidence Intent\nOpening Import\nBudget ও Credit\nBooks · হিসাবের খাতা\nPeriod Close\nOpen Item · পাওনা\nStoc",
+    "EN": "Work in this workspace\nScreen\nWorkspace overview\nStaff and authority\nSupport access\nWorkspace suspension\nResource mode\nConfiguration settings\nProfile activation preview\nApproval settings\nReviews\nMy requests\nReviewer roles\nDevices\nWhere I work\nBusiness and sites\nParties and roles\nItems and variants\nUnits and conversions\nBarcodes\nPaper forms and capture\nDuplicate review\nScoped projections\nEvidence intents\nOpening import\nBudgets and credit\nBooks\nPeriod close\nMoney owed\nStock\nTransfers and counts\nQu",
+    "viewer": "You do not have current authority for this. Nothing was changed."
+   }
+  },
+  "UB1-07": {
+   "status": "PASS",
+   "observed": {
+    "plan_id": "5139c8d1-ab8a-4ede-b70d-87cde1e46952",
+    "receipt": {
+     "account_plan_id": "5139c8d1-ab8a-4ede-b70d-87cde1e46952",
+     "command_receipt_id": "955b4eab-3779-493d-a258-028176d99b38",
+     "audit_seq": "54"
+    },
+    "published": "Done. The server recorded it. Receipt:\n\nList in use\n5139c8d1\nReceipt\n955b4eab\nAudit number\n54",
+    "asked": "Done. The server recorded it. Receipt:\n\nRequest\nf71dafa2\nAction\nDefineFiscalPeriod\nState\nWaiting for reviewers\nReviewers needed\n2\nAudit number\n55",
+    "review_queue": "Accounting period\nState\nWaiting for reviewers\nApprovals so far\n0\nApprovals needed\n2\nStep\nreview.1\nUntil\nDec 17, 2026, 8:45 PM\nRecorded at\nDec 16, 2026, 2:45 AM\nApprove\nTurn down\nReturn for changes\nMark as seen without approving"
+   }
+  },
+  "UB1-08": {
+   "status": "PASS",
+   "observed": {
+    "BN-America/New_York": {
+     "day": "2027-01-01",
+     "created": "15 ডিসে, 2026, 3:45 PM"
+    },
+    "BN-390": 0,
+    "BN-Asia/Dhaka": {
+     "day": "2027-01-01",
+     "created": "16 ডিসে, 2026, 2:45 AM"
+    },
+    "BN-1280": 0,
+    "BN-UTC": {
+     "day": "2027-01-01",
+     "created": "15 ডিসে, 2026, 8:45 PM"
+    },
+    "BN-320": 0,
+    "BN-Pacific/Honolulu": {
+     "day": "2027-01-01",
+     "created": "15 ডিসে, 2026, 10:45 AM"
+    },
+    "BN-360": 0,
+    "BN-Pacific/Kiritimati": {
+     "day": "2027-01-01",
+     "created": "16 ডিসে, 2026, 10:45 AM"
+    },
+    "BN-411": 0,
+    "BN-Asia/Kathmandu": {
+     "day": "2027-01-01",
+     "created": "16 ডিসে, 2026, 2:30 AM"
+    },
+    "BN-768": 0,
+    "ENG_BNG-America/New_York": {
+     "day": "2027-01-01",
+     "created": "15 ডিসে, 2026, 3:45 PM"
+    },
+    "ENG_BNG-390": 0,
+    "ENG_BNG-Asia/Dhaka": {
+     "day": "2027-01-01",
+     "created": "16 ডিসে, 2026, 2:45 AM"
+    },
+    "ENG_BNG-1280": 0,
+    "ENG_BNG-UTC": {
+     "day": "2027-01-01",
+     "created": "15 ডিসে, 2026, 8:45 PM"
+    },
+    "ENG_BNG-320": 0,
+    "ENG_BNG-Pacific/Honolulu": {
+     "day": "2027-01-01",
+     "created": "15 ডিসে, 2026, 10:45 AM"
+    },
+    "ENG_BNG-360": 0,
+    "ENG_BNG-Pacific/Kiritimati": {
+     "day": "2027-01-01",
+     "created": "16 ডিসে, 2026, 10:45 AM"
+    },
+    "ENG_BNG-411": 0,
+    "ENG_BNG-Asia/Kathmandu": {
+     "day": "2027-01-01",
+     "created": "16 ডিসে, 2026, 2:30 AM"
+    },
+    "ENG_BNG-768": 0,
+    "EN-America/New_York": {
+     "day": "2027-01-01",
+     "created": "Dec 15, 2026, 3:45 PM"
+    },
+    "EN-390": 0,
+    "EN-Asia/Dhaka": {
+     "day": "2027-01-01",
+     "created": "Dec 16, 2026, 2:45 AM"
+    },
+    "EN-1280": 0,
+    "EN-UTC": {
+     "day": "2027-01-01",
+     "created": "Dec 15, 2026, 8:45 PM"
+    },
+    "EN-320": 0,
+    "EN-Pacific/Honolulu": {
+     "day": "2027-01-01",
+     "created": "Dec 15, 2026, 10:45 AM"
+    },
+    "EN-360": 0,
+    "EN-Pacific/Kiritimati": {
+     "day": "2027-01-01",
+     "created": "Dec 16, 2026, 10:45 AM"
+    },
+    "EN-411": 0,
+    "EN-Asia/Kathmandu": {
+     "day": "2027-01-01",
+     "created": "Dec 16, 2026, 2:30 AM"
+    },
+    "EN-768": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+Plan, receipt, audit, ACL, RLS, foreign keys, publications
+5139c8d1-ab8a-4ede-b70d-87cde1e46952|2027-01-01|PUBLISHED|955b4eab-3779-493d-a258-028176d99b38|COMMITTED|54|11b9be5ab968507c39be04e54c3935bc196b6eb2e233bfb46754413343fe8fd9
+c10_definer|t|t|f|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}
+t|t|f
+1396|t
+1
+WARNING: password file "/dev/null" is not a plain file
+Books restore equal
+waiting for server to shut down.......... done
+server stopped
+private cluster removed
+exit 0

@@ -1,0 +1,550 @@
+CODEX_LOCAL
+$ cd ../m7-combined
+UI_SHOT_DIR="$PWD/../m7-shots" python3 -B ../m7-native.py ui/tests/ui_00_browser.py ui/tests/ui_b02a_browser.py ui/tests/ui_b02b_browser.py ui/tests/ui_b02c_browser.py ui/tests/ui_b02d_browser.py ui/tests/ui_b02e_browser.py ui/tests/ui_b02f_browser.py ui/tests/ui_b02g_browser.py ui/tests/ui_b02h_browser.py ui/tests/ui_b02i_browser.py
+The files belonging to this database system will be owned by user "agent".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/m7-9d50pxsu/pg ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Dhaka
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/m7-9d50pxsu/pg -l logfile start
+
+waiting for server to start.... done
+server started
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_00_browser.py /tmp/m7-9d50pxsu/s ui_00_browser
+{
+ "ui_00_browser": "pass",
+ "failed": [],
+ "tests": {
+  "U0B-01": {
+   "status": "PASS",
+   "observed": {
+    "BN": "DEMO · SYNTHETIC · বাস্তব কাজে চালু নয়\n\nDEMO ওয়ার্কস্পেস: টেস্ট ইউজাররা সিস্টেম দিয়ে এই অনুশীলনের ডেটা বানিয়েছে। আসল টাকা, মানুষ, রেকর্ড বা বাইরের কোনো সিস্টেম নেই; এখানে কিছুই বাস্তব কাজের জন্য চালু নয়।",
+    "ENG_BNG": "DEMO · SYNTHETIC · Real কাজে চালু নয়\n\nDEMO Workspace: Test User-রা System দিয়ে এই Practice Data বানিয়েছে। আসল টাকা, মানুষ, Record বা বাইরের কোনো System নেই; এখানে কিছুই বাস্তব কাজের জন্য চালু নয়।",
+    "EN": "DEMO · SYNTHETIC · NOT OPERATIONAL\n\nDEMO workspace: practice data made through the system by test users. No real money, people, records or outside systems; nothing here is switched on for real use."
+   }
+  },
+  "U0B-02/03": {
+   "status": "PASS",
+   "observed": {
+    "320-BN": "no sideways scroll",
+    "320-ENG_BNG": "no sideways scroll",
+    "320-EN": "no sideways scroll",
+    "360-BN": "no sideways scroll",
+    "360-ENG_BNG": "no sideways scroll",
+    "360-EN": "no sideways scroll",
+    "390-BN": "no sideways scroll",
+    "390-ENG_BNG": "no sideways scroll",
+    "390-EN": "no sideways scroll",
+    "411-BN": "no sideways scroll",
+    "411-ENG_BNG": "no sideways scroll",
+    "411-EN": "no sideways scroll",
+    "1280-BN": "no sideways scroll",
+    "1280-ENG_BNG": "no sideways scroll",
+    "1280-EN": "no sideways scroll",
+    "small_targets": {}
+   }
+  },
+  "U0B-04": {
+   "status": "PASS",
+   "observed": {
+    "posted_while_offline": []
+   }
+  },
+  "U0B-05": {
+   "status": "PASS",
+   "observed": {
+    "posted_without_tick": [],
+    "receipt": "Done. The server recorded it. Receipt:\n\nState\nDone\nGrant\nf6506944\nGrants ended\nf6506944\nReference\n1910b344",
+    "posted_with_tick": [
+     "revoke_authority"
+    ]
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02a_browser.py /tmp/m7-9d50pxsu/s ui_b02a_browser
+{
+ "ui_b02a_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UB-01": {
+   "status": "PASS",
+   "observed": {
+    "EN": "Your authority here: 12 actions allowed",
+    "BN": "এখানে আপনার অথরিটি: 12টি কাজ করতে পারবেন",
+    "ENG_BNG": "এখানে আপনার Authority: 12টি Action করতে পারবেন"
+   }
+  },
+  "UB-02": {
+   "status": "PASS",
+   "observed": {
+    "EN_current": 53,
+    "BN_current": 53,
+    "ENG_BNG_current": 53
+   }
+  },
+  "UB-03": {
+   "status": "PASS",
+   "observed": {
+    "after_switch_posts": [],
+    "grant_posts": 1,
+    "receipt": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:\n\nঅবস্থা\nহয়ে গেছে\nগ্রান্ট\ncc06fab6\nরেফারেন্স\nffbbe41a\nপরিবর্তন নম্বর\n6",
+    "revoke_rows": 4
+   }
+  },
+  "UB-04": {
+   "status": "PASS",
+   "observed": {}
+  },
+  "UB-05": {
+   "status": "PASS",
+   "observed": {
+    "320-BN-overview": 0,
+    "320-BN-staff": 0,
+    "320-ENG_BNG-overview": 0,
+    "320-ENG_BNG-staff": 0,
+    "320-EN-overview": 0,
+    "320-EN-staff": 0,
+    "360-BN-overview": 0,
+    "360-BN-staff": 0,
+    "360-ENG_BNG-overview": 0,
+    "360-ENG_BNG-staff": 0,
+    "360-EN-overview": 0,
+    "360-EN-staff": 0,
+    "390-BN-overview": 0,
+    "390-BN-staff": 0,
+    "390-ENG_BNG-overview": 0,
+    "390-ENG_BNG-staff": 0,
+    "390-EN-overview": 0,
+    "390-EN-staff": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02b_browser.py /tmp/m7-9d50pxsu/s ui_b02b_browser
+{
+ "ui_b02b_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UB2-06": {
+   "status": "PASS",
+   "observed": {
+    "EN": "State\nActive\nGiven by\nThis workspace\nEnds at (at most 72 hours)\nDec 18, 2026, 2:34 AM\nRecorded at\nDec 16, 2026, 2:34 AM\nIf a site is suspended\nPause, comes back\nEnded at\n—\nWhy it ended\n—",
+    "BN": "অবস্থা\nচালু\nকে দিয়েছে\nএই ওয়ার্কস্পেস\nশেষ হবে (সর্বোচ্চ ৭২ ঘণ্টা)\n18 ডিসে, 2026, 2:34 AM\nরেকর্ডের সময়\n16 ডিসে, 2026, 2:34 AM\nসাইট সাসপেন্ড হলে\nবিরতি, আবার ফিরবে\nশেষ হয়েছে\n—\nকেন শেষ হলো\n—",
+    "ENG_BNG": "Status\nActive\nGiven By\nThis Workspace\nEnds At (max 72 hours)\n18 ডিসে, 2026, 2:34 AM\nRecorded At\n16 ডিসে, 2026, 2:34 AM\nIf Site Suspended\nPause & Return\nEnded At\n—\nEnd Reason\n—"
+   }
+  },
+  "UB2-07": {
+   "status": "PASS",
+   "observed": {
+    "too_long": "Some details were not accepted. Check them and try again. Nothing was changed.\n\nThe end time must be later than now and at most 72 hours from now. · support_expiry_outside_policy",
+    "receipt": "Done. The server recorded it. Receipt:\n\nSupport access\n41c6b396",
+    "grant_posts": 2,
+    "end_receipt": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:\n\nসাপোর্ট অ্যাক্সেস\n0d2680bd\nরেফারেন্স\nef55bc38\nবাতিলের সময়\n16 ডিসে, 2026, 2:35 AM"
+   }
+  },
+  "UB2-08": {
+   "status": "PASS",
+   "observed": {
+    "EN-suspend_tenant": "Suspending a workspace from inside it is not open yet: nobody in a workspace can be given this.",
+    "EN-resume_tenant": "A suspended workspace is resumed by CORE 10 platform staff after a review, not from here.",
+    "BN-suspend_tenant": "ওয়ার্কস্পেসের ভেতর থেকে সাসপেন্ড করা এখনো চালু হয়নি: ওয়ার্কস্পেসের কাউকে এটি দেওয়া যায় না।",
+    "BN-resume_tenant": "সাসপেন্ড হওয়া ওয়ার্কস্পেস রিভিউর পরে CORE 10 প্ল্যাটফর্ম স্টাফ আবার চালু করে, এখান থেকে নয়।",
+    "ENG_BNG-suspend_tenant": "Workspace-এর ভেতর থেকে Suspend করা এখনো চালু হয়নি: Workspace-এর কাউকে এটি দেওয়া যায় না।",
+    "ENG_BNG-resume_tenant": "Suspend হওয়া Workspace Review-এর পরে CORE 10 Platform Staff আবার চালু করে, এখান থেকে নয়।"
+   }
+  },
+  "UB2-09": {
+   "status": "PASS",
+   "observed": {
+    "EN": "Normal\nOptional work\nGoes through\nRequired work\nGoes through\nExports\nGoes through\nMeasurement out of date\nNo\nLast measured\nDec 16, 2026, 2:34 AM\nMode version\n1\nEnvironment\nsynthetic-dev",
+    "BN": "স্বাভাবিক\nঐচ্ছিক কাজ\nচলবে\nজরুরি কাজ\nচলবে\nএক্সপোর্ট\nচলবে\nমাপ পুরোনো\nনা\nশেষ মাপা হয়েছে\n16 ডিসে, 2026, 2:34 AM\nমোডের ভার্সন\n1\nএনভায়রনমেন্ট\nsynthetic-dev",
+    "ENG_BNG": "Normal\nOptional Work\nGoes Through\nRequired Work\nGoes Through\nExports\nGoes Through\nMeasurement Stale\nNo\nLast Measured\n16 ডিসে, 2026, 2:34 AM\nMode Version\n1\nEnvironment\nsynthetic-dev"
+   }
+  },
+  "UB2-10": {
+   "status": "PASS",
+   "observed": {
+    "320-BN-support": 0,
+    "320-BN-suspension": 0,
+    "320-BN-resource": 0,
+    "320-ENG_BNG-support": 0,
+    "320-ENG_BNG-suspension": 0,
+    "320-ENG_BNG-resource": 0,
+    "320-EN-support": 0,
+    "320-EN-suspension": 0,
+    "320-EN-resource": 0,
+    "360-BN-support": 0,
+    "360-BN-suspension": 0,
+    "360-BN-resource": 0,
+    "360-ENG_BNG-support": 0,
+    "360-ENG_BNG-suspension": 0,
+    "360-ENG_BNG-resource": 0,
+    "360-EN-support": 0,
+    "360-EN-suspension": 0,
+    "360-EN-resource": 0,
+    "390-BN-support": 0,
+    "390-BN-suspension": 0,
+    "390-BN-resource": 0,
+    "390-ENG_BNG-support": 0,
+    "390-ENG_BNG-suspension": 0,
+    "390-ENG_BNG-resource": 0,
+    "390-EN-support": 0,
+    "390-EN-suspension": 0,
+    "390-EN-resource": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02c_browser.py /tmp/m7-9d50pxsu/s ui_b02c_browser
+{
+ "ui_b02c_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UC-05": {
+   "status": "PASS",
+   "observed": {
+    "EN": "customer_grade\nKept for\nParties\nKind of value\nPick from a list\nIn effect now\nYes\nThis field now\nActive\nIn effect from\nDec 16, 2026, 2:35 AM\nUntil\n—\nVersion\n1\nSensitivity label (e.g. internal)\ninternal\nAllowed values (list kind only)\nA, B, C\nDecimal places (decimal only)\n—",
+    "BN": "customer_grade\nকার জন্য\nপার্টি\nমানের ধরন\nতালিকা থেকে বাছাই\nএখন চালু\nহ্যাঁ\nএই ঘর এখন\nচালু\nকবে থেকে চালু\n16 ডিসে, 2026, 2:35 AM\nকবে পর্যন্ত\n—\nভার্সন\n1\nগোপনীয়তার লেবেল (যেমন internal)\ninternal\nঅনুমোদিত মান (শুধু তালিকা ধরনের জন্য)\nA, B, C\nদশমিকের ঘর (শুধু দশমিকের জন্য)\n—",
+    "ENG_BNG": "customer_grade\nKept For\nParties\nValue Type\nPick from List\nIn Effect Now\nYes\nField Now\nActive\nEffective From\n16 ডিসে, 2026, 2:35 AM\nUntil\n—\nVersion\n1\nSensitivity Label (e.g. internal)\ninternal\nAllowed Values (list only)\nA, B, C\nDecimal Places\n—"
+   }
+  },
+  "UC-06": {
+   "status": "PASS",
+   "observed": {
+    "refused": "Some details were not accepted. Check them and try again. Nothing was changed.\n\nAllowed values are only for the list kind, and decimal places only for decimal numbers. · attribute_type_incoherent",
+    "receipt": "হয়ে গেছে। সার্ভার এটি রেকর্ড করেছে। রসিদ:\n\nঘরের ভার্সন\nec1229b2\nভার্সন\n1\nসংজ্ঞার ছাপ\n8e5cb1c6d7f3e729ef539ea1ad9db8f2deaf67efee6cde3269a0773b887f457e\nরসিদ\n23da66f3\nঅডিট নম্বর\n53"
+   }
+  },
+  "UC-07": {
+   "status": "PASS",
+   "observed": {
+    "EN": "9a336d6f\nState\nDoes not fit\nCheck result\nDoes not fit\nWhy\nThis business is not set up with this profile.\nPack synthetic-pos-pack has no passed proof yet.\nPack synthetic-pos-pack does not fit this profile.\nFeature cap.alpha is not registered yet.\nNo working method is set for cap.alpha.\nFeature cap.beta is not registered yet.\nNo working method is set for cap.beta.\nBusiness\nfe1752d6\nProfile\n15777bd5\nChecked\nNo\nRecorded at\nDec 16, 2026, 2:35 AM",
+    "BN": "9a336d6f\nঅবস্থা\nমেলে না\nযাচাইয়ের ফল\nমেলে না\nকেন\nএই ব্যবসা এই প্রোফাইল দিয়ে সেট করা নেই।\nপ্যাক synthetic-pos-pack-এর এখনো পাস করা প্রমাণ নেই।\nপ্যাক synthetic-pos-pack এই প্রোফাইলের সাথে মেলে না।\nফিচার cap.alpha এখনো রেজিস্টার হয়নি।\ncap.alpha-এর জন্য কোনো কাজের পদ্ধতি ঠিক করা নেই।\nফিচার cap.beta এখনো রেজিস্টার হয়নি।\ncap.beta-এর জন্য কোনো কাজের পদ্ধতি ঠিক করা নেই।\nব্যবসা\nfe1752d6\nপ্রোফাইল\n15777bd5\nযাচাই হয়েছে\nনা\nরেকর্ডের সময়\n16 ডিসে, 2026, 2:35 AM",
+    "ENG_BNG": "9a336d6f\nStatus\nRejected\nCheck Result\nRejected\nWhy\nএই Business এই Profile দিয়ে Set করা নেই।\nPack synthetic-pos-pack-এর এখনো Pass করা Proof নেই।\nPack synthetic-pos-pack এই Profile-এর সাথে মেলে না।\nFeature cap.alpha এখনো Register হয়নি।\ncap.alpha-এর জন্য কোনো Method ঠিক করা নেই।\nFeature cap.beta এখনো Register হয়নি।\ncap.beta-এর জন্য কোনো Method ঠিক করা নেই।\nBusiness\nfe1752d6\nProfile\n15777bd5\nChecked\nNo\nRecorded At\n16 ডিসে, 2026, 2:35 AM"
+   }
+  },
+  "UC-08": {
+   "status": "PASS",
+   "observed": {
+    "compose": "Done. The server recorded it. Receipt:\n\nPlan\n241b43d5\nCheck result\nFits together",
+    "preview": "Done. The server recorded it. Receipt:\n\nPlan\n241b43d5\nPreview fingerprint\ndd72d3bd0d233accae6267dde17a7640100b6eb9ed36c7a5e9c485ce716b20f0\nOpen work items\n0"
+   }
+  },
+  "UC-09": {
+   "status": "PASS",
+   "observed": {
+    "320-BN-configuration": 0,
+    "320-BN-profile": 0,
+    "320-ENG_BNG-configuration": 0,
+    "320-ENG_BNG-profile": 0,
+    "320-EN-configuration": 0,
+    "320-EN-profile": 0,
+    "360-BN-configuration": 0,
+    "360-BN-profile": 0,
+    "360-ENG_BNG-configuration": 0,
+    "360-ENG_BNG-profile": 0,
+    "360-EN-configuration": 0,
+    "360-EN-profile": 0,
+    "390-BN-configuration": 0,
+    "390-BN-profile": 0,
+    "390-ENG_BNG-configuration": 0,
+    "390-ENG_BNG-profile": 0,
+    "390-EN-configuration": 0,
+    "390-EN-profile": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02d_browser.py /tmp/m7-9d50pxsu/s ui_b02d_browser
+{
+ "ui_b02d_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UR-04": {
+   "status": "PASS",
+   "observed": {
+    "BN": "fixture.route.policy · 400 XTS\nঅবস্থা\nরিভিউয়ের অপেক্ষায়\nএ পর্যন্ত অ্যাপ্রুভাল\n0\nযত অ্যাপ্রুভাল লাগবে\n2\nধাপ\nreview.1\nকবে পর্যন্ত\n23 ডিসে, 2026, 2:36 AM\nরেকর্ডের সময়\n16 ডিসে, 2026, 2:36 AM\nঅ্যাপ্রুভ করুন\nফিরিয়ে দিন\nসংশোধনের জন্য ফেরত দিন\nঅ্যাপ্রুভ না করে দেখেছি বলে জানান",
+    "ENG_BNG": "fixture.route.policy · 400 XTS\nStatus\nReview-এর অপেক্ষায়\nএ পর্যন্ত Approval\n0\nযত Approval লাগবে\n2\nStep · ধাপ\nreview.1\nUntil\n23 ডিসে, 2026, 2:36 AM\nRecorded At\n16 ডিসে, 2026, 2:36 AM\nApprove করুন\nReject করুন\nসংশোধনের জন্য Return করুন\nApprove না করে দেখেছি বলে জানান",
+    "EN": "fixture.route.policy · 400 XTS\nState\nWaiting for reviewers\nApprovals so far\n0\nApprovals needed\n2\nStep\nreview.1\nUntil\nDec 23, 2026, 2:36 AM\nRecorded at\nDec 16, 2026, 2:36 AM\nApprove\nTurn down\nReturn for changes\nMark as seen without approving",
+    "viewer": "You do not have current authority for this. Nothing was changed."
+   }
+  },
+  "UR-05": {
+   "status": "PASS",
+   "observed": {
+    "receipt": "Approve\n\nDone. The server recorded it. Receipt:\n\nDecision (no.)\n8987512e\nDecision\nApprove\nRequest now\nWaiting for reviewers\nThis step now\nWaiting"
+   }
+  },
+  "UR-06": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": 0,
+    "BN-360": 0,
+    "BN-390": 0,
+    "ENG_BNG-320": 0,
+    "ENG_BNG-360": 0,
+    "ENG_BNG-390": 0,
+    "EN-320": 0,
+    "EN-360": 0,
+    "EN-390": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02e_browser.py /tmp/m7-9d50pxsu/s ui_b02e_browser
+{
+ "ui_b02e_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UH-05": {
+   "status": "PASS",
+   "observed": {
+    "BN": "Synthetic Main Branch · MAIN\nঅবস্থা\nচালু\nভার্সন\n0\nধরন\nSHOP\nকবে থেকে চালু\n16 ডিসে, 2026, 2:37 AM\nএই শাখায় জায়গা যোগ করুন\nআপনার জন্য খোলা নেই\nশাখা সাময়িক থামান\nশাখা পুরোপুরি বন্ধ করুন",
+    "ENG_BNG": "Synthetic Main Branch · MAIN\nStatus\nActive\nVersion\n0\nধরন\nSHOP\nEffective From\n16 ডিসে, 2026, 2:37 AM\nএই Site-এ জায়গা যোগ করুন\nআপনার জন্য খোলা নেই\nSite Pause করুন\nSite পুরোপুরি বন্ধ করুন",
+    "EN": "Synthetic Main Branch · MAIN\nState\nActive\nVersion\n0\nType\nSHOP\nIn effect from\nDec 16, 2026, 2:37 AM\nAdd a place in this site\nNot allowed for you\nPause this site\nClose this site for good",
+    "staff": "You do not have current authority for this. Nothing was changed."
+   }
+  },
+  "UH-06": {
+   "status": "PASS",
+   "observed": {
+    "receipt": "Synthetic Corner Shop\nState\nActive\nVersion\n1\nType\nsynthetic-basic-shop\nIn effect from\nDec 16, 2026, 2:37 AM\nOpen a site\nSite name\nSite code\nSite type\nCapital letters, e.g. SHOP or STORE.\nIn effect from\nNow\nPick a time\nOpen a site\n\nDone. The server recorded it. Receipt:\n\nSite\nd337ea30\nSite area\nc16643ed\nReceipt\ne49e71fb\nAudit number\n53\nPause, reopen or archive the business\nNot allowed for you",
+    "reopened": "Synthetic Lake Road Branch · LAKE\nState\nPaused\nVersion\n1\nType\nSHOP\nIn effect from\nDec 16, 2026, 2:37 AM\nReopen this site\nFrom\nNow\nPick a time\nRecord of the check\nChoose…\nRecord a7b2428b · application/json\nRecord 17bb1ba8 · application/json\nRecord b695f228 · application/json\nRecord e44f5a1d · application/json\nRecord 36fffca0 · application/json\nRecord 42a75826 · application/json\nRecord 66fcc644 · application/json\nRecord aa546a01 · application/json\nRecord b05c8b0b · application/json\nRecord dc304207 · application/json\nRecords showing everything is settled\nRecord a7b2428b · application/json\nRecord 17bb1ba8 · application/json\nRecord b695f228 · application/json\nRecord e44f5a1d · application/json\nRecord 36fffca0 · application/json\nRecord 42a75826 · application/json\nRecord 66fcc644 · application/json\nRecord aa546a01 · application/json\nRecord b05c8b0b · application/json\nRecord dc304207 · application/json\nReopen this site\n\nDone. The server recorded it. Receipt:\n\nSite\nb15fd570\nState\nActive\nVersion\n2\nReceipt\nfcc036e4\nAudit number\n54\nClose this site for good"
+   }
+  },
+  "UH-07": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": 0,
+    "BN-360": 0,
+    "BN-390": 0,
+    "ENG_BNG-320": 0,
+    "ENG_BNG-360": 0,
+    "ENG_BNG-390": 0,
+    "EN-320": 0,
+    "EN-360": 0,
+    "EN-390": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02f_browser.py /tmp/m7-9d50pxsu/s ui_b02f_browser
+{
+ "ui_b02f_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UF-05": {
+   "status": "PASS",
+   "observed": {
+    "BN": "stock_checker · a61116f9\nশেষ পরিবর্তন\nদেওয়া হয়েছে\nএখন আছে\nহ্যাঁ\nভার্সন\n1\nকবে থেকে\n16 ডিসে, 2026, 2:38 AM\nকবে পর্যন্ত\n—\nকারণ\n—\nএই রোল ফিরিয়ে নিন",
+    "ENG_BNG": "stock_checker · a61116f9\nশেষ Change\nদেওয়া হয়েছে\nএখন আছে\nYes\nVersion\n1\nFrom\n16 ডিসে, 2026, 2:38 AM\nUntil\n—\nReason\n—\nএই Role ফিরিয়ে নিন",
+    "EN": "stock_checker · a61116f9\nLast change\nGiven\nHas it now\nYes\nVersion\n1\nFrom\nDec 16, 2026, 2:38 AM\nUntil\n—\nReason\n—\nTake this role back",
+    "viewer": "You do not have current authority for this. Nothing was changed."
+   }
+  },
+  "UF-06": {
+   "status": "PASS",
+   "observed": {
+    "taken_back": "stock_checker · a61116f9\nLast change\nGiven\nHas it now\nYes\nVersion\n1\nFrom\nDec 16, 2026, 2:38 AM\nUntil\n—\nReason\n—\nTake this role back\nReason\nI understand this cannot be undone.\nTake this role back\n\nDone. The server recorded it. Receipt:\n\nRole record\n1dedd3a5\nVersion\n2\nLast change\nTaken back\nReceipt\n1706b01e\nAudit number\n54",
+    "member": "Done. The server recorded it. Receipt:\n\nState\nDone\nMembership\n6905c3e7\nReference\nffa27f07"
+   }
+  },
+  "UF-07": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": 0,
+    "BN-360": 0,
+    "BN-390": 0,
+    "ENG_BNG-320": 0,
+    "ENG_BNG-360": 0,
+    "ENG_BNG-390": 0,
+    "EN-320": 0,
+    "EN-360": 0,
+    "EN-390": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02g_browser.py /tmp/m7-9d50pxsu/s ui_b02g_browser
+{
+ "ui_b02g_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UG-05": {
+   "status": "PASS",
+   "observed": {
+    "BN": "synthetic-shop-phone · e0ef71ad\nঅবস্থা\nচালু\nআপনার নিজের ডিভাইস\nহ্যাঁ\nফিঙ্গারপ্রিন্টের শুরু\n7c7c7c7c7c7c\nকবে থেকে\n16 ডিসে, 2026, 2:39 AM\nকবে পর্যন্ত\n14 জুন, 2027, 2:39 AM\nবাতিলের সময়\n—\nকারণ\n—\nনা-পাঠানো কাজ\n—\nফোন মোছা\n—\nএই ডিভাইস বন্ধ করুন",
+    "ENG_BNG": "synthetic-shop-phone · e0ef71ad\nStatus\nActive\nআপনার নিজের Device\nYes\nFingerprint-এর শুরু\n7c7c7c7c7c7c\nFrom\n16 ডিসে, 2026, 2:39 AM\nUntil\n14 জুন, 2027, 2:39 AM\nRevoked At\n—\nReason\n—\nনা-পাঠানো কাজ\n—\nPhone মোছা\n—\nএই Device বন্ধ করুন",
+    "EN": "synthetic-shop-phone · e0ef71ad\nState\nActive\nYour own device\nYes\nFingerprint starts with\n7c7c7c7c7c7c\nFrom\nDec 16, 2026, 2:39 AM\nUntil\nJun 14, 2027, 2:39 AM\nRevoked at\n—\nReason\n—\nUnsent work\n—\nPhone wipe\n—\nEnd this device",
+    "viewer": "You do not have current authority for this. Nothing was changed."
+   }
+  },
+  "UG-06": {
+   "status": "PASS",
+   "observed": {
+    "bad_fingerprint": "The request was not understood. Nothing was changed.",
+    "added": "Done. The server recorded it. Receipt:\n\nDevice\nf3e08663\nState\nActive\nSync round\n1\nChange number\n4\nReceipt\nbef55dca\nAudit number\n53",
+    "ended": "synthetic-shop-phone · e0ef71ad\nState\nRevoked\nYour own device\nYes\nFingerprint starts with\n7c7c7c7c7c7c\nFrom\nDec 16, 2026, 2:39 AM\nUntil\nJun 14, 2027, 2:39 AM\nRevoked at\nDec 16, 2026, 2:39 AM\nReason\nPhone lost on the bus\nUnsent work\nKept for review\nPhone wipe\nNot done (nothing is wiped)\n\nDone. The server recorded it. Receipt:\n\nDevice\nafd5982d\nState\nRevoked\nSync round\n2\nUnsent work\nKept for review\nPhone wipe\nNot done (nothing is wiped)\nChange records\n922fff4c\nReceipt\ncb083310\nAudit number\n54"
+   }
+  },
+  "UG-07": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": 0,
+    "BN-360": 0,
+    "BN-390": 0,
+    "ENG_BNG-320": 0,
+    "ENG_BNG-360": 0,
+    "ENG_BNG-390": 0,
+    "EN-320": 0,
+    "EN-360": 0,
+    "EN-390": 0
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02h_browser.py /tmp/m7-9d50pxsu/s ui_b02h_browser
+{
+ "ui_b02h_browser": "pass",
+ "failed": [],
+ "tests": {
+  "UW-05": {
+   "status": "PASS",
+   "observed": {
+    "BN": "এই ওয়ার্কস্পেসে কাজ\nস্ক্রিন\nওয়ার্কস্পেসের সারসংক্ষেপ\nস্টাফ ও অথরিটি\nসাপোর্ট অ্যাক্সেস\nওয়ার্কস্পেস সাসপেন্ড\nরিসোর্স মোড\nকনফিগারেশন সেটিং\nপ্রোফাইল চালুর প্রিভিউ\nঅ্যাপ্রুভাল সেটিংস\nরিভিউ\nআমার অনুরোধ\nরিভিউয়ার রোল\nডিভাইস\nআমি কোথায় কাজ করছি\nব্যবসা ও শাখা\nপার্টি ও রোল\nআইটেম ও ভ্যারিয়েন্ট\nএকক ও রূপান্তর\nবারকোড\nকাগজের ফর্ম ও এন্ট্রি\nডুপ্লিকেট যাচাই\nকাজের জায়গার হিসাব\nপ্রমাণের অনুরোধ\nশুরুর হিসাব আমদানি\nবাজেট ও ক্রেডিট\nহিসাবের খাতা\nসময়কাল বন্ধ\nপাওনা ও দেনা\nস্টক\nস্থানান্তর ও গণনা\nমান ও রিকল\nকেনাকাটা\nনেওয়া পেমেন্ট\nব্যাংক ও ফেরত\nখরচ ভাগ\nগ্রুপ হিসাব ও সম্পদ\n\nSynthetic uil-Demo\n·\nপুরো ওয়ার্কস্পেস\n·\n",
+    "ENG_BNG": "Workspace Work\nScreen\nWorkspace Overview\nStaff & Authority\nSupport Access\nWorkspace Suspension\nResource Mode\nConfiguration Settings\nProfile Activation Preview\nApproval Settings\nReviews · রিভিউ\nMy requests · আমার অনুরোধ\nReviewer Roles\nDevices\nআমি কোথায় কাজ করছি\nBusiness ও Sites\nParties & Roles\nItems & Variants\nUnits & Conversions\nBarcodes\nPaper Form ও Capture\nDuplicate Review\nScoped Projection\nEvidence Intent\nOpening Import\nBudget ও Credit\nBooks · হিসাবের খাতা\nPeriod Close\nOpen Item · পাওনা\nStock · স্টক\nTransfer ও Count\nQuality ও Recall\nPurchase · কেনাকাটা\nPayment Tender\nBank ও Refund\nCosting ",
+    "EN": "Work in this workspace\nScreen\nWorkspace overview\nStaff and authority\nSupport access\nWorkspace suspension\nResource mode\nConfiguration settings\nProfile activation preview\nApproval settings\nReviews\nMy requests\nReviewer roles\nDevices\nWhere I work\nBusiness and sites\nParties and roles\nItems and variants\nUnits and conversions\nBarcodes\nPaper forms and capture\nDuplicate review\nScoped projections\nEvidence intents\nOpening import\nBudgets and credit\nBooks\nPeriod close\nMoney owed\nStock\nTransfers and counts\nQuality and recalls\nPurchasing\nPayments taken\nBank and refunds\nCosting\nGroup accounts and assets\n\nSynt",
+    "viewer": "Work in this workspace\nScreen\nWorkspace overview\nStaff and authority\nSupport access\nWorkspace suspension\nResource mode\nConfiguration settings\nProfile activation preview\nApproval settings\nReviews\nMy requests\nReviewer roles\nDevices\nWhere I work\nBusiness and sites\nParties and roles\nItems and variants\nUnits and conversions\nBarcodes\nPaper forms and capture\nDuplicate review\nScoped projections\nEvidence i"
+   }
+  },
+  "UW-06": {
+   "status": "PASS",
+   "observed": {
+    "switched": "Done. The server recorded it. Receipt:\n\nPart\n2f1a316b\nChange number\n2\nSelection\n02f0433a\nReceipt\n7f48ed0c\nAudit number\n53",
+    "checked": "Done. The server recorded it. Receipt:\n\nCheck record\nd6615914\nAllowed\nNo\nWhy\nA grant at a higher level does not carry down here",
+    "too_long": "Some details were not accepted. Check them and try again. Nothing was changed.\n\nYou cannot pass on more than you hold: the dates or the amount go beyond your own. · delegation_exceeds_parent",
+    "passed_on": "Done. The server recorded it. Receipt:\n\nState\nDone\nGrant\n7a27f1a0\nReference\n220100bf\nChange number\n6"
+   }
+  },
+  "UW-07": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": 0,
+    "BN-360": 0,
+    "BN-390": 0,
+    "ENG_BNG-320": 0,
+    "ENG_BNG-360": 0,
+    "ENG_BNG-390": 0,
+    "EN-320": 0,
+    "EN-360": 0,
+    "EN-390": 0
+   }
+  },
+  "UW-08": {
+   "status": "PASS",
+   "observed": {
+    "open_after_redraw": true,
+    "shut_after_redraw": true
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-103 /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_b02i_browser.py /tmp/m7-9d50pxsu/s ui_b02i_browser
+{
+ "ui_b02i_browser": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI001-04": {
+   "status": "PASS",
+   "observed": {
+    "BN-320": "requests and reviews fit, targets >=44",
+    "BN-360": "requests and reviews fit, targets >=44",
+    "BN-390": "requests and reviews fit, targets >=44",
+    "BN-411": "requests and reviews fit, targets >=44",
+    "BN-1280": "requests and reviews fit, targets >=44",
+    "ENG_BNG-320": "requests and reviews fit, targets >=44",
+    "ENG_BNG-360": "requests and reviews fit, targets >=44",
+    "ENG_BNG-390": "requests and reviews fit, targets >=44",
+    "ENG_BNG-411": "requests and reviews fit, targets >=44",
+    "ENG_BNG-1280": "requests and reviews fit, targets >=44",
+    "EN-320": "requests and reviews fit, targets >=44",
+    "EN-360": "requests and reviews fit, targets >=44",
+    "EN-390": "requests and reviews fit, targets >=44",
+    "EN-411": "requests and reviews fit, targets >=44",
+    "EN-1280": "requests and reviews fit, targets >=44"
+   }
+  },
+  "MC04-UI001-03": {
+   "status": "PASS",
+   "observed": {
+    "disabled": [
+     "offline",
+     "unverified",
+     "return_request",
+     "adopt_request"
+    ]
+   }
+  },
+  "MC04-UI001-02": {
+   "status": "PASS",
+   "observed": {
+    "review_acknowledge": "Done. The server recorded it. Receipt:\n\nDecision (no.)\n068131a1\nDecision\nAcknowledged without approval\nRequest now\nWaiting for reviewers\nThis step now\nWaiting",
+    "review_return": "Done. The server recorded it. Receipt:\n\nDecision (no.)\n85854f6c\nDecision\nReturned\nRequest now\nReturned for changes\nThis step now\nWaiting",
+    "withdraw_request": "Done. The server recorded it. Receipt:\n\nRequest\nb430ff8b\nChange\nWithdrawn\nState\nWithdrawn\nVersion\n2\nChange record\n91c7742d\nAudit number\n57",
+    "expire_request": "Done. The server recorded it. Receipt:\n\nRequest\n788f2612\nChange\nMarked as expired\nState\nExpired\nVersion\n2\nChange record\n3674233f\nAudit number\n58"
+   }
+  }
+ }
+}
+waiting for server to shut down.......... done
+server stopped
+private cluster removed
+exit 0

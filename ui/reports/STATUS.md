@@ -1,5 +1,9 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## MC07 · W4 / 0010 · combined #67 and #86 · 16 December 2026 Dhaka
+
+The [six corrections and test evidence](MC07/README.md) cover the existing UI scope on `240a588`. Implementation `4ca872846115bb8766ee5855bdd151ca6af4aa70` and final read alert `874b9e3c919c2e486cfb9ddef61e30745891bc40` are on `codex/mc07-ui-integration`. The [handoff](../handoff/MC07/README.md) reconstructs the separate numbered candidate on `1b537f4`. Lead 4 owns integration. All six findings await independent acceptance and applicable exact-head CI. Both package exits remain open. No release or activation.
+
 ## Q08_BOOKS_C231 · W4 author hand-back · CODEX_LOCAL · 2026-12-15
 
 [Books contract and reproduction](../design/mc04/Q08-Books.md) · [preflight](Q08-Books/preflight.log) · [R02 C231](Q08-Books/source.log) · [test and image verification](Q08-Books/verification.log)

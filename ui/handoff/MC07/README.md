@@ -14,17 +14,23 @@ Lead 4 has sole integration custody. Use this one delta from `ui/workspace` at `
 | #86 | `532d0577f84b9da1cd6cca62c70a1d8b2b2c9ec9` | Keep calendar days distinct from instants, preserve approvals, native tests and provenance. Combine reports and regenerate coverage. |
 | Books correction | `83123f55d7369b4b8c133e46982d6c81ec159fc064a376265589610b609fe1ea` | Unknown versus zero in rows and picker. Preserve the provisional notice. |
 
+## Check the UI lane
+
+Use a separate disposable archive of the candidate. Apply only `ui/handoff/UI-F1/runtime-bind.patch` and `ui/handoff/UI-004/tests-postgres.py.patch` there. Run `python3 -B ui/tools/workspace_locales.py` and `node ui/tools/coverage.mjs --check`. The cumulative locale patches from older handoffs predate the combined generator. Leave shared files in the actual checkout untouched.
+
 ## Reconstruct the numbered test tree
 
 The lane and numbered tree are two views of one UI delivery. The tracked coverage belongs to the lane with its existing handoffs applied. The [numbered manifest](numbered.sha256) pins all 25 changed UI source and test paths plus both generated files on `1b537f47cbf46216a9ff4afc537182d8703d0032`. Six inputs overlap. The live fixture merges cleanly. [Reconciliation](reconcile.patch) handles the other five including the catalog gate and its test. It retains the newer subject binding, visibility, selected place, authority lookup and existing B04 controls. Never apply lane SQL, the older runtime patches or this reconciliation directly to a checkout.
 
-Use a clean checkout of this candidate with both pinned Git commits present, Python 3.12, GNU patch, the repository Node version and local rootless PG 17.12. The helper creates a new sibling directory, checks the outputs and stops on any mismatch. No branch is updated. A changed integration base requires Lead to reconcile and retest.
+Use a clean checkout of this candidate with both pinned Git commits present, Python 3.12, GNU patch, the repository Node version, its prepared dependencies and local rootless PG 17.12. The helper creates a new sibling directory, checks the outputs and stops on any mismatch. No branch is updated. A changed integration base requires Lead to reconcile and retest.
 
 ```sh
 runner="$PWD/ui/handoff/MC07/native.py"
+deps="$(realpath node_modules)"
+test -d "$deps"
 python3 -B ui/handoff/MC07/prepare.py ../mc07-numbered
 cd ../mc07-numbered
-npm ci --ignore-scripts
+ln -s "$deps" node_modules
 npm run typecheck
 npm test
 node tools/build.mjs ../mc07-build

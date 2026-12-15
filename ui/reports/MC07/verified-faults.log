@@ -1,0 +1,17 @@
+CODEX_LOCAL
+$ cd ../m7-delivery
+python3 -B ui/tests/mc07/browser.py
+BN 320 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+BN 390 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+BN 768 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+BN 1280 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+ENG_BNG 320 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+ENG_BNG 390 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+ENG_BNG 768 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+ENG_BNG 1280 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+EN 320 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+EN 390 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+EN 768 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+EN 1280 {"IR-UI-01": [], "IR-UI-02": [], "IR-UI-BOOKS-01": [], "IR-UI-03": [], "IR-UI-BOOKS-02": [], "IR-UI-BOOKS-03": []}
+Failed groups 0
+exit 0
